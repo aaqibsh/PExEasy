@@ -224,6 +224,28 @@ from a confidence interval* does the same, shows the interval of the
 distribution with that standard error, and can also use the limits as the
 DSA range.
 
+Parameters estimated together, such as the shape and scale of a fitted
+survival curve or the coefficients of a regression, should be drawn
+together in the probabilistic analysis. `pex_set_covariance()` takes their
+covariance matrix, for example `vcov()` of a flexsurv fit, and sets their
+standard errors and the correlations between them. The rows of a lognormal
+parameter are of its logarithm, as flexsurv gives the shape and scale. For
+the progression-free survival curve of the partitioned survival example
+(see the next section):
+
+```{r}
+v <- matrix(c(0.0064, -0.002, -0.002, 0.0025), 2, 2,
+            dimnames = rep(list(c("pfs_shape", "pfs_scale")), 2))
+psm_cov <- pex_set_covariance(pex_example("cancer_psm"), v)
+psm_cov$parameters[1:2, c("name", "dist", "se")]
+psm_cov$correlations
+```
+
+The hip replacement example sets its five regression coefficients from
+their published covariance matrix this way. In the app, *Paste a matrix*
+under *Correlations between parameters* does the same with a matrix copied
+from a spreadsheet, a CSV file or R.
+
 ## Partitioned survival models
 
 In a partitioned survival model, common in oncology, survival curves give

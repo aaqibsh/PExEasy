@@ -285,3 +285,11 @@
   margin-bottom: 0;
   color: #333333;
 }
+
+/* Pasted matrix */
+
+#mx_text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  white-space: pre;
+}

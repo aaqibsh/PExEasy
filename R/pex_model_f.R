@@ -312,6 +312,138 @@ pex_model <- function(name = "Untitled model", description = "",
   ))
 }
 
+#' Set standard errors and correlations from a covariance matrix
+#'
+#' Fills in the standard errors of a group of parameters and the correlations
+#' between them from their covariance matrix, such as `vcov()` of a fitted
+#' survival curve or the published covariance matrix of a regression, or the
+#' correlations alone from a correlation matrix. The probabilistic analysis
+#' then draws these parameters together (see [pex_sample_parameters()]).
+#'
+#' The matrix is used as given, on the scale of each parameter's standard
+#' error. A lognormal parameter's standard error is on the log scale, so its
+#' row and column must be of the logarithm (flexsurv's `vcov()` of a Weibull
+#' curve, for example, is of the log shape and the log scale). A normal
+#' parameter's are of its values. Gamma and beta parameters take the standard
+#' error of their values, and their correlations act between normal scores.
+#' Uniform and triangular parameters are set by their minimum and maximum, so
+#' they can only be in a correlation matrix.
+#'
+#' The pairs of named parameters replace the ones the model had, except those
+#' with a correlation of exactly 0, which are left out; pairs with other
+#' parameters stay. [pex_validate()] checks the correlations of the whole
+#' model.
+#'
+#' @param model A `pex_model`.
+#' @param matrix A symmetric, positive definite numeric matrix (or a data frame
+#'   of numbers) with one row and one column per parameter.
+#' @param parameters The names of the parameters of the rows and columns, in
+#'   their order. Defaults to the row names of `matrix`.
+#' @param type `"covariance"` sets the standard errors (the square roots of the
+#'   variances) and the correlations (each covariance divided by the two
+#'   standard errors); `"correlation"` sets the correlations only, and the
+#'   diagonal must be 1.
+#'
+#' @return The model with the new standard errors and correlations.
+#' @seealso [pex_model()], [pex_se_from_ci()], [pex_sample_parameters()]
+#' @export
+#'
+#' @examples
+#' # The covariance matrix of a Weibull curve's log shape and log scale, as
+#' # flexsurv's vcov() gives it
+#' v <- matrix(c(0.0064, -0.002, -0.002, 0.0025), 2, 2,
+#'             dimnames = rep(list(c("pfs_shape", "pfs_scale")), 2))
+#' m <- pex_set_covariance(pex_example("cancer_psm"), v)
+#' m$parameters[1:2, c("name", "dist", "se")]
+#' m$correlations
+pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
+                               type = c("covariance", "correlation")) {
+  .pex_assert_model(model)
+  type <- match.arg(type)
+  if (is.data.frame(matrix)) matrix <- as.matrix(matrix)
+  if (!is.matrix(matrix) || !is.numeric(matrix) || nrow(matrix) == 0L ||
+      nrow(matrix) != ncol(matrix) || !all(is.finite(matrix))) {
+    stop("'matrix' must be a square numeric matrix of finite numbers.", call. = FALSE)
+  }
+  if (is.null(parameters)) {
+    stop("Give the parameter names, as the row names of 'matrix' or in 'parameters'.",
+         call. = FALSE)
+  }
+  if (!is.character(parameters) || length(parameters) != nrow(matrix)) {
+    stop("'parameters' must name the parameters of 'matrix', one per row.", call. = FALSE)
+  }
+  if (anyDuplicated(parameters)) {
+    stop(.pex_q(parameters[anyDuplicated(parameters)]), " is given more than once.",
+         call. = FALSE)
+  }
+  k <- match(parameters, model$parameters$name)
+  if (anyNA(k)) {
+    stop(.pex_q(parameters[is.na(k)][1L]), " is not a parameter of the model.", call. = FALSE)
+  }
+  dist <- model$parameters$dist[k]
+  if (any(dist == "fixed")) {
+    stop(.pex_q(parameters[dist == "fixed"][1L]), " has no PSA distribution (it is fixed): ",
+         "give it one first.", call. = FALSE)
+  }
+  j <- match(TRUE, dist %in% c("uniform", "triangular"))
+  if (type == "covariance" && !is.na(j)) {
+    stop(.pex_q(parameters[j]), " has a ", dist[j], " distribution, which is set by its ",
+         "minimum and maximum rather than a standard error, so it can only be in a ",
+         "correlation matrix.", call. = FALSE)
+  }
+  d <- diag(matrix)
+  if (type == "covariance") {
+    j <- match(TRUE, d <= 0)
+    if (!is.na(j)) {
+      stop("The variance of ", .pex_q(parameters[j]), " must be above 0, not ",
+           format(d[[j]]), ".", call. = FALSE)
+    }
+    r <- stats::cov2cor(matrix)
+  } else {
+    j <- match(TRUE, abs(d - 1) > 1e-8)
+    if (!is.na(j)) {
+      stop("A correlation matrix has 1 on its diagonal, but ", .pex_q(parameters[j]),
+           " has ", format(d[[j]]), ".", call. = FALSE)
+    }
+    r <- matrix
+  }
+  # Pairs from the upper triangle, by row and then column.
+  pairs <- which(upper.tri(r), arr.ind = TRUE)
+  pairs <- pairs[order(pairs[, 1L], pairs[, 2L]), , drop = FALSE]
+  rho <- r[pairs]
+  j <- match(TRUE, abs(rho - r[pairs[, 2:1, drop = FALSE]]) > 1e-8)
+  if (!is.na(j)) {
+    a <- pairs[j, 1L]
+    b <- pairs[j, 2L]
+    stop("The matrix is not symmetric: row ", .pex_q(parameters[a]), ", column ",
+         .pex_q(parameters[b]), " holds ", format(matrix[a, b]), " but row ",
+         .pex_q(parameters[b]), ", column ", .pex_q(parameters[a]), " holds ",
+         format(matrix[b, a]), ".", call. = FALSE)
+  }
+  j <- match(TRUE, abs(rho) >= 1)
+  if (!is.na(j)) {
+    stop("The correlation of ", .pex_q(parameters[pairs[j, 1L]]), " and ",
+         .pex_q(parameters[pairs[j, 2L]]), " in the matrix is ", format(signif(rho[j], 4L)),
+         "; it must be between -1 and 1, not -1 or 1 themselves.", call. = FALSE)
+  }
+  # chol() reads the upper triangle, whose pairs are the ones kept.
+  diag(r) <- 1
+  if (inherits(tryCatch(chol(r), error = identity), "error")) {
+    stop("The matrix is not positive definite: no parameters can have all of these ",
+         "correlations at once.", call. = FALSE)
+  }
+  x <- unclass(model)
+  if (type == "covariance") x$parameters$se[k] <- sqrt(d)
+  among <- x$correlations$parameter_1 %in% parameters &
+    x$correlations$parameter_2 %in% parameters
+  kept <- rho != 0
+  x$correlations <- rbind(x$correlations[!among, , drop = FALSE],
+                          data.frame(parameter_1 = parameters[pairs[kept, 1L]],
+                                     parameter_2 = parameters[pairs[kept, 2L]],
+                                     correlation = rho[kept]))
+  .pex_as_model(x)
+}
+
 # Normalization -------------------------------------------------------------------
 
 .pex_text <- function(x) {

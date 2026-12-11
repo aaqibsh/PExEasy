@@ -164,6 +164,76 @@ pexeasy_app <- function(model = NULL) {
     })
 }
 
+# A pasted covariance or correlation matrix (D65) -------------------------------------
+
+# The matrix in pasted text, with the parameter names in its first row and
+# first column. Cells are separated by tabs (as copied from a spreadsheet), or
+# else by semicolons, commas or spaces (as R prints a matrix); a label or an
+# empty cell in the top-left corner is ignored, as are quotes around cells and
+# empty cells at the end of a row. The rows are put in the order of the
+# columns.
+.pex_parse_matrix <- function(text) {
+  lines <- strsplit(gsub("\r", "", paste(text, collapse = "\n"), fixed = TRUE), "\n",
+                    fixed = TRUE)[[1L]]
+  lines <- lines[grepl("[^[:space:]]", lines)]
+  if (length(lines) < 2L) {
+    stop("Paste the matrix with the parameter names in its first row and first column.",
+         call. = FALSE)
+  }
+  sep <- if (any(grepl("\t", lines, fixed = TRUE))) {
+    "\t"
+  } else if (any(grepl(";", lines, fixed = TRUE))) {
+    ";"
+  } else if (any(grepl(",", lines, fixed = TRUE))) {
+    ","
+  } else {
+    lines <- trimws(lines)
+    "[[:space:]]+"
+  }
+  cells <- lapply(strsplit(lines, sep), function(x) {
+    x <- gsub("^[[:space:]\"']+|[[:space:]\"']+$", "", x)
+    x[seq_len(max(0L, which(nzchar(x))))]
+  })
+  header <- cells[[1L]]
+  rows <- cells[-1L]
+  n <- length(rows)
+  if (!nzchar(header[1L]) || length(header) == n + 1L) header <- header[-1L]
+  if (length(header) != n) {
+    stop("The first row names ", length(header), " column", if (length(header) != 1L) "s",
+         " but there ", if (n == 1L) "is 1 row" else paste("are", n, "rows"), " below it: a ",
+         "covariance or correlation matrix has a row for each column.", call. = FALSE)
+  }
+  row_names <- vapply(rows, function(x) x[1L], "")
+  values <- vapply(seq_len(n), function(i) {
+    v <- rows[[i]][-1L]
+    if (length(v) != n) {
+      stop("The row of ", .pex_q(row_names[i]), " has ", length(v), " number",
+           if (length(v) != 1L) "s", ", but there ", if (n == 1L) "is 1 row" else
+             paste("are", n, "rows"), ": a square matrix has as many numbers in each row as ",
+           "there are rows.", call. = FALSE)
+    }
+    x <- suppressWarnings(as.numeric(v))
+    bad <- match(TRUE, !is.finite(x))
+    if (!is.na(bad)) {
+      stop(if (nzchar(v[bad])) {
+        paste0(.pex_q(v[bad]), " in the row of ", .pex_q(row_names[i]), " is not a number")
+      } else {
+        paste0("The row of ", .pex_q(row_names[i]), " has an empty cell")
+      }, ". Give every cell of the matrix as a number, with a decimal point and no ",
+      "thousands separators.", call. = FALSE)
+    }
+    x
+  }, numeric(n))
+  if (anyDuplicated(header) || anyDuplicated(row_names) || !setequal(header, row_names)) {
+    stop("The rows and the columns must name the same parameters, each once.",
+         call. = FALSE)
+  }
+  # vapply() gives each row's numbers as a column (or one number if n is 1).
+  x <- t(values)[match(header, row_names), , drop = FALSE]
+  dimnames(x) <- list(header, header)
+  x
+}
+
 # Standard error from a confidence interval (D60) ---------------------------------------
 
 # The standard error a confidence interval gives the distribution of the
@@ -559,7 +629,8 @@ pexeasy_app <- function(model = NULL) {
       shiny::h5("Calculations"),
       shiny::p(class = "text-muted",
                "Values computed from parameters with a formula, for example",
-               shiny::code("rate_to_prob(rate)"), ". See Help for what you can write."),
+               shiny::code("rate_to_prob(rate)", .noWS = "after"),
+               ". See Help for what you can write."),
       .pex_grid_div("grid_calculations"),
       bslib::accordion(
         open = FALSE,
@@ -579,8 +650,10 @@ pexeasy_app <- function(model = NULL) {
                    "their normal scores (close to their rank correlation). From a",
                    "covariance matrix, the SE of a parameter is the square root of its",
                    "variance, and the correlation of two parameters is their covariance",
-                   "divided by the product of their SEs."),
-          .pex_grid_div("grid_correlations")))),
+                   "divided by the product of their SEs:", shiny::em("Paste a matrix"),
+                   "fills them in."),
+          .pex_grid_div("grid_correlations"),
+          shiny::actionButton("mx_open", "Paste a matrix")))),
     bslib::nav_panel(
       "6. Transitions", value = "transitions",
       .pex_intro(shiny::p(
@@ -1298,6 +1371,51 @@ pexeasy_app <- function(model = NULL) {
       if (!is.null(m)) replace_model(m)
     })
     shiny::observeEvent(input$nm_template, replace_model(.pex_new_model()))
+    # Standard errors and correlations from a pasted matrix (D65).
+    mx_error <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$mx_open, {
+      mx_error(NULL)
+      shiny::showModal(shiny::modalDialog(
+        title = "Paste a covariance or correlation matrix",
+        shiny::p("Paste the matrix with the parameter names in its first row and first",
+                 "column: copied from a spreadsheet, a CSV file or R (for example",
+                 shiny::code("vcov(fit)", .noWS = "after"),
+                 "). The names must be those of the parameters table. A lognormal",
+                 "parameter's row is of its logarithm, as flexsurv gives the shape and",
+                 "scale of a curve."),
+        shiny::textAreaInput("mx_text", NULL, "", rows = 8, width = "100%",
+                             placeholder = paste0("           shape    scale\n",
+                                                  "shape     0.0049  -0.0013\n",
+                                                  "scale    -0.0013   0.0036")),
+        shiny::radioButtons(
+          "mx_type", NULL, width = "100%",
+          choiceNames = list("Covariance matrix: sets the standard errors and the correlations",
+                             "Correlation matrix: sets the correlations only"),
+          choiceValues = list("covariance", "correlation")),
+        shiny::p(class = "text-muted",
+                 "The pairs of these parameters replace the ones in the table, except",
+                 "correlations of exactly 0, which are left out."),
+        shiny::uiOutput("mx_error"),
+        footer = shiny::tagList(
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("mx_apply", "Apply", class = "btn-primary"))))
+    })
+    output$mx_error <- shiny::renderUI({
+      if (!is.null(mx_error())) shiny::div(class = "alert alert-danger py-2", mx_error())
+    })
+    shiny::observeEvent(input$mx_apply, {
+      m <- tryCatch(
+        pex_set_covariance(model(), .pex_parse_matrix(input$mx_text), type = input$mx_type),
+        error = function(e) {
+          mx_error(conditionMessage(e))
+          NULL
+        })
+      if (is.null(m)) return()
+      shiny::removeModal()
+      set_model(m)
+      push_grid("parameters")
+      push_grid("correlations")
+    })
     shiny::observeEvent(input$open_file, {
       m <- tryCatch(pex_read_json(input$open_file$datapath), error = function(e) {
         shiny::showNotification(paste("This file could not be opened:", conditionMessage(e)),

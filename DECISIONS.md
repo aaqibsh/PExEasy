@@ -1180,3 +1180,42 @@ later), **Open** (needs your input before going further).
   questions that guide the next steps (for example "Does the risk of death
   depend on age?", which would add a life table)?
 
+### D65. Standard errors and correlations from a covariance matrix — Adopted **[discuss]**
+
+- **What:** `pex_set_covariance(model, matrix, parameters, type)` sets the
+  standard errors of the named parameters (square roots of the variances)
+  and the correlations between them (each covariance divided by the two
+  standard errors), or with `type = "correlation"` the correlations only.
+  The pairs of these parameters replace the ones the model had; pairs with
+  a correlation of exactly 0 are left out; pairs with other parameters
+  stay. On the Parameters page, *Paste a matrix* (under *Correlations
+  between parameters*) reads a matrix with the parameter names in its first
+  row and first column, copied from a spreadsheet (tabs), a CSV file
+  (commas or semicolons) or R's printout (spaces), in one undoable change.
+  The hip replacement example now builds its coefficients' standard errors
+  and correlations with the function (the model is bitwise the same).
+- **Why:** fitted survival curves and regressions come with a covariance
+  matrix (flexsurv's `vcov()` for log shape and log scale; the published
+  matrix of the hip replacement regression). Typing each standard error and
+  each pairwise correlation by hand (5 and 10 for that regression) is slow
+  and error-prone; a model that leaves them out understates or overstates
+  the uncertainty in the PSA.
+- **How:** the matrix is used on the scale of each parameter's standard
+  error: logarithms for lognormal parameters, values for normal ones;
+  gamma and beta take the standard error of their values and the
+  correlation acts between normal scores (D53). Uniform and triangular
+  parameters are set by their minimum and maximum, so they can only be in a
+  correlation matrix. Errors in plain words for a matrix that is not square
+  and numeric, names that are missing, repeated, not parameters or of fixed
+  parameters, a variance not above 0, a correlation diagonal not 1, an
+  asymmetric matrix (beyond 1e-8 in correlation units: a matrix computed by
+  inverting a Hessian need not be exactly symmetric), a correlation of -1 or 1
+  or beyond, or a matrix that is not positive definite. Correlations come
+  from `stats::cov2cor()`, so the hip replacement example keeps its
+  numbers. The paste reader refuses a number written with a decimal comma
+  or a thousands separator rather than guessing: "1,487" could be either.
+- **[discuss]** Should the dialog accept a lower-triangular matrix, as
+  papers often print correlation matrices, completing it by symmetry? Should
+  it map other names (flexsurv's `shape` and `scale`) to the model's
+  parameters in the dialog, rather than asking for the names to be edited
+  in the pasted text?

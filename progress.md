@@ -2881,3 +2881,23 @@ Plan:
 
 Plan review against the specification: spec 1 and 2 are step 1, spec 3
 step 2; step 4 uses the function where the package already needed it.
+
+Notes. The tests were written first (they could not pass: neither function
+existed) and passed on the first run of the code. Additions made while
+writing the tests, before any code: a data frame of numbers is accepted as
+`matrix`; with a covariance matrix, uniform and triangular parameters are
+refused (their minimum and maximum, not a standard error, set them, so a
+variance would be silently ignored). The paste reader drops empty cells at
+the end of a row (a spreadsheet selection with an empty column) and refuses
+numbers with a decimal comma or thousands separator rather than guess
+("1,487"). Symmetry is checked within 1e-8 in correlation units, and the
+correlations come from `stats::cov2cor()`, so the hip replacement example,
+now built with `pex_set_covariance()`, is `identical()` to the old one.
+After the tests passed, a browser walkthrough showed that a spreadsheet
+paste missing its last row got a message about the first row; an empty
+top-left cell now always counts as the corner, so the message says the
+first row names 2 columns but there is 1 row (tests unchanged; two "there
+are" slips fixed). Checked: full suite (only the four known test bugs
+fail), the dialog in the local app and in the web version, the guide knits,
+`pkgdown::check_pkgdown()`.
+Status: done.

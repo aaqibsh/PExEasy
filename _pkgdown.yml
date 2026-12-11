@@ -186,6 +186,7 @@ reference:
       - pex_example
       - pex_conversions
       - pex_se_from_ci
+      - pex_set_covariance
       - pex_survival
   - subtitle: Run and analyse
     contents:

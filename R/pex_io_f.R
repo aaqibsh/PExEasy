@@ -443,20 +443,17 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
 
 .pex_example_thr <- function() {
   beta_se <- function(a, b) sqrt(a * b / ((a + b)^2 * (a + b + 1)))
-  # The revision regression's standard errors and covariance matrix (Briggs
-  # et al. 2006), as given in hesim's vignette "Time inhomogeneous Markov
-  # cohort models"; the PSA samples the coefficients with these correlations.
-  coefs <- c("lngamma", "cons", "ageC", "maleC", "lnrrNP1")
-  se_coef <- c(0.0474501, 0.207892, 0.0052112, 0.109066, 0.3825815)
-  vcov <- matrix(c(0, -0.005691, 0.000000028, 0.0000051, 0.000259,
-                   -0.005691, 0, -0.000783, -0.007247, -0.000642,
-                   0.000000028, -0.000783, 0, 0.000033, -0.000111,
-                   0.0000051, -0.007247, 0.000033, 0, 0.000184,
-                   0.000259, -0.000642, -0.000111, 0.000184, 0), 5, 5)
-  diag(vcov) <- se_coef^2
-  pairs <- which(upper.tri(vcov), arr.ind = TRUE)
-  pairs <- pairs[order(pairs[, 1L], pairs[, 2L]), , drop = FALSE]
-  pex_model(
+  # The covariance matrix of the revision regression (Briggs et al. 2006), as
+  # given in hesim's vignette "Time inhomogeneous Markov cohort models": it
+  # sets the coefficients' standard errors and correlations, so the PSA
+  # samples them together.
+  vcov <- matrix(c(0.0474501^2, -0.005691, 0.000000028, 0.0000051, 0.000259,
+                   -0.005691, 0.207892^2, -0.000783, -0.007247, -0.000642,
+                   0.000000028, -0.000783, 0.0052112^2, 0.000033, -0.000111,
+                   0.0000051, -0.007247, 0.000033, 0.109066^2, 0.000184,
+                   0.000259, -0.000642, -0.000111, 0.000184, 0.3825815^2), 5, 5,
+                 dimnames = rep(list(c("lngamma", "cons", "ageC", "maleC", "lnrrNP1")), 2))
+  model <- pex_model(
     name = "Total hip replacement: NP1 versus standard prosthesis",
     description = paste(
       "Hip replacement model of Briggs, Claxton and Sculpher (2006). Women",
@@ -505,11 +502,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
       dist = c("fixed", "fixed", "beta", "beta", "beta", "normal", "normal",
                "normal", "normal", "normal", "beta", "beta", "beta", "gamma",
                "fixed", "fixed"),
-      se = c(NA, NA, beta_se(2, 98), beta_se(2, 98), beta_se(4, 96), se_coef[2:4],
-             se_coef[1L], se_coef[5L], 0.03, 0.03, 0.04, 1487, NA, NA)),
-    correlations = data.frame(parameter_1 = coefs[pairs[, 1L]],
-                              parameter_2 = coefs[pairs[, 2L]],
-                              correlation = stats::cov2cor(vcov)[pairs]),
+      se = c(NA, NA, beta_se(2, 98), beta_se(2, 98), beta_se(4, 96), NA, NA, NA, NA,
+             NA, 0.03, 0.03, 0.04, 1487, NA, NA)),
     calculations = data.frame(
       name = c("age", "lambda", "gamma_shape", "rrNP1", "standardRR", "np1RR",
                "mr"),
@@ -553,6 +547,7 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
       input = c("sex", "time_horizon", "discount_costs", "discount_effects"),
       value = c("1", "20", "0.035", "0.035"))
   )
+  pex_set_covariance(model, vcov)
 }
 
 .pex_example_sick_sicker <- function() {

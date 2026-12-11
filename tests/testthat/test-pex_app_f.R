@@ -30,6 +30,46 @@ test_that("server applies edits of the correlations between parameters", {
   })
 })
 
+test_that(".pex_parse_matrix reads a matrix pasted from a spreadsheet, R or a CSV file", {
+  expected <- matrix(c(0.04, -0.006, -0.006, 0.01), 2, 2,
+                     dimnames = rep(list(c("hr_new", "base_rate")), 2))
+  expect_equal(.pex_parse_matrix("\thr_new\tbase_rate\nhr_new\t0.04\t-0.006\nbase_rate\t-0.006\t0.01"),
+               expected)
+  expect_equal(.pex_parse_matrix("          hr_new base_rate\nhr_new      4e-02    -0.006\nbase_rate  -0.006   1e-02\n"),
+               expected)
+  expect_equal(.pex_parse_matrix("\"\",\"hr_new\",\"base_rate\"\r\n\"hr_new\",0.04,-0.006\r\n\"base_rate\",-0.006,0.01"),
+               expected)
+  expect_equal(.pex_parse_matrix("x;hr_new;base_rate\nbase_rate;-0.006;0.01\nhr_new;0.04;-0.006"),
+               expected)
+  expect_error(.pex_parse_matrix("hr_new 0.04"), "first row and first column")
+  expect_error(.pex_parse_matrix("a b\na 1 2\nb 3"), "row of 'b'")
+  expect_error(.pex_parse_matrix("a b\na 1 x\nb 3 4"), "not a number")
+  expect_error(.pex_parse_matrix("a b\na 1 2\nc 3 4"), "same parameters")
+})
+
+test_that("server sets standard errors and correlations from a pasted matrix", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_true("mx_open" %in% unlist(.pex_ui()))
+  shiny::testServer(.pex_server(pex_example("cancer_psm")), {
+    session$flushReact()
+    before <- model()
+    session$setInputs(mx_open = 1)
+    session$setInputs(mx_type = "covariance", mx_text = "pfs_shape pfs_scale\npfs_shape 0.01 0.002",
+                      mx_apply = 1)
+    expect_identical(model(), before)
+    expect_match(mx_error(), "row of 'pfs_shape'")
+    session$setInputs(mx_text = "pfs_shape pfs_scale\npfs_shape 0.01 -0.002\npfs_scale -0.002 0.0016",
+                      mx_apply = 2)
+    p <- model()$parameters
+    expect_equal(p$se[p$name %in% c("pfs_shape", "pfs_scale")], c(0.1, 0.04))
+    cr <- model()$correlations
+    expect_equal(cr$correlation[cr$parameter_1 == "pfs_shape"], -0.5)
+    session$setInputs(undo = 1)
+    expect_identical(model(), before)
+  })
+})
+
 test_that("server applies a limit on the time in a state", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

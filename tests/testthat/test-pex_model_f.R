@@ -309,6 +309,65 @@ test_that("pex_validate flags correlations that cannot be used", {
   expect_false(grepl("base_rate", msg))
 })
 
+test_that("pex_set_covariance sets standard errors and correlations from a matrix", {
+  m <- pex_add_correlations(pex_test_three_state(), data.frame(
+    parameter_1 = c("u_H", "base_rate"), parameter_2 = c("u_S", "hr_new"),
+    correlation = c(0.5, -0.3)))
+  V <- matrix(c(0.04, -0.006, -0.006, 0.01), 2, 2,
+              dimnames = rep(list(c("hr_new", "base_rate")), 2))
+  m2 <- pex_set_covariance(m, V)
+  expect_equal(pex_set_covariance(m, as.data.frame(V)), m2)
+  se <- stats::setNames(m2$parameters$se, m2$parameters$name)
+  expect_equal(unname(se[c("hr_new", "base_rate", "u_H")]), c(0.2, 0.1, 0.03))
+  expect_equal(m2$correlations, data.frame(parameter_1 = c("u_H", "hr_new"),
+                                           parameter_2 = c("u_S", "base_rate"),
+                                           correlation = c(0.5, -0.3)))
+  m3 <- pex_set_covariance(m, matrix(c(1, 0.2, 0.2, 1), 2, 2), parameters = c("u_H", "u_S"),
+                           type = "correlation")
+  expect_equal(m3$parameters, m$parameters)
+  expect_equal(m3$correlations$correlation, c(-0.3, 0.2))
+  m4 <- pex_set_covariance(m, diag(c(0.01, 0.0009)), parameters = c("u_H", "u_S"))
+  expect_equal(m4$correlations, m$correlations[2, ], ignore_attr = TRUE)
+  expect_equal(m4$parameters$se[m4$parameters$name %in% c("u_H", "u_S")], c(0.1, 0.03))
+  thr <- pex_example("thr")
+  V <- pex_thr_vcov()
+  expect_equal(pex_set_covariance(thr, V)$correlations, thr$correlations)
+  expect_equal(pex_set_covariance(thr, V)$parameters, thr$parameters)
+})
+
+test_that("pex_set_covariance explains matrices it cannot use", {
+  m <- pex_test_three_state()
+  V <- matrix(c(0.04, 0.01, 0.01, 0.01), 2, 2, dimnames = rep(list(c("hr_new", "base_rate")), 2))
+  expect_error(pex_set_covariance(m, "a"), "square numeric matrix")
+  expect_error(pex_set_covariance(m, V[, 1, drop = FALSE]), "square numeric matrix")
+  W <- V
+  W[1, 1] <- NA
+  expect_error(pex_set_covariance(m, W), "square numeric matrix")
+  expect_error(pex_set_covariance(m, unname(V)), "parameter names")
+  expect_error(pex_set_covariance(m, V, parameters = "hr_new"), "one per row")
+  expect_error(pex_set_covariance(m, V, parameters = c("hr_new", "hr_new")), "more than once")
+  expect_error(pex_set_covariance(m, V, parameters = c("hr_new", "nope")),
+               "'nope' is not a parameter")
+  expect_error(pex_set_covariance(m, V, parameters = c("hr_new", "c_new")),
+               "'c_new' has no PSA distribution")
+  u <- m
+  u$parameters$dist[2] <- "uniform"
+  expect_error(pex_set_covariance(u, V), "'hr_new' has a uniform distribution")
+  W <- V
+  W[1, 2] <- 0.02
+  expect_error(pex_set_covariance(m, W), "not symmetric")
+  W <- V
+  W[2, 2] <- 0
+  expect_error(pex_set_covariance(m, W), "variance of 'base_rate'")
+  expect_error(pex_set_covariance(m, V, type = "correlation"), "diagonal")
+  expect_error(pex_set_covariance(m, matrix(1, 2, 2, dimnames = dimnames(V)), type = "correlation"),
+               "between -1 and 1")
+  R3 <- matrix(c(1, 0.9, -0.9, 0.9, 1, 0.9, -0.9, 0.9, 1), 3, 3,
+               dimnames = rep(list(c("base_rate", "hr_new", "p_SD")), 2))
+  expect_error(pex_set_covariance(m, R3, type = "correlation"), "positive definite")
+  expect_error(pex_set_covariance(list(), V), "pex_model")
+})
+
 test_that("pex_validate reports scenario rows that cannot be used as warnings", {
   scenario_warnings <- function(model) {
     chk <- pex_validate(model)
