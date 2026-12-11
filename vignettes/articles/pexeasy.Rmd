@@ -170,6 +170,15 @@ A few conventions to keep in mind:
   do, over the whole time horizon or up to the number of cycles in the
   states table's `max_cycle_in_state`, after which the values of that last
   cycle continue. The example `pex_example("sick_sicker_time")` uses it.
+- Risks from a parametric survival curve: `tp_weibull(time, cycle_length,
+  shape, scale)` is the probability of the event in the cycle from a
+  Weibull curve S, 1 − S(time + cycle_length) / S(time), and
+  `tp_exponential()`, `tp_weibull_ph()`, `tp_gompertz()`,
+  `tp_loglogistic()`, `tp_lognormal()`, `tp_gamma()` and `tp_gengamma()` do
+  the same for the other usual curves, with the parameters as flexsurv
+  reports them (see `?pex_survival`). With `time_in_state` instead of
+  `time`, the curve starts when people enter the state; `apply_hr()` of the
+  probability applies a hazard ratio.
 
 # Sensitivity analysis
 

@@ -185,6 +185,7 @@ reference:
       - pex_validate
       - pex_example
       - pex_conversions
+      - pex_survival
   - subtitle: Run and analyse
     contents:
       - pex_run

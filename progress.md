@@ -236,8 +236,9 @@ Both targets in 2.5 are met.
    7.8; correlated parameters: 7.12.)
 4. Strategy-specific starting distributions; Simpson's 1/3 correction.
    (Time in a state, as tunnel states: 7.13.)
-5. Survival-curve helpers (`tp_weibull()` etc.); interactive plots.
-   (Formula rewriting on rename is done: 7.3.)
+5. Interactive plots; Royston-Parmar spline and mixture cure curves, and a
+   form in the app that writes a survival formula (D55). (Formula rewriting
+   on rename: 7.3; survival-curve helpers `tp_weibull()` etc.: 7.14.)
 6. A hosted R server (Docker/ShinyProxy or Posit Connect) if the web
    version's start-up time matters (D43), user accounts, model library. The
    Shinylive web version is done (7.1).
@@ -1467,5 +1468,161 @@ depend on the time in the state (the complement joins the changing columns
 when any cell changes), that recycling in `.pex_eval()` only meets lengths
 that are leading parts of the run, cycle and cycle-in-state layout, and that
 chunking keeps run labels in error messages.
+
+Status: done.
+
+### 7.14 Transition probabilities from survival curves (D55)
+
+Design. Most HTA models take their risks from parametric survival curves
+fitted to trial or registry data (NICE DSU TSD 14: exponential, Weibull,
+Gompertz, log-logistic, lognormal and generalized gamma). In a Markov model
+a curve S(t) gives the probability of the event in a cycle of length h that
+starts at t, among those still at risk, as 1 - S(t + h) / S(t) (Briggs et
+al. 2006, tp(t)). PEx Easy users had to write this by hand, as the hip
+replacement example does for its Weibull revision risk, which is error-prone
+(the wrong parametrization, h forgotten, t and t + h swapped). With the time
+in a state (7.13) the same curve can also start when people enter a state.
+
+Helpers named after the distribution, `tp_<distribution>(time,
+cycle_length, ...)`, return that probability. `time` is the time on the
+curve's clock at the start of the cycle, in the curve's units (usually
+`time` or `time_in_state`, in years); `cycle_length` is the length of the
+cycle in the same units. Parameters follow flexsurv, whose names and
+parametrizations are what most fits report (flexsurv is already imported by
+WARDEN, so the tests can use it). The names are spelled out for readers
+without R (`tp_loglogistic`, not `tp_llogis`); the help maps them to
+flexsurv's names. The probability is computed from the difference of the
+log survival at both ends, so that far tails give a probability rather than
+0 / 0. A hazard ratio on a proportional hazards curve is `apply_hr()` of the
+probability, which is exact (S(t)^HR gives 1 - (1 - tp)^HR); an
+acceleration factor divides a scale.
+
+For the PSA, the parameters of a fitted curve are usually entered on the log
+scale (log shape, log scale) as normal parameters with their standard
+errors and the correlation from the fit (D53), and the formula takes
+`exp()` of them.
+
+Specification:
+
+1. `tp_exponential(time, cycle_length, rate)`, `tp_weibull(..., shape,
+   scale)`, `tp_weibull_ph(..., shape, scale)` (H(t) = scale * t^shape),
+   `tp_gompertz(..., shape, rate)`, `tp_loglogistic(..., shape, scale)`,
+   `tp_lognormal(..., meanlog, sdlog)`, `tp_gamma(..., shape, rate)` and
+   `tp_gengamma(..., mu, sigma, Q)` are exported, vectorized (recycling),
+   and return 1 - S(time + cycle_length) / S(time) with flexsurv's
+   parametrizations.
+2. Checks with messages like those of the conversion helpers: `time`
+   finite and at least 0; `cycle_length` finite and above 0; every
+   parameter finite; the exponential rate at least 0; shapes, scales, the
+   other rates, `sdlog` and `sigma` above 0, except the Gompertz shape,
+   which can be any number (below 0 the curve levels off: a cure).
+3. Usable in formulas (whitelist, sandbox; the names are reserved). The
+   app's formula help lists them and the glossary explains survival curves.
+4. Help topic `pex_survival` with each survival function, the
+   correspondence with flexsurv, the units and the PSA advice; in
+   `_pkgdown.yml`.
+5. Each function equals 1 - S(t + h) / S(t) computed from stats or
+   flexsurv, to within 1e-12, over times from 0 to 60 years, annual and
+   monthly cycles and several parameter values, also as vectors; the
+   Gompertz with shape 0 is the exponential, the generalized gamma with
+   Q = 0 the lognormal; far tails give probabilities between 0 and 1.
+6. In models: the hip replacement example with its revision risk written
+   with `tp_weibull_ph()` and the time-in-state example with `tp_weibull()`
+   give the results of the examples.
+7. Cross-check with heemod (`define_surv_dist()`, `apply_hr()`,
+   `compute_surv()`): a two-state model per distribution, with a reference
+   curve and a hazard ratio of 0.7, annual cycles over 40 years and monthly
+   cycles over 20 years; life years per strategy agree exactly. A section in
+   the validation article and a paragraph in the user guide.
+8. Base R only, so the web version runs them.
+
+Plan:
+
+1. `R/pex_expr_f.R`: a section "Survival curves (exported)" after the
+   conversion helpers: the `pex_survival` topic, `.pex_check_tp()` (time
+   and cycle length) and the eight functions; their names in
+   `.pex_he_funs` and the sandbox.
+2. `R/pex_app_f.R`: rows in `.pex_formula_help()`, a glossary entry.
+3. `_pkgdown.yml`: `pex_survival` after `pex_conversions`.
+4. Tests: `test-pex_expr_f.R` (values against stats and flexsurv, limits,
+   tails, argument checks, use in a formula); `test-pex_engine_f.R` (the
+   two examples rewritten).
+5. `tools/pex_crossvalidate.R` (heemod), the validation article, the user
+   guide, NEWS, D55, function index, CLAUDE.md.
+
+Plan review against the specification: spec 1 and 2 are plan step 1; spec 3
+steps 1 and 2; spec 4 steps 1 and 3; spec 5 and 6 step 4; spec 7 step 5;
+spec 8 step 1 (stats::pnorm and stats::pgamma only). JSON files, the R
+script export and renames need nothing: the functions are names in
+formulas like `apply_hr()`. A model that already uses one of the eight
+names for a parameter becomes invalid (reserved name); the names are new
+and specific, so this is unlikely and the check says what to do.
+
+Tests (before the code):
+
+- values against `stats::pexp`, `pweibull`, `plnorm`, `pgamma` and
+  `flexsurv::pweibullPH`, `pgompertz`, `pllogis`, `pgengamma` (Q above and
+  below 0), for vectors of times and parameters;
+- Gompertz shape 0 equals the exponential and a negative shape levels off;
+  generalized gamma Q = 0 equals the lognormal;
+- tails: the lognormal at 200 years with a small sdlog, the Gompertz at
+  large times, all between 0 and 1;
+- argument errors (negative time, zero cycle length, zero shape, NA);
+- in a formula, vectorized over runs and a block of cycles;
+- the two examples rewritten with the helpers give the same results.
+
+Implementation notes:
+
+- The eight functions sit in a new section of `R/pex_expr_f.R` with three
+  small checks (`.pex_check_tp()`, `.pex_check_positive()`,
+  `.pex_check_finite()`) built on `.pex_check_num()`, so their messages read
+  like those of the conversion helpers. Each function writes its log
+  survival as a one-line `log_s()` and returns
+  `-expm1(log_s(time + cycle_length) - log_s(time))`. The Gompertz uses the
+  closed form of the cumulative hazard over the cycle,
+  rate * exp(shape * t) * h * (exp(shape * h) - 1) / (shape * h), with the
+  limit 1 of the last factor at shape 0, which avoids cancellation for
+  shapes near 0. The generalized gamma computes all three branches by
+  position (Q above, below or equal to 0), so a vector of Q values from a
+  PSA works.
+- `.pex_survival_funs` lists the names; `.pex_he_funs` includes it, so the
+  whitelist, the reserved names and the formula help all follow one list.
+- A test was added at the test-writing stage to `test-pex_app_f.R` (the
+  formula help lists every survival helper and the glossary explains
+  survival curves), for spec 3.
+- heemod's `apply_hr()` stores the name of its curve argument and evaluates
+  it later in the global environment, so inside a function the name `dist`
+  found `stats::dist`; the cross-check calls it with
+  `do.call(apply_hr, list(dist, 0.7))`, with a comment.
+- The roxygen formulas have plain-text forms (`\eqn{latex}{text}`), so the
+  help reads well in the console.
+
+Results:
+
+- `test-pex_expr_f.R` and `test-pex_engine_f.R`: all new tests pass on the
+  first run (the values agree with stats and flexsurv to within 1e-12; the
+  hip replacement and time-in-state examples rewritten with the helpers give
+  their results to within 1e-12). Whole PEx Easy suite: 145 tests, the 4
+  known failures of 5.1 only, 0 errors.
+- Cross-check: 360 numbers, all agree. The 32 new heemod numbers (eight
+  curves, reference and hazard ratio 0.7, annual and monthly cycles) agree
+  to a largest relative difference of 3e-15; the 328 earlier rows are
+  unchanged to the last digit.
+- `devtools::document()` (roxygen2 7.3.2) wrote `man/pex_survival.Rd` and
+  eight exports; `pkgdown::check_pkgdown()` finds no problems; both articles
+  knit.
+
+Code review against the plan: every plan step is done and each spec item
+has a test (spec 1, 2 and 5 in `test-pex_expr_f.R`, spec 3 in
+`test-pex_expr_f.R` and `test-pex_app_f.R`, spec 6 in `test-pex_engine_f.R`,
+spec 7 in the cross-check). Spec 8: the helpers use `stats::pnorm()` and
+`stats::pgamma()` only, and the web sources test runs them without WARDEN.
+Checked by hand: time 0 gives S(0) = 1 for every curve (the log survival is
+0, also for the lognormal and generalized gamma, where log(0) is -Inf); NA,
+NaN and Inf arguments stop with the function and argument named; the
+generalized gamma takes a vector of Q values with mixed signs. A survival
+probability that underflows at both ends of a cycle would give NaN, which
+the engine reports as an invalid probability; it needs parameters far
+outside fitted values (for example (t / scale)^shape above 1e308).
 
 Status: done.

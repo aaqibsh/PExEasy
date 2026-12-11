@@ -467,6 +467,67 @@ if (has("heemod")) {
     compare("heemod", heemod_source, label, "QALYs", ours$strategy, ours$qaly,
             per_person(sst_heemod, ".effect"), exact(ours$qaly))
   )
+
+  # Survival curves: a two-state model whose risk of death comes from a
+  # parametric curve, as it is and with a hazard ratio of 0.7: heemod's
+  # define_surv_dist(), apply_hr() and compute_surv() against PEx Easy's tp_
+  # functions. The parameters have flexsurv's names in both, and the PEx Easy
+  # formula is written from the same list.
+  surv_dists <- list(
+    exponential = list("Exponential", "exp", rate = 0.15),
+    weibull = list("Weibull", "weibull", shape = 1.4, scale = 12),
+    weibull_ph = list("Weibull (PH)", "weibullPH", shape = 1.3, scale = 0.03),
+    gompertz = list("Gompertz", "gompertz", shape = 0.08, rate = 0.02),
+    loglogistic = list("Log-logistic", "llogis", shape = 1.8, scale = 9),
+    lognormal = list("Lognormal", "lnorm", meanlog = 2, sdlog = 0.9),
+    gamma = list("Gamma", "gamma", shape = 2.2, rate = 0.25),
+    gengamma = list("Generalized gamma", "gengamma", mu = 2.2, sigma = 0.7, Q = 0.6)
+  )
+  surv_check <- function(name, cycle_length, n_cycles, label) {
+    pars <- surv_dists[[name]][-(1:2)]
+    par_text <- paste(names(pars), "=", unlist(pars), collapse = ", ")
+    tp <- paste0("tp_", name, "(time, cycle_length, ", par_text, ")")
+    ours <- pex_run(pex_model(
+      name = label,
+      settings = pex_settings(cycle_length = cycle_length, n_cycles = n_cycles,
+                              discount_costs = 0, discount_effects = 0,
+                              comparator = "Reference"),
+      states = data.frame(name = c("Alive", "Dead"), initial = c(1, 0),
+                          dead = c(FALSE, TRUE)),
+      strategies = c("Reference", "Hazard ratio 0.7"),
+      transitions = data.frame(
+        strategy = c("Reference", "Hazard ratio 0.7", NA, NA),
+        from = c("Alive", "Alive", "Alive", "Dead"),
+        to = c("Dead", "Dead", "Alive", "Dead"),
+        expression = c(tp, paste0("apply_hr(", tp, ", 0.7)"), "C", "1")),
+      state_values = data.frame(strategy = NA, state = "Alive", value = "utility",
+                                expression = "1")
+    ))$summary
+    dist <- do.call(define_surv_dist, c(list(distribution = surv_dists[[name]][[2L]]), pars))
+    h <- cycle_length
+    strategy <- function(d) {
+      define_strategy(
+        transition = define_transition(
+          state_names = c("Alive", "Dead"),
+          C, compute_surv(d, time = model_time, cycle_length = h),
+          0, 1),
+        Alive = define_state(ly = h), Dead = define_state(ly = 0))
+    }
+    # apply_hr() keeps the name of the curve and looks it up later in the global
+    # environment; do.call() hands it the curve itself.
+    theirs <- suppressMessages(run_model(
+      reference = strategy(dist), hr = strategy(do.call(apply_hr, list(dist, 0.7))),
+      cycles = n_cycles, cost = ly, effect = ly, method = "life-table", init = c(1, 0)))
+    compare("heemod", heemod_source, paste("Survival curves,", label),
+            paste0("life years, ", surv_dists[[name]][[1L]], " (", par_text, ")"),
+            ours$strategy, ours$ly_undisc,
+            per_person(theirs, ".effect"), exact(ours$ly_undisc))
+  }
+  checks$heemod_survival <- do.call(rbind, c(
+    lapply(names(surv_dists), surv_check, cycle_length = 1, n_cycles = 40,
+           label = "annual cycles, 40 years"),
+    lapply(names(surv_dists), surv_check, cycle_length = 1 / 12, n_cycles = 240,
+           label = "monthly cycles, 20 years")))
 }
 
 # hesim --------------------------------------------------------------------------

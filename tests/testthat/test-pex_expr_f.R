@@ -30,6 +30,99 @@ test_that("rate and probability helpers reject invalid inputs", {
   expect_error(rate_to_prob(NA_real_), "rate")
 })
 
+test_that("survival helpers give 1 - S(t + h) / S(t) of stats and flexsurv", {
+  t <- c(0, 0.5, 1, 7.25, 30, 60)
+  for (h in c(1, 1 / 12)) {
+    tp_ref <- function(S) 1 - S(t + h) / S(t)
+    expect_equal(tp_exponential(t, h, 0.15),
+                 tp_ref(function(x) stats::pexp(x, 0.15, lower.tail = FALSE)), tolerance = 1e-12)
+    expect_equal(tp_weibull(t, h, 1.4, 12),
+                 tp_ref(function(x) stats::pweibull(x, 1.4, 12, lower.tail = FALSE)),
+                 tolerance = 1e-12)
+    expect_equal(tp_weibull_ph(t, h, 1.3, 0.03),
+                 tp_ref(function(x) flexsurv::pweibullPH(x, 1.3, 0.03, lower.tail = FALSE)),
+                 tolerance = 1e-12)
+    expect_equal(tp_gompertz(t, h, 0.08, 0.02),
+                 tp_ref(function(x) flexsurv::pgompertz(x, 0.08, 0.02, lower.tail = FALSE)),
+                 tolerance = 1e-12)
+    expect_equal(tp_gompertz(t, h, -0.1, 0.2),
+                 tp_ref(function(x) flexsurv::pgompertz(x, -0.1, 0.2, lower.tail = FALSE)),
+                 tolerance = 1e-12)
+    expect_equal(tp_loglogistic(t, h, 1.8, 9),
+                 tp_ref(function(x) flexsurv::pllogis(x, 1.8, 9, lower.tail = FALSE)),
+                 tolerance = 1e-12)
+    expect_equal(tp_lognormal(t, h, 2, 0.9),
+                 tp_ref(function(x) stats::plnorm(x, 2, 0.9, lower.tail = FALSE)),
+                 tolerance = 1e-12)
+    expect_equal(tp_gamma(t, h, 2.2, 0.25),
+                 tp_ref(function(x) stats::pgamma(x, 2.2, 0.25, lower.tail = FALSE)),
+                 tolerance = 1e-12)
+    for (Q in c(0.6, -0.4)) {
+      expect_equal(tp_gengamma(t, h, 2.2, 0.7, Q),
+                   tp_ref(function(x) flexsurv::pgengamma(x, 2.2, 0.7, Q, lower.tail = FALSE)),
+                   tolerance = 1e-12, info = paste("Q =", Q))
+    }
+  }
+  shape <- c(0.8, 1, 1.5)
+  scale <- c(5, 10, 20)
+  expect_equal(tp_weibull(2, 1, shape, scale),
+               vapply(1:3, function(i) tp_weibull(2, 1, shape[i], scale[i]), 0))
+  expect_equal(tp_gengamma(1, 1, 2, 0.7, c(-0.5, 0, 0.5)),
+               c(tp_gengamma(1, 1, 2, 0.7, -0.5), tp_lognormal(1, 1, 2, 0.7),
+                 tp_gengamma(1, 1, 2, 0.7, 0.5)))
+})
+
+test_that("survival helpers handle their limits and far tails", {
+  t <- c(0, 2, 10, 40)
+  expect_equal(tp_gompertz(t, 1, shape = 0, rate = 0.1), tp_exponential(t, 1, 0.1))
+  expect_equal(tp_gengamma(t, 1, mu = 2, sigma = 0.8, Q = 0), tp_lognormal(t, 1, 2, 0.8))
+  expect_equal(tp_exponential(c(0, 5), 1, 0), c(0, 0))
+  # A negative Gompertz shape levels off: the risk falls towards 0.
+  late <- tp_gompertz(c(50, 100, 200), 1, shape = -0.2, rate = 0.1)
+  expect_true(all(diff(late) < 0) && late[3] < 1e-15)
+  # Where the survival itself underflows, the probability is still computed.
+  tails <- c(tp_lognormal(5000, 1, meanlog = 0, sdlog = 0.2),
+             tp_gompertz(150, 1, shape = 0.1, rate = 0.05),
+             tp_weibull(500, 1, shape = 3, scale = 2),
+             tp_gamma(800, 1, shape = 2, rate = 1),
+             tp_loglogistic(1e6, 1, shape = 2, scale = 1),
+             tp_gengamma(300, 1, mu = 0, sigma = 0.3, Q = 0.5))
+  expect_true(all(is.finite(tails) & tails >= 0 & tails <= 1))
+  expect_equal(tp_gamma(800, 1, shape = 1, rate = 1), 1 - exp(-1))
+})
+
+test_that("survival helpers reject invalid inputs", {
+  expect_error(tp_weibull(-1, 1, 1.2, 10), "'time'")
+  expect_error(tp_weibull(Inf, 1, 1.2, 10), "'time'")
+  expect_error(tp_weibull(1, 0, 1.2, 10), "'cycle_length'")
+  expect_error(tp_weibull(1, 1, 0, 10), "'shape'")
+  expect_error(tp_weibull(1, 1, 1.2, -10), "'scale'")
+  expect_error(tp_weibull_ph(1, 1, 1.2, 0), "'scale'")
+  expect_error(tp_exponential(1, 1, -0.1), "'rate'")
+  expect_error(tp_gompertz(1, 1, NA_real_, 0.1), "'shape'")
+  expect_error(tp_gompertz(1, 1, 0.1, 0), "'rate'")
+  expect_error(tp_loglogistic(1, 1, 2, 0), "'scale'")
+  expect_error(tp_lognormal(1, 1, Inf, 1), "'meanlog'")
+  expect_error(tp_lognormal(1, 1, 1, 0), "'sdlog'")
+  expect_error(tp_gamma(1, 1, 2, 0), "'rate'")
+  expect_error(tp_gengamma(1, 1, 1, 0, 0.5), "'sigma'")
+  expect_error(tp_gengamma(1, 1, 1, 0.5, Inf), "'Q'")
+})
+
+test_that("survival helpers work in formulas over runs and cycles", {
+  env <- new.env(parent = .pex_sandbox())
+  env$shape <- c(1.1, 1.3, 1.5)
+  env$time <- rep(0:1, each = 3)
+  env$cycle_length <- 1
+  got <- .pex_eval(.pex_parse("tp_weibull(time, cycle_length, shape, 12)", "t"), env, 6L,
+                   "t", n_runs = 3L)
+  expect_equal(got, tp_weibull(rep(0:1, each = 3), 1, rep(c(1.1, 1.3, 1.5), 2), 12))
+  syms <- c("time_in_state", "cycle_length", "log_rate", "hr")
+  f <- "apply_hr(tp_gompertz(time_in_state, cycle_length, shape = 0.1, rate = exp(log_rate)), hr)"
+  expect_silent(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"))
+  expect_true("tp_lognormal" %in% .pex_reserved_names())
+})
+
 test_that("formula checker accepts safe formulas", {
   syms <- c("p", "hr", "cycle", "lt")
   ok <- c("1 - exp(-p * hr)", "ifelse(cycle <= 2, p * hr, p)", "min(p, 0.5)",

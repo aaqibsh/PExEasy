@@ -13,9 +13,13 @@
                     "abs", "floor", "ceiling", "round", "trunc", "sign",
                     "pmin", "pmax", "min", "max", "ifelse")
 
+.pex_survival_funs <- c("tp_exponential", "tp_weibull", "tp_weibull_ph",
+                        "tp_gompertz", "tp_loglogistic", "tp_lognormal",
+                        "tp_gamma", "tp_gengamma")
+
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
-                  "apply_or", "lookup")
+                  "apply_or", "lookup", .pex_survival_funs)
 
 .pex_time_vars <- c("cycle", "time", "cycle_length", "cycle_in_state", "time_in_state")
 
@@ -158,6 +162,232 @@ apply_or <- function(prob, or) {
   out
 }
 
+# Survival curves (exported) ----------------------------------------------------
+
+#' Transition probabilities from parametric survival curves
+#'
+#' The probability of the event during a cycle, among those who have not had
+#' it, from a parametric survival curve \eqn{S(t)}:
+#' \deqn{tp = 1 - S(t + h) / S(t),}
+#' where \eqn{t} (`time`) is the time on the curve's clock at the start of the
+#' cycle and \eqn{h} (`cycle_length`) is the length of the cycle (Briggs et al.
+#' 2006). The functions are vectorized and are available inside PEx Easy
+#' formulas, where `time` is usually `time` (time since the start of the model)
+#' or `time_in_state` (time since entering the state).
+#'
+#' The parameters are those of flexsurv (Jackson 2016), so the estimates of a
+#' `flexsurvreg()` fit can be entered as they are; the name of each
+#' distribution in flexsurv is in brackets:
+#'
+#' * `tp_exponential()` (`"exp"`):
+#'   \eqn{S(t) = e^{-rate \cdot t}}{S(t) = exp(-rate * t)}.
+#' * `tp_weibull()` (`"weibull"`, the accelerated failure time form of
+#'   [stats::pweibull()]):
+#'   \eqn{S(t) = e^{-(t / scale)^{shape}}}{S(t) = exp(-(t / scale)^shape)}.
+#' * `tp_weibull_ph()` (`"weibullPH"`, the proportional hazards form):
+#'   \eqn{S(t) = e^{-scale \cdot t^{shape}}}{S(t) = exp(-scale * t^shape)};
+#'   here `scale` multiplies the cumulative hazard (it is often written
+#'   \eqn{\lambda}{lambda}).
+#' * `tp_gompertz()` (`"gompertz"`): hazard
+#'   \eqn{rate \cdot e^{shape \cdot t}}{rate * exp(shape * t)}, so
+#'   \eqn{S(t) = e^{-(rate / shape)(e^{shape \cdot t} - 1)}}{S(t) =
+#'   exp(-(rate / shape) * (exp(shape * t) - 1))}. The shape can be negative:
+#'   the hazard then falls and part of the cohort never has the event. With
+#'   shape 0 it is the exponential.
+#' * `tp_loglogistic()` (`"llogis"`):
+#'   \eqn{S(t) = 1 / (1 + (t / scale)^{shape})}{S(t) = 1 / (1 + (t /
+#'   scale)^shape)}.
+#' * `tp_lognormal()` (`"lnorm"`):
+#'   \eqn{S(t) = 1 - \Phi((\log t - meanlog) / sdlog)}{S(t) = 1 - Phi((log(t)
+#'   - meanlog) / sdlog)}.
+#' * `tp_gamma()` (`"gamma"`): one minus the gamma distribution function with
+#'   `shape` and `rate`, as [stats::pgamma()].
+#' * `tp_gengamma()` (`"gengamma"`, the generalized gamma of Prentice 1974):
+#'   with \eqn{w = (\log t - mu) / sigma}{w = (log(t) - mu) / sigma} and
+#'   \eqn{u = e^{Q w} / Q^2}{u = exp(Q * w) / Q^2}, the upper tail at u of a
+#'   gamma distribution with shape \eqn{1 / Q^2}{1 / Q^2} when Q > 0, its
+#'   lower tail when Q < 0, and the lognormal with `meanlog = mu` and
+#'   `sdlog = sigma` when Q = 0.
+#'
+#' `time`, `cycle_length` and the parameters must use the same unit of time:
+#' for a curve fitted in months in a model in years, use `time * 12` and
+#' `cycle_length * 12`. A hazard ratio on a proportional hazards curve is
+#' [apply_hr()] of the probability, which is exact
+#' (\eqn{S(t)^{HR}}{S(t)^HR} gives \eqn{1 - (1 - tp)^{HR}}{1 - (1 - tp)^HR});
+#' an acceleration factor divides the scale of an accelerated failure time
+#' curve.
+#'
+#' For the PSA, enter the parameters of a fitted curve on the scale on which
+#' they were estimated, usually the log scale: for example `log_shape` and
+#' `log_scale` as normal parameters with their standard errors and the
+#' correlation between them from the fit's covariance matrix (see
+#' [pex_model()]), with `exp(log_shape)` and `exp(log_scale)` in the formula.
+#'
+#' The probability is computed from the difference of the logarithms of the
+#' survival at both ends of the cycle, so it stays accurate where the survival
+#' itself is too small to represent.
+#'
+#' @param time Time on the curve's clock at the start of the cycle (0 or
+#'   more).
+#' @param cycle_length Length of the cycle (above 0), in the same unit.
+#' @param rate Rate (0 or more for the exponential, above 0 otherwise).
+#' @param shape Shape (above 0; any number for the Gompertz).
+#' @param scale Scale (above 0).
+#' @param meanlog,sdlog Mean and standard deviation (above 0) of the logarithm
+#'   of the time.
+#' @param mu,sigma,Q Location, scale (above 0) and shape of the generalized
+#'   gamma.
+#'
+#' @return A numeric vector of probabilities.
+#'
+#' @references
+#' Briggs A, Claxton K, Sculpher M. *Decision Modelling for Health Economic
+#' Evaluation*. Oxford University Press; 2006.
+#'
+#' Jackson C. flexsurv: a platform for parametric survival modeling in R.
+#' *Journal of Statistical Software*. 2016;70(8):1-33.
+#'
+#' Latimer N. *NICE DSU Technical Support Document 14: survival analysis for
+#' economic evaluations alongside clinical trials - extrapolation with
+#' patient-level data*. 2011 (updated 2013).
+#'
+#' Prentice RL. A log gamma model and its maximum likelihood estimation.
+#' *Biometrika*. 1974;61(3):539-544.
+#'
+#' @examples
+#' # Probability of the event in each of the first five annual cycles
+#' tp_weibull(0:4, cycle_length = 1, shape = 1.4, scale = 12)
+#' # The same from the survival function
+#' S <- function(t) pweibull(t, 1.4, 12, lower.tail = FALSE)
+#' 1 - S(1:5) / S(0:4)
+#' # Monthly cycles in a model in years
+#' tp_gompertz((0:5) / 12, cycle_length = 1 / 12, shape = 0.08, rate = 0.02)
+#' # A hazard ratio of 0.7 on a proportional hazards curve
+#' apply_hr(tp_weibull_ph(0:4, 1, shape = 1.3, scale = 0.03), hr = 0.7)
+#'
+#' @name pex_survival
+NULL
+
+# Checks shared by the survival helpers.
+.pex_check_tp <- function(time, cycle_length, fn) {
+  .pex_check_num(time, "time", fn, lower = 0, upper_open = TRUE)
+  .pex_check_num(cycle_length, "cycle_length", fn, lower = 0, lower_open = TRUE,
+                 upper_open = TRUE)
+}
+
+.pex_check_positive <- function(x, arg, fn) {
+  .pex_check_num(x, arg, fn, lower = 0, lower_open = TRUE, upper_open = TRUE)
+}
+
+.pex_check_finite <- function(x, arg, fn) {
+  .pex_check_num(x, arg, fn, lower = -Inf, lower_open = TRUE, upper_open = TRUE)
+}
+
+#' @rdname pex_survival
+#' @export
+tp_exponential <- function(time, cycle_length, rate) {
+  .pex_check_tp(time, cycle_length, "tp_exponential")
+  .pex_check_num(rate, "rate", "tp_exponential", lower = 0, upper_open = TRUE)
+  # The hazard is constant, so time only sets the length of the result.
+  -expm1(-rate * cycle_length) + 0 * time
+}
+
+#' @rdname pex_survival
+#' @export
+tp_weibull <- function(time, cycle_length, shape, scale) {
+  .pex_check_tp(time, cycle_length, "tp_weibull")
+  .pex_check_positive(shape, "shape", "tp_weibull")
+  .pex_check_positive(scale, "scale", "tp_weibull")
+  log_s <- function(t) -(t / scale)^shape
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
+#' @rdname pex_survival
+#' @export
+tp_weibull_ph <- function(time, cycle_length, shape, scale) {
+  .pex_check_tp(time, cycle_length, "tp_weibull_ph")
+  .pex_check_positive(shape, "shape", "tp_weibull_ph")
+  .pex_check_positive(scale, "scale", "tp_weibull_ph")
+  log_s <- function(t) -scale * t^shape
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
+#' @rdname pex_survival
+#' @export
+tp_gompertz <- function(time, cycle_length, shape, rate) {
+  .pex_check_tp(time, cycle_length, "tp_gompertz")
+  .pex_check_finite(shape, "shape", "tp_gompertz")
+  .pex_check_positive(rate, "rate", "tp_gompertz")
+  # The cumulative hazard over the cycle, H(t + h) - H(t), is
+  # rate * exp(shape * t) * h * g(shape * h) with g(x) = (exp(x) - 1) / x,
+  # whose limit g(0) = 1 gives the exponential when the shape is 0.
+  x <- shape * cycle_length
+  g <- expm1(x) / x
+  g[x == 0] <- 1
+  -expm1(-rate * exp(shape * time) * cycle_length * g)
+}
+
+#' @rdname pex_survival
+#' @export
+tp_loglogistic <- function(time, cycle_length, shape, scale) {
+  .pex_check_tp(time, cycle_length, "tp_loglogistic")
+  .pex_check_positive(shape, "shape", "tp_loglogistic")
+  .pex_check_positive(scale, "scale", "tp_loglogistic")
+  log_s <- function(t) -log1p((t / scale)^shape)
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
+#' @rdname pex_survival
+#' @export
+tp_lognormal <- function(time, cycle_length, meanlog, sdlog) {
+  .pex_check_tp(time, cycle_length, "tp_lognormal")
+  .pex_check_finite(meanlog, "meanlog", "tp_lognormal")
+  .pex_check_positive(sdlog, "sdlog", "tp_lognormal")
+  log_s <- function(t) {
+    stats::pnorm((log(t) - meanlog) / sdlog, lower.tail = FALSE, log.p = TRUE)
+  }
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
+#' @rdname pex_survival
+#' @export
+tp_gamma <- function(time, cycle_length, shape, rate) {
+  .pex_check_tp(time, cycle_length, "tp_gamma")
+  .pex_check_positive(shape, "shape", "tp_gamma")
+  .pex_check_positive(rate, "rate", "tp_gamma")
+  log_s <- function(t) {
+    stats::pgamma(t, shape = shape, rate = rate, lower.tail = FALSE,
+                  log.p = TRUE)
+  }
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
+#' @rdname pex_survival
+#' @export
+tp_gengamma <- function(time, cycle_length, mu, sigma, Q) {
+  .pex_check_tp(time, cycle_length, "tp_gengamma")
+  .pex_check_finite(mu, "mu", "tp_gengamma")
+  .pex_check_positive(sigma, "sigma", "tp_gengamma")
+  .pex_check_finite(Q, "Q", "tp_gengamma")
+  # A gamma tail, upper for Q > 0 and lower for Q < 0, or the lognormal for
+  # Q = 0; q is Q with its zeros replaced, so that 1 / q^2 stays finite.
+  q <- Q
+  q[Q == 0] <- 1
+  log_s <- function(t) {
+    w <- (log(t) - mu) / sigma
+    u <- exp(q * w) / q^2
+    out <- stats::pgamma(u, shape = 1 / q^2, lower.tail = FALSE, log.p = TRUE)
+    n <- length(out)
+    neg <- rep_len(Q < 0, n)
+    out[neg] <- stats::pgamma(u, shape = 1 / q^2, log.p = TRUE)[neg]
+    zero <- rep_len(Q == 0, n)
+    lognormal <- stats::pnorm(w, lower.tail = FALSE, log.p = TRUE)
+    out[zero] <- rep_len(lognormal, n)[zero]
+    out
+  }
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
 # Sandbox internals -------------------------------------------------------------
 
 # Elementwise ifelse(): unlike base::ifelse(), the result always has the length
@@ -227,6 +457,14 @@ apply_or <- function(prob, or) {
   env$apply_hr <- apply_hr
   env$apply_rr <- apply_rr
   env$apply_or <- apply_or
+  env$tp_exponential <- tp_exponential
+  env$tp_weibull <- tp_weibull
+  env$tp_weibull_ph <- tp_weibull_ph
+  env$tp_gompertz <- tp_gompertz
+  env$tp_loglogistic <- tp_loglogistic
+  env$tp_lognormal <- tp_lognormal
+  env$tp_gamma <- tp_gamma
+  env$tp_gengamma <- tp_gengamma
   env$lookup <- .pex_lookup
   lockEnvironment(env, bindings = TRUE)
   env

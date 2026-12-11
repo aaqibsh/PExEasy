@@ -51,6 +51,14 @@ test_that("server applies a limit on the time in a state", {
   })
 })
 
+test_that("help lists the survival curve helpers", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  for (f in .pex_survival_funs) expect_match(ui, paste0(f, "(time, cycle_length"), fixed = TRUE)
+  expect_match(ui, "Survival curve", fixed = TRUE)
+})
+
 test_that("only the web version loads the download helper and links the guide", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

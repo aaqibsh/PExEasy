@@ -43,6 +43,7 @@ show <- function(rows, reference, allowed = NULL) {
                align = c(rep("l", ncol(out) - n_right), rep("r", n_right)))
 }
 time_rows <- grepl("time spent Sick", results$model)
+surv_rows <- grepl("^Survival curves", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -316,7 +317,7 @@ discount factor unless `discount()` is given `linear = TRUE`; with it, heemod
 discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
-show(results[results$check == "heemod" & !time_rows, ], "heemod")
+show(results[results$check == "heemod" & !time_rows & !surv_rows, ], "heemod")
 ```
 
 # Time spent in a state
@@ -463,6 +464,43 @@ standard errors, but up to 64% with 1.96.
 
 ```{r, echo = FALSE}
 show(sst_rows, "WARDEN", allowed = "Allowed (3 SE)")
+```
+
+# Survival curves
+
+Risks often come from parametric survival curves fitted to trial data. The
+`tp_` functions give the probability of the event in a cycle from a curve
+*S*(*t*), 1 − *S*(*t* + *h*) / *S*(*t*), where *t* is the time on the
+curve's clock at the start of the cycle (`time`, or `time_in_state` for a
+curve that starts when people enter the state) and *h* the cycle length.
+Their parameters are those of flexsurv:
+
+```{r}
+tp_weibull(0:4, cycle_length = 1, shape = 1.4, scale = 12)
+S <- function(t) pweibull(t, shape = 1.4, scale = 12, lower.tail = FALSE)
+1 - S(1:5) / S(0:4)
+```
+
+The package tests compare the eight functions with the survival functions
+of stats and flexsurv. They also rewrite the hip replacement example's
+Weibull revision risk with `tp_weibull_ph()` and the progression of the
+time-in-state example with `tp_weibull()`; the results do not change.
+
+heemod turns a curve into probabilities with `compute_surv()` and applies a
+hazard ratio with `apply_hr()`. A two-state model in which the risk of death
+comes from each distribution, as it is and with a hazard ratio of 0.7
+(`apply_hr()` in both packages), gives the same life years in both, with
+annual cycles over 40 years and monthly cycles over 20 years:
+
+```{r, echo = FALSE}
+sv <- results[surv_rows, ]
+curve <- factor(sub("^life years, ", "", sv$quantity), unique(sub("^life years, ", "", sv$quantity)))
+column <- paste0(ifelse(grepl("annual", sv$model), "Annual", "Monthly"), ", ",
+                 ifelse(sv$strategy == "Reference", "reference", "HR 0.7"))
+surv_tab <- data.frame(Curve = levels(curve))
+for (k in unique(column)) surv_tab[[k]] <- num(sv$pex[column == k])
+surv_tab[["Largest relative difference from heemod"]] <- sci(tapply(sv$relative, curve, max))
+knitr::kable(surv_tab, row.names = FALSE, align = c("l", rep("r", ncol(surv_tab) - 1)))
 ```
 
 # hesim

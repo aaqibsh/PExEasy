@@ -300,6 +300,26 @@ test_that("hip replacement textbook model reproduces the published results", {
   expect_equal(icer, 2198.977, tolerance = 1e-6)
 })
 
+test_that("survival helpers reproduce the examples' hand-written curves", {
+  thr <- pex_example("thr")
+  calc <- thr$calculations
+  calc$expression[calc$name == "standardRR"] <-
+    "tp_weibull_ph(time, cycle_length, gamma_shape, lambda)"
+  calc$expression[calc$name == "np1RR"] <-
+    "apply_hr(tp_weibull_ph(time, cycle_length, gamma_shape, lambda), rrNP1)"
+  thr_tp <- thr
+  thr_tp$calculations <- calc
+  expect_equal(pex_run(thr_tp)$summary, pex_run(thr)$summary, tolerance = 1e-12)
+  sst <- pex_example("sick_sicker_time")
+  calc <- sst$calculations
+  weibull <- "tp_weibull(time_in_state, cycle_length, r_S1S2_shape, 1 / r_S1S2_scale)"
+  calc$expression[calc$name == "p_S1S2"] <- weibull
+  calc$expression[calc$name == "p_S1S2_trtB"] <- paste0("apply_hr(", weibull, ", hr_S1S2_trtB)")
+  sst_tp <- sst
+  sst_tp$calculations <- calc
+  expect_equal(pex_run(sst_tp)$summary, pex_run(sst)$summary, tolerance = 1e-12)
+})
+
 test_that("Sick-Sicker model reproduces the published tutorial results", {
   # The tutorial counts the cohort at the boundaries 0 to 75 with its own
   # weights (Alarid-Escudero et al. 2023, Tables 4 and 5).

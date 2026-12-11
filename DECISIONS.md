@@ -891,3 +891,26 @@ later), **Open** (needs your input before going further).
 - **[discuss]** Helpers for parametric survival curves (Weibull, Gompertz,
   log-logistic) in formulas; a time limit per strategy (heemod allows it);
   tracking time in a state only in the strategies that use it.
+
+### D55. Transition probabilities from parametric survival curves — Adopted **[discuss]**
+- **What:** `tp_exponential()`, `tp_weibull()`, `tp_weibull_ph()`,
+  `tp_gompertz()`, `tp_loglogistic()`, `tp_lognormal()`, `tp_gamma()` and
+  `tp_gengamma()` give the probability of the event in a cycle that starts
+  at `time`, among those at risk: 1 - S(time + cycle_length) / S(time).
+  They work in formulas and in R.
+- **Names:** `tp` is Briggs et al.'s tp(t); the distribution is spelled
+  out for readers without R. Arguments are `time` and `cycle_length` first,
+  then the parameters, with flexsurv's names and parametrizations
+  (including weibullPH's `scale`, the multiplier of the cumulative hazard),
+  so numbers from a flexsurv fit can be typed as they are.
+- **Accuracy:** computed from the difference of the log survival at both
+  ends, so tails do not give 0 / 0; Gompertz shape 0 and generalized gamma
+  Q = 0 are handled as their limits (exponential, lognormal).
+- **Not included:** survival functions S(t) themselves (needed for a future
+  partitioned survival front end), spline (Royston-Parmar) and mixture cure
+  models, and acceleration factors as an argument (dividing the scale does
+  it).
+- **[discuss]** Royston-Parmar splines and mixture cure models (TSD 21),
+  and whether the app should offer a form that writes the formula for the
+  user (choose a distribution, enter its parameters).
+

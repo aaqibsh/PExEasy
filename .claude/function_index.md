@@ -125,16 +125,18 @@
 ### PEx Easy (Markov cohort models, browser app)
 
 **`R/pex_expr_f.R`** — Formula sandbox and conversion helpers
-- Constants [L9–26]: allowed operators, math and HE functions, time variables (`cycle`, `time`, `cycle_length`, and the time in the current state `cycle_in_state`, `time_in_state` in `.pex_state_vars`), 5,000-character formula limit
-- `.pex_check_num()` [L32–47]: Shared argument checks for the conversion helpers
-- `rate_to_prob()` [L94–98] / `prob_to_rate()` [L102–106] / `rescale_prob()` [L110–115] *(exported, `?pex_conversions`)*: Rate/probability conversion and rescaling to another time span
-- `prob_to_odds()` [L119–123] / `odds_to_prob()` [L127–132] / `apply_hr()` [L136–140] / `apply_rr()` [L144–148] / `apply_or()` [L152–159] *(exported)*: Apply relative effects to probabilities
-- `.pex_ifelse()` [L167–179]: Recycling `ifelse` used inside formulas
-- `.pex_table()` [L181–196] / `.pex_lookup()` [L198–212]: Lookup tables in formulas (exact or interpolated by `time`/`cycle`)
-- `.pex_sandbox()` [L214–233]: Evaluation environment (parent `emptyenv()`), min/max mapped to pmin/pmax
-- `.pex_parse()` [L235–258] / `.pex_check_ast()` [L290–333]: Parse a formula and reject anything outside the AST whitelist
-- `.pex_rename_symbols()` [L265–288]: Rename whole names in formulas via parse data (argument names, quoted text, longer names and layout untouched; swaps work)
-- `.pex_eval()` [L341–368]: Evaluate a compiled formula vectorized over runs
+- Constants [L9–30]: allowed operators, math, HE and survival functions (`.pex_survival_funs`), time variables (`cycle`, `time`, `cycle_length`, and the time in the current state `cycle_in_state`, `time_in_state` in `.pex_state_vars`), 5,000-character formula limit
+- `.pex_check_num()` [L36–51]: Shared argument checks for the conversion helpers
+- `rate_to_prob()` [L98–102] / `prob_to_rate()` [L106–110] / `rescale_prob()` [L114–119] *(exported, `?pex_conversions`)*: Rate/probability conversion and rescaling to another time span
+- `prob_to_odds()` [L123–127] / `odds_to_prob()` [L131–136] / `apply_hr()` [L140–144] / `apply_rr()` [L148–152] / `apply_or()` [L156–163] *(exported)*: Apply relative effects to probabilities
+- `.pex_check_tp()` [L272–276] / `.pex_check_positive()` [L278–280] / `.pex_check_finite()` [L282–284]: Argument checks shared by the survival helpers
+- `tp_exponential()` [L288–293] / `tp_weibull()` [L297–303] / `tp_weibull_ph()` [L307–313] / `tp_gompertz()` [L317–328] / `tp_loglogistic()` [L332–338] / `tp_lognormal()` [L342–350] / `tp_gamma()` [L354–363] / `tp_gengamma()` [L367–389] *(exported, `?pex_survival`)*: Per-cycle probability 1 - S(t + h) / S(t) from a flexsurv-parametrized survival curve
+- `.pex_ifelse()` [L397–409]: Recycling `ifelse` used inside formulas
+- `.pex_table()` [L411–426] / `.pex_lookup()` [L428–442]: Lookup tables in formulas (exact or interpolated by `time`/`cycle`)
+- `.pex_sandbox()` [L444–471]: Evaluation environment (parent `emptyenv()`), min/max mapped to pmin/pmax
+- `.pex_parse()` [L473–496] / `.pex_check_ast()` [L528–571]: Parse a formula and reject anything outside the AST whitelist
+- `.pex_rename_symbols()` [L503–526]: Rename whole names in formulas via parse data (argument names, quoted text, longer names and layout untouched; swaps work)
+- `.pex_eval()` [L579–606]: Evaluate a compiled formula vectorized over runs
 
 **`R/pex_model_f.R`** — Model object, normalization and validation
 - Constants [L3–47]: spec version, choices, cycle units per year, limits, reserved names, column specs (`.pex_cols`), settings a scenario can change (`.pex_scenario_settings`), `.pex_base_label` ("Base case")
@@ -221,11 +223,11 @@
 **`R/pex_app_f.R`** — Shiny app
 - `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
 - `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L109–189]
-- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L201–250]: UI helpers
-- `.pex_ui()` [L252–614]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
+- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L207–274]: UI helpers
+- `.pex_ui()` [L276–638]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
 - `.pex_max_undo` [L562]: 100 undo steps
-- `.pex_grid_payload()` [L622–638]: Grid message with exact number text
-- `.pex_server()` [L640–1364]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), outputs, downloads (the report holds analyses whose version is current)
+- `.pex_grid_payload()` [L646–662]: Grid message with exact number text
+- `.pex_server()` [L664–1388]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), outputs, downloads (the report holds analyses whose version is current)
 
 **`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker; resolves `data-pex-site` links against the top page), `www/pex.css`
 **`tools/pex_crossvalidate.R`**: Cross-validation (dev only): published HIV/THR/DARTH, WARDEN `run_sim()` cohort + microsimulation, heemod, hesim, dampack, BCEA; skips missing packages; writes `vignettes/articles/pexeasy-validation.csv` (read by `pexeasy_validation.Rmd`); stops on any disagreement
