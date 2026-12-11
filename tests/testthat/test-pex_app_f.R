@@ -8,6 +8,12 @@ test_that("pexeasy_app builds a shiny app object", {
   expect_s3_class(app, "shiny.appobj")
 })
 
+test_that("the incremental analysis card shows the efficiency frontier", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_true("res_frontier" %in% unlist(.pex_ui()))
+})
+
 test_that("only the web version loads the download helper and links the guide", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

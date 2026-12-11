@@ -750,3 +750,17 @@ later), **Open** (needs your input before going further).
 - **Precision:** EVPPI estimates vary with the PSA sample (in the examples
   by 20% or more between seeds at 5,000 samples), so the app and the report
   say they are estimates and suggest more samples for decisions.
+
+### D51. A plot of the efficiency frontier — Adopted
+- **What it shows:** each strategy's discounted QALYs (x) and costs (y), the
+  efficiency frontier as a line through the strategies on it (from
+  `pex_icer()`), filled markers on the frontier and open markers off it,
+  named next to the points. ICERs stay in the table next to it, so the plot
+  carries no numbers that could collide with the names.
+- **Colours:** strategies keep their colours from the other plots (model
+  order); status is shown by the marker (filled or open), not by colour.
+  With more than 8 strategies the palette would repeat, so all points are
+  drawn in the primary ink and only the strategies on the frontier are
+  named; the table lists the rest.
+- **Where:** `pex_plot_frontier()`, the app's *Incremental analysis* card
+  and the report's summary.

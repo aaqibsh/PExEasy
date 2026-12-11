@@ -917,3 +917,69 @@ gives 0 for u_revisionTHR (0.0002 here). The article knits without errors
 or warnings, and `pkgdown::check_pkgdown()` finds no problems.
 
 Status: done.
+
+### 7.10 Efficiency frontier plot (D51)
+
+Design. With more than two strategies, the incremental analysis is a
+table of statuses and ICERs; HTA submissions also show it as a picture:
+each strategy's costs and QALYs, with the efficiency frontier joining the
+strategies that are not dominated. PEx Easy has no such plot (the CE plane
+is for PSA samples against one comparator).
+
+Specification:
+
+1. `pex_plot_frontier(results)` (in `?pex_plots`) draws, from a
+   `pex_results` object, each strategy's discounted QALYs (x) and costs (y),
+   the efficiency frontier as a line through the strategies on it in order
+   of cost, filled markers for the strategies on the frontier and open
+   markers for the others (dominated, extendedly dominated or identical),
+   with the strategy names next to the points.
+2. Colours follow the strategy order of the model, as in the other plots;
+   with more than 8 strategies (the palette's size) the points are drawn in
+   the primary ink and only the strategies on the frontier are named.
+   Strategies with exactly the same costs and QALYs share one label.
+3. It returns the full incremental analysis (`pex_icer()`), invisibly, and
+   errors when `results` is not a `pex_results` object.
+4. App: the *Incremental analysis* card shows the plot above its tables
+   (with one strategy, a message asks for a second); report: the summary
+   shows it after the full incremental analysis (two or more strategies);
+   the article shows it for the Sick-Sicker example.
+
+Plan:
+
+1. `R/pex_plot_f.R`: `pex_plot_frontier()` after `pex_plot_ce_plane()`.
+2. `R/pex_app_f.R`: plot output in the card, `renderPlot()` in the server;
+   `R/pex_report_f.R`: plot in `.pex_report_summary()`.
+3. Docs: roxygen in `?pex_plots`, NEWS plots bullet, D51, the article,
+   function index, CLAUDE.md.
+
+Plan review against the specification: spec 1 to 3 are plan step 1 and the
+tests; spec 4 is step 2 and the article in step 3. The plot uses only
+`pex_icer()` and the results already computed, so it adds no run time
+beyond drawing, and the web version needs nothing more.
+
+Tests (before the code), in `test-pex_plot_f.R`:
+
+- Sick-Sicker: returns the incremental analysis invisibly with SoC as
+  reference, B and AB on the frontier and A dominated; HIV (two strategies)
+  draws;
+- one strategy and twelve strategies (more than the palette) draw;
+- a summary data frame instead of results is refused;
+- the report of a model with several strategies includes the plot; the app
+  UI has the plot output.
+
+Review against the plan. The first version put every name to the right of
+its point; in the drawings of the three examples and a 12-strategy case the
+names of frontier strategies sat on the frontier line when it was almost
+flat, and the name of the most effective strategy ran past the plot. The
+frontier rises to the right with nothing below it, and the other strategies
+have it to their right, so the names now go below and right of frontier
+points and left of the others, and the axes widen (a few steps, sizes in
+inches) until every name fits. Checked by eye: Sick-Sicker, HIV, 12
+strategies (only the frontier named) and an edge case with a long name at
+the left edge and two identical strategies (one shared name). In the app the
+plot fills the *Incremental analysis* card above the tables (1,058 by 380
+pixels, no console messages). The colours follow the model's strategy order
+(checked with the strategies reordered).
+
+Status: done; the new tests pass.

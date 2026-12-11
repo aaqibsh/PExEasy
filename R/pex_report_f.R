@@ -202,7 +202,11 @@ img, svg { max-width: 100%; height: auto; }
                                                         i$compared_to),
                                ICER = .pex_fmt(i$icer, 0), Note = i$note,
                                check.names = FALSE),
-                    "lllrl", caption = "Full incremental analysis"))
+                    "lllrl", caption = "Full incremental analysis"),
+    if (nrow(s) > 1L) {
+      .pex_html_plot(function() pex_plot_frontier(res),
+                     "Costs and QALYs of each strategy, with the efficiency frontier")
+    })
 }
 
 # Settings, structure, inputs and every formula of the model.

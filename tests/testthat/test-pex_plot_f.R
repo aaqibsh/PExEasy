@@ -15,6 +15,28 @@ test_that("plot functions draw without errors", {
   expect_invisible(pex_plot_evpi(pex_evpi(psa, seq(0, 50000, 5000))))
 })
 
+test_that("pex_plot_frontier marks the strategies on the efficiency frontier", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  res <- pex_run(pex_example("sick_sicker"))
+  fr <- expect_invisible(pex_plot_frontier(res))
+  expect_equal(fr$status[match(c("SoC", "B", "A", "AB"), fr$strategy)],
+               c("reference", "frontier", "dominated", "frontier"))
+  expect_invisible(pex_plot_frontier(pex_run(pex_example("hiv"))))
+  one <- res
+  one$summary <- res$summary[1, ]
+  expect_equal(pex_plot_frontier(one)$status, "reference")
+  many <- res
+  many$summary <- res$summary[rep(1:4, 3), ]
+  many$summary$strategy <- paste("Strategy", 1:12)
+  many$summary$qaly <- many$summary$qaly + 1:12 / 10
+  many$summary[12, c("cost", "qaly")] <- many$summary[11, c("cost", "qaly")]
+  fr <- pex_plot_frontier(many)
+  expect_equal(nrow(fr), 12)
+  expect_true("identical" %in% fr$status)
+  expect_error(pex_plot_frontier(res$summary), "pex_results")
+})
+
 test_that("pex_plot_scenarios draws one strategy and refuses several", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

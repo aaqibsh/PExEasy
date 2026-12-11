@@ -388,6 +388,7 @@ pexeasy_app <- function(model = NULL) {
     bslib::card(bslib::card_header("Total discounted costs and effects"),
                 .pex_table_div("res_summary")),
     bslib::card(bslib::card_header("Incremental analysis"),
+                .pex_plot_output("res_frontier", 380),
                 .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
     bslib::card(
       bslib::card_header("Markov trace"),
@@ -996,6 +997,11 @@ pexeasy_app <- function(model = NULL) {
                  `Inc. QALYs` = .pex_fmt(p$inc_effect, 3), ICER = .pex_fmt(p$icer, 0),
                  `Net monetary benefit` = .pex_fmt(p$inmb, 0), check.names = FALSE)
     }, align = "lrrrr", caption = "Compared with the comparator", caption.placement = "top")
+    output$res_frontier <- shiny::renderPlot({
+      res <- need_results()
+      shiny::validate(shiny::need(nrow(res$summary) > 1L, "Add a second strategy to compare."))
+      pex_plot_frontier(res)
+    }, res = 96)
     output$res_trace <- shiny::renderPlot({
       res <- need_results()
       st <- input$res_trace_strategy

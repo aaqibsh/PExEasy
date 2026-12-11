@@ -5,6 +5,7 @@
 \alias{pex_plot_trace}
 \alias{pex_plot_tornado}
 \alias{pex_plot_ce_plane}
+\alias{pex_plot_frontier}
 \alias{pex_plot_ceac}
 \alias{pex_plot_evpi}
 \alias{pex_plot_evppi}
@@ -17,6 +18,8 @@ pex_plot_trace(results, strategy = NULL)
 pex_plot_tornado(tornado, n = 15L, currency = NULL)
 
 pex_plot_ce_plane(psa, intervention, comparator = NULL, wtp = NULL)
+
+pex_plot_frontier(results)
 
 pex_plot_ceac(ceac, currency = NULL)
 
@@ -75,6 +78,10 @@ over time), one panel per strategy.
 \item \code{pex_plot_tornado()}: a tornado diagram from \code{\link[=pex_tornado]{pex_tornado()}}.
 \item \code{pex_plot_ce_plane()}: the cost-effectiveness plane of a PSA, with the
 mean and the threshold line.
+\item \code{pex_plot_frontier()}: the discounted costs and QALYs of each strategy,
+with the efficiency frontier of \code{\link[=pex_icer]{pex_icer()}}: filled markers on the
+frontier, open markers off it. With more than 8 strategies the points
+are drawn in one colour and only those on the frontier are named.
 \item \code{pex_plot_ceac()}: cost-effectiveness acceptability curves from
 \code{\link[=pex_ceac]{pex_ceac()}}, with the strategy that is optimal on average highlighted
 (the acceptability frontier).

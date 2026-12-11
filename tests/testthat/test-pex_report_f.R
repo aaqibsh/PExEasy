@@ -26,6 +26,7 @@ test_that("pex_report writes one self-contained page about the model", {
     expect_false(grepl(h, html, fixed = TRUE))
   }
   expect_match(html, "data:image/png;base64,", fixed = TRUE)
+  expect_match(html, "alt=\"Costs and QALYs of each strategy", fixed = TRUE)
   expect_match(html, "<svg", fixed = TRUE)
   expect_match(html, "rate_to_prob(base_rate * hr_new)", fixed = TRUE)
 })

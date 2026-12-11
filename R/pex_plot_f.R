@@ -94,6 +94,10 @@
 #' * `pex_plot_tornado()`: a tornado diagram from [pex_tornado()].
 #' * `pex_plot_ce_plane()`: the cost-effectiveness plane of a PSA, with the
 #'   mean and the threshold line.
+#' * `pex_plot_frontier()`: the discounted costs and QALYs of each strategy,
+#'   with the efficiency frontier of [pex_icer()]: filled markers on the
+#'   frontier, open markers off it. With more than 8 strategies the points
+#'   are drawn in one colour and only those on the frontier are named.
 #' * `pex_plot_ceac()`: cost-effectiveness acceptability curves from
 #'   [pex_ceac()], with the strategy that is optimal on average highlighted
 #'   (the acceptability frontier).
@@ -275,6 +279,71 @@ pex_plot_ce_plane <- function(psa, intervention, comparator = NULL, wtp = NULL) 
               pch = c(16, 16, NA), pt.cex = c(0.8, 1.5, 1), lty = c(NA, NA, 2),
               lwd = c(NA, NA, 1.5), ncol = lg$ncol)
   invisible(data.frame(inc_qaly = dq, inc_cost = dc))
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_frontier <- function(results) {
+  if (!inherits(results, "pex_results")) {
+    stop("'results' must be a pex_results object from pex_run().", call. = FALSE)
+  }
+  s <- results$summary
+  fr <- pex_icer(s$cost, s$qaly, s$strategy)
+  on <- fr$status %in% c("reference", "frontier")
+  few <- nrow(fr) <= length(.pex_pal)
+  ink <- .pex_ink[["primary"]]
+  col <- if (few) .pex_series_col(match(fr$strategy, s$strategy)) else rep(ink, nrow(fr))
+  # One name per point (strategies with the same costs and QALYs share it),
+  # below and right of the points on the frontier, which rises to the right
+  # with nothing below it, and left of the others, which have the frontier to
+  # their right.
+  at <- paste(fr$cost, fr$effect)
+  first <- !duplicated(at) & (few | on)
+  labels <- vapply(at[first], \(a) paste(fr$strategy[at == a], collapse = ", "), "")
+  x <- fr$effect[first]
+  y <- fr$cost[first]
+  below <- on[first]
+  line <- sum(on) > 1L
+  open <- !all(on)
+  keys <- c(if (line) "Efficiency frontier", "On the frontier",
+            if (open) "Dominated or extendedly dominated")
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  # Widen the axes until every name fits inside the plot (sizes in inches).
+  gap <- 0.1
+  w <- gap + graphics::strwidth(labels, units = "inches", cex = 0.8)
+  h <- 0.05 + graphics::strheight("M", units = "inches", cex = 0.8)
+  pin <- graphics::par("pin")
+  xlim <- range(fr$effect) + c(-1, 1) * 0.06 * diff(range(fr$effect))
+  ylim <- range(fr$cost) + c(-1, 1) * 0.06 * diff(range(fr$cost))
+  for (i in 1:5) {
+    ux <- diff(xlim) / pin[1L]
+    xlim <- c(min(xlim[1L], x[!below] - w[!below] * ux), max(xlim[2L], x[below] + w[below] * ux))
+    ylim[1L] <- min(ylim[1L], y[below] - h * diff(ylim) / pin[2L])
+  }
+  .pex_frame(xlim, ylim, "Efficiency frontier", "QALYs",
+             paste0("Cost (", results$model$settings$currency, ")"))
+  graphics::points(fr$effect[!on], fr$cost[!on], pch = 21, cex = 1.6, lwd = 2,
+                   col = col[!on], bg = "white")
+  if (line) graphics::lines(fr$effect[on], fr$cost[on], col = ink, lwd = 2)
+  graphics::points(fr$effect[on], fr$cost[on], pch = 21, cex = 1.6, lwd = 2,
+                   col = "white", bg = col[on])
+  usr <- graphics::par("usr")
+  ux <- diff(usr[1:2]) / pin[1L]
+  uy <- diff(usr[3:4]) / pin[2L]
+  graphics::text(x[below] + gap * ux, y[below] - 0.03 * uy, labels[below], adj = c(0, 1),
+                 cex = 0.8, col = ink, xpd = NA)
+  if (any(!below)) {
+    graphics::text(x[!below] - gap * ux, y[!below], labels[!below], adj = c(1, 0.5),
+                   cex = 0.8, col = ink, xpd = NA)
+  }
+  .pex_legend(legend = keys, col = c(if (line) ink, "white", if (open) ink),
+              pch = c(if (line) NA, 21, if (open) 21),
+              pt.bg = c(if (line) NA, ink, if (open) "white"),
+              pt.cex = 1.5, pt.lwd = 2, lty = c(if (line) 1, NA, if (open) NA),
+              lwd = c(if (line) 2, NA, if (open) NA), ncol = lg$ncol)
+  invisible(fr)
 }
 
 #' @rdname pex_plots

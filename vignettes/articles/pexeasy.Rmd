@@ -111,6 +111,15 @@ summary(res)
 pex_plot_trace(res)
 ```
 
+With more than two strategies, `pex_plot_frontier()` draws the full
+incremental analysis: the strategies on the efficiency frontier are joined by
+a line and the others are open circles. In the Sick-Sicker example, strategy A
+is dominated by B, which costs less and gives more QALYs:
+
+```{r}
+pex_plot_frontier(pex_run(pex_example("sick_sicker")))
+```
+
 ## Building a model from scratch
 
 A model is a set of small tables. This two-state model compares usual care
