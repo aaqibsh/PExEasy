@@ -62,6 +62,8 @@ install.packages(c("shiny", "bslib", "jsonlite")) # needed by the app
 WARDEN::run_pexeasy(WARDEN::pex_example("hiv"))
 ```
 
+PEx Easy also runs in the web browser with nothing to install: use *Open PEx Easy* in the menu of the package website. R and the app then run inside the web page, so models never leave your computer.
+
 ## Documentation
 
 Have a look at the [package home

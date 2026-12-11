@@ -38,7 +38,7 @@ pexeasy_app <- function(model = NULL) {
          "install.packages(\"shiny\").", call. = FALSE)
   }
   if (!is.null(model)) .pex_assert_model(model)
-  shiny::addResourcePath("pexeasy", system.file("pexeasy", "www", package = "WARDEN"))
+  shiny::addResourcePath("pexeasy", system.file("pexeasy", "www", package = utils::packageName()))
   shiny::shinyApp(.pex_ui(), .pex_server(model))
 }
 
@@ -466,7 +466,9 @@ pexeasy_app <- function(model = NULL) {
                                          "Roboto", "sans-serif")),
     header = shiny::tags$head(
       shiny::tags$link(rel = "stylesheet", href = "pexeasy/pex.css"),
-      shiny::tags$script(src = "pexeasy/pex-grid.js")),
+      shiny::tags$script(src = "pexeasy/pex-grid.js"),
+      # The web version (tools/build_pexeasy_web.R) sets this option.
+      if (isTRUE(getOption("pexeasy.web"))) shiny::tags$script(src = "pexeasy/pex-web.js")),
     sidebar = bslib::sidebar(
       title = "Status", width = 300, open = "desktop",
       shiny::uiOutput("status")),

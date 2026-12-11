@@ -178,11 +178,12 @@
 
 **`R/pex_io_f.R`** — JSON, R script export, examples
 - `.pex_need()` [L7–12]: Check a suggested package is installed
-- `.pex_num_text()` [L16–25]: Shortest text that reads back as the exact double
-- `pex_to_json()` [L50–75] / `pex_from_json()` [L93–114] / `pex_write_json()` [L118–122] / `pex_read_json()` [L126–128] *(exported)*: JSON via `jsonlite::parse_json` (never `fromJSON`)
-- `.pex_r_str()` / `.pex_r_value()` / `.pex_r_vector()` / `.pex_r_df()` [L134–182]: R code writers
-- `pex_to_r_script()` [L198–244] *(exported)*: Standalone R script that rebuilds the model
-- `pex_example()` [L290–297] *(exported)*: `"hiv"`, `"thr"`, `"sick_sicker"`; builders [L299–565]
+- `.pex_warden_version()` [L17–19]: WARDEN version for script headers (option `pexeasy.warden_version` in the web build)
+- `.pex_num_text()` [L23–32]: Shortest text that reads back as the exact double
+- `pex_to_json()` [L57–82] / `pex_from_json()` [L100–121] / `pex_write_json()` [L125–129] / `pex_read_json()` [L133–135] *(exported)*: JSON via `jsonlite::parse_json` (never `fromJSON`)
+- `.pex_r_str()` / `.pex_r_value()` / `.pex_r_vector()` / `.pex_r_df()` [L141–189]: R code writers
+- `pex_to_r_script()` [L205–250] *(exported)*: Standalone R script that rebuilds the model
+- `pex_example()` [L296–303] *(exported)*: `"hiv"`, `"thr"`, `"sick_sicker"`; builders [L305–571]
 
 **`R/pex_plot_f.R`** — Base graphics plots and SVG diagram
 - Palette and inks [L8–11]; `.pex_series_col()` / `.pex_series_lty()` [L15–16]
@@ -204,9 +205,10 @@
 - `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
 - `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L109]
 - `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L179–224]: UI helpers
-- `.pex_ui()` [L226–479]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity, Save and export, Help
-- `.pex_grid_payload()` [L484–500]: Grid message with exact number text
-- `.pex_server()` [L502–996]: Model state, version counter, replace-model modal, grid and settings observers, outputs, downloads
+- `.pex_ui()` [L226–481]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity, Save and export, Help; loads `pex-web.js` when option `pexeasy.web` is TRUE
+- `.pex_grid_payload()` [L486–502]: Grid message with exact number text
+- `.pex_server()` [L504–998]: Model state, version counter, replace-model modal, grid and settings observers, outputs, downloads
 
-**`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex.css`
+**`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker), `www/pex.css`
 **`tools/pex_crossvalidate_heemod.R`**: Cross-check against heemod (dev only)
+**`tools/build_pexeasy_web.R`**: Static Shinylive web app from `R/pex_*.R` + `qbeta_mse`/`qgamma_mse` (default `docs/app`; run by the pkgdown workflow)

@@ -11,6 +11,13 @@
   }
 }
 
+# WARDEN's version, for the header of exported scripts. The web app
+# (tools/build_pexeasy_web.R) runs without the installed package and sets
+# the option instead.
+.pex_warden_version <- function() {
+  getOption("pexeasy.warden_version", as.character(utils::packageVersion("WARDEN")))
+}
+
 # Shortest decimal text that reads back as exactly the same double: 15
 # significant digits when that is exact, otherwise 17.
 .pex_num_text <- function(x) {
@@ -214,8 +221,7 @@ pex_to_r_script <- function(model, path = NULL) {
   }
   script <- c(
     paste0("# PEx Easy model: ", gsub("[\r\n]+", " ", model$name)),
-    paste0("# Exported from PEx Easy (WARDEN ",
-           as.character(utils::packageVersion("WARDEN")), ")."),
+    paste0("# Exported from PEx Easy (WARDEN ", .pex_warden_version(), ")."),
     "",
     "library(WARDEN)",
     "",

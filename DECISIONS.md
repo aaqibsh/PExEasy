@@ -299,12 +299,12 @@ later), **Open** (needs your input before going further).
 
 ## G. Process
 
-### D29. No Git commits or pushes — Adopted **[discuss]**
-- `.claude/CLAUDE.md` says "Do not make any interactions with Github or Git,
-  leave those to me", so nothing was committed. This session runs in a cloud
-  container that is deleted when idle, so the work must be committed and
-  pushed (to `claude/magical-faraday-im7csx`) to survive. Confirm and it will
-  be done.
+### D29. Commits and pushes go to the working branch only — Adopted
+- At first `.claude/CLAUDE.md` forbade any use of Git, so nothing was
+  committed. On 2026-12-11 you allowed commits and pushes "as and where
+  required"; CLAUDE.md now says so. Work is committed and pushed to
+  `claude/magical-faraday-im7csx` only. Pull requests, merges and GitHub
+  comments still wait for you to ask.
 
 ### D30. Validation against published results; heemod only as an offline cross-check — Adopted
 - Two textbook models from *Decision Modelling for Health Economic
@@ -445,3 +445,75 @@ later), **Open** (needs your input before going further).
   but in the grid such a rename would have merged that category's costs with
   the utilities, and renaming it back would then have turned the utilities
   into costs. The grid now refuses these names and keeps the model unchanged.
+
+---
+
+## I. PEx Easy on the website
+
+### D43. The website runs PEx Easy in the visitor's browser (Shinylive) — Adopted **[discuss]**
+- **Choice.** A static build of the app (Shinylive with webR, R compiled to
+  WebAssembly) is published with the pkgdown site at `<site>/app/`, linked as
+  *Open PEx Easy* in the menu and from the article. R, the app and its
+  packages run inside the web page: no server, nothing to install, free
+  hosting on GitHub Pages, any number of visitors, and models never leave
+  the visitor's computer.
+- **Costs.** The first visit downloads about 65 MB and the app starts after
+  about 20 seconds on a fast connection (up to a minute or more on a slow
+  one). R runs more slowly in the browser, but it stays interactive: for the
+  HIV example the DSA took 1.8 s and a 1,000-sample PSA 2.3 s, plots
+  included. Nothing is kept when the page closes, so users save model
+  files. A recent browser is needed.
+- **Alternatives.** (1) A hosted R server (shinyapps.io, Posit Connect
+  Cloud, or Docker with ShinyProxy or Hugging Face Spaces): starts in
+  seconds, but costs money or has usage limits, needs maintenance, and every
+  model is sent to the server, which matters for confidential inputs.
+  (2) Rewriting the engine in JavaScript: duplicates the validated R engine
+  and risks the two drifting apart.
+- **Publishing.** `.github/workflows/pkgdown.yaml` builds the app after the
+  site (the site build empties `docs/`) and no longer deploys from pull
+  requests. To go live: merge into `main` (or run the workflow by hand) and
+  turn on GitHub Pages for the `gh-pages` branch in the repository settings.
+  The app is then at `https://aaqibsh.github.io/PExEasy/app/`.
+- **[discuss]** `url` in `_pkgdown.yml` and `URL` in DESCRIPTION point to the
+  upstream site (`jsanchezalv.github.io/WARDEN`). Links within the site are
+  relative and work from this fork, but canonical links and the sitemap
+  point upstream. The upstream Google Analytics tag in `_pkgdown.yml` would
+  also report this site's visitors to the upstream author's account (the app
+  itself sends nothing). pkgdown also publishes `DECISIONS.md` and
+  `progress.md` as pages that nothing links to. Left unchanged until you
+  decide where the site lives.
+- **Revisit when:** start-up time matters more than privacy and cost (then
+  a hosted server), or webR becomes smaller and faster.
+
+### D44. How the web build works — Adopted
+- `tools/build_pexeasy_web.R` builds the app from the package sources:
+  `R/pex_*.R`, plus `qbeta_mse()` and `qgamma_mse()` copied from
+  `R/calculator_f.R`, which are the only WARDEN functions PEx Easy uses.
+  WARDEN itself is not installed in the browser: it has compiled C++ code and
+  many dependencies the app does not need. A test sources the files into an
+  environment without WARDEN and checks that the base case and PSA match the
+  package (`test-pex_app_f.R`). The script also stops if the sources ever
+  name the WARDEN package.
+- The webR builds of shiny, bslib, jsonlite and all their dependencies are
+  bundled with the site, so it does not depend on the webR package
+  repository at run time and always runs the versions it was built with
+  (the latest webR builds when the site is built: shiny 1.13 at the time of
+  writing, which has the 1.11 features the app needs).
+- The app reads two options that only the web build sets:
+  `pexeasy.warden_version` (for the header of exported R scripts) and
+  `pexeasy.web`, which loads `pex-web.js`.
+- **Downloads.** Chromium sends the request of a link with a `download`
+  attribute, which Shiny's download buttons have, straight to the web host
+  instead of to Shinylive's service worker, so every download failed.
+  `pex-web.js` fetches the file through the service worker and saves it from
+  memory instead; if R cannot create the file it shows an error and the app
+  stays open. A plain link would also work, but a failed download would then
+  replace the app with an error page and lose unsaved work. Opening saved
+  models (uploads) works unchanged.
+- **Same results.** Checked in Chromium: the three examples give the same
+  results as in R, a PSA with the same seed gives the same means and
+  intervals, and files saved in the browser reopen in the browser and in R.
+  The only difference seen is in the last binary digit of a few derived
+  values (one default DSA bound of the HIV example differs by 4e-15), because
+  WebAssembly uses a different maths library.
+

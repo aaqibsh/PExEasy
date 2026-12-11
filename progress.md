@@ -227,7 +227,47 @@ Both targets in 2.5 are met.
    distributions; Simpson's 1/3 correction.
 5. Formula rewriting on parameter rename; survival-curve helpers
    (`tp_weibull()` etc.); interactive plots.
-6. Hosting (Docker/ShinyProxy or Posit Connect), user accounts, model
-   library; Shinylive (WebAssembly) offline build.
+6. A hosted R server (Docker/ShinyProxy or Posit Connect) if the web
+   version's start-up time matters (D43), user accounts, model library. The
+   Shinylive web version is done (7.1).
 7. App comfort: undo and redo, a "copy from strategy" button, a larger font
    in the state diagram, and one rule for text in number cells (D37).
+
+## 7. Second request: website, validation showcase, improvements
+
+Your request of 2026-12-11: let visitors of the website use PEx Easy; check
+solved examples against WARDEN and other HEOR R packages and document the
+checks as a showcase; then keep improving the tool. Commits are now allowed
+(D29).
+
+### 7.1 Website (D43, D44)
+
+Specification: visitors open PEx Easy from the package website and use all of
+it (build, results, DSA, PSA, save, open, export) with nothing installed and
+no server; results equal those of the R package.
+
+Plan:
+
+1. `tools/build_pexeasy_web.R`: a Shinylive app from `R/pex_*.R`, the two
+   WARDEN helpers and `inst/pexeasy/www/`; stop if the sources name WARDEN;
+   bundle the webR builds of shiny, bslib, jsonlite and their dependencies.
+2. Exported R scripts name the WARDEN version without the installed package
+   (`pexeasy.warden_version` option).
+3. Downloads: `pex-web.js`, loaded only when `pexeasy.web` is set, fetches
+   files through the service worker and saves them from memory.
+4. Tests (`test-pex_app_f.R`): only the web version loads `pex-web.js`; the
+   sources run without WARDEN and match the package (base case and PSA).
+5. pkgdown workflow builds the app into `docs/app` after the site; no deploy
+   from pull requests. *Open PEx Easy* in the navbar; article, README, NEWS.
+
+Status:
+
+- [x] 1 to 5 done; the new tests fail before and pass after the change
+  (the sources test passes in both, as a guard)
+- [x] Checked in Chromium with the site built locally: the navbar and
+  article links open the app; HIV, THR and Sick-Sicker give the package's
+  results; DSA 1.8 s, PSA (1,000) 2.3 s; the three downloads complete and
+  match R (the R script rebuilds the same model; the JSON reopens in a new
+  visit and in R); a failed download shows an error and keeps the app open;
+  no request leaves the site from the app; first visit downloads 65 MB
+- [ ] Goes live after a merge into `main` and turning on GitHub Pages (D43)

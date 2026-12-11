@@ -8,6 +8,37 @@ test_that("pexeasy_app builds a shiny app object", {
   expect_s3_class(app, "shiny.appobj")
 })
 
+test_that("only the web version loads the download helper", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_false("pexeasy/pex-web.js" %in% unlist(.pex_ui()))
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_true("pexeasy/pex-web.js" %in% unlist(.pex_ui()))
+})
+
+test_that("the web version runs from the PEx Easy sources and two helpers", {
+  # tools/build_pexeasy_web.R copies R/pex_*.R, qbeta_mse() and qgamma_mse().
+  files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
+                      full.names = TRUE)
+  skip_if(length(files) == 0, "package sources not available")
+  web <- new.env(parent = as.environment("package:stats"))
+  for (f in files) sys.source(f, envir = web)
+  for (helper in c("qbeta_mse", "qgamma_mse")) {
+    web[[helper]] <- get(helper, envir = asNamespace("WARDEN"))
+    environment(web[[helper]]) <- web
+  }
+  old <- options(pexeasy.warden_version = "9.9.9")
+  on.exit(options(old))
+  m <- web$pex_example("thr")
+  expect_equal(web$pex_run(m)$summary, pex_run(pex_example("thr"))$summary)
+  psa_web <- web$pex_run_psa(m, n_sim = 20, seed = 1)
+  psa <- pex_run_psa(pex_example("thr"), n_sim = 20, seed = 1)
+  expect_equal(psa_web$cost, psa$cost)
+  expect_equal(psa_web$qaly, psa$qaly)
+  expect_match(web$pex_to_r_script(m), "(WARDEN 9.9.9)", fixed = TRUE)
+})
+
 test_that("server applies grid edits and recomputes the base case", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

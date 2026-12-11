@@ -38,6 +38,19 @@ The app is written for two groups:
 
 # Opening the app
 
+## In your browser, without installing anything
+
+[Open PEx Easy](../app/index.html) on this website. The app and R itself run
+inside the web page (with [webR](https://docs.r-wasm.org/webr/) and
+[Shinylive](https://posit-dev.github.io/r-shinylive/)), so there is nothing to
+install and models never leave your computer. The first visit downloads about
+65 MB, so the app can take a minute to start on a slow connection. Nothing is
+kept when the page is closed: save the model as a file first, and open it
+again with *Open a saved model*. The web version needs a recent version of
+Chrome, Edge, Firefox or Safari.
+
+## In R
+
 The app needs the `shiny` (1.11.0 or later), `bslib` and `jsonlite`
 packages.
 

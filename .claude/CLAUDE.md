@@ -54,7 +54,7 @@ Be careful with segfault errors when running bash or powershell and executing R 
 
 ### GitHub
 
-- Do not make any interactions with Github or Git, leave those to me.
+- Commit and push to the working branch as and where required (permission given on 2026-12-11). Do not open pull requests, merge, or comment on GitHub unless asked.
 
 ### Writing
 
@@ -94,7 +94,7 @@ Write high quality, efficient code as if the code failing could imply human life
 
 **WARDEN** (Workflows for Health Technology Assessments in R using Discrete EveNts) v2.0.6.9000 is an R package for discrete event simulation (DES) in health technology assessments (HTA). It supports cost-effectiveness modelling aligned with NICE TSD 15.
 
-**PEx Easy** (added in this repo; all files `R/pex_*.R`, `inst/pexeasy/`) is a point-and-click browser app plus R API for **Markov cohort models** (discrete-time, discrete-state), independent of the DES engine. Users: HEOR experts uncomfortable with code now; non-HEOR health researchers later (guided mode is roadmap). Run with `run_pexeasy(pex_example("hiv"))`. Design decisions are logged in `DECISIONS.md` (D01+, `[discuss]` items need the user's input); plan and status in `progress.md`; article `vignettes/articles/pexeasy.Rmd`.
+**PEx Easy** (added in this repo; all files `R/pex_*.R`, `inst/pexeasy/`) is a point-and-click browser app plus R API for **Markov cohort models** (discrete-time, discrete-state), independent of the DES engine. Users: HEOR experts uncomfortable with code now; non-HEOR health researchers later (guided mode is roadmap). Run with `run_pexeasy(pex_example("hiv"))`. Design decisions are logged in `DECISIONS.md` (D01+, `[discuss]` items need the user's input); plan and status in `progress.md`; article `vignettes/articles/pexeasy.Rmd`. Web version: `tools/build_pexeasy_web.R` builds a static Shinylive/webR app (sources `R/pex_*.R` + `qbeta_mse`/`qgamma_mse`, never the WARDEN package; options `pexeasy.web`, `pexeasy.warden_version`); the pkgdown workflow puts it in `docs/app` (D43, D44).
 - Model: states, strategies, cost categories, parameters (value, distribution, SE/min/max, DSA low/high), calculations (formulas), lookup tables, transitions/state values/entry values per strategy as formulas; complement `C`/`#`
 - Engine: trace m_t = m_{t-1} P_t vectorized over runs; trapezoid/start/end correction; discount from cycle start or end; utilities annual x cycle length; costs per cycle; hard errors for invalid probabilities
 - Formulas are sandboxed: AST whitelist, `emptyenv()` parent, no function definitions or `$`/`[[`
@@ -117,7 +117,7 @@ Key features:
 - **Language**: R (>= 4.1.0) with Rcpp (C++ extensions compiled via `src/`)
 - **Key imports**: `data.table`, `purrr`, `foreach`, `future`, `doFuture`, `progressr`, `flexsurv`, `MASS`, `zoo`, `tidyr`, `lifecycle`, `stats`, `utils`, `graphics`, `grDevices`
 - **Suggests**: `dplyr`, `ggplot2`, `knitr`, `rmarkdown`, `kableExtra`, `testthat (>= 3.0.0)`, `survival`, `shiny (>= 1.11.0)` (for `updateOn = "blur"`), `bslib (>= 0.6.0)`, `jsonlite` (last three only for PEx Easy)
-- **PEx Easy front end**: bslib `page_navbar(fillable = FALSE)`, custom vanilla JS input binding `pexeasy.grid` (`inst/pexeasy/www/pex-grid.js`), base graphics plots (`plotOutput(fill = FALSE)`), dataviz palette in `.pex_pal`
+- **PEx Easy front end**: bslib `page_navbar(fillable = FALSE)`, custom vanilla JS input binding `pexeasy.grid` (`inst/pexeasy/www/pex-grid.js`), `pex-web.js` (web version only: downloads via fetch + Blob, because Chromium sends `<a download>` requests past Shinylive's service worker), base graphics plots (`plotOutput(fill = FALSE)`), dataviz palette in `.pex_pal`
 - **Docs**: roxygen2 7.3.2 (matches `RoxygenNote`; newer roxygen rewrites every Rd)
 - **Cloud container**: use `Rscript` (R 4.3.3) with scripts in the scratchpad instead of the Windows paths above; heemod is installed only for the cross-check script
 - **Tests**: testthat (edition 3)
@@ -137,7 +137,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - `tests/testthat/test-regression_ssd_constrained.R` — regression tests for constrained SSD vignette (constrained/unconstrained/unbinding/DSA/probDSA/PSA); 18 tests; `skip_on_cran()`
 - `tests/testthat/test-regression_eBC.R` — regression test for early breast cancer vignette (deterministic); 5 tests; `skip_on_cran()`
 - `tests/testthat/test-regression_inputs_selector.R` — regression tests for inputs_selector vignette (det/PSA/DSA/scenario/split/cov/vec); 27 tests; `skip_on_cran()`
-- PEx Easy: `helper-pex.R` (`pex_test_three_state()`), `test-pex_expr_f.R` (sandbox, conversions), `test-pex_model_f.R` (normalization, checks), `test-pex_engine_f.R` (hand-computed traces, published HIV/THR/Sick-Sicker results), `test-pex_analysis_f.R` (ICER, PSA, DSA, CEAC, EVPI), `test-pex_io_f.R` (JSON/R script round trips), `test-pex_plot_f.R`, `test-pex_app_grid_f.R` (grid get/set, renames), `test-pex_app_f.R` (UI builds, payloads)
+- PEx Easy: `helper-pex.R` (`pex_test_three_state()`), `test-pex_expr_f.R` (sandbox, conversions), `test-pex_model_f.R` (normalization, checks), `test-pex_engine_f.R` (hand-computed traces, published HIV/THR/Sick-Sicker results), `test-pex_analysis_f.R` (ICER, PSA, DSA, CEAC, EVPI), `test-pex_io_f.R` (JSON/R script round trips), `test-pex_plot_f.R`, `test-pex_app_grid_f.R` (grid get/set, renames), `test-pex_app_f.R` (UI builds, payloads, web sources run without WARDEN)
 
 **Key constraint for regression test deferred expressions**: `add_item()`/`add_tte()`/`add_reactevt()` capture expressions unevaluated via `substitute()`. When `run_sim()` evaluates them, it looks up names in sim_env → `.GlobalEnv` only. Test-file-level and test-block-level variables are NOT accessible. All data values must be inlined directly in the deferred expressions; use `list(base=..., DSA_min=..., DSA_max=...)[[sens_name_used]]` for sensitivity dispatch.
 
@@ -151,7 +151,6 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - Vectorised Rcpp versions of discounting functions end with `_v` (e.g., `disc_cycle_v()`)
 - `_old` suffix = legacy R implementations superseded by Rcpp
 - PEx Easy: exported functions start with `pex_` (plus `run_pexeasy()`, `pexeasy_app()` and the conversion helpers such as `rescale_prob()`); internal helpers start with `.pex_`; error messages name the section and row in plain language
-- No git commands at all (not even read-only); the user handles git
 - Sensitivity/PSA iterations use `sens` (integer index) throughout
 
 ### Known bugs & next TODOs
@@ -170,4 +169,4 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - No tests for `adj_val()` with `vectorized_f = TRUE`
 - No tests for `qtimecov()` or `luck_adj()` in isolation
 - PEx Easy server: `shiny::testServer()` covers grid edits, settings guards and the replace-model flow; DSA/PSA buttons, downloads and plots in the app are only checked with manual Playwright walkthroughs (scripts are not in the repo)
-- No automated check of `pex-grid.js` (paste, keyboard, number display)
+- No automated check of `pex-grid.js` (paste, keyboard, number display) or `pex-web.js`; the web build is checked by hand with Playwright against a local `python3 -m http.server` (shinylive needs `libarchive-dev` in this container)

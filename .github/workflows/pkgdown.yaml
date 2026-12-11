@@ -33,14 +33,20 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgdown, local::.
+          extra-packages: any::pkgdown, any::shinylive, local::.
           needs: website
 
       - name: Build site
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
         shell: Rscript {0}
 
+      # PEx Easy as a static web app at <site>/app/, run in the visitor's
+      # browser (Shinylive and webR). After the site, which cleans docs/.
+      - name: Build the PEx Easy web app
+        run: Rscript tools/build_pexeasy_web.R docs/app
+
       - name: Deploy to GitHub pages 🚀
+        if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4.5.0
         with:
           clean: false

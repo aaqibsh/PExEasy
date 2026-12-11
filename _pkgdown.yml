@@ -57,6 +57,9 @@ navbar:
         - text: "PEx Easy"
         - text: "PEx Easy: Markov cohort models in the browser"
           href: articles/pexeasy.html
+    - text: "Open PEx Easy"
+      href: app/index.html
+      aria-label: Open the PEx Easy app, which runs in your browser
   right:
     - icon: fa-github
       href: https://github.com/jsanchezalv/WARDEN

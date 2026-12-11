@@ -1,6 +1,7 @@
 # WARDEN (development version)
 
 * PEx Easy is a new point-and-click browser app and R interface for building, checking and running Markov cohort (discrete-time, discrete-state) cost-effectiveness models, with deterministic, one-way and probabilistic sensitivity analyses. `shiny` (>= 1.11.0), `bslib` and `jsonlite` are new suggested packages, needed only by the app and for saving models; `graphics` and `grDevices` (part of base R) are now imported.
+* PEx Easy also runs in the web browser with nothing to install. `tools/build_pexeasy_web.R` builds it as a static web app with Shinylive and webR, and the pkgdown workflow publishes it at `app/` on the package website, linked from the menu.
 * `apply_hr()`, `apply_or()`, `apply_rr()`, `odds_to_prob()`, `prob_to_odds()`, `prob_to_rate()`, `rate_to_prob()` and `rescale_prob()` are new helpers to convert rates, probabilities and odds and to apply relative effects. They can also be used in PEx Easy formulas.
 * `pex_ceac()` and `pex_evpi()` compute cost-effectiveness acceptability curves (with the acceptability frontier) and the per-person expected value of perfect information from a PEx Easy PSA.
 * `pex_compare()` and `pex_icer()` compare strategies with a comparator (incremental results, net monetary benefit and the quadrant of the cost-effectiveness plane) and run a full incremental analysis with strong and extended dominance.
