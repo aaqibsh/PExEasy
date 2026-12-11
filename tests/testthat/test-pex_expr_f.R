@@ -72,6 +72,38 @@ test_that("survival helpers give 1 - S(t + h) / S(t) of stats and flexsurv", {
                  tp_gengamma(1, 1, 2, 0.7, 0.5)))
 })
 
+test_that("survival functions give S(t) of stats and flexsurv and match the tp_ helpers", {
+  t <- c(0, 0.5, 1, 7.25, 30, 60)
+  expect_equal(surv_exponential(t, 0.15), stats::pexp(t, 0.15, lower.tail = FALSE))
+  expect_equal(surv_weibull(t, 1.4, 12), stats::pweibull(t, 1.4, 12, lower.tail = FALSE))
+  expect_equal(surv_weibull_ph(t, 1.3, 0.03),
+               flexsurv::pweibullPH(t, 1.3, 0.03, lower.tail = FALSE))
+  for (shape in c(0.08, -0.1)) {
+    expect_equal(surv_gompertz(t, shape, 0.02),
+                 flexsurv::pgompertz(t, shape, 0.02, lower.tail = FALSE))
+  }
+  expect_equal(surv_gompertz(t, 0, 0.1), surv_exponential(t, 0.1))
+  expect_equal(surv_loglogistic(t, 1.8, 9), flexsurv::pllogis(t, 1.8, 9, lower.tail = FALSE))
+  expect_equal(surv_lognormal(t, 2, 0.9), stats::plnorm(t, 2, 0.9, lower.tail = FALSE))
+  expect_equal(surv_gamma(t, 2.2, 0.25), stats::pgamma(t, 2.2, 0.25, lower.tail = FALSE))
+  for (Q in c(0.6, -0.4)) {
+    expect_equal(surv_gengamma(t, 2.2, 0.7, Q),
+                 flexsurv::pgengamma(t, 2.2, 0.7, Q, lower.tail = FALSE), info = paste("Q =", Q))
+  }
+  expect_equal(surv_gengamma(t, 2.2, 0.7, 0), surv_lognormal(t, 2.2, 0.7))
+  h <- 0.25
+  grid <- seq(0, 10, by = h)
+  expect_equal(surv_gompertz(grid, 0.08, 0.02),
+               c(1, cumprod(1 - tp_gompertz(utils::head(grid, -1), h, 0.08, 0.02))))
+  expect_equal(surv_gengamma(grid, 1, 0.8, -0.3),
+               c(1, cumprod(1 - tp_gengamma(utils::head(grid, -1), h, 1, 0.8, -0.3))))
+  expect_equal(surv_weibull(2, c(0.8, 1.5), c(5, 20)),
+               c(surv_weibull(2, 0.8, 5), surv_weibull(2, 1.5, 20)))
+  expect_error(surv_weibull(-1, 1.2, 10), "'time'")
+  expect_error(surv_lognormal(1, 1, 0), "'sdlog'")
+  expect_true("surv_weibull" %in% .pex_reserved_names())
+})
+
 test_that("survival helpers handle their limits and far tails", {
   t <- c(0, 2, 10, 40)
   expect_equal(tp_gompertz(t, 1, shape = 0, rate = 0.1), tp_exponential(t, 1, 0.1))

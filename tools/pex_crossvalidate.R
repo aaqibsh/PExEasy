@@ -311,6 +311,14 @@ checks$warden_time_in_state <- rbind(
             kappa * sst_ongoing$qaly + (sst_pex$qaly - sst_ongoing$qaly) / 1.03)
 )
 
+# The partitioned survival example without its one-off cost of dying: heemod
+# and hesim have no values on entering a state.
+psm_model <- pex_example("cancer_psm")
+psm_model$entry_values <- psm_model$entry_values[0, ]
+psm_v <- stats::setNames(psm_model$parameters$value, psm_model$parameters$name)
+psm_res <- pex_run(psm_model)
+psm_label <- "Advanced cancer, partitioned survival (no one-off cost of dying)"
+
 # heemod -----------------------------------------------------------------------
 
 if (has("heemod")) {
@@ -530,6 +538,45 @@ if (has("heemod")) {
            label = "annual cycles, 40 years"),
     lapply(names(surv_dists), surv_check, cycle_length = 1 / 12, n_cycles = 240,
            label = "monthly cycles, 20 years")))
+
+  # Partitioned survival: define_part_surv() with the same Weibull curves and
+  # hazard ratios (apply_hr()), evaluated every 1/12 year. The values are
+  # parameters, so that heemod discounts them cycle by cycle.
+  psm_heemod <- local({
+    v <- psm_v
+    pfs <- define_surv_dist("weibull", shape = v[["pfs_shape"]], scale = v[["pfs_scale"]])
+    os <- define_surv_dist("weibull", shape = v[["os_shape"]], scale = v[["os_scale"]])
+    pfs_new <- do.call(apply_hr, list(pfs, v[["hr_pfs"]]))
+    os_new <- do.call(apply_hr, list(os, v[["hr_os"]]))
+    nm <- c(progression_free = "PF", progression = "PD", death = "Death")
+    params <- define_parameters(
+      drug_pf = dispatch_strategy(soc = v[["c_soc"]], new = v[["c_new"]]),
+      c_soc = v[["c_soc"]], c_pf = v[["c_pf"]], c_pd = v[["c_pd"]],
+      u_pf = v[["u_pf"]], u_pd = v[["u_pd"]])
+    PF <- define_state(cost = discount(drug_pf + c_pf, 0.035, period = 12, linear = TRUE),
+                       qaly = discount(u_pf / 12, 0.035, period = 12, linear = TRUE))
+    PD <- define_state(cost = discount(c_soc + c_pd, 0.035, period = 12, linear = TRUE),
+                       qaly = discount(u_pd / 12, 0.035, period = 12, linear = TRUE))
+    Death <- define_state(cost = 0, qaly = 0)
+    suppressMessages(run_model(
+      soc = define_strategy(
+        transition = define_part_surv(pfs = pfs, os = os, state_names = nm,
+                                      cycle_length = 1 / 12),
+        PF = PF, PD = PD, Death = Death),
+      new = define_strategy(
+        transition = define_part_surv(pfs = pfs_new, os = os_new, state_names = nm,
+                                      cycle_length = 1 / 12),
+        PF = PF, PD = PD, Death = Death),
+      parameters = params, cycles = 240, cost = cost, effect = qaly,
+      method = "life-table", init = c(1, 0, 0)))
+  })
+  ours <- psm_res$summary
+  checks$heemod_psm <- rbind(
+    compare("heemod", heemod_source, psm_label, "cost", ours$strategy, ours$cost,
+            per_person(psm_heemod, ".cost"), exact(ours$cost)),
+    compare("heemod", heemod_source, psm_label, "QALYs", ours$strategy, ours$qaly,
+            per_person(psm_heemod, ".effect"), exact(ours$qaly))
+  )
 }
 
 # hesim --------------------------------------------------------------------------
@@ -739,6 +786,108 @@ if (has("hesim", "data.table")) {
               "probability cost-effective, WTP 2,200"),
             c("Standard", "NP1", "Standard", "NP1", "NP1", "NP1", "NP1"),
             a[, 1], b[, 1], 3 * sqrt(a[, 2]^2 + b[, 2]^2))
+  )
+}
+
+# hesim: partitioned survival -------------------------------------------------------
+
+if (has("hesim", "data.table")) {
+  suppressMessages(library(hesim))
+  # The partitioned survival example in hesim's Psm. hesim's Weibull curves
+  # have flexsurv's parameters, with coefficients on the log scale; a hazard
+  # ratio hr on a Weibull curve of shape a divides its scale by hr^(1 / a),
+  # so the new drug adds -log(hr) / a to the log scale. Costs are per year.
+  v <- psm_v
+  psm_data <- hesim_data(
+    strategies = data.table::data.table(strategy_id = 1:2,
+                                        strategy_name = c("Standard care", "New drug")),
+    patients = data.table::data.table(patient_id = 1),
+    states = data.table::data.table(state_id = 1:2,
+                                    state_name = c("Progression-free", "Progressed")))
+  psm_input <- expand(psm_data, by = c("strategies", "patients"))
+  psm_input$intercept <- 1
+  psm_input$new_drug <- as.numeric(psm_input$strategy_id == 2)
+  weibull <- function(shape, scale, hr) {
+    params_surv(coefs = list(
+      shape = matrix(log(shape), 1, 1, dimnames = list(NULL, "intercept")),
+      scale = matrix(c(log(scale), -log(hr) / shape), 1, 2,
+                     dimnames = list(NULL, c("intercept", "new_drug")))),
+      dist = "weibull")
+  }
+  fixed_values <- function(tbl) {
+    create_StateVals(stateval_tbl(tbl, dist = "fixed"), n = 1, hesim_data = psm_data)
+  }
+  hesim_psm <- Psm$new(
+    survival_models = create_PsmCurves(
+      params_surv_list(pfs = weibull(v[["pfs_shape"]], v[["pfs_scale"]], v[["hr_pfs"]]),
+                       os = weibull(v[["os_shape"]], v[["os_scale"]], v[["hr_os"]])),
+      input_data = psm_input),
+    utility_model = fixed_values(data.table::data.table(state_id = 1:2,
+                                                        est = c(v[["u_pf"]], v[["u_pd"]]))),
+    cost_models = list(
+      drug = fixed_values(data.table::data.table(
+        strategy_id = rep(1:2, each = 2), state_id = rep(1:2, 2),
+        est = 12 * c(v[["c_soc"]], v[["c_soc"]], v[["c_new"]], v[["c_soc"]]))),
+      care = fixed_values(data.table::data.table(state_id = 1:2,
+                                                 est = 12 * c(v[["c_pf"]], v[["c_pd"]])))))
+  # PEx Easy's cycle boundaries, k / 12 years, computed the same way.
+  hesim_psm$sim_survival(t = seq(0, 20, by = 1 / 12))
+  hesim_psm$sim_stateprobs()
+  psm_totals <- function(dr, method) {
+    hesim_psm$sim_qalys(dr = dr, integrate_method = method)
+    hesim_psm$sim_costs(dr = dr, integrate_method = method)
+    list(cost = unname(tapply(hesim_psm$costs_$costs, hesim_psm$costs_$strategy_id, sum)),
+         qaly = unname(tapply(hesim_psm$qalys_$qalys, hesim_psm$qalys_$strategy_id, sum)),
+         cost_by_state = hesim_by_state(hesim_psm$costs_, "costs"),
+         qaly_by_state = hesim_by_state(hesim_psm$qalys_, "qalys"))
+  }
+  # Without discounting, "trapz" is the trapezoidal rule. hesim discounts
+  # continuously, at log(1.035) for 3.5% a year, and "riemann_left" counts
+  # each cycle at its start, discounted from its start: PEx Easy's correction
+  # "start".
+  trapz <- psm_totals(0, "trapz")
+  left <- psm_totals(log(1.035), "riemann_left")
+  # Life years: QALYs with a utility of 1 in both states.
+  hesim_psm$utility_model <- fixed_values(data.table::data.table(state_id = 1:2, est = 1))
+  hesim_psm$sim_qalys(dr = 0, integrate_method = "trapz")
+  ly_by_state <- hesim_by_state(hesim_psm$qalys_, "qalys")
+  # Shares of the cohort in each state at years 5 and 10 (cycle boundaries 60
+  # and 120); hesim lists them by state, then time.
+  sp <- hesim_psm$stateprobs_
+  at <- expand.grid(state = seq_len(nrow(psm_model$states)), year = c(5, 10), strategy = 1:2)
+  share_pex <- mapply(function(j, y, k) psm_res$trace[[k]][12 * y + 1, j],
+                      at$state, at$year, at$strategy)
+  share_hesim <- mapply(function(j, y, k) {
+    sp$prob[sp$strategy_id == k & sp$state_id == j][12 * y + 1]
+  }, at$state, at$year, at$strategy)
+  start_model <- psm_model
+  start_model$settings$correction <- "start"
+  ours <- psm_res$summary
+  ours_start <- pex_run(start_model)$summary
+  alive <- psm_res$by_state[psm_res$by_state$state != "Death", ]
+  hesim_source <- version_of("hesim")
+  checks$hesim_psm <- rbind(
+    compare("hesim", hesim_source, psm_label, "cost without discounting", ours$strategy,
+            ours$cost_undisc, trapz$cost, exact(ours$cost_undisc)),
+    compare("hesim", hesim_source, psm_label, "QALYs without discounting", ours$strategy,
+            ours$qaly_undisc, trapz$qaly, exact(ours$qaly_undisc)),
+    compare("hesim", hesim_source, paste0(psm_label, ", counted at the start of each cycle"),
+            "cost", ours_start$strategy, ours_start$cost, left$cost, exact(ours_start$cost)),
+    compare("hesim", hesim_source, paste0(psm_label, ", counted at the start of each cycle"),
+            "QALYs", ours_start$strategy, ours_start$qaly, left$qaly, exact(ours_start$qaly)),
+    compare("hesim", hesim_source, paste0(psm_label, ", by health state"),
+            paste("cost without discounting,", alive$state), alive$strategy,
+            alive$cost_undisc, trapz$cost_by_state, exact(alive$cost_undisc)),
+    compare("hesim", hesim_source, paste0(psm_label, ", by health state"),
+            paste("QALYs without discounting,", alive$state), alive$strategy,
+            alive$qaly_undisc, trapz$qaly_by_state, exact(alive$qaly_undisc)),
+    compare("hesim", hesim_source, paste0(psm_label, ", by health state"),
+            paste("life years without discounting,", alive$state), alive$strategy,
+            alive$ly_undisc, ly_by_state, exact(alive$ly_undisc)),
+    compare("hesim", hesim_source, paste0(psm_label, ", shares of the cohort"),
+            paste0("share in ", psm_model$states$name[at$state], ", year ", at$year),
+            psm_model$strategies$name[at$strategy], share_pex, share_hesim,
+            exact(share_pex))
   )
 }
 

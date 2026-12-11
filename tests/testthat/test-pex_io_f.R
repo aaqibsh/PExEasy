@@ -25,7 +25,7 @@ test_that("pex_from_json rejects files that are not PEx Easy models", {
   expect_error(pex_from_json('{"a": 1}'), "PEx Easy")
   expect_error(pex_from_json('{"spec_version": 99, "type": "markov"}'),
                "version")
-  expect_error(pex_from_json('{"spec_version": 1, "type": "psm"}'), "type")
+  expect_error(pex_from_json('{"spec_version": 1, "type": "tree"}'), "type")
   expect_error(pex_from_json("not json"), "JSON")
 })
 
@@ -92,6 +92,20 @@ test_that("the time limit of a state survives JSON and the R script, and older f
              pex_to_json(pex_test_three_state(), pretty = FALSE))
   expect_false(grepl("max_cycle_in_state", old))
   expect_equal(pex_from_json(old), pex_test_three_state())
+})
+
+test_that("a partitioned survival model survives JSON and the R script", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("cancer_psm")
+  m$transitions <- data.frame(strategy = "Standard care", from = "Progression-free",
+                              to = "Death", expression = "0.01")
+  m <- .pex_as_model(m)
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl('type = "psm"', lines, fixed = TRUE)))
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_equal(env$model, m)
 })
 
 test_that("pex_example rejects unknown names", {

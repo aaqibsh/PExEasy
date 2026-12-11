@@ -1069,3 +1069,47 @@ later), **Open** (needs your input before going further).
 - **Not included:** an R function (in R a strategy is copied by binding
   rows) and a warning that two strategies are identical (a copy is meant to
   be edited).
+
+### D62. Partitioned survival models — Adopted
+- **What:** `pex_model(type = "psm")` and a `curves` table (strategy, state,
+  formula). Each alive state, in the order of the states table, has a curve:
+  the share of the cohort in that state or an earlier one. With
+  Progression-free, Progressed and Death, the curves are progression-free
+  and overall survival. The first alive state's share is its curve, each
+  later alive state's share is its curve minus the one before, and the only
+  dead state has the rest. `surv_weibull()` and seven other `surv_`
+  functions give S(t) with flexsurv's parameters; `^ hr` applies a hazard
+  ratio. New example `pex_example("cancer_psm")` (made-up inputs; ICER about
+  32,000 at a threshold of 30,000, so the PSA and value of information have
+  something to show).
+- **Why:** partitioned survival is the usual model structure of oncology
+  appraisals, and the main structure PEx Easy lacked.
+- **How:** the curves are evaluated at the cycle boundaries, with `time` =
+  years since the start and `cycle` = cycles completed (calculations are
+  evaluated again at those times, so curves can use them). The trace then
+  goes through the Markov code unchanged: correction, discounting, results
+  by state and horizon, DSA, scenarios, PSA (with correlations) and value of
+  information. One-off values are allowed on the dead state only, for the
+  increase in its share. Errors: a share outside 0 to 1, a curve that goes
+  up, not exactly one dead state, a curve on the dead state, a missing
+  curve, `cycle_in_state` or `time_in_state` in a formula. Warning: a curve
+  above a later state's curve, which is lowered to it. Markov models ignore
+  the curves and partitioned survival models ignore the transitions; both
+  are kept, so changing the type loses nothing. The `initial` column is not
+  used (the curves at time 0 give the start).
+- **Checked:** hand calculations for every correction and discount timing,
+  the example against `pweibull()` directly, the PSA against runs one by
+  one, and heemod's `define_part_surv()` and hesim's `Psm` (exact; 36
+  numbers in the validation article).
+- **[discuss]** Crossing curves: PEx Easy lowers the earlier curve (PFS can
+  never exceed OS), hesim raises the later one (OS raised to PFS) and heemod
+  keeps both with no one progressed, so its shares add up to more than 1.
+  Is lowering PFS the right default, or should crossing be an error?
+- **[discuss]** `time` in a curve is the time at the cycle boundary; in a
+  cost or utility it is the time at the start of the cycle, as in a Markov
+  model. Clear in the documentation, but should curves use a name of their
+  own?
+- **[discuss]** A one-off cost at progression (the fall in PFS minus the
+  deaths among the progression-free) is a common approximation, but the
+  curves do not say who progresses; not included. Neither are restricted
+  mean survival outputs or reading curves from flexsurv fits.

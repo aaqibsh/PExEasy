@@ -783,11 +783,14 @@ pex_plot_twoway <- function(twoway) {
 #' states in rows, dead states below, an arrow for every transition that is
 #' not 0, labelled with its formula (hover to see long formulas in full).
 #' States that track the time spent in them (their formulas use
-#' `cycle_in_state` or `time_in_state`) are marked "time in state".
+#' `cycle_in_state` or `time_in_state`) are marked "time in state". For a
+#' partitioned survival model the arrows, without formulas, join each alive
+#' state to the next one and to death.
 #'
 #' @param model A `pex_model`.
 #' @param strategy Strategy whose transitions are drawn; the first by
-#'   default.
+#'   default. All strategies of a partitioned survival model have the same
+#'   diagram.
 #'
 #' @return A string with an SVG image.
 #' @export
@@ -826,9 +829,19 @@ pex_diagram_svg <- function(model, strategy = NULL) {
   row_of <- lay[, "row"]
   col_of <- lay[, "col"]
 
-  tr <- model$transitions
-  tr <- tr[tr$strategy == strategy & tr$from %in% st$name & tr$to %in% st$name &
-             trimws(tr$expression) != "0", , drop = FALSE]
+  if (model$type == "psm") {
+    # A partitioned survival model has curves, not transitions: the cohort
+    # moves forwards through the alive states, and from each of them to death.
+    a <- st$name[alive]
+    d <- st$name[dead]
+    from <- c(utils::head(a, -1L), rep(a, each = length(d)))
+    to <- c(a[-1L], rep(d, times = length(a)))
+    tr <- data.frame(from = from, to = to, expression = rep("", length(from)))
+  } else {
+    tr <- model$transitions
+    tr <- tr[tr$strategy == strategy & tr$from %in% st$name & tr$to %in% st$name &
+               trimws(tr$expression) != "0", , drop = FALSE]
+  }
   fi <- match(tr$from, st$name)
   ti <- match(tr$to, st$name)
   pair <- paste(fi, ti)
@@ -842,6 +855,7 @@ pex_diagram_svg <- function(model, strategy = NULL) {
     c0 + d * s
   }
   label <- function(x, y, text) {
+    if (!nzchar(text)) return("")
     paste0("<text x=\"", round(x, 1), "\" y=\"", round(y, 1), "\" class=\"el\">",
            "<title>", .pex_xml(text), "</title>", .pex_svg_text(text, 20L),
            "</text>")
@@ -929,7 +943,8 @@ pex_diagram_svg <- function(model, strategy = NULL) {
   paste0(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",
     paste(round(c(xr[1L], yr[1L], diff(xr), diff(yr)), 1), collapse = " "),
-    "\" role=\"img\" aria-label=\"State diagram for strategy ", .pex_xml(strategy), "\">",
+    "\" role=\"img\" aria-label=\"State diagram",
+    if (model$type != "psm") paste(" for strategy", .pex_xml(strategy)), "\">",
     style,
     "<defs><marker id=\"pexarrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" ",
     "markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">",

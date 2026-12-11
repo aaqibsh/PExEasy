@@ -10,7 +10,15 @@
 \alias{tp_lognormal}
 \alias{tp_gamma}
 \alias{tp_gengamma}
-\title{Transition probabilities from parametric survival curves}
+\alias{surv_exponential}
+\alias{surv_weibull}
+\alias{surv_weibull_ph}
+\alias{surv_gompertz}
+\alias{surv_loglogistic}
+\alias{surv_lognormal}
+\alias{surv_gamma}
+\alias{surv_gengamma}
+\title{Transition probabilities and survival from parametric survival curves}
 \usage{
 tp_exponential(time, cycle_length, rate)
 
@@ -27,6 +35,22 @@ tp_lognormal(time, cycle_length, meanlog, sdlog)
 tp_gamma(time, cycle_length, shape, rate)
 
 tp_gengamma(time, cycle_length, mu, sigma, Q)
+
+surv_exponential(time, rate)
+
+surv_weibull(time, shape, scale)
+
+surv_weibull_ph(time, shape, scale)
+
+surv_gompertz(time, shape, rate)
+
+surv_loglogistic(time, shape, scale)
+
+surv_lognormal(time, meanlog, sdlog)
+
+surv_gamma(time, shape, rate)
+
+surv_gengamma(time, mu, sigma, Q)
 }
 \arguments{
 \item{time}{Time on the curve's clock at the start of the cycle (0 or
@@ -47,11 +71,13 @@ of the time.}
 gamma.}
 }
 \value{
-A numeric vector of probabilities.
+A numeric vector of probabilities: of the event in the cycle for
+\verb{tp_*()}, of no event by \code{time} for \verb{surv_*()}.
 }
 \description{
-The probability of the event during a cycle, among those who have not had
-it, from a parametric survival curve \eqn{S(t)}:
+The \verb{tp_*()} functions give the probability of the event during a cycle,
+among those who have not had it, from a parametric survival curve
+\eqn{S(t)}:
 \deqn{tp = 1 - S(t + h) / S(t),}
 where \eqn{t} (\code{time}) is the time on the curve's clock at the start of the
 cycle and \eqn{h} (\code{cycle_length}) is the length of the cycle (Briggs et al.
@@ -112,6 +138,17 @@ correlation between them from the fit's covariance matrix (see
 The probability is computed from the difference of the logarithms of the
 survival at both ends of the cycle, so it stays accurate where the survival
 itself is too small to represent.
+
+The \verb{surv_*()} functions give the survival \eqn{S(t)} itself, with the
+same parameters: \code{surv_weibull(time, shape, scale)} is
+\eqn{e^{-(time / scale)^{shape}}}{exp(-(time / scale)^shape)}, and so on.
+They are the curves of partitioned survival models (see \code{\link[=pex_model]{pex_model()}}),
+where a formula gives the share of the cohort in a state or an earlier one
+at each time, such as \code{surv_weibull(time, shape, scale)} for
+progression-free survival; a hazard ratio on a proportional hazards curve
+is then a power, \code{surv_weibull(time, shape, scale)^hr}. They can also be
+used in any other formula, for example for the share of the cohort still
+on treatment.
 }
 \examples{
 # Probability of the event in each of the first five annual cycles
@@ -123,6 +160,9 @@ S <- function(t) pweibull(t, 1.4, 12, lower.tail = FALSE)
 tp_gompertz((0:5) / 12, cycle_length = 1 / 12, shape = 0.08, rate = 0.02)
 # A hazard ratio of 0.7 on a proportional hazards curve
 apply_hr(tp_weibull_ph(0:4, 1, shape = 1.3, scale = 0.03), hr = 0.7)
+# Survival at 0 to 4 years, and with the hazard ratio
+surv_weibull_ph(0:4, shape = 1.3, scale = 0.03)
+surv_weibull_ph(0:4, shape = 1.3, scale = 0.03)^0.7
 
 }
 \references{

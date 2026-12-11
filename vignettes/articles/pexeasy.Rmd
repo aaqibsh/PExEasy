@@ -221,6 +221,37 @@ from a confidence interval* does the same, shows the interval of the
 distribution with that standard error, and can also use the limits as the
 DSA range.
 
+## Partitioned survival models
+
+In a partitioned survival model, common in oncology, survival curves give
+the share of the cohort in each state directly, without transition
+probabilities. A model with `type = "psm"` has a `curves` table with a curve
+for each alive state, in the order of the states: the curve of a state is
+the share of the cohort in that state or an earlier one. With the states
+Progression-free, Progressed and Death, the curve of Progression-free is
+progression-free survival and the curve of Progressed is overall survival.
+The share in Progressed is then overall minus progression-free survival,
+and Death has the rest. The functions `surv_weibull()`, `surv_lognormal()`
+and so on give S(t) of the usual parametric curves, with flexsurv's
+parameters (see `?pex_survival`), and `^ hr` applies a hazard ratio. The
+example `"cancer_psm"` compares a new drug with standard care:
+
+```{r}
+psm <- pex_example("cancer_psm")
+psm$curves[, c("strategy", "state", "expression")]
+summary(pex_run(psm))
+```
+
+The curves are evaluated at the cycle boundaries, where `time` is the time
+since the start in years; costs and utilities see `time` at the start of the
+cycle, as in a Markov model. One-off values are possible only for the dead
+state, whose newcomers in a cycle are the people who died in it: the curves
+do not say who enters the other states. A curve that goes up stops the run.
+A curve above the curve of a later state, such as progression-free survival
+above overall survival, is lowered to that curve, with a warning. The
+sensitivity, scenario, probabilistic and value of information analyses work
+as for Markov models.
+
 # Sensitivity analysis
 
 The one-way analysis sets each parameter with DSA low and high values to each
@@ -414,6 +445,12 @@ pex_report(m, report, dsa = dsa, scenarios = sc, psa = psa, threshold = th)
   `(1 + r)^-((t - 1) h)` (`discount_timing = "start"`, default: the first
   cycle is not discounted) or `(1 + r)^-(t h)` (`"end"`).
 - One-off entry values apply to people who move into a state during a cycle.
+- Partitioned survival: the curves are evaluated at the cycle boundaries
+  `0, h, 2h, ...`, and the trace is the difference between the curve of each
+  alive state and the curve of the state before it (the dead state has 1
+  minus the last curve). Correction and discounting are then those of a
+  Markov model, and one-off values on the dead state apply to the change in
+  its share.
 - Time in a state: when a formula of a state uses `cycle_in_state` or
   `time_in_state`, the cohort in that state is split by the number of cycles
   spent there. People who arrive start in cycle 1, those who stay move on by
@@ -430,7 +467,8 @@ Evaluation* (Briggs, Claxton and Sculpher, 2006); both are part of the
 package tests. The article [PEx Easy: checks against published models and
 other R packages](pexeasy_validation.html) also compares PEx Easy with the
 Sick-Sicker tutorial, WARDEN's discrete event simulation engine, heemod,
-hesim, dampack and BCEA.
+hesim, dampack and BCEA, including partitioned survival models in heemod and
+hesim.
 
 Formulas are evaluated in a restricted environment that only allows
 arithmetic, comparisons and a short list of functions, so a model file cannot

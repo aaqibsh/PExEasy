@@ -497,3 +497,100 @@ test_that("print and summary methods for results run", {
   expect_equal(sm$pairwise$strategy, "New")
   expect_output(print(sm), "ICER")
 })
+
+test_that("a partitioned survival model takes its shares from the curves", {
+  for (correction in c("trapezoid", "start", "end")) {
+    for (timing in c("start", "end")) {
+      s <- pex_settings(cycle_length = 0.5, n_cycles = 6, discount_costs = 0.035,
+                        discount_effects = 0.035, correction = correction,
+                        discount_timing = timing)
+      res <- pex_run(pex_test_psm(s))
+      for (k in 1:2) {
+        ref <- pex_psm_hand(c(0.3, 0.15)[k], 0.1, 0.5, 6, correction, 0.035, timing)
+        got <- res$summary[k, ]
+        info <- paste(correction, timing, k)
+        expect_equal(unname(res$trace[[k]]), unname(ref$trace), tolerance = 1e-14, info = info)
+        for (v in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
+          expect_equal(got[[v]], ref[[v]], tolerance = 1e-12, info = paste(info, v))
+        }
+      }
+    }
+  }
+  expect_equal(sum(res$by_state$cost[res$by_state$strategy == "A"]), res$summary$cost[1])
+})
+
+test_that("a partitioned survival model limits a curve to the curve of a later state", {
+  m <- pex_test_psm()
+  m$curves$expression[m$curves$strategy == "B" & m$curves$state == "PF"] <-
+    "surv_exponential(time, 0.05)"
+  chk <- pex_validate(m)
+  expect_false(any(chk$severity == "error"))
+  expect_true(any(grepl("'PF' is above the curve of 'PD'", chk$message, fixed = TRUE)))
+  res <- pex_run(m)
+  ref <- pex_psm_hand(0.05, 0.1, 1, 3, "trapezoid", 0, "start")
+  expect_equal(unname(res$trace$B), unname(ref$trace))
+  expect_equal(res$trace$B[, "PD"], rep(0, 4))
+  expect_equal(res$summary$qaly[2], ref$qaly)
+})
+
+test_that("a partitioned survival model refuses curves outside 0 to 1 or going up", {
+  m <- pex_test_psm()
+  m$curves$expression[m$curves$strategy == "A" & m$curves$state == "PF"] <- "0.5 + 0.1 * time"
+  expect_true(any(grepl("goes up", pex_validate(m)$message)))
+  m$curves$expression[m$curves$strategy == "A" & m$curves$state == "PF"] <- "1.2"
+  expect_true(any(grepl("between 0 and 1", pex_validate(m)$message)))
+  expect_error(pex_run(m), "between 0 and 1")
+})
+
+test_that("curves see the time at the end of each cycle and values the time at its start", {
+  m <- pex_test_psm()
+  m$calculations <- data.frame(name = c("s_os", "t_now"), description = "",
+                               expression = c("surv_exponential(time, r_os)", "time"))
+  m$curves$expression[m$curves$state == "PD"] <- "s_os"
+  m$state_values$expression[m$state_values$state == "PF" &
+                              m$state_values$value == "cost"] <- "1000 + 100 * t_now"
+  m <- .pex_as_model(m)
+  res <- pex_run(m)
+  ref <- pex_psm_hand(0.3, 0.1, 1, 3, "trapezoid", 0, "start")
+  expect_equal(unname(res$trace$A), unname(ref$trace))
+  occ_pf <- (ref$trace[1:3, "PF"] + ref$trace[2:4, "PF"]) / 2
+  expect_equal(res$summary$cost_undisc[1], ref$cost_undisc + sum(occ_pf * 100 * (0:2)))
+})
+
+test_that("a partitioned survival model's PSA equals its runs one by one", {
+  m <- pex_test_psm()
+  psa <- pex_run_psa(m, n_sim = 4, seed = 3)
+  for (i in 1:4) {
+    mi <- m
+    mi$parameters$value <- unname(psa$params[i, m$parameters$name])
+    s <- pex_run(mi)$summary
+    expect_equal(unname(psa$cost[i, ]), s$cost, tolerance = 1e-12)
+    expect_equal(unname(psa$qaly[i, ]), s$qaly, tolerance = 1e-12)
+  }
+})
+
+test_that("the partitioned survival example equals a direct computation from its curves", {
+  m <- pex_example("cancer_psm")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  res <- pex_run(m)
+  p <- stats::setNames(m$parameters$value, m$parameters$name)
+  t <- (0:240) / 12
+  surv <- function(shape, scale, hr) stats::pweibull(t, shape, scale, lower.tail = FALSE)^hr
+  hr_pfs <- c(1, p[["hr_pfs"]])
+  hr_os <- c(1, p[["hr_os"]])
+  drug <- c(p[["c_soc"]], p[["c_new"]])
+  df <- 1.035^(-(0:239) / 12)
+  for (k in 1:2) {
+    pfs <- surv(p[["pfs_shape"]], p[["pfs_scale"]], hr_pfs[k])
+    os <- surv(p[["os_shape"]], p[["os_scale"]], hr_os[k])
+    tr <- cbind(pfs, os - pfs, 1 - os)
+    occ <- (tr[-241, ] + tr[-1, ]) / 2
+    cost <- as.vector(occ %*% c(drug[k] + p[["c_pf"]], p[["c_soc"]] + p[["c_pd"]], 0)) +
+      diff(1 - os) * p[["c_death"]]
+    qaly <- as.vector(occ %*% c(p[["u_pf"]], p[["u_pd"]], 0)) / 12
+    expect_equal(unname(res$trace[[k]]), unname(tr), tolerance = 1e-12)
+    expect_equal(res$summary$cost[k], sum(cost * df), tolerance = 1e-12)
+    expect_equal(res$summary$qaly[k], sum(qaly * df), tolerance = 1e-12)
+    expect_equal(res$summary$ly_undisc[k], sum(occ[, 1:2]) / 12, tolerance = 1e-12)
+  }
+})

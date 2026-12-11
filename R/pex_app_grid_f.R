@@ -11,7 +11,7 @@
 .pex_named_sections <- c("states", "strategies", "cost_categories")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
 .pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections)
-.pex_matrix_sections <- c("transitions", "state_values", "entry_values")
+.pex_matrix_sections <- c("transitions", "state_values", "entry_values", "curves")
 
 .pex_col <- function(key, label, type = "text", options = NULL) {
   out <- list(key = key, label = label, type = type)
@@ -67,7 +67,19 @@
   switch(section,
          transitions = model$states$name,
          state_values = c("utility", cats),
-         entry_values = c(cats, "qaly"))
+         entry_values = c(cats, "qaly"),
+         curves = "curve")
+}
+
+# The rows of a matrix grid: every state, except that a partitioned survival
+# model has curves for its alive states only. A dead state is shown there
+# only when it has a curve (from a file, or marked dead later), so that the
+# curve can be deleted.
+.pex_grid_states <- function(model, section, strategy) {
+  states <- model$states$name
+  if (section != "curves") return(states)
+  has_curve <- states %in% model$curves$state[model$curves$strategy %in% strategy]
+  states[!(model$states$dead %in% TRUE) | has_curve]
 }
 
 .pex_grid_get <- function(model, section, strategy = NULL) {
@@ -83,15 +95,15 @@
 }
 
 .pex_grid_get_matrix <- function(model, section, strategy) {
-  states <- model$states$name
   strategies <- model$strategies$name
   if (is.null(strategy) || !strategy %in% strategies) strategy <- strategies[1L]
+  states <- .pex_grid_states(model, section, strategy)
   values <- .pex_grid_values(model, section)
   keys <- paste0("k", seq_along(values))
   first <- if (section == "transitions") "from" else "state"
   df <- model[[section]]
   df <- df[df$strategy %in% strategy, , drop = FALSE]
-  target <- if (section == "transitions") df$to else df$value
+  target <- switch(section, transitions = df$to, curves = rep("curve", nrow(df)), df$value)
   origin <- if (section == "transitions") df$from else df$state
   rows <- stats::setNames(data.frame(states), first)
   for (j in seq_along(values)) {
@@ -104,7 +116,8 @@
     transitions = values,
     state_values = c("Utility (per year)", paste0("Cost: ", values[-1L], " (per cycle)")),
     entry_values = c(paste0("One-off cost: ", values[-length(values)]),
-                     "One-off QALYs"))
+                     "One-off QALYs"),
+    curves = "Survival curve: share in this state or an earlier one")
   columns <- c(list(.pex_col(first, if (section == "transitions") "From \u2192 to" else "State",
                              "label")),
                lapply(seq_along(values), function(j) .pex_col(keys[j], labels[j], "formula")))
@@ -213,7 +226,7 @@
     tr$from <- rename(tr$from)
     tr$to <- rename(tr$to)
     x$transitions <- tr
-    for (sec in c("state_values", "entry_values")) {
+    for (sec in c("state_values", "entry_values", "curves")) {
       df <- x[[sec]]
       df <- df[df$state %in% names(map), , drop = FALSE]
       df$state <- rename(df$state)
@@ -327,10 +340,10 @@
 }
 
 .pex_grid_set_matrix <- function(model, section, rows, context) {
-  states <- model$states$name
   values <- .pex_grid_values(model, section)
   first <- if (section == "transitions") "from" else "state"
   strategy <- unlist(context$strategy)
+  states <- .pex_grid_states(model, section, strategy)
   current <- length(strategy) == 1L && strategy %in% model$strategies$name &&
     identical(as.character(unlist(context$states)), states) &&
     identical(as.character(unlist(context$values)), values) &&
@@ -350,13 +363,13 @@
   empty <- data.frame(origin = character(0), target = character(0),
                       expression = character(0))
   cells <- do.call(rbind, c(list(empty), cells))
-  new <- if (section == "transitions") {
-    data.frame(strategy = rep(strategy, nrow(cells)), from = cells$origin,
-               to = cells$target, expression = cells$expression)
-  } else {
+  new <- switch(section,
+    transitions = data.frame(strategy = rep(strategy, nrow(cells)), from = cells$origin,
+                             to = cells$target, expression = cells$expression),
+    curves = data.frame(strategy = rep(strategy, nrow(cells)), state = cells$origin,
+                        expression = cells$expression),
     data.frame(strategy = rep(strategy, nrow(cells)), state = cells$origin,
-               value = cells$target, expression = cells$expression)
-  }
+               value = cells$target, expression = cells$expression))
   x <- unclass(model)
   old <- x[[section]]
   x[[section]] <- rbind(old[old$strategy != strategy, , drop = FALSE], new)
@@ -364,8 +377,9 @@
 }
 
 # Adds strategy `name` as a copy of strategy `from`: its description and its
-# rows of transitions, state values and values on entry. Models keep one row
-# per strategy and cell, so the copy has exactly the formulas of `from`.
+# rows of transitions, state values, values on entry and curves. Models keep
+# one row per strategy and cell, so the copy has exactly the formulas of
+# `from`.
 .pex_copy_strategy <- function(model, from, name) {
   x <- unclass(model)
   source <- x$strategies[x$strategies$name == from, , drop = FALSE]

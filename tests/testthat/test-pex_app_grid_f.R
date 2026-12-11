@@ -264,6 +264,31 @@ test_that("transition matrix grid round trips one strategy", {
   expect_false(any(m3$transitions$strategy == "New" & m3$transitions$from == "Dead"))
 })
 
+test_that("curves grid round trips one strategy and follows renames and copies", {
+  m <- pex_test_psm()
+  g <- .pex_grid_get(m, "curves", strategy = "B")
+  expect_equal(g$rows$state, c("PF", "PD"))
+  key <- g$context$keys[1]
+  expect_equal(g$rows[[key]], c("surv_exponential(time, r_pfs * hr)",
+                                "surv_exponential(time, r_os)"))
+  rows <- g$rows
+  rows[[key]][1] <- "surv_exponential(time, 0.2)"
+  m2 <- .pex_grid_set(m, "curves", rows, context = g$context)$model
+  cv <- m2$curves
+  expect_equal(cv$expression[cv$strategy == "B" & cv$state == "PF"],
+               "surv_exponential(time, 0.2)")
+  expect_equal(cv[cv$strategy == "A", ], m$curves[m$curves$strategy == "A", ],
+               ignore_attr = TRUE)
+  gs <- .pex_grid_get(m, "states")
+  rows <- gs$rows
+  rows$name[1] <- "Progression-free"
+  m3 <- .pex_grid_set(m, "states", rows, ids = grid_ids(gs))$model
+  expect_equal(unique(m3$curves$state), c("Progression-free", "PD"))
+  m4 <- .pex_copy_strategy(m, "B", "C")
+  expect_equal(m4$curves$expression[m4$curves$strategy == "C"],
+               m$curves$expression[m$curves$strategy == "B"])
+})
+
 test_that("grid updates for a stale structure are refused", {
   m <- pex_test_three_state()
   g <- .pex_grid_get(m, "transitions", strategy = "Old")

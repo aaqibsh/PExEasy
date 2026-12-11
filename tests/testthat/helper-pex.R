@@ -153,3 +153,44 @@ pex_tunnel_totals <- function(ref, cost, utility, entry_cost, entry_qaly, dead,
        trace = vapply(seq_along(dead), function(j) rowSums(tr[, ref$of == j, drop = FALSE]),
                       numeric(N + 1)))
 }
+
+# A partitioned survival model with exponential curves: progression-free
+# (PFS rate r_pfs, times hr in strategy B), progressed and dead (OS rate
+# r_os), with a cost on death.
+pex_test_psm <- function(settings = pex_settings(n_cycles = 3, discount_costs = 0,
+                                                 discount_effects = 0)) {
+  pex_model(
+    name = "PSM test", type = "psm", settings = settings,
+    states = data.frame(name = c("PF", "PD", "Dead"), dead = c(FALSE, FALSE, TRUE)),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = c("r_pfs", "r_os", "hr"), value = c(0.3, 0.1, 0.5),
+                            dist = c("gamma", "gamma", "lognormal"),
+                            se = c(0.03, 0.01, 0.1)),
+    curves = data.frame(strategy = c(NA, "A", "B"), state = c("PD", "PF", "PF"),
+                        expression = c("surv_exponential(time, r_os)",
+                                       "surv_exponential(time, r_pfs)",
+                                       "surv_exponential(time, r_pfs * hr)")),
+    state_values = data.frame(state = c("PF", "PF", "PD", "PD"),
+                              value = c("utility", "cost", "utility", "cost"),
+                              expression = c("0.8", "1000", "0.5", "3000")),
+    entry_values = data.frame(state = "Dead", value = "cost", expression = "500"))
+}
+
+# The same model by hand: the shares at the cycle boundaries from the curves
+# and the totals, for one strategy's PFS rate.
+pex_psm_hand <- function(r_pfs, r_os, h, n, correction, rate, timing) {
+  t <- (0:n) * h
+  pf <- exp(-r_pfs * t)
+  os <- exp(-r_os * t)
+  trace <- cbind(PF = pmin(pf, os), PD = os - pmin(pf, os), Dead = 1 - os)
+  occ <- switch(correction, start = trace[1:n, , drop = FALSE],
+                end = trace[-1, , drop = FALSE],
+                trapezoid = (trace[1:n, , drop = FALSE] + trace[-1, , drop = FALSE]) / 2)
+  k <- if (timing == "start") 0:(n - 1) else 1:n
+  df <- (1 + rate)^(-k * h)
+  c_t <- as.vector(occ %*% c(1000, 3000, 0)) + diff(trace[, "Dead"]) * 500
+  q_t <- as.vector(occ %*% c(0.8, 0.5, 0)) * h
+  l_t <- rowSums(occ[, 1:2, drop = FALSE]) * h
+  list(trace = trace, cost = sum(c_t * df), qaly = sum(q_t * df), ly = sum(l_t * df),
+       cost_undisc = sum(c_t), qaly_undisc = sum(q_t), ly_undisc = sum(l_t))
+}

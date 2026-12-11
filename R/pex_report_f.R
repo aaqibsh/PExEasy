@@ -225,11 +225,13 @@ img, svg { max-width: 100%; height: auto; }
   unit <- s$cycle_unit
   n_units <- signif(s$cycle_length * .pex_unit_per_year[[unit]], 6)
   pct <- function(r) paste0(format(signif(100 * r, 6)), "% per year")
+  psm <- model$type == "psm"
   settings <- data.frame(
-    Setting = c("Cycle length", "Time horizon", "Within-cycle correction",
+    Setting = c("Model type", "Cycle length", "Time horizon", "Within-cycle correction",
                 "Discount rate for costs", "Discount rate for QALYs and life years",
                 "Discounting of each cycle", "Willingness to pay per QALY", "Comparator"),
-    Value = c(paste(format(n_units), if (n_units == 1) sub("s$", "", unit) else unit),
+    Value = c(if (psm) "Partitioned survival" else "Markov",
+              paste(format(n_units), if (n_units == 1) sub("s$", "", unit) else unit),
               paste0(s$n_cycles, " cycles (", format(signif(s$n_cycles * s$cycle_length, 6)),
                      " years)"),
               c(trapezoid = "Trapezoidal (half-cycle)",
@@ -258,6 +260,8 @@ img, svg { max-width: 100%; height: auto; }
   states <- data.frame(State = st$name, Description = st$description,
                        `Share at start` = .pex_report_num(st$initial),
                        Dead = ifelse(st$dead, "yes", "no"), check.names = FALSE)
+  # The curves of a partitioned survival model give the shares at the start.
+  if (psm) states$`Share at start` <- NULL
   tunnel <- .pex_tracked_states(model)
   if (any(tunnel > 1L)) {
     states$`Time in state` <- ifelse(tunnel > 1L, paste("tracked for", tunnel, "cycles"), "")
@@ -265,7 +269,8 @@ img, svg { max-width: 100%; height: auto; }
   c("<h2>Settings</h2>",
     .pex_html_table(settings),
     "<h2>Model structure</h2>",
-    .pex_html_table(states, substr("llrll", 1L, ncol(states)), caption = "Health states"),
+    .pex_html_table(states, paste(ifelse(names(states) == "Share at start", "r", "l"),
+                                  collapse = ""), caption = "Health states"),
     .pex_html_table(data.frame(Strategy = strategies,
                                Description = model$strategies$description),
                     caption = "Strategies"),
@@ -273,10 +278,15 @@ img, svg { max-width: 100%; height: auto; }
                                Description = model$cost_categories$description,
                                check.names = FALSE),
                     caption = "Cost categories"),
-    unlist(lapply(strategies, function(k) {
-      c(paste0("<h3>State diagram: ", .pex_xml(k), "</h3>"),
-        paste0("<div class=\"diagram\">", pex_diagram_svg(model, strategy = k), "</div>"))
-    })),
+    if (psm) {
+      c("<h3>State diagram</h3>",
+        paste0("<div class=\"diagram\">", pex_diagram_svg(model), "</div>"))
+    } else {
+      unlist(lapply(strategies, function(k) {
+        c(paste0("<h3>State diagram: ", .pex_xml(k), "</h3>"),
+          paste0("<div class=\"diagram\">", pex_diagram_svg(model, strategy = k), "</div>"))
+      }))
+    },
     "<h2>Inputs</h2>",
     .pex_html_table(data.frame(Name = p$name, Description = p$description,
                                Value = .pex_report_num(p$value), Distribution = p$dist,
@@ -306,11 +316,20 @@ img, svg { max-width: 100%; height: auto; }
                         "rr", caption = paste("Lookup table", nm))
       }))
     },
-    "<h2>Transitions</h2>",
-    paste0("<p>Each row gives the probability of moving from a state to each state in one ",
-           "cycle. C is one minus the other probabilities of the row; an empty cell is ",
-           "0.</p>"),
-    unlist(lapply(strategies, function(k) formulas("transitions", k, k))),
+    if (psm) {
+      c("<h2>Survival curves</h2>",
+        paste0("<p>Each curve gives the share of the cohort in its state or an earlier ",
+               "one at each cycle boundary; time is in years from the start. The share ",
+               "in a state is its curve minus the curve of the state before it, and ",
+               "the dead state has the rest.</p>"),
+        unlist(lapply(strategies, function(k) formulas("curves", k, k))))
+    } else {
+      c("<h2>Transitions</h2>",
+        paste0("<p>Each row gives the probability of moving from a state to each state ",
+               "in one cycle. C is one minus the other probabilities of the row; an ",
+               "empty cell is 0.</p>"),
+        unlist(lapply(strategies, function(k) formulas("transitions", k, k))))
+    },
     "<h2>Costs and utilities</h2>",
     paste0("<p>Utilities are values per year, counted for the length of each cycle; costs ",
            "are per cycle. One-off values are counted for people entering a state.</p>"),

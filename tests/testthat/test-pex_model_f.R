@@ -141,6 +141,57 @@ test_that("pex_validate flags transition structure errors", {
   expect_true(has_check(m, "duplicate"))
 })
 
+test_that("a partitioned survival model keeps its type and both kinds of formulas", {
+  m <- pex_test_psm()
+  expect_equal(m$type, "psm")
+  expect_equal(nrow(m$curves), 4L)
+  expect_equal(m$curves$strategy, c("A", "A", "B", "B"))
+  expect_equal(m$curves$state, c("PF", "PD", "PF", "PD"))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  m$transitions <- data.frame(strategy = "A", from = "PF", to = "Nowhere", expression = "x")
+  m$states$initial <- c(0.3, 0, 0)
+  m <- .pex_as_model(m)
+  expect_equal(nrow(m$transitions), 1L)
+  expect_false(any(pex_validate(m)$severity == "error"))
+  mk <- pex_test_three_state()
+  mk$curves <- data.frame(strategy = "Old", state = "Nowhere", expression = "x")
+  mk <- .pex_as_model(mk)
+  expect_equal(mk$type, "markov")
+  expect_equal(nrow(mk$curves), 1L)
+  expect_false(any(pex_validate(mk)$severity == "error"))
+  expect_error(pex_model(type = "tree"), "type")
+})
+
+test_that("pex_validate flags partitioned survival structure errors", {
+  m <- pex_test_psm()
+  m$states$dead <- FALSE
+  expect_true(has_check(m, "one dead state"))
+  m <- pex_test_psm()
+  m$states <- rbind(m$states, m$states[3, ])
+  m$states$name[4] <- "Dead 2"
+  expect_true(has_check(m, "one dead state"))
+  m <- pex_test_psm()
+  m$curves <- m$curves[!(m$curves$strategy == "B" & m$curves$state == "PD"), ]
+  expect_true(has_check(m, "'PD' has no curve in strategy 'B'"))
+  m <- pex_test_psm()
+  m$curves <- rbind(m$curves, data.frame(strategy = "A", state = "Dead", expression = "0.5"))
+  expect_true(has_check(m, "dead state 'Dead' has no curve"))
+  m <- pex_test_psm()
+  m$curves$state[1] <- "Gone"
+  expect_true(has_check(m, "Gone"))
+  m <- pex_test_psm()
+  m$entry_values <- rbind(m$entry_values,
+                          data.frame(strategy = "A", state = "PD", value = "cost",
+                                     expression = "100"))
+  expect_true(has_check(m, "only for the dead state"))
+  m <- pex_test_psm()
+  m$state_values$expression[1] <- "0.8 - 0.01 * time_in_state"
+  expect_true(has_check(m, "time_in_state"))
+  m <- pex_test_psm()
+  m$curves$expression[1] <- "surv_exponential(time_in_state, r_os)"
+  expect_true(has_check(m, "time_in_state"))
+})
+
 test_that("pex_validate flags invalid probabilities at run time", {
   m <- pex_test_two_state(p = "1.2")
   expect_true(has_check(m, "between 0 and 1"))

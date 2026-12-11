@@ -3,6 +3,7 @@
 .pex_spec_version <- 1L
 
 .pex_choices <- list(
+  type = c("markov", "psm"),
   correction = c("trapezoid", "start", "end"),
   discount_timing = c("start", "end"),
   cycle_unit = c("years", "months", "weeks", "days"),
@@ -36,6 +37,7 @@
   calculations = list(name = "", description = "", expression = ""),
   tables = list(name = "", x = NA_real_, y = NA_real_),
   transitions = list(strategy = "", from = "", to = "", expression = ""),
+  curves = list(strategy = "", state = "", expression = ""),
   state_values = list(strategy = "", state = "", value = "", expression = ""),
   entry_values = list(strategy = "", state = "", value = "", expression = ""),
   scenarios = list(scenario = "", input = "", value = ""),
@@ -119,11 +121,11 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 }
 
 # Like match.arg(), with an error message that names the setting.
-.pex_match_arg <- function(x, arg) {
+.pex_match_arg <- function(x, arg, fn = "pex_settings") {
   choices <- .pex_choices[[arg]]
   if (identical(x, choices)) return(choices[1L])
   if (!is.character(x) || length(x) != 1L || !x %in% choices) {
-    stop("pex_settings(): '", arg, "' must be one of ",
+    stop(fn, "(): '", arg, "' must be one of ",
          paste(.pex_q(choices), collapse = ", "), ".", call. = FALSE)
   }
   x
@@ -138,14 +140,14 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   }
 }
 
-#' Create a PEx Easy Markov cohort model
+#' Create a PEx Easy model
 #'
-#' Builds the specification of a Markov cohort model. All tables are data
-#' frames with one row per item, the same structure the PEx Easy app edits and
-#' saves as JSON. The function only normalizes the inputs; use
-#' [pex_validate()] to check the model and [pex_run()] to run it.
+#' Builds the specification of a Markov cohort model or a partitioned survival
+#' model. All tables are data frames with one row per item, the same structure
+#' the PEx Easy app edits and saves as JSON. The function only normalizes the
+#' inputs; use [pex_validate()] to check the model and [pex_run()] to run it.
 #'
-#' Formulas (in `calculations`, `transitions`, `state_values` and
+#' Formulas (in `calculations`, `transitions`, `curves`, `state_values` and
 #' `entry_values`) use R syntax restricted to arithmetic, comparisons,
 #' `exp()`, `log()`, `sqrt()`, `abs()`, `min()`, `max()`, `round()`,
 #' `ifelse()`, the helpers in [rate_to_prob()] and `lookup(table, x)`. They can
@@ -162,6 +164,26 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #' calculations, in any strategy, is split into tunnel states, one per cycle
 #' spent in it (up to its `max_cycle_in_state`); results are reported for the
 #' state as a whole. Entry values cannot use these variables.
+#'
+#' With `type = "psm"`, a partitioned survival model, the share of the cohort
+#' in each state comes from survival curves instead of transitions. For each
+#' strategy and each alive state, `curves` gives a formula of `time` (years
+#' since the start) for the share of the cohort in that state or in an alive
+#' state listed before it in `states`. With the states progression-free,
+#' progressed and dead, the curve of progression-free is the progression-free
+#' survival (PFS) and that of progressed the overall survival (OS), so that
+#' progressed is OS - PFS and dead is 1 - OS; [surv_weibull()] and the other
+#' `surv_*()` functions give such curves. The curves are evaluated at the
+#' start (`time` 0) and at the end of each cycle, where `cycle` is the number
+#' of cycles completed; a curve above the curve of a later state is lowered
+#' to it, with a warning, so that no share is negative. Values are evaluated per cycle, as in
+#' a Markov model. The model needs exactly one dead state; values on entry
+#' are possible only for it (they count the new deaths: the curves do not say
+#' who enters the other states), and no formula can use `cycle_in_state` or
+#' `time_in_state`. The curves at time 0 give the starting shares, so the
+#' `initial` column of `states` is not used. A Markov model ignores `curves`
+#' and a partitioned survival model ignores `transitions`, so a model keeps
+#' both when its type changes.
 #'
 #' @param name,description Model name and description.
 #' @param settings A list from [pex_settings()].
@@ -215,11 +237,17 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   PSA distribution; parameters in no pair are sampled independently. See
 #'   [pex_sample_parameters()] for what the correlation means for each
 #'   distribution.
+#' @param type Model type: `"markov"` (Markov cohort model, from
+#'   `transitions`) or `"psm"` (partitioned survival model, from `curves`).
+#' @param curves Data frame with `strategy`, `state`, `expression`: for a
+#'   partitioned survival model, the share of the cohort in each alive state
+#'   or an alive state listed before it, as a formula of `time` (see
+#'   Details).
 #'
-#' @details In `transitions`, `state_values` and `entry_values`, a row with
-#'   `strategy` set to `NA` (or `""`) is copied to every strategy that does not
-#'   have its own row for the same item. The stored model always lists every
-#'   strategy explicitly.
+#' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
+#'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
+#'   does not have its own row for the same item. The stored model always lists
+#'   every strategy explicitly.
 #'
 #' @return An object of class `pex_model`.
 #' @seealso [pex_settings()], [pex_validate()], [pex_run()], [pex_example()],
@@ -246,20 +274,40 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'     expression = c("0.8", "1000", "3000"))
 #' )
 #' m
+#'
+#' # A partitioned survival model with Weibull curves and monthly cycles
+#' psm <- pex_model(
+#'   type = "psm",
+#'   settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120),
+#'   states = data.frame(name = c("Progression-free", "Progressed", "Dead"),
+#'                       dead = c(FALSE, FALSE, TRUE)),
+#'   strategies = c("Usual care", "New drug"),
+#'   parameters = data.frame(name = "hr", value = 0.7),
+#'   curves = data.frame(
+#'     strategy = c("Usual care", "New drug", NA),
+#'     state = c("Progression-free", "Progression-free", "Progressed"),
+#'     expression = c("surv_weibull(time, 1.3, 1.5)",
+#'                    "surv_weibull(time, 1.3, 1.5)^hr",
+#'                    "surv_weibull(time, 1.1, 4)")),
+#'   state_values = data.frame(state = c("Progression-free", "Progressed"),
+#'                             value = "utility", expression = c("0.8", "0.6"))
+#' )
+#' pex_run(psm)$summary
 pex_model <- function(name = "Untitled model", description = "",
                       settings = pex_settings(), states = NULL,
                       strategies = NULL, cost_categories = "cost",
                       parameters = NULL, calculations = NULL, tables = NULL,
                       transitions = NULL, state_values = NULL,
                       entry_values = NULL, scenarios = NULL,
-                      correlations = NULL) {
+                      correlations = NULL, type = c("markov", "psm"),
+                      curves = NULL) {
   .pex_as_model(list(
-    spec_version = .pex_spec_version, type = "markov", name = name,
-    description = description, settings = settings, states = states,
+    spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
+    name = name, description = description, settings = settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
     parameters = parameters, correlations = correlations,
     calculations = calculations, tables = tables, transitions = transitions,
-    state_values = state_values, entry_values = entry_values,
+    curves = curves, state_values = state_values, entry_values = entry_values,
     scenarios = scenarios
   ))
 }
@@ -397,9 +445,9 @@ pex_model <- function(name = "Untitled model", description = "",
          format(version), "); update WARDEN to open it.", call. = FALSE)
   }
   type <- if (is.null(x[["type"]])) "markov" else x[["type"]]
-  if (!identical(type, "markov")) {
-    stop("Model type '", type, "' is not supported; only 'markov' models are.",
-         call. = FALSE)
+  if (!(is.character(type) && length(type) == 1L && type %in% .pex_choices$type)) {
+    stop("Model type '", paste(type, collapse = "', '"), "' is not supported; use ",
+         "'markov' (Markov cohort) or 'psm' (partitioned survival).", call. = FALSE)
   }
   s <- x[["settings"]]
   if (is.null(s)) s <- list()
@@ -415,7 +463,7 @@ pex_model <- function(name = "Untitled model", description = "",
 
   model <- list(
     spec_version = .pex_spec_version,
-    type = "markov",
+    type = type,
     name = .pex_text(if (is.null(x[["name"]])) "" else x[["name"]])[1L],
     description = .pex_text(if (is.null(x[["description"]])) "" else x[["description"]])[1L],
     settings = settings,
@@ -429,6 +477,8 @@ pex_model <- function(name = "Untitled model", description = "",
     transitions = .pex_expand(x[["transitions"]], "transitions", c("from", "to"),
                               strategies$name,
                               list(from = states$name, to = states$name)),
+    curves = .pex_expand(x[["curves"]], "curves", "state", strategies$name,
+                         list(state = states$name)),
     state_values = .pex_expand(x[["state_values"]], "state_values",
                                c("state", "value"), strategies$name,
                                list(state = states$name, value = value_order)),
@@ -538,16 +588,20 @@ pex_model <- function(name = "Untitled model", description = "",
   if (nrow(st) == 1L) {
     log$add("warning", "States", st$name, "The model has a single state.")
   }
-  if (any(!is.finite(st$initial)) || any(st$initial < 0)) {
-    log$add("error", "States", "initial", "Initial proportions must be numbers ",
-            "of at least 0.")
-  } else if (abs(sum(st$initial) - 1) > 1e-6) {
-    log$add("error", "States", "initial", "Initial proportions must sum to 1 ",
-            "(they sum to ", format(sum(st$initial), digits = 6), ").")
-  }
-  if (!any(st$dead)) {
-    log$add("warning", "States", "", "No state is marked as dead, so life ",
-            "years count every state.")
+  # A partitioned survival model takes its starting shares from the curves and
+  # checks its dead state in .pex_check_psm().
+  if (model$type != "psm") {
+    if (any(!is.finite(st$initial)) || any(st$initial < 0)) {
+      log$add("error", "States", "initial", "Initial proportions must be numbers ",
+              "of at least 0.")
+    } else if (abs(sum(st$initial) - 1) > 1e-6) {
+      log$add("error", "States", "initial", "Initial proportions must sum to 1 ",
+              "(they sum to ", format(sum(st$initial), digits = 6), ").")
+    }
+    if (!any(st$dead)) {
+      log$add("warning", "States", "", "No state is marked as dead, so life ",
+              "years count every state.")
+    }
   }
   lim <- st$max_cycle_in_state
   for (k in which(!is.na(lim) & !(is.finite(lim) & lim >= 1 & lim == round(lim)))) {
@@ -752,8 +806,11 @@ pex_model <- function(name = "Untitled model", description = "",
 .pex_formula_where <- function(section, ...) paste0(section, " ", ...)
 
 # Parses and checks every formula; returns parsed expressions (or NULL) keyed
-# by position, so validation and preparation share one code path.
+# by position, so validation and preparation share one code path. A Markov
+# model ignores its curves and a partitioned survival model its transitions:
+# their expressions are NULL.
 .pex_compile <- function(model, log = NULL) {
+  psm <- model$type == "psm"
   par <- model$parameters$name
   calc <- model$calculations$name
   tbl <- unique(model$tables$name)
@@ -777,8 +834,14 @@ pex_model <- function(name = "Untitled model", description = "",
   tr_where <- paste0("Transition ", .pex_q(tr$from), " -> ", .pex_q(tr$to),
                      " (strategy ", .pex_q(tr$strategy), ")")
   tr_expr <- lapply(seq_len(nrow(tr)), function(k) {
-    if (tr_comp[k]) return(NULL)
+    if (tr_comp[k] || psm) return(NULL)
     try_formula(tr$expression[k], tr_where[k], "Transitions", tr_where[k])
+  })
+  cv <- model$curves
+  cv_where <- paste0("Curve of ", .pex_q(cv$state), " (strategy ", .pex_q(cv$strategy), ")")
+  cv_expr <- lapply(seq_len(nrow(cv)), function(k) {
+    if (!psm) return(NULL)
+    try_formula(cv$expression[k], cv_where[k], "Survival curves", cv_where[k])
   })
   value_where <- function(df, kind) {
     label <- ifelse(df$value %in% c("utility", "qaly"),
@@ -798,8 +861,8 @@ pex_model <- function(name = "Untitled model", description = "",
                 "Costs & utilities", ev_where[k])
   })
   list(calc_expr = calc_expr, tr_expr = tr_expr, tr_comp = tr_comp,
-       tr_where = tr_where, sv_expr = sv_expr, sv_where = sv_where,
-       ev_expr = ev_expr, ev_where = ev_where)
+       tr_where = tr_where, cv_expr = cv_expr, cv_where = cv_where,
+       sv_expr = sv_expr, sv_where = sv_where, ev_expr = ev_expr, ev_where = ev_where)
 }
 
 # Which calculations depend on any of `vars`, directly or through other
@@ -827,21 +890,57 @@ pex_model <- function(name = "Untitled model", description = "",
       any(v %in% .pex_state_vars) || any(calc_sd[match(intersect(v, calc_names), calc_names)])
     }, logical(1))
   }
+  sv <- uses(comp$sv_expr)
   list(states = model$states$name %in%
-         c(model$transitions$from[uses(comp$tr_expr)],
-           model$state_values$state[uses(comp$sv_expr)]),
-       entry_values = uses(comp$ev_expr))
+         c(model$transitions$from[uses(comp$tr_expr)], model$state_values$state[sv]),
+       state_values = sv, entry_values = uses(comp$ev_expr), curves = uses(comp$cv_expr))
 }
 
 # Tunnel length of each state, named by state: the number of cycles in the
 # state that the engine tells apart (D54). It is 1 for a state that does not
 # track the time in it, otherwise the number of cycles or the state's
-# max_cycle_in_state, whichever is smaller.
+# max_cycle_in_state, whichever is smaller. A partitioned survival model does
+# not track it.
 .pex_tracked_states <- function(model, comp = .pex_compile(model)) {
   st <- model$states
+  if (model$type == "psm") return(stats::setNames(rep(1L, nrow(st)), st$name))
   tracked <- .pex_state_time_use(model, comp)$states
   len <- ifelse(tracked, pmin(st$max_cycle_in_state, model$settings$n_cycles, na.rm = TRUE), 1)
   stats::setNames(as.integer(len), st$name)
+}
+
+# A partitioned survival model: one dead state, values on entry only for it,
+# and no formula that uses the time in a state.
+.pex_check_psm <- function(log, model, comp) {
+  st <- model$states
+  if (sum(st$dead) != 1L) {
+    log$add("error", "States", "", "A partitioned survival model needs exactly one dead ",
+            "state (this one has ", sum(st$dead), "): its share is 1 minus the curve of ",
+            "the last alive state.")
+  }
+  if (!any(!st$dead)) {
+    log$add("error", "States", "", "A partitioned survival model needs at least one ",
+            "alive state, with a curve.")
+  }
+  ev <- model$entry_values
+  for (k in which(ev$state %in% st$name[!st$dead])) {
+    log$add("error", "One-off values", ev$state[k], comp$ev_where[k], ": in a ",
+            "partitioned survival model, one-off values are possible only for the dead ",
+            "state, because the curves do not say who enters the other states.")
+  }
+  use <- .pex_state_time_use(model, comp)
+  flagged <- c(comp$cv_where[use$curves], comp$sv_where[use$state_values],
+               comp$ev_where[use$entry_values])
+  for (w in flagged) {
+    log$add("error", if (startsWith(w, "Curve")) "Survival curves" else "Costs & utilities",
+            w, w, ": a partitioned survival model does not track the time in a state, so ",
+            "its formulas cannot use cycle_in_state or time_in_state; use time, the years ",
+            "since the start.")
+  }
+  for (k in which(!is.na(st$max_cycle_in_state))) {
+    log$add("warning", "States", st$name[k], "State ", .pex_q(st$name[k]), ": the limit ",
+            "on the time in the state has no effect in a partitioned survival model.")
+  }
 }
 
 .pex_check_state_time <- function(log, model, comp) {
@@ -894,7 +993,6 @@ pex_model <- function(name = "Untitled model", description = "",
 .pex_check_links <- function(log, model) {
   states <- model$states$name
   strategies <- model$strategies$name
-  tr <- model$transitions
   unknown <- function(df, col, choices, section, what) {
     bad <- which(!df[[col]] %in% choices)
     for (k in bad) {
@@ -903,6 +1001,39 @@ pex_model <- function(name = "Untitled model", description = "",
     }
     length(bad) > 0L
   }
+  if (model$type == "psm") {
+    .pex_check_curve_links(log, model, unknown)
+  } else {
+    .pex_check_transition_links(log, model, unknown)
+  }
+  cats <- model$cost_categories$name
+  for (sec in c("state_values", "entry_values")) {
+    df <- model[[sec]]
+    allowed <- c(if (sec == "state_values") "utility" else "qaly", cats)
+    lab <- if (sec == "state_values") "Costs & utilities" else "One-off values"
+    unknown(df, "strategy", strategies, lab, "strategy")
+    unknown(df, "state", states, lab, "state")
+    bad <- which(!df$value %in% allowed)
+    for (k in bad) {
+      log$add("error", lab, df$value[k], lab, " row ", k, ": ", .pex_q(df$value[k]),
+              " is not a valid value here; use ", paste(.pex_q(allowed), collapse = ", "),
+              ".")
+    }
+    vkey <- paste(df$strategy, df$state, df$value, sep = "\r")
+    for (k in which(duplicated(vkey))) {
+      log$add("error", lab, df$state[k], "There is a duplicate value ",
+              .pex_q(df$value[k]), " for state ", .pex_q(df$state[k]),
+              " in strategy ", .pex_q(df$strategy[k]), ".")
+    }
+  }
+}
+
+# Transitions of a Markov model: known states and strategies, no duplicates,
+# one complement per row, and transitions from every state.
+.pex_check_transition_links <- function(log, model, unknown) {
+  states <- model$states$name
+  strategies <- model$strategies$name
+  tr <- model$transitions
   bad_tr <- any(c(unknown(tr, "strategy", strategies, "Transitions", "strategy"),
                   unknown(tr, "from", states, "Transitions", "state"),
                   unknown(tr, "to", states, "Transitions", "state")))
@@ -932,24 +1063,35 @@ pex_model <- function(name = "Untitled model", description = "",
       }
     }
   }
-  cats <- model$cost_categories$name
-  for (sec in c("state_values", "entry_values")) {
-    df <- model[[sec]]
-    allowed <- c(if (sec == "state_values") "utility" else "qaly", cats)
-    lab <- if (sec == "state_values") "Costs & utilities" else "One-off values"
-    unknown(df, "strategy", strategies, lab, "strategy")
-    unknown(df, "state", states, lab, "state")
-    bad <- which(!df$value %in% allowed)
-    for (k in bad) {
-      log$add("error", lab, df$value[k], lab, " row ", k, ": ", .pex_q(df$value[k]),
-              " is not a valid value here; use ", paste(.pex_q(allowed), collapse = ", "),
-              ".")
-    }
-    vkey <- paste(df$strategy, df$state, df$value, sep = "\r")
-    for (k in which(duplicated(vkey))) {
-      log$add("error", lab, df$state[k], "There is a duplicate value ",
-              .pex_q(df$value[k]), " for state ", .pex_q(df$state[k]),
-              " in strategy ", .pex_q(df$strategy[k]), ".")
+}
+
+# Curves of a partitioned survival model: known states and strategies, one
+# curve for every alive state in every strategy and none for the dead state.
+.pex_check_curve_links <- function(log, model, unknown) {
+  states <- model$states$name
+  dead <- model$states$dead
+  strategies <- model$strategies$name
+  cv <- model$curves
+  bad_cv <- any(c(unknown(cv, "strategy", strategies, "Survival curves", "strategy"),
+                  unknown(cv, "state", states, "Survival curves", "state")))
+  key <- paste(cv$strategy, cv$state, sep = "\r")
+  for (k in which(duplicated(key))) {
+    log$add("error", "Survival curves", cv$state[k], "State ", .pex_q(cv$state[k]),
+            " has more than one curve in strategy ", .pex_q(cv$strategy[k]), ".")
+  }
+  if (bad_cv) return(invisible())
+  for (st in intersect(states[dead], cv$state)) {
+    log$add("error", "Survival curves", st, "The dead state ", .pex_q(st), " has no curve ",
+            "in a partitioned survival model: its share is 1 minus the curve of the last ",
+            "alive state. Delete this curve.")
+  }
+  for (s in strategies) {
+    for (st in states[!dead]) {
+      if (!any(cv$strategy == s & cv$state == st)) {
+        log$add("error", "Survival curves", st, "State ", .pex_q(st), " has no curve in ",
+                "strategy ", .pex_q(s), ": give the share of the cohort in it or an alive ",
+                "state above it in the states table.")
+      }
     }
   }
 }
@@ -976,6 +1118,8 @@ pex_model <- function(name = "Untitled model", description = "",
     log$add("error", "Calculations", paste(ord$cyclic, collapse = ", "),
             "These calculations depend on each other in a circular way: ",
             paste(.pex_q(ord$cyclic), collapse = ", "), ".")
+  } else if (model$type == "psm") {
+    .pex_check_psm(log, model, comp)
   } else {
     .pex_check_state_time(log, model, comp)
   }
@@ -1102,6 +1246,16 @@ pex_model <- function(name = "Untitled model", description = "",
       log$add("warning", "Transitions", st$name[j], "State ", .pex_q(st$name[j]),
               " is marked as dead but people leave it in strategy ", .pex_q(s), ".")
     }
+    # Curves of a partitioned survival model lowered to the curve of a later
+    # state: by how much at most, and from which time.
+    for (q in seq_len(NROW(d$limited))) {
+      lim <- d$limited[q, ]
+      log$add("warning", "Survival curves", st$name[lim$state], "In strategy ", .pex_q(s),
+              ", the curve of ", .pex_q(st$name[lim$state]), " is above the curve of ",
+              .pex_q(st$name[lim$by]), " (by up to ", signif(lim$excess, 3),
+              ", first at year ", signif(lim$time, 4), "): it is lowered to that curve, ",
+              "so that no share of the cohort is negative.")
+    }
     alive_end <- sum(out$trace[[s]][nrow(out$trace[[s]]), !st$dead])
     if (any(st$dead) && alive_end > 0.01) {
       log$add("warning", "Settings", "n_cycles", format(100 * alive_end, digits = 3),
@@ -1178,7 +1332,8 @@ pex_validate <- function(model) {
 #' @export
 print.pex_model <- function(x, ...) {
   s <- x$settings
-  cat("PEx Easy Markov model:", if (nzchar(x$name)) x$name else "(untitled)", "\n")
+  cat("PEx Easy", if (x$type == "psm") "partitioned survival model:" else "Markov model:",
+      if (nzchar(x$name)) x$name else "(untitled)", "\n")
   if (nzchar(x$description)) cat(strwrap(x$description, prefix = "  "), sep = "\n")
   cat("  States:     ", paste(x$states$name, collapse = ", "), "\n")
   cat("  Strategies: ", paste(x$strategies$name, collapse = ", "), "\n")

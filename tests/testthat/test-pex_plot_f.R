@@ -146,3 +146,9 @@ test_that("state diagram marks the states that track the time in them", {
   expect_match(pex_diagram_svg(pex_example("sick_sicker_time")), "time in state", fixed = TRUE)
   expect_false(grepl("time in state", pex_diagram_svg(pex_test_three_state()), fixed = TRUE))
 })
+
+test_that("state diagram of a partitioned survival model joins the states in order", {
+  svg <- pex_diagram_svg(pex_test_psm())
+  expect_equal(lengths(regmatches(svg, gregexpr("class=\"e\"", svg))), 3L)
+  expect_false(grepl("surv_exponential", svg, fixed = TRUE))
+})

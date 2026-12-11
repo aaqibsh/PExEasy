@@ -122,52 +122,53 @@
 
 **`R/data.R`** — Dataset documentation
 - `tte.df`: Example time-to-event data frame for package examples
-### PEx Easy (Markov cohort models, browser app)
+### PEx Easy (Markov cohort and partitioned survival models, browser app)
 
 **`R/pex_expr_f.R`** — Formula sandbox and conversion helpers
-- Constants [L9–30]: allowed operators, math, HE and survival functions (`.pex_survival_funs`), time variables (`cycle`, `time`, `cycle_length`, and the time in the current state `cycle_in_state`, `time_in_state` in `.pex_state_vars`), 5,000-character formula limit
-- `.pex_check_num()` [L36–51]: Shared argument checks for the conversion helpers
-- `rate_to_prob()` [L98–102] / `prob_to_rate()` [L106–110] / `rescale_prob()` [L114–119] *(exported, `?pex_conversions`)*: Rate/probability conversion and rescaling to another time span
-- `prob_to_odds()` [L123–127] / `odds_to_prob()` [L131–136] / `apply_hr()` [L140–144] / `apply_rr()` [L148–152] / `apply_or()` [L156–163] *(exported)*: Apply relative effects to probabilities
-- `.pex_check_tp()` [L272–276] / `.pex_check_positive()` [L278–280] / `.pex_check_finite()` [L282–284]: Argument checks shared by the survival helpers
-- `tp_exponential()` [L288–293] / `tp_weibull()` [L297–303] / `tp_weibull_ph()` [L307–313] / `tp_gompertz()` [L317–328] / `tp_loglogistic()` [L332–338] / `tp_lognormal()` [L342–350] / `tp_gamma()` [L354–363] / `tp_gengamma()` [L367–389] *(exported, `?pex_survival`)*: Per-cycle probability 1 - S(t + h) / S(t) from a flexsurv-parametrized survival curve
-- `.pex_ifelse()` [L397–409]: Recycling `ifelse` used inside formulas
-- `.pex_table()` [L411–426] / `.pex_lookup()` [L428–442]: Lookup tables in formulas (exact or interpolated by `time`/`cycle`)
-- `.pex_sandbox()` [L444–471]: Evaluation environment (parent `emptyenv()`), min/max mapped to pmin/pmax
-- `.pex_parse()` [L473–496] / `.pex_check_ast()` [L528–571]: Parse a formula and reject anything outside the AST whitelist
-- `.pex_rename_symbols()` [L503–526]: Rename whole names in formulas via parse data (argument names, quoted text, longer names and layout untouched; swaps work)
-- `.pex_eval()` [L579–606]: Evaluate a compiled formula vectorized over runs
+- Constants [L9–30]: allowed operators, math, HE and survival functions (`.pex_survival_funs`: the `tp_` functions; `.pex_curve_funs`: the `surv_` functions), time variables (`cycle`, `time`, `cycle_length`, and the time in the current state `cycle_in_state`, `time_in_state` in `.pex_state_vars`), 5,000-character formula limit
+- `.pex_check_num()` [L41–56]: Shared argument checks for the conversion helpers
+- `rate_to_prob()` [L103–107] / `prob_to_rate()` [L111–115] / `rescale_prob()` [L119–124] *(exported, `?pex_conversions`)*: Rate/probability conversion and rescaling to another time span
+- `prob_to_odds()` [L128–132] / `odds_to_prob()` [L136–141] / `apply_hr()` [L145–149] / `apply_rr()` [L153–157] / `apply_or()` [L161–168] *(exported)*: Apply relative effects to probabilities
+- `.pex_check_tp()` [L293–297] / `.pex_check_positive()` [L299–301] / `.pex_check_finite()` [L303–305]: Argument checks shared by the survival helpers
+- `tp_exponential()` [L309–314] / `tp_weibull()` [L318–324] / `tp_weibull_ph()` [L328–334] / `tp_gompertz()` [L338–349] / `tp_loglogistic()` [L353–359] / `tp_lognormal()` [L363–371] / `tp_gamma()` [L375–384] / `tp_gengamma()` [L388–410] *(exported, `?pex_survival`)*: Per-cycle probability 1 - S(t + h) / S(t) from a flexsurv-parametrized survival curve
+- `.pex_check_time()` [L412–414]: Time argument of the `surv_` functions; `surv_exponential()` [L418–422] / `surv_weibull()` [L426–431] / `surv_weibull_ph()` [L435–440] / `surv_gompertz()` [L444–454] / `surv_loglogistic()` [L458–463] / `surv_lognormal()` [L467–472] / `surv_gamma()` [L476–481] / `surv_gengamma()` [L485–503] *(exported, `?pex_survival`)*: S(t) of the same curves, for the curves of partitioned survival models (D62)
+- `.pex_ifelse()` [L511–523]: Recycling `ifelse` used inside formulas
+- `.pex_table()` [L525–540] / `.pex_lookup()` [L542–556]: Lookup tables in formulas (exact or interpolated by `time`/`cycle`)
+- `.pex_sandbox()` [L558–593]: Evaluation environment (parent `emptyenv()`), min/max mapped to pmin/pmax
+- `.pex_parse()` [L595–618] / `.pex_check_ast()` [L650–693]: Parse a formula and reject anything outside the AST whitelist
+- `.pex_rename_symbols()` [L625–648]: Rename whole names in formulas via parse data (argument names, quoted text, longer names and layout untouched; swaps work)
+- `.pex_eval()` [L701–728]: Evaluate a compiled formula vectorized over runs
 
 **`R/pex_model_f.R`** — Model object, normalization and validation
 - Constants [L3–47]: spec version, choices, cycle units per year, limits, reserved names, column specs (`.pex_cols`), settings a scenario can change (`.pex_scenario_settings`), `.pex_base_label` ("Base case")
-- `pex_settings()` [L82–119] *(exported)*: Build settings (cycle, horizon, discounting, correction, WTP, comparator)
-- `.pex_match_arg()` [L122–130] / `.pex_as_count()` [L132–139]: Argument helpers
-- `pex_model()` [L249–265] *(exported)*: Build a `pex_model` from states, strategies, parameters, correlations, transitions, values, scenarios
-- `.pex_text()` / `.pex_number()` / `.pex_flag()` / `.pex_df()` / `.pex_named_df()` [L269–314]: Coerce columns to their types
-- `.pex_norm_states()` / `.pex_norm_parameters()` / `.pex_norm_tables()` [L316–343] / `.pex_norm_scenarios()` [L347–357] / `.pex_norm_correlations()` [L359–365]: Normalize sections (scenario values kept as exact text; blank correlation rows dropped)
-- `.pex_expand()` [L368–390]: Expand matrix sections to every strategy x state combination
-- `.pex_as_model()` [L392–442]: Normalize a list into a valid-shaped `pex_model` (used by the app and JSON)
-- `.pex_checks_df()` / `.pex_new_log()` / `.pex_log_df()` / `.pex_q()` [L446–469]: Check log helpers
-- `.pex_check_names()` / `.pex_check_identifiers()` / `.pex_check_settings()` / `.pex_check_states()` / `.pex_check_strategies()` / `.pex_check_categories()` / `.pex_check_parameters()` [L471–674]: Section checks (errors and warnings)
-- `.pex_check_correlations()` [L679–734]: Correlation rows (two different uncertain parameters, -1 < r < 1, each pair once), then each linked group positive definite (Cholesky); `.pex_correlation_matrix()` [L739–750] builds the matrix in parameter order
-- `.pex_compile()` [L756–803]: Parse every formula once; `.pex_calc_order()` [L864–883] orders calculations (cycle detection)
-- `.pex_calc_depends()` [L807–814]: Calculations that depend on given variables, directly or through other calculations; `.pex_state_time_use()` [L819–834]: states whose transitions or values, and entry values that, use the time in a state; `.pex_tracked_states()` [L840–845]: cycles tracked per state (1 if untracked, else `max_cycle_in_state` capped at the horizon); `.pex_check_state_time()` [L847–861]: entry values cannot use the time in a state, a limit on an untracked state warns (D54)
-- `.pex_check_tables()` / `.pex_check_links()` / `.pex_check_structure()` [L885–984]: Cross-section checks
-- `.pex_scenario_changes()` [L990–1076]: One row per scenario change with its kind, value, horizon in cycles, problem and rounding note; `.pex_check_scenarios()` [L1080–1085] logs problems as warnings
-- `.pex_run_diagnostics()` [L1087–1112] / `.pex_check_and_run()` [L1116–1135]: Run-time checks (row sums, cohort still alive)
-- `pex_validate()` [L1152–1155] *(exported)*: All checks as a `pex_checks` data frame
-- `.pex_assert_model()` / `.pex_stop_on_errors()` / `.pex_stop_on_problems()` [L1157–1174]: Guards used by `pex_run()` etc.
-- `print.pex_model()` [L1179–1210] / `print.pex_checks()` [L1213–1227]
+- `pex_settings()` [L84–121] *(exported)*: Build settings (cycle, horizon, discounting, correction, WTP, comparator)
+- `.pex_match_arg()` [L124–132] / `.pex_as_count()` [L134–141]: Argument helpers
+- `pex_model()` [L296–313] *(exported)*: Build a `pex_model` from states, strategies, parameters, correlations, transitions, values, scenarios; `type` `"markov"` or `"psm"` (partitioned survival, with `curves`; D62)
+- `.pex_text()` / `.pex_number()` / `.pex_flag()` / `.pex_df()` / `.pex_named_df()` [L317–362]: Coerce columns to their types
+- `.pex_norm_states()` / `.pex_norm_parameters()` / `.pex_norm_tables()` [L364–391] / `.pex_norm_scenarios()` [L395–405] / `.pex_norm_correlations()` [L407–413]: Normalize sections (scenario values kept as exact text; blank correlation rows dropped)
+- `.pex_expand()` [L416–438]: Expand matrix sections to every strategy x state combination
+- `.pex_as_model()` [L440–492]: Normalize a list into a valid-shaped `pex_model` (used by the app and JSON)
+- `.pex_checks_df()` / `.pex_new_log()` / `.pex_log_df()` / `.pex_q()` [L496–519]: Check log helpers
+- `.pex_check_names()` / `.pex_check_identifiers()` / `.pex_check_settings()` / `.pex_check_states()` / `.pex_check_strategies()` / `.pex_check_categories()` / `.pex_check_parameters()` [L521–728]: Section checks (errors and warnings)
+- `.pex_check_correlations()` [L733–788]: Correlation rows (two different uncertain parameters, -1 < r < 1, each pair once), then each linked group positive definite (Cholesky); `.pex_correlation_matrix()` [L793–804] builds the matrix in parameter order
+- `.pex_compile()` [L812–866]: Parse every formula once; `.pex_calc_order()` [L963–982] orders calculations (cycle detection)
+- `.pex_calc_depends()` [L870–877]: Calculations that depend on given variables, directly or through other calculations; `.pex_state_time_use()` [L882–897]: states whose transitions or values, and entry values that, use the time in a state; `.pex_tracked_states()` [L904–910]: cycles tracked per state (1 if untracked, else `max_cycle_in_state` capped at the horizon); `.pex_check_psm()` [L914–944]: partitioned survival structure (exactly one dead state, alive states, one-off values only on the dead state, no time in state; D62); `.pex_check_state_time()` [L946–960]: entry values cannot use the time in a state, a limit on an untracked state warns (D54)
+- `.pex_check_tables()` / `.pex_check_links()` [L984–1029]: Cross-section checks (the names in transitions or curves); `.pex_check_transition_links()` [L1033–1066]: transitions; `.pex_check_curve_links()` [L1070–1097]: one curve per alive state and strategy, none on the dead state; `.pex_check_structure()` [L1099–1128]
+- `.pex_scenario_changes()` [L1134–1220]: One row per scenario change with its kind, value, horizon in cycles, problem and rounding note; `.pex_check_scenarios()` [L1224–1229] logs problems as warnings
+- `.pex_run_diagnostics()` [L1231–1266] / `.pex_check_and_run()` [L1270–1289]: Run-time checks (row sums, cohort still alive, curves lowered to a later curve)
+- `pex_validate()` [L1306–1309] *(exported)*: All checks as a `pex_checks` data frame
+- `.pex_assert_model()` / `.pex_stop_on_errors()` / `.pex_stop_on_problems()` [L1311–1328]: Guards used by `pex_run()` etc.
+- `print.pex_model()` [L1333–1365] / `print.pex_checks()` [L1368–1382]
 
 **`R/pex_engine_f.R`** — Cohort engine
 - Constants [L16–19]: block size, cells per engine chunk (`.pex_max_cells`, for tunnels), probability tolerances (cell 1e-9, row sum 1e-6)
 - `.pex_base_values()` [L21–23] / `.pex_label_fun()` [L25–29]: Parameter vector and run labels
-- `.pex_prepare()` [L31–114]: Precompute indices and compiled formulas for the engine; flags formulas that depend on the cycle (`td`) or on the time in a state (`sd`), the transition columns that change with it, and the tracked cycles `L` per state
-- `.pex_row_error()` [L116–131] / `.pex_finalize_row()` [L134–161]: Complement and check one transition row
-- `.pex_engine()` [L163–555]: Trace, costs, QALYs, LYs vectorized over runs, looping over cycles; a state that tracks the time spent in it keeps a runs x cycles-in-state tunnel next to the trace (sums by matrix product), runs chunked to `.pex_max_cells`; without tunnels the arithmetic is the original one; with `keep_cycles` (one run) it also keeps the life years, QALYs and costs of each state (`value_by_state()`, entry values for the state entered)
-- `.pex_make_results()` [L557–588]: Assemble a `pex_results` object (incl. `by_state`)
-- `pex_run()` [L620–625] *(exported)*: Deterministic base-case run
-- `print.pex_results()` [L628–640] / `.pex_fmt()` [L642–644]
+- `.pex_prepare()` [L31–126]: Precompute indices and compiled formulas for the engine; flags formulas that depend on the cycle (`td`) or on the time in a state (`sd`), the transition columns that change with it, and the tracked cycles `L` per state; for a partitioned survival model, the curve of each alive state
+- `.pex_row_error()` [L128–143] / `.pex_finalize_row()` [L146–173]: Complement and check one transition row
+- `.pex_engine()` [L175–670]: Trace, costs, QALYs, LYs vectorized over runs, looping over cycles; a state that tracks the time spent in it keeps a runs x cycles-in-state tunnel next to the trace (sums by matrix product), runs chunked to `.pex_max_cells`; without tunnels the arithmetic is the original one; with `keep_cycles` (one run) it also keeps the life years, QALYs and costs of each state (`value_by_state()`, entry values for the state entered). Partitioned survival: `curves_at()` evaluates the curves at cycle boundaries (calculations again at those times) and `psm_shares()` checks them (0 to 1, not going up), lowers a curve above a later one and returns the shares; inflow only into the dead state
+- `.pex_make_results()` [L672–703]: Assemble a `pex_results` object (incl. `by_state`)
+- `pex_run()` [L735–740] *(exported)*: Deterministic base-case run
+- `print.pex_results()` [L743–755] / `.pex_fmt()` [L757–759]
 
 **`R/pex_analysis_f.R`** — Incremental analysis, PSA, DSA, thresholds, scenarios
 - `.pex_comparator()` [L5–9] (never throws) / `.pex_assert_strategy()` [L11–16]
@@ -201,31 +202,31 @@
 - `.pex_num_text()` [L23–32]: Shortest text that reads back as the exact double
 - `pex_to_json()` [L57–82] / `pex_from_json()` [L100–121] / `pex_write_json()` [L125–129] / `pex_read_json()` [L133–135] *(exported)*: JSON via `jsonlite::parse_json` (never `fromJSON`)
 - `.pex_r_str()` / `.pex_r_value()` / `.pex_r_vector()` / `.pex_r_df()` [L141–189]: R code writers
-- `pex_to_r_script()` [L205–254] *(exported)*: Standalone R script that rebuilds the model
-- `pex_example()` [L326–334] *(exported)*: `"hiv"`, `"thr"`, `"sick_sicker"`, `"sick_sicker_time"` (progression by time spent Sick, D54), each with illustrative scenarios; builders [L336–699]
+- `pex_to_r_script()` [L205–255] *(exported)*: Standalone R script that rebuilds the model
+- `pex_example()` [L333–343] *(exported)*: `"hiv"`, `"thr"`, `"sick_sicker"`, `"sick_sicker_time"` (progression by time spent Sick, D54), `"cancer_psm"` (partitioned survival, made-up inputs, D62), each with illustrative scenarios; builders [L336–699]
 
 **`R/pex_plot_f.R`** — Base graphics plots and SVG diagram
 - Palette and inks [L8–11]; `.pex_series_col()` / `.pex_series_lty()` [L15–16]
 - `.pex_tick_labels()` / `.pex_par()` / `.pex_widen()` / `.pex_frame()` [L18–63]: Shared plot styling; `.pex_num_label(x, digits = 3)` [L66–68]: numbers in full (also used by threshold sentences and the app's DSA table)
 - `.pex_legend_grid()` [L72–77] / `.pex_legend()` [L82–87]: Legends that wrap to the device width
 - `pex_plot_trace()` [L167–206] / `pex_plot_tornado()` [L210–258] / `pex_plot_ce_plane()` [L262–300] / `pex_plot_frontier()` [L304–365] / `pex_plot_ceac()` [L369–395] / `pex_plot_evpi()` [L399–413] / `pex_plot_evppi()` [L417–452] / `pex_plot_convergence()` [L456–503] / `pex_plot_horizon()` [L507–555] / `pex_plot_scenarios()` [L559–620] / `pex_plot_threshold()` [L624–667] / `pex_plot_twoway()` [L671–760] *(exported, `?pex_plots`; the two-way map interpolates each strategy's NMB bilinearly on 201 x 201 points for drawing, white contour lines where the optimal strategy changes, names placed where they fit by window sums)*
-- `.pex_xml()` / `.pex_svg_text()` [L764–778] / `pex_diagram_svg()` [L798–938] *(exported)*: State diagram as SVG text
+- `.pex_xml()` / `.pex_svg_text()` [L764–778] / `pex_diagram_svg()` [L801–953] *(exported)*: State diagram as SVG text
 
 **`R/pex_report_f.R`** — Model report (one self-contained HTML page, D48)
 - `pex_report()` [L38–120] *(exported)*: Report of the model, checks, results and the DSA/threshold(s)/two-way/scenario/PSA results it is given (refuses results of another model version); content security policy forbids scripts and loading
 - `.pex_report_css` [L122–142]: Page and print styles
 - `.pex_html_table()` [L146–166] / `.pex_html_plot()` [L169–178] / `.pex_report_num()` [L181–186]: Escaped tables, plots as base64 PNG, numbers to 7 digits in full
-- `.pex_report_summary()` [L188–220] / `.pex_report_model()` [L223–324] / `.pex_report_results()` [L326–344] / `.pex_report_by_state()` [L346–359] / `.pex_report_horizon()` [L361–370] / `.pex_report_dsa()` [L372–399] / `.pex_report_threshold()` [L401–416] / `.pex_report_twoway()` [L418–431] / `.pex_report_scenarios()` [L433–468] / `.pex_report_psa()` [L470–538] / `.pex_report_convergence()` [L540–560]: Report sections (the PSA section ranks parameters by EVPPI, per person or for a population, and ends with the convergence plot and Monte Carlo standard errors)
+- `.pex_report_summary()` [L188–220] / `.pex_report_model()` [L223–343] / `.pex_report_results()` [L345–363] / `.pex_report_by_state()` [L365–378] / `.pex_report_horizon()` [L380–389] / `.pex_report_dsa()` [L391–418] / `.pex_report_threshold()` [L420–435] / `.pex_report_twoway()` [L437–450] / `.pex_report_scenarios()` [L452–487] / `.pex_report_psa()` [L489–557] / `.pex_report_convergence()` [L559–579]: Report sections (the PSA section ranks parameters by EVPPI, per person or for a population, and ends with the convergence plot and Monte Carlo standard errors)
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
 - `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L11–14]
-- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L16–71]: Column specs (the scenario *Change* column offers parameters, calculations and settings; the correlation columns offer parameters with a distribution)
-- `.pex_grid_get()` [L73–83] / `.pex_grid_get_matrix()` [L85–114]: Model section to grid rows (`.id` column for `.pex_id_sections`)
-- `.pex_grid_rows()` / `.pex_grid_fail()` [L117–123]
-- `.pex_optional_numbers` [L129] / `.pex_grid_bad_number()` [L131–144]: Refuse text in optional number cells (SE, min, max, DSA low/high)
-- `.pex_grid_set()` [L146–164] / `.pex_grid_set_named()` [L166–252] / `.pex_grid_set_formula_names()` [L263–327] / `.pex_grid_set_matrix()` [L329–364]: Grid edits to the model (renames cascade by row id; clean parameter/calculation/table renames rewrite formulas and scenarios and return `changed` sections, names moved between rows do not; reserved cost category names refused)
-- `.pex_copy_strategy()` [L369–380]: Adds a strategy as a copy of another (description and all its matrix rows; D61)
-- `.pex_grid_input()` [L383–386]: Parse the JSON sent by the grid
+- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L16–72]: Column specs (the scenario *Change* column offers parameters, calculations and settings; the correlation columns offer parameters with a distribution); `.pex_grid_states()` [L78–83]: rows of a matrix grid (curves: alive states, plus a dead state that has a curve)
+- `.pex_grid_get()` [L85–95] / `.pex_grid_get_matrix()` [L97–127]: Model section to grid rows (`.id` column for `.pex_id_sections`)
+- `.pex_grid_rows()` / `.pex_grid_fail()` [L130–136]
+- `.pex_optional_numbers` [L142] / `.pex_grid_bad_number()` [L144–157]: Refuse text in optional number cells (SE, min, max, DSA low/high)
+- `.pex_grid_set()` [L159–177] / `.pex_grid_set_named()` [L179–265] / `.pex_grid_set_formula_names()` [L276–340] / `.pex_grid_set_matrix()` [L342–377]: Grid edits to the model (renames cascade by row id; clean parameter/calculation/table renames rewrite formulas and scenarios and return `changed` sections, names moved between rows do not; reserved cost category names refused)
+- `.pex_copy_strategy()` [L383–394]: Adds a strategy as a copy of another (description and all its matrix rows, curves included; D61)
+- `.pex_grid_input()` [L397–400]: Parse the JSON sent by the grid
 
 **`R/pex_app_f.R`** — Shiny app
 - `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)

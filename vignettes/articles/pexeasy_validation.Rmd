@@ -44,6 +44,7 @@ show <- function(rows, reference, allowed = NULL) {
 }
 time_rows <- grepl("time spent Sick", results$model)
 surv_rows <- grepl("^Survival curves", results$model)
+psm_rows <- grepl("partitioned survival", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -317,7 +318,7 @@ discount factor unless `discount()` is given `linear = TRUE`; with it, heemod
 discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
-show(results[results$check == "heemod" & !time_rows & !surv_rows, ], "heemod")
+show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows, ], "heemod")
 ```
 
 # Time spent in a state
@@ -520,7 +521,7 @@ aged 60 as in PEx Easy's example. Two settings match PEx Easy's conventions:
 
 ```{r, echo = FALSE}
 by_state_rows <- grepl("by health state", results$model)
-show(results[results$check == "hesim" & !by_state_rows, ], "hesim")
+show(results[results$check == "hesim" & !by_state_rows & !psm_rows, ], "hesim")
 ```
 
 ## Results by health state
@@ -533,7 +534,7 @@ falls in the first state in both tools: hesim counts it at time 0 (its
 whole cohort is in that state.
 
 ```{r, echo = FALSE}
-show(results[by_state_rows, ], "hesim")
+show(results[by_state_rows & !psm_rows, ], "hesim")
 ```
 
 ## Correlated parameters
@@ -595,6 +596,53 @@ standard deviation of the incremental cost of
 `r sprintf("%.1f", with_cor[["cost"]])`, and of the incremental QALYs of
 `r sprintf("%.4f", without_cor[["qaly"]])` instead of
 `r sprintf("%.4f", with_cor[["qaly"]])`, far outside the limits above.
+
+# Partitioned survival
+
+In a partitioned survival model the shares of the cohort in its states come
+from survival curves, not from transitions. The `"cancer_psm"` example has
+Weibull curves of progression-free and overall survival, and hazard ratios
+for the new drug. It is compared with heemod's `define_part_surv()` and with
+hesim's `Psm`, which have the same curves and hazard ratios (`apply_hr()` in
+heemod; in hesim, a hazard ratio *hr* on a Weibull curve of shape *a* divides
+its scale by *hr*^1/*a*^). Neither package has values on entering a state,
+so the example's one-off cost of dying is left out. All three tools evaluate
+the curves at the monthly cycle boundaries.
+
+With heemod, PEx Easy's trapezoidal rule and discounting from the start of
+each cycle are `method = "life-table"` and `discount(..., period = 12,
+linear = TRUE)`, as for the Markov models. heemod discounts only values that
+change from cycle to cycle, so the costs and utilities are entered as
+parameters (`define_parameters()`); entered as numbers, they are not
+discounted.
+
+```{r, echo = FALSE}
+show(results[psm_rows & results$check == "heemod", ], "heemod")
+```
+
+hesim discounts the cohort at each cycle boundary at its own time, so its
+trapezoidal rule (`integrate_method = "trapz"`) matches PEx Easy's without
+discounting only. With discounting, the check counts each cycle at its start
+(`"riemann_left"`, PEx Easy's correction `"start"`). hesim's costs are rates
+per year: 12 times the monthly costs. The costs, QALYs and life years of
+each state, and the shares of the cohort in each state after 5 and 10
+years, are compared too.
+
+```{r, echo = FALSE}
+share_rows <- grepl("shares of the cohort", results$model)
+show(results[psm_rows & results$check == "hesim" & !by_state_rows & !share_rows, ], "hesim")
+show(results[psm_rows & by_state_rows, ], "hesim")
+show(results[share_rows, ], "hesim")
+```
+
+When a curve is above the curve of a later state, for example extrapolated
+progression-free survival above overall survival, the shares are not
+defined, and the three tools differ. PEx Easy lowers the curve to the later
+one, so that progression-free survival never exceeds overall survival.
+hesim raises the later curve instead and keeps progression-free survival.
+heemod keeps both curves and sets the share in the progressed state to 0, so
+the shares add up to more than 1. All three warn. The example's curves do not
+cross at the cycle boundaries.
 
 # dampack and BCEA
 

@@ -30,6 +30,7 @@
 
 .pex_prepare <- function(model) {
   comp <- .pex_compile(model)
+  psm <- model$type == "psm"
   states <- model$states$name
   strategies <- model$strategies$name
   cats <- model$cost_categories$name
@@ -61,7 +62,7 @@
     })
   }
   strat <- lapply(strategies, function(s) {
-    rows <- which(tr$strategy == s)
+    rows <- if (psm) integer(0) else which(tr$strategy == s)
     cells <- lapply(rows, function(k) {
       cell(comp$tr_expr[[k]], comp$tr_where[k], i = match(tr$from[k], states),
            j = match(tr$to[k], states), comp = comp$tr_comp[k])
@@ -89,9 +90,19 @@
     for (cl in unlist(sv, recursive = FALSE)) if (cl$td) state_td[cl$j] <- TRUE
     any_td <- any(row_td) ||
       any(vapply(c(sv, ev), function(l) any(vapply(l, `[[`, logical(1), "td")), logical(1)))
+    # The curves of a partitioned survival model, in the order of the alive
+    # states.
+    curves <- if (psm) {
+      cv <- model$curves
+      lapply(which(!model$states$dead), function(j) {
+        k <- which(cv$strategy == s & cv$state == states[j])
+        cell(comp$cv_expr[[k]], comp$cv_where[k], j = j)
+      })
+    }
     list(name = s, cells = cells, comp_col = comp_col, row_td = row_td,
          targets = targets, var_cols = var_cols, state_td = state_td,
-         sv = sv, ev = ev, has_entry = any(lengths(ev) > 0L), any_td = any_td)
+         sv = sv, ev = ev, has_entry = any(lengths(ev) > 0L), any_td = any_td,
+         curves = curves)
   })
   tables <- list()
   for (nm in unique(model$tables$name)) {
@@ -100,6 +111,7 @@
   }
   s <- model$settings
   list(
+    type = model$type,
     states = states, S = S, dead = model$states$dead, init = model$states$initial,
     strategies = strategies, K = length(strategies), cats = cats,
     par_names = model$parameters$name,
@@ -242,6 +254,59 @@
     e
   }
 
+  # A partitioned survival model takes the shares of the cohort from its
+  # curves (runs x alive states, in the order of the states), at a cycle
+  # boundary at `time` years: each must be between 0 and 1 and must not go up
+  # since the previous boundary (`C_prev`); a curve above the curve of a later
+  # state is lowered to the lowest later curve (`lim`). The first alive state
+  # has its curve, each later one its curve minus the previous one, and the
+  # dead state 1 minus the last.
+  psm <- prep$type == "psm"
+  if (psm) {
+    alive_states <- which(!prep$dead)
+    dead_state <- which(prep$dead)
+    J <- length(alive_states)
+  }
+  psm_shares <- function(C, C_prev, time, curves) {
+    at <- function(pos) paste0(label(pos[1L]), ", at year ", signif(time, 6))
+    bad <- C < -.pex_tol_cell | C > 1 + .pex_tol_cell
+    if (any(bad)) {
+      pos <- which(bad, arr.ind = TRUE)[1L, ]
+      stop(curves[[pos[2L]]]$where, ": the share is ", format(C[pos[1L], pos[2L]], digits = 6),
+           ", which is not between 0 and 1 (", at(pos), ").", call. = FALSE)
+    }
+    if (!is.null(C_prev)) {
+      up <- C > C_prev + .pex_tol_cell
+      if (any(up)) {
+        pos <- which(up, arr.ind = TRUE)[1L, ]
+        stop(curves[[pos[2L]]]$where, ": the curve goes up from ",
+             format(C_prev[pos[1L], pos[2L]], digits = 6), " to ",
+             format(C[pos[1L], pos[2L]], digits = 6), " (", at(pos), "); a survival curve ",
+             "cannot go up.", call. = FALSE)
+      }
+    }
+    C <- pmin(pmax(C, 0), 1)
+    lim <- C
+    for (q in rev(seq_len(J - 1L))) lim[, q] <- pmin(C[, q], lim[, q + 1L])
+    m <- matrix(0, R, S)
+    m[, alive_states[1L]] <- lim[, 1L]
+    for (q in seq_len(J)[-1L]) m[, alive_states[q]] <- lim[, q] - lim[, q - 1L]
+    m[, dead_state] <- 1 - lim[, J]
+    list(m = m, C = C, lim = lim)
+  }
+  # For the first run: the largest excess of each curve over the curve it is
+  # lowered to, the first time it is lowered (NA if never) and, at that time,
+  # the later alive state (its position among them) whose curve it takes.
+  track_limits <- function(limited, sh, time) {
+    ex <- sh$C[1L, ] - sh$lim[1L, ]
+    for (q in which(ex > .pex_tol_cell & is.na(limited[, 2L]))) {
+      later <- (q + 1L):J
+      limited[q, 2:3] <- c(time, later[which(sh$C[1L, later] == sh$lim[1L, q])[1L]])
+    }
+    limited[, 1L] <- pmax(limited[, 1L], ex)
+    limited
+  }
+
   if (keep_cycles) {
     out$trace <- list()
     out$cycles <- list()
@@ -296,10 +361,32 @@
       for (j in st$var_cols[[X]]) cols[[j]] <- Prow[[X]][, j]
       list(first = Prow[[X]][seq_len(R), , drop = FALSE], cols = cols)
     }
-    for (i in which(!st$row_td)) {
+    for (i in which(!st$row_td & !psm)) {
       Prow[[i]] <- .pex_finalize_row(Prow[[i]], st$comp_col[i],
                                      row_ctx(i, if (L[i] > 1L) "" else "(all cycles)"))
       if (L[i] > 1L) t_row[[i]] <- split_row(i)
+    }
+
+    # The curves of a partitioned survival model at the cycle boundaries
+    # `ends` (cycles completed), runs x boundaries each; the calculations that
+    # depend on the time are evaluated again at those times.
+    curves_at <- function(ends) {
+      n <- R * length(ends)
+      e <- new.env(parent = env)
+      cyc_end <- rep(ends, each = R)
+      assign("cycle", cyc_end, envir = e)
+      assign("time", cyc_end * h, envir = e)
+      lab <- function(idx) {
+        paste0(label((idx - 1L) %% R + 1L), ", at year ", signif(cyc_end[idx] * h, 6))
+      }
+      for (k in calc_block) {
+        assign(prep$calc_names[k],
+               .pex_eval(prep$calc_expr[[k]], e, n, prep$calc_where[k], lab, n_runs = R),
+               envir = e)
+      }
+      lapply(st$curves, function(cl) {
+        matrix(.pex_eval(cl$expr, e, n, cl$where, lab, n_runs = R), R, length(ends))
+      })
     }
 
     # Values: utility then cost categories (sv); QALYs on entry then cost
@@ -353,7 +440,14 @@
     cat_d <- matrix(0, R, n_cat)
     cat_u <- matrix(0, R, n_cat)
     qaly_d <- qaly_u <- ly_d <- ly_u <- numeric(R)
-    m_prev <- matrix(prep$init, R, S, byrow = TRUE)
+    if (psm) {
+      sh <- psm_shares(do.call(cbind, curves_at(0L)), NULL, 0, st$curves)
+      m_prev <- sh$m
+      C_prev <- sh$C
+      limited <- track_limits(matrix(c(0, NA, NA), J, 3L, byrow = TRUE), sh, 0)
+    } else {
+      m_prev <- matrix(prep$init, R, S, byrow = TRUE)
+    }
     # Tunnel occupancy: runs x cycles in the state; everyone starts in the
     # first cycle in their state.
     tun <- list()
@@ -363,7 +457,7 @@
     }
     if (keep_cycles) {
       trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))
-      trace[1L, ] <- prep$init
+      trace[1L, ] <- m_prev[1L, ]
       cyc <- matrix(0, N, 6L)
       # Life years, QALYs and costs of each state: discounted, then undiscounted.
       by_state <- matrix(0, S, 6L)
@@ -411,6 +505,8 @@
         ev_blk <- lapply(ev, function(x) lapply(x$td, function(cl) block_of(cl, cl$j, FALSE)))
       }
 
+      if (psm) cv_blk <- curves_at(tb)
+
       for (ti in seq_len(nb)) {
         t <- tb[ti]
         if (st$any_td) {
@@ -441,7 +537,13 @@
           }
         }
 
-        if (length(tunnels) == 0L) {
+        if (psm) {
+          sh <- psm_shares(do.call(cbind, lapply(cv_blk, function(x) x[, ti])), C_prev,
+                           t * h, st$curves)
+          m_new <- sh$m
+          C_prev <- sh$C
+          if (keep_cycles) limited <- track_limits(limited, sh, t * h)
+        } else if (length(tunnels) == 0L) {
           m_new <- m_prev[, 1L] * Prow[[1L]]
           if (S > 1L) for (i in 2:S) m_new <- m_new + m_prev[, i] * Prow[[i]]
           flow <- m_new
@@ -485,10 +587,16 @@
         q_t <- if (sv_used[1L]) value(1L, occ, occ_t) * h else numeric(R)
         l_t <- if (length(alive)) rowSums(occ[, alive, drop = FALSE]) * h else numeric(R)
         if (st$has_entry) {
-          # Arrivals: in an ordinary state, everyone in it but those who stayed.
-          pdiag <- matrix(0, R, S)
-          for (j in plain) pdiag[, j] <- Prow[[j]][, j]
-          inflow <- flow - m_prev * pdiag
+          if (psm) {
+            # Arrivals: the new deaths (values on entry are only for death).
+            inflow <- matrix(0, R, S)
+            inflow[, dead_state] <- m_new[, dead_state] - m_prev[, dead_state]
+          } else {
+            # Arrivals: in an ordinary state, everyone in it but those who stayed.
+            pdiag <- matrix(0, R, S)
+            for (j in plain) pdiag[, j] <- Prow[[j]][, j]
+            inflow <- flow - m_prev * pdiag
+          }
           if (ev_used[1L]) q_t <- q_t + rowSums(inflow * Ve[[1L]])
         }
         c_tot <- numeric(R)
@@ -523,7 +631,9 @@
             cost_min <- pmin(cost_min, Vs[[c + 1L]][1L, ])
             for (X in sd_states) cost_min[X] <- min(cost_min[X], Vt[[c + 1L]][[X]])
           }
-          for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Prow[[j]][, j])
+          if (!psm) {
+            for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Prow[[j]][, j])
+          }
         }
         m_prev <- m_new
       }
@@ -547,8 +657,13 @@
         cost = cyc[, 1L], qaly = cyc[, 2L], ly = cyc[, 3L],
         cost_disc = cyc[, 4L], qaly_disc = cyc[, 5L], ly_disc = cyc[, 6L]
       )
+      limited_curves <- if (psm) {
+        q <- which(limited[, 1L] > .pex_tol_cell)
+        data.frame(state = alive_states[q], by = alive_states[limited[q, 3L]],
+                   excess = limited[q, 1L], time = limited[q, 2L])
+      }
       out$diag[[nm]] <- list(util_max = util_max, cost_min = cost_min,
-                             dead_out = dead_out)
+                             dead_out = dead_out, limited = limited_curves)
     }
   }
   out

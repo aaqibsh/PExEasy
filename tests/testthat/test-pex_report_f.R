@@ -166,3 +166,14 @@ test_that("the report shows which states track the time in them", {
   expect_match(html, "tracked for 75 cycles", fixed = TRUE)
   expect_false(grepl("Time in state", pex_report(pex_test_three_state()), fixed = TRUE))
 })
+
+test_that("the report of a partitioned survival model shows its curves", {
+  skip_if_not_installed("jsonlite")
+  html <- pex_report(pex_test_psm())
+  expect_match(html, "<td>Partitioned survival</td>", fixed = TRUE)
+  expect_match(html, "<h2>Survival curves</h2>", fixed = TRUE)
+  expect_match(html, "surv_exponential(time, r_pfs * hr)", fixed = TRUE)
+  expect_false(grepl("<h2>Transitions</h2>", html, fixed = TRUE))
+  expect_false(grepl("Share at start", html, fixed = TRUE))
+  expect_match(pex_report(pex_test_three_state()), "<td>Markov</td>", fixed = TRUE)
+})

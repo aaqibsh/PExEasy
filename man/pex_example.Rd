@@ -4,7 +4,9 @@
 \alias{pex_example}
 \title{Example PEx Easy models}
 \usage{
-pex_example(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"))
+pex_example(
+  name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm")
+)
 }
 \arguments{
 \item{name}{Name of the example.}
@@ -13,9 +15,9 @@ pex_example(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"))
 A \code{pex_model}.
 }
 \description{
-Ready-made Markov cohort models, most of which reproduce published
-analyses. The package tests check their base-case results against the
-published values or against other packages.
+Ready-made models, most of which reproduce published analyses. The package
+tests check their base-case results against the published values or
+against other packages.
 }
 \details{
 \itemize{
@@ -43,6 +45,12 @@ has been Sick (tunnel states). Mortality is constant, as in the first
 tutorial, whereas the time-dependent tutorial uses a life table, so there
 are no published results to compare with; the tests compare it with the
 tutorial's tunnel states built by hand and with heemod.
+\item \code{"cancer_psm"}: a partitioned survival model of a new drug for advanced
+cancer, with made-up inputs. Progression-free and overall survival with
+standard care follow Weibull curves, the new drug multiplies their
+hazards by hazard ratios, and it is given until progression. Monthly
+cycles over 20 years. The tests compare it with a direct computation from
+its curves.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are

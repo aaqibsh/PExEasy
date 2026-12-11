@@ -1,7 +1,7 @@
 # PEx Easy import, export and example models ---------------------------------------
 
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
-                   "correlations", "calculations", "tables", "transitions",
+                   "correlations", "calculations", "tables", "transitions", "curves",
                    "state_values", "entry_values", "scenarios")
 
 .pex_need <- function(pkg, fn) {
@@ -212,6 +212,7 @@ pex_to_r_script <- function(model, path = NULL) {
   args <- c(
     paste0("  name = ", .pex_r_str(model$name)),
     paste0("  description = ", .pex_r_str(model$description)),
+    if (model$type != "markov") paste0("  type = ", .pex_r_str(model$type)),
     paste0("  settings = pex_settings(\n", paste(settings, collapse = ",\n"), "\n  )")
   )
   for (sec in .pex_sections) {
@@ -257,9 +258,9 @@ pex_to_r_script <- function(model, path = NULL) {
 
 #' Example PEx Easy models
 #'
-#' Ready-made Markov cohort models, most of which reproduce published
-#' analyses. The package tests check their base-case results against the
-#' published values or against other packages.
+#' Ready-made models, most of which reproduce published analyses. The package
+#' tests check their base-case results against the published values or
+#' against other packages.
 #'
 #' * `"hiv"`: HIV/AIDS, zidovudine monotherapy versus zidovudine plus
 #'   lamivudine (Chancellor et al. 1997), as in Briggs, Claxton and Sculpher
@@ -285,6 +286,12 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   tutorial, whereas the time-dependent tutorial uses a life table, so there
 #'   are no published results to compare with; the tests compare it with the
 #'   tutorial's tunnel states built by hand and with heemod.
+#' * `"cancer_psm"`: a partitioned survival model of a new drug for advanced
+#'   cancer, with made-up inputs. Progression-free and overall survival with
+#'   standard care follow Weibull curves, the new drug multiplies their
+#'   hazards by hazard ratios, and it is given until progression. Monthly
+#'   cycles over 20 years. The tests compare it with a direct computation from
+#'   its curves.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
@@ -323,13 +330,15 @@ pex_to_r_script <- function(model, path = NULL) {
 #' m <- pex_example("thr")
 #' m
 #' summary(pex_run(m))
-pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time")) {
+pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time",
+                                 "cancer_psm")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
                   thr = .pex_example_thr(),
                   sick_sicker = .pex_example_sick_sicker(),
-                  sick_sicker_time = .pex_example_sick_sicker_time())
+                  sick_sicker_time = .pex_example_sick_sicker_time(),
+                  cancer_psm = .pex_example_cancer_psm())
   pex_dsa_fill_ranges(model)
 }
 
@@ -695,5 +704,77 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                    rep("No discounting", 2)),
       input = c("p_S1S2", "p_S1S2_trtB", "discount_costs", "discount_effects"),
       value = c("rate_to_prob(r_S1S2)", "rate_to_prob(r_S1S2 * hr_S1S2_trtB)", "0", "0"))
+  )
+}
+
+.pex_example_cancer_psm <- function() {
+  pex_model(
+    name = "Advanced cancer: partitioned survival (illustrative)",
+    description = paste(
+      "An illustrative partitioned survival model of a new drug for advanced",
+      "cancer; the inputs are made up. Progression-free and overall survival",
+      "with standard care follow Weibull curves, and the new drug multiplies",
+      "the hazards of progression and of death by hazard ratios. The new drug",
+      "is given until progression, at 850 a month instead of 500 for",
+      "standard care drugs. Monthly cycles over 20 years."),
+    type = "psm",
+    settings = pex_settings(cycle_length = 1 / 12, n_cycles = 240,
+                            discount_costs = 0.035, discount_effects = 0.035,
+                            discount_timing = "start", correction = "trapezoid",
+                            wtp = 30000, currency = "GBP",
+                            comparator = "Standard care", cycle_unit = "months"),
+    states = data.frame(
+      name = c("Progression-free", "Progressed", "Death"),
+      description = c("Alive without progression", "Alive after progression", "Dead"),
+      dead = c(FALSE, FALSE, TRUE)),
+    strategies = data.frame(
+      name = c("Standard care", "New drug"),
+      description = c("Standard care drugs",
+                      "New drug until progression, then standard care drugs")),
+    cost_categories = data.frame(
+      name = c("drug", "care"),
+      description = c("Drug acquisition", "Health care, including end-of-life care")),
+    parameters = data.frame(
+      name = c("pfs_shape", "pfs_scale", "os_shape", "os_scale", "hr_pfs", "hr_os",
+               "c_soc", "c_new", "c_pf", "c_pd", "c_death", "u_pf", "u_pd"),
+      description = c(
+        "Shape of the Weibull curve of progression-free survival with standard care",
+        "Scale (years) of the Weibull curve of progression-free survival with standard care",
+        "Shape of the Weibull curve of overall survival with standard care",
+        "Scale (years) of the Weibull curve of overall survival with standard care",
+        "Hazard ratio of progression or death, new drug versus standard care",
+        "Hazard ratio of death, new drug versus standard care",
+        "Monthly cost of standard care drugs", "Monthly cost of the new drug",
+        "Monthly cost of health care when progression-free",
+        "Monthly cost of health care after progression",
+        "Cost of end-of-life care", "Utility when progression-free",
+        "Utility after progression"),
+      value = c(1.25, 1.10, 1.15, 2.60, 0.60, 0.75, 500, 850, 400, 1200, 5000,
+                0.75, 0.55),
+      dist = c(rep("lognormal", 6), "fixed", "fixed", "gamma", "gamma", "gamma",
+               "beta", "beta"),
+      se = c(0.07, 0.06, 0.06, 0.07, 0.10, 0.12, NA, NA, 40, 120, 500, 0.03, 0.05)),
+    correlations = data.frame(parameter_1 = c("pfs_shape", "os_shape"),
+                              parameter_2 = c("pfs_scale", "os_scale"),
+                              correlation = -0.3),
+    curves = data.frame(
+      strategy = c("Standard care", "New drug", "Standard care", "New drug"),
+      state = rep(c("Progression-free", "Progressed"), each = 2),
+      expression = c("surv_weibull(time, pfs_shape, pfs_scale)",
+                     "surv_weibull(time, pfs_shape, pfs_scale)^hr_pfs",
+                     "surv_weibull(time, os_shape, os_scale)",
+                     "surv_weibull(time, os_shape, os_scale)^hr_os")),
+    state_values = data.frame(
+      strategy = c(NA, NA, "Standard care", "New drug", NA, NA, NA),
+      state = c("Progression-free", "Progressed", "Progression-free",
+                "Progression-free", "Progressed", "Progression-free", "Progressed"),
+      value = c("utility", "utility", "drug", "drug", "drug", "care", "care"),
+      expression = c("u_pf", "u_pd", "c_soc", "c_new", "c_soc", "c_pf", "c_pd")),
+    entry_values = data.frame(state = "Death", value = "care", expression = "c_death"),
+    scenarios = data.frame(
+      scenario = c("No effect on overall survival", rep("Discounting at 1.5%", 2),
+                   "Time horizon 10 years"),
+      input = c("hr_os", "discount_costs", "discount_effects", "time_horizon"),
+      value = c("1", "0.015", "0.015", "10"))
   )
 }

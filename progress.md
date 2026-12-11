@@ -2330,3 +2330,182 @@ Playwright run (menus refreshed); spec 3 is done (NEWS, the page's text,
 the guide's table of pages, D61; D12 and the roadmap point to it).
 
 Status: done.
+
+### 7.21 Partitioned survival models in R (D62)
+
+Design. Partitioned survival models (PSMs) are the usual structure of
+cost-effectiveness models in advanced cancer (NICE DSU TSD 19): the share of
+the cohort in each state comes straight from survival curves, typically
+progression-free (PFS) and overall survival (OS): progression-free = PFS,
+progressed = OS - PFS, dead = 1 - OS. D01 kept a model `type` for this. A
+PSM reuses everything after the trace: within-cycle correction, values,
+discounting, results, DSA, PSA, scenarios, VOI. So `type = "psm"` replaces
+only the transitions by `curves`: for each strategy and alive state, a
+formula of time giving the share of the cohort in that state or an earlier
+one (the states table gives the order). New `surv_*()` helpers give S(t) of
+the eight curves of the `tp_*()` helpers, with the same parameters, for
+these formulas. The app follows in 7.22.
+
+Specification:
+
+1. `surv_exponential()`, `surv_weibull()`, `surv_weibull_ph()`,
+   `surv_gompertz()`, `surv_loglogistic()`, `surv_lognormal()`,
+   `surv_gamma()`, `surv_gengamma()` (time, then the parameters of the
+   matching `tp_*()`): S(t), 1 at time 0, vectorized, allowed in formulas,
+   documented in `?pex_survival`.
+2. `pex_model(type = c("markov", "psm"), curves = NULL)`: `curves` has
+   `strategy`, `state`, `expression` (a row with no strategy applies to
+   every strategy, as elsewhere). A Markov model ignores `curves` and a PSM
+   ignores `transitions`; both are kept, so a model can change type and
+   back. The JSON file, `pex_to_r_script()` and `print()` carry the type
+   and the curves.
+3. Checks of a PSM: exactly one dead state; every alive state has a curve
+   in every strategy; no curve for the dead state; values on entry only for
+   the dead state (the curves do not say who enters the other states);
+   no `cycle_in_state`/`time_in_state` (there is no time in a state); the
+   starting shares of the states table are not used (no check on them).
+4. Engine: the curves are evaluated at each cycle boundary, `time` = the
+   time at the boundary (0 at the start) and `cycle` = the number of
+   cycles completed; values are evaluated per cycle as in a Markov model.
+   Curve values must be between 0 and 1 and must not increase over time
+   (errors naming the strategy, state, run and time); a curve above the
+   curve of a later state is limited to it, so no share is negative (as
+   PFS is limited to OS), with a warning in the checks for the base case.
+   Shares: first alive state = its curve; each later alive state = its
+   curve minus the previous one; dead = 1 - the last curve. Values on
+   entering the dead state count the new deaths.
+5. Report and diagram: the report gives the model type and the curves of
+   each strategy instead of the transitions; the diagram draws arrows from
+   each alive state to the next and to death.
+6. Example `pex_example("cancer_psm")`: an illustrative advanced-cancer PSM
+   (Weibull PFS and OS, hazard ratios for a new drug, monthly cycles, 20
+   years, costs by state, drug cost while progression-free, terminal care
+   on death, correlated log shape and log scale for the PSA, scenarios).
+7. Cross-check with heemod (`define_part_surv()`) and hesim (`Psm`) for the
+   same curves: state shares, costs, QALYs and life years.
+8. Docs: `?pex_model`, `?pex_survival`, `?pex_example`, the user guide (a
+   PSM section), the validation article, NEWS, D62.
+
+Plan:
+
+1. `R/pex_expr_f.R`: `surv_*()` after `tp_gengamma()`; add them to
+   `.pex_survival_funs`.
+2. `R/pex_model_f.R`: `.pex_cols$curves`; `type` in `pex_model()` and
+   `.pex_as_model()` (with `curves` expanded like the state values);
+   `.pex_compile()` compiles the curves (`cv_expr`, `cv_where`); checks:
+   `.pex_check_states()` skips the starting shares of a PSM,
+   `.pex_check_links()` checks the curves instead of the transitions of a
+   PSM, `.pex_check_psm()` (one dead state, values on entry, time in a
+   state); `.pex_run_diagnostics()` warns of limited curves and skips the
+   "people leave a dead state" check for a PSM; `print.pex_model()` shows
+   the type.
+3. `R/pex_engine_f.R`: `.pex_prepare()` keeps `type` and per strategy the
+   curve cells in the order of the alive states; `.pex_engine()` for a
+   PSM: the shares at time 0 from the curves; per block of cycles, the
+   curves at the boundaries in their own environment (time-dependent
+   calculations evaluated there too); per cycle, `m_new` from the curves
+   (checks, limiting, differences) instead of the transition step; the
+   values on entry use the new deaths.
+4. `R/pex_io_f.R`: `curves` in `.pex_sections`; `type = "psm"` in the R
+   script; the example.
+5. `R/pex_app_grid_f.R`: `.pex_grid_get_matrix()` and
+   `.pex_grid_set_matrix()` handle `curves` (rows = alive states, one
+   formula column), which the report uses; `curves` joins
+   `.pex_matrix_sections` so strategy renames and copies carry them, and
+   state renames rename them.
+6. `R/pex_report_f.R`, `R/pex_plot_f.R`: the report's curves and type; the
+   diagram's arrows.
+7. `tools/pex_crossvalidate.R` and the validation article; tests; docs.
+
+Plan review against the specification: spec 1 is step 1; spec 2 steps 2
+and 4 (`.pex_as_model()` keeps both sections); spec 3 step 2; spec 4 step
+3 (the trace is the only part of the engine that changes, so the values,
+corrections and discounting are those already validated); spec 5 step 6
+(the report's formula tables come from `.pex_grid_get_matrix()`, step 5);
+spec 6 step 4; spec 7 step 7; spec 8 step 7.
+
+Tests (before the code):
+
+- `surv_*()`: equal to flexsurv's survival functions (`1 - p...()`) and
+  to the products of 1 - `tp_*()`; 1 at time 0;
+- engine: a PSM with exponential curves by hand (shares, costs, QALYs and
+  life years with each correction and discount timing); the shares are
+  the curves; a curve above a later one is limited (with the warning);
+  increasing or out-of-range curves are errors; values on entry count new
+  deaths; time-dependent calculations in curves use the boundary time;
+  PSA runs vectorized give the same results as runs one by one;
+- model: normalization keeps `type` and both sections; checks (no dead
+  state, two dead states, missing curve, curve for the dead state, entry
+  value on an alive state, `time_in_state`); JSON and R script round
+  trips of the example;
+- report and diagram of the example: curves shown, no transitions;
+- example: results equal heemod's (cross-check script) and, in the tests,
+  a hand computation of its first cycles.
+
+Implementation notes:
+
+- `surv_*()` share their argument checks with `tp_*()` (plus
+  `.pex_check_time()`); `surv_gompertz()` uses `expm1(x) / x`, which is 1
+  at a shape of 0, so a Gompertz with shape 0 is the exponential. They have
+  their own constant, `.pex_curve_funs`, next to `.pex_survival_funs` (the
+  `tp_` functions, which take a cycle length).
+- `.pex_as_model()` always has both `transitions` and `curves`;
+  `.pex_compile()` compiles only the section the type uses. The link checks
+  are split into `.pex_check_transition_links()` (the former code, moved
+  unchanged) and `.pex_check_curve_links()`.
+- Engine: `curves_at(ends)` evaluates the calculations and the curves in a
+  child environment where `cycle` is the number of cycles completed and
+  `time` the time at the boundary; `psm_shares()` checks a block of curve
+  values (0 to 1, not above the previous boundary), lowers each curve to
+  the smallest later curve (a cumulative minimum from the right) and takes
+  the differences. Everything after `m_new` (correction, values, inflow for
+  the dead state's one-off values, discounting, results by state) is the
+  Markov code.
+- Example `cancer_psm`: the new drug's price (850 a month) puts the ICER
+  at about 32,000 at a threshold of 30,000; at 3,000 the ICER was 122,000
+  and the PSA had nothing to show (probability cost-effective 0).
+- Grids: `.pex_grid_states()` gives the rows of the curves grid (the alive
+  states, plus a dead state only when it has a curve, so that it can be
+  deleted); one formula column. `curves` joined `.pex_matrix_sections`, so
+  strategy renames, deletions and copies carry them and state renames
+  rename them.
+- Report: a "Model type" row; for a partitioned survival model no starting
+  shares, one state diagram, and "Survival curves" instead of
+  "Transitions". Diagram: arrows without formulas from each alive state to
+  the next one and to death.
+- Cross-check: heemod's `define_part_surv()` (values as parameters, or
+  heemod does not discount them) and hesim's `Psm` (Weibull scale times
+  hr^(-1/shape) for the hazard ratio; `"trapz"` without discounting,
+  `"riemann_left"` with it, because hesim discounts each boundary at its own
+  time). hesim and heemod handle crossing curves differently from PEx Easy
+  (D62 [discuss]).
+
+Results:
+
+- New tests pass at the first run (the help test of 7.14 failed once the
+  `surv_` functions were added to `.pex_survival_funs`, which it reads as
+  the `tp_` functions; they got their own constant). Full suite: 2,741
+  expectations pass, only the four known failures (5 expectations, 0
+  errors).
+- Changed test: `test-pex_io_f.R` checked that `pex_from_json()` refuses
+  a model of type "psm"; it now uses "tree", since "psm" is valid (changed
+  when the tests were written, before the code; reported to the user).
+- Cross-check: 36 numbers against heemod and hesim (costs and QALYs,
+  discounted and not; costs, QALYs and life years by state; the shares at 5
+  and 10 years), all exact; 424 numbers in all.
+- Code review: with three or more alive states, a curve can be lowered to
+  a curve further down than the next one; the warning named the next
+  state. The engine now records the later curve it takes (checked with
+  three alive states). The warning says "lowered" rather than "limited",
+  as the guide does.
+- Examples run; `check_pkgdown()` finds no problems.
+
+Code review against the plan: spec 1 (`surv_*()`) is tested against stats
+and flexsurv; spec 2 (type and curves kept, JSON and R script) by the model
+and io tests; spec 3 (checks) by the model tests; spec 4 (engine) by the
+hand calculations, limiting, errors, boundary times and PSA tests; spec 5
+by the report and diagram tests; spec 6 by the example test; spec 7 by the
+cross-check; spec 8 done (help pages, guide section, validation article,
+NEWS, D62).
+
+Status: done.

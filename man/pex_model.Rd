@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_model_f.R
 \name{pex_model}
 \alias{pex_model}
-\title{Create a PEx Easy Markov cohort model}
+\title{Create a PEx Easy model}
 \usage{
 pex_model(
   name = "Untitled model",
@@ -18,7 +18,9 @@ pex_model(
   state_values = NULL,
   entry_values = NULL,
   scenarios = NULL,
-  correlations = NULL
+  correlations = NULL,
+  type = c("markov", "psm"),
+  curves = NULL
 )
 }
 \arguments{
@@ -86,18 +88,26 @@ and \code{correlation} (strictly between -1 and 1). Both parameters need a
 PSA distribution; parameters in no pair are sampled independently. See
 \code{\link[=pex_sample_parameters]{pex_sample_parameters()}} for what the correlation means for each
 distribution.}
+
+\item{type}{Model type: \code{"markov"} (Markov cohort model, from
+\code{transitions}) or \code{"psm"} (partitioned survival model, from \code{curves}).}
+
+\item{curves}{Data frame with \code{strategy}, \code{state}, \code{expression}: for a
+partitioned survival model, the share of the cohort in each alive state
+or an alive state listed before it, as a formula of \code{time} (see
+Details).}
 }
 \value{
 An object of class \code{pex_model}.
 }
 \description{
-Builds the specification of a Markov cohort model. All tables are data
-frames with one row per item, the same structure the PEx Easy app edits and
-saves as JSON. The function only normalizes the inputs; use
-\code{\link[=pex_validate]{pex_validate()}} to check the model and \code{\link[=pex_run]{pex_run()}} to run it.
+Builds the specification of a Markov cohort model or a partitioned survival
+model. All tables are data frames with one row per item, the same structure
+the PEx Easy app edits and saves as JSON. The function only normalizes the
+inputs; use \code{\link[=pex_validate]{pex_validate()}} to check the model and \code{\link[=pex_run]{pex_run()}} to run it.
 }
 \details{
-Formulas (in \code{calculations}, \code{transitions}, \code{state_values} and
+Formulas (in \code{calculations}, \code{transitions}, \code{curves}, \code{state_values} and
 \code{entry_values}) use R syntax restricted to arithmetic, comparisons,
 \code{exp()}, \code{log()}, \code{sqrt()}, \code{abs()}, \code{min()}, \code{max()}, \code{round()},
 \code{ifelse()}, the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and \code{lookup(table, x)}. They can
@@ -115,10 +125,30 @@ calculations, in any strategy, is split into tunnel states, one per cycle
 spent in it (up to its \code{max_cycle_in_state}); results are reported for the
 state as a whole. Entry values cannot use these variables.
 
-In \code{transitions}, \code{state_values} and \code{entry_values}, a row with
-\code{strategy} set to \code{NA} (or \code{""}) is copied to every strategy that does not
-have its own row for the same item. The stored model always lists every
-strategy explicitly.
+With \code{type = "psm"}, a partitioned survival model, the share of the cohort
+in each state comes from survival curves instead of transitions. For each
+strategy and each alive state, \code{curves} gives a formula of \code{time} (years
+since the start) for the share of the cohort in that state or in an alive
+state listed before it in \code{states}. With the states progression-free,
+progressed and dead, the curve of progression-free is the progression-free
+survival (PFS) and that of progressed the overall survival (OS), so that
+progressed is OS - PFS and dead is 1 - OS; \code{\link[=surv_weibull]{surv_weibull()}} and the other
+\verb{surv_*()} functions give such curves. The curves are evaluated at the
+start (\code{time} 0) and at the end of each cycle, where \code{cycle} is the number
+of cycles completed; a curve above the curve of a later state is lowered
+to it, with a warning, so that no share is negative. Values are evaluated per cycle, as in
+a Markov model. The model needs exactly one dead state; values on entry
+are possible only for it (they count the new deaths: the curves do not say
+who enters the other states), and no formula can use \code{cycle_in_state} or
+\code{time_in_state}. The curves at time 0 give the starting shares, so the
+\code{initial} column of \code{states} is not used. A Markov model ignores \code{curves}
+and a partitioned survival model ignores \code{transitions}, so a model keeps
+both when its type changes.
+
+In \code{transitions}, \code{curves}, \code{state_values} and \code{entry_values}, a
+row with \code{strategy} set to \code{NA} (or \code{""}) is copied to every strategy that
+does not have its own row for the same item. The stored model always lists
+every strategy explicitly.
 }
 \examples{
 m <- pex_model(
@@ -140,6 +170,25 @@ m <- pex_model(
     expression = c("0.8", "1000", "3000"))
 )
 m
+
+# A partitioned survival model with Weibull curves and monthly cycles
+psm <- pex_model(
+  type = "psm",
+  settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120),
+  states = data.frame(name = c("Progression-free", "Progressed", "Dead"),
+                      dead = c(FALSE, FALSE, TRUE)),
+  strategies = c("Usual care", "New drug"),
+  parameters = data.frame(name = "hr", value = 0.7),
+  curves = data.frame(
+    strategy = c("Usual care", "New drug", NA),
+    state = c("Progression-free", "Progression-free", "Progressed"),
+    expression = c("surv_weibull(time, 1.3, 1.5)",
+                   "surv_weibull(time, 1.3, 1.5)^hr",
+                   "surv_weibull(time, 1.1, 4)")),
+  state_values = data.frame(state = c("Progression-free", "Progressed"),
+                            value = "utility", expression = c("0.8", "0.6"))
+)
+pex_run(psm)$summary
 }
 \seealso{
 \code{\link[=pex_settings]{pex_settings()}}, \code{\link[=pex_validate]{pex_validate()}}, \code{\link[=pex_run]{pex_run()}}, \code{\link[=pex_example]{pex_example()}},
