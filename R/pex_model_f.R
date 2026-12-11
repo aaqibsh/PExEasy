@@ -36,8 +36,15 @@
   tables = list(name = "", x = NA_real_, y = NA_real_),
   transitions = list(strategy = "", from = "", to = "", expression = ""),
   state_values = list(strategy = "", state = "", value = "", expression = ""),
-  entry_values = list(strategy = "", state = "", value = "", expression = "")
+  entry_values = list(strategy = "", state = "", value = "", expression = ""),
+  scenarios = list(scenario = "", input = "", value = "")
 )
+
+# Settings a scenario can change (the time horizon is in years), and the name
+# of the results without changes.
+.pex_scenario_settings <- c("discount_costs", "discount_effects", "time_horizon",
+                            "correction", "discount_timing")
+.pex_base_label <- "Base case"
 
 #' Settings for a PEx Easy model
 #'
@@ -177,6 +184,14 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   `expression`: one-off values applied to people entering a state. `value`
 #'   is `"qaly"` (QALYs gained or lost per person entering) or a cost
 #'   category.
+#' @param scenarios Data frame of scenarios for [pex_run_scenarios()], one row
+#'   per change: `scenario` (its name), `input` and `value`. `input` is a
+#'   parameter (`value` is its value in the scenario), a calculation (`value`
+#'   is its formula, which can use the calculation's own name for its
+#'   base-case formula, e.g. `p_sick * 1.2`) or one of the settings
+#'   `discount_costs` and `discount_effects` (annual rates, e.g. `0.015`),
+#'   `time_horizon` (years, rounded to whole cycles), `correction` and
+#'   `discount_timing`. Values are stored as text.
 #'
 #' @details In `transitions`, `state_values` and `entry_values`, a row with
 #'   `strategy` set to `NA` (or `""`) is copied to every strategy that does not
@@ -213,14 +228,14 @@ pex_model <- function(name = "Untitled model", description = "",
                       strategies = NULL, cost_categories = "cost",
                       parameters = NULL, calculations = NULL, tables = NULL,
                       transitions = NULL, state_values = NULL,
-                      entry_values = NULL) {
+                      entry_values = NULL, scenarios = NULL) {
   .pex_as_model(list(
     spec_version = .pex_spec_version, type = "markov", name = name,
     description = description, settings = settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
     parameters = parameters, calculations = calculations, tables = tables,
     transitions = transitions, state_values = state_values,
-    entry_values = entry_values
+    entry_values = entry_values, scenarios = scenarios
   ))
 }
 
@@ -302,6 +317,20 @@ pex_model <- function(name = "Untitled model", description = "",
   .pex_df(x, "tables")
 }
 
+# Numbers given in R are kept as text that reads back exactly; empty rows are
+# dropped.
+.pex_norm_scenarios <- function(x) {
+  if (is.list(x) && is.numeric(x[["value"]])) {
+    v <- .pex_num_text(x[["value"]])
+    v[is.na(x[["value"]])] <- ""
+    x[["value"]] <- v
+  }
+  out <- .pex_df(x, "scenarios")
+  out <- out[nzchar(out$scenario) | nzchar(out$input) | nzchar(out$value), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
 # Rows with an empty strategy apply to every strategy without its own row.
 .pex_expand <- function(x, section, keys, strategies, order_keys) {
   df <- .pex_df(x, section)
@@ -371,7 +400,8 @@ pex_model <- function(name = "Untitled model", description = "",
                                list(state = states$name, value = value_order)),
     entry_values = .pex_expand(x[["entry_values"]], "entry_values",
                                c("state", "value"), strategies$name,
-                               list(state = states$name, value = value_order))
+                               list(state = states$name, value = value_order)),
+    scenarios = .pex_norm_scenarios(x[["scenarios"]])
   )
   if (is.na(model$name)) model$name <- ""
   structure(model, class = "pex_model")
@@ -772,7 +802,109 @@ pex_model <- function(name = "Untitled model", description = "",
             "These calculations depend on each other in a circular way: ",
             paste(.pex_q(ord$cyclic), collapse = ", "), ".")
   }
+  .pex_check_scenarios(log, model)
   .pex_log_df(log)
+}
+
+# Reads every scenario row once: what it changes (`kind`: "parameter",
+# "calculation" or "setting"), its value as a number and as text, the cycles
+# of a time horizon, why the row cannot be used (`problem`) and a note on a
+# rounded time horizon (`note`); both are NA when there is nothing to say.
+.pex_scenario_changes <- function(model) {
+  sc <- model$scenarios
+  par <- model$parameters$name
+  calc <- model$calculations$name
+  symbols <- c(par, calc, .pex_time_vars)
+  tables <- unique(model$tables$name)
+  cycle_length <- model$settings$cycle_length
+  if (!(is.finite(cycle_length) && cycle_length > 0)) cycle_length <- NA_real_
+  kind <- ifelse(sc$input %in% par, "parameter",
+                 ifelse(sc$input %in% calc, "calculation",
+                        ifelse(sc$input %in% .pex_scenario_settings, "setting", "")))
+  number <- .pex_number(sc$value)
+  cycles <- number / cycle_length
+  n_cycles <- round(cycles)
+  pair <- paste(sc$scenario, sc$input, sep = "\r")
+  problem_of <- function(k) {
+    name <- sc$scenario[k]
+    input <- sc$input[k]
+    value <- sc$value[k]
+    if (!nzchar(name)) return(paste0("Scenarios row ", k, ": give the scenario a name."))
+    lab <- paste0("Scenario ", .pex_q(name), ": ")
+    if (tolower(name) == tolower(.pex_base_label)) {
+      return(paste0(lab, .pex_q(.pex_base_label), " names the results without ",
+                    "changes; choose another name."))
+    }
+    if (nchar(name) > .pex_max_name_chars) {
+      return(paste0(lab, "the name is longer than ", .pex_max_name_chars, " characters."))
+    }
+    if (!nzchar(input)) return(paste0(lab, "choose what the scenario changes."))
+    if (input %in% .pex_scenario_settings && input %in% c(par, calc)) {
+      return(paste0(lab, .pex_q(input), " is both a setting and a parameter or ",
+                    "calculation; rename the parameter or calculation."))
+    }
+    if (!nzchar(kind[k])) {
+      return(paste0(lab, .pex_q(input), " is not a parameter or calculation, nor a ",
+                    "setting a scenario can change (",
+                    paste(.pex_scenario_settings, collapse = ", "), ")."))
+    }
+    if (pair[k] %in% pair[seq_len(k - 1L)]) {
+      return(paste0(lab, "it changes ", .pex_q(input), " more than once."))
+    }
+    if (!nzchar(value)) return(paste0(lab, "give the value of ", .pex_q(input), "."))
+    if (kind[k] == "calculation") {
+      where <- paste0("Scenario ", .pex_q(name), ", formula of ", .pex_q(input))
+      return(tryCatch({
+        .pex_check_ast(.pex_parse(value, where), symbols, tables, where)
+        NA_character_
+      }, error = conditionMessage))
+    }
+    if (input %in% c("correction", "discount_timing")) {
+      choices <- .pex_choices[[input]]
+      if (value %in% choices) return(NA_character_)
+      return(paste0(lab, input, " must be one of ", paste(.pex_q(choices), collapse = ", "),
+                    " (not ", .pex_q(value), ")."))
+    }
+    if (!is.finite(number[k])) {
+      return(paste0(lab, "the value of ", .pex_q(input), " (", .pex_q(value),
+                    ") is not a number."))
+    }
+    if (input %in% c("discount_costs", "discount_effects") &&
+        (number[k] < 0 || number[k] >= 1)) {
+      return(paste0(lab, input, " is an annual rate of at least 0 and below 1, for ",
+                    "example 0.015 for 1.5% (not ", value, ")."))
+    }
+    if (input == "time_horizon" && !is.finite(n_cycles[k])) {
+      return(paste0(lab, "the time horizon cannot be set until the cycle length ",
+                    "is a positive number of years."))
+    }
+    if (input == "time_horizon" && (n_cycles[k] < 1 || n_cycles[k] > .pex_max_cycles)) {
+      return(paste0(lab, "the time horizon must be between one cycle and ",
+                    .pex_max_cycles, " cycles (", value, " years is ",
+                    signif(cycles[k], 4), " cycles)."))
+    }
+    NA_character_
+  }
+  problem <- vapply(seq_len(nrow(sc)), problem_of, character(1))
+  note <- rep(NA_character_, nrow(sc))
+  rounded <- which(sc$input == "time_horizon" & is.na(problem) &
+                     abs(cycles - n_cycles) > 1e-6)
+  note[rounded] <- paste0("A time horizon of ", sc$value[rounded], " years is ",
+                          signif(cycles[rounded], 4), " cycles, rounded to ",
+                          n_cycles[rounded], " cycles (",
+                          signif(n_cycles[rounded] * cycle_length, 4), " years).")
+  data.frame(scenario = sc$scenario, input = sc$input, kind = kind, number = number,
+             text = sc$value, n_cycles = n_cycles, problem = problem, note = note,
+             stringsAsFactors = FALSE)
+}
+
+# Scenario rows that cannot be used do not affect the base case, so they are
+# warnings here; pex_run_scenarios() refuses to run them.
+.pex_check_scenarios <- function(log, model) {
+  ch <- .pex_scenario_changes(model)
+  for (k in which(!is.na(ch$problem))) {
+    log$add("warning", "Scenarios", ch$scenario[k], ch$problem[k])
+  }
 }
 
 .pex_run_diagnostics <- function(log, model, out) {
@@ -853,10 +985,14 @@ pex_validate <- function(model) {
 
 .pex_stop_on_errors <- function(checks) {
   err <- checks$message[checks$severity == "error"]
-  if (length(err) > 0L) {
-    stop("The model has ", length(err), " error", if (length(err) > 1L) "s",
-         ":\n", paste0("  - ", utils::head(err, 10L), collapse = "\n"),
-         if (length(err) > 10L) "\n  ...", call. = FALSE)
+  .pex_stop_on_problems(err, paste0("The model has ", length(err), " error",
+                                    if (length(err) > 1L) "s"))
+}
+
+.pex_stop_on_problems <- function(problems, what) {
+  if (length(problems) > 0L) {
+    stop(what, ":\n", paste0("  - ", utils::head(problems, 10L), collapse = "\n"),
+         if (length(problems) > 10L) "\n  ...", call. = FALSE)
   }
 }
 
@@ -878,6 +1014,9 @@ print.pex_model <- function(x, ...) {
   cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
       100 * s$discount_effects, "% (", s$discount_timing, " of cycle); correction: ",
       s$correction, "\n", sep = "")
+  if (nrow(x$scenarios) > 0L) {
+    cat("  Scenarios:  ", paste(unique(x$scenarios$scenario), collapse = ", "), "\n")
+  }
   invisible(x)
 }
 

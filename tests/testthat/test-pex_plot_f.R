@@ -15,6 +15,24 @@ test_that("plot functions draw without errors", {
   expect_invisible(pex_plot_evpi(pex_evpi(psa, seq(0, 50000, 5000))))
 })
 
+test_that("pex_plot_scenarios draws one strategy and refuses several", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  m <- pex_add_scenarios(pex_example("sick_sicker"), data.frame(
+    scenario = "No discounting", input = c("discount_costs", "discount_effects"),
+    value = "0"))
+  sc <- pex_run_scenarios(m)
+  cmp <- pex_compare_scenarios(sc, "B")
+  expect_invisible(pex_plot_scenarios(cmp))
+  expect_invisible(pex_plot_scenarios(cmp, outcome = "icer", currency = "USD"))
+  cmp <- cmp[c(1, 2, 2), ]
+  cmp$icer[2] <- NA
+  cmp$quadrant[2] <- "dominant (less or equally costly, more effective)"
+  cmp$quadrant[3] <- "less costly, less effective"
+  expect_invisible(pex_plot_scenarios(cmp, outcome = "icer"))
+  expect_error(pex_plot_scenarios(pex_compare_scenarios(sc)), "one strategy")
+})
+
 test_that("state diagram SVG lists states and escapes text", {
   m <- pex_test_three_state()
   m$states$name[1] <- "Well <&> fine"

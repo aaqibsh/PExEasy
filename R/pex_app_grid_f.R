@@ -6,7 +6,7 @@
 # categories carry row ids, so a rename is applied to every table that uses
 # the name, and a deletion removes the rows that refer to it. Parameters,
 # calculations and tables carry row ids too, so a rename rewrites the
-# formulas that use the name.
+# formulas and scenarios that use the name.
 
 .pex_named_sections <- c("states", "strategies", "cost_categories")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
@@ -21,7 +21,8 @@
 
 # A function rather than a constant: files load in alphabetical order, so
 # .pex_choices (pex_model_f.R) does not exist yet when this file is sourced.
-.pex_grid_columns <- function(section) switch(section,
+# The inputs a scenario can change come from the model.
+.pex_grid_columns <- function(section, model = NULL) switch(section,
   states = list(.pex_col("name", "State"),
                 .pex_col("description", "Description"),
                 .pex_col("initial", "Share at start", "number"),
@@ -45,7 +46,12 @@
                       .pex_col("expression", "Formula", "formula")),
   tables = list(.pex_col("name", "Table"),
                 .pex_col("x", "Key (x)", "number"),
-                .pex_col("y", "Value (y)", "number"))
+                .pex_col("y", "Value (y)", "number")),
+  scenarios = list(.pex_col("scenario", "Scenario"),
+                   .pex_col("input", "Change", "select",
+                            unique(c(model$parameters$name, model$calculations$name,
+                                     .pex_scenario_settings))),
+                   .pex_col("value", "Value in the scenario", "formula"))
 )
 
 .pex_grid_values <- function(model, section) {
@@ -64,7 +70,7 @@
   if (section %in% .pex_id_sections) {
     rows <- cbind(data.frame(.id = sprintf("r%d", seq_len(nrow(rows)))), rows)
   }
-  list(columns = .pex_grid_columns(section), rows = rows,
+  list(columns = .pex_grid_columns(section, model), rows = rows,
        options = list(add = TRUE), context = list(section = section))
 }
 
@@ -138,6 +144,10 @@
       .pex_grid_set_matrix(model, section, rows, context)
     } else if (section %in% .pex_named_sections) {
       .pex_grid_set_named(model, section, rows, ids)
+    } else if (section == "scenarios") {
+      x <- unclass(model)
+      x$scenarios <- rows
+      list(model = .pex_as_model(x), ids = ids, error = NULL)
     } else {
       .pex_grid_set_formula_names(model, section, rows, ids)
     }
@@ -238,8 +248,9 @@
 # name now has the same new name, the old name is gone, and the new name is
 # valid and was not used before. Names moved between rows (rows pasted in
 # another order) leave the formulas alone, as do invalid names; the checks
-# report any unknown name. `changed` lists the sections whose formulas were
-# rewritten, so the app can show them again.
+# report any unknown name. Scenarios follow renamed parameters and
+# calculations, and their calculation formulas are rewritten too. `changed`
+# lists the sections that were rewritten, so the app can show them again.
 .pex_grid_set_formula_names <- function(model, section, rows, ids) {
   old <- model[[section]]$name
   if (is.null(ids)) ids <- stats::setNames(old, sprintf("r%d", seq_along(old)))
@@ -278,6 +289,20 @@
         x[[sec]]$expression <- renamed
         changed <- c(changed, sec)
       }
+    }
+    sc <- x$scenarios
+    input <- sc$input
+    if (section != "tables") {
+      hit <- input %in% names(map)
+      input[hit] <- unname(map[input[hit]])
+    }
+    value <- sc$value
+    formula <- input %in% x$calculations$name
+    value[formula] <- .pex_rename_symbols(value[formula], map)
+    if (!identical(input, sc$input) || !identical(value, sc$value)) {
+      x$scenarios$input <- input
+      x$scenarios$value <- value
+      changed <- c(changed, "scenarios")
     }
   }
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids),

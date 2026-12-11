@@ -7,6 +7,7 @@
 \alias{pex_plot_ce_plane}
 \alias{pex_plot_ceac}
 \alias{pex_plot_evpi}
+\alias{pex_plot_scenarios}
 \title{Plot PEx Easy results}
 \usage{
 pex_plot_trace(results, strategy = NULL)
@@ -18,6 +19,12 @@ pex_plot_ce_plane(psa, intervention, comparator = NULL, wtp = NULL)
 pex_plot_ceac(ceac, currency = NULL)
 
 pex_plot_evpi(evpi, currency = NULL)
+
+pex_plot_scenarios(
+  comparison,
+  outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
+  currency = NULL
+)
 }
 \arguments{
 \item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}.}
@@ -40,6 +47,12 @@ comparator defaults to the model setting.}
 \item{ceac}{A data frame from \code{\link[=pex_ceac]{pex_ceac()}}.}
 
 \item{evpi}{A data frame from \code{\link[=pex_evpi]{pex_evpi()}}.}
+
+\item{comparison}{A data frame from \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} with one
+strategy.}
+
+\item{outcome}{\code{"inmb"} (incremental net monetary benefit, the default),
+\code{"icer"}, \code{"inc_cost"} or \code{"inc_qaly"}.}
 }
 \value{
 The plotted data, invisibly.
@@ -56,6 +69,12 @@ mean and the threshold line.
 \code{\link[=pex_ceac]{pex_ceac()}}, with the strategy that is optimal on average highlighted
 (the acceptability frontier).
 \item \code{pex_plot_evpi()}: per-person EVPI from \code{\link[=pex_evpi]{pex_evpi()}}.
+\item \code{pex_plot_scenarios()}: one bar per scenario from
+\code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} (for one strategy), drawn from zero, with the
+base case in grey and marked by a dashed line. An ICER that is not
+defined has no bar and names the quadrant instead (for example dominant);
+the ICER of a strategy that is less costly and less effective is marked
+as a saving per QALY lost.
 }
 }
 \examples{

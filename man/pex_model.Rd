@@ -16,7 +16,8 @@ pex_model(
   tables = NULL,
   transitions = NULL,
   state_values = NULL,
-  entry_values = NULL
+  entry_values = NULL,
+  scenarios = NULL
 )
 }
 \arguments{
@@ -64,6 +65,15 @@ cost category (cost per cycle). Missing values are 0.}
 \code{expression}: one-off values applied to people entering a state. \code{value}
 is \code{"qaly"} (QALYs gained or lost per person entering) or a cost
 category.}
+
+\item{scenarios}{Data frame of scenarios for \code{\link[=pex_run_scenarios]{pex_run_scenarios()}}, one row
+per change: \code{scenario} (its name), \code{input} and \code{value}. \code{input} is a
+parameter (\code{value} is its value in the scenario), a calculation (\code{value}
+is its formula, which can use the calculation's own name for its
+base-case formula, e.g. \code{p_sick * 1.2}) or one of the settings
+\code{discount_costs} and \code{discount_effects} (annual rates, e.g. \code{0.015}),
+\code{time_horizon} (years, rounded to whole cycles), \code{correction} and
+\code{discount_timing}. Values are stored as text.}
 }
 \value{
 An object of class \code{pex_model}.

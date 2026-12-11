@@ -144,6 +144,34 @@ test_that("names moved to other rows are not passed on to formulas", {
   }
 })
 
+test_that("scenarios grid offers the inputs and follows renames", {
+  m <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = "A", input = c("hr_new", "p_HS"),
+    value = c("0.5", "rate_to_prob(base_rate / 2)")))
+  g <- .pex_grid_get(m, "scenarios")
+  input <- Filter(\(col) col$key == "input", g$columns)[[1]]
+  expect_equal(input$options, c(m$parameters$name, m$calculations$name, "discount_costs",
+                                "discount_effects", "time_horizon", "correction",
+                                "discount_timing"))
+  rows <- g$rows
+  rows$value[1] <- "0.4"
+  expect_equal(.pex_grid_set(m, "scenarios", rows)$model$scenarios$value[1], "0.4")
+
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "base_rate"] <- "rate_sick"
+  rows$name[rows$name == "hr_new"] <- "hr"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+  expect_equal(out$model$scenarios$input, c("hr", "p_HS"))
+  expect_equal(out$model$scenarios$value, c("0.5", "rate_to_prob(rate_sick / 2)"))
+  expect_true("scenarios" %in% out$changed)
+  g <- .pex_grid_get(out$model, "calculations")
+  rows <- g$rows
+  rows$name[rows$name == "p_HS"] <- "p_sick"
+  out <- .pex_grid_set(out$model, "calculations", rows, ids = grid_ids(g))
+  expect_equal(out$model$scenarios$input, c("hr", "p_sick"))
+})
+
 test_that("parameter grid coerces numbers and keeps blanks as NA", {
   m <- pex_test_three_state()
   g <- .pex_grid_get(m, "parameters")

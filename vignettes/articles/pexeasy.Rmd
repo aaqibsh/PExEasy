@@ -83,8 +83,8 @@ parameter, calculation or lookup table updates every formula that uses it.
 *Undo* and *Redo* (top right) take back or repeat the last 100 changes. The
 base case is recalculated after every edit and summarized in the status
 panel; the *Results*, *Sensitivity* and *Save and export* tabs hold the full
-results, the one-way (DSA) and probabilistic (PSA) analyses, and the
-downloads.
+results, the one-way (DSA), scenario and probabilistic (PSA) analyses, and
+the downloads.
 
 # The same model in R
 
@@ -176,6 +176,45 @@ wtp <- seq(0, 30000, by = 500)
 pex_plot_ceac(pex_ceac(psa, wtp), currency = "GBP")
 pex_plot_evpi(pex_evpi(psa, wtp), currency = "GBP")
 ```
+
+## Scenario analysis
+
+A scenario is a named set of changes to the base case, such as a shorter time
+horizon, other discount rates or a treatment effect that lasts longer. The
+examples come with a few scenarios, as illustrations (they are not part of
+the publications):
+
+```{r}
+m$scenarios
+```
+
+Each row changes one input of the scenario:
+
+- a parameter, to a number;
+- a calculation, to a new formula. The calculation's own name stands for its
+  base-case formula, so `c_lami_t * 1.1` raises the lamivudine cost by 10%
+  and keeps the base-case rule that it is paid in the first two years only;
+- a setting: `time_horizon` (in years, rounded to whole cycles),
+  `discount_costs` and `discount_effects` (annual rates, such as 0.035),
+  `correction` or `discount_timing`.
+
+`pex_validate()` lists scenario rows that cannot be used among its warnings
+(they do not stop the base case), and `pex_run_scenarios()` stops with a
+message that names them. Each scenario is checked and run as a model of its
+own, so its results are exactly those of the changed model.
+
+```{r}
+sc <- pex_run_scenarios(m)
+sc
+cmp <- pex_compare_scenarios(sc, "Combination")
+pex_plot_scenarios(cmp, currency = "GBP")
+```
+
+The plot shows the incremental net monetary benefit at the model's threshold;
+`outcome = "icer"` shows ICERs instead. `pex_apply_scenario()` returns the
+model with the changes of one scenario, for example to run a PSA of it. In
+the app, scenarios are edited and run under *Sensitivity*, *Scenarios*, and
+renaming a parameter or calculation updates the scenarios that use it.
 
 # Saving and sharing
 

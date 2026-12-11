@@ -177,6 +177,57 @@ test_that("pex_validate flags table errors", {
   expect_true(has_check(m, "mr_unknown"))
 })
 
+test_that("pex_model stores scenarios as exact text and drops blank rows", {
+  m <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = c("Cheap", "", "Cheap"), input = c("c_new", "", "discount_costs"),
+    value = c(0.1 + 0.2, NA, 0)))
+  expect_equal(m$scenarios$scenario, c("Cheap", "Cheap"))
+  expect_equal(m$scenarios$value, c("0.30000000000000004", "0"))
+  expect_equal(nrow(pex_test_three_state()$scenarios), 0)
+  expect_output(print(m), "Scenarios: +Cheap")
+})
+
+test_that("pex_validate reports scenario rows that cannot be used as warnings", {
+  scenario_warnings <- function(model) {
+    chk <- pex_validate(model)
+    expect_false(any(chk$severity == "error"))
+    chk$message[chk$section == "Scenarios" & chk$severity == "warning"]
+  }
+  m <- pex_test_three_state()
+  bad <- list(c("", "hr_new", "0.5", "name"),
+              c("Base case", "hr_new", "0.5", "Base case"),
+              c("S", "", "0.5", "choose"),
+              c("S", "nothing", "0.5", "nothing"),
+              c("S", "hr_new", "", "value"),
+              c("S", "hr_new", "half", "number"),
+              c("S", "discount_costs", "1.5", "0.015"),
+              c("S", "time_horizon", "0.2", "horizon"),
+              c("S", "correction", "simpson", "simpson"),
+              c("S", "p_HS", "rate_to_prob(base_ratee)", "base_ratee"),
+              c("S", "p_HS", "system('ls')", "system"))
+  for (b in bad) {
+    ms <- pex_add_scenarios(m, data.frame(scenario = b[1], input = b[2], value = b[3]))
+    expect_match(scenario_warnings(ms), b[4], all = FALSE, info = b[4])
+  }
+  twice <- pex_add_scenarios(m, data.frame(scenario = "S", input = "hr_new",
+                                           value = c("0.5", "0.7")))
+  expect_match(scenario_warnings(twice), "more than once", all = FALSE)
+  both <- m
+  both$calculations <- rbind(both$calculations,
+                             data.frame(name = "correction", description = "", expression = "1"))
+  both <- pex_add_scenarios(both, data.frame(scenario = "S", input = "correction",
+                                             value = "start"))
+  expect_match(scenario_warnings(both), "both", all = FALSE)
+  ok <- pex_add_scenarios(m, data.frame(
+    scenario = "S", input = c("hr_new", "time_horizon", "correction", "p_HS"),
+    value = c("0.5", "10", "start", "rate_to_prob(base_rate * 2)")))
+  expect_length(scenario_warnings(ok), 0)
+  no_cycle <- unclass(ok)
+  no_cycle$settings$cycle_length <- NA_real_
+  chk <- pex_validate(.pex_as_model(no_cycle))
+  expect_match(chk$message[chk$section == "Scenarios"], "cycle length", all = FALSE)
+})
+
 test_that("print methods run", {
   expect_output(print(pex_test_three_state()), "Three-state")
   expect_output(print(pex_validate(pex_test_three_state())), "No problems|error|warning")

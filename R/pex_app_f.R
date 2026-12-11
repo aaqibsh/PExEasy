@@ -389,6 +389,8 @@ pexeasy_app <- function(model = NULL) {
         shiny::selectInput("res_cycles_strategy", "Strategy", character(0)),
         shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles")))))
 
+  outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
+                "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
   sensitivity <- bslib::navset_card_underline(
     bslib::nav_panel(
       "One-way (DSA)",
@@ -398,14 +400,30 @@ pexeasy_app <- function(model = NULL) {
       shiny::div(class = "pex-inline",
                  shiny::selectInput("dsa_intervention", "Strategy", character(0),
                                     width = "16rem"),
-                 shiny::selectInput("dsa_outcome", "Outcome", width = "20rem",
-                                    c("Incremental net monetary benefit" = "inmb",
-                                      "ICER" = "icer", "Incremental cost" = "inc_cost",
-                                      "Incremental QALYs" = "inc_qaly")),
+                 shiny::selectInput("dsa_outcome", "Outcome", outcomes, width = "20rem"),
                  shiny::actionButton("run_dsa", "Run DSA", class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("dsa_note"),
       .pex_plot_output("dsa_plot", 480),
       .pex_table_div("dsa_table")),
+    bslib::nav_panel(
+      "Scenarios",
+      shiny::p(class = "text-muted",
+               "A scenario runs the base case again with some inputs changed. Each row",
+               "changes one input of one scenario: a parameter (give its value), a",
+               "calculation (give its formula, in which its own name stands for its",
+               "base-case formula, as in p_sick * 1.2) or a setting: discount_costs or",
+               "discount_effects (an annual rate, 0.015 for 1.5%), time_horizon (years),",
+               "correction (trapezoid, start or end) or discount_timing (start or end)."),
+      .pex_grid_div("grid_scenarios"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("scen_intervention", "Strategy", character(0),
+                                    width = "16rem"),
+                 shiny::selectInput("scen_outcome", "Outcome", outcomes, width = "20rem"),
+                 shiny::actionButton("run_scen", "Run scenarios",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("scen_note"),
+      .pex_plot_output("scen_plot", 400),
+      .pex_table_div("scen_table")),
     bslib::nav_panel(
       "Probabilistic (PSA)",
       shiny::p(class = "text-muted",
@@ -525,9 +543,12 @@ pexeasy_app <- function(model = NULL) {
   .pex_assert_model(initial_model)
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "calculations", "tables", "transitions", "state_values",
-                     "entry_values")
+                     "entry_values", "scenarios")
+  # Grids to show again after an edit: the scenarios grid offers the names of
+  # the parameters and calculations.
   dependents <- list(states = .pex_matrix_sections, strategies = .pex_matrix_sections,
-                     cost_categories = c("state_values", "entry_values"))
+                     cost_categories = c("state_values", "entry_values"),
+                     parameters = "scenarios", calculations = "scenarios")
   strategy_input <- c(transitions = "tr_strategy", state_values = "sv_strategy",
                       entry_values = "ev_strategy")
 
@@ -536,6 +557,7 @@ pexeasy_app <- function(model = NULL) {
     version <- shiny::reactiveVal(0L)
     dsa_res <- shiny::reactiveVal(NULL)
     psa_res <- shiny::reactiveVal(NULL)
+    scen_res <- shiny::reactiveVal(NULL)
     ids <- new.env(parent = emptyenv())
     shown_strategies <- NULL
     loaded_version <- 0L
@@ -592,7 +614,7 @@ pexeasy_app <- function(model = NULL) {
       }
       comp <- .pex_comparator(m)
       others <- setdiff(s, comp)
-      for (id in c("dsa_intervention", "psa_intervention")) {
+      for (id in c("dsa_intervention", "psa_intervention", "scen_intervention")) {
         shiny::updateSelectInput(session, id, choices = others, selected = keep(id, others))
       }
       shiny::updateSelectInput(session, "set_comparator", choices = s,
@@ -633,6 +655,7 @@ pexeasy_app <- function(model = NULL) {
       update_history_buttons()
       dsa_res(NULL)
       psa_res(NULL)
+      scen_res(NULL)
       show_model()
     }
 
@@ -978,6 +1001,46 @@ pexeasy_app <- function(model = NULL) {
                  `Result at high` = .pex_fmt(t$high_result, d),
                  `Base case` = .pex_fmt(t$base_result, d), check.names = FALSE)
     }, align = "llrrrrr")
+
+    # Scenarios
+    shiny::observeEvent(input$run_scen, {
+      out <- tryCatch(pex_run_scenarios(model()), error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+        NULL
+      })
+      if (!is.null(out)) scen_res(list(res = out, version = version()))
+    })
+    scen_compare <- shiny::reactive({
+      r <- scen_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run scenarios."))
+      iv <- input$scen_intervention
+      comp <- .pex_comparator(r$res$model)
+      shiny::validate(shiny::need(!is.null(iv) && iv %in% r$res$model$strategies$name &&
+                                    iv != comp, "Choose a strategy to compare with the comparator."))
+      pex_compare_scenarios(r$res, iv)
+    })
+    output$scen_note <- shiny::renderUI({
+      r <- scen_res()
+      ch <- if (!is.null(r)) r$res$checks
+      shiny::tagList(
+        stale_note(r),
+        if (length(ch) && nrow(ch) > 0L) {
+          shiny::div(class = "alert alert-light py-2", "Warnings from the scenarios:",
+                     shiny::tags$ul(lapply(paste0("Scenario ", .pex_q(ch$scenario), ": ",
+                                                  ch$message), shiny::tags$li)))
+        })
+    })
+    output$scen_plot <- shiny::renderPlot({
+      pex_plot_scenarios(scen_compare(), outcome = input$scen_outcome,
+                         currency = scen_res()$res$model$settings$currency)
+    }, res = 96)
+    output$scen_table <- shiny::renderTable({
+      t <- scen_compare()
+      data.frame(Scenario = t$scenario, `Inc. cost` = .pex_fmt(t$inc_cost, 0),
+                 `Inc. QALYs` = .pex_fmt(t$inc_qaly, 3), ICER = .pex_fmt(t$icer, 0),
+                 INMB = .pex_fmt(t$inmb, 0), `Change in INMB` = .pex_fmt(t$inmb_change, 0),
+                 Quadrant = t$quadrant, check.names = FALSE)
+    }, align = "lrrrrrl")
 
     # PSA
     shiny::observeEvent(input$run_psa, {

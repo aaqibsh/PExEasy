@@ -57,6 +57,12 @@ pex_test_three_state <- function() {
   )
 }
 
+pex_add_scenarios <- function(model, scenarios) {
+  x <- unclass(model)
+  x$scenarios <- scenarios
+  .pex_as_model(x)
+}
+
 pex_manual_trace <- function(init, P_list) {
   m <- matrix(0, length(P_list) + 1, length(init))
   m[1, ] <- init

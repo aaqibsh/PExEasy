@@ -193,6 +193,9 @@ reference:
       - pex_run_dsa
       - pex_dsa_fill_ranges
       - pex_tornado
+      - pex_run_scenarios
+      - pex_apply_scenario
+      - pex_compare_scenarios
       - pex_run_psa
       - pex_sample_parameters
       - pex_ceac

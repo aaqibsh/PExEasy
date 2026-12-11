@@ -38,6 +38,8 @@ weights as a calculation.
 
 The probabilistic distributions are illustrative approximations of the
 published ones; DSA ranges are the 95\% intervals of those distributions.
+Each example also has a few illustrative scenarios for
+\code{\link[=pex_run_scenarios]{pex_run_scenarios()}}, which are not part of the publications.
 }
 \examples{
 m <- pex_example("thr")

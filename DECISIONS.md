@@ -600,3 +600,44 @@ later), **Open** (needs your input before going further).
   (`data-pex-site`) against the page that holds the frame, so it does not
   depend on Shinylive's folder layout; if the browser hides that page's
   address, the link falls back to a path relative to the frame.
+
+### D47. Scenario analysis: named sets of changes, each run as its own model — Adopted **[discuss]**
+- **What a scenario changes:** parameter values, calculation formulas, and
+  five settings: `discount_costs`, `discount_effects`, `time_horizon`,
+  `correction` and `discount_timing`. Structural assumptions (treatment
+  waning, another life table) go through calculations: put the formula in a
+  calculation and change it in the scenario. Not changeable: transitions and
+  state values directly, the cycle length (every probability would need
+  rescaling), the willingness to pay (a decision rule, given to the
+  comparison instead), the comparator and the starting shares.
+- **Stored in the model** as a long table (`scenario`, `input`, `value`),
+  like lookup tables, so one grid edits it and JSON keeps it. Values are
+  text, because a value can be a number, a formula or a choice; numbers
+  given in R are stored as exact text.
+- **Problems in scenario rows are warnings** in `pex_validate()`: they do not
+  affect the base case, so they do not stop it. `pex_apply_scenario()` and
+  `pex_run_scenarios()` refuse to run a scenario with problems.
+- **Each scenario runs as a separate model** with every check (20 to 40 ms
+  per scenario for the examples), rather than batched like the DSA. Its
+  results are exactly those of `pex_run()` on the changed model, and every
+  scenario gets its own warnings (parameter warnings, which concern the PSA
+  and DSA, are left out).
+- **Settings names are not reserved:** a parameter may be called
+  `correction`, but a scenario row that changes `correction` is then
+  reported as ambiguous.
+- **Discount rates in scenarios are annual fractions** (0.015), as in
+  `pex_settings()`, while the Settings step shows percentages. Typing 1.5
+  for 1.5% is refused (rates must be below 1), and rates above 15% are
+  flagged. **[discuss]** Accept "1.5%" as text?
+- **The time horizon is in years**, rounded to whole cycles as the Settings
+  step does; a rounding is reported with the results.
+- **Results** compare each strategy with the comparator, as `pex_compare()`
+  does, with the change in net monetary benefit from the base case. The
+  plot draws net monetary benefit from zero, so a scenario that changes the
+  decision stands out. In the ICER view, a scenario without an ICER names
+  its quadrant instead of a bar (dominant, dominated, same effect), and the
+  ICER of a strategy that is less costly and less effective is marked as a
+  saving per QALY lost, so it is not read as a cost per QALY gained.
+- **[discuss] Next:** probabilistic scenarios in the app (in R:
+  `pex_run_psa(pex_apply_scenario(model, "name"))`); a button that adds the
+  usual reference-case scenarios (1.5% and 0% discounting).

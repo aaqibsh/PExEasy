@@ -2,7 +2,7 @@
 
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
                    "calculations", "tables", "transitions", "state_values",
-                   "entry_values")
+                   "entry_values", "scenarios")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -239,6 +239,10 @@ pex_to_r_script <- function(model, path = NULL) {
     "# pex_plot_tornado(pex_tornado(dsa, intervention = model$strategies$name[2]))",
     "# psa <- pex_run_psa(model, n_sim = 1000, seed = 12345)",
     "# print(summary(psa))",
+    if (nrow(model$scenarios) > 0L) {
+      c("# scenarios <- pex_run_scenarios(model)",
+        "# print(scenarios)")
+    },
     ""
   )
   out <- paste(script, collapse = "\n")
@@ -275,6 +279,8 @@ pex_to_r_script <- function(model, path = NULL) {
 #'
 #' The probabilistic distributions are illustrative approximations of the
 #' published ones; DSA ranges are the 95% intervals of those distributions.
+#' Each example also has a few illustrative scenarios for
+#' [pex_run_scenarios()], which are not part of the publications.
 #'
 #' @param name Name of the example.
 #'
@@ -393,7 +399,14 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker")) {
       value = c(rep("utility", 3), rep("medical", 3), rep("drug", 6)),
       expression = c("1", "1", "1", "c_med_A", "c_med_B", "c_med_C",
                      "c_zido", "c_zido", "c_zido", "c_zido + c_lami_t",
-                     "c_zido + c_lami_t", "c_zido + c_lami_t"))
+                     "c_zido + c_lami_t", "c_zido + c_lami_t")),
+    scenarios = data.frame(
+      scenario = c("Time horizon 10 years", "Lamivudine for 3 years",
+                   "Lamivudine for 3 years", "Discount rates 3.5%",
+                   "Discount rates 3.5%"),
+      input = c("time_horizon", "rr", "c_lami_t", "discount_costs", "discount_effects"),
+      value = c("10", "ifelse(cycle <= 3, rr_comb, 1)", "ifelse(cycle <= 3, c_lami, 0)",
+                "0.035", "0.035"))
   )
 }
 
@@ -484,7 +497,12 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker")) {
                 "PrimaryTHR", "PrimaryTHR"),
       value = c("utility", "utility", "utility", "cost", "cost", "cost"),
       expression = c("u_successP", "u_revisionTHR", "u_successR",
-                     "c_revisionTHR", "c_standard", "c_np1"))
+                     "c_revisionTHR", "c_standard", "c_np1")),
+    scenarios = data.frame(
+      scenario = c("Men", "Time horizon 20 years", "Discount rates 3.5%",
+                   "Discount rates 3.5%"),
+      input = c("sex", "time_horizon", "discount_costs", "discount_effects"),
+      value = c("1", "20", "0.035", "0.035"))
   )
 }
 
@@ -569,6 +587,11 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker")) {
       expression = c("u_H", "u_S1", "u_trtA", "u_trtA", "u_S2", "c_H",
                      "c_S1", "c_S1 + c_trtA", "c_S1 + c_trtB",
                      "c_S1 + c_trtA + c_trtB", "c_S2", "c_S2 + c_trtA",
-                     "c_S2 + c_trtB", "c_S2 + c_trtA + c_trtB"))
+                     "c_S2 + c_trtB", "c_S2 + c_trtA + c_trtB")),
+    scenarios = data.frame(
+      scenario = c("Effect of B lasts 10 years", "Time horizon 30 years",
+                   "No discounting", "No discounting"),
+      input = c("p_S1S2_trtB", "time_horizon", "discount_costs", "discount_effects"),
+      value = c("ifelse(cycle <= 10, p_S1S2_trtB, p_S1S2)", "30", "0", "0"))
   )
 }

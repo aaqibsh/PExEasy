@@ -113,6 +113,28 @@ test_that("undo and redo step through the changes of a model", {
   })
 })
 
+test_that("server edits and runs the scenarios of the model", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_scenarios(pex_example("hiv"), data.frame(
+    scenario = "No discounting", input = c("discount_costs", "discount_effects"),
+    value = "0"))
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(scen_intervention = "Combination", scen_outcome = "inmb", run_scen = 1)
+    expect_s3_class(scen_res()$res, "pex_scenarios")
+    expect_equal(scen_compare()$scenario, c("Base case", "No discounting"))
+    g <- .pex_grid_get(model(), "scenarios")
+    rows <- g$rows
+    rows$value <- "0.015"
+    session$setInputs(grid_scenarios = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE)))
+    expect_equal(model()$scenarios$value, c("0.015", "0.015"))
+    expect_false(scen_res()$version == version())
+  })
+})
+
 test_that("run_pexeasy explains a missing shiny installation", {
   skip_if(requireNamespace("shiny", quietly = TRUE))
   expect_error(run_pexeasy(), "shiny")

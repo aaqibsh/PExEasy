@@ -42,6 +42,22 @@ test_that("R script export rebuilds the same model", {
   }
 })
 
+test_that("scenarios survive JSON and the R script", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = "A", input = c("hr_new", "p_HS"),
+    value = c("0.30000000000000004", "rate_to_prob(base_rate / 2)")))
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  script <- pex_to_r_script(m)
+  expect_match(script, "pex_run_scenarios(model)", fixed = TRUE)
+  expect_false(grepl("pex_run_scenarios", pex_to_r_script(pex_test_three_state())))
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  lines <- lines[!grepl("^library\\(", lines)]
+  env <- new.env()
+  capture.output(eval(parse(text = lines), envir = env))
+  expect_equal(env$model, m)
+})
+
 test_that("pex_example rejects unknown names", {
   expect_error(pex_example("nope"), "arg")
 })

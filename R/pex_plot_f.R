@@ -94,6 +94,12 @@
 #'   [pex_ceac()], with the strategy that is optimal on average highlighted
 #'   (the acceptability frontier).
 #' * `pex_plot_evpi()`: per-person EVPI from [pex_evpi()].
+#' * `pex_plot_scenarios()`: one bar per scenario from
+#'   [pex_compare_scenarios()] (for one strategy), drawn from zero, with the
+#'   base case in grey and marked by a dashed line. An ICER that is not
+#'   defined has no bar and names the quadrant instead (for example dominant);
+#'   the ICER of a strategy that is less costly and less effective is marked
+#'   as a saving per QALY lost.
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param strategy Strategies to plot; all by default.
@@ -105,6 +111,10 @@
 #' @param wtp Threshold for the CE plane line; defaults to the model setting.
 #' @param ceac A data frame from [pex_ceac()].
 #' @param evpi A data frame from [pex_evpi()].
+#' @param comparison A data frame from [pex_compare_scenarios()] with one
+#'   strategy.
+#' @param outcome `"inmb"` (incremental net monetary benefit, the default),
+#'   `"icer"`, `"inc_cost"` or `"inc_qaly"`.
 #' @param currency Currency label for axis titles.
 #'
 #' @return The plotted data, invisibly.
@@ -300,6 +310,71 @@ pex_plot_evpi <- function(evpi, currency = NULL) {
                     border = NA)
   graphics::lines(evpi$wtp, evpi$evpi, col = .pex_pal[1L], lwd = 2)
   invisible(evpi)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_scenarios <- function(comparison, outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
+                               currency = NULL) {
+  outcome <- match.arg(outcome)
+  if (!is.data.frame(comparison) ||
+      !all(c("scenario", "strategy", "comparator", "quadrant", "inmb_change") %in%
+           names(comparison))) {
+    stop("'comparison' must be a data frame from pex_compare_scenarios().", call. = FALSE)
+  }
+  if (length(unique(comparison$strategy)) != 1L) {
+    stop("pex_plot_scenarios() shows one strategy: choose it with the 'intervention' ",
+         "argument of pex_compare_scenarios().", call. = FALSE)
+  }
+  d <- comparison
+  k <- nrow(d)
+  v <- d[[outcome]]
+  ok <- is.finite(v)
+  is_base <- d$scenario == .pex_base_label
+  # A row without a bar names its quadrant, and an ICER of a strategy that is
+  # less costly and less effective is a saving per QALY lost, not a cost per
+  # QALY gained.
+  note <- ifelse(ok, "", sub(" \\(.*", "", d$quadrant))
+  if (outcome == "icer") {
+    note[ok & d$quadrant == "less costly, less effective"] <- "saving per QALY lost"
+  }
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  xlab <- switch(outcome,
+                 inmb = paste0("Incremental net monetary benefit", cur),
+                 icer = paste0("ICER", cur, " per QALY"),
+                 inc_cost = paste0("Incremental cost", cur),
+                 inc_qaly = "Incremental QALYs")
+  main <- paste0(d$strategy[1L], " versus ", d$comparator[1L])
+  lab_w <- max(graphics::strwidth(d$scenario, units = "inches", cex = 0.85))
+  op <- .pex_par(c(4.3, lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
+  on.exit(graphics::par(op))
+  xlim <- range(0, v[ok])
+  after_bar <- ok & note != ""
+  if (any(after_bar)) {
+    # Widen the axis so the notes after the bars stay inside the plot.
+    f <- max(graphics::strwidth(note[after_bar], units = "inches", cex = 0.75)) /
+      graphics::par("pin")[1L] + 0.02
+    xlim[2L] <- max(xlim[2L], xlim[1L] + (max(v[after_bar]) - xlim[1L]) / (1 - min(f, 0.5)))
+  }
+  .pex_frame(xlim, c(0.5, k + 0.5), main, xlab, "", horizontal = TRUE)
+  y <- rev(seq_len(k))
+  graphics::abline(v = 0, col = .pex_ink[["axis"]], lwd = 1)
+  graphics::rect(0, y[ok] - 0.32, v[ok], y[ok] + 0.32, border = NA,
+                 col = ifelse(is_base[ok], .pex_ink[["secondary"]], .pex_pal[1L]))
+  noted <- note != ""
+  if (any(noted)) {
+    graphics::text(ifelse(ok, v, 0)[noted], y[noted], note[noted], pos = 4, cex = 0.75,
+                   col = .pex_ink[["secondary"]])
+  }
+  graphics::mtext(d$scenario, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
+                  col = .pex_ink[["primary"]])
+  base <- v[is_base]
+  if (length(base) == 1L && is.finite(base)) {
+    graphics::abline(v = base, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+    graphics::mtext(paste("Base case", .pex_tick_labels(signif(base, 4))), side = 3,
+                    at = base, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
+  }
+  invisible(comparison)
 }
 
 # State diagram -----------------------------------------------------------------------

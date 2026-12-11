@@ -222,16 +222,17 @@ Both targets in 2.5 are met.
    explanations at each step, "is this sensible?" prompts.
 2. Partitioned survival models (`type = "psm"`), then decision trees.
 3. Dirichlet PSA for multinomial transitions; correlated parameters; 95% CI
-   entry helpers; scenario analysis; population EVPI and EVPPI.
+   entry helpers; population EVPI and EVPPI. (Scenario analysis: 7.4.)
 4. Tunnel states / time-in-state (semi-Markov); strategy-specific starting
    distributions; Simpson's 1/3 correction.
-5. Formula rewriting on parameter rename; survival-curve helpers
-   (`tp_weibull()` etc.); interactive plots.
+5. Survival-curve helpers (`tp_weibull()` etc.); interactive plots.
+   (Formula rewriting on rename is done: 7.3.)
 6. A hosted R server (Docker/ShinyProxy or Posit Connect) if the web
    version's start-up time matters (D43), user accounts, model library. The
    Shinylive web version is done (7.1).
-7. App comfort: undo and redo, a "copy from strategy" button, a larger font
-   in the state diagram, and one rule for text in number cells (D37).
+7. App comfort: a "copy from strategy" button, a larger font in the state
+   diagram, and one rule for text in number cells (D37). (Undo and redo are
+   done: 7.3.)
 
 ## 7. Second request: website, validation showcase, improvements
 
@@ -390,3 +391,130 @@ Status:
 - [x] Web build (Playwright): rename and undo work, *Guide* opens the
   article, no console errors
 - [x] DECISIONS (D27, D38, D46), NEWS, function index
+
+### 7.4 Scenario analysis (D47)
+
+Design. Health technology assessment submissions report scenario analyses:
+the base case rerun with other discount rates, a shorter time horizon,
+another source for a utility, a waning treatment effect. PEx Easy could only
+vary one parameter at a time (DSA) or all at random (PSA). A scenario is a
+named set of changes, saved with the model:
+
+- a **parameter** gets another value (its distribution and ranges are
+  kept);
+- a **calculation** gets another formula (structural assumptions such as
+  waning: put the transition's formula in a calculation, then change it);
+- a **setting**: `discount_costs` and `discount_effects` (annual rates, 0.015
+  for 1.5%), `time_horizon` (years, rounded to whole cycles as in the
+  Settings step), `correction` and `discount_timing`.
+
+Each scenario is run as its own model, with every check of a normal run, so
+a scenario's results are exactly those of `pex_run()` on the changed model.
+Results compare a strategy with the comparator in every scenario: costs,
+QALYs, ICER, net monetary benefit and its change from the base case.
+
+Specification:
+
+1. `pex_model(scenarios = )`: a table with text columns `scenario`, `input`
+   and `value`, one row per change. Numbers given in R are stored as exact
+   text. Saved in JSON and in the exported R script.
+2. `pex_validate()` reports rows that cannot be used as warnings (they do
+   not stop the base case): no scenario name, the name *Base case*, an
+   unknown input, an input that is both a setting and a parameter or
+   calculation, a change listed twice in one scenario, a missing value, text
+   where a number is needed, a discount rate outside [0, 1), a horizon of no
+   whole cycle or more than 10,000 cycles, an unknown choice, a formula that
+   cannot be read or uses unknown names.
+3. `pex_apply_scenario(model, scenario)` returns the model with one
+   scenario's changes and no scenarios; it stops on the problems above.
+4. `pex_run_scenarios(model, scenarios = NULL)` runs the base case and the
+   scenarios (all by default) and returns `runs` (scenario, strategy, cost,
+   QALYs, life years) and `checks`: warnings of a scenario that the base case
+   does not have, except parameter warnings (they concern the PSA and DSA),
+   plus horizons that were rounded. It stops if the base case or any
+   scenario has errors, naming the scenario.
+5. `pex_compare_scenarios(x, intervention = NULL, comparator = NULL, wtp =
+   NULL)`: per scenario and strategy, `inc_cost`, `inc_qaly`, `icer`,
+   `inmb`, `inmb_change` (from the base case), `quadrant` and
+   `cost_effective`, as `pex_compare()` computes them.
+6. `pex_plot_scenarios(comparison, outcome, currency)`: one bar per scenario
+   from zero, the base case in grey and marked by a dashed line.
+7. App: *Sensitivity > Scenarios* holds the scenarios grid (scenario, change
+   chosen from the parameters, calculations and settings, value), a strategy
+   and outcome choice, *Run scenarios*, the plot, the table and the
+   scenarios' warnings. Renaming a parameter or calculation updates the
+   scenarios. Results are marked out of date after a change.
+
+Plan:
+
+1. `R/pex_model_f.R`: `.pex_cols$scenarios`, `.pex_scenario_settings`,
+   `.pex_base_label`; `pex_model(scenarios = NULL)`;
+   `.pex_norm_scenarios()` (exact text for numbers, blank rows dropped);
+   `.pex_scenario_changes()` reads every row once (kind, number, text,
+   cycles, problem, note); `.pex_check_scenarios()` in
+   `.pex_check_structure()`; `print.pex_model()` lists the scenarios.
+2. `R/pex_analysis_f.R`: `.pex_apply_changes()` (shared),
+   `pex_apply_scenario()`, `pex_run_scenarios()`,
+   `pex_compare_scenarios()`, `print.pex_scenarios()`.
+3. `R/pex_plot_f.R`: `pex_plot_scenarios()` in `?pex_plots`.
+4. `R/pex_io_f.R`: `scenarios` in `.pex_sections` (JSON and R script); the
+   script's commented examples include the scenario analysis when there is
+   one.
+5. `R/pex_app_grid_f.R`: scenarios columns with the inputs as choices;
+   `.pex_grid_set()` stores the rows; renames of parameters and calculations
+   rewrite scenario inputs and the formulas of changed calculations.
+6. `R/pex_app_f.R`: the Scenarios panel and its server code (grid, run,
+   plot, table, warnings, reset on load, strategy choices).
+7. Docs: `_pkgdown.yml`, NEWS, D47, the article, function index,
+   CLAUDE.md.
+
+Tests (before the code):
+
+- model: normalization (exact text, blank rows dropped), every problem in
+  spec 2 reported as a warning that does not stop `pex_run()`;
+- analysis: each scenario equals `pex_run()` of a model changed by hand
+  (parameter, calculation, settings, horizon in months); `pex_apply_scenario()`
+  keeps distributions and drops scenarios; comparisons equal `pex_compare()`;
+  errors name the scenario (bad row, invalid probabilities, unknown name,
+  no scenarios);
+- IO: JSON and R script round trips with scenarios;
+- plot: draws one strategy, refuses several;
+- grid: choices, edits, renames;
+- app: running scenarios in `shiny::testServer()`.
+
+Plan review against the specification: every item of the specification
+has a plan step (1: steps 1 and 4; 2: step 1; 3 to 5: step 2; 6: step 3;
+7: steps 5 and 6). Undo, the Check step and the web version need no extra
+step: scenario edits go through `set_model()`, scenario warnings come from
+`pex_validate()`, and the web build sources every `R/pex_*.R` file.
+
+Review against the plan:
+
+- Every plan step is done; the specification's seven points are covered by
+  tests (model, analysis, IO, plot, grid and server tests).
+- Code review: warnings that a scenario shares with the base case were shown
+  again when only their numbers differed (the share of the cohort still
+  alive at the end of a longer horizon); warnings are now compared with
+  their numbers masked. The printed table drops the change in INMB so it
+  fits 80 characters; the app table and `pex_compare_scenarios()` keep it.
+- The ICER plot left scenarios without an ICER blank with "not defined",
+  and drew the ICER of a cheaper, less effective strategy like any other.
+  The bar is now replaced by the quadrant (dominant, dominated, same effect)
+  and the saving is marked "saving per QALY lost" (D47).
+- A model saved with a missing cycle length made `pex_validate()` stop with
+  an R error once it had a time horizon scenario. The scenario row now gets
+  a warning that the horizon cannot be set until the cycle length is valid,
+  next to the settings error; a test covers it (it failed before the fix).
+
+Status:
+
+- [x] Model, checks, analysis, plot, JSON and R script, grid, app panel
+- [x] Tests: new tests pass; the full suite (19 files, 352 tests) has only the
+  two known test bugs (awaiting permission); PEx tests rerun after the last
+  fix
+- [x] Desktop app (Playwright): runs the example scenarios, adds a scenario,
+  marks results out of date, refuses a bad row with a message naming it,
+  follows a parameter rename; no console errors
+- [x] Web build (Playwright): the HIV example's scenarios run and plot as in
+  R; no console errors
+- [x] DECISIONS (D47), NEWS, article section, function index, CLAUDE.md

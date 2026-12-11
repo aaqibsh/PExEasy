@@ -682,3 +682,242 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
   model$parameters <- p
   model
 }
+
+# Scenarios -------------------------------------------------------------------------
+
+# The model with the changes in `ch` (rows of .pex_scenario_changes() without
+# problems) and without scenarios. In a calculation's scenario formula, the
+# calculation's own name stands for its base-case formula; the newlines keep
+# a comment at the end of that formula from hiding the closing bracket.
+.pex_apply_changes <- function(model, ch) {
+  x <- unclass(model)
+  for (k in seq_len(nrow(ch))) {
+    input <- ch$input[k]
+    if (ch$kind[k] == "parameter") {
+      x$parameters$value[x$parameters$name == input] <- ch$number[k]
+    } else if (ch$kind[k] == "calculation") {
+      row <- x$calculations$name == input
+      base <- paste0("(\n", x$calculations$expression[row][1L], "\n)")
+      x$calculations$expression[row] <-
+        .pex_rename_symbols(ch$text[k], stats::setNames(base, input))
+    } else if (input == "time_horizon") {
+      x$settings$n_cycles <- as.integer(ch$n_cycles[k])
+    } else if (input %in% c("correction", "discount_timing")) {
+      x$settings[[input]] <- ch$text[k]
+    } else {
+      x$settings[[input]] <- ch$number[k]
+    }
+  }
+  x$scenarios <- NULL
+  .pex_as_model(x)
+}
+
+# Warnings that differ only in their numbers (outside quoted names) are the
+# same warning: a scenario that shortens the horizon changes how much of the
+# cohort is still alive at the end, not the warning that some of it is.
+.pex_warning_key <- function(message) {
+  vapply(strsplit(message, "'", fixed = TRUE), function(p) {
+    outside <- seq_along(p) %% 2L == 1L
+    p[outside] <- gsub("[0-9][0-9.e+-]*", "#", p[outside])
+    paste(p, collapse = "'")
+  }, character(1))
+}
+
+#' Apply a scenario to a PEx Easy model
+#'
+#' Returns the model with the changes of one of its scenarios (see the
+#' `scenarios` argument of [pex_model()]), for example to run a DSA or PSA
+#' of that scenario.
+#'
+#' @param model A `pex_model` with scenarios.
+#' @param scenario Name of the scenario.
+#'
+#' @return The changed `pex_model`, without scenarios. Parameters keep their
+#'   distribution and DSA range: a new value moves the distribution (its mean;
+#'   its median for lognormal and its mode for triangular distributions).
+#' @seealso [pex_run_scenarios()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' m$scenarios
+#' short <- pex_apply_scenario(m, "Time horizon 10 years")
+#' short$settings$n_cycles
+pex_apply_scenario <- function(model, scenario) {
+  .pex_assert_model(model)
+  if (!is.character(scenario) || length(scenario) != 1L || is.na(scenario) ||
+      !scenario %in% model$scenarios$scenario || !nzchar(scenario)) {
+    stop("pex_apply_scenario(): ", .pex_q(as.character(scenario)[1L]),
+         " is not one of the scenarios of the model.", call. = FALSE)
+  }
+  ch <- .pex_scenario_changes(model)
+  ch <- ch[ch$scenario == scenario, , drop = FALSE]
+  .pex_stop_on_problems(ch$problem[!is.na(ch$problem)],
+                        paste0("Scenario ", .pex_q(scenario), " cannot be applied"))
+  .pex_apply_changes(model, ch)
+}
+
+#' Run a scenario analysis
+#'
+#' Runs the base case and the scenarios of a model (see the `scenarios`
+#' argument of [pex_model()]). Every scenario is checked and run as a model of
+#' its own, so its results are exactly those of [pex_run()] on
+#' `pex_apply_scenario(model, scenario)`.
+#'
+#' @param model A `pex_model` with scenarios.
+#' @param scenarios Names of the scenarios to run; all by default.
+#'
+#' @return An object of class `pex_scenarios`: a list with the `model`,
+#'   `runs`, a data frame with `scenario` (the base case is `"Base case"`),
+#'   `strategy` and the discounted `cost`, `qaly` and `ly`, and `checks`, the
+#'   warnings of each scenario that the base case does not have (with the
+#'   `scenario`, `section`, `item` and `message`), and time horizons that were
+#'   rounded to whole cycles. A warning the base case has with other numbers
+#'   counts as the same warning, and warnings about parameter distributions
+#'   and DSA ranges are left out: they do not affect these results. Use
+#'   [pex_compare_scenarios()] for incremental results.
+#' @seealso [pex_apply_scenario()], [pex_plot_scenarios()]
+#' @export
+#'
+#' @examples
+#' sc <- pex_run_scenarios(pex_example("hiv"))
+#' sc
+#' pex_compare_scenarios(sc)
+pex_run_scenarios <- function(model, scenarios = NULL) {
+  .pex_assert_model(model)
+  ch <- .pex_scenario_changes(model)
+  if (nrow(ch) == 0L) {
+    stop("The model has no scenarios. Add them to its scenarios table.", call. = FALSE)
+  }
+  named <- unique(ch$scenario[nzchar(ch$scenario)])
+  if (is.null(scenarios)) {
+    scenarios <- named
+    used <- rep(TRUE, nrow(ch))
+  } else {
+    if (!is.character(scenarios) || length(scenarios) == 0L || anyNA(scenarios)) {
+      stop("pex_run_scenarios(): 'scenarios' must be scenario names.", call. = FALSE)
+    }
+    unknown <- setdiff(scenarios, named)
+    if (length(unknown) > 0L) {
+      stop("pex_run_scenarios(): ", paste(.pex_q(unknown), collapse = ", "),
+           if (length(unknown) > 1L) " are not scenarios" else " is not a scenario",
+           " of the model.", call. = FALSE)
+    }
+    scenarios <- unique(scenarios)
+    used <- ch$scenario %in% scenarios
+  }
+  .pex_stop_on_problems(ch$problem[used & !is.na(ch$problem)],
+                        "Some scenarios cannot be run")
+  base <- .pex_check_and_run(model)
+  .pex_stop_on_errors(base$checks)
+  base_warnings <- .pex_warning_key(base$checks$message[base$checks$severity == "warning"])
+  outs <- list(base$out)
+  checks <- data.frame(scenario = character(), section = character(),
+                       item = character(), message = character(),
+                       stringsAsFactors = FALSE)
+  for (s in scenarios) {
+    rows <- ch[ch$scenario == s, , drop = FALSE]
+    res <- .pex_check_and_run(.pex_apply_changes(model, rows))
+    .pex_stop_on_problems(res$checks$message[res$checks$severity == "error"],
+                          paste0("Scenario ", .pex_q(s), " cannot be run"))
+    w <- res$checks[res$checks$severity == "warning" & res$checks$section != "Parameters" &
+                      !.pex_warning_key(res$checks$message) %in% base_warnings, , drop = FALSE]
+    notes <- rows$note[!is.na(rows$note)]
+    checks <- rbind(checks, data.frame(
+      scenario = rep(s, nrow(w) + length(notes)),
+      section = c(w$section, rep("Settings", length(notes))),
+      item = c(w$item, rep("time_horizon", length(notes))),
+      message = c(w$message, notes), stringsAsFactors = FALSE))
+    outs[[length(outs) + 1L]] <- res$out
+  }
+  strategies <- model$strategies$name
+  total <- function(what) unlist(lapply(outs, \(o) unname(o[[what]][1L, ])))
+  runs <- data.frame(scenario = rep(c(.pex_base_label, scenarios), each = length(strategies)),
+                     strategy = rep(strategies, length(outs)), cost = total("cost"),
+                     qaly = total("qaly"), ly = total("ly"), stringsAsFactors = FALSE)
+  structure(list(model = model, runs = runs, checks = checks), class = "pex_scenarios")
+}
+
+#' Compare strategies in every scenario
+#'
+#' Compares strategies with a comparator in the base case and in every
+#' scenario of a [pex_run_scenarios()] result, as [pex_compare()] does.
+#'
+#' @param x A `pex_scenarios` object from [pex_run_scenarios()].
+#' @param intervention Strategies to compare with the comparator; by default
+#'   all the others.
+#' @param comparator Comparator strategy; defaults to the model setting.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#'
+#' @return A data frame with one row per strategy and scenario, the base case
+#'   first: `scenario`, `strategy`, `comparator`, `inc_cost`, `inc_qaly`,
+#'   `icer`, `inmb`, `inmb_change` (the INMB minus that of the base case),
+#'   `quadrant` and `cost_effective`.
+#' @seealso [pex_plot_scenarios()]
+#' @export
+#'
+#' @examples
+#' sc <- pex_run_scenarios(pex_example("hiv"))
+#' pex_compare_scenarios(sc, wtp = 10000)
+pex_compare_scenarios <- function(x, intervention = NULL, comparator = NULL,
+                                  wtp = NULL) {
+  if (!inherits(x, "pex_scenarios")) {
+    stop("'x' must be a pex_scenarios object from pex_run_scenarios().", call. = FALSE)
+  }
+  model <- x$model
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, "pex_compare_scenarios", "comparator")
+  intervention <- intervention %||% setdiff(strategies, comparator)
+  for (iv in intervention) {
+    .pex_assert_strategy(iv, strategies, "pex_compare_scenarios", "intervention")
+  }
+  if (comparator %in% intervention) {
+    stop("pex_compare_scenarios(): the intervention must differ from the comparator (",
+         .pex_q(comparator), ").", call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  r <- x$runs
+  labels <- unique(r$scenario)
+  out <- do.call(rbind, lapply(labels, function(s) {
+    d <- r[r$scenario == s, , drop = FALSE]
+    p <- pex_compare(d$cost, d$qaly, d$strategy, comparator, wtp)
+    p <- p[match(intervention, p$strategy), , drop = FALSE]
+    data.frame(scenario = rep(s, nrow(p)), p, stringsAsFactors = FALSE)
+  }))
+  base <- out[out$scenario == .pex_base_label, , drop = FALSE]
+  out$inmb_change <- out$inmb - base$inmb[match(out$strategy, base$strategy)]
+  names(out)[names(out) == "inc_effect"] <- "inc_qaly"
+  out <- out[order(match(out$strategy, intervention), match(out$scenario, labels)),
+             c("scenario", "strategy", "comparator", "inc_cost", "inc_qaly", "icer",
+               "inmb", "inmb_change", "quadrant", "cost_effective"), drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+#' @export
+print.pex_scenarios <- function(x, ...) {
+  s <- x$model$settings
+  cmp <- pex_compare_scenarios(x)
+  n <- length(unique(x$runs$scenario)) - 1L
+  cat("Scenario analysis: the base case and ", n, " scenario", if (n != 1L) "s", "\n",
+      sep = "")
+  if (nrow(cmp) > 0L) {
+    cat("Compared with ", cmp$comparator[1L], " (threshold ", .pex_money(s$wtp, s$currency),
+        " per QALY)\n", sep = "")
+  }
+  for (st in unique(cmp$strategy)) {
+    d <- cmp[cmp$strategy == st, , drop = FALSE]
+    cat("\n", st, "\n", sep = "")
+    print(data.frame(Scenario = d$scenario, `Inc. cost` = .pex_fmt(d$inc_cost, 0),
+                     `Inc. QALYs` = .pex_fmt(d$inc_qaly, 3), ICER = .pex_fmt(d$icer, 0),
+                     INMB = .pex_fmt(d$inmb, 0), check.names = FALSE),
+          row.names = FALSE, right = FALSE)
+  }
+  if (nrow(x$checks) > 0L) {
+    cat("\nWarnings\n")
+    cat(paste0("  - Scenario ", .pex_q(x$checks$scenario), ": ", x$checks$message),
+        sep = "\n")
+  }
+  invisible(x)
+}

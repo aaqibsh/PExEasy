@@ -5,16 +5,17 @@
 * The new article *PEx Easy: checks against published models and other R packages* compares PEx Easy, number by number, with the published HIV, hip replacement and Sick-Sicker analyses, with WARDEN's discrete event simulation engine (as a cohort and as a microsimulation) and with heemod, hesim, dampack and BCEA, and explains the conventions that make tools disagree. `tools/pex_crossvalidate.R` reruns every comparison.
 * `apply_hr()`, `apply_or()`, `apply_rr()`, `odds_to_prob()`, `prob_to_odds()`, `prob_to_rate()`, `rate_to_prob()` and `rescale_prob()` are new helpers to convert rates, probabilities and odds and to apply relative effects. They can also be used in PEx Easy formulas.
 * `pex_ceac()` and `pex_evpi()` compute cost-effectiveness acceptability curves (with the acceptability frontier) and the per-person expected value of perfect information from a PEx Easy PSA.
+* `pex_apply_scenario()`, `pex_compare_scenarios()` and `pex_run_scenarios()` run scenario analyses of PEx Easy models: named sets of changes to parameters, calculations, discount rates, the time horizon, the half-cycle correction or the discount timing, each run as its own model and compared with the base case.
 * `pex_compare()` and `pex_icer()` compare strategies with a comparator (incremental results, net monetary benefit and the quadrant of the cost-effectiveness plane) and run a full incremental analysis with strong and extended dominance.
 * `pex_diagram_svg()` draws the state-transition diagram of a PEx Easy model as SVG.
 * `pex_dsa_fill_ranges()`, `pex_run_dsa()` and `pex_tornado()` run one-way sensitivity analyses of PEx Easy models and summarize them for tornado diagrams.
-* `pex_example()` returns three published Markov models as PEx Easy models: HIV combination therapy, total hip replacement and the Sick-Sicker model.
-* `pex_model()`, `pex_settings()` and `pex_validate()` create and check PEx Easy models. Formulas are evaluated in a restricted environment, and every transition matrix is checked in every cycle and PSA sample.
-* `pex_plot_ce_plane()`, `pex_plot_ceac()`, `pex_plot_evpi()`, `pex_plot_tornado()` and `pex_plot_trace()` plot PEx Easy results with base graphics.
+* `pex_example()` returns three published Markov models as PEx Easy models: HIV combination therapy, total hip replacement and the Sick-Sicker model, each with a few illustrative scenarios.
+* `pex_model()`, `pex_settings()` and `pex_validate()` create and check PEx Easy models, including their scenarios. Formulas are evaluated in a restricted environment, and every transition matrix is checked in every cycle and PSA sample.
+* `pex_plot_ce_plane()`, `pex_plot_ceac()`, `pex_plot_evpi()`, `pex_plot_scenarios()`, `pex_plot_tornado()` and `pex_plot_trace()` plot PEx Easy results with base graphics.
 * `pex_run()` runs the base case of a PEx Easy model; `summary()` adds the incremental analysis and a plain-language interpretation of the results.
 * `pex_run_psa()` and `pex_sample_parameters()` run probabilistic sensitivity analyses of PEx Easy models, vectorized over samples and reproducible with a seed.
 * `pex_to_json()`, `pex_from_json()`, `pex_write_json()` and `pex_read_json()` save and load PEx Easy models as JSON, and `pex_to_r_script()` exports R code that rebuilds and runs a model.
-* `run_pexeasy()` and `pexeasy_app()` open the PEx Easy app. Every change to a model can be undone and redone, and renaming a parameter, calculation or table updates the formulas that use it.
+* `run_pexeasy()` and `pexeasy_app()` open the PEx Easy app. Every change to a model can be undone and redone, renaming a parameter, calculation or table updates the formulas and scenarios that use it, and scenarios are edited and run under *Sensitivity*.
 
 # WARDEN 2.0.6
 

@@ -193,3 +193,112 @@ test_that("pex_dsa_fill_ranges fills blanks from the distributions", {
   over <- pex_dsa_fill_ranges(m, overwrite = TRUE)
   expect_equal(over$parameters$dsa_low[2], qlnorm(0.025, log(0.6), 0.1))
 })
+
+test_that("each scenario equals a run of the model changed by hand", {
+  waning <- "ifelse(cycle <= 5, rate_to_prob(base_rate * hr_new), p_HS)"
+  m <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = c("Cheap", "Waning", "Waning", "Undiscounted", "Undiscounted",
+                 "Short", "Short"),
+    input = c("c_new", "p_HS_new", "hr_new", "discount_costs", "discount_effects",
+              "time_horizon", "correction"),
+    value = c("250", waning, "0.5", "0", "0", "10", "start")))
+  sc <- pex_run_scenarios(m)
+  expect_s3_class(sc, "pex_scenarios")
+  expect_equal(unique(sc$runs$scenario),
+               c("Base case", "Cheap", "Waning", "Undiscounted", "Short"))
+  result <- function(name) {
+    unname(as.list(sc$runs[sc$runs$scenario == name, c("cost", "qaly", "ly")]))
+  }
+  by_hand <- function(change) {
+    x <- pex_test_three_state()
+    change(x)
+  }
+  totals <- function(model) unname(as.list(pex_run(model)$summary[c("cost", "qaly", "ly")]))
+  base <- pex_run(pex_test_three_state())$summary
+  expect_equal(result("Base case"), totals(pex_test_three_state()))
+  expect_equal(result("Cheap"), totals(by_hand(function(x) {
+    x$parameters$value[x$parameters$name == "c_new"] <- 250
+    x
+  })))
+  expect_equal(result("Waning"), totals(by_hand(function(x) {
+    x$calculations$expression[x$calculations$name == "p_HS_new"] <- waning
+    x$parameters$value[x$parameters$name == "hr_new"] <- 0.5
+    x
+  })))
+  expect_equal(result("Undiscounted"), unname(as.list(base[c("cost_undisc", "qaly_undisc",
+                                                             "ly_undisc")])))
+  short <- by_hand(function(x) {
+    x$settings$n_cycles <- 10L
+    x$settings$correction <- "start"
+    x
+  })
+  expect_equal(result("Short"), totals(short))
+  expect_equal(pex_run(pex_apply_scenario(m, "Short"))$summary, pex_run(short)$summary)
+})
+
+test_that("a calculation's own name in its scenario formula is its base-case formula", {
+  m <- pex_test_three_state()
+  m$calculations$expression[3] <- "0.01 + 0.001 * cycle # rises with age"
+  m <- pex_add_scenarios(m, data.frame(scenario = "Double", input = "p_HD",
+                                       value = "p_HD * 2"))
+  by_hand <- pex_test_three_state()
+  by_hand$calculations$expression[3] <- "(0.01 + 0.001 * cycle) * 2"
+  expect_equal(pex_run(pex_apply_scenario(m, "Double"))$summary, pex_run(by_hand)$summary)
+})
+
+test_that("pex_apply_scenario changes only what the scenario lists", {
+  m <- pex_test_three_state()
+  m$settings$cycle_length <- 1 / 12
+  m <- pex_add_scenarios(m, data.frame(
+    scenario = c("A", "A", "A", "B"),
+    input = c("hr_new", "time_horizon", "discount_timing", "time_horizon"),
+    value = c("0.5", "10", "end", "2.51")))
+  a <- pex_apply_scenario(m, "A")
+  expect_equal(a$parameters$value, replace(m$parameters$value, 2, 0.5))
+  expect_equal(a$parameters[, -3], m$parameters[, -3])
+  expect_equal(a$calculations, m$calculations)
+  expect_equal(a$settings$n_cycles, 120L)
+  expect_equal(a$settings$discount_timing, "end")
+  expect_equal(a$settings[c("cycle_length", "discount_costs", "correction")],
+               m$settings[c("cycle_length", "discount_costs", "correction")])
+  expect_equal(nrow(a$scenarios), 0)
+  expect_equal(pex_apply_scenario(m, "B")$settings$n_cycles, 30L)
+  sc <- pex_run_scenarios(m, scenarios = "B")
+  expect_equal(unique(sc$runs$scenario), c("Base case", "B"))
+  expect_match(sc$checks$message, "rounded", all = FALSE)
+  expect_error(pex_apply_scenario(m, "C"), "not one of the scenarios")
+})
+
+test_that("pex_compare_scenarios compares every scenario with the comparator", {
+  m <- pex_add_scenarios(pex_test_three_state(),
+                         data.frame(scenario = "Cheap", input = "c_new", value = "250"))
+  sc <- pex_run_scenarios(m)
+  cmp <- pex_compare_scenarios(sc, wtp = 30000)
+  expect_equal(cmp$scenario, c("Base case", "Cheap"))
+  expect_equal(cmp$strategy, c("New", "New"))
+  for (s in cmp$scenario) {
+    r <- sc$runs[sc$runs$scenario == s, ]
+    ref <- pex_compare(r$cost, r$qaly, r$strategy, "Old", 30000)
+    row <- cmp[cmp$scenario == s, ]
+    expect_equal(c(row$inc_cost, row$inc_qaly, row$icer, row$inmb),
+                 c(ref$inc_cost, ref$inc_effect, ref$icer, ref$inmb))
+    expect_equal(row$quadrant, ref$quadrant)
+  }
+  expect_equal(cmp$inmb_change, cmp$inmb - cmp$inmb[1])
+  expect_equal(pex_compare_scenarios(sc, comparator = "New")$strategy, c("Old", "Old"))
+  expect_error(pex_compare_scenarios(sc, "Old"), "comparator")
+  expect_output(print(sc), "Cheap")
+})
+
+test_that("pex_run_scenarios names the scenario that cannot be run", {
+  m <- pex_test_three_state()
+  expect_error(pex_run_scenarios(m), "no scenarios")
+  bad <- pex_add_scenarios(m, data.frame(scenario = c("Fine", "Broken"),
+                                         input = c("c_new", "nothing"), value = "1"))
+  expect_error(pex_run_scenarios(bad), "Broken")
+  expect_s3_class(pex_run_scenarios(bad, scenarios = "Fine"), "pex_scenarios")
+  expect_error(pex_run_scenarios(bad, scenarios = "Other"), "Other")
+  risky <- pex_add_scenarios(m, data.frame(scenario = "Too likely", input = "p_HS",
+                                           value = "1.5"))
+  expect_error(pex_run_scenarios(risky), "Too likely")
+})
