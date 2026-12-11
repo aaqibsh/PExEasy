@@ -193,6 +193,7 @@ reference:
       - pex_run_dsa
       - pex_dsa_fill_ranges
       - pex_tornado
+      - pex_threshold
       - pex_run_scenarios
       - pex_apply_scenario
       - pex_compare_scenarios

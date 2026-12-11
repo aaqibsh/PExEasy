@@ -8,6 +8,7 @@
 \alias{pex_plot_ceac}
 \alias{pex_plot_evpi}
 \alias{pex_plot_scenarios}
+\alias{pex_plot_threshold}
 \title{Plot PEx Easy results}
 \usage{
 pex_plot_trace(results, strategy = NULL)
@@ -25,6 +26,8 @@ pex_plot_scenarios(
   outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
   currency = NULL
 )
+
+pex_plot_threshold(threshold)
 }
 \arguments{
 \item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}.}
@@ -53,6 +56,8 @@ strategy.}
 
 \item{outcome}{\code{"inmb"} (incremental net monetary benefit, the default),
 \code{"icer"}, \code{"inc_cost"} or \code{"inc_qaly"}.}
+
+\item{threshold}{A \code{pex_threshold} object from \code{\link[=pex_threshold]{pex_threshold()}}.}
 }
 \value{
 The plotted data, invisibly.
@@ -75,6 +80,9 @@ base case in grey and marked by a dashed line. An ICER that is not
 defined has no bar and names the quadrant instead (for example dominant);
 the ICER of a strategy that is less costly and less effective is marked
 as a saving per QALY lost.
+\item \code{pex_plot_threshold()}: the incremental net monetary benefit over the
+range searched by \code{\link[=pex_threshold]{pex_threshold()}}, with the thresholds as dashed lines
+and the base case as a point.
 }
 }
 \examples{

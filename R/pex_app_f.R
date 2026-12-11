@@ -164,6 +164,14 @@ pexeasy_app <- function(model = NULL) {
     "Deterministic (one-way) sensitivity analysis: change one parameter at a",
     "time to its low and high values and see how the result moves (tornado",
     "diagram)."),
+  "Threshold analysis" = paste(
+    "Finds the value of one parameter at which the decision changes: where a",
+    "strategy's incremental net monetary benefit is 0, so it stops (or starts)",
+    "being cost-effective, such as the highest price worth paying."),
+  "Scenario analysis" = paste(
+    "Runs the model again with some inputs changed together, such as a",
+    "shorter time horizon or other discount rates, to show how much the",
+    "results depend on those choices."),
   "PSA" = paste(
     "Probabilistic sensitivity analysis: draw all uncertain parameters from",
     "their distributions many times to see the uncertainty in the results."),
@@ -404,7 +412,25 @@ pexeasy_app <- function(model = NULL) {
                  shiny::actionButton("run_dsa", "Run DSA", class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("dsa_note"),
       .pex_plot_output("dsa_plot", 480),
-      .pex_table_div("dsa_table")),
+      .pex_table_div("dsa_table"),
+      bslib::card(
+        bslib::card_header("Threshold"),
+        shiny::p(class = "text-muted",
+                 "The value of one parameter at which the strategy stops (or starts) being",
+                 "cost-effective at the willingness-to-pay threshold, the other parameters at",
+                 "their base values. Blank values search between the parameter's DSA low",
+                 "and high values."),
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("th_parameter", "Parameter", character(0),
+                                      width = "14rem"),
+                   shiny::selectInput("th_intervention", "Strategy", character(0),
+                                      width = "16rem"),
+                   shiny::numericInput("th_low", "Lowest value", NULL, width = "9rem"),
+                   shiny::numericInput("th_high", "Highest value", NULL, width = "9rem"),
+                   shiny::actionButton("run_th", "Find threshold",
+                                       class = "btn-primary pex-btn-inline")),
+        shiny::uiOutput("th_text"),
+        .pex_plot_output("th_plot", 380))),
     bslib::nav_panel(
       "Scenarios",
       shiny::p(class = "text-muted",
@@ -563,8 +589,10 @@ pexeasy_app <- function(model = NULL) {
     dsa_res <- shiny::reactiveVal(NULL)
     psa_res <- shiny::reactiveVal(NULL)
     scen_res <- shiny::reactiveVal(NULL)
+    th_res <- shiny::reactiveVal(NULL)
     ids <- new.env(parent = emptyenv())
     shown_strategies <- NULL
+    shown_parameters <- NULL
     loaded_version <- 0L
     pending <- NULL
     # Earlier versions of the model (most recent last) and undone ones (next
@@ -619,11 +647,21 @@ pexeasy_app <- function(model = NULL) {
       }
       comp <- .pex_comparator(m)
       others <- setdiff(s, comp)
-      for (id in c("dsa_intervention", "psa_intervention", "scen_intervention")) {
+      for (id in c("dsa_intervention", "psa_intervention", "scen_intervention",
+                   "th_intervention")) {
         shiny::updateSelectInput(session, id, choices = others, selected = keep(id, others))
       }
       shiny::updateSelectInput(session, "set_comparator", choices = s,
                                selected = if (comp %in% s) comp else character(0))
+    }
+
+    update_parameter_input <- function(force = FALSE) {
+      p <- shiny::isolate(model())$parameters$name
+      if (!force && identical(p, shown_parameters)) return(invisible())
+      shown_parameters <<- p
+      cur <- shiny::isolate(input$th_parameter)
+      shiny::updateSelectInput(session, "th_parameter", choices = p,
+                               selected = if (!is.null(cur) && cur %in% p) cur else utils::head(p, 1L))
     }
 
     update_setting_inputs <- function() {
@@ -648,6 +686,7 @@ pexeasy_app <- function(model = NULL) {
     show_model <- function() {
       update_setting_inputs()
       update_strategy_inputs(force = TRUE)
+      update_parameter_input(force = TRUE)
       for (sec in grid_sections) push_grid(sec)
     }
 
@@ -661,6 +700,7 @@ pexeasy_app <- function(model = NULL) {
       dsa_res(NULL)
       psa_res(NULL)
       scen_res(NULL)
+      th_res(NULL)
       show_model()
     }
 
@@ -724,6 +764,7 @@ pexeasy_app <- function(model = NULL) {
         set_model(res$model)
         for (d in union(dependents[[sec]], res$changed)) push_grid(d)
         if (sec == "strategies") update_strategy_inputs()
+        if (sec == "parameters") update_parameter_input()
       })
     })
     for (sec in names(strategy_input)) {
@@ -1000,12 +1041,52 @@ pexeasy_app <- function(model = NULL) {
       t <- dsa_tornado()
       d <- if (attr(t, "outcome") == "inc_qaly") 4 else 0
       data.frame(Parameter = t$parameter, Description = t$description,
-                 Low = prettyNum(signif(t$low_value, 4), big.mark = ","),
-                 High = prettyNum(signif(t$high_value, 4), big.mark = ","),
+                 Low = .pex_num_label(t$low_value, 4), High = .pex_num_label(t$high_value, 4),
                  `Result at low` = .pex_fmt(t$low_result, d),
                  `Result at high` = .pex_fmt(t$high_result, d),
                  `Base case` = .pex_fmt(t$base_result, d), check.names = FALSE)
     }, align = "llrrrrr")
+
+    # Threshold: blank ends of the range take the parameter's DSA values.
+    shiny::observeEvent(input$run_th, {
+      m <- model()
+      p <- m$parameters
+      j <- if (length(input$th_parameter) == 1L) match(input$th_parameter, p$name) else NA
+      iv <- input$th_intervention
+      blank <- function(v) length(v) == 0L || is.na(v)
+      range <- if (!is.na(j)) {
+        c(if (blank(input$th_low)) p$dsa_low[j] else input$th_low,
+          if (blank(input$th_high)) p$dsa_high[j] else input$th_high)
+      }
+      problem <- if (is.na(j)) {
+        "Choose a parameter."
+      } else if (length(iv) != 1L || !iv %in% setdiff(m$strategies$name, .pex_comparator(m))) {
+        "Choose a strategy to compare with the comparator."
+      } else if (anyNA(range)) {
+        paste0("Give the lowest and highest values to search, or fill the DSA low and ",
+               "high values of ", .pex_q(p$name[j]), " (Build > Parameters).")
+      } else if (range[1L] >= range[2L]) {
+        "The lowest value to search must be below the highest."
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "error", duration = 10)
+        return()
+      }
+      out <- tryCatch(pex_threshold(m, p$name[j], iv, range = range), error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+        NULL
+      })
+      if (!is.null(out)) th_res(list(res = out, version = version()))
+    })
+    output$th_text <- shiny::renderUI({
+      r <- th_res()
+      if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_threshold_sentence(r$res)))
+    })
+    output$th_plot <- shiny::renderPlot({
+      r <- th_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Find threshold."))
+      pex_plot_threshold(r$res)
+    }, res = 96)
 
     # Scenarios
     shiny::observeEvent(input$run_scen, {

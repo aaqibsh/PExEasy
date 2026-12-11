@@ -194,6 +194,60 @@ test_that("pex_dsa_fill_ranges fills blanks from the distributions", {
   expect_equal(over$parameters$dsa_low[2], qlnorm(0.025, log(0.6), 0.1))
 })
 
+test_that("pex_threshold finds the price at which the combination stops being cost-effective", {
+  m <- pex_example("hiv")
+  inmb_at <- function(price) {
+    x <- unclass(m)
+    x$parameters$value[x$parameters$name == "c_lami"] <- price
+    s <- pex_run(.pex_as_model(x))$summary
+    20000 * (s$qaly[2] - s$qaly[1]) - (s$cost[2] - s$cost[1])
+  }
+  exact <- 1000 - inmb_at(1000) * 1000 / (inmb_at(2000) - inmb_at(1000))
+  th <- pex_threshold(m, "c_lami", "Combination", range = c(0, 10000))
+  expect_equal(th$thresholds, exact, tolerance = 1e-8)
+  expect_lt(abs(inmb_at(th$thresholds)), 1e-4)
+  expect_equal(nrow(th$curve), 50)
+  expect_equal(th$regions$cost_effective, c(TRUE, FALSE))
+  expect_output(print(th), "below")
+})
+
+test_that("pex_threshold reports ranges without a threshold and zeros on the grid", {
+  m <- pex_test_three_state()
+  none <- pex_threshold(m, "hr_new", "New", wtp = 1e6)
+  expect_equal(none$range, c(0.4, 0.8))
+  expect_length(none$thresholds, 0)
+  expect_true(none$regions$cost_effective)
+  expect_output(print(none), "every value")
+  m$parameters$value[m$parameters$name == "hr_new"] <- 1
+  zero <- pex_threshold(m, "c_new", "New", range = c(-100, 100), n = 3)
+  expect_identical(zero$thresholds, 0)
+  expect_equal(zero$regions$cost_effective, c(TRUE, FALSE))
+})
+
+test_that("pex_threshold says when the strategies do not differ", {
+  m <- pex_test_three_state()
+  m$parameters$value[m$parameters$name %in% c("hr_new", "c_new")] <- c(1, 0)
+  same <- pex_threshold(m, "u_H", "New")
+  expect_length(same$thresholds, 0)
+  expect_false(same$regions$cost_effective)
+  expect_output(print(same), "same net monetary benefit")
+})
+
+test_that("threshold sentences write numbers in full", {
+  th <- pex_threshold(pex_example("hiv"), "c_lami", "Combination", range = c(0, 1e5))
+  expect_match(.pex_threshold_sentence(th), "to 100,000).", fixed = TRUE)
+})
+
+test_that("pex_threshold explains what it cannot do", {
+  m <- pex_example("hiv")
+  expect_error(pex_threshold(m, "nope", "Combination", range = c(0, 1)), "nope")
+  expect_error(pex_threshold(m, "c_lami", "Monotherapy", range = c(0, 1)), "comparator")
+  expect_error(pex_threshold(m, "c_lami", "Combination"), "range")
+  expect_error(pex_threshold(m, "c_lami", "Combination", range = c(5, 1)), "range")
+  expect_error(pex_threshold(m, "rr_comb", "Combination", range = c(0.5, 6)), "rr_comb = ")
+  expect_error(pex_threshold(m, "c_med_A", "Combination", range = c(0, 1e308)), "finite")
+})
+
 test_that("each scenario equals a run of the model changed by hand", {
   waning <- "ifelse(cycle <= 5, rate_to_prob(base_rate * hr_new), p_HS)"
   m <- pex_add_scenarios(pex_test_three_state(), data.frame(

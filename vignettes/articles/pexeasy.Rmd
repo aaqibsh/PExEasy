@@ -165,6 +165,23 @@ tor <- pex_tornado(dsa, "Combination")
 pex_plot_tornado(tor, currency = "GBP")
 ```
 
+A threshold analysis finds where the decision changes. `pex_threshold()`
+searches a range of values of one parameter, the others at their base
+values, for the values at which a strategy's incremental net monetary
+benefit is 0. Here it finds the annual price of lamivudine up to which the
+combination is cost-effective at GBP 20,000 per QALY:
+
+```{r}
+th <- pex_threshold(m, "c_lami", "Combination", range = c(0, 15000))
+th
+pex_plot_threshold(th)
+```
+
+The range defaults to the parameter's DSA low and high values. The model
+runs at 50 values in the range, and every change of sign between two of
+them is refined to 1e-14 of the range, so a net benefit that goes down and
+up again gives two thresholds.
+
 The probabilistic analysis draws all uncertain parameters at once. The same
 seed always gives the same results.
 

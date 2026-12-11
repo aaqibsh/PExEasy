@@ -154,7 +154,8 @@ img, svg { max-width: 100%; height: auto; }
 
 # Numbers as entered, to 7 significant digits; missing numbers are blank.
 .pex_report_num <- function(x) {
-  out <- vapply(x, function(v) format(v, digits = 7, big.mark = ","), character(1))
+  out <- vapply(x, function(v) format(v, digits = 7, big.mark = ",", scientific = FALSE),
+                character(1))
   out[is.na(x)] <- ""
   unname(out)
 }

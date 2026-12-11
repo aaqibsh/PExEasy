@@ -683,6 +683,163 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
   model
 }
 
+# Threshold analysis ----------------------------------------------------------------
+
+#' Threshold analysis of one parameter
+#'
+#' Finds the values of one parameter at which a strategy's incremental net
+#' monetary benefit (INMB) against the comparator is 0, with every other input
+#' at its base-case value: the values at which the decision changes. Where the
+#' strategy gains QALYs, an INMB of 0 is an ICER equal to the threshold.
+#'
+#' The model is run at `n` evenly spaced values of the parameter, and every
+#' change of sign of the INMB between two of them is refined with
+#' [stats::uniroot()] to 1e-14 of the range. Two thresholds between the same
+#' two values (the INMB dipping below 0 and back) are missed; the plot of
+#' [pex_plot_threshold()] shows the curve. When the INMB is 0 at every value
+#' (the strategies do not differ), there is no threshold.
+#'
+#' @param model A `pex_model`.
+#' @param parameter Name of the parameter.
+#' @param intervention Strategy compared with the comparator.
+#' @param comparator Comparator strategy; defaults to the model setting.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param range Lowest and highest value to search; by default the
+#'   parameter's DSA low and high values.
+#' @param n Number of values at which the model is run, at least 3.
+#'
+#' @return An object of class `pex_threshold`: a list with the `model`,
+#'   `parameter`, `intervention`, `comparator`, `wtp`, `range`, `base` (the
+#'   base-case `value` and `inmb`), `curve` (a data frame with `value` and
+#'   `inmb` at the `n` values), `thresholds` (the values where the INMB is 0,
+#'   sorted) and `regions` (a data frame with `from`, `to` and
+#'   `cost_effective`: the parts of the range between thresholds and whether
+#'   the INMB is positive in each).
+#' @seealso [pex_plot_threshold()], [pex_run_dsa()]
+#' @export
+#'
+#' @examples
+#' th <- pex_threshold(pex_example("hiv"), "c_lami", "Combination",
+#'                     range = c(0, 10000))
+#' th
+pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp = NULL,
+                          range = NULL, n = 50L) {
+  .pex_assert_model(model)
+  p <- model$parameters
+  if (!is.character(parameter) || length(parameter) != 1L || !parameter %in% p$name) {
+    stop("pex_threshold(): ", .pex_q(as.character(parameter)[1L]),
+         " is not a parameter of the model.", call. = FALSE)
+  }
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(intervention, strategies, "pex_threshold", "intervention")
+  .pex_assert_strategy(comparator, strategies, "pex_threshold", "comparator")
+  if (identical(intervention, comparator)) {
+    stop("pex_threshold(): the intervention must differ from the comparator ('",
+         comparator, "').", call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_threshold(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  j <- match(parameter, p$name)
+  if (is.null(range)) {
+    range <- c(p$dsa_low[j], p$dsa_high[j])
+    if (!all(is.finite(range))) {
+      stop("pex_threshold(): give the 'range' to search, or the DSA low and high ",
+           "values of ", .pex_q(parameter), ".", call. = FALSE)
+    }
+  }
+  if (!is.numeric(range) || length(range) != 2L || !all(is.finite(range)) ||
+      range[1L] >= range[2L]) {
+    stop("pex_threshold(): 'range' must be two finite numbers, the lower one first.",
+         call. = FALSE)
+  }
+  n <- .pex_check_n(n, "n")
+  if (n < 3L) stop("pex_threshold(): 'n' must be at least 3.", call. = FALSE)
+  .pex_stop_on_errors(.pex_check_and_run(model)$checks)
+  prep <- .pex_prepare(model)
+  base <- .pex_base_values(model)
+  ii <- match(intervention, strategies)
+  ic <- match(comparator, strategies)
+  inmb <- function(values) {
+    pm <- matrix(base, length(values), length(base), byrow = TRUE,
+                 dimnames = list(NULL, names(base)))
+    pm[, j] <- values
+    out <- .pex_engine(prep, pm, run_labels = paste0("threshold run with ", parameter,
+                                                     " = ", signif(values, 6)))
+    wtp * (out$qaly[, ii] - out$qaly[, ic]) - (out$cost[, ii] - out$cost[, ic])
+  }
+  grid <- seq(range[1L], range[2L], length.out = n)
+  f <- inmb(grid)
+  if (!all(is.finite(f))) {
+    stop("pex_threshold(): the net monetary benefit is not a finite number at ",
+         parameter, " = ", signif(grid[!is.finite(f)][1L], 6),
+         "; search a narrower range.", call. = FALSE)
+  }
+  thresholds <- if (all(f == 0)) numeric(0) else grid[f == 0]
+  for (k in which(sign(f[-n]) * sign(f[-1L]) < 0)) {
+    thresholds <- c(thresholds,
+                    stats::uniroot(inmb, grid[c(k, k + 1L)], f.lower = f[k],
+                                   f.upper = f[k + 1L], tol = 1e-14 * diff(range))$root)
+  }
+  thresholds <- sort(thresholds)
+  # Each part of the range between thresholds has one sign; the grid values in
+  # it where the INMB is not 0 give it (none: the INMB is 0 throughout).
+  edges <- unique(c(range[1L], thresholds, range[2L]))
+  from <- edges[-length(edges)]
+  to <- edges[-1L]
+  cost_effective <- vapply(seq_along(from), function(k) {
+    v <- f[grid >= from[k] & grid <= to[k] & f != 0]
+    length(v) > 0L && v[1L] > 0
+  }, logical(1))
+  structure(list(model = model, parameter = parameter, intervention = intervention,
+                 comparator = comparator, wtp = wtp, range = range,
+                 base = list(value = unname(base[j]), inmb = inmb(base[j])),
+                 curve = data.frame(value = grid, inmb = f), thresholds = thresholds,
+                 regions = data.frame(from = from, to = to, cost_effective = cost_effective)),
+            class = "pex_threshold")
+}
+
+# The result of a threshold analysis in words.
+.pex_threshold_sentence <- function(x) {
+  num <- function(v) .pex_num_label(v, 6)
+  lo <- x$range[1L]
+  hi <- x$range[2L]
+  at <- paste0(" (at ", .pex_money(x$wtp, x$model$settings$currency), " per QALY) ")
+  searched <- paste0(" (searched from ", num(lo), " to ", num(hi), ").")
+  if (all(x$curve$inmb == 0)) {
+    return(paste0(x$intervention, " has the same net monetary benefit as ", x$comparator,
+                  at, "at every value of ", x$parameter, searched))
+  }
+  # Neighbouring regions on the same side are merged before they are named.
+  runs <- rle(x$regions$cost_effective)
+  last <- cumsum(runs$lengths)
+  first <- last - runs$lengths + 1L
+  from <- x$regions$from[first[runs$values]]
+  to <- x$regions$to[last[runs$values]]
+  where <- if (length(from) == 0L) {
+    paste("at any value of", x$parameter)
+  } else if (from[1L] == lo && to[1L] == hi) {
+    paste("at every value of", x$parameter)
+  } else {
+    parts <- ifelse(from == lo, paste("below", num(to)),
+                    ifelse(to == hi, paste("above", num(from)),
+                           paste("between", num(from), "and", num(to))))
+    paste("when", x$parameter, "is", paste(parts, collapse = " or "))
+  }
+  paste0(x$intervention, if (length(from) == 0L) " is not" else " is",
+         " cost-effective compared with ", x$comparator, at, where, searched)
+}
+
+#' @export
+print.pex_threshold <- function(x, ...) {
+  cat("Threshold analysis of ", x$parameter, " (base case ",
+      .pex_num_label(x$base$value, 6), ")\n\n",
+      .pex_threshold_sentence(x), "\n", sep = "")
+  invisible(x)
+}
+
 # Scenarios -------------------------------------------------------------------------
 
 # The model with the changes in `ch` (rows of .pex_scenario_changes() without

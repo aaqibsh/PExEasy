@@ -54,3 +54,7 @@ test_that("pex_report adds the analyses it is given and refuses others", {
   bad$transitions$expression[1] <- "unknown_name"
   expect_error(pex_report(bad), "error")
 })
+
+test_that("report numbers are written in full", {
+  expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
+})

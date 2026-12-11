@@ -618,3 +618,101 @@ Status:
   with the DSA and scenario sections and the plots drawn by webR
 - [x] DECISIONS (D48), NEWS, article (*Saving and sharing*), function index,
   CLAUDE.md, `_pkgdown.yml`
+
+### 7.6 Threshold analysis (D49)
+
+Design. Decision makers ask "at what price is the new treatment
+cost-effective?" or "how effective must it be?". The one-way analysis shows
+results at two values of a parameter; a threshold analysis finds the value
+at which the decision changes: where the incremental net monetary benefit
+(INMB) of a strategy against the comparator is 0, all other inputs at their
+base-case values. INMB is used rather than the ICER because it is defined in
+every quadrant (INMB = 0 is ICER = threshold when the strategy gains
+QALYs). The answer is given in words, as the summary does.
+
+Specification:
+
+1. `pex_threshold(model, parameter, intervention, comparator = NULL, wtp =
+   NULL, range = NULL, n = 50)` searches `range` (two numbers; by default
+   the parameter's DSA low and high values) for values where the INMB is 0.
+   It runs the model at `n` evenly spaced values in one engine call,
+   brackets each change of sign and refines it with `uniroot()` to a
+   tolerance of 1e-10 of the range. A value where the INMB is exactly 0 on
+   the grid is a threshold too.
+2. It returns a `pex_threshold` object: the model, the comparison, the
+   curve (`value`, `inmb`), the `thresholds` and the base-case value and
+   INMB. `print()` says in words where the strategy is cost-effective
+   (below or above a threshold, between thresholds, or throughout the
+   range or nowhere in it).
+3. Errors name the problem: unknown parameter, intervention equal to the
+   comparator, no range and no DSA values, a range that is not two
+   increasing finite numbers, model errors, and runs that fail (an invalid
+   probability at a value in the range, named in the message).
+4. `pex_plot_threshold(x)` draws the INMB against the parameter value, with
+   the line of 0, the base-case value and each threshold marked.
+5. App: the one-way analysis tab gets a *Threshold* card: parameter,
+   strategy, optional range (blank uses the DSA values), *Find threshold*,
+   the sentence and the plot. Results are marked out of date after edits.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `pex_threshold()` and `print.pex_threshold()` in
+   the DSA section.
+2. `R/pex_plot_f.R`: `pex_plot_threshold()` in `?pex_plots`.
+3. `R/pex_app_f.R`: the *Threshold* card and its server code.
+4. Docs: `_pkgdown.yml`, NEWS, D49, the article, function index,
+   CLAUDE.md.
+
+Tests (before the code):
+
+- HIV: the lamivudine price threshold equals the exact value from the
+  linear relation between price and INMB (two runs), the INMB there is 0,
+  and the sentence says the combination is cost-effective below it;
+- a parameter whose INMB never changes sign in the range says so; a grid
+  value with INMB exactly 0 is found; ranges from the DSA values;
+- errors of spec 3, including a probability above 1 inside the range;
+- the plot draws and returns the curve; the app finds a threshold
+  (`shiny::testServer()`).
+
+Plan review against the specification: spec 1 to 3 are plan step 1 and the
+tests; spec 4 is step 2; spec 5 is step 3. The engine already runs many
+parameter sets at once and names the failing run, so no engine change is
+needed.
+
+Review against the plan:
+
+- Every plan step is done. The sentence helper (`.pex_threshold_sentence()`)
+  is shared by `print()` and the app, and the app's range boxes may be left
+  blank (each blank end takes the DSA value, with a plain message when there
+  is none).
+- Code review found three cases the tests did not cover, now handled and
+  tested: strategies that do not differ gave every grid value as a
+  threshold (now none, and the sentence says the net benefit is the same);
+  a net benefit that overflows in an absurd range gave a wrong threshold
+  (now a message); and a threshold far smaller than the range was only
+  refined to 1e-10 of the range, so the tolerance is now 1e-14 of the range
+  (Brent's method adds a tolerance relative to the root; a nonlinear
+  threshold takes 8 engine calls). The overflow test first used a parameter
+  that does not overflow and was corrected before the code was written.
+- The app's *Find threshold* with no parameter chosen (for example when
+  every parameter has been deleted) would have stopped the app session with
+  an R error; it now asks for a parameter (tested).
+- The printed sentence is one line (wrapping split phrases such as "every
+  value" across lines). Numbers in sentences, tornado labels, the app's
+  DSA table and the report are written in full (100,000, not 1e+05).
+
+Status:
+
+- [x] `pex_threshold()`, `print()`, `pex_plot_threshold()` and the app's
+  *Threshold* card
+- [x] Tests: thresholds (exact HIV price, no threshold, a zero on the grid,
+  identical strategies, errors), plot, app (`shiny::testServer()`: a
+  threshold, out of date after an edit, no parameter chosen), numbers in
+  full; the full suite (20 files, 364 tests) has only the two known test
+  bugs
+- [x] App (Playwright): blank range uses the DSA values, typed range,
+  message for a missing DSA value, out-of-date note after an edit, no
+  console warnings; web build: the same threshold (0.889486 for `rr_comb`)
+  and the plot drawn by webR
+- [x] DECISIONS (D49), NEWS, article, function index, CLAUDE.md,
+  `_pkgdown.yml`, glossary entries for threshold and scenario analysis

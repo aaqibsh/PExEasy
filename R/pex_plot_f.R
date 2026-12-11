@@ -62,7 +62,10 @@
   graphics::title(xlab = xlab, ylab = ylab)
 }
 
-.pex_num_label <- function(x) prettyNum(signif(x, 3), big.mark = ",")
+# Numbers in full (100,000, not 1e+05) to a few significant digits.
+.pex_num_label <- function(x, digits = 3) {
+  prettyNum(signif(x, digits), big.mark = ",", scientific = FALSE)
+}
 
 # Columns and rows of a legend with these labels that fits the width of the
 # device. Plots reserve 1.2 lines of bottom margin per legend row.
@@ -101,6 +104,9 @@
 #'   defined has no bar and names the quadrant instead (for example dominant);
 #'   the ICER of a strategy that is less costly and less effective is marked
 #'   as a saving per QALY lost.
+#' * `pex_plot_threshold()`: the incremental net monetary benefit over the
+#'   range searched by [pex_threshold()], with the thresholds as dashed lines
+#'   and the base case as a point.
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param strategy Strategies to plot; all by default.
@@ -116,6 +122,7 @@
 #'   strategy.
 #' @param outcome `"inmb"` (incremental net monetary benefit, the default),
 #'   `"icer"`, `"inc_cost"` or `"inc_qaly"`.
+#' @param threshold A `pex_threshold` object from [pex_threshold()].
 #' @param currency Currency label for axis titles.
 #'
 #' @return The plotted data, invisibly.
@@ -376,6 +383,53 @@ pex_plot_scenarios <- function(comparison, outcome = c("inmb", "icer", "inc_cost
                     at = base, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
   }
   invisible(comparison)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_threshold <- function(threshold) {
+  if (!inherits(threshold, "pex_threshold")) {
+    stop("'threshold' must be the result of pex_threshold().", call. = FALSE)
+  }
+  d <- threshold$curve
+  th <- threshold$thresholds
+  base <- threshold$base
+  cur <- threshold$model$settings$currency
+  base_shown <- base$value >= threshold$range[1L] && base$value <= threshold$range[2L]
+  th_label <- if (length(th) > 0L) {
+    paste0(if (length(th) == 1L) "Threshold (" else "Thresholds (",
+           paste(.pex_tick_labels(signif(th, 4)), collapse = ", "), ")")
+  } else {
+    ""
+  }
+  keep <- c(TRUE, base_shown, length(th) > 0L)
+  keys <- c("Net monetary benefit",
+            paste0("Base case (", .pex_tick_labels(signif(base$value, 4)), ")"),
+            th_label)[keep]
+  # The curve alone needs no legend: the axis title names it.
+  lg <- if (length(keys) > 1L) .pex_legend_grid(keys) else list(nrow = 0L)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  .pex_frame(threshold$range, range(0, d$inmb, if (base_shown) base$inmb),
+             paste0(threshold$intervention, " versus ", threshold$comparator, " at ",
+                    .pex_money(threshold$wtp, cur), " per QALY"),
+             threshold$parameter, paste0("Incremental net monetary benefit (", cur, ")"))
+  graphics::abline(h = 0, col = .pex_ink[["secondary"]], lwd = 1)
+  if (length(th) > 0L) {
+    graphics::abline(v = th, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+  }
+  graphics::lines(d$value, d$inmb, col = .pex_pal[1L], lwd = 2)
+  if (base_shown) {
+    graphics::points(base$value, base$inmb, pch = 21, cex = 1.6, lwd = 2, col = "white",
+                     bg = .pex_ink[["primary"]])
+  }
+  if (length(keys) > 1L) {
+    .pex_legend(legend = keys,
+                col = c(.pex_pal[1L], .pex_ink[["primary"]], .pex_ink[["secondary"]])[keep],
+                pch = c(NA, 16, NA)[keep], pt.cex = c(1, 1.5, 1)[keep],
+                lty = c(1, NA, 2)[keep], lwd = c(2, NA, 1.5)[keep], ncol = lg$ncol)
+  }
+  invisible(threshold)
 }
 
 # State diagram -----------------------------------------------------------------------

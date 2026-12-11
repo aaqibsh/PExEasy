@@ -137,6 +137,32 @@ test_that("server edits and runs the scenarios of the model", {
   })
 })
 
+test_that("server finds a threshold and marks it out of date after an edit", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(th_parameter = "c_lami", th_intervention = "Combination",
+                      th_low = 0, th_high = 10000, run_th = 1)
+    expect_length(th_res()$res$thresholds, 1)
+    expect_match(output$th_text$html, "below", fixed = TRUE)
+    session$setInputs(set_horizon = 10)
+    expect_false(th_res()$version == version())
+  })
+})
+
+test_that("server asks for a parameter before finding a threshold", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(th_intervention = "Combination", run_th = 1)
+    expect_null(th_res())
+  })
+})
+
 test_that("the report download holds the analyses that are up to date", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

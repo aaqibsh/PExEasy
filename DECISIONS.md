@@ -663,3 +663,32 @@ later), **Open** (needs your input before going further).
   PEx Easy. **[discuss]** A shorter summary report (results only) for
   decision makers; a Word version through the R script for those who have
   R.
+
+### D49. Threshold analysis on the net monetary benefit — Adopted **[discuss]**
+- **Where the decision changes:** `pex_threshold()` finds the values of one
+  parameter at which a strategy's incremental net monetary benefit against
+  the comparator is 0, with every other input at its base-case value. The
+  INMB is defined in every quadrant; at a value where the strategy gains
+  QALYs, INMB = 0 is where the ICER equals the threshold.
+- **Grid, then root finding:** the model runs at 50 values in one engine
+  call (a few milliseconds), every change of sign is refined with
+  `uniroot()` to 1e-14 of the range (Brent's method adds a tolerance
+  relative to the threshold itself, so a threshold far smaller than the
+  range is still precise), and more than one threshold is found when the
+  INMB is not monotonic. A threshold between two grid values where the INMB
+  touches 0 without changing sign can be missed; the plot shows the curve,
+  so such a case is visible. Strategies that do not differ (INMB 0
+  throughout) have no threshold and are described as such; a net benefit
+  that overflows (an absurd range) stops with a message.
+- **The range defaults to the DSA low and high values**, which the user has
+  already chosen as plausible; any other range can be given (in the app, a
+  blank lowest or highest value takes the DSA value). Values outside a
+  parameter's valid range (a probability above 1) stop with the run that
+  failed rather than being skipped.
+- **The answer is a sentence** ("Combination is cost-effective compared with
+  Monotherapy (at GBP 20,000 per QALY) when c_lami is below 9,236.99"),
+  printed on one line so it can be copied, and shown in the app above the
+  plot of the net benefit against the parameter.
+- **[discuss]** Two-way threshold analysis (two parameters, a map of the
+  cost-effective region) and the threshold of the willingness to pay (the
+  ICER) are not included.

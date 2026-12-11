@@ -33,6 +33,14 @@ test_that("pex_plot_scenarios draws one strategy and refuses several", {
   expect_error(pex_plot_scenarios(pex_compare_scenarios(sc)), "one strategy")
 })
 
+test_that("pex_plot_threshold draws the net benefit curve", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  th <- pex_threshold(pex_example("hiv"), "c_lami", "Combination", range = c(0, 10000))
+  expect_invisible(pex_plot_threshold(th))
+  expect_error(pex_plot_threshold(th$curve), "pex_threshold")
+})
+
 test_that("state diagram SVG lists states and escapes text", {
   m <- pex_test_three_state()
   m$states$name[1] <- "Well <&> fine"
