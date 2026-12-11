@@ -120,6 +120,19 @@ is dominated by B, which costs less and gives more QALYs:
 pex_plot_frontier(pex_run(pex_example("sick_sicker")))
 ```
 
+`pex_horizon()` gives the results of every shorter time horizon from the same
+run. Nothing that happens in a cycle of a Markov cohort model depends on the
+cycles after it, so the results with a horizon of k cycles are the totals of
+the first k cycles. In the HIV example, lamivudine is given for the first two
+years and its benefit comes later: at GBP 20,000 per QALY, combination therapy
+has the highest net monetary benefit from a horizon of 4 years.
+
+```{r}
+h <- pex_horizon(res)
+h[h$optimal & h$cycle <= 6, c("years", "strategy", "nmb")]
+pex_plot_horizon(h, currency = "GBP")
+```
+
 ## Building a model from scratch
 
 A model is a set of small tables. This two-state model compares usual care

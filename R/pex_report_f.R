@@ -338,7 +338,19 @@ img, svg { max-width: 100%; height: auto; }
                     "llrr", caption = "Costs by category"),
     "<h3>Cohort trace</h3>",
     .pex_html_plot(function() pex_plot_trace(res), "Share of the cohort in each state over time",
-                   height = if (nrow(s) <= 3L) 4.5 else 7.5))
+                   height = if (nrow(s) <= 3L) 4.5 else 7.5),
+    if (nrow(s) > 1L) .pex_report_horizon(res))
+}
+
+.pex_report_horizon <- function(res) {
+  h <- pex_horizon(res)
+  cur <- res$model$settings$currency
+  c("<h3>Results by time horizon</h3>",
+    paste0("<p>The results the model gives when it stops after each cycle, with the same ",
+           "discounting and half-cycle correction. ", .pex_xml(.pex_horizon_sentence(h, cur)),
+           "</p>"),
+    .pex_html_plot(function() pex_plot_horizon(h, currency = cur),
+                   "Incremental net monetary benefit by time horizon"))
 }
 
 .pex_report_dsa <- function(dsa, others) {

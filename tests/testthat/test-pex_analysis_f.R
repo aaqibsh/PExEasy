@@ -45,6 +45,87 @@ test_that("pex_compare labels every quadrant of the CE plane", {
   expect_error(pex_compare(1, 1, "a", "zzz", 1), "comparator")
 })
 
+test_that("a model with one strategy has a summary without comparisons", {
+  expect_equal(nrow(pex_compare(1, 1, "a", "a", 1)), 0)
+  sm <- summary(pex_run(pex_test_two_state()))
+  expect_equal(nrow(sm$pairwise), 0)
+  expect_output(print(sm), "Full incremental analysis")
+})
+
+test_that("pex_horizon gives the results of every shorter time horizon", {
+  for (ex in c("hiv", "thr", "sick_sicker", "sick_sicker_time")) {
+    m <- pex_example(ex)
+    res <- pex_run(m)
+    h <- pex_horizon(res)
+    n <- m$settings$n_cycles
+    expect_equal(nrow(h), n * nrow(m$strategies))
+    for (k in c(1, 2, 7, n - 1)) {
+      m2 <- m
+      m2$settings$n_cycles <- k
+      s2 <- pex_run(m2)$summary
+      hk <- h[h$cycle == k, ]
+      expect_equal(hk$cost, s2$cost, tolerance = 1e-10)
+      expect_equal(hk$qaly, s2$qaly, tolerance = 1e-10)
+      expect_equal(hk$ly, s2$ly, tolerance = 1e-10)
+    }
+    last <- h[h$cycle == n, ]
+    expect_equal(last$cost, res$summary$cost, tolerance = 1e-10)
+    expect_equal(last$years, rep(n * m$settings$cycle_length, nrow(last)))
+  }
+})
+
+test_that("pex_horizon compares the strategies at each time horizon", {
+  res <- pex_run(pex_example("sick_sicker"))
+  h <- pex_horizon(res)
+  expect_named(h, c("cycle", "years", "strategy", "cost", "qaly", "ly", "nmb", "inc_cost",
+                    "inc_qaly", "inmb", "icer", "optimal"))
+  ref <- h[h$strategy == "SoC", ]
+  expect_true(all(ref$inc_cost == 0 & ref$inc_qaly == 0 & ref$inmb == 0 & is.na(ref$icer)))
+  b <- h[h$strategy == "B", ]
+  dc <- b$cost - ref$cost
+  dq <- b$qaly - ref$qaly
+  expect_equal(b$inc_cost, dc)
+  expect_equal(b$inmb, 100000 * dq - dc)
+  expect_equal(b$icer, ifelse((dc > 0 & dq > 0) | (dc < 0 & dq < 0), dc / dq, NA))
+  expect_equal(b$nmb, 100000 * b$qaly - b$cost)
+  expect_equal(as.vector(tapply(h$optimal, h$cycle, sum)), rep(1, 75))
+  opt <- h[h$optimal, ]
+  opt <- opt[order(opt$cycle), ]
+  expect_equal(opt$strategy, c("SoC", "A", "B", "AB")[tapply(h$nmb, h$cycle, which.max)])
+  expect_equal(attr(h, "wtp"), 100000)
+  expect_equal(attr(h, "comparator"), "SoC")
+  expect_equal(attr(h, "strategies"), c("SoC", "A", "B", "AB"))
+  other <- pex_horizon(res, wtp = 50000, comparator = "B")
+  ab <- other[other$strategy == "AB", ]
+  b <- other[other$strategy == "B", ]
+  expect_equal(ab$inmb, 50000 * (ab$qaly - b$qaly) - (ab$cost - b$cost))
+  expect_error(pex_horizon(pex_example("hiv")), "pex_run")
+  expect_error(pex_horizon(res, wtp = NA), "wtp")
+  expect_error(pex_horizon(res, comparator = "Nope"), "Nope")
+})
+
+test_that("the time horizon sentence names the optimal strategy over ranges", {
+  h <- data.frame(cycle = rep(1:5, 2), years = rep(1:5, 2), strategy = rep(c("A", "B"), each = 5),
+                  optimal = c(TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, TRUE, TRUE))
+  attr(h, "wtp") <- 20000
+  attr(h, "strategies") <- c("A", "B")
+  start <- "At GBP 20,000 per QALY, the strategy with the highest net monetary benefit is "
+  expect_equal(.pex_horizon_sentence(h, "GBP"),
+               paste0(start, "A with time horizons up to 2 years and B from 3 years."))
+  h$optimal <- rep(c(FALSE, TRUE), each = 5)
+  expect_equal(.pex_horizon_sentence(h, "GBP"), paste0(start, "B at every time horizon."))
+  h$optimal <- c(TRUE, FALSE, FALSE, TRUE, TRUE, FALSE, TRUE, TRUE, FALSE, FALSE)
+  h$years <- h$cycle / 12
+  expect_equal(.pex_horizon_sentence(h, "GBP"),
+               paste0(start, "A with time horizons up to 0.0833 years, B from 0.167 to 0.25 ",
+                      "years and A from 0.333 years."))
+  h$optimal <- c(TRUE, FALSE, TRUE, TRUE, TRUE, FALSE, TRUE, FALSE, FALSE, FALSE)
+  h$years <- h$cycle
+  expect_equal(.pex_horizon_sentence(h, "GBP"),
+               paste0(start, "A with time horizons up to 1 year, B at 2 years and A from 3 ",
+                      "years."))
+})
+
 test_that("parameter sampling is reproducible and recovers the moments", {
   m <- pex_test_three_state()
   s1 <- pex_sample_parameters(m, n_sim = 5, seed = 42)

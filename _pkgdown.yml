@@ -191,6 +191,7 @@ reference:
       - pex_run
       - pex_icer
       - pex_compare
+      - pex_horizon
       - pex_run_dsa
       - pex_dsa_fill_ranges
       - pex_tornado

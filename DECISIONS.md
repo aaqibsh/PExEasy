@@ -965,3 +965,28 @@ later), **Open** (needs your input before going further).
 - **Not included:** a rule that says when to stop (a target relative
   error), quasi-random sampling to converge faster, and convergence of the
   CEAC or EVPI.
+
+### D58. Results by time horizon from one run — Adopted
+- **What:** `pex_horizon()` gives the discounted costs, QALYs and life years
+  of every strategy for every time horizon from one cycle to the model's,
+  with the incremental results against the comparator and the strategy with
+  the highest net monetary benefit; `pex_plot_horizon()` draws the INMB (or
+  the incremental costs or QALYs) against the horizon; a sentence lists the
+  horizons over which each strategy has the highest net monetary benefit.
+  The app (a card on the Results page) and the report (Results section)
+  show them.
+- **Why one run is exact:** nothing that happens in a cycle depends on the
+  cycles after it. Formulas can use the cycle and the time in a state but
+  not the horizon, and a tunnel capped at a shorter horizon holds the same
+  people in its first cycles. The results with a horizon of k cycles are
+  therefore the totals of the first k cycles, with the same half-cycle
+  correction and discounting. Tests compare horizons 1, 2, 7 and the last
+  but one with `pex_run()` for all four examples, including entry values
+  and tunnels (to 1e-10; the differences are about 1e-15).
+- **The sentence** speaks of whole cycles ("up to 3 years", "from 4
+  years") and does not interpolate between them; years have three
+  significant digits, so monthly cycles read "from 0.333 years".
+- **Not included:** results by horizon for the PSA (the probability of
+  being cost-effective by horizon), undiscounted totals by horizon (the
+  per-cycle table has them), and a horizon chosen for the report (a
+  scenario can change the time horizon).

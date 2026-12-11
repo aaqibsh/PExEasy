@@ -447,6 +447,8 @@ pexeasy_app <- function(model = NULL) {
         "that are unusual but may be intended.")),
       shiny::uiOutput("checks")))
 
+  outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
+                "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
   results <- shiny::tagList(
     bslib::card(bslib::card_header("What the results say"),
                 shiny::uiOutput("res_text")),
@@ -459,6 +461,15 @@ pexeasy_app <- function(model = NULL) {
       bslib::card_header("Markov trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
       .pex_plot_output("res_trace", 380)),
+    bslib::card(
+      bslib::card_header("Results by time horizon"),
+      shiny::p(class = "text-muted",
+               "The results the model gives when it stops after each cycle, compared with",
+               "the comparator. A strategy pays off from the time horizon where its net",
+               "monetary benefit line crosses zero."),
+      shiny::selectInput("res_horizon_outcome", "Outcome", outcomes[outcomes != "icer"]),
+      shiny::uiOutput("res_horizon_note"),
+      .pex_plot_output("res_horizon", 380)),
     bslib::accordion(
       open = FALSE,
       bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat")),
@@ -467,8 +478,6 @@ pexeasy_app <- function(model = NULL) {
         shiny::selectInput("res_cycles_strategy", "Strategy", character(0)),
         shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles")))))
 
-  outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
-                "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
   sensitivity <- bslib::navset_card_underline(
     bslib::nav_panel(
       "One-way (DSA)",
@@ -1127,6 +1136,16 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
       pex_plot_trace(res, st)
     }, res = 96)
+    res_horizon <- shiny::reactive(pex_horizon(need_results()))
+    output$res_horizon <- shiny::renderPlot({
+      pex_plot_horizon(res_horizon(), input$res_horizon_outcome %||% "inmb",
+                       currency = model()$settings$currency)
+    }, res = 96)
+    output$res_horizon_note <- shiny::renderUI({
+      h <- res_horizon()
+      if (length(attr(h, "strategies")) < 2L) return(NULL)
+      shiny::p(.pex_horizon_sentence(h, model()$settings$currency))
+    })
     output$res_bycat <- shiny::renderTable({
       b <- need_results()$costs_by_category
       data.frame(Strategy = b$strategy, Category = b$category, Cost = .pex_fmt(b$cost, 0),

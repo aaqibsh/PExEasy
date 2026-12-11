@@ -122,6 +122,15 @@ test_that("the report shows the convergence of the PSA", {
   expect_match(html, paste0(">", .pex_fmt(conv$inmb[100], 0), "</td>"), fixed = TRUE)
 })
 
+test_that("the report shows the results by time horizon", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  html <- pex_report(m)
+  expect_match(html, ">Results by time horizon</h3>", fixed = TRUE)
+  expect_match(html, .pex_horizon_sentence(pex_horizon(pex_run(m)), "GBP"), fixed = TRUE)
+  expect_false(grepl("Results by time horizon", pex_report(pex_test_two_state()), fixed = TRUE))
+})
+
 test_that("report numbers are written in full", {
   expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
 })

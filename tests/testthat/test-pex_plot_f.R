@@ -46,6 +46,18 @@ test_that("pex_plot_convergence draws the running mean of each strategy", {
   expect_error(pex_plot_convergence(data.frame(n = 1)), "pex_convergence")
 })
 
+test_that("pex_plot_horizon draws each outcome against the time horizon", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  h <- pex_horizon(pex_run(pex_example("sick_sicker")))
+  for (o in c("inmb", "inc_cost", "inc_qaly")) {
+    expect_invisible(pex_plot_horizon(h, o, currency = "USD"))
+  }
+  expect_invisible(pex_plot_horizon(pex_horizon(pex_run(pex_test_two_state()))))
+  expect_error(pex_plot_horizon(h, "icer"), "inmb")
+  expect_error(pex_plot_horizon(data.frame(cycle = 1)), "pex_horizon")
+})
+
 test_that("pex_plot_frontier marks the strategies on the efficiency frontier", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

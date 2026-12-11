@@ -153,10 +153,117 @@ pex_compare <- function(cost, effect, strategy, comparator, wtp) {
   icer <- rep(NA_real_, length(others))
   icer[same_sign] <- dc[same_sign] / de[same_sign]
   inmb <- wtp * de - dc
-  data.frame(strategy = as.character(strategy[others]), comparator = comparator,
+  data.frame(strategy = as.character(strategy[others]),
+             comparator = rep(comparator, length(others)),
              inc_cost = dc, inc_effect = de, icer = icer, inmb = inmb,
              quadrant = quadrant, cost_effective = inmb > 0,
              stringsAsFactors = FALSE)
+}
+
+#' Results by time horizon
+#'
+#' Gives the discounted costs, QALYs and life years of every strategy for
+#' every time horizon from one cycle to the model's, with the incremental
+#' results against a comparator and the strategy with the highest net
+#' monetary benefit at each horizon.
+#'
+#' Nothing that happens in a cycle of a Markov cohort model depends on the
+#' cycles after it, so the results with a horizon of k cycles are the totals
+#' of the first k cycles of the full run, with the same half-cycle correction
+#' and discounting. One run therefore gives the results of every horizon,
+#' exactly as [pex_run()] would with that number of cycles.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#' @param wtp Willingness-to-pay threshold per QALY; defaults to the model
+#'   setting.
+#' @param comparator Comparator strategy; defaults to the model setting (or
+#'   the first strategy).
+#'
+#' @return A data frame with one row per strategy and cycle, ordered by
+#'   strategy and then cycle: `cycle` (the horizon in cycles), `years` (the
+#'   horizon in years), `strategy`, the discounted `cost`, `qaly` and `ly` of
+#'   a model with that horizon, the net monetary benefit `nmb`, `inc_cost`,
+#'   `inc_qaly` and `inmb` against the comparator (0 for the comparator),
+#'   `icer` (only when costs and QALYs move in the same direction, as in
+#'   [pex_compare()]) and `optimal` (`TRUE` for the strategy with the highest
+#'   net monetary benefit at that horizon, the first one on ties), with
+#'   attributes `wtp`, `comparator` and `strategies`.
+#' @seealso [pex_plot_horizon()]
+#' @export
+#'
+#' @examples
+#' h <- pex_horizon(pex_run(pex_example("hiv")))
+#' h[h$optimal & h$cycle %in% c(1, 5, 10, 20), c("years", "strategy", "nmb")]
+#' pex_plot_horizon(h, currency = "GBP")
+pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
+  if (!inherits(results, "pex_results")) {
+    stop("pex_horizon(): 'results' must come from pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  strategies <- model$strategies$name
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_horizon(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, "pex_horizon", "comparator")
+  cycles <- results$cycles[strategies]
+  n <- nrow(cycles[[1L]])
+  K <- length(strategies)
+  running_total <- function(column) {
+    matrix(vapply(cycles, \(x) cumsum(x[[column]]), numeric(n)), n, K)
+  }
+  cost <- running_total("cost_disc")
+  qaly <- running_total("qaly_disc")
+  ly <- running_total("ly_disc")
+  ic <- match(comparator, strategies)
+  inc_cost <- cost - cost[, ic]
+  inc_qaly <- qaly - qaly[, ic]
+  same_sign <- (inc_cost > 0 & inc_qaly > 0) | (inc_cost < 0 & inc_qaly < 0)
+  icer <- rep(NA_real_, n * K)
+  icer[same_sign] <- inc_cost[same_sign] / inc_qaly[same_sign]
+  nmb <- wtp * qaly - cost
+  optimal <- col(nmb) == .pex_nmb_best(nmb)
+  out <- data.frame(cycle = rep(seq_len(n), K),
+                    years = rep(seq_len(n) * model$settings$cycle_length, K),
+                    strategy = rep(strategies, each = n),
+                    cost = as.vector(cost), qaly = as.vector(qaly), ly = as.vector(ly),
+                    nmb = as.vector(nmb), inc_cost = as.vector(inc_cost),
+                    inc_qaly = as.vector(inc_qaly),
+                    inmb = as.vector(wtp * inc_qaly - inc_cost), icer = icer,
+                    optimal = as.vector(optimal), stringsAsFactors = FALSE)
+  attr(out, "wtp") <- wtp
+  attr(out, "comparator") <- comparator
+  attr(out, "strategies") <- strategies
+  out
+}
+
+# One sentence naming the strategy with the highest net monetary benefit over
+# each range of horizons, from a pex_horizon() table.
+.pex_horizon_sentence <- function(horizon, currency) {
+  best <- horizon[horizon$optimal, , drop = FALSE]
+  best <- best[order(best$cycle), , drop = FALSE]
+  n <- nrow(best)
+  first <- which(c(TRUE, best$strategy[-1L] != best$strategy[-n]))
+  last <- c(first[-1L] - 1L, n)
+  years <- function(k) {
+    label <- .pex_num_label(best$years[k], 3)
+    paste(label, ifelse(label == "1", "year", "years"))
+  }
+  r <- length(first)
+  where <- if (r == 1L) {
+    "at every time horizon"
+  } else {
+    c(paste("with time horizons up to", years(last[1L])),
+      ifelse(first == last, paste("at", years(first)),
+             paste("from", .pex_num_label(best$years[first], 3), "to", years(last)))[-c(1L, r)],
+      paste("from", years(first[r])))
+  }
+  parts <- paste(best$strategy[first], where)
+  listed <- if (r == 1L) parts else
+    paste(paste(parts[-r], collapse = ", "), "and", parts[r])
+  paste0("At ", .pex_money(attr(horizon, "wtp"), currency), " per QALY, the strategy ",
+         "with the highest net monetary benefit is ", listed, ".")
 }
 
 .pex_money <- function(x, currency, digits = 0) {

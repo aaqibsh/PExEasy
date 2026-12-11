@@ -10,6 +10,7 @@
 \alias{pex_plot_evpi}
 \alias{pex_plot_evppi}
 \alias{pex_plot_convergence}
+\alias{pex_plot_horizon}
 \alias{pex_plot_scenarios}
 \alias{pex_plot_threshold}
 \alias{pex_plot_twoway}
@@ -30,6 +31,12 @@ pex_plot_evpi(evpi, currency = NULL)
 pex_plot_evppi(evppi, n = 15L, currency = NULL)
 
 pex_plot_convergence(conv, currency = NULL)
+
+pex_plot_horizon(
+  horizon,
+  outcome = c("inmb", "inc_cost", "inc_qaly"),
+  currency = NULL
+)
 
 pex_plot_scenarios(
   comparison,
@@ -67,11 +74,13 @@ comparator defaults to the model setting.}
 
 \item{conv}{A data frame from \code{\link[=pex_convergence]{pex_convergence()}}.}
 
-\item{comparison}{A data frame from \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} with one
-strategy.}
+\item{horizon}{A data frame from \code{\link[=pex_horizon]{pex_horizon()}}.}
 
 \item{outcome}{\code{"inmb"} (incremental net monetary benefit, the default),
-\code{"icer"}, \code{"inc_cost"} or \code{"inc_qaly"}.}
+\code{"icer"} (scenarios only), \code{"inc_cost"} or \code{"inc_qaly"}.}
+
+\item{comparison}{A data frame from \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} with one
+strategy.}
 
 \item{threshold}{A \code{pex_threshold} object from \code{\link[=pex_threshold]{pex_threshold()}}.}
 
@@ -105,6 +114,10 @@ each strategy against the number of PSA samples, from
 \code{\link[=pex_convergence]{pex_convergence()}}, with its 95\% Monte Carlo interval as a band. The
 vertical axis covers the last 95\% of the samples, so the wide interval
 of the first few does not flatten the rest.
+\item \code{pex_plot_horizon()}: the incremental net monetary benefit, costs or
+QALYs of each strategy against the comparator for every time horizon,
+from \code{\link[=pex_horizon]{pex_horizon()}}. The vertical axis includes 0, so a strategy pays
+off from the horizon where its line crosses the zero line.
 \item \code{pex_plot_scenarios()}: one bar per scenario from
 \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} (for one strategy), drawn from zero, with the
 base case in grey and marked by a dashed line. An ICER that is not

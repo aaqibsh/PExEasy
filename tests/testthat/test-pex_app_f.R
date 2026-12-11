@@ -302,6 +302,18 @@ test_that("server shows the convergence of the PSA", {
   })
 })
 
+test_that("server shows the results by time horizon", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    h <- res_horizon()
+    expect_equal(nrow(h), 40)
+    expect_match(output$res_horizon_note$html, .pex_horizon_sentence(h, "GBP"), fixed = TRUE)
+  })
+})
+
 test_that("the report download holds the analyses that are up to date", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

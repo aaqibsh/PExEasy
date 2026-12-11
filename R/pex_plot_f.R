@@ -111,6 +111,10 @@
 #'   [pex_convergence()], with its 95% Monte Carlo interval as a band. The
 #'   vertical axis covers the last 95% of the samples, so the wide interval
 #'   of the first few does not flatten the rest.
+#' * `pex_plot_horizon()`: the incremental net monetary benefit, costs or
+#'   QALYs of each strategy against the comparator for every time horizon,
+#'   from [pex_horizon()]. The vertical axis includes 0, so a strategy pays
+#'   off from the horizon where its line crosses the zero line.
 #' * `pex_plot_scenarios()`: one bar per scenario from
 #'   [pex_compare_scenarios()] (for one strategy), drawn from zero, with the
 #'   base case in grey and marked by a dashed line. An ICER that is not
@@ -138,10 +142,11 @@
 #' @param evpi A data frame from [pex_evpi()].
 #' @param evppi A data frame from [pex_evppi()].
 #' @param conv A data frame from [pex_convergence()].
+#' @param horizon A data frame from [pex_horizon()].
 #' @param comparison A data frame from [pex_compare_scenarios()] with one
 #'   strategy.
 #' @param outcome `"inmb"` (incremental net monetary benefit, the default),
-#'   `"icer"`, `"inc_cost"` or `"inc_qaly"`.
+#'   `"icer"` (scenarios only), `"inc_cost"` or `"inc_qaly"`.
 #' @param threshold A `pex_threshold` object from [pex_threshold()].
 #' @param twoway A `pex_twoway` object from [pex_twoway()].
 #' @param currency Currency label for axis titles.
@@ -495,6 +500,58 @@ pex_plot_convergence <- function(conv, currency = NULL) {
                 lwd = 2, ncol = lg$ncol)
   }
   invisible(conv)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"),
+                             currency = NULL) {
+  outcome <- match.arg(outcome)
+  strategies <- attr(horizon, "strategies")
+  if (!is.data.frame(horizon) || is.null(strategies) ||
+      !all(c("years", "strategy", "inmb", "inc_cost", "inc_qaly") %in% names(horizon))) {
+    stop("'horizon' must be a data frame from pex_horizon().", call. = FALSE)
+  }
+  comparator <- attr(horizon, "comparator")
+  shown <- setdiff(strategies, comparator)
+  k <- match(shown, strategies)
+  lg <- if (length(shown) > 1L) .pex_legend_grid(shown) else list(nrow = 0L, ncol = 1L)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  ylab <- switch(outcome, inmb = paste0("INMB", cur),
+                 inc_cost = paste0("Incremental cost", cur), inc_qaly = "Incremental QALYs")
+  at_wtp <- ""
+  if (outcome == "inmb") {
+    money <- if (is.null(currency)) .pex_num_label(attr(horizon, "wtp"), 6) else
+      .pex_money(attr(horizon, "wtp"), currency)
+    at_wtp <- paste(" at", money, "per QALY")
+  }
+  main <- paste0(if (length(shown) == 1L) paste(shown, "versus ") else "Compared with ",
+                 comparator, at_wtp)
+  rows <- horizon$strategy %in% shown
+  # The vertical axis always includes 0, so the horizon where a strategy
+  # starts to pay off is where its line crosses the zero line.
+  ylim <- range(0, horizon[[outcome]][rows])
+  .pex_frame(range(0, horizon$years), ylim, main, "Time horizon (years)", ylab)
+  if (length(shown) == 0L) {
+    graphics::text(mean(graphics::par("usr")[1:2]), mean(graphics::par("usr")[3:4]),
+                   "Add a second strategy to compare.", cex = 0.85,
+                   col = .pex_ink[["secondary"]])
+    return(invisible(horizon))
+  }
+  graphics::abline(h = 0, col = .pex_ink[["axis"]])
+  for (j in seq_along(shown)) {
+    d <- horizon[horizon$strategy == shown[j], , drop = FALSE]
+    graphics::lines(d$years, d[[outcome]], type = if (nrow(d) == 1L) "p" else "l",
+                    pch = 16, col = .pex_series_col(k[j]), lty = .pex_series_lty(k[j]),
+                    lwd = 2)
+  }
+  if (length(shown) > 1L) {
+    .pex_legend(legend = shown, col = .pex_series_col(k), lty = .pex_series_lty(k),
+                lwd = 2, ncol = lg$ncol)
+  }
+  invisible(horizon)
 }
 
 #' @rdname pex_plots

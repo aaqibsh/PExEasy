@@ -231,9 +231,9 @@ Both targets in 2.5 are met.
 1. Guided wizard for tier 2: question-driven model building, defaults and
    explanations at each step, "is this sensible?" prompts.
 2. Partitioned survival models (`type = "psm"`), then decision trees.
-3. Dirichlet PSA for multinomial transitions; 95% CI entry helpers;
-   population EVPI and EVPPI. (Scenario analysis: 7.4; per-parameter EVPPI:
-   7.8; correlated parameters: 7.12.)
+3. Dirichlet PSA for multinomial transitions; 95% CI entry helpers.
+   (Scenario analysis: 7.4; per-parameter EVPPI: 7.8; correlated
+   parameters: 7.12; population EVPI and EVPPI: 7.15.)
 4. Strategy-specific starting distributions; Simpson's 1/3 correction.
    (Time in a state, as tunnel states: 7.13.)
 5. Interactive plots; Royston-Parmar spline and mixture cure curves, and a
@@ -1874,5 +1874,133 @@ shift; spec 3 in `test-pex_plot_f.R`, also with no rows and one sample;
 spec 4 in `test-pex_app_f.R`; spec 5 in `test-pex_report_f.R`; spec 6 by
 `check_pkgdown()` and the knitted guide). The final mean equals
 `summary(psa)$pairwise$inmb_mean`, so the card and the PSA table agree.
+
+Status: done.
+
+### 7.17 Results by time horizon (D58)
+
+Design. How results depend on the time horizon is a standard question in
+HTA: committees ask how long a treatment takes to pay off, and scenario
+analyses often shorten the horizon. In a Markov cohort model nothing that
+happens in a cycle depends on the cycles after it, so the result with a
+horizon of k cycles is exactly the sum of the first k cycles of the full
+run (checked to 7e-16 on the four examples, including entry values and
+the time-in-state tunnels; formulas cannot use the horizon). One run
+therefore gives the results for every horizon. `pex_horizon()` returns
+them, with the incremental results against the comparator and the strategy
+with the highest net monetary benefit at each horizon; `pex_plot_horizon()`
+draws the incremental net monetary benefit (or the incremental costs or
+QALYs) against the horizon; a sentence says which strategy is optimal for
+which horizons ("Monotherapy with time horizons up to 2 years, Combination
+from 3 years"). The app's Results page and the report show them.
+
+Specification:
+
+1. `pex_horizon(results, wtp = NULL, comparator = NULL)` returns one row
+   per cycle and strategy: `cycle`, `years` (cycle x cycle length),
+   `strategy`, discounted `cost`, `qaly` and `ly` of a model with that
+   horizon, `nmb` (wtp x qaly - cost), `inc_cost`, `inc_qaly`, `inmb`
+   against the comparator (0 for the comparator), `icer` (only when costs
+   and QALYs move in the same direction, as in `pex_compare()`; NA for the
+   comparator) and `optimal` (the
+   highest NMB at that horizon, the first on ties); attributes `wtp`,
+   `comparator` and `strategies`. The last cycle equals `results$summary`.
+2. Each horizon equals `pex_run()` of the model with that number of cycles
+   (to 1e-10 relative), for all four examples.
+3. `pex_plot_horizon(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"),
+   currency = NULL)` draws one line per strategy other than the comparator
+   against the horizon in years, with a line at 0; with one strategy, a
+   message.
+4. A sentence (internal `.pex_horizon_sentence()`, used by the app and the
+   report) lists the horizons over which each strategy has the highest
+   NMB, in years, as ranges of cycles: "At GBP 20,000 per QALY, the
+   strategy with the highest net monetary benefit is A with time horizons
+   up to 2 years and B from 3 years." / "... is B at every time horizon."
+5. App, Results page: a card "Results by time horizon" with the outcome
+   (INMB, incremental cost, incremental QALYs), the plot and the sentence.
+6. Report, Results section: the sentence and the INMB plot (two or more
+   strategies).
+7. Help topic `pex_horizon` in `_pkgdown.yml`; the plot in `pex_plots`;
+   the user guide.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `pex_horizon()` and `.pex_horizon_sentence()`
+   after `pex_compare()`.
+2. `R/pex_plot_f.R`: `pex_plot_horizon()`.
+3. `R/pex_app_f.R`: card, reactive, outputs.
+4. `R/pex_report_f.R`: in `.pex_report_results()`.
+5. Tests, docs (`_pkgdown.yml`, NEWS, guide, D58, index, CLAUDE.md).
+
+Plan review against the specification: spec 1 and 2 are step 1, spec 3
+step 2, spec 4 step 1, spec 5 step 3, spec 6 step 4, spec 7 step 5. The
+cumulative sums use the per-cycle discounted values the engine already
+returns (`results$cycles`), so no model is run again. Years are cycle x
+cycle length; a cycle length in months gives fractional years, written to
+three significant digits in the sentence. A horizon is a whole number of
+cycles; the sentence speaks of horizons "up to" and "from" the cycles where
+the optimal strategy changes, which are exact for the cycles and do not
+interpolate between them.
+
+Tests (before the code):
+
+- the four examples: horizons 1, 2, 7 and the last but one equal
+  `pex_run()` with that horizon; the last equals `summary`;
+- columns, comparator rows (0 increments, NA ICER), one optimal strategy
+  per cycle, NMB and INMB at another threshold and comparator, ICER;
+  errors for a result that is not from `pex_run()`, a bad threshold and an
+  unknown comparator;
+- the sentence for a hand-made table with a switch, with no switch, and
+  with fractional years;
+- the plot draws for each outcome and with one strategy;
+- the report has the section; the server's note has the sentence.
+
+Implementation notes:
+
+- `pex_horizon()` takes running totals (`cumsum`) of the discounted
+  per-cycle costs, QALYs and life years of `results$cycles` as an n x K
+  matrix per outcome, so the incremental results, the ICER (same-sign rule
+  of `pex_compare()`) and the optimal strategy (`.pex_nmb_best()`: first on
+  ties, exact comparison) are vectorized over all horizons; the rows are the
+  columns of the matrices, strategy by strategy.
+- `.pex_horizon_sentence()` finds the runs of the optimal strategy over the
+  cycles and writes the first ("up to"), middle ("from ... to", or "at"
+  for one cycle) and last ("from") runs; "1 year" when the label rounds
+  to 1.
+- `pex_plot_horizon()` starts the horizontal axis at 0 and always includes
+  0 on the vertical axis, so the horizon where a strategy pays off is where
+  its line crosses the zero line; colors follow the strategy's position in
+  the model.
+- App: a *Results by time horizon* card on the Results page (outcome,
+  sentence, plot), `res_horizon()` in the server; the outcome choices reuse
+  the sensitivity outcomes without the ICER. Report: `.pex_report_horizon()`
+  at the end of the Results section for two or more strategies.
+- Found and fixed: `pex_compare()` failed for a model with one strategy
+  (a 0-row data frame with a comparator of length 1), so `summary()`, the
+  app's status panel and `pex_report()` failed for such models. The
+  comparator column is now repeated for each row; new test "a model with
+  one strategy has a summary without comparisons".
+
+Results:
+
+- New tests pass (horizons equal `pex_run()` with that horizon for the four
+  examples to 1e-10; sentence; plot; report; server). Full suite: 426
+  tests, only the four known failures (5 expectations, 0 errors).
+- Playwright: Sick-Sicker card "At USD 100,000 per QALY, the strategy with
+  the highest net monetary benefit is A with time horizons up to 17 years,
+  SoC from 18 to 33 years and B from 34 years." (A's QALY gain in Sick is
+  immediate, its cost also applies in Sicker, whose share grows); HIV
+  "Monotherapy with time horizons up to 3 years and Combination from 4
+  years" (lamivudine for the first two years); the three outcomes draw; no
+  console messages. Report section checked in Chromium.
+- `check_pkgdown()`: no problems; the guide knits; the examples run.
+
+Code review against the plan: spec 1 (columns, comparator rows, ICER rule,
+optimal, attributes) and 2 (exactness, four examples) are tested; spec 3
+(plot, one strategy) step 2; spec 4 (sentence) step 1; spec 5 (card) and 6
+(report) steps 3 and 4; spec 7 (`_pkgdown.yml`, `pex_plots`, guide) step 5.
+Non-finite costs or QALYs cannot reach `pex_horizon()`: the checks stop a
+run whose formulas give Inf, NaN or NA. The web build needs nothing new
+(only `R/pex_*.R` helpers are used).
 
 Status: done.
