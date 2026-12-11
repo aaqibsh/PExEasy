@@ -799,7 +799,15 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
       TRUE
     }
     switch(d,
-      normal = need_se("normal"),
+      normal = {
+        below <- if (need_se("normal") && v > 0) stats::pnorm(0, v, se) else 0
+        if (below > 0.001) {
+          log$add("warning", "Parameters", nm, lab, "its normal distribution gives values ",
+                  "below 0 in ", signif(100 * below, 2), "% of PSA samples. If it cannot be ",
+                  "negative, as a cost or a probability cannot, a gamma, lognormal or ",
+                  "(between 0 and 1) beta distribution keeps it in range.")
+        }
+      },
       beta = {
         if (v <= 0 || v >= 1) {
           log$add("error", "Parameters", nm, lab, "a beta distribution needs ",
@@ -1255,8 +1263,44 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   } else {
     .pex_check_state_time(log, model, comp)
   }
+  # A formula with an error would hide what it uses.
+  if (!any(vapply(log$rows, `[`, "", 1L) == "error")) .pex_check_unused(log, model, comp, deps)
   .pex_check_scenarios(log, model)
   .pex_log_df(log)
+}
+
+# Parameters, calculations and tables that no formula of the model uses,
+# directly or through calculations (D67). A scenario's formula for a
+# calculation counts as part of that calculation.
+.pex_check_unused <- function(log, model, comp, deps) {
+  calc <- model$calculations$name
+  sc <- model$scenarios
+  for (k in which(sc$input %in% calc)) {
+    e <- tryCatch(.pex_parse(sc$value[k], "Scenario"), error = function(err) NULL)
+    j <- match(sc$input[k], calc)
+    if (!is.null(e)) deps[[j]] <- union(deps[[j]], all.vars(e))
+  }
+  formulas <- c(if (model$type == "psm") comp$cv_expr else comp$tr_expr,
+                comp$sv_expr, comp$ev_expr)
+  used <- unique(unlist(lapply(formulas, all.vars)))
+  repeat {
+    more <- setdiff(unlist(deps[calc %in% used]), used)
+    if (length(more) == 0L) break
+    used <- c(used, more)
+  }
+  report <- function(section, label, names) {
+    names <- setdiff(names, used)
+    if (length(names) == 0L) return(invisible())
+    one <- length(names) == 1L
+    log$add("warning", section, paste(names, collapse = ", "),
+            label, if (!one) "s", " ", paste(.pex_q(names), collapse = ", "),
+            if (one) " does" else " do", " not change the results: no formula that the ",
+            "model uses refers to ", if (one) "it" else "them", ", directly or through ",
+            "calculations.")
+  }
+  report("Parameters", "Parameter", model$parameters$name)
+  report("Calculations", "Calculation", calc)
+  report("Tables", "Table", unique(model$tables$name))
 }
 
 # Reads every scenario row once: what it changes (`kind`: "parameter",
@@ -1395,6 +1439,76 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
               "strategy ", .pex_q(s), ". Use a longer horizon for a lifetime analysis.")
     }
   }
+
+  # Mistakes that leave the model valid (D67), named once for all the
+  # strategies they occur in.
+  strategies <- names(out$diag)
+  in_strategies <- function(x) {
+    if (length(x) > 1L && length(x) == length(strategies)) return("in every strategy")
+    paste0("in ", if (length(x) == 1L) "strategy " else "strategies ",
+           paste(.pex_q(x), collapse = ", "))
+  }
+  # Without cost categories the cost range stays infinite.
+  nonzero <- function(lo, hi) is.finite(lo) && is.finite(hi) && (lo != 0 || hi != 0)
+  for (j in seq_len(nrow(st))) {
+    q <- .pex_q(st$name[j])
+    dead_utility <- dead_cost <- no_qaly <- character()
+    ever <- FALSE
+    for (s in strategies) {
+      d <- out$diag[[s]]
+      share <- out$trace[[s]][, j]
+      ever <- ever || any(share > 0)
+      if (st$dead[j] && any(share > 0)) {
+        if (nonzero(d$util_min[j], d$util_max[j])) dead_utility <- c(dead_utility, s)
+        if (nonzero(d$cost_min[j], d$cost_max[j])) dead_cost <- c(dead_cost, s)
+      }
+      # People in the state at the end of a cycle: a starting state that
+      # everyone leaves in the first cycle gives them no time there to value.
+      if (!st$dead[j] && any(share[-1L] > 0) && !nonzero(d$util_min[j], d$util_max[j])) {
+        no_qaly <- c(no_qaly, s)
+      }
+    }
+    if (length(dead_utility) > 0L) {
+      log$add("warning", "Costs & utilities", st$name[j], "State ", q, " is marked as dead ",
+              "but has a utility per cycle ", in_strategies(dead_utility), ", which everyone ",
+              "who has died keeps until the end of the time horizon.")
+    }
+    if (length(dead_cost) > 0L) {
+      log$add("warning", "Costs & utilities", st$name[j], "State ", q, " is marked as dead ",
+              "but has a cost per cycle ", in_strategies(dead_cost), ", which everyone who ",
+              "has died keeps until the end of the time horizon. Use the one-off values for ",
+              "a cost of dying, counted once.")
+    }
+    if (length(no_qaly) > 0L) {
+      log$add("warning", "Costs & utilities", st$name[j], "State ", q, " counts towards ",
+              "life years but has a utility of 0 ", in_strategies(no_qaly), ": people in it ",
+              "gain no QALYs. If it is a dead state, mark it as dead.")
+    }
+    if (!ever) {
+      log$add("warning", "States", st$name[j], "No one is ever in state ", q,
+              if (length(strategies) > 1L) ", in any strategy", ": check ",
+              if (model$type == "psm") "the survival curves." else "the transitions into it.")
+    }
+  }
+
+  # Strategies whose discounted and undiscounted costs, QALYs and life years
+  # all agree, in groups.
+  tot <- rbind(out$cost[1L, ], out$qaly[1L, ], out$ly[1L, ], out$cost_undisc[1L, ],
+               out$qaly_undisc[1L, ], out$ly_undisc[1L, ])
+  grouped <- logical(length(strategies))
+  for (a in seq_along(strategies)) {
+    if (grouped[a]) next
+    same <- vapply(seq_along(strategies), function(b) {
+      b > a && !grouped[b] && all(abs(tot[, b] - tot[, a]) <= 1e-12 * pmax(1, abs(tot[, a])))
+    }, TRUE)
+    if (!any(same)) next
+    grouped[same] <- TRUE
+    group <- strategies[c(a, which(same))]
+    log$add("warning", "Strategies", paste(group, collapse = ", "), "Strategies ",
+            paste(.pex_q(group), collapse = ", "), " give the same costs, QALYs and life ",
+            "years: check that the inputs where they differ, such as a treatment effect or a ",
+            "drug cost, are entered.")
+  }
 }
 
 # Validates and, if the structure is sound, runs the base case. Returns the
@@ -1425,6 +1539,15 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 #' Checks the structure of the model (names, links between tables, formulas,
 #' distributions) and, if it is sound, runs the base case to check every
 #' transition matrix and value numerically.
+#'
+#' Warnings point to values that are unusual but may be intended, and to
+#' mistakes that leave a model valid but change its results: parameters,
+#' calculations or tables that no formula of the model uses (a scenario's
+#' formula for a calculation counts as a use), a dead state with a utility
+#' or a cost per cycle, a state not marked as dead that people stay in with
+#' a utility of 0, a state no one is ever in, strategies that give the same
+#' costs, QALYs and life years, and a parameter above 0 whose normal
+#' distribution gives values below 0 in more than 0.1% of PSA samples.
 #'
 #' @param model A `pex_model` from [pex_model()].
 #'

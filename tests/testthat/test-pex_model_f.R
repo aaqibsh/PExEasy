@@ -252,6 +252,121 @@ test_that("pex_validate flags value errors and suspicious values", {
   expect_true(has_check(m, "still alive", "warning"))
 })
 
+test_that("pex_validate warns about inputs that do not change the results", {
+  m <- pex_test_three_state()
+  expect_false(has_check(m, "change the results", "warning"))
+  spare <- m$parameters[m$parameters$name %in% c("hr_new", "c_new"), ]
+  spare$name <- c("hr_spare", "c_spare")
+  m$parameters <- rbind(m$parameters, spare)
+  m$calculations <- rbind(m$calculations,
+                          data.frame(name = "p_spare", description = "",
+                                     expression = "hr_spare * 2"))
+  m$tables <- data.frame(name = "tbl", x = c(0, 10), y = c(1, 2))
+  chk <- pex_validate(m)
+  msg <- chk$message[chk$severity == "warning"]
+  expect_true(any(grepl("Parameters 'hr_spare', 'c_spare' do not change the results",
+                        msg, fixed = TRUE)))
+  expect_true(any(grepl("Calculation 'p_spare' does not change the results", msg,
+                        fixed = TRUE)))
+  expect_true(any(grepl("Table 'tbl' does not change the results", msg, fixed = TRUE)))
+  expect_equal(chk$item[grepl("Parameters 'hr_spare'", chk$message)], "hr_spare, c_spare")
+  # A scenario's formula for a calculation uses what it names.
+  m <- pex_add_scenarios(m, data.frame(scenario = "Spare", input = "p_HS",
+                                       value = "p_HS * (1 + c_spare / 1000)"))
+  m$state_values$expression[m$state_values$expression == "1000"] <- "1000 * lookup(tbl, cycle)"
+  chk <- pex_validate(m)
+  expect_true(any(grepl("Parameter 'hr_spare' does not change the results", chk$message,
+                        fixed = TRUE)))
+  expect_false(any(grepl("c_spare|'tbl'", chk$message)))
+  m$transitions$expression[m$transitions$expression == "p_HS"] <- "p_HS +"
+  chk <- pex_validate(m)
+  expect_true(any(chk$severity == "error"))
+  expect_false(any(grepl("change the results", chk$message)))
+})
+
+test_that("pex_validate warns about values each cycle in a dead state", {
+  m <- pex_test_three_state()
+  expect_false(has_check(m, "marked as dead but has", "warning"))
+  dead_cost <- data.frame(strategy = c("Old", "New"), state = "Dead", value = "cost",
+                          expression = "50")
+  m$state_values <- rbind(m$state_values, dead_cost)
+  expect_true(has_check(m, "'Dead' is marked as dead but has a cost per cycle in every strategy",
+                        "warning"))
+  m <- pex_test_three_state()
+  m$state_values <- rbind(m$state_values, data.frame(strategy = "New", state = "Dead",
+                                                     value = "utility", expression = "0.1"))
+  expect_true(has_check(m, "'Dead' is marked as dead but has a utility per cycle in strategy 'New'",
+                        "warning"))
+})
+
+test_that("pex_validate warns about a state that people stay in without QALYs", {
+  m <- pex_test_three_state()
+  expect_false(has_check(m, "utility of 0", "warning"))
+  m$state_values$expression[m$state_values$strategy == "New" &
+                              m$state_values$state == "Sick" &
+                              m$state_values$value == "utility"] <- "0"
+  expect_true(has_check(m, paste("'Sick' counts towards life years but has a utility of 0",
+                                 "in strategy 'New'"), "warning"))
+  m <- pex_test_three_state()
+  m$states$dead <- FALSE
+  expect_true(has_check(m, paste("'Dead' counts towards life years but has a utility of 0",
+                                 "in every strategy"), "warning"))
+  # Everyone leaves the starting state of the hip replacement model in the
+  # first cycle, so its utility of 0 is no mistake.
+  expect_false(has_check(pex_example("thr"), "utility of 0", "warning"))
+})
+
+test_that("pex_validate warns about a state no one is ever in", {
+  m <- pex_test_three_state()
+  expect_false(has_check(m, "No one is ever in", "warning"))
+  m$transitions$expression[m$transitions$from == "Sick" & m$transitions$to == "Dead"] <- "0"
+  m$transitions$expression[m$transitions$from == "Healthy" &
+                             m$transitions$to == "Dead"] <- "0"
+  expect_true(has_check(m, paste("No one is ever in state 'Dead', in any strategy: check",
+                                 "the transitions into it"), "warning"))
+  m <- pex_test_psm()
+  m$curves$expression[m$curves$state == "PF"] <- "surv_exponential(time, r_os)"
+  expect_true(has_check(m, paste("No one is ever in state 'PD', in any strategy: check",
+                                 "the survival curves"), "warning"))
+})
+
+test_that("pex_validate warns about strategies with the same results", {
+  m <- pex_test_three_state()
+  expect_false(has_check(m, "same costs", "warning"))
+  m$parameters$value[m$parameters$name == "hr_new"] <- 1
+  m$parameters$value[m$parameters$name == "c_new"] <- 0
+  chk <- pex_validate(m)
+  expect_true(any(grepl("Strategies 'Old', 'New' give the same costs, QALYs and life years",
+                        chk$message, fixed = TRUE)))
+  expect_equal(chk$item[grepl("same costs", chk$message)], "Old, New")
+  m <- .pex_copy_strategy(pex_test_three_state(), "New", "Copy")
+  expect_true(has_check(m, "'New', 'Copy' give the same costs", "warning"))
+  expect_false(has_check(m, "'Old', 'New' give", "warning"))
+})
+
+test_that("pex_validate warns about normal distributions below 0", {
+  m <- pex_test_three_state()
+  expect_false(has_check(m, "below 0", "warning"))
+  m$parameters$dist[m$parameters$name == "u_S"] <- "normal"
+  m$parameters$se[m$parameters$name == "u_S"] <- 0.3
+  expect_true(has_check(m, paste("'u_S': its normal distribution gives values below 0 in",
+                                 "2.3% of PSA samples"), "warning"))
+  m$parameters$se[m$parameters$name == "u_S"] <- 0.1
+  expect_false(has_check(m, "below 0", "warning"))
+  m$parameters$dist[m$parameters$name == "hr_new"] <- "normal"
+  m$parameters$value[m$parameters$name == "hr_new"] <- 0
+  m$parameters$se[m$parameters$name == "hr_new"] <- 1
+  expect_false(has_check(m, "below 0", "warning"))
+})
+
+test_that("the examples have none of the warnings about common mistakes", {
+  pattern <- paste("change the results", "marked as dead but has", "utility of 0",
+                   "No one is ever in", "same costs", "below 0", sep = "|")
+  for (ex in c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm")) {
+    expect_false(has_check(pex_example(ex), pattern, "warning"), info = ex)
+  }
+})
+
 test_that("pex_validate flags table errors", {
   m <- pex_example("thr")
   m$tables$x[m$tables$name == "mr_female"][2] <- 30

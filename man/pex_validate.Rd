@@ -19,6 +19,16 @@ Checks the structure of the model (names, links between tables, formulas,
 distributions) and, if it is sound, runs the base case to check every
 transition matrix and value numerically.
 }
+\details{
+Warnings point to values that are unusual but may be intended, and to
+mistakes that leave a model valid but change its results: parameters,
+calculations or tables that no formula of the model uses (a scenario's
+formula for a calculation counts as a use), a dead state with a utility
+or a cost per cycle, a state not marked as dead that people stay in with
+a utility of 0, a state no one is ever in, strategies that give the same
+costs, QALYs and life years, and a parameter above 0 whose normal
+distribution gives values below 0 in more than 0.1\% of PSA samples.
+}
 \examples{
 pex_validate(pex_example("hiv"))
 }

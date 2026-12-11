@@ -707,7 +707,8 @@ pexeasy_app <- function(model = NULL) {
       "8. Check",
       .pex_intro(shiny::p(
         "Errors must be fixed before the model can run. Warnings point to values",
-        "that are unusual but may be intended.")),
+        "that are unusual but may be intended, and to likely mistakes that leave the",
+        "model valid but change its results, such as a parameter that no formula uses.")),
       shiny::uiOutput("checks")))
 
   outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",

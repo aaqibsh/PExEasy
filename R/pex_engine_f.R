@@ -462,7 +462,9 @@
       # Life years, QALYs and costs of each state: discounted, then undiscounted.
       by_state <- matrix(0, S, 6L)
       util_max <- rep(-Inf, S)
+      util_min <- rep(Inf, S)
       cost_min <- rep(Inf, S)
+      cost_max <- rep(-Inf, S)
       dead_out <- rep(0, S)
     }
 
@@ -626,10 +628,18 @@
           }
           by_state <- by_state + cbind(l_s * dfe, q_s * dfe, c_s * dfc, l_s, q_s, c_s)
           util_max <- pmax(util_max, Vs[[1L]][1L, ])
-          for (X in sd_states) util_max[X] <- max(util_max[X], Vt[[1L]][[X]])
+          util_min <- pmin(util_min, Vs[[1L]][1L, ])
+          for (X in sd_states) {
+            util_max[X] <- max(util_max[X], Vt[[1L]][[X]])
+            util_min[X] <- min(util_min[X], Vt[[1L]][[X]])
+          }
           for (c in seq_len(n_cat)) {
             cost_min <- pmin(cost_min, Vs[[c + 1L]][1L, ])
-            for (X in sd_states) cost_min[X] <- min(cost_min[X], Vt[[c + 1L]][[X]])
+            cost_max <- pmax(cost_max, Vs[[c + 1L]][1L, ])
+            for (X in sd_states) {
+              cost_min[X] <- min(cost_min[X], Vt[[c + 1L]][[X]])
+              cost_max[X] <- max(cost_max[X], Vt[[c + 1L]][[X]])
+            }
           }
           if (!psm) {
             for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Prow[[j]][, j])
@@ -662,7 +672,8 @@
         data.frame(state = alive_states[q], by = alive_states[limited[q, 3L]],
                    excess = limited[q, 1L], time = limited[q, 2L])
       }
-      out$diag[[nm]] <- list(util_max = util_max, cost_min = cost_min,
+      out$diag[[nm]] <- list(util_max = util_max, util_min = util_min,
+                             cost_min = cost_min, cost_max = cost_max,
                              dead_out = dead_out, limited = limited_curves)
     }
   }

@@ -2996,3 +2996,103 @@ ticks at the powers of 10 only. The axis label "Expected loss per person
 "(log scale)" instead (spec 2 put it on the axis). The test files pass
 again after these changes, and the full suite has only the four known
 failures (2,895 passed).
+
+### 7.27 Checks for common mistakes (D67)
+
+Design. `pex_validate()` checks that a model is well formed and that its
+numbers are valid (formulas, probabilities, rows that sum to 1) and warns
+about unusual values (a utility above 1, a negative cost, part of the
+cohort alive at the end, people leaving a dead state). A model can pass
+all of these and still contain mistakes that change its results without
+any error: a treatment effect entered as a parameter but used by no
+formula, a cost on the dead state that everyone who has died keeps
+paying, a new state given no utility, a copied strategy never edited.
+Verification checklists for model reviewers ask for exactly such
+completeness and consistency checks and black-box tests against what one
+expects (TECH-VER, Büyükkaramikli et al. 2019; Tappenden and Chilcott
+2014). Six of them can be decided from the model and its base case alone,
+with few false alarms, so they are added to the warnings: they then show
+wherever warnings show (the app's *Check* step and status, `$checks` of
+the results, the report). A prototype on the five examples found two
+candidates that would have been false alarms and shaped the rules below:
+the constant rate of the time-dependent Sick-Sicker model is used only by
+a scenario, and everyone leaves the hip replacement model's starting
+state, which has a utility of 0, in the first cycle.
+
+Specification:
+
+1. Inputs that do not change the results: the parameters, calculations
+   and tables that no formula of the model uses, directly or through
+   calculations. The model's formulas are the transitions (Markov) or the
+   survival curves (partitioned survival), the state values and the
+   one-off values; a scenario's formula for a calculation counts as part
+   of that calculation. One warning per section (Parameters,
+   Calculations, Tables) names them; the check is skipped while a formula
+   has an error.
+2. A dead state with values each cycle: a dead state that people are in,
+   with a utility or a cost other than 0 in a cycle, in some strategy.
+3. A state without QALYs: a state not marked as dead, with a utility of 0
+   in every cycle, that people are in at the end of a cycle (so a starting
+   state everyone leaves in the first cycle is not flagged); the warning
+   suggests marking it as dead if it is a dead state.
+4. A state no one is ever in: its share is 0 at every cycle boundary in
+   every strategy.
+5. Strategies with the same results: their discounted and undiscounted
+   costs, QALYs and life years agree to a relative 1e-12; one warning per
+   group of such strategies.
+6. A normal distribution below 0: a parameter with a value above 0 whose
+   normal distribution gives values below 0 with probability above 0.1%;
+   the warning gives the percentage and says that a gamma, lognormal or
+   beta distribution keeps a parameter that cannot be negative in range.
+
+Warnings 2 and 3 name the strategies ("in strategy 'A'", "in strategies
+'A', 'B'", or "in every strategy" when there is more than one), so a
+problem common to all strategies is one warning. None of the five
+examples gets a new warning.
+
+Plan:
+
+1. `R/pex_engine_f.R`: keep `util_min` and `cost_max` next to `util_max`
+   and `cost_min` in the diagnostics of the base case (`keep_cycles`).
+2. `R/pex_model_f.R`: the normal branch of `.pex_check_parameters()`
+   (spec 6); `.pex_check_unused()` called by `.pex_check_structure()` when
+   nothing so far is an error (spec 1); `.pex_run_diagnostics()` (specs
+   2-5); a sentence in `pex_validate()`'s documentation.
+3. Tests first in `test-pex_model_f.R`, next to the validation tests: a
+   model that triggers each check and the same model without the mistake;
+   the examples get none of the new warnings.
+4. Docs: NEWS, D67, the guide's sentence on `pex_validate()`, function
+   index, CLAUDE.md.
+
+Plan review against the specification: spec 1 is plan step 2
+(`.pex_check_unused()`), spec 6 step 2 (parameters), specs 2-5 steps 1
+and 2 (the engine keeps the extra minimum and maximum, the diagnostics
+use them and the trace); each spec has a test in step 3; nothing in the
+plan changes the arithmetic of a run, only what is reported about it.
+
+Tests first: seven tests in `test-pex_model_f.R`, after the test of
+suspicious values, one per specification and one that the five examples
+get none of the new warnings. Run before any code: 15 expectations failed,
+all because the warnings did not exist yet, and none errored. One change
+to the new tests before the code: the pattern "marked as dead but" also
+matches the existing warning about people leaving a dead state, so the
+tests look for "marked as dead but has".
+
+Implementation note: with no cost category, the lowest and highest cost
+per cycle stay at Inf and -Inf, so the check of values in a dead state
+requires both to be finite (found while writing the code, not by a
+test).
+
+Checks: the model tests pass (212); the full suite has only the four
+known failures (2,928 passed); the HIV example with three planted mistakes
+(an unused parameter, a cost per cycle on the dead state, a copied
+strategy) shows exactly those three new warnings, in R and on the app's
+Check step (browser walkthrough, no console messages). The reading of
+TECH-VER's table of black-box tests (through PubMed) is summarized in D67:
+it has three of the six checks in another form, not the other three.
+
+Code review against the plan: steps 1-4 done as planned, plus the
+*Check* step's introduction in the app, which now mentions likely
+mistakes. The checks add no run: the unused inputs come from formulas
+already compiled, the rest from the base-case run that validation already
+does, so editing in the app is as fast as before. Status: done.

@@ -77,7 +77,7 @@ The *Build* tab walks through the model in eight steps:
 | 6. Transitions | For each strategy, the probability of moving from each state to each other state in one cycle, with a state diagram |
 | 6. Survival curves | Instead of the transitions, in a partitioned survival model: for each strategy, the curve of each alive state (the share of the cohort in it or an earlier state), such as progression-free and overall survival |
 | 7. Costs and utilities | For each strategy, the utility and costs of each state, and one-off costs or QALYs when people enter a state |
-| 8. Check | Errors that stop the model from running, and warnings about unusual values |
+| 8. Check | Errors that stop the model from running, and warnings about unusual values and likely mistakes |
 
 The tables behave like a spreadsheet: type in a cell, press Enter to move
 down, paste a block copied from Excel, add and delete rows. Renaming a state,
@@ -101,9 +101,12 @@ m <- pex_example("hiv")
 m
 ```
 
-`pex_validate()` lists errors and warnings; `pex_run()` runs the base case and
-`summary()` adds the incremental analysis and a plain-language reading of the
-results.
+`pex_validate()` lists errors, which stop a model from running, and warnings:
+values that are unusual but may be intended, and mistakes that leave a model
+valid but change its results, such as a parameter that no formula uses, a cost
+per cycle in a dead state or a copied strategy that was never edited.
+`pex_run()` runs the base case and `summary()` adds the incremental analysis
+and a plain-language reading of the results.
 
 ```{r}
 res <- pex_run(m)

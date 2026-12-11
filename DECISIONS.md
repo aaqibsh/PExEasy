@@ -1246,3 +1246,63 @@ later), **Open** (needs your input before going further).
   loss above 0 the scale is linear. Checked against dampack's
   `calc_exp_loss()` on dampack's example PSA and a Sick-Sicker PSA, with the
   allowance for dampack's random tie-breaking used for the EVPI (D45).
+
+
+### D67. Warnings about common mistakes — Adopted **[discuss]**
+
+- **What:** `pex_validate()` warns about six mistakes that leave a model
+  valid but change its results: parameters, calculations or tables that no
+  formula of the model uses, directly or through calculations (a
+  scenario's formula for a calculation counts as part of it); a dead state
+  with a utility or a cost per cycle; a state not marked as dead, with a
+  utility of 0, that people are in at the end of a cycle; a state no one is
+  ever in; strategies whose discounted and undiscounted costs, QALYs and
+  life years agree to a relative 1e-12; a parameter above 0 whose normal
+  distribution gives values below 0 with a probability above 0.1%. They
+  show wherever warnings show: the app's *Check* step and status, the
+  results' `checks` and the report.
+- **Why:** the earlier checks find models that cannot run and values that
+  are out of range; these find models that run and are wrong, such as a
+  treatment effect entered as a parameter that no transition uses, or a
+  copied strategy that was never edited. Model reviewers look for such
+  mistakes (Tappenden and Chilcott 2014). TECH-VER's black-box tests
+  (Büyükkaramikli et al. 2019, Table 2) include three of them in another
+  form: "Normal for other variables as long as samples do not violate the
+  requirement to remain positive when appropriate" (gamma or lognormal for
+  costs and hazard ratios, beta for utilities and probabilities); "Check
+  if all sampled input parameters in the PSA are correctly linked to the
+  corresponding event/state calculations"; and equal inputs for all
+  options giving the same life years and QALYs, of which PEx Easy checks
+  the converse (the same results where the inputs should differ). A dead
+  state with values per cycle and a state no one is ever in are not in
+  that table; they follow from what the states mean. The existing warnings
+  already cover TECH-VER's tests that everyone has died at the end of a
+  lifetime horizon (more than 1% alive warns) and that the dead never
+  decrease (people leaving a dead state).
+- **How:** the unused inputs come from the compiled formulas of the
+  model's type (transitions or survival curves) and its values, then the
+  calculations they reach, until nothing new is reached; the check waits
+  until no formula has an error, which would hide what it uses. The run
+  of the base case keeps each state's lowest and highest utility and cost
+  per cycle next to the ones it kept for the existing warnings; a state's
+  share at each cycle boundary comes from the trace. A starting state that
+  everyone leaves in the first cycle, such as the hip replacement model's
+  primary operation (utility 0, as published), is not flagged: people
+  spend no time in it beyond the start of the model. A warning common to
+  several strategies is given once ("in every strategy"). None of the five
+  examples gets one of these warnings.
+- **Not repeated for each model:** TECH-VER's black-box tests of the
+  arithmetic (discounting, the within-cycle correction, parts adding up to
+  totals, shorter horizons). A model's inputs cannot change whether they
+  pass; PEx Easy's own tests and the cross-checks of the validation
+  article test that arithmetic.
+- **[discuss]** The 0.1% threshold for normal distributions, and whether
+  a parameter kept on purpose (for a planned scenario, say) should be able
+  to silence the warning about unused inputs.
+- References: Büyükkaramikli NC, Rutten-van Mölken MPMH, Severens JL,
+  Al M. TECH-VER: a verification checklist to reduce errors in models and
+  improve their credibility. PharmacoEconomics. 2019;37(11):1391-1408.
+  doi:10.1007/s40273-019-00844-y. Tappenden P, Chilcott JB. Avoiding and
+  identifying errors and other threats to the credibility of health
+  economic models. PharmacoEconomics. 2014;32(10):967-979.
+  doi:10.1007/s40273-014-0186-2.
