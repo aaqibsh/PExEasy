@@ -423,8 +423,15 @@ pexeasy_app <- function(model = NULL) {
       "4. Strategies",
       .pex_intro(shiny::p(
         "List the strategies you compare, such as current care and a new treatment.",
-        "A new strategy starts as a copy of the first one; then change what differs.")),
-      .pex_grid_div("grid_strategies")),
+        "A new row starts as a copy of the first strategy; to start from another one,",
+        "copy it under the table. Then change what differs.")),
+      .pex_grid_div("grid_strategies"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("copy_from", "Strategy to copy", character(0),
+                                    width = "14rem"),
+                 shiny::textInput("copy_name", "Name of the copy", "", width = "14rem",
+                                  placeholder = "Blank: the name with \"(copy)\""),
+                 shiny::actionButton("copy_strategy", "Add a copy", class = "pex-btn-inline"))),
     bslib::nav_panel(
       "5. Parameters",
       .pex_intro(shiny::p(
@@ -858,7 +865,7 @@ pexeasy_app <- function(model = NULL) {
         if (!is.null(cur) && cur %in% choices) cur else choices[1L]
       }
       for (id in c("tr_strategy", "sv_strategy", "ev_strategy", "res_trace_strategy",
-                   "res_cycles_strategy")) {
+                   "res_cycles_strategy", "copy_from")) {
         shiny::updateSelectInput(session, id, choices = s, selected = keep(id, s))
       }
       comp <- .pex_comparator(m)
@@ -1128,6 +1135,35 @@ pexeasy_app <- function(model = NULL) {
       }
       set_model(m)
       push_grid("parameters")
+    })
+    shiny::observeEvent(input$copy_strategy, {
+      m <- model()
+      taken <- m$strategies$name
+      from <- input$copy_from
+      if (length(from) != 1L || !from %in% taken) {
+        shiny::showNotification("Choose the strategy to copy.", type = "warning")
+        return()
+      }
+      name <- if (length(input$copy_name) == 1L) trimws(input$copy_name) else ""
+      if (!nzchar(name)) {
+        candidates <- paste0(from, " (copy", c("", paste0(" ", 2:100)), ")")
+        name <- candidates[!candidates %in% taken][1L]
+      }
+      problem <- if (is.na(name)) {
+        "Give the copy a name."
+      } else if (name %in% taken) {
+        paste0("There is already a strategy called ", .pex_q(name), ".")
+      } else if (nchar(name) > .pex_max_name_chars) {
+        paste0("A strategy name can have up to ", .pex_max_name_chars, " characters.")
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "warning")
+        return()
+      }
+      set_model(.pex_copy_strategy(m, from, name))
+      push_grid("strategies")
+      update_strategy_inputs()
+      shiny::updateTextInput(session, "copy_name", value = "")
     })
 
     # Base case

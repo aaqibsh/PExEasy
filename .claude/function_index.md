@@ -224,17 +224,18 @@
 - `.pex_grid_rows()` / `.pex_grid_fail()` [L117–123]
 - `.pex_optional_numbers` [L129] / `.pex_grid_bad_number()` [L131–144]: Refuse text in optional number cells (SE, min, max, DSA low/high)
 - `.pex_grid_set()` [L146–164] / `.pex_grid_set_named()` [L166–252] / `.pex_grid_set_formula_names()` [L263–327] / `.pex_grid_set_matrix()` [L329–364]: Grid edits to the model (renames cascade by row id; clean parameter/calculation/table renames rewrite formulas and scenarios and return `changed` sections, names moved between rows do not; reserved cost category names refused)
-- `.pex_grid_input()` [L367–370]: Parse the JSON sent by the grid
+- `.pex_copy_strategy()` [L369–380]: Adds a strategy as a copy of another (description and all its matrix rows; D61)
+- `.pex_grid_input()` [L383–386]: Parse the JSON sent by the grid
 
 **`R/pex_app_f.R`** — Shiny app
 - `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
-- `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L157–267]
-- `.pex_ci_note()` [L112–153]: Standard error from a confidence interval for a parameter, with a sentence giving the interval its distribution then has, or why there is none (D60)
-- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L269–336]: UI helpers
-- `.pex_ui()` [L338–756]: `page_navbar(fillable = FALSE)` with Build (the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. a *Results by time horizon* card), Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
-- `.pex_max_undo` [L761]: 100 undo steps
-- `.pex_grid_payload()` [L764–780]: Grid message with exact number text
-- `.pex_server()` [L782–1622]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), the value-of-information population (`voi()`: blank people = per person, blank rate = the model's cost rate; D56), the PSA convergence card (`psa_conv()`, D57), results by time horizon (`res_horizon()`, D58), results by health state (`res_by_state`, D59), the standard error calculator (`ci()`, D60), outputs, downloads (the report holds analyses whose version is current)
+- `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L159–269]
+- `.pex_ci_note()` [L113–155]: Standard error from a confidence interval for a parameter, with a sentence giving the interval its distribution then has, or why there is none (D60)
+- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L271–338]: UI helpers
+- `.pex_ui()` [L340–766]: `page_navbar(fillable = FALSE)` with Build (the Strategies page has *Add a copy*; the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. a *Results by time horizon* card), Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
+- `.pex_max_undo` [L771]: 100 undo steps
+- `.pex_grid_payload()` [L774–790]: Grid message with exact number text
+- `.pex_server()` [L792–1664]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), the value-of-information population (`voi()`: blank people = per person, blank rate = the model's cost rate; D56), the PSA convergence card (`psa_conv()`, D57), results by time horizon (`res_horizon()`, D58), results by health state (`res_by_state`, D59), the standard error calculator (`ci()`, D60), copying a strategy (D61), outputs, downloads (the report holds analyses whose version is current)
 
 **`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker; resolves `data-pex-site` links against the top page), `www/pex.css`
 **`tools/pex_crossvalidate.R`**: Cross-validation (dev only): published HIV/THR/DARTH, WARDEN `run_sim()` cohort + microsimulation, heemod, hesim, dampack, BCEA; skips missing packages; writes `vignettes/articles/pexeasy-validation.csv` (read by `pexeasy_validation.Rmd`); stops on any disagreement

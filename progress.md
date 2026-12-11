@@ -231,9 +231,9 @@ Both targets in 2.5 are met.
 1. Guided wizard for tier 2: question-driven model building, defaults and
    explanations at each step, "is this sensible?" prompts.
 2. Partitioned survival models (`type = "psm"`), then decision trees.
-3. Dirichlet PSA for multinomial transitions; 95% CI entry helpers.
-   (Scenario analysis: 7.4; per-parameter EVPPI: 7.8; correlated
-   parameters: 7.12; population EVPI and EVPPI: 7.15.)
+3. Dirichlet PSA for multinomial transitions. (Scenario analysis: 7.4;
+   per-parameter EVPPI: 7.8; correlated parameters: 7.12; population EVPI
+   and EVPPI: 7.15; standard errors from 95% CIs: 7.19.)
 4. Strategy-specific starting distributions; Simpson's 1/3 correction.
    (Time in a state, as tunnel states: 7.13.)
 5. Interactive plots; Royston-Parmar spline and mixture cure curves, and a
@@ -242,9 +242,8 @@ Both targets in 2.5 are met.
 6. A hosted R server (Docker/ShinyProxy or Posit Connect) if the web
    version's start-up time matters (D43), user accounts, model library. The
    Shinylive web version is done (7.1).
-7. App comfort: a "copy from strategy" button, a larger font in the state
-   diagram, and one rule for text in number cells (D37). (Undo and redo are
-   done: 7.3.)
+7. App comfort: a larger font in the state diagram, and one rule for text
+   in number cells (D37). (Undo and redo: 7.3; copying a strategy: 7.20.)
 
 ## 7. Second request: website, validation showcase, improvements
 
@@ -2249,5 +2248,85 @@ quantile function; spec 3 by the server test and the Playwright run
 paragraph after the formula conventions, D60, D17's deferred item now
 points to D60). The two fixes above go beyond the plan in the direction of
 its spec 3 (never write a value the model refuses).
+
+Status: done.
+
+### 7.20 Copy a strategy (D61)
+
+Design. A new strategy row in the Strategies table starts as a copy of the
+first strategy, which suits a first comparison but not a second new
+treatment that resembles the first one: its formulas must then be edited
+cell by cell from those of the comparator. A "Copy a strategy" control on
+the Strategies page copies any strategy, with every formula of its
+transitions, state values and values on entry, under a new name. It is an
+app feature: in R a strategy is copied by binding rows.
+
+Specification:
+
+1. Internal `.pex_copy_strategy(model, from, name)` appends a strategy
+   `name` with the description of `from` and copies of all rows of `from`
+   in the transitions, state values and entry values; nothing else
+   changes (the comparator included).
+2. App, Strategies page, under the table: "Strategy to copy" (select),
+   "Name of the copy" (text) and a button "Add a copy". A blank name gives
+   "<strategy> (copy)", or "<strategy> (copy 2)" and so on if taken. A name
+   already used, or longer than 60 characters, is refused with a message
+   and changes nothing. The copy can be undone in one step, and the
+   strategy menus of the other pages offer it at once.
+3. NEWS (an app bullet without a function name), the Strategies page's
+   text, the user guide's app section if it describes strategies, D61.
+
+Plan:
+
+1. `R/pex_app_grid_f.R`: `.pex_copy_strategy()` after the grid setters.
+2. `R/pex_app_f.R`: the controls; `copy_from` in `update_strategy_inputs()`;
+   an observer that builds the name, checks it, calls `set_model()`, then
+   `push_grid("strategies")` and `update_strategy_inputs()`.
+3. Tests, docs.
+
+Plan review against the specification: spec 1 is step 1 (models keep one
+row per strategy and cell, so copying the rows of `from` copies its
+formulas exactly); spec 2 is step 2 (`set_model()` gives the undo step;
+`push_grid()` gives the grid the new row and its id, so a later rename of
+the copy is a rename); spec 3 is step 3.
+
+Tests (before the code):
+
+- `.pex_copy_strategy()`: the copy of HIV's Combination gives the same
+  results as Combination; the rows of the other strategies, the settings
+  and the comparator are unchanged;
+- server: a blank name adds "Combination (copy)", then "Combination (copy
+  2)"; a used name and a long name change nothing; undo removes the copy.
+
+Implementation notes:
+
+- `.pex_copy_strategy()` (after the grid setters) binds the source's
+  strategy row under the new name and the source's rows of each matrix
+  section, then normalizes with `.pex_as_model()`.
+- Server: the observer checks the strategy to copy, builds the name (typed
+  and trimmed, or the first free "<strategy> (copy k)" of 100), refuses a
+  used or too long name with a notification, then `set_model()`,
+  `push_grid("strategies")` (the new row gets an id, so renaming the copy
+  later is a rename), `update_strategy_inputs()` and clears the name box.
+  `copy_from` is one of the strategy menus that `update_strategy_inputs()`
+  refreshes, so undo and loading a model update it too.
+
+Results:
+
+- New tests pass: the copy of HIV's Combination (with values on entry
+  added) has its description and rows, leaves the rest of the model
+  unchanged and gives the same results; the server adds "(copy)" and
+  "(copy 2)", refuses a used and a 61-character name, trims a typed name,
+  and undo removes the copies one by one. Full suite: 438 tests, only the
+  four known failures (5 expectations, 0 errors).
+- Playwright (HIV): the copy appears in the Strategies table, the status
+  panel, the results table (same costs and QALYs as Combination) and the
+  trace menu; a used name gives "There is already a strategy called
+  'Monotherapy'."; no console messages. The guide knits.
+
+Code review against the plan: spec 1 is tested section by section and by
+the results; spec 2 by the server test (names, refusals, undo) and the
+Playwright run (menus refreshed); spec 3 is done (NEWS, the page's text,
+the guide's table of pages, D61; D12 and the roadmap point to it).
 
 Status: done.

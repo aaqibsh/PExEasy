@@ -70,8 +70,8 @@ The *Build* tab walks through the model in eight steps:
 | 1. Start | A name and description, or open an example or a saved model |
 | 2. Settings | Cycle length, time horizon, within-cycle correction, discount rates, willingness to pay, currency and comparator |
 | 3. Health states | The states, the share of the cohort that starts in each, which states are death and, optionally, for how many cycles to track the time spent in a state |
-| 4. Strategies | The options being compared |
-| 5. Parameters | Inputs with their uncertainty (distribution for the PSA, low and high values for the DSA), calculations and lookup tables |
+| 4. Strategies | The options being compared; *Add a copy* copies a strategy with all its formulas |
+| 5. Parameters | Inputs with their uncertainty (distribution for the PSA, low and high values for the DSA, and a standard error from a confidence interval), calculations and lookup tables |
 | 6. Transitions | For each strategy, the probability of moving from each state to each other state in one cycle, with a state diagram |
 | 7. Costs and utilities | For each strategy, the utility and costs of each state, and one-off costs or QALYs when people enter a state |
 | 8. Check | Errors that stop the model from running, and warnings about unusual values |

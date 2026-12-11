@@ -91,6 +91,28 @@ test_that("strategies grid renames, copies new strategies and updates comparator
                sum(m2$state_values$strategy == "Usual care"))
 })
 
+test_that("a copied strategy has the formulas and results of the original", {
+  m <- pex_example("hiv")
+  m$entry_values <- data.frame(strategy = c("Monotherapy", "Combination"), state = "Death",
+                               value = "medical", expression = c("100", "200"))
+  m <- .pex_as_model(m)
+  m2 <- .pex_copy_strategy(m, "Combination", "Combination B")
+  expect_equal(m2$strategies$name, c("Monotherapy", "Combination", "Combination B"))
+  expect_equal(m2$strategies$description[3], m$strategies$description[2])
+  for (sec in c("transitions", "state_values", "entry_values")) {
+    old <- m[[sec]]
+    expect_equal(m2[[sec]][seq_len(nrow(old)), ], old, ignore_attr = TRUE)
+    copy <- m2[[sec]][m2[[sec]]$strategy == "Combination B", ]
+    orig <- old[old$strategy == "Combination", ]
+    expect_equal(copy[names(copy) != "strategy"], orig[names(orig) != "strategy"],
+                 ignore_attr = TRUE)
+  }
+  expect_identical(m2$settings, m$settings)
+  s <- pex_run(m2)$summary
+  expect_equal(s[s$strategy == "Combination B", -1], s[s$strategy == "Combination", -1],
+               ignore_attr = TRUE)
+})
+
 test_that("cost category renames propagate to values", {
   m <- pex_example("hiv")
   g <- .pex_grid_get(m, "cost_categories")

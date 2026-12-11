@@ -113,6 +113,31 @@ test_that("server applies grid edits and recomputes the base case", {
   })
 })
 
+test_that("server copies a strategy under a new name", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    first <- model()
+    session$setInputs(copy_from = "Combination", copy_name = "", copy_strategy = 1)
+    session$setInputs(copy_strategy = 2)
+    expect_equal(model()$strategies$name,
+                 c("Monotherapy", "Combination", "Combination (copy)", "Combination (copy 2)"))
+    before <- model()
+    session$setInputs(copy_name = "Monotherapy", copy_strategy = 3)
+    session$setInputs(copy_name = strrep("a", 61), copy_strategy = 4)
+    expect_identical(model(), before)
+    session$setInputs(copy_from = "Monotherapy", copy_name = " Low dose ", copy_strategy = 5)
+    expect_equal(utils::tail(model()$strategies$name, 1), "Low dose")
+    session$setInputs(undo = 1)
+    expect_identical(model(), before)
+    session$setInputs(undo = 2)
+    session$setInputs(undo = 3)
+    expect_identical(model(), first)
+  })
+})
+
 test_that("server only asks before replacing a model that was edited", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

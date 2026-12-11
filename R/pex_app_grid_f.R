@@ -363,6 +363,22 @@
   list(model = .pex_as_model(x), ids = NULL, error = NULL)
 }
 
+# Adds strategy `name` as a copy of strategy `from`: its description and its
+# rows of transitions, state values and values on entry. Models keep one row
+# per strategy and cell, so the copy has exactly the formulas of `from`.
+.pex_copy_strategy <- function(model, from, name) {
+  x <- unclass(model)
+  source <- x$strategies[x$strategies$name == from, , drop = FALSE]
+  source$name <- name
+  x$strategies <- rbind(x$strategies, source)
+  for (sec in .pex_matrix_sections) {
+    d <- x[[sec]][x[[sec]]$strategy %in% from, , drop = FALSE]
+    d$strategy <- rep(name, nrow(d))
+    x[[sec]] <- rbind(x[[sec]], d)
+  }
+  .pex_as_model(x)
+}
+
 # Parses the JSON sent by a grid in the app: list(rows, context, nonce).
 .pex_grid_input <- function(json) {
   x <- jsonlite::parse_json(json, simplifyVector = TRUE, simplifyMatrix = FALSE)

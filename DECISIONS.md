@@ -154,8 +154,8 @@ later), **Open** (needs your input before going further).
 - No hidden inheritance: what you see for a strategy is what is used. In R,
   a row with `strategy = NA` is a shorthand that is expanded into an explicit
   copy for every strategy. In the app, a new strategy starts as a copy of the
-  first strategy's transitions and values; there is no "copy from strategy"
-  button yet (roadmap).
+  first strategy's transitions and values, and *Add a copy* copies any
+  other strategy (D61).
 - **Alternative:** one shared matrix with per-strategy overrides (less typing,
   but harder to audit). **Revisit when:** models with many strategies become
   tedious to maintain.
@@ -1053,3 +1053,19 @@ later), **Open** (needs your input before going further).
   well (the app shows by how much). Should the calculator instead fit the
   distribution to both limits? Should it also write the interval into the
   parameter's description, for traceability?
+
+### D61. Copying a strategy in the app — Adopted
+- **What:** "Add a copy" on the Strategies page adds a strategy with the
+  description and every formula (transitions, state values, values on
+  entry) of the strategy chosen, under a new name; a blank name gives
+  "<strategy> (copy)", then "(copy 2)" and so on. A name already used, or
+  longer than 60 characters, is refused with a message. One undo step.
+- **Why:** a new row in the Strategies table copies the first strategy,
+  usually the comparator; a second new treatment that resembles the first
+  one then had to be rebuilt cell by cell.
+- **How:** models keep one row per strategy and cell, so copying the rows
+  of the chosen strategy copies its formulas exactly; the copy has the same
+  results as the original until it is changed (tested).
+- **Not included:** an R function (in R a strategy is copied by binding
+  rows) and a warning that two strategies are identical (a copy is meant to
+  be edited).
