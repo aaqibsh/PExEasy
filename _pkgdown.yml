@@ -208,6 +208,7 @@ reference:
     contents:
       - pex_to_json
       - pex_to_r_script
+      - pex_report
 
   - title: Deprecated Functions
     contents:

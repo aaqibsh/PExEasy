@@ -1,0 +1,414 @@
+# PEx Easy model report: one self-contained HTML page ---------------------------
+
+#' Write a report of a PEx Easy model
+#'
+#' Writes one web page that documents the model in full (settings, health
+#' states, strategies, parameters and every formula), its checks and its
+#' results, with the one-way, scenario and probabilistic sensitivity analyses
+#' it is given. The page has no scripts and loads nothing from the internet:
+#' plots are embedded images and state diagrams are SVG. Open it in a web
+#' browser to read it, or print it from the browser as a PDF.
+#'
+#' @param model A `pex_model` without errors.
+#' @param file Path of the HTML file to write, or `NULL` to only return the
+#'   text.
+#' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
+#'   [pex_run_scenarios()] and [pex_run_psa()] for this model, added to the
+#'   report. Results that were run on another version of the model are
+#'   refused.
+#' @param wtp Thresholds for the acceptability curves and the EVPI of the
+#'   PSA; by default 101 values from 0 to five times the model's threshold
+#'   (or to 100,000 when the threshold is 0).
+#'
+#' @return The HTML text, invisibly.
+#' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
+#'   itself.
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' path <- tempfile(fileext = ".html")
+#' pex_report(m, path, dsa = pex_run_dsa(m))
+#' # utils::browseURL(path)
+pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
+                       wtp = NULL) {
+  .pex_assert_model(model)
+  .pex_need("jsonlite")
+  analyses <- list(dsa = dsa, scenarios = scenarios, psa = psa)
+  classes <- c(dsa = "pex_dsa", scenarios = "pex_scenarios", psa = "pex_psa")
+  for (arg in names(classes)) {
+    x <- analyses[[arg]]
+    if (is.null(x)) next
+    if (!inherits(x, classes[[arg]])) {
+      stop("pex_report(): '", arg, "' must be the result of pex_run_", arg, "().",
+           call. = FALSE)
+    }
+    if (!identical(x$model, model)) {
+      stop("pex_report(): '", arg, "' was run on another version of the model; ",
+           "run it again.", call. = FALSE)
+    }
+  }
+  res <- pex_run(model)
+  if (is.null(wtp)) {
+    hi <- 5 * model$settings$wtp
+    wtp <- seq(0, if (hi > 0) hi else 100000, length.out = 101L)
+  }
+  if (!is.numeric(wtp) || length(unique(wtp)) < 2L || !all(is.finite(wtp)) ||
+      any(wtp < 0)) {
+    stop("pex_report(): 'wtp' must be at least two thresholds of 0 or more.", call. = FALSE)
+  }
+  wtp <- sort(unique(wtp))
+  others <- setdiff(model$strategies$name, .pex_comparator(model))
+  checks <- res$checks
+  body <- c(
+    paste0("<h1>", .pex_xml(model$name), "</h1>"),
+    if (nzchar(model$description)) {
+      paste0("<p>", gsub("\r?\n", "<br>", .pex_xml(model$description)), "</p>")
+    },
+    paste0("<p class=\"meta\">Written on ", format(Sys.time(), "%Y-%m-%d at %H:%M"),
+           " with PEx Easy (WARDEN ", .pex_warden_version(), ").</p>"),
+    .pex_report_summary(res),
+    .pex_report_model(model),
+    "<h2>Checks</h2>",
+    if (nrow(checks) == 0L) {
+      "<p>The model has no errors or warnings.</p>"
+    } else {
+      .pex_html_table(data.frame(Section = checks$section, Item = checks$item,
+                                 Warning = checks$message),
+                      caption = "Warnings (they do not stop the model from running)")
+    },
+    .pex_report_results(res),
+    if (!is.null(dsa)) .pex_report_dsa(dsa, others),
+    if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others),
+    if (!is.null(psa)) .pex_report_psa(psa, others, wtp))
+  html <- paste(c(
+    "<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
+    # Nothing in the page may run code or load anything, whatever the model holds.
+    paste0("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; ",
+           "img-src data:; style-src 'unsafe-inline'\">"),
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+    paste0("<title>", .pex_xml(model$name), " | PEx Easy report</title>"),
+    "<style>", .pex_report_css, "</style>", "</head>", "<body>", "<main>", body,
+    "</main>", "</body>", "</html>"), collapse = "\n")
+  if (!is.null(file)) writeLines(enc2utf8(html), file, useBytes = TRUE)
+  invisible(html)
+}
+
+.pex_report_css <- "
+body { margin: 0; color: #1f2328; font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 1.8em; margin: 0.4em 0 0.2em; }
+h2 { font-size: 1.35em; margin: 1.8em 0 0.6em; padding-bottom: 0.2em; border-bottom: 1px solid #d0d7de; }
+h3 { font-size: 1.1em; margin: 1.4em 0 0.4em; }
+.meta, .empty, caption { color: #59636e; }
+.table { overflow-x: auto; margin: 0.6em 0 1.2em; }
+table { border-collapse: collapse; font-size: 0.9em; }
+caption { text-align: left; font-weight: 600; padding-bottom: 0.3em; white-space: nowrap; }
+th, td { padding: 0.25em 0.7em 0.25em 0; text-align: left; vertical-align: top; border-bottom: 1px solid #e5e7eb; }
+th { border-bottom: 1px solid #59636e; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.95em; }
+img, svg { max-width: 100%; height: auto; }
+.diagram { margin: 0.4em 0 1em; }
+@media print {
+  main { max-width: none; padding: 0; }
+  h2, h3 { break-after: avoid; }
+  .table, img, .diagram { break-inside: avoid; }
+}"
+
+# A data frame as an HTML table: every cell is escaped, `align` has one letter
+# per column ("r" right-aligns numbers) and `code` lists columns of formulas.
+.pex_html_table <- function(df, align = strrep("l", ncol(df)), caption = NULL,
+                            code = integer(0)) {
+  if (nchar(align) != ncol(df)) stop("'align' needs one letter per column.", call. = FALSE)
+  if (nrow(df) == 0L) {
+    return(paste0("<p class=\"empty\">", .pex_xml(caption %||% "Table"), ": none.</p>"))
+  }
+  cls <- ifelse(strsplit(align, "", fixed = TRUE)[[1L]] == "r", " class=\"num\"", "")
+  cls[code] <- " class=\"code\""
+  cells <- lapply(seq_along(df), function(j) {
+    x <- as.character(df[[j]])
+    x[is.na(x)] <- ""
+    paste0("<td", cls[j], ">", .pex_xml(x), "</td>")
+  })
+  heads <- ifelse(cls == " class=\"num\"", cls, "")
+  c("<div class=\"table\"><table>",
+    if (!is.null(caption)) paste0("<caption>", .pex_xml(caption), "</caption>"),
+    paste0("<thead><tr>", paste0("<th", heads, ">", .pex_xml(names(df)), "</th>",
+                                 collapse = ""), "</tr></thead>"),
+    "<tbody>", paste0("<tr>", do.call(paste0, cells), "</tr>"), "</tbody>",
+    "</table></div>")
+}
+
+# Draws a plot into a PNG file and returns it as an <img> with the data inline.
+.pex_html_plot <- function(draw, alt, width = 7.5, height = 4.5) {
+  path <- tempfile(fileext = ".png")
+  on.exit(unlink(path))
+  grDevices::png(path, width = width, height = height, units = "in", res = 144)
+  tryCatch(draw(), finally = grDevices::dev.off())
+  data <- gsub("\n", "", jsonlite::base64_enc(readBin(path, "raw", file.size(path))),
+               fixed = TRUE)
+  paste0("<img src=\"data:image/png;base64,", data, "\" alt=\"", .pex_xml(alt),
+         "\" width=\"", round(96 * width), "\">")
+}
+
+# Numbers as entered, to 7 significant digits; missing numbers are blank.
+.pex_report_num <- function(x) {
+  out <- vapply(x, function(v) format(v, digits = 7, big.mark = ","), character(1))
+  out[is.na(x)] <- ""
+  unname(out)
+}
+
+.pex_report_summary <- function(res) {
+  sm <- summary(res)
+  cur <- sm$currency
+  s <- sm$results
+  p <- sm$pairwise
+  i <- sm$incremental
+  c("<h2>Summary</h2>",
+    paste0("<p>", .pex_xml(sm$interpretation), "</p>"),
+    .pex_html_table(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
+                               QALYs = .pex_fmt(s$qaly, 3),
+                               `Life years` = .pex_fmt(s$ly, 3), check.names = FALSE),
+                    "lrrr", caption = paste0("Results (discounted, costs in ", cur, ")")),
+    if (nrow(p) > 0L) {
+      .pex_html_table(data.frame(Strategy = p$strategy,
+                                 `Inc. cost` = .pex_fmt(p$inc_cost, 0),
+                                 `Inc. QALYs` = .pex_fmt(p$inc_effect, 3),
+                                 ICER = .pex_fmt(p$icer, 0), INMB = .pex_fmt(p$inmb, 0),
+                                 Quadrant = p$quadrant, check.names = FALSE),
+                      "lrrrrl", caption = paste0("Compared with ", sm$comparator,
+                                                 " (threshold ", .pex_money(sm$wtp, cur),
+                                                 " per QALY)"))
+    },
+    .pex_html_table(data.frame(Strategy = i$strategy, Status = i$status,
+                               `Compared with` = ifelse(is.na(i$compared_to), "-",
+                                                        i$compared_to),
+                               ICER = .pex_fmt(i$icer, 0), Note = i$note,
+                               check.names = FALSE),
+                    "lllrl", caption = "Full incremental analysis"))
+}
+
+# Settings, structure, inputs and every formula of the model.
+.pex_report_model <- function(model) {
+  s <- model$settings
+  unit <- s$cycle_unit
+  n_units <- signif(s$cycle_length * .pex_unit_per_year[[unit]], 6)
+  pct <- function(r) paste0(format(signif(100 * r, 6)), "% per year")
+  settings <- data.frame(
+    Setting = c("Cycle length", "Time horizon", "Within-cycle correction",
+                "Discount rate for costs", "Discount rate for QALYs and life years",
+                "Discounting of each cycle", "Willingness to pay per QALY", "Comparator"),
+    Value = c(paste(format(n_units), if (n_units == 1) sub("s$", "", unit) else unit),
+              paste0(s$n_cycles, " cycles (", format(signif(s$n_cycles * s$cycle_length, 6)),
+                     " years)"),
+              c(trapezoid = "Trapezoidal (half-cycle)",
+                start = "None: people are counted at the start of each cycle",
+                end = "None: people are counted at the end of each cycle")[[s$correction]],
+              pct(s$discount_costs), pct(s$discount_effects),
+              c(start = "From its start (the first cycle is not discounted)",
+                end = "From its end")[[s$discount_timing]],
+              .pex_money(s$wtp, s$currency), .pex_comparator(model)))
+  st <- model$states
+  p <- model$parameters
+  uncertainty <- ifelse(
+    p$dist %in% c("normal", "beta", "gamma"), paste("SE", .pex_report_num(p$se)),
+    ifelse(p$dist == "lognormal", paste("SE", .pex_report_num(p$se), "(log scale)"),
+           ifelse(p$dist %in% c("uniform", "triangular"),
+                  paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)), "")))
+  calcs <- model$calculations
+  tables <- model$tables
+  # One table of formulas per strategy, laid out as in the app.
+  formulas <- function(section, k, caption) {
+    g <- .pex_grid_get_matrix(model, section, k)
+    df <- stats::setNames(g$rows, vapply(g$columns, `[[`, "", "label"))
+    .pex_html_table(df, caption = caption, code = seq_along(df)[-1L])
+  }
+  strategies <- model$strategies$name
+  c("<h2>Settings</h2>",
+    .pex_html_table(settings),
+    "<h2>Model structure</h2>",
+    .pex_html_table(data.frame(State = st$name, Description = st$description,
+                               `Share at start` = .pex_report_num(st$initial),
+                               Dead = ifelse(st$dead, "yes", "no"), check.names = FALSE),
+                    "llrl", caption = "Health states"),
+    .pex_html_table(data.frame(Strategy = strategies,
+                               Description = model$strategies$description),
+                    caption = "Strategies"),
+    .pex_html_table(data.frame(`Cost category` = model$cost_categories$name,
+                               Description = model$cost_categories$description,
+                               check.names = FALSE),
+                    caption = "Cost categories"),
+    unlist(lapply(strategies, function(k) {
+      c(paste0("<h3>State diagram: ", .pex_xml(k), "</h3>"),
+        paste0("<div class=\"diagram\">", pex_diagram_svg(model, strategy = k), "</div>"))
+    })),
+    "<h2>Inputs</h2>",
+    .pex_html_table(data.frame(Name = p$name, Description = p$description,
+                               Value = .pex_report_num(p$value), Distribution = p$dist,
+                               Uncertainty = uncertainty,
+                               `DSA low` = .pex_report_num(p$dsa_low),
+                               `DSA high` = .pex_report_num(p$dsa_high),
+                               check.names = FALSE),
+                    "llrllrr", caption = "Parameters"),
+    .pex_html_table(data.frame(Name = calcs$name, Description = calcs$description,
+                               Formula = calcs$expression),
+                    caption = "Calculations", code = 3L),
+    if (nrow(tables) == 0L) {
+      .pex_html_table(tables, caption = "Lookup tables")
+    } else {
+      unlist(lapply(unique(tables$name), function(nm) {
+        t <- tables[tables$name == nm, , drop = FALSE]
+        .pex_html_table(data.frame(`Key (x)` = .pex_report_num(t$x),
+                                   `Value (y)` = .pex_report_num(t$y), check.names = FALSE),
+                        "rr", caption = paste("Lookup table", nm))
+      }))
+    },
+    "<h2>Transitions</h2>",
+    paste0("<p>Each row gives the probability of moving from a state to each state in one ",
+           "cycle. C is one minus the other probabilities of the row; an empty cell is ",
+           "0.</p>"),
+    unlist(lapply(strategies, function(k) formulas("transitions", k, k))),
+    "<h2>Costs and utilities</h2>",
+    paste0("<p>Utilities are values per year, counted for the length of each cycle; costs ",
+           "are per cycle. One-off values are counted for people entering a state.</p>"),
+    unlist(lapply(strategies, function(k) {
+      ev <- model$entry_values
+      c(formulas("state_values", k, k),
+        if (any(nzchar(ev$expression[ev$strategy == k]))) {
+          formulas("entry_values", k, paste0(k, ": one-off values on entering a state"))
+        })
+    })))
+}
+
+.pex_report_results <- function(res) {
+  s <- res$summary
+  cc <- res$costs_by_category
+  c("<h2>Results</h2>",
+    .pex_html_table(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost_undisc, 0),
+                               QALYs = .pex_fmt(s$qaly_undisc, 3),
+                               `Life years` = .pex_fmt(s$ly_undisc, 3), check.names = FALSE),
+                    "lrrr", caption = "Results without discounting"),
+    .pex_html_table(data.frame(Strategy = cc$strategy, `Cost category` = cc$category,
+                               Cost = .pex_fmt(cc$cost, 0),
+                               `Cost without discounting` = .pex_fmt(cc$cost_undisc, 0),
+                               check.names = FALSE),
+                    "llrr", caption = "Costs by category"),
+    "<h3>Cohort trace</h3>",
+    .pex_html_plot(function() pex_plot_trace(res), "Share of the cohort in each state over time",
+                   height = if (nrow(s) <= 3L) 4.5 else 7.5))
+}
+
+.pex_report_dsa <- function(dsa, others) {
+  model <- dsa$model
+  cur <- model$settings$currency
+  out <- c("<h2>One-way sensitivity analysis</h2>",
+           paste0("<p>Each parameter with a DSA range is set to its low and then its high ",
+                  "value, with every other input at its base-case value. The results are ",
+                  "incremental net monetary benefits at ", .pex_money(model$settings$wtp, cur),
+                  " per QALY.</p>"))
+  if (length(others) == 0L) return(c(out, "<p>The model has one strategy.</p>"))
+  for (k in others) {
+    tor <- pex_tornado(dsa, k)
+    out <- c(out,
+             paste0("<h3>", .pex_xml(k), " compared with ",
+                    .pex_xml(attr(tor, "comparator")), "</h3>"),
+             .pex_html_plot(function() pex_plot_tornado(tor, currency = cur),
+                            paste("Tornado diagram for", k),
+                            height = 1.8 + 0.3 * min(nrow(tor), 15L)),
+             .pex_html_table(data.frame(Parameter = tor$parameter,
+                                        Description = tor$description,
+                                        `Low value` = .pex_report_num(tor$low_value),
+                                        `High value` = .pex_report_num(tor$high_value),
+                                        `INMB at low` = .pex_fmt(tor$low_result, 0),
+                                        `INMB at high` = .pex_fmt(tor$high_result, 0),
+                                        check.names = FALSE),
+                             "llrrrr"))
+  }
+  out
+}
+
+.pex_report_scenarios <- function(sc, others) {
+  model <- sc$model
+  cur <- model$settings$currency
+  rows <- model$scenarios[model$scenarios$scenario %in% sc$runs$scenario, , drop = FALSE]
+  out <- c("<h2>Scenario analysis</h2>",
+           paste0("<p>Each scenario is the base case with the changes listed here, run as a ",
+                  "model of its own. Results are compared with ", .pex_xml(.pex_comparator(model)),
+                  " at ", .pex_money(model$settings$wtp, cur), " per QALY.</p>"),
+           .pex_html_table(data.frame(Scenario = rows$scenario, Change = rows$input,
+                                      Value = rows$value),
+                           caption = "Scenarios", code = 3L))
+  if (length(others) == 0L) return(c(out, "<p>The model has one strategy.</p>"))
+  for (k in others) {
+    cmp <- pex_compare_scenarios(sc, k)
+    out <- c(out,
+             paste0("<h3>", .pex_xml(k), " compared with ", .pex_xml(cmp$comparator[1L]),
+                    "</h3>"),
+             .pex_html_plot(function() pex_plot_scenarios(cmp, currency = cur),
+                            paste("Incremental net monetary benefit of", k, "by scenario"),
+                            height = min(8, 1.6 + 0.45 * nrow(cmp))),
+             .pex_html_table(data.frame(Scenario = cmp$scenario,
+                                        `Inc. cost` = .pex_fmt(cmp$inc_cost, 0),
+                                        `Inc. QALYs` = .pex_fmt(cmp$inc_qaly, 3),
+                                        ICER = .pex_fmt(cmp$icer, 0),
+                                        INMB = .pex_fmt(cmp$inmb, 0),
+                                        `Change in INMB` = .pex_fmt(cmp$inmb_change, 0),
+                                        Quadrant = cmp$quadrant, check.names = FALSE),
+                             "lrrrrrl"))
+  }
+  chk <- sc$checks
+  c(out, if (nrow(chk) > 0L) {
+    .pex_html_table(data.frame(Scenario = chk$scenario, Section = chk$section,
+                               Warning = chk$message),
+                    caption = "Warnings from the scenarios")
+  })
+}
+
+.pex_report_psa <- function(psa, others, wtp) {
+  model <- psa$model
+  cur <- model$settings$currency
+  sm <- summary(psa)
+  r <- sm$results
+  pw <- sm$pairwise
+  rng <- function(m, lo, hi, d) {
+    paste0(.pex_fmt(m, d), " (", .pex_fmt(lo, d), " to ", .pex_fmt(hi, d), ")")
+  }
+  seed <- if (is.null(psa$seed)) "without a seed" else paste("with seed", psa$seed)
+  out <- c("<h2>Probabilistic sensitivity analysis</h2>",
+           paste0("<p>", format(psa$n_sim, big.mark = ","), " samples of the parameters ",
+                  "with a distribution, drawn ", seed, ". Intervals are the 2.5th and ",
+                  "97.5th percentiles of the samples.</p>"),
+           .pex_html_table(data.frame(
+             Strategy = r$strategy,
+             `Cost, mean (95% interval)` = rng(r$cost_mean, r$cost_lower, r$cost_upper, 0),
+             `QALYs, mean (95% interval)` = rng(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3),
+             `Probability most cost-effective` = .pex_fmt(sm$prob_cost_effective$prob, 3),
+             check.names = FALSE),
+             "lrrr", caption = paste0("At ", .pex_money(sm$wtp, cur), " per QALY")))
+  if (length(others) == 0L) return(out)
+  out <- c(out, .pex_html_table(data.frame(
+    Strategy = pw$strategy,
+    `Inc. cost, mean (95% interval)` = rng(pw$inc_cost_mean, pw$inc_cost_lower,
+                                           pw$inc_cost_upper, 0),
+    `Inc. QALYs, mean (95% interval)` = rng(pw$inc_qaly_mean, pw$inc_qaly_lower,
+                                            pw$inc_qaly_upper, 3),
+    `ICER of the means` = .pex_fmt(pw$icer, 0), `INMB, mean` = .pex_fmt(pw$inmb_mean, 0),
+    `Probability cost-effective` = .pex_fmt(pw$prob_cost_effective, 3),
+    check.names = FALSE),
+    "lrrrrr", caption = paste0("Compared with ", sm$comparator)))
+  for (k in others) {
+    out <- c(out,
+             paste0("<h3>Cost-effectiveness plane: ", .pex_xml(k), " compared with ",
+                    .pex_xml(sm$comparator), "</h3>"),
+             .pex_html_plot(function() pex_plot_ce_plane(psa, k),
+                            paste("Cost-effectiveness plane for", k), height = 5))
+  }
+  c(out,
+    "<h3>Acceptability curves</h3>",
+    .pex_html_plot(function() pex_plot_ceac(pex_ceac(psa, wtp), currency = cur),
+                   "Cost-effectiveness acceptability curves", height = 5),
+    "<h3>Expected value of perfect information</h3>",
+    .pex_html_plot(function() pex_plot_evpi(pex_evpi(psa, wtp), currency = cur),
+                   "Expected value of perfect information per person"))
+}

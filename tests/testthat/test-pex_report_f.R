@@ -1,0 +1,56 @@
+# Tests for R/pex_report_f.R
+
+test_that("pex_report writes one self-contained page about the model", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  m$name <- "Three <b>state</b>"
+  m$description <- "<script>alert(1)</script> & more"
+  m$parameters$description[1] <- "<img src=x onerror=alert(1)>"
+  path <- tempfile(fileext = ".html")
+  on.exit(unlink(path))
+  html <- pex_report(m, file = path)
+  expect_identical(readLines(path, encoding = "UTF-8"), strsplit(html, "\n", fixed = TRUE)[[1]])
+  expect_match(html, "^<!DOCTYPE html>")
+  expect_match(html, "Three &lt;b&gt;state&lt;/b&gt;", fixed = TRUE)
+  expect_match(html, "&lt;script&gt;alert(1)&lt;/script&gt; &amp; more", fixed = TRUE)
+  expect_false(grepl("<script", html, ignore.case = TRUE))
+  expect_false(grepl("<img src=x", html, fixed = TRUE))
+  expect_false(grepl("(src|href)=\"https?:", html))
+  expect_false(grepl("<link", html, fixed = TRUE))
+  for (h in c("Summary", "Settings", "Model structure", "Inputs", "Transitions",
+              "Costs and utilities", "Checks", "Results")) {
+    expect_match(html, paste0(">", h, "</h2>"), fixed = TRUE)
+  }
+  for (h in c("One-way sensitivity analysis", "Scenario analysis",
+              "Probabilistic sensitivity analysis")) {
+    expect_false(grepl(h, html, fixed = TRUE))
+  }
+  expect_match(html, "data:image/png;base64,", fixed = TRUE)
+  expect_match(html, "<svg", fixed = TRUE)
+  expect_match(html, "rate_to_prob(base_rate * hr_new)", fixed = TRUE)
+})
+
+test_that("pex_report adds the analyses it is given and refuses others", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = "Short horizon", input = "time_horizon", value = "5"))
+  dsa <- pex_run_dsa(m)
+  sc <- pex_run_scenarios(m)
+  psa <- pex_run_psa(m, n_sim = 50, seed = 1)
+  html <- pex_report(m, dsa = dsa, scenarios = sc, psa = psa, wtp = seq(0, 50000, 1000))
+  for (h in c("One-way sensitivity analysis", "Scenario analysis",
+              "Probabilistic sensitivity analysis")) {
+    expect_match(html, paste0(">", h, "</h2>"), fixed = TRUE)
+  }
+  expect_match(html, "Short horizon", fixed = TRUE)
+  m2 <- m
+  m2$parameters$value[1] <- 0.3
+  expect_error(pex_report(m2, dsa = dsa), "'dsa'.*another version")
+  expect_error(pex_report(m2, scenarios = sc), "'scenarios'.*another version")
+  expect_error(pex_report(m2, psa = psa), "'psa'.*another version")
+  expect_error(pex_report(m, psa = dsa), "'psa'")
+  expect_error(pex_report(m, psa = psa, wtp = c(-1, 10)), "'wtp'")
+  bad <- m
+  bad$transitions$expression[1] <- "unknown_name"
+  expect_error(pex_report(bad), "error")
+})

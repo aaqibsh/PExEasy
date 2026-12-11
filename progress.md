@@ -518,3 +518,103 @@ Status:
 - [x] Web build (Playwright): the HIV example's scenarios run and plot as in
   R; no console errors
 - [x] DECISIONS (D47), NEWS, article section, function index, CLAUDE.md
+
+### 7.5 Model report (D48)
+
+Design. A model built in the app leaves only as JSON (for PEx Easy), an R
+script (for R users) or a CSV of base-case results. Health economists also
+need a document to share with colleagues and reviewers who will not open
+the model: what the model is, its inputs and assumptions, and its results.
+The report is one HTML file that opens in any browser, works offline and
+prints to PDF from the browser. It needs no new package: tables are written
+as HTML, plots are PNG images embedded as base64 (`jsonlite::base64_enc()`,
+already used by the app) and state diagrams are the SVG of
+`pex_diagram_svg()`.
+
+Specification:
+
+1. `pex_report(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
+   wtp = NULL)` returns the HTML text invisibly and writes it to `file` when
+   given. It stops if the model has errors, as `pex_run()` does.
+2. `dsa`, `scenarios` and `psa` are results of `pex_run_dsa()`,
+   `pex_run_scenarios()` and `pex_run_psa()` for this model; the function
+   stops, naming the argument, if one is of another class or was run on
+   another version of the model (`identical()` models), so a report never
+   pairs a model with results it did not produce.
+3. Sections, in order: title, description and the date and versions;
+   summary (base-case results, comparison with the comparator, full
+   incremental analysis, the plain-language reading of `summary()`);
+   settings in words; health states, strategies, cost categories and one
+   state diagram per strategy; parameters (value, distribution and its
+   uncertainty, DSA range), calculations and lookup tables; transitions,
+   state values and entry values per strategy as tables of formulas; the
+   checks (warnings, or that there are none); results (costs by category,
+   the cohort trace); then, when given, the one-way analysis (tornado plot
+   and table per strategy compared with the comparator), the scenario
+   analysis (the scenarios, a table and plot per strategy, the scenarios'
+   warnings) and the PSA (samples and seed, summary, CE plane per strategy,
+   acceptability curves and EVPI over `wtp`, by default 101 thresholds from
+   0 to five times the model's threshold).
+4. All text from the model is escaped; the report has no scripts and loads
+   nothing from the internet.
+5. App: *Save and export* gets a *Report* card with *Download report
+   (.html)*. The report holds the analyses that are up to date (not marked
+   out of date), with the thresholds chosen for the PSA curves.
+
+Plan:
+
+1. `R/pex_report_f.R`: `pex_report()` and three small helpers:
+   `.pex_html_table()` (escaped table with column alignment),
+   `.pex_html_plot()` (draws into a temporary PNG and returns an `<img>`
+   with the base64 data) and `.pex_html_esc()` reused from `.pex_xml()`.
+   Formula tables reuse `.pex_grid_get_matrix()`; the summary reuses
+   `summary.pex_results()`; the PSA summary reuses `summary.pex_psa()`.
+2. `R/pex_app_f.R`: the *Report* card and `output$dl_report`.
+3. `_pkgdown.yml`, NEWS, D48, the article (*Saving and sharing*), function
+   index, CLAUDE.md.
+
+Tests (before the code):
+
+- the report is one HTML document with the model name, the sections of
+  spec 3 for a base-case report, an embedded PNG and an SVG diagram, and no
+  `<script` even when names and descriptions contain HTML;
+- with `dsa`, `scenarios` and `psa` the matching sections appear; results
+  from another model version or of the wrong class are refused, naming the
+  argument; a model with errors is refused;
+- `file` gets exactly the returned text;
+- app: the download handler writes a report (`shiny::testServer()`).
+
+Plan review against the specification: spec 1 and 2 are plan step 1 and the
+tests; spec 3 maps to the sections of `pex_report()`; spec 4 is covered by
+escaping every model text through `.pex_xml()` (the diagram SVG is already
+escaped) and the no-script test; spec 5 is plan step 2. The web version
+needs no extra step (it sources every `R/pex_*.R` file and has `jsonlite`),
+but the PNG device must be checked in webR.
+
+Review against the plan:
+
+- Every plan step is done. `.pex_xml()` escapes the report directly (no
+  separate helper was needed), and each report section has its own small
+  function so `pex_report()` reads as the list of sections.
+- Code review: besides escaping, the page carries a content security policy
+  that forbids scripts and any loading, so a mistake in escaping still could
+  not run code or call out. `.pex_html_table()` refuses an alignment string
+  of the wrong length. Narrow tables (lookup tables) wrapped their captions;
+  captions now stay on one line.
+- The web version draws the plots with webR's PNG device; with webR's fonts
+  the title of the tornado and scenario plots touched the base-case label
+  above the bars, so horizontal bar plots now place the title higher.
+
+Status:
+
+- [x] `pex_report()`, the app's *Report* card and download
+- [x] Tests: report tests (escaping, sections, refused results, file) and the
+  app download pass; the full suite (20 files, 355 tests) has only the two
+  known test bugs
+- [x] Reports of the three examples with every analysis open in Chromium
+  with no console errors (no blocked loads), all images load; about 0.07 s
+  for a base-case report, 0.4 to 0.9 MB with every analysis
+- [x] Web build (Playwright): the report downloads from *Save and export*
+  with the DSA and scenario sections and the plots drawn by webR
+- [x] DECISIONS (D48), NEWS, article (*Saving and sharing*), function index,
+  CLAUDE.md, `_pkgdown.yml`

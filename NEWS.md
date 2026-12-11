@@ -12,10 +12,11 @@
 * `pex_example()` returns three published Markov models as PEx Easy models: HIV combination therapy, total hip replacement and the Sick-Sicker model, each with a few illustrative scenarios.
 * `pex_model()`, `pex_settings()` and `pex_validate()` create and check PEx Easy models, including their scenarios. Formulas are evaluated in a restricted environment, and every transition matrix is checked in every cycle and PSA sample.
 * `pex_plot_ce_plane()`, `pex_plot_ceac()`, `pex_plot_evpi()`, `pex_plot_scenarios()`, `pex_plot_tornado()` and `pex_plot_trace()` plot PEx Easy results with base graphics.
+* `pex_report()` writes a report of a PEx Easy model as one self-contained web page: the model in full (settings, states, strategies, parameters and every formula), its checks and results, and the one-way, scenario and probabilistic sensitivity analyses it is given. The page has no scripts and loads nothing from the internet, and it prints to PDF from the browser.
 * `pex_run()` runs the base case of a PEx Easy model; `summary()` adds the incremental analysis and a plain-language interpretation of the results.
 * `pex_run_psa()` and `pex_sample_parameters()` run probabilistic sensitivity analyses of PEx Easy models, vectorized over samples and reproducible with a seed.
 * `pex_to_json()`, `pex_from_json()`, `pex_write_json()` and `pex_read_json()` save and load PEx Easy models as JSON, and `pex_to_r_script()` exports R code that rebuilds and runs a model.
-* `run_pexeasy()` and `pexeasy_app()` open the PEx Easy app. Every change to a model can be undone and redone, renaming a parameter, calculation or table updates the formulas and scenarios that use it, and scenarios are edited and run under *Sensitivity*.
+* `run_pexeasy()` and `pexeasy_app()` open the PEx Easy app. Every change to a model can be undone and redone, renaming a parameter, calculation or table updates the formulas and scenarios that use it, scenarios are edited and run under *Sensitivity*, and *Save and export* downloads a report of the model with the analyses that are up to date.
 
 # WARDEN 2.0.6
 

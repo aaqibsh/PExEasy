@@ -235,6 +235,18 @@ review, version control or further work in R.
 cat(head(strsplit(pex_to_r_script(m), "\n")[[1]], 12), sep = "\n")
 ```
 
+`pex_report()` writes a report for readers who will not open the model: one
+web page with the model in full (settings, states, strategies, parameters
+and every formula), its checks and results, and the sensitivity analyses it
+is given. It works offline and prints to PDF from the browser. The app's
+*Save and export* tab downloads the same report, with the analyses that are
+up to date.
+
+```{r}
+report <- tempfile(fileext = ".html")
+pex_report(m, report, dsa = dsa, scenarios = sc, psa = psa)
+```
+
 # How the results are calculated
 
 - The trace is `m[t] = m[t - 1] %*% P[t]`, where `P[t]` is the transition

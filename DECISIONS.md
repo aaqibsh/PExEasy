@@ -641,3 +641,25 @@ later), **Open** (needs your input before going further).
 - **[discuss] Next:** probabilistic scenarios in the app (in R:
   `pex_run_psa(pex_apply_scenario(model, "name"))`); a button that adds the
   usual reference-case scenarios (1.5% and 0% discounting).
+
+### D48. A model report as one self-contained HTML file — Adopted **[discuss]**
+- **HTML, not Word or PDF:** a Word or PDF report needs rmarkdown, pandoc or
+  a LaTeX installation, which the web version cannot have and many users do
+  not. One HTML file opens in any browser, works offline, can be emailed,
+  and prints to PDF from the browser (the page has print styles).
+- **No new package:** tables are written as HTML, plots are PNG images
+  embedded as base64 with `jsonlite::base64_enc()` (`jsonlite` is already
+  needed to save models) and state diagrams are the SVG of
+  `pex_diagram_svg()`.
+- **Results must belong to the model:** `pex_report()` refuses a DSA,
+  scenario analysis or PSA that was run on another version of the model, so
+  a report cannot show results the model did not produce. The app adds only
+  the analyses that are up to date.
+- **Safe to open:** every text from the model is escaped and the report has
+  no scripts, so a report made from a model file received from someone else
+  cannot run code in the reader's browser.
+- **Contents:** the model in full (settings, states, strategies, inputs and
+  every formula) and its results, so a reviewer can check the model without
+  PEx Easy. **[discuss]** A shorter summary report (results only) for
+  decision makers; a Word version through the R script for those who have
+  R.

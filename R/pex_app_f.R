@@ -450,7 +450,7 @@ pexeasy_app <- function(model = NULL) {
                     .pex_plot_output("psa_evpi", 400)))))
 
   export <- bslib::layout_columns(
-    col_widths = c(4, 4, 4),
+    col_widths = c(6, 6, 6, 6),
     bslib::card(bslib::card_header("Save the model"),
                 shiny::p("A JSON file you can open again in PEx Easy (Build > Start)."),
                 shiny::downloadButton("dl_json", "Save model (.json)")),
@@ -460,7 +460,12 @@ pexeasy_app <- function(model = NULL) {
                 shiny::downloadButton("dl_r", "Download R script")),
     bslib::card(bslib::card_header("Results"),
                 shiny::p("Base-case costs, QALYs and life years by strategy (CSV)."),
-                shiny::downloadButton("dl_results", "Download results (.csv)")))
+                shiny::downloadButton("dl_results", "Download results (.csv)")),
+    bslib::card(bslib::card_header("Report"),
+                shiny::p("A web page that describes the model, its inputs, checks and results,",
+                         "with the sensitivity analyses that are up to date. Open it in a",
+                         "browser to read it or to print it as a PDF."),
+                shiny::downloadButton("dl_report", "Download report (.html)")))
 
   help <- bslib::layout_columns(
     col_widths = c(6, 6),
@@ -1123,6 +1128,21 @@ pexeasy_app <- function(model = NULL) {
         } else {
           utils::write.csv(res$summary, file, row.names = FALSE)
         }
+      })
+    output$dl_report <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_report.html"),
+      content = function(file) {
+        # Only analyses of the current version of the model go in the report.
+        fresh <- function(r) if (!is.null(r) && r$version == version()) r$res
+        tryCatch(
+          pex_report(model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
+                     psa = fresh(psa_res()), wtp = wtp_grid()),
+          error = function(e) {
+            shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+            writeLines(c("<!DOCTYPE html>", "<meta charset=\"utf-8\">",
+                         "<title>No report</title>", "<p>The report could not be written:</p>",
+                         paste0("<pre>", .pex_xml(conditionMessage(e)), "</pre>")), file)
+          })
       })
   }
 }

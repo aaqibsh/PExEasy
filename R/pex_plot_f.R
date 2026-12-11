@@ -57,7 +57,8 @@
     graphics::abline(h = yt, col = .pex_ink[["grid"]], lwd = 1)
     graphics::axis(2, at = yt, labels = lab(yt, ypct), lwd = 0, lwd.ticks = 0)
   }
-  graphics::title(main = main, adj = 0, line = 1)
+  # Horizontal bar plots label the base case above the plot, under the title.
+  graphics::title(main = main, adj = 0, line = if (horizontal) 1.5 else 1)
   graphics::title(xlab = xlab, ylab = ylab)
 }
 

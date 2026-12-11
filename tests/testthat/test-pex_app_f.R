@@ -37,6 +37,8 @@ test_that("the web version runs from the PEx Easy sources and two helpers", {
   expect_equal(psa_web$cost, psa$cost)
   expect_equal(psa_web$qaly, psa$qaly)
   expect_match(web$pex_to_r_script(m), "(WARDEN 9.9.9)", fixed = TRUE)
+  skip_if_not_installed("jsonlite")
+  expect_match(web$pex_report(m), "WARDEN 9.9.9", fixed = TRUE)
 })
 
 test_that("server applies grid edits and recomputes the base case", {
@@ -132,6 +134,27 @@ test_that("server edits and runs the scenarios of the model", {
       list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE)))
     expect_equal(model()$scenarios$value, c("0.015", "0.015"))
     expect_false(scen_res()$version == version())
+  })
+})
+
+test_that("the report download holds the analyses that are up to date", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_scenarios(pex_example("hiv"), data.frame(
+    scenario = "No discounting", input = c("discount_costs", "discount_effects"),
+    value = "0"))
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(run_dsa = 1)
+    session$setInputs(scen_intervention = "Combination", scen_outcome = "inmb", run_scen = 1)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, ">One-way sensitivity analysis</h2>", fixed = TRUE)
+    expect_match(html, ">Scenario analysis</h2>", fixed = TRUE)
+    session$setInputs(set_name = "Changed name")
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "Changed name", fixed = TRUE)
+    expect_false(grepl("One-way sensitivity analysis", html, fixed = TRUE))
   })
 })
 
