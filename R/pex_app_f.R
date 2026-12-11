@@ -201,7 +201,12 @@ pexeasy_app <- function(model = NULL) {
   "EVPPI" = paste(
     "Expected value of partial perfect information: how much it would be",
     "worth, per person, to remove the uncertainty in one parameter. It shows",
-    "which parameters most deserve further research.")
+    "which parameters most deserve further research."),
+  "Population value of information" = paste(
+    "The EVPI or EVPPI per person times the number of people the decision",
+    "affects: those treated each year, over the years the decision applies,",
+    "with later years discounted. Research is worth doing only if it costs",
+    "less than this.")
 )
 
 .pex_formula_help <- function() {
@@ -558,13 +563,27 @@ pexeasy_app <- function(model = NULL) {
         bslib::card(bslib::card_header("Acceptability curves"),
                     .pex_plot_output("psa_ceac", 480)),
         bslib::card(bslib::card_header("Value of information"),
+                    shiny::p(class = "text-muted",
+                             "What removing all uncertainty would be worth (EVPI), per",
+                             "person or, with the people treated each year, for everyone",
+                             "the decision affects (also used for the EVPPI). A blank",
+                             "discount rate uses the model's rate for costs."),
+                    shiny::div(class = "pex-inline",
+                               shiny::numericInput("voi_people", "People treated a year",
+                                                   NULL, min = 0, step = 100, width = "10.5rem"),
+                               shiny::numericInput("voi_years", "Years it applies", 10,
+                                                   min = 1, max = 1000, step = 1,
+                                                   width = "8rem"),
+                               shiny::numericInput("voi_discount", "Discount rate (%)", NULL,
+                                                   min = 0, step = 0.5, width = "8.5rem")),
+                    shiny::uiOutput("voi_note"),
                     .pex_plot_output("psa_evpi", 400)),
         bslib::card(bslib::card_header("Value of information by parameter"),
                     shiny::p(class = "text-muted",
                              "What removing the uncertainty in one parameter would be worth",
-                             "per person (EVPPI) at the model's willingness-to-pay threshold.",
-                             "These are estimates from the PSA samples: more samples give",
-                             "more precise values."),
+                             "(EVPPI) at the model's willingness-to-pay threshold. These are",
+                             "estimates from the PSA samples: more samples give more",
+                             "precise values."),
                     .pex_plot_output("psa_evppi", 420)))))
 
   export <- bslib::layout_columns(
@@ -1338,13 +1357,63 @@ pexeasy_app <- function(model = NULL) {
       p <- psa()
       pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
     }, res = 96)
+    # Value of information for the people the decision affects (D56). A blank
+    # number of people gives values per person.
+    voi <- shiny::reactive({
+      people <- input$voi_people
+      if (!isTRUE(is.finite(people))) {
+        return(list(population = 1, note = paste(
+          "Values are per person. Enter the people treated each year to see them for",
+          "everyone the decision affects.")))
+      }
+      years <- input$voi_years
+      rate <- input$voi_discount
+      own_rate <- isTRUE(is.finite(rate))
+      rate <- if (own_rate) rate / 100 else model()$settings$discount_costs
+      problems <- c(
+        if (people < 0) "the people treated each year must be 0 or more",
+        if (!isTRUE(is.finite(years) && years >= 1 && years <= 1000 &&
+                    years == round(years))) {
+          "the years must be a whole number from 1 to 1,000"
+        },
+        if (!isTRUE(rate >= 0)) "the discount rate must be 0% or more")
+      if (length(problems) > 0L) {
+        return(list(population = 1, note = paste0(
+          "Values are per person: ", paste(problems, collapse = "; "), ".")))
+      }
+      pop <- pex_population(people, years, rate)
+      list(population = pop, note = paste0(
+        "Population: ", .pex_fmt(pop, 0), " people (", .pex_num_label(people, 6),
+        " a year for ", years, if (years == 1) " year" else " years", ", discounted at ",
+        .pex_num_label(100 * rate, 4), "% a year",
+        if (!own_rate) ", the model's rate for costs", ")."))
+    })
+    voi_population <- shiny::reactive(voi()$population)
+    output$voi_note <- shiny::renderUI({
+      v <- voi()
+      r <- psa_res()
+      evpi <- NULL
+      if (!is.null(r)) {
+        st <- r$res$model$settings
+        e <- pex_evpi(r$res, st$wtp)$evpi
+        evpi <- paste0(" EVPI at ", .pex_money(st$wtp, st$currency), " per QALY: ",
+                       .pex_money(e, st$currency, 2), " per person",
+                       if (v$population != 1) {
+                         paste0(", ", .pex_money(e * v$population, st$currency),
+                                " for the population")
+                       }, ".")
+      }
+      shiny::p(class = "text-muted", v$note, evpi)
+    })
     output$psa_evpi <- shiny::renderPlot({
       p <- psa()
-      pex_plot_evpi(pex_evpi(p, wtp_grid()), currency = p$model$settings$currency)
+      pex_plot_evpi(pex_evpi(p, wtp_grid(), voi_population()),
+                    currency = p$model$settings$currency)
     }, res = 96)
     psa_evppi <- shiny::reactive(pex_evppi(psa()))
+    voi_evppi <- shiny::reactive(.pex_voi_population(psa_evppi(), "evppi", voi_population()))
     output$psa_evppi <- shiny::renderPlot({
-      pex_plot_evppi(psa_evppi(), currency = psa()$model$settings$currency)
+      pex_plot_evppi(voi_evppi(), currency = psa()$model$settings$currency)
     }, res = 96)
 
     # Downloads
@@ -1376,7 +1445,7 @@ pexeasy_app <- function(model = NULL) {
         tryCatch(
           pex_report(model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
                      psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
-                     twoway = fresh(tw_res())),
+                     twoway = fresh(tw_res()), population = voi_population()),
           error = function(e) {
             shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
             writeLines(c("<!DOCTYPE html>", "<meta charset=\"utf-8\">",

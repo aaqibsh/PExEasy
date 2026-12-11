@@ -1626,3 +1626,137 @@ the engine reports as an invalid probability; it needs parameters far
 outside fitted values (for example (t / scale)^shape above 1e308).
 
 Status: done.
+
+### 7.15 Population value of information (D56)
+
+Design. The EVPI and EVPPI are per person. Whether further research is worth
+its cost depends on how many people the decision affects: the per-person
+value times the number of people who would receive the treatment while the
+decision stands, with later years discounted. According to the ISPOR value
+of information task force (Rothery et al. 2020, equation 15), population
+VOI = VOI per person x sum over t of I_t / (1 + d)^t, with the incidence
+I_t in year t and the sum starting at t = 0 (the first year undiscounted).
+dampack's `calc_evpi(pop = )` multiplies by a population the user works
+out; voi's `pop_voi()` uses a continuous-time version (and, with a zero
+rate, returns VOI x pop without the years, so its `pop` changes meaning at
+a zero rate).
+
+PEx Easy adds `pex_population(per_year, years, discount)`, the discounted
+number of people over the years the decision applies (exactly `years`
+years, the first undiscounted, as the model's default discounting from the
+cycle start), and a `population` argument to `pex_evpi()` and `pex_evppi()`
+that multiplies the values, as dampack does; the results carry it as an
+attribute, so the plots say "per person" or "population". In the app, the
+value of information card asks for the people treated each year, the years
+and the discount rate (blank: the model's rate for costs) and shows the
+population and the EVPI at the model's threshold, per person and for the
+population. The report takes the same `population`.
+
+Specification:
+
+1. `pex_population(per_year, years, discount = 0.035)` returns
+   sum over k = 1..years of per_year_k / (1 + discount)^(k - 1); `per_year`
+   is one number or one per year, finite and at least 0; `years` a whole
+   number from 1 to 1,000; `discount` a finite number of at least 0. Errors
+   name the function and the argument.
+2. `pex_evpi(psa, wtp, population = 1)` and `pex_evppi(psa, wtp,
+   parameters, population = 1)` multiply the EVPI (and the EVPPI, and the
+   EVPPI's `evpi` attribute) by `population`, a finite number of at least 0,
+   and set the attribute `population`. With the default the results are
+   those of 7.8 unchanged.
+3. `pex_plot_evpi()` and `pex_plot_evppi()` label the axis "EVPI per
+   person" / "EVPPI per person" with population 1 (or none) and
+   "Population EVPI" / "Population EVPPI" otherwise.
+4. `pex_report(..., population = 1)` passes it to the EVPI and EVPPI and
+   says in the text and table headers whether values are per person or for
+   the population (with its size).
+5. App: in the value of information card, inputs "People treated each
+   year" (blank: per person), "Years the decision applies" (10) and
+   "Discount rate (%)" (blank: the model's rate for costs); a note with the
+   population and, once the PSA has run, the EVPI at the model's threshold
+   per person and for the population; the EVPI and EVPPI plots and the
+   report download use the population.
+6. Help: `pex_population` topic in `_pkgdown.yml` next to `pex_evpi`; the
+   user guide explains population values; glossary entry.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `pex_population()` after `pex_evpi()`;
+   `.pex_check_population()` and `.pex_voi_population()` (multiply the
+   values and set the attribute); `population` in `pex_evpi()` and
+   `pex_evppi()`.
+2. `R/pex_plot_f.R`: axis labels from the attribute.
+3. `R/pex_report_f.R`: `population` argument and wording.
+4. `R/pex_app_f.R`: inputs and note in the value of information card, a
+   `voi_population()` reactive used by the plots, the EVPPI and the report;
+   glossary entry.
+5. Tests, docs (`_pkgdown.yml`, NEWS, guide, D56, index, CLAUDE.md).
+
+Plan review against the specification: spec 1 and 2 are step 1, spec 3
+step 2, spec 4 step 3, spec 5 step 4, spec 6 step 5. The model, JSON and R
+script are unchanged: the population is an input of the analysis, like the
+number of PSA samples (whether to save it with the model is [discuss] in
+D56). The regressions of the EVPPI are the slow part, so the app keeps the
+per-person EVPPI and scales it when the population changes, with the
+internal `.pex_voi_population()` that `pex_evpi()` and `pex_evppi()` use
+too.
+
+Tests (before the code):
+
+- `pex_population()`: hand-computed values (1,000 a year for 3 years at
+  3.5%; a vector of yearly numbers undiscounted; one year), and errors;
+- `pex_evpi()` and `pex_evppi()` with a population: values scaled, the
+  attribute set, invalid populations refused;
+- plots draw with a population;
+- the report says "for a population of" and uses population values;
+- server: with 1,000 people a year for 10 years and a blank rate, the note
+  shows 8,608 people at 3.5% and the EVPI per person and for the
+  population; the report download uses the population.
+
+Implementation notes:
+
+- `pex_population()` checks `years` first, so the message about
+  `per_year` can say how many values it needs. The sum is one vectorized
+  line, `sum(rep_len(per_year, years) / (1 + discount)^(seq_len(years) - 1))`;
+  `years` is capped at 1,000 so a typo cannot allocate a huge vector.
+- `.pex_voi_population()` is the one place that multiplies: `pex_evpi()`
+  and `pex_evppi()` call it on their per-person results, and the app calls
+  it on the per-person EVPPI it keeps (`voi_evppi()`), so a new population
+  costs a multiplication instead of the regressions.
+- The app checks its three inputs itself, in the words of its labels
+  ("the years must be a whole number from 1 to 1,000"), and falls back to
+  per-person values while one is invalid; `pex_population()` is only
+  called with valid inputs. The two blank inputs start with `value = NULL`:
+  `NA` writes `value="NA"`, which Chrome reports as an invalid number.
+- The labels were shortened ("People treated a year", "Years it applies",
+  "Discount rate (%)") after a screenshot showed the three inputs wrapping
+  in the half-width card; the paragraph above them says that a blank rate
+  uses the model's rate for costs.
+- The plot tests read the axis titles back from an uncompressed PDF drawn
+  without kerning (with kerning, R splits words into pieces).
+
+Results:
+
+- All new tests pass on the first run. Whole PEx Easy suite: 150 tests,
+  the 4 known failures of 5.1 only, 0 errors.
+- App walkthrough (Playwright, hip replacement example, 2,000 samples):
+  the note reads "Population: 312,068 people (40,000 a year for 10 years,
+  discounted at 6% a year, the model's rate for costs). EVPI at GBP 20,000
+  per QALY: GBP 0.25 per person, GBP 76,526 for the population."; a year
+  count of 0 falls back to per-person values with the reason; a rate of
+  1.5% gives 374,421 people; both plots say "Population EVPI (GBP)" and
+  "Population EVPPI (GBP)"; no console messages.
+- The user guide knits with the new example (7,802 people from 1,000 a year
+  for 10 years at 6%; population EVPI about GBP 15,900 at GBP 20,000 per
+  QALY); `pkgdown::check_pkgdown()` finds no problems.
+
+Code review against the plan: every plan step is done and each spec item
+has a test (spec 1 and 2 in `test-pex_analysis_f.R`, spec 3 in
+`test-pex_plot_f.R`, spec 4 in `test-pex_report_f.R`, spec 5 in
+`test-pex_app_f.R`; spec 6 by `check_pkgdown()` and the knitted guide).
+Checked by hand: a population of 0 gives zero values and plots that draw;
+the EVPPI order is unchanged by the multiplication; the report checks
+`population` even without a PSA, so a wrong value is never silently
+ignored; the model, JSON and R script are untouched.
+
+Status: done.

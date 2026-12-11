@@ -4,22 +4,31 @@
 \alias{pex_evpi}
 \title{Expected value of perfect information}
 \usage{
-pex_evpi(psa, wtp)
+pex_evpi(psa, wtp, population = 1)
 }
 \arguments{
 \item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}}.}
 
 \item{wtp}{Numeric vector of thresholds.}
+
+\item{population}{Number of people the decision affects, usually from
+\code{\link[=pex_population]{pex_population()}}; the default 1 gives values per person.}
 }
 \value{
-A data frame with \code{wtp} and \code{evpi}.
+A data frame with \code{wtp} and \code{evpi} (per person times
+\code{population}), with the attribute \code{population}.
 }
 \description{
-Per-person EVPI from a PSA: the expected net monetary benefit with perfect
+EVPI from a PSA: the expected net monetary benefit with perfect
 information (the mean over samples of the best strategy's NMB) minus the
-expected NMB of the strategy that is best on average.
+expected NMB of the strategy that is best on average, per person or, with
+\code{population}, for everyone the decision affects.
 }
 \examples{
 psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 pex_evpi(psa, wtp = c(0, 5000, 10000))
+pex_evpi(psa, wtp = c(0, 5000, 10000), population = pex_population(1000, 10))
+}
+\seealso{
+\code{\link[=pex_evppi]{pex_evppi()}}, \code{\link[=pex_plot_evpi]{pex_plot_evpi()}}
 }

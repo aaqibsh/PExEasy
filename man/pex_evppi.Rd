@@ -4,7 +4,7 @@
 \alias{pex_evppi}
 \title{Expected value of partial perfect information}
 \usage{
-pex_evppi(psa, wtp = NULL, parameters = NULL)
+pex_evppi(psa, wtp = NULL, parameters = NULL, population = 1)
 }
 \arguments{
 \item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}}.}
@@ -13,11 +13,15 @@ pex_evppi(psa, wtp = NULL, parameters = NULL)
 
 \item{parameters}{Names of the parameters; by default every parameter
 with a distribution.}
+
+\item{population}{Number of people the decision affects, usually from
+\code{\link[=pex_population]{pex_population()}}; the default 1 gives values per person.}
 }
 \value{
-A data frame with \code{parameter}, \code{description} and \code{evppi}, the
-largest first, with attributes \code{wtp} and \code{evpi} (the EVPI at the same
-threshold).
+A data frame with \code{parameter}, \code{description} and \code{evppi} (per
+person times \code{population}), the largest first, with attributes \code{wtp},
+\code{evpi} (the EVPI at the same threshold, times \code{population}) and
+\code{population}.
 }
 \description{
 Estimates, for each parameter, the expected value of partial perfect

@@ -204,6 +204,7 @@ reference:
       - pex_ceac
       - pex_evpi
       - pex_evppi
+      - pex_population
   - subtitle: Plots and diagrams
     contents:
       - pex_plots

@@ -101,10 +101,11 @@
 #' * `pex_plot_ceac()`: cost-effectiveness acceptability curves from
 #'   [pex_ceac()], with the strategy that is optimal on average highlighted
 #'   (the acceptability frontier).
-#' * `pex_plot_evpi()`: per-person EVPI from [pex_evpi()].
-#' * `pex_plot_evppi()`: per-person EVPPI of each parameter from
-#'   [pex_evppi()], with the EVPI (the most any parameter can be worth) as a
-#'   dashed line.
+#' * `pex_plot_evpi()`: EVPI from [pex_evpi()], per person or for a
+#'   population.
+#' * `pex_plot_evppi()`: EVPPI of each parameter from [pex_evppi()], per
+#'   person or for a population, with the EVPI (the most any parameter can be
+#'   worth) as a dashed line.
 #' * `pex_plot_scenarios()`: one bar per scenario from
 #'   [pex_compare_scenarios()] (for one strategy), drawn from zero, with the
 #'   base case in grey and marked by a dashed line. An ICER that is not
@@ -388,10 +389,11 @@ pex_plot_evpi <- function(evpi, currency = NULL) {
   op <- .pex_par()
   on.exit(graphics::par(op))
   cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  per_person <- is.null(attr(evpi, "population")) || attr(evpi, "population") == 1
   ylim <- c(0, max(evpi$evpi, 1e-12))
   .pex_frame(range(evpi$wtp), ylim, "Expected value of perfect information",
              paste0("Willingness to pay per QALY", cur),
-             paste0("EVPI per person", cur))
+             paste0(if (per_person) "EVPI per person" else "Population EVPI", cur))
   graphics::polygon(c(evpi$wtp, rev(evpi$wtp)), c(evpi$evpi, rep(0, nrow(evpi))),
                     col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.1),
                     border = NA)
@@ -412,12 +414,14 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
   cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
   money <- if (is.null(currency)) .pex_num_label(attr(evppi, "wtp"), 6) else
     .pex_money(attr(evppi, "wtp"), currency)
+  per_person <- is.null(attr(evppi, "population")) || attr(evppi, "population") == 1
   lab_w <- if (k > 0L) max(graphics::strwidth(d$parameter, units = "inches", cex = 0.85)) else 0
   op <- .pex_par(c(4.3, lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
   on.exit(graphics::par(op))
   hi <- max(evpi, d$evppi)
   .pex_frame(c(0, if (hi > 0) hi else 1), c(0.5, max(k, 1) + 0.5),
-             paste("EVPPI at", money, "per QALY"), paste0("EVPPI per person", cur), "",
+             paste("EVPPI at", money, "per QALY"),
+             paste0(if (per_person) "EVPPI per person" else "Population EVPPI", cur), "",
              horizontal = TRUE)
   if (k > 0L) {
     y <- rev(seq_len(k))

@@ -914,3 +914,32 @@ later), **Open** (needs your input before going further).
   and whether the app should offer a form that writes the formula for the
   user (choose a distribution, enter its parameters).
 
+
+### D56. Population value of information — Adopted **[discuss]**
+- **What:** `pex_population(per_year, years, discount)` gives the number of
+  people a decision affects, sum over k = 1..years of
+  per_year_k / (1 + discount)^(k - 1); `pex_evpi()`, `pex_evppi()` and
+  `pex_report()` take `population` (default 1, per person) and multiply the
+  values, as dampack's `calc_evpi(pop = )` does. The results carry the
+  population as an attribute so the plots say "per person" or
+  "population".
+- **Formula:** the ISPOR value of information task force (Rothery et al.
+  2020, equation 15) sums I_t / (1 + d)^t from t = 0, so the first year is
+  not discounted, as in a model that discounts from the start of each
+  cycle (the default); PEx Easy sums exactly `years` years (t = 0 to
+  years - 1). voi's `pop_voi()` discounts continuously,
+  pop (1 - exp(-d T)) / d, and with d = 0 returns VOI x pop without the
+  years, so its `pop` is people per year for d > 0 but everyone for d = 0;
+  PEx Easy's `per_year` keeps one meaning.
+- **App:** the value of information card asks for the people treated a year
+  (blank: per person), the years (10) and the discount rate (blank: the
+  model's rate for costs) and shows the population and the EVPI at the
+  model's threshold per person and for the population. The per-person
+  EVPPI is kept and scaled, so changing the population does not repeat the
+  regressions.
+- **Not included:** the uptake of the strategy over time (a growing
+  `per_year` vector does it in R; the app takes one number), the prevalent
+  cohort, research costs and the expected net benefit of sampling.
+- **[discuss]** Should the population be saved with the model (JSON, R
+  script), like the threshold, rather than being an input of the analysis
+  like the number of PSA samples? Should the app take a yearly uptake?

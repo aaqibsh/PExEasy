@@ -513,20 +513,27 @@ pex_ceac <- function(psa, wtp) {
 
 #' Expected value of perfect information
 #'
-#' Per-person EVPI from a PSA: the expected net monetary benefit with perfect
+#' EVPI from a PSA: the expected net monetary benefit with perfect
 #' information (the mean over samples of the best strategy's NMB) minus the
-#' expected NMB of the strategy that is best on average.
+#' expected NMB of the strategy that is best on average, per person or, with
+#' `population`, for everyone the decision affects.
 #'
 #' @inheritParams pex_ceac
+#' @param population Number of people the decision affects, usually from
+#'   [pex_population()]; the default 1 gives values per person.
 #'
-#' @return A data frame with `wtp` and `evpi`.
+#' @return A data frame with `wtp` and `evpi` (per person times
+#'   `population`), with the attribute `population`.
+#' @seealso [pex_evppi()], [pex_plot_evpi()]
 #' @export
 #'
 #' @examples
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 #' pex_evpi(psa, wtp = c(0, 5000, 10000))
-pex_evpi <- function(psa, wtp) {
+#' pex_evpi(psa, wtp = c(0, 5000, 10000), population = pex_population(1000, 10))
+pex_evpi <- function(psa, wtp, population = 1) {
   .pex_assert_psa(psa)
+  .pex_check_population(population, "pex_evpi")
   n <- nrow(psa$cost)
   evpi <- vapply(wtp, function(w) {
     nmb <- w * psa$qaly - psa$cost
@@ -536,7 +543,70 @@ pex_evpi <- function(psa, wtp) {
     if (e < 0 && e > -1e-9 * max(1, abs(max_mean))) e <- 0
     e
   }, numeric(1))
-  data.frame(wtp = wtp, evpi = evpi)
+  .pex_voi_population(data.frame(wtp = wtp, evpi = evpi), "evpi", population)
+}
+
+#' Number of people a decision affects
+#'
+#' The number of people who would receive the chosen strategy while the
+#' decision applies, with later years discounted, to turn per-person values
+#' of information into population values (Rothery et al. 2020, equation 15):
+#' \deqn{\sum_{k=1}^{years} \frac{n_k}{(1 + discount)^{k - 1}}}{
+#' sum over k = 1, ..., years of n[k] / (1 + discount)^(k - 1)}
+#' where \eqn{n_k}{n[k]} is the number of people treated in year k
+#' (`per_year`). People treated in the first year are not discounted, as
+#' costs and effects in the first cycle of a model that discounts from the
+#' start of each cycle.
+#'
+#' @param per_year Number of people who would be treated each year: one
+#'   number, or one per year (to allow for a growing uptake, for example).
+#' @param years Number of years the decision applies (often 10 to 20), a
+#'   whole number from 1 to 1,000.
+#' @param discount Discount rate per year, e.g. `0.035` for 3.5%.
+#'
+#' @return One number.
+#' @references Rothery C, Strong M, Koffijberg HE, et al. Value of
+#'   information analytical methods: report 2 of the ISPOR Value of
+#'   Information Analysis Emerging Good Practices Task Force. Value Health.
+#'   2020;23(3):277-286. \doi{10.1016/j.jval.2020.01.004}
+#' @seealso [pex_evpi()], [pex_evppi()]
+#' @export
+#'
+#' @examples
+#' pex_population(1000, years = 10, discount = 0.035)
+#' pex_population(c(500, 800, 1000, 1000, 1000), years = 5)
+pex_population <- function(per_year, years, discount = 0.035) {
+  if (!is.numeric(years) || length(years) != 1L || !is.finite(years) ||
+      years < 1 || years > 1000 || years != round(years)) {
+    stop("pex_population(): 'years' must be a whole number from 1 to 1,000.",
+         call. = FALSE)
+  }
+  if (!is.numeric(per_year) || !length(per_year) %in% c(1L, years) ||
+      !all(is.finite(per_year)) || any(per_year < 0)) {
+    stop("pex_population(): 'per_year' must be one number of 0 or more, or one ",
+         "per year (", years, ").", call. = FALSE)
+  }
+  if (!is.numeric(discount) || length(discount) != 1L || !is.finite(discount) ||
+      discount < 0) {
+    stop("pex_population(): 'discount' must be a number of 0 or more.", call. = FALSE)
+  }
+  sum(rep_len(per_year, years) / (1 + discount)^(seq_len(years) - 1L))
+}
+
+.pex_check_population <- function(population, fn) {
+  if (!is.numeric(population) || length(population) != 1L ||
+      !is.finite(population) || population < 0) {
+    stop(fn, "(): 'population' must be a number of 0 or more.", call. = FALSE)
+  }
+}
+
+# Multiplies the per-person values of information in `column` (and the EVPI
+# that an EVPPI result carries) by the population, and records it.
+.pex_voi_population <- function(x, column, population) {
+  x[[column]] <- x[[column]] * population
+  if (!is.null(attr(x, "evpi"))) attr(x, "evpi") <- attr(x, "evpi") * population
+  attr(x, "population") <- population
+  x
 }
 
 .pex_assert_psa <- function(psa) {
@@ -574,10 +644,12 @@ pex_evpi <- function(psa, wtp) {
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
 #' @param parameters Names of the parameters; by default every parameter
 #'   with a distribution.
+#' @inheritParams pex_evpi
 #'
-#' @return A data frame with `parameter`, `description` and `evppi`, the
-#'   largest first, with attributes `wtp` and `evpi` (the EVPI at the same
-#'   threshold).
+#' @return A data frame with `parameter`, `description` and `evppi` (per
+#'   person times `population`), the largest first, with attributes `wtp`,
+#'   `evpi` (the EVPI at the same threshold, times `population`) and
+#'   `population`.
 #' @references Strong M, Oakley JE, Brennan A. Estimating multiparameter
 #'   partial expected value of perfect information from a probabilistic
 #'   sensitivity analysis sample: a nonparametric regression approach. Med
@@ -588,8 +660,9 @@ pex_evpi <- function(psa, wtp) {
 #' @examples
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 1)
 #' pex_evppi(psa)
-pex_evppi <- function(psa, wtp = NULL, parameters = NULL) {
+pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
   .pex_assert_psa(psa)
+  .pex_check_population(population, "pex_evppi")
   model <- psa$model
   wtp <- wtp %||% model$settings$wtp
   if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
@@ -623,7 +696,7 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL) {
   rownames(out) <- NULL
   attr(out, "wtp") <- wtp
   attr(out, "evpi") <- pex_evpi(psa, wtp)$evpi
-  out
+  .pex_voi_population(out, "evppi", population)
 }
 
 # Expected value of each column of the matrix y given x: a penalized cubic

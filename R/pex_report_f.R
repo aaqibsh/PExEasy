@@ -21,6 +21,9 @@
 #'   (or to 100,000 when the threshold is 0).
 #' @param threshold,twoway Optional results of [pex_threshold()] and
 #'   [pex_twoway()] for this model, each one result or a list of them.
+#' @param population Number of people the decision affects, for the value of
+#'   information of the PSA (see [pex_population()]); the default 1 gives
+#'   values per person.
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -33,9 +36,10 @@
 #' pex_report(m, path, dsa = pex_run_dsa(m))
 #' # utils::browseURL(path)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
-                       wtp = NULL, threshold = NULL, twoway = NULL) {
+                       wtp = NULL, threshold = NULL, twoway = NULL, population = 1) {
   .pex_assert_model(model)
   .pex_need("jsonlite")
+  .pex_check_population(population, "pex_report")
   analyses <- list(dsa = dsa, scenarios = scenarios, psa = psa)
   classes <- c(dsa = "pex_dsa", scenarios = "pex_scenarios", psa = "pex_psa")
   for (arg in names(classes)) {
@@ -101,7 +105,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (length(lists$threshold) > 0L) .pex_report_threshold(lists$threshold),
     if (length(lists$twoway) > 0L) .pex_report_twoway(lists$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others),
-    if (!is.null(psa)) .pex_report_psa(psa, others, wtp))
+    if (!is.null(psa)) .pex_report_psa(psa, others, wtp, population))
   html <- paste(c(
     "<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
     # Nothing in the page may run code or load anything, whatever the model holds.
@@ -435,7 +439,7 @@ img, svg { max-width: 100%; height: auto; }
   })
 }
 
-.pex_report_psa <- function(psa, others, wtp) {
+.pex_report_psa <- function(psa, others, wtp, population) {
   model <- psa$model
   cur <- model$settings$currency
   sm <- summary(psa)
@@ -474,16 +478,26 @@ img, svg { max-width: 100%; height: auto; }
              .pex_html_plot(function() pex_plot_ce_plane(psa, k),
                             paste("Cost-effectiveness plane for", k), height = 5))
   }
-  ev <- pex_evppi(psa, sm$wtp)
+  ev <- pex_evppi(psa, sm$wtp, population = population)
+  per_person <- population == 1
+  who <- if (per_person) " per person" else
+    paste0(" for a population of ", .pex_fmt(population, 0), " people")
+  evppi_table <- data.frame(Parameter = ev$parameter, Description = ev$description,
+                            EVPPI = .pex_fmt(ev$evppi, if (per_person) 2 else 0))
+  names(evppi_table)[3L] <- if (per_person) "EVPPI per person" else "Population EVPPI"
   c(out,
     "<h3>Acceptability curves</h3>",
     .pex_html_plot(function() pex_plot_ceac(pex_ceac(psa, wtp), currency = cur),
                    "Cost-effectiveness acceptability curves", height = 5),
     "<h3>Expected value of perfect information</h3>",
-    .pex_html_plot(function() pex_plot_evpi(pex_evpi(psa, wtp), currency = cur),
-                   "Expected value of perfect information per person"),
+    if (!per_person) {
+      paste0("<p>Values", who, ": those who would receive the chosen strategy while ",
+             "the decision applies, with later years discounted.</p>")
+    },
+    .pex_html_plot(function() pex_plot_evpi(pex_evpi(psa, wtp, population), currency = cur),
+                   paste0("Expected value of perfect information", who)),
     "<h3>Value of information by parameter</h3>",
-    paste0("<p>The expected value of partial perfect information (EVPPI) per person at ",
+    paste0("<p>The expected value of partial perfect information (EVPPI)", who, " at ",
            .pex_money(sm$wtp, cur), " per QALY: what removing the uncertainty in one ",
            "parameter would be worth. The dashed line is the EVPI, the value of removing ",
            "all uncertainty. The values are estimated from the PSA samples by regression ",
@@ -491,8 +505,5 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_plot(function() pex_plot_evppi(ev, currency = cur),
                    "Expected value of partial perfect information by parameter",
                    height = 1.8 + 0.3 * min(nrow(ev), 15L)),
-    .pex_html_table(data.frame(Parameter = ev$parameter, Description = ev$description,
-                               `EVPPI per person` = .pex_fmt(ev$evppi, 2),
-                               check.names = FALSE),
-                    "llr"))
+    .pex_html_table(evppi_table, "llr"))
 }

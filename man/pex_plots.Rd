@@ -90,10 +90,11 @@ are drawn in one colour and only those on the frontier are named.
 \item \code{pex_plot_ceac()}: cost-effectiveness acceptability curves from
 \code{\link[=pex_ceac]{pex_ceac()}}, with the strategy that is optimal on average highlighted
 (the acceptability frontier).
-\item \code{pex_plot_evpi()}: per-person EVPI from \code{\link[=pex_evpi]{pex_evpi()}}.
-\item \code{pex_plot_evppi()}: per-person EVPPI of each parameter from
-\code{\link[=pex_evppi]{pex_evppi()}}, with the EVPI (the most any parameter can be worth) as a
-dashed line.
+\item \code{pex_plot_evpi()}: EVPI from \code{\link[=pex_evpi]{pex_evpi()}}, per person or for a
+population.
+\item \code{pex_plot_evppi()}: EVPPI of each parameter from \code{\link[=pex_evppi]{pex_evppi()}}, per
+person or for a population, with the EVPI (the most any parameter can be
+worth) as a dashed line.
 \item \code{pex_plot_scenarios()}: one bar per scenario from
 \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} (for one strategy), drawn from zero, with the
 base case in grey and marked by a dashed line. An ICER that is not

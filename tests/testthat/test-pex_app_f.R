@@ -260,6 +260,33 @@ test_that("server estimates the EVPPI of the PSA", {
   })
 })
 
+test_that("server shows the value of information for a population", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  m$settings$wtp <- 6000
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    expect_equal(voi_population(), 1)
+    session$setInputs(voi_people = 1000, voi_years = 10, voi_discount = NA)
+    expect_equal(voi_population(), pex_population(1000, 10, 0.06))
+    expect_match(output$voi_note$html, "7,802 people", fixed = TRUE)
+    session$setInputs(voi_years = 0)
+    expect_equal(voi_population(), 1)
+    expect_match(output$voi_note$html, "per person", fixed = TRUE)
+    session$setInputs(voi_years = 10, voi_discount = 3.5)
+    expect_equal(voi_population(), pex_population(1000, 10, 0.035))
+    session$setInputs(psa_n = 200, psa_seed = 1, run_psa = 1)
+    evpi <- pex_evpi(psa(), 6000)$evpi
+    expect_gt(evpi, 0)
+    expect_match(output$voi_note$html, .pex_fmt(evpi * voi_population(), 0), fixed = TRUE)
+    expect_equal(voi_evppi()$evppi, psa_evppi()$evppi * voi_population())
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "for a population of 8,608 people", fixed = TRUE)
+  })
+})
+
 test_that("the report download holds the analyses that are up to date", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

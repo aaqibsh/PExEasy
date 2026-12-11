@@ -15,6 +15,26 @@ test_that("plot functions draw without errors", {
   expect_invisible(pex_plot_evpi(pex_evpi(psa, seq(0, 50000, 5000))))
 })
 
+test_that("value of information plots say whether values are per person", {
+  drawn_text <- function(draw) {
+    f <- tempfile(fileext = ".pdf")
+    grDevices::pdf(f, compress = FALSE, useKerning = FALSE)
+    draw()
+    grDevices::dev.off()
+    paste(readLines(f, warn = FALSE), collapse = "\n")
+  }
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1)
+  wtp <- seq(0, 50000, 5000)
+  expect_match(drawn_text(function() pex_plot_evpi(pex_evpi(psa, wtp))),
+               "EVPI per person", fixed = TRUE)
+  expect_match(drawn_text(function() pex_plot_evpi(pex_evpi(psa, wtp, population = 1e4))),
+               "Population EVPI", fixed = TRUE)
+  expect_match(drawn_text(function() pex_plot_evppi(pex_evppi(psa))),
+               "EVPPI per person", fixed = TRUE)
+  expect_match(drawn_text(function() pex_plot_evppi(pex_evppi(psa, population = 1e4))),
+               "Population EVPPI", fixed = TRUE)
+})
+
 test_that("pex_plot_frontier marks the strategies on the efficiency frontier", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

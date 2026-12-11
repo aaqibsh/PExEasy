@@ -252,11 +252,31 @@ dashed line), but the EVPI is only about £2 per person, so further research
 would be worth little:
 
 ```{r}
-ev <- pex_evppi(pex_run_psa(m, n_sim = 5000, seed = 1))
+psa_5000 <- pex_run_psa(m, n_sim = 5000, seed = 1)
+ev <- pex_evppi(psa_5000)
 ev[ev$evppi > 0, c("parameter", "evppi")]
 attr(ev, "evpi")
 pex_plot_evppi(ev, currency = "GBP")
 ```
+
+These values are per person. Whether research is worth its cost depends on
+how many people the decision affects: `pex_population()` adds up the people
+treated each year over the years the decision applies, with later years
+discounted (as in the ISPOR task force report on value of information
+methods, Rothery et al. 2020), and the argument `population` of
+`pex_evpi()` and `pex_evppi()` gives the values for all of them. With 1,000
+people a year for 10 years, discounted at 6% a year as the costs, the
+decision affects about 7,800 people, and a study that costs more than the
+population EVPI would not be worth doing:
+
+```{r}
+pop <- pex_population(1000, years = 10, discount = 0.06)
+pop
+pex_evpi(psa_5000, 20000, population = pop)
+```
+
+In the app, enter the people treated a year in the value of information card
+of the PSA page; the plots and the report then show population values.
 
 ## Scenario analysis
 

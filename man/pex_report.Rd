@@ -12,7 +12,8 @@ pex_report(
   psa = NULL,
   wtp = NULL,
   threshold = NULL,
-  twoway = NULL
+  twoway = NULL,
+  population = 1
 )
 }
 \arguments{
@@ -32,6 +33,10 @@ PSA; by default 101 values from 0 to five times the model's threshold
 
 \item{threshold, twoway}{Optional results of \code{\link[=pex_threshold]{pex_threshold()}} and
 \code{\link[=pex_twoway]{pex_twoway()}} for this model, each one result or a list of them.}
+
+\item{population}{Number of people the decision affects, for the value of
+information of the PSA (see \code{\link[=pex_population]{pex_population()}}); the default 1 gives
+values per person.}
 }
 \value{
 The HTML text, invisibly.

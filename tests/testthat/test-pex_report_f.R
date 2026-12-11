@@ -97,6 +97,20 @@ test_that("the report's PSA section ranks the parameters by EVPPI", {
   expect_match(html, "<td>hr_new</td>", fixed = TRUE)
 })
 
+test_that("the report gives the value of information for a population", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  psa <- pex_run_psa(m, n_sim = 100, seed = 1)
+  pop <- pex_population(1000, 10)
+  html <- pex_report(m, psa = psa, wtp = c(0, 20000), population = pop)
+  expect_match(html, "for a population of 8,608 people", fixed = TRUE)
+  expect_match(html, ">Population EVPPI</th>", fixed = TRUE)
+  ev <- pex_evppi(psa, 20000, population = pop)
+  expect_match(html, paste0(">", .pex_fmt(ev$evppi[1], 0), "</td>"), fixed = TRUE)
+  expect_false(grepl("per person", pex_report(m, psa = psa, population = pop), fixed = TRUE))
+  expect_error(pex_report(m, psa = psa, population = -1), "population")
+})
+
 test_that("report numbers are written in full", {
   expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
 })
