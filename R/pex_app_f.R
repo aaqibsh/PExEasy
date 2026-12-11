@@ -104,6 +104,66 @@ pexeasy_app <- function(model = NULL) {
   )
 }
 
+# New model from the answers of the Start a new model dialog (D64) ---------------------
+
+# The names in a text box, one per line.
+.pex_lines <- function(text) {
+  if (is.null(text)) return(character(0))
+  x <- trimws(strsplit(text, "\n", fixed = TRUE)[[1L]])
+  x[nzchar(x)]
+}
+
+# A model with these states, strategies and time settings and nothing else:
+# everyone starts in the first state, the last state is death and, in a
+# Markov model, people stay in their state until transitions are entered.
+# Stops with a message for the dialog when an answer cannot be used.
+.pex_skeleton_model <- function(name, type, states, strategies, cycle_length,
+                                cycle_unit, horizon) {
+  repeated <- function(x, what) {
+    d <- x[duplicated(x)]
+    if (length(d) > 0L) {
+      stop("Each ", what, " needs its own name: ", .pex_q(d[1L]), " is used more than once.",
+           call. = FALSE)
+    }
+  }
+  if (length(states) < 2L) {
+    stop("Enter at least two health states, one per line; the last one is death.",
+         call. = FALSE)
+  }
+  repeated(states, "health state")
+  if (length(strategies) < 1L) stop("Enter at least one strategy, one per line.", call. = FALSE)
+  repeated(strategies, "strategy")
+  positive <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x > 0
+  if (!positive(cycle_length)) stop("The cycle length must be a number above 0.", call. = FALSE)
+  if (!positive(horizon)) {
+    stop("The time horizon must be a number of years above 0.", call. = FALSE)
+  }
+  cl <- cycle_length / .pex_unit_per_year[[cycle_unit]]
+  n <- round(horizon / cl)
+  if (n < 1) stop("The time horizon must be at least one cycle long.", call. = FALSE)
+  if (n > .pex_max_cycles) {
+    stop("With these answers the model would have ", format(n, big.mark = ","),
+         " cycles; the most is ", format(.pex_max_cycles, big.mark = ","),
+         ". Use longer cycles or a shorter time horizon.", call. = FALSE)
+  }
+  n_alive <- length(states) - 1L
+  name <- trimws(name)
+  pex_model(
+    name = if (nzchar(name)) name else "New model", type = type,
+    description = paste0(
+      "Next: the parameters (5), ",
+      if (type == "psm") "the survival curves (6)" else "the transition probabilities (6)",
+      " and the costs and utilities (7) of each strategy. 8. Check lists what is missing."),
+    settings = pex_settings(cycle_length = cl, n_cycles = n, cycle_unit = cycle_unit,
+                            comparator = strategies[1L]),
+    states = data.frame(name = states, initial = c(1, rep(0, n_alive)),
+                        dead = c(rep(FALSE, n_alive), TRUE)),
+    strategies = strategies,
+    transitions = if (type == "markov") {
+      data.frame(from = states, to = states, expression = c(rep("C", n_alive), "1"))
+    })
+}
+
 # Standard error from a confidence interval (D60) ---------------------------------------
 
 # The standard error a confidence interval gives the distribution of the
@@ -398,7 +458,7 @@ pexeasy_app <- function(model = NULL) {
           shiny::selectInput("example", "An example", ex_choices, width = "100%"),
           shiny::actionButton("load_example", "Open example", class = "btn-primary"),
           shiny::p(class = "pex-or", "or"),
-          shiny::actionButton("new_model", "Start a new model from the template"),
+          shiny::actionButton("new_model", "Start a new model"),
           shiny::p(class = "pex-or", "or"),
           shiny::fileInput("open_file", "Open a saved model (.json)", accept = ".json",
                            width = "100%")))),
@@ -1029,8 +1089,13 @@ pexeasy_app <- function(model = NULL) {
     })
 
     # Opening another model asks first if the current one has been edited.
+    # The question replaces the Start a new model dialog; without it, the
+    # dialog closes here.
     replace_model <- function(m) {
-      if (shiny::isolate(version()) == loaded_version) return(load_model(m))
+      if (shiny::isolate(version()) == loaded_version) {
+        shiny::removeModal()
+        return(load_model(m))
+      }
       pending <<- m
       shiny::showModal(shiny::modalDialog(
         title = "Replace the current model?",
@@ -1173,7 +1238,66 @@ pexeasy_app <- function(model = NULL) {
 
     # Start: examples, new model, open file
     shiny::observeEvent(input$load_example, replace_model(pex_example(input$example)))
-    shiny::observeEvent(input$new_model, replace_model(.pex_new_model()))
+    # Start a new model: a dialog asks for the type, states, strategies and
+    # time settings (D64).
+    nm_states_default <- c(markov = "Healthy\nSick\nDead",
+                           psm = "Progression-free\nProgressed\nDead")
+    nm_error <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$new_model, {
+      nm_error(NULL)
+      shiny::showModal(shiny::modalDialog(
+        title = "Start a new model",
+        shiny::textInput("nm_name", "Name", "New model", width = "100%"),
+        shiny::radioButtons(
+          "nm_type", "Model type", width = "100%",
+          choiceNames = list(
+            "Markov: people move between health states each cycle, with probabilities you enter",
+            "Partitioned survival: survival curves give the share of people in each state (common in cancer)"),
+          choiceValues = list("markov", "psm")),
+        shiny::textAreaInput("nm_states", "Health states, one per line, in order (the last one is death)",
+                             nm_states_default[["markov"]], rows = 4, width = "100%"),
+        shiny::textAreaInput("nm_strategies",
+                             "Strategies to compare, one per line (the first is the comparator)",
+                             "Current care\nNew treatment", rows = 3, width = "100%"),
+        shiny::div(class = "pex-inline",
+                   shiny::numericInput("nm_cycle_length", "Cycle length", 1, min = 0,
+                                       width = "9rem"),
+                   shiny::selectInput("nm_cycle_unit", "Unit", .pex_choices$cycle_unit,
+                                      width = "9rem"),
+                   shiny::numericInput("nm_horizon", "Time horizon (years)", 20, min = 0,
+                                       width = "11rem")),
+        shiny::p(class = "text-muted",
+                 "You enter the parameters, the transitions or survival curves, and the",
+                 "costs and utilities in the next steps."),
+        shiny::uiOutput("nm_error"),
+        footer = shiny::tagList(
+          shiny::actionButton("nm_template", "Open the worked template instead"),
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("nm_create", "Create", class = "btn-primary"))))
+    })
+    # The default states follow the type until they are edited.
+    shiny::observeEvent(input$nm_type, {
+      other <- setdiff(names(nm_states_default), input$nm_type)
+      if (identical(input$nm_states, unname(nm_states_default[other]))) {
+        shiny::updateTextAreaInput(session, "nm_states",
+                                   value = nm_states_default[[input$nm_type]])
+      }
+    }, ignoreInit = TRUE)
+    output$nm_error <- shiny::renderUI({
+      if (!is.null(nm_error())) shiny::div(class = "alert alert-danger py-2", nm_error())
+    })
+    shiny::observeEvent(input$nm_create, {
+      m <- tryCatch(
+        .pex_skeleton_model(input$nm_name, input$nm_type, .pex_lines(input$nm_states),
+                            .pex_lines(input$nm_strategies), input$nm_cycle_length,
+                            input$nm_cycle_unit, input$nm_horizon),
+        error = function(e) {
+          nm_error(conditionMessage(e))
+          NULL
+        })
+      if (!is.null(m)) replace_model(m)
+    })
+    shiny::observeEvent(input$nm_template, replace_model(.pex_new_model()))
     shiny::observeEvent(input$open_file, {
       m <- tryCatch(pex_read_json(input$open_file$datapath), error = function(e) {
         shiny::showNotification(paste("This file could not be opened:", conditionMessage(e)),

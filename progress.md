@@ -2723,3 +2723,161 @@ hidden, so a Markov model never draws the curves step plot. No changes
 were needed to the R script export (it only runs the base case).
 
 Status: done.
+
+### 7.24 Start a new model with a short dialog (D64)
+
+Design. The Start page's "Start a new model from the template" opens a fixed
+worked example (Healthy, Sick and Dead with made-up values). Someone new to
+modelling (tier 2 of the brief) then has to understand all of it and replace
+it. A short dialog that asks five plain questions builds the skeleton of
+their own model instead: the type, the health states, the strategies, the
+cycle length and the time horizon. The rest (parameters, transitions or
+survival curves, costs and utilities) is entered in the build steps, where
+8. Check says what is missing. The worked template stays one click away.
+
+Specification:
+
+1. The Start page button is "Start a new model". It opens a dialog with:
+   the name ("New model"); the model type (Markov or partitioned survival,
+   each with one line of explanation); the health states, one per line, in
+   order, the last one death ("Healthy / Sick / Dead", or
+   "Progression-free / Progressed / Dead" when partitioned survival is
+   chosen while the box still holds the other default); the strategies,
+   one per line, the first the comparator ("Current care / New
+   treatment"); the cycle length and its unit (1 year) and the time horizon
+   in years (20). Buttons: "Open the worked template instead", Cancel and
+   Create.
+2. Create checks the answers and shows any problem in the dialog, which
+   stays open: at least two health states and one strategy, no name used
+   twice, a cycle length above 0, a time horizon of at least one cycle and
+   at most 10,000 cycles. A blank name becomes "New model".
+3. The new model: everyone starts in the first state, the last state is
+   death, the first strategy is the comparator, the cycle length and number
+   of cycles follow the answers and the other settings are the defaults
+   (3.5% discounting, 20,000 per QALY, GBP). A Markov model has each state's
+   transition to itself (C for the alive states, 1 for death), so it runs at
+   once; a partitioned survival model has no curves, and 8. Check lists
+   them. The description says what to enter next.
+4. Opening the new model or the template follows the usual rule: the app
+   asks first if the current model has unsaved edits.
+
+Plan:
+
+1. `R/pex_app_f.R`: `.pex_lines(text)` (one name per line, trimmed, blank
+   lines dropped) and `.pex_skeleton_model(name, type, states, strategies,
+   cycle_length, cycle_unit, horizon)`, which stops with a plain message
+   when an answer is not usable.
+2. `.pex_ui()`: the button label. `.pex_server()`: `input$new_model` shows
+   the dialog (`nm_*` inputs, `nm_error` output); `nm_type` switches the
+   default states; `nm_create` builds the model (errors to `nm_error`) and
+   calls `replace_model()`; `nm_template` opens the template.
+   `replace_model()` closes the dialog when it opens the model at once
+   (`removeModal()`; showing the confirmation replaces the dialog, and
+   removing then showing in one flush can close the new modal).
+3. Docs: guide (Start row of the table and the build text), NEWS (the
+   `run_pexeasy()` bullet), D64, function index.
+
+Plan review against the specification: spec 1 is step 2, specs 2 and 3
+step 1, spec 4 step 2 (`replace_model()` unchanged apart from closing the
+dialog).
+
+Tests (before the code):
+
+- `.pex_lines()` splits, trims and drops blank lines (Windows line ends
+  too);
+- `.pex_skeleton_model()`: a Markov model with monthly cycles over 20
+  years (240 cycles, cycle length 1/12), states, starting shares, death,
+  comparator and the transitions to themselves, valid and runnable; a
+  partitioned survival model whose checks list each missing curve; each
+  error message (too few states, a repeated state, no strategy, a
+  repeated strategy, a cycle length of 0, a horizon shorter than a cycle,
+  too many cycles); a blank name;
+- server: the button opens the dialog; Create with the answers opens the
+  skeleton; bad answers keep the model and set the error; the template
+  button opens the template.
+
+Implementation notes:
+
+- `.pex_skeleton_model()` uses `pex_model()`, so the new model goes
+  through the usual normalization; the number checks accept only a single
+  finite number (an empty number box gives `NA`).
+- The dialog's error message is a `reactiveVal` (`nm_error`) shown by a
+  `uiOutput` inside the dialog, reset each time the dialog opens.
+- `replace_model()` now calls `removeModal()` before opening a model at
+  once (harmless when no dialog is open); with unsaved edits, its question
+  replaces the dialog, and *Replace it* closes it as before.
+
+Results: the new tests passed after the code (they failed before it).
+Playwright (`e2e_new.js`, `e2e_new2.js`): choosing partitioned survival
+switches the default states; one state shows "Enter at least two health
+states, one per line; the last one is death." and keeps the dialog open;
+Create opens "Lung cancer model" (partitioned survival, 180 cycles of 1
+month, 15 years) with step 6 *Survival curves* and four errors for the
+missing curves; with an edited model, Create asks "Replace the current
+model?" and *Replace it* leaves no dialog open; the worked template button
+opens the template; no console messages.
+
+Code review against the plan: specs 1 to 4 are done as planned. The type
+observer compares the text box with the other type's default, so edited
+states are never overwritten. Nothing else in the app changed. Full suite:
+only the four known test bugs (5 failed expectations, 2,834 passed).
+
+Status: done.
+
+### 7.25 Standard errors and correlations from a covariance matrix (D65)
+
+Design. Fitted survival curves come with the covariance matrix of their
+parameters (flexsurv's `vcov()` gives it for log shape and log scale), and
+published regressions report one (the hip replacement example's revision
+risk). A PSA should sample such parameters together. PEx Easy takes each
+standard error and each pairwise correlation separately: two standard
+errors and one correlation for a Weibull curve, five and ten for the hip
+replacement regression, all copied by hand from the matrix. A pasted or
+given matrix should fill them in at once.
+
+Specification:
+
+1. `pex_set_covariance(model, matrix, parameters = rownames(matrix),
+   type = c("covariance", "correlation"))` returns the model with, for the
+   named parameters: with a covariance matrix, each standard error the
+   square root of its variance and each correlation the covariance divided
+   by the two standard errors; with a correlation matrix, the correlations
+   only. The pairs among these parameters replace the ones the model had
+   (pairs with a correlation of exactly 0 are left out); other pairs stay.
+   The matrix is used as given: for a lognormal parameter the standard
+   error is on the log scale, so the matrix must be of the logarithms (as
+   flexsurv gives for shape and scale); for a normal parameter it is of the
+   values; for gamma, beta, uniform and triangular parameters the standard
+   error is of the values and the correlation acts between normal scores
+   (see `pex_sample_parameters()`).
+2. Errors, in plain words: not a square numeric matrix with finite values;
+   `parameters` missing, repeated or of the wrong length; a name that is
+   not a parameter, or a parameter without a PSA distribution; a matrix that
+   is not symmetric; a variance that is not above 0 (covariance) or a
+   diagonal that is not 1 (correlation); a correlation of -1 or 1 or beyond;
+   a matrix that is not positive definite.
+3. App: the correlations card of the Parameters page gets *Paste a
+   matrix*: a dialog with a text box for a matrix with the parameter names
+   in its first row and first column (cells separated by tabs, as pasted
+   from a spreadsheet, or by commas, semicolons or spaces; an empty or
+   extra label in the top-left corner is ignored; quotes around names are
+   removed), a choice between covariance (sets the standard errors too) and
+   correlation, and Apply. Problems show in the dialog; Apply is one
+   undoable change and refreshes the parameters and correlations grids.
+
+Plan:
+
+1. `R/pex_model_f.R`: `pex_set_covariance()` (roxygen, `_pkgdown.yml`
+   under "Build and check a model").
+2. `R/pex_app_f.R`: `.pex_parse_matrix(text)` (names and a numeric matrix
+   from pasted text, with plain errors); the button and dialog (`cv_*`
+   ids are taken by the curves step, so `mx_*`), its observers, the
+   grids pushed after Apply.
+3. Docs: guide (Parameters section), NEWS, D65, function index.
+4. Example: the hip replacement example builds its standard errors and
+   correlations with `pex_set_covariance()` (the same numbers; the test of
+   its published covariance must still pass and its results must not
+   change).
+
+Plan review against the specification: spec 1 and 2 are step 1, spec 3
+step 2; step 4 uses the function where the package already needed it.

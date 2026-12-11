@@ -69,7 +69,7 @@ The *Build* tab walks through the model in eight steps:
 
 | Step | What you enter |
 |---|---|
-| 1. Start | A name, a description and the model type (Markov or partitioned survival), or open an example or a saved model |
+| 1. Start | A name, a description and the model type (Markov or partitioned survival); open an example or a saved model, or start a new one: a short dialog asks for the type, the health states, the strategies, the cycle length and the time horizon, and builds the outline of the model |
 | 2. Settings | Cycle length, time horizon, within-cycle correction, discount rates, willingness to pay, currency and comparator |
 | 3. Health states | The states, the share of the cohort that starts in each, which states are death and, optionally, for how many cycles to track the time spent in a state (a partitioned survival model needs only the states, in order, and which one is death) |
 | 4. Strategies | The options being compared; *Add a copy* copies a strategy with all its formulas |

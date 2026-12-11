@@ -192,6 +192,72 @@ test_that("server copies a strategy under a new name", {
   })
 })
 
+test_that(".pex_lines reads one name per line", {
+  expect_equal(.pex_lines(" Healthy \r\n\nSick\nDead \n"), c("Healthy", "Sick", "Dead"))
+  expect_equal(.pex_lines(""), character(0))
+  expect_equal(.pex_lines(NULL), character(0))
+})
+
+test_that(".pex_skeleton_model builds the structure of a new model", {
+  m <- .pex_skeleton_model("My model", "markov", c("Well", "Ill", "Dead"),
+                           c("Usual care", "Drug"), 1, "months", 20)
+  expect_equal(m$name, "My model")
+  expect_equal(m$settings$cycle_length, 1 / 12)
+  expect_equal(m$settings$n_cycles, 240L)
+  expect_equal(m$settings$cycle_unit, "months")
+  expect_equal(m$settings$comparator, "Usual care")
+  expect_equal(m$states$initial, c(1, 0, 0))
+  expect_equal(m$states$dead, c(FALSE, FALSE, TRUE))
+  expect_equal(m$strategies$name, c("Usual care", "Drug"))
+  tr <- m$transitions[m$transitions$strategy == "Drug", ]
+  expect_setequal(paste(tr$from, tr$to, tr$expression), c("Well Well C", "Ill Ill C", "Dead Dead 1"))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_equal(pex_run(m)$summary$ly_undisc, c(20, 20))
+  psm <- .pex_skeleton_model(" ", "psm", c("PF", "PD", "Dead"), "Drug", 1, "years", 10)
+  expect_equal(psm$name, "New model")
+  expect_equal(psm$type, "psm")
+  expect_equal(nrow(psm$curves), 0)
+  expect_equal(sum(grepl("has no curve", pex_validate(psm)$message)), 2)
+})
+
+test_that(".pex_skeleton_model explains answers it cannot use", {
+  make <- function(states = c("A", "Dead"), strategies = "S", cycle = 1, unit = "years",
+                   horizon = 10) {
+    .pex_skeleton_model("M", "markov", states, strategies, cycle, unit, horizon)
+  }
+  expect_error(make(states = "Dead"), "at least two health states")
+  expect_error(make(states = c("A", "A", "Dead")), "'A' is used more than once")
+  expect_error(make(strategies = character(0)), "at least one strategy")
+  expect_error(make(strategies = c("S", "S")), "'S' is used more than once")
+  expect_error(make(cycle = 0), "cycle length")
+  expect_error(make(cycle = NA), "cycle length")
+  expect_error(make(horizon = NA), "time horizon")
+  expect_error(make(horizon = 0.2), "at least one cycle")
+  expect_error(make(unit = "days", horizon = 100), "10,000")
+})
+
+test_that("server starts a new model from the dialog", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(new_model = 1)
+    session$setInputs(nm_name = "Screening", nm_type = "markov", nm_states = "Well",
+                      nm_strategies = "No screening\nScreening", nm_cycle_length = 1,
+                      nm_cycle_unit = "years", nm_horizon = 30, nm_create = 1)
+    expect_equal(model()$name, pex_example("hiv")$name)
+    expect_match(nm_error(), "at least two health states")
+    session$setInputs(nm_states = "Well\nIll\nDead", nm_create = 2)
+    expect_equal(model()$name, "Screening")
+    expect_equal(model()$states$name, c("Well", "Ill", "Dead"))
+    expect_equal(model()$settings$n_cycles, 30L)
+    session$setInputs(new_model = 2)
+    expect_null(nm_error())
+    session$setInputs(nm_template = 1)
+    expect_equal(model()$name, .pex_new_model()$name)
+  })
+})
+
 test_that("server only asks before replacing a model that was edited", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

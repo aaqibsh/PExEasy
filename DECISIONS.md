@@ -1151,3 +1151,32 @@ later), **Open** (needs your input before going further).
   enough?
 - **Revisit when:** Kaplan-Meier data can be uploaded, to overlay on the
   curves; medians of the PSA samples are wanted.
+
+### D64. Starting a new model with a short dialog — Adopted **[discuss]**
+
+- **What:** *Start a new model* on the Start page opens a dialog that asks
+  for the name, the model type, the health states (one per line, the last
+  one death), the strategies (one per line, the first the comparator), the
+  cycle length and unit, and the time horizon. *Create* builds the outline:
+  everyone starts in the first state; a Markov model has each state's
+  transition to itself (C, and 1 for death), so it runs at once; a
+  partitioned survival model has no curves yet, and 8. Check lists them.
+  Other settings are the defaults (3.5% discounting, 20,000 per QALY, GBP).
+  The description of the new model says what to enter next. The worked
+  template (Healthy, Sick, Dead with illustrative values) stays one button
+  away in the dialog.
+- **Why:** a first step towards guiding users without health economics
+  training (tier 2): they describe their question in their own words and
+  get their own model to fill in, rather than a worked example to take
+  apart. Experts save the typing of the states and strategies.
+- **How:** `.pex_skeleton_model()` checks the answers (two states or more,
+  one strategy or more, no repeated names, a positive cycle length, at
+  least one and at most 10,000 cycles) and stops with a plain message that
+  the dialog shows, keeping the dialog open. Opening the model follows the
+  usual rule (the app asks first if the current model has unsaved edits);
+  the question replaces the dialog.
+- **[discuss]** The defaults (3.5%, 20,000, GBP) suit NICE; should the
+  dialog ask for the country or currency? Should the dialog also ask the
+  questions that guide the next steps (for example "Does the risk of death
+  depend on age?", which would add a life table)?
+
