@@ -1,0 +1,250 @@
+"check","source","model","quantity","strategy","pex","reference","difference","allowed","agree"
+"published","Briggs et al. (2006)","HIV","ICER per life year","Combination",6275.95560353179,6276,-0.0443964682053775,0.5,TRUE
+"published","Briggs et al. (2006)","THR","ICER per QALY","NP1",2198.97732463648,2199,-0.0226753635174646,0.5,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","cost","SoC",151579.86595739,151580,-0.134042610006873,0.5,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","cost","A",284804.513370573,284805,-0.486629427294247,0.5,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","cost","B",259100.410617004,259100,0.410617004352389,0.5,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","cost","AB",378875.198394492,378875,0.198394491919316,0.5,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","QALYs","SoC",20.7113314643222,20.711,0.000331464322194108,0.0005,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","QALYs","A",21.4986628084376,21.499,-0.00033719156242995,0.0005,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","QALYs","B",22.1844651408455,22.184,0.000465140845488321,0.0005,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","QALYs","AB",23.1368441350026,23.137,-0.000155864997392285,0.0005,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","ICER per QALY","B",72987.636066654,72988,-0.363933346015983,0.5,TRUE
+"published","Alarid-Escudero et al. (2023)","Sick-Sicker","ICER per QALY","AB",125763.785753687,125764,-0.214246313262265,0.5,TRUE
+"WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","cost, undiscounted","noint",21681.1833112929,21681.1833112929,0,0.0000216811833112929,TRUE
+"WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","cost, undiscounted","int",22891.5220714703,22891.5220714703,0,0.0000228915220714703,TRUE
+"WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","QALYs, undiscounted","noint",4.00229286030304,4.00229286030304,0,0.00000000400229286030304,TRUE
+"WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","QALYs, undiscounted","int",6.03247471809841,6.03247471809841,-8.88178419700125e-16,0.00000000603247471809841,TRUE
+"WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","cost, discounted continuously","noint",18935.8391073222,18935.8391073222,-0.0000000000181898940354586,0.0000192170781718191,TRUE
+"WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","cost, discounted continuously","int",18534.5281923029,18534.528192303,-0.0000000000181898940354586,0.000018809806902697,TRUE
+"WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","QALYs, discounted continuously","noint",3.58840360159666,3.58840360159666,-3.10862446895044e-15,0.00000000364169932650382,TRUE
+"WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","QALYs, discounted continuously","int",5.07355940694104,5.07355940694105,-6.21724893790088e-15,0.00000000514891297818709,TRUE
+"WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","cost, discounted continuously","noint",18935.8391073222,18898.1743761159,37.6647312063324,210.431264077947,TRUE
+"WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","cost, discounted continuously","int",18534.5281923029,18565.3232992517,-30.7951069487353,225.566504303079,TRUE
+"WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","QALYs, discounted continuously","noint",3.58840360159666,3.59021056248408,-0.00180696088741872,0.0319099043060837,TRUE
+"WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","QALYs, discounted continuously","int",5.07355940694104,5.08135433807345,-0.00779493113240726,0.0484053437446362,TRUE
+"WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","life years, undiscounted","noint",5.23948108726678,5.23995,-0.00046891273322025,0.0550811678724454,TRUE
+"WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","life years, undiscounted","int",7.78830387792728,7.7999,-0.0115961220727199,0.089619647817557,TRUE
+"heemod","heemod 1.1.1","HIV","cost","Monotherapy",44663.4535636967,44663.4535636967,0.0000000000145519152283669,0.0000446634535636967,TRUE
+"heemod","heemod 1.1.1","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
+"heemod","heemod 1.1.1","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,2.66453525910038e-15,0.00000000799120664584088,TRUE
+"heemod","heemod 1.1.1","HIV","life years","Combination",8.93738889164347,8.93738889164347,0,0.00000000893738889164347,TRUE
+"heemod","heemod 1.1.1","THR","cost","Standard",512.432666524348,512.432666524348,0,0.000000512432666524348,TRUE
+"heemod","heemod 1.1.1","THR","cost","NP1",610.311245514322,610.311245514322,-0.000000000000113686837721616,0.000000610311245514322,TRUE
+"heemod","heemod 1.1.1","THR","QALYs","Standard",14.6528301064783,14.6528301064783,3.5527136788005e-15,0.0000000146528301064783,TRUE
+"heemod","heemod 1.1.1","THR","QALYs","NP1",14.6973410606811,14.6973410606811,-3.5527136788005e-15,0.0000000146973410606811,TRUE
+"heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","old",13375.3624150086,13375.3624150086,-0.00000000000181898940354586,0.0000133753624150086,TRUE
+"heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","new",22427.3901004972,22427.3901004972,0.00000000000727595761418343,0.0000224273901004972,TRUE
+"heemod","heemod 1.1.1","Three states, annual cycles, 40 years","QALYs","old",11.7605706431294,11.7605706431294,-1.77635683940025e-15,0.0000000117605706431294,TRUE
+"heemod","heemod 1.1.1","Three states, annual cycles, 40 years","QALYs","new",12.8130945276884,12.8130945276884,3.5527136788005e-15,0.0000000128130945276884,TRUE
+"heemod","heemod 1.1.1","Three states, monthly cycles, 20 years","cost","old",10842.4908136772,10842.4908136771,0.00000000000909494701772928,0.0000108424908136772,TRUE
+"heemod","heemod 1.1.1","Three states, monthly cycles, 20 years","cost","new",18892.0801215854,18892.0801215854,0.00000000000363797880709171,0.0000188920801215854,TRUE
+"heemod","heemod 1.1.1","Three states, monthly cycles, 20 years","QALYs","old",10.1344837184624,10.1344837184624,3.5527136788005e-15,0.0000000101344837184624,TRUE
+"heemod","heemod 1.1.1","Three states, monthly cycles, 20 years","QALYs","new",10.7579558984229,10.7579558984229,-1.77635683940025e-15,0.0000000107579558984229,TRUE
+"hesim","hesim 0.5.8","HIV","cost","Monotherapy",44663.4535636967,44663.4535636967,0,0.0000446634535636967,TRUE
+"hesim","hesim 0.5.8","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
+"hesim","hesim 0.5.8","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,8.88178419700125e-16,0.00000000799120664584088,TRUE
+"hesim","hesim 0.5.8","HIV","life years","Combination",8.93738889164347,8.93738889164347,1.77635683940025e-15,0.00000000893738889164347,TRUE
+"incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","strategies with the same status","all",100,100,0,0,TRUE
+"incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","97",353.436666398634,353.436666398634,0,0.000000353436666398634,TRUE
+"incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","89",1616.89808477687,1616.89808477687,0,0.00000161689808477687,TRUE
+"incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","93",69120.9066527013,69120.9066527013,0,0.0000691209066527013,TRUE
+"incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","70",75504.9602859473,75504.9602859473,0,0.0000755049602859473,TRUE
+"incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","52",206582.463184394,206582.463184394,0,0.000206582463184394,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP   1,000","Chemo",0.0073,0.0073,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP   1,000","Radio",0.7799,0.7799,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP   1,000","Surgery",0.2128,0.2128,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  11,000","Chemo",0.0579,0.0579,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  11,000","Radio",0.6378,0.6378,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  11,000","Surgery",0.3043,0.3043,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  21,000","Chemo",0.1607,0.1606,0.000100000000000017,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  21,000","Radio",0.4894,0.4894,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  21,000","Surgery",0.3499,0.35,-0.000099999999999989,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  31,000","Chemo",0.2514,0.2515,-0.000099999999999989,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  31,000","Radio",0.3829,0.3827,0.000200000000000033,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  31,000","Surgery",0.3657,0.3658,-0.000099999999999989,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  41,000","Chemo",0.3147,0.3147,0,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  41,000","Radio",0.3142,0.3143,-0.000100000000000044,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  41,000","Surgery",0.3711,0.371,0.000099999999999989,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  51,000","Chemo",0.3593,0.3593,0,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  51,000","Radio",0.272,0.2719,0.000100000000000044,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  51,000","Surgery",0.3687,0.3688,-0.000099999999999989,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  61,000","Chemo",0.3912,0.3912,0,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  61,000","Radio",0.2419,0.2419,0,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  61,000","Surgery",0.3669,0.3669,0,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  71,000","Chemo",0.4154,0.4154,0,0.000400000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  71,000","Radio",0.2173,0.2173,0,0.000400000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  71,000","Surgery",0.3673,0.3673,0,0.000400000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  81,000","Chemo",0.4341,0.434,0.000099999999999989,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  81,000","Radio",0.2015,0.2015,0,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  81,000","Surgery",0.3644,0.3645,-0.000099999999999989,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  91,000","Chemo",0.4467,0.4467,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  91,000","Radio",0.189,0.189,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP  91,000","Surgery",0.3643,0.3643,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 101,000","Chemo",0.457,0.457,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 101,000","Radio",0.1811,0.1811,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 101,000","Surgery",0.3619,0.3619,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 111,000","Chemo",0.4676,0.4677,-0.000099999999999989,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 111,000","Radio",0.1723,0.1722,0.000100000000000017,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 111,000","Surgery",0.3601,0.3601,0,0.000300000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 121,000","Chemo",0.4761,0.4761,0,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 121,000","Radio",0.1656,0.1656,0,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 121,000","Surgery",0.3583,0.3583,0,0.000200000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 131,000","Chemo",0.4819,0.4819,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 131,000","Radio",0.1601,0.1601,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 131,000","Surgery",0.358,0.358,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 141,000","Chemo",0.4872,0.4872,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 141,000","Radio",0.1554,0.1554,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP 141,000","Surgery",0.3574,0.3574,0,0.000100000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","acceptability frontier: WTP values with the same optimal strategy","all",15,15,0,0,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP   1,000","",1084.8329993768,1084.8329993768,-0.000000000000682121026329696,0.0000010848329993768,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  11,000","",2613.1321519886,2613.1321519886,-0.00000000000318323145620525,0.000119998078681989,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  21,000","",5781.22023132679,5781.2202313268,-0.00000000000818545231595635,0.000200206834981327,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  31,000","",10023.2111899759,10023.2109910579,0.000198918003661674,0.00101100448871106,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  41,000","",13847.2860847671,13847.2858112021,0.000273565039606183,0.0013422070116012,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  51,000","",15086.6474063707,15086.6474063706,0.000000000129148247651756,0.00113681595395637,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  61,000","",16487.9749008688,16487.9743303241,0.000570544736547163,0.00130941434081532,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  71,000","",17995.1367694719,17995.1357218486,0.00104762332193786,0.00293177318835885,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  81,000","",19572.2518013781,19572.251253964,0.000547414092579857,0.00285892948655396,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP  91,000","",21196.6733391932,21196.6733391932,0.0000000000218278728425503,0.0000211966733391932,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP 101,000","",22850.2345219871,22850.2345219872,-0.000000000050931703299284,0.0000228502345219872,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP 111,000","",24525.5291199954,24525.5285970553,0.000522940121300053,0.00410123649079706,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP 121,000","",26219.7043347454,26219.7028114805,0.0015232649166137,0.00272885789291148,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP 131,000","",27928.4570853021,27928.4564516651,0.000633636998827569,0.00139083241240166,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","EVPI per person, WTP 141,000","",29647.0074915709,29647.006910326,0.000581244894419797,0.00181576897371033,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP       0","SoC",1,1,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP       0","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP       0","B",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP       0","AB",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  25,000","SoC",1,1,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  25,000","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  25,000","B",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  25,000","AB",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  50,000","SoC",0.988,0.988,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  50,000","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  50,000","B",0.012,0.012,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  50,000","AB",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  75,000","SoC",0.451,0.451,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  75,000","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  75,000","B",0.548,0.548,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP  75,000","AB",0.001,0.001,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 100,000","SoC",0.016,0.016,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 100,000","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 100,000","B",0.858,0.858,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 100,000","AB",0.126,0.126,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 125,000","SoC",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 125,000","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 125,000","B",0.5,0.5,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 125,000","AB",0.5,0.5,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 150,000","SoC",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 150,000","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 150,000","B",0.188,0.188,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 150,000","AB",0.812,0.812,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 175,000","SoC",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 175,000","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 175,000","B",0.05,0.05,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 175,000","AB",0.95,0.95,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 200,000","SoC",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 200,000","A",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 200,000","B",0.012,0.012,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","probability most cost-effective, WTP 200,000","AB",0.988,0.988,0,0.000000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","acceptability frontier: WTP values with the same optimal strategy","all",9,9,0,0,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP       0","",0,0,0,0.000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP  25,000","",0,0,0,0.000000001,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP  50,000","",68.5511740882648,68.5511740882871,-0.0000000000222399876292911,0.0000000685511740882871,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP  75,000","",6263.85495987139,6263.85495987128,0.000000000106410880107433,0.00000626385495987128,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP 100,000","",1327.77476814366,1327.77476814354,0.000000000123009158414789,0.00000132777476814354,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP 125,000","",9367.31354233809,9367.313542338,0.0000000000927684595808387,0.000009367313542338,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP 150,000","",2635.52801203495,2635.52801203496,-0.0000000000122781784739345,0.00000263552801203496,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP 175,000","",733.032056348398,733.032056348594,-0.00000000019554136088118,0.000000733032056348594,TRUE
+"CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP 200,000","",217.081972097978,217.081972097693,0.000000000284984480458661,0.000000217081972097693,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP   0","No treatment",1,1,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP   0","Self-help",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP   0","Individual counselling",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP   0","Group counselling",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP  50","No treatment",0.984,0.984,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP  50","Self-help",0.016,0.016,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP  50","Individual counselling",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP  50","Group counselling",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 100","No treatment",0.772,0.772,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 100","Self-help",0.184,0.184,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 100","Individual counselling",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 100","Group counselling",0.044,0.044,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 150","No treatment",0.374,0.374,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 150","Self-help",0.352,0.352,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 150","Individual counselling",0.126,0.126,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 150","Group counselling",0.148,0.148,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 200","No treatment",0.136,0.136,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 200","Self-help",0.338,0.338,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 200","Individual counselling",0.232,0.232,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 200","Group counselling",0.294,0.294,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 250","No treatment",0.054,0.054,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 250","Self-help",0.264,0.264,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 250","Individual counselling",0.278,0.278,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 250","Group counselling",0.404,0.404,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 300","No treatment",0.022,0.022,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 300","Self-help",0.226,0.226,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 300","Individual counselling",0.288,0.288,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 300","Group counselling",0.464,0.464,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 350","No treatment",0.006,0.006,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 350","Self-help",0.188,0.188,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 350","Individual counselling",0.302,0.302,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 350","Group counselling",0.504,0.504,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 400","No treatment",0.006,0.006,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 400","Self-help",0.18,0.18,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 400","Individual counselling",0.29,0.29,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 400","Group counselling",0.524,0.524,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 450","No treatment",0.004,0.004,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 450","Self-help",0.17,0.17,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 450","Individual counselling",0.288,0.288,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 450","Group counselling",0.538,0.538,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 500","No treatment",0.004,0.004,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 500","Self-help",0.166,0.166,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 500","Individual counselling",0.27,0.27,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP 500","Group counselling",0.56,0.56,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","acceptability frontier: WTP values with the same optimal strategy","all",11,11,0,0,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP   0","",0,0,0,0.000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP  50","",0.0659561219050211,0.0659561219050226,-1.52655665885959e-15,0.000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 100","",4.41116181950422,4.41116181950422,-4.44089209850063e-15,0.00000000441116181950422,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 150","",20.8675424822463,20.8675424822463,7.105427357601e-15,0.0000000208675424822463,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 200","",37.0939047159578,37.0939047159578,-0.000000000000014210854715202,0.0000000370939047159578,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 250","",45.7740775956963,45.7740775956963,-0.000000000000021316282072803,0.0000000457740775956964,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 300","",46.2962825879711,46.2962825879711,0.000000000000014210854715202,0.0000000462962825879711,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 350","",47.8404572700742,47.8404572700742,0.000000000000035527136788005,0.0000000478404572700742,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 400","",49.8780220471616,49.8780220471616,0.000000000000028421709430404,0.0000000498780220471616,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 450","",52.111158799895,52.111158799895,0.000000000000014210854715202,0.000000052111158799895,TRUE
+"CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","EVPI per person, WTP 500","",54.495250865011,54.495250865011,-0.000000000000049737991503207,0.000000054495250865011,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP      0","Monotherapy",0.997,0.997,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP      0","Combination",0.003,0.003,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP  2,000","Monotherapy",0.973,0.973,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP  2,000","Combination",0.027,0.027,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP  4,000","Monotherapy",0.863,0.863,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP  4,000","Combination",0.137,0.137,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP  6,000","Monotherapy",0.515,0.515,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP  6,000","Combination",0.485,0.485,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP  8,000","Monotherapy",0.225,0.225,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP  8,000","Combination",0.775,0.775,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 10,000","Monotherapy",0.083,0.083,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 10,000","Combination",0.917,0.917,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 12,000","Monotherapy",0.035,0.035,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 12,000","Combination",0.965,0.965,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 14,000","Monotherapy",0.017,0.017,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 14,000","Combination",0.983,0.983,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 16,000","Monotherapy",0.007,0.007,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 16,000","Combination",0.993,0.993,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 18,000","Monotherapy",0.001,0.001,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 18,000","Combination",0.999,0.999,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 20,000","Monotherapy",0,0,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","probability most cost-effective, WTP 20,000","Combination",1,1,0,0.000000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","acceptability frontier: WTP values with the same optimal strategy","all",11,11,0,0,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP      0","",4.01496608270099,4.01496608270626,-0.00000000000526778620724144,0.00000000401496608270626,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP  2,000","",28.0097172975657,28.009717297563,0.00000000000261124455391837,0.000000028009717297563,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP  4,000","",162.437202320683,162.437202320684,-0.00000000000110844666778576,0.000000162437202320684,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP  6,000","",765.982749678839,765.982749678839,0.000000000000113686837721616,0.000000765982749678839,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP  8,000","",367.449944057294,367.449944057292,0.00000000000278532752417959,0.000000367449944057292,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP 10,000","",137.780691626445,137.780691626444,0.00000000000136424205265939,0.000000137780691626444,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP 12,000","",55.7153694578519,55.7153694578518,0.000000000000078159700933611,0.0000000557153694578518,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP 14,000","",18.7238480217929,18.7238480217784,0.0000000000145377043736516,0.0000000187238480217784,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP 16,000","",3.18403485159797,3.18403485161491,-0.0000000000169384506421011,0.00000000318403485161491,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP 18,000","",0.461247356361127,0.461247356368141,-0.00000000000701400049152312,0.000000001,TRUE
+"CEAC and EVPI","BCEA 2.4.83","HIV, PEx Easy PSA (1,000)","EVPI per person, WTP 20,000","",0,0,0,0.000000001,TRUE

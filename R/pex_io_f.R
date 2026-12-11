@@ -267,8 +267,11 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   risk.
 #' * `"sick_sicker"`: the Sick-Sicker model with four strategies (Alarid-
 #'   Escudero et al. 2023), time-independent version. The published analysis
-#'   uses Simpson's rule for the within-cycle correction; this example uses
-#'   the trapezoidal rule, so results differ slightly.
+#'   weights the cohort at each cycle boundary as in its code (a version of
+#'   Simpson's rule); this example uses the trapezoidal rule, so its totals
+#'   are about 2% (costs) and 3% (QALYs) higher, with the same conclusions.
+#'   The tests also reproduce the published results by entering those
+#'   weights as a calculation.
 #'
 #' The probabilistic distributions are illustrative approximations of the
 #' published ones; DSA ranges are the 95% intervals of those distributions.

@@ -1,0 +1,522 @@
+# Cross-validation of PEx Easy against published results, WARDEN's DES engine
+# and other HEOR R packages.
+#
+# A development check, not a package test: heemod, hesim, dampack and BCEA are
+# not dependencies of WARDEN. Each section runs only when its packages are
+# installed. The comparisons are written to
+# vignettes/articles/pexeasy-validation.csv, which the validation article
+# shows; the key reference numbers are also in the package tests. Run from the
+# root of the package:
+#
+#   Rscript tools/pex_crossvalidate.R
+
+suppressMessages(devtools::load_all(quiet = TRUE))
+
+# One row per compared number. `allowed` is the largest difference that still
+# counts as agreement: half the last published digit for published numbers,
+# floating-point error for exact comparisons and 1.96 standard errors for the
+# microsimulation.
+compare <- function(check, source, model, quantity, strategy, pex, reference,
+                    allowed) {
+  data.frame(check = check, source = source, model = model,
+             quantity = quantity, strategy = strategy, pex = pex,
+             reference = reference, difference = pex - reference,
+             allowed = allowed, agree = abs(pex - reference) <= allowed)
+}
+exact <- function(x) 1e-9 * pmax(1, abs(x))
+has <- function(...) {
+  all(vapply(c(...), requireNamespace, logical(1), quietly = TRUE))
+}
+version_of <- function(pkg) paste(pkg, utils::packageVersion(pkg))
+icer_of <- function(s, effect) {
+  (s$cost[2] - s$cost[1]) / (s[[effect]][2] - s[[effect]][1])
+}
+
+checks <- list()
+
+# Published results ---------------------------------------------------------------
+
+hiv <- pex_run(pex_example("hiv"))$summary
+thr <- pex_run(pex_example("thr"))$summary
+checks$published <- rbind(
+  compare("published", "Briggs et al. (2006)", "HIV", "ICER per life year",
+          "Combination", icer_of(hiv, "ly"), 6276, 0.5),
+  compare("published", "Briggs et al. (2006)", "THR", "ICER per QALY",
+          "NP1", icer_of(thr, "qaly"), 2199, 0.5)
+)
+
+# The DARTH tutorial (Alarid-Escudero et al. 2023, Tables 4 and 5) adds up
+# the cohort at the 76 cycle boundaries 0 to 75, each discounted at its own
+# time and weighted as in the tutorial's code: 1/3 at both ends, 2/3 at odd
+# and 4/3 at even boundaries. In PEx Easy: 76 cycles counted at their start,
+# and a calculation `w` with the weight that multiplies every state value.
+darth <- pex_example("sick_sicker")
+darth$settings$n_cycles <- 76
+darth$settings$correction <- "start"
+darth$settings$discount_timing <- "start"
+weight <- "ifelse(cycle == 1 | cycle == 76, 1/3, ifelse(cycle %% 2 == 0, 2/3, 4/3))"
+darth$calculations <- rbind(darth$calculations, data.frame(
+  name = "w", description = "Weight of the cycle boundary in the tutorial",
+  expression = weight))
+darth$state_values$expression <- paste0("(", darth$state_values$expression, ") * w")
+darth <- pex_run(darth)$summary
+darth_icers <- pex_icer(darth$cost, darth$qaly, darth$strategy)
+darth_icers <- darth_icers[match(c("B", "AB"), darth_icers$strategy), ]
+checks$darth <- rbind(
+  compare("published", "Alarid-Escudero et al. (2023)", "Sick-Sicker", "cost",
+          darth$strategy, darth$cost, c(151580, 284805, 259100, 378875), 0.5),
+  compare("published", "Alarid-Escudero et al. (2023)", "Sick-Sicker", "QALYs",
+          darth$strategy, darth$qaly, c(20.711, 21.499, 22.184, 23.137), 5e-4),
+  compare("published", "Alarid-Escudero et al. (2023)", "Sick-Sicker",
+          "ICER per QALY", darth_icers$strategy, darth_icers$icer,
+          c(72988, 125764), 0.5)
+)
+
+# WARDEN -------------------------------------------------------------------------
+
+# The model of WARDEN's article "Example for a Markov Model": four states, two
+# arms, 30 annual cycles, 3% discounting. WARDEN runs the cohort through its
+# DES engine, one event per cycle; PEx Easy counts each cycle at its start.
+states <- c("S1", "S2", "S3", "Dead")
+P <- list(noint = c(0.4, 0.3, 0.2, 0.1,  0.1, 0.4, 0.3, 0.2,
+                    0.1, 0.1, 0.5, 0.3,  0, 0, 0, 1),
+          int   = c(0.5, 0.3, 0.1, 0.1,  0.2, 0.4, 0.3, 0.1,
+                    0.1, 0.2, 0.5, 0.2,  0, 0, 0, 1))
+markov <- pex_model(
+  name = "WARDEN Markov article",
+  settings = pex_settings(n_cycles = 30, discount_costs = 0.03,
+                          discount_effects = 0.03, correction = "start",
+                          discount_timing = "start", comparator = "noint"),
+  states = data.frame(name = states, initial = c(1, 0, 0, 0),
+                      dead = states == "Dead"),
+  strategies = names(P),
+  transitions = data.frame(strategy = rep(names(P), each = 16),
+                           from = rep(states, each = 4), to = states,
+                           expression = as.character(unlist(P))),
+  state_values = data.frame(
+    strategy = rep(names(P), each = 8), state = states,
+    value = rep(c("utility", "cost"), each = 4),
+    expression = c("0.9", "0.75", "0.6", "0", "2000", "4000", "7000", "0",
+                   "0.9", "0.75", "0.6", "0", "1000", "3000", "6000", "0"))
+)
+warden_pex <- pex_run(markov)$summary
+
+# WARDEN adds up rewards continuously between events and discounts them
+# continuously, so each cycle is discounted by its start-of-cycle factor times
+# the integral of 1.03^-s over the cycle, (1 - 1/1.03) / log(1.03).
+kappa <- (1 - 1 / 1.03) / log(1.03)
+
+# WARDEN reads its inputs as expressions, evaluated for each arm and patient.
+markov_inputs <- add_item(
+  transition = matrix(if (arm == "noint") {
+    c(0.4, 0.3, 0.2, 0.1, 0.1, 0.4, 0.3, 0.2, 0.1, 0.1, 0.5, 0.3, 0, 0, 0, 1)
+  } else {
+    c(0.5, 0.3, 0.1, 0.1, 0.2, 0.4, 0.3, 0.1, 0.1, 0.2, 0.5, 0.2, 0, 0, 0, 1)
+  }, 4, byrow = TRUE),
+  utility = c(0.9, 0.75, 0.6, 0),
+  cost = if (arm == "noint") c(2000, 4000, 7000, 0) else c(1000, 3000, 6000, 0)
+)
+markov_events <- add_tte(arm = c("noint", "int"), evts = c("start", "cycle"),
+                         input = { start <- 0; cycle <- 1 })
+
+# Cohort in the DES engine, as in the article: one patient carries the trace,
+# and each cycle event sets the rewards of the trace, then moves the trace on.
+# Those rewards belong to the cycle that just ended, so WARDEN must add them up
+# backwards (accum_backwards = TRUE).
+cohort_inputs <- markov_inputs |>
+  add_item(trace = c(1, 0, 0, 0), cycle_time = 0,
+           q_default = trace %*% utility, c_default = trace %*% cost)
+cohort_reactions <- add_reactevt(name_evt = "start", input = {
+    new_event(list(cycle = curtime + 1))
+  }) |>
+  add_reactevt(name_evt = "cycle", input = {
+    q_default <- trace %*% utility
+    c_default <- trace %*% cost
+    cycle_time <- cycle_time + 1
+    trace <- trace %*% transition
+    if (cycle_time == 30) {
+      curtime <- Inf
+    } else {
+      new_event(list(cycle = curtime + 1))
+    }
+  })
+cohort <- run_sim(
+  npats = 1, n_sim = 1, psa_bool = FALSE, arm_list = c("noint", "int"),
+  common_all_inputs = add_item(drc = 0.03, drq = 0.03),
+  unique_pt_inputs = cohort_inputs, init_event_list = markov_events,
+  evt_react_list = cohort_reactions, util_ongoing_list = "q_default",
+  cost_ongoing_list = "c_default", accum_backwards = TRUE
+)[[1]][[1]]
+warden_source <- paste("WARDEN", utils::packageVersion("WARDEN"), "run_sim()")
+checks$warden_cohort <- rbind(
+  compare("WARDEN cohort", warden_source, "WARDEN Markov article",
+          "cost, undiscounted", warden_pex$strategy, warden_pex$cost_undisc,
+          cohort$total_costs_undisc[warden_pex$strategy],
+          exact(warden_pex$cost_undisc)),
+  compare("WARDEN cohort", warden_source, "WARDEN Markov article",
+          "QALYs, undiscounted", warden_pex$strategy, warden_pex$qaly_undisc,
+          cohort$total_qalys_undisc[warden_pex$strategy],
+          exact(warden_pex$qaly_undisc)),
+  compare("WARDEN cohort", warden_source, "WARDEN Markov article",
+          "cost, discounted continuously", warden_pex$strategy,
+          warden_pex$cost * kappa, cohort$total_costs[warden_pex$strategy],
+          exact(warden_pex$cost)),
+  compare("WARDEN cohort", warden_source, "WARDEN Markov article",
+          "QALYs, discounted continuously", warden_pex$strategy,
+          warden_pex$qaly * kappa, cohort$total_qalys[warden_pex$strategy],
+          exact(warden_pex$qaly))
+)
+
+# The same model as a microsimulation: each simulated person moves between
+# states at random once a year until death or year 30. The means converge to
+# the cohort results.
+micro_inputs <- markov_inputs |>
+  add_item(state = 1, cycle_time = 0, q_default = utility[1], c_default = cost[1])
+micro_reactions <- add_reactevt(name_evt = "start", input = { NULL }) |>
+  add_reactevt(name_evt = "cycle", input = {
+    state <- draw_categorical(runif(1), transition[state, ])
+    q_default <- utility[state]
+    c_default <- cost[state]
+    cycle_time <- cycle_time + 1
+    if (state == 4 || cycle_time == 30) {
+      curtime <- Inf
+    } else {
+      new_event(list(cycle = curtime + 1))
+    }
+  })
+n_people <- 20000
+micro <- run_sim(
+  npats = n_people, n_sim = 1, psa_bool = FALSE, arm_list = c("noint", "int"),
+  common_all_inputs = add_item(drc = 0.03, drq = 0.03),
+  unique_pt_inputs = micro_inputs, init_event_list = markov_events,
+  evt_react_list = micro_reactions, util_ongoing_list = "q_default",
+  cost_ongoing_list = "c_default", seed = 1
+)[[1]][[1]]
+micro_totals <- stats::aggregate(
+  cbind(costs, qalys, lys_undisc) ~ arm + pat_id,
+  data = as.data.frame(micro$merged_df), FUN = sum)
+micro_check <- function(column, quantity, pex) {
+  x <- micro_totals[[column]]
+  m <- tapply(x, micro_totals$arm, mean)[warden_pex$strategy]
+  se <- tapply(x, micro_totals$arm, stats::sd)[warden_pex$strategy] / sqrt(n_people)
+  compare("WARDEN microsimulation",
+          paste0(warden_source, ", ", format(n_people, big.mark = ","), " people"),
+          "WARDEN Markov article", quantity, warden_pex$strategy, pex,
+          unname(m), unname(1.96 * se))
+}
+checks$warden_micro <- rbind(
+  micro_check("costs", "cost, discounted continuously", warden_pex$cost * kappa),
+  micro_check("qalys", "QALYs, discounted continuously", warden_pex$qaly * kappa),
+  micro_check("lys_undisc", "life years, undiscounted", warden_pex$ly_undisc)
+)
+
+# heemod -----------------------------------------------------------------------
+
+if (has("heemod")) {
+  suppressMessages(library(heemod))
+  heemod_source <- version_of("heemod")
+
+  # heemod's own reproduction of the HIV and THR models (its vignette
+  # "Reproducing published models"), run unchanged.
+  vignette_runs <- local({
+    env <- new.env()
+    runs <- list()
+    for (e in parse(system.file("doc", "i_reproduction.R", package = "heemod"))) {
+      suppressMessages(eval(e, env))
+      if (is.call(e) && identical(e[[1L]], as.name("<-")) &&
+          identical(e[[2L]], as.name("res_mod"))) {
+        runs[[length(runs) + 1L]] <- env$res_mod
+      }
+    }
+    stats::setNames(runs, c("hiv", "thr"))
+  })
+  per_person <- function(run, column) {
+    r <- run$run_model
+    r[[column]] / r$.n_indiv
+  }
+  checks$heemod_vignette <- rbind(
+    compare("heemod", heemod_source, "HIV", "cost", hiv$strategy, hiv$cost,
+            per_person(vignette_runs$hiv, ".cost"), exact(hiv$cost)),
+    compare("heemod", heemod_source, "HIV", "life years", hiv$strategy,
+            hiv$ly, per_person(vignette_runs$hiv, ".effect"), exact(hiv$ly)),
+    compare("heemod", heemod_source, "THR", "cost", thr$strategy, thr$cost,
+            per_person(vignette_runs$thr, ".cost"), exact(thr$cost)),
+    compare("heemod", heemod_source, "THR", "QALYs", thr$strategy, thr$qaly,
+            per_person(vignette_runs$thr, ".effect"), exact(thr$qaly))
+  )
+
+  # A three-state model with age-dependent mortality, a hazard ratio on
+  # progression and strategy-specific costs, with annual or monthly cycles.
+  three_state_pex <- function(cycle_length, n_cycles) {
+    pex_model(
+      name = "Three states, time-dependent",
+      settings = pex_settings(cycle_length = cycle_length, n_cycles = n_cycles,
+                              discount_costs = 0.035, discount_effects = 0.015,
+                              discount_timing = "start", correction = "trapezoid",
+                              comparator = "old"),
+      states = data.frame(name = c("H", "S", "D"), initial = c(1, 0, 0),
+                          dead = c(FALSE, FALSE, TRUE)),
+      strategies = c("old", "new"),
+      parameters = data.frame(name = c("p_hs", "hr"), value = c(0.05, 0.7)),
+      calculations = data.frame(
+        name = c("p_hs_cycle", "p_hd", "p_sd", "p_hs_new"),
+        expression = c("rescale_prob(p_hs, 1, cycle_length)",
+                       "rescale_prob(0.01 + 0.002 * time, 1, cycle_length)",
+                       "rescale_prob(0.1 + 0.002 * time, 1, cycle_length)",
+                       "apply_hr(p_hs_cycle, hr)")),
+      transitions = data.frame(
+        strategy = c(NA, "old", "new", NA, NA, NA, NA),
+        from = c("H", "H", "H", "H", "S", "S", "D"),
+        to = c("H", "S", "S", "D", "S", "D", "D"),
+        expression = c("C", "p_hs_cycle", "p_hs_new", "p_hd", "C", "p_sd", "1")),
+      state_values = data.frame(
+        strategy = c(NA, NA, "old", "new", NA),
+        state = c("H", "S", "H", "H", "S"),
+        value = c("utility", "utility", "cost", "cost", "cost"),
+        expression = c("0.9", "0.6", "500 * cycle_length",
+                       "1500 * cycle_length", "3000 * cycle_length"))
+    )
+  }
+  # heemod discounts by whole periods unless linear = TRUE; PEx Easy discounts
+  # by exact time, which linear discounting matches.
+  three_state_heemod <- function(cycle_length, n_cycles) {
+    per_year <- 1 / cycle_length
+    params <- define_parameters(
+      h = cycle_length,
+      time = (model_time - 1) * h,
+      p_hs_cycle = 1 - (1 - 0.05)^h,
+      p_hd = 1 - (1 - (0.01 + 0.002 * time))^h,
+      p_sd = 1 - (1 - (0.1 + 0.002 * time))^h,
+      p_hs_new = 1 - (1 - p_hs_cycle)^0.7
+    )
+    tm_old <- define_transition(state_names = c("H", "S", "D"),
+                                C, p_hs_cycle, p_hd,
+                                0, C, p_sd,
+                                0, 0, 1)
+    tm_new <- define_transition(state_names = c("H", "S", "D"),
+                                C, p_hs_new, p_hd,
+                                0, C, p_sd,
+                                0, 0, 1)
+    H <- define_state(
+      cost = discount(dispatch_strategy(old = 500, new = 1500) * h, 0.035,
+                      period = per_year, linear = TRUE),
+      qaly = discount(0.9 * h, 0.015, period = per_year, linear = TRUE))
+    S <- define_state(
+      cost = discount(3000 * h, 0.035, period = per_year, linear = TRUE),
+      qaly = discount(0.6 * h, 0.015, period = per_year, linear = TRUE))
+    D <- define_state(cost = 0, qaly = 0)
+    run_model(old = define_strategy(transition = tm_old, H = H, S = S, D = D),
+              new = define_strategy(transition = tm_new, H = H, S = S, D = D),
+              parameters = params, cycles = n_cycles, cost = cost, effect = qaly,
+              method = "life-table", init = c(1000, 0, 0))
+  }
+  three_state <- function(label, cycle_length, n_cycles) {
+    ours <- pex_run(three_state_pex(cycle_length, n_cycles))$summary
+    theirs <- suppressMessages(three_state_heemod(cycle_length, n_cycles))
+    rbind(
+      compare("heemod", heemod_source, label, "cost", ours$strategy, ours$cost,
+              per_person(theirs, ".cost"), exact(ours$cost)),
+      compare("heemod", heemod_source, label, "QALYs", ours$strategy, ours$qaly,
+              per_person(theirs, ".effect"), exact(ours$qaly))
+    )
+  }
+  checks$heemod_three_state <- rbind(
+    three_state("Three states, annual cycles, 40 years", 1, 40),
+    three_state("Three states, monthly cycles, 20 years", 1 / 12, 240)
+  )
+}
+
+# hesim --------------------------------------------------------------------------
+
+if (has("hesim", "data.table")) {
+  suppressMessages(library(hesim))
+  # The HIV model of hesim's vignette "Markov cohort models", with the
+  # expected values of its distributions instead of random draws.
+  counts <- matrix(c(1251, 350, 116, 17, 0, 731, 512, 15,
+                     0, 0, 1312, 437, 0, 0, 0, 469), 4, byrow = TRUE,
+                   dimnames = list(LETTERS[1:4], LETTERS[1:4]))
+  p <- counts / rowSums(counts)
+  params <- list(
+    p_mono = c(A_B = p["A", "B"], A_C = p["A", "C"], A_D = p["A", "D"],
+               B_C = p["B", "C"], B_D = p["B", "D"], C_D = p["C", "D"]),
+    rr_comb = 0.509, c_dmed = c(A = 1701, B = 1774, C = 6948),
+    c_cmed = c(A = 1055, B = 1278, C = 2059), c_zido = 2278, c_lam = 2086.5,
+    u = 1)
+  rng_def <- define_rng({
+    list(p_mono = fixed(p_mono), rr_comb = fixed(rr_comb), c_zido = c_zido,
+         c_lam = c_lam, c_dmed = fixed(c_dmed), c_cmed = fixed(c_cmed), u = u)
+  }, n = 1)
+  tparams_def <- define_tparams({
+    rr <- ifelse(strategy_name == "Monotherapy" | time > 2, 1, rr_comb)
+    list(
+      tpmatrix = tpmatrix(
+        C, p_mono$A_B * rr, p_mono$A_C * rr, p_mono$A_D * rr,
+        0, C,               p_mono$B_C * rr, p_mono$B_D * rr,
+        0, 0,               C,               p_mono$C_D * rr,
+        0, 0,               0,               1),
+      utility = u,
+      costs = list(
+        drug = ifelse(strategy_name == "Monotherapy" | time > 2,
+                      c_zido, c_zido + c_lam),
+        community_medical = c_cmed,
+        direct_medical = c_dmed))
+  }, times = c(2, Inf))
+  hesim_dat <- hesim_data(
+    strategies = data.table::data.table(
+      strategy_id = 1:2, strategy_name = c("Monotherapy", "Combination therapy")),
+    patients = data.table::data.table(patient_id = 1),
+    states = data.table::data.table(state_id = 1:3,
+                                    state_name = c("A", "B", "C")))
+  econmod <- create_CohortDtstm(
+    define_model(tparams_def = tparams_def, rng_def = rng_def, params = params),
+    expand(hesim_dat, by = c("strategies", "patients")))
+  econmod$sim_stateprobs(n_cycles = 20)
+  # hesim discounts continuously, so an annual rate of 6% is log(1.06).
+  econmod$sim_costs(dr = log(1.06), integrate_method = "riemann_right")
+  econmod$sim_qalys(dr = 0, integrate_method = "riemann_right")
+  hesim_cost <- tapply(econmod$costs_$costs, econmod$costs_$strategy_id, sum)
+  hesim_ly <- tapply(econmod$qalys_$qalys, econmod$qalys_$strategy_id, sum)
+  checks$hesim <- rbind(
+    compare("hesim", version_of("hesim"), "HIV", "cost", hiv$strategy,
+            hiv$cost, unname(hesim_cost), exact(hiv$cost)),
+    compare("hesim", version_of("hesim"), "HIV", "life years", hiv$strategy,
+            hiv$ly, unname(hesim_ly), exact(hiv$ly))
+  )
+}
+
+# PSA samples from other models, in the form pex_ceac() and pex_evpi() read.
+as_pex_psa <- function(cost, effect, strategies) {
+  structure(list(strategies = strategies, cost = as.matrix(cost),
+                 qaly = as.matrix(effect)), class = "pex_psa")
+}
+ceac_rows <- function(source, model, ours, probability, allowed = 1e-12) {
+  compare("CEAC and EVPI", source, model,
+          paste0("probability most cost-effective, WTP ",
+                 format(ours$wtp, big.mark = ",", scientific = FALSE)),
+          ours$strategy, ours$prob, probability, allowed)
+}
+evpi_rows <- function(source, model, ours, evpi, allowed = exact(evpi)) {
+  compare("CEAC and EVPI", source, model,
+          paste0("EVPI per person, WTP ",
+                 format(ours$wtp, big.mark = ",", scientific = FALSE)),
+          "", ours$evpi, evpi, allowed)
+}
+# Which strategy has the highest expected net benefit at each WTP, as an index.
+optimal_index <- function(ours) {
+  vapply(split(ours$optimal, ours$wtp), which, integer(1), USE.NAMES = FALSE)
+}
+frontier_quantity <- "acceptability frontier: WTP values with the same optimal strategy"
+
+# dampack ------------------------------------------------------------------------
+
+if (has("dampack")) {
+  dampack_source <- version_of("dampack")
+  env <- new.env()
+  utils::data("hund_strat", "example_psa", "example_psa_obj", package = "dampack",
+              envir = env)
+
+  # dampack's example of 100 strategies with strong and extended dominance.
+  hund <- env$hund_strat
+  theirs <- dampack::calculate_icers(hund$Cost, hund$QALYs, as.character(hund$Strategy))
+  ours <- pex_icer(hund$Cost, hund$QALYs, as.character(hund$Strategy))
+  ours <- ours[match(as.character(theirs$Strategy), ours$strategy), ]
+  as_dampack <- c(reference = "ND", frontier = "ND", dominated = "D",
+                  "extendedly dominated" = "ED")
+  with_icer <- !is.na(theirs$ICER)
+  checks$dampack_icers <- rbind(
+    compare("incremental analysis", dampack_source, "hund_strat, 100 strategies",
+            "strategies with the same status", "all",
+            sum(as_dampack[ours$status] == theirs$Status), nrow(theirs), 0),
+    compare("incremental analysis", dampack_source, "hund_strat, 100 strategies",
+            "ICER", ours$strategy[with_icer], ours$icer[with_icer],
+            theirs$ICER[with_icer], exact(theirs$ICER[with_icer]))
+  )
+
+  # dampack's ceac() and calc_evpi() pick each sample's best strategy with
+  # max.col(), which treats net benefits within 1e-5 of the largest absolute
+  # one as tied and breaks such ties at random. PEx Easy (and BCEA) take the
+  # exact maximum, so the results can differ in those samples only, by at
+  # most their share of the samples (CEAC) and 1e-5 of the net benefit
+  # (EVPI). The allowed differences count them.
+  near_ties <- function(psa, w) {
+    nmb <- w * psa$qaly - psa$cost
+    top <- t(apply(nmb, 1, sort, decreasing = TRUE))[, 1:2]
+    scale <- apply(abs(nmb), 1, max)
+    c(share = mean(top[, 1] - top[, 2] <= 1e-5 * scale),
+      evpi = sum(scale[top[, 1] - top[, 2] <= 1e-5 * scale]) * 1e-5 / nrow(nmb))
+  }
+
+  # dampack's example PSA (3 strategies, 10,000 samples) and a PEx Easy PSA
+  # of the Sick-Sicker model, through dampack's ceac() and calc_evpi().
+  dampack_psa_rows <- function(model, psa_obj, wtp) {
+    psa <- as_pex_psa(psa_obj$cost, psa_obj$effectiveness, psa_obj$strategies)
+    ours <- pex_ceac(psa, wtp)
+    theirs <- dampack::ceac(wtp, psa_obj)
+    theirs <- theirs[order(theirs$WTP, match(theirs$Strategy, psa_obj$strategies)), ]
+    theirs_best <- vapply(split(theirs$On_Frontier, theirs$WTP), which, integer(1),
+                          USE.NAMES = FALSE)
+    ties <- vapply(wtp, near_ties, numeric(2), psa = psa)
+    evpi <- dampack::calc_evpi(psa_obj, wtp)$EVPI
+    rbind(
+      ceac_rows(dampack_source, model, ours, theirs$Proportion,
+                1e-12 + rep(ties["share", ], each = length(psa$strategies))),
+      compare("CEAC and EVPI", dampack_source, model, frontier_quantity, "all",
+              sum(optimal_index(ours) == theirs_best), length(wtp), 0),
+      evpi_rows(dampack_source, model, pex_evpi(psa, wtp), evpi,
+                exact(evpi) + ties["evpi", ])
+    )
+  }
+  ss_psa <- pex_run_psa(pex_example("sick_sicker"), n_sim = 1000, seed = 12345)
+  checks$dampack_psa <- rbind(
+    dampack_psa_rows("example_psa_obj, 3 strategies", env$example_psa_obj,
+                     env$example_psa$wtp),
+    dampack_psa_rows("Sick-Sicker, PEx Easy PSA (1,000)",
+                     dampack::make_psa_obj(
+                       cost = as.data.frame(ss_psa$cost),
+                       effectiveness = as.data.frame(ss_psa$qaly),
+                       parameters = as.data.frame(ss_psa$params),
+                       strategies = ss_psa$strategies),
+                     seq(0, 200000, by = 25000))
+  )
+}
+
+# BCEA ---------------------------------------------------------------------------
+
+if (has("BCEA")) {
+  bcea_source <- version_of("BCEA")
+  bcea_rows <- function(model, cost, effect, strategies, wtp) {
+    he <- BCEA::bcea(effect, cost, ref = 1, interventions = strategies, k = wtp)
+    he <- BCEA::multi.ce(he)
+    psa <- as_pex_psa(cost, effect, strategies)
+    ours <- pex_ceac(psa, wtp)
+    rbind(
+      # p_best_overall: probability that each strategy has the highest net
+      # benefit, one row per WTP (ours: one row per WTP and strategy).
+      ceac_rows(bcea_source, model, ours, as.vector(t(he$p_best_overall))),
+      compare("CEAC and EVPI", bcea_source, model, frontier_quantity, "all",
+              sum(optimal_index(ours) == he$best), length(wtp), 0),
+      evpi_rows(bcea_source, model, pex_evpi(psa, wtp), he$evi)
+    )
+  }
+  env <- new.env()
+  utils::data("Smoking", package = "BCEA", envir = env)
+  hiv_psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 12345)
+  checks$bcea <- rbind(
+    bcea_rows("Smoking cessation, 4 strategies", env$cost, env$eff, env$treats,
+              seq(0, 500, by = 50)),
+    bcea_rows("HIV, PEx Easy PSA (1,000)", hiv_psa$cost, hiv_psa$ly,
+              hiv_psa$strategies, seq(0, 20000, by = 2000))
+  )
+}
+
+# Results ------------------------------------------------------------------------
+
+results <- do.call(rbind, checks)
+rownames(results) <- NULL
+path <- file.path("vignettes", "articles", "pexeasy-validation.csv")
+utils::write.csv(results, path, row.names = FALSE)
+by_model <- stats::aggregate(cbind(numbers = 1, agree = agree) ~ check + source + model,
+                             data = results, FUN = sum)
+print(by_model[order(match(by_model$check, unique(results$check))), ], row.names = FALSE)
+if (!all(results$agree)) stop("Some results differ; see ", path, call. = FALSE)
+cat(nrow(results), "numbers compared; all agree. Written to", path, "\n")

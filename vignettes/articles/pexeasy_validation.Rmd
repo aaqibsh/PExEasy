@@ -1,0 +1,424 @@
+---
+title: "PEx Easy: checks against published models and other R packages"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+vignette: >
+  %\VignetteIndexEntry{pexeasy_validation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
+```
+
+```{r setup, include = FALSE}
+library(WARDEN)
+
+# The comparisons written by tools/pex_crossvalidate.R in the source
+# repository: one row per compared number.
+results <- read.csv("pexeasy-validation.csv")
+results$relative <- abs(results$difference) / pmax(1, abs(results$reference))
+is_exact <- function(g) all(abs(g$difference) <= 1e-9 * pmax(1, abs(g$reference)))
+versions <- unique(sub(" run_sim.*", "", results$source[!grepl("et al", results$source)]))
+
+num <- function(x) vapply(x, format, "", digits = 10, big.mark = ",")
+sci <- function(x, digits = 1) sub("e([+-])0", "e\\1", vapply(signif(x, digits), format, ""))
+dif <- function(x) sci(x, 2)
+
+# A table of compared numbers, optionally with the allowed difference.
+show <- function(rows, reference, allowed = FALSE) {
+  out <- data.frame(Model = rows$model, Quantity = rows$quantity,
+                    Strategy = rows$strategy, PEx = num(rows$pex),
+                    Reference = num(rows$reference),
+                    Difference = dif(rows$difference))
+  names(out)[4:5] <- c("PEx Easy", reference)
+  if (allowed) out[["Allowed (1.96 SE)"]] <- dif(rows$allowed)
+  if (length(unique(out$Model)) == 1) out$Model <- NULL
+  knitr::kable(out, align = c(rep("l", ncol(out) - 3 - allowed), rep("r", 3 + allowed)))
+}
+```
+
+PEx Easy is checked against published analyses, against WARDEN's own
+discrete event simulation engine and against four other R packages for health
+economic evaluation: heemod, hesim, dampack and BCEA. This article shows every
+comparison and explains the conventions that had to be matched, which are also
+the usual reasons why two tools give different numbers for the same model.
+
+The comparisons come from the script `tools/pex_crossvalidate.R` in the
+package's source repository. It runs each check whose packages are installed
+and writes the table this article reads. The checks against the published
+tutorial and WARDEN's engine are also part of the package tests, as are
+reference values from dampack and BCEA for the acceptability curves and the
+value of information, so they run without the other packages.
+
+# Summary
+
+```{r, echo = FALSE}
+key <- paste(results$source, results$model)
+overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), function(g) {
+  data.frame(
+    "Compared with" = g$source[1], "Model" = g$model[1],
+    "Numbers" = nrow(g), "Agree" = sum(g$agree),
+    "Agreement" = if (g$check[1] == "published") "to the published digits"
+                  else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
+                  else if (is_exact(g)) "exact"
+                  else "exact, except near-ties (see below)",
+    "Largest relative difference" = sci(max(g$relative)),
+    check.names = FALSE)
+}))
+knitr::kable(overview, row.names = FALSE, align = "llrrlr")
+```
+
+All `r nrow(results)` numbers agree. "Exact" means a relative difference below
+one in a billion: the remaining differences, of the order of 1e-12 or less,
+come from adding up the same numbers in a different order. The relative
+difference is the difference divided by the reference value (or by 1 for
+values below 1, such as probabilities).
+
+# Published models
+
+## HIV and total hip replacement
+
+The HIV model (Chancellor et al. 1997) and the total hip replacement model
+from *Decision Modelling for Health Economic Evaluation* (Briggs, Claxton and
+Sculpher 2006) are included as examples. Both are set to the conventions of
+the book: the HIV model counts the cohort at the end of each cycle and the hip
+replacement model at the start.
+
+```{r}
+hiv <- pex_run(pex_example("hiv"))$summary
+diff(hiv$cost) / diff(hiv$ly)     # published: 6,276 per life year gained
+thr <- pex_run(pex_example("thr"))$summary
+diff(thr$cost) / diff(thr$qaly)   # published: 2,199 per QALY gained
+```
+
+## The Sick-Sicker tutorial
+
+The Sick-Sicker model with four strategies comes from the DARTH group's
+introductory tutorial on cohort state-transition models (Alarid-Escudero et
+al. 2023). The tutorial counts the cohort at the 76 cycle boundaries (years 0
+to 75), discounts each boundary at its own time and weights them as its code
+does: 1/3 at the first and last boundary, and alternately 2/3 and 4/3 in
+between. Simpson's 1/3 rule needs an even number of cycles; with 75 cycles
+these weights add up to 74.67 years rather than 75.
+
+PEx Easy can count the cohort at the start of each cycle, so 76 cycles counted
+at their start are the tutorial's 76 boundaries, and a calculation can hold
+the weight of each boundary:
+
+```{r}
+m <- pex_example("sick_sicker")
+m$settings$n_cycles <- 76
+m$settings$correction <- "start"
+m$settings$discount_timing <- "start"
+weight <- "ifelse(cycle == 1 | cycle == 76, 1/3, ifelse(cycle %% 2 == 0, 2/3, 4/3))"
+m$calculations <- rbind(m$calculations, data.frame(
+  name = "w", description = "Weight of the cycle boundary in the tutorial",
+  expression = weight))
+m$state_values$expression <- paste0("(", m$state_values$expression, ") * w")
+darth <- pex_run(m)$summary
+icers <- pex_icer(darth$cost, darth$qaly, darth$strategy)
+icers[, c("strategy", "cost", "effect", "status", "icer")]
+```
+
+The weight multiplies the utilities too, so `pex_validate()` warns that some
+utilities are above 1; here that is intended. The results match Tables 4 and
+5 of the tutorial to the published digits:
+
+```{r, echo = FALSE}
+show(results[results$model == "Sick-Sicker", ], "Published")
+```
+
+```{r, include = FALSE}
+own <- summary(pex_run(pex_example("sick_sicker")))$incremental
+own <- own[own$status == "frontier", ]
+```
+
+The `"sick_sicker"` example itself keeps PEx Easy's defaults (the
+trapezoidal correction, each cycle discounted from its start), which give
+totals about 2% (costs) and 3% (QALYs) higher than the tutorial's. The
+conclusions are the same: A is dominated, and the ICERs are
+`r num(round(own$icer[own$strategy == "B"]))` for B and
+`r num(round(own$icer[own$strategy == "AB"]))` for AB.
+
+# WARDEN's discrete event simulation engine
+
+WARDEN's article [Example for a Markov Model](example_markov.html) runs a
+four-state Markov model through WARDEN's discrete event simulation engine.
+The same model in PEx Easy:
+
+```{r}
+states <- c("S1", "S2", "S3", "Dead")
+P <- list(noint = c(0.4, 0.3, 0.2, 0.1,  0.1, 0.4, 0.3, 0.2,
+                    0.1, 0.1, 0.5, 0.3,  0, 0, 0, 1),
+          int   = c(0.5, 0.3, 0.1, 0.1,  0.2, 0.4, 0.3, 0.1,
+                    0.1, 0.2, 0.5, 0.2,  0, 0, 0, 1))
+markov <- pex_model(
+  name = "WARDEN Markov article",
+  settings = pex_settings(n_cycles = 30, discount_costs = 0.03,
+                          discount_effects = 0.03, correction = "start",
+                          discount_timing = "start", comparator = "noint"),
+  states = data.frame(name = states, initial = c(1, 0, 0, 0),
+                      dead = states == "Dead"),
+  strategies = names(P),
+  transitions = data.frame(strategy = rep(names(P), each = 16),
+                           from = rep(states, each = 4), to = states,
+                           expression = as.character(unlist(P))),
+  state_values = data.frame(
+    strategy = rep(names(P), each = 8), state = states,
+    value = rep(c("utility", "cost"), each = 4),
+    expression = c("0.9", "0.75", "0.6", "0", "2000", "4000", "7000", "0",
+                   "0.9", "0.75", "0.6", "0", "1000", "3000", "6000", "0"))
+)
+pex <- pex_run(markov)$summary
+pex[, c("strategy", "cost", "qaly", "cost_undisc", "qaly_undisc")]
+```
+
+## The cohort, one event per cycle
+
+As in WARDEN's article, one simulated patient carries the cohort trace and
+each cycle is an event. At each event the rewards of the cycle that has just
+ended are set from the trace, and then the trace moves on.
+
+```{r}
+markov_inputs <- add_item(
+  transition = matrix(if (arm == "noint") {
+    c(0.4, 0.3, 0.2, 0.1, 0.1, 0.4, 0.3, 0.2, 0.1, 0.1, 0.5, 0.3, 0, 0, 0, 1)
+  } else {
+    c(0.5, 0.3, 0.1, 0.1, 0.2, 0.4, 0.3, 0.1, 0.1, 0.2, 0.5, 0.2, 0, 0, 0, 1)
+  }, 4, byrow = TRUE),
+  utility = c(0.9, 0.75, 0.6, 0),
+  cost = if (arm == "noint") c(2000, 4000, 7000, 0) else c(1000, 3000, 6000, 0)
+)
+markov_events <- add_tte(arm = c("noint", "int"), evts = c("start", "cycle"),
+                         input = { start <- 0; cycle <- 1 })
+
+cohort_inputs <- markov_inputs |>
+  add_item(trace = c(1, 0, 0, 0), cycle_time = 0,
+           q_default = trace %*% utility, c_default = trace %*% cost)
+cohort_reactions <- add_reactevt(name_evt = "start", input = {
+    new_event(list(cycle = curtime + 1))
+  }) |>
+  add_reactevt(name_evt = "cycle", input = {
+    q_default <- trace %*% utility
+    c_default <- trace %*% cost
+    cycle_time <- cycle_time + 1
+    trace <- trace %*% transition
+    if (cycle_time == 30) {
+      curtime <- Inf
+    } else {
+      new_event(list(cycle = curtime + 1))
+    }
+  })
+
+cohort <- run_sim(
+  npats = 1, n_sim = 1, psa_bool = FALSE, arm_list = c("noint", "int"),
+  common_all_inputs = add_item(drc = 0.03, drq = 0.03),
+  unique_pt_inputs = cohort_inputs, init_event_list = markov_events,
+  evt_react_list = cohort_reactions, util_ongoing_list = "q_default",
+  cost_ongoing_list = "c_default", accum_backwards = TRUE
+)[[1]][[1]]
+```
+
+Two conventions differ:
+
+- The rewards set at an event belong to the cycle that has just ended, so
+  WARDEN must add them up backwards, from the previous event to this one
+  (`accum_backwards = TRUE`). By default it adds them up forwards, from this
+  event to the next. WARDEN's article uses the default, so its totals count
+  the starting cohort twice and leave out the last cycle (4.90 instead of 4.00
+  undiscounted QALYs without the intervention).
+- WARDEN adds up rewards continuously in time and discounts them
+  continuously, so a cycle that starts at year *t* is discounted by
+  1.03^−*t*^ (as in PEx Easy) times the average discount factor within the
+  cycle, (1 − 1/1.03) / log(1.03) = `r format((1 - 1 / 1.03) / log(1.03), digits = 6)`.
+  The table compares PEx Easy's discounted results times this factor.
+
+With these, the results are the same:
+
+```{r}
+kappa <- (1 - 1 / 1.03) / log(1.03)
+data.frame(strategy = pex$strategy,
+           qaly_pex = pex$qaly * kappa,
+           qaly_warden = cohort$total_qalys[pex$strategy],
+           cost_pex = pex$cost * kappa,
+           cost_warden = cohort$total_costs[pex$strategy], row.names = NULL)
+```
+
+```{r, echo = FALSE}
+show(results[results$check == "WARDEN cohort", ], "WARDEN")
+```
+
+## Individuals, one at a time
+
+The same model can be run as a microsimulation: each simulated person moves
+between states at random once a year, until death or year 30. The averages
+converge to the cohort results as the number of people grows. With 20,000
+people per arm (about 30 seconds) every average is within 1.96 standard errors
+of PEx Easy's result:
+
+```{r, eval = FALSE}
+micro_inputs <- markov_inputs |>
+  add_item(state = 1, cycle_time = 0, q_default = utility[1], c_default = cost[1])
+micro_reactions <- add_reactevt(name_evt = "start", input = { NULL }) |>
+  add_reactevt(name_evt = "cycle", input = {
+    state <- draw_categorical(runif(1), transition[state, ])
+    q_default <- utility[state]
+    c_default <- cost[state]
+    cycle_time <- cycle_time + 1
+    if (state == 4 || cycle_time == 30) {
+      curtime <- Inf
+    } else {
+      new_event(list(cycle = curtime + 1))
+    }
+  })
+micro <- run_sim(
+  npats = 20000, n_sim = 1, psa_bool = FALSE, arm_list = c("noint", "int"),
+  common_all_inputs = add_item(drc = 0.03, drq = 0.03),
+  unique_pt_inputs = micro_inputs, init_event_list = markov_events,
+  evt_react_list = micro_reactions, util_ongoing_list = "q_default",
+  cost_ongoing_list = "c_default", seed = 1
+)[[1]][[1]]
+```
+
+Each person's totals are added up from the event-level results in
+`micro$merged_df` and then averaged:
+
+```{r, echo = FALSE}
+show(results[results$check == "WARDEN microsimulation", ], "WARDEN", allowed = TRUE)
+```
+
+# heemod
+
+heemod (Filipović-Pierucci et al. 2017) reproduces the HIV and hip
+replacement models in its vignette "Reproducing Exact Results from DMHEE".
+That code was run unchanged and its results per person compared with PEx
+Easy's examples. A three-state model with age-dependent mortality, a hazard
+ratio on progression and strategy-specific costs was also built in both
+packages, with annual cycles over 40 years and monthly cycles over 20 years.
+heemod's `method = "life-table"` is PEx Easy's trapezoidal correction. With
+monthly cycles (`period = 12`), heemod gives every month of a year the same
+discount factor unless `discount()` is given `linear = TRUE`; with it, heemod
+discounts by exact time, as PEx Easy does.
+
+```{r, echo = FALSE}
+show(results[results$check == "heemod", ], "heemod")
+```
+
+# hesim
+
+hesim (Incerti and Jansen 2021) builds the same HIV model in its vignette
+"Simple Markov cohort model". The vignette draws its parameters at random; the
+check uses their expected values (`fixed()` distributions). Two settings
+match PEx Easy's conventions:
+
+- hesim discounts continuously, so an annual rate of 6% is entered as
+  `dr = log(1.06)`. With `dr = 0.06` the discounted costs are about 1% lower.
+- `integrate_method = "riemann_right"` counts the cohort at the end of each
+  cycle, as the HIV example does.
+
+```{r, echo = FALSE}
+show(results[results$check == "hesim", ], "hesim")
+```
+
+# dampack and BCEA
+
+`pex_icer()` was compared with `calculate_icers()` from dampack
+(Alarid-Escudero et al. 2024) on dampack's example of 100 strategies, many of
+them strongly or extendedly dominated: all 100 strategies have the same
+status, and the five ICERs on the efficiency frontier are the same.
+
+`pex_ceac()` and `pex_evpi()` were compared with dampack's `ceac()` and
+`calc_evpi()` and with BCEA's `multi.ce()` (Baio et al. 2017): the
+probability that each strategy is the most cost-effective, the strategy with
+the highest expected net benefit (the acceptability frontier), and the
+expected value of perfect information per person. The probabilistic results
+come from both packages' examples (dampack: three strategies, 10,000 samples;
+BCEA: four smoking cessation interventions, 500 samples) and from
+1,000-sample PSAs of the HIV and Sick-Sicker examples in PEx Easy.
+
+```{r, echo = FALSE}
+psa_rows <- results[results$check == "CEAC and EVPI", ]
+kind <- ifelse(startsWith(psa_rows$quantity, "probability"), "CEAC",
+               ifelse(startsWith(psa_rows$quantity, "EVPI"), "EVPI", "Frontier"))
+key <- paste(psa_rows$source, psa_rows$model)
+evpi_rows <- psa_rows[kind == "EVPI" & startsWith(psa_rows$model, "example_psa_obj"), ]
+evpi_gap <- evpi_rows[which.max(abs(evpi_rows$difference)), ]
+knitr::kable(do.call(rbind, lapply(split(seq_len(nrow(psa_rows)), factor(key, unique(key))), function(i) {
+  g <- psa_rows[i, ]
+  k <- kind[i]
+  data.frame(
+    "Compared with" = g$source[1], "PSA" = g$model[1],
+    "WTP values" = sum(k == "EVPI"),
+    "Same optimal strategy" = paste(g$pex[k == "Frontier"], "of", g$reference[k == "Frontier"]),
+    "Largest CEAC difference" = sci(max(abs(g$difference[k == "CEAC"]))),
+    "Largest EVPI difference" = sci(max(abs(g$difference[k == "EVPI"]))),
+    check.names = FALSE)
+})), row.names = FALSE, align = "llrrrr")
+```
+
+The only differences beyond rounding are in dampack's example. dampack picks
+the best strategy in each sample with `max.col()`, which treats values within
+1e-5 of the largest one (relative to the largest absolute value) as tied and
+breaks such ties at random. PEx Easy, like BCEA, takes the exact maximum. A
+handful of the 10,000 samples have such near-ties, which moves a CEAC
+probability by one or two samples (1e-4 or 2e-4) and the EVPI by at most
+`r sci(evpi_gap$difference, 2)` (a relative difference of
+`r sci(evpi_gap$difference / evpi_gap$reference)`). The checks
+allow for exactly these samples and no others.
+
+# Why results differ between tools
+
+The same model gives different numbers when tools count or discount the cohort
+differently. These are the conventions that had to be matched above:
+
+| Convention | PEx Easy | Elsewhere |
+|---|---|---|
+| When in the cycle the cohort is counted | `correction`: `"trapezoid"` (default), `"start"` or `"end"` | heemod: `method = "life-table"`, `"beginning"` or `"end"`; hesim: `integrate_method`; the DARTH tutorial: its own weights at the cycle boundaries; WARDEN: continuously, between events |
+| When a cycle is discounted | `discount_timing`: `"start"` (default) or `"end"`, by exact time | heemod: by whole periods unless `linear = TRUE`; hesim and the DARTH tutorial: at each counted point; WARDEN: continuously |
+| How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
+| Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |
+
+# Rerunning the checks
+
+From the root of the source repository, with the packages to compare against
+installed:
+
+```bash
+Rscript tools/pex_crossvalidate.R
+```
+
+The script skips any package that is not installed, writes
+`vignettes/articles/pexeasy-validation.csv` and stops with an error if any
+number disagrees. The results above were produced with
+`r paste(versions, collapse = ", ")`.
+
+# References
+
+Alarid-Escudero F, Krijkamp E, Enns EA, Yang A, Hunink MGM, Pechlivanoglou P,
+Jalal H. An introductory tutorial on cohort state-transition models in R
+using a cost-effectiveness analysis example. *Medical Decision Making*.
+2023;43(1):3-20. <https://doi.org/10.1177/0272989X221103163>
+
+Alarid-Escudero F, Knowlton G, Easterly C, Enns E. *dampack:
+Decision-Analytic Modeling Package*. R package version 1.0.2.1000; 2024.
+
+Baio G, Berardi A, Heath A. *Bayesian Cost-Effectiveness Analysis with the R
+package BCEA*. Springer; 2017. <https://doi.org/10.1007/978-3-319-55718-2>
+
+Briggs A, Claxton K, Sculpher M. *Decision Modelling for Health Economic
+Evaluation*. Oxford University Press; 2006.
+
+Chancellor JV, Hill AM, Sabin CA, Simpson KN, Youle M. Modelling the cost
+effectiveness of lamivudine/zidovudine combination therapy in HIV infection.
+*PharmacoEconomics*. 1997;12(1):54-66.
+
+Filipović-Pierucci A, Zarca K, Durand-Zaleski I. Markov models for health
+economic evaluation: the R package heemod. arXiv:1702.03252; 2017.
+<https://arxiv.org/abs/1702.03252>
+
+Incerti D, Jansen JP. hesim: health economic simulation modeling and decision
+analysis. arXiv:2102.09437; 2021. <https://arxiv.org/abs/2102.09437>

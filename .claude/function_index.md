@@ -183,7 +183,7 @@
 - `pex_to_json()` [L57–82] / `pex_from_json()` [L100–121] / `pex_write_json()` [L125–129] / `pex_read_json()` [L133–135] *(exported)*: JSON via `jsonlite::parse_json` (never `fromJSON`)
 - `.pex_r_str()` / `.pex_r_value()` / `.pex_r_vector()` / `.pex_r_df()` [L141–189]: R code writers
 - `pex_to_r_script()` [L205–250] *(exported)*: Standalone R script that rebuilds the model
-- `pex_example()` [L296–303] *(exported)*: `"hiv"`, `"thr"`, `"sick_sicker"`; builders [L305–571]
+- `pex_example()` [L299–306] *(exported)*: `"hiv"`, `"thr"`, `"sick_sicker"`; builders [L308–574]
 
 **`R/pex_plot_f.R`** — Base graphics plots and SVG diagram
 - Palette and inks [L8–11]; `.pex_series_col()` / `.pex_series_lty()` [L15–16]
@@ -210,5 +210,5 @@
 - `.pex_server()` [L504–998]: Model state, version counter, replace-model modal, grid and settings observers, outputs, downloads
 
 **`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker), `www/pex.css`
-**`tools/pex_crossvalidate_heemod.R`**: Cross-check against heemod (dev only)
+**`tools/pex_crossvalidate.R`**: Cross-validation (dev only): published HIV/THR/DARTH, WARDEN `run_sim()` cohort + microsimulation, heemod, hesim, dampack, BCEA; skips missing packages; writes `vignettes/articles/pexeasy-validation.csv` (read by `pexeasy_validation.Rmd`); stops on any disagreement
 **`tools/build_pexeasy_web.R`**: Static Shinylive web app from `R/pex_*.R` + `qbeta_mse`/`qgamma_mse` (default `docs/app`; run by the pkgdown workflow)

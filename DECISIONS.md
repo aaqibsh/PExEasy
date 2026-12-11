@@ -306,42 +306,57 @@ later), **Open** (needs your input before going further).
   `claude/magical-faraday-im7csx` only. Pull requests, merges and GitHub
   comments still wait for you to ask.
 
-### D30. Validation against published results; heemod only as an offline cross-check — Adopted
+### D30. Validation against published results and other packages, offline — Adopted
 - Two textbook models from *Decision Modelling for Health Economic
   Evaluation* (Briggs, Claxton and Sculpher 2006) ship as templates and as
   regression tests: the HIV model (Chancellor et al. 1997; ICER 6,276 per
   life year gained) and the total hip replacement model (ICER 2,199 per
   QALY). The reference numbers are those reproduced exactly in heemod's
   `i_reproduction` vignette.
-- `heemod` was installed in the development container only (not added to
-  DESCRIPTION). `tools/pex_crossvalidate_heemod.R` builds the same
-  three-state, time-dependent model (age-dependent mortality with
-  `rescale_prob()` and `apply_hr()`) in both packages and compares cost and
-  QALYs per person. With annual cycles over 40 years and monthly cycles over
-  20 years the results agree to about 1e-15 (relative). The script is
-  excluded from the package build (`^tools$` in `.Rbuildignore`).
+- `tools/pex_crossvalidate.R` (which replaces `pex_crossvalidate_heemod.R`)
+  compares PEx Easy with published results, WARDEN's DES engine, heemod,
+  hesim, dampack and BCEA. These packages were installed in the development
+  container only, not added to DESCRIPTION; the script skips any that is
+  missing and is excluded from the package build (`^tools$` in
+  `.Rbuildignore`). It writes `vignettes/articles/pexeasy-validation.csv`,
+  which the article *PEx Easy: checks against published models and other R
+  packages* shows, and stops if any number disagrees. Findings in D45.
+- The key reference numbers are also in the tests, so they run without the
+  other packages: the Sick-Sicker tutorial and WARDEN's engine
+  (`test-pex_engine_f.R`, WARDEN live), and CEAC and EVPI values that dampack
+  and BCEA give for a fixed set of samples (`test-pex_analysis_f.R`).
 
 ---
 
 ## H. Decisions made while testing and reviewing
 
-### D31. The Sick-Sicker example follows PEx Easy's conventions, not the tutorial's — Adopted **[discuss]**
+### D31. The Sick-Sicker example follows PEx Easy's conventions; the tutorial's own conventions reproduce it exactly — Adopted **[discuss]**
 - The four-strategy Sick-Sicker example rebuilds the DARTH group's
-  introductory cohort tutorial (Alarid-Escudero et al.). With PEx Easy's
+  introductory cohort tutorial (Alarid-Escudero et al. 2023). With PEx Easy's
   defaults (trapezoid correction, each cycle discounted from its start) it
   gives: SoC 154,535 and 21.346 QALYs; A 289,955 and 22.149; B 263,884 and
   22.842; AB 385,651 and 23.812. The frontier is SoC → B (ICER 73,132) → AB
   (ICER 125,534), and A is dominated.
-- The tutorial weights the cohort at each cycle boundary with Simpson's 1/3
-  rule and discounts each boundary at its own time. Applying those weights to
-  PEx Easy's own trace lowers every total by about 1.5%, so the published
-  totals and ours differ by a few percent. The conclusions do not change.
-- HIV and THR, by contrast, reproduce their published results exactly,
-  because PEx Easy can be set to their conventions (end of cycle for HIV,
+- The tutorial counts the cohort at the 76 cycle boundaries (years 0 to 75),
+  discounts each at its own time and weights them as its code does: 1/3 at
+  both ends and alternately 2/3 (odd years) and 4/3 (even years) in between.
+  Textbook Simpson's 1/3 rule puts 4/3 on the odd points and needs an even
+  number of cycles; with 75 cycles the tutorial's weights add up to 74.67
+  years, not 75. Entering exactly that in PEx Easy (76 cycles counted and
+  discounted at their start, and a calculation `w` with the weight of each
+  boundary that multiplies every state value) reproduces Tables 4 and 5 to
+  the published digits (costs within 0.49, QALYs within 0.0005, ICERs 72,988
+  and 125,764). The package tests check this.
+- So the example's totals are about 2% (costs) and 3% (QALYs) higher than
+  the tutorial's purely because of these conventions, and the conclusions are
+  the same. HIV and THR use their book's conventions (end of cycle for HIV,
   start of cycle for THR).
-- **Alternative:** add Simpson's 1/3 rule as a fourth correction option so
-  the tutorial can be reproduced exactly (small change). **Revisit when:**
-  you want exact agreement with DARTH materials.
+- **Alternative:** a built-in Simpson option. It would not reproduce this
+  tutorial (its weights are not textbook Simpson for an odd number of
+  cycles), so the calculation is the exact route. **[discuss]** Should the
+  example adopt the tutorial's conventions? Its numbers would then match the
+  paper, but the model would carry a weight formula and warnings about
+  utilities above 1.
 
 ### D32. THR regression coefficients are fixed in the PSA — Adopted **[discuss]**
 - In the published THR model the Weibull revision regression (constant, age,
@@ -517,3 +532,40 @@ later), **Open** (needs your input before going further).
   values (one default DSA bound of the HIV example differs by 4e-15), because
   WebAssembly uses a different maths library.
 
+---
+
+## J. Validation showcase
+
+### D45. What the cross-validation found — Adopted **[discuss]**
+- **Result.** 249 numbers compared, all within the stated agreement:
+  published results to their last digit; WARDEN's cohort, heemod, hesim,
+  dampack's incremental analysis and BCEA to floating-point precision
+  (relative differences of 1e-11 or less); WARDEN's microsimulation of
+  20,000 people within 1.96 standard errors; dampack's CEAC and EVPI exactly,
+  except in near-tied samples (below).
+- **WARDEN.** The model of WARDEN's article *Example for a Markov Model*,
+  run as a cohort through `run_sim()` (one patient carries the trace, one
+  event per cycle), gives PEx Easy's undiscounted results exactly, and its
+  discounted results equal PEx Easy's times (1 - 1/1.03) / log(1.03), because
+  WARDEN discounts continuously within each cycle. This needs
+  `accum_backwards = TRUE`: the article's reactions set each cycle's rewards
+  at the event that ends it, before moving the trace on.
+- **[discuss] WARDEN's article.** The article runs with the default forward
+  accumulation, so its totals count the starting cohort twice and leave out
+  cycle 30 (without the intervention: 4.90 instead of 4.00 undiscounted
+  QALYs). Either `accum_backwards = TRUE` or moving the trace on before
+  setting the rewards fixes it. Not changed here, because the article belongs
+  to WARDEN rather than PEx Easy; the validation article mentions it.
+- **hesim** discounts continuously: an annual rate of 6% is `dr =
+  log(1.06)`. `dr = 0.06` gives costs about 1% lower.
+- **heemod** gives every cycle of a discount period the same factor unless
+  `discount(..., linear = TRUE)`; PEx Easy discounts by exact time, which
+  only differs for cycles shorter than a year.
+- **dampack** picks each sample's best strategy with `max.col()`, which
+  treats net benefits within 1e-5 of the largest absolute value as tied and
+  breaks such ties at random. In its 10,000-sample example this moves a few
+  CEAC probabilities by 1e-4 or 2e-4 and the EVPI by up to 0.0015 (6e-8
+  relative). PEx Easy and BCEA take the exact maximum. The script allows for
+  exactly those near-tied samples.
+- **Revisit when:** a compared package changes its conventions (rerun the
+  script after updating packages).

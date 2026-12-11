@@ -172,6 +172,90 @@ test_that("hip replacement textbook model reproduces the published results", {
   expect_equal(icer, 2198.977, tolerance = 1e-6)
 })
 
+test_that("Sick-Sicker model reproduces the published tutorial results", {
+  # The tutorial counts the cohort at the boundaries 0 to 75 with its own
+  # weights (Alarid-Escudero et al. 2023, Tables 4 and 5).
+  m <- pex_example("sick_sicker")
+  m$settings$n_cycles <- 76
+  m$settings$correction <- "start"
+  m$settings$discount_timing <- "start"
+  m$calculations <- rbind(m$calculations, data.frame(
+    name = "w", description = "",
+    expression = "ifelse(cycle == 1 | cycle == 76, 1/3, ifelse(cycle %% 2 == 0, 2/3, 4/3))"))
+  m$state_values$expression <- paste0("(", m$state_values$expression, ") * w")
+  s <- pex_run(m)$summary
+  expect_lte(max(abs(s$cost - c(151580, 284805, 259100, 378875))), 0.5)
+  expect_lte(max(abs(s$qaly - c(20.711, 21.499, 22.184, 23.137))), 5e-4)
+  x <- pex_icer(s$cost, s$qaly, s$strategy)
+  expect_equal(x$strategy, c("SoC", "B", "A", "AB"))
+  expect_equal(x$status, c("reference", "frontier", "dominated", "frontier"))
+  expect_lte(max(abs(x$icer[c(2, 4)] - c(72988, 125764))), 0.5)
+})
+
+test_that("cohort results equal WARDEN's DES engine run as a cohort", {
+  # The model of WARDEN's Markov article. WARDEN discounts continuously, so
+  # each cycle gets an extra factor (1 - 1/1.03) / log(1.03).
+  states <- c("S1", "S2", "S3", "Dead")
+  P <- list(noint = c(0.4, 0.3, 0.2, 0.1, 0.1, 0.4, 0.3, 0.2,
+                      0.1, 0.1, 0.5, 0.3, 0, 0, 0, 1),
+            int = c(0.5, 0.3, 0.1, 0.1, 0.2, 0.4, 0.3, 0.1,
+                    0.1, 0.2, 0.5, 0.2, 0, 0, 0, 1))
+  m <- pex_model(
+    name = "WARDEN Markov article",
+    settings = pex_settings(n_cycles = 30, discount_costs = 0.03,
+                            discount_effects = 0.03, correction = "start",
+                            discount_timing = "start", comparator = "noint"),
+    states = data.frame(name = states, initial = c(1, 0, 0, 0),
+                        dead = states == "Dead"),
+    strategies = names(P),
+    transitions = data.frame(strategy = rep(names(P), each = 16),
+                             from = rep(states, each = 4), to = states,
+                             expression = as.character(unlist(P))),
+    state_values = data.frame(
+      strategy = rep(names(P), each = 8), state = states,
+      value = rep(c("utility", "cost"), each = 4),
+      expression = c("0.9", "0.75", "0.6", "0", "2000", "4000", "7000", "0",
+                     "0.9", "0.75", "0.6", "0", "1000", "3000", "6000", "0"))
+  )
+  pex <- pex_run(m)$summary
+
+  # One patient carries the trace; each cycle event sets the rewards of the
+  # cycle that just ended, which WARDEN adds up backwards.
+  inputs <- add_item(
+    transition = matrix(if (arm == "noint") {
+      c(0.4, 0.3, 0.2, 0.1, 0.1, 0.4, 0.3, 0.2, 0.1, 0.1, 0.5, 0.3, 0, 0, 0, 1)
+    } else {
+      c(0.5, 0.3, 0.1, 0.1, 0.2, 0.4, 0.3, 0.1, 0.1, 0.2, 0.5, 0.2, 0, 0, 0, 1)
+    }, 4, byrow = TRUE),
+    utility = c(0.9, 0.75, 0.6, 0),
+    cost = if (arm == "noint") c(2000, 4000, 7000, 0) else c(1000, 3000, 6000, 0),
+    trace = c(1, 0, 0, 0), cycle_time = 0,
+    q_default = trace %*% utility, c_default = trace %*% cost)
+  events <- add_tte(arm = c("noint", "int"), evts = c("start", "cycle"),
+                    input = { start <- 0; cycle <- 1 })
+  reactions <- add_reactevt(name_evt = "start", input = {
+      new_event(list(cycle = curtime + 1))
+    }) |>
+    add_reactevt(name_evt = "cycle", input = {
+      q_default <- trace %*% utility
+      c_default <- trace %*% cost
+      cycle_time <- cycle_time + 1
+      trace <- trace %*% transition
+      if (cycle_time == 30) curtime <- Inf else new_event(list(cycle = curtime + 1))
+    })
+  des <- suppressMessages(run_sim(
+    npats = 1, n_sim = 1, psa_bool = FALSE, arm_list = c("noint", "int"),
+    common_all_inputs = add_item(drc = 0.03, drq = 0.03),
+    unique_pt_inputs = inputs, init_event_list = events,
+    evt_react_list = reactions, util_ongoing_list = "q_default",
+    cost_ongoing_list = "c_default", accum_backwards = TRUE))[[1]][[1]]
+  kappa <- (1 - 1 / 1.03) / log(1.03)
+  expect_equal(unname(des$total_qalys_undisc[pex$strategy]), pex$qaly_undisc)
+  expect_equal(unname(des$total_costs_undisc[pex$strategy]), pex$cost_undisc)
+  expect_equal(unname(des$total_qalys[pex$strategy]), pex$qaly * kappa)
+  expect_equal(unname(des$total_costs[pex$strategy]), pex$cost * kappa)
+})
+
 test_that("print and summary methods for results run", {
   res <- pex_run(pex_test_three_state())
   expect_output(print(res), "Old")

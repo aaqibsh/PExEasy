@@ -271,3 +271,57 @@ Status:
   visit and in R); a failed download shows an error and keeps the app open;
   no request leaves the site from the app; first visit downloads 65 MB
 - [ ] Goes live after a merge into `main` and turning on GitHub Pages (D43)
+
+### 7.2 Validation showcase (D30, D31, D45)
+
+Specification: show, with numbers anyone can rerun, that PEx Easy gives the
+same results as published models, as WARDEN's own DES engine and as other
+HEOR R packages, and explain every convention that differs.
+
+Plan:
+
+1. `tools/pex_crossvalidate.R` (replaces `pex_crossvalidate_heemod.R`) runs
+   each check whose packages are installed and writes the table of results to
+   `vignettes/articles/pexeasy-validation.csv`:
+   - published: HIV (ICER 6,276), THR (2,199) and the DARTH Sick-Sicker
+     tutorial (Table 4 and 5), the last with the tutorial's own weights
+     entered as a formula;
+   - WARDEN: the model of WARDEN's Markov article run by `run_sim()` (cohort
+     in the DES engine), and the same model as an individual-level
+     microsimulation (agreement within Monte Carlo error);
+   - heemod: HIV and THR as in heemod's reproduction vignette, the
+     three-state time-dependent model (annual and monthly cycles);
+   - hesim: the HIV model of hesim's Markov cohort vignette, deterministic;
+   - dampack: `calculate_icers()`, `ceac()` and `calc_evpi()` on PEx Easy
+     results and PSA samples;
+   - BCEA: CEAC, probability of being most cost-effective and EVPI on the
+     same PSA samples.
+2. Article `vignettes/articles/pexeasy_validation.Rmd` reads the CSV and
+   shows each comparison with the code; listed in the navbar.
+3. Tests with the reference numbers, so the checks run without the other
+   packages: WARDEN equivalence (live, `test-pex_engine_f.R`), DARTH
+   published table (`test-pex_engine_f.R`), CEAC/EVPI against dampack and
+   BCEA (`test-pex_analysis_f.R`).
+
+Plan review against the specification: every check is rerunnable from one
+script; the article shows the conventions next to each comparison; the tests
+keep the reference numbers without adding dependencies. Changes while
+building: the incremental analysis on dampack's 100-strategy example stays in
+the script only (a 100-row reference table would not be a minimal test), and
+the CEAC/EVPI test uses a fixed set of normal samples so that it does not
+depend on the PSA sampler. The article shows the code for the published
+models and WARDEN; for heemod, hesim, dampack and BCEA it describes the
+settings that had to match, and the code stays in the script, so the site
+build needs none of those packages.
+
+Status:
+
+- [x] `tools/pex_crossvalidate.R`: 249 numbers, all agree (published 12,
+  WARDEN 14, heemod 16, hesim 4, dampack 113, BCEA 90)
+- [x] Article `pexeasy_validation.Rmd`, in the menu; linked from the PEx
+  Easy article; builds in about 3 seconds (the WARDEN cohort runs live, the
+  other packages' numbers come from the CSV)
+- [x] Tests: Sick-Sicker tutorial, WARDEN `run_sim()` cohort, CEAC/EVPI
+  reference values (all pass)
+- [x] Code review against the plan; `pex_example()` documentation updated
+- [ ] **[discuss]** WARDEN's Markov article off by one cycle (D45)

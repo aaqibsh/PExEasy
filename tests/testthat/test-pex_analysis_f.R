@@ -134,6 +134,23 @@ test_that("EVPI is zero and CEAC is 0/1 without uncertainty", {
   expect_setequal(ceac$prob, c(0, 1))
 })
 
+test_that("CEAC and EVPI agree with dampack and BCEA", {
+  # Reference values from dampack 1.0.2.1000 (ceac(), calc_evpi()) and BCEA
+  # 2.4.83 (multi.ce()), which give the same numbers for these samples.
+  set.seed(2026)
+  n <- 400
+  cost <- cbind(rnorm(n, 10000, 2000), rnorm(n, 15000, 3000), rnorm(n, 22000, 4000))
+  qaly <- cbind(rnorm(n, 5, 0.5), rnorm(n, 5.3, 0.6), rnorm(n, 5.45, 0.7))
+  psa <- structure(list(strategies = c("A", "B", "C"), cost = cost, qaly = qaly),
+                   class = "pex_psa")
+  wtp <- c(0, 20000, 50000)
+  ceac <- pex_ceac(psa, wtp)
+  expect_equal(ceac$prob, c(0.93, 0.07, 0, 0.325, 0.375, 0.3, 0.2225, 0.35, 0.4275))
+  expect_equal(ceac$strategy[ceac$optimal], c("A", "B", "C"))
+  expect_equal(pex_evpi(psa, wtp)$evpi,
+               c(109.91338986, 8629.76448985, 21384.84093475))
+})
+
 test_that("DSA runs equal manual runs at each bound", {
   m <- pex_test_three_state()
   dsa <- pex_run_dsa(m)

@@ -213,7 +213,10 @@ The engine reproduces the published results of the HIV model (ICER of
 GBP 6,276 per life year gained) and the total hip replacement model
 (GBP 2,199 per QALY gained) from *Decision Modelling for Health Economic
 Evaluation* (Briggs, Claxton and Sculpher, 2006); both are part of the
-package tests.
+package tests. The article [PEx Easy: checks against published models and
+other R packages](pexeasy_validation.html) also compares PEx Easy with the
+Sick-Sicker tutorial, WARDEN's discrete event simulation engine, heemod,
+hesim, dampack and BCEA.
 
 Formulas are evaluated in a restricted environment that only allows
 arithmetic, comparisons and a short list of functions, so a model file cannot

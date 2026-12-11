@@ -100,7 +100,7 @@ Write high quality, efficient code as if the code failing could imply human life
 - Formulas are sandboxed: AST whitelist, `emptyenv()` parent, no function definitions or `$`/`[[`
 - Analyses: ICER frontier (strong/extended dominance), pairwise INMB, DSA tornado, PSA (seeded inverse-CDF sampling), CEAC, per-person EVPI
 - Save/share: JSON (`jsonlite::parse_json` only, exact numbers), standalone R script, CSV results
-- Validated against published HIV (ICER 6,276) and THR (ICER 2,199) results and heemod (`tools/pex_crossvalidate_heemod.R`, ~1e-16)
+- Validated (article `vignettes/articles/pexeasy_validation.Rmd`, reads `pexeasy-validation.csv` written by `tools/pex_crossvalidate.R`; 249 numbers agree): published HIV (ICER 6,276), THR (2,199) and DARTH Sick-Sicker (tutorial weights as calculation `w`, D31), WARDEN `run_sim()` cohort (exact with `accum_backwards = TRUE` and continuous-discount factor (1-1/1.03)/log(1.03)) and microsimulation (within 1.96 SE), heemod, hesim (`dr = log(1.06)`), dampack (ties within 1e-5 broken at random) and BCEA (D45)
 
 Key features:
 - Standard DES engine with Rcpp-based event queue (priority queue per patient)
@@ -119,7 +119,7 @@ Key features:
 - **Suggests**: `dplyr`, `ggplot2`, `knitr`, `rmarkdown`, `kableExtra`, `testthat (>= 3.0.0)`, `survival`, `shiny (>= 1.11.0)` (for `updateOn = "blur"`), `bslib (>= 0.6.0)`, `jsonlite` (last three only for PEx Easy)
 - **PEx Easy front end**: bslib `page_navbar(fillable = FALSE)`, custom vanilla JS input binding `pexeasy.grid` (`inst/pexeasy/www/pex-grid.js`), `pex-web.js` (web version only: downloads via fetch + Blob, because Chromium sends `<a download>` requests past Shinylive's service worker), base graphics plots (`plotOutput(fill = FALSE)`), dataviz palette in `.pex_pal`
 - **Docs**: roxygen2 7.3.2 (matches `RoxygenNote`; newer roxygen rewrites every Rd)
-- **Cloud container**: use `Rscript` (R 4.3.3) with scripts in the scratchpad instead of the Windows paths above; heemod is installed only for the cross-check script
+- **Cloud container**: use `Rscript` (R 4.3.3) with scripts in the scratchpad instead of the Windows paths above; heemod, hesim, dampack and BCEA are needed only for the cross-check script (not dependencies; install to a scratch library)
 - **Tests**: testthat (edition 3)
 - **C++ source files**: `src/evt_queue.cpp`, `src/condq.cpp`, `src/adj_luck.cpp`, `src/disc_cycle_v.cpp`, `src/disc_instant_v.cpp`, `src/disc_ongoing_v.cpp`, `src/resource_constrained.cpp`, `src/rpoisgamma_rcpp.cpp`
 
@@ -137,7 +137,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - `tests/testthat/test-regression_ssd_constrained.R` — regression tests for constrained SSD vignette (constrained/unconstrained/unbinding/DSA/probDSA/PSA); 18 tests; `skip_on_cran()`
 - `tests/testthat/test-regression_eBC.R` — regression test for early breast cancer vignette (deterministic); 5 tests; `skip_on_cran()`
 - `tests/testthat/test-regression_inputs_selector.R` — regression tests for inputs_selector vignette (det/PSA/DSA/scenario/split/cov/vec); 27 tests; `skip_on_cran()`
-- PEx Easy: `helper-pex.R` (`pex_test_three_state()`), `test-pex_expr_f.R` (sandbox, conversions), `test-pex_model_f.R` (normalization, checks), `test-pex_engine_f.R` (hand-computed traces, published HIV/THR/Sick-Sicker results), `test-pex_analysis_f.R` (ICER, PSA, DSA, CEAC, EVPI), `test-pex_io_f.R` (JSON/R script round trips), `test-pex_plot_f.R`, `test-pex_app_grid_f.R` (grid get/set, renames), `test-pex_app_f.R` (UI builds, payloads, web sources run without WARDEN)
+- PEx Easy: `helper-pex.R` (`pex_test_three_state()`), `test-pex_expr_f.R` (sandbox, conversions), `test-pex_model_f.R` (normalization, checks), `test-pex_engine_f.R` (hand-computed traces, published HIV/THR/Sick-Sicker results, WARDEN `run_sim()` cohort equivalence), `test-pex_analysis_f.R` (ICER, PSA, DSA, CEAC, EVPI, dampack/BCEA reference values), `test-pex_io_f.R` (JSON/R script round trips), `test-pex_plot_f.R`, `test-pex_app_grid_f.R` (grid get/set, renames), `test-pex_app_f.R` (UI builds, payloads, web sources run without WARDEN)
 
 **Key constraint for regression test deferred expressions**: `add_item()`/`add_tte()`/`add_reactevt()` capture expressions unevaluated via `substitute()`. When `run_sim()` evaluates them, it looks up names in sim_env → `.GlobalEnv` only. Test-file-level and test-block-level variables are NOT accessible. All data values must be inlined directly in the deferred expressions; use `list(base=..., DSA_min=..., DSA_max=...)[[sens_name_used]]` for sensitivity dispatch.
 
@@ -159,6 +159,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - Update `"i"` iterator with `pat_i` to make it clearer and less bug-prone
 - No known bugs remaining in resource engine (all identified issues from v2.0.5 review resolved in v2.0.5 patch)
 - PEx Easy: two test bugs await the user's permission to fix (see `progress.md`): `test-pex_analysis_f.R` CEAC test compares `unname(tapply())` (keeps a dim) with a plain vector (use `as.vector`); `test-pex_app_grid_f.R` matrix round trip uses `keys[1]` where Dead->Dead is `keys[3]`
+- WARDEN article `example_markov.Rmd` counts the starting cohort twice and drops cycle 30 under default forward accumulation (D45 [discuss]; not changed)
 - PEx Easy roadmap: guided mode for non-HEOR users, undo, copy-strategy button, partitioned survival and DES front ends, larger diagram font; `[discuss]` items in `DECISIONS.md`
 
 ### Test scenarios not yet completed
