@@ -8,6 +8,7 @@
 \alias{pex_plot_ce_plane}
 \alias{pex_plot_frontier}
 \alias{pex_plot_ceac}
+\alias{pex_plot_expected_loss}
 \alias{pex_plot_evpi}
 \alias{pex_plot_evppi}
 \alias{pex_plot_convergence}
@@ -28,6 +29,8 @@ pex_plot_ce_plane(psa, intervention, comparator = NULL, wtp = NULL)
 pex_plot_frontier(results)
 
 pex_plot_ceac(ceac, currency = NULL)
+
+pex_plot_expected_loss(loss, currency = NULL, log_y = TRUE)
 
 pex_plot_evpi(evpi, currency = NULL)
 
@@ -71,6 +74,10 @@ comparator defaults to the model setting.}
 
 \item{ceac}{A data frame from \code{\link[=pex_ceac]{pex_ceac()}}.}
 
+\item{loss}{A data frame from \code{\link[=pex_expected_loss]{pex_expected_loss()}}.}
+
+\item{log_y}{Draw the vertical axis on a log scale.}
+
 \item{evpi}{A data frame from \code{\link[=pex_evpi]{pex_evpi()}}.}
 
 \item{evppi}{A data frame from \code{\link[=pex_evppi]{pex_evppi()}}.}
@@ -112,6 +119,13 @@ are drawn in one colour and only those on the frontier are named.
 \item \code{pex_plot_ceac()}: cost-effectiveness acceptability curves from
 \code{\link[=pex_ceac]{pex_ceac()}}, with the strategy that is optimal on average highlighted
 (the acceptability frontier).
+\item \code{pex_plot_expected_loss()}: expected loss curves from
+\code{\link[=pex_expected_loss]{pex_expected_loss()}}, per person or for a population, with the strategy
+that is optimal on average highlighted (its loss is the EVPI). By default
+the vertical axis is on a log scale, because a dominated strategy can
+lose a hundred times more than the strategies near the frontier; a loss
+of 0 cannot be drawn on it and is left out (a linear scale is used when
+no loss is above 0).
 \item \code{pex_plot_evpi()}: EVPI from \code{\link[=pex_evpi]{pex_evpi()}}, per person or for a
 population.
 \item \code{pex_plot_evppi()}: EVPPI of each parameter from \code{\link[=pex_evppi]{pex_evppi()}}, per

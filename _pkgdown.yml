@@ -209,6 +209,7 @@ reference:
       - pex_ceac
       - pex_evpi
       - pex_evppi
+      - pex_expected_loss
       - pex_population
       - pex_convergence
   - subtitle: Plots and diagrams

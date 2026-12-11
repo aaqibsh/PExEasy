@@ -379,6 +379,45 @@ test_that("CEAC and EVPI agree with dampack and BCEA", {
                c(109.91338986, 8629.76448985, 21384.84093475))
 })
 
+test_that("pex_expected_loss agrees with dampack and its lowest loss is the EVPI", {
+  # Reference values from dampack 1.0.2.1000 (calc_exp_loss()), same samples
+  # as the CEAC test above.
+  set.seed(2026)
+  n <- 400
+  cost <- cbind(rnorm(n, 10000, 2000), rnorm(n, 15000, 3000), rnorm(n, 22000, 4000))
+  qaly <- cbind(rnorm(n, 5, 0.5), rnorm(n, 5.3, 0.6), rnorm(n, 5.45, 0.7))
+  psa <- structure(list(strategies = c("A", "B", "C"), cost = cost, qaly = qaly),
+                   class = "pex_psa")
+  wtp <- c(0, 20000, 50000)
+  el <- pex_expected_loss(psa, wtp)
+  expect_equal(names(el), c("wtp", "strategy", "loss", "optimal"))
+  expect_equal(el$wtp, rep(wtp, each = 3))
+  expect_equal(el$loss, c(109.91338986, 5215.63854720, 12114.19472158,
+                          9618.13632376, 8629.76448985, 12442.86040816,
+                          32329.45272132, 22199.93540053, 21384.84093475))
+  expect_equal(el$strategy[el$optimal], c("A", "B", "C"))
+  expect_identical(el$loss[el$optimal], pex_evpi(psa, wtp)$evpi)
+  expect_identical(el$optimal, pex_ceac(psa, wtp)$optimal)
+  pop <- pex_population(1000, 10)
+  many <- pex_expected_loss(psa, wtp, population = pop)
+  expect_equal(many$loss, el$loss * pop)
+  expect_equal(attr(many, "population"), pop)
+  expect_equal(attr(el, "population"), 1)
+  expect_error(pex_expected_loss(list(), wtp), "pex_psa")
+  expect_error(pex_expected_loss(psa, wtp, population = -1), "population")
+})
+
+test_that("pex_expected_loss without uncertainty is the net benefit given up", {
+  m <- pex_test_three_state()
+  m$parameters$dist <- "fixed"
+  psa <- pex_run_psa(m, n_sim = 5, seed = 1)
+  s <- pex_run(m)$summary
+  nmb <- 20000 * s$qaly - s$cost
+  el <- pex_expected_loss(psa, 20000)
+  expect_equal(el$loss, max(nmb) - nmb)
+  expect_equal(el$optimal, nmb == max(nmb))
+})
+
 test_that("pex_population discounts the people treated in each year", {
   expect_equal(pex_population(1000, 3, 0.035), 1000 + 1000 / 1.035 + 1000 / 1.035^2)
   expect_equal(pex_population(c(100, 200, 300), 3, 0), 600)

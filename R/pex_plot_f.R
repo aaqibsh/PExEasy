@@ -40,13 +40,21 @@
 
 # Empty plot with hairline gridlines and recessive axes.
 .pex_frame <- function(xlim, ylim, main, xlab, ylab, xpct = FALSE, ypct = FALSE,
-                       horizontal = FALSE) {
+                       horizontal = FALSE, ylog = FALSE) {
   xlim <- .pex_widen(xlim)
-  ylim <- .pex_widen(ylim)
+  # A log axis needs positive limits; one value is widened by a factor of 2.
+  ylim <- if (!ylog) .pex_widen(ylim) else if (diff(ylim) > 0) ylim else ylim * c(0.5, 2)
   graphics::plot.new()
-  graphics::plot.window(xlim, ylim)
+  graphics::plot.window(xlim, ylim, log = if (ylog) "y" else "")
   xt <- pretty(xlim)
-  yt <- pretty(ylim)
+  yt <- if (!ylog) {
+    pretty(ylim)
+  } else if (diff(log10(ylim)) >= 3) {
+    # Over three or more powers of 10, ticks at 2 or 5 times them crowd.
+    graphics::axTicks(2, axp = c(graphics::par("yaxp")[1:2], 1))
+  } else {
+    graphics::axTicks(2)
+  }
   xt <- xt[xt >= xlim[1L] & xt <= xlim[2L]]
   yt <- yt[yt >= ylim[1L] & yt <= ylim[2L]]
   lab <- function(at, pct) if (pct) paste0(round(100 * at), "%") else .pex_tick_labels(at)
@@ -55,7 +63,9 @@
     graphics::abline(v = xt, col = .pex_ink[["grid"]], lwd = 1)
   } else {
     graphics::abline(h = yt, col = .pex_ink[["grid"]], lwd = 1)
-    graphics::axis(2, at = yt, labels = lab(yt, ypct), lwd = 0, lwd.ticks = 0)
+    # Log ticks span powers of 10, so each is labelled on its own scale.
+    graphics::axis(2, at = yt, labels = if (ylog) vapply(yt, .pex_tick_labels, "") else
+      lab(yt, ypct), lwd = 0, lwd.ticks = 0)
   }
   # Horizontal bar plots label the base case above the plot, under the title.
   graphics::title(main = main, adj = 0, line = if (horizontal) 1.5 else 1)
@@ -106,6 +116,13 @@
 #' * `pex_plot_ceac()`: cost-effectiveness acceptability curves from
 #'   [pex_ceac()], with the strategy that is optimal on average highlighted
 #'   (the acceptability frontier).
+#' * `pex_plot_expected_loss()`: expected loss curves from
+#'   [pex_expected_loss()], per person or for a population, with the strategy
+#'   that is optimal on average highlighted (its loss is the EVPI). By default
+#'   the vertical axis is on a log scale, because a dominated strategy can
+#'   lose a hundred times more than the strategies near the frontier; a loss
+#'   of 0 cannot be drawn on it and is left out (a linear scale is used when
+#'   no loss is above 0).
 #' * `pex_plot_evpi()`: EVPI from [pex_evpi()], per person or for a
 #'   population.
 #' * `pex_plot_evppi()`: EVPPI of each parameter from [pex_evppi()], per
@@ -144,6 +161,8 @@
 #'   comparator defaults to the model setting.
 #' @param wtp Threshold for the CE plane line; defaults to the model setting.
 #' @param ceac A data frame from [pex_ceac()].
+#' @param loss A data frame from [pex_expected_loss()].
+#' @param log_y Draw the vertical axis on a log scale.
 #' @param evpi A data frame from [pex_evpi()].
 #' @param evppi A data frame from [pex_evppi()].
 #' @param conv A data frame from [pex_convergence()].
@@ -439,6 +458,43 @@ pex_plot_ceac <- function(ceac, currency = NULL) {
               lty = c(.pex_series_lty(seq_len(K)), 1), lwd = c(rep(2, K), 9),
               ncol = lg$ncol)
   invisible(ceac)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_expected_loss <- function(loss, currency = NULL, log_y = TRUE) {
+  strategies <- unique(loss$strategy)
+  wtp <- sort(unique(loss$wtp))
+  K <- length(strategies)
+  y <- loss$loss
+  ylog <- log_y && any(y > 0)
+  if (ylog) y[y <= 0] <- NA
+  keys <- c(strategies, "Optimal on average (its loss is the EVPI)")
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 4.5, 2.5, 1))
+  on.exit(graphics::par(op))
+  per_person <- is.null(attr(loss, "population")) || attr(loss, "population") == 1
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  .pex_frame(range(wtp), if (ylog) range(y, na.rm = TRUE) else c(0, max(y, 1e-12)),
+             paste0("Expected loss curves", if (ylog) " (log scale)"),
+             paste0("Willingness to pay per QALY", cur),
+             paste0(if (per_person) "Expected loss per person" else "Population expected loss",
+                    cur),
+             ylog = ylog)
+  opt <- which(loss$optimal)
+  opt <- opt[order(loss$wtp[opt])]
+  graphics::lines(loss$wtp[opt], y[opt], col = .pex_ink[["grid"]], lwd = 9)
+  for (k in seq_along(strategies)) {
+    d <- which(loss$strategy == strategies[k])
+    d <- d[order(loss$wtp[d])]
+    graphics::lines(loss$wtp[d], y[d], col = .pex_series_col(k), lty = .pex_series_lty(k),
+                    lwd = 2)
+  }
+  .pex_legend(legend = keys,
+              col = c(.pex_series_col(seq_len(K)), .pex_ink[["grid"]]),
+              lty = c(.pex_series_lty(seq_len(K)), 1), lwd = c(rep(2, K), 9),
+              ncol = lg$ncol)
+  invisible(loss)
 }
 
 #' @rdname pex_plots

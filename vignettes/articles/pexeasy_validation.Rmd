@@ -60,8 +60,8 @@ package's source repository. It runs each check whose packages are installed
 and writes the table this article reads. The checks against the published
 tutorial and WARDEN's engine are also part of the package tests, as are
 reference values from dampack and BCEA for the acceptability curves and the
-value of information and from mgcv for the EVPPI regression, so they run
-without the other packages.
+value of information, from dampack for the expected loss curves and from
+mgcv for the EVPPI regression, so they run without the other packages.
 
 # Summary
 
@@ -690,6 +690,32 @@ probability by one or two samples (1e-4 or 2e-4) and the EVPI by at most
 `r sci(evpi_gap$difference / evpi_gap$reference)`). The checks
 allow for exactly these samples and no others.
 
+`pex_expected_loss()` was compared with dampack's `calc_exp_loss()` on the
+same two PSAs: the expected loss of each strategy at each threshold, the net
+monetary benefit given up on average by choosing it rather than the best
+strategy in each sample (Alarid-Escudero et al. 2019), and the strategy with
+the lowest expected loss. dampack picks each sample's best strategy with
+`max.col()` here too, so the same near-ties allow the same differences as
+for the EVPI.
+
+```{r, echo = FALSE}
+loss_rows <- results[results$check == "expected loss", ]
+same <- startsWith(loss_rows$quantity, "WTP values")
+knitr::kable(do.call(rbind, lapply(split(seq_len(nrow(loss_rows)),
+                                         factor(loss_rows$model, unique(loss_rows$model))),
+                                   function(i) {
+  g <- loss_rows[i, ]
+  s <- same[i]
+  data.frame(
+    "Compared with" = g$source[1], "PSA" = g$model[1],
+    "Expected losses" = sum(!s),
+    "Same optimal strategy" = paste(g$pex[s], "of", g$reference[s]),
+    "Largest difference" = sci(max(abs(g$difference[!s]))),
+    "Largest relative difference" = sci(max(g$relative[!s])),
+    check.names = FALSE)
+})), row.names = FALSE, align = "llrrrr")
+```
+
 # mgcv: EVPPI
 
 `pex_evppi()` estimates the expected value of partial perfect information
@@ -784,6 +810,12 @@ number disagrees. The results above were produced with
 `r paste(versions, collapse = ", ")`.
 
 # References
+
+Alarid-Escudero F, Enns EA, Kuntz KM, Michaud TL, Jalal H. "Time traveling
+is just too dangerous" but some methods are worth revisiting: the advantages
+of expected loss curves over cost-effectiveness acceptability curves and
+frontier. *Value in Health*. 2019;22(5):611-618.
+<https://doi.org/10.1016/j.jval.2019.02.008>
 
 Alarid-Escudero F, Krijkamp E, Enns EA, Yang A, Hunink MGM, Pechlivanoglou P,
 Jalal H. An introductory tutorial on cohort state-transition models in R

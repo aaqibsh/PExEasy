@@ -95,6 +95,7 @@ test_that("the report's PSA section ranks the parameters by EVPPI", {
   html <- pex_report(m, psa = pex_run_psa(m, n_sim = 100, seed = 1), wtp = c(0, 20000))
   expect_match(html, ">Value of information by parameter</h3>", fixed = TRUE)
   expect_match(html, "<td>hr_new</td>", fixed = TRUE)
+  expect_match(html, ">Expected loss</h3>", fixed = TRUE)
 })
 
 test_that("the report gives the value of information for a population", {

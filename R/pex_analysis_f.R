@@ -874,6 +874,54 @@ pex_evpi <- function(psa, wtp, population = 1) {
   .pex_voi_population(data.frame(wtp = wtp, evpi = evpi), "evpi", population)
 }
 
+#' Expected loss curves
+#'
+#' For each willingness-to-pay threshold, the expected loss of each strategy:
+#' the net monetary benefit given up on average, over the PSA samples, by
+#' choosing it rather than the strategy that is best in each sample
+#' (Alarid-Escudero et al. 2019). The strategy with the lowest expected loss
+#' has the highest expected net monetary benefit, and its expected loss is
+#' the EVPI. Unlike the acceptability curves, which say how often a strategy
+#' is best, the expected loss also counts how much is lost when it is not.
+#'
+#' @inheritParams pex_evpi
+#'
+#' @return A data frame with `wtp`, `strategy`, `loss` (per person times
+#'   `population`) and `optimal` (the strategy with the highest expected net
+#'   monetary benefit, as in [pex_ceac()]; ties go to the first strategy),
+#'   with the attribute `population`.
+#' @references Alarid-Escudero F, Enns EA, Kuntz KM, Michaud TL, Jalal H.
+#'   "Time traveling is just too dangerous" but some methods are worth
+#'   revisiting: the advantages of expected loss curves over
+#'   cost-effectiveness acceptability curves and frontier. Value Health.
+#'   2019;22(5):611-618. \doi{10.1016/j.jval.2019.02.008}
+#' @seealso [pex_ceac()], [pex_evpi()], [pex_plot_expected_loss()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+#' pex_expected_loss(psa, wtp = c(0, 5000, 10000))
+pex_expected_loss <- function(psa, wtp, population = 1) {
+  .pex_assert_psa(psa)
+  .pex_check_population(population, "pex_expected_loss")
+  n <- nrow(psa$cost)
+  K <- length(psa$strategies)
+  res <- lapply(wtp, function(w) {
+    nmb <- w * psa$qaly - psa$cost
+    best <- sum(nmb[cbind(seq_len(n), .pex_nmb_best(nmb))]) / n
+    sums <- colSums(nmb)
+    loss <- best - sums / n
+    # The same guard as pex_evpi(): each sample's best is at least every
+    # strategy's net benefit, so a loss below 0 is rounding.
+    loss[loss < 0 & loss > -1e-9 * max(1, abs(max(sums) / n))] <- 0
+    data.frame(wtp = w, strategy = psa$strategies, loss = loss,
+               optimal = seq_len(K) == which.max(sums), stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, res)
+  rownames(out) <- NULL
+  .pex_voi_population(out, "loss", population)
+}
+
 #' Number of people a decision affects
 #'
 #' The number of people who would receive the chosen strategy while the

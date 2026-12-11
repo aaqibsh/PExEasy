@@ -974,16 +974,43 @@ if (has("dampack")) {
     )
   }
   ss_psa <- pex_run_psa(pex_example("sick_sicker"), n_sim = 1000, seed = 12345)
+  ss_obj <- dampack::make_psa_obj(cost = as.data.frame(ss_psa$cost),
+                                  effectiveness = as.data.frame(ss_psa$qaly),
+                                  parameters = as.data.frame(ss_psa$params),
+                                  strategies = ss_psa$strategies)
+  ss_wtp <- seq(0, 200000, by = 25000)
   checks$dampack_psa <- rbind(
     dampack_psa_rows("example_psa_obj, 3 strategies", env$example_psa_obj,
                      env$example_psa$wtp),
-    dampack_psa_rows("Sick-Sicker, PEx Easy PSA (1,000)",
-                     dampack::make_psa_obj(
-                       cost = as.data.frame(ss_psa$cost),
-                       effectiveness = as.data.frame(ss_psa$qaly),
-                       parameters = as.data.frame(ss_psa$params),
-                       strategies = ss_psa$strategies),
-                     seq(0, 200000, by = 25000))
+    dampack_psa_rows("Sick-Sicker, PEx Easy PSA (1,000)", ss_obj, ss_wtp)
+  )
+
+  # Expected loss curves through dampack's calc_exp_loss(), which also takes
+  # each sample's best strategy with max.col(): the losses can differ in the
+  # near-tie samples only, by at most what the EVPI can.
+  dampack_loss_rows <- function(model, psa_obj, wtp) {
+    psa <- as_pex_psa(psa_obj$cost, psa_obj$effectiveness, psa_obj$strategies)
+    ours <- pex_expected_loss(psa, wtp)
+    theirs <- dampack::calc_exp_loss(psa_obj, wtp)
+    theirs <- theirs[order(theirs$WTP, match(theirs$Strategy, psa_obj$strategies)), ]
+    theirs_best <- vapply(split(theirs$On_Frontier, theirs$WTP), which, integer(1),
+                          USE.NAMES = FALSE)
+    ties <- vapply(wtp, near_ties, numeric(2), psa = psa)["evpi", ]
+    rbind(
+      compare("expected loss", dampack_source, model,
+              paste0("expected loss per person, WTP ",
+                     format(ours$wtp, big.mark = ",", scientific = FALSE)),
+              ours$strategy, ours$loss, theirs$Expected_Loss,
+              exact(theirs$Expected_Loss) + rep(ties, each = length(psa$strategies))),
+      compare("expected loss", dampack_source, model,
+              "WTP values with the same strategy of lowest expected loss", "all",
+              sum(optimal_index(ours) == theirs_best), length(wtp), 0)
+    )
+  }
+  checks$dampack_loss <- rbind(
+    dampack_loss_rows("example_psa_obj, 3 strategies", env$example_psa_obj,
+                      env$example_psa$wtp),
+    dampack_loss_rows("Sick-Sicker, PEx Easy PSA (1,000)", ss_obj, ss_wtp)
   )
 }
 

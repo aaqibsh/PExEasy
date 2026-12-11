@@ -353,6 +353,22 @@ pex_plot_ceac(pex_ceac(psa, wtp), currency = "GBP")
 pex_plot_evpi(pex_evpi(psa, wtp), currency = "GBP")
 ```
 
+The acceptability curves say how often each strategy has the highest net
+benefit, not how much is lost when it does not. The expected loss curves of
+`pex_expected_loss()` (Alarid-Escudero et al. 2019) give the net monetary
+benefit given up, on average over the samples, by choosing each strategy
+rather than the best one in each sample. The lowest curve is the strategy
+with the highest expected net benefit, and its loss is the EVPI. The plot
+uses a log scale, because the loss of a strategy that is clearly worse can
+be many times that of the others; a curve that stops has reached 0, where
+the strategy is best in every sample:
+
+```{r}
+el <- pex_expected_loss(psa, wtp)
+el[el$wtp == 20000, ]
+pex_plot_expected_loss(el, currency = "GBP")
+```
+
 The expected value of partial perfect information (EVPPI) shows which
 parameters drive the value of further research. `pex_evppi()` estimates it
 from the same samples, by regressing each strategy's incremental net

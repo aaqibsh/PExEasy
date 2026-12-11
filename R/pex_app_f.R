@@ -849,12 +849,22 @@ pexeasy_app <- function(model = NULL) {
       shiny::uiOutput("psa_note"),
       .pex_table_div("psa_summary"),
       bslib::layout_columns(
-        col_widths = c(6, 6, 6, 6, 6),
+        col_widths = c(6, 6, 6, 6, 6, 6),
         bslib::card(bslib::card_header("Cost-effectiveness plane"),
                     shiny::selectInput("psa_intervention", "Strategy", character(0)),
                     .pex_plot_output("psa_ce", 400)),
         bslib::card(bslib::card_header("Acceptability curves"),
                     .pex_plot_output("psa_ceac", 480)),
+        bslib::card(bslib::card_header("Expected loss"),
+                    shiny::p(class = "text-muted",
+                             "The net monetary benefit given up, on average over the",
+                             "samples, by choosing each strategy rather than the best one in",
+                             "each sample: how much is at stake, not only how often a",
+                             "strategy is best. The lowest curve is the optimal strategy, and",
+                             "its loss is the EVPI. Per person or for the population under",
+                             "Value of information, on a log scale: a curve that stops has",
+                             "reached 0 (the strategy is best in every sample)."),
+                    .pex_plot_output("psa_loss", 440)),
         bslib::card(bslib::card_header("Value of information"),
                     shiny::p(class = "text-muted",
                              "What removing all uncertainty would be worth (EVPI), per",
@@ -1927,6 +1937,11 @@ pexeasy_app <- function(model = NULL) {
       p <- psa()
       pex_plot_evpi(pex_evpi(p, wtp_grid(), voi_population()),
                     currency = p$model$settings$currency)
+    }, res = 96)
+    output$psa_loss <- shiny::renderPlot({
+      p <- psa()
+      pex_plot_expected_loss(pex_expected_loss(p, wtp_grid(), voi_population()),
+                             currency = p$model$settings$currency)
     }, res = 96)
     psa_evppi <- shiny::reactive(pex_evppi(psa()))
     voi_evppi <- shiny::reactive(.pex_voi_population(psa_evppi(), "evppi", voi_population()))

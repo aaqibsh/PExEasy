@@ -293,6 +293,89 @@
 "CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP 150,000","",2635.52801203495,2635.52801203496,-0.0000000000122781784739345,0.00000263552801203496,TRUE
 "CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP 175,000","",733.032056348398,733.032056348594,-0.00000000019554136088118,0.000000733032056348594,TRUE
 "CEAC and EVPI","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","EVPI per person, WTP 200,000","",217.081972097978,217.081972097693,0.000000000284984480458661,0.000000217081972097693,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP   1,000","Chemo",15472.9868382975,15472.9868382975,-0.00000000000181898940354586,0.0000154729868382975,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP   1,000","Radio",1084.8329993768,1084.8329993768,-0.000000000000682121026329696,0.0000010848329993768,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP   1,000","Surgery",9869.8873693322,9869.8873693322,-0.00000000000181898940354586,0.0000098698873693322,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  11,000","Chemo",13163.6171204253,13163.6171204253,-0.0000000000109139364212751,0.000130548563650425,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  11,000","Radio",2613.1321519886,2613.1321519886,-0.00000000000318323145620525,0.000119998078681989,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  11,000","Surgery",9435.35069760699,9435.350697607,-0.00000000000909494701772928,0.000126820297227607,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  21,000","Chemo",12494.0363292795,12494.0362569145,0.0000723650082363747,0.000206919651006915,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  21,000","Radio",5781.22023132679,5781.2201589618,0.0000723649909559754,0.000200206834908962,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  21,000","Surgery",10640.6029526082,10640.6028802432,0.0000723649991414277,0.000205066217630243,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  31,000","Chemo",12898.3584174446,12898.3581846599,0.000232784728723345,0.00101387963590466,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  31,000","Radio",10023.2111899759,10023.2109571912,0.000232784703257494,0.00101100448867719,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  31,000","Surgery",12919.7580869203,12919.7578541356,0.000232784708714462,0.00101390103557414,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  41,000","Chemo",13847.2860847671,13847.2860847671,0.0000000000400177668780088,0.00134220701187477,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  41,000","Radio",14809.8077277824,14809.8077277824,0.00000000000545696821063757,0.00134316953351778,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  41,000","Surgery",15743.5188003898,15743.5188003898,0.0000000000363797880709171,0.00134410324459039,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  51,000","Chemo",15086.6474063707,15086.6473860776,0.0000202931278181495,0.00113681595393608,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  51,000","Radio",19886.8379198699,19886.8378995769,0.0000202930277737323,0.00114161614444958,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  51,000","Surgery",18857.7131681404,18857.7131478473,0.0000202930859813932,0.00114058701969785,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  61,000","Chemo",16487.9749008688,16487.9747403941,0.00016047473764047,0.00130941434122539,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  61,000","Radio",25125.834284852,25125.8341243774,0.000160474624863127,0.00131805220060938,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  61,000","Surgery",22133.8737087854,22133.8735483108,0.000160474595759297,0.00131506024003331,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  71,000","Chemo",17995.1367694719,17995.1359021626,0.000867309321620269,0.00293177318853916,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  71,000","Radio",30470.6650239392,30470.6641566299,0.00086730931798229,0.00294424871679363,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  71,000","Surgery",25515.8686235356,25515.8677562263,0.000867309314344311,0.00293929392039323,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  81,000","Chemo",19572.2518013781,19572.251254612,0.000546766092156759,0.00285892948655461,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  81,000","Radio",35885.4489263293,35885.4483795633,0.0005467659648275,0.00287524268367956,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  81,000","Surgery",28967.8167015887,28967.8161548227,0.000546765986655373,0.00286832505145482,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  91,000","Chemo",21196.6733391932,21196.6733391932,0.0000000000218278728425503,0.0000211966733391932,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  91,000","Radio",41347.5393346285,41347.5393346285,0,0.0000413475393346285,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP  91,000","Surgery",32467.0712855509,32467.0712855509,0.0000000000472937244921923,0.0000324670712855509,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 101,000","Chemo",22850.2345219871,22850.2345219872,-0.000000000050931703299284,0.0000228502345219872,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 101,000","Radio",46838.7693879064,46838.7693879065,-0.0000000000800355337560177,0.0000468387693879065,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 101,000","Surgery",35995.465514492,35995.4655144919,0.000000000109139364212751,0.0000359954655144919,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 111,000","Chemo",24525.5291199954,24525.5275241313,0.00159586412337376,0.00410123648972413,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 111,000","Radio",52351.7328563987,52351.7312605346,0.00159586407971801,0.00412906269346053,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 111,000","Surgery",39545.593158647,39545.591562783,0.00159586395602673,0.00411625655376278,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 121,000","Chemo",26219.7043347454,26219.7028114805,0.0015232649166137,0.00272885789291148,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 121,000","Radio",57883.5769416327,57883.5754183678,0.00152326486568199,0.00276052176551837,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 121,000","Surgery",43114.6014195443,43114.5998962792,0.00152326511306455,0.00274575278999628,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 131,000","Chemo",27928.4570853021,27928.4564516651,0.000633636998827569,0.00139083241240166,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 131,000","Radio",63429.9985626733,63429.9979290364,0.000633636940619908,0.00142633395387904,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 131,000","Surgery",46698.1872162479,46698.1865826108,0.000633637100690976,0.00140960214253261,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 141,000","Chemo",29647.0074915709,29647.006910326,0.000581244894419797,0.00181576897371033,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 141,000","Radio",68986.2178394264,68986.2172581813,0.000581245054490864,0.00185510818405818,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","expected loss per person, WTP 141,000","Surgery",50291.5706686636,50291.5700874187,0.000581244901695754,0.00183641353688742,TRUE
+"expected loss","dampack 1.0.2.1000","example_psa_obj, 3 strategies","WTP values with the same strategy of lowest expected loss","all",15,15,0,0,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP       0","SoC",0,0,0,0.000000001,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP       0","A",134514.420428724,134514.420428724,0,0.000134514420428724,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP       0","B",108902.668024381,108902.668024381,0,0.000108902668024381,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP       0","AB",230106.897357148,230106.897357148,0,0.000230106897357148,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  25,000","SoC",0,0,0,0.000000001,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  25,000","A",114545.768324562,114545.768324562,0,0.000114545768324562,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  25,000","B",71995.2689234291,71995.2689234291,0.0000000000436557456851006,0.0000719952689234291,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  25,000","AB",169054.464053533,169054.464053533,0,0.000169054464053533,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  50,000","SoC",68.5511740882648,68.5511740882871,-0.0000000000222399876292911,0.0000000685511740882871,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  50,000","A",94645.6673944884,94645.6673944884,-0.0000000000291038304567337,0.0000946456673944884,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  50,000","B",35156.4209965656,35156.4209965656,0.0000000000145519152283669,0.0000351564209965656,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  50,000","AB",108070.581924007,108070.581924007,-0.0000000000582076609134674,0.000108070581924007,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  75,000","SoC",8083.38423834555,8083.38423834577,-0.000000000226464180741459,0.00000808338423834578,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  75,000","A",82691.8483545841,82691.848354584,0.000000000101863406598568,0.000082691848354584,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  75,000","B",6263.85495987139,6263.85495987128,0.000000000106410880107433,0.00000626385495987128,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP  75,000","AB",55032.9816846505,55032.9816846504,0.000000000138243194669485,0.0000550329816846504,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 100,000","SoC",40054.7031475699,40054.7031475698,0.0000000000800355337560177,0.0000400547031475698,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 100,000","A",94694.5151596463,94694.5151596461,0.000000000160071067512035,0.0000946945151596461,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 100,000","B",1327.77476814366,1327.77476814354,0.000000000123009158414789,0.00000132777476814354,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 100,000","AB",25951.8672902603,25951.8672902601,0.000000000156433088704944,0.0000259518672902601,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 125,000","SoC",85001.6410227166,85001.6410227161,0.000000000567524693906307,0.0000850016410227161,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 125,000","A",119672.80093063,119672.80093063,-0.0000000000582076609134674,0.00011967280093063,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 125,000","B",9367.31354233809,9367.313542338,0.0000000000927684595808387,0.000009367313542338,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 125,000","AB",9846.37186179217,9846.37186179207,0.0000000000945874489843845,0.00000984637186179208,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 150,000","SoC",138843.230476573,138843.230476573,-0.000000000640284270048141,0.000138843230476573,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 150,000","A",153545.738280326,153545.738280326,-0.000000000116415321826935,0.000153545738280326,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 150,000","B",26301.5038952432,26301.5038952434,-0.000000000247382558882236,0.0000263015038952434,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 150,000","AB",2635.52801203495,2635.52801203496,-0.0000000000122781784739345,0.00000263552801203496,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 175,000","SoC",197993.167824501,197993.167824501,-0.000000000523868948221207,0.000197993167824501,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 175,000","A",192727.023524092,192727.023524092,-0.00000000023283064365387,0.000192727023524092,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 175,000","B",48544.0421422194,48544.0421422196,-0.000000000181898940354586,0.0000485440421422196,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 175,000","AB",733.032056348398,733.032056348594,-0.00000000019554136088118,0.000000733032056348594,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 200,000","SoC",258529.651043864,258529.651043865,-0.000000000261934474110603,0.000258529651043865,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 200,000","A",233294.854639294,233294.854639293,0.00000000023283064365387,0.000233294854639293,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 200,000","B",72173.1262606317,72173.1262606312,0.00000000050931703299284,0.0000721731262606312,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","expected loss per person, WTP 200,000","AB",217.081972097978,217.081972097693,0.000000000284984480458661,0.000000217081972097693,TRUE
+"expected loss","dampack 1.0.2.1000","Sick-Sicker, PEx Easy PSA (1,000)","WTP values with the same strategy of lowest expected loss","all",9,9,0,0,TRUE
 "CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP   0","No treatment",1,1,0,0.000000000001,TRUE
 "CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP   0","Self-help",0,0,0,0.000000000001,TRUE
 "CEAC and EVPI","BCEA 2.4.83","Smoking cessation, 4 strategies","probability most cost-effective, WTP   0","Individual counselling",0,0,0,0.000000000001,TRUE

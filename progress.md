@@ -2901,3 +2901,98 @@ are" slips fixed). Checked: full suite (only the four known test bugs
 fail), the dialog in the local app and in the web version, the guide knits,
 `pkgdown::check_pkgdown()`.
 Status: done.
+
+### 7.26 Expected loss curves (D66)
+
+Design. The acceptability curves say how often each strategy has the
+highest net benefit, not how much is lost when it does not: a strategy can
+be best in most samples and still lose heavily in the others. Expected loss
+curves (Alarid-Escudero et al. 2019, Value Health 22:611-618) give, for
+each threshold, the net monetary benefit forgone on average by choosing
+each strategy rather than the best one in each sample. The strategy with
+the lowest expected loss is the one with the highest expected net benefit,
+and its loss is the EVPI, so one figure shows the optimal strategy, the
+stakes of choosing another and the value of further research. dampack has
+them (`calc_exp_loss()`), which gives a reference to check against.
+
+Specification:
+
+1. `pex_expected_loss(psa, wtp, population = 1)` returns `wtp`,
+   `strategy`, `loss` and `optimal`: for each threshold and strategy, the
+   mean over the samples of the best strategy's net monetary benefit minus
+   the strategy's, per person or times `population`; `optimal` marks the
+   strategy with the highest expected net benefit (ties to the first, as
+   `pex_ceac()`), whose loss equals `pex_evpi()` exactly. The attribute
+   `population` is kept, as for `pex_evpi()`.
+2. `pex_plot_expected_loss(loss, currency = NULL, log_y = TRUE)`: one line
+   per strategy in its model colour, the optimal strategy's loss (the EVPI)
+   under a wide grey band; a log scale by default, because a dominated
+   strategy can lose a hundred times more than those near the frontier (as
+   dampack's plot); a loss of 0 cannot be drawn on a log scale and is left
+   out (a linear scale is used if no loss is above 0). The axis says per
+   person or population, and log scale.
+3. App: the PSA results get an *Expected loss* card after the acceptability
+   curves, for the population set under *Value of information*. Report:
+   the PSA section shows the plot after the acceptability curves, with a
+   sentence that never says "per person" for a population.
+4. Cross-check: `tools/pex_crossvalidate.R` compares `pex_expected_loss()`
+   with dampack's `calc_exp_loss()` on the two PSAs it already uses, with
+   the allowance for near ties of the EVPI rows (dampack picks each sample's
+   best strategy with `max.col()`, which breaks ties within 1e-5 at
+   random), and the optimal strategy at each threshold.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `pex_expected_loss()` after `pex_evpi()`, the
+   same arithmetic (sum of each sample's best, column sums, the same
+   rounding guard), roxygen with the reference; `_pkgdown.yml` after
+   `pex_evpi`.
+2. `R/pex_plot_f.R`: `.pex_frame(ylog = FALSE)` (log axis, ticks from
+   `axTicks()`, each labelled like the linear ones);
+   `pex_plot_expected_loss()` in `pex_plots`.
+3. `R/pex_app_f.R`: the card and its output; `R/pex_report_f.R`: the
+   section.
+4. Cross-check rows, a re-run that rewrites `pexeasy-validation.csv`, and a
+   sentence in the validation article.
+5. Docs: guide (PSA section), NEWS, D66, function index, CLAUDE.md.
+
+Plan review against the specification: spec 1 is step 1, spec 2 step 2,
+spec 3 step 3, spec 4 step 4; tests come first for steps 1-3, with the
+dampack values of the seeded PSA of the CEAC test (dampack 1.0.2.1000).
+
+Tests first: `test-pex_analysis_f.R` (dampack's `calc_exp_loss()` values
+for the seeded PSA of the CEAC test; the lowest loss is `pex_evpi()` and
+the optimal strategy is `pex_ceac()`'s, both identical; population; errors;
+without uncertainty the loss is the net benefit given up),
+`test-pex_plot_f.R` (log and linear plots draw, axis labels, losses of 0
+drawn on a linear scale), `test-pex_report_f.R` (the section) and
+`test-pex_app_f.R` (the card). Two of these new tests were changed before
+any code was written: the PDF device writes "(log scale)" with escaped
+brackets, so the label test matches "Expected loss per person" and "log
+scale" separately; the losses-of-0 test uses a PSA with two identical
+strategies instead of a model cut down to one.
+
+Implementation note: the first run failed in the plot, report and app tests
+because `axTicks()` is in graphics, not grDevices; the code was fixed and
+the tests left as they were.
+
+Checks: dampack's values match the formula; plots looked at (Sick-Sicker
+on the log scale, HIV for a population on a linear scale, the guide's
+figure); edge cases (a population of 0 gives a linear axis of zeros, one
+threshold gives log ticks); a browser walkthrough of the app (the card sits
+after the acceptability curves, redraws for a population, no console
+messages); the cross-check now compares 507 numbers, all agree (the 424
+earlier rows unchanged, 83 new expected-loss rows); the validation article
+and the guide knit; `check_pkgdown()` finds no problems.
+
+Code review against the plan: steps 1-5 are done as planned. Changes from
+the review: the report said "log scale" even when every loss is 0, where
+the plot falls back to a linear axis; the sentence now appears only when
+the axis is a log scale (checked for populations of 1, 0 and 50,000). In
+the web version the labels of ticks at 5 and 10 times a power of 10 (such
+as 5,000 and 10K) touched, so an axis over three or more powers of 10 has
+ticks at the powers of 10 only. The axis label "Expected loss per person
+(log scale, GBP)" was cut off on a plot 4 inches high, so the title says
+"(log scale)" instead (spec 2 put it on the axis). The test files pass
+again after these changes, and the full suite has only the four known
+failures (2,895 passed).

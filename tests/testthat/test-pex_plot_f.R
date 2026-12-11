@@ -13,6 +13,9 @@ test_that("plot functions draw without errors", {
   expect_invisible(pex_plot_ce_plane(psa, "New", wtp = 20000))
   expect_invisible(pex_plot_ceac(pex_ceac(psa, seq(0, 50000, 5000))))
   expect_invisible(pex_plot_evpi(pex_evpi(psa, seq(0, 50000, 5000))))
+  expect_invisible(pex_plot_expected_loss(pex_expected_loss(psa, seq(0, 50000, 5000))))
+  expect_invisible(pex_plot_expected_loss(pex_expected_loss(psa, seq(0, 50000, 5000)),
+                                          log_y = FALSE))
 })
 
 test_that("value of information plots say whether values are per person", {
@@ -33,6 +36,24 @@ test_that("value of information plots say whether values are per person", {
                "EVPPI per person", fixed = TRUE)
   expect_match(drawn_text(function() pex_plot_evppi(pex_evppi(psa, population = 1e4))),
                "Population EVPPI", fixed = TRUE)
+  log_loss <- drawn_text(function() pex_plot_expected_loss(pex_expected_loss(psa, wtp)))
+  expect_match(log_loss, "Expected loss per person", fixed = TRUE)
+  expect_match(log_loss, "log scale", fixed = TRUE)
+  expect_match(drawn_text(function() {
+    pex_plot_expected_loss(pex_expected_loss(psa, wtp, population = 1e4), log_y = FALSE)
+  }), "Population expected loss", fixed = TRUE)
+})
+
+test_that("pex_plot_expected_loss draws losses of 0 on a linear scale", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  x <- matrix(c(10, 20, 30), 3, 2)
+  psa <- structure(list(strategies = c("A", "B"), cost = x, qaly = x / 10),
+                   class = "pex_psa")
+  el <- pex_expected_loss(psa, c(0, 1000))
+  expect_equal(el$loss, c(0, 0, 0, 0))
+  expect_invisible(pex_plot_expected_loss(el))
+  expect_false(graphics::par("ylog"))
 })
 
 test_that("pex_plot_convergence draws the running mean of each strategy", {

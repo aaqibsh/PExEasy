@@ -14,6 +14,12 @@ test_that("the incremental analysis card shows the efficiency frontier", {
   expect_true("res_frontier" %in% unlist(.pex_ui()))
 })
 
+test_that("the PSA results show the expected loss curves", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_true("psa_loss" %in% unlist(.pex_ui()))
+})
+
 test_that("server applies edits of the correlations between parameters", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

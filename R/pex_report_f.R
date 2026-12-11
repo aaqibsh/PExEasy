@@ -552,6 +552,7 @@ img, svg { max-width: 100%; height: auto; }
                             paste("Cost-effectiveness plane for", k), height = 5))
   }
   ev <- pex_evppi(psa, sm$wtp, population = population)
+  loss <- pex_expected_loss(psa, wtp, population)
   per_person <- population == 1
   who <- if (per_person) " per person" else
     paste0(" for a population of ", .pex_fmt(population, 0), " people")
@@ -562,6 +563,19 @@ img, svg { max-width: 100%; height: auto; }
     "<h3>Acceptability curves</h3>",
     .pex_html_plot(function() pex_plot_ceac(pex_ceac(psa, wtp), currency = cur),
                    "Cost-effectiveness acceptability curves", height = 5),
+    "<h3>Expected loss</h3>",
+    paste0("<p>The net monetary benefit given up", who, ", on average over the samples, ",
+           "by choosing each strategy rather than the best one in each sample ",
+           "(Alarid-Escudero et al., 2019): how much is at stake, not only how often a ",
+           "strategy is best. The strategy with the lowest expected loss is optimal, and ",
+           "its loss is the EVPI.",
+           # The plot uses a log scale unless every loss is 0.
+           if (any(loss$loss > 0)) {
+             paste0(" The vertical axis is on a log scale: a curve that stops has reached ",
+                    "0, where the strategy is best in every sample.")
+           }, "</p>"),
+    .pex_html_plot(function() pex_plot_expected_loss(loss, currency = cur),
+                   paste0("Expected loss curves", who), height = 5),
     "<h3>Expected value of perfect information</h3>",
     if (!per_person) {
       paste0("<p>Values", who, ": those who would receive the chosen strategy while ",

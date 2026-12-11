@@ -1219,3 +1219,30 @@ later), **Open** (needs your input before going further).
   it map other names (flexsurv's `shape` and `scale`) to the model's
   parameters in the dialog, rather than asking for the names to be edited
   in the pasted text?
+
+### D66. Expected loss curves — Adopted
+
+- **What:** `pex_expected_loss(psa, wtp, population)` gives, for each
+  threshold and strategy, the net monetary benefit given up on average by
+  choosing the strategy rather than the best one in each PSA sample
+  (Alarid-Escudero et al. 2019), per person or for a population, and marks
+  the strategy with the highest expected net benefit, whose loss is the
+  EVPI. `pex_plot_expected_loss()` draws the curves; the app's PSA page
+  (*Expected loss*, after the acceptability curves, for the population of
+  *Value of information*) and the report show them.
+- **Why:** acceptability curves count how often a strategy is best, not
+  what is lost when it is not, so a strategy that is best in most samples
+  can still be the riskier choice. Expected loss curves show the optimal
+  strategy, the stakes of each alternative and the value of further
+  research in one figure; their authors recommend them as a complement to
+  the acceptability curves and the EVPI.
+- **How:** the same arithmetic as `pex_evpi()` (the sum of each sample's
+  best net benefit, column sums, the same guard against rounding below 0),
+  so the optimal strategy's loss equals the EVPI exactly and the optimal
+  strategy is the one `pex_ceac()` marks. The plot uses a log scale by
+  default, as dampack's does, because a dominated strategy can lose a
+  hundred times more than those near the frontier; a loss of 0 (a strategy
+  best in every sample) cannot be drawn on it and is left out, and with no
+  loss above 0 the scale is linear. Checked against dampack's
+  `calc_exp_loss()` on dampack's example PSA and a Sick-Sicker PSA, with the
+  allowance for dampack's random tie-breaking used for the EVPI (D45).
