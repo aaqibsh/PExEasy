@@ -4,8 +4,8 @@
 #'
 #' Writes one web page that documents the model in full (settings, health
 #' states, strategies, parameters and every formula), its checks and its
-#' results, with the one-way, scenario and probabilistic sensitivity analyses
-#' it is given. The page has no scripts and loads nothing from the internet:
+#' results, with the one-way, threshold, scenario and probabilistic
+#' sensitivity analyses it is given. The page has no scripts and loads nothing from the internet:
 #' plots are embedded images and state diagrams are SVG. Open it in a web
 #' browser to read it, or print it from the browser as a PDF.
 #'
@@ -19,6 +19,8 @@
 #' @param wtp Thresholds for the acceptability curves and the EVPI of the
 #'   PSA; by default 101 values from 0 to five times the model's threshold
 #'   (or to 100,000 when the threshold is 0).
+#' @param threshold Optional result of [pex_threshold()] for this model, or a
+#'   list of them.
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -31,7 +33,7 @@
 #' pex_report(m, path, dsa = pex_run_dsa(m))
 #' # utils::browseURL(path)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
-                       wtp = NULL) {
+                       wtp = NULL, threshold = NULL) {
   .pex_assert_model(model)
   .pex_need("jsonlite")
   analyses <- list(dsa = dsa, scenarios = scenarios, psa = psa)
@@ -45,6 +47,18 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     }
     if (!identical(x$model, model)) {
       stop("pex_report(): '", arg, "' was run on another version of the model; ",
+           "run it again.", call. = FALSE)
+    }
+  }
+  if (inherits(threshold, "pex_threshold")) threshold <- list(threshold)
+  if (!is.null(threshold)) {
+    if (!is.list(threshold) ||
+        !all(vapply(threshold, inherits, logical(1), what = "pex_threshold"))) {
+      stop("pex_report(): 'threshold' must be the result of pex_threshold() or a list ",
+           "of them.", call. = FALSE)
+    }
+    if (!all(vapply(threshold, function(x) identical(x$model, model), logical(1)))) {
+      stop("pex_report(): 'threshold' was run on another version of the model; ",
            "run it again.", call. = FALSE)
     }
   }
@@ -79,6 +93,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     },
     .pex_report_results(res),
     if (!is.null(dsa)) .pex_report_dsa(dsa, others),
+    if (length(threshold) > 0L) .pex_report_threshold(threshold),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others),
     if (!is.null(psa)) .pex_report_psa(psa, others, wtp))
   html <- paste(c(
@@ -325,6 +340,23 @@ img, svg { max-width: 100%; height: auto; }
                                         `INMB at high` = .pex_fmt(tor$high_result, 0),
                                         check.names = FALSE),
                              "llrrrr"))
+  }
+  out
+}
+
+.pex_report_threshold <- function(thresholds) {
+  out <- c("<h2>Threshold analysis</h2>",
+           paste0("<p>The values of one parameter at which a strategy's incremental net ",
+                  "monetary benefit against the comparator is 0, with every other input ",
+                  "at its base-case value: where the decision changes.</p>"))
+  for (th in thresholds) {
+    out <- c(out,
+             paste0("<h3>", .pex_xml(th$parameter), ": ", .pex_xml(th$intervention),
+                    " compared with ", .pex_xml(th$comparator), "</h3>"),
+             paste0("<p>", .pex_xml(.pex_threshold_sentence(th)), "</p>"),
+             .pex_html_plot(function() pex_plot_threshold(th),
+                            paste("Net monetary benefit of", th$intervention, "against",
+                                  th$parameter)))
   }
   out
 }

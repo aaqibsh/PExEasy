@@ -261,7 +261,7 @@ up to date.
 
 ```{r}
 report <- tempfile(fileext = ".html")
-pex_report(m, report, dsa = dsa, scenarios = sc, psa = psa)
+pex_report(m, report, dsa = dsa, scenarios = sc, psa = psa, threshold = th)
 ```
 
 # How the results are calculated

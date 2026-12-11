@@ -652,9 +652,11 @@ later), **Open** (needs your input before going further).
   needed to save models) and state diagrams are the SVG of
   `pex_diagram_svg()`.
 - **Results must belong to the model:** `pex_report()` refuses a DSA,
-  scenario analysis or PSA that was run on another version of the model, so
-  a report cannot show results the model did not produce. The app adds only
-  the analyses that are up to date.
+  threshold analysis, scenario analysis or PSA that was run on another
+  version of the model, so a report cannot show results the model did not
+  produce. The app adds only the analyses that are up to date. Several
+  threshold analyses can be given as a list (a price and an effect
+  threshold are often wanted together).
 - **Safe to open:** every text from the model is escaped and the report has
   no scripts, so a report made from a model file received from someone else
   cannot run code in the reader's browser.

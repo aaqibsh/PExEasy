@@ -161,7 +161,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - No known bugs remaining in resource engine (all identified issues from v2.0.5 review resolved in v2.0.5 patch)
 - PEx Easy: two test bugs await the user's permission to fix (see `progress.md`): `test-pex_analysis_f.R` CEAC test compares `unname(tapply())` (keeps a dim) with a plain vector (use `as.vector`); `test-pex_app_grid_f.R` matrix round trip uses `keys[1]` where Dead->Dead is `keys[3]`
 - WARDEN article `example_markov.Rmd` counts the starting cohort twice and drops cycle 30 under default forward accumulation (D45 [discuss]; not changed)
-- PEx Easy roadmap: guided mode for non-HEOR users, copy-strategy button, probabilistic scenarios in the app, EVPPI, two-way thresholds and threshold results in the report, partitioned survival and DES front ends, larger diagram font; `[discuss]` items in `DECISIONS.md`
+- PEx Easy roadmap: guided mode for non-HEOR users, copy-strategy button, probabilistic scenarios in the app, EVPPI, two-way thresholds, partitioned survival and DES front ends, larger diagram font; `[discuss]` items in `DECISIONS.md`
 
 ### Test scenarios not yet completed
 

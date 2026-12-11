@@ -1217,7 +1217,7 @@ pexeasy_app <- function(model = NULL) {
         fresh <- function(r) if (!is.null(r) && r$version == version()) r$res
         tryCatch(
           pex_report(model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
-                     psa = fresh(psa_res()), wtp = wtp_grid()),
+                     psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res())),
           error = function(e) {
             shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
             writeLines(c("<!DOCTYPE html>", "<meta charset=\"utf-8\">",

@@ -152,6 +152,22 @@ test_that("server finds a threshold and marks it out of date after an edit", {
   })
 })
 
+test_that("the report download holds an up-to-date threshold analysis", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(th_parameter = "c_lami", th_intervention = "Combination",
+                      th_low = 0, th_high = 10000, run_th = 1)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, ">Threshold analysis</h2>", fixed = TRUE)
+    session$setInputs(set_horizon = 10)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_false(grepl("Threshold analysis", html, fixed = TRUE))
+  })
+})
+
 test_that("server asks for a parameter before finding a threshold", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

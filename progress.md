@@ -716,3 +716,52 @@ Status:
   and the plot drawn by webR
 - [x] DECISIONS (D49), NEWS, article, function index, CLAUDE.md,
   `_pkgdown.yml`, glossary entries for threshold and scenario analysis
+
+### 7.7 Threshold analyses in the report (D48, D49)
+
+Design. The report holds the analyses the user has run, but not the
+threshold analyses of 7.6. A price threshold and an effect threshold are
+often wanted together, so the report takes one or several.
+
+Specification:
+
+1. `pex_report(..., threshold = NULL)`: `threshold` is a `pex_threshold`
+   or a list of them, each run on this exact model; others are refused with
+   the message the other analyses give.
+2. A *Threshold analysis* section after the one-way analysis: for each
+   threshold a heading (parameter, strategy and comparator), the sentence
+   and the plot, all model text escaped.
+3. App: the report download includes the threshold result when it is up
+   to date.
+
+Plan:
+
+1. `R/pex_report_f.R`: argument check and `.pex_report_threshold()`.
+2. `R/pex_app_f.R`: pass `threshold = fresh(th_res())`.
+3. Docs: roxygen, NEWS (`pex_report()` bullet), D48, article, function
+   index.
+
+Tests (before the code): a report with two thresholds has the section and
+both sentences; a threshold of another model version and an object that is
+not a threshold are refused; the app's report download has the section
+after *Find threshold*.
+
+Plan review against the specification: spec 1 and 2 are plan step 1 and
+the tests, spec 3 is step 2; the section reuses the sentence and plot of
+7.6, so the report says exactly what the app says.
+
+Review against the plan:
+
+- Every plan step is done. A single `pex_threshold` is accepted as well as
+  a list; an empty list adds nothing. The plot is drawn as each threshold
+  is reached in the loop, so each image shows its own threshold.
+
+Status:
+
+- [x] `pex_report(threshold = )`, the *Threshold analysis* section, the
+  app's report download
+- [x] Tests: report section with two thresholds (escaped names), refusals;
+  app download with an up-to-date threshold and without it after an edit
+- [x] Report with two thresholds opened in Chromium: no broken images, no
+  console messages
+- [x] DECISIONS (D48), NEWS, article, function index, CLAUDE.md

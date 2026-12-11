@@ -10,7 +10,8 @@ pex_report(
   dsa = NULL,
   scenarios = NULL,
   psa = NULL,
-  wtp = NULL
+  wtp = NULL,
+  threshold = NULL
 )
 }
 \arguments{
@@ -27,6 +28,9 @@ refused.}
 \item{wtp}{Thresholds for the acceptability curves and the EVPI of the
 PSA; by default 101 values from 0 to five times the model's threshold
 (or to 100,000 when the threshold is 0).}
+
+\item{threshold}{Optional result of \code{\link[=pex_threshold]{pex_threshold()}} for this model, or a
+list of them.}
 }
 \value{
 The HTML text, invisibly.
@@ -34,8 +38,8 @@ The HTML text, invisibly.
 \description{
 Writes one web page that documents the model in full (settings, health
 states, strategies, parameters and every formula), its checks and its
-results, with the one-way, scenario and probabilistic sensitivity analyses
-it is given. The page has no scripts and loads nothing from the internet:
+results, with the one-way, threshold, scenario and probabilistic
+sensitivity analyses it is given. The page has no scripts and loads nothing from the internet:
 plots are embedded images and state diagrams are SVG. Open it in a web
 browser to read it, or print it from the browser as a PDF.
 }

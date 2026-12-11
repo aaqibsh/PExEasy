@@ -55,6 +55,26 @@ test_that("pex_report adds the analyses it is given and refuses others", {
   expect_error(pex_report(bad), "error")
 })
 
+test_that("pex_report adds threshold analyses", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  for (sec in c("transitions", "state_values")) {
+    m[[sec]]$strategy[m[[sec]]$strategy %in% "New"] <- "New <b>"
+  }
+  m$strategies$name[2] <- "New <b>"
+  ths <- list(pex_threshold(m, "hr_new", "New <b>"),
+              pex_threshold(m, "c_new", "New <b>", range = c(0, 5000)))
+  html <- pex_report(m, threshold = ths)
+  expect_match(html, ">Threshold analysis</h2>", fixed = TRUE)
+  for (th in ths) expect_match(html, .pex_xml(.pex_threshold_sentence(th)), fixed = TRUE)
+  expect_false(grepl("New <b>", html, fixed = TRUE))
+  expect_match(pex_report(m, threshold = ths[[1]]), ">Threshold analysis</h2>", fixed = TRUE)
+  m2 <- m
+  m2$parameters$value[1] <- 0.3
+  expect_error(pex_report(m2, threshold = ths), "'threshold'.*another version")
+  expect_error(pex_report(m, threshold = list(ths[[1]], pex_run(m))), "'threshold'")
+})
+
 test_that("report numbers are written in full", {
   expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
 })

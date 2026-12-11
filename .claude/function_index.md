@@ -199,10 +199,10 @@
 - `.pex_xml()` / `.pex_svg_text()` [L437–451] / `pex_diagram_svg()` [L469–600] *(exported)*: State diagram as SVG text
 
 **`R/pex_report_f.R`** — Model report (one self-contained HTML page, D48)
-- `pex_report()` [L33–95] *(exported)*: Report of the model, checks, results and the DSA/scenario/PSA results it is given (refuses results of another model version); content security policy forbids scripts and loading
-- `.pex_report_css` [L97–117]: Page and print styles
-- `.pex_html_table()` [L121–141] / `.pex_html_plot()` [L144–153] / `.pex_report_num()` [L156–161]: Escaped tables, plots as base64 PNG, numbers to 7 digits in full
-- `.pex_report_summary()` [L163–191] / `.pex_report_model()` [L194–283] / `.pex_report_results()` [L285–301] / `.pex_report_dsa()` [L303–330] / `.pex_report_scenarios()` [L332–367] / `.pex_report_psa()` [L369–415]: Report sections
+- `pex_report()` [L35–110] *(exported)*: Report of the model, checks, results and the DSA/threshold(s)/scenario/PSA results it is given (refuses results of another model version); content security policy forbids scripts and loading
+- `.pex_report_css` [L112–132]: Page and print styles
+- `.pex_html_table()` [L136–156] / `.pex_html_plot()` [L159–168] / `.pex_report_num()` [L171–176]: Escaped tables, plots as base64 PNG, numbers to 7 digits in full
+- `.pex_report_summary()` [L178–206] / `.pex_report_model()` [L209–298] / `.pex_report_results()` [L300–316] / `.pex_report_dsa()` [L318–345] / `.pex_report_threshold()` [L347–362] / `.pex_report_scenarios()` [L364–399] / `.pex_report_psa()` [L401–447]: Report sections
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
 - `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L11–14]
