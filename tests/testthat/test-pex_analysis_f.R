@@ -525,3 +525,19 @@ test_that("pex_run_scenarios names the scenario that cannot be run", {
                                            value = "1.5"))
   expect_error(pex_run_scenarios(risky), "Too likely")
 })
+
+test_that("a scenario can remove the time dependence of a state", {
+  m <- pex_example("sick_sicker_time")
+  name <- "Progression does not depend on time Sick"
+  sc <- pex_run_scenarios(m, scenarios = name)
+  x <- m
+  changes <- m$scenarios[m$scenarios$scenario == name, ]
+  for (k in seq_len(nrow(changes))) {
+    x$calculations$expression[x$calculations$name == changes$input[k]] <- changes$value[k]
+  }
+  expect_equal(.pex_tracked_states(x), c(Healthy = 1L, Sick = 1L, Sicker = 1L, Dead = 1L))
+  expect_equal(.pex_tracked_states(m)[["Sick"]], 75L)
+  run <- sc$runs[sc$runs$scenario == name, ]
+  expect_equal(run$cost, pex_run(x)$summary$cost)
+  expect_equal(run$qaly, pex_run(x)$summary$qaly)
+})

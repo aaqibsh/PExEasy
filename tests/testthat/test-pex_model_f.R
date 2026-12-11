@@ -155,6 +155,40 @@ test_that("pex_validate flags invalid probabilities at run time", {
   expect_true(has_check(m, "cycle 3"))
 })
 
+test_that("errors in a state that tracks time name the cycle in the state", {
+  m <- pex_test_two_state(p = "ifelse(cycle_in_state == 3, 1.5, 0.1)")
+  expect_true(has_check(m, "between 0 and 1.*cycle 3 in 'Alive'"))
+  m <- pex_test_two_state(cost = "100 / (cycle_in_state - 3)")
+  expect_true(has_check(m, "not a finite number.*cycle 3 in 'Alive'"))
+})
+
+test_that("pex_validate checks the time in a state", {
+  m <- pex_example("sick_sicker_time")
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_output(print(m), "Time in state: tracked for 'Sick' \\(75 cycles\\)")
+  m2 <- m
+  sick_cost <- m2$entry_values$state == "Sick" & m2$entry_values$value == "cost"
+  m2$entry_values$expression[sick_cost] <- "ic_HS1 * (1 + time_in_state)"
+  expect_true(has_check(m2, "cycle_in_state or time_in_state"))
+  m3 <- m
+  m3$calculations <- rbind(m3$calculations, data.frame(
+    name = "late", description = "", expression = "cycle_in_state > 2"))
+  dead_cost <- m3$entry_values$state == "Dead"
+  m3$entry_values$expression[dead_cost] <- "ic_D * (1 + late)"
+  expect_true(has_check(m3, "cycle_in_state or time_in_state"))
+  for (bad in c(0, 2.5)) {
+    m4 <- m
+    m4$states$max_cycle_in_state[2] <- bad
+    expect_true(has_check(m4, "whole number"), info = bad)
+  }
+  m5 <- m
+  m5$states$max_cycle_in_state[1] <- 10
+  expect_true(has_check(m5, "no effect", "warning"))
+  m6 <- pex_test_three_state()
+  m6$parameters$name[1] <- "cycle_in_state"
+  expect_true(has_check(m6, "reserved"))
+})
+
 test_that("pex_validate flags value errors and suspicious values", {
   m <- pex_test_two_state(utility = "1.3")
   expect_true(has_check(m, "utility", "warning"))

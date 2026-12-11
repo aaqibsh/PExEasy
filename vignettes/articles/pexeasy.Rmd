@@ -69,7 +69,7 @@ The *Build* tab walks through the model in eight steps:
 |---|---|
 | 1. Start | A name and description, or open an example or a saved model |
 | 2. Settings | Cycle length, time horizon, within-cycle correction, discount rates, willingness to pay, currency and comparator |
-| 3. Health states | The states, the share of the cohort that starts in each, and which states are death |
+| 3. Health states | The states, the share of the cohort that starts in each, which states are death and, optionally, for how many cycles to track the time spent in a state |
 | 4. Strategies | The options being compared |
 | 5. Parameters | Inputs with their uncertainty (distribution for the PSA, low and high values for the DSA), calculations and lookup tables |
 | 6. Transitions | For each strategy, the probability of moving from each state to each other state in one cycle, with a state diagram |
@@ -161,6 +161,15 @@ A few conventions to keep in mind:
   (years at the start of the cycle), `cycle_length`, `lookup(table, x)` and
   helpers such as `rate_to_prob()` and `apply_hr()` (see
   `?pex_conversions`).
+- Transitions and the values of a state can also depend on how long people
+  have been in their current state: `cycle_in_state` is 1 in the first cycle
+  in the state, and `time_in_state` is the time spent there before the cycle
+  starts, in years. For example, `ifelse(cycle_in_state == 1, c_surgery,
+  c_follow_up)` is a cost of the first cycle after surgery. PEx Easy then
+  follows the cohort in that state by the time spent there, as tunnel states
+  do, over the whole time horizon or up to the number of cycles in the
+  states table's `max_cycle_in_state`, after which the values of that last
+  cycle continue. The example `pex_example("sick_sicker_time")` uses it.
 
 # Sensitivity analysis
 
@@ -323,6 +332,12 @@ pex_report(m, report, dsa = dsa, scenarios = sc, psa = psa, threshold = th)
   `(1 + r)^-((t - 1) h)` (`discount_timing = "start"`, default: the first
   cycle is not discounted) or `(1 + r)^-(t h)` (`"end"`).
 - One-off entry values apply to people who move into a state during a cycle.
+- Time in a state: when a formula of a state uses `cycle_in_state` or
+  `time_in_state`, the cohort in that state is split by the number of cycles
+  spent there. People who arrive start in cycle 1, those who stay move on by
+  one cycle (the last cycle tracked keeps those who stay) and anyone who
+  leaves and comes back starts again from cycle 1. The trace shows each
+  state's total.
 - The incremental analysis removes dominated and extendedly dominated
   strategies before calculating ICERs along the efficiency frontier.
 

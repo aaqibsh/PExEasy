@@ -1,16 +1,16 @@
 "check","source","model","quantity","strategy","pex","reference","difference","allowed","agree"
 "published","Briggs et al. (2006)","HIV","ICER per life year","Combination",6275.95560353179,6276,-0.0443964682053775,0.5,TRUE
 "published","Briggs et al. (2006)","THR","ICER per QALY","NP1",2198.97732463648,2199,-0.0226753635174646,0.5,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","cost","SoC",151579.86595739,151580,-0.134042610006873,0.5,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","cost","A",284804.513370573,284805,-0.486629427294247,0.5,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","cost","B",259100.410617004,259100,0.410617004352389,0.5,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","cost","AB",378875.198394492,378875,0.198394491919316,0.5,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","QALYs","SoC",20.7113314643222,20.711,0.000331464322194108,0.0005,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","QALYs","A",21.4986628084376,21.499,-0.00033719156242995,0.0005,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","QALYs","B",22.1844651408455,22.184,0.000465140845488321,0.0005,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","QALYs","AB",23.1368441350026,23.137,-0.000155864997392285,0.0005,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","ICER per QALY","B",72987.636066654,72988,-0.363933346015983,0.5,TRUE
-"published","Alarid-Escudero et al. (2023)","Sick-Sicker","ICER per QALY","AB",125763.785753687,125764,-0.214246313262265,0.5,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","cost","SoC",151579.86595739,151580,-0.134042610006873,0.5,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","cost","A",284804.513370573,284805,-0.486629427294247,0.5,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","cost","B",259100.410617004,259100,0.410617004352389,0.5,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","cost","AB",378875.198394492,378875,0.198394491919316,0.5,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","QALYs","SoC",20.7113314643222,20.711,0.000331464322194108,0.0005,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","QALYs","A",21.4986628084376,21.499,-0.00033719156242995,0.0005,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","QALYs","B",22.1844651408455,22.184,0.000465140845488321,0.0005,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","QALYs","AB",23.1368441350026,23.137,-0.000155864997392285,0.0005,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","ICER per QALY","B",72987.636066654,72988,-0.363933346015983,0.5,TRUE
+"published","Alarid-Escudero et al. (2023a)","Sick-Sicker","ICER per QALY","AB",125763.785753687,125764,-0.214246313262265,0.5,TRUE
 "WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","cost, undiscounted","noint",21681.1833112929,21681.1833112929,0,0.0000216811833112929,TRUE
 "WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","cost, undiscounted","int",22891.5220714703,22891.5220714703,0,0.0000228915220714703,TRUE
 "WARDEN cohort","WARDEN 2.0.6.9000 run_sim()","WARDEN Markov article","QALYs, undiscounted","noint",4.00229286030304,4.00229286030304,0,0.00000000400229286030304,TRUE
@@ -25,6 +25,26 @@
 "WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","QALYs, discounted continuously","int",5.07355940694104,5.08135433807345,-0.00779493113240726,0.0484053437446362,TRUE
 "WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","life years, undiscounted","noint",5.23948108726678,5.23995,-0.00046891273322025,0.0550811678724454,TRUE
 "WARDEN microsimulation","WARDEN 2.0.6.9000 run_sim(), 20,000 people","WARDEN Markov article","life years, undiscounted","int",7.78830387792728,7.7999,-0.0115961220727199,0.089619647817557,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","cost, undiscounted","SoC",369942.33477985,372425.4,-2483.06522015051,8452.9001534063,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","cost, undiscounted","A",693970.98216987,698447.4,-4476.41783012985,15232.6099999526,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","cost, undiscounted","B",630623.018823797,635223.5,-4600.48117620335,14079.463354184,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","cost, undiscounted","AB",921304.80787071,928010.3,-6705.49212928989,20191.7551548186,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","QALYs, undiscounted","SoC",48.0193998642411,48.058407,-0.0390071357588937,0.613393109028571,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","QALYs, undiscounted","A",49.9259609749116,49.963227,-0.0372660250883712,0.641809994929795,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","QALYs, undiscounted","B",52.4286527668701,52.665959,-0.237306233129921,0.609358310759258,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","QALYs, undiscounted","AB",54.7654222643416,55.013099,-0.247676735658388,0.640127473554931,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","life years, undiscounted","SoC",59.1821263688768,59.3063,-0.124173631123227,0.655530567030578,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","life years, undiscounted","A",59.1821263688768,59.3063,-0.124173631123227,0.655530567030578,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","life years, undiscounted","B",61.6714899729065,61.9836,-0.312110027093482,0.62635080383835,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","life years, undiscounted","AB",61.6714899729065,61.9836,-0.312110027093482,0.62635080383835,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","cost, discounted continuously","SoC",134751.752513524,135267.015354919,-515.262841394753,2760.72455722718,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","cost, discounted continuously","A",254761.383460023,255712.060981487,-950.677521463076,5059.4370773139,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","cost, discounted continuously","B",233599.151754799,234062.363483088,-463.211728289578,4601.73094858175,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","cost, discounted continuously","AB",342157.84666913,342905.312910831,-747.466241701099,6673.74901057618,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","QALYs, discounted continuously","SoC",22.414872463106,22.4025652904151,0.0123071726908783,0.197582232281884,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","QALYs, discounted continuously","A",23.3313046566433,23.3184381130872,0.0128665435560968,0.205884243843194,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","QALYs, discounted continuously","B",23.6393328330831,23.6918851540975,-0.0525523210144279,0.190829519327523,TRUE
+"WARDEN microsimulation, time in state","WARDEN 2.0.6.9000 run_sim(), 10,000 people","Sick-Sicker, progression by time spent Sick","QALYs, discounted continuously","AB",24.6950842418219,24.7525597232097,-0.0574754813877121,0.199492795066311,TRUE
 "heemod","heemod 1.1.1","HIV","cost","Monotherapy",44663.4535636967,44663.4535636967,0.0000000000145519152283669,0.0000446634535636967,TRUE
 "heemod","heemod 1.1.1","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
 "heemod","heemod 1.1.1","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,2.66453525910038e-15,0.00000000799120664584088,TRUE
@@ -41,6 +61,14 @@
 "heemod","heemod 1.1.1","Three states, monthly cycles, 20 years","cost","new",18892.0801215854,18892.0801215854,0.00000000000363797880709171,0.0000188920801215854,TRUE
 "heemod","heemod 1.1.1","Three states, monthly cycles, 20 years","QALYs","old",10.1344837184624,10.1344837184624,3.5527136788005e-15,0.0000000101344837184624,TRUE
 "heemod","heemod 1.1.1","Three states, monthly cycles, 20 years","QALYs","new",10.7579558984229,10.7579558984229,-1.77635683940025e-15,0.0000000107579558984229,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","cost","SoC",135408.856575117,135408.856575117,0.0000000000873114913702011,0.000135408856575117,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","cost","A",259258.072156418,259258.072156418,0.0000000000291038304567337,0.000259258072156418,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","cost","B",237265.895739043,237265.895739043,0.0000000000291038304567337,0.000237265895739043,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","cost","AB",349303.500049583,349303.500049583,0.0000000000582076609134674,0.000349303500049583,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","QALYs","SoC",22.6181169341084,22.6181169341084,-7.105427357601e-15,0.0000000226181169341084,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","QALYs","A",23.5627800437539,23.5627800437539,-3.5527136788005e-15,0.0000000235627800437539,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","QALYs","B",23.8868953793834,23.8868953793834,-7.105427357601e-15,0.0000000238868953793834,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","QALYs","AB",24.9754606788345,24.9754606788345,-7.105427357601e-15,0.0000000249754606788345,TRUE
 "hesim","hesim 0.5.8","HIV","cost","Monotherapy",44663.4535636967,44663.4535636967,0,0.0000446634535636967,TRUE
 "hesim","hesim 0.5.8","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
 "hesim","hesim 0.5.8","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,8.88178419700125e-16,0.00000000799120664584088,TRUE

@@ -5,8 +5,16 @@
 # Time-dependent formulas are evaluated for a block of cycles at a time, with
 # values ordered run-fastest (index = (cycle - 1) * runs + run), so a vector
 # with one value per run recycles correctly against a block.
+#
+# A state that tracks the time spent in it (D54) also keeps its cohort by the
+# number of cycles spent in it: a tunnel of runs x L columns next to the
+# trace, whose rows add up to the state's column of the trace. Its transitions
+# and values are evaluated for all L cycles at once, as L * runs rows ordered
+# run-fastest (row = (cycle in state - 1) * runs + run); in a block of cycles
+# the index is ((cycle in state - 1) * cycles in block + cycle - 1) * runs + run.
 
 .pex_block_size <- 50000L
+.pex_max_cells <- 4e6
 .pex_tol_cell <- 1e-9
 .pex_tol_row <- 1e-6
 
@@ -33,15 +41,17 @@
       any(vapply(comp$calc_expr, is.null, logical(1)))) {
     stop("The model has errors; run pex_validate() for details.", call. = FALSE)
   }
-  calc_td <- logical(length(calc_names))
-  depends_on_time <- function(vars) {
-    any(vars %in% c("cycle", "time")) ||
-      any(calc_td[match(intersect(vars, calc_names), calc_names)])
+  # td: depends on the cycle; sd: depends on the time in the state.
+  calc_td <- .pex_calc_depends(calc_names, calc_vars, calc_order, c("cycle", "time"))
+  calc_sd <- .pex_calc_depends(calc_names, calc_vars, calc_order, .pex_state_vars)
+  depends <- function(vars, on, calc_dep) {
+    any(vars %in% on) || any(calc_dep[match(intersect(vars, calc_names), calc_names)])
   }
-  for (k in calc_order) calc_td[k] <- depends_on_time(calc_vars[[k]])
 
   cell <- function(expr, where, ...) {
-    list(expr = expr, where = where, td = !is.null(expr) && depends_on_time(all.vars(expr)), ...)
+    vars <- all.vars(expr)
+    list(expr = expr, where = where, td = depends(vars, c("cycle", "time"), calc_td),
+         sd = depends(vars, .pex_state_vars, calc_sd), ...)
   }
   tr <- model$transitions
   value_cells <- function(df, exprs, wheres, keys, s) {
@@ -58,17 +68,29 @@
     })
     comp_col <- rep(NA_integer_, S)
     row_td <- logical(S)
+    # Per state: the states it leads to, and the columns of its row that
+    # change with the time in the state (with the complement, if any does).
+    targets <- var_cols <- replicate(S, integer(), simplify = FALSE)
     for (cl in cells) {
       if (cl$comp) comp_col[cl$i] <- cl$j
       if (cl$td) row_td[cl$i] <- TRUE
+      if (cl$j != cl$i) targets[[cl$i]] <- union(targets[[cl$i]], cl$j)
+      if (cl$sd) var_cols[[cl$i]] <- union(var_cols[[cl$i]], cl$j)
+    }
+    for (i in which(lengths(var_cols) > 0L & !is.na(comp_col))) {
+      var_cols[[i]] <- union(var_cols[[i]], comp_col[i])
     }
     sv <- value_cells(model$state_values, comp$sv_expr, comp$sv_where,
                       c("utility", cats), s)
     ev <- value_cells(model$entry_values, comp$ev_expr, comp$ev_where,
                       c("qaly", cats), s)
+    # States with a time-dependent transition from them or state value.
+    state_td <- row_td
+    for (cl in unlist(sv, recursive = FALSE)) if (cl$td) state_td[cl$j] <- TRUE
     any_td <- any(row_td) ||
       any(vapply(c(sv, ev), function(l) any(vapply(l, `[[`, logical(1), "td")), logical(1)))
     list(name = s, cells = cells, comp_col = comp_col, row_td = row_td,
+         targets = targets, var_cols = var_cols, state_td = state_td,
          sv = sv, ev = ev, has_entry = any(lengths(ev) > 0L), any_td = any_td)
   })
   tables <- list()
@@ -82,7 +104,7 @@
     strategies = strategies, K = length(strategies), cats = cats,
     par_names = model$parameters$name,
     calc_names = calc_names, calc_expr = comp$calc_expr, calc_order = calc_order,
-    calc_td = calc_td,
+    calc_td = calc_td, calc_sd = calc_sd, L = unname(.pex_tracked_states(model, comp)),
     calc_where = paste0("Calculation ", .pex_q(calc_names)),
     strat = strat, tables = tables,
     h = s$cycle_length, N = as.integer(s$n_cycles), r_c = s$discount_costs,
@@ -93,7 +115,7 @@
 
 .pex_row_error <- function(kind, ctx, r, j, value) {
   head <- paste0("Strategy ", .pex_q(ctx$strategy), ", transitions from ",
-                 .pex_q(ctx$from), " ", ctx$when, ": ")
+                 .pex_q(ctx$from), if (nzchar(ctx$when)) " ", ctx$when, ": ")
   body <- switch(
     kind,
     prob = paste0("the probability to ", .pex_q(ctx$states[j]), " is ",
@@ -138,20 +160,17 @@
   Pi
 }
 
-.pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE) {
+.pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
+                        max_cells = .pex_max_cells) {
   R <- nrow(pm)
   S <- prep$S
   K <- prep$K
   N <- prep$N
   h <- prep$h
+  L <- prep$L
   n_cat <- length(prep$cats)
   if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
   label <- .pex_label_fun(run_labels)
-  k_exp <- if (prep$timing == "start") 0:(N - 1L) else seq_len(N)
-  df_c <- (1 + prep$r_c)^(-k_exp * h)
-  df_e <- (1 + prep$r_e)^(-k_exp * h)
-  nb_max <- max(1L, min(N, .pex_block_size %/% R))
-  alive <- which(!prep$dead)
 
   res_mat <- function() matrix(0, R, K, dimnames = list(NULL, prep$strategies))
   out <- list(cost = res_mat(), qaly = res_mat(), ly = res_mat(),
@@ -159,6 +178,70 @@
               ly_undisc = res_mat(),
               cat_disc = array(0, c(R, n_cat, K)),
               cat_undisc = array(0, c(R, n_cat, K)))
+
+  # A tunnel has a row of transitions per run and cycle in the state: run
+  # large batches of runs in chunks.
+  chunk <- max(1, max_cells %/% (max(L) * S))
+  if (max(L) > 1L && R > chunk) {
+    for (from in seq.int(1L, R, by = chunk)) {
+      rows <- from:min(R, from + chunk - 1)
+      part <- .pex_engine(prep, pm[rows, , drop = FALSE],
+                          run_labels = function(i) label(rows[i]), max_cells = max_cells)
+      for (nm in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
+        out[[nm]][rows, ] <- part[[nm]]
+      }
+      out$cat_disc[rows, , ] <- part$cat_disc
+      out$cat_undisc[rows, , ] <- part$cat_undisc
+    }
+    return(out)
+  }
+
+  k_exp <- if (prep$timing == "start") 0:(N - 1L) else seq_len(N)
+  df_c <- (1 + prep$r_c)^(-k_exp * h)
+  df_e <- (1 + prep$r_e)^(-k_exp * h)
+  tunnels <- which(L > 1L)
+  plain <- which(L == 1L)
+  alive <- which(!prep$dead)
+  # Sums over the cycles in a tunnel, as a matrix product (faster than rowSums).
+  ones <- lapply(L, function(l) rep(1, l))
+  tunnel_sum <- function(x, X) drop(x %*% ones[[X]])
+  L_td <- max(1L, unlist(lapply(prep$strat, function(st) L[st$state_td])))
+  nb_max <- max(1L, min(N, .pex_block_size %/% (R * L_td)))
+  calc_static <- prep$calc_order[!prep$calc_td[prep$calc_order]]
+  calc_block <- prep$calc_order[prep$calc_td[prep$calc_order]]
+  sd_static <- calc_static[prep$calc_sd[calc_static]]
+  sd_all <- prep$calc_order[prep$calc_sd[prep$calc_order]]
+  occupancy <- function(before, after) {
+    switch(prep$correction, start = before, end = after, trapezoid = (before + after) * 0.5)
+  }
+
+  # Labels of the rows of a tunnel, for all cycles or for a block `tb`.
+  tunnel_label <- function(X, tb = NULL) {
+    nb <- length(tb)
+    where <- paste0(" in ", .pex_q(prep$states[X]))
+    function(idx) {
+      run <- label((idx - 1L) %% R + 1L)
+      if (nb == 0L) return(paste0(run, ", cycle ", (idx - 1L) %/% R + 1L, where))
+      paste0(run, ", cycle ", tb[((idx - 1L) %/% R) %% nb + 1L], ", cycle ",
+             (idx - 1L) %/% (R * nb) + 1L, where)
+    }
+  }
+  # Environment of a tunnel with `n` values per cycle in the state; it
+  # re-evaluates the calculations `calcs` that depend on the time in a state.
+  tunnel_env <- function(parent, X, n, lab, calcs) {
+    e <- new.env(parent = parent)
+    cis <- rep(seq_len(L[X]), each = n)
+    assign("cycle_in_state", cis, envir = e)
+    assign("time_in_state", (cis - 1) * h, envir = e)
+    for (k in calcs) {
+      assign(prep$calc_names[k],
+             .pex_eval(prep$calc_expr[[k]], e, n * L[X], prep$calc_where[k], lab,
+                       n_runs = R),
+             envir = e)
+    }
+    e
+  }
+
   if (keep_cycles) {
     out$trace <- list()
     out$cycles <- list()
@@ -170,55 +253,104 @@
     env <- new.env(parent = prep$sandbox)
     for (p in prep$par_names) assign(p, unname(pm[, p]), envir = env)
     assign("cycle_length", h, envir = env)
+    assign("cycle_in_state", 1, envir = env)
+    assign("time_in_state", 0, envir = env)
     for (tn in names(prep$tables)) assign(tn, prep$tables[[tn]], envir = env)
-    for (k in prep$calc_order[!prep$calc_td[prep$calc_order]]) {
+    for (k in calc_static) {
       assign(prep$calc_names[k],
              .pex_eval(prep$calc_expr[[k]], env, R, prep$calc_where[k], label),
              envir = env)
     }
+    t_env <- t_lab <- list()
+    for (X in tunnels) {
+      t_lab[[X]] <- tunnel_label(X)
+      t_env[[X]] <- tunnel_env(env, X, R, t_lab[[X]], sd_static)
+    }
+    in_tunnel <- function(cl, X) cl$sd && L[X] > 1L
+    row_ctx <- function(i, when) {
+      list(strategy = st$name, states = prep$states, from = prep$states[i],
+           when = when, label = if (L[i] > 1L) t_lab[[i]] else label)
+    }
 
-    ctx <- list(strategy = st$name, states = prep$states, label = label)
-    Prow <- replicate(S, matrix(0, R, S), simplify = FALSE)
+    # Transitions: runs x states from each state; a tunnel's rows are evaluated
+    # in its environment for every cycle in the state. `t_row` keeps the first
+    # rows of a tunnel (cycle 1 in the state, for the columns that do not
+    # change with the time in it) and its columns that change.
+    Prow <- lapply(L, function(l) matrix(0, R * l, S))
     td_cells <- list()
     for (cl in st$cells) {
       if (cl$comp) next
       if (cl$td) {
         td_cells[[length(td_cells) + 1L]] <- cl
+      } else if (L[cl$i] > 1L) {
+        Prow[[cl$i]][, cl$j] <- .pex_eval(cl$expr, t_env[[cl$i]], R * L[cl$i], cl$where,
+                                          t_lab[[cl$i]], n_runs = R)
       } else {
         Prow[[cl$i]][, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
       }
     }
+    t_row <- list()
+    split_row <- function(X) {
+      cols <- vector("list", S)
+      for (j in st$var_cols[[X]]) cols[[j]] <- Prow[[X]][, j]
+      list(first = Prow[[X]][seq_len(R), , drop = FALSE], cols = cols)
+    }
     for (i in which(!st$row_td)) {
-      ctx$from <- prep$states[i]
-      ctx$when <- "(all cycles)"
-      Prow[[i]] <- .pex_finalize_row(Prow[[i]], st$comp_col[i], ctx)
+      Prow[[i]] <- .pex_finalize_row(Prow[[i]], st$comp_col[i],
+                                     row_ctx(i, if (L[i] > 1L) "" else "(all cycles)"))
+      if (L[i] > 1L) t_row[[i]] <- split_row(i)
     }
 
-    # Value matrices (runs x states): utility then cost categories (sv);
-    # QALYs on entry then cost categories (ev).
+    # Values: utility then cost categories (sv); QALYs on entry then cost
+    # categories (ev); runs x states, except a value of a tunnel that changes
+    # with the time in the state, kept as runs x cycles in the state in
+    # `tun[[X]]`.
     fill_static <- function(cells) {
       V <- matrix(0, R, S)
+      tun <- vector("list", S)
       td <- list()
       for (cl in cells) {
         if (cl$td) {
           td[[length(td) + 1L]] <- cl
+        } else if (in_tunnel(cl, cl$j)) {
+          tun[[cl$j]] <- matrix(.pex_eval(cl$expr, t_env[[cl$j]], R * L[cl$j], cl$where,
+                                          t_lab[[cl$j]], n_runs = R), R, L[cl$j])
         } else {
           V[, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
         }
       }
-      list(V = V, td = td, used = length(cells) > 0L)
+      list(V = V, tun = tun, td = td, used = length(cells) > 0L)
     }
     sv <- lapply(st$sv, fill_static)
     ev <- lapply(st$ev, fill_static)
     Vs <- lapply(sv, `[[`, "V")
+    Vt <- lapply(sv, `[[`, "tun")
     Ve <- lapply(ev, `[[`, "V")
     sv_used <- vapply(sv, `[[`, logical(1), "used")
     ev_used <- vapply(ev, `[[`, logical(1), "used")
+    # Tunnels with a value that changes with the time in the state.
+    sd_states <- tunnels[vapply(tunnels, function(X) {
+      any(vapply(st$sv, function(l) any(vapply(l, function(cl) cl$j == X && cl$sd, TRUE)), TRUE))
+    }, TRUE)]
+    value <- function(v, occ, occ_t) {
+      x <- rowSums(occ * Vs[[v]])
+      for (X in sd_states) {
+        if (!is.null(Vt[[v]][[X]])) x <- x + tunnel_sum(occ_t[[X]] * Vt[[v]][[X]], X)
+      }
+      x
+    }
 
     cat_d <- matrix(0, R, n_cat)
     cat_u <- matrix(0, R, n_cat)
     qaly_d <- qaly_u <- ly_d <- ly_u <- numeric(R)
     m_prev <- matrix(prep$init, R, S, byrow = TRUE)
+    # Tunnel occupancy: runs x cycles in the state; everyone starts in the
+    # first cycle in their state.
+    tun <- list()
+    for (X in tunnels) {
+      tun[[X]] <- matrix(0, R, L[X])
+      tun[[X]][, 1L] <- prep$init[X]
+    }
     if (keep_cycles) {
       trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))
       trace[1L, ] <- prep$init
@@ -239,38 +371,55 @@
         cyc_vec <- rep(tb, each = R)
         assign("cycle", cyc_vec, envir = env)
         assign("time", (cyc_vec - 1) * h, envir = env)
-        for (k in prep$calc_order[prep$calc_td[prep$calc_order]]) {
+        for (k in calc_block) {
           assign(prep$calc_names[k],
                  .pex_eval(prep$calc_expr[[k]], env, n_blk, prep$calc_where[k],
                            blk_label, n_runs = R),
                  envir = env)
         }
-        block_of <- function(cells) {
-          lapply(cells, function(cl) {
-            matrix(.pex_eval(cl$expr, env, n_blk, cl$where, blk_label, n_runs = R),
-                   R, nb)
-          })
+        b_env <- b_lab <- list()
+        for (X in tunnels[st$state_td[tunnels]]) {
+          b_lab[[X]] <- tunnel_label(X, tb)
+          b_env[[X]] <- tunnel_env(env, X, n_blk, b_lab[[X]], sd_all)
         }
-        tr_blk <- block_of(td_cells)
-        sv_blk <- lapply(sv, function(x) block_of(x$td))
-        ev_blk <- lapply(ev, function(x) block_of(x$td))
+        # Per cell, a matrix of runs x cycles of the block, or in a tunnel of
+        # (runs x cycles of the block) x cycles in the state.
+        block_of <- function(cl, X, tunnel) {
+          if (tunnel) {
+            matrix(.pex_eval(cl$expr, b_env[[X]], n_blk * L[X], cl$where, b_lab[[X]],
+                             n_runs = R), n_blk, L[X])
+          } else {
+            matrix(.pex_eval(cl$expr, env, n_blk, cl$where, blk_label, n_runs = R), R, nb)
+          }
+        }
+        tr_blk <- lapply(td_cells, function(cl) block_of(cl, cl$i, L[cl$i] > 1L))
+        sv_blk <- lapply(sv, function(x) lapply(x$td, function(cl) {
+          block_of(cl, cl$j, in_tunnel(cl, cl$j))
+        }))
+        ev_blk <- lapply(ev, function(x) lapply(x$td, function(cl) block_of(cl, cl$j, FALSE)))
       }
 
       for (ti in seq_len(nb)) {
         t <- tb[ti]
         if (st$any_td) {
+          rows_t <- (ti - 1L) * R + seq_len(R)
           for (q in seq_along(td_cells)) {
             cl <- td_cells[[q]]
-            Prow[[cl$i]][, cl$j] <- tr_blk[[q]][, ti]
+            Prow[[cl$i]][, cl$j] <- if (L[cl$i] > 1L) tr_blk[[q]][rows_t, ] else tr_blk[[q]][, ti]
           }
           for (i in which(st$row_td)) {
-            ctx$from <- prep$states[i]
-            ctx$when <- paste("at cycle", t)
-            Prow[[i]] <- .pex_finalize_row(Prow[[i]], st$comp_col[i], ctx)
+            Prow[[i]] <- .pex_finalize_row(Prow[[i]], st$comp_col[i],
+                                           row_ctx(i, paste("at cycle", t)))
+            if (L[i] > 1L) t_row[[i]] <- split_row(i)
           }
           for (v in seq_along(sv)) {
             for (q in seq_along(sv[[v]]$td)) {
-              Vs[[v]][, sv[[v]]$td[[q]]$j] <- sv_blk[[v]][[q]][, ti]
+              cl <- sv[[v]]$td[[q]]
+              if (in_tunnel(cl, cl$j)) {
+                Vt[[v]][[cl$j]] <- sv_blk[[v]][[q]][rows_t, , drop = FALSE]
+              } else {
+                Vs[[v]][, cl$j] <- sv_blk[[v]][[q]][, ti]
+              }
             }
           }
           for (v in seq_along(ev)) {
@@ -280,26 +429,59 @@
           }
         }
 
-        m_new <- m_prev[, 1L] * Prow[[1L]]
-        if (S > 1L) for (i in 2:S) m_new <- m_new + m_prev[, i] * Prow[[i]]
-        occ <- switch(prep$correction,
-                      start = m_prev,
-                      end = m_new,
-                      trapezoid = (m_prev + m_new) * 0.5)
+        if (length(tunnels) == 0L) {
+          m_new <- m_prev[, 1L] * Prow[[1L]]
+          if (S > 1L) for (i in 2:S) m_new <- m_new + m_prev[, i] * Prow[[i]]
+          flow <- m_new
+        } else {
+          # flow: people arriving in each state (in an ordinary state, also
+          # those who stay). In a tunnel, those who stay move on by one cycle
+          # in the state, and stay in its last cycle; a column of its
+          # transitions that does not change with the time in the state
+          # applies to everyone in the state (m_prev).
+          flow <- matrix(0, R, S)
+          for (i in plain) flow <- flow + m_prev[, i] * Prow[[i]]
+          stay <- list()
+          for (X in tunnels) {
+            M <- tun[[X]]
+            tr_x <- t_row[[X]]
+            for (j in st$targets[[X]]) {
+              pj <- tr_x$cols[[j]]
+              flow[, j] <- flow[, j] +
+                if (is.null(pj)) m_prev[, X] * tr_x$first[, j] else tunnel_sum(M * pj, X)
+            }
+            pj <- tr_x$cols[[X]]
+            stay[[X]] <- M * if (is.null(pj)) tr_x$first[, X] else pj
+          }
+          m_new <- flow
+          tun_prev <- tun
+          for (X in tunnels) {
+            lx <- L[X]
+            new <- stay[[X]][, c(1L, seq_len(lx - 1L)), drop = FALSE]
+            new[, 1L] <- flow[, X]
+            new[, lx] <- new[, lx] + stay[[X]][, lx]
+            tun[[X]] <- new
+            m_new[, X] <- flow[, X] + tunnel_sum(stay[[X]], X)
+          }
+        }
+        occ <- occupancy(m_prev, m_new)
+        occ_t <- list()
+        for (X in sd_states) occ_t[[X]] <- occupancy(tun_prev[[X]], tun[[X]])
         dfc <- df_c[t]
         dfe <- df_e[t]
 
-        q_t <- if (sv_used[1L]) rowSums(occ * Vs[[1L]]) * h else numeric(R)
+        q_t <- if (sv_used[1L]) value(1L, occ, occ_t) * h else numeric(R)
         l_t <- if (length(alive)) rowSums(occ[, alive, drop = FALSE]) * h else numeric(R)
         if (st$has_entry) {
+          # Arrivals: in an ordinary state, everyone in it but those who stayed.
           pdiag <- matrix(0, R, S)
-          for (j in seq_len(S)) pdiag[, j] <- Prow[[j]][, j]
-          inflow <- m_new - m_prev * pdiag
+          for (j in plain) pdiag[, j] <- Prow[[j]][, j]
+          inflow <- flow - m_prev * pdiag
           if (ev_used[1L]) q_t <- q_t + rowSums(inflow * Ve[[1L]])
         }
         c_tot <- numeric(R)
         for (c in seq_len(n_cat)) {
-          c_t <- if (sv_used[c + 1L]) rowSums(occ * Vs[[c + 1L]]) else numeric(R)
+          c_t <- if (sv_used[c + 1L]) value(c + 1L, occ, occ_t) else numeric(R)
           if (st$has_entry && ev_used[c + 1L]) c_t <- c_t + rowSums(inflow * Ve[[c + 1L]])
           cat_u[, c] <- cat_u[, c] + c_t
           cat_d[, c] <- cat_d[, c] + c_t * dfc
@@ -314,8 +496,12 @@
           trace[t + 1L, ] <- m_new[1L, ]
           cyc[t, ] <- c(c_tot, q_t, l_t, c_tot * dfc, q_t * dfe, l_t * dfe)
           util_max <- pmax(util_max, Vs[[1L]][1L, ])
-          for (c in seq_len(n_cat)) cost_min <- pmin(cost_min, Vs[[c + 1L]][1L, ])
-          for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Prow[[j]][1L, j])
+          for (X in sd_states) util_max[X] <- max(util_max[X], Vt[[1L]][[X]])
+          for (c in seq_len(n_cat)) {
+            cost_min <- pmin(cost_min, Vs[[c + 1L]][1L, ])
+            for (X in sd_states) cost_min[X] <- min(cost_min[X], Vt[[c + 1L]][[X]])
+          }
+          for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Prow[[j]][, j])
         }
         m_prev <- m_new
       }

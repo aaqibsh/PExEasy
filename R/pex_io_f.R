@@ -257,9 +257,9 @@ pex_to_r_script <- function(model, path = NULL) {
 
 #' Example PEx Easy models
 #'
-#' Ready-made Markov cohort models that reproduce published analyses. Their
-#' base-case results are checked against the published values in the
-#' package tests.
+#' Ready-made Markov cohort models, most of which reproduce published
+#' analyses. The package tests check their base-case results against the
+#' published values or against other packages.
 #'
 #' * `"hiv"`: HIV/AIDS, zidovudine monotherapy versus zidovudine plus
 #'   lamivudine (Chancellor et al. 1997), as in Briggs, Claxton and Sculpher
@@ -276,9 +276,19 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   are about 2% (costs) and 3% (QALYs) higher, with the same conclusions.
 #'   The tests also reproduce the published results by entering those
 #'   weights as a calculation.
+#' * `"sick_sicker_time"`: the Sick-Sicker model in which the risk of
+#'   becoming Sicker grows with the time spent Sick, with the Weibull hazard of
+#'   the time-dependent tutorial (Alarid-Escudero et al. 2023b), and in which
+#'   becoming Sick costs $1,000 and 0.01 QALYs and dying costs $2,000. Its
+#'   formulas use `time_in_state`, so the engine tracks how long the cohort
+#'   has been Sick (tunnel states). Mortality is constant, as in the first
+#'   tutorial, whereas the time-dependent tutorial uses a life table, so there
+#'   are no published results to compare with; the tests compare it with the
+#'   tutorial's tunnel states built by hand and with heemod.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
-#' illustrative approximations of the published ones; the hip replacement
+#' illustrative approximations of the published ones (with the published
+#' correlation of 0.5 between the two Weibull parameters); the hip replacement
 #' example has those of hesim's version of the model, including the
 #' correlations between its regression coefficients. DSA ranges are the 95%
 #' intervals of the distributions.
@@ -300,6 +310,10 @@ pex_to_r_script <- function(model, path = NULL) {
 #' cohort state-transition models in R using a cost-effectiveness analysis
 #' example. *Medical Decision Making*. 2023;43(1):3-20.
 #'
+#' Alarid-Escudero F, Krijkamp E, Enns EA, et al. A tutorial on time-dependent
+#' cohort state-transition models in R using a cost-effectiveness analysis
+#' example. *Medical Decision Making*. 2023;43(1):21-41.
+#'
 #' Incerti D, Jansen JP. hesim: health economic simulation modeling and
 #' decision analysis. arXiv:2102.09437; 2021. Vignette "Time inhomogeneous
 #' Markov cohort models".
@@ -309,12 +323,13 @@ pex_to_r_script <- function(model, path = NULL) {
 #' m <- pex_example("thr")
 #' m
 #' summary(pex_run(m))
-pex_example <- function(name = c("hiv", "thr", "sick_sicker")) {
+pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
                   thr = .pex_example_thr(),
-                  sick_sicker = .pex_example_sick_sicker())
+                  sick_sicker = .pex_example_sick_sicker(),
+                  sick_sicker_time = .pex_example_sick_sicker_time())
   pex_dsa_fill_ranges(model)
 }
 
@@ -618,5 +633,67 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker")) {
                    "No discounting", "No discounting"),
       input = c("p_S1S2_trtB", "time_horizon", "discount_costs", "discount_effects"),
       value = c("ifelse(cycle <= 10, p_S1S2_trtB, p_S1S2)", "30", "0", "0"))
+  )
+}
+
+# The Sick-Sicker model with progression that depends on the time spent Sick
+# (the Weibull hazard of the time-dependent tutorial) and its transition
+# rewards as values on entering a state.
+.pex_example_sick_sicker_time <- function() {
+  base <- .pex_example_sick_sicker()
+  cols <- c("name", "description", "value", "dist", "se")
+  par <- base$parameters[, cols]
+  par$description[par$name == "r_S1S2"] <-
+    "Constant rate of becoming Sicker when Sick (used by a scenario)"
+  calc <- base$calculations
+  calc$description[calc$name == "p_S1S2"] <-
+    "Probability of becoming Sicker in the cycle, by time spent Sick"
+  calc$expression[calc$name == "p_S1S2"] <- "rate_to_prob(r_S1S2_cycle)"
+  calc$description[calc$name == "p_S1S2_trtB"] <-
+    "Probability of becoming Sicker in the cycle with treatment B, by time spent Sick"
+  calc$expression[calc$name == "p_S1S2_trtB"] <- "rate_to_prob(r_S1S2_cycle * hr_S1S2_trtB)"
+  pex_model(
+    name = "Sick-Sicker: progression depends on time spent Sick",
+    description = paste(
+      "The Sick-Sicker model (Alarid-Escudero et al. 2023) in which the risk",
+      "of becoming Sicker grows with the time spent Sick, following the",
+      "Weibull hazard of the time-dependent tutorial (scale 0.08, shape 1.1);",
+      "treatment B multiplies it by its hazard ratio. The formula of",
+      "r_S1S2_cycle uses time_in_state, so the model tracks how long the",
+      "cohort has been Sick. Becoming Sick costs $1,000 and 0.01 QALYs; dying",
+      "costs $2,000. Mortality is constant, unlike the tutorial's life table,",
+      "so the results are not the published ones. PSA distributions are",
+      "illustrative; the logarithms of the two Weibull parameters have a",
+      "correlation of 0.5."),
+    settings = base$settings,
+    states = base$states,
+    strategies = base$strategies,
+    cost_categories = base$cost_categories,
+    parameters = rbind(par, data.frame(
+      name = c("r_S1S2_scale", "r_S1S2_shape", "du_HS1", "ic_HS1", "ic_D"),
+      description = c("Scale of the Weibull hazard of becoming Sicker when Sick",
+                      "Shape of the Weibull hazard of becoming Sicker when Sick",
+                      "QALYs lost on becoming Sick", "Cost of becoming Sick",
+                      "Cost of dying"),
+      value = c(0.08, 1.1, 0.01, 1000, 2000),
+      dist = c("lognormal", "lognormal", "beta", "gamma", "gamma"),
+      se = c(0.25, 0.045, 0.003, 200, 200))),
+    correlations = data.frame(parameter_1 = "r_S1S2_scale",
+                              parameter_2 = "r_S1S2_shape", correlation = 0.5),
+    calculations = rbind(calc, data.frame(
+      name = "r_S1S2_cycle",
+      description = "Rate of becoming Sicker during the cycle (Weibull cumulative hazard)",
+      expression = paste("(r_S1S2_scale * (time_in_state + cycle_length))^r_S1S2_shape -",
+                         "(r_S1S2_scale * time_in_state)^r_S1S2_shape"))),
+    transitions = base$transitions,
+    state_values = base$state_values,
+    entry_values = data.frame(strategy = NA, state = c("Sick", "Sick", "Dead"),
+                              value = c("qaly", "cost", "cost"),
+                              expression = c("-du_HS1", "ic_HS1", "ic_D")),
+    scenarios = data.frame(
+      scenario = c(rep("Progression does not depend on time Sick", 2),
+                   rep("No discounting", 2)),
+      input = c("p_S1S2", "p_S1S2_trtB", "discount_costs", "discount_effects"),
+      value = c("rate_to_prob(r_S1S2)", "rate_to_prob(r_S1S2 * hr_S1S2_trtB)", "0", "0"))
   )
 }

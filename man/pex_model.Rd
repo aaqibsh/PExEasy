@@ -28,8 +28,12 @@ pex_model(
 
 \item{states}{Character vector of state names, or a data frame with columns
 \code{name}, \code{description}, \code{initial} (proportion of the cohort starting in the
-state; defaults to everyone in the first state) and \code{dead} (logical; dead
-states do not count towards life years).}
+state; defaults to everyone in the first state), \code{dead} (logical; dead
+states do not count towards life years) and \code{max_cycle_in_state} (for a
+state whose formulas use \code{cycle_in_state} or \code{time_in_state}, the number
+of cycles in the state that are told apart: after it, \code{cycle_in_state}
+stays at that number; \code{NA}, the default, tracks the whole time
+horizon).}
 
 \item{strategies}{Character vector of strategy names, or a data frame with
 \code{name} and \code{description}.}
@@ -99,6 +103,17 @@ Formulas (in \code{calculations}, \code{transitions}, \code{state_values} and
 \code{ifelse()}, the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and \code{lookup(table, x)}. They can
 refer to parameters, calculations and the time variables \code{cycle} (1, 2,
 ...), \code{time} (years at the start of the cycle) and \code{cycle_length} (years).
+
+The transitions from a state and its state values can also depend on the
+time spent in the state: \code{cycle_in_state} is 1 in the first cycle in the
+state, 2 in the second, and so on, and \code{time_in_state} is
+\code{(cycle_in_state - 1) * cycle_length} years. People who arrive in a state
+are in their first cycle there in the next cycle, the starting cohort is in
+its first cycle, and leaving the state and coming back starts the count
+again. A state whose formulas use either variable, directly or through
+calculations, in any strategy, is split into tunnel states, one per cycle
+spent in it (up to its \code{max_cycle_in_state}); results are reported for the
+state as a whole. Entry values cannot use these variables.
 
 In \code{transitions}, \code{state_values} and \code{entry_values}, a row with
 \code{strategy} set to \code{NA} (or \code{""}) is copied to every strategy that does not

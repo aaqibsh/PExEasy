@@ -231,10 +231,11 @@ Both targets in 2.5 are met.
 1. Guided wizard for tier 2: question-driven model building, defaults and
    explanations at each step, "is this sensible?" prompts.
 2. Partitioned survival models (`type = "psm"`), then decision trees.
-3. Dirichlet PSA for multinomial transitions; correlated parameters; 95% CI
-   entry helpers; population EVPI and EVPPI. (Scenario analysis: 7.4.)
-4. Tunnel states / time-in-state (semi-Markov); strategy-specific starting
-   distributions; Simpson's 1/3 correction.
+3. Dirichlet PSA for multinomial transitions; 95% CI entry helpers;
+   population EVPI and EVPPI. (Scenario analysis: 7.4; per-parameter EVPPI:
+   7.8; correlated parameters: 7.12.)
+4. Strategy-specific starting distributions; Simpson's 1/3 correction.
+   (Time in a state, as tunnel states: 7.13.)
 5. Survival-curve helpers (`tp_weibull()` etc.); interactive plots.
    (Formula rewriting on rename is done: 7.3.)
 6. A hosted R server (Docker/ShinyProxy or Posit Connect) if the web
@@ -1238,5 +1239,233 @@ conflict. Measured:
   five coefficients; Undo restores it; a PSA of 2,000 samples with its
   plots takes 1.5 s; no console messages. The validation article knits with
   no warnings and `pkgdown::check_pkgdown()` finds no problems.
+
+Status: done.
+
+### 7.13 Time spent in a state: tunnel states (D54)
+
+Design. Many Markov models need risks, costs or utilities that depend on how
+long a person has been in a state: the risk of a second event falls with the
+time since the first, a surgery state costs more in its first cycle, a
+treatment effect wanes with time on treatment. Cohort models handle this
+with tunnel states, one copy of the state per cycle spent in it (Briggs et
+al. 2006; the DARTH time-dependent tutorial, Alarid-Escudero et al. 2023,
+doi:10.1177/0272989X221121747). PEx Easy had the time since the start of the
+model (`cycle`, `time`) but not the time in a state (roadmap 6, item 4).
+Users should not build tunnels by hand (dozens of states with copied
+formulas): as in heemod, writing the time in the state in a formula is
+enough, and the engine builds the tunnel. Two variables mirror `cycle` and
+`time`: `cycle_in_state` (1 in the first cycle spent in the state, 2 in the
+second, ...) and `time_in_state` (years in the state at the start of the
+cycle, `(cycle_in_state - 1) * cycle_length`, so that a survival curve S in
+years gives the probability of an event in the cycle as
+`1 - S(time_in_state + cycle_length) / S(time_in_state)`). heemod's
+`state_time` counts like `cycle_in_state` (checked on a small model: heemod's
+costs equal those of a hand-built tunnel with each of its three counting
+methods); the name `state_time` is not used because it would mean cycles in
+heemod and years here.
+
+How time in a state counts:
+
+- people who arrive from another state are in their first cycle there in the
+  next cycle; the starting cohort is in its first cycle; leaving and coming
+  back starts the count again;
+- staying (the state's own cell, often C) moves people to their next cycle
+  in the state; from the length of the tunnel on, they stay at that length;
+- the transitions from, and the values of, the k-th cycle in the state use
+  `cycle_in_state = k`, whatever the half-cycle correction (as in heemod and
+  the tutorial);
+- values counted on entering a state cannot use the time in it, as they are
+  counted on arrival.
+
+A state *tracks the time in it* when a transition from it or one of its
+values uses either variable, in any strategy, directly or through
+calculations. Its tunnel has one cycle for every cycle of the model unless a
+new column of the states table, `max_cycle_in_state`, sets fewer (the
+tutorial's n_tunnels, heemod's `state_time_limit`): a monthly model whose
+risks stop changing after two years then runs much faster.
+
+Engine. The rows of a tracked state are evaluated for all of its cycles at
+once, as extra rows next to the runs (runs x cycles in the state), so the
+complement, the checks and the formula evaluation work as for ordinary rows,
+once per block of cycles. Flows out of a tracked state are added up over its
+cycles; those who stay move on by one cycle. The flows of ordinary states
+are computed with the same arithmetic as before, so a model without a
+tracked state gives exactly the same results. Runs are split into chunks
+when a tracked state would make the matrices large.
+
+Validation. (1) A test builds the tutorial's expanded transition matrices
+(the code of its section 4) for the new example and compares traces, costs
+and QALYs for every correction. (2) heemod's `state_time` gives the same
+costs and QALYs (exactly) for the example without its transition rewards,
+which heemod does not have. (3) A WARDEN microsimulation in which each
+person carries their own time in the Sick state agrees within 1.96 standard
+errors. The tutorial publishes results (its Table 3) only for its model
+without tunnels, which also needs its US life table, available only in its
+code repository and supplement; the example therefore uses the constant
+mortality of the first tutorial, and its results are not published numbers.
+
+Example. *Sick-Sicker: progression depends on time spent Sick*
+(`pex_example("sick_sicker_time")`): the first tutorial's model with the
+second tutorial's Weibull progression from Sick to Sicker (scale 0.08,
+shape 1.1, treatment B's hazard ratio applied to it) and its transition
+rewards (0.01 QALYs lost and $1,000 on becoming Sick, $2,000 on dying). Its
+PSA distributions are illustrative; the two Weibull parameters are lognormal
+with a correlation of 0.5 between their logarithms, as in the tutorial's
+Table 2. A scenario turns the time dependence off.
+
+Specification:
+
+1. Formulas can use `cycle_in_state` and `time_in_state`; both names are
+   reserved.
+2. A state tracks the time in it if a transition from it or one of its
+   state values (utility or a cost), in any strategy, uses either variable,
+   directly or through calculations. An entry value that uses them is an
+   error naming the cell.
+3. States table column `max_cycle_in_state` (app: *Track time in state up to
+   (cycles)*): empty for the whole time horizon, otherwise a whole number of
+   at least 1 (an error otherwise). A number on a state that does not track
+   time gives a warning. The tunnel length is the smaller of the number and
+   the number of cycles; with length 1 the state is an ordinary state with
+   `cycle_in_state = 1`.
+4. Time in a state counts as above. All results (summary, costs by
+   category, trace, per-cycle outputs, checks on utilities, costs and dead
+   states) are reported for the user's states.
+5. Errors in a tracked state's rows (a probability outside 0 to 1, a sum
+   above 1, a value that is not finite) name the cycle in the state, for
+   example "(base case, cycle 3 in 'Sick')".
+6. A model without tracked states gives the same results as before, to the
+   last digit, at the same speed (within noise). The engine processes runs
+   in chunks so that no matrix of a tracked state exceeds about 4 million
+   numbers.
+7. JSON and the R script keep the column; files without it open with empty
+   limits. `print()` of a model names the tracked states and their tunnel
+   lengths; the report's states table has the column when a state tracks
+   time.
+8. App: the states grid has the column; the States page, the formula table
+   in Help and the glossary explain the variables; the diagram marks the
+   tracked states.
+9. The example `sick_sicker_time`, listed by `pex_example()` and the app.
+10. Cross-check and validation article: heemod (costs and QALYs per strategy,
+    exact, without transition rewards) and the WARDEN microsimulation (cost,
+    QALYs and life years per strategy, within 1.96 standard errors).
+
+Plan:
+
+1. `R/pex_expr_f.R`: `cycle_in_state` and `time_in_state` join
+   `.pex_time_vars` (allowed in formulas, reserved); `.pex_state_vars`
+   names them for the engine.
+2. `R/pex_model_f.R`: the states column in `.pex_cols`; its check in
+   `.pex_check_states()`; `.pex_calc_depends()` (calculations that depend on
+   given variables, transitively) and `.pex_tracked_states()` (tunnel length
+   of each state, from the compiled formulas); `.pex_check_state_time()`
+   (entry values, unused limits) in `.pex_check_structure()`; the line in
+   `print.pex_model()`.
+3. `R/pex_engine_f.R`: `.pex_prepare()` adds the tunnel layout (lengths,
+   columns of each state, `sd` flags of cells); `.pex_engine()` gains the
+   tunnel contexts, the expanded occupancy and values, the flow step, the
+   aggregation of outputs and chunking of runs.
+4. `R/pex_io_f.R`: the example and `pex_example()`'s documentation.
+5. `R/pex_app_grid_f.R` (states column), `R/pex_app_f.R` (texts, help,
+   glossary, example list), `R/pex_plot_f.R` (diagram), `R/pex_report_f.R`
+   (states table).
+6. Cross-check, article, NEWS, D54, function index, CLAUDE.md.
+
+Plan review against the specification: spec 1 is plan step 1; spec 2 steps
+2 and 3; spec 3 step 2 (check) and 3 (length); spec 4 and 5 step 3; spec 6
+step 3 (the ordinary rows keep their arithmetic: flows from ordinary states
+are added in the same order as before, and the tunnel code runs only when a
+state is tracked); spec 7 steps 2 and 5 (JSON and the R script follow the
+columns of `.pex_cols`); spec 8 step 5; spec 9 step 4; spec 10 step 6.
+Scenarios, DSA, PSA, thresholds and two-way analyses call the same engine,
+so they need nothing more; a scenario cannot change the states table, and a
+scenario that changes a calculation re-derives the tracked states, because
+each scenario is prepared as its own model. The web version needs only base
+R (`rowsum()`).
+
+Tests (before the code):
+
+- the tutorial's algorithm: the example's trace, costs and QALYs equal a
+  hand-built expanded matrix (all three corrections, both discount timings),
+  and so do a tunnel limited to 10 cycles, a starting cohort in the tracked
+  state, a re-entry, a tracked state whose risk also depends on `cycle`,
+  and a tracked state with a value in its first cycle only;
+- heemod reference values for the example without transition rewards;
+- a model without tracked states gives identical results with the new
+  column empty;
+- batched runs equal separate runs for a model with a tracked state, also
+  when the engine splits the runs into chunks;
+- checks: an entry value that uses `time_in_state` (also through a
+  calculation), a limit of 0 or 2.5, a limit on an untracked state
+  (warning), a parameter named `cycle_in_state`;
+- an impossible probability in the 3rd cycle in a state names it;
+- JSON and R script keep the column, an older file opens; `print()` and the
+  report mention the tracked state; the states grid has the column; the app
+  help lists the variables; the diagram marks the tracked state.
+
+Implementation notes (where the code differs from the plan):
+
+- Engine. The plan expanded the trace into one column per cycle in a
+  tracked state. That version gave the same results but took 10.9 s for a
+  PSA of 5,000 samples of the example, mostly extracting and multiplying
+  full-width matrices. The final engine keeps the trace per state and adds,
+  for each tracked state, a block of runs x cycles in the state whose rows
+  add up to the state's column. A transition column that does not change
+  with the time in the state is applied to the state's total (exact, as all
+  its cycles have the same value); only the columns that change, and the
+  complement, are summed over the tunnel, by a matrix product with a vector
+  of ones (about four times faster than `rowSums()`). The web version needs
+  base R only.
+- `.pex_eval()` recycles any result with a whole number of values per run
+  that divides the expected length (such as one value per run and cycle of
+  a block, inside a tunnel), not only one value per run.
+- An error in a tunnel's row of a block of cycles names both cycles:
+  "(base case, cycle 8, cycle 1 in 'B')".
+- Code review: the diagram's tooltip gives the tunnel length on a line of
+  its own (a description ending in a full stop gave ".."), and the States
+  page says that the values of the last tracked cycle continue.
+- Test-writing stage: the existing grid test that builds a states row by
+  hand (`test-pex_app_grid_f.R`) gained `max_cycle_in_state = NA`, the new
+  column, before the implementation.
+- Validation: the WARDEN microsimulation (10,000 people per arm, seed 2)
+  allows three standard errors instead of the 1.96 of spec 10, because its
+  20 averages are judged together (D54); the limit was set before the final
+  run.
+
+Results:
+
+- Tests: the PEx suite has 139 tests; the four known slips (5.1) fail,
+  nothing else (no errors or warnings).
+- Models without tracked states: base case (summary, costs by category,
+  trace, cycles, checks), DSA and a PSA of 300 samples of the HIV, hip
+  replacement, Sick-Sicker and three-state models are identical to the last
+  digit to the previous engine. Five PSAs of 5,000 samples, previous and
+  new engine alternately: HIV 2.3 s and 2.0 s, hip replacement 6.6 s and
+  6.2 s, Sick-Sicker 2.9 s and 2.9 s.
+- The example: base case 0.25 s, DSA 0.09 s, scenarios 0.19 s, PSA 0.7 s for
+  1,000 samples and 2.5 to 3.4 s for 5,000; 0.75 s for 5,000 with a limit
+  of 10 cycles. In the web version a PSA of 1,000 samples with its plots
+  takes 4.2 s.
+- Edge checks: 3,000 runs together (blocks of 3 cycles) equal the runs one
+  by one; two connected tunnels (limits 3 and 2) equal a hand-built
+  expanded model to about 1e-15 with each correction; a tracked dead state
+  with a cost in its first cycle runs; print() and the diagram work while a
+  formula does not parse.
+- Cross-check: 328 numbers agree. The 300 earlier ones are unchanged to the
+  last digit, heemod's `state_time` agrees exactly (largest relative
+  difference 6e-16), and the 20 WARDEN averages are within 1.5 standard
+  errors. A second run reproduced the CSV byte for byte.
+
+Code review against the plan: steps 1 to 6 are implemented as planned,
+apart from the engine's layout above, which keeps the plan's interface
+(`.pex_prepare()` gives the tunnel lengths and `sd` flags, `.pex_engine()`
+the tunnel contexts, flows, aggregation and chunking). The review checked
+that arrivals counted for entry values exclude those who stay in a tunnel,
+that flows between two tunnels reach the first cycle of the second, that
+the constant-column shortcut is used only for columns whose formulas do not
+depend on the time in the state (the complement joins the changing columns
+when any cell changes), that recycling in `.pex_eval()` only meets lengths
+that are leading parts of the run, cycle and cycle-in-state layout, and that
+chunking keeps run labels in error messages.
 
 Status: done.

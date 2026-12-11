@@ -88,3 +88,61 @@ pex_manual_trace <- function(init, P_list) {
   for (t in seq_along(P_list)) m[t + 1, ] <- m[t, ] %*% P_list[[t]]
   m
 }
+
+# Hand-built tunnel states, as in the DARTH time-dependent tutorial: state
+# `x` becomes L states, one per cycle spent in it, and staying moves on to
+# the next one (the last keeps those who stay). `P(t)` is the transition
+# matrix of the model's states at cycle t and `x_row(t, k)` the row of the
+# k-th cycle in `x`. Returns the trace and the flows of the expanded states
+# and the model state of each expanded state.
+pex_tunnel_reference <- function(init, x, L, N, P, x_row) {
+  S <- length(init)
+  of <- c(seq_len(x - 1L), rep(x, L), seq_len(S)[-seq_len(x)])
+  first <- match(seq_len(S), of)
+  n <- length(of)
+  trace <- matrix(0, N + 1, n)
+  trace[1, first] <- init
+  flows <- vector("list", N)
+  for (t in seq_len(N)) {
+    E <- matrix(0, n, n)
+    for (i in seq_len(n)) {
+      dest <- first
+      if (of[i] == x) {
+        k <- i - first[x] + 1
+        dest[x] <- first[x] + min(k, L - 1)
+        E[i, dest] <- x_row(t, k)
+      } else {
+        E[i, dest] <- P(t)[of[i], ]
+      }
+    }
+    flows[[t]] <- trace[t, ] * E
+    trace[t + 1, ] <- trace[t, ] %*% E
+  }
+  list(trace = trace, flows = flows, of = of)
+}
+
+# Totals of a hand-built tunnel: `cost` and `utility` per expanded state;
+# `entry_cost` and `entry_qaly` per model state, counted on arrival from
+# another state. Costs and effects share the discount rate.
+pex_tunnel_totals <- function(ref, cost, utility, entry_cost, entry_qaly, dead,
+                              h, rate, correction, timing) {
+  tr <- ref$trace
+  N <- nrow(tr) - 1
+  occ <- switch(correction, start = tr[1:N, , drop = FALSE],
+                end = tr[-1, , drop = FALSE],
+                trapezoid = (tr[1:N, , drop = FALSE] + tr[-1, , drop = FALSE]) / 2)
+  same <- outer(ref$of, ref$of, "==")
+  arrivals <- t(vapply(ref$flows, function(f) {
+    f[same] <- 0
+    vapply(seq_along(dead), function(j) sum(f[, ref$of == j]), 0)
+  }, numeric(length(dead))))
+  k <- if (timing == "start") 0:(N - 1) else 1:N
+  df <- (1 + rate)^(-k * h)
+  c_t <- as.vector(occ %*% cost + arrivals %*% entry_cost)
+  q_t <- as.vector((occ %*% utility) * h + arrivals %*% entry_qaly)
+  l_t <- rowSums(occ[, !dead[ref$of], drop = FALSE]) * h
+  list(cost = sum(c_t * df), qaly = sum(q_t * df), ly = sum(l_t * df),
+       cost_undisc = sum(c_t), qaly_undisc = sum(q_t), ly_undisc = sum(l_t),
+       trace = vapply(seq_along(dead), function(j) rowSums(tr[, ref$of == j, drop = FALSE]),
+                      numeric(N + 1)))
+}

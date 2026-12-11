@@ -9,7 +9,7 @@ test_that("states grid propagates renames, additions and deletions", {
   rows <- g$rows
   rows$name[2] <- "Ill"
   rows <- rbind(rows, data.frame(.id = "new1", name = "Cured", description = "",
-                                 initial = 0, dead = FALSE))
+                                 initial = 0, dead = FALSE, max_cycle_in_state = NA))
   rows <- rows[rows$name != "Dead", ]
   out <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))
   m2 <- out$model
@@ -57,6 +57,20 @@ test_that("a blank share is zero, text is missing, and optional numbers refuse t
   p$dsa_low[1] <- "0,4"
   out <- .pex_grid_set(m, "parameters", p)
   expect_match(out$error, "DSA low in row 1 \\('base_rate'\\): '0,4' is not a number")
+  expect_identical(out$model, m)
+})
+
+test_that("states grid keeps the time limit of a state and refuses text there", {
+  m <- pex_example("sick_sicker_time")
+  g <- .pex_grid_get(m, "states")
+  expect_true("max_cycle_in_state" %in% vapply(g$columns, `[[`, "", "key"))
+  rows <- g$rows
+  rows$max_cycle_in_state <- c("", "12", "", "")
+  m2 <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))$model
+  expect_equal(m2$states$max_cycle_in_state, c(NA, 12, NA, NA))
+  rows$max_cycle_in_state[2] <- "12,5"
+  out <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))
+  expect_match(out$error, "row 2 \\('Sick'\\): '12,5' is not a number")
   expect_identical(out$model, m)
 })
 

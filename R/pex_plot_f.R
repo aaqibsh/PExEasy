@@ -664,6 +664,8 @@ pex_plot_twoway <- function(twoway) {
 #' Draws the states of a model and the transitions of one strategy: alive
 #' states in rows, dead states below, an arrow for every transition that is
 #' not 0, labelled with its formula (hover to see long formulas in full).
+#' States that track the time spent in them (their formulas use
+#' `cycle_in_state` or `time_in_state`) are marked "time in state".
 #'
 #' @param model A `pex_model`.
 #' @param strategy Strategy whose transitions are drawn; the first by
@@ -774,16 +776,24 @@ pex_diagram_svg <- function(model, strategy = NULL) {
                                p1[1L], p1[2L], p2[1L], p2[2L]),
                        label(mid[1L], mid[2L] + 4, tr$expression[k]))
   }
+  # States that track the time spent in them get a second line.
+  tunnel <- .pex_tracked_states(model)
   boxes <- vapply(seq_len(S), function(i) {
     x <- pos[i, 1L] - bw / 2
     y <- pos[i, 2L] - bh / 2
     cls <- if (st$dead[i]) "sd" else "sa"
+    tracked <- isTRUE(tunnel[i] > 1L)
     paste0("<g><title>", .pex_xml(st$name[i]),
            if (nzchar(st$description[i])) paste0(": ", .pex_xml(st$description[i])),
+           if (tracked) paste0("\nTracks the time spent in the state (", tunnel[i],
+                               " cycles)."),
            "</title><rect x=\"", x, "\" y=\"", y, "\" width=\"", bw, "\" height=\"",
            bh, "\" rx=\"8\" class=\"", cls, "\"/><text x=\"", pos[i, 1L], "\" y=\"",
-           pos[i, 2L] + 5, "\" class=\"sl\">", .pex_svg_text(st$name[i], 17L),
-           "</text></g>")
+           pos[i, 2L] + if (tracked) -2 else 5, "\" class=\"sl\">",
+           .pex_svg_text(st$name[i], 17L), "</text>",
+           if (tracked) paste0("<text x=\"", pos[i, 1L], "\" y=\"", pos[i, 2L] + 13,
+                               "\" class=\"st\">time in state</text>"),
+           "</g>")
   }, character(1))
   pad <- 90
   xr <- range(pos[, 1L]) + c(-bw / 2 - pad, bw / 2 + pad)
@@ -796,6 +806,7 @@ pex_diagram_svg <- function(model, strategy = NULL) {
     ".sa{fill:#eaf2fc;stroke:", .pex_pal[1L], ";stroke-width:2}",
     ".sd{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
     ".sl{font:13px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
+    ".st{font:10px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
     "</style>")
   paste0(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",

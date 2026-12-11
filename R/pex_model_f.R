@@ -26,7 +26,8 @@
 }
 
 .pex_cols <- list(
-  states = list(name = "", description = "", initial = NA_real_, dead = FALSE),
+  states = list(name = "", description = "", initial = NA_real_, dead = FALSE,
+                max_cycle_in_state = NA_real_),
   strategies = list(name = "", description = ""),
   cost_categories = list(name = "", description = ""),
   parameters = list(name = "", description = "", value = NA_real_,
@@ -151,12 +152,27 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #' refer to parameters, calculations and the time variables `cycle` (1, 2,
 #' ...), `time` (years at the start of the cycle) and `cycle_length` (years).
 #'
+#' The transitions from a state and its state values can also depend on the
+#' time spent in the state: `cycle_in_state` is 1 in the first cycle in the
+#' state, 2 in the second, and so on, and `time_in_state` is
+#' `(cycle_in_state - 1) * cycle_length` years. People who arrive in a state
+#' are in their first cycle there in the next cycle, the starting cohort is in
+#' its first cycle, and leaving the state and coming back starts the count
+#' again. A state whose formulas use either variable, directly or through
+#' calculations, in any strategy, is split into tunnel states, one per cycle
+#' spent in it (up to its `max_cycle_in_state`); results are reported for the
+#' state as a whole. Entry values cannot use these variables.
+#'
 #' @param name,description Model name and description.
 #' @param settings A list from [pex_settings()].
 #' @param states Character vector of state names, or a data frame with columns
 #'   `name`, `description`, `initial` (proportion of the cohort starting in the
-#'   state; defaults to everyone in the first state) and `dead` (logical; dead
-#'   states do not count towards life years).
+#'   state; defaults to everyone in the first state), `dead` (logical; dead
+#'   states do not count towards life years) and `max_cycle_in_state` (for a
+#'   state whose formulas use `cycle_in_state` or `time_in_state`, the number
+#'   of cycles in the state that are told apart: after it, `cycle_in_state`
+#'   stays at that number; `NA`, the default, tracks the whole time
+#'   horizon).
 #' @param strategies Character vector of strategy names, or a data frame with
 #'   `name` and `description`.
 #' @param cost_categories Character vector or data frame (`name`,
@@ -533,6 +549,12 @@ pex_model <- function(name = "Untitled model", description = "",
     log$add("warning", "States", "", "No state is marked as dead, so life ",
             "years count every state.")
   }
+  lim <- st$max_cycle_in_state
+  for (k in which(!is.na(lim) & !(is.finite(lim) & lim >= 1 & lim == round(lim)))) {
+    log$add("error", "States", st$name[k], "State ", .pex_q(st$name[k]), ": the ",
+            "time in the state can be tracked up to a whole number of cycles of ",
+            "at least 1; leave it empty to track it over the whole time horizon.")
+  }
 }
 
 .pex_check_strategies <- function(log, model) {
@@ -780,6 +802,64 @@ pex_model <- function(name = "Untitled model", description = "",
        ev_expr = ev_expr, ev_where = ev_where)
 }
 
+# Which calculations depend on any of `vars`, directly or through other
+# calculations; `order` is a topological order of the calculations.
+.pex_calc_depends <- function(calc_names, calc_vars, order, vars) {
+  dep <- logical(length(calc_names))
+  for (k in order) {
+    v <- calc_vars[[k]]
+    dep[k] <- any(v %in% vars) || any(dep[match(intersect(v, calc_names), calc_names)])
+  }
+  dep
+}
+
+# Which states track the time spent in them (a transition from the state or
+# one of its state values uses cycle_in_state or time_in_state, in any
+# strategy, directly or through calculations) and which entry values use it.
+.pex_state_time_use <- function(model, comp) {
+  calc_names <- model$calculations$name
+  calc_vars <- lapply(comp$calc_expr, all.vars)
+  order <- .pex_calc_order(calc_names, calc_vars)$order
+  calc_sd <- .pex_calc_depends(calc_names, calc_vars, order, .pex_state_vars)
+  uses <- function(exprs) {
+    vapply(exprs, function(e) {
+      v <- all.vars(e)
+      any(v %in% .pex_state_vars) || any(calc_sd[match(intersect(v, calc_names), calc_names)])
+    }, logical(1))
+  }
+  list(states = model$states$name %in%
+         c(model$transitions$from[uses(comp$tr_expr)],
+           model$state_values$state[uses(comp$sv_expr)]),
+       entry_values = uses(comp$ev_expr))
+}
+
+# Tunnel length of each state, named by state: the number of cycles in the
+# state that the engine tells apart (D54). It is 1 for a state that does not
+# track the time in it, otherwise the number of cycles or the state's
+# max_cycle_in_state, whichever is smaller.
+.pex_tracked_states <- function(model, comp = .pex_compile(model)) {
+  st <- model$states
+  tracked <- .pex_state_time_use(model, comp)$states
+  len <- ifelse(tracked, pmin(st$max_cycle_in_state, model$settings$n_cycles, na.rm = TRUE), 1)
+  stats::setNames(as.integer(len), st$name)
+}
+
+.pex_check_state_time <- function(log, model, comp) {
+  use <- .pex_state_time_use(model, comp)
+  for (k in which(use$entry_values)) {
+    log$add("error", "Costs & utilities", comp$ev_where[k], comp$ev_where[k],
+            ": a value counted on entering a state cannot use cycle_in_state or ",
+            "time_in_state, because it is counted on arrival.")
+  }
+  st <- model$states
+  for (k in which(!is.na(st$max_cycle_in_state) & !use$states)) {
+    log$add("warning", "States", st$name[k], "State ", .pex_q(st$name[k]), ": the ",
+            "limit on the time in the state has no effect, because no transition ",
+            "from the state and none of its values use cycle_in_state or ",
+            "time_in_state.")
+  }
+}
+
 # Topological order of calculations (Kahn); returns list(order, cyclic names).
 .pex_calc_order <- function(names, deps) {
   n <- length(names)
@@ -896,6 +976,8 @@ pex_model <- function(name = "Untitled model", description = "",
     log$add("error", "Calculations", paste(ord$cyclic, collapse = ", "),
             "These calculations depend on each other in a circular way: ",
             paste(.pex_q(ord$cyclic), collapse = ", "), ".")
+  } else {
+    .pex_check_state_time(log, model, comp)
   }
   .pex_check_scenarios(log, model)
   .pex_log_df(log)
@@ -1114,6 +1196,13 @@ print.pex_model <- function(x, ...) {
   cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
       100 * s$discount_effects, "% (", s$discount_timing, " of cycle); correction: ",
       s$correction, "\n", sep = "")
+  len <- .pex_tracked_states(x)
+  tracked <- which(len > 1L)
+  if (length(tracked) > 0L) {
+    cat("  Time in state: tracked for ",
+        paste0(.pex_q(names(len)[tracked]), " (", len[tracked], " cycles)", collapse = ", "),
+        "\n", sep = "")
+  }
   if (nrow(x$scenarios) > 0L) {
     cat("  Scenarios:  ", paste(unique(x$scenarios$scenario), collapse = ", "), "\n")
   }

@@ -17,7 +17,11 @@
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
                   "apply_or", "lookup")
 
-.pex_time_vars <- c("cycle", "time", "cycle_length")
+.pex_time_vars <- c("cycle", "time", "cycle_length", "cycle_in_state", "time_in_state")
+
+# The time spent in the current state. A state whose formulas use these is
+# split into tunnel states by the engine (D54).
+.pex_state_vars <- c("cycle_in_state", "time_in_state")
 
 .pex_max_formula_chars <- 5000L
 
@@ -329,9 +333,11 @@ apply_or <- function(prob, or) {
 }
 
 # Evaluates a checked formula for `n` values (runs, or runs x cycles in a block
-# ordered run-fastest). A result with one value per run (`n_runs`) is recycled
-# over the block. `run_labels` is NULL, a character vector or a function of the
-# index, used only to describe a failing value.
+# or a tunnel, ordered run-fastest). A shorter result with a whole number of
+# values per run (`n_runs`), such as one value per run, or per run and cycle of
+# a block in a tunnel, is recycled over the rest. `run_labels` is NULL, a
+# character vector or a function of the index, used only to describe a failing
+# value.
 .pex_eval <- function(expr, env, n, where, run_labels = NULL, n_runs = n) {
   val <- tryCatch(
     withCallingHandlers(eval(expr, env), warning = .pex_muffle_warning),
@@ -345,8 +351,8 @@ apply_or <- function(prob, or) {
   if (len != n) {
     if (len == 1L) {
       val <- rep.int(val, n)
-    } else if (len == n_runs && n %% n_runs == 0L) {
-      val <- rep.int(val, n %/% n_runs)
+    } else if (len > 0L && len %% n_runs == 0L && n %% len == 0L) {
+      val <- rep.int(val, n %/% len)
     } else {
       stop(where, ": the formula returned a result of length ", len,
            "; expected length 1 or ", n, ".", call. = FALSE)

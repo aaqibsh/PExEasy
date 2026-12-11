@@ -109,3 +109,11 @@ test_that("the report lists the correlations between parameters", {
   expect_false(grepl("Correlations between parameters", pex_report(pex_test_three_state()),
                      fixed = TRUE))
 })
+
+test_that("the report shows which states track the time in them", {
+  skip_if_not_installed("jsonlite")
+  html <- pex_report(pex_example("sick_sicker_time"))
+  expect_match(html, "<th>Time in state</th>", fixed = TRUE)
+  expect_match(html, "tracked for 75 cycles", fixed = TRUE)
+  expect_false(grepl("Time in state", pex_report(pex_test_three_state()), fixed = TRUE))
+})

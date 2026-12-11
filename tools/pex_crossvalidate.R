@@ -15,8 +15,8 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 # One row per compared number. `allowed` is the largest difference that still
 # counts as agreement: half the last published digit for published numbers,
 # floating-point error for exact comparisons, 1.96 standard errors for the
-# microsimulation and three standard errors of the difference between two
-# PSAs.
+# microsimulation (3 for the 20 numbers of the one with time in a state) and
+# three standard errors of the difference between two PSAs.
 compare <- function(check, source, model, quantity, strategy, pex, reference,
                     allowed) {
   data.frame(check = check, source = source, model = model,
@@ -46,7 +46,7 @@ checks$published <- rbind(
           "NP1", icer_of(thr, "qaly"), 2199, 0.5)
 )
 
-# The DARTH tutorial (Alarid-Escudero et al. 2023, Tables 4 and 5) adds up
+# The DARTH tutorial (Alarid-Escudero et al. 2023a, Tables 4 and 5) adds up
 # the cohort at the 76 cycle boundaries 0 to 75, each discounted at its own
 # time and weighted as in the tutorial's code: 1/3 at both ends, 2/3 at odd
 # and 4/3 at even boundaries. In PEx Easy: 76 cycles counted at their start,
@@ -64,11 +64,11 @@ darth <- pex_run(darth)$summary
 darth_icers <- pex_icer(darth$cost, darth$qaly, darth$strategy)
 darth_icers <- darth_icers[match(c("B", "AB"), darth_icers$strategy), ]
 checks$darth <- rbind(
-  compare("published", "Alarid-Escudero et al. (2023)", "Sick-Sicker", "cost",
+  compare("published", "Alarid-Escudero et al. (2023a)", "Sick-Sicker", "cost",
           darth$strategy, darth$cost, c(151580, 284805, 259100, 378875), 0.5),
-  compare("published", "Alarid-Escudero et al. (2023)", "Sick-Sicker", "QALYs",
+  compare("published", "Alarid-Escudero et al. (2023a)", "Sick-Sicker", "QALYs",
           darth$strategy, darth$qaly, c(20.711, 21.499, 22.184, 23.137), 5e-4),
-  compare("published", "Alarid-Escudero et al. (2023)", "Sick-Sicker",
+  compare("published", "Alarid-Escudero et al. (2023a)", "Sick-Sicker",
           "ICER per QALY", darth_icers$strategy, darth_icers$icer,
           c(72988, 125764), 0.5)
 )
@@ -211,6 +211,104 @@ checks$warden_micro <- rbind(
   micro_check("lys_undisc", "life years, undiscounted", warden_pex$ly_undisc)
 )
 
+# WARDEN: time spent in a state -----------------------------------------------------
+
+# The Sick-Sicker model whose progression depends on the time spent Sick, as a
+# microsimulation in which each person carries their own number of cycles in
+# their state. As in the microsimulation above, each person moves once a year
+# and is counted in the state they start the year in (correction "start");
+# becoming Sick or dying adds a one-off cost or QALY loss at that time.
+sst <- pex_example("sick_sicker_time")
+sst$settings$correction <- "start"
+sst_v <- .pex_base_values(sst)
+sst_pex <- pex_run(sst)$summary
+sst_no_entry <- sst
+sst_no_entry$entry_values <- sst_no_entry$entry_values[0, ]
+sst_ongoing <- pex_run(sst_no_entry)$summary
+sst_probs <- function(state, k, arm) {
+  v <- sst_v
+  r2p <- function(r) 1 - exp(-r)
+  p_HD <- r2p(v[["r_HD"]])
+  p_S1D <- r2p(v[["r_HD"]] * v[["hr_S1"]])
+  p_S2D <- r2p(v[["r_HD"]] * v[["hr_S2"]])
+  p_HS1 <- r2p(v[["r_HS1"]])
+  p_S1H <- r2p(v[["r_S1H"]])
+  hr <- if (arm %in% c("B", "AB")) v[["hr_S1S2_trtB"]] else 1
+  p_S1S2 <- r2p(hr * ((v[["r_S1S2_scale"]] * k)^v[["r_S1S2_shape"]] -
+                        (v[["r_S1S2_scale"]] * (k - 1))^v[["r_S1S2_shape"]]))
+  switch(state,
+         c((1 - p_HD) * (1 - p_HS1), (1 - p_HD) * p_HS1, 0, p_HD),
+         c((1 - p_S1D) * p_S1H, (1 - p_S1D) * (1 - p_S1H - p_S1S2), (1 - p_S1D) * p_S1S2,
+           p_S1D),
+         c(0, 0, 1 - p_S2D, p_S2D))
+}
+sst_utility <- function(state, arm) {
+  v <- sst_v
+  c(v[["u_H"]], if (arm %in% c("A", "AB")) v[["u_trtA"]] else v[["u_S1"]], v[["u_S2"]], 0)[state]
+}
+sst_cost <- function(state, arm) {
+  v <- sst_v
+  trt <- switch(arm, SoC = 0, A = v[["c_trtA"]], B = v[["c_trtB"]],
+                AB = v[["c_trtA"]] + v[["c_trtB"]])
+  c(v[["c_H"]], v[["c_S1"]] + trt, v[["c_S2"]] + trt, 0)[state]
+}
+sst_inputs <- add_item(state = 1, k = 1, cycle_time = 0, q_on = sst_utility(1, arm),
+                       c_on = sst_cost(1, arm), q_inst = 0, c_inst = 0)
+sst_events <- add_tte(arm = c("SoC", "A", "B", "AB"), evts = c("start", "cycle"),
+                      input = { start <- 0; cycle <- 1 })
+sst_reactions <- add_reactevt(name_evt = "start", input = { NULL }) |>
+  add_reactevt(name_evt = "cycle", input = {
+    new_state <- draw_categorical(runif(1), sst_probs(state, k, arm))
+    becomes_sick <- new_state == 2 && state != 2
+    q_inst <- -becomes_sick * sst_v[["du_HS1"]]
+    c_inst <- becomes_sick * sst_v[["ic_HS1"]] + (new_state == 4) * sst_v[["ic_D"]]
+    k <- if (new_state == state) k + 1 else 1
+    state <- new_state
+    cycle_time <- cycle_time + 1
+    if (state == 4 || cycle_time == 75) {
+      q_on <- 0
+      c_on <- 0
+      curtime <- Inf
+    } else {
+      q_on <- sst_utility(state, arm)
+      c_on <- sst_cost(state, arm)
+      new_event(list(cycle = curtime + 1))
+    }
+  })
+sst_people <- 10000
+sst_micro <- run_sim(
+  npats = sst_people, n_sim = 1, psa_bool = FALSE, arm_list = c("SoC", "A", "B", "AB"),
+  common_all_inputs = add_item(drc = 0.03, drq = 0.03),
+  unique_pt_inputs = sst_inputs, init_event_list = sst_events,
+  evt_react_list = sst_reactions, util_ongoing_list = "q_on", cost_ongoing_list = "c_on",
+  util_instant_list = "q_inst", cost_instant_list = "c_inst", seed = 2
+)[[1]][[1]]
+sst_totals <- stats::aggregate(
+  cbind(costs, qalys, costs_undisc, qalys_undisc, lys_undisc) ~ arm + pat_id,
+  data = as.data.frame(sst_micro$merged_df), FUN = sum)
+# Continuous discounting: a year of ongoing rewards gets kappa times the
+# factor of its start, and a one-off reward at the end of a year (when people
+# move) 1 / 1.03 times it. The 20 numbers are compared at once, so each may
+# differ by 3 standard errors (a 0.3% chance each, about 5% for all 20).
+sst_check <- function(column, quantity, pex) {
+  x <- sst_totals[[column]]
+  m <- tapply(x, sst_totals$arm, mean)[sst_pex$strategy]
+  se <- tapply(x, sst_totals$arm, stats::sd)[sst_pex$strategy] / sqrt(sst_people)
+  compare("WARDEN microsimulation, time in state",
+          paste0(warden_source, ", ", format(sst_people, big.mark = ","), " people"),
+          "Sick-Sicker, progression by time spent Sick", quantity, sst_pex$strategy, pex,
+          unname(m), unname(3 * se))
+}
+checks$warden_time_in_state <- rbind(
+  sst_check("costs_undisc", "cost, undiscounted", sst_pex$cost_undisc),
+  sst_check("qalys_undisc", "QALYs, undiscounted", sst_pex$qaly_undisc),
+  sst_check("lys_undisc", "life years, undiscounted", sst_pex$ly_undisc),
+  sst_check("costs", "cost, discounted continuously",
+            kappa * sst_ongoing$cost + (sst_pex$cost - sst_ongoing$cost) / 1.03),
+  sst_check("qalys", "QALYs, discounted continuously",
+            kappa * sst_ongoing$qaly + (sst_pex$qaly - sst_ongoing$qaly) / 1.03)
+)
+
 # heemod -----------------------------------------------------------------------
 
 if (has("heemod")) {
@@ -324,6 +422,50 @@ if (has("heemod")) {
   checks$heemod_three_state <- rbind(
     three_state("Three states, annual cycles, 40 years", 1, 40),
     three_state("Three states, monthly cycles, 20 years", 1 / 12, 240)
+  )
+
+  # The Sick-Sicker model whose progression depends on the time spent Sick:
+  # heemod's state_time counts the cycles in a state as cycle_in_state does.
+  # heemod has no values on entering a state, so they are left out.
+  sst_heemod <- local({
+    v <- sst_v
+    params <- define_parameters(
+      p_HD = 1 - exp(-v[["r_HD"]]), p_S1D = 1 - exp(-v[["r_HD"]] * v[["hr_S1"]]),
+      p_S2D = 1 - exp(-v[["r_HD"]] * v[["hr_S2"]]), p_HS1 = 1 - exp(-v[["r_HS1"]]),
+      p_S1H = 1 - exp(-v[["r_S1H"]]),
+      rate = (v[["r_S1S2_scale"]] * state_time)^v[["r_S1S2_shape"]] -
+        (v[["r_S1S2_scale"]] * (state_time - 1))^v[["r_S1S2_shape"]],
+      p_S1S2 = 1 - exp(-rate * dispatch_strategy(SoC = 1, A = 1, B = v[["hr_S1S2_trtB"]],
+                                                 AB = v[["hr_S1S2_trtB"]])),
+      c_trt = dispatch_strategy(SoC = 0, A = v[["c_trtA"]], B = v[["c_trtB"]],
+                                AB = v[["c_trtA"]] + v[["c_trtB"]]),
+      u_S1 = dispatch_strategy(SoC = v[["u_S1"]], A = v[["u_trtA"]], B = v[["u_S1"]],
+                               AB = v[["u_trtA"]]))
+    tm <- define_transition(state_names = c("H", "S1", "S2", "D"),
+                            C, (1 - p_HD) * p_HS1, 0, p_HD,
+                            (1 - p_S1D) * p_S1H, C, (1 - p_S1D) * p_S1S2, p_S1D,
+                            0, 0, C, p_S2D,
+                            0, 0, 0, 1)
+    H <- define_state(cost = discount(v[["c_H"]], 0.03), qaly = discount(v[["u_H"]], 0.03))
+    S1 <- define_state(cost = discount(v[["c_S1"]] + c_trt, 0.03), qaly = discount(u_S1, 0.03))
+    S2 <- define_state(cost = discount(v[["c_S2"]] + c_trt, 0.03),
+                       qaly = discount(v[["u_S2"]], 0.03))
+    D <- define_state(cost = 0, qaly = 0)
+    strategy <- function() define_strategy(transition = tm, H = H, S1 = S1, S2 = S2, D = D)
+    suppressMessages(run_model(SoC = strategy(), A = strategy(), B = strategy(),
+                               AB = strategy(), parameters = params, cycles = 75,
+                               cost = cost, effect = qaly, method = "life-table",
+                               init = c(1, 0, 0, 0)))
+  })
+  sst_trapezoid <- pex_example("sick_sicker_time")
+  sst_trapezoid$entry_values <- sst_trapezoid$entry_values[0, ]
+  ours <- pex_run(sst_trapezoid)$summary
+  label <- "Sick-Sicker, progression by time spent Sick (no one-off values)"
+  checks$heemod_time_in_state <- rbind(
+    compare("heemod", heemod_source, label, "cost", ours$strategy, ours$cost,
+            per_person(sst_heemod, ".cost"), exact(ours$cost)),
+    compare("heemod", heemod_source, label, "QALYs", ours$strategy, ours$qaly,
+            per_person(sst_heemod, ".effect"), exact(ours$qaly))
   )
 }
 

@@ -126,6 +126,12 @@ pexeasy_app <- function(model = NULL) {
   "Transition probability" = paste(
     "The probability of moving from one state to another during one cycle.",
     "The probabilities out of each state must add up to 1."),
+  "Time in a state (tunnel states)" = paste(
+    "Some risks, costs or utilities depend on how long people have been in a",
+    "state, such as a risk of relapse that falls with the time since",
+    "remission. Writing cycle_in_state or time_in_state in a formula of the",
+    "state makes the model track that time, as copies of the state for each",
+    "cycle spent in it (tunnel states)."),
   "Complement (C)" = paste(
     "Writing C in a transition means \"everyone who does not move",
     "elsewhere\": 1 minus the other probabilities in the row."),
@@ -211,6 +217,10 @@ pexeasy_app <- function(model = NULL) {
       "lookup(life_table, age)"),
     c("cycle", "Cycle number: 1, 2, 3, ...", "ifelse(cycle == 1, c_surgery, 0)"),
     c("time", "Years since the start, at the start of the cycle", "age_start + time"),
+    c("cycle_in_state", "Cycle spent in the state: 1 in the first cycle there, 2 in the second, ...",
+      "ifelse(cycle_in_state == 1, c_surgery, c_follow_up)"),
+    c("time_in_state", "Years spent in the state, at the start of the cycle",
+      "p_relapse * exp(-0.3 * time_in_state)"),
     c("cycle_length", "Cycle length in years", "rescale_prob(p_year, 1, cycle_length)"),
     c("C (transitions only)", "One minus the other probabilities in the row", "C")
   )
@@ -242,7 +252,8 @@ pexeasy_app <- function(model = NULL) {
 .pex_ui <- function() {
   ex_choices <- c("HIV: combination versus monotherapy" = "hiv",
                   "Hip replacement: NP1 versus standard" = "thr",
-                  "Sick-Sicker: four strategies" = "sick_sicker")
+                  "Sick-Sicker: four strategies" = "sick_sicker",
+                  "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time")
   build <- bslib::navset_pill_list(
     id = "build_step", widths = c(2, 10), well = FALSE,
     bslib::nav_panel(
@@ -264,7 +275,7 @@ pexeasy_app <- function(model = NULL) {
                                rows = 4, updateOn = "blur")),
         bslib::card(
           bslib::card_header("Start from"),
-          shiny::selectInput("example", "A published example", ex_choices, width = "100%"),
+          shiny::selectInput("example", "An example", ex_choices, width = "100%"),
           shiny::actionButton("load_example", "Open example", class = "btn-primary"),
           shiny::p(class = "pex-or", "or"),
           shiny::actionButton("new_model", "Start a new model from the template"),
@@ -313,7 +324,12 @@ pexeasy_app <- function(model = NULL) {
         "List the health states. Everyone is in exactly one state in each cycle.",
         "Give the share of the cohort that starts in each state (they must add up",
         "to 1), and tick the states that represent death. Renaming a state updates",
-        "every table that uses it.")),
+        "every table that uses it."), shiny::p(
+        "When a risk, cost or utility depends on how long people have been in a",
+        "state, write cycle_in_state or time_in_state in the formulas of that state",
+        "(see Help): the model then tracks the time spent there, over the whole time",
+        "horizon or up to the number of cycles in the last column, after which the",
+        "values of that last cycle continue. Fewer cycles run faster.")),
       .pex_grid_div("grid_states")),
     bslib::nav_panel(
       "4. Strategies",

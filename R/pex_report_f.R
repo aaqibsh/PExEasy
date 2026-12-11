@@ -251,13 +251,17 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_table(df, caption = caption, code = seq_along(df)[-1L])
   }
   strategies <- model$strategies$name
+  states <- data.frame(State = st$name, Description = st$description,
+                       `Share at start` = .pex_report_num(st$initial),
+                       Dead = ifelse(st$dead, "yes", "no"), check.names = FALSE)
+  tunnel <- .pex_tracked_states(model)
+  if (any(tunnel > 1L)) {
+    states$`Time in state` <- ifelse(tunnel > 1L, paste("tracked for", tunnel, "cycles"), "")
+  }
   c("<h2>Settings</h2>",
     .pex_html_table(settings),
     "<h2>Model structure</h2>",
-    .pex_html_table(data.frame(State = st$name, Description = st$description,
-                               `Share at start` = .pex_report_num(st$initial),
-                               Dead = ifelse(st$dead, "yes", "no"), check.names = FALSE),
-                    "llrl", caption = "Health states"),
+    .pex_html_table(states, substr("llrll", 1L, ncol(states)), caption = "Health states"),
     .pex_html_table(data.frame(Strategy = strategies,
                                Description = model$strategies$description),
                     caption = "Strategies"),

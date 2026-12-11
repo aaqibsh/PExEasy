@@ -837,3 +837,57 @@ later), **Open** (needs your input before going further).
 - **[discuss]** Pasting a covariance matrix as a block and converting it;
   an EVPPI for a group of correlated parameters (D50); rank correlations as
   an alternative input for non-normal parameters.
+
+### D54. Time spent in a state: tunnel states built by the engine — Adopted **[discuss]**
+- **What:** formulas can use `cycle_in_state` (1 in the first cycle spent in
+  the current state) and `time_in_state` (years in it at the start of the
+  cycle). A state whose transitions or values use them tracks the time in
+  it: the engine splits it into one tunnel state per cycle spent there. The
+  user never sees the tunnel states; results are reported for their states.
+- **Why automatic:** a tunnel built by hand needs one state per cycle and
+  copies of every formula, the main reason tunnels are error-prone in
+  spreadsheets. heemod also expands the states that use `state_time`.
+- **Counting:** arrivals start at 1 in the next cycle, the starting cohort is
+  in its first cycle, staying moves on by one cycle, leaving and coming back
+  starts again, and the k-th cycle's transitions and values use k under
+  every half-cycle correction. This is heemod's `state_time` (equal costs on
+  a test model with each of its counting methods) and the tunnel of the
+  DARTH time-dependent tutorial.
+- **Names:** `cycle_in_state` and `time_in_state` mirror `cycle` and `time`.
+  heemod's name `state_time` is avoided: it counts cycles, while PEx Easy's
+  `time` variables are in years.
+- **Length:** the number of cycles, or fewer with the states column
+  `max_cycle_in_state`; from that cycle on the count stays at the limit
+  (the last tunnel state keeps those who stay). A limit on a state that
+  does not track time is a warning.
+- **Entry values** cannot use the time in a state: they are counted on
+  arrival, before any time in the state has passed.
+- **Engine:** the trace stays one column per state. A tracked state also
+  keeps its cohort by cycle in the state, a runs x L block beside the
+  trace whose rows add up to the state's column. Its transition rows are
+  evaluated for all its cycles at once, as extra rows beside the runs, so
+  complements, checks and error messages work unchanged. A column that
+  does not change with the time in the state is applied to the state's
+  total, so only the columns that change (and the complement) are summed
+  over the tunnel, by a matrix product with a vector of ones (four times
+  faster than `rowSums()`). Models without tracked states keep their
+  arithmetic: identical results, same speed. Runs are processed in chunks
+  of at most about 4 million cells per tunnel matrix. Measured: a PSA of
+  the example (tunnel of 75 cycles) takes about 0.7 s for 1,000 samples and
+  3 s for 5,000; with `max_cycle_in_state = 10`, 0.75 s for 5,000.
+- **Example:** Sick-Sicker with the Weibull progression and transition
+  rewards of the DARTH time-dependent tutorial, but the constant mortality
+  of the first tutorial: the tutorial's US life table is only in its
+  repository and supplement, and its published results are for the model
+  without tunnels. The validation uses heemod (exact), a WARDEN
+  microsimulation that tracks each person's time in the state, and a test
+  that rebuilds the tutorial's expanded matrices.
+- **Microsimulation limit:** the 20 averages of the WARDEN microsimulation
+  (cost, QALYs and life years per strategy) may each differ from PEx Easy's
+  by three standard errors rather than the 1.96 of the other
+  microsimulation: judged together, 1.96 would fail a correct engine up to
+  64% of the time, three at most about 5%. The limit was set before the
+  final run; every average came within 1.5 standard errors.
+- **[discuss]** Helpers for parametric survival curves (Weibull, Gompertz,
+  log-logistic) in formulas; a time limit per strategy (heemod allows it);
+  tracking time in a state only in the strategies that use it.

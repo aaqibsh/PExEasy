@@ -30,6 +30,27 @@ test_that("server applies edits of the correlations between parameters", {
   })
 })
 
+test_that("server applies a limit on the time in a state", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "cycle_in_state", fixed = TRUE)
+  expect_match(ui, "\"sick_sicker_time\"", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_example("sick_sicker_time")), {
+    session$flushReact()
+    cost_before <- base_run()$results$summary$cost
+    g <- .pex_grid_get(model(), "states")
+    rows <- g$rows
+    rows$max_cycle_in_state[2] <- 3
+    session$setInputs(grid_states = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1),
+      auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$states$max_cycle_in_state, c(NA, 3, NA, NA))
+    expect_false(isTRUE(all.equal(base_run()$results$summary$cost, cost_before)))
+  })
+})
+
 test_that("only the web version loads the download helper and links the guide", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

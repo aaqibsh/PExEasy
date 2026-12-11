@@ -77,6 +77,23 @@ test_that("correlations survive JSON and the R script, and older files open", {
   expect_equal(pex_from_json(old), pex_test_three_state())
 })
 
+test_that("the time limit of a state survives JSON and the R script, and older files open", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("sick_sicker_time")
+  m$states$max_cycle_in_state[2] <- 20
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  lines <- lines[!grepl("^library\\(", lines)]
+  env <- new.env()
+  capture.output(eval(parse(text = lines), envir = env))
+  expect_equal(env$model, m)
+
+  old <- sub(",\"max_cycle_in_state\":\\[[^]]*\\]", "",
+             pex_to_json(pex_test_three_state(), pretty = FALSE))
+  expect_false(grepl("max_cycle_in_state", old))
+  expect_equal(pex_from_json(old), pex_test_three_state())
+})
+
 test_that("pex_example rejects unknown names", {
   expect_error(pex_example("nope"), "arg")
 })

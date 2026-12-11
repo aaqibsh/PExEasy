@@ -98,3 +98,8 @@ test_that("state diagram SVG lists states and escapes text", {
   expect_match(svg, "Sick", fixed = TRUE)
   expect_false(grepl("<&>", svg, fixed = TRUE))
 })
+
+test_that("state diagram marks the states that track the time in them", {
+  expect_match(pex_diagram_svg(pex_example("sick_sicker_time")), "time in state", fixed = TRUE)
+  expect_false(grepl("time in state", pex_diagram_svg(pex_test_three_state()), fixed = TRUE))
+})

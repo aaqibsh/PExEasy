@@ -26,7 +26,9 @@
   states = list(.pex_col("name", "State"),
                 .pex_col("description", "Description"),
                 .pex_col("initial", "Share at start", "number"),
-                .pex_col("dead", "Dead", "check")),
+                .pex_col("dead", "Dead", "check"),
+                .pex_col("max_cycle_in_state", "Track time in state up to (cycles)",
+                         "number")),
   strategies = list(.pex_col("name", "Strategy"),
                     .pex_col("description", "Description")),
   cost_categories = list(.pex_col("name", "Cost category"),
@@ -120,11 +122,11 @@
 
 .pex_grid_fail <- function(model, ids, msg) list(model = model, ids = ids, error = msg)
 
-# A blank SE, min, max, DSA low or DSA high means "not given", so text that
-# is not a number there would silently switch it off: such edits are
-# refused. Other number cells keep the text as a missing value, which the
-# checks report as an error.
-.pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high")
+# A blank SE, min, max, DSA low, DSA high or limit on the time in a state
+# means "not given", so text that is not a number there would silently
+# switch it off: such edits are refused. Other number cells keep the text as
+# a missing value, which the checks report as an error.
+.pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high", "max_cycle_in_state")
 
 .pex_grid_bad_number <- function(section, rows) {
   for (col in .pex_grid_columns(section)) {

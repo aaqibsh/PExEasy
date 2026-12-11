@@ -19,6 +19,8 @@ A string with an SVG image.
 Draws the states of a model and the transitions of one strategy: alive
 states in rows, dead states below, an arrow for every transition that is
 not 0, labelled with its formula (hover to see long formulas in full).
+States that track the time spent in them (their formulas use
+\code{cycle_in_state} or \code{time_in_state}) are marked "time in state".
 }
 \examples{
 svg <- pex_diagram_svg(pex_example("sick_sicker"), strategy = "B")

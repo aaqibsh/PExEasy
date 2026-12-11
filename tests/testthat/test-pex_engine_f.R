@@ -76,6 +76,115 @@ test_that("time-dependent transitions use the current cycle", {
                cumprod(c(1, 1 - (0.1 + c(0, 0.5, 1, 1.5) / 100))))
 })
 
+test_that("time in a state follows the tutorial's tunnel states", {
+  m <- pex_example("sick_sicker_time")
+  v <- .pex_base_values(m)
+  r2p <- function(r) 1 - exp(-r)
+  p_HD <- r2p(v[["r_HD"]])
+  p_S1D <- r2p(v[["r_HD"]] * v[["hr_S1"]])
+  p_S2D <- r2p(v[["r_HD"]] * v[["hr_S2"]])
+  p_HS1 <- r2p(v[["r_HS1"]])
+  p_S1H <- r2p(v[["r_S1H"]])
+  P <- matrix(c((1 - p_HD) * (1 - p_HS1), (1 - p_HD) * p_HS1, 0, p_HD,
+                0, 0, 0, 0,
+                0, 0, 1 - p_S2D, p_S2D,
+                0, 0, 0, 1), 4, byrow = TRUE)
+  progression <- function(k, hr) {
+    r2p(hr * ((v[["r_S1S2_scale"]] * k)^v[["r_S1S2_shape"]] -
+                (v[["r_S1S2_scale"]] * (k - 1))^v[["r_S1S2_shape"]]))
+  }
+  for (L in c(75, 10)) {
+    m$states$max_cycle_in_state <- c(NA, if (L < 75) L else NA, NA, NA)
+    for (corr in c("start", "end", "trapezoid")) {
+      for (timing in c("start", "end")) {
+        m$settings$correction <- corr
+        m$settings$discount_timing <- timing
+        res <- pex_run(m)
+        for (s in c("SoC", "AB")) {
+          treated <- s == "AB"
+          hr <- if (treated) v[["hr_S1S2_trtB"]] else 1
+          ref <- pex_tunnel_reference(c(1, 0, 0, 0), 2, L, 75, function(t) P,
+                                      function(t, k) {
+            p <- progression(k, hr)
+            c((1 - p_S1D) * p_S1H, (1 - p_S1D) * (1 - p_S1H - p), (1 - p_S1D) * p, p_S1D)
+          })
+          trt <- if (treated) v[["c_trtA"]] + v[["c_trtB"]] else 0
+          u_S1 <- if (treated) v[["u_trtA"]] else v[["u_S1"]]
+          tot <- pex_tunnel_totals(
+            ref, cost = c(v[["c_H"]], rep(v[["c_S1"]] + trt, L), v[["c_S2"]] + trt, 0),
+            utility = c(v[["u_H"]], rep(u_S1, L), v[["u_S2"]], 0),
+            entry_cost = c(0, v[["ic_HS1"]], 0, v[["ic_D"]]),
+            entry_qaly = c(0, -v[["du_HS1"]], 0, 0), dead = c(FALSE, FALSE, FALSE, TRUE),
+            h = 1, rate = 0.03, correction = corr, timing = timing)
+          info <- paste(L, corr, timing, s)
+          got <- res$summary[res$summary$strategy == s, ]
+          expect_equal(got$cost, tot$cost, info = info)
+          expect_equal(got$qaly, tot$qaly, info = info)
+          expect_equal(got$ly, tot$ly, info = info)
+          expect_equal(got$cost_undisc, tot$cost_undisc, info = info)
+          expect_equal(got$qaly_undisc, tot$qaly_undisc, info = info)
+          expect_equal(unname(res$trace[[s]]), tot$trace, info = info)
+        }
+      }
+    }
+  }
+})
+
+test_that("time in a state restarts on re-entry and combines with the cycle", {
+  m <- pex_model(
+    name = "Tunnel",
+    settings = pex_settings(n_cycles = 8, discount_costs = 0.04, discount_effects = 0.04,
+                            correction = "trapezoid", discount_timing = "start"),
+    states = data.frame(name = c("A", "B", "D"), initial = c(0.6, 0.4, 0),
+                        dead = c(FALSE, FALSE, TRUE), max_cycle_in_state = c(NA, 5, NA)),
+    strategies = "S",
+    transitions = data.frame(
+      strategy = NA, from = c("A", "A", "A", "B", "B", "B", "D"),
+      to = c("A", "B", "D", "A", "B", "D", "D"),
+      expression = c("C", "0.2", "0.01 * cycle", "0.1 * cycle_in_state", "C",
+                     "0.02 * cycle + 0.03 * cycle_in_state", "1")),
+    state_values = data.frame(
+      strategy = NA, state = c("A", "B", "A", "B"),
+      value = c("utility", "utility", "cost", "cost"),
+      expression = c("0.9", "0.7 - 0.02 * time_in_state", "100",
+                     "ifelse(cycle_in_state == 1, 1000, 100)")),
+    entry_values = data.frame(strategy = NA, state = "B", value = "cost", expression = "50"))
+  res <- pex_run(m)
+  ref <- pex_tunnel_reference(
+    c(0.6, 0.4, 0), 2, 5, 8,
+    function(t) matrix(c(0.8 - 0.01 * t, 0.2, 0.01 * t, 0, 0, 0, 0, 0, 1), 3, byrow = TRUE),
+    function(t, k) c(0.1 * k, 1 - 0.1 * k - 0.02 * t - 0.03 * k, 0.02 * t + 0.03 * k))
+  k <- 1:5
+  tot <- pex_tunnel_totals(ref, cost = c(100, ifelse(k == 1, 1000, 100), 0),
+                           utility = c(0.9, 0.7 - 0.02 * (k - 1), 0),
+                           entry_cost = c(0, 50, 0), entry_qaly = c(0, 0, 0),
+                           dead = c(FALSE, FALSE, TRUE), h = 1, rate = 0.04,
+                           correction = "trapezoid", timing = "start")
+  expect_equal(unname(res$trace$S), tot$trace)
+  expect_equal(res$summary$cost, tot$cost)
+  expect_equal(res$summary$qaly, tot$qaly)
+  expect_equal(res$summary$ly, tot$ly)
+})
+
+test_that("tracking time in a state changes nothing when formulas do not use it", {
+  entry <- data.frame(strategy = NA, state = "Dead", value = c("cost", "qaly"),
+                      expression = c("1000", "-0.1"))
+  for (corr in c("start", "end", "trapezoid")) {
+    for (timing in c("start", "end")) {
+      plain <- pex_run(pex_test_two_state(p = "0.1 + 0.01 * cycle", entry = entry,
+                                          n_cycles = 12, correction = corr,
+                                          discount_timing = timing))
+      tracked <- pex_run(pex_test_two_state(p = "0.1 + 0.01 * cycle + 0 * cycle_in_state",
+                                            cost = "100 + 0 * time_in_state", entry = entry,
+                                            n_cycles = 12, correction = corr,
+                                            discount_timing = timing))
+      expect_equal(tracked$summary, plain$summary, tolerance = 1e-12)
+      expect_equal(tracked$trace, plain$trace, tolerance = 1e-12)
+      expect_equal(tracked$cycles, plain$cycles, tolerance = 1e-12)
+    }
+  }
+})
+
 test_that("three-state model matches a manual matrix calculation", {
   m <- pex_test_three_state()
   res <- pex_run(m)
@@ -118,6 +227,25 @@ test_that("batched runs equal separate runs", {
   pm[3, "u_S"] <- 0.5
   out <- .pex_engine(prep, pm)
   for (r in 1:3) {
+    m_r <- m
+    m_r$parameters$value <- unname(pm[r, m$parameters$name])
+    single <- pex_run(m_r)
+    expect_equal(unname(out$cost[r, ]), single$summary$cost)
+    expect_equal(unname(out$qaly[r, ]), single$summary$qaly)
+    expect_equal(unname(out$ly_undisc[r, ]), single$summary$ly_undisc)
+  }
+})
+
+test_that("batched runs equal separate runs with a tracked state, also in chunks", {
+  m <- pex_example("sick_sicker_time")
+  prep <- .pex_prepare(m)
+  base <- .pex_base_values(m)
+  pm <- rbind(base, base, base)
+  pm[2, "r_S1S2_scale"] <- 0.12
+  pm[3, "hr_S1S2_trtB"] <- 0.8
+  out <- .pex_engine(prep, pm)
+  expect_equal(.pex_engine(prep, pm, max_cells = 1), out)
+  for (r in 2:3) {
     m_r <- m
     m_r$parameters$value <- unname(pm[r, m$parameters$name])
     single <- pex_run(m_r)
@@ -190,6 +318,18 @@ test_that("Sick-Sicker model reproduces the published tutorial results", {
   expect_equal(x$strategy, c("SoC", "B", "A", "AB"))
   expect_equal(x$status, c("reference", "frontier", "dominated", "frontier"))
   expect_lte(max(abs(x$icer[c(2, 4)] - c(72988, 125764))), 0.5)
+})
+
+test_that("time in a state agrees with heemod's state_time", {
+  # heemod 1.1.1, state_time in the progression from Sick to Sicker, method
+  # "life-table"; heemod has no transition rewards (tools/pex_crossvalidate.R).
+  m <- pex_example("sick_sicker_time")
+  m$entry_values <- m$entry_values[0, ]
+  s <- pex_run(m)$summary
+  expect_equal(s$cost, c(135408.8565751171, 259258.0721564185, 237265.8957390429,
+                         349303.5000495831), tolerance = 1e-10)
+  expect_equal(s$qaly, c(22.618116934108, 23.562780043754, 23.886895379383,
+                         24.975460678835), tolerance = 1e-10)
 })
 
 test_that("cohort results equal WARDEN's DES engine run as a cohort", {

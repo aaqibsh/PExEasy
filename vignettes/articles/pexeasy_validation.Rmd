@@ -28,17 +28,21 @@ num <- function(x) vapply(x, format, "", digits = 10, big.mark = ",")
 sci <- function(x, digits = 1) sub("e([+-])0", "e\\1", vapply(signif(x, digits), format, ""))
 dif <- function(x) sci(x, 2)
 
-# A table of compared numbers, optionally with the allowed difference.
-show <- function(rows, reference, allowed = FALSE) {
+# A table of compared numbers, optionally with the allowed difference under
+# the heading `allowed`.
+show <- function(rows, reference, allowed = NULL) {
   out <- data.frame(Model = rows$model, Quantity = rows$quantity,
                     Strategy = rows$strategy, PEx = num(rows$pex),
                     Reference = num(rows$reference),
                     Difference = dif(rows$difference))
   names(out)[4:5] <- c("PEx Easy", reference)
-  if (allowed) out[["Allowed (1.96 SE)"]] <- dif(rows$allowed)
+  if (!is.null(allowed)) out[[allowed]] <- dif(rows$allowed)
   if (length(unique(out$Model)) == 1) out$Model <- NULL
-  knitr::kable(out, align = c(rep("l", ncol(out) - 3 - allowed), rep("r", 3 + allowed)))
+  n_right <- 3 + !is.null(allowed)
+  knitr::kable(out, row.names = FALSE,
+               align = c(rep("l", ncol(out) - n_right), rep("r", n_right)))
 }
+time_rows <- grepl("time spent Sick", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -67,7 +71,8 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
     "Numbers" = nrow(g), "Agree" = sum(g$agree),
     "Agreement" = if (g$check[1] == "published") "to the published digits"
                   else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
-                  else if (g$check[1] == "hesim PSA") "within 3 standard errors"
+                  else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
+                                             "hesim PSA")) "within 3 standard errors"
                   else if (is_exact(g)) "exact"
                   else if (g$check[1] == "EVPPI") "within 1% of the EVPPI (see below)"
                   else "exact, except near-ties (see below)",
@@ -104,7 +109,7 @@ diff(thr$cost) / diff(thr$qaly)   # published: 2,199 per QALY gained
 
 The Sick-Sicker model with four strategies comes from the DARTH group's
 introductory tutorial on cohort state-transition models (Alarid-Escudero et
-al. 2023). The tutorial counts the cohort at the 76 cycle boundaries (years 0
+al. 2023a). The tutorial counts the cohort at the 76 cycle boundaries (years 0
 to 75), discounts each boundary at its own time and weights them as its code
 does: 1/3 at the first and last boundary, and alternately 2/3 and 4/3 in
 between. Simpson's 1/3 rule needs an even number of cycles; with 75 cycles
@@ -293,7 +298,8 @@ Each person's totals are added up from the event-level results in
 `micro$merged_df` and then averaged:
 
 ```{r, echo = FALSE}
-show(results[results$check == "WARDEN microsimulation", ], "WARDEN", allowed = TRUE)
+show(results[results$check == "WARDEN microsimulation", ], "WARDEN",
+     allowed = "Allowed (1.96 SE)")
 ```
 
 # heemod
@@ -310,7 +316,153 @@ discount factor unless `discount()` is given `linear = TRUE`; with it, heemod
 discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
-show(results[results$check == "heemod", ], "heemod")
+show(results[results$check == "heemod" & !time_rows, ], "heemod")
+```
+
+# Time spent in a state
+
+In the `"sick_sicker_time"` example the risk of becoming Sicker grows with the
+time spent Sick, following the Weibull hazard of the DARTH group's tutorial on
+time-dependent cohort models (Alarid-Escudero et al. 2023b). The rate in a
+cycle is the Weibull cumulative hazard over that cycle, and its formula uses
+`time_in_state`, the time already spent in the state at the start of the
+cycle:
+
+```{r}
+sst <- pex_example("sick_sicker_time")
+sst$calculations$expression[sst$calculations$name == "r_S1S2_cycle"]
+```
+
+Because a formula uses `time_in_state`, PEx Easy follows the cohort in Sick
+by the number of cycles spent there, as the tutorial does with tunnel states
+(one copy of Sick for each cycle). Becoming Sick also costs $1,000 and 0.01
+QALYs, and dying costs $2,000, as values counted on entering those states.
+The example keeps the constant mortality of the introductory tutorial,
+whereas the time-dependent tutorial uses a life table, so there are no
+published results to compare with. Three checks stand in for them.
+
+## Tunnel states built by hand
+
+The package tests build the tutorial's tunnel states by hand: Sick becomes 75
+states, one per cycle spent in it, or 10 states of which the last keeps those
+who stay, which is what `max_cycle_in_state = 10` does. For each of the three
+corrections and both discount timings, the trace and the costs, QALYs and
+life years, discounted and undiscounted, are the same as PEx Easy's to within
+floating-point error.
+
+## heemod's state_time
+
+heemod's `state_time` counts the cycles spent in a state as PEx Easy's
+`cycle_in_state` does, starting from 1 in the first cycle, and heemod builds
+the tunnel states itself. The rate of becoming Sicker is then
+
+```{r, eval = FALSE}
+rate = (v[["r_S1S2_scale"]] * state_time)^v[["r_S1S2_shape"]] -
+  (v[["r_S1S2_scale"]] * (state_time - 1))^v[["r_S1S2_shape"]]
+```
+
+heemod has no values on entering a state, so the comparison leaves them out
+(the example with no `entry_values`). With the trapezoidal correction
+(`method = "life-table"`), the totals are the same:
+
+```{r, echo = FALSE}
+show(results[results$check == "heemod" & time_rows, ], "heemod")
+```
+
+## Individuals who know how long they have been Sick
+
+In a WARDEN microsimulation each person carries the number of cycles spent in
+their current state, `k`, which restarts at 1 when they move. As in the
+microsimulation above, each person moves once a year and is counted in the
+state they start the year in (PEx Easy's correction `"start"`). Becoming Sick
+or dying adds the one-off cost or QALY loss at that moment, as WARDEN's
+instant rewards:
+
+```{r, eval = FALSE}
+sst$settings$correction <- "start"
+sst_v <- setNames(sst$parameters$value, sst$parameters$name)
+# Probabilities of moving from `state` (1 Healthy, 2 Sick, 3 Sicker, 4 Dead)
+# in the k-th cycle spent in it.
+sst_probs <- function(state, k, arm) {
+  v <- sst_v
+  r2p <- function(r) 1 - exp(-r)
+  p_HD <- r2p(v[["r_HD"]])
+  p_S1D <- r2p(v[["r_HD"]] * v[["hr_S1"]])
+  p_S2D <- r2p(v[["r_HD"]] * v[["hr_S2"]])
+  p_HS1 <- r2p(v[["r_HS1"]])
+  p_S1H <- r2p(v[["r_S1H"]])
+  hr <- if (arm %in% c("B", "AB")) v[["hr_S1S2_trtB"]] else 1
+  p_S1S2 <- r2p(hr * ((v[["r_S1S2_scale"]] * k)^v[["r_S1S2_shape"]] -
+                        (v[["r_S1S2_scale"]] * (k - 1))^v[["r_S1S2_shape"]]))
+  switch(state,
+         c((1 - p_HD) * (1 - p_HS1), (1 - p_HD) * p_HS1, 0, p_HD),
+         c((1 - p_S1D) * p_S1H, (1 - p_S1D) * (1 - p_S1H - p_S1S2), (1 - p_S1D) * p_S1S2,
+           p_S1D),
+         c(0, 0, 1 - p_S2D, p_S2D))
+}
+sst_utility <- function(state, arm) {
+  v <- sst_v
+  c(v[["u_H"]], if (arm %in% c("A", "AB")) v[["u_trtA"]] else v[["u_S1"]], v[["u_S2"]], 0)[state]
+}
+sst_cost <- function(state, arm) {
+  v <- sst_v
+  trt <- switch(arm, SoC = 0, A = v[["c_trtA"]], B = v[["c_trtB"]],
+                AB = v[["c_trtA"]] + v[["c_trtB"]])
+  c(v[["c_H"]], v[["c_S1"]] + trt, v[["c_S2"]] + trt, 0)[state]
+}
+sst_inputs <- add_item(state = 1, k = 1, cycle_time = 0, q_on = sst_utility(1, arm),
+                       c_on = sst_cost(1, arm), q_inst = 0, c_inst = 0)
+sst_events <- add_tte(arm = c("SoC", "A", "B", "AB"), evts = c("start", "cycle"),
+                      input = { start <- 0; cycle <- 1 })
+sst_reactions <- add_reactevt(name_evt = "start", input = { NULL }) |>
+  add_reactevt(name_evt = "cycle", input = {
+    new_state <- draw_categorical(runif(1), sst_probs(state, k, arm))
+    becomes_sick <- new_state == 2 && state != 2
+    q_inst <- -becomes_sick * sst_v[["du_HS1"]]
+    c_inst <- becomes_sick * sst_v[["ic_HS1"]] + (new_state == 4) * sst_v[["ic_D"]]
+    k <- if (new_state == state) k + 1 else 1
+    state <- new_state
+    cycle_time <- cycle_time + 1
+    if (state == 4 || cycle_time == 75) {
+      q_on <- 0
+      c_on <- 0
+      curtime <- Inf
+    } else {
+      q_on <- sst_utility(state, arm)
+      c_on <- sst_cost(state, arm)
+      new_event(list(cycle = curtime + 1))
+    }
+  })
+sst_micro <- run_sim(
+  npats = 10000, n_sim = 1, psa_bool = FALSE, arm_list = c("SoC", "A", "B", "AB"),
+  common_all_inputs = add_item(drc = 0.03, drq = 0.03),
+  unique_pt_inputs = sst_inputs, init_event_list = sst_events,
+  evt_react_list = sst_reactions, util_ongoing_list = "q_on", cost_ongoing_list = "c_on",
+  util_instant_list = "q_inst", cost_instant_list = "c_inst", seed = 2
+)[[1]][[1]]
+```
+
+WARDEN discounts continuously. As in the cohort comparison, a year of ongoing
+costs and QALYs gets the extra factor (1 − 1/1.03) / log(1.03). A one-off
+value, which happens when people move at the end of a year, is discounted to
+that moment, by 1/1.03 more than the year's start, whereas PEx Easy discounts
+it with the cycle in which it happens (from the start of the cycle here). The
+table compares PEx Easy's results with these factors.
+
+```{r, include = FALSE}
+sst_rows <- results[results$check == "WARDEN microsimulation, time in state", ]
+sst_z <- max(abs(sst_rows$difference) / (sst_rows$allowed / 3))
+```
+
+With 10,000 people per arm (about four minutes), every average is within
+`r sprintf("%.1f", sst_z)` standard errors of PEx Easy's result. The limit is
+three standard errors rather than 1.96 because the 20 averages are judged
+together: if the two agreed exactly, the chance that at least one of the 20
+would still differ by more than the limit is at most about 5% with three
+standard errors, but up to 64% with 1.96.
+
+```{r, echo = FALSE}
+show(sst_rows, "WARDEN", allowed = "Allowed (3 SE)")
 ```
 
 # hesim
@@ -513,6 +665,8 @@ differently. These are the conventions that had to be matched above:
 | How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
 | Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |
 | How the EVPPI regression is fitted | a cubic regression spline with 10 knots, or the straight line if its GCV score is lower; GCV with a factor of 1.4 | mgcv: as set in `gam()`; voi: a cubic regression spline with five knots, GCV without the factor |
+| How the time in a state is counted | `cycle_in_state`: 1 in the first cycle in the state; `time_in_state` = (`cycle_in_state` − 1) × cycle length | heemod: `state_time`, as `cycle_in_state`; the DARTH tutorial: tunnel states, one per cycle; WARDEN: as the model keeps it (here a count per person) |
+| One-off values when people move | `entry_values`: counted in the cycle in which people arrive and discounted with it | heemod: none (a value can depend on `state_time`, which counts those in the state rather than those arriving); WARDEN: instant rewards, discounted to the moment they happen |
 | How correlated parameters are sampled | `correlations`: a Gaussian copula, so normal parameters are multivariate normal and other distributions keep their own shape | hesim: `multi_normal_rng()` for normal parameters; heemod: the same Gaussian copula (`define_correlation()`) |
 
 # Rerunning the checks
@@ -534,7 +688,12 @@ number disagrees. The results above were produced with
 Alarid-Escudero F, Krijkamp E, Enns EA, Yang A, Hunink MGM, Pechlivanoglou P,
 Jalal H. An introductory tutorial on cohort state-transition models in R
 using a cost-effectiveness analysis example. *Medical Decision Making*.
-2023;43(1):3-20. <https://doi.org/10.1177/0272989X221103163>
+2023a;43(1):3-20. <https://doi.org/10.1177/0272989X221103163>
+
+Alarid-Escudero F, Krijkamp E, Enns EA, Yang A, Hunink MGM, Pechlivanoglou P,
+Jalal H. A tutorial on time-dependent cohort state-transition models in R
+using a cost-effectiveness analysis example. *Medical Decision Making*.
+2023b;43(1):21-41. <https://doi.org/10.1177/0272989X221121747>
 
 Alarid-Escudero F, Knowlton G, Easterly C, Enns E. *dampack:
 Decision-Analytic Modeling Package*. R package version 1.0.2.1000; 2024.
