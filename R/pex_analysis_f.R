@@ -543,7 +543,9 @@ pex_evpi <- function(psa, wtp) {
 #' the same knots. A parameter spread over many orders of magnitude has its
 #' spline built on its ranks, and one with fewer than four distinct values (a
 #' fixed one) uses the mean at each value. The estimates vary with the
-#' samples: use several thousand.
+#' samples, most when the EVPPI comes from a few samples in a tail of the
+#' parameter's distribution, and can then even slightly exceed the EVPI: use
+#' several thousand samples.
 #'
 #' @param psa A `pex_psa` object from [pex_run_psa()].
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
@@ -561,7 +563,7 @@ pex_evpi <- function(psa, wtp) {
 #' @export
 #'
 #' @examples
-#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 1)
 #' pex_evppi(psa)
 pex_evppi <- function(psa, wtp = NULL, parameters = NULL) {
   .pex_assert_psa(psa)

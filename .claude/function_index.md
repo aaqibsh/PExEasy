@@ -176,13 +176,13 @@
 - `pex_sample_parameters()` [L313–330] / `pex_run_psa()` [L355–381] *(exported)*: Seeded PSA in chunks
 - `summary.pex_psa()` [L391–431] / `print.pex_psa_summary()` [L434–458]
 - `pex_ceac()` [L476–489] / `pex_evpi()` [L505–517] *(exported)*; `.pex_assert_psa()` [L519–523]
-- `pex_evppi()` [L566–602] *(exported)*: Per-person EVPPI of each parameter by regression on the PSA samples (Strong et al. 2014, D50)
-- `.pex_smooth_fit()` [L612–682]: mgcv's "cr" cubic regression spline in base R (10 knots, one basis for all strategies, penalty by GCV with factor 1.4 on a 0.001-decade grid) or the straight line, whichever has the lower GCV; ranks when knot spacings differ over 1e6 times; group means below four distinct values
-- `pex_run_dsa()` [L704–736] / `pex_tornado()` [L760–809] / `pex_dsa_fill_ranges()` [L828–843] *(exported)*
-- `pex_threshold()` [L884–961] *(exported)*: Values of one parameter where the INMB is 0 (grid of n runs in one engine call, then `uniroot()` to 1e-14 of the range), with regions; none when the strategies do not differ; `.pex_threshold_sentence()` [L964–992] (also used by the app) / `print.pex_threshold()` [L995–1000]
-- `.pex_apply_changes()` [L1008–1029]: Apply one scenario's changes (a calculation's own name in its scenario formula is its base formula)
-- `.pex_warning_key()` [L1034–1040]: Warning text with numbers masked, to drop scenario warnings the base case already has
-- `pex_apply_scenario()` [L1062–1074] / `pex_run_scenarios()` [L1102–1155] / `pex_compare_scenarios()` [L1178–1212] *(exported)*; `print.pex_scenarios()` [L1215–1239]
+- `pex_evppi()` [L568–604] *(exported)*: Per-person EVPPI of each parameter by regression on the PSA samples (Strong et al. 2014, D50)
+- `.pex_smooth_fit()` [L614–685]: mgcv's "cr" cubic regression spline in base R (10 knots, one basis for all strategies, penalty by GCV with factor 1.4 on a 0.001-decade grid) or the straight line, whichever has the lower GCV; ranks when knot spacings differ over 1e6 times; group means below four distinct values
+- `pex_run_dsa()` [L707–739] / `pex_tornado()` [L763–812] / `pex_dsa_fill_ranges()` [L831–846] *(exported)*
+- `pex_threshold()` [L887–964] *(exported)*: Values of one parameter where the INMB is 0 (grid of n runs in one engine call, then `uniroot()` to 1e-14 of the range), with regions; none when the strategies do not differ; `.pex_threshold_sentence()` [L967–995] (also used by the app) / `print.pex_threshold()` [L998–1003]
+- `.pex_apply_changes()` [L1011–1032]: Apply one scenario's changes (a calculation's own name in its scenario formula is its base formula)
+- `.pex_warning_key()` [L1037–1043]: Warning text with numbers masked, to drop scenario warnings the base case already has
+- `pex_apply_scenario()` [L1065–1077] / `pex_run_scenarios()` [L1105–1158] / `pex_compare_scenarios()` [L1181–1215] *(exported)*; `print.pex_scenarios()` [L1218–1242]
 
 **`R/pex_io_f.R`** — JSON, R script export, examples
 - `.pex_need()` [L7–12]: Check a suggested package is installed

@@ -729,10 +729,24 @@ later), **Open** (needs your input before going further).
   straight line (u_S1 in Sick-Sicker at 5,000 samples, seed 1: 11.73
   against 34.72 for the line). Their EVPPI comes from the few samples in the
   tail of the parameter's distribution, where the GAM bends.
+- **Checked against mgcv:** `tools/pex_crossvalidate.R` fits the same
+  regression with mgcv (the same knots, `method = "GCV.Cp"`, `gamma = 1.4`,
+  the line when its GCV score is lower) for every uncertain parameter of
+  5,000-sample PSAs of the three examples (seed 12345; THR at a threshold of
+  2,200, near its ICER, because at 20,000 only one parameter has an EVPPI
+  above 0). All 36 agree within 1% of the EVPPI, 34 of them within 1e-5. The
+  largest gap, 0.5% for c_med_A in HIV, is on mgcv's side: its GCV score is
+  flat near the line and its penalty, through rounding, penalizes the line
+  slightly, so its search stops at a fit with a higher score; that EVPPI
+  comes from 4 of the 5,000 samples. With voi's defaults (five knots, GCV
+  without the factor, no line) the EVPPIs that come from many samples agree
+  within 1% and those that come from a few differ by up to 50%. The
+  validation article shows the table.
 - **One parameter at a time:** the EVPPI of a group of parameters needs a
   multivariate smoother (mgcv or a Gaussian process). **[discuss]** Group
-  EVPPI, standard errors of the estimates, EVPPI over a range of thresholds
-  and the expected value of sample information are not included.
+  EVPPI, standard errors of the estimates (or a flag for an EVPPI that comes
+  from a few samples), EVPPI over a range of thresholds and the expected
+  value of sample information are not included.
 - **Precision:** EVPPI estimates vary with the PSA sample (in the examples
   by 20% or more between seeds at 5,000 samples), so the app and the report
   say they are estimates and suggest more samples for decisions.

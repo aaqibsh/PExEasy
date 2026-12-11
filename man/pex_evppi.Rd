@@ -40,10 +40,12 @@ of \code{mgcv::gam(y ~ s(x, bs = "cr"), method = "GCV.Cp", gamma = 1.4)} with
 the same knots. A parameter spread over many orders of magnitude has its
 spline built on its ranks, and one with fewer than four distinct values (a
 fixed one) uses the mean at each value. The estimates vary with the
-samples: use several thousand.
+samples, most when the EVPPI comes from a few samples in a tail of the
+parameter's distribution, and can then even slightly exceed the EVPI: use
+several thousand samples.
 }
 \examples{
-psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 1)
 pex_evppi(psa)
 }
 \references{

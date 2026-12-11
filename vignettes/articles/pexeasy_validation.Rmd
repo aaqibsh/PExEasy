@@ -42,17 +42,20 @@ show <- function(rows, reference, allowed = FALSE) {
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
-discrete event simulation engine and against four other R packages for health
-economic evaluation: heemod, hesim, dampack and BCEA. This article shows every
-comparison and explains the conventions that had to be matched, which are also
-the usual reasons why two tools give different numbers for the same model.
+discrete event simulation engine, against four other R packages for health
+economic evaluation (heemod, hesim, dampack and BCEA) and, for the expected
+value of partial perfect information, against mgcv, which fits the
+regression in voi, BCEA and dampack. This article shows every comparison and
+explains the conventions that had to be matched, which are also the usual
+reasons why two tools give different numbers for the same model.
 
 The comparisons come from the script `tools/pex_crossvalidate.R` in the
 package's source repository. It runs each check whose packages are installed
 and writes the table this article reads. The checks against the published
 tutorial and WARDEN's engine are also part of the package tests, as are
 reference values from dampack and BCEA for the acceptability curves and the
-value of information, so they run without the other packages.
+value of information and from mgcv for the EVPPI regression, so they run
+without the other packages.
 
 # Summary
 
@@ -65,6 +68,7 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
     "Agreement" = if (g$check[1] == "published") "to the published digits"
                   else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
                   else if (is_exact(g)) "exact"
+                  else if (g$check[1] == "EVPPI") "within 1% of the EVPPI (see below)"
                   else "exact, except near-ties (see below)",
     "Largest relative difference" = sci(max(g$relative)),
     check.names = FALSE)
@@ -370,6 +374,67 @@ probability by one or two samples (1e-4 or 2e-4) and the EVPI by at most
 `r sci(evpi_gap$difference / evpi_gap$reference)`). The checks
 allow for exactly these samples and no others.
 
+# mgcv: EVPPI
+
+`pex_evppi()` estimates the expected value of partial perfect information
+(EVPPI) of each parameter by regression on the PSA samples (Strong, Oakley
+and Brennan 2014), the method that voi, BCEA and dampack implement with the
+mgcv package (Wood 2017). PEx Easy fits the same regression in base R: for
+each strategy against the comparator, mgcv's cubic regression spline with 10
+knots, its penalty chosen by generalized cross-validation (GCV) with a factor
+of 1.4 on the degrees of freedom, or the straight line when its GCV score is
+lower. The check fits this regression with mgcv itself for every uncertain
+parameter of 5,000-sample PSAs of the three examples, at each model's
+threshold except for the hip replacement model: at its threshold of 20,000 per
+QALY only one parameter has an EVPPI above 0, so it is checked at 2,200, near
+its ICER, where the decision is uncertain.
+
+```{r, echo = FALSE}
+ev_rows <- results[results$check == "EVPPI", ]
+ev_shown <- ev_rows[ev_rows$pex > 0 | ev_rows$reference > 0, ]
+ev_gap <- ev_rows[which.max(abs(ev_rows$difference) / pmax(ev_rows$reference, 1e-300)), ]
+# The EVPI of the same HIV samples, for the remark on rr_comb below.
+hiv_evpi <- attr(pex_evppi(pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 12345),
+                           parameters = "rr_comb"), "evpi")
+rr_comb <- ev_rows$pex[ev_rows$strategy == "rr_comb"]
+stopifnot(rr_comb > hiv_evpi)
+knitr::kable(data.frame(Model = sub(",.*", "", ev_shown$model),
+                        WTP = sub(".*WTP ", "", ev_shown$quantity),
+                        Parameter = ev_shown$strategy,
+                        "PEx Easy" = num(ev_shown$pex), mgcv = num(ev_shown$reference),
+                        Difference = dif(ev_shown$difference),
+                        Allowed = dif(ev_shown$allowed), check.names = FALSE),
+             row.names = FALSE, align = "lrlrrrr")
+```
+
+The other `r nrow(ev_rows) - nrow(ev_shown)` parameters have an EVPPI of 0
+in both. Where both choose the straight line, the EVPPIs agree to rounding;
+where they choose a spline, the fits can differ slightly, because near the
+straight line the GCV score is almost flat and mgcv's penalty matrix, through
+rounding, penalizes the straight line a little, so its search stops at a fit
+with a slightly higher score than PEx Easy's. An EVPPI that rests on a few
+samples in the tail of a parameter's distribution then moves: the largest
+difference is `r sci(ev_gap$difference, 2)` for `r ev_gap$strategy` in the
+`r sub(",.*", "", ev_gap$model)` model, `r sprintf("%.1f%%", 100 * abs(ev_gap$difference) / ev_gap$reference)`
+of its EVPPI. The check allows 1%.
+
+How many samples an EVPPI comes from matters. Near its ICER, the decision in
+the hip replacement model is uncertain, and all its EVPPIs but that of
+`u_revisionTHR` come from hundreds to thousands of the 5,000 samples, as does
+that of `c_trtA`, the cost of treatment A in the Sick-Sicker model. The other
+EVPPIs come from a few samples in a tail of the parameter's distribution,
+where the fitted incremental net benefit changes the decision. Such estimates
+are imprecise: other samples or other regression settings give other values,
+and an estimate can even slightly exceed the EVPI, as the one for `rr_comb`
+does here (`r signif(rr_comb, 4)` against an EVPI of
+`r signif(hiv_evpi, 4)` from the same samples). voi's default regression
+(Jackson and Heath 2024) has other settings: a cubic regression spline with
+five knots, GCV without the factor of 1.4 and no separate straight line. With
+voi 1.0.3 on the same samples, the EVPPIs that come from many samples agree
+within 1%; those that come from a few differ by 1% (`rr_comb`) to 50%
+(`u_S1`), and voi gives 0 for `u_revisionTHR`, whose EVPPI is 0.0002 in PEx
+Easy.
+
 # Why results differ between tools
 
 The same model gives different numbers when tools count or discount the cohort
@@ -381,6 +446,7 @@ differently. These are the conventions that had to be matched above:
 | When a cycle is discounted | `discount_timing`: `"start"` (default) or `"end"`, by exact time | heemod: by whole periods unless `linear = TRUE`; hesim and the DARTH tutorial: at each counted point; WARDEN: continuously |
 | How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
 | Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |
+| How the EVPPI regression is fitted | a cubic regression spline with 10 knots, or the straight line if its GCV score is lower; GCV with a factor of 1.4 | mgcv: as set in `gam()`; voi: a cubic regression spline with five knots, GCV without the factor |
 
 # Rerunning the checks
 
@@ -422,3 +488,14 @@ economic evaluation: the R package heemod. arXiv:1702.03252; 2017.
 
 Incerti D, Jansen JP. hesim: health economic simulation modeling and decision
 analysis. arXiv:2102.09437; 2021. <https://arxiv.org/abs/2102.09437>
+
+Jackson C, Heath A. *voi: Expected Value of Information*. R package version
+1.0.3; 2024.
+
+Strong M, Oakley JE, Brennan A. Estimating multiparameter partial expected
+value of perfect information from a probabilistic sensitivity analysis
+sample: a nonparametric regression approach. *Medical Decision Making*.
+2014;34(3):311-326. <https://doi.org/10.1177/0272989X13505910>
+
+Wood SN. *Generalized Additive Models: An Introduction with R*. 2nd ed.
+Chapman and Hall/CRC; 2017.

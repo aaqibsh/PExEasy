@@ -846,7 +846,9 @@ one eigendecomposition, and the straight line is fitted directly. Checks
   parameters (its GCV score is the same number as mgcv's `gcv.ubre`);
 - EVPPI of HIV, Sick-Sicker and THR at 5,000 and 20,000 samples equals the
   first version to sampling noise (largest change: 3.67 to 3.84 for
-  u_successP in THR at 5,000 samples, where both fit curves);
+  u_successP in THR at 5,000 samples and a threshold of 2,200, where the
+  first version chose the straight line and the new one a spline with a
+  lower GCV score);
 - parameters spread over many orders of magnitude (gamma with shape 0.05 to
   0.15, beta(0.05, 5), lognormal with log-scale SD 3): the knot spacings then
   differ by more than a million times and the basis loses accuracy (beyond
@@ -865,3 +867,53 @@ samples (seed 1) to be above 0, but that PSA's EVPI is 0 (no sample has a
 negative incremental net benefit; the smallest is 1,680), so every EVPPI is
 correctly 0, as in voi. Proposed fix: 5,000 samples (EVPI 2.04, largest
 EVPPI 1.80 for c_med_A), or remove the expectation.
+
+### 7.9 EVPPI checked against mgcv (D50)
+
+Design. Every number in the validation showcase is compared with a
+published value or another package. `pex_evppi()` (7.8) fits in base R the
+regression that voi, BCEA (through voi) and dampack fit with mgcv, so the
+exact reference is mgcv with the same settings. voi's defaults differ (five
+knots, GCV without the factor of 1.4, no straight line), so voi gives
+context, not an exact check.
+
+Specification:
+
+1. `tools/pex_crossvalidate.R` gets an mgcv section, skipped when mgcv is
+   not installed: for every uncertain parameter of 5,000-sample PSAs (seed
+   12345) of the three examples, the EVPPI from `mgcv::gam(y ~ s(x, bs =
+   "cr"))` with PEx Easy's knots, `method = "GCV.Cp"` and `gamma = 1.4`, or
+   the straight line when its GCV score is lower, for each strategy against
+   the comparator.
+2. Allowed difference: 1% of the EVPPI, plus 1e-9 of the EVPI for the
+   zeros, because near the straight line mgcv's search stops at a slightly
+   higher GCV score (7.8 review).
+3. THR is checked at a threshold of 2,200, near its ICER: at its threshold
+   of 20,000 one parameter has an EVPPI above 0, and it comes from a single
+   sample.
+4. The validation article gets a section: the nonzero EVPPIs with mgcv's,
+   the largest gap explained, a note on precision (an EVPPI can exceed the
+   EVPI) and one on voi's defaults; the summary says "within 1% of the
+   EVPPI".
+
+Plan: the script section; the article section and references (Strong et
+al. 2014, Wood 2017, voi); `pex_evppi()` documentation (estimates can
+exceed the EVPI; the example uses 5,000 samples, because with 1,000 at seed 1
+every EVPPI is 0); D50, CLAUDE.md, function index.
+
+Plan review against the specification: specs 1 to 3 are the script, spec 4
+the article. The package code changes only in its documentation, and mgcv
+is used only by the script, like the other packages it compares with.
+
+Tests: the script is the test (it stops if any number disagrees); the
+package test with mgcv reference values came with 7.8.
+
+Results: 285 numbers agree (the 249 earlier ones unchanged, plus 36
+EVPPIs). 34 of the 36 EVPPIs agree within 1e-5 of the EVPPI; c_med_A (HIV)
+differs by 0.47% and u_S1 (Sick-Sicker) by 0.06%. With voi 1.0.3 on the same
+samples, the EVPPIs that come from many samples (THR near its ICER, c_trtA)
+agree within 1%, those that come from a few differ by 1% to 50%, and voi
+gives 0 for u_revisionTHR (0.0002 here). The article knits without errors
+or warnings, and `pkgdown::check_pkgdown()` finds no problems.
+
+Status: done.

@@ -1,8 +1,8 @@
 # Cross-validation of PEx Easy against published results, WARDEN's DES engine
 # and other HEOR R packages.
 #
-# A development check, not a package test: heemod, hesim, dampack and BCEA are
-# not dependencies of WARDEN. Each section runs only when its packages are
+# A development check, not a package test: heemod, hesim, dampack, BCEA and
+# mgcv are not dependencies of WARDEN. Each section runs only when its packages are
 # installed. The comparisons are written to
 # vignettes/articles/pexeasy-validation.csv, which the validation article
 # shows; the key reference numbers are also in the package tests. Run from the
@@ -506,6 +506,59 @@ if (has("BCEA")) {
               seq(0, 500, by = 50)),
     bcea_rows("HIV, PEx Easy PSA (1,000)", hiv_psa$cost, hiv_psa$ly,
               hiv_psa$strategies, seq(0, 20000, by = 2000))
+  )
+}
+
+# mgcv: EVPPI -----------------------------------------------------------------------
+
+# pex_evppi() fits, in base R, the regression that voi, BCEA and dampack fit
+# with mgcv. The same regression with mgcv: for each strategy against the
+# comparator, mgcv's cubic regression spline with PEx Easy's knots and GCV
+# with gamma = 1.4, or the straight line when its GCV score is lower. Where
+# the score is flat near the straight line, mgcv penalizes the line slightly
+# (rounding in its penalty), so its search can stop at a slightly different
+# fit; an EVPPI that rests on a few samples in a tail then moves by up to
+# about 1%, which is the allowed difference.
+if (has("mgcv")) {
+  mgcv_source <- version_of("mgcv")
+  mgcv_evppi <- function(psa, wtp, par) {
+    nmb <- wtp * psa$qaly - psa$cost
+    ic <- match(.pex_comparator(psa$model), psa$strategies)
+    inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
+    x <- psa$params[, par]
+    n <- length(x)
+    ux <- sort(unique(x))
+    if (length(ux) < 4) return(0)
+    knots <- ux[unique(round(seq(1, length(ux), length.out = min(10, length(ux)))))]
+    fits <- vapply(seq_len(ncol(inb)), function(d) {
+      y <- inb[, d]
+      spline <- mgcv::gam(y ~ s(x, bs = "cr", k = length(knots)), knots = list(x = knots),
+                          method = "GCV.Cp", gamma = 1.4)
+      line <- stats::lm.fit(cbind(1, x), y)
+      gcv_line <- n * sum(line$residuals^2) / (n - 1.4 * 2)^2
+      if (gcv_line <= spline$gcv.ubre) line$fitted.values else as.vector(stats::fitted(spline))
+    }, numeric(n))
+    g <- cbind(0, fits)
+    max(mean(apply(g, 1, max)) - max(colMeans(g)), 0)
+  }
+  evppi_rows <- function(example, label, n_sim, wtp = NULL) {
+    m <- pex_example(example)
+    psa <- pex_run_psa(m, n_sim = n_sim, seed = 12345)
+    ours <- pex_evppi(psa, wtp = wtp)
+    reference <- vapply(ours$parameter, function(p) mgcv_evppi(psa, attr(ours, "wtp"), p),
+                        numeric(1))
+    compare("EVPPI", mgcv_source, label,
+            paste0("EVPPI per person, WTP ",
+                   format(attr(ours, "wtp"), big.mark = ",", scientific = FALSE)),
+            ours$parameter, ours$evppi, reference,
+            0.01 * reference + exact(attr(ours, "evpi")))
+  }
+  checks$evppi <- rbind(
+    evppi_rows("hiv", "HIV, PEx Easy PSA (5,000)", 5000),
+    # Near its ICER of 2,199 per QALY, where the decision is uncertain; at the
+    # model's threshold of 20,000 only one parameter has an EVPPI above 0.
+    evppi_rows("thr", "Total hip replacement, PEx Easy PSA (5,000)", 5000, wtp = 2200),
+    evppi_rows("sick_sicker", "Sick-Sicker, PEx Easy PSA (5,000)", 5000)
   )
 }
 
