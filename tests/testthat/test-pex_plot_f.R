@@ -35,6 +35,17 @@ test_that("value of information plots say whether values are per person", {
                "Population EVPPI", fixed = TRUE)
 })
 
+test_that("pex_plot_convergence draws the running mean of each strategy", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  conv <- pex_convergence(pex_run_psa(pex_example("sick_sicker"), n_sim = 200, seed = 1))
+  expect_invisible(pex_plot_convergence(conv, currency = "USD"))
+  expect_invisible(pex_plot_convergence(conv[0, ]))
+  one <- pex_convergence(pex_run_psa(pex_test_three_state(), n_sim = 1, seed = 1))
+  expect_invisible(pex_plot_convergence(one))
+  expect_error(pex_plot_convergence(data.frame(n = 1)), "pex_convergence")
+})
+
 test_that("pex_plot_frontier marks the strategies on the efficiency frontier", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

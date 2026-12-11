@@ -106,6 +106,11 @@
 #' * `pex_plot_evppi()`: EVPPI of each parameter from [pex_evppi()], per
 #'   person or for a population, with the EVPI (the most any parameter can be
 #'   worth) as a dashed line.
+#' * `pex_plot_convergence()`: the mean incremental net monetary benefit of
+#'   each strategy against the number of PSA samples, from
+#'   [pex_convergence()], with its 95% Monte Carlo interval as a band. The
+#'   vertical axis covers the last 95% of the samples, so the wide interval
+#'   of the first few does not flatten the rest.
 #' * `pex_plot_scenarios()`: one bar per scenario from
 #'   [pex_compare_scenarios()] (for one strategy), drawn from zero, with the
 #'   base case in grey and marked by a dashed line. An ICER that is not
@@ -132,6 +137,7 @@
 #' @param ceac A data frame from [pex_ceac()].
 #' @param evpi A data frame from [pex_evpi()].
 #' @param evppi A data frame from [pex_evppi()].
+#' @param conv A data frame from [pex_convergence()].
 #' @param comparison A data frame from [pex_compare_scenarios()] with one
 #'   strategy.
 #' @param outcome `"inmb"` (incremental net monetary benefit, the default),
@@ -438,6 +444,57 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
                    cex = 0.85, col = .pex_ink[["secondary"]])
   }
   invisible(evppi)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_convergence <- function(conv, currency = NULL) {
+  strategies <- attr(conv, "strategies")
+  if (!is.data.frame(conv) || is.null(strategies) ||
+      !all(c("n", "strategy", "inmb", "lower", "upper") %in% names(conv))) {
+    stop("'conv' must be a data frame from pex_convergence().", call. = FALSE)
+  }
+  shown <- intersect(strategies, conv$strategy)
+  k <- match(shown, strategies)
+  lg <- if (length(shown) > 1L) .pex_legend_grid(shown) else list(nrow = 0L, ncol = 1L)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  money <- if (is.null(currency)) .pex_num_label(attr(conv, "wtp"), 6) else
+    .pex_money(attr(conv, "wtp"), currency)
+  main <- paste(if (length(shown) == 1L) paste(shown, "versus") else "Mean INMB against",
+                attr(conv, "comparator"), "at", money, "per QALY")
+  n_max <- max(conv$n, 1)
+  # The interval of the first samples is wide: the vertical axis covers the
+  # last 95% of the samples, and the bands are clipped to the plot.
+  late <- conv$n >= max(2, ceiling(0.05 * n_max))
+  y <- c(conv$inmb[late], conv$lower[late], conv$upper[late])
+  if (!any(is.finite(y))) y <- conv$inmb
+  ylim <- if (any(is.finite(y))) range(y, na.rm = TRUE) else c(-1, 1)
+  .pex_frame(c(1, n_max), ylim, main, "Number of samples", paste0("Mean INMB", cur))
+  if (length(shown) == 0L) {
+    graphics::text(mean(graphics::par("usr")[1:2]), mean(ylim),
+                   "Add a second strategy to compare.", cex = 0.85,
+                   col = .pex_ink[["secondary"]])
+    return(invisible(conv))
+  }
+  if (ylim[1L] < 0 && ylim[2L] > 0) graphics::abline(h = 0, col = .pex_ink[["axis"]])
+  for (j in seq_along(shown)) {
+    d <- conv[conv$strategy == shown[j], , drop = FALSE]
+    ok <- !is.na(d$lower)
+    if (any(ok)) {
+      graphics::polygon(c(d$n[ok], rev(d$n[ok])), c(d$lower[ok], rev(d$upper[ok])),
+                        col = grDevices::adjustcolor(.pex_series_col(k[j]), alpha.f = 0.15),
+                        border = NA)
+    }
+    graphics::lines(d$n, d$inmb, col = .pex_series_col(k[j]), lty = .pex_series_lty(k[j]),
+                    lwd = 2)
+  }
+  if (length(shown) > 1L) {
+    .pex_legend(legend = shown, col = .pex_series_col(k), lty = .pex_series_lty(k),
+                lwd = 2, ncol = lg$ncol)
+  }
+  invisible(conv)
 }
 
 #' @rdname pex_plots

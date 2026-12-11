@@ -943,3 +943,25 @@ later), **Open** (needs your input before going further).
 - **[discuss]** Should the population be saved with the model (JSON, R
   script), like the threshold, rather than being an input of the analysis
   like the number of PSA samples? Should the app take a yearly uptake?
+
+### D57. Convergence of the PSA: the running mean INMB — Adopted
+- **What:** `pex_convergence()` gives, for each strategy other than the
+  comparator, the mean incremental net monetary benefit (INMB) of the first
+  1, ..., n samples with its 95% Monte Carlo interval (mean -/+
+  qnorm(0.975) x sd / sqrt(n)); `pex_plot_convergence()` draws it; the app
+  (a card on the PSA page with the final mean and interval) and the report
+  (plot and table with the Monte Carlo standard error) show it.
+- **Why the INMB:** it decides the choice of strategy and is an average,
+  so its Monte Carlo error is sd / sqrt(n); the ICER is a ratio that jumps
+  when the mean incremental QALYs come near 0, and the probability of being
+  cost-effective is a step function of the samples.
+- **Accuracy:** running sums of the INMB minus its overall mean, so the sum
+  of squares keeps its digits when the mean is large compared with the
+  spread (a test adds 1e9 to the costs).
+- **Display:** the vertical axis covers the last 95% of the samples and the
+  bands are clipped, so the wide start does not flatten the rest; one row
+  per sample (60,000 rows for 20,000 samples and four strategies) keeps the
+  result simple to check.
+- **Not included:** a rule that says when to stop (a target relative
+  error), quasi-random sampling to converge faster, and convergence of the
+  CEAC or EVPI.

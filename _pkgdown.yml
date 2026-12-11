@@ -205,6 +205,7 @@ reference:
       - pex_evpi
       - pex_evppi
       - pex_population
+      - pex_convergence
   - subtitle: Plots and diagrams
     contents:
       - pex_plots

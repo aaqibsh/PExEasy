@@ -202,6 +202,10 @@ pexeasy_app <- function(model = NULL) {
     "Expected value of partial perfect information: how much it would be",
     "worth, per person, to remove the uncertainty in one parameter. It shows",
     "which parameters most deserve further research."),
+  "Monte Carlo error" = paste(
+    "The imprecision of PSA results that comes from using a limited number of",
+    "random samples. It shrinks as samples are added (halving it takes four",
+    "times as many); the Convergence card of the PSA shows it."),
   "Population value of information" = paste(
     "The EVPI or EVPPI per person times the number of people the decision",
     "affects: those treated each year, over the years the decision applies,",
@@ -556,7 +560,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::uiOutput("psa_note"),
       .pex_table_div("psa_summary"),
       bslib::layout_columns(
-        col_widths = c(6, 6, 6, 6),
+        col_widths = c(6, 6, 6, 6, 6),
         bslib::card(bslib::card_header("Cost-effectiveness plane"),
                     shiny::selectInput("psa_intervention", "Strategy", character(0)),
                     .pex_plot_output("psa_ce", 400)),
@@ -584,7 +588,15 @@ pexeasy_app <- function(model = NULL) {
                              "(EVPPI) at the model's willingness-to-pay threshold. These are",
                              "estimates from the PSA samples: more samples give more",
                              "precise values."),
-                    .pex_plot_output("psa_evppi", 420)))))
+                    .pex_plot_output("psa_evppi", 420)),
+        bslib::card(bslib::card_header("Convergence"),
+                    shiny::p(class = "text-muted",
+                             "The mean incremental net monetary benefit (INMB) against the",
+                             "comparator as samples are added, with its 95% Monte Carlo",
+                             "interval. If the line still drifts at the right, run more",
+                             "samples."),
+                    shiny::uiOutput("psa_conv_note"),
+                    .pex_plot_output("psa_conv", 400)))))
 
   export <- bslib::layout_columns(
     col_widths = c(6, 6, 6, 6),
@@ -1403,7 +1415,7 @@ pexeasy_app <- function(model = NULL) {
                                 " for the population")
                        }, ".")
       }
-      shiny::p(class = "text-muted", v$note, evpi)
+      shiny::p(v$note, evpi)
     })
     output$psa_evpi <- shiny::renderPlot({
       p <- psa()
@@ -1415,6 +1427,24 @@ pexeasy_app <- function(model = NULL) {
     output$psa_evppi <- shiny::renderPlot({
       pex_plot_evppi(voi_evppi(), currency = psa()$model$settings$currency)
     }, res = 96)
+    psa_conv <- shiny::reactive(pex_convergence(psa()))
+    output$psa_conv <- shiny::renderPlot({
+      pex_plot_convergence(psa_conv(), currency = psa()$model$settings$currency)
+    }, res = 96)
+    output$psa_conv_note <- shiny::renderUI({
+      conv <- psa_conv()
+      if (nrow(conv) == 0L) return(NULL)
+      cur <- psa()$model$settings$currency
+      last <- conv[conv$n == max(conv$n), , drop = FALSE]
+      interval <- ifelse(is.na(last$lower), "", paste0(
+        " (", .pex_fmt(last$lower, 0), " to ", .pex_fmt(last$upper, 0), ")"))
+      shiny::p(paste0("Mean INMB against ", attr(conv, "comparator"), " at ",
+                      .pex_money(attr(conv, "wtp"), cur), " per QALY after ",
+                      format(max(conv$n), big.mark = ","), " samples, with 95% Monte ",
+                      "Carlo ", if (nrow(last) == 1L) "interval: " else "intervals: ",
+                      paste0(last$strategy, " ", .pex_money(last$inmb, cur), interval,
+                             collapse = "; "), "."))
+    })
 
     # Downloads
     file_stub <- function() {

@@ -9,6 +9,7 @@
 \alias{pex_plot_ceac}
 \alias{pex_plot_evpi}
 \alias{pex_plot_evppi}
+\alias{pex_plot_convergence}
 \alias{pex_plot_scenarios}
 \alias{pex_plot_threshold}
 \alias{pex_plot_twoway}
@@ -27,6 +28,8 @@ pex_plot_ceac(ceac, currency = NULL)
 pex_plot_evpi(evpi, currency = NULL)
 
 pex_plot_evppi(evppi, n = 15L, currency = NULL)
+
+pex_plot_convergence(conv, currency = NULL)
 
 pex_plot_scenarios(
   comparison,
@@ -62,6 +65,8 @@ comparator defaults to the model setting.}
 
 \item{evppi}{A data frame from \code{\link[=pex_evppi]{pex_evppi()}}.}
 
+\item{conv}{A data frame from \code{\link[=pex_convergence]{pex_convergence()}}.}
+
 \item{comparison}{A data frame from \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} with one
 strategy.}
 
@@ -95,6 +100,11 @@ population.
 \item \code{pex_plot_evppi()}: EVPPI of each parameter from \code{\link[=pex_evppi]{pex_evppi()}}, per
 person or for a population, with the EVPI (the most any parameter can be
 worth) as a dashed line.
+\item \code{pex_plot_convergence()}: the mean incremental net monetary benefit of
+each strategy against the number of PSA samples, from
+\code{\link[=pex_convergence]{pex_convergence()}}, with its 95\% Monte Carlo interval as a band. The
+vertical axis covers the last 95\% of the samples, so the wide interval
+of the first few does not flatten the rest.
 \item \code{pex_plot_scenarios()}: one bar per scenario from
 \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} (for one strategy), drawn from zero, with the
 base case in grey and marked by a dashed line. An ICER that is not

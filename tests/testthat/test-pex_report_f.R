@@ -111,6 +111,17 @@ test_that("the report gives the value of information for a population", {
   expect_error(pex_report(m, psa = psa, population = -1), "population")
 })
 
+test_that("the report shows the convergence of the PSA", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  psa <- pex_run_psa(m, n_sim = 100, seed = 1)
+  html <- pex_report(m, psa = psa, wtp = c(0, 20000))
+  expect_match(html, ">Convergence</h3>", fixed = TRUE)
+  expect_match(html, ">Monte Carlo standard error</th>", fixed = TRUE)
+  conv <- pex_convergence(psa)
+  expect_match(html, paste0(">", .pex_fmt(conv$inmb[100], 0), "</td>"), fixed = TRUE)
+})
+
 test_that("report numbers are written in full", {
   expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
 })

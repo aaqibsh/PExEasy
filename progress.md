@@ -1760,3 +1760,119 @@ the EVPPI order is unchanged by the multiplication; the report checks
 ignored; the model, JSON and R script are untouched.
 
 Status: done.
+
+### 7.16 Convergence of the PSA (D57)
+
+Design. PSA results are averages over random samples, so they carry Monte
+Carlo error. Reviewers of HTA submissions (for example NICE evidence review
+groups) routinely ask whether the PSA used enough samples, and the usual
+answer is a plot of the running mean of the results against the number of
+samples. The incremental net monetary benefit (INMB) against the
+comparator is the natural quantity: it decides which strategy is
+cost-effective, it is an average (unlike the ICER, a ratio that jumps when
+the mean incremental QALYs pass near 0), and its Monte Carlo standard error
+is sd / sqrt(n). `pex_convergence()` returns, for each strategy other than
+the comparator, the running mean INMB after 1, 2, ..., n samples with its
+95% Monte Carlo interval (mean +/- 1.96 standard errors), and
+`pex_plot_convergence()` draws it. The app's PSA page and the report show
+the plot and the final mean with its interval.
+
+Specification:
+
+1. `pex_convergence(psa, wtp = NULL, comparator = NULL)` returns a data
+   frame with `n`, `strategy`, `inmb` (mean INMB of the first `n`
+   samples), `lower` and `upper` (inmb -/+ qnorm(0.975) x the standard
+   deviation of the first `n` samples / sqrt(n); NA for n = 1), one row
+   per sample and strategy other than the comparator, in the order of the
+   strategies; attributes `wtp`, `comparator` and `strategies`. `wtp`
+   defaults to the model's threshold and must be one number of at least 0;
+   the comparator defaults to the model's and must be a strategy. With one
+   strategy the result has no rows.
+2. The running means and standard errors are computed from cumulative sums
+   of the INMB minus its overall mean (accurate also when the mean is large
+   compared with the spread), in one pass, vectorized.
+3. `pex_plot_convergence()` draws one line per strategy (colors as the other
+   plots, by the strategy's position) with its interval as a band, a line
+   at 0 when it is in range, and a y-range taken from the last 95% of the
+   samples, so the wide start does not flatten the rest. No rows: a message.
+4. App, PSA page: a card "Convergence" with the plot and a note giving, for
+   each strategy, the mean INMB after all samples with its 95% Monte Carlo
+   interval, and what to do when the line still drifts (more samples).
+5. Report, PSA section: the plot and a table (strategy, mean INMB, Monte
+   Carlo standard error, 95% interval).
+6. Help topic `pex_convergence` in `_pkgdown.yml`; the plot in
+   `pex_plots`; the user guide and glossary.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `pex_convergence()` after `pex_evppi()`.
+2. `R/pex_plot_f.R`: `pex_plot_convergence()`.
+3. `R/pex_app_f.R`: card, `psa_conv` reactive, plot and note outputs;
+   glossary entry "Monte Carlo error".
+4. `R/pex_report_f.R`: convergence plot and table in `.pex_report_psa()`.
+5. Tests, docs (`_pkgdown.yml`, NEWS, guide, D57, index, CLAUDE.md).
+
+Plan review against the specification: spec 1 and 2 are step 1, spec 3
+step 2, spec 4 step 3, spec 5 step 4, spec 6 step 5. Nothing in the model,
+JSON or R script changes. The result has n x (strategies - 1) rows (60,000
+for 20,000 samples and four strategies): small, and every value can be
+checked; the plot draws them as lines. The interval is only about Monte
+Carlo error, not about parameter uncertainty, which the CE plane and CEAC
+show; the help, the app note and the report say so.
+
+Tests (before the code):
+
+- values equal `cumsum(x) / n` and `mean(x[1:n]) -/+ qnorm(0.975) *
+  sd(x[1:n]) / sqrt(n)` at several n; NA bounds at n = 1; the last mean
+  equals `summary(psa)$pairwise$inmb_mean`; attributes; another comparator
+  and threshold; a large constant added to the costs leaves the standard
+  errors unchanged to 1e-6 relative; one strategy gives no rows; errors
+  for a result that is not a PSA, a bad threshold and an unknown
+  comparator;
+- the plot draws (also with no rows and with one sample);
+- the report has the section and the table;
+- server: after a PSA, the note names the strategy and gives the mean INMB
+  with its interval.
+
+Implementation notes:
+
+- `pex_convergence()` computes each strategy's running mean and standard
+  error from two cumulative sums of the INMB minus its overall mean, so the
+  whole result costs a few vector operations per strategy (well under a
+  second for 20,000 samples). The standard error of the first sample is set
+  to NA (0 / 0).
+- The plot takes its colors from the strategy's position among all
+  strategies (the comparator keeps its color slot), as in the other plots,
+  so a strategy has the same color in the CEAC and here. With one strategy
+  there is no legend and the title names it ("NP1 versus Standard at GBP
+  20,000 per QALY", like the CE plane); the first title, "Mean INMB of NP1
+  against ...", was cut off in the half-width card.
+- The report section is a small helper, `.pex_report_convergence()`, at the
+  end of the PSA section; the standard error in its table is the half-width
+  of the interval divided by qnorm(0.975).
+- The app note was shortened after a screenshot ("with 95% Monte Carlo
+  intervals: A USD -54,167 (-55,089 to -53,245); ..."), and the value of
+  information note now uses the same plain text color, since both give
+  results.
+
+Results:
+
+- All new tests pass on the first run. Whole PEx Easy suite: 154 tests,
+  the 4 known failures of 5.1 only, 0 errors.
+- App walkthroughs (Playwright, 2,000 samples): Sick-Sicker (four
+  strategies, legend, bands clipped at the top) and hip replacement (one
+  line, "NP1 versus Standard at GBP 20,000 per QALY"; note "NP1 GBP 788
+  (773 to 804)"); PSA with plots in about 2.5 seconds; no console
+  messages.
+- The user guide knits with the new example (HIV, 5,000 samples: mean
+  INMB GBP 12,709, interval 12,604 to 12,815); `pkgdown::check_pkgdown()`
+  finds no problems.
+
+Code review against the plan: every plan step is done and each spec item
+has a test (spec 1 and 2 in `test-pex_analysis_f.R`, including the 1e9
+shift; spec 3 in `test-pex_plot_f.R`, also with no rows and one sample;
+spec 4 in `test-pex_app_f.R`; spec 5 in `test-pex_report_f.R`; spec 6 by
+`check_pkgdown()` and the knitted guide). The final mean equals
+`summary(psa)$pairwise$inmb_mean`, so the card and the PSA table agree.
+
+Status: done.

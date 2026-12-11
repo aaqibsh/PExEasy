@@ -699,6 +699,78 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
   .pex_voi_population(out, "evppi", population)
 }
 
+#' Convergence of a probabilistic sensitivity analysis
+#'
+#' Shows whether a PSA has enough samples. PSA results are averages over
+#' random samples, so they carry Monte Carlo error, which shrinks as more
+#' samples are drawn. For each strategy other than the comparator, this
+#' gives the mean incremental net monetary benefit (INMB) of the first 1, 2,
+#' ..., n samples with its 95% Monte Carlo interval: the mean plus or minus
+#' 1.96 times the standard deviation of those samples divided by the square
+#' root of their number. When the mean no longer drifts and the interval is
+#' narrow compared with it (or clearly on one side of 0), more samples would
+#' not change the conclusion. The interval describes the precision of the
+#' mean only, not the uncertainty in the parameters, which the
+#' cost-effectiveness plane and the acceptability curves show.
+#'
+#' The INMB is used rather than the ICER: it is an average, so its Monte
+#' Carlo error is known, whereas an ICER jumps when the mean incremental
+#' QALYs come near 0.
+#'
+#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param comparator Strategy the others are compared with; defaults to the
+#'   model's comparator.
+#'
+#' @return A data frame with one row per number of samples `n` and strategy
+#'   other than the comparator: `strategy`, `inmb` (the mean INMB of the
+#'   first `n` samples), `lower` and `upper` (its 95% Monte Carlo interval,
+#'   `NA` for one sample), with attributes `wtp`, `comparator` and
+#'   `strategies` (all strategies, in order). With one strategy it has no
+#'   rows.
+#' @seealso [pex_plot_convergence()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+#' conv <- pex_convergence(psa)
+#' conv[c(100, 500, 1000), ]
+#' pex_plot_convergence(conv, currency = "GBP")
+pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
+  .pex_assert_psa(psa)
+  model <- psa$model
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_convergence(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, psa$strategies, "pex_convergence", "comparator")
+  ic <- match(comparator, psa$strategies)
+  n <- seq_len(nrow(psa$cost))
+  z <- stats::qnorm(0.975)
+  nmb <- wtp * psa$qaly - psa$cost
+  parts <- lapply(setdiff(seq_along(psa$strategies), ic), function(k) {
+    x <- nmb[, k] - nmb[, ic]
+    # Sums of the INMB minus its overall mean keep the sums of squares
+    # accurate when the mean is large compared with the spread.
+    centre <- mean(x)
+    s1 <- cumsum(x - centre)
+    s2 <- cumsum((x - centre)^2)
+    se <- sqrt(pmax(s2 - s1^2 / n, 0) / (n - 1) / n)
+    se[1L] <- NA
+    inmb <- centre + s1 / n
+    data.frame(n = n, strategy = psa$strategies[k], inmb = inmb,
+               lower = inmb - z * se, upper = inmb + z * se)
+  })
+  out <- if (length(parts) > 0L) do.call(rbind, parts) else
+    data.frame(n = integer(0), strategy = character(0), inmb = numeric(0),
+               lower = numeric(0), upper = numeric(0))
+  attr(out, "wtp") <- wtp
+  attr(out, "comparator") <- comparator
+  attr(out, "strategies") <- psa$strategies
+  out
+}
+
 # Expected value of each column of the matrix y given x: a penalized cubic
 # regression spline, the "cr" smooth of mgcv (Wood 2017, section 5.3.1), with
 # 10 knots at evenly spaced distinct values of x and one basis for all

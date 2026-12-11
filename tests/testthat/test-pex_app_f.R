@@ -287,6 +287,21 @@ test_that("server shows the value of information for a population", {
   })
 })
 
+test_that("server shows the convergence of the PSA", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(psa_n = 200, psa_seed = 1, run_psa = 1)
+    conv <- psa_conv()
+    expect_equal(nrow(conv), 200)
+    note <- output$psa_conv_note$html
+    expect_match(note, "Combination", fixed = TRUE)
+    expect_match(note, .pex_money(conv$inmb[200], "GBP"), fixed = TRUE)
+  })
+})
+
 test_that("the report download holds the analyses that are up to date", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

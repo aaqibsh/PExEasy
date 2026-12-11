@@ -238,6 +238,38 @@ test_that("population values of information multiply the per-person values", {
   expect_error(pex_evppi(psa, population = NA), "population")
 })
 
+test_that("pex_convergence gives the running mean INMB with its Monte Carlo interval", {
+  psa <- pex_run_psa(pex_test_three_state(), n_sim = 300, seed = 3)
+  conv <- pex_convergence(psa)
+  dq <- psa$qaly[, "New"] - psa$qaly[, "Old"]
+  dc <- psa$cost[, "New"] - psa$cost[, "Old"]
+  x <- 20000 * dq - dc
+  z <- stats::qnorm(0.975)
+  expect_equal(conv$n, 1:300)
+  expect_true(all(conv$strategy == "New"))
+  expect_equal(conv$inmb, cumsum(x) / 1:300)
+  for (n in c(2, 17, 150, 300)) {
+    expect_equal(conv$upper[n], mean(x[1:n]) + z * sd(x[1:n]) / sqrt(n))
+    expect_equal(conv$lower[n], mean(x[1:n]) - z * sd(x[1:n]) / sqrt(n))
+  }
+  expect_true(is.na(conv$lower[1]) && is.na(conv$upper[1]))
+  expect_equal(conv$inmb[300], summary(psa)$pairwise$inmb_mean)
+  expect_equal(attr(conv, "wtp"), 20000)
+  expect_equal(attr(conv, "comparator"), "Old")
+  expect_equal(attr(conv, "strategies"), c("Old", "New"))
+  other <- pex_convergence(psa, wtp = 5000, comparator = "New")
+  expect_true(all(other$strategy == "Old"))
+  expect_equal(other$inmb, cumsum(dc - 5000 * dq) / 1:300)
+  big <- psa
+  big$cost[, "New"] <- big$cost[, "New"] + 1e9
+  shifted <- pex_convergence(big)
+  expect_equal(shifted$upper - shifted$inmb, conv$upper - conv$inmb, tolerance = 1e-6)
+  expect_equal(nrow(pex_convergence(pex_run_psa(pex_test_two_state(), n_sim = 20, seed = 1))), 0)
+  expect_error(pex_convergence(pex_run(pex_test_three_state())), "pex_psa")
+  expect_error(pex_convergence(psa, wtp = -1), "wtp")
+  expect_error(pex_convergence(psa, comparator = "Nope"), "Nope")
+})
+
 test_that("EVPPI equals the EVPI when only one parameter is uncertain", {
   m <- pex_test_three_state()
   m$parameters$dist <- "fixed"

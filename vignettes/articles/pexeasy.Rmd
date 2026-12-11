@@ -278,6 +278,18 @@ pex_evpi(psa_5000, 20000, population = pop)
 In the app, enter the people treated a year in the value of information card
 of the PSA page; the plots and the report then show population values.
 
+PSA results are averages over random samples, so they have a Monte Carlo
+error, which shrinks as samples are added. `pex_convergence()` gives the
+mean incremental net monetary benefit after each sample with its 95% Monte
+Carlo interval; when the line no longer drifts and the interval is narrow,
+more samples would not change the conclusion:
+
+```{r}
+conv <- pex_convergence(psa_5000)
+conv[conv$n %in% c(100, 1000, 5000), ]
+pex_plot_convergence(conv, currency = "GBP")
+```
+
 ## Scenario analysis
 
 A scenario is a named set of changes to the base case, such as a shorter time

@@ -505,5 +505,28 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_plot(function() pex_plot_evppi(ev, currency = cur),
                    "Expected value of partial perfect information by parameter",
                    height = 1.8 + 0.3 * min(nrow(ev), 15L)),
-    .pex_html_table(evppi_table, "llr"))
+    .pex_html_table(evppi_table, "llr"),
+    .pex_report_convergence(psa, sm, cur))
+}
+
+.pex_report_convergence <- function(psa, sm, cur) {
+  conv <- pex_convergence(psa, sm$wtp, sm$comparator)
+  last <- conv[conv$n == psa$n_sim, , drop = FALSE]
+  se <- (last$upper - last$inmb) / stats::qnorm(0.975)
+  c("<h3>Convergence</h3>",
+    paste0("<p>The mean incremental net monetary benefit (INMB) against ",
+           .pex_xml(sm$comparator), " at ", .pex_money(sm$wtp, cur), " per QALY as ",
+           "samples are added, with its 95% Monte Carlo interval (the mean plus or minus ",
+           "1.96 standard errors). The interval shows how precise the mean is, not the ",
+           "uncertainty in the parameters: when the line no longer drifts and the ",
+           "interval is narrow, more samples would not change the results.</p>"),
+    .pex_html_plot(function() pex_plot_convergence(conv, currency = cur),
+                   "Mean incremental net monetary benefit by number of samples"),
+    .pex_html_table(data.frame(
+      Strategy = last$strategy, `Mean INMB` = .pex_fmt(last$inmb, 0),
+      `Monte Carlo standard error` = .pex_fmt(se, 0),
+      `95% Monte Carlo interval` = paste(.pex_fmt(last$lower, 0), "to",
+                                         .pex_fmt(last$upper, 0)),
+      check.names = FALSE),
+      "lrrr", caption = paste("After", format(psa$n_sim, big.mark = ","), "samples")))
 }
