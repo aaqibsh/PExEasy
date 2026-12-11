@@ -1,0 +1,207 @@
+---
+title: "PEx Easy: Markov cohort models in the browser"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+vignette: >
+  %\VignetteIndexEntry{pexeasy}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5)
+```
+
+# What PEx Easy is
+
+PEx Easy builds, checks and runs Markov cohort cost-effectiveness models
+without writing code. It is a point-and-click app that runs in the browser,
+and every model it builds is also an R object that the functions in this
+article can run, so analysts who prefer code get exactly the same results.
+
+A Markov cohort model is a *discrete-state, discrete-time* model: a group of
+identical people (the cohort) moves between a fixed set of health states once
+per cycle. The rest of WARDEN does *discrete event simulation* (DES), which
+follows individual people in continuous time. PEx Easy covers cohort models
+only.
+
+The app is written for two groups:
+
+- health economists who know how to design a model but would rather not
+  program one, and
+- health researchers who are new to health economics, for whom the app
+  explains each step, checks the model as it is built and describes the
+  results in words.
+
+# Opening the app
+
+The app needs the `shiny` (1.11.0 or later), `bslib` and `jsonlite`
+packages.
+
+```{r, eval = FALSE}
+library(WARDEN)
+run_pexeasy()                     # starts from a simple template
+run_pexeasy(pex_example("hiv"))   # opens a published example
+```
+
+`pexeasy_app()` returns the app object instead, for example to host the app
+on a Shiny server (`inst/pexeasy/app.R` does this).
+
+The *Build* tab walks through the model in eight steps:
+
+| Step | What you enter |
+|---|---|
+| 1. Start | A name and description, or open an example or a saved model |
+| 2. Settings | Cycle length, time horizon, within-cycle correction, discount rates, willingness to pay, currency and comparator |
+| 3. Health states | The states, the share of the cohort that starts in each, and which states are death |
+| 4. Strategies | The options being compared |
+| 5. Parameters | Inputs with their uncertainty (distribution for the PSA, low and high values for the DSA), calculations and lookup tables |
+| 6. Transitions | For each strategy, the probability of moving from each state to each other state in one cycle, with a state diagram |
+| 7. Costs and utilities | For each strategy, the utility and costs of each state, and one-off costs or QALYs when people enter a state |
+| 8. Check | Errors that stop the model from running, and warnings about unusual values |
+
+The tables behave like a spreadsheet: type in a cell, press Enter to move
+down, paste a block copied from Excel, add and delete rows. Renaming a state,
+strategy or cost category updates every table that uses it. The base case is
+recalculated after every edit and summarized in the status panel; the
+*Results*, *Sensitivity* and *Save and export* tabs hold the full results,
+the one-way (DSA) and probabilistic (PSA) analyses, and the downloads.
+
+# The same model in R
+
+Three published models are included as examples: `"hiv"` (Chancellor et al.
+1997), `"thr"` (total hip replacement) and `"sick_sicker"` (the Sick-Sicker
+model with four strategies).
+
+```{r}
+library(WARDEN)
+m <- pex_example("hiv")
+m
+```
+
+`pex_validate()` lists errors and warnings; `pex_run()` runs the base case and
+`summary()` adds the incremental analysis and a plain-language reading of the
+results.
+
+```{r}
+res <- pex_run(m)
+summary(res)
+```
+
+```{r}
+pex_plot_trace(res)
+```
+
+## Building a model from scratch
+
+A model is a set of small tables. This two-state model compares usual care
+with a new drug that lowers the risk of death:
+
+```{r}
+m2 <- pex_model(
+  name = "Two-state example",
+  settings = pex_settings(n_cycles = 40, wtp = 30000),
+  states = data.frame(name = c("Alive", "Dead"), initial = c(1, 0),
+                      dead = c(FALSE, TRUE)),
+  strategies = c("Usual care", "New drug"),
+  parameters = data.frame(
+    name = c("p_death", "hr", "c_drug", "u_alive"),
+    value = c(0.1, 0.7, 2000, 0.8),
+    dist = c("beta", "lognormal", "fixed", "beta"),
+    se = c(0.01, 0.1, NA, 0.05)),
+  transitions = data.frame(
+    strategy = c(NA, "Usual care", "New drug", NA),
+    from = c("Alive", "Alive", "Alive", "Dead"),
+    to = c("Alive", "Dead", "Dead", "Dead"),
+    expression = c("C", "p_death", "apply_hr(p_death, hr)", "1")),
+  state_values = data.frame(
+    strategy = c(NA, "Usual care", "New drug"),
+    state = "Alive", value = c("utility", "cost", "cost"),
+    expression = c("u_alive", "500", "500 + c_drug"))
+)
+summary(pex_run(m2))
+```
+
+A few conventions to keep in mind:
+
+- `C` in a transition means "everyone who does not move elsewhere": one minus
+  the other probabilities in the row.
+- A row with `strategy = NA` applies to every strategy without its own row.
+- Utilities are annual weights and are multiplied by the cycle length; costs
+  are per cycle.
+- Formulas can use parameters, calculations, `cycle` (1, 2, ...), `time`
+  (years at the start of the cycle), `cycle_length`, `lookup(table, x)` and
+  helpers such as `rate_to_prob()` and `apply_hr()` (see
+  `?pex_conversions`).
+
+# Sensitivity analysis
+
+The one-way analysis sets each parameter with DSA low and high values to each
+value in turn. `pex_dsa_fill_ranges()` fills empty values from the 95%
+interval of each parameter's distribution.
+
+```{r}
+dsa <- pex_run_dsa(m)
+tor <- pex_tornado(dsa, "Combination")
+pex_plot_tornado(tor, currency = "GBP")
+```
+
+The probabilistic analysis draws all uncertain parameters at once. The same
+seed always gives the same results.
+
+```{r}
+psa <- pex_run_psa(m, n_sim = 1000, seed = 1)
+summary(psa)
+pex_plot_ce_plane(psa, "Combination")
+wtp <- seq(0, 30000, by = 500)
+pex_plot_ceac(pex_ceac(psa, wtp), currency = "GBP")
+pex_plot_evpi(pex_evpi(psa, wtp), currency = "GBP")
+```
+
+# Saving and sharing
+
+Models are saved as JSON, the format of the app's *Save* and *Open* buttons.
+JSON files hold text and numbers only, never code, and every formula is
+checked again when a model is opened.
+
+```{r}
+path <- tempfile(fileext = ".json")
+pex_write_json(m, path)
+identical(pex_read_json(path), m)
+```
+
+`pex_to_r_script()` writes R code that rebuilds and runs the model, for
+review, version control or further work in R.
+
+```{r}
+cat(head(strsplit(pex_to_r_script(m), "\n")[[1]], 12), sep = "\n")
+```
+
+# How the results are calculated
+
+- The trace is `m[t] = m[t - 1] %*% P[t]`, where `P[t]` is the transition
+  matrix of cycle `t`. Every matrix is checked in every cycle (and every PSA
+  sample): probabilities must lie between 0 and 1 and each row must add up to
+  1, otherwise the run stops and says where.
+- Within-cycle correction: the trapezoidal method (default) counts the average
+  of the cohort at the start and end of each cycle; `"start"` and `"end"`
+  count it at one point.
+- Discounting: cycle `t` of length `h` years is discounted by
+  `(1 + r)^-((t - 1) h)` (`discount_timing = "start"`, default: the first
+  cycle is not discounted) or `(1 + r)^-(t h)` (`"end"`).
+- One-off entry values apply to people who move into a state during a cycle.
+- The incremental analysis removes dominated and extendedly dominated
+  strategies before calculating ICERs along the efficiency frontier.
+
+The engine reproduces the published results of the HIV model (ICER of
+GBP 6,276 per life year gained) and the total hip replacement model
+(GBP 2,199 per QALY gained) from *Decision Modelling for Health Economic
+Evaluation* (Briggs, Claxton and Sculpher, 2006); both are part of the
+package tests.
+
+Formulas are evaluated in a restricted environment that only allows
+arithmetic, comparisons and a short list of functions, so a model file cannot
+run arbitrary code.

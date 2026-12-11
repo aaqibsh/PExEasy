@@ -1,0 +1,233 @@
+# PEx Easy: specification, plan and progress
+
+PEx Easy is a point-and-click, browser-based tool for building health economic
+Markov cohort models, built on the WARDEN R package. Decisions and their
+alternatives are in [`DECISIONS.md`](DECISIONS.md) (referenced below as Dxx).
+
+## 1. Users and goals
+
+- **Tier 1 — HEOR experts uncomfortable with code.** Build, check, run and
+  export a submission-quality Markov model without writing R.
+- **Tier 2 — health researchers new to HEOR (long term).** Be guided through
+  building a sound model: templates, plain-language help, checks, and an
+  interpretation of the results.
+- **Tier 0 — R users.** The same models through an R API, and an exported R
+  script that reproduces any model built in the browser.
+
+## 2. General specification (v1)
+
+### 2.1 Model content
+| Item | Spec |
+|---|---|
+| Type | Markov cohort (discrete-time, discrete-state) model; `type = "markov"` (D01) |
+| Settings | Cycle length (years; UI offers years/months/weeks/days), number of cycles (UI shows horizon in years), discount rates for costs and effects, discount timing start/end (D09), within-cycle correction trapezoid/start/end (D08), WTP threshold, currency label, comparator strategy |
+| States | Name, description, initial proportion (sum 1, D14), dead flag (excluded from life years) |
+| Strategies | Name, description; at least 1 (2+ for comparisons) |
+| Parameters | Name, description, base value, PSA distribution (D17), DSA low/high (D18) |
+| Calculations | Named formulas over parameters, other calculations, time variables (`cycle`, `time`, `cycle_length`, D16) and lookup tables; any order (topologically sorted), cycles rejected |
+| Tables | Named step-function lookup tables (x ascending, y); `lookup(table, x)` returns y at the largest x <= value |
+| Transitions | Per strategy, per from/to formula; empty = 0; `C`/`#` complement (D15); explicit per strategy (D12) |
+| State values | Per strategy and state, per cycle: utility (annual weight, D10) and one formula per cost category (per cycle) |
+| Entry values | Per strategy and state, one-off on entry: costs per category and a QALY change (D11) |
+| Cost categories | One or more named categories (default `cost`) |
+
+### 2.2 Calculations
+- Trace `m_t = m_{t-1} P_t`, `t = 1..N`, `m_0` = initial distribution.
+- Occupancy for cycle *t*: start `m_{t-1}`, end `m_t`, trapezoid `(m_{t-1} + m_t)/2`.
+- Per cycle: cost = `sum_j occ_j c_j`; QALY = `sum_j occ_j u_j h`;
+  LY = `sum_{j not dead} occ_j h` (h = cycle length in years).
+- Entry: inflow `in_j = m_t[j] - m_{t-1}[j] P_t[j, j]`; cost `sum_j in_j e_j`,
+  QALY `sum_j in_j q_j` (absolute QALYs, not scaled by h).
+- Discount factor `(1 + r)^-(k h)` with `k = t - 1` (start) or `t` (end);
+  separate rates for costs and effects (QALYs and LYs).
+- Outputs per strategy: discounted and undiscounted total cost (and by
+  category), QALYs, LYs; per-cycle trace and values (deterministic only).
+
+### 2.3 Analyses
+- **Base case:** absolute results; pairwise vs comparator (incremental cost,
+  QALYs, ICER, INMB, CE-plane quadrant); full incremental analysis with
+  strong and extended dominance (D19); plain-language interpretation.
+- **DSA:** each parameter with both low and high is set to each bound in
+  turn; tornado for a chosen pair on INMB (default), ICER, incremental cost
+  or incremental QALYs.
+- **PSA:** `n_sim` draws (seeded, inverse-CDF) of all uncertain parameters;
+  mean and 95% interval of outcomes; CE plane; multi-strategy CEAC with the
+  CEAF flag; per-person EVPI (D20).
+
+### 2.4 Safety and correctness (D21, D22)
+- Formulas are parsed and checked against a whitelist and evaluated in an
+  environment whose parent is `emptyenv()`.
+- Vector-safety: `min`/`max` map to `pmin`/`pmax`; a recycling `ifelse()`.
+- Hard errors with locations for: probabilities outside [0, 1], row sums not
+  1, non-finite values, unknown names, dependency cycles, invalid
+  distributions. Warnings for suspicious but legal inputs.
+
+### 2.5 Performance (D23)
+- One engine for deterministic, DSA and PSA: a matrix of parameter values
+  (rows = runs) evaluated as vectors; loop only over cycles; time-independent
+  formulas evaluated once. PSA in chunks of at most 5,000 runs.
+- Targets: base case of a 5-state, 100-cycle model in < 50 ms; PSA of 1,000
+  samples in < 2 s.
+
+### 2.6 Browser app
+- `run_pexeasy()` / `pexeasy_app()` (D03); `shiny` in Suggests (D06).
+- Steps: Start (templates, upload) → Settings → States → Strategies →
+  Parameters (+ calculations, tables) → Transitions → Costs & utilities →
+  Checks. Results: Base case, DSA, PSA. Export: JSON, R script, CSVs. Help:
+  glossary and formula reference. Diagram of states and transitions.
+- Spreadsheet-like grids via a custom JS input binding (D24); base R plots
+  (D25); base case auto-recomputes, DSA/PSA on demand with a "results are out
+  of date" notice (D26).
+
+### 2.7 Save, load, export
+- JSON with `spec_version` (D07); R script export that rebuilds and runs the
+  model; CSV export of results.
+
+## 3. Detailed implementation plan
+
+### 3.1 Files
+| File | Contents |
+|---|---|
+| `R/pex_expr_f.R` | Formula sandbox: parse, AST whitelist, safe `ifelse`, lookup, HE helpers (`rate_to_prob()` etc.) |
+| `R/pex_model_f.R` | `pex_settings()`, `pex_model()`, normalizers, `pex_validate()`, print methods |
+| `R/pex_engine_f.R` | `.pex_prepare()`, `.pex_engine()`, `pex_run()`, results methods |
+| `R/pex_analysis_f.R` | `pex_icer()`, pairwise, `pex_sample_parameters()`, `pex_run_psa()`, `pex_run_dsa()`, `pex_tornado()`, `pex_ceac()`, `pex_evpi()`, `pex_dsa_fill_ranges()` |
+| `R/pex_plot_f.R` | Base-graphics plots: trace, tornado, CE plane, CEAC, EVPI; state diagram SVG |
+| `R/pex_io_f.R` | JSON read/write, R script export, `pex_example()` (HIV, THR, Sick-Sicker) |
+| `R/pex_app_grid_f.R` | Pure model ↔ grid converters used by the app (testable without shiny) |
+| `R/pex_app_f.R` | `run_pexeasy()`, `pexeasy_app()`, UI and server |
+| `inst/pexeasy/www/pex-grid.js`, `pex.css` | Grid input binding and styles |
+| `inst/pexeasy/app.R` | Deployment entry point |
+| `tests/testthat/test-pex_*.R` | One test file per R file |
+| `tools/pex_crossvalidate_heemod.R` | Offline cross-check against heemod (D30) |
+| `vignettes/articles/pexeasy.Rmd` | Article for pkgdown |
+
+### 3.2 Key algorithms
+- **AST check** (`.pex_check_ast`): allow finite numeric literals,
+  `TRUE`/`FALSE`, symbols in the allowed set, and calls whose function is a
+  whitelisted symbol. `lookup()` requires a table name as first argument.
+  Reject strings, `NA`, assignment, `function`, `{`, `[`, `$`, `::`, `if`,
+  `&&`, `||`, and anything else.
+- **Dependencies:** `all.vars()` of each parsed formula; calculations sorted
+  topologically (Kahn's algorithm); a formula is time-dependent if it uses
+  `cycle` or `time`, directly or through a calculation.
+- **Engine loop per strategy:** environment (parent = sandbox) holds
+  parameter columns as vectors; evaluate static calculations, transitions
+  and values once; per cycle set `cycle`/`time`, evaluate time-dependent
+  ones, fill `Prow[[i]]` (runs x states matrices), compute complements,
+  check ranges and row sums (static rows checked once), update trace,
+  accumulate values with discount factors.
+- **Incremental analysis:** order by cost then effect; mark identical
+  duplicates; remove strongly dominated; iteratively remove extendedly
+  dominated (ICER_i > ICER_{i+1}); ICERs along the frontier.
+- **PSA sampling:** `set.seed(seed)`; `U <- matrix(runif(n * k), n, k)`;
+  quantile functions per distribution (`qbeta_mse()`, `qgamma_mse()` from
+  WARDEN; `qnorm`, `qlnorm`, `qunif`, triangular inverse CDF).
+- **CEAC/EVPI:** NMB matrix per WTP; `max.col()` for the optimal strategy.
+
+### 3.3 Tests (written before the implementation)
+- Expressions: whitelist accept/reject; vector safety; helper maths; lookup.
+- Model: normalization; each validation error; examples validate cleanly.
+- Engine: closed-form two-state model under all corrections and discount
+  timings; complements; time dependence; calculations order; entry values;
+  dead-state LYs; batch runs equal single runs; error locations; HIV and THR
+  reference results.
+- Analysis: dominance/extended dominance cases; quadrants; seeded PSA
+  reproducibility; distribution moments; DSA equals manual runs; tornado
+  ordering; CEAC sums to 1; EVPI >= 0 and 0 when one strategy always wins.
+- IO: JSON round trip; R script round trip.
+- App: grid converters; rename propagation; `shiny::testServer()` smoke test.
+
+## 4. Plan review against the specification
+
+| Spec item | Covered by | Notes |
+|---|---|---|
+| 2.1 content incl. tables | `pex_model_f.R`, `pex_expr_f.R` | Tables needed for the THR template |
+| 2.2 calculations | `pex_engine_f.R` | Closed-form and textbook tests |
+| 2.3 analyses | `pex_analysis_f.R`, `pex_plot_f.R` | |
+| 2.4 safety | `pex_expr_f.R`, engine checks | Adversarial expression tests |
+| 2.5 performance | engine design | Timed in a dev check, not in tests (CRAN timing) |
+| 2.6 app | `pex_app_f.R`, `pex_app_grid_f.R`, JS | Converters unit-tested; E2E via Playwright in dev |
+| 2.7 save/export | `pex_io_f.R` | |
+
+Gaps found in review and resolved: (1) discount timing option added so the
+HIV textbook result is reproducible; (2) tables promoted to v1 because the
+THR template needs them; (3) row ids added to grids so renames propagate.
+
+## 5. Status
+
+- [x] Design, decision log, specification, plan, plan review
+- [x] Tests written (`tests/testthat/test-pex_*.R`, `helper-pex.R`)
+- [x] Implementation: expressions, model, engine, analysis, plots, IO
+- [x] Implementation: app (grid JS, converters, UI, server)
+- [x] Tests: the full suite runs with 2 failures, both caused by mistakes in
+  the tests themselves (see 5.1); every other test passes, including all of
+  WARDEN's original tests
+- [x] Cross-validation against heemod (D30) and published HIV/THR results
+- [x] App checked in a browser with Playwright (every tab, grid editing,
+  paste, renames, deletes, confirmations, downloads, DSA, PSA, settings)
+- [x] Documentation: roxygen (7.3.2), `_pkgdown.yml`, article, NEWS, README,
+  CLAUDE.md, function index; `pkgdown::check_pkgdown()` finds no problems
+- [x] `R CMD check`: no problems from the package code; the remaining
+  warnings and notes come from the container (locale, `qpdf`, clock, compiler
+  flags, installed size)
+- [x] Code review against this plan (fixes listed in 5.2)
+
+### 5.1 Test fixes awaiting your permission
+
+The workflow forbids changing tests after implementation without your
+go-ahead, so these two are left failing:
+
+1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
+   non-negative": `unname(tapply(...))` keeps a one-dimensional `dim`, so
+   `expect_equal()` with `rep(1, 4)` fails although the values are all 1.
+   Fix: wrap it in `as.vector()`.
+2. `test-pex_app_grid_f.R`, "transition matrix grid round trips one
+   strategy": the test reads `keys[1]` where it means the Dead to Dead cell,
+   which is `keys[3]`. Fix: use `keys[3]`.
+
+### 5.2 Changes made during the code review
+
+- Settings boxes no longer write unchanged values back (rounding drift and a
+  spurious "Replace the current model?" question); a blank cycle length no
+  longer breaks the horizon (D35).
+- The app asks before replacing an edited model (D38).
+- `pex_tornado()` and `summary()` of a PSA check strategy names (D41).
+- Clearer messages for `n_sim` and `chunk_size` ("between 1 and 1,000,000").
+- The grid refuses cost categories named `utility` or `qaly`, which would
+  have mixed costs and utilities (D42).
+- Text in an optional number cell (SE, min, max, DSA low or high) is refused
+  instead of silently becoming blank; a share at start typed as text is
+  reported instead of becoming 0 (D37).
+- Tabbing into a number cell that shows a shortened value selects the exact
+  value, so typing replaces it instead of adding to it.
+- Plot legends wrap to the plot width; tables scroll inside full-width cards;
+  fixed plot heights (D39).
+- New tests for each of these (`test-pex_app_f.R`, `test-pex_app_grid_f.R`,
+  `test-pex_analysis_f.R`).
+
+### 5.3 Measured performance (median of repeated runs, this container)
+
+| Model | Base case | DSA | PSA 1,000 | PSA 10,000 |
+|---|---|---|---|---|
+| HIV (4 states, 20 cycles) | 0.015 s | 0.024 s | 0.26 s | 0.58 s |
+| THR (5 states, 60 cycles) | 0.022 s | 0.037 s | 0.14 s | 2.45 s |
+| Sick-Sicker (4 states, 75 cycles, 4 strategies) | 0.026 s | 0.042 s | 0.12 s | 0.86 s |
+
+Both targets in 2.5 are met.
+
+## 6. Roadmap (not in v1)
+
+1. Guided wizard for tier 2: question-driven model building, defaults and
+   explanations at each step, "is this sensible?" prompts.
+2. Partitioned survival models (`type = "psm"`), then decision trees.
+3. Dirichlet PSA for multinomial transitions; correlated parameters; 95% CI
+   entry helpers; scenario analysis; population EVPI and EVPPI.
+4. Tunnel states / time-in-state (semi-Markov); strategy-specific starting
+   distributions; Simpson's 1/3 correction.
+5. Formula rewriting on parameter rename; survival-curve helpers
+   (`tp_weibull()` etc.); interactive plots.
+6. Hosting (Docker/ShinyProxy or Posit Connect), user accounts, model
+   library; Shinylive (WebAssembly) offline build.
+7. App comfort: undo and redo, a "copy from strategy" button, a larger font
+   in the state diagram, and one rule for text in number cells (D37).

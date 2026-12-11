@@ -122,3 +122,91 @@
 
 **`R/data.R`** — Dataset documentation
 - `tte.df`: Example time-to-event data frame for package examples
+### PEx Easy (Markov cohort models, browser app)
+
+**`R/pex_expr_f.R`** — Formula sandbox and conversion helpers
+- Constants [L9–22]: allowed operators, math and HE functions, time variables (`cycle`, `time`, `cycle_length`), 5,000-character formula limit
+- `.pex_check_num()` [L28–43]: Shared argument checks for the conversion helpers
+- `rate_to_prob()` [L90–94] / `prob_to_rate()` [L98–102] / `rescale_prob()` [L106–111] *(exported, `?pex_conversions`)*: Rate/probability conversion and rescaling to another time span
+- `prob_to_odds()` [L115–119] / `odds_to_prob()` [L123–128] / `apply_hr()` [L132–136] / `apply_rr()` [L140–144] / `apply_or()` [L148–155] *(exported)*: Apply relative effects to probabilities
+- `.pex_ifelse()` [L163–175]: Recycling `ifelse` used inside formulas
+- `.pex_table()` [L177–192] / `.pex_lookup()` [L194–208]: Lookup tables in formulas (exact or interpolated by `time`/`cycle`)
+- `.pex_sandbox()` [L210–229]: Evaluation environment (parent `emptyenv()`), min/max mapped to pmin/pmax
+- `.pex_parse()` [L231–254] / `.pex_check_ast()` [L256–299]: Parse a formula and reject anything outside the AST whitelist
+- `.pex_eval()` [L305–332]: Evaluate a compiled formula vectorized over runs
+
+**`R/pex_model_f.R`** — Model object, normalization and validation
+- Constants [L3–40]: spec version, choices, cycle units per year, limits, reserved names, column specs (`.pex_cols`)
+- `pex_settings()` [L73–110] *(exported)*: Build settings (cycle, horizon, discounting, correction, WTP, comparator)
+- `.pex_match_arg()` [L113–121] / `.pex_as_count()` [L123–130]: Argument helpers
+- `pex_model()` [L211–225] *(exported)*: Build a `pex_model` from states, strategies, parameters, transitions, values
+- `.pex_text()` / `.pex_number()` / `.pex_flag()` / `.pex_df()` / `.pex_named_df()` [L229–274]: Coerce columns to their types
+- `.pex_norm_states()` / `.pex_norm_parameters()` / `.pex_norm_tables()` [L276–303]: Normalize sections
+- `.pex_expand()` [L306–328]: Expand matrix sections to every strategy x state combination
+- `.pex_as_model()` [L330–378]: Normalize a list into a valid-shaped `pex_model` (used by the app and JSON)
+- `.pex_checks_df()` / `.pex_new_log()` / `.pex_log_df()` / `.pex_q()` [L382–405]: Check log helpers
+- `.pex_check_names()` / `.pex_check_identifiers()` / `.pex_check_settings()` / `.pex_check_states()` / `.pex_check_strategies()` / `.pex_check_categories()` / `.pex_check_parameters()` [L407–604]: Section checks (errors and warnings)
+- `.pex_compile()` [L610–657]: Parse every formula once; `.pex_calc_order()` [L660–679] orders calculations (cycle detection)
+- `.pex_check_tables()` / `.pex_check_links()` / `.pex_check_structure()` [L681–776]: Cross-section checks
+- `.pex_run_diagnostics()` [L778–803] / `.pex_check_and_run()` [L807–826]: Run-time checks (row sums, cohort still alive)
+- `pex_validate()` [L843–846] *(exported)*: All checks as a `pex_checks` data frame
+- `.pex_assert_model()` / `.pex_stop_on_errors()` [L848–861]: Guards used by `pex_run()` etc.
+- `print.pex_model()` [L866–882] / `print.pex_checks()` [L885–899]
+
+**`R/pex_engine_f.R`** — Cohort engine
+- Constants [L9–11]: block size, probability tolerances (cell 1e-9, row sum 1e-6)
+- `.pex_base_values()` [L13–15] / `.pex_label_fun()` [L17–21]: Parameter vector and run labels
+- `.pex_prepare()` [L23–92]: Precompute indices and compiled formulas for the engine
+- `.pex_row_error()` [L94–109] / `.pex_finalize_row()` [L112–139]: Complement and check one transition row
+- `.pex_engine()` [L141–346]: Trace, costs, QALYs, LYs vectorized over runs, looping over cycles
+- `.pex_make_results()` [L348–373]: Assemble a `pex_results` object
+- `pex_run()` [L403–408] *(exported)*: Deterministic base-case run
+- `print.pex_results()` [L411–423] / `.pex_fmt()` [L425–427]
+
+**`R/pex_analysis_f.R`** — Incremental analysis, PSA, DSA
+- `.pex_comparator()` [L5–9] (never throws) / `.pex_assert_strategy()` [L11–16]
+- `pex_icer()` [L47–113] *(exported)*: Frontier with strong and extended dominance
+- `pex_compare()` [L136–160] *(exported)*: Pairwise comparison with quadrants and INMB
+- `.pex_money()` / `.pex_interpret()` [L162–207]: Plain-language result sentences
+- `summary.pex_results()` [L216–229] / `print.pex_summary()` [L232–258]
+- `.pex_qtriangle()` / `.pex_quantile()` [L262–278]: Inverse CDFs for sampling
+- `.pex_check_n()` [L280–291]: Whole-number argument check
+- `pex_sample_parameters()` [L313–330] / `pex_run_psa()` [L355–381] *(exported)*: Seeded PSA in chunks
+- `summary.pex_psa()` [L391–431] / `print.pex_psa_summary()` [L434–458]
+- `pex_ceac()` [L476–489] / `pex_evpi()` [L505–517] *(exported)*; `.pex_assert_psa()` [L519–523]
+- `pex_run_dsa()` [L545–577] / `pex_tornado()` [L601–650] / `pex_dsa_fill_ranges()` [L669–684] *(exported)*
+
+**`R/pex_io_f.R`** — JSON, R script export, examples
+- `.pex_need()` [L7–12]: Check a suggested package is installed
+- `.pex_num_text()` [L16–25]: Shortest text that reads back as the exact double
+- `pex_to_json()` [L50–75] / `pex_from_json()` [L93–114] / `pex_write_json()` [L118–122] / `pex_read_json()` [L126–128] *(exported)*: JSON via `jsonlite::parse_json` (never `fromJSON`)
+- `.pex_r_str()` / `.pex_r_value()` / `.pex_r_vector()` / `.pex_r_df()` [L134–182]: R code writers
+- `pex_to_r_script()` [L198–244] *(exported)*: Standalone R script that rebuilds the model
+- `pex_example()` [L290–297] *(exported)*: `"hiv"`, `"thr"`, `"sick_sicker"`; builders [L299–565]
+
+**`R/pex_plot_f.R`** — Base graphics plots and SVG diagram
+- Palette and inks [L8–11]; `.pex_series_col()` / `.pex_series_lty()` [L15–16]
+- `.pex_tick_labels()` / `.pex_par()` / `.pex_widen()` / `.pex_frame()` / `.pex_num_label()` [L18–64]: Shared plot styling
+- `.pex_legend_grid()` [L68–73] / `.pex_legend()` [L78–83]: Legends that wrap to the device width
+- `pex_plot_trace()` [L123–162] / `pex_plot_tornado()` [L166–214] / `pex_plot_ce_plane()` [L218–256] / `pex_plot_ceac()` [L260–286] / `pex_plot_evpi()` [L290–303] *(exported, `?pex_plots`)*
+- `.pex_xml()` / `.pex_svg_text()` [L307–321] / `pex_diagram_svg()` [L339–470] *(exported)*: State diagram as SVG text
+
+**`R/pex_app_grid_f.R`** — Grid data for the app
+- `.pex_named_sections` / `.pex_matrix_sections` [L9–10]
+- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L12–53]: Column specs
+- `.pex_grid_get()` [L55–65] / `.pex_grid_get_matrix()` [L67–96]: Model section to grid rows
+- `.pex_grid_rows()` / `.pex_grid_fail()` [L99–105]
+- `.pex_optional_numbers` [L111] / `.pex_grid_bad_number()` [L113–126]: Refuse text in optional number cells (SE, min, max, DSA low/high)
+- `.pex_grid_set()` [L128–144] / `.pex_grid_set_named()` [L146–232] / `.pex_grid_set_matrix()` [L234–269]: Grid edits to the model (renames cascade by row id; reserved cost category names refused)
+- `.pex_grid_input()` [L272–275]: Parse the JSON sent by the grid
+
+**`R/pex_app_f.R`** — Shiny app
+- `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
+- `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L109]
+- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L179–224]: UI helpers
+- `.pex_ui()` [L226–479]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity, Save and export, Help
+- `.pex_grid_payload()` [L484–500]: Grid message with exact number text
+- `.pex_server()` [L502–996]: Model state, version counter, replace-model modal, grid and settings observers, outputs, downloads
+
+**`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex.css`
+**`tools/pex_crossvalidate_heemod.R`**: Cross-check against heemod (dev only)

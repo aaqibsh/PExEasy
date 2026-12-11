@@ -1,0 +1,447 @@
+# PEx Easy: decision log
+
+This file records every significant build decision where a reasonable team could
+have gone another way. Each entry gives the choice made, the main alternatives,
+why, and what would make us revisit it. Items marked **[discuss]** are the ones
+most worth talking through.
+
+Status key: **Adopted** (built this way), **Deferred** (consciously left for
+later), **Open** (needs your input before going further).
+
+---
+
+## A. Scope and terminology
+
+### D01. Model type for v1 is the Markov cohort model — Adopted
+- **Clarification on terms.** A Markov cohort model is *discrete-state* and
+  *discrete-time*: the cohort moves between a fixed set of health states once
+  per cycle. Discrete event simulation (DES) is *individual-level* and
+  *continuous-time* (events happen at any moment), so DES is "discrete event",
+  not "discrete time". Your intent (cohort/Markov now, DES later) is exactly
+  what was built.
+- The model spec carries `type = "markov"` so partitioned survival models
+  (likely the next most requested type in oncology) and decision trees can be
+  added later and reuse settings, parameters, costs/utilities, PSA/DSA and
+  results code.
+- **Revisit when:** you want partitioned survival (PSM) or decision trees.
+
+### D02. "Interventions" means comparing strategies — Adopted **[discuss]**
+- Interpreted as cost-effectiveness of interventions versus comparators
+  (cost-utility analysis: costs, QALYs, life years, ICERs, NMB). Not
+  cost-of-illness or budget impact.
+- **Revisit when:** you meant something narrower (for example, a specific
+  intervention class) or want budget impact analysis.
+
+---
+
+## B. Architecture
+
+### D03. A Shiny app inside the WARDEN package — Adopted **[discuss]**
+- The browser tool is an R Shiny app shipped in this package and launched with
+  `run_pexeasy()`; `pexeasy_app()` returns the app object for hosting
+  (shinyapps.io, Posit Connect, ShinyProxy, Docker).
+- **Alternatives considered:**
+  1. *Pure JavaScript app* (static site, engine in JS). Zero install and very
+     fast, but would not use the R package and would duplicate the engine in a
+     second language that HTA reviewers rarely audit.
+  2. *JS front end + R API (plumber)*. Clean separation, but adds `plumber`, a
+     second codebase, and deployment complexity for no gain at this stage.
+  3. *Separate package* (for example `pexeasy/` that imports WARDEN). Cleaner
+     separation of concerns, but two packages in one repo complicates checks
+     and releases.
+  4. *Shinylive/webR* (R compiled to WebAssembly, runs fully in the browser).
+     Attractive for zero-install use later; WARDEN's C++ code would need a
+     WebAssembly build first.
+- **Why:** reuses R (which HTA bodies such as NICE accept for submissions),
+  keeps one language for engine and UI, and Shiny apps can be hosted so that
+  tier-1 users only need a URL.
+- **Revisit when:** you decide on hosting, or want a zero-install offline
+  version (then evaluate Shinylive).
+
+### D04. A dedicated cohort engine, not WARDEN's DES engine — Adopted **[discuss]**
+- `run_sim()` can run a Markov model (see the `example_markov` vignette) by
+  treating each cycle as an event, but life years come out wrong and need
+  manual post-processing, each cycle is evaluated through the DES machinery,
+  and PSA would loop over simulations in R.
+- PEx Easy has its own vectorized cohort engine (`R/pex_engine_f.R`). It
+  evaluates every PSA sample (or DSA variant) at once as a vector, loops only
+  over cycles, and keeps memory at O(runs × states²) per cycle.
+- It reuses WARDEN where that is the right tool: `qbeta_mse()` and
+  `qgamma_mse()` for PSA sampling.
+- **Revisit when:** hybrid models are needed (for example, a Markov model that
+  hands patients to a DES), at which point a bridge to `run_sim()` makes sense.
+
+### D05. Function prefix `pex_` and file names `pex_*_f.R` — Adopted
+- Keeps the cohort API clearly separate from the DES API in one namespace
+  (`pex_model()`, `pex_run()`, `pex_run_psa()`, `pex_run_dsa()`, ...).
+  Follows the existing `*_f.R` file convention.
+- **Revisit when:** the package is renamed or PEx Easy is split out.
+
+### D06. Dependencies: `shiny`, `bslib`, `jsonlite` added to Suggests only — Adopted **[discuss]**
+- CLAUDE.md asks for no new dependencies without asking. A browser app in R is
+  impossible without a web framework, so this was the minimum:
+  - `shiny (>= 1.11.0)` in **Suggests** (not Imports). The modelling engine
+    works without it; only `run_pexeasy()` needs it, and it says so clearly
+    if missing. Version 1.11.0 (2025) is the first with `updateOn = "blur"`,
+    which makes text and number boxes report a value when you leave them
+    rather than on every keystroke, so a half-typed number such as `0.` never
+    reaches the model. The app checks the version when it starts.
+  - `bslib (>= 0.6.0)` and `jsonlite` in **Suggests**. Both are already hard dependencies
+    of `shiny`, so they add nothing to install. `jsonlite` is used for saving
+    and loading models.
+  - `graphics` and `grDevices` in **Imports**. They ship with base R.
+- No `DT`, `rhandsontable`, `ggplot2`, `plotly`, `shinyjs`, or `golem`.
+  Editable tables use a small built-in JavaScript grid (D24); plots use base R
+  graphics (D25).
+- **Revisit when:** you are happy to add packages for richer UI (for example,
+  interactive plots), or must support shiny older than 1.11.0 (the
+  alternative is a debounce, which can still send half-typed values).
+
+### D07. Model specification is a plain list of data frames, saved as JSON — Adopted
+- The model is a `pex_model` object: `settings`, `states`, `strategies`,
+  `parameters`, `calculations`, `transitions`, `state_values`,
+  `entry_values`, `cost_categories`, `tables`. All tables are "long" data
+  frames (one row per item), which map 1:1 to JSON arrays and are easy to diff,
+  validate, and generate from the UI.
+- `spec_version` is stored in every file so the format can evolve safely.
+- **Why JSON and not RDS:** human-readable, diffable in Git, language-neutral,
+  and safe to load. Loading untrusted `.rds` files has had a code-execution
+  vulnerability (CVE-2024-27322).
+
+---
+
+## C. Modelling conventions (these change numbers: please review)
+
+### D08. Within-cycle correction defaults to the trapezoidal (life-table) method — Adopted **[discuss]**
+- Options: `"trapezoid"` (default), `"start"` (beginning of cycle), `"end"`.
+- Trapezoid uses the average of the cohort at the start and end of each cycle.
+  With constant values it equals the classic half-cycle correction, and it is
+  the default in heemod and widely recommended (Elbasha and Chhatwal 2016).
+- **Not implemented:** Simpson's 1/3 rule. **Revisit when:** a submission
+  needs it.
+
+### D09. Discounting by exact time, at cycle start by default — Adopted **[discuss]**
+- Discount factor for cycle *t* is `1 / (1 + r)^((t - 1) * cycle_length)`
+  (`discount_timing = "start"`, default) or `1 / (1 + r)^(t * cycle_length)`
+  (`"end"`). With `"start"` and annual cycles, year 1 is undiscounted (the
+  common NICE convention). Costs and effects have separate rates (default 3.5%
+  each, the NICE reference case).
+- `"end"` exists because the textbook HIV model (Briggs, Claxton and Sculpher
+  2006) counts and discounts at the end of each year; without it that
+  published result cannot be reproduced.
+- **Not implemented:** mid-cycle timing; annual-step discounting when cycles
+  are shorter than a year (all months of year 1 undiscounted).
+- **Revisit when:** a target HTA body uses another convention.
+
+### D10. Units: utilities are annual, costs are per cycle — Adopted **[discuss]**
+- Utilities are entered as annual QALY weights and multiplied by the cycle
+  length automatically. Costs are entered *per cycle* and used as is. Life
+  years are computed automatically from states not flagged as dead.
+- The UI labels both units explicitly. This is the most common spreadsheet
+  convention but is a classic source of errors, so it is worth confirming.
+- **Alternative:** enter annual costs and scale them by cycle length.
+
+### D11. One-off values on entry to a state — Adopted
+- Besides per-cycle values, each state can carry one-off costs (per category)
+  and a one-off QALY change applied to everyone who *enters* the state during
+  a cycle (for example, cost of death, cost of a stroke event, an event
+  disutility). Inflow excludes people who stay in the state. These are not
+  half-cycle corrected and use the same discount factor as their cycle.
+- Up-front costs at model start can be written as a per-cycle cost with
+  `ifelse(cycle == 1, cost_surgery, 0)`.
+
+### D12. Each strategy has its own explicit transition matrix and values — Adopted **[discuss]**
+- No hidden inheritance: what you see for a strategy is what is used. In R,
+  a row with `strategy = NA` is a shorthand that is expanded into an explicit
+  copy for every strategy. In the app, a new strategy starts as a copy of the
+  first strategy's transitions and values; there is no "copy from strategy"
+  button yet (roadmap).
+- **Alternative:** one shared matrix with per-strategy overrides (less typing,
+  but harder to audit). **Revisit when:** models with many strategies become
+  tedious to maintain.
+
+### D13. Parameters are global; strategy differences live in expressions — Adopted
+- A parameter such as `hr_new_drug` has one value (and one PSA distribution)
+  shared by all strategies, which guarantees PSA draws are correlated across
+  strategies. The new drug's transition expression uses it; the comparator's
+  does not.
+- **Alternative:** strategy-specific parameter values (like heemod's
+  `dispatch_strategy()`). Deferred.
+
+### D14. Starting distribution is shared by all strategies — Adopted
+- Each state has an initial proportion (must sum to 1). Results are per
+  person. **Revisit when:** strategies need different starting states.
+
+### D15. Complement keyword for transitions is `C` (also `#`) — Adopted
+- A cell containing `C` (heemod convention) or `#` (TreeAge convention) gets
+  `1 - sum(other cells in the row)`. At most one per row. `C` is therefore
+  reserved and cannot be a parameter name.
+
+### D16. Time variables available in formulas — Adopted
+- `cycle` (1, 2, ..., N), `time` (years elapsed at the *start* of the cycle,
+  `(cycle - 1) * cycle_length`), and `cycle_length` (years). Example:
+  `age = start_age + time`.
+
+---
+
+## D. Uncertainty analysis
+
+### D17. PSA distributions and parameterization — Adopted **[discuss]**
+- `fixed`, `normal` (mean, SE), `beta` (mean, SE), `gamma` (mean, SE),
+  `lognormal` (value = median, SE on the **log** scale, the usual way to
+  enter a hazard ratio and its CI), `uniform` (min, max), `triangular`
+  (min, mode = value, max).
+- Sampling is by inverse CDF on seeded uniforms (one column per uncertain
+  parameter, in parameter order). The same seed and model always give the same
+  results, and this enables Latin hypercube or Sobol sampling later.
+- The HIV example shows how to get a Dirichlet distribution without a
+  dedicated type: each observed transition count is a gamma parameter with
+  mean = count and SE = sqrt(count) (shape = count, scale = 1), and the
+  probabilities are the counts divided by their row total, which is exactly
+  Dirichlet-distributed.
+- **Deferred:** a built-in Dirichlet type, correlated parameters (for example
+  multivariate normal regression coefficients, see D32), and "enter a 95% CI"
+  helpers.
+
+### D18. DSA uses explicit low/high values only — Adopted
+- Only parameters with both `dsa_low` and `dsa_high` are varied; nothing is
+  varied implicitly. The UI has an explicit button to fill blanks from the PSA
+  distributions' 2.5% and 97.5% quantiles.
+- The tornado defaults to INMB (well defined everywhere) with ICER available.
+  ICER tornados are misleading when incremental QALYs cross zero.
+
+### D19. Full incremental analysis with dominance and extended dominance — Adopted
+- Strategies are sorted by cost; strongly dominated and then extendedly
+  dominated strategies are removed iteratively; ICERs are computed along the
+  frontier. A pairwise "vs comparator" table is also shown, with the CE-plane
+  quadrant spelled out so a south-west ICER is never misread.
+
+### D20. CEAC and EVPI per person — Adopted
+- CEAC is multi-strategy (probability each strategy has the highest NMB), with
+  the CEAF flag (strategy with the highest *expected* NMB). EVPI is per person.
+  **Deferred:** population EVPI (needs population size and horizon), EVPPI.
+
+---
+
+## E. Safety, correctness and performance
+
+### D21. Formulas use R syntax inside a whitelisted sandbox — Adopted **[discuss]**
+- Formulas look like spreadsheet formulas (`p_sick * hr`,
+  `1 - exp(-rate * cycle_length)`). Every formula is parsed and its syntax
+  tree checked against a whitelist (arithmetic, comparisons, `exp`, `log`,
+  `min`, `max`, `ifelse`, and HE helpers such as `rate_to_prob()` and
+  `apply_hr()`). It is then evaluated in an environment whose parent is the
+  empty environment. This blocks `system()`, file access, `::`, assignment,
+  and so on, which is essential before hosting the app publicly.
+- **Correctness detail:** because PSA samples are evaluated as vectors,
+  `min`/`max` are mapped to `pmin`/`pmax`, and `ifelse()` is replaced by a
+  version that recycles all arguments. Base `ifelse()` would silently return a
+  length-1 result when its test is a scalar, corrupting the PSA. Scalar-only
+  constructs (`if`, `&&`, `||`, `sum`, `c()`) are rejected.
+- **Alternative:** point-and-click only (no formulas). Safer still, but too
+  restrictive for real models. Unrestricted R is unsafe once hosted.
+
+### D22. Invalid probabilities are hard errors, never clipped — Adopted
+- Every transition matrix is checked for every cycle and every PSA sample:
+  values in [0, 1] and rows summing to 1 (tolerance 1e-9 per value and 1e-6
+  per row). On failure the run stops and the message names the strategy,
+  state, cycle and (for PSA) sample. Values must be finite. Utility above 1 or
+  negative costs give warnings, not errors.
+
+### D23. Vectorize over runs, loop over cycles — Adopted
+- Deterministic, DSA and PSA all use one code path: a matrix of parameter
+  values (rows = runs) evaluated as vectors. Expressions that do not depend
+  on time are evaluated once; time-dependent ones once per cycle.
+
+---
+
+## F. User interface
+
+### D24. A custom lightweight grid editor in JavaScript — Adopted
+- A ~300-line vanilla JS Shiny input binding (`inst/pexeasy/www/pex-grid.js`)
+  provides spreadsheet-like editing (text, number, dropdown, checkbox cells,
+  add/delete rows, paste from Excel). Avoids `DT` and `rhandsontable`
+  dependencies and the focus-loss problems of re-rendering Shiny inputs.
+- Details that matter for correctness:
+  - The grid sends every edit with the row ids, so the server can tell a
+    rename from a delete plus an add (D27).
+  - Pasting a block from a spreadsheet fills cells from the one pasted into
+    and adds rows to lists. Commas are never removed from numbers, because
+    in many countries `0,6` means 0.6 and stripping the comma would give 6
+    (or 10 times a value with a thousands separator). Such cells turn red.
+  - Enter and the arrow keys move between rows.
+  - Deleting a state, strategy or cost category asks first and says what
+    else is removed (D38).
+  - All text is set with `.value`/`.textContent`, never as HTML.
+
+### D25. Base R graphics for plots — Adopted
+- Trace, tornado, CE plane, CEAC, EVPI are base-graphics functions, exported
+  so R users get the same plots as the app. **Revisit when:** interactive
+  (hover/zoom) plots are wanted.
+
+### D26. Deterministic results recompute automatically; PSA and DSA run on demand — Adopted
+- The base case takes milliseconds, so it updates as the model is edited (when
+  the model has no errors). PSA/DSA have explicit run buttons.
+
+### D27. Renaming a state or strategy propagates; renaming a parameter does not (yet) — Adopted
+- Grid rows carry hidden ids, so renaming a state or strategy keeps its
+  transitions and values. Renaming a parameter does not rewrite formulas yet;
+  the checks panel flags the now-unknown name. **Revisit:** formula rewriting
+  via the R parser is feasible.
+
+### D28. Guidance for tier 2 (non-HEOR researchers) starts as help text — Adopted / Deferred
+- v1 has plain-language help on every tab, a glossary, a formula reference,
+  templates, and an auto-generated plain-English interpretation of the
+  results. A step-by-step guided wizard is deferred (see roadmap in
+  `progress.md`).
+
+---
+
+## G. Process
+
+### D29. No Git commits or pushes — Adopted **[discuss]**
+- `.claude/CLAUDE.md` says "Do not make any interactions with Github or Git,
+  leave those to me", so nothing was committed. This session runs in a cloud
+  container that is deleted when idle, so the work must be committed and
+  pushed (to `claude/magical-faraday-im7csx`) to survive. Confirm and it will
+  be done.
+
+### D30. Validation against published results; heemod only as an offline cross-check — Adopted
+- Two textbook models from *Decision Modelling for Health Economic
+  Evaluation* (Briggs, Claxton and Sculpher 2006) ship as templates and as
+  regression tests: the HIV model (Chancellor et al. 1997; ICER 6,276 per
+  life year gained) and the total hip replacement model (ICER 2,199 per
+  QALY). The reference numbers are those reproduced exactly in heemod's
+  `i_reproduction` vignette.
+- `heemod` was installed in the development container only (not added to
+  DESCRIPTION). `tools/pex_crossvalidate_heemod.R` builds the same
+  three-state, time-dependent model (age-dependent mortality with
+  `rescale_prob()` and `apply_hr()`) in both packages and compares cost and
+  QALYs per person. With annual cycles over 40 years and monthly cycles over
+  20 years the results agree to about 1e-15 (relative). The script is
+  excluded from the package build (`^tools$` in `.Rbuildignore`).
+
+---
+
+## H. Decisions made while testing and reviewing
+
+### D31. The Sick-Sicker example follows PEx Easy's conventions, not the tutorial's — Adopted **[discuss]**
+- The four-strategy Sick-Sicker example rebuilds the DARTH group's
+  introductory cohort tutorial (Alarid-Escudero et al.). With PEx Easy's
+  defaults (trapezoid correction, each cycle discounted from its start) it
+  gives: SoC 154,535 and 21.346 QALYs; A 289,955 and 22.149; B 263,884 and
+  22.842; AB 385,651 and 23.812. The frontier is SoC → B (ICER 73,132) → AB
+  (ICER 125,534), and A is dominated.
+- The tutorial weights the cohort at each cycle boundary with Simpson's 1/3
+  rule and discounts each boundary at its own time. Applying those weights to
+  PEx Easy's own trace lowers every total by about 1.5%, so the published
+  totals and ours differ by a few percent. The conclusions do not change.
+- HIV and THR, by contrast, reproduce their published results exactly,
+  because PEx Easy can be set to their conventions (end of cycle for HIV,
+  start of cycle for THR).
+- **Alternative:** add Simpson's 1/3 rule as a fourth correction option so
+  the tutorial can be reproduced exactly (small change). **Revisit when:**
+  you want exact agreement with DARTH materials.
+
+### D32. THR regression coefficients are fixed in the PSA — Adopted **[discuss]**
+- In the published THR model the Weibull revision regression (constant, age,
+  male and log shape) is sampled from a multivariate normal distribution with
+  its covariance matrix. PEx Easy cannot sample correlated parameters yet, so
+  these four coefficients are fixed at their estimates; the log relative risk
+  of NP1 is still sampled (normal). The PSA therefore understates uncertainty
+  in revision risk. The deterministic result is unaffected (ICER 2,199).
+- **Revisit when:** correlated parameters are added (multivariate normal via
+  a Cholesky factor). This is the most important PSA extension.
+
+### D33. Illustrative uncertainty in the examples — Adopted
+- Where the source gives no uncertainty for a value (for example the HIV
+  costs), the examples use illustrative standard errors so that PSA can be
+  shown. Each example's description says which values are illustrative, and
+  the Sick-Sicker description says that betas replace the tutorial's
+  truncated normals. The examples teach the tool; they are not evidence.
+
+### D34. Starter template for "New model" — Adopted **[discuss]**
+- "New model" opens a small Healthy, Sick, Dead model with a preventive
+  treatment. It uses Gompertz background mortality by age, a hazard ratio of
+  death when Sick, `rate_to_prob()` and `apply_hr()`, so it shows the main
+  formula features in a model that can be read at a glance. All its values
+  are illustrative.
+- **Alternatives:** an empty model (daunting for tier 1, and it opens with
+  errors) or a choice of templates by decision problem (screening,
+  vaccination, chronic disease). **Revisit when:** building the tier 2
+  guided mode.
+
+### D35. Settings are entered in familiar units, and untouched boxes never change the model — Adopted
+- Discount rates are entered in % per year, the time horizon in years, and the
+  cycle length in years, months, weeks or days. Messages about discount rates
+  also use % per year in R, where rates are given as fractions (0.035), so
+  the same message reads correctly in both places.
+- Changing the cycle length keeps the time horizon in years (the number of
+  cycles is recalculated and rounded); changing the horizon keeps the cycle
+  length.
+- Boxes show settings rounded to 10 significant digits. A box that still
+  shows the model's value never writes it back, so leaving a box without
+  typing cannot change the model by a rounding error, mark it as edited, or
+  trigger the "Replace the current model?" question.
+
+### D36. Model files are read safely and numbers survive a round trip — Adopted
+- Models are read with `jsonlite::parse_json()`, never `fromJSON()`, which
+  treats a string as a file path or URL when it looks like one. A model file
+  cannot contain code: formulas are text that goes through the sandbox (D21).
+- Numbers are written as the shortest text that reads back as exactly the
+  same number (15 significant digits when that is exact, otherwise 17), so
+  saving and opening a model never changes a result. The grid uses the same
+  text (D37).
+
+### D37. Number cells show a short value, keep the exact one, and flag non-numbers — Adopted **[discuss]**
+- Long numbers are shown with 7 significant digits (keeping all digits before
+  the decimal point) until the cell is clicked, when the exact value appears;
+  hovering shows "Exact value: …". The exact text is what is used and saved.
+- Text that is not a number turns the cell red with a hint while typing.
+  What happens next depends on whether a blank is allowed in that column:
+  - Required numbers (Value, Share at start, table keys and values): the
+    model stores the text as missing, the cell stays red, and the checks
+    report an error, so the model does not run until it is fixed. A blank
+    share at start counts as 0.
+  - Optional numbers (SE, min, max, DSA low, DSA high): a blank means "not
+    given" (for example, not varied in the DSA), so storing the text as
+    missing would silently switch the value off. The edit is refused with a
+    message that names the cell, and the grid shows the model's value again.
+- **Alternatives:** refuse every such edit (one rule for all cells; it would
+  change the behavior that the parameter grid tests specify, so it needs your
+  go-ahead), or accept decimal commas (ambiguous with thousands separators,
+  see D24).
+
+### D38. Confirmations now, undo later — Adopted **[discuss]**
+- There is no undo yet. The app asks before deleting a state, strategy or
+  cost category (and says what else is removed), and before replacing a model
+  that was edited since it was opened. Other edits can be reversed by
+  retyping, and saving the model (JSON) is the backstop.
+- **Revisit:** an undo and redo history of model versions is cheap (models
+  are small lists) and is on the roadmap.
+
+### D39. Plots have fixed heights; pages do not stretch to the window — Adopted
+- bslib's default "fillable" layout let plots shrink to zero height in narrow
+  cards, which made base graphics fail ("figure margins too large"). The app
+  uses `page_navbar(fillable = FALSE)` and fixed-height plots
+  (`plotOutput(fill = FALSE)`). Result tables sit in full-width cards and
+  scroll sideways if needed. Plot legends wrap into as many columns as fit.
+
+### D40. roxygen2 7.3.2 for documentation — Adopted
+- `DESCRIPTION` has `RoxygenNote: 7.3.2`. A newer roxygen2 rewrites every
+  existing Rd file, so roxygen2 7.3.2 was installed to keep the diff to the
+  new topics only.
+
+### D41. Strict strategy names in the analysis functions — Adopted
+- `pex_tornado()` and `summary()` of a PSA stop with a plain message when the
+  intervention or comparator is not one of the strategies. The internal
+  default comparator (the first strategy when none is set) never stops, so
+  the app keeps working while a model is half edited, for example after every
+  strategy was deleted.
+
+### D42. Reserved cost category names are refused in the grid — Adopted
+- Cost categories share a column with `utility` in the value tables. The
+  checks already reported a category called `utility` or `qaly` as an error,
+  but in the grid such a rename would have merged that category's costs with
+  the utilities, and renaming it back would then have turned the utilities
+  into costs. The grid now refuses these names and keeps the model unchanged.

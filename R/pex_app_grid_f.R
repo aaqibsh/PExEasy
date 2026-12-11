@@ -1,0 +1,275 @@
+# Grid converters for the PEx Easy app -------------------------------------------------
+#
+# Every table in the app is a grid of cells. `.pex_grid_get()` turns a section
+# of the model into rows plus column definitions; `.pex_grid_set()` applies an
+# edited grid back to the model. Edits of states, strategies and cost
+# categories carry row ids, so a rename is applied to every table that uses
+# the name, and a deletion removes the rows that refer to it.
+
+.pex_named_sections <- c("states", "strategies", "cost_categories")
+.pex_matrix_sections <- c("transitions", "state_values", "entry_values")
+
+.pex_col <- function(key, label, type = "text", options = NULL) {
+  out <- list(key = key, label = label, type = type)
+  if (!is.null(options)) out$options <- options
+  out
+}
+
+# A function rather than a constant: files load in alphabetical order, so
+# .pex_choices (pex_model_f.R) does not exist yet when this file is sourced.
+.pex_grid_columns <- function(section) switch(section,
+  states = list(.pex_col("name", "State"),
+                .pex_col("description", "Description"),
+                .pex_col("initial", "Share at start", "number"),
+                .pex_col("dead", "Dead", "check")),
+  strategies = list(.pex_col("name", "Strategy"),
+                    .pex_col("description", "Description")),
+  cost_categories = list(.pex_col("name", "Cost category"),
+                         .pex_col("description", "Description")),
+  parameters = list(.pex_col("name", "Name"),
+                    .pex_col("description", "Description"),
+                    .pex_col("value", "Value", "number"),
+                    .pex_col("dist", "Distribution (PSA)", "select",
+                             .pex_choices$dist),
+                    .pex_col("se", "SE", "number"),
+                    .pex_col("min", "Min", "number"),
+                    .pex_col("max", "Max", "number"),
+                    .pex_col("dsa_low", "DSA low", "number"),
+                    .pex_col("dsa_high", "DSA high", "number")),
+  calculations = list(.pex_col("name", "Name"),
+                      .pex_col("description", "Description"),
+                      .pex_col("expression", "Formula", "formula")),
+  tables = list(.pex_col("name", "Table"),
+                .pex_col("x", "Key (x)", "number"),
+                .pex_col("y", "Value (y)", "number"))
+)
+
+.pex_grid_values <- function(model, section) {
+  cats <- model$cost_categories$name
+  switch(section,
+         transitions = model$states$name,
+         state_values = c("utility", cats),
+         entry_values = c(cats, "qaly"))
+}
+
+.pex_grid_get <- function(model, section, strategy = NULL) {
+  if (section %in% .pex_matrix_sections) {
+    return(.pex_grid_get_matrix(model, section, strategy))
+  }
+  rows <- model[[section]]
+  if (section %in% .pex_named_sections) {
+    rows <- cbind(data.frame(.id = paste0("r", seq_len(nrow(rows)))), rows)
+  }
+  list(columns = .pex_grid_columns(section), rows = rows,
+       options = list(add = TRUE), context = list(section = section))
+}
+
+.pex_grid_get_matrix <- function(model, section, strategy) {
+  states <- model$states$name
+  strategies <- model$strategies$name
+  if (is.null(strategy) || !strategy %in% strategies) strategy <- strategies[1L]
+  values <- .pex_grid_values(model, section)
+  keys <- paste0("k", seq_along(values))
+  first <- if (section == "transitions") "from" else "state"
+  df <- model[[section]]
+  df <- df[df$strategy %in% strategy, , drop = FALSE]
+  target <- if (section == "transitions") df$to else df$value
+  origin <- if (section == "transitions") df$from else df$state
+  rows <- stats::setNames(data.frame(states), first)
+  for (j in seq_along(values)) {
+    col <- rep("", length(states))
+    sel <- which(target == values[j] & origin %in% states)
+    col[match(origin[sel], states)] <- df$expression[sel]
+    rows[[keys[j]]] <- col
+  }
+  labels <- switch(section,
+    transitions = values,
+    state_values = c("Utility (per year)", paste0("Cost: ", values[-1L], " (per cycle)")),
+    entry_values = c(paste0("One-off cost: ", values[-length(values)]),
+                     "One-off QALYs"))
+  columns <- c(list(.pex_col(first, if (section == "transitions") "From \u2192 to" else "State",
+                             "label")),
+               lapply(seq_along(values), function(j) .pex_col(keys[j], labels[j], "formula")))
+  list(columns = columns, rows = rows, options = list(add = FALSE),
+       context = list(section = section, strategy = if (length(strategy)) strategy else "",
+                      states = states, values = values, keys = keys))
+}
+
+# Edited rows (data frame, list of columns or empty list) as a data frame.
+.pex_grid_rows <- function(rows) {
+  if (is.null(rows) || length(rows) == 0L) return(data.frame())
+  if (!is.data.frame(rows)) rows <- as.data.frame(rows, stringsAsFactors = FALSE)
+  rows
+}
+
+.pex_grid_fail <- function(model, ids, msg) list(model = model, ids = ids, error = msg)
+
+# A blank SE, min, max, DSA low or DSA high means "not given", so text that
+# is not a number there would silently switch it off: such edits are
+# refused. Other number cells keep the text as a missing value, which the
+# checks report as an error.
+.pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high")
+
+.pex_grid_bad_number <- function(section, rows) {
+  for (col in .pex_grid_columns(section)) {
+    if (!col$key %in% .pex_optional_numbers || is.null(rows[[col$key]])) next
+    txt <- .pex_text(rows[[col$key]])
+    bad <- which(nzchar(txt) & is.na(.pex_number(txt)))
+    if (length(bad) == 0L) next
+    k <- bad[1L]
+    name <- if (is.null(rows$name)) "" else .pex_text(rows$name)[k]
+    return(paste0(col$label, " in row ", k, if (nzchar(name)) paste0(" (", .pex_q(name), ")"),
+                  ": ", .pex_q(txt[k]), " is not a number. Use a point for decimals and ",
+                  "no thousands separators, for example 1500.5."))
+  }
+  NULL
+}
+
+.pex_grid_set <- function(model, section, rows, ids = NULL, context = NULL) {
+  rows <- .pex_grid_rows(rows)
+  bad <- .pex_grid_bad_number(section, rows)
+  if (!is.null(bad)) return(.pex_grid_fail(model, ids, bad))
+  out <- tryCatch({
+    if (section %in% .pex_matrix_sections) {
+      .pex_grid_set_matrix(model, section, rows, context)
+    } else if (section %in% .pex_named_sections) {
+      .pex_grid_set_named(model, section, rows, ids)
+    } else {
+      x <- unclass(model)
+      x[[section]] <- rows
+      list(model = .pex_as_model(x), ids = ids, error = NULL)
+    }
+  }, error = function(e) .pex_grid_fail(model, ids, conditionMessage(e)))
+  out
+}
+
+.pex_grid_set_named <- function(model, section, rows, ids) {
+  old <- model[[section]]$name
+  if (is.null(ids)) ids <- stats::setNames(old, paste0("r", seq_along(old)))
+  label <- switch(section, states = "State", strategies = "Strategy",
+                  cost_categories = "Cost category")
+  new_names <- .pex_text(if (is.null(rows$name)) character(nrow(rows)) else rows$name)
+  if (any(!nzchar(new_names))) {
+    return(.pex_grid_fail(model, ids, paste(label, "names cannot be empty.")))
+  }
+  dup <- new_names[duplicated(new_names)]
+  if (length(dup) > 0L) {
+    return(.pex_grid_fail(model, ids, paste0(label, " names must be unique: ",
+                                             .pex_q(dup[1L]), " is used more than once.")))
+  }
+  # Cost categories share the value column with "utility", so a category
+  # with that name would merge with the utility rows.
+  reserved <- if (section == "cost_categories") intersect(new_names, c("utility", "qaly"))
+  if (length(reserved) > 0L) {
+    return(.pex_grid_fail(model, ids, paste0(.pex_q(reserved[1L]), " is a reserved ",
+                                             "name; choose another cost category name.")))
+  }
+  row_ids <- if (is.null(rows$.id)) rep("", nrow(rows)) else .pex_text(rows$.id)
+  blank <- !nzchar(row_ids)
+  row_ids[blank] <- paste0("n", seq_len(sum(blank)), "_", nrow(rows))
+  if (anyDuplicated(row_ids)) {
+    return(.pex_grid_fail(model, ids, "The table has duplicate row ids; it has been refreshed."))
+  }
+  was <- unname(ids[row_ids])
+  if (any(!is.na(was) & !was %in% old)) {
+    return(.pex_grid_fail(model, ids, paste0("The ", tolower(label), " list has changed ",
+                                             "since this table was shown; it has been refreshed.")))
+  }
+  kept <- !is.na(was)
+  map <- stats::setNames(new_names[kept], was[kept])
+  rename <- function(v) unname(map[v])
+
+  x <- unclass(model)
+  rows$name <- new_names
+  rows$.id <- NULL
+  if (section == "states") {
+    # A blank share means 0; text that is not a number stays missing so the
+    # checks report it.
+    initial <- if (is.null(rows$initial)) rep("", nrow(rows)) else rows$initial
+    rows$initial <- .pex_number(initial)
+    rows$initial[!nzchar(.pex_text(initial))] <- 0
+    tr <- x$transitions
+    tr <- tr[tr$from %in% names(map) & tr$to %in% names(map), , drop = FALSE]
+    tr$from <- rename(tr$from)
+    tr$to <- rename(tr$to)
+    x$transitions <- tr
+    for (sec in c("state_values", "entry_values")) {
+      df <- x[[sec]]
+      df <- df[df$state %in% names(map), , drop = FALSE]
+      df$state <- rename(df$state)
+      x[[sec]] <- df
+    }
+  } else if (section == "strategies") {
+    source <- if (any(kept)) new_names[kept][1L] else NA_character_
+    added <- new_names[!kept]
+    for (sec in .pex_matrix_sections) {
+      df <- x[[sec]]
+      df <- df[df$strategy %in% names(map), , drop = FALSE]
+      df$strategy <- rename(df$strategy)
+      copies <- lapply(added, function(s) {
+        d <- df[df$strategy %in% source, , drop = FALSE]
+        d$strategy <- rep(s, nrow(d))
+        d
+      })
+      x[[sec]] <- do.call(rbind, c(list(df), copies))
+    }
+    comp <- x$settings$comparator
+    if (!is.na(comp)) {
+      x$settings$comparator <- if (comp %in% names(map)) rename(comp) else NA_character_
+    }
+  } else {
+    for (sec in c("state_values", "entry_values")) {
+      df <- x[[sec]]
+      is_cat <- df$value %in% old
+      df <- df[!is_cat | df$value %in% names(map), , drop = FALSE]
+      is_cat <- df$value %in% old
+      df$value[is_cat] <- rename(df$value[is_cat])
+      x[[sec]] <- df
+    }
+  }
+  x[[section]] <- rows
+  list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids), error = NULL)
+}
+
+.pex_grid_set_matrix <- function(model, section, rows, context) {
+  states <- model$states$name
+  values <- .pex_grid_values(model, section)
+  first <- if (section == "transitions") "from" else "state"
+  strategy <- unlist(context$strategy)
+  current <- length(strategy) == 1L && strategy %in% model$strategies$name &&
+    identical(as.character(unlist(context$states)), states) &&
+    identical(as.character(unlist(context$values)), values) &&
+    nrow(rows) == length(states) && identical(.pex_text(rows[[first]]), states)
+  if (!isTRUE(current)) {
+    return(.pex_grid_fail(model, NULL, paste(
+      "The model structure has changed since this table was shown; it has been",
+      "refreshed, so please enter your last change again.")))
+  }
+  keys <- as.character(unlist(context$keys))
+  cells <- lapply(seq_along(values), function(j) {
+    expr <- if (is.null(rows[[keys[j]]])) rep("", nrow(rows)) else .pex_text(rows[[keys[j]]])
+    keep <- nzchar(expr)
+    data.frame(origin = states[keep], target = rep(values[j], sum(keep)),
+               expression = expr[keep])
+  })
+  empty <- data.frame(origin = character(0), target = character(0),
+                      expression = character(0))
+  cells <- do.call(rbind, c(list(empty), cells))
+  new <- if (section == "transitions") {
+    data.frame(strategy = rep(strategy, nrow(cells)), from = cells$origin,
+               to = cells$target, expression = cells$expression)
+  } else {
+    data.frame(strategy = rep(strategy, nrow(cells)), state = cells$origin,
+               value = cells$target, expression = cells$expression)
+  }
+  x <- unclass(model)
+  old <- x[[section]]
+  x[[section]] <- rbind(old[old$strategy != strategy, , drop = FALSE], new)
+  list(model = .pex_as_model(x), ids = NULL, error = NULL)
+}
+
+# Parses the JSON sent by a grid in the app: list(rows, context, nonce).
+.pex_grid_input <- function(json) {
+  x <- jsonlite::parse_json(json, simplifyVector = TRUE, simplifyMatrix = FALSE)
+  list(rows = .pex_grid_rows(x[["rows"]]), context = x[["context"]])
+}

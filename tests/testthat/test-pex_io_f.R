@@ -1,0 +1,47 @@
+# Tests for R/pex_io_f.R
+
+test_that("JSON round trip preserves every example", {
+  skip_if_not_installed("jsonlite")
+  for (ex in c("hiv", "thr", "sick_sicker")) {
+    m <- pex_example(ex)
+    expect_equal(pex_from_json(pex_to_json(m)), m, info = ex)
+  }
+  m <- pex_test_three_state()
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+})
+
+test_that("JSON files round trip", {
+  skip_if_not_installed("jsonlite")
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path))
+  m <- pex_example("thr")
+  pex_write_json(m, path)
+  expect_true(file.exists(path))
+  expect_equal(pex_read_json(path), m)
+})
+
+test_that("pex_from_json rejects files that are not PEx Easy models", {
+  skip_if_not_installed("jsonlite")
+  expect_error(pex_from_json('{"a": 1}'), "PEx Easy")
+  expect_error(pex_from_json('{"spec_version": 99, "type": "markov"}'),
+               "version")
+  expect_error(pex_from_json('{"spec_version": 1, "type": "psm"}'), "type")
+  expect_error(pex_from_json("not json"), "JSON")
+})
+
+test_that("R script export rebuilds the same model", {
+  for (ex in c("hiv", "thr", "sick_sicker")) {
+    m <- pex_example(ex)
+    script <- pex_to_r_script(m)
+    expect_match(script, "library(WARDEN)", fixed = TRUE)
+    lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+    lines <- lines[!grepl("^library\\(", lines)]
+    env <- new.env()
+    capture.output(eval(parse(text = lines), envir = env))
+    expect_equal(env$model, m, info = ex)
+  }
+})
+
+test_that("pex_example rejects unknown names", {
+  expect_error(pex_example("nope"), "arg")
+})

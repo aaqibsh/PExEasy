@@ -1,0 +1,165 @@
+# Tests for R/pex_app_grid_f.R
+
+grid_ids <- function(g) setNames(g$rows$name, g$rows$.id)
+
+test_that("states grid propagates renames, additions and deletions", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "states")
+  expect_equal(g$rows$name, m$states$name)
+  rows <- g$rows
+  rows$name[2] <- "Ill"
+  rows <- rbind(rows, data.frame(.id = "new1", name = "Cured", description = "",
+                                 initial = 0, dead = FALSE))
+  rows <- rows[rows$name != "Dead", ]
+  out <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))
+  m2 <- out$model
+  expect_null(out$error)
+  expect_equal(m2$states$name, c("Healthy", "Ill", "Cured"))
+  expect_false(any(c(m2$transitions$from, m2$transitions$to) %in% c("Sick", "Dead")))
+  expect_true(any(m2$transitions$from == "Ill"))
+  expect_true(all(m2$state_values$state %in% m2$states$name))
+  expect_equal(unname(out$ids), m2$states$name)
+})
+
+test_that("states grid swaps names without mixing up transitions", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "states")
+  rows <- g$rows
+  rows$name[1:2] <- c("Sick", "Healthy")
+  m2 <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))$model
+  old_p <- m$transitions$expression[m$transitions$from == "Sick" &
+                                       m$transitions$to == "Dead"]
+  expect_equal(m2$transitions$expression[m2$transitions$from == "Healthy" &
+                                            m2$transitions$to == "Dead"], old_p)
+})
+
+test_that("states grid rejects duplicate or empty names", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "states")
+  rows <- g$rows
+  rows$name[2] <- "Healthy"
+  out <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))
+  expect_match(out$error, "unique")
+  expect_identical(out$model, m)
+  rows$name[2] <- " "
+  expect_match(.pex_grid_set(m, "states", rows, ids = grid_ids(g))$error, "empty")
+})
+
+test_that("a blank share is zero, text is missing, and optional numbers refuse text", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "states")
+  rows <- g$rows
+  rows$initial <- c("1", "", "0,5")
+  m2 <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))$model
+  expect_equal(m2$states$initial, c(1, 0, NA))
+  expect_true(any(pex_validate(m2)$severity == "error"))
+  p <- .pex_grid_get(m, "parameters")$rows
+  p$dsa_low[1] <- "0,4"
+  out <- .pex_grid_set(m, "parameters", p)
+  expect_match(out$error, "DSA low in row 1 \\('base_rate'\\): '0,4' is not a number")
+  expect_identical(out$model, m)
+})
+
+test_that("strategies grid renames, copies new strategies and updates comparator", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "strategies")
+  rows <- g$rows
+  rows$name[1] <- "Usual care"
+  rows <- rbind(rows, data.frame(.id = "n1", name = "Newer", description = ""))
+  m2 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(g))$model
+  expect_equal(m2$strategies$name, c("Usual care", "New", "Newer"))
+  expect_equal(m2$settings$comparator, "Usual care")
+  expect_equal(
+    m2$transitions[m2$transitions$strategy == "Newer", c("from", "to", "expression")],
+    m2$transitions[m2$transitions$strategy == "Usual care", c("from", "to", "expression")],
+    ignore_attr = TRUE)
+  expect_equal(sum(m2$state_values$strategy == "Newer"),
+               sum(m2$state_values$strategy == "Usual care"))
+})
+
+test_that("cost category renames propagate to values", {
+  m <- pex_example("hiv")
+  g <- .pex_grid_get(m, "cost_categories")
+  rows <- g$rows
+  rows$name[rows$name == "drug"] <- "drugs"
+  m2 <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(g))$model
+  expect_false(any(m2$state_values$value == "drug"))
+  expect_equal(sum(m2$state_values$value == "drugs"),
+               sum(m$state_values$value == "drug"))
+  rows$name[rows$name == "drugs"] <- "utility"
+  out <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(g))
+  expect_match(out$error, "reserved")
+  expect_identical(out$model, m)
+})
+
+test_that("parameter grid coerces numbers and keeps blanks as NA", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows[] <- lapply(rows, function(x) if (is.logical(x)) x else as.character(x))
+  rows$value[1] <- " 0.25 "
+  rows$se[1] <- ""
+  rows$value[2] <- "abc"
+  rows$dist[4] <- ""
+  m2 <- .pex_grid_set(m, "parameters", rows)$model
+  expect_equal(m2$parameters$value[1], 0.25)
+  expect_true(is.na(m2$parameters$se[1]))
+  expect_true(is.na(m2$parameters$value[2]))
+  expect_equal(m2$parameters$dist[4], "fixed")
+  expect_true(is.numeric(m2$parameters$dsa_low))
+})
+
+test_that("transition matrix grid round trips one strategy", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "transitions", strategy = "New")
+  expect_equal(g$rows$from, m$states$name)
+  rows <- g$rows
+  rows[[g$context$keys[2]]][1] <- "p_HS_new * 0.9"
+  m2 <- .pex_grid_set(m, "transitions", rows, context = g$context)$model
+  tr <- m2$transitions
+  expect_equal(tr$expression[tr$strategy == "New" & tr$from == "Healthy" &
+                               tr$to == "Sick"], "p_HS_new * 0.9")
+  expect_equal(tr[tr$strategy == "Old", ], m$transitions[m$transitions$strategy == "Old", ],
+               ignore_attr = TRUE)
+  rows[[g$context$keys[1]]][3] <- ""
+  m3 <- .pex_grid_set(m, "transitions", rows, context = g$context)$model
+  expect_false(any(m3$transitions$strategy == "New" & m3$transitions$from == "Dead"))
+})
+
+test_that("grid updates for a stale structure are refused", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "transitions", strategy = "Old")
+  m$states$name[1] <- "Changed"
+  out <- .pex_grid_set(m, "transitions", g$rows, context = g$context)
+  expect_match(out$error, "changed")
+  expect_identical(out$model, m)
+})
+
+test_that("value grids round trip per strategy", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "state_values", strategy = "New")
+  expect_equal(g$context$values, c("utility", "cost"))
+  rows <- g$rows
+  rows[[g$context$keys[2]]][2] <- "2000"
+  m2 <- .pex_grid_set(m, "state_values", rows, context = g$context)$model
+  sv <- m2$state_values
+  expect_equal(sv$expression[sv$strategy == "New" & sv$state == "Sick" &
+                               sv$value == "cost"], "2000")
+  ge <- .pex_grid_get(m, "entry_values", strategy = "Old")
+  expect_equal(ge$context$values, c("cost", "qaly"))
+  rows <- ge$rows
+  rows[[ge$context$keys[1]]][3] <- "5000"
+  m3 <- .pex_grid_set(m, "entry_values", rows, context = ge$context)$model
+  expect_equal(m3$entry_values$expression, "5000")
+  expect_equal(m3$entry_values$state, "Dead")
+})
+
+test_that("tables grid converts long rows", {
+  m <- pex_example("thr")
+  g <- .pex_grid_get(m, "tables")
+  rows <- g$rows
+  rows$y[1] <- "0.002"
+  m2 <- .pex_grid_set(m, "tables", rows)$model
+  expect_equal(m2$tables$y[1], 0.002)
+  expect_equal(nrow(m2$tables), nrow(m$tables))
+})

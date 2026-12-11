@@ -1,0 +1,899 @@
+# PEx Easy model specification ------------------------------------------------
+
+.pex_spec_version <- 1L
+
+.pex_choices <- list(
+  correction = c("trapezoid", "start", "end"),
+  discount_timing = c("start", "end"),
+  cycle_unit = c("years", "months", "weeks", "days"),
+  dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
+           "triangular")
+)
+
+.pex_unit_per_year <- c(years = 1, months = 12, weeks = 365.25 / 7,
+                        days = 365.25)
+
+.pex_max_cycles <- 10000L
+.pex_max_name_chars <- 60L
+
+.pex_r_reserved <- c("if", "else", "repeat", "while", "function", "for", "next",
+                     "break", "TRUE", "FALSE", "NULL", "Inf", "NaN", "NA",
+                     "NA_integer_", "NA_real_", "NA_character_",
+                     "NA_complex_", "in", "T", "F")
+
+.pex_reserved_names <- function() {
+  unique(c(.pex_time_vars, "C", .pex_math_funs, .pex_he_funs, .pex_r_reserved))
+}
+
+.pex_cols <- list(
+  states = list(name = "", description = "", initial = NA_real_, dead = FALSE),
+  strategies = list(name = "", description = ""),
+  cost_categories = list(name = "", description = ""),
+  parameters = list(name = "", description = "", value = NA_real_,
+                    dist = "fixed", se = NA_real_, min = NA_real_,
+                    max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_),
+  calculations = list(name = "", description = "", expression = ""),
+  tables = list(name = "", x = NA_real_, y = NA_real_),
+  transitions = list(strategy = "", from = "", to = "", expression = ""),
+  state_values = list(strategy = "", state = "", value = "", expression = ""),
+  entry_values = list(strategy = "", state = "", value = "", expression = "")
+)
+
+#' Settings for a PEx Easy model
+#'
+#' Collects the general settings of a Markov cohort model built with
+#' [pex_model()].
+#'
+#' @param cycle_length Cycle length in years (e.g. `1/12` for monthly cycles).
+#' @param n_cycles Number of cycles (time horizon = `n_cycles * cycle_length`
+#'   years).
+#' @param discount_costs,discount_effects Annual discount rates for costs and
+#'   for effects (QALYs and life years), e.g. `0.035` for 3.5%.
+#' @param discount_timing When each cycle is discounted: `"start"` uses
+#'   \eqn{(1 + r)^{-(t - 1) h}} (the first cycle is undiscounted), `"end"`
+#'   uses \eqn{(1 + r)^{-t h}}, for cycle \eqn{t} of length \eqn{h} years.
+#' @param correction Within-cycle correction: `"trapezoid"` (life-table method,
+#'   the average of the cohort at the start and end of each cycle), `"start"`
+#'   (cohort at the start of each cycle) or `"end"` (cohort at the end).
+#' @param wtp Willingness-to-pay threshold per QALY, used for net monetary
+#'   benefit and in the app.
+#' @param currency Currency label used when displaying results.
+#' @param comparator Name of the reference strategy for pairwise comparisons.
+#'   `NA` uses the first strategy.
+#' @param cycle_unit Unit used to display the cycle length in the app:
+#'   `"years"`, `"months"`, `"weeks"` or `"days"`. It does not change any
+#'   calculation.
+#'
+#' @return A list of settings.
+#' @seealso [pex_model()]
+#' @export
+#'
+#' @examples
+#' pex_settings(cycle_length = 1 / 12, n_cycles = 120, cycle_unit = "months")
+pex_settings <- function(cycle_length = 1, n_cycles = 20L,
+                         discount_costs = 0.035, discount_effects = 0.035,
+                         discount_timing = c("start", "end"),
+                         correction = c("trapezoid", "start", "end"),
+                         wtp = 20000, currency = "GBP", comparator = NA,
+                         cycle_unit = c("years", "months", "weeks", "days")) {
+  discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
+  correction <- .pex_match_arg(correction, "correction")
+  cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
+  num_args <- list(cycle_length = cycle_length, n_cycles = n_cycles,
+                   discount_costs = discount_costs,
+                   discount_effects = discount_effects, wtp = wtp)
+  for (nm in names(num_args)) {
+    v <- num_args[[nm]]
+    if (!is.numeric(v) || length(v) != 1L) {
+      stop("pex_settings(): '", nm, "' must be a single number.", call. = FALSE)
+    }
+  }
+  if (!is.character(currency) || length(currency) != 1L) {
+    stop("pex_settings(): 'currency' must be a single string.", call. = FALSE)
+  }
+  if (length(comparator) != 1L) {
+    stop("pex_settings(): 'comparator' must be a single strategy name or NA.",
+         call. = FALSE)
+  }
+  list(
+    cycle_length = as.numeric(cycle_length),
+    cycle_unit = cycle_unit,
+    n_cycles = .pex_as_count(n_cycles),
+    discount_costs = as.numeric(discount_costs),
+    discount_effects = as.numeric(discount_effects),
+    discount_timing = discount_timing,
+    correction = correction,
+    wtp = as.numeric(wtp),
+    currency = currency,
+    comparator = if (is.na(comparator)) NA_character_ else as.character(comparator)
+  )
+}
+
+# Like match.arg(), with an error message that names the setting.
+.pex_match_arg <- function(x, arg) {
+  choices <- .pex_choices[[arg]]
+  if (identical(x, choices)) return(choices[1L])
+  if (!is.character(x) || length(x) != 1L || !x %in% choices) {
+    stop("pex_settings(): '", arg, "' must be one of ",
+         paste(.pex_q(choices), collapse = ", "), ".", call. = FALSE)
+  }
+  x
+}
+
+.pex_as_count <- function(x) {
+  x <- as.numeric(x)
+  if (is.finite(x) && x == round(x) && abs(x) <= .Machine$integer.max) {
+    as.integer(x)
+  } else {
+    x
+  }
+}
+
+#' Create a PEx Easy Markov cohort model
+#'
+#' Builds the specification of a Markov cohort model. All tables are data
+#' frames with one row per item, the same structure the PEx Easy app edits and
+#' saves as JSON. The function only normalizes the inputs; use
+#' [pex_validate()] to check the model and [pex_run()] to run it.
+#'
+#' Formulas (in `calculations`, `transitions`, `state_values` and
+#' `entry_values`) use R syntax restricted to arithmetic, comparisons,
+#' `exp()`, `log()`, `sqrt()`, `abs()`, `min()`, `max()`, `round()`,
+#' `ifelse()`, the helpers in [rate_to_prob()] and `lookup(table, x)`. They can
+#' refer to parameters, calculations and the time variables `cycle` (1, 2,
+#' ...), `time` (years at the start of the cycle) and `cycle_length` (years).
+#'
+#' @param name,description Model name and description.
+#' @param settings A list from [pex_settings()].
+#' @param states Character vector of state names, or a data frame with columns
+#'   `name`, `description`, `initial` (proportion of the cohort starting in the
+#'   state; defaults to everyone in the first state) and `dead` (logical; dead
+#'   states do not count towards life years).
+#' @param strategies Character vector of strategy names, or a data frame with
+#'   `name` and `description`.
+#' @param cost_categories Character vector or data frame (`name`,
+#'   `description`) of cost categories. Defaults to a single category `"cost"`.
+#' @param parameters Data frame of input parameters: `name`, `description`,
+#'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
+#'   `"lognormal"`, `"uniform"` or `"triangular"`), `se` (standard error for
+#'   normal, beta and gamma; standard error on the log scale for lognormal,
+#'   whose `value` is the median), `min` and `max` (uniform and triangular,
+#'   whose mode is `value`), `dsa_low` and `dsa_high` (bounds for
+#'   deterministic sensitivity analysis).
+#' @param calculations Data frame of calculated parameters: `name`,
+#'   `description`, `expression`. They may be listed in any order.
+#' @param tables Lookup tables used with `lookup(table, x)`, which returns the
+#'   value for the largest key at or below `x`. Either a long data frame with
+#'   columns `name`, `x` and `y`, or a named list of data frames with columns
+#'   `x` and `y`.
+#' @param transitions Data frame with `strategy`, `from`, `to`, `expression`
+#'   (a formula, or `"C"` / `"#"` for one minus the other probabilities in the
+#'   row). Missing transitions are 0.
+#' @param state_values Data frame with `strategy`, `state`, `value`,
+#'   `expression`: the per-cycle value of each state. `value` is `"utility"`
+#'   (annual QALY weight, multiplied by the cycle length) or the name of a
+#'   cost category (cost per cycle). Missing values are 0.
+#' @param entry_values Data frame with `strategy`, `state`, `value`,
+#'   `expression`: one-off values applied to people entering a state. `value`
+#'   is `"qaly"` (QALYs gained or lost per person entering) or a cost
+#'   category.
+#'
+#' @details In `transitions`, `state_values` and `entry_values`, a row with
+#'   `strategy` set to `NA` (or `""`) is copied to every strategy that does not
+#'   have its own row for the same item. The stored model always lists every
+#'   strategy explicitly.
+#'
+#' @return An object of class `pex_model`.
+#' @seealso [pex_settings()], [pex_validate()], [pex_run()], [pex_example()],
+#'   [run_pexeasy()]
+#' @export
+#'
+#' @examples
+#' m <- pex_model(
+#'   name = "Two-state example",
+#'   settings = pex_settings(n_cycles = 10),
+#'   states = data.frame(name = c("Alive", "Dead"), initial = c(1, 0),
+#'                       dead = c(FALSE, TRUE)),
+#'   strategies = c("Usual care", "New drug"),
+#'   parameters = data.frame(name = c("p_death", "hr"), value = c(0.1, 0.7),
+#'                           dist = c("beta", "lognormal"), se = c(0.01, 0.1)),
+#'   transitions = data.frame(
+#'     strategy = c(NA, "Usual care", "New drug", NA),
+#'     from = c("Alive", "Alive", "Alive", "Dead"),
+#'     to = c("Alive", "Dead", "Dead", "Dead"),
+#'     expression = c("C", "p_death", "apply_hr(p_death, hr)", "1")),
+#'   state_values = data.frame(
+#'     strategy = c(NA, "Usual care", "New drug"),
+#'     state = "Alive", value = c("utility", "cost", "cost"),
+#'     expression = c("0.8", "1000", "3000"))
+#' )
+#' m
+pex_model <- function(name = "Untitled model", description = "",
+                      settings = pex_settings(), states = NULL,
+                      strategies = NULL, cost_categories = "cost",
+                      parameters = NULL, calculations = NULL, tables = NULL,
+                      transitions = NULL, state_values = NULL,
+                      entry_values = NULL) {
+  .pex_as_model(list(
+    spec_version = .pex_spec_version, type = "markov", name = name,
+    description = description, settings = settings, states = states,
+    strategies = strategies, cost_categories = cost_categories,
+    parameters = parameters, calculations = calculations, tables = tables,
+    transitions = transitions, state_values = state_values,
+    entry_values = entry_values
+  ))
+}
+
+# Normalization -------------------------------------------------------------------
+
+.pex_text <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  x <- as.character(x)
+  x[is.na(x)] <- ""
+  trimws(x)
+}
+
+.pex_number <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  if (is.character(x)) x <- trimws(x)
+  out <- suppressWarnings(as.numeric(x))
+  out[!is.finite(out) & !is.na(out) & is.character(x)] <- NA_real_
+  out
+}
+
+.pex_flag <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  out <- as.logical(if (is.character(x)) trimws(x) else x)
+  out[is.na(out)] <- FALSE
+  out
+}
+
+.pex_df <- function(x, section) {
+  cols <- .pex_cols[[section]]
+  if (is.null(x) || (is.list(x) && !is.data.frame(x) && length(x) == 0L)) {
+    x <- data.frame()
+  }
+  if (!is.data.frame(x)) x <- as.data.frame(x, stringsAsFactors = FALSE)
+  n <- nrow(x)
+  out <- lapply(names(cols), function(nm) {
+    default <- cols[[nm]]
+    v <- if (nm %in% names(x)) x[[nm]] else rep(default, n)
+    if (is.character(default)) .pex_text(v)
+    else if (is.logical(default)) .pex_flag(v)
+    else .pex_number(v)
+  })
+  names(out) <- names(cols)
+  data.frame(out, stringsAsFactors = FALSE)
+}
+
+.pex_named_df <- function(x, section) {
+  if (is.character(x) || is.factor(x)) {
+    x <- data.frame(name = as.character(x), stringsAsFactors = FALSE)
+  }
+  .pex_df(x, section)
+}
+
+.pex_norm_states <- function(x) {
+  had_initial <- is.data.frame(x) && "initial" %in% names(x)
+  out <- .pex_named_df(x, "states")
+  if (!had_initial && nrow(out) > 0L) {
+    out$initial <- c(1, rep(0, nrow(out) - 1L))
+  }
+  out
+}
+
+.pex_norm_parameters <- function(x) {
+  out <- .pex_df(x, "parameters")
+  out$dist <- tolower(out$dist)
+  out$dist[out$dist == ""] <- "fixed"
+  out
+}
+
+.pex_norm_tables <- function(x) {
+  if (is.list(x) && !is.data.frame(x) && length(x) > 0L) {
+    if (is.null(names(x)) || any(names(x) == "")) {
+      stop("pex_model(): 'tables' given as a list must be named.", call. = FALSE)
+    }
+    x <- do.call(rbind, lapply(names(x), function(nm) {
+      t <- as.data.frame(x[[nm]], stringsAsFactors = FALSE)
+      data.frame(name = nm, x = t$x, y = t$y, stringsAsFactors = FALSE)
+    }))
+  }
+  .pex_df(x, "tables")
+}
+
+# Rows with an empty strategy apply to every strategy without its own row.
+.pex_expand <- function(x, section, keys, strategies, order_keys) {
+  df <- .pex_df(x, section)
+  df <- df[nzchar(df$expression), , drop = FALSE]
+  is_generic <- !nzchar(df$strategy)
+  if (any(is_generic)) {
+    explicit <- df[!is_generic, , drop = FALSE]
+    generic <- df[is_generic, , drop = FALSE]
+    explicit_key <- do.call(paste, c(explicit[c("strategy", keys)], sep = "\r"))
+    copies <- lapply(strategies, function(s) {
+      g <- generic
+      g$strategy <- rep(s, nrow(g))
+      g_key <- do.call(paste, c(g[c("strategy", keys)], sep = "\r"))
+      g[!g_key %in% explicit_key, , drop = FALSE]
+    })
+    df <- do.call(rbind, c(list(explicit), copies))
+  }
+  ord_args <- c(list(match(df$strategy, strategies)),
+                lapply(names(order_keys), function(k) match(df[[k]], order_keys[[k]])),
+                list(seq_len(nrow(df))))
+  df <- df[do.call(order, c(ord_args, list(na.last = TRUE))), , drop = FALSE]
+  rownames(df) <- NULL
+  df
+}
+
+.pex_as_model <- function(x) {
+  if (!is.list(x)) stop("A PEx Easy model must be a list.", call. = FALSE)
+  version <- if (is.null(x[["spec_version"]])) .pex_spec_version else x[["spec_version"]]
+  if (!is.numeric(version) || length(version) != 1L || version > .pex_spec_version) {
+    stop("This model was saved with a newer PEx Easy format (spec_version ",
+         format(version), "); update WARDEN to open it.", call. = FALSE)
+  }
+  type <- if (is.null(x[["type"]])) "markov" else x[["type"]]
+  if (!identical(type, "markov")) {
+    stop("Model type '", type, "' is not supported; only 'markov' models are.",
+         call. = FALSE)
+  }
+  s <- x[["settings"]]
+  if (is.null(s)) s <- list()
+  defaults <- pex_settings()
+  s <- utils::modifyList(defaults, s[intersect(names(s), names(defaults))])
+  settings <- do.call(pex_settings, s)
+
+  states <- .pex_norm_states(x[["states"]])
+  strategies <- .pex_named_df(x[["strategies"]], "strategies")
+  cats <- if (is.null(x[["cost_categories"]])) "cost" else x[["cost_categories"]]
+  cost_categories <- .pex_named_df(cats, "cost_categories")
+  value_order <- c("utility", "qaly", cost_categories$name)
+
+  model <- list(
+    spec_version = .pex_spec_version,
+    type = "markov",
+    name = .pex_text(if (is.null(x[["name"]])) "" else x[["name"]])[1L],
+    description = .pex_text(if (is.null(x[["description"]])) "" else x[["description"]])[1L],
+    settings = settings,
+    states = states,
+    strategies = strategies,
+    cost_categories = cost_categories,
+    parameters = .pex_norm_parameters(x[["parameters"]]),
+    calculations = .pex_df(x[["calculations"]], "calculations"),
+    tables = .pex_norm_tables(x[["tables"]]),
+    transitions = .pex_expand(x[["transitions"]], "transitions", c("from", "to"),
+                              strategies$name,
+                              list(from = states$name, to = states$name)),
+    state_values = .pex_expand(x[["state_values"]], "state_values",
+                               c("state", "value"), strategies$name,
+                               list(state = states$name, value = value_order)),
+    entry_values = .pex_expand(x[["entry_values"]], "entry_values",
+                               c("state", "value"), strategies$name,
+                               list(state = states$name, value = value_order))
+  )
+  if (is.na(model$name)) model$name <- ""
+  structure(model, class = "pex_model")
+}
+
+# Validation ----------------------------------------------------------------------
+
+.pex_checks_df <- function(severity = character(), section = character(),
+                           item = character(), message = character()) {
+  structure(data.frame(severity = severity, section = section, item = item,
+                       message = message, stringsAsFactors = FALSE),
+            class = c("pex_checks", "data.frame"))
+}
+
+.pex_new_log <- function() {
+  log <- new.env(parent = emptyenv())
+  log$rows <- list()
+  log$add <- function(severity, section, item, ...) {
+    log$rows[[length(log$rows) + 1L]] <- c(severity, section, item,
+                                           paste0(...))
+  }
+  log
+}
+
+.pex_log_df <- function(log) {
+  if (length(log$rows) == 0L) return(.pex_checks_df())
+  m <- do.call(rbind, log$rows)
+  .pex_checks_df(m[, 1], m[, 2], m[, 3], m[, 4])
+}
+
+.pex_q <- function(x) paste0("'", x, "'")
+
+.pex_check_names <- function(log, section, label, names, max_chars = .pex_max_name_chars) {
+  if (any(!nzchar(names))) {
+    log$add("error", section, "", label, " names cannot be empty.")
+  }
+  dup <- unique(names[duplicated(names) & nzchar(names)])
+  for (d in dup) log$add("error", section, d, label, " names must be unique: ",
+                         .pex_q(d), " is used more than once.")
+  long <- names[nchar(names) > max_chars]
+  for (l in long) log$add("error", section, l, label, " name ", .pex_q(l),
+                          " is longer than ", max_chars, " characters.")
+}
+
+.pex_check_identifiers <- function(log, section, label, names) {
+  reserved <- .pex_reserved_names()
+  for (nm in names[nzchar(names)]) {
+    if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$", nm)) {
+      log$add("error", section, nm, label, " ", .pex_q(nm), " is not a valid ",
+              "name: start with a letter and use only letters, numbers, '_' ",
+              "and '.'.")
+    } else if (nm %in% reserved) {
+      log$add("error", section, nm, label, " ", .pex_q(nm), " is a reserved ",
+              "name; choose another.")
+    }
+  }
+}
+
+.pex_check_settings <- function(log, model) {
+  s <- model$settings
+  ok_num <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  if (!ok_num(s$cycle_length) || s$cycle_length <= 0) {
+    log$add("error", "Settings", "cycle_length",
+            "Cycle length must be a positive number of years.")
+  }
+  if (!ok_num(s$n_cycles) || s$n_cycles != round(s$n_cycles) ||
+      s$n_cycles < 1 || s$n_cycles > .pex_max_cycles) {
+    log$add("error", "Settings", "n_cycles", "The number of cycles must be a ",
+            "whole number between 1 and ", .pex_max_cycles, ".")
+  }
+  for (k in c("discount_costs", "discount_effects")) {
+    lab <- if (k == "discount_costs") "costs" else "effects"
+    v <- s[[k]]
+    if (!ok_num(v) || v < 0 || v >= 1) {
+      log$add("error", "Settings", k, "The discount rate for ", lab,
+              " must be at least 0% and less than 100% per year.")
+    } else if (v > 0.15) {
+      log$add("warning", "Settings", k, "The discount rate for ", lab, " is ",
+              signif(100 * v, 4), "% per year, which is unusually high (guidelines ",
+              "use about 1.5% to 5%).")
+    }
+  }
+  if (!ok_num(s$wtp) || s$wtp < 0) {
+    log$add("error", "Settings", "wtp",
+            "The willingness-to-pay threshold must be a number of at least 0.")
+  }
+  if (!is.na(s$comparator) && !s$comparator %in% model$strategies$name) {
+    log$add("error", "Settings", "comparator", "Comparator strategy ",
+            .pex_q(s$comparator), " does not exist.")
+  }
+}
+
+.pex_check_states <- function(log, model) {
+  st <- model$states
+  if (nrow(st) == 0L) {
+    log$add("error", "States", "", "Add at least one health state.")
+    return(invisible())
+  }
+  .pex_check_names(log, "States", "State", st$name)
+  if (nrow(st) == 1L) {
+    log$add("warning", "States", st$name, "The model has a single state.")
+  }
+  if (any(!is.finite(st$initial)) || any(st$initial < 0)) {
+    log$add("error", "States", "initial", "Initial proportions must be numbers ",
+            "of at least 0.")
+  } else if (abs(sum(st$initial) - 1) > 1e-6) {
+    log$add("error", "States", "initial", "Initial proportions must sum to 1 ",
+            "(they sum to ", format(sum(st$initial), digits = 6), ").")
+  }
+  if (!any(st$dead)) {
+    log$add("warning", "States", "", "No state is marked as dead, so life ",
+            "years count every state.")
+  }
+}
+
+.pex_check_strategies <- function(log, model) {
+  sg <- model$strategies
+  if (nrow(sg) == 0L) {
+    log$add("error", "Strategies", "", "Add at least one strategy.")
+    return(invisible())
+  }
+  .pex_check_names(log, "Strategies", "Strategy", sg$name)
+  if (nrow(sg) == 1L) {
+    log$add("warning", "Strategies", sg$name, "Add a second strategy to ",
+            "compare costs and effects.")
+  }
+}
+
+.pex_check_categories <- function(log, model) {
+  cc <- model$cost_categories
+  if (nrow(cc) == 0L) {
+    log$add("warning", "Costs", "", "There are no cost categories, so all ",
+            "costs are zero.")
+    return(invisible())
+  }
+  .pex_check_names(log, "Costs", "Cost category", cc$name)
+  for (nm in intersect(cc$name, c("utility", "qaly"))) {
+    log$add("error", "Costs", nm, "Cost category ", .pex_q(nm),
+            " is a reserved name; choose another.")
+  }
+}
+
+.pex_check_parameters <- function(log, model) {
+  p <- model$parameters
+  for (k in seq_len(nrow(p))) {
+    nm <- p$name[k]
+    lab <- paste0("Parameter ", .pex_q(nm), ": ")
+    v <- p$value[k]
+    se <- p$se[k]
+    lo <- p$min[k]
+    hi <- p$max[k]
+    if (!is.finite(v)) {
+      log$add("error", "Parameters", nm, lab, "the value is missing or not a number.")
+      next
+    }
+    d <- p$dist[k]
+    if (!d %in% .pex_choices$dist) {
+      log$add("error", "Parameters", nm, lab, "unknown distribution ",
+              .pex_q(d), ". Use one of: ",
+              paste(.pex_choices$dist, collapse = ", "), ".")
+      next
+    }
+    need_se <- function(dname) {
+      if (!is.finite(se) || se <= 0) {
+        log$add("error", "Parameters", nm, lab, "a ", dname, " distribution ",
+                "needs a standard error greater than 0.")
+        return(FALSE)
+      }
+      TRUE
+    }
+    switch(d,
+      normal = need_se("normal"),
+      beta = {
+        if (v <= 0 || v >= 1) {
+          log$add("error", "Parameters", nm, lab, "a beta distribution needs ",
+                  "a value strictly between 0 and 1.")
+        } else if (need_se("beta") && se^2 >= v * (1 - v)) {
+          log$add("error", "Parameters", nm, lab, "the standard error is too ",
+                  "large for a beta distribution with mean ", v, " (it must be ",
+                  "below ", signif(sqrt(v * (1 - v)), 4), ").")
+        }
+      },
+      gamma = {
+        if (v <= 0) {
+          log$add("error", "Parameters", nm, lab, "a gamma distribution ",
+                  "needs a value greater than 0.")
+        } else {
+          need_se("gamma")
+        }
+      },
+      lognormal = {
+        if (v <= 0) {
+          log$add("error", "Parameters", nm, lab, "a lognormal distribution ",
+                  "needs a value greater than 0.")
+        } else {
+          need_se("lognormal")
+        }
+      },
+      uniform = {
+        if (!is.finite(lo) || !is.finite(hi) || lo >= hi) {
+          log$add("error", "Parameters", nm, lab, "a uniform distribution ",
+                  "needs min below max.")
+        } else if (v < lo || v > hi) {
+          log$add("warning", "Parameters", nm, lab, "the value is outside ",
+                  "the uniform range [", lo, ", ", hi, "].")
+        }
+      },
+      triangular = {
+        if (!is.finite(lo) || !is.finite(hi) || lo >= hi) {
+          log$add("error", "Parameters", nm, lab, "a triangular ",
+                  "distribution needs min below max.")
+        } else if (v < lo || v > hi) {
+          log$add("error", "Parameters", nm, lab, "the value (the mode of the ",
+                  "triangular distribution) must be between min and max.")
+        }
+      },
+      fixed = NULL
+    )
+    has_lo <- is.finite(p$dsa_low[k])
+    has_hi <- is.finite(p$dsa_high[k])
+    if (xor(has_lo, has_hi)) {
+      log$add("warning", "Parameters", nm, lab, "DSA needs both a low and a ",
+              "high value; this parameter will not be varied.")
+    } else if (has_lo && has_hi && (v < min(p$dsa_low[k], p$dsa_high[k]) ||
+                                    v > max(p$dsa_low[k], p$dsa_high[k]))) {
+      log$add("warning", "Parameters", nm, lab, "the base value is outside ",
+              "the DSA range.")
+    }
+  }
+}
+
+.pex_formula_where <- function(section, ...) paste0(section, " ", ...)
+
+# Parses and checks every formula; returns parsed expressions (or NULL) keyed
+# by position, so validation and preparation share one code path.
+.pex_compile <- function(model, log = NULL) {
+  par <- model$parameters$name
+  calc <- model$calculations$name
+  tbl <- unique(model$tables$name)
+  symbols <- c(par, calc, .pex_time_vars)
+  try_formula <- function(text, where, section, item) {
+    tryCatch({
+      e <- .pex_parse(text, where)
+      .pex_check_ast(e, symbols, tbl, where)
+      e
+    }, error = function(err) {
+      if (!is.null(log)) log$add("error", section, item, conditionMessage(err))
+      NULL
+    })
+  }
+  calc_expr <- lapply(seq_along(calc), function(k) {
+    try_formula(model$calculations$expression[k],
+                paste0("Calculation ", .pex_q(calc[k])), "Calculations", calc[k])
+  })
+  tr <- model$transitions
+  tr_comp <- tr$expression %in% c("C", "#")
+  tr_where <- paste0("Transition ", .pex_q(tr$from), " -> ", .pex_q(tr$to),
+                     " (strategy ", .pex_q(tr$strategy), ")")
+  tr_expr <- lapply(seq_len(nrow(tr)), function(k) {
+    if (tr_comp[k]) return(NULL)
+    try_formula(tr$expression[k], tr_where[k], "Transitions", tr_where[k])
+  })
+  value_where <- function(df, kind) {
+    label <- ifelse(df$value %in% c("utility", "qaly"),
+                    ifelse(df$value == "utility", "Utility", "QALYs on entry"),
+                    paste0(if (kind == "entry") "Entry cost " else "Cost ",
+                           .pex_q(df$value)))
+    paste0(label, " of ", .pex_q(df$state), " (strategy ", .pex_q(df$strategy), ")")
+  }
+  sv_where <- value_where(model$state_values, "state")
+  ev_where <- value_where(model$entry_values, "entry")
+  sv_expr <- lapply(seq_len(nrow(model$state_values)), function(k) {
+    try_formula(model$state_values$expression[k], sv_where[k],
+                "Costs & utilities", sv_where[k])
+  })
+  ev_expr <- lapply(seq_len(nrow(model$entry_values)), function(k) {
+    try_formula(model$entry_values$expression[k], ev_where[k],
+                "Costs & utilities", ev_where[k])
+  })
+  list(calc_expr = calc_expr, tr_expr = tr_expr, tr_comp = tr_comp,
+       tr_where = tr_where, sv_expr = sv_expr, sv_where = sv_where,
+       ev_expr = ev_expr, ev_where = ev_where)
+}
+
+# Topological order of calculations (Kahn); returns list(order, cyclic names).
+.pex_calc_order <- function(names, deps) {
+  n <- length(names)
+  dep_idx <- lapply(deps, function(d) unique(match(intersect(d, names), names)))
+  indeg <- vapply(dep_idx, length, integer(1))
+  order <- integer(0)
+  ready <- which(indeg == 0L)
+  remaining <- indeg
+  while (length(ready) > 0L) {
+    k <- ready[1L]
+    ready <- ready[-1L]
+    order <- c(order, k)
+    for (j in seq_len(n)) {
+      if (k %in% dep_idx[[j]]) {
+        remaining[j] <- remaining[j] - 1L
+        if (remaining[j] == 0L) ready <- c(ready, j)
+      }
+    }
+  }
+  list(order = order, cyclic = names[setdiff(seq_len(n), order)])
+}
+
+.pex_check_tables <- function(log, model) {
+  tb <- model$tables
+  for (nm in unique(tb$name)) {
+    rows <- tb$name == nm
+    tryCatch(.pex_table(tb$x[rows], tb$y[rows], nm),
+             error = function(e) log$add("error", "Tables", nm, conditionMessage(e)))
+  }
+}
+
+.pex_check_links <- function(log, model) {
+  states <- model$states$name
+  strategies <- model$strategies$name
+  tr <- model$transitions
+  unknown <- function(df, col, choices, section, what) {
+    bad <- which(!df[[col]] %in% choices)
+    for (k in bad) {
+      log$add("error", section, df[[col]][k], section, " row ", k, ": unknown ",
+              what, " ", .pex_q(df[[col]][k]), ".")
+    }
+    length(bad) > 0L
+  }
+  bad_tr <- any(c(unknown(tr, "strategy", strategies, "Transitions", "strategy"),
+                  unknown(tr, "from", states, "Transitions", "state"),
+                  unknown(tr, "to", states, "Transitions", "state")))
+  key <- paste(tr$strategy, tr$from, tr$to, sep = "\r")
+  for (k in which(duplicated(key))) {
+    log$add("error", "Transitions", tr$from[k], "There is a duplicate transition ",
+            .pex_q(tr$from[k]), " -> ", .pex_q(tr$to[k]), " in strategy ",
+            .pex_q(tr$strategy[k]), ".")
+  }
+  comp <- tr$expression %in% c("C", "#")
+  row_key <- paste(tr$strategy, tr$from, sep = "\r")
+  n_comp <- tapply(comp, row_key, sum)
+  for (rk in names(n_comp)[n_comp > 1L]) {
+    parts <- strsplit(rk, "\r", fixed = TRUE)[[1L]]
+    log$add("error", "Transitions", parts[2L], "State ", .pex_q(parts[2L]),
+            " has more than one complement ('C') in strategy ",
+            .pex_q(parts[1L]), "; use it once per row.")
+  }
+  if (!bad_tr) {
+    for (s in strategies) {
+      for (st in states) {
+        if (!any(tr$strategy == s & tr$from == st)) {
+          log$add("error", "Transitions", st, "State ", .pex_q(st), " has no ",
+                  "outgoing transitions in strategy ", .pex_q(s), ". If it is ",
+                  "absorbing, set its transition to itself to 1.")
+        }
+      }
+    }
+  }
+  cats <- model$cost_categories$name
+  for (sec in c("state_values", "entry_values")) {
+    df <- model[[sec]]
+    allowed <- c(if (sec == "state_values") "utility" else "qaly", cats)
+    lab <- if (sec == "state_values") "Costs & utilities" else "One-off values"
+    unknown(df, "strategy", strategies, lab, "strategy")
+    unknown(df, "state", states, lab, "state")
+    bad <- which(!df$value %in% allowed)
+    for (k in bad) {
+      log$add("error", lab, df$value[k], lab, " row ", k, ": ", .pex_q(df$value[k]),
+              " is not a valid value here; use ", paste(.pex_q(allowed), collapse = ", "),
+              ".")
+    }
+    vkey <- paste(df$strategy, df$state, df$value, sep = "\r")
+    for (k in which(duplicated(vkey))) {
+      log$add("error", lab, df$state[k], "There is a duplicate value ",
+              .pex_q(df$value[k]), " for state ", .pex_q(df$state[k]),
+              " in strategy ", .pex_q(df$strategy[k]), ".")
+    }
+  }
+}
+
+.pex_check_structure <- function(model) {
+  log <- .pex_new_log()
+  .pex_check_settings(log, model)
+  .pex_check_states(log, model)
+  .pex_check_strategies(log, model)
+  .pex_check_categories(log, model)
+  ids <- c(model$parameters$name, model$calculations$name, unique(model$tables$name))
+  .pex_check_names(log, "Parameters", "Parameter, calculation and table", ids)
+  .pex_check_identifiers(log, "Parameters", "Parameter", model$parameters$name)
+  .pex_check_identifiers(log, "Calculations", "Calculation", model$calculations$name)
+  .pex_check_identifiers(log, "Tables", "Table", unique(model$tables$name))
+  .pex_check_parameters(log, model)
+  .pex_check_tables(log, model)
+  .pex_check_links(log, model)
+  comp <- .pex_compile(model, log)
+  deps <- lapply(comp$calc_expr, function(e) if (is.null(e)) character() else all.vars(e))
+  ord <- .pex_calc_order(model$calculations$name, deps)
+  if (length(ord$cyclic) > 0L) {
+    log$add("error", "Calculations", paste(ord$cyclic, collapse = ", "),
+            "These calculations depend on each other in a circular way: ",
+            paste(.pex_q(ord$cyclic), collapse = ", "), ".")
+  }
+  .pex_log_df(log)
+}
+
+.pex_run_diagnostics <- function(log, model, out) {
+  st <- model$states
+  for (s in names(out$diag)) {
+    d <- out$diag[[s]]
+    for (j in which(d$util_max > 1 + 1e-12)) {
+      log$add("warning", "Costs & utilities", st$name[j], "State ", .pex_q(st$name[j]),
+              " has a utility above 1 (", signif(d$util_max[j], 4),
+              ") in strategy ", .pex_q(s), ".")
+    }
+    for (j in which(d$cost_min < 0)) {
+      log$add("warning", "Costs & utilities", st$name[j], "State ", .pex_q(st$name[j]),
+              " has a negative cost (", signif(d$cost_min[j], 4),
+              ") in strategy ", .pex_q(s), ".")
+    }
+    for (j in which(d$dead_out > 1e-12)) {
+      log$add("warning", "Transitions", st$name[j], "State ", .pex_q(st$name[j]),
+              " is marked as dead but people leave it in strategy ", .pex_q(s), ".")
+    }
+    alive_end <- sum(out$trace[[s]][nrow(out$trace[[s]]), !st$dead])
+    if (any(st$dead) && alive_end > 0.01) {
+      log$add("warning", "Settings", "n_cycles", format(100 * alive_end, digits = 3),
+              "% of the cohort is still alive at the end of the time horizon in ",
+              "strategy ", .pex_q(s), ". Use a longer horizon for a lifetime analysis.")
+    }
+  }
+}
+
+# Validates and, if the structure is sound, runs the base case. Returns the
+# checks and (when successful) the raw engine output.
+.pex_check_and_run <- function(model) {
+  checks <- .pex_check_structure(model)
+  if (any(checks$severity == "error")) return(list(checks = checks, out = NULL))
+  log <- .pex_new_log()
+  out <- tryCatch({
+    prep <- .pex_prepare(model)
+    .pex_engine(prep, rbind(.pex_base_values(model)), run_labels = "base case",
+                keep_cycles = TRUE)
+  }, error = function(e) {
+    log$add("error", "Run", "", conditionMessage(e))
+    NULL
+  })
+  if (!is.null(out)) .pex_run_diagnostics(log, model, out)
+  extra <- .pex_log_df(log)
+  checks <- .pex_checks_df(c(checks$severity, extra$severity),
+                           c(checks$section, extra$section),
+                           c(checks$item, extra$item),
+                           c(checks$message, extra$message))
+  list(checks = checks, out = out)
+}
+
+#' Check a PEx Easy model
+#'
+#' Checks the structure of the model (names, links between tables, formulas,
+#' distributions) and, if it is sound, runs the base case to check every
+#' transition matrix and value numerically.
+#'
+#' @param model A `pex_model` from [pex_model()].
+#'
+#' @return A data frame of class `pex_checks` with columns `severity`
+#'   (`"error"` or `"warning"`), `section`, `item` and `message`. A model with
+#'   no errors can be run with [pex_run()].
+#' @export
+#'
+#' @examples
+#' pex_validate(pex_example("hiv"))
+pex_validate <- function(model) {
+  .pex_assert_model(model)
+  .pex_check_and_run(model)$checks
+}
+
+.pex_assert_model <- function(model) {
+  if (!inherits(model, "pex_model")) {
+    stop("'model' must be a pex_model created with pex_model().", call. = FALSE)
+  }
+}
+
+.pex_stop_on_errors <- function(checks) {
+  err <- checks$message[checks$severity == "error"]
+  if (length(err) > 0L) {
+    stop("The model has ", length(err), " error", if (length(err) > 1L) "s",
+         ":\n", paste0("  - ", utils::head(err, 10L), collapse = "\n"),
+         if (length(err) > 10L) "\n  ...", call. = FALSE)
+  }
+}
+
+# Print methods -------------------------------------------------------------------
+
+#' @export
+print.pex_model <- function(x, ...) {
+  s <- x$settings
+  cat("PEx Easy Markov model:", if (nzchar(x$name)) x$name else "(untitled)", "\n")
+  if (nzchar(x$description)) cat(strwrap(x$description, prefix = "  "), sep = "\n")
+  cat("  States:     ", paste(x$states$name, collapse = ", "), "\n")
+  cat("  Strategies: ", paste(x$strategies$name, collapse = ", "), "\n")
+  cat("  Parameters: ", nrow(x$parameters), " (", sum(x$parameters$dist != "fixed"),
+      " with a PSA distribution), calculations: ", nrow(x$calculations), "\n", sep = "")
+  cat("  Cycles:     ", s$n_cycles, " of ", format(s$cycle_length, digits = 4),
+      if (identical(s$cycle_length, 1)) " year" else " years",
+      " (horizon ", format(s$n_cycles * s$cycle_length, digits = 4), " years)\n",
+      sep = "")
+  cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
+      100 * s$discount_effects, "% (", s$discount_timing, " of cycle); correction: ",
+      s$correction, "\n", sep = "")
+  invisible(x)
+}
+
+#' @export
+print.pex_checks <- function(x, ...) {
+  if (nrow(x) == 0L) {
+    cat("No problems found.\n")
+    return(invisible(x))
+  }
+  n_err <- sum(x$severity == "error")
+  n_warn <- sum(x$severity == "warning")
+  cat(n_err, " error", if (n_err != 1L) "s", " and ", n_warn, " warning",
+      if (n_warn != 1L) "s", ":\n", sep = "")
+  for (k in seq_len(nrow(x))) {
+    cat(sprintf("  [%s] %s: %s\n", toupper(x$severity[k]), x$section[k],
+                x$message[k]))
+  }
+  invisible(x)
+}

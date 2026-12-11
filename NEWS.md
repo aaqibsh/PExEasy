@@ -1,5 +1,19 @@
 # WARDEN (development version)
 
+* PEx Easy is a new point-and-click browser app and R interface for building, checking and running Markov cohort (discrete-time, discrete-state) cost-effectiveness models, with deterministic, one-way and probabilistic sensitivity analyses. `shiny` (>= 1.11.0), `bslib` and `jsonlite` are new suggested packages, needed only by the app and for saving models; `graphics` and `grDevices` (part of base R) are now imported.
+* `apply_hr()`, `apply_or()`, `apply_rr()`, `odds_to_prob()`, `prob_to_odds()`, `prob_to_rate()`, `rate_to_prob()` and `rescale_prob()` are new helpers to convert rates, probabilities and odds and to apply relative effects. They can also be used in PEx Easy formulas.
+* `pex_ceac()` and `pex_evpi()` compute cost-effectiveness acceptability curves (with the acceptability frontier) and the per-person expected value of perfect information from a PEx Easy PSA.
+* `pex_compare()` and `pex_icer()` compare strategies with a comparator (incremental results, net monetary benefit and the quadrant of the cost-effectiveness plane) and run a full incremental analysis with strong and extended dominance.
+* `pex_diagram_svg()` draws the state-transition diagram of a PEx Easy model as SVG.
+* `pex_dsa_fill_ranges()`, `pex_run_dsa()` and `pex_tornado()` run one-way sensitivity analyses of PEx Easy models and summarize them for tornado diagrams.
+* `pex_example()` returns three published Markov models as PEx Easy models: HIV combination therapy, total hip replacement and the Sick-Sicker model.
+* `pex_model()`, `pex_settings()` and `pex_validate()` create and check PEx Easy models. Formulas are evaluated in a restricted environment, and every transition matrix is checked in every cycle and PSA sample.
+* `pex_plot_ce_plane()`, `pex_plot_ceac()`, `pex_plot_evpi()`, `pex_plot_tornado()` and `pex_plot_trace()` plot PEx Easy results with base graphics.
+* `pex_run()` runs the base case of a PEx Easy model; `summary()` adds the incremental analysis and a plain-language interpretation of the results.
+* `pex_run_psa()` and `pex_sample_parameters()` run probabilistic sensitivity analyses of PEx Easy models, vectorized over samples and reproducible with a seed.
+* `pex_to_json()`, `pex_from_json()`, `pex_write_json()` and `pex_read_json()` save and load PEx Easy models as JSON, and `pex_to_r_script()` exports R code that rebuilds and runs a model.
+* `run_pexeasy()` and `pexeasy_app()` open the PEx Easy app.
+
 # WARDEN 2.0.6
 
 * `add_reactevt()` now detects when a character string is accidentally passed as `.data` (the pipe-first argument) and errors with guidance to use `name_evt =` explicitly.

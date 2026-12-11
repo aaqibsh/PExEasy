@@ -1,0 +1,470 @@
+# PEx Easy plots (base graphics) and state diagram (SVG) ---------------------------
+#
+# Colours: a categorical palette validated for colour-vision deficiency
+# (adjacent pairs) on a white surface, assigned to states and strategies in
+# their model order so an item keeps its colour across plots. Text uses ink
+# colours, never series colours.
+
+.pex_pal <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17",
+              "#6a4ce2", "#ec4647")
+.pex_ink <- c(primary = "#191919", secondary = "#666666", grid = "#e7e7e7",
+              axis = "#c2c2c2")
+
+# Colour and line type of series k: past 8 series the colours repeat with a
+# different line type, so no two series share both.
+.pex_series_col <- function(k) .pex_pal[(k - 1L) %% length(.pex_pal) + 1L]
+.pex_series_lty <- function(k) (k - 1L) %/% length(.pex_pal) + 1L
+
+.pex_tick_labels <- function(at) {
+  big <- max(abs(at)) >= 1e4
+  if (!big) return(prettyNum(at, big.mark = ",", scientific = FALSE))
+  div <- if (max(abs(at)) >= 1e6) 1e6 else 1e3
+  out <- paste0(format(at / div, trim = TRUE, drop0trailing = TRUE,
+                       scientific = FALSE), if (div == 1e6) "M" else "K")
+  out[at == 0] <- "0"
+  out
+}
+
+# Sets the plot style and returns the previous values, for on.exit().
+.pex_par <- function(mar = c(4, 4.5, 2.5, 1)) {
+  graphics::par(mar = mar, mgp = c(2.6, 0.6, 0), tcl = -0.25, las = 1,
+                bty = "n", cex.axis = 0.85, col.axis = .pex_ink[["secondary"]],
+                col.lab = .pex_ink[["secondary"]], col.main = .pex_ink[["primary"]],
+                fg = .pex_ink[["axis"]], font.main = 1, cex.main = 1)
+}
+
+.pex_widen <- function(r) {
+  if (diff(r) > 0) return(r)
+  r + c(-1, 1) * max(abs(r[1L]) * 0.1, 1e-6)
+}
+
+# Empty plot with hairline gridlines and recessive axes.
+.pex_frame <- function(xlim, ylim, main, xlab, ylab, xpct = FALSE, ypct = FALSE,
+                       horizontal = FALSE) {
+  xlim <- .pex_widen(xlim)
+  ylim <- .pex_widen(ylim)
+  graphics::plot.new()
+  graphics::plot.window(xlim, ylim)
+  xt <- pretty(xlim)
+  yt <- pretty(ylim)
+  xt <- xt[xt >= xlim[1L] & xt <= xlim[2L]]
+  yt <- yt[yt >= ylim[1L] & yt <= ylim[2L]]
+  lab <- function(at, pct) if (pct) paste0(round(100 * at), "%") else .pex_tick_labels(at)
+  graphics::axis(1, at = xt, labels = lab(xt, xpct), lwd = 0, lwd.ticks = 1)
+  if (horizontal) {
+    graphics::abline(v = xt, col = .pex_ink[["grid"]], lwd = 1)
+  } else {
+    graphics::abline(h = yt, col = .pex_ink[["grid"]], lwd = 1)
+    graphics::axis(2, at = yt, labels = lab(yt, ypct), lwd = 0, lwd.ticks = 0)
+  }
+  graphics::title(main = main, adj = 0, line = 1)
+  graphics::title(xlab = xlab, ylab = ylab)
+}
+
+.pex_num_label <- function(x) prettyNum(signif(x, 3), big.mark = ",")
+
+# Columns and rows of a legend with these labels that fits the width of the
+# device. Plots reserve 1.2 lines of bottom margin per legend row.
+.pex_legend_grid <- function(labels) {
+  char <- graphics::strwidth("M", units = "inches", cex = 0.85)
+  item <- max(graphics::strwidth(labels, units = "inches", cex = 0.85)) + 5 * char
+  ncol <- max(1L, min(length(labels), floor(0.95 * graphics::par("din")[1L] / item)))
+  list(ncol = ncol, nrow = ceiling(length(labels) / ncol))
+}
+
+# Legend centred at the bottom edge of the current figure (below the axis
+# title), so it never covers data. Pass only the key arguments that apply:
+# legend() lays out keys differently when 'pch' is given.
+.pex_legend <- function(...) {
+  graphics::legend(graphics::grconvertX(0.5, "nfc", "user"),
+                   graphics::grconvertY(0, "nfc", "user"), xjust = 0.5,
+                   yjust = 0, xpd = NA, bty = "n", cex = 0.85,
+                   text.col = .pex_ink[["primary"]], ...)
+}
+
+#' Plot PEx Easy results
+#'
+#' Base-graphics plots of model results:
+#' * `pex_plot_trace()`: the Markov trace (share of the cohort in each state
+#'   over time), one panel per strategy.
+#' * `pex_plot_tornado()`: a tornado diagram from [pex_tornado()].
+#' * `pex_plot_ce_plane()`: the cost-effectiveness plane of a PSA, with the
+#'   mean and the threshold line.
+#' * `pex_plot_ceac()`: cost-effectiveness acceptability curves from
+#'   [pex_ceac()], with the strategy that is optimal on average highlighted
+#'   (the acceptability frontier).
+#' * `pex_plot_evpi()`: per-person EVPI from [pex_evpi()].
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#' @param strategy Strategies to plot; all by default.
+#' @param tornado A data frame from [pex_tornado()].
+#' @param n Maximum number of parameters shown.
+#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param intervention,comparator Strategies compared on the CE plane; the
+#'   comparator defaults to the model setting.
+#' @param wtp Threshold for the CE plane line; defaults to the model setting.
+#' @param ceac A data frame from [pex_ceac()].
+#' @param evpi A data frame from [pex_evpi()].
+#' @param currency Currency label for axis titles.
+#'
+#' @return The plotted data, invisibly.
+#' @name pex_plots
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' pex_plot_trace(pex_run(m))
+#' psa <- pex_run_psa(m, n_sim = 300, seed = 1)
+#' pex_plot_ce_plane(psa, "Combination")
+#' pex_plot_ceac(pex_ceac(psa, seq(0, 20000, 500)))
+NULL
+
+#' @rdname pex_plots
+#' @export
+pex_plot_trace <- function(results, strategy = NULL) {
+  if (!inherits(results, "pex_results")) {
+    stop("'results' must be a pex_results object from pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  strategies <- if (is.null(strategy)) model$strategies$name else strategy
+  bad <- setdiff(strategies, names(results$trace))
+  if (length(bad) > 0L) {
+    stop("pex_plot_trace(): unknown strategy ", .pex_q(bad[1L]), ".", call. = FALSE)
+  }
+  states <- model$states$name
+  S <- length(states)
+  time <- (seq_len(model$settings$n_cycles + 1L) - 1L) * model$settings$cycle_length
+  n <- length(strategies)
+  nc <- if (n <= 3L) n else 2L
+  nr <- ceiling(n / nc)
+  op <- .pex_par()
+  on.exit(graphics::par(op))
+  lg <- .pex_legend_grid(states)
+  op2 <- graphics::par(mfrow = c(nr, nc),
+                       oma = c(if (S > 1L) 1.8 + 1.2 * lg$nrow else 0, 0, 0, 0))
+  on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  for (s in strategies) {
+    tr <- results$trace[[s]]
+    .pex_frame(range(time), c(0, 1), s, "Years", "Share of the cohort",
+               ypct = TRUE)
+    for (j in seq_len(S)) {
+      graphics::lines(time, tr[, j], col = .pex_series_col(j),
+                      lty = .pex_series_lty(j), lwd = 2)
+    }
+  }
+  if (S > 1L) {
+    graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0),
+                  new = TRUE)
+    graphics::plot.new()
+    .pex_legend(legend = states, col = .pex_series_col(seq_len(S)),
+                lty = .pex_series_lty(seq_len(S)), lwd = 2, ncol = lg$ncol)
+  }
+  invisible(results$trace[strategies])
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
+  outcome <- attr(tornado, "outcome")
+  if (is.null(outcome)) {
+    stop("'tornado' must be a data frame from pex_tornado().", call. = FALSE)
+  }
+  d <- tornado[is.finite(tornado$low_result) | is.finite(tornado$high_result), ,
+               drop = FALSE]
+  d <- utils::head(d, n)
+  k <- nrow(d)
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  xlab <- switch(outcome,
+                 inmb = paste0("Incremental net monetary benefit", cur),
+                 icer = paste0("ICER", cur, " per QALY"),
+                 inc_cost = paste0("Incremental cost", cur),
+                 inc_qaly = "Incremental QALYs")
+  main <- paste0(attr(tornado, "intervention"), " versus ",
+                 attr(tornado, "comparator"))
+  labels <- paste0(d$parameter, " (", .pex_num_label(d$low_value), " to ",
+                   .pex_num_label(d$high_value), ")")
+  base <- if (nrow(tornado) > 0L) tornado$base_result[1L] else 0
+  keys <- c("Parameter at its low value", "Parameter at its high value")
+  lab_w <- if (k > 0L) max(graphics::strwidth(labels, units = "inches", cex = 0.85)) else 0
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
+  on.exit(graphics::par(op))
+  vals <- c(base, d$low_result, d$high_result)
+  xlim <- range(vals[is.finite(vals)])
+  if (diff(xlim) == 0) xlim <- xlim + c(-1, 1) * max(1, abs(xlim[1L]) * 0.1)
+  .pex_frame(xlim, c(0.5, max(k, 1) + 0.5), main, xlab, "", horizontal = TRUE)
+  y <- rev(seq_len(k))
+  half <- 0.17
+  for (i in seq_len(k)) {
+    if (is.finite(d$low_result[i])) {
+      graphics::rect(base, y[i] + 0.02, d$low_result[i], y[i] + 0.02 + 2 * half,
+                     col = .pex_pal[1L], border = NA)
+    }
+    if (is.finite(d$high_result[i])) {
+      graphics::rect(base, y[i] - 0.02 - 2 * half, d$high_result[i], y[i] - 0.02,
+                     col = .pex_pal[2L], border = NA)
+    }
+  }
+  graphics::mtext(labels, side = 2, at = y, line = 0.5, las = 1, adj = 1,
+                  cex = 0.85, col = .pex_ink[["primary"]])
+  graphics::abline(v = base, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+  graphics::mtext(paste("Base case", .pex_tick_labels(signif(base, 4))), side = 3,
+                  at = base, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
+  .pex_legend(legend = keys, fill = .pex_pal[1:2], border = NA, ncol = lg$ncol)
+  invisible(tornado)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_ce_plane <- function(psa, intervention, comparator = NULL, wtp = NULL) {
+  .pex_assert_psa(psa)
+  model <- psa$model
+  comparator <- .pex_comparator(model, comparator)
+  wtp <- wtp %||% model$settings$wtp
+  for (s in c(intervention, comparator)) {
+    if (!s %in% psa$strategies) {
+      stop("pex_plot_ce_plane(): unknown strategy ", .pex_q(s), ".", call. = FALSE)
+    }
+  }
+  if (identical(intervention, comparator)) {
+    stop("pex_plot_ce_plane(): the intervention must differ from the comparator.",
+         call. = FALSE)
+  }
+  dq <- psa$qaly[, intervention] - psa$qaly[, comparator]
+  dc <- psa$cost[, intervention] - psa$cost[, comparator]
+  cur <- model$settings$currency
+  xlim <- range(c(0, dq))
+  ylim <- range(c(0, dc))
+  if (diff(xlim) == 0) xlim <- c(-1, 1) * 0.01
+  if (diff(ylim) == 0) ylim <- c(-1, 1)
+  keys <- c("PSA samples", "Mean", paste("Threshold", .pex_money(wtp, cur), "per QALY"))
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  .pex_frame(xlim, ylim, paste(intervention, "versus", comparator),
+             "Incremental QALYs", paste0("Incremental cost (", cur, ")"))
+  graphics::abline(h = 0, v = 0, col = .pex_ink[["axis"]], lwd = 1)
+  graphics::abline(a = 0, b = wtp, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+  graphics::points(dq, dc, pch = 16, cex = 0.6,
+                   col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.35))
+  graphics::points(mean(dq), mean(dc), pch = 21, cex = 1.6, lwd = 2, col = "white",
+                   bg = .pex_ink[["primary"]])
+  .pex_legend(legend = keys,
+              col = c(.pex_pal[1L], .pex_ink[["primary"]], .pex_ink[["secondary"]]),
+              pch = c(16, 16, NA), pt.cex = c(0.8, 1.5, 1), lty = c(NA, NA, 2),
+              lwd = c(NA, NA, 1.5), ncol = lg$ncol)
+  invisible(data.frame(inc_qaly = dq, inc_cost = dc))
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_ceac <- function(ceac, currency = NULL) {
+  strategies <- unique(ceac$strategy)
+  wtp <- sort(unique(ceac$wtp))
+  K <- length(strategies)
+  keys <- c(strategies, "Optimal on average")
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 4.5, 2.5, 1))
+  on.exit(graphics::par(op))
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  .pex_frame(range(wtp), c(0, 1), "Cost-effectiveness acceptability curves",
+             paste0("Willingness to pay per QALY", cur),
+             "Probability cost-effective", ypct = TRUE)
+  opt <- ceac[ceac$optimal, , drop = FALSE]
+  opt <- opt[order(opt$wtp), , drop = FALSE]
+  graphics::lines(opt$wtp, opt$prob, col = .pex_ink[["grid"]], lwd = 9)
+  for (k in seq_along(strategies)) {
+    d <- ceac[ceac$strategy == strategies[k], , drop = FALSE]
+    d <- d[order(d$wtp), , drop = FALSE]
+    graphics::lines(d$wtp, d$prob, col = .pex_series_col(k), lty = .pex_series_lty(k),
+                    lwd = 2)
+  }
+  .pex_legend(legend = keys,
+              col = c(.pex_series_col(seq_len(K)), .pex_ink[["grid"]]),
+              lty = c(.pex_series_lty(seq_len(K)), 1), lwd = c(rep(2, K), 9),
+              ncol = lg$ncol)
+  invisible(ceac)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_evpi <- function(evpi, currency = NULL) {
+  op <- .pex_par()
+  on.exit(graphics::par(op))
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  ylim <- c(0, max(evpi$evpi, 1e-12))
+  .pex_frame(range(evpi$wtp), ylim, "Expected value of perfect information",
+             paste0("Willingness to pay per QALY", cur),
+             paste0("EVPI per person", cur))
+  graphics::polygon(c(evpi$wtp, rev(evpi$wtp)), c(evpi$evpi, rep(0, nrow(evpi))),
+                    col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.1),
+                    border = NA)
+  graphics::lines(evpi$wtp, evpi$evpi, col = .pex_pal[1L], lwd = 2)
+  invisible(evpi)
+}
+
+# State diagram -----------------------------------------------------------------------
+
+.pex_xml <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  x <- gsub(">", "&gt;", x, fixed = TRUE)
+  x <- gsub("\"", "&quot;", x, fixed = TRUE)
+  gsub("'", "&#39;", x, fixed = TRUE)
+}
+
+# Escaped text, shortened to n characters with an ellipsis entity.
+.pex_svg_text <- function(x, n) {
+  long <- nchar(x) > n
+  out <- .pex_xml(x)
+  out[long] <- paste0(.pex_xml(substr(x[long], 1L, n - 1L)), "&#8230;")
+  out
+}
+
+#' State-transition diagram as SVG
+#'
+#' Draws the states of a model and the transitions of one strategy: alive
+#' states in rows, dead states below, an arrow for every transition that is
+#' not 0, labelled with its formula (hover to see long formulas in full).
+#'
+#' @param model A `pex_model`.
+#' @param strategy Strategy whose transitions are drawn; the first by
+#'   default.
+#'
+#' @return A string with an SVG image.
+#' @export
+#'
+#' @examples
+#' svg <- pex_diagram_svg(pex_example("sick_sicker"), strategy = "B")
+#' substr(svg, 1, 60)
+pex_diagram_svg <- function(model, strategy = NULL) {
+  .pex_assert_model(model)
+  st <- model$states
+  S <- nrow(st)
+  if (S == 0L) {
+    return(paste0("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 60\">",
+                  "<text x=\"10\" y=\"35\" font-family=\"sans-serif\" font-size=\"14\" ",
+                  "fill=\"#666666\">Add health states to see the diagram.</text></svg>"))
+  }
+  if (is.null(strategy)) strategy <- model$strategies$name[1L]
+  bw <- 140
+  bh <- 44
+  gx <- 260
+  gy <- 160
+  per_row <- 5L
+  alive <- which(!st$dead)
+  dead <- which(st$dead)
+  rows_layout <- function(idx, first_row) {
+    rows <- (seq_along(idx) - 1L) %/% per_row
+    cols <- (seq_along(idx) - 1L) %% per_row
+    n_in_row <- tabulate(rows + 1L)[rows + 1L]
+    cbind(i = idx, row = first_row + rows, col = cols,
+          x = (cols - (n_in_row - 1) / 2) * gx, y = (first_row + rows) * gy)
+  }
+  n_alive_rows <- if (length(alive)) (length(alive) - 1L) %/% per_row + 1L else 0L
+  lay <- rbind(rows_layout(alive, 0L), rows_layout(dead, n_alive_rows))
+  lay <- lay[order(lay[, "i"]), , drop = FALSE]
+  pos <- lay[, c("x", "y"), drop = FALSE]
+  row_of <- lay[, "row"]
+  col_of <- lay[, "col"]
+
+  tr <- model$transitions
+  tr <- tr[tr$strategy == strategy & tr$from %in% st$name & tr$to %in% st$name &
+             trimws(tr$expression) != "0", , drop = FALSE]
+  fi <- match(tr$from, st$name)
+  ti <- match(tr$to, st$name)
+  pair <- paste(fi, ti)
+  ink <- .pex_ink
+  # Point where the segment from the centre of box i towards (x, y) leaves it.
+  border_pt <- function(i, x, y) {
+    c0 <- pos[i, ]
+    d <- c(x, y) - c0
+    s <- min(if (d[1L] != 0) (bw / 2) / abs(d[1L]) else Inf,
+             if (d[2L] != 0) (bh / 2) / abs(d[2L]) else Inf)
+    c0 + d * s
+  }
+  label <- function(x, y, text) {
+    paste0("<text x=\"", round(x, 1), "\" y=\"", round(y, 1), "\" class=\"el\">",
+           "<title>", .pex_xml(text), "</title>", .pex_svg_text(text, 20L),
+           "</text>")
+  }
+  edges <- character(nrow(tr))
+  for (k in seq_len(nrow(tr))) {
+    i <- fi[k]
+    j <- ti[k]
+    x <- pos[i, 1L]
+    if (i == j) {
+      # Loops sit above alive states and below dead states.
+      sgn <- if (st$dead[i]) 1 else -1
+      y <- pos[i, 2L] + sgn * bh / 2
+      d <- sprintf("M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f", x - 16, y, x - 30,
+                   y + sgn * 40, x + 30, y + sgn * 40, x + 16, y)
+      edges[k] <- paste0("<path d=\"", d, "\" class=\"e\"/>",
+                         label(x, y + sgn * 40 + if (sgn < 0) -4 else 14, tr$expression[k]))
+      next
+    }
+    if (row_of[i] == row_of[j] && abs(col_of[i] - col_of[j]) > 1L) {
+      # Arcs over (forwards) or under (backwards) the boxes in between.
+      sgn <- if (j > i) -1 else 1
+      x2 <- pos[j, 1L]
+      y <- pos[i, 2L] + sgn * bh / 2
+      peak <- 62 + 26 * (abs(col_of[i] - col_of[j]) - 2)
+      # Ends offset from the box centres, clear of the self-loops.
+      off <- 40 * sign(x2 - x)
+      d <- sprintf("M %.1f %.1f Q %.1f %.1f %.1f %.1f", x + off, y, (x + x2) / 2,
+                   y + sgn * 2 * peak, x2 - off, y)
+      edges[k] <- paste0("<path d=\"", d, "\" class=\"e\"/>",
+                         label((x + x2) / 2, y + sgn * peak + if (sgn < 0) -4 else 12,
+                               tr$expression[k]))
+      next
+    }
+    p1 <- border_pt(i, pos[j, 1L], pos[j, 2L])
+    p2 <- border_pt(j, pos[i, 1L], pos[i, 2L])
+    dir <- p2 - p1
+    nrm <- c(dir[2L], -dir[1L]) / sqrt(sum(dir^2))
+    if (nrm[2L] > 0 || (nrm[2L] == 0 && nrm[1L] < 0)) nrm <- -nrm
+    # Two-way pairs: each arrow on its own side; forwards arrows above.
+    if (paste(j, i) %in% pair) {
+      side <- if (j > i) 1 else -1
+      p1 <- p1 + side * 7 * nrm
+      p2 <- p2 + side * 7 * nrm
+    } else {
+      side <- 1
+    }
+    mid <- (p1 + p2) / 2 + side * 11 * nrm
+    edges[k] <- paste0(sprintf("<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" class=\"e\"/>",
+                               p1[1L], p1[2L], p2[1L], p2[2L]),
+                       label(mid[1L], mid[2L] + 4, tr$expression[k]))
+  }
+  boxes <- vapply(seq_len(S), function(i) {
+    x <- pos[i, 1L] - bw / 2
+    y <- pos[i, 2L] - bh / 2
+    cls <- if (st$dead[i]) "sd" else "sa"
+    paste0("<g><title>", .pex_xml(st$name[i]),
+           if (nzchar(st$description[i])) paste0(": ", .pex_xml(st$description[i])),
+           "</title><rect x=\"", x, "\" y=\"", y, "\" width=\"", bw, "\" height=\"",
+           bh, "\" rx=\"8\" class=\"", cls, "\"/><text x=\"", pos[i, 1L], "\" y=\"",
+           pos[i, 2L] + 5, "\" class=\"sl\">", .pex_svg_text(st$name[i], 17L),
+           "</text></g>")
+  }, character(1))
+  pad <- 90
+  xr <- range(pos[, 1L]) + c(-bw / 2 - pad, bw / 2 + pad)
+  yr <- range(pos[, 2L]) + c(-bh / 2 - pad, bh / 2 + pad)
+  style <- paste0(
+    "<style>",
+    ".e{fill:none;stroke:", ink[["secondary"]], ";stroke-width:1.5;marker-end:url(#pexarrow)}",
+    ".el{font:11px system-ui,sans-serif;fill:", ink[["primary"]],
+    ";text-anchor:middle;paint-order:stroke;stroke:#ffffff;stroke-width:4px}",
+    ".sa{fill:#eaf2fc;stroke:", .pex_pal[1L], ";stroke-width:2}",
+    ".sd{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
+    ".sl{font:13px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
+    "</style>")
+  paste0(
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",
+    paste(round(c(xr[1L], yr[1L], diff(xr), diff(yr)), 1), collapse = " "),
+    "\" role=\"img\" aria-label=\"State diagram for strategy ", .pex_xml(strategy), "\">",
+    style,
+    "<defs><marker id=\"pexarrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" ",
+    "markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">",
+    "<path d=\"M 0 0 L 10 5 L 0 10 z\" fill=\"", ink[["secondary"]], "\"/></marker></defs>",
+    paste(edges, collapse = ""), paste(boxes, collapse = ""), "</svg>")
+}

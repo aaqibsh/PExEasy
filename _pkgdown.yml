@@ -54,6 +54,9 @@ navbar:
           href: articles/example_colon_degeling.html
         - text: "Lin and Briggs (2025) Scottish CVD DES using WARDEN'"
           href: articles/example_ScotCVD_LinBriggs.html
+        - text: "PEx Easy"
+        - text: "PEx Easy: Markov cohort models in the browser"
+          href: articles/pexeasy.html
   right:
     - icon: fa-github
       href: https://github.com/jsanchezalv/WARDEN
@@ -166,6 +169,38 @@ reference:
       - tte.df
       
       
+  - title: PEx Easy (Markov cohort models)
+  - subtitle: Browser app
+    contents:
+      - run_pexeasy
+  - subtitle: Build and check a model
+    contents:
+      - pex_model
+      - pex_settings
+      - pex_validate
+      - pex_example
+      - pex_conversions
+  - subtitle: Run and analyse
+    contents:
+      - pex_run
+      - pex_icer
+      - pex_compare
+      - pex_run_dsa
+      - pex_dsa_fill_ranges
+      - pex_tornado
+      - pex_run_psa
+      - pex_sample_parameters
+      - pex_ceac
+      - pex_evpi
+  - subtitle: Plots and diagrams
+    contents:
+      - pex_plots
+      - pex_diagram_svg
+  - subtitle: Save and export
+    contents:
+      - pex_to_json
+      - pex_to_r_script
+
   - title: Deprecated Functions
     contents:
       - add_item2

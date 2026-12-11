@@ -23,6 +23,8 @@ The current version supports:
   of hazard ratios, as well as other functions to facilitate
   transparency
 - Performing cost-effectiveness and uncertainty analysis
+- Building Markov cohort models point and click in the browser with PEx
+  Easy
 
 It is recommended that the user checks the vignettes, first the simple
 [Sick-Sicker-Dead
@@ -41,6 +43,24 @@ vignette](https://jsanchezalv.github.io/WARDEN/articles/example_ipd.html)
 shows how WARDEN can be used when individual patient data is available.
 It is also suggested to check the constrained resources DES example on
 the website.
+
+## PEx Easy: Markov cohort models in the browser
+
+`run_pexeasy()` opens PEx Easy, a point-and-click app for building,
+checking and running Markov cohort cost-effectiveness models without
+writing code. You enter health states, strategies, parameters with their
+uncertainty, transition probabilities, costs and utilities; the app
+checks the model as you go, explains the results in words, and runs
+one-way (DSA) and probabilistic (PSA) sensitivity analyses. Models are
+saved as JSON files and can be exported as R scripts. The same models
+can be built and run in R with `pex_model()` and `pex_run()`; see the
+[PEx Easy
+article](https://jsanchezalv.github.io/WARDEN/articles/pexeasy.html).
+
+``` r
+install.packages(c("shiny", "bslib", "jsonlite")) # needed by the app
+WARDEN::run_pexeasy(WARDEN::pex_example("hiv"))
+```
 
 ## Documentation
 

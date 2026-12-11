@@ -33,7 +33,10 @@ Suggests:
     rmarkdown,
     kableExtra,
     testthat (>= 3.0.0),
-    survival
+    survival,
+    shiny (>= 1.11.0),
+    bslib (>= 0.6.0),
+    jsonlite
 Imports: 
     purrr,
     data.table,
@@ -42,6 +45,8 @@ Imports:
     doFuture,
     stats,
     utils,
+    graphics,
+    grDevices,
     flexsurv,
     MASS,
     zoo,

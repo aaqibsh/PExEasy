@@ -1,0 +1,280 @@
+/* PEx Easy app styles */
+
+.pex-intro {
+  max-width: 62rem;
+  margin-bottom: 1rem;
+  color: #333333;
+}
+
+.pex-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.pex-inline > .form-group,
+.pex-inline > .shiny-input-container {
+  margin-bottom: 0.75rem;
+}
+
+.pex-btn-inline {
+  margin-bottom: 0.75rem;
+}
+
+.pex-actions {
+  margin: 0.5rem 0 1.5rem;
+}
+
+.pex-or {
+  margin: 0;
+  text-align: center;
+  color: #666666;
+}
+
+/* Grids */
+
+.pex-grid {
+  margin-bottom: 1.5rem;
+}
+
+.pex-grid-wrap {
+  overflow-x: auto;
+  max-height: 34rem;
+  overflow-y: auto;
+  border: 1px solid #e7e7e7;
+  border-radius: 6px;
+}
+
+.pex-grid-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 0.875rem;
+}
+
+.pex-grid-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f6f7f9;
+  color: #191919;
+  font-weight: 600;
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #c2c2c2;
+  white-space: nowrap;
+}
+
+.pex-grid-table td {
+  padding: 0.15rem 0.25rem;
+  border-bottom: 1px solid #eeeeee;
+  vertical-align: middle;
+}
+
+.pex-grid-table tbody tr:hover td {
+  background: #fafbfc;
+}
+
+.pex-grid-table td .form-control,
+.pex-grid-table td .form-select {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  min-width: 5rem;
+}
+
+.pex-grid-table td.pex-col-number .form-control {
+  min-width: 6rem;
+}
+
+.pex-grid-table td.pex-col-formula .form-control {
+  min-width: 9rem;
+}
+
+.pex-grid-table td.pex-col-select .form-select {
+  min-width: 8.5rem;
+}
+
+.pex-grid-table td.pex-key-name .form-control {
+  min-width: 8rem;
+}
+
+.pex-grid-table td.pex-key-description .form-control {
+  min-width: 12rem;
+}
+
+.pex-grid-table td.pex-key-expression .form-control {
+  min-width: 18rem;
+}
+
+.pex-grid-table td .form-control:hover,
+.pex-grid-table td .form-select:hover {
+  border-color: #c2c2c2;
+}
+
+.pex-grid-table td .form-control:focus,
+.pex-grid-table td .form-select:focus {
+  border-color: #257de0;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(37, 125, 224, 0.2);
+}
+
+.pex-grid-table td .pex-invalid,
+.pex-grid-table td .pex-invalid:hover {
+  border-color: #ec4647;
+  background-color: #fff3f3;
+}
+
+.pex-grid-table td.pex-col-check {
+  text-align: center;
+}
+
+.pex-grid-table th.pex-col-number {
+  text-align: right;
+}
+
+.pex-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pex-formula {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+.pex-grid-label {
+  display: inline-block;
+  padding: 0 0.5rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pex-grid-empty {
+  color: #666666;
+  font-style: italic;
+  padding: 0.75rem !important;
+}
+
+.pex-grid-del {
+  border: none;
+  background: transparent;
+  color: #666666;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+
+.pex-grid-del:hover,
+.pex-grid-del:focus {
+  color: #ec4647;
+  background: #fff3f3;
+}
+
+.pex-grid-add {
+  margin-top: 0.5rem;
+}
+
+/* Diagram and tables */
+
+.pex-diagram svg {
+  width: 100%;
+  height: auto;
+  max-height: 32rem;
+}
+
+.pex-scroll {
+  overflow: auto;
+  max-height: 30rem;
+}
+
+.pex-table {
+  overflow-x: auto;
+}
+
+.pex-table table,
+.pex-scroll table {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pex-table caption {
+  caption-side: top;
+  color: #666666;
+}
+
+.tab-pane > .card {
+  margin-bottom: 1rem;
+}
+
+.pex-help-table code,
+.pex-checks code {
+  white-space: nowrap;
+}
+
+/* Status sidebar */
+
+.pex-status-table {
+  font-size: 0.8125rem;
+}
+
+.pex-status-table td:not(:first-child),
+.pex-status-table th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pex-status-list {
+  padding-left: 1.1rem;
+  font-size: 0.8125rem;
+}
+
+/* Checks */
+
+.pex-checks {
+  list-style: none;
+  padding: 0;
+}
+
+.pex-check {
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.4rem;
+  border-left: 4px solid;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.pex-check-error {
+  border-left-color: #ec4647;
+}
+
+.pex-check-warning {
+  border-left-color: #f2a600;
+}
+
+.pex-check-tag {
+  font-weight: 700;
+  margin-right: 0.5rem;
+}
+
+.pex-check-section {
+  color: #666666;
+  margin-right: 0.5rem;
+}
+
+.pex-check-section::after {
+  content: ":";
+}
+
+/* Help */
+
+.pex-glossary dt {
+  margin-top: 0.75rem;
+}
+
+.pex-glossary dd {
+  margin-bottom: 0;
+  color: #333333;
+}

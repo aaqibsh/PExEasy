@@ -22,3 +22,5 @@
 ^src/.*\.so$
 ^src/.*\.dylib$
 ^data/CVDparameters\.xlsx$
+^DECISIONS\.md$
+^progress\.md$

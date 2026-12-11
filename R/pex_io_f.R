@@ -1,0 +1,565 @@
+# PEx Easy import, export and example models ---------------------------------------
+
+.pex_sections <- c("states", "strategies", "cost_categories", "parameters",
+                   "calculations", "tables", "transitions", "state_values",
+                   "entry_values")
+
+.pex_need <- function(pkg, fn) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    stop(fn, "() needs the '", pkg, "' package. Install it with ",
+         "install.packages(\"", pkg, "\").", call. = FALSE)
+  }
+}
+
+# Shortest decimal text that reads back as exactly the same double: 15
+# significant digits when that is exact, otherwise 17.
+.pex_num_text <- function(x) {
+  out <- rep("NA", length(x))
+  ok <- is.finite(x)
+  s <- trimws(formatC(x[ok], digits = 15, format = "g"))
+  inexact <- as.numeric(s) != x[ok]
+  s[inexact] <- sprintf("%.17g", x[ok][inexact])
+  out[ok] <- s
+  out[is.infinite(x)] <- ifelse(x[is.infinite(x)] > 0, "Inf", "-Inf")
+  out
+}
+
+# JSON ------------------------------------------------------------------------------
+
+#' Save and load PEx Easy models as JSON
+#'
+#' PEx Easy models are saved as plain JSON text, the format used by the app's
+#' *Save* and *Open* buttons. Numbers are written so that they read back
+#' exactly. JSON files cannot contain code: formulas are stored as text and
+#' are checked again when the model is opened.
+#'
+#' @param model A `pex_model`.
+#' @param json JSON text (a single string or a character vector of lines).
+#' @param path Path of the file to write or read.
+#' @param pretty Whether to indent the JSON for readability.
+#'
+#' @return `pex_to_json()` returns a string, `pex_from_json()` and
+#'   `pex_read_json()` a `pex_model`, `pex_write_json()` the `path`
+#'   (invisibly).
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' json <- pex_to_json(m)
+#' identical(pex_from_json(json), m)
+pex_to_json <- function(model, pretty = TRUE) {
+  .pex_assert_model(model)
+  .pex_need("jsonlite", "pex_to_json")
+  raw <- function(x) structure(x, class = "json")
+  scalar <- function(v) {
+    if (is.numeric(v)) {
+      raw(if (is.finite(v)) .pex_num_text(v) else "null")
+    } else {
+      jsonlite::unbox(v)
+    }
+  }
+  column <- function(v) {
+    if (!is.numeric(v)) return(v)
+    s <- .pex_num_text(v)
+    s[!is.finite(v)] <- "null"
+    raw(paste0("[", paste(s, collapse = ","), "]"))
+  }
+  x <- list(format = jsonlite::unbox("PEx Easy model"),
+            spec_version = scalar(model$spec_version),
+            type = scalar(model$type), name = scalar(model$name),
+            description = scalar(model$description),
+            settings = lapply(model$settings, scalar))
+  for (sec in .pex_sections) x[[sec]] <- lapply(as.list(model[[sec]]), column)
+  as.character(jsonlite::toJSON(x, json_verbatim = TRUE, na = "null",
+                                pretty = pretty))
+}
+
+.pex_json_df <- function(x, section) {
+  if (is.null(x) || is.data.frame(x)) return(x)
+  if (!is.list(x) || is.null(names(x))) {
+    stop("The '", section, "' section of the file is not a table.", call. = FALSE)
+  }
+  x <- x[lengths(x) > 0L]
+  if (length(x) == 0L) return(data.frame())
+  if (any(vapply(x, is.list, logical(1))) || length(unique(lengths(x))) != 1L) {
+    stop("The '", section, "' section of the file is not a table with ",
+         "columns of equal length.", call. = FALSE)
+  }
+  as.data.frame(x, stringsAsFactors = FALSE)
+}
+
+#' @rdname pex_to_json
+#' @export
+pex_from_json <- function(json) {
+  .pex_need("jsonlite", "pex_from_json")
+  if (!is.character(json) || length(json) == 0L) {
+    stop("pex_from_json(): 'json' must be text.", call. = FALSE)
+  }
+  json <- paste(json, collapse = "\n")
+  # parse_json() only parses text; jsonlite::fromJSON() would also treat a
+  # string as a file path or URL.
+  x <- tryCatch(
+    jsonlite::parse_json(json, simplifyVector = TRUE, simplifyMatrix = FALSE),
+    error = function(e) {
+      stop("The text is not valid JSON: ", conditionMessage(e), call. = FALSE)
+    }
+  )
+  if (!is.list(x) || is.null(names(x)) || is.null(x[["spec_version"]]) ||
+      is.null(x[["type"]])) {
+    stop("This is not a PEx Easy model file (it has no 'spec_version' and ",
+         "'type').", call. = FALSE)
+  }
+  for (sec in .pex_sections) x[[sec]] <- .pex_json_df(x[[sec]], sec)
+  .pex_as_model(x)
+}
+
+#' @rdname pex_to_json
+#' @export
+pex_write_json <- function(model, path) {
+  json <- pex_to_json(model)
+  writeLines(enc2utf8(json), path, useBytes = TRUE)
+  invisible(path)
+}
+
+#' @rdname pex_to_json
+#' @export
+pex_read_json <- function(path) {
+  pex_from_json(readLines(path, warn = FALSE, encoding = "UTF-8"))
+}
+
+# R script --------------------------------------------------------------------------
+
+# R string literal with every non-ASCII or control character escaped, so the
+# script parses identically in any locale.
+.pex_r_str <- function(x) {
+  vapply(enc2utf8(as.character(x)), function(s) {
+    cp <- utf8ToInt(s)
+    if (anyNA(cp)) stop("Text is not valid UTF-8: ", s, call. = FALSE)
+    plain <- cp >= 32L & cp < 127L
+    chars <- character(length(cp))
+    chars[plain] <- vapply(cp[plain], intToUtf8, character(1))
+    chars[cp == 34L] <- "\\\""
+    chars[cp == 92L] <- "\\\\"
+    big <- cp > 0xFFFF
+    chars[!plain & !big] <- sprintf("\\u{%04x}", cp[!plain & !big])
+    chars[big] <- sprintf("\\U{%08x}", cp[big])
+    paste0("\"", paste(chars, collapse = ""), "\"")
+  }, character(1), USE.NAMES = FALSE)
+}
+
+.pex_r_value <- function(x) {
+  if (is.character(x)) return(.pex_r_str(x))
+  if (is.logical(x)) return(ifelse(is.na(x), "NA", ifelse(x, "TRUE", "FALSE")))
+  if (is.integer(x)) return(ifelse(is.na(x), "NA", paste0(x, "L")))
+  .pex_num_text(x)
+}
+
+# A vector as R code, wrapped at about 80 characters.
+.pex_r_vector <- function(x, indent) {
+  if (length(x) == 0L) return(paste0(typeof(x), "(0)"))
+  items <- .pex_r_value(x)
+  if (length(items) == 1L) return(items)
+  lines <- character(0)
+  cur <- "c("
+  width <- 80L - nchar(indent)
+  for (k in seq_along(items)) {
+    piece <- paste0(items[k], if (k < length(items)) ", " else ")")
+    if (nchar(cur) + nchar(piece) > width && nzchar(trimws(cur)) && cur != "c(") {
+      lines <- c(lines, sub(" +$", "", cur))
+      cur <- "  "
+    }
+    cur <- paste0(cur, piece)
+  }
+  paste(c(lines, cur), collapse = paste0("\n", indent))
+}
+
+.pex_r_df <- function(df, indent) {
+  inner <- paste0(indent, "  ")
+  cols <- vapply(names(df), function(nm) {
+    paste0(inner, nm, " = ", .pex_r_vector(df[[nm]], paste0(inner, "  ")))
+  }, character(1))
+  paste0("data.frame(\n", paste(cols, collapse = ",\n"), "\n", indent, ")")
+}
+
+#' Export a PEx Easy model as an R script
+#'
+#' Writes R code that rebuilds the model with [pex_model()], checks it and
+#' runs the base case. The script documents the model in a form that can be
+#' reviewed, version-controlled and extended in R.
+#'
+#' @param model A `pex_model`.
+#' @param path Optional file path; if given, the script is also written there.
+#'
+#' @return The script as a single string (invisibly if `path` is given).
+#' @export
+#'
+#' @examples
+#' cat(pex_to_r_script(pex_example("hiv")))
+pex_to_r_script <- function(model, path = NULL) {
+  .pex_assert_model(model)
+  s <- model$settings
+  settings <- vapply(names(s), function(nm) {
+    v <- s[[nm]]
+    paste0("    ", nm, " = ", if (is.na(v)) "NA" else .pex_r_value(v))
+  }, character(1))
+  args <- c(
+    paste0("  name = ", .pex_r_str(model$name)),
+    paste0("  description = ", .pex_r_str(model$description)),
+    paste0("  settings = pex_settings(\n", paste(settings, collapse = ",\n"), "\n  )")
+  )
+  for (sec in .pex_sections) {
+    df <- model[[sec]]
+    if (nrow(df) == 0L && sec != "cost_categories") next
+    args <- c(args, paste0("  ", sec, " = ", .pex_r_df(df, "  ")))
+  }
+  script <- c(
+    paste0("# PEx Easy model: ", gsub("[\r\n]+", " ", model$name)),
+    paste0("# Exported from PEx Easy (WARDEN ",
+           as.character(utils::packageVersion("WARDEN")), ")."),
+    "",
+    "library(WARDEN)",
+    "",
+    "model <- pex_model(",
+    paste(args, collapse = ",\n"),
+    ")",
+    "",
+    "# Check the model, run the base case and show the incremental results",
+    "print(pex_validate(model))",
+    "results <- pex_run(model)",
+    "print(summary(results))",
+    "",
+    "# Sensitivity analyses (uncomment to run)",
+    "# dsa <- pex_run_dsa(model)",
+    "# pex_plot_tornado(pex_tornado(dsa, intervention = model$strategies$name[2]))",
+    "# psa <- pex_run_psa(model, n_sim = 1000, seed = 12345)",
+    "# print(summary(psa))",
+    ""
+  )
+  out <- paste(script, collapse = "\n")
+  if (!is.null(path)) {
+    writeLines(out, path, useBytes = TRUE)
+    return(invisible(out))
+  }
+  out
+}
+
+# Example models --------------------------------------------------------------------
+
+#' Example PEx Easy models
+#'
+#' Ready-made Markov cohort models that reproduce published analyses. Their
+#' base-case results are checked against the published values in the
+#' package tests.
+#'
+#' * `"hiv"`: HIV/AIDS, zidovudine monotherapy versus zidovudine plus
+#'   lamivudine (Chancellor et al. 1997), as in Briggs, Claxton and Sculpher
+#'   (2006). Four states, annual cycles, 20 years, time-dependent treatment
+#'   effect, costs discounted at 6%, life years undiscounted.
+#' * `"thr"`: total hip replacement, standard versus NP1 prosthesis (Briggs,
+#'   Claxton and Sculpher 2006). Five states, 60 annual cycles, age-dependent
+#'   mortality from a lookup table and a time-dependent (Weibull) revision
+#'   risk.
+#' * `"sick_sicker"`: the Sick-Sicker model with four strategies (Alarid-
+#'   Escudero et al. 2023), time-independent version. The published analysis
+#'   uses Simpson's rule for the within-cycle correction; this example uses
+#'   the trapezoidal rule, so results differ slightly.
+#'
+#' The probabilistic distributions are illustrative approximations of the
+#' published ones; DSA ranges are the 95% intervals of those distributions.
+#'
+#' @param name Name of the example.
+#'
+#' @return A `pex_model`.
+#' @references
+#' Briggs A, Claxton K, Sculpher M. *Decision Modelling for Health Economic
+#' Evaluation*. Oxford University Press; 2006.
+#'
+#' Chancellor JV, Hill AM, Sabin CA, Simpson KN, Youle M. Modelling the cost
+#' effectiveness of lamivudine/zidovudine combination therapy in HIV
+#' infection. *PharmacoEconomics*. 1997;12(1):54-66.
+#'
+#' Alarid-Escudero F, Krijkamp E, Enns EA, et al. An introductory tutorial on
+#' cohort state-transition models in R using a cost-effectiveness analysis
+#' example. *Medical Decision Making*. 2023;43(1):3-20.
+#' @export
+#'
+#' @examples
+#' m <- pex_example("thr")
+#' m
+#' summary(pex_run(m))
+pex_example <- function(name = c("hiv", "thr", "sick_sicker")) {
+  name <- match.arg(name)
+  model <- switch(name,
+                  hiv = .pex_example_hiv(),
+                  thr = .pex_example_thr(),
+                  sick_sicker = .pex_example_sick_sicker())
+  pex_dsa_fill_ranges(model)
+}
+
+.pex_example_hiv <- function() {
+  sA <- "CD4 200-500"
+  sB <- "CD4 below 200"
+  sC <- "AIDS"
+  sD <- "Death"
+  pex_model(
+    name = "HIV: combination versus monotherapy",
+    description = paste(
+      "Zidovudine monotherapy versus zidovudine plus lamivudine in HIV",
+      "(Chancellor et al. 1997), as in Briggs, Claxton and Sculpher (2006).",
+      "Transition probabilities come from counts of annual transitions",
+      "(sampled as a Dirichlet distribution in the PSA). Lamivudine is given",
+      "for 2 years, during which combination therapy reduces the risk of",
+      "progression. Effects are life years (utility 1 in every living state).",
+      "Costs and SEs of the cost parameters are illustrative for the PSA."),
+    settings = pex_settings(cycle_length = 1, n_cycles = 20,
+                            discount_costs = 0.06, discount_effects = 0,
+                            discount_timing = "end", correction = "end",
+                            wtp = 20000, currency = "GBP",
+                            comparator = "Monotherapy"),
+    states = data.frame(
+      name = c(sA, sB, sC, sD),
+      description = c("State A: CD4 count between 200 and 500 cells/mm3",
+                      "State B: CD4 count below 200 cells/mm3",
+                      "State C: AIDS", "State D: death"),
+      initial = c(1, 0, 0, 0), dead = c(FALSE, FALSE, FALSE, TRUE)),
+    strategies = data.frame(
+      name = c("Monotherapy", "Combination"),
+      description = c("Zidovudine alone",
+                      "Zidovudine plus lamivudine for the first 2 years")),
+    cost_categories = data.frame(
+      name = c("medical", "drug"),
+      description = c("Direct medical and community care costs per year",
+                      "Drug costs per year")),
+    parameters = data.frame(
+      name = c("n_AA", "n_AB", "n_AC", "n_AD", "n_BB", "n_BC", "n_BD", "n_CC",
+               "n_CD", "rr_comb", "c_med_A", "c_med_B", "c_med_C", "c_zido",
+               "c_lami"),
+      description = c(
+        "Annual transitions observed from A to A (of 1734 from A)",
+        "Annual transitions observed from A to B",
+        "Annual transitions observed from A to C",
+        "Annual transitions observed from A to death",
+        "Annual transitions observed from B to B (of 1258 from B)",
+        "Annual transitions observed from B to C",
+        "Annual transitions observed from B to death",
+        "Annual transitions observed from C to C (of 1749 from C)",
+        "Annual transitions observed from C to death",
+        "Relative risk of progression with combination therapy (95% CI 0.365 to 0.710)",
+        "Medical and community costs in state A per year (1701 + 1055)",
+        "Medical and community costs in state B per year (1774 + 1278)",
+        "Medical and community costs in state C per year (6948 + 2059)",
+        "Annual cost of zidovudine", "Annual cost of lamivudine"),
+      value = c(1251, 350, 116, 17, 731, 512, 15, 1312, 437, 0.509, 2756, 3052,
+                9007, 2278, 2086.5),
+      dist = c(rep("gamma", 9), "lognormal", rep("gamma", 3), "fixed", "fixed"),
+      se = c(sqrt(c(1251, 350, 116, 17, 731, 512, 15, 1312, 437)),
+             (log(0.71) - log(0.365)) / (2 * stats::qnorm(0.975)),
+             2756, 3052, 9007, NA, NA)),
+    calculations = data.frame(
+      name = c("tot_A", "p_AB", "p_AC", "p_AD", "tot_B", "p_BC", "p_BD", "p_CD",
+               "rr", "c_lami_t"),
+      description = c(
+        "Transitions observed from A", "Probability A to B (monotherapy)",
+        "Probability A to C (monotherapy)", "Probability A to death (monotherapy)",
+        "Transitions observed from B", "Probability B to C (monotherapy)",
+        "Probability B to death (monotherapy)", "Probability C to death (monotherapy)",
+        "Relative risk applied in this cycle (only during the first 2 years)",
+        "Lamivudine cost in this cycle (only during the first 2 years)"),
+      expression = c("n_AA + n_AB + n_AC + n_AD", "n_AB / tot_A", "n_AC / tot_A",
+                     "n_AD / tot_A", "n_BB + n_BC + n_BD", "n_BC / tot_B",
+                     "n_BD / tot_B", "n_CD / (n_CC + n_CD)",
+                     "ifelse(cycle <= 2, rr_comb, 1)",
+                     "ifelse(cycle <= 2, c_lami, 0)")),
+    transitions = data.frame(
+      strategy = c(NA, NA, NA, NA, rep("Monotherapy", 6), rep("Combination", 6)),
+      from = c(sA, sB, sC, sD, sA, sA, sA, sB, sB, sC, sA, sA, sA, sB, sB, sC),
+      to = c(sA, sB, sC, sD, sB, sC, sD, sC, sD, sD, sB, sC, sD, sC, sD, sD),
+      expression = c("C", "C", "C", "1",
+                     "p_AB", "p_AC", "p_AD", "p_BC", "p_BD", "p_CD",
+                     "p_AB * rr", "p_AC * rr", "p_AD * rr", "p_BC * rr",
+                     "p_BD * rr", "p_CD * rr")),
+    state_values = data.frame(
+      strategy = c(rep(NA, 6), rep("Monotherapy", 3), rep("Combination", 3)),
+      state = c(sA, sB, sC, sA, sB, sC, sA, sB, sC, sA, sB, sC),
+      value = c(rep("utility", 3), rep("medical", 3), rep("drug", 6)),
+      expression = c("1", "1", "1", "c_med_A", "c_med_B", "c_med_C",
+                     "c_zido", "c_zido", "c_zido", "c_zido + c_lami_t",
+                     "c_zido + c_lami_t", "c_zido + c_lami_t"))
+  )
+}
+
+.pex_example_thr <- function() {
+  beta_se <- function(a, b) sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+  pex_model(
+    name = "Total hip replacement: NP1 versus standard prosthesis",
+    description = paste(
+      "Hip replacement model of Briggs, Claxton and Sculpher (2006). Women",
+      "aged 60 receive a standard or a new (NP1) prosthesis. The risk of",
+      "revision increases with time since surgery (Weibull regression), and",
+      "background mortality depends on age (lookup table). The regression",
+      "coefficients are fixed here because PEx Easy cannot yet sample",
+      "correlated parameters; other PSA distributions are illustrative."),
+    settings = pex_settings(cycle_length = 1, n_cycles = 60,
+                            discount_costs = 0.06, discount_effects = 0.015,
+                            discount_timing = "start", correction = "start",
+                            wtp = 20000, currency = "GBP",
+                            comparator = "Standard"),
+    states = data.frame(
+      name = c("PrimaryTHR", "SuccessP", "RevisionTHR", "SuccessR", "Death"),
+      description = c("Primary hip replacement (everyone starts here)",
+                      "Successful primary replacement",
+                      "Revision of the replacement",
+                      "Successful revision", "Death"),
+      initial = c(1, 0, 0, 0, 0), dead = c(FALSE, FALSE, FALSE, FALSE, TRUE)),
+    strategies = data.frame(
+      name = c("Standard", "NP1"),
+      description = c("Standard prosthesis", "New prosthesis NP1")),
+    cost_categories = data.frame(name = "cost",
+                                 description = "Prosthesis and revision costs"),
+    parameters = data.frame(
+      name = c("age_init", "sex", "omrPTHR", "omrRTHR", "rrr", "cons", "ageC",
+               "maleC", "lngamma", "lnrrNP1", "u_successP", "u_revisionTHR",
+               "u_successR", "c_revisionTHR", "c_standard", "c_np1"),
+      description = c(
+        "Age at primary surgery (years)", "Sex (0 = female, 1 = male)",
+        "Operative mortality of the primary procedure",
+        "Operative mortality of a revision", "Annual re-revision risk",
+        "Revision regression: constant", "Revision regression: age coefficient",
+        "Revision regression: male coefficient",
+        "Revision regression: log of the Weibull shape",
+        "Log relative risk of revision, NP1 versus standard",
+        "Utility after a successful primary replacement",
+        "Utility in the revision year", "Utility after a successful revision",
+        "Cost of a revision", "Cost of the standard prosthesis",
+        "Cost of the NP1 prosthesis"),
+      value = c(60, 0, 0.02, 0.02, 0.04, -5.490935, -0.0367022, 0.768536,
+                0.3740968, -1.344474, 0.85, 0.30, 0.75, 5294, 394, 579),
+      dist = c("fixed", "fixed", "beta", "beta", "beta", "fixed", "fixed",
+               "fixed", "fixed", "normal", "beta", "beta", "beta", "gamma",
+               "fixed", "fixed"),
+      se = c(NA, NA, beta_se(2, 98), beta_se(2, 98), beta_se(4, 96), NA, NA, NA,
+             NA, 0.3825815, 0.03, 0.03, 0.04, 1487, NA, NA)),
+    calculations = data.frame(
+      name = c("age", "lambda", "gamma_shape", "rrNP1", "standardRR", "np1RR",
+               "mr"),
+      description = c(
+        "Age during the cycle", "Weibull scale of the revision hazard",
+        "Weibull shape of the revision hazard", "Relative risk of revision with NP1",
+        "Revision probability in this cycle (standard)",
+        "Revision probability in this cycle (NP1)",
+        "Background mortality at this age (life table)"),
+      expression = c(
+        "age_init + cycle", "exp(cons + ageC * age_init + maleC * sex)",
+        "exp(lngamma)", "exp(lnrrNP1)",
+        "1 - exp(lambda * ((cycle - 1)^gamma_shape - cycle^gamma_shape))",
+        "1 - exp(lambda * rrNP1 * ((cycle - 1)^gamma_shape - cycle^gamma_shape))",
+        "ifelse(sex == 0, lookup(mr_female, age), lookup(mr_male, age))")),
+    tables = data.frame(
+      name = rep(c("mr_female", "mr_male"), each = 6),
+      x = rep(seq(35, 85, 10), 2),
+      y = c(0.00099, 0.0026, 0.0067, 0.0193, 0.0535, 0.1548,
+            0.00151, 0.00393, 0.0109, 0.0316, 0.0801, 0.1879)),
+    transitions = data.frame(
+      strategy = c(NA, NA, NA, "Standard", "NP1", NA, NA, NA, NA, NA, NA, NA),
+      from = c("PrimaryTHR", "PrimaryTHR", "SuccessP", "SuccessP", "SuccessP",
+               "SuccessP", "RevisionTHR", "RevisionTHR", "SuccessR", "SuccessR",
+               "SuccessR", "Death"),
+      to = c("SuccessP", "Death", "SuccessP", "RevisionTHR", "RevisionTHR",
+             "Death", "SuccessR", "Death", "RevisionTHR", "SuccessR", "Death",
+             "Death"),
+      expression = c("C", "omrPTHR", "C", "standardRR", "np1RR", "mr", "C",
+                     "omrRTHR + mr", "rrr", "C", "mr", "1")),
+    state_values = data.frame(
+      strategy = c(NA, NA, NA, NA, "Standard", "NP1"),
+      state = c("SuccessP", "RevisionTHR", "SuccessR", "RevisionTHR",
+                "PrimaryTHR", "PrimaryTHR"),
+      value = c("utility", "utility", "utility", "cost", "cost", "cost"),
+      expression = c("u_successP", "u_revisionTHR", "u_successR",
+                     "c_revisionTHR", "c_standard", "c_np1"))
+  )
+}
+
+.pex_example_sick_sicker <- function() {
+  trt <- c("SoC", "A", "B", "AB")
+  pex_model(
+    name = "Sick-Sicker: four treatment strategies",
+    description = paste(
+      "The Sick-Sicker model (Alarid-Escudero et al. 2023), time-independent",
+      "version. A cohort aged 25 is followed to age 100. Treatment A improves",
+      "quality of life when Sick; treatment B slows progression from Sick to",
+      "Sicker; both are given to everyone who is Sick or Sicker. The horizon",
+      "ends at age 100, so the checks warn that part of the cohort is still",
+      "alive. PSA distributions approximate those of the tutorial (betas",
+      "replace truncated normals)."),
+    settings = pex_settings(cycle_length = 1, n_cycles = 75,
+                            discount_costs = 0.03, discount_effects = 0.03,
+                            discount_timing = "start", correction = "trapezoid",
+                            wtp = 100000, currency = "USD", comparator = "SoC"),
+    states = data.frame(
+      name = c("Healthy", "Sick", "Sicker", "Dead"),
+      description = c("Healthy (H)", "Sick (S1)", "Sicker (S2)", "Dead (D)"),
+      initial = c(1, 0, 0, 0), dead = c(FALSE, FALSE, FALSE, TRUE)),
+    strategies = data.frame(
+      name = trt,
+      description = c("Standard of care", "Treatment A",
+                      "Treatment B", "Treatments A and B")),
+    cost_categories = data.frame(name = "cost",
+                                 description = "Health care and treatment costs"),
+    parameters = data.frame(
+      name = c("r_HD", "r_HS1", "r_S1H", "r_S1S2", "hr_S1", "hr_S2",
+               "hr_S1S2_trtB", "c_H", "c_S1", "c_S2", "c_trtA", "c_trtB",
+               "u_H", "u_S1", "u_S2", "u_trtA"),
+      description = c(
+        "Rate of death when Healthy (per year)",
+        "Rate of becoming Sick when Healthy", "Rate of recovery when Sick",
+        "Rate of becoming Sicker when Sick",
+        "Hazard ratio of death when Sick versus Healthy",
+        "Hazard ratio of death when Sicker versus Healthy",
+        "Hazard ratio of becoming Sicker with treatment B",
+        "Annual cost when Healthy", "Annual cost when Sick",
+        "Annual cost when Sicker", "Annual cost of treatment A",
+        "Annual cost of treatment B", "Utility when Healthy",
+        "Utility when Sick", "Utility when Sicker",
+        "Utility when Sick and treated with A"),
+      value = c(0.002, 0.15, 0.5, 0.105, 3, 10, 0.6, 2000, 4000, 15000, 12000,
+                13000, 1, 0.75, 0.5, 0.95),
+      dist = c("lognormal", "gamma", "gamma", "gamma", "lognormal", "lognormal",
+               "lognormal", "gamma", "gamma", "gamma", "gamma", "gamma", "fixed",
+               "beta", "beta", "beta"),
+      se = c(0.01, 0.0274, 0.0645, 0.0115, 0.01, 0.02, 0.02, 200, 300, 1000,
+             1400, 1400, NA, 0.02, 0.03, 0.02)),
+    calculations = data.frame(
+      name = c("p_HD", "p_S1D", "p_S2D", "p_HS1", "p_S1H", "p_S1S2",
+               "p_S1S2_trtB"),
+      description = c(
+        "Annual probability of death when Healthy",
+        "Annual probability of death when Sick",
+        "Annual probability of death when Sicker",
+        "Annual probability of becoming Sick", "Annual probability of recovery",
+        "Annual probability of becoming Sicker",
+        "Annual probability of becoming Sicker with treatment B"),
+      expression = c("rate_to_prob(r_HD)", "rate_to_prob(r_HD * hr_S1)",
+                     "rate_to_prob(r_HD * hr_S2)", "rate_to_prob(r_HS1)",
+                     "rate_to_prob(r_S1H)", "rate_to_prob(r_S1S2)",
+                     "rate_to_prob(r_S1S2 * hr_S1S2_trtB)")),
+    transitions = data.frame(
+      strategy = c(rep(NA, 10), "B", "AB"),
+      from = c("Healthy", "Healthy", "Healthy", "Sick", "Sick", "Sick", "Sick",
+               "Sicker", "Sicker", "Dead", "Sick", "Sick"),
+      to = c("Healthy", "Sick", "Dead", "Healthy", "Sick", "Sicker", "Dead",
+             "Sicker", "Dead", "Dead", "Sicker", "Sicker"),
+      expression = c("C", "(1 - p_HD) * p_HS1", "p_HD", "(1 - p_S1D) * p_S1H",
+                     "C", "(1 - p_S1D) * p_S1S2", "p_S1D", "C", "p_S2D", "1",
+                     "(1 - p_S1D) * p_S1S2_trtB", "(1 - p_S1D) * p_S1S2_trtB")),
+    state_values = data.frame(
+      strategy = c(NA, NA, "A", "AB", NA, NA, "SoC", "A", "B", "AB", "SoC", "A",
+                   "B", "AB"),
+      state = c("Healthy", "Sick", "Sick", "Sick", "Sicker", "Healthy",
+                rep("Sick", 4), rep("Sicker", 4)),
+      value = c(rep("utility", 5), rep("cost", 9)),
+      expression = c("u_H", "u_S1", "u_trtA", "u_trtA", "u_S2", "c_H",
+                     "c_S1", "c_S1 + c_trtA", "c_S1 + c_trtB",
+                     "c_S1 + c_trtA + c_trtB", "c_S2", "c_S2 + c_trtA",
+                     "c_S2 + c_trtB", "c_S2 + c_trtA + c_trtB"))
+  )
+}
