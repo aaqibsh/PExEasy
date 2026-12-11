@@ -990,3 +990,31 @@ later), **Open** (needs your input before going further).
   being cost-effective by horizon), undiscounted totals by horizon (the
   per-cycle table has them), and a horizon chosen for the report (a
   scenario can change the time horizon).
+
+### D59. Results by health state — Adopted **[discuss]**
+- **What:** `pex_run()` results gain `by_state`, the discounted and
+  undiscounted life years, QALYs and costs of each strategy in each state;
+  `pex_by_state()` tabulates one outcome by state with the increments
+  against the comparator and a total row; the app (Results page, under
+  "Results by health state") and the report (three tables) show them. NICE
+  asks for these disaggregated results in the appendix "Clinical outcomes
+  and disaggregated results from the model" of its company evidence
+  submission template.
+- **How:** the engine already computes each state's share of the cohort
+  times its value in every cycle, plus the arrivals times the values on
+  entry, before adding them up. In the single run of the base case
+  (`keep_cycles`) it now also keeps them by state, so the PSA and the DSA
+  are not slowed and the totals are computed exactly as before. The cycles
+  in a tunnel count for their state; values on entry count for the state
+  entered, so a cost of dying appears in the death state; death states have
+  no life years.
+- **Checks:** for each strategy the states add up to the totals of the four
+  examples (to 1e-10); the three-state model by hand; a tunnel with entry
+  values by hand; hesim's costs and life years by state (HIV) and costs and
+  QALYs by state (hip replacement), exact.
+- **Not included:** costs by state and category together (a long table;
+  the costs by category are given), and results by state for the PSA.
+- **[discuss]** HTA submissions often add each state's share of the
+  absolute increments ("% absolute increment"). Should the table have it?
+  Should the report give the undiscounted life years by state as clinical
+  outcomes, for comparison with trials?

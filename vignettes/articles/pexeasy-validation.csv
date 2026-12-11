@@ -105,10 +105,38 @@
 "hesim","hesim 0.5.8","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
 "hesim","hesim 0.5.8","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,8.88178419700125e-16,0.00000000799120664584088,TRUE
 "hesim","hesim 0.5.8","HIV","life years","Combination",8.93738889164347,8.93738889164347,1.77635683940025e-15,0.00000000893738889164347,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","cost, CD4 200-500","Monotherapy",10722.7248346747,10722.7248346747,0,0.0000107227248346747,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","cost, CD4 below 200","Monotherapy",7026.122934555,7026.122934555,-0.000000000000909494701772928,0.000007026122934555,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","cost, AIDS","Monotherapy",26914.605794467,26914.605794467,-0.00000000000363797880709171,0.000026914605794467,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","cost, CD4 200-500","Combination",17457.9147723734,17457.9147723734,0.00000000000363797880709171,0.0000174579147723735,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","cost, CD4 below 200","Combination",7407.28435068241,7407.28435068241,0,0.00000740728435068241,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","cost, AIDS","Combination",25736.4522081479,25736.4522081479,0,0.0000257364522081479,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","life years, CD4 200-500","Monotherapy",2.58628226228499,2.58628226228499,0,0.00000000258628226228499,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","life years, CD4 below 200","Monotherapy",1.72438353306548,1.72438353306548,0,0.00000000172438353306548,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","life years, AIDS","Monotherapy",3.68054085049041,3.68054085049041,0,0.00000000368054085049041,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","life years, CD4 200-500","Combination",3.49709921189813,3.49709921189813,0,0.00000000349709921189813,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","life years, CD4 below 200","Combination",1.7726045414344,1.7726045414344,0,0.0000000017726045414344,TRUE
+"hesim","hesim 0.5.8","HIV, by health state","life years, AIDS","Combination",3.66768513831094,3.66768513831094,0,0.00000000366768513831094,TRUE
 "hesim","hesim 0.5.8","THR","cost","Standard",512.432666524348,512.432666524348,0,0.000000512432666524348,TRUE
 "hesim","hesim 0.5.8","THR","cost","NP1",610.311245514322,610.311245514322,-0.000000000000113686837721616,0.000000610311245514322,TRUE
 "hesim","hesim 0.5.8","THR","QALYs","Standard",14.6528301064783,14.6528301064783,-3.5527136788005e-15,0.0000000146528301064783,TRUE
 "hesim","hesim 0.5.8","THR","QALYs","NP1",14.6973410606811,14.6973410606811,-5.32907051820075e-15,0.0000000146973410606811,TRUE
+"hesim","hesim 0.5.8","THR, by health state","cost, PrimaryTHR","Standard",394,394,0,0.000000394,TRUE
+"hesim","hesim 0.5.8","THR, by health state","cost, SuccessP","Standard",0,0,0,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","cost, RevisionTHR","Standard",118.432666524348,118.432666524348,-0.000000000000014210854715202,0.000000118432666524348,TRUE
+"hesim","hesim 0.5.8","THR, by health state","cost, SuccessR","Standard",0,0,0,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","cost, PrimaryTHR","NP1",579,579,0,0.000000579,TRUE
+"hesim","hesim 0.5.8","THR, by health state","cost, SuccessP","NP1",0,0,0,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","cost, RevisionTHR","NP1",31.3112455143222,31.3112455143222,0,0.0000000313112455143222,TRUE
+"hesim","hesim 0.5.8","THR, by health state","cost, SuccessR","NP1",0,0,0,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","QALYs, PrimaryTHR","Standard",0,0,0,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","QALYs, SuccessP","Standard",14.4205643849117,14.4205643849117,-1.77635683940025e-15,0.0000000144205643849117,TRUE
+"hesim","hesim 0.5.8","THR, by health state","QALYs, RevisionTHR","Standard",0.0132481440434761,0.0132481440434761,-1.73472347597681e-18,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","QALYs, SuccessR","Standard",0.21901757752312,0.21901757752312,0,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","QALYs, PrimaryTHR","NP1",0,0,0,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","QALYs, SuccessP","NP1",14.6358808755928,14.6358808755928,-1.77635683940025e-15,0.0000000146358808755928,TRUE
+"hesim","hesim 0.5.8","THR, by health state","QALYs, RevisionTHR","NP1",0.00351922172486602,0.00351922172486602,0,0.000000001,TRUE
+"hesim","hesim 0.5.8","THR, by health state","QALYs, SuccessR","NP1",0.0579409633634441,0.0579409633634441,0,0.000000001,TRUE
 "hesim PSA","hesim 0.5.8","THR, PSA with correlated coefficients (5,000 samples each)","mean cost","Standard",515.672550718057,515.295162204435,0.377388513622577,2.62324077443427,TRUE
 "hesim PSA","hesim 0.5.8","THR, PSA with correlated coefficients (5,000 samples each)","mean cost","NP1",613.38847324979,613.358383351626,0.0300898981645332,1.12296887439265,TRUE
 "hesim PSA","hesim 0.5.8","THR, PSA with correlated coefficients (5,000 samples each)","mean QALYs","Standard",14.6601442123053,14.6412076190332,0.0189365932721177,0.0326388881520075,TRUE

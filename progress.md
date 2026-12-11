@@ -2004,3 +2004,132 @@ run whose formulas give Inf, NaN or NA. The web build needs nothing new
 (only `R/pex_*.R` helpers are used).
 
 Status: done.
+
+### 7.18 Results by health state (D59)
+
+Design. HTA submissions break the base-case results down by health state:
+NICE asks for them in the appendix "Clinical outcomes and disaggregated
+results from the model" of its company evidence submission template, and
+reviewers use them to see where a strategy gains its QALYs and incurs its
+costs, and to compare the time spent in each state with the trials. PEx
+Easy gives costs by category but not by state. The engine already computes
+each state's contribution in every cycle (its share of the cohort times its
+value, the cycles in a tunnel, the values on entry) before adding them up,
+so a single run can keep them by state at little cost. `pex_run()` results
+gain `by_state`; `pex_by_state()` tabulates QALYs, life years or costs by
+state for each strategy with the increments against the comparator and a
+total that equals the summary; the app (Results page) and the report show
+the tables. hesim reports costs and QALYs by state, so the cross-check
+compares them for the HIV and hip replacement models.
+
+Specification:
+
+1. `pex_run()` results gain `by_state`: one row per strategy and state, in
+   model order, with discounted `ly`, `qaly` and `cost` and undiscounted
+   `ly_undisc`, `qaly_undisc` and `cost_undisc`. Life years count only in
+   states that are not death states; QALYs and costs on entry count for the
+   state entered; costs add up the cost categories; a state that tracks the
+   time spent in it is one state. For each strategy the states add up to
+   `summary` (to 1e-10 relative). The totals of `summary` are computed as
+   before (bit-identical).
+2. `pex_by_state(results, outcome = c("qaly", "ly", "cost"),
+   comparator = NULL, discounted = TRUE)` returns one row per state and a
+   last row `"Total"`: `state`, one column per strategy (named after it, in
+   model order) and, for each strategy other than the comparator, its
+   increment against the comparator in a column `"<strategy> vs
+   <comparator>"` (column names made unique if a strategy name collides);
+   attributes `outcome`, `comparator` and `discounted`. Errors for a result
+   that is not from `pex_run()`, a result without `by_state` and an unknown
+   comparator.
+3. App, Results page: an accordion panel "Results by health state" with the
+   outcome (QALYs, life years, costs), a "Discounted" box and the table.
+4. Report, Results section: QALYs, life years and costs by health state
+   (discounted), one table each.
+5. Cross-check: hesim's costs and life years by state (HIV) and costs and
+   QALYs by state (hip replacement), to 1e-9 relative.
+6. Help topic `pex_by_state` in `_pkgdown.yml`, `by_state` in `?pex_run`,
+   the user guide, NEWS, D59.
+
+Plan:
+
+1. `R/pex_engine_f.R`: in `.pex_engine()` with `keep_cycles`, per-state
+   sums of the life years, QALYs and costs of each cycle (undiscounted and
+   discounted) from the occupancy, the state values (tunnel values summed
+   over the cycles in the state) and the arrivals times the entry values;
+   `.pex_make_results()` builds `by_state`.
+2. `R/pex_analysis_f.R`: `pex_by_state()` after `pex_horizon()`.
+3. `R/pex_app_f.R`: accordion panel and output; `R/pex_report_f.R`: tables
+   in `.pex_report_results()`.
+4. `tools/pex_crossvalidate.R`: hesim rows by state; the validation article
+   and its CSV.
+5. Docs.
+
+Plan review against the specification: spec 1 is step 1 (only the
+single-run branch changes, so the PSA, DSA and the totals are untouched;
+the per-state sums use the same occupancy, values and arrivals as the
+totals), spec 2 step 2, specs 3 and 4 step 3, spec 5 step 4, spec 6 step
+5. A tunnel's cycles in the state are summed into its state, as in the
+trace. Values of a death state (a cost on dying, for example) appear in
+its row; its life years are 0.
+
+Tests (before the code):
+
+- the four examples and the three-state model: the states add up to the
+  summary for each strategy, discounted and undiscounted; death states
+  have no life years;
+- the three-state model: life years, QALYs and costs by state from the
+  trace, the discount factors and the state values by hand;
+- a tunnel with entry values (the hand-built tunnel of the re-entry test):
+  the values by state of `pex_tunnel_totals()`;
+- `pex_by_state()`: columns, the total row equals the summary, increments,
+  undiscounted, another comparator, one strategy, errors;
+- the report has the three tables; the server's table has the total.
+
+Implementation notes:
+
+- Engine: `value_by_state()` (next to `value()`) gives the first run's
+  state values times the occupancy by state, with a tunnel's cycles in the
+  state summed into it; in the `keep_cycles` block each cycle adds the life
+  years (occupancy x cycle length, 0 in death states), QALYs and costs
+  (arrivals x entry values for the state entered) by state, discounted with
+  the same factors, to an S x 6 matrix. The totals are computed as before.
+- `.pex_make_results()` binds the matrices into `by_state` (strategy-major,
+  states in model order, as `costs_by_category`).
+- `pex_by_state()` reshapes one column of `by_state` into states x
+  strategies, adds the increments (the comparator column repeated, so a
+  model with one strategy has none: `sprintf()` gives no names for no
+  strategies, where `paste()` would give " vs ...") and a total row.
+- App: accordion panel "Results by health state" (outcome, "Discounted"
+  box, table; `align` is a function of the number of strategies).
+  Report: `.pex_report_by_state()` after the costs by category.
+- Cross-check: `hesim_by_state()` takes hesim's costs and QALYs of the first
+  sample by state and strategy; HIV costs and life years by state, THR
+  costs and QALYs by state.
+
+Results:
+
+- New tests pass: the states add up to the totals of the four examples and
+  the three-state model (to 1e-10); the three-state model and a tunnel with
+  values on entry and a cost of dying, by hand; `pex_by_state()` (incl.
+  unique column names); report; server. Full suite: 432 tests, only the
+  four known failures (5 expectations, 0 errors).
+- Cross-check: 388 numbers, all agree. The 360 earlier rows are identical
+  to the last digit (the totals are computed as before); the 28 new rows
+  (hesim by state: HIV costs and life years, THR costs and QALYs) agree to
+  2e-16 relative.
+- Playwright: the Sick-Sicker panel (QALYs; undiscounted costs) shows the
+  same numbers as `pex_by_state()`, no console messages; the report's
+  tables and the validation article's new section checked in Chromium.
+- `check_pkgdown()`: no problems; the guide and the validation article
+  knit; the examples run.
+
+Code review against the plan: spec 1 (`by_state`: order, death states
+without life years, entry values for the state entered, a tunnel as one
+state, totals unchanged) is tested by hand and by the identical
+cross-check rows; spec 2 (`pex_by_state()`) is tested, including one
+strategy and unique names; specs 3 and 4 by the server and report tests;
+spec 5 by the 28 rows; spec 6 is done (`_pkgdown.yml`, `?pex_run`, guide,
+NEWS, D59). Only the single base-case run computes the values by state,
+so the PSA and DSA run as before.
+
+Status: done.

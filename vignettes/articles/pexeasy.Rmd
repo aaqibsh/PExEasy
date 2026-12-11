@@ -133,6 +133,17 @@ h[h$optimal & h$cycle <= 6, c("years", "strategy", "nmb")]
 pex_plot_horizon(h, currency = "GBP")
 ```
 
+`pex_by_state()` breaks the results down by health state, as health
+technology assessment submissions report them. In the HIV example, almost all
+the life years gained with combination therapy are spent in the first state
+(CD4 200-500), where its extra drug costs also fall, and slightly fewer are
+spent with AIDS:
+
+```{r}
+pex_by_state(res, "ly")
+pex_by_state(res, "cost")
+```
+
 ## Building a model from scratch
 
 A model is a set of small tables. This two-state model compares usual care

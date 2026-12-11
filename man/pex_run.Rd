@@ -29,6 +29,8 @@ An object of class \code{pex_results}, a list with:
 and their undiscounted versions.
 \item \code{costs_by_category}: discounted and undiscounted costs by strategy and
 cost category.
+\item \code{by_state}: discounted and undiscounted life years, QALYs and costs by
+strategy and state (see \code{\link[=pex_by_state]{pex_by_state()}}).
 \item \code{trace}: per strategy, a matrix with the proportion of the cohort in
 each state at the start (row 1) and at the end of each cycle (row
 \code{t + 1} for cycle \code{t}).

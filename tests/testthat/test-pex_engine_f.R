@@ -218,6 +218,79 @@ test_that("costs by category add up to the total", {
   }
 })
 
+test_that("results by health state add up to the totals", {
+  models <- list(pex_test_three_state(), pex_example("hiv"), pex_example("thr"),
+                 pex_example("sick_sicker"), pex_example("sick_sicker_time"))
+  for (m in models) {
+    res <- pex_run(m)
+    bs <- res$by_state
+    expect_named(bs, c("strategy", "state", "ly", "qaly", "cost", "ly_undisc", "qaly_undisc",
+                       "cost_undisc"))
+    expect_equal(bs$strategy, rep(m$strategies$name, each = nrow(m$states)))
+    expect_equal(bs$state, rep(m$states$name, nrow(m$strategies)))
+    by_strategy <- factor(bs$strategy, m$strategies$name)
+    for (v in c("ly", "qaly", "cost", "ly_undisc", "qaly_undisc", "cost_undisc")) {
+      expect_equal(as.vector(tapply(bs[[v]], by_strategy, sum)), res$summary[[v]],
+                   tolerance = 1e-10, info = paste(m$name, v))
+    }
+    expect_true(all(bs$ly[bs$state %in% m$states$name[m$states$dead]] == 0))
+  }
+})
+
+test_that("results by health state follow the trace and the state values", {
+  res <- pex_run(pex_test_three_state())
+  for (s in c("Old", "New")) {
+    tr <- res$trace[[s]]
+    occ <- (tr[1:15, ] + tr[2:16, ]) / 2
+    cy <- res$cycles[[s]]
+    cost <- c(100, 1000, 0) + if (s == "New") c(500, 500, 0) else 0
+    bs <- res$by_state[res$by_state$strategy == s, ]
+    expect_equal(bs$ly, unname(colSums(occ * cy$df_effect)) * c(1, 1, 0))
+    expect_equal(bs$qaly, unname(colSums(occ * cy$df_effect)) * c(0.9, 0.6, 0))
+    expect_equal(bs$cost, unname(colSums(occ * cy$df_cost)) * cost)
+    expect_equal(bs$ly_undisc, unname(colSums(occ)) * c(1, 1, 0))
+    expect_equal(bs$cost_undisc, unname(colSums(occ)) * cost)
+  }
+})
+
+test_that("results by health state count a tunnel and the values on entry", {
+  m <- pex_model(
+    name = "Tunnel",
+    settings = pex_settings(n_cycles = 8, discount_costs = 0.04, discount_effects = 0.04,
+                            correction = "trapezoid", discount_timing = "start"),
+    states = data.frame(name = c("A", "B", "D"), initial = c(0.6, 0.4, 0),
+                        dead = c(FALSE, FALSE, TRUE), max_cycle_in_state = c(NA, 5, NA)),
+    strategies = "S",
+    transitions = data.frame(
+      strategy = NA, from = c("A", "A", "A", "B", "B", "B", "D"),
+      to = c("A", "B", "D", "A", "B", "D", "D"),
+      expression = c("C", "0.2", "0.01 * cycle", "0.1 * cycle_in_state", "C",
+                     "0.02 * cycle + 0.03 * cycle_in_state", "1")),
+    state_values = data.frame(
+      strategy = NA, state = c("A", "B", "A", "B"),
+      value = c("utility", "utility", "cost", "cost"),
+      expression = c("0.9", "0.7 - 0.02 * time_in_state", "100",
+                     "ifelse(cycle_in_state == 1, 1000, 100)")),
+    entry_values = data.frame(strategy = NA, state = c("B", "D", "D"),
+                              value = c("cost", "cost", "qaly"),
+                              expression = c("50", "2000", "-0.1")))
+  res <- pex_run(m)
+  ref <- pex_tunnel_reference(
+    c(0.6, 0.4, 0), 2, 5, 8,
+    function(t) matrix(c(0.8 - 0.01 * t, 0.2, 0.01 * t, 0, 0, 0, 0, 0, 1), 3, byrow = TRUE),
+    function(t, k) c(0.1 * k, 1 - 0.1 * k - 0.02 * t - 0.03 * k, 0.02 * t + 0.03 * k))
+  k <- 1:5
+  tot <- pex_tunnel_totals(ref, cost = c(100, ifelse(k == 1, 1000, 100), 0),
+                           utility = c(0.9, 0.7 - 0.02 * (k - 1), 0),
+                           entry_cost = c(0, 50, 2000), entry_qaly = c(0, 0, -0.1),
+                           dead = c(FALSE, FALSE, TRUE), h = 1, rate = 0.04,
+                           correction = "trapezoid", timing = "start")
+  expect_equal(res$summary$cost, tot$cost)
+  expect_equal(res$by_state$cost, tot$cost_state)
+  expect_equal(res$by_state$qaly, tot$qaly_state)
+  expect_equal(res$by_state$ly, tot$ly_state)
+})
+
 test_that("batched runs equal separate runs", {
   m <- pex_test_three_state()
   prep <- .pex_prepare(m)

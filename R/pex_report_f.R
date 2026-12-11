@@ -336,10 +336,26 @@ img, svg { max-width: 100%; height: auto; }
                                `Cost without discounting` = .pex_fmt(cc$cost_undisc, 0),
                                check.names = FALSE),
                     "llrr", caption = "Costs by category"),
+    .pex_report_by_state(res),
     "<h3>Cohort trace</h3>",
     .pex_html_plot(function() pex_plot_trace(res), "Share of the cohort in each state over time",
                    height = if (nrow(s) <= 3L) 4.5 else 7.5),
     if (nrow(s) > 1L) .pex_report_horizon(res))
+}
+
+.pex_report_by_state <- function(res) {
+  table_of <- function(outcome, caption) {
+    tab <- pex_by_state(res, outcome)
+    tab[-1L] <- lapply(tab[-1L], .pex_fmt, digits = if (outcome == "cost") 0 else 3)
+    names(tab)[1L] <- "Health state"
+    .pex_html_table(tab, paste0("l", strrep("r", ncol(tab) - 1L)), caption = caption)
+  }
+  c("<h3>Results by health state</h3>",
+    paste0("<p>Discounted. Life years are the time spent in each state; QALYs and costs ",
+           "on entry count for the state entered.</p>"),
+    table_of("qaly", "QALYs by health state"),
+    table_of("ly", "Life years by health state"),
+    table_of("cost", "Costs by health state"))
 }
 
 .pex_report_horizon <- function(res) {

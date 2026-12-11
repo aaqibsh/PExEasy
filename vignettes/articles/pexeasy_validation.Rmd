@@ -519,7 +519,21 @@ aged 60 as in PEx Easy's example. Two settings match PEx Easy's conventions:
   hip replacement example does.
 
 ```{r, echo = FALSE}
-show(results[results$check == "hesim", ], "hesim")
+by_state_rows <- grepl("by health state", results$model)
+show(results[results$check == "hesim" & !by_state_rows, ], "hesim")
+```
+
+## Results by health state
+
+hesim also reports the costs and QALYs of each health state, which PEx Easy
+gives with `pex_by_state()`. hesim leaves out the death state, which has no
+costs or QALYs in these models. The hip replacement model's prosthesis cost
+falls in the first state in both tools: hesim counts it at time 0 (its
+`"starting"` method), PEx Easy at the start of the first cycle, when the
+whole cohort is in that state.
+
+```{r, echo = FALSE}
+show(results[by_state_rows, ], "hesim")
 ```
 
 ## Correlated parameters

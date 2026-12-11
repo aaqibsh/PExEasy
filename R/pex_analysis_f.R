@@ -266,6 +266,73 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
          "with the highest net monetary benefit is ", listed, ".")
 }
 
+#' Results by health state
+#'
+#' Tabulates the QALYs, life years or costs of each strategy by health state,
+#' with the increments against a comparator: the disaggregated results that
+#' health technology assessment submissions report, which show where a
+#' strategy gains its QALYs and incurs its costs.
+#'
+#' The life years of a state are the time the cohort spends in it, and death
+#' states have none. QALYs and costs on entry (the values counted when people
+#' move into a state) count for the state entered, so a cost of dying
+#' appears in the death state. Costs add up the cost categories (the
+#' results of [pex_run()] also give the costs by category). A state that
+#' tracks the time spent in it is one state.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#' @param outcome `"qaly"` (the default), `"ly"` (life years) or `"cost"`.
+#' @param comparator Comparator strategy; defaults to the model setting (or
+#'   the first strategy).
+#' @param discounted `TRUE` (the default) for discounted values, `FALSE` for
+#'   undiscounted ones.
+#'
+#' @return A data frame with one row per state and a last row `"Total"`
+#'   (the totals of the results' summary): `state`, one column per strategy
+#'   and, for each strategy other than the comparator, its increment against
+#'   the comparator in a column named `"<strategy> vs <comparator>"`, with
+#'   attributes `outcome`, `comparator` and `discounted`. All the values are
+#'   in the `by_state` element of the results.
+#' @seealso [pex_run()]
+#' @export
+#'
+#' @examples
+#' res <- pex_run(pex_example("sick_sicker"))
+#' pex_by_state(res)
+#' pex_by_state(res, "cost", comparator = "B")
+pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator = NULL,
+                         discounted = TRUE) {
+  outcome <- match.arg(outcome)
+  if (!inherits(results, "pex_results")) {
+    stop("pex_by_state(): 'results' must come from pex_run().", call. = FALSE)
+  }
+  if (is.null(results$by_state)) {
+    stop("pex_by_state(): these results have no values by health state; run the model ",
+         "again with pex_run().", call. = FALSE)
+  }
+  if (!isTRUE(discounted) && !isFALSE(discounted)) {
+    stop("pex_by_state(): 'discounted' must be TRUE or FALSE.", call. = FALSE)
+  }
+  model <- results$model
+  strategies <- model$strategies$name
+  states <- model$states$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, "pex_by_state", "comparator")
+  column <- if (discounted) outcome else paste0(outcome, "_undisc")
+  values <- matrix(results$by_state[[column]], length(states), length(strategies))
+  ic <- match(comparator, strategies)
+  others <- setdiff(seq_along(strategies), ic)
+  values <- cbind(values, values[, others, drop = FALSE] - rep(values[, ic], length(others)))
+  values <- rbind(values, colSums(values))
+  out <- data.frame(state = c(states, "Total"), values, stringsAsFactors = FALSE)
+  names(out) <- make.unique(c("state", strategies, sprintf("%s vs %s", strategies[others],
+                                                           comparator)))
+  attr(out, "outcome") <- outcome
+  attr(out, "comparator") <- comparator
+  attr(out, "discounted") <- discounted
+  out
+}
+
 .pex_money <- function(x, currency, digits = 0) {
   sep <- if (nchar(currency) <= 1L) "" else " "
   paste0(currency, sep, formatC(x, format = "f", digits = digits, big.mark = ","))

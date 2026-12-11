@@ -37,8 +37,10 @@ checks <- list()
 
 # Published results ---------------------------------------------------------------
 
-hiv <- pex_run(pex_example("hiv"))$summary
-thr <- pex_run(pex_example("thr"))$summary
+hiv_res <- pex_run(pex_example("hiv"))
+thr_res <- pex_run(pex_example("thr"))
+hiv <- hiv_res$summary
+thr <- thr_res$summary
 checks$published <- rbind(
   compare("published", "Briggs et al. (2006)", "HIV", "ICER per life year",
           "Combination", icer_of(hiv, "ly"), 6276, 0.5),
@@ -532,6 +534,13 @@ if (has("heemod")) {
 
 # hesim --------------------------------------------------------------------------
 
+# Values of the first sample by state (rows) and strategy (columns), in the
+# order of PEx Easy's `by_state`.
+hesim_by_state <- function(x, value) {
+  x <- x[x$sample == 1, ]
+  as.vector(tapply(x[[value]], list(x$state_id, x$strategy_id), sum))
+}
+
 if (has("hesim", "data.table")) {
   suppressMessages(library(hesim))
   # The HIV model of hesim's vignette "Markov cohort models", with the
@@ -580,11 +589,19 @@ if (has("hesim", "data.table")) {
   econmod$sim_qalys(dr = 0, integrate_method = "riemann_right")
   hesim_cost <- tapply(econmod$costs_$costs, econmod$costs_$strategy_id, sum)
   hesim_ly <- tapply(econmod$qalys_$qalys, econmod$qalys_$strategy_id, sum)
+  # hesim also gives costs and QALYs by state, without the death state.
+  hiv_alive <- hiv_res$by_state[hiv_res$by_state$state != "Death", ]
   checks$hesim <- rbind(
     compare("hesim", version_of("hesim"), "HIV", "cost", hiv$strategy,
             hiv$cost, unname(hesim_cost), exact(hiv$cost)),
     compare("hesim", version_of("hesim"), "HIV", "life years", hiv$strategy,
-            hiv$ly, unname(hesim_ly), exact(hiv$ly))
+            hiv$ly, unname(hesim_ly), exact(hiv$ly)),
+    compare("hesim", version_of("hesim"), "HIV, by health state",
+            paste("cost,", hiv_alive$state), hiv_alive$strategy, hiv_alive$cost,
+            hesim_by_state(econmod$costs_, "costs"), exact(hiv_alive$cost)),
+    compare("hesim", version_of("hesim"), "HIV, by health state",
+            paste("life years,", hiv_alive$state), hiv_alive$strategy, hiv_alive$ly,
+            hesim_by_state(econmod$qalys_, "qalys"), exact(hiv_alive$ly))
   )
 }
 
@@ -662,7 +679,9 @@ if (has("hesim", "data.table")) {
       s <- stats::aggregate(x[[value]], list(sample = x$sample, strategy = x$strategy_id), sum)
       matrix(s$x[order(s$strategy, s$sample)], ncol = 2)
     }
-    list(cost = total(econmod$costs_, "costs"), qaly = total(econmod$qalys_, "qalys"))
+    list(cost = total(econmod$costs_, "costs"), qaly = total(econmod$qalys_, "qalys"),
+         cost_by_state = hesim_by_state(econmod$costs_, "costs"),
+         qaly_by_state = hesim_by_state(econmod$qalys_, "qalys"))
   }
   det <- thr_run(define_rng({
     list(omrPTHR = omrPTHR_shape1 / (omrPTHR_shape1 + omrPTHR_shape2),
@@ -701,11 +720,18 @@ if (has("hesim", "data.table")) {
   }
   a <- thr_stats(ours$cost, ours$qaly)
   b <- thr_stats(ref$cost, ref$qaly)
+  thr_alive <- thr_res$by_state[thr_res$by_state$state != "Death", ]
   checks$hesim_thr <- rbind(
     compare("hesim", version_of("hesim"), "THR", "cost", thr$strategy,
             thr$cost, det$cost[1, ], exact(thr$cost)),
     compare("hesim", version_of("hesim"), "THR", "QALYs", thr$strategy,
             thr$qaly, det$qaly[1, ], exact(thr$qaly)),
+    compare("hesim", version_of("hesim"), "THR, by health state",
+            paste("cost,", thr_alive$state), thr_alive$strategy, thr_alive$cost,
+            det$cost_by_state, exact(thr_alive$cost)),
+    compare("hesim", version_of("hesim"), "THR, by health state",
+            paste("QALYs,", thr_alive$state), thr_alive$strategy, thr_alive$qaly,
+            det$qaly_by_state, exact(thr_alive$qaly)),
     compare("hesim PSA", version_of("hesim"),
             "THR, PSA with correlated coefficients (5,000 samples each)",
             c("mean cost", "mean cost", "mean QALYs", "mean QALYs",

@@ -245,6 +245,7 @@
   if (keep_cycles) {
     out$trace <- list()
     out$cycles <- list()
+    out$by_state <- list()
     out$diag <- list()
   }
 
@@ -339,6 +340,15 @@
       }
       x
     }
+    # The same for the first run, by state: a tunnel's cycles in the state
+    # count for the state.
+    value_by_state <- function(v, occ, occ_t) {
+      x <- occ[1L, ] * Vs[[v]][1L, ]
+      for (X in sd_states) {
+        if (!is.null(Vt[[v]][[X]])) x[X] <- x[X] + sum(occ_t[[X]][1L, ] * Vt[[v]][[X]][1L, ])
+      }
+      x
+    }
 
     cat_d <- matrix(0, R, n_cat)
     cat_u <- matrix(0, R, n_cat)
@@ -355,6 +365,8 @@
       trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))
       trace[1L, ] <- prep$init
       cyc <- matrix(0, N, 6L)
+      # Life years, QALYs and costs of each state: discounted, then undiscounted.
+      by_state <- matrix(0, S, 6L)
       util_max <- rep(-Inf, S)
       cost_min <- rep(Inf, S)
       dead_out <- rep(0, S)
@@ -495,6 +507,16 @@
         if (keep_cycles) {
           trace[t + 1L, ] <- m_new[1L, ]
           cyc[t, ] <- c(c_tot, q_t, l_t, c_tot * dfc, q_t * dfe, l_t * dfe)
+          # The same values by state; values on entry count for the state entered.
+          l_s <- occ[1L, ] * h * !prep$dead
+          q_s <- value_by_state(1L, occ, occ_t) * h
+          c_s <- 0
+          for (c in seq_len(n_cat)) c_s <- c_s + value_by_state(c + 1L, occ, occ_t)
+          if (st$has_entry) {
+            q_s <- q_s + inflow[1L, ] * Ve[[1L]][1L, ]
+            for (c in seq_len(n_cat)) c_s <- c_s + inflow[1L, ] * Ve[[c + 1L]][1L, ]
+          }
+          by_state <- by_state + cbind(l_s * dfe, q_s * dfe, c_s * dfc, l_s, q_s, c_s)
           util_max <- pmax(util_max, Vs[[1L]][1L, ])
           for (X in sd_states) util_max[X] <- max(util_max[X], Vt[[1L]][[X]])
           for (c in seq_len(n_cat)) {
@@ -518,6 +540,7 @@
     if (keep_cycles) {
       nm <- st$name
       out$trace[[nm]] <- trace
+      out$by_state[[nm]] <- by_state
       out$cycles[[nm]] <- data.frame(
         cycle = seq_len(N), time = (seq_len(N) - 1) * h,
         df_cost = df_c, df_effect = df_e,
@@ -551,9 +574,15 @@
     cost_undisc = as.vector(out$cat_undisc[1L, , , drop = FALSE]),
     stringsAsFactors = FALSE
   )
+  states <- model$states$name
+  bs <- do.call(rbind, out$by_state[strategies])
+  by_state <- data.frame(strategy = rep(strategies, each = length(states)),
+                         state = rep(states, K), ly = bs[, 1L], qaly = bs[, 2L],
+                         cost = bs[, 3L], ly_undisc = bs[, 4L], qaly_undisc = bs[, 5L],
+                         cost_undisc = bs[, 6L], stringsAsFactors = FALSE)
   structure(list(model = model, summary = summary,
-                 costs_by_category = costs_by_category, trace = out$trace,
-                 cycles = out$cycles,
+                 costs_by_category = costs_by_category, by_state = by_state,
+                 trace = out$trace, cycles = out$cycles,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),
             class = "pex_results")
 }
@@ -571,6 +600,8 @@
 #'     and their undiscounted versions.
 #'   * `costs_by_category`: discounted and undiscounted costs by strategy and
 #'     cost category.
+#'   * `by_state`: discounted and undiscounted life years, QALYs and costs by
+#'     strategy and state (see [pex_by_state()]).
 #'   * `trace`: per strategy, a matrix with the proportion of the cohort in
 #'     each state at the start (row 1) and at the end of each cycle (row
 #'     `t + 1` for cycle `t`).

@@ -123,7 +123,8 @@ pex_tunnel_reference <- function(init, x, L, N, P, x_row) {
 
 # Totals of a hand-built tunnel: `cost` and `utility` per expanded state;
 # `entry_cost` and `entry_qaly` per model state, counted on arrival from
-# another state. Costs and effects share the discount rate.
+# another state. Costs and effects share the discount rate. `*_state` are
+# the discounted totals of each model state.
 pex_tunnel_totals <- function(ref, cost, utility, entry_cost, entry_qaly, dead,
                               h, rate, correction, timing) {
   tr <- ref$trace
@@ -141,8 +142,14 @@ pex_tunnel_totals <- function(ref, cost, utility, entry_cost, entry_qaly, dead,
   c_t <- as.vector(occ %*% cost + arrivals %*% entry_cost)
   q_t <- as.vector((occ %*% utility) * h + arrivals %*% entry_qaly)
   l_t <- rowSums(occ[, !dead[ref$of], drop = FALSE]) * h
+  per_state <- function(x) vapply(seq_along(dead), function(j) sum(x[, ref$of == j]), 0)
   list(cost = sum(c_t * df), qaly = sum(q_t * df), ly = sum(l_t * df),
        cost_undisc = sum(c_t), qaly_undisc = sum(q_t), ly_undisc = sum(l_t),
+       cost_state = per_state(df * occ * rep(cost, each = N)) +
+         colSums(df * arrivals * rep(entry_cost, each = N)),
+       qaly_state = per_state(df * occ * rep(utility, each = N) * h) +
+         colSums(df * arrivals * rep(entry_qaly, each = N)),
+       ly_state = per_state(df * occ * h) * !dead,
        trace = vapply(seq_along(dead), function(j) rowSums(tr[, ref$of == j, drop = FALSE]),
                       numeric(N + 1)))
 }

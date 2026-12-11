@@ -314,6 +314,20 @@ test_that("server shows the results by time horizon", {
   })
 })
 
+test_that("server shows the results by health state", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    s <- base_run()$results$summary
+    session$setInputs(res_state_outcome = "qaly", res_state_discounted = TRUE)
+    expect_match(output$res_by_state, .pex_fmt(s$qaly[2], 3), fixed = TRUE)
+    session$setInputs(res_state_outcome = "cost", res_state_discounted = FALSE)
+    expect_match(output$res_by_state, .pex_fmt(s$cost_undisc[2], 0), fixed = TRUE)
+  })
+})
+
 test_that("the report download holds the analyses that are up to date", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

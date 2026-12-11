@@ -126,6 +126,45 @@ test_that("the time horizon sentence names the optimal strategy over ranges", {
                       "years."))
 })
 
+test_that("pex_by_state tabulates an outcome by health state", {
+  res <- pex_run(pex_example("sick_sicker"))
+  tab <- pex_by_state(res)
+  states <- res$model$states$name
+  rows <- seq_along(states)
+  expect_named(tab, c("state", "SoC", "A", "B", "AB", "A vs SoC", "B vs SoC", "AB vs SoC"))
+  expect_equal(tab$state, c(states, "Total"))
+  expect_equal(unlist(tab[nrow(tab), c("SoC", "A", "B", "AB")], use.names = FALSE),
+               res$summary$qaly, tolerance = 1e-10)
+  b <- res$by_state[res$by_state$strategy == "B", ]
+  soc <- res$by_state[res$by_state$strategy == "SoC", ]
+  expect_equal(tab$B[rows], b$qaly)
+  expect_equal(tab$`B vs SoC`[rows], b$qaly - soc$qaly)
+  expect_equal(tab$`B vs SoC`[nrow(tab)], sum(b$qaly - soc$qaly))
+  expect_equal(attr(tab, "outcome"), "qaly")
+  expect_equal(attr(tab, "comparator"), "SoC")
+  expect_true(attr(tab, "discounted"))
+  undisc <- pex_by_state(res, "cost", comparator = "B", discounted = FALSE)
+  expect_named(undisc, c("state", "SoC", "A", "B", "AB", "SoC vs B", "A vs B", "AB vs B"))
+  expect_equal(undisc$SoC[nrow(undisc)], res$summary$cost_undisc[1], tolerance = 1e-10)
+  expect_equal(undisc$`A vs B`[rows],
+               res$by_state$cost_undisc[res$by_state$strategy == "A"] - b$cost_undisc)
+  expect_false(attr(undisc, "discounted"))
+  one <- pex_by_state(pex_run(pex_test_two_state()), "ly")
+  expect_named(one, c("state", "Base"))
+  expect_error(pex_by_state(pex_example("hiv")), "pex_run")
+  expect_error(pex_by_state(res, comparator = "Nope"), "Nope")
+  expect_error(pex_by_state(res, "icer"), "qaly")
+  old <- res
+  old$by_state <- NULL
+  expect_error(pex_by_state(old), "again")
+})
+
+test_that("pex_by_state keeps column names unique", {
+  res <- pex_run(pex_test_three_state())
+  res$model$strategies$name <- c("Old", "state")
+  expect_named(pex_by_state(res), c("state", "Old", "state.1", "state vs Old"))
+})
+
 test_that("parameter sampling is reproducible and recovers the moments", {
   m <- pex_test_three_state()
   s1 <- pex_sample_parameters(m, n_sim = 5, seed = 42)

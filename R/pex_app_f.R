@@ -474,6 +474,14 @@ pexeasy_app <- function(model = NULL) {
       open = FALSE,
       bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat")),
       bslib::accordion_panel(
+        "Results by health state",
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("res_state_outcome", "Outcome",
+                                      c("QALYs" = "qaly", "Life years" = "ly", "Costs" = "cost"),
+                                      width = "12rem"),
+                   shiny::checkboxInput("res_state_discounted", "Discounted", TRUE)),
+        .pex_table_div("res_by_state")),
+      bslib::accordion_panel(
         "Results by cycle",
         shiny::selectInput("res_cycles_strategy", "Strategy", character(0)),
         shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles")))))
@@ -1151,6 +1159,14 @@ pexeasy_app <- function(model = NULL) {
       data.frame(Strategy = b$strategy, Category = b$category, Cost = .pex_fmt(b$cost, 0),
                  `Cost (undiscounted)` = .pex_fmt(b$cost_undisc, 0), check.names = FALSE)
     }, align = "llrr")
+    output$res_by_state <- shiny::renderTable({
+      outcome <- input$res_state_outcome %||% "qaly"
+      tab <- pex_by_state(need_results(), outcome,
+                          discounted = !isFALSE(input$res_state_discounted))
+      tab[-1L] <- lapply(tab[-1L], .pex_fmt, digits = if (outcome == "cost") 0 else 3)
+      names(tab)[1L] <- "Health state"
+      tab
+    }, align = function() paste0("l", strrep("r", 2L * nrow(model()$strategies) - 1L)))
     output$res_cycles <- shiny::renderTable({
       res <- need_results()
       st <- input$res_cycles_strategy

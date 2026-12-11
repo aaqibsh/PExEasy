@@ -131,6 +131,21 @@ test_that("the report shows the results by time horizon", {
   expect_false(grepl("Results by time horizon", pex_report(pex_test_two_state()), fixed = TRUE))
 })
 
+test_that("the report shows the results by health state", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  html <- pex_report(m)
+  expect_match(html, ">Results by health state</h3>", fixed = TRUE)
+  for (caption in c("QALYs by health state", "Life years by health state",
+                    "Costs by health state")) {
+    expect_match(html, caption, fixed = TRUE)
+  }
+  bs <- pex_run(m)$by_state
+  sick_new <- bs$strategy == "New" & bs$state == "Sick"
+  expect_match(html, paste0(">", .pex_fmt(bs$qaly[sick_new], 3), "</td>"), fixed = TRUE)
+  expect_match(html, paste0(">", .pex_fmt(bs$cost[sick_new], 0), "</td>"), fixed = TRUE)
+})
+
 test_that("report numbers are written in full", {
   expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
 })
