@@ -253,6 +253,36 @@ apply_or <- function(prob, or) {
   exprs[[1L]]
 }
 
+# Renames names in formulas. R's own reading of each formula finds the names,
+# so argument names (`to =`), quoted text and longer names that contain an old
+# name are left alone, and so is the layout. `map` gives the new name of each
+# old name; all are replaced at once, so two names can be swapped. A formula
+# that cannot be read is returned unchanged.
+.pex_rename_symbols <- function(text, map) {
+  out <- text
+  for (i in which(!is.na(text) & nzchar(text))) {
+    # R's parse data counts a tab as several columns; a space keeps every
+    # position and the meaning.
+    plain <- gsub("[\t\r]", " ", text[i])
+    pd <- tryCatch(utils::getParseData(parse(text = plain, keep.source = TRUE)),
+                   error = function(e) NULL)
+    if (is.null(pd)) next
+    hit <- pd[pd$token == "SYMBOL" & pd$text %in% names(map), , drop = FALSE]
+    if (nrow(hit) == 0L) next
+    newlines <- gregexpr("\n", plain, fixed = TRUE)[[1L]]
+    line_start <- c(0L, newlines[newlines > 0L])
+    start <- line_start[hit$line1] + hit$col1
+    s <- text[i]
+    # From the last name to the first, so the earlier positions stay valid.
+    for (k in order(start, decreasing = TRUE)) {
+      s <- paste0(substr(s, 1L, start[k] - 1L), map[[hit$text[k]]],
+                  substr(s, start[k] + nchar(hit$text[k]), nchar(s)))
+    }
+    out[i] <- s
+  }
+  out
+}
+
 .pex_check_ast <- function(expr, symbols, tables, where) {
   allowed_calls <- c(.pex_operators, .pex_math_funs, .pex_he_funs)
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)

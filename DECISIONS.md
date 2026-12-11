@@ -283,11 +283,20 @@ later), **Open** (needs your input before going further).
 - The base case takes milliseconds, so it updates as the model is edited (when
   the model has no errors). PSA/DSA have explicit run buttons.
 
-### D27. Renaming a state or strategy propagates; renaming a parameter does not (yet) — Adopted
+### D27. Renames keep the model working — Adopted
 - Grid rows carry hidden ids, so renaming a state or strategy keeps its
-  transitions and values. Renaming a parameter does not rewrite formulas yet;
-  the checks panel flags the now-unknown name. **Revisit:** formula rewriting
-  via the R parser is feasible.
+  transitions and values.
+- Renaming a parameter, calculation or table rewrites every formula that uses
+  it (calculations, transitions, costs and utilities, one-off values). R's
+  parser finds the names, so only whole names change: not parts of longer
+  names, argument names (`ifelse(test = ...)`) or quoted text, and the layout
+  of each formula is kept. Formulas that do not parse are left alone.
+- A rename is passed on to formulas only when it is unambiguous: every row
+  with the old name has the same new name (a table has a row per value), the
+  old name is gone, and the new name is valid and used by nothing else.
+  Otherwise (a duplicate, a swap of two names, a reserved name such as
+  `cycle`, a name starting with a digit) the formulas keep the old name and
+  the checks panel flags it, as before.
 
 ### D28. Guidance for tier 2 (non-HEOR researchers) starts as help text — Adopted / Deferred
 - v1 has plain-language help on every tab, a glossary, a formula reference,
@@ -427,13 +436,21 @@ later), **Open** (needs your input before going further).
   go-ahead), or accept decimal commas (ambiguous with thousands separators,
   see D24).
 
-### D38. Confirmations now, undo later — Adopted **[discuss]**
-- There is no undo yet. The app asks before deleting a state, strategy or
-  cost category (and says what else is removed), and before replacing a model
-  that was edited since it was opened. Other edits can be reversed by
-  retyping, and saving the model (JSON) is the backstop.
-- **Revisit:** an undo and redo history of model versions is cheap (models
-  are small lists) and is on the roadmap.
+### D38. Confirmations, and undo for everything else — Adopted **[discuss]**
+- The app asks before deleting a state, strategy or cost category (and says
+  what else is removed), and before replacing a model that was edited since
+  it was opened.
+- *Undo* and *Redo* (top right) step through the last 100 versions of the
+  model. Every change is one step: a cell edit, a paste, a deleted row, a
+  setting. Models are small lists, so the history costs little memory.
+  Opening another model or an example starts a new history, and the history
+  is lost when the page is reloaded; saving the model (JSON) remains the
+  backstop.
+- Undo counts as a change: DSA and PSA results are marked out of date even
+  when undo returns to the model they were run on, and replacing the model
+  still asks first. Simple and on the safe side.
+- **[discuss]** No keyboard shortcut: Ctrl+Z must keep undoing typing inside
+  a cell.
 
 ### D39. Plots have fixed heights; pages do not stretch to the window — Adopted
 - bslib's default "fillable" layout let plots shrink to zero height in narrow
@@ -569,3 +586,17 @@ later), **Open** (needs your input before going further).
   exactly those near-tied samples.
 - **Revisit when:** a compared package changes its conventions (rerun the
   script after updating packages).
+
+---
+
+## K. Improvements after the first release
+
+### D46. The web version links to the guide — Adopted
+- The web version has a *Guide* link in the menu that opens the PEx Easy
+  article in a new tab. The desktop app has none: the article lives on the
+  website, and the Help tab covers the same ground offline.
+- The website has the app page at `app/`, next to `articles/`, but Shinylive
+  runs the app in a frame at `app/app_<id>/`. `pex-web.js` resolves the link
+  (`data-pex-site`) against the page that holds the frame, so it does not
+  depend on Shinylive's folder layout; if the browser hides that page's
+  address, the link falls back to a path relative to the frame.

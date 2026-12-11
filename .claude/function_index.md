@@ -132,8 +132,9 @@
 - `.pex_ifelse()` [L163–175]: Recycling `ifelse` used inside formulas
 - `.pex_table()` [L177–192] / `.pex_lookup()` [L194–208]: Lookup tables in formulas (exact or interpolated by `time`/`cycle`)
 - `.pex_sandbox()` [L210–229]: Evaluation environment (parent `emptyenv()`), min/max mapped to pmin/pmax
-- `.pex_parse()` [L231–254] / `.pex_check_ast()` [L256–299]: Parse a formula and reject anything outside the AST whitelist
-- `.pex_eval()` [L305–332]: Evaluate a compiled formula vectorized over runs
+- `.pex_parse()` [L231–254] / `.pex_check_ast()` [L286–329]: Parse a formula and reject anything outside the AST whitelist
+- `.pex_rename_symbols()` [L261–284]: Rename whole names in formulas via parse data (argument names, quoted text, longer names and layout untouched; swaps work)
+- `.pex_eval()` [L335–362]: Evaluate a compiled formula vectorized over runs
 
 **`R/pex_model_f.R`** — Model object, normalization and validation
 - Constants [L3–40]: spec version, choices, cycle units per year, limits, reserved names, column specs (`.pex_cols`)
@@ -193,22 +194,23 @@
 - `.pex_xml()` / `.pex_svg_text()` [L307–321] / `pex_diagram_svg()` [L339–470] *(exported)*: State diagram as SVG text
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
-- `.pex_named_sections` / `.pex_matrix_sections` [L9–10]
-- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L12–53]: Column specs
-- `.pex_grid_get()` [L55–65] / `.pex_grid_get_matrix()` [L67–96]: Model section to grid rows
-- `.pex_grid_rows()` / `.pex_grid_fail()` [L99–105]
-- `.pex_optional_numbers` [L111] / `.pex_grid_bad_number()` [L113–126]: Refuse text in optional number cells (SE, min, max, DSA low/high)
-- `.pex_grid_set()` [L128–144] / `.pex_grid_set_named()` [L146–232] / `.pex_grid_set_matrix()` [L234–269]: Grid edits to the model (renames cascade by row id; reserved cost category names refused)
-- `.pex_grid_input()` [L272–275]: Parse the JSON sent by the grid
+- `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L11–14]
+- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L16–57]: Column specs
+- `.pex_grid_get()` [L59–69] / `.pex_grid_get_matrix()` [L71–100]: Model section to grid rows (`.id` column for `.pex_id_sections`)
+- `.pex_grid_rows()` / `.pex_grid_fail()` [L103–109]
+- `.pex_optional_numbers` [L115] / `.pex_grid_bad_number()` [L117–130]: Refuse text in optional number cells (SE, min, max, DSA low/high)
+- `.pex_grid_set()` [L132–146] / `.pex_grid_set_named()` [L148–234] / `.pex_grid_set_formula_names()` [L243–285] / `.pex_grid_set_matrix()` [L287–322]: Grid edits to the model (renames cascade by row id; clean parameter/calculation/table renames rewrite formulas and return `changed` sections, names moved between rows do not; reserved cost category names refused)
+- `.pex_grid_input()` [L325–328]: Parse the JSON sent by the grid
 
 **`R/pex_app_f.R`** — Shiny app
 - `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
 - `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L109]
 - `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L179–224]: UI helpers
-- `.pex_ui()` [L226–481]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity, Save and export, Help; loads `pex-web.js` when option `pexeasy.web` is TRUE
-- `.pex_grid_payload()` [L486–502]: Grid message with exact number text
-- `.pex_server()` [L504–998]: Model state, version counter, replace-model modal, grid and settings observers, outputs, downloads
+- `.pex_ui()` [L226–497]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity, Save and export, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
+- `.pex_max_undo` [L502]: 100 undo steps
+- `.pex_grid_payload()` [L505–521]: Grid message with exact number text
+- `.pex_server()` [L523–1065]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, outputs, downloads
 
-**`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker), `www/pex.css`
+**`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker; resolves `data-pex-site` links against the top page), `www/pex.css`
 **`tools/pex_crossvalidate.R`**: Cross-validation (dev only): published HIV/THR/DARTH, WARDEN `run_sim()` cohort + microsimulation, heemod, hesim, dampack, BCEA; skips missing packages; writes `vignettes/articles/pexeasy-validation.csv` (read by `pexeasy_validation.Rmd`); stops on any disagreement
 **`tools/build_pexeasy_web.R`**: Static Shinylive web app from `R/pex_*.R` + `qbeta_mse`/`qgamma_mse` (default `docs/app`; run by the pkgdown workflow)

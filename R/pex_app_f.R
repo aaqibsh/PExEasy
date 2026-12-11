@@ -314,7 +314,8 @@ pexeasy_app <- function(model = NULL) {
         "on the log scale), normal otherwise. DSA low and high values are used in the",
         "one-way sensitivity analysis. Write numbers with a point for decimals and no",
         "thousands separators (1500.5). You can paste a block of cells copied from a",
-        "spreadsheet.")),
+        "spreadsheet. Renaming a parameter, calculation or table updates every formula",
+        "that uses it, and Undo (top right) takes back any change.")),
       .pex_grid_div("grid_parameters"),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("fill_dsa", "Fill empty DSA values from the distributions")),
@@ -476,11 +477,29 @@ pexeasy_app <- function(model = NULL) {
     bslib::nav_panel("Results", results),
     bslib::nav_panel("Sensitivity", sensitivity),
     bslib::nav_panel("Save and export", export),
-    bslib::nav_panel("Help", help)
+    bslib::nav_panel("Help", help),
+    bslib::nav_spacer(),
+    bslib::nav_item(shiny::div(
+      class = "pex-history",
+      shiny::actionButton("undo", "Undo", class = "btn-outline-secondary btn-sm",
+                          disabled = TRUE),
+      shiny::actionButton("redo", "Redo", class = "btn-outline-secondary btn-sm",
+                          disabled = TRUE))),
+    # The web version runs on the package website, next to the guide. The
+    # website has the app page at app/ and Shinylive runs the app in a frame
+    # at app/app_<id>/; pex-web.js resolves data-pex-site against app/.
+    if (isTRUE(getOption("pexeasy.web"))) {
+      bslib::nav_item(shiny::tags$a(
+        "Guide", class = "nav-link", href = "../../articles/pexeasy.html",
+        target = "_blank", rel = "noopener", `data-pex-site` = "../articles/pexeasy.html"))
+    }
   )
 }
 
 # Server --------------------------------------------------------------------------------
+
+# Undo keeps this many earlier versions of the model.
+.pex_max_undo <- 100L
 
 # Numbers in the grid are sent as text that reads back exactly.
 .pex_grid_payload <- function(g) {
@@ -521,11 +540,28 @@ pexeasy_app <- function(model = NULL) {
     shown_strategies <- NULL
     loaded_version <- 0L
     pending <- NULL
+    # Earlier versions of the model (most recent last) and undone ones (next
+    # first). Every change made through set_model() is one step.
+    history <- list()
+    future <- list()
+    shown_history <- c(FALSE, FALSE)
+
+    update_history_buttons <- function() {
+      can <- c(length(history) > 0L, length(future) > 0L)
+      if (identical(can, shown_history)) return(invisible())
+      shown_history <<- can
+      shiny::updateActionButton(session, "undo", disabled = !can[1L])
+      shiny::updateActionButton(session, "redo", disabled = !can[2L])
+    }
 
     set_model <- function(m) {
-      if (!identical(m, shiny::isolate(model()))) {
+      current <- shiny::isolate(model())
+      if (!identical(m, current)) {
+        history <<- c(utils::tail(history, .pex_max_undo - 1L), list(current))
+        future <<- list()
         model(m)
         version(shiny::isolate(version()) + 1L)
+        update_history_buttons()
       }
     }
 
@@ -535,7 +571,7 @@ pexeasy_app <- function(model = NULL) {
         shiny::isolate(input[[strategy_input[[section]]]])
       }
       g <- .pex_grid_get(m, section, strategy)
-      if (section %in% .pex_named_sections) {
+      if (section %in% .pex_id_sections) {
         ids[[section]] <- stats::setNames(g$rows$name, g$rows$.id)
       }
       session$sendInputMessage(paste0("grid_", section), .pex_grid_payload(g))
@@ -582,15 +618,46 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateTextInput(session, "set_currency", value = s$currency)
     }
 
-    load_model <- function(m) {
-      set_model(m)
-      loaded_version <<- shiny::isolate(version())
-      dsa_res(NULL)
-      psa_res(NULL)
+    show_model <- function() {
       update_setting_inputs()
       update_strategy_inputs(force = TRUE)
       for (sec in grid_sections) push_grid(sec)
     }
+
+    # Another model starts a new history.
+    load_model <- function(m) {
+      set_model(m)
+      loaded_version <<- shiny::isolate(version())
+      history <<- list()
+      future <<- list()
+      update_history_buttons()
+      dsa_res(NULL)
+      psa_res(NULL)
+      show_model()
+    }
+
+    # Undo and redo show another version of the same model. It counts as a
+    # change, so DSA and PSA results become out of date.
+    step_to <- function(m) {
+      model(m)
+      version(shiny::isolate(version()) + 1L)
+      update_history_buttons()
+      show_model()
+    }
+    shiny::observeEvent(input$undo, {
+      if (length(history) == 0L) return()
+      future <<- c(list(model()), future)
+      m <- history[[length(history)]]
+      history <<- history[-length(history)]
+      step_to(m)
+    })
+    shiny::observeEvent(input$redo, {
+      if (length(future) == 0L) return()
+      history <<- c(history, list(model()))
+      m <- future[[1L]]
+      future <<- future[-1L]
+      step_to(m)
+    })
 
     # Opening another model asks first if the current one has been edited.
     replace_model <- function(m) {
@@ -625,9 +692,9 @@ pexeasy_app <- function(model = NULL) {
           push_grid(sec)
           return()
         }
-        if (sec %in% .pex_named_sections) ids[[sec]] <- res$ids
+        if (sec %in% .pex_id_sections) ids[[sec]] <- res$ids
         set_model(res$model)
-        for (d in dependents[[sec]]) push_grid(d)
+        for (d in union(dependents[[sec]], res$changed)) push_grid(d)
         if (sec == "strategies") update_strategy_inputs()
       })
     })

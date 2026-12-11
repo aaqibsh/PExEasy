@@ -4,9 +4,13 @@
 # of the model into rows plus column definitions; `.pex_grid_set()` applies an
 # edited grid back to the model. Edits of states, strategies and cost
 # categories carry row ids, so a rename is applied to every table that uses
-# the name, and a deletion removes the rows that refer to it.
+# the name, and a deletion removes the rows that refer to it. Parameters,
+# calculations and tables carry row ids too, so a rename rewrites the
+# formulas that use the name.
 
 .pex_named_sections <- c("states", "strategies", "cost_categories")
+.pex_formula_name_sections <- c("parameters", "calculations", "tables")
+.pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections)
 .pex_matrix_sections <- c("transitions", "state_values", "entry_values")
 
 .pex_col <- function(key, label, type = "text", options = NULL) {
@@ -57,8 +61,8 @@
     return(.pex_grid_get_matrix(model, section, strategy))
   }
   rows <- model[[section]]
-  if (section %in% .pex_named_sections) {
-    rows <- cbind(data.frame(.id = paste0("r", seq_len(nrow(rows)))), rows)
+  if (section %in% .pex_id_sections) {
+    rows <- cbind(data.frame(.id = sprintf("r%d", seq_len(nrow(rows)))), rows)
   }
   list(columns = .pex_grid_columns(section), rows = rows,
        options = list(add = TRUE), context = list(section = section))
@@ -135,9 +139,7 @@
     } else if (section %in% .pex_named_sections) {
       .pex_grid_set_named(model, section, rows, ids)
     } else {
-      x <- unclass(model)
-      x[[section]] <- rows
-      list(model = .pex_as_model(x), ids = ids, error = NULL)
+      .pex_grid_set_formula_names(model, section, rows, ids)
     }
   }, error = function(e) .pex_grid_fail(model, ids, conditionMessage(e)))
   out
@@ -229,6 +231,57 @@
   }
   x[[section]] <- rows
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids), error = NULL)
+}
+
+# Parameters, calculations and tables. A rename rewrites the formulas that
+# use the old name only when it is a clean rename: every row that had the old
+# name now has the same new name, the old name is gone, and the new name is
+# valid and was not used before. Names moved between rows (rows pasted in
+# another order) leave the formulas alone, as do invalid names; the checks
+# report any unknown name. `changed` lists the sections whose formulas were
+# rewritten, so the app can show them again.
+.pex_grid_set_formula_names <- function(model, section, rows, ids) {
+  old <- model[[section]]$name
+  if (is.null(ids)) ids <- stats::setNames(old, sprintf("r%d", seq_along(old)))
+  new_names <- .pex_text(if (is.null(rows$name)) character(nrow(rows)) else rows$name)
+  row_ids <- if (is.null(rows$.id)) rep("", nrow(rows)) else .pex_text(rows$.id)
+  blank <- !nzchar(row_ids)
+  row_ids[blank] <- sprintf("n%d_%d", seq_len(sum(blank)), nrow(rows))
+  if (anyDuplicated(row_ids)) {
+    return(.pex_grid_fail(model, ids, "The table has duplicate row ids; it has been refreshed."))
+  }
+  was <- unname(ids[row_ids])
+  map <- character(0)
+  # Ids from an older version of the list cannot say what was renamed.
+  if (all(is.na(was) | was %in% old)) {
+    others <- unlist(lapply(setdiff(.pex_formula_name_sections, section),
+                            function(s) model[[s]]$name))
+    taken <- c(.pex_reserved_names(), others, old)
+    for (from in unique(was[!is.na(was) & was != new_names])) {
+      to <- unique(new_names[was %in% from])
+      if (length(to) == 1L && !from %in% c(new_names, others) &&
+          identical(unique(was[new_names == to]), from) &&
+          grepl("^[A-Za-z][A-Za-z0-9_.]*$", to) && !to %in% taken) {
+        map[[from]] <- to
+      }
+    }
+  }
+  x <- unclass(model)
+  rows$.id <- NULL
+  x[[section]] <- rows
+  changed <- character(0)
+  if (length(map) > 0L) {
+    for (sec in c("calculations", .pex_matrix_sections)) {
+      e <- x[[sec]]$expression
+      renamed <- .pex_rename_symbols(e, map)
+      if (!identical(renamed, e)) {
+        x[[sec]]$expression <- renamed
+        changed <- c(changed, sec)
+      }
+    }
+  }
+  list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids),
+       error = NULL, changed = changed)
 }
 
 .pex_grid_set_matrix <- function(model, section, rows, context) {

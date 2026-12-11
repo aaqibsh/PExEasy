@@ -92,6 +92,58 @@ test_that("cost category renames propagate to values", {
   expect_identical(out$model, m)
 })
 
+test_that("renaming a parameter, calculation or table rewrites the formulas", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "base_rate"] <- "rate_sick"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+  expect_equal(out$model$calculations$expression[1:2],
+               c("rate_to_prob(rate_sick * hr_new)", "rate_to_prob(rate_sick)"))
+  expect_equal(out$changed, "calculations")
+  expect_equal(pex_run(out$model)$summary, pex_run(m)$summary)
+
+  g <- .pex_grid_get(out$model, "calculations")
+  rows <- g$rows
+  rows$name[rows$name == "p_HS"] <- "p_sick"
+  out <- .pex_grid_set(out$model, "calculations", rows, ids = grid_ids(g))
+  expect_equal(out$model$transitions$expression[2], "p_sick")
+  expect_equal(out$changed, "transitions")
+
+  # A name that is already used, or not a valid name, is not propagated.
+  g <- .pex_grid_get(out$model, "calculations")
+  for (bad in c("p_SD", "2nd", "cycle")) {
+    rows <- g$rows
+    rows$name[rows$name == "p_sick"] <- bad
+    res <- .pex_grid_set(out$model, "calculations", rows, ids = grid_ids(g))
+    expect_equal(res$model$transitions$expression[2], "p_sick", info = bad)
+    expect_length(res$changed, 0)
+  }
+
+  m <- pex_example("thr")
+  g <- .pex_grid_get(m, "tables")
+  rows <- g$rows
+  rows$name[rows$name == "mr_male"] <- "mortality_men"
+  out <- .pex_grid_set(m, "tables", rows, ids = grid_ids(g))
+  expect_match(out$model$calculations$expression, "lookup(mortality_men, age)",
+               fixed = TRUE, all = FALSE)
+  rows$name[which(rows$name == "mortality_men")[1]] <- "mr_male"
+  out <- .pex_grid_set(m, "tables", rows, ids = grid_ids(g))
+  expect_length(out$changed, 0)
+})
+
+test_that("names moved to other rows are not passed on to formulas", {
+  m <- pex_test_three_state()
+  g <- .pex_grid_get(m, "parameters")
+  for (moved in list(c("hr_new", "base_rate"), c("hr_new", "hr_2"))) {
+    rows <- g$rows
+    rows$name[1:2] <- moved
+    out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+    expect_equal(out$model$calculations$expression, m$calculations$expression)
+    expect_length(out$changed, 0)
+  }
+})
+
 test_that("parameter grid coerces numbers and keeps blanks as NA", {
   m <- pex_test_three_state()
   g <- .pex_grid_get(m, "parameters")

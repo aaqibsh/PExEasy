@@ -14,7 +14,7 @@
 * `pex_run()` runs the base case of a PEx Easy model; `summary()` adds the incremental analysis and a plain-language interpretation of the results.
 * `pex_run_psa()` and `pex_sample_parameters()` run probabilistic sensitivity analyses of PEx Easy models, vectorized over samples and reproducible with a seed.
 * `pex_to_json()`, `pex_from_json()`, `pex_write_json()` and `pex_read_json()` save and load PEx Easy models as JSON, and `pex_to_r_script()` exports R code that rebuilds and runs a model.
-* `run_pexeasy()` and `pexeasy_app()` open the PEx Easy app.
+* `run_pexeasy()` and `pexeasy_app()` open the PEx Easy app. Every change to a model can be undone and redone, and renaming a parameter, calculation or table updates the formulas that use it.
 
 # WARDEN 2.0.6
 

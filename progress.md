@@ -325,3 +325,68 @@ Status:
   reference values (all pass)
 - [x] Code review against the plan; `pex_example()` documentation updated
 - [ ] **[discuss]** WARDEN's Markov article off by one cycle (D45)
+
+### 7.3 Editing safety: undo, renames that keep formulas working, a way back to the guide (D27, D38, D46)
+
+Design (from the roadmap and the first request: people who do not write
+code must be able to experiment without fear of breaking their model):
+
+- **Undo and redo.** Every change to the model (a grid edit, a paste, a
+  setting) is one step. Two buttons at the top right of the menu undo and
+  redo up to 100 steps. Opening another model or an example starts a new history.
+  Results of a DSA or PSA run before an undo are marked out of date, as after
+  any other change.
+- **Renaming a parameter, calculation or table** rewrites every formula that
+  uses the old name (calculations, transitions, costs and utilities, one-off
+  values), as renaming a state or strategy already does. Only whole names are
+  replaced, never parts of longer names, argument names or text, and the
+  layout of each formula is kept. A rename is not applied to formulas when the
+  new name is not a valid, unused name; the checks then report it as before.
+- **Web version:** a *Guide* link in the menu opens the PEx Easy article on
+  the site that hosts the app.
+
+Plan:
+
+1. `.pex_rename_symbols(text, map)` (`R/pex_expr_f.R`): rewrites whole
+   symbols using R's parse data; formulas that do not parse are returned
+   unchanged.
+2. `R/pex_app_grid_f.R`: parameters, calculations and tables get hidden row
+   ids like states; `.pex_grid_set()` detects renames from the ids, rewrites
+   the formulas and returns the sections it changed, which the server sends
+   back to the grids.
+3. `R/pex_app_f.R`: undo/redo stacks inside `set_model()`, cleared by
+   `load_model()`; buttons enabled only when there is something to undo or
+   redo; `step_to()` shows another version and `show_model()` refreshes
+   every grid and input. Web-only *Guide* link,
+   resolved against the page that hosts the app by `pex-web.js` (Shinylive
+   runs the app in a frame one folder below that page).
+4. Tests: symbol renaming (whole names only, argument names and strings
+   untouched, layout kept); grid renames of a parameter, a calculation and a
+   table; invalid new names leave formulas alone; undo/redo with
+   `shiny::testServer()`; the guide link only in the web version.
+
+Review against the plan:
+
+- Plan review: the specification asked for buttons "above the status
+  panel"; the menu bar keeps them visible on every tab and on phones, where
+  the sidebar is collapsed, so they went there.
+- Code review found one unsafe case: rows pasted in another order, or a
+  chain of renames (`a` to `b` and `b` to `c`), passed `a` to `b` on to the
+  formulas, so a formula silently used another row's value. A rename is now
+  passed on only when the new name was not used before; a new test covers
+  both cases (it failed before the fix).
+- The *Guide* link resolves against the page holding Shinylive's frame
+  (`window.parent`), not the top page, so it also works if the app page is
+  embedded elsewhere; its plain `href` is right for Shinylive's current
+  layout.
+
+Status:
+
+- [x] Symbol renaming, grid renames, undo/redo, *Guide* link
+- [x] Tests: new tests pass; the full suite has only the two known test bugs
+  (awaiting permission)
+- [x] Desktop app (Playwright): rename rewrites the formula, undo restores
+  name and formula, redo reapplies, no console errors
+- [x] Web build (Playwright): rename and undo work, *Guide* opens the
+  article, no console errors
+- [x] DECISIONS (D27, D38, D46), NEWS, function index

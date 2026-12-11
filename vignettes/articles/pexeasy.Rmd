@@ -78,10 +78,13 @@ The *Build* tab walks through the model in eight steps:
 
 The tables behave like a spreadsheet: type in a cell, press Enter to move
 down, paste a block copied from Excel, add and delete rows. Renaming a state,
-strategy or cost category updates every table that uses it. The base case is
-recalculated after every edit and summarized in the status panel; the
-*Results*, *Sensitivity* and *Save and export* tabs hold the full results,
-the one-way (DSA) and probabilistic (PSA) analyses, and the downloads.
+strategy or cost category updates every table that uses it, and renaming a
+parameter, calculation or lookup table updates every formula that uses it.
+*Undo* and *Redo* (top right) take back or repeat the last 100 changes. The
+base case is recalculated after every edit and summarized in the status
+panel; the *Results*, *Sensitivity* and *Save and export* tabs hold the full
+results, the one-way (DSA) and probabilistic (PSA) analyses, and the
+downloads.
 
 # The same model in R
 

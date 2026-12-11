@@ -101,3 +101,17 @@ test_that("lookup uses the largest key at or below the value", {
   expect_error(.pex_table(x = c(2, 1), y = c(1, 2)), "increasing")
   expect_error(.pex_table(x = c(1, 2), y = c(1, NA)), "finite")
 })
+
+test_that("renaming symbols changes whole names and keeps the layout", {
+  f <- c("p_HS * (1 - p_HS)", "p_HS_new + p_HS", "ifelse(x > 1,  p_HS ,0)",
+         "rescale_prob(p, to = to)", "lookup(tab, age)", "a + b",
+         "ifelse(x > 1, 'p_HS', 0)", "p_HS +", "", NA)
+  map <- c(p_HS = "p_sick", to = "t_end", tab = "life_table", a = "b", b = "a")
+  expect_equal(.pex_rename_symbols(f, map),
+               c("p_sick * (1 - p_sick)", "p_HS_new + p_sick",
+                 "ifelse(x > 1,  p_sick ,0)", "rescale_prob(p, to = t_end)",
+                 "lookup(life_table, age)", "b + a",
+                 "ifelse(x > 1, 'p_HS', 0)", "p_HS +", "", NA))
+  expect_equal(.pex_rename_symbols("x +\n  p_HS", map), "x +\n  p_sick")
+  expect_equal(.pex_rename_symbols(character(0), map), character(0))
+})

@@ -1,4 +1,4 @@
-// PEx Easy web version: file downloads.
+// PEx Easy web version: file downloads and links to the website.
 //
 // In the web version (tools/build_pexeasy_web.R) R runs inside the page, and
 // Shinylive's service worker passes the app's requests to it. Chromium sends
@@ -50,4 +50,25 @@
       showError("The file could not be downloaded. Reload the page and try again.");
     });
   });
+
+  // Links to pages of the website (data-pex-site) are relative to the page
+  // that hosts the app, but Shinylive runs the app in a frame at another
+  // address. So resolve them against the page that holds the frame. If the
+  // browser does not reveal that page's address, the links keep their href.
+  function siteLinks() {
+    var base;
+    try {
+      base = window.parent.location.href;
+    } catch (e) {
+      return;
+    }
+    document.querySelectorAll("a[data-pex-site]").forEach(function (link) {
+      link.href = new URL(link.getAttribute("data-pex-site"), base).href;
+    });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", siteLinks);
+  } else {
+    siteLinks();
+  }
 })();

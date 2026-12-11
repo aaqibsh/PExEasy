@@ -96,6 +96,7 @@ Write high quality, efficient code as if the code failing could imply human life
 
 **PEx Easy** (added in this repo; all files `R/pex_*.R`, `inst/pexeasy/`) is a point-and-click browser app plus R API for **Markov cohort models** (discrete-time, discrete-state), independent of the DES engine. Users: HEOR experts uncomfortable with code now; non-HEOR health researchers later (guided mode is roadmap). Run with `run_pexeasy(pex_example("hiv"))`. Design decisions are logged in `DECISIONS.md` (D01+, `[discuss]` items need the user's input); plan and status in `progress.md`; article `vignettes/articles/pexeasy.Rmd`. Web version: `tools/build_pexeasy_web.R` builds a static Shinylive/webR app (sources `R/pex_*.R` + `qbeta_mse`/`qgamma_mse`, never the WARDEN package; options `pexeasy.web`, `pexeasy.warden_version`); the pkgdown workflow puts it in `docs/app` (D43, D44).
 - Model: states, strategies, cost categories, parameters (value, distribution, SE/min/max, DSA low/high), calculations (formulas), lookup tables, transitions/state values/entry values per strategy as formulas; complement `C`/`#`
+- App editing: undo/redo (100 steps, `set_model()` in `.pex_server`); renaming a state/strategy follows row ids, renaming a parameter/calculation/table rewrites formulas (`.pex_rename_symbols`, D27); web-only *Guide* link (D46)
 - Engine: trace m_t = m_{t-1} P_t vectorized over runs; trapezoid/start/end correction; discount from cycle start or end; utilities annual x cycle length; costs per cycle; hard errors for invalid probabilities
 - Formulas are sandboxed: AST whitelist, `emptyenv()` parent, no function definitions or `$`/`[[`
 - Analyses: ICER frontier (strong/extended dominance), pairwise INMB, DSA tornado, PSA (seeded inverse-CDF sampling), CEAC, per-person EVPI
@@ -160,7 +161,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - No known bugs remaining in resource engine (all identified issues from v2.0.5 review resolved in v2.0.5 patch)
 - PEx Easy: two test bugs await the user's permission to fix (see `progress.md`): `test-pex_analysis_f.R` CEAC test compares `unname(tapply())` (keeps a dim) with a plain vector (use `as.vector`); `test-pex_app_grid_f.R` matrix round trip uses `keys[1]` where Dead->Dead is `keys[3]`
 - WARDEN article `example_markov.Rmd` counts the starting cohort twice and drops cycle 30 under default forward accumulation (D45 [discuss]; not changed)
-- PEx Easy roadmap: guided mode for non-HEOR users, undo, copy-strategy button, partitioned survival and DES front ends, larger diagram font; `[discuss]` items in `DECISIONS.md`
+- PEx Easy roadmap: guided mode for non-HEOR users, copy-strategy button, partitioned survival and DES front ends, larger diagram font; `[discuss]` items in `DECISIONS.md`
 
 ### Test scenarios not yet completed
 

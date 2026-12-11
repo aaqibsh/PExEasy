@@ -8,13 +8,13 @@ test_that("pexeasy_app builds a shiny app object", {
   expect_s3_class(app, "shiny.appobj")
 })
 
-test_that("only the web version loads the download helper", {
+test_that("only the web version loads the download helper and links the guide", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
-  expect_false("pexeasy/pex-web.js" %in% unlist(.pex_ui()))
+  expect_false(any(c("pexeasy/pex-web.js", "../articles/pexeasy.html") %in% unlist(.pex_ui())))
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_true("pexeasy/pex-web.js" %in% unlist(.pex_ui()))
+  expect_true(all(c("pexeasy/pex-web.js", "../articles/pexeasy.html") %in% unlist(.pex_ui())))
 })
 
 test_that("the web version runs from the PEx Easy sources and two helpers", {
@@ -81,6 +81,35 @@ test_that("server only asks before replacing a model that was edited", {
     session$setInputs(set_cycle_length = 6, set_cycle_unit = "months")
     expect_equal(model()$settings$n_cycles, 150L)
     expect_equal(model()$settings$cycle_length, 0.5)
+  })
+})
+
+test_that("undo and redo step through the changes of a model", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    first <- model()
+    session$setInputs(set_name = "Second")
+    session$setInputs(set_horizon = 10)
+    session$setInputs(undo = 1)
+    expect_equal(model()$settings$n_cycles, 20L)
+    expect_equal(model()$name, "Second")
+    session$setInputs(undo = 2)
+    expect_identical(model(), first)
+    session$setInputs(undo = 3)
+    expect_identical(model(), first)
+    session$setInputs(redo = 1)
+    expect_equal(model()$name, "Second")
+    session$setInputs(set_horizon = 15)
+    session$setInputs(redo = 2)
+    expect_equal(model()$settings$n_cycles, 15L)
+    session$setInputs(example = "thr", load_example = 1)
+    session$setInputs(confirm_replace = 1)
+    expect_equal(model()$name, pex_example("thr")$name)
+    session$setInputs(undo = 4)
+    expect_equal(model()$name, pex_example("thr")$name)
   })
 })
 
