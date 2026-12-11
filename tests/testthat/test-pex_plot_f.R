@@ -19,13 +19,7 @@ test_that("plot functions draw without errors", {
 })
 
 test_that("value of information plots say whether values are per person", {
-  drawn_text <- function(draw) {
-    f <- tempfile(fileext = ".pdf")
-    grDevices::pdf(f, compress = FALSE, useKerning = FALSE)
-    draw()
-    grDevices::dev.off()
-    paste(readLines(f, warn = FALSE), collapse = "\n")
-  }
+  drawn_text <- pex_drawn_text
   psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1)
   wtp <- seq(0, 50000, 5000)
   expect_match(drawn_text(function() pex_plot_evpi(pex_evpi(psa, wtp))),
@@ -92,6 +86,20 @@ test_that("pex_plot_survival draws each curve and returns them", {
   expect_invisible(pex_plot_survival(pex_run(pex_test_three_state())))
   expect_error(pex_plot_survival(res, "Nope"), "Nope")
   expect_error(pex_plot_survival(pex_example("hiv")), "pex_run")
+})
+
+test_that("pex_plot_survival draws the observed survival over the curves", {
+  m <- pex_add_observed(pex_test_psm(), data.frame(
+    strategy = c("A", "B"), curve = c("PF", ""), time = c(1, 8), survival = c(0.7, 0.4)))
+  res <- pex_run(m)
+  both <- pex_drawn_text(function() pex_plot_survival(res))
+  expect_match(both, "(Observed) Tj", fixed = TRUE)
+  expect_match(both, "(8) Tj", fixed = TRUE)
+  expect_match(pex_drawn_text(function() pex_plot_survival(res, "A")), "(Observed) Tj",
+               fixed = TRUE)
+  without <- pex_drawn_text(function() pex_plot_survival(pex_run(pex_test_psm())))
+  expect_false(grepl("Observed", without, fixed = TRUE))
+  expect_false(grepl("(8) Tj", without, fixed = TRUE))
 })
 
 test_that("pex_plot_frontier marks the strategies on the efficiency frontier", {

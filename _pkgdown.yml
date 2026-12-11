@@ -196,6 +196,7 @@ reference:
       - pex_horizon
       - pex_by_state
       - pex_survival_summary
+      - pex_compare_observed
       - pex_run_dsa
       - pex_dsa_fill_ranges
       - pex_tornado

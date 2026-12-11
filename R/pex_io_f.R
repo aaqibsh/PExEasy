@@ -2,7 +2,7 @@
 
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
                    "correlations", "calculations", "tables", "transitions", "curves",
-                   "state_values", "entry_values", "scenarios")
+                   "state_values", "entry_values", "scenarios", "observed")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {

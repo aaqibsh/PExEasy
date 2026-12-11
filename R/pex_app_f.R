@@ -733,7 +733,22 @@ pexeasy_app <- function(model = NULL) {
                "model uses them."),
       .pex_plot_output("res_survival", 380),
       .pex_table_div("res_survival_table"),
-      shiny::p(class = "text-muted small", .pex_survival_note)),
+      shiny::p(class = "text-muted small", .pex_survival_note),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Compare with observed survival",
+          shiny::p(class = "text-muted",
+                   "Enter survival observed in the trial or registry the curves come from,",
+                   "such as Kaplan-Meier estimates at a few times, to draw it over the",
+                   "model's curves: a curve far from its data can mean a parameter in other",
+                   "units or another parametrization than the formula expects. Time is in",
+                   "years since the start and survival is a share (0.85 for 85%). A block",
+                   "copied from a spreadsheet can be pasted from any column. The data are saved",
+                   "with the model and change no result."),
+          .pex_grid_div("grid_observed"),
+          .pex_table_div("res_observed"),
+          shiny::p(class = "text-muted small", .pex_observed_note)))),
     bslib::card(
       bslib::card_header("Results by time horizon"),
       shiny::p(class = "text-muted",
@@ -997,11 +1012,12 @@ pexeasy_app <- function(model = NULL) {
   .pex_assert_model(initial_model)
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
-                     "curves", "state_values", "entry_values", "scenarios")
+                     "curves", "state_values", "entry_values", "scenarios", "observed")
   # Grids to show again after an edit: the scenarios grid offers the names of
   # the parameters and calculations, the correlations grid the parameters with
-  # a distribution.
-  dependents <- list(states = .pex_matrix_sections, strategies = .pex_matrix_sections,
+  # a distribution, the observed survival grid the strategies and curves.
+  dependents <- list(states = c(.pex_matrix_sections, "observed"),
+                     strategies = c(.pex_matrix_sections, "observed"),
                      cost_categories = c("state_values", "entry_values"),
                      parameters = c("scenarios", "correlations"),
                      calculations = "scenarios")
@@ -1010,7 +1026,11 @@ pexeasy_app <- function(model = NULL) {
 
   function(input, output, session) {
     model <- shiny::reactiveVal(initial_model)
+    # `version` counts every change, for the question before another model
+    # replaces this one; `results_version` only changes that can change
+    # results, so that analyses stay current when observed survival changes.
     version <- shiny::reactiveVal(0L)
+    results_version <- shiny::reactiveVal(0L)
     dsa_res <- shiny::reactiveVal(NULL)
     psa_res <- shiny::reactiveVal(NULL)
     scen_res <- shiny::reactiveVal(NULL)
@@ -1035,13 +1055,20 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateActionButton(session, "redo", disabled = !can[2L])
     }
 
+    count_change <- function(m) {
+      version(shiny::isolate(version()) + 1L)
+      if (!.pex_same_results(m, shiny::isolate(model()))) {
+        results_version(shiny::isolate(results_version()) + 1L)
+      }
+    }
+
     set_model <- function(m) {
       current <- shiny::isolate(model())
       if (!identical(m, current)) {
         history <<- c(utils::tail(history, .pex_max_undo - 1L), list(current))
         future <<- list()
+        count_change(m)
         model(m)
-        version(shiny::isolate(version()) + 1L)
         update_history_buttons()
       }
     }
@@ -1150,10 +1177,11 @@ pexeasy_app <- function(model = NULL) {
     }
 
     # Undo and redo show another version of the same model. It counts as a
-    # change, so DSA and PSA results become out of date.
+    # change, so DSA and PSA results become out of date unless only the
+    # observed survival changed.
     step_to <- function(m) {
+      count_change(m)
       model(m)
-      version(shiny::isolate(version()) + 1L)
       update_history_buttons()
       show_model()
     }
@@ -1254,6 +1282,7 @@ pexeasy_app <- function(model = NULL) {
       set_model(.pex_as_model(unclass(m)))
       show_type()
       push_grid("states")
+      push_grid("observed")
     }, ignoreInit = TRUE)
     # Number inputs show settings rounded to 10 significant digits. An input
     # that still shows the model's value must not write it back: the round
@@ -1498,6 +1527,7 @@ pexeasy_app <- function(model = NULL) {
       }
       set_model(.pex_copy_strategy(m, from, name))
       push_grid("strategies")
+      push_grid("observed")
       update_strategy_inputs()
       shiny::updateTextInput(session, "copy_name", value = "")
     })
@@ -1626,6 +1656,10 @@ pexeasy_app <- function(model = NULL) {
     output$res_survival <- shiny::renderPlot(pex_plot_survival(need_results()), res = 96)
     output$res_survival_table <- shiny::renderTable(
       .pex_survival_table(pex_survival_summary(need_results())), align = "llrrr")
+    output$res_observed <- shiny::renderTable({
+      cmp <- pex_compare_observed(need_results())
+      if (nrow(cmp) > 0L) .pex_observed_table(cmp)
+    }, align = "llrrrr")
     res_horizon <- shiny::reactive(pex_horizon(need_results()))
     output$res_horizon <- shiny::renderPlot({
       pex_plot_horizon(res_horizon(), input$res_horizon_outcome %||% "inmb",
@@ -1665,7 +1699,7 @@ pexeasy_app <- function(model = NULL) {
 
     # DSA
     stale_note <- function(res) {
-      if (!is.null(res) && res$version != version()) {
+      if (!is.null(res) && res$version != results_version()) {
         shiny::div(class = "alert alert-warning py-2",
                    "The model has changed since this analysis was run. Run it again to update it.")
       }
@@ -1675,7 +1709,7 @@ pexeasy_app <- function(model = NULL) {
         shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
         NULL
       })
-      if (!is.null(out)) dsa_res(list(res = out, version = version()))
+      if (!is.null(out)) dsa_res(list(res = out, version = results_version()))
     })
     dsa_tornado <- shiny::reactive({
       r <- dsa_res()
@@ -1729,7 +1763,7 @@ pexeasy_app <- function(model = NULL) {
         shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
         NULL
       })
-      if (!is.null(out)) th_res(list(res = out, version = version()))
+      if (!is.null(out)) th_res(list(res = out, version = results_version()))
     })
     output$th_text <- shiny::renderUI({
       r <- th_res()
@@ -1778,7 +1812,7 @@ pexeasy_app <- function(model = NULL) {
                                                 duration = 10)
                         NULL
                       })
-      if (!is.null(out)) tw_res(list(res = out, version = version()))
+      if (!is.null(out)) tw_res(list(res = out, version = results_version()))
     })
     output$tw_text <- shiny::renderUI({
       r <- tw_res()
@@ -1796,7 +1830,7 @@ pexeasy_app <- function(model = NULL) {
         shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
         NULL
       })
-      if (!is.null(out)) scen_res(list(res = out, version = version()))
+      if (!is.null(out)) scen_res(list(res = out, version = results_version()))
     })
     scen_compare <- shiny::reactive({
       r <- scen_res()
@@ -1849,7 +1883,7 @@ pexeasy_app <- function(model = NULL) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
           NULL
         })
-      if (!is.null(out)) psa_res(list(res = out, version = version()))
+      if (!is.null(out)) psa_res(list(res = out, version = results_version()))
     })
     psa <- shiny::reactive({
       r <- psa_res()
@@ -1993,7 +2027,7 @@ pexeasy_app <- function(model = NULL) {
       filename = function() paste0(file_stub(), "_report.html"),
       content = function(file) {
         # Only analyses of the current version of the model go in the report.
-        fresh <- function(r) if (!is.null(r) && r$version == version()) r$res
+        fresh <- function(r) if (!is.null(r) && r$version == results_version()) r$res
         tryCatch(
           pex_report(model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
                      psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),

@@ -69,6 +69,21 @@ pex_add_correlations <- function(model, correlations) {
   .pex_as_model(x)
 }
 
+pex_add_observed <- function(model, observed) {
+  x <- unclass(model)
+  x$observed <- observed
+  .pex_as_model(x)
+}
+
+# The text a plot writes, from an uncompressed PDF.
+pex_drawn_text <- function(draw) {
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f, compress = FALSE, useKerning = FALSE)
+  draw()
+  grDevices::dev.off()
+  paste(readLines(f, warn = FALSE), collapse = "\n")
+}
+
 # The covariance matrix of the hip replacement model's revision regression
 # (lngamma, cons, ageC, maleC, lnrrNP1), as in hesim's vignette "Time
 # inhomogeneous Markov cohort models" (Briggs et al. 2006).

@@ -205,6 +205,40 @@ test_that("pex_survival_summary names each curve after the states it covers", {
                c("A", "A or B", "Alive (overall survival)"))
 })
 
+test_that("pex_compare_observed gives the largest difference from the observed survival", {
+  m <- pex_add_observed(pex_test_psm(), data.frame(
+    strategy = c("A", "A", "A", "A", "B", "B", "B"),
+    curve = c("PF", "PF", "PF", "Overall survival", "PD", "PF", "Dead"),
+    time = c(1, 0.5, 4, 2, 1.5, 0, 1), survival = c(0.7, 0.85, 0.2, 0.85, 0.9, 1, 0.5)))
+  cmp <- pex_compare_observed(pex_run(m))
+  expect_named(cmp, c("curve", "strategy", "points", "last_time", "largest_difference",
+                      "at_time"))
+  expect_equal(cmp$curve, rep(c("PF", "Alive (overall survival)"), each = 2))
+  expect_equal(cmp$strategy, c("A", "B", "A", "B"))
+  expect_equal(cmp$points, c(2, 1, 1, 1))
+  expect_equal(cmp$last_time, c(4, 0, 2, 1.5))
+  expect_equal(cmp$largest_difference,
+               c(exp(-0.3) - 0.7, 0, exp(-0.2) - 0.85, (exp(-0.1) + exp(-0.2)) / 2 - 0.9))
+  expect_equal(cmp$at_time, c(1, 0, 2, 1.5))
+
+  late <- pex_add_observed(pex_test_psm(), data.frame(
+    strategy = c("B", "B", "A"), curve = "", time = c(3, 5, 5), survival = c(0.75, 0.5, 0.5)))
+  cmp <- pex_compare_observed(pex_run(late))
+  expect_equal(cmp$strategy, c("A", "B"))
+  expect_equal(cmp$points, c(0, 1))
+  expect_equal(cmp$last_time, c(5, 5))
+  expect_equal(cmp$largest_difference, c(NA, exp(-0.3) - 0.75))
+  expect_equal(cmp$at_time, c(NA, 3))
+
+  res <- pex_run(pex_add_observed(pex_test_three_state(), data.frame(
+    strategy = "New", curve = "", time = 5, survival = 0.6)))
+  expect_equal(pex_compare_observed(res)$largest_difference, 1 - res$trace$New[6, "Dead"] - 0.6)
+  none <- pex_compare_observed(pex_run(pex_test_psm()))
+  expect_equal(nrow(none), 0)
+  expect_named(none, names(cmp))
+  expect_error(pex_compare_observed(pex_test_psm()), "pex_run")
+})
+
 test_that("pex_se_from_ci gives the standard error of each distribution", {
   hiv <- pex_example("hiv")$parameters
   expect_equal(pex_se_from_ci(0.365, 0.710, "lognormal"), hiv$se[hiv$name == "rr_comb"])

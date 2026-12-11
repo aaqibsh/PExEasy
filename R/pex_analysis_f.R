@@ -430,6 +430,85 @@ pex_survival_summary <- function(results) {
   out
 }
 
+#' Compare the model's survival with observed survival
+#'
+#' Compares each survival curve of the model, as [pex_survival_summary()]
+#' names them, with the observed survival saved with the model (the
+#' `observed` table of [pex_model()]), such as the Kaplan-Meier estimates of
+#' the trial the curves were fitted to. A curve far from the data it was
+#' fitted to often means a parameter in other units or another
+#' parametrization than the formula expects; [pex_plot_survival()] draws the
+#' data over the curves.
+#'
+#' The model's curve is joined by straight lines between the cycle
+#' boundaries, as for the median, and compared with each observed point
+#' within the time horizon. The absolute value of the largest difference is
+#' the Kolmogorov-Smirnov distance between the curves at the observed times.
+#' Rows that [pex_validate()] reports as unusable are left out.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#'
+#' @return A data frame with one row per curve and strategy with observed
+#'   points, by curve as in [pex_survival_summary()]: `curve`, `strategy`,
+#'   `points` (the observed points within the time horizon, which are
+#'   compared), `last_time` (years: the time of the last observed point),
+#'   `largest_difference` (the model's survival minus the observed survival
+#'   where their difference is largest in absolute value; `NA` without points
+#'   to compare) and `at_time` (years: where it is).
+#' @seealso [pex_plot_survival()] to draw the observed survival with the
+#'   curves.
+#' @export
+#'
+#' @examples
+#' # Overall survival in the NCCTG lung cancer trial against the Weibull curve
+#' # that flexsurv fits to it (shape 1.32, scale 1.14 years)
+#' if (requireNamespace("survival", quietly = TRUE)) {
+#'   os <- survival::Surv(survival::lung$time / 365.25,
+#'                        survival::lung$status == 2)
+#'   km <- summary(survival::survfit(os ~ 1), times = seq(0, 2.5, 0.5))
+#'   m <- pex_model(
+#'     type = "psm",
+#'     settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120),
+#'     states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+#'     strategies = "Trial cohort",
+#'     curves = data.frame(state = "Alive",
+#'                         expression = "surv_weibull(time, 1.32, 1.14)"),
+#'     observed = data.frame(strategy = "Trial cohort", time = km$time,
+#'                           survival = km$surv))
+#'   pex_compare_observed(pex_run(m))
+#' }
+pex_compare_observed <- function(results) {
+  curves <- .pex_survival_curves(results, "pex_compare_observed")
+  model <- results$model
+  ob <- .pex_observed(model)
+  ob <- ob[is.na(ob$problem), , drop = FALSE]
+  s <- model$settings
+  # A point at the end of the time horizon is compared even if the product
+  # below rounds the horizon down by a bit.
+  horizon <- s$n_cycles * s$cycle_length * (1 + 1e-12)
+  groups <- unique(ob[c("q", "strategy")])
+  groups <- groups[order(groups$q, match(groups$strategy, model$strategies$name)), ,
+                   drop = FALSE]
+  rows <- lapply(seq_len(nrow(groups)), function(g) {
+    d <- ob[ob$q == groups$q[g] & ob$strategy == groups$strategy[g], , drop = FALSE]
+    d <- d[order(d$time), , drop = FALSE]
+    cv <- curves[[groups$strategy[g]]]
+    inside <- d$time <= horizon
+    diff <- stats::approx(cv$time, cv[[groups$q[g] + 1L]], xout = d$time[inside],
+                          rule = 2)$y - d$survival[inside]
+    k <- which.max(abs(diff))
+    data.frame(curve = names(cv)[groups$q[g] + 1L], strategy = groups$strategy[g],
+               points = sum(inside), last_time = d$time[nrow(d)],
+               largest_difference = if (length(k) == 1L) diff[k] else NA_real_,
+               at_time = if (length(k) == 1L) d$time[inside][k] else NA_real_,
+               stringsAsFactors = FALSE)
+  })
+  empty <- data.frame(curve = character(0), strategy = character(0), points = integer(0),
+                      last_time = numeric(0), largest_difference = numeric(0),
+                      at_time = numeric(0), stringsAsFactors = FALSE)
+  do.call(rbind, c(list(empty), rows))
+}
+
 .pex_money <- function(x, currency, digits = 0) {
   sep <- if (nchar(currency) <= 1L) "" else " "
   paste0(currency, sep, formatC(x, format = "f", digits = digits, big.mark = ","))

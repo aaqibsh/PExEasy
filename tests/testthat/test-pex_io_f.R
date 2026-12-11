@@ -108,6 +108,26 @@ test_that("a partitioned survival model survives JSON and the R script", {
   expect_equal(env$model, m)
 })
 
+test_that("observed survival survives JSON and the R script, and older files open", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_observed(pex_test_psm(), data.frame(
+    strategy = c("A", "B"), curve = c("PF", "Overall survival"), time = c(0.1 + 0.2, 2),
+    survival = c(1 / 3, 0.8)))
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_json(pex_to_json(m))$observed, m$observed)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl("observed = data.frame(", lines, fixed = TRUE)))
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_equal(env$model, m)
+  expect_identical(env$model$observed, m$observed)
+  expect_false(grepl("observed", pex_to_r_script(pex_test_psm()), fixed = TRUE))
+
+  old <- sub(",\"observed\":\\{[^}]*\\}", "", pex_to_json(pex_test_psm(), pretty = FALSE))
+  expect_false(grepl("observed", old, fixed = TRUE))
+  expect_equal(pex_from_json(old), pex_test_psm())
+})
+
 test_that("pex_example rejects unknown names", {
   expect_error(pex_example("nope"), "arg")
 })

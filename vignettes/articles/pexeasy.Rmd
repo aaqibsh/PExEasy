@@ -296,6 +296,61 @@ the transitions, with a plot of the curves under them; the *Survival* card
 of the Results page shows the curves of any model with their medians and
 means.
 
+## Comparing survival with observed data
+
+A survival curve typed in with parameters in another parametrization or
+other time units than its formula expects can still look plausible on its
+own; drawn over the data it was fitted to, the mistake shows at once. A
+model can therefore keep observed survival, such as the Kaplan-Meier
+estimates of a trial, in its `observed` table, one row per point: the
+strategy, the curve (`"Overall survival"`, also when left empty, or in a
+partitioned survival model an alive state, for the curve of that state or
+an earlier one), the time in years and the survival as a share. The data
+change no result: `pex_plot_survival()` draws them over the curves and
+`pex_compare_observed()` gives the largest difference between the model
+and the observed points within the time horizon.
+
+Overall survival in the North Central Cancer Treatment Group trial of
+advanced lung cancer, the `lung` data of the survival package, makes an
+example with real data: the Weibull curve that flexsurv fits to it, in
+years, against the Kaplan-Meier estimates every three months.
+
+```{r}
+lung_os <- survival::Surv(survival::lung$time / 365.25, survival::lung$status == 2)
+fit <- flexsurv::flexsurvreg(lung_os ~ 1, dist = "weibull")
+km <- summary(survival::survfit(lung_os ~ 1), times = seq(0, 2.5, by = 0.25))
+lung_model <- pex_model(
+  name = "NCCTG lung cancer trial", type = "psm",
+  settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120),
+  states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+  strategies = "Trial cohort",
+  parameters = data.frame(name = c("shape", "scale"), value = unname(fit$res[, "est"])),
+  curves = data.frame(state = "Alive", expression = "surv_weibull(time, shape, scale)"),
+  state_values = data.frame(state = "Alive", value = "utility", expression = "1"),
+  observed = data.frame(strategy = "Trial cohort", time = km$time, survival = km$surv))
+lung_res <- pex_run(lung_model)
+pex_plot_survival(lung_res)
+pex_compare_observed(lung_res)
+```
+
+The curve stays within 2.3 percentage points of the estimates. The survival
+package's `survreg()` fits the same curve but reports 1/shape as its
+scale; taken for the shape, it gives a curve that falls too fast at first
+and too slowly later, 15 percentage points below the data at three
+months:
+
+```{r}
+wrong <- lung_model
+wrong$parameters$value[1] <- survival::survreg(lung_os ~ 1, dist = "weibull")$scale
+pex_compare_observed(pex_run(wrong))
+```
+
+In the app, *Compare with observed survival* in the *Survival* card of the
+Results page takes the points, which can be pasted from a spreadsheet, and
+shows the comparison under them; the plots of the card and of the
+*Survival curves* step draw them. Rows that cannot be used, such as a
+survival of 85 for 85%, are warnings in *Check* and are left out.
+
 # Sensitivity analysis
 
 The one-way analysis sets each parameter with DSA low and high values to each

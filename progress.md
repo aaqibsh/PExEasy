@@ -3096,3 +3096,129 @@ Code review against the plan: steps 1-4 done as planned, plus the
 mistakes. The checks add no run: the unused inputs come from formulas
 already compiled, the rest from the base-case run that validation already
 does, so editing in the app is as fast as before. Status: done.
+
+### 7.28 Observed survival to compare with (D68)
+
+Design. Survival curves enter a PEx Easy model as typed parameters (from
+a flexsurv fit, a publication or a submission), and a parameter typed
+from another parametrization (a Weibull scale for a rate, months for
+years) gives a curve that looks plausible on its own. Drawing the
+model's curves over the observed survival they came from, such as the
+Kaplan-Meier estimates of the trial, catches such mistakes at once (D68:
+Latimer 2013, the journal version of NICE DSU TSD 14, found survival
+models rarely justified and their extrapolations rarely checked). The
+model gets a table of observed survival, which changes no
+result: it is drawn as points with the model's survival curves, and
+`pex_compare_observed()` gives, for each strategy and curve, the largest
+difference between the model and the observed points. The data are saved
+with the model (JSON, R script) and shown in the report.
+
+Specification:
+
+1. `pex_model(observed = )`: a data frame with `strategy`, `curve`,
+   `time` (years since the start) and `survival` (the share alive or under
+   the curve, 0 to 1). `curve` is "Overall survival" (also when empty) or,
+   in a partitioned survival model, an alive state, whose curve is the
+   share in that state or an earlier one (the last alive state's curve is
+   overall survival). Blank rows are dropped.
+2. Rows that cannot be used are warnings, not errors, because the data do
+   not change the results: an unknown strategy, a curve that is not one of
+   the model's, a missing or negative time, a missing survival or one
+   outside 0 to 1 (with "0.85 for 85%" when it is between 1 and 100). Such
+   rows are left out of the plot and the comparison.
+3. `pex_plot_survival()` draws the usable points of the plotted strategies
+   in each curve's panel, in the strategy's colour, with a legend key
+   "Observed"; the time axis extends to the last observed time.
+4. `pex_compare_observed(results)`: one row per curve and strategy with
+   observed points: `curve` (named as in `pex_survival_summary()`),
+   `strategy`, `points` (compared within the time horizon),
+   `last_time`, `largest_difference` (model minus observed, at the point
+   where the difference is largest in absolute value; the model's curve is
+   joined by straight lines between cycle boundaries, as for the median)
+   and `at_time`; ordered by curve, then strategy.
+5. App: the Results page's *Survival* card gets *Compare with observed
+   survival*: a grid (strategy and curve chosen from lists, time, survival)
+   and the comparison table. A renamed state or strategy is renamed in the
+   observed data; a deleted one takes its rows with it; a new or copied
+   strategy gets no observed data. The partitioned survival model's curve
+   plot on the build page shows the points too.
+6. Report: the observed data in the inputs, the comparison table under
+   the results' survival.
+
+Plan:
+
+1. `R/pex_model_f.R`: `.pex_cols$observed`, `.pex_norm_observed()`, the
+   `observed` argument and element; `.pex_observed()` (the rows with their
+   curve and problem); `.pex_check_observed()` in
+   `.pex_check_structure()`; `print.pex_model()` counts the points.
+   `R/pex_io_f.R`: `observed` in `.pex_sections` (JSON and R script).
+2. `R/pex_analysis_f.R`: `pex_compare_observed()`.
+3. `R/pex_plot_f.R`: the points and the legend key in
+   `pex_plot_survival()`.
+4. `R/pex_app_grid_f.R`: the grid's columns and rows, renames and
+   deletions; `R/pex_app_f.R`: the accordion, the grid and the table.
+5. `R/pex_report_f.R`: the input table and the comparison.
+6. Tests first: model (normalization, warnings), io (round trips),
+   analysis (comparison by hand on `pex_test_psm()`), plot, app grid
+   (curve list, renames), app (UI and an edit), report.
+7. Docs: roxygen, `_pkgdown.yml`, the guide (a worked example: overall
+   survival of the NCCTG lung cancer trial, the `lung` data of the
+   survival package, with its Weibull fit from flexsurv), NEWS, D68,
+   function index, CLAUDE.md.
+
+Plan review against the specification: spec 1 is plan step 1, spec 2
+steps 1 and 3-4 (one helper decides which rows are usable, for the
+checks, the plot and the comparison), spec 3 step 3, spec 4 step 2, spec 5
+step 4, spec 6 step 5; every spec has tests in step 6. The data are
+real: the guide uses a published trial's data set, not made-up points,
+and the examples get no observed data.
+
+Tests first: nine tests (model, io, analysis, plot, app grid, app,
+report) plus two shared helpers in `helper-pex.R`: `pex_add_observed()`
+and `pex_drawn_text()`, which was a local helper of the value of
+information plot test; that test now uses the shared one, with no other
+change. Run before any code: 40 expectations failed and 3 errored, all
+because observed survival did not exist yet.
+
+Test bug, not changed (awaits permission): the analysis test compares
+`largest_difference` with `1 - res$trace$New[6, "Dead"] - 0.6`, which
+keeps the name "Dead", so `expect_equal()` fails on the names although
+the numbers agree (fix: `unname()`).
+
+Implementation notes:
+
+- A list in the grid took no pasted block, because the paste listener of
+  `pex-grid.js` was on text cells only; it is now on every cell but the
+  labels, so a block copied from a spreadsheet can start at the strategy
+  or curve column (any grid, not only this one). Checked with a real
+  Ctrl+V in the browser.
+- `legend()` merges the point and line keys when both are given, which
+  pushed the text to the right; `merge = FALSE` keeps the keys in one
+  column.
+- `.pex_grid_columns("observed")` is also called without a model, where
+  `!model$states$dead` fails on `NULL`; `%in% TRUE` handles both.
+- The app keeps `version` (every change, for the prompt before replacing
+  a model) and a new `results_version` (changes that can change a
+  result). The analyses compare with `results_version`, so entering
+  observed points keeps the sensitivity analyses and the PSA current;
+  `pex_report()` accepts them with `.pex_same_results()` for the same
+  reason.
+
+Checks: the new tests pass but the test bug above; the full suite has
+the five known test bugs only (6 failures, 3,018 passed, no errors); the
+guide's lung example agrees with its text (within 2.3 percentage points;
+15 below at three months with the wrong shape); `check_pkgdown()` finds
+nothing; every changed example runs. Browser walkthroughs, local app and
+web build (`cancer_psm`): a pasted block of four rows, the comparison
+table in curve-then-strategy order, a survival of 85 left out with the
+warning on the *Check* step, text in a time cell refused, the points on
+both plots, the DSA kept after the edits (undo is in the server test);
+no console messages but the web version's usual webR notice.
+
+Code review against the plan: steps 1-7 done as planned. Fixed in review:
+a model with no alive state said the curve was wrong instead of saying
+there is no curve; the comment on `step_to()` and the grid's introduction
+(pasting from any column) were brought up to date; the example in
+`?pex_compare_observed` was wrapped at 80 characters. Nothing in a run
+changed: the points are read only by the checks, the plot, the
+comparison and the report. Status: done.

@@ -213,8 +213,10 @@
         });
         node.addEventListener("input", function () { markNumber(node, node.value); });
       }
-      node.addEventListener("paste", function (ev) { onPaste(el, ev, i, j); });
     }
+    // Lists and check boxes take a pasted block too, so a block copied from a
+    // spreadsheet can start at any column.
+    node.addEventListener("paste", function (ev) { onPaste(el, ev, i, j); });
     node.dataset.row = i;
     node.dataset.col = j;
     node.setAttribute("aria-label", col.label + ", row " + (i + 1));

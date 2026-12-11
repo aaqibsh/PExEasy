@@ -25,14 +25,15 @@ text.}
 \item{dsa, scenarios, psa}{Optional results of \code{\link[=pex_run_dsa]{pex_run_dsa()}},
 \code{\link[=pex_run_scenarios]{pex_run_scenarios()}} and \code{\link[=pex_run_psa]{pex_run_psa()}} for this model, added to the
 report. Results that were run on another version of the model are
-refused.}
+refused; the observed survival, which changes no result, may differ.}
 
 \item{wtp}{Thresholds for the acceptability curves and the EVPI of the
 PSA; by default 101 values from 0 to five times the model's threshold
 (or to 100,000 when the threshold is 0).}
 
 \item{threshold, twoway}{Optional results of \code{\link[=pex_threshold]{pex_threshold()}} and
-\code{\link[=pex_twoway]{pex_twoway()}} for this model, each one result or a list of them.}
+\code{\link[=pex_twoway]{pex_twoway()}} for this model, each one result or a list of them (as for
+\code{dsa}, results of another version of the model are refused).}
 
 \item{population}{Number of people the decision affects, for the value of
 information of the PSA (see \code{\link[=pex_population]{pex_population()}}); the default 1 gives

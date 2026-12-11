@@ -400,6 +400,22 @@ test_that("pex_model keeps correlations and drops blank rows", {
   expect_equal(pex_model(correlations = m$correlations)$correlations, m$correlations)
 })
 
+test_that("pex_model keeps observed survival and drops blank rows", {
+  m <- pex_add_observed(pex_test_psm(), data.frame(
+    strategy = c("A", "", "B"), curve = c("", NA, "PF"), time = c(0.5, NA, 1),
+    survival = c(0.9, NA, 0.8)))
+  expect_equal(m$observed, data.frame(strategy = c("A", "B"),
+                                      curve = c("Overall survival", "PF"),
+                                      time = c(0.5, 1), survival = c(0.9, 0.8)))
+  expect_false(any(pex_validate(m)$section == "Observed survival"))
+  expect_output(print(m), "Observed survival: 2 points")
+  expect_equal(pex_model(observed = m$observed)$observed, m$observed)
+  none <- pex_test_psm()
+  expect_named(none$observed, c("strategy", "curve", "time", "survival"))
+  expect_equal(nrow(none$observed), 0)
+  expect_false(any(grepl("Observed", capture.output(print(none)))))
+})
+
 test_that("pex_validate flags correlations that cannot be used", {
   correlation_errors <- function(p1, p2, r) {
     m <- pex_add_correlations(pex_test_three_state(), data.frame(
@@ -522,6 +538,43 @@ test_that("pex_validate reports scenario rows that cannot be used as warnings", 
   no_cycle$settings$cycle_length <- NA_real_
   chk <- pex_validate(.pex_as_model(no_cycle))
   expect_match(chk$message[chk$section == "Scenarios"], "cycle length", all = FALSE)
+})
+
+test_that("pex_validate reports observed survival it cannot use as warnings", {
+  observed_warnings <- function(model, observed) {
+    chk <- pex_validate(pex_add_observed(model, observed))
+    expect_false(any(chk$severity == "error"))
+    chk$message[chk$section == "Observed survival"]
+  }
+  m <- pex_test_psm()
+  ok <- data.frame(strategy = c("A", "A", "B", "B"), curve = c("PF", "", "PD", "Overall survival"),
+                   time = c(0, 1, 2, 10), survival = c(1, 0.9, 0.8, 0))
+  expect_length(observed_warnings(m, ok), 0)
+  bad <- list(c("C", "PF", "1", "0.5", "'C' is not a strategy of the model"),
+              c("", "PF", "1", "0.5", "the strategy is missing"),
+              c("A", "Dead", "1", "0.5", "'Dead' is not a curve of the model"),
+              c("A", "PF", "", "0.5", "the time is missing"),
+              c("A", "PF", "-1", "0.5", "the time cannot be negative"),
+              c("A", "PF", "1", "", "the survival is missing"),
+              c("A", "PF", "1", "-0.1", "the survival must be between 0 and 1; the row"),
+              c("A", "PF", "1", "50", "the survival must be between 0 and 1 (0.85 for 85%)"))
+  for (b in bad) {
+    w <- observed_warnings(m, data.frame(strategy = b[1], curve = b[2], time = b[3],
+                                         survival = b[4]))
+    expect_match(w, "^Observed survival row 1: .*; the row is left out\\.$", info = b[5])
+    expect_match(w, b[5], fixed = TRUE)
+  }
+  expect_equal(observed_warnings(m, data.frame(strategy = "C", curve = "PF", time = -1,
+                                               survival = 0.5)),
+               paste("Observed survival row 1: 'C' is not a strategy of the model; the time",
+                     "cannot be negative; the row is left out."))
+  expect_equal(observed_warnings(m, data.frame(strategy = "A", curve = "", time = c(1:3, 5:6),
+                                               survival = c(90, 80, 0.7, 60, 50))),
+               paste("Observed survival rows 1-2, 4-5: the survival must be between 0 and 1",
+                     "(0.85 for 85%); these rows are left out."))
+  expect_match(observed_warnings(pex_test_three_state(), data.frame(
+    strategy = "New", curve = "Healthy", time = 1, survival = 0.9)),
+    "a Markov model has overall survival only", fixed = TRUE)
 })
 
 test_that("print methods run", {

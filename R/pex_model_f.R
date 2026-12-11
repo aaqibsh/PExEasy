@@ -41,7 +41,8 @@
   state_values = list(strategy = "", state = "", value = "", expression = ""),
   entry_values = list(strategy = "", state = "", value = "", expression = ""),
   scenarios = list(scenario = "", input = "", value = ""),
-  correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_)
+  correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_),
+  observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_)
 )
 
 # Settings a scenario can change (the time horizon is in years), and the name
@@ -49,6 +50,9 @@
 .pex_scenario_settings <- c("discount_costs", "discount_effects", "time_horizon",
                             "correction", "discount_timing")
 .pex_base_label <- "Base case"
+
+# The curve of observed survival that is overall survival in every model.
+.pex_os_curve <- "Overall survival"
 
 #' Settings for a PEx Easy model
 #'
@@ -243,6 +247,14 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   partitioned survival model, the share of the cohort in each alive state
 #'   or an alive state listed before it, as a formula of `time` (see
 #'   Details).
+#' @param observed Data frame of observed survival to compare the model with,
+#'   such as the Kaplan-Meier estimates of a trial, one row per point:
+#'   `strategy`, `curve` (`"Overall survival"`, also when empty, or in a
+#'   partitioned survival model an alive state, for the curve of that state
+#'   or an earlier one), `time` (years since the start) and `survival` (a
+#'   share between 0 and 1). The data change no result: [pex_plot_survival()]
+#'   draws them and [pex_compare_observed()] compares the model with them.
+#'   [pex_validate()] reports rows that cannot be used, which are left out.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
@@ -300,7 +312,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       transitions = NULL, state_values = NULL,
                       entry_values = NULL, scenarios = NULL,
                       correlations = NULL, type = c("markov", "psm"),
-                      curves = NULL) {
+                      curves = NULL, observed = NULL) {
   .pex_as_model(list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings, states = states,
@@ -308,7 +320,7 @@ pex_model <- function(name = "Untitled model", description = "",
     parameters = parameters, correlations = correlations,
     calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, state_values = state_values, entry_values = entry_values,
-    scenarios = scenarios
+    scenarios = scenarios, observed = observed
   ))
 }
 
@@ -544,6 +556,16 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   out
 }
 
+# Blank rows are dropped; a blank curve is overall survival.
+.pex_norm_observed <- function(x) {
+  out <- .pex_df(x, "observed")
+  out <- out[nzchar(out$strategy) | nzchar(out$curve) | !is.na(out$time) |
+               !is.na(out$survival), , drop = FALSE]
+  out$curve[!nzchar(out$curve)] <- .pex_os_curve
+  rownames(out) <- NULL
+  out
+}
+
 # Rows with an empty strategy apply to every strategy without its own row.
 .pex_expand <- function(x, section, keys, strategies, order_keys) {
   df <- .pex_df(x, section)
@@ -617,7 +639,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     entry_values = .pex_expand(x[["entry_values"]], "entry_values",
                                c("state", "value"), strategies$name,
                                list(state = states$name, value = value_order)),
-    scenarios = .pex_norm_scenarios(x[["scenarios"]])
+    scenarios = .pex_norm_scenarios(x[["scenarios"]]),
+    observed = .pex_norm_observed(x[["observed"]])
   )
   if (is.na(model$name)) model$name <- ""
   structure(model, class = "pex_model")
@@ -1266,6 +1289,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   # A formula with an error would hide what it uses.
   if (!any(vapply(log$rows, `[`, "", 1L) == "error")) .pex_check_unused(log, model, comp, deps)
   .pex_check_scenarios(log, model)
+  .pex_check_observed(log, model)
   .pex_log_df(log)
 }
 
@@ -1401,6 +1425,62 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   ch <- .pex_scenario_changes(model)
   for (k in which(!is.na(ch$problem))) {
     log$add("warning", "Scenarios", ch$scenario[k], ch$problem[k])
+  }
+}
+
+# The observed survival rows with the curve each is for (`q`, its column
+# among the curves of .pex_survival_curves(): an alive state's position in a
+# partitioned survival model, the last curve for overall survival) and why a
+# row cannot be used (`problem`, NA when it can; D68).
+.pex_observed <- function(model) {
+  ob <- model$observed
+  psm <- model$type == "psm"
+  alive <- model$states$name[!model$states$dead]
+  n_curves <- if (psm) length(alive) else as.integer(length(alive) > 0L)
+  q <- if (psm) match(ob$curve, alive) else rep(NA_integer_, nrow(ob))
+  q[ob$curve == .pex_os_curve & n_curves > 0L] <- n_curves
+  s <- ob$survival
+  problems <- cbind(
+    ifelse(!nzchar(ob$strategy), "the strategy is missing",
+           ifelse(ob$strategy %in% model$strategies$name, NA_character_,
+                  paste0(.pex_q(ob$strategy), " is not a strategy of the model"))),
+    ifelse(!is.na(q), NA_character_,
+           if (n_curves == 0L) {
+             "the model has no alive state, so no survival curve"
+           } else if (psm) {
+             paste0(.pex_q(ob$curve), " is not a curve of the model: use ",
+                    .pex_q(.pex_os_curve), " or an alive state")
+           } else {
+             paste0("a Markov model has overall survival only: set the curve to ",
+                    .pex_q(.pex_os_curve))
+           }),
+    ifelse(is.na(ob$time), "the time is missing",
+           ifelse(ob$time < 0, "the time cannot be negative", NA_character_)),
+    ifelse(is.na(s), "the survival is missing",
+           ifelse(s >= 0 & s <= 1, NA_character_,
+                  paste0("the survival must be between 0 and 1",
+                         ifelse(s > 1 & s <= 100, " (0.85 for 85%)", "")))))
+  problem <- vapply(seq_len(nrow(ob)), function(k) {
+    p <- problems[k, ]
+    if (all(is.na(p))) NA_character_ else paste(p[!is.na(p)], collapse = "; ")
+  }, "")
+  data.frame(ob, q = q, problem = problem, stringsAsFactors = FALSE)
+}
+
+# One warning per problem, naming its rows (D68). The data change no result,
+# so a row that cannot be used is left out rather than stopping the model.
+.pex_check_observed <- function(log, model) {
+  ob <- .pex_observed(model)
+  bad <- which(!is.na(ob$problem))
+  for (p in unique(ob$problem[bad])) {
+    rows <- bad[ob$problem[bad] == p]
+    runs <- split(rows, cumsum(c(1L, diff(rows) != 1L)))
+    ranges <- vapply(runs, function(r) {
+      if (length(r) == 1L) format(r) else paste0(r[1L], "-", r[length(r)])
+    }, "")
+    item <- paste(if (length(rows) == 1L) "row" else "rows", paste(ranges, collapse = ", "))
+    log$add("warning", "Observed survival", item, "Observed survival ", item, ": ", p, "; ",
+            if (length(rows) == 1L) "the row is" else "these rows are", " left out.")
   }
 }
 
@@ -1547,7 +1627,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 #' or a cost per cycle, a state not marked as dead that people stay in with
 #' a utility of 0, a state no one is ever in, strategies that give the same
 #' costs, QALYs and life years, and a parameter above 0 whose normal
-#' distribution gives values below 0 in more than 0.1% of PSA samples.
+#' distribution gives values below 0 in more than 0.1% of PSA samples. Rows
+#' of observed survival that cannot be used (an unknown strategy or curve, a
+#' missing or negative time, a survival outside 0 to 1) are warnings too, as
+#' the data change no result; they are left out.
 #'
 #' @param model A `pex_model` from [pex_model()].
 #'
@@ -1567,6 +1650,12 @@ pex_validate <- function(model) {
   if (!inherits(model, "pex_model")) {
     stop("'model' must be a pex_model created with pex_model().", call. = FALSE)
   }
+}
+
+# Two models give the same results when they differ at most in their observed
+# survival, which no result uses.
+.pex_same_results <- function(a, b) {
+  identical(a[names(a) != "observed"], b[names(b) != "observed"])
 }
 
 .pex_stop_on_errors <- function(checks) {
@@ -1615,6 +1704,11 @@ print.pex_model <- function(x, ...) {
   }
   if (nrow(x$scenarios) > 0L) {
     cat("  Scenarios:  ", paste(unique(x$scenarios$scenario), collapse = ", "), "\n")
+  }
+  n_obs <- nrow(x$observed)
+  if (n_obs > 0L) {
+    cat("  Observed survival: ", n_obs, if (n_obs == 1L) " point" else " points",
+        " to compare with the model\n", sep = "")
   }
   invisible(x)
 }

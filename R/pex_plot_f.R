@@ -104,8 +104,11 @@
 #' * `pex_plot_survival()`: the curves of [pex_survival_summary()], one panel
 #'   per curve (in a partitioned survival model, each survival curve as the
 #'   model used it, then overall survival; in a Markov model, overall
-#'   survival) and one line per strategy. Returns a data frame per strategy:
-#'   `time` (years at each cycle boundary) and one column per curve.
+#'   survival) and one line per strategy, with the observed survival saved
+#'   with the model (see [pex_compare_observed()]) as points in the
+#'   strategy's colour; the time axis extends to the last observed point.
+#'   Returns a data frame per strategy: `time` (years at each cycle boundary)
+#'   and one column per curve.
 #' * `pex_plot_tornado()`: a tornado diagram from [pex_tornado()].
 #' * `pex_plot_ce_plane()`: the cost-effectiveness plane of a PSA, with the
 #'   mean and the threshold line.
@@ -245,28 +248,47 @@ pex_plot_survival <- function(results, strategy = NULL) {
   time <- curves[[1L]][[1L]]
   labels <- names(curves[[1L]])[-1L]
   Q <- length(labels)
+  ob <- .pex_observed(results$model)
+  ob <- ob[is.na(ob$problem) & ob$strategy %in% strategies, , drop = FALSE]
+  observed <- nrow(ob) > 0L
   nc <- if (Q <= 3L) Q else 2L
   op <- .pex_par()
   on.exit(graphics::par(op))
-  lg <- .pex_legend_grid(strategies)
+  lg <- .pex_legend_grid(c(strategies, if (observed) "Observed"))
+  legend <- n > 1L || observed
   op2 <- graphics::par(mfrow = c(ceiling(Q / nc), nc),
-                       oma = c(if (n > 1L) 1.8 + 1.2 * lg$nrow else 0, 0, 0, 0))
+                       oma = c(if (legend) 1.8 + 1.2 * lg$nrow else 0, 0, 0, 0))
   on.exit(graphics::par(op2), add = TRUE, after = FALSE)
   for (q in seq_len(Q)) {
-    # One strategy has no legend: its name goes in the title.
+    # With one strategy, its name goes in the title.
     main <- if (n == 1L) paste0(labels[q], ": ", strategies) else labels[q]
-    .pex_frame(range(time), c(0, 1), main, "Years", "Share of the cohort", ypct = TRUE)
+    .pex_frame(range(time, ob$time), c(0, 1), main, "Years", "Share of the cohort",
+               ypct = TRUE)
     for (i in seq_len(n)) {
       graphics::lines(time, curves[[strategies[i]]][[q + 1L]], col = .pex_series_col(k[i]),
                       lty = .pex_series_lty(k[i]), lwd = 2)
     }
+    # Points on top of every line.
+    for (i in seq_len(n)) {
+      at <- ob$q == q & ob$strategy == strategies[i]
+      graphics::points(ob$time[at], ob$survival[at], col = .pex_series_col(k[i]), pch = 1)
+    }
   }
-  if (n > 1L) {
+  if (legend) {
     graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0),
                   new = TRUE)
     graphics::plot.new()
-    .pex_legend(legend = strategies, col = .pex_series_col(k), lty = .pex_series_lty(k),
-                lwd = 2, ncol = lg$ncol)
+    if (observed) {
+      # Not merged: legend() would draw the point on the line keys' space and
+      # pull every label closer to the key before it.
+      .pex_legend(legend = c(strategies, "Observed"),
+                  col = c(.pex_series_col(k), .pex_ink[["secondary"]]),
+                  lty = c(.pex_series_lty(k), NA), lwd = c(rep(2, n), NA),
+                  pch = c(rep(NA, n), 1), merge = FALSE, ncol = lg$ncol)
+    } else {
+      .pex_legend(legend = strategies, col = .pex_series_col(k), lty = .pex_series_lty(k),
+                  lwd = 2, ncol = lg$ncol)
+    }
   }
   invisible(curves[strategies])
 }

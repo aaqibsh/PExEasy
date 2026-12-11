@@ -36,6 +36,29 @@ test_that("server applies edits of the correlations between parameters", {
   })
 })
 
+test_that("server applies edits of observed survival and keeps the analyses", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("grid_observed", "res_observed") %in% unlist(.pex_ui())))
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(run_dsa = 1)
+    g <- .pex_grid_get(model(), "observed")
+    rows <- data.frame(strategy = "Monotherapy", curve = "Overall survival", time = c(5, 10),
+                       survival = c(0.8, 0.5))
+    session$setInputs(grid_observed = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$observed$survival, c(0.8, 0.5))
+    expect_match(output$res_observed, "Monotherapy", fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, ">One-way sensitivity analysis</h2>", fixed = TRUE)
+    expect_match(html, "<caption>Observed survival", fixed = TRUE)
+    session$setInputs(undo = 1)
+    expect_equal(nrow(model()$observed), 0)
+  })
+})
+
 test_that(".pex_parse_matrix reads a matrix pasted from a spreadsheet, R or a CSV file", {
   expected <- matrix(c(0.04, -0.006, -0.006, 0.01), 2, 2,
                      dimnames = rep(list(c("hr_new", "base_rate")), 2))

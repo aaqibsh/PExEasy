@@ -289,6 +289,40 @@ test_that("curves grid round trips one strategy and follows renames and copies",
                m$curves$expression[m$curves$strategy == "B"])
 })
 
+test_that("observed survival grid offers the curves and follows renames and deletions", {
+  m <- pex_add_observed(pex_test_psm(), data.frame(
+    strategy = c("A", "A", "B"), curve = c("PF", "Overall survival", "PF"),
+    time = c(1, 2, 1), survival = c(0.7, 0.8, 0.85)))
+  g <- .pex_grid_get(m, "observed")
+  expect_equal(g$columns[[1]]$options, c("A", "B"))
+  expect_equal(g$columns[[2]]$options, c("Overall survival", "PF"))
+  expect_equal(.pex_grid_get(pex_test_three_state(), "observed")$columns[[2]]$options,
+               "Overall survival")
+  rows <- g$rows
+  rows$survival[1] <- "0.75"
+  expect_equal(.pex_grid_set(m, "observed", rows)$model$observed$survival, c(0.75, 0.8, 0.85))
+  rows$time[2] <- "two"
+  expect_match(.pex_grid_set(m, "observed", rows)$error, "Time (years) in row 2", fixed = TRUE)
+
+  gs <- .pex_grid_get(m, "states")
+  rows <- gs$rows
+  rows$name[1] <- "Progression-free"
+  m2 <- .pex_grid_set(m, "states", rows, ids = grid_ids(gs))$model
+  expect_equal(m2$observed$curve, c("Progression-free", "Overall survival", "Progression-free"))
+  m3 <- .pex_grid_set(m, "states", gs$rows[-1, ], ids = grid_ids(gs))$model
+  expect_equal(m3$observed$curve, "Overall survival")
+
+  gk <- .pex_grid_get(m, "strategies")
+  rows <- gk$rows
+  rows$name[2] <- "New"
+  rows <- rbind(rows, data.frame(.id = "n1", name = "Newer", description = ""))
+  m4 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(gk))$model
+  expect_equal(m4$observed$strategy, c("A", "A", "New"))
+  m5 <- .pex_grid_set(m, "strategies", gk$rows[2, ], ids = grid_ids(gk))$model
+  expect_equal(m5$observed$strategy, "B")
+  expect_equal(.pex_copy_strategy(m, "A", "C")$observed, m$observed)
+})
+
 test_that("the states grid of a partitioned survival model keeps its hidden columns", {
   m <- pex_test_psm()
   m$states$initial <- c(1, 0, 0)

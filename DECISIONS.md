@@ -1306,3 +1306,60 @@ later), **Open** (needs your input before going further).
   identifying errors and other threats to the credibility of health
   economic models. PharmacoEconomics. 2014;32(10):967-979.
   doi:10.1007/s40273-014-0186-2.
+
+### D68. Observed survival to compare with — Adopted **[discuss]**
+
+- **What:** a model can hold observed survival (`observed` in
+  `pex_model()`: `strategy`, `curve`, `time` in years, `survival` from 0
+  to 1), such as the Kaplan-Meier estimates of the trial its curves were
+  fitted to. The data change no result. `pex_plot_survival()` draws them as
+  points over the model's curves (also on the app's *Survival curves*
+  step); `pex_compare_observed()` gives, for each curve and strategy, the
+  observed points within the time horizon and the largest difference
+  between the model and them, with its time; the report shows the points
+  and the comparison; the app enters them in *Compare with observed
+  survival* in the Results page's *Survival* card. They are saved with the
+  model (JSON and R script).
+- **Why:** survival curves are often typed into a model from a fit, a
+  publication or a submission, and parameters in another parametrization
+  or other time units than the formula expects (a Weibull scale for a
+  rate, months for years, survreg's scale for flexsurv's shape) give a
+  curve that still looks plausible on its own. Drawn over the data it was
+  fitted to, the mistake shows at once. Latimer (2013), the journal version
+  of NICE DSU TSD 14, found that none of 45 NICE cancer appraisals
+  systematically justified its survival model and that the plausibility
+  of the extrapolated part of the curves was very rarely considered. How a
+  curve fits the observed data and what it does after them are both on
+  the plot.
+- **How:** a curve is named as in the curves table: "Overall survival"
+  (also when left empty) or, in a partitioned survival model, an alive
+  state, for the share in that state or an earlier one; the last alive
+  state's curve is overall survival, and a Markov model has overall
+  survival only. Rows that cannot be used (an unknown strategy or curve, a
+  missing or negative time, a survival outside 0 to 1, with "0.85 for 85%"
+  when it looks like a percentage) are warnings, one per problem with its
+  rows, and are left out of the plot and the comparison. The model's curve
+  is joined by straight lines between the cycle boundaries, as for the
+  median; points after the time horizon are drawn (the time axis extends
+  to them) but not compared. The absolute value of the largest difference
+  is the Kolmogorov-Smirnov distance between the curves at the observed
+  times. In the app, observed data follow renamed states and strategies,
+  go with deleted ones, are not copied with a strategy, and text in a time
+  or survival cell is refused; editing them keeps the DSA, threshold,
+  two-way, scenario and PSA results current, and `pex_report()` accepts
+  analyses whose model differs only in its observed survival. The
+  examples have no observed data, as their inputs are illustrative; the
+  guide uses overall survival of the NCCTG lung cancer trial (`lung` in
+  the survival package) with the Weibull curve flexsurv fits to it.
+- **[discuss]** Should `pex_validate()` warn when a curve is far from its
+  observed points within the follow-up (say by more than 10 percentage
+  points), as a likely parametrization mistake? Not done: how far is too
+  far depends on the number at risk, which the table does not hold. A
+  later version could keep the number at risk to draw confidence bands.
+  Points rather than a step function: the Kaplan-Meier curve is a step
+  function, but points also suit survival read off a published figure or
+  reported at a few times.
+- Reference: Latimer NR. Survival analysis for economic evaluations
+  alongside clinical trials—extrapolation with patient-level data:
+  inconsistencies, limitations, and a practical guide. Med Decis Making.
+  2013;33(6):743-754. doi:10.1177/0272989X12472398.

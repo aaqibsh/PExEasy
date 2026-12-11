@@ -179,6 +179,24 @@ test_that("the report of a partitioned survival model shows its curves", {
   expect_match(pex_report(pex_test_three_state()), "<td>Markov</td>", fixed = TRUE)
 })
 
+test_that("the report shows observed survival and the comparison with it", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_observed(pex_test_psm(), data.frame(
+    strategy = c("A", "B"), curve = c("PF", "Overall survival"), time = c(1, 2),
+    survival = c(0.7, 0.85)))
+  psa <- pex_run_psa(pex_test_psm(), n_sim = 20, seed = 1)
+  html <- pex_report(m, psa = psa)
+  expect_match(html, "<caption>Observed survival", fixed = TRUE)
+  expect_match(html, paste0("<tr><td>A</td><td>PF</td><td class=\"num\">1</td>",
+                            "<td class=\"num\">0.7</td></tr>"), fixed = TRUE)
+  expect_match(html, "<caption>The model compared with observed survival", fixed = TRUE)
+  expect_match(html, paste0("<tr><td>PF</td><td>A</td><td class=\"num\">1</td>",
+                            "<td class=\"num\">1.00</td><td class=\"num\">4.1</td>",
+                            "<td class=\"num\">1.00</td></tr>"), fixed = TRUE)
+  expect_match(html, ">Probabilistic sensitivity analysis</h2>", fixed = TRUE)
+  expect_false(grepl("bserved survival", pex_report(pex_test_psm()), fixed = TRUE))
+})
+
 test_that("the report shows the survival curves and their medians", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_psm()

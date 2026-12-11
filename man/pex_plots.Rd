@@ -107,8 +107,11 @@ over time), one panel per strategy.
 \item \code{pex_plot_survival()}: the curves of \code{\link[=pex_survival_summary]{pex_survival_summary()}}, one panel
 per curve (in a partitioned survival model, each survival curve as the
 model used it, then overall survival; in a Markov model, overall
-survival) and one line per strategy. Returns a data frame per strategy:
-\code{time} (years at each cycle boundary) and one column per curve.
+survival) and one line per strategy, with the observed survival saved
+with the model (see \code{\link[=pex_compare_observed]{pex_compare_observed()}}) as points in the
+strategy's colour; the time axis extends to the last observed point.
+Returns a data frame per strategy: \code{time} (years at each cycle boundary)
+and one column per curve.
 \item \code{pex_plot_tornado()}: a tornado diagram from \code{\link[=pex_tornado]{pex_tornado()}}.
 \item \code{pex_plot_ce_plane()}: the cost-effectiveness plane of a PSA, with the
 mean and the threshold line.

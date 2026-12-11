@@ -15,12 +15,13 @@
 #' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
 #'   [pex_run_scenarios()] and [pex_run_psa()] for this model, added to the
 #'   report. Results that were run on another version of the model are
-#'   refused.
+#'   refused; the observed survival, which changes no result, may differ.
 #' @param wtp Thresholds for the acceptability curves and the EVPI of the
 #'   PSA; by default 101 values from 0 to five times the model's threshold
 #'   (or to 100,000 when the threshold is 0).
 #' @param threshold,twoway Optional results of [pex_threshold()] and
-#'   [pex_twoway()] for this model, each one result or a list of them.
+#'   [pex_twoway()] for this model, each one result or a list of them (as for
+#'   `dsa`, results of another version of the model are refused).
 #' @param population Number of people the decision affects, for the value of
 #'   information of the PSA (see [pex_population()]); the default 1 gives
 #'   values per person.
@@ -49,7 +50,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       stop("pex_report(): '", arg, "' must be the result of pex_run_", arg, "().",
            call. = FALSE)
     }
-    if (!identical(x$model, model)) {
+    if (!.pex_same_results(x$model, model)) {
       stop("pex_report(): '", arg, "' was run on another version of the model; ",
            "run it again.", call. = FALSE)
     }
@@ -65,7 +66,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       stop("pex_report(): '", arg, "' must be the result of ", cls, "() or a list ",
            "of them.", call. = FALSE)
     }
-    if (!all(vapply(x, function(r) identical(r$model, model), logical(1)))) {
+    if (!all(vapply(x, function(r) .pex_same_results(r$model, model), logical(1)))) {
       stop("pex_report(): '", arg, "' was run on another version of the model; ",
            "run it again.", call. = FALSE)
     }
@@ -316,6 +317,14 @@ img, svg { max-width: 100%; height: auto; }
                         "rr", caption = paste("Lookup table", nm))
       }))
     },
+    if (nrow(model$observed) > 0L) {
+      ob <- model$observed
+      .pex_html_table(data.frame(Strategy = ob$strategy, Curve = ob$curve,
+                                 `Time (years)` = .pex_report_num(ob$time),
+                                 Survival = .pex_report_num(ob$survival), check.names = FALSE),
+                      "llrr", caption = paste("Observed survival, to compare with the model",
+                                              "(it changes no result)"))
+    },
     if (psm) {
       c("<h2>Survival curves</h2>",
         paste0("<p>Each curve gives the share of the cohort in its state or an earlier ",
@@ -393,14 +402,33 @@ img, svg { max-width: 100%; height: auto; }
   "is the time under the curve over the time horizon, undiscounted, with the model's",
   "half-cycle correction: for overall survival, the undiscounted life years.")
 
+# The comparison with observed survival as shown in the app and the report.
+.pex_observed_table <- function(cmp) {
+  data.frame(Curve = cmp$curve, Strategy = cmp$strategy, `Points compared` = cmp$points,
+             `Last observed time (years)` = .pex_fmt(cmp$last_time, 2),
+             `Largest difference (percentage points)` = .pex_fmt(100 * cmp$largest_difference, 1),
+             `At time (years)` = .pex_fmt(cmp$at_time, 2), check.names = FALSE)
+}
+
+.pex_observed_note <- paste(
+  "Each curve of the model, joined by straight lines between the cycle boundaries, is compared",
+  "with the observed points within the time horizon. The largest difference is the model's",
+  "survival minus the observed survival where they differ most, in percentage points.")
+
 .pex_report_survival <- function(res) {
   sv <- pex_survival_summary(res)
   n_curves <- nrow(sv) / nrow(res$summary)
+  cmp <- pex_compare_observed(res)
   c("<h3>Survival</h3>",
     paste0("<p>", .pex_xml(.pex_survival_note), "</p>"),
     .pex_html_table(.pex_survival_table(sv), "llrrr", caption = "Survival of each strategy"),
     .pex_html_plot(function() pex_plot_survival(res), "Survival curves of each strategy",
-                   height = if (n_curves <= 3L) 4.5 else 7.5))
+                   height = if (n_curves <= 3L) 4.5 else 7.5),
+    if (nrow(cmp) > 0L) {
+      c(paste0("<p>", .pex_xml(.pex_observed_note), "</p>"),
+        .pex_html_table(.pex_observed_table(cmp), "llrrrr",
+                        caption = "The model compared with observed survival"))
+    })
 }
 
 .pex_report_horizon <- function(res) {
