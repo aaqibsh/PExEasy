@@ -114,6 +114,11 @@
 #' * `pex_plot_threshold()`: the incremental net monetary benefit over the
 #'   range searched by [pex_threshold()], with the thresholds as dashed lines
 #'   and the base case as a point.
+#' * `pex_plot_twoway()`: the strategy with the highest net monetary benefit
+#'   over the grid of [pex_twoway()], with white lines where it changes, the
+#'   names inside the regions where they fit and the base case as a point.
+#'   Between grid values each strategy's net benefit is interpolated
+#'   bilinearly, for the drawing only.
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param strategy Strategies to plot; all by default.
@@ -131,6 +136,7 @@
 #' @param outcome `"inmb"` (incremental net monetary benefit, the default),
 #'   `"icer"`, `"inc_cost"` or `"inc_qaly"`.
 #' @param threshold A `pex_threshold` object from [pex_threshold()].
+#' @param twoway A `pex_twoway` object from [pex_twoway()].
 #' @param currency Currency label for axis titles.
 #'
 #' @return The plotted data, invisibly.
@@ -540,6 +546,99 @@ pex_plot_threshold <- function(threshold) {
                 lty = c(1, NA, 2)[keep], lwd = c(2, NA, 1.5)[keep], ncol = lg$ncol)
   }
   invisible(threshold)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_twoway <- function(twoway) {
+  if (!inherits(twoway, "pex_twoway")) {
+    stop("'twoway' must be the result of pex_twoway().", call. = FALSE)
+  }
+  tw <- twoway
+  strategies <- tw$model$strategies$name
+  K <- length(strategies)
+  ink <- .pex_ink[["primary"]]
+  # Each strategy's net benefit on a finer grid of m x m points, interpolated
+  # bilinearly between the model's grid values: Ax %*% N %*% t(Ay).
+  m <- 201L
+  fine_axis <- function(v) {
+    at <- seq(v[1L], v[length(v)], length.out = m)
+    i <- findInterval(at, v, rightmost.closed = TRUE, all.inside = TRUE)
+    w <- (at - v[i]) / (v[i + 1L] - v[i])
+    A <- matrix(0, m, length(v))
+    A[cbind(seq_len(m), i)] <- 1 - w
+    A[cbind(seq_len(m), i + 1L)] <- w
+    list(at = at, A = A)
+  }
+  fx <- fine_axis(tw$x_values)
+  fy <- fine_axis(tw$y_values)
+  nmb <- tw$wtp * tw$qaly - tw$cost
+  nx <- length(tw$x_values)
+  fine <- vapply(seq_len(K), function(k) fx$A %*% matrix(nmb[, k], nx) %*% t(fy$A),
+                 matrix(0, m, m))
+  best <- matrix(.pex_nmb_best(matrix(fine, m * m, K)), m, m)
+  shown <- sort(unique(c(best)))
+  # Opaque tints of the strategies' colours, so they read as areas.
+  tint <- grDevices::rgb(t(1 - 0.45 * (1 - grDevices::col2rgb(.pex_series_col(seq_len(K))) / 255)))
+  base_shown <- tw$base$x >= tw$x_values[1L] && tw$base$x <= tw$x_values[nx] &&
+    tw$base$y >= tw$y_values[1L] && tw$base$y <= tw$y_values[length(tw$y_values)]
+  keys <- c(strategies[shown], if (base_shown) "Base case")
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  op2 <- graphics::par(xaxs = "i", yaxs = "i")
+  on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  .pex_frame(range(tw$x_values), range(tw$y_values),
+             paste("Optimal strategy at", .pex_money(tw$wtp, tw$model$settings$currency),
+                   "per QALY"), tw$x, tw$y)
+  graphics::image(fx$at, fy$at, best, col = tint, breaks = seq(0.5, K + 0.5),
+                  useRaster = TRUE, add = TRUE)
+  # Where the optimal strategy changes: each strategy's net benefit minus the
+  # best of the others crosses 0.
+  for (k in shown) {
+    lead <- fine[, , k] - do.call(pmax, lapply(seq_len(K)[-k], \(j) fine[, , j]))
+    if (max(lead) > 0 && min(lead) < 0) {
+      graphics::contour(fx$at, fy$at, lead, levels = 0, drawlabels = FALSE, add = TRUE,
+                        col = "white", lwd = 2)
+    }
+  }
+  # Each name at the point of its region nearest the region's centre where a
+  # rectangle the size of the name lies inside the region: the region's cells
+  # in the window around each point are counted from cumulative sums.
+  pin <- graphics::par("pin")
+  cell <- pin / (m - 1L)
+  for (k in shown) {
+    a <- ceiling((graphics::strwidth(strategies[k], units = "inches", cex = 0.85) / 2 + 0.05) /
+                   cell[1L])
+    b <- ceiling((graphics::strheight(strategies[k], units = "inches", cex = 0.85) / 2 + 0.05) /
+                   cell[2L])
+    if (2L * a >= m || 2L * b >= m) next
+    inside <- best == k
+    S <- matrix(0, m + 1L, m + 1L)
+    S[-1L, -1L] <- t(apply(apply(inside, 2L, cumsum), 1L, cumsum))
+    i <- (a + 1L):(m - a)
+    j <- (b + 1L):(m - b)
+    count <- S[i + a + 1L, j + b + 1L, drop = FALSE] - S[i - a, j + b + 1L, drop = FALSE] -
+      S[i + a + 1L, j - b, drop = FALSE] + S[i - a, j - b, drop = FALSE]
+    fits <- which(count == (2 * a + 1) * (2 * b + 1), arr.ind = TRUE)
+    if (nrow(fits) == 0L) next
+    region <- which(inside, arr.ind = TRUE)
+    centre <- colMeans(region)
+    pick <- which.min(((i[fits[, 1L]] - centre[1L]) * cell[1L])^2 +
+                        ((j[fits[, 2L]] - centre[2L]) * cell[2L])^2)
+    graphics::text(fx$at[i[fits[pick, 1L]]], fy$at[j[fits[pick, 2L]]], strategies[k],
+                   cex = 0.85, col = ink)
+  }
+  if (base_shown) {
+    graphics::points(tw$base$x, tw$base$y, pch = 21, cex = 1.6, lwd = 2, col = "white",
+                     bg = ink)
+  }
+  .pex_legend(legend = keys, pch = c(rep(22, length(shown)), if (base_shown) 21),
+              pt.bg = c(tint[shown], if (base_shown) ink),
+              col = c(.pex_series_col(shown), if (base_shown) "white"),
+              pt.cex = c(rep(2, length(shown)), if (base_shown) 1.5), pt.lwd = 1.5,
+              ncol = lg$ncol)
+  invisible(twoway)
 }
 
 # State diagram -----------------------------------------------------------------------

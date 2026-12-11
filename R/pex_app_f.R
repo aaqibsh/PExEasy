@@ -437,6 +437,30 @@ pexeasy_app <- function(model = NULL) {
         shiny::uiOutput("th_text"),
         .pex_plot_output("th_plot", 380))),
     bslib::nav_panel(
+      "Two-way",
+      shiny::p(class = "text-muted",
+               "The strategy with the highest net monetary benefit when two parameters",
+               "change together, the others at their base values. Blank values use the",
+               "parameters' DSA low and high values."),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tw_x", "First parameter (across)", character(0),
+                                    width = "14rem"),
+                 shiny::numericInput("tw_x_low", "Lowest value", NULL, width = "9rem"),
+                 shiny::numericInput("tw_x_high", "Highest value", NULL, width = "9rem")),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tw_y", "Second parameter (up)", character(0),
+                                    width = "14rem"),
+                 shiny::numericInput("tw_y_low", "Lowest value", NULL, width = "9rem"),
+                 shiny::numericInput("tw_y_high", "Highest value", NULL, width = "9rem")),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("tw_n", "Grid size",
+                                    c("21 x 21" = "21", "31 x 31" = "31", "51 x 51" = "51"),
+                                    selected = "31", width = "10rem"),
+                 shiny::actionButton("run_tw", "Run two-way",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("tw_text"),
+      .pex_plot_output("tw_plot", 520)),
+    bslib::nav_panel(
       "Scenarios",
       shiny::p(class = "text-muted",
                "A scenario runs the base case again with some inputs changed. Each row",
@@ -602,6 +626,7 @@ pexeasy_app <- function(model = NULL) {
     psa_res <- shiny::reactiveVal(NULL)
     scen_res <- shiny::reactiveVal(NULL)
     th_res <- shiny::reactiveVal(NULL)
+    tw_res <- shiny::reactiveVal(NULL)
     ids <- new.env(parent = emptyenv())
     shown_strategies <- NULL
     shown_parameters <- NULL
@@ -671,9 +696,13 @@ pexeasy_app <- function(model = NULL) {
       p <- shiny::isolate(model())$parameters$name
       if (!force && identical(p, shown_parameters)) return(invisible())
       shown_parameters <<- p
-      cur <- shiny::isolate(input$th_parameter)
-      shiny::updateSelectInput(session, "th_parameter", choices = p,
-                               selected = if (!is.null(cur) && cur %in% p) cur else utils::head(p, 1L))
+      defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
+                       tw_y = utils::head(p[-1L], 1L))
+      for (id in names(defaults)) {
+        cur <- shiny::isolate(input[[id]])
+        shiny::updateSelectInput(session, id, choices = p,
+                                 selected = if (!is.null(cur) && cur %in% p) cur else defaults[[id]])
+      }
     }
 
     update_setting_inputs <- function() {
@@ -713,6 +742,7 @@ pexeasy_app <- function(model = NULL) {
       psa_res(NULL)
       scen_res(NULL)
       th_res(NULL)
+      tw_res(NULL)
       show_model()
     }
 
@@ -1105,6 +1135,55 @@ pexeasy_app <- function(model = NULL) {
       pex_plot_threshold(r$res)
     }, res = 96)
 
+    # Two-way: blank ends of the ranges take the parameters' DSA values.
+    shiny::observeEvent(input$run_tw, {
+      m <- model()
+      p <- m$parameters
+      blank <- function(v) length(v) == 0L || is.na(v)
+      axis <- function(id) {
+        j <- if (length(input[[id]]) == 1L) match(input[[id]], p$name) else NA
+        if (is.na(j)) return(list(j = NA))
+        lo <- input[[paste0(id, "_low")]]
+        hi <- input[[paste0(id, "_high")]]
+        list(j = j, range = c(if (blank(lo)) p$dsa_low[j] else lo,
+                              if (blank(hi)) p$dsa_high[j] else hi))
+      }
+      ax <- list(axis("tw_x"), axis("tw_y"))
+      problem <- if (is.na(ax[[1L]]$j) || is.na(ax[[2L]]$j)) {
+        "Choose two parameters."
+      } else if (ax[[1L]]$j == ax[[2L]]$j) {
+        "Choose two different parameters."
+      } else {
+        bad <- Find(function(a) anyNA(a$range) || a$range[1L] >= a$range[2L], ax)
+        if (!is.null(bad)) {
+          paste0("Give a lowest value below the highest for ", .pex_q(p$name[bad$j]),
+                 ", or fill its DSA low and high values (Build > Parameters).")
+        }
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "error", duration = 10)
+        return()
+      }
+      n <- if (length(input$tw_n) == 1L) as.integer(input$tw_n) else 31L
+      out <- tryCatch(pex_twoway(m, p$name[ax[[1L]]$j], p$name[ax[[2L]]$j],
+                                 x_range = ax[[1L]]$range, y_range = ax[[2L]]$range, n = n),
+                      error = function(e) {
+                        shiny::showNotification(conditionMessage(e), type = "error",
+                                                duration = 10)
+                        NULL
+                      })
+      if (!is.null(out)) tw_res(list(res = out, version = version()))
+    })
+    output$tw_text <- shiny::renderUI({
+      r <- tw_res()
+      if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_twoway_sentence(r$res)))
+    })
+    output$tw_plot <- shiny::renderPlot({
+      r <- tw_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run two-way."))
+      pex_plot_twoway(r$res)
+    }, res = 96)
+
     # Scenarios
     shiny::observeEvent(input$run_scen, {
       out <- tryCatch(pex_run_scenarios(model()), error = function(e) {
@@ -1238,7 +1317,8 @@ pexeasy_app <- function(model = NULL) {
         fresh <- function(r) if (!is.null(r) && r$version == version()) r$res
         tryCatch(
           pex_report(model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
-                     psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res())),
+                     psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
+                     twoway = fresh(tw_res())),
           error = function(e) {
             shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
             writeLines(c("<!DOCTYPE html>", "<meta charset=\"utf-8\">",

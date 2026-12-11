@@ -11,6 +11,7 @@
 \alias{pex_plot_evppi}
 \alias{pex_plot_scenarios}
 \alias{pex_plot_threshold}
+\alias{pex_plot_twoway}
 \title{Plot PEx Easy results}
 \usage{
 pex_plot_trace(results, strategy = NULL)
@@ -34,6 +35,8 @@ pex_plot_scenarios(
 )
 
 pex_plot_threshold(threshold)
+
+pex_plot_twoway(twoway)
 }
 \arguments{
 \item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}.}
@@ -66,6 +69,8 @@ strategy.}
 \code{"icer"}, \code{"inc_cost"} or \code{"inc_qaly"}.}
 
 \item{threshold}{A \code{pex_threshold} object from \code{\link[=pex_threshold]{pex_threshold()}}.}
+
+\item{twoway}{A \code{pex_twoway} object from \code{\link[=pex_twoway]{pex_twoway()}}.}
 }
 \value{
 The plotted data, invisibly.
@@ -98,6 +103,11 @@ as a saving per QALY lost.
 \item \code{pex_plot_threshold()}: the incremental net monetary benefit over the
 range searched by \code{\link[=pex_threshold]{pex_threshold()}}, with the thresholds as dashed lines
 and the base case as a point.
+\item \code{pex_plot_twoway()}: the strategy with the highest net monetary benefit
+over the grid of \code{\link[=pex_twoway]{pex_twoway()}}, with white lines where it changes, the
+names inside the regions where they fit and the base case as a point.
+Between grid values each strategy's net benefit is interpolated
+bilinearly, for the drawing only.
 }
 }
 \examples{

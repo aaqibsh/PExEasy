@@ -1002,6 +1002,151 @@ print.pex_threshold <- function(x, ...) {
   invisible(x)
 }
 
+# Two-way sensitivity analysis ------------------------------------------------------
+
+#' Two-way sensitivity analysis
+#'
+#' Runs the model over a grid of values of two parameters, every other input
+#' at its base-case value, and finds the strategy with the highest net
+#' monetary benefit at each point: a map of where each strategy is the best
+#' choice. With two strategies, its edge is where the intervention's
+#' incremental net monetary benefit is 0 (a two-way threshold).
+#'
+#' The model is run at the `n` x `n` combinations of `n` evenly spaced values
+#' of the two parameters, together as vectors (in chunks of 5,000 runs), and
+#' at the base case. Ties go to the strategy listed first, as in the PSA.
+#'
+#' @param model A `pex_model`.
+#' @param x,y Names of the two parameters (on the horizontal and the vertical
+#'   axis of [pex_plot_twoway()]).
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param x_range,y_range Lowest and highest value of each parameter; by
+#'   default its DSA low and high values.
+#' @param n Number of values of each parameter, from 3 to 101.
+#'
+#' @return An object of class `pex_twoway`: a list with the `model`, `x`,
+#'   `y`, `wtp`, `x_values` and `y_values` (the `n` values of each), `grid` (a
+#'   data frame with `x`, `y` and `optimal`, the strategy with the highest net
+#'   benefit, for the `n`^2 combinations, `x` varying fastest), `cost` and
+#'   `qaly` (matrices of combinations x strategies) and `base` (a list with
+#'   the base-case values `x` and `y` and the `optimal` strategy there).
+#' @seealso [pex_plot_twoway()], [pex_threshold()]
+#' @export
+#'
+#' @examples
+#' tw <- pex_twoway(pex_example("hiv"), "c_lami", "rr_comb",
+#'                  x_range = c(0, 10000), n = 21)
+#' tw
+pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
+                       n = 31L) {
+  .pex_assert_model(model)
+  if (nrow(model$strategies) < 2L) {
+    stop("pex_twoway(): the model needs at least two strategies to compare.", call. = FALSE)
+  }
+  p <- model$parameters
+  for (par in list(x, y)) {
+    if (!is.character(par) || length(par) != 1L || !par %in% p$name) {
+      stop("pex_twoway(): ", .pex_q(as.character(par)[1L]),
+           " is not a parameter of the model.", call. = FALSE)
+    }
+  }
+  if (x == y) {
+    stop("pex_twoway(): 'x' and 'y' must be different parameters.", call. = FALSE)
+  }
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_twoway(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  jx <- match(x, p$name)
+  jy <- match(y, p$name)
+  check_range <- function(range, j, arg) {
+    if (is.null(range)) {
+      range <- c(p$dsa_low[j], p$dsa_high[j])
+      if (!all(is.finite(range))) {
+        stop("pex_twoway(): give '", arg, "', or the DSA low and high values of ",
+             .pex_q(p$name[j]), ".", call. = FALSE)
+      }
+    }
+    if (!is.numeric(range) || length(range) != 2L || !all(is.finite(range)) ||
+        range[1L] >= range[2L]) {
+      stop("pex_twoway(): '", arg, "' must be two finite numbers, the lower one first.",
+           call. = FALSE)
+    }
+    range
+  }
+  x_range <- check_range(x_range, jx, "x_range")
+  y_range <- check_range(y_range, jy, "y_range")
+  n <- .pex_check_n(n, "n", max = 101)
+  if (n < 3L) stop("pex_twoway(): 'n' must be at least 3.", call. = FALSE)
+  .pex_stop_on_errors(.pex_check_and_run(model)$checks)
+  x_values <- seq(x_range[1L], x_range[2L], length.out = n)
+  y_values <- seq(y_range[1L], y_range[2L], length.out = n)
+  base <- .pex_base_values(model)
+  # The n^2 combinations, x varying fastest, then the base case.
+  grid <- seq_len(n * n)
+  pm <- matrix(base, n * n + 1L, length(base), byrow = TRUE,
+               dimnames = list(NULL, names(base)))
+  pm[grid, jx] <- rep(x_values, n)
+  pm[grid, jy] <- rep(y_values, each = n)
+  prep <- .pex_prepare(model)
+  chunks <- split(seq_len(nrow(pm)), ceiling(seq_len(nrow(pm)) / 5000))
+  parts <- lapply(chunks, function(idx) {
+    .pex_engine(prep, pm[idx, , drop = FALSE], run_labels = function(i) {
+      paste0("two-way run with ", x, " = ", signif(pm[idx[i], jx], 6), ", ", y, " = ",
+             signif(pm[idx[i], jy], 6))
+    })
+  })
+  strategies <- model$strategies$name
+  stack <- function(field) {
+    out <- do.call(rbind, lapply(parts, `[[`, field))
+    dimnames(out) <- list(NULL, strategies)
+    out
+  }
+  cost <- stack("cost")
+  qaly <- stack("qaly")
+  optimal <- strategies[.pex_nmb_best(wtp * qaly - cost)]
+  structure(list(model = model, x = x, y = y, wtp = wtp, x_values = x_values,
+                 y_values = y_values,
+                 grid = data.frame(x = pm[grid, jx], y = pm[grid, jy],
+                                   optimal = optimal[grid]),
+                 cost = cost[grid, , drop = FALSE], qaly = qaly[grid, , drop = FALSE],
+                 base = list(x = unname(base[jx]), y = unname(base[jy]),
+                             optimal = optimal[n * n + 1L])),
+            class = "pex_twoway")
+}
+
+# The result of a two-way analysis in words.
+.pex_twoway_sentence <- function(x) {
+  num <- function(v) .pex_num_label(v, 6)
+  count <- table(factor(x$grid$optimal, levels = x$model$strategies$name))
+  count <- sort(count[count > 0L], decreasing = TRUE)
+  pct <- 100 * count / sum(count)
+  shares <- paste(names(count), "at", ifelse(pct < 1, "under 1%", paste0(round(pct), "%")))
+  if (length(shares) > 1L) {
+    shares <- paste(paste(shares[-length(shares)], collapse = ", "), "and",
+                    shares[length(shares)])
+  }
+  over <- paste0("Over the grid (", x$x, " from ", num(x$x_values[1L]), " to ",
+                 num(x$x_values[length(x$x_values)]), " and ", x$y, " from ",
+                 num(x$y_values[1L]), " to ", num(x$y_values[length(x$y_values)]), ", ",
+                 length(x$x_values), " values each), ")
+  paste0("At ", .pex_money(x$wtp, x$model$settings$currency), " per QALY, ",
+         x$base$optimal, " is optimal in the base case (", x$x, " = ", num(x$base$x),
+         ", ", x$y, " = ", num(x$base$y), "). ", over,
+         if (length(count) == 1L) {
+           paste(names(count), "is optimal at every combination.")
+         } else {
+           paste0("the optimal strategy is ", shares, " of the combinations.")
+         })
+}
+
+#' @export
+print.pex_twoway <- function(x, ...) {
+  cat("Two-way sensitivity analysis of ", x$x, " and ", x$y, "\n\n",
+      .pex_twoway_sentence(x), "\n", sep = "")
+  invisible(x)
+}
+
 # Scenarios -------------------------------------------------------------------------
 
 # The model with the changes in `ch` (rows of .pex_scenario_changes() without

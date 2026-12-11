@@ -983,3 +983,98 @@ pixels, no console messages). The colours follow the model's strategy order
 (checked with the strategies reordered).
 
 Status: done; the new tests pass.
+
+### 7.11 Two-way sensitivity analysis (D52)
+
+Design. A threshold analysis (7.6) moves one parameter; decision makers
+also ask what happens when two uncertain inputs move together, for example
+the prices of two treatments. A two-way analysis runs the model over a grid
+of values of two parameters, the others at their base values, and maps the
+strategy with the highest net monetary benefit at each point (with two
+strategies, the region where the intervention is cost-effective). D49 left
+it for discussion; it is built here and recorded as D52. The grid runs as
+one vectorized engine call (in chunks, like the PSA): 961 runs of
+Sick-Sicker take 0.08 s. Within the examples' DSA ranges (95% intervals)
+two strategies at most are optimal; over prices of 0 to 30,000 for both
+Sick-Sicker treatments all four are (A 10% of the grid, AB 20%, B 37%, SoC
+33%), so the article uses that.
+
+Specification:
+
+1. `pex_twoway(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
+   n = 31L)` runs the model at the n x n combinations of n evenly spaced
+   values of the parameters `x` and `y` over their ranges (by default the
+   DSA low and high values), every other input at its base value, and at
+   the base case. It returns a `pex_twoway` object: the `model`, `x`, `y`,
+   `wtp`, `x_values`, `y_values`, `grid` (a data frame with `x`, `y` and
+   `optimal` for the n^2 combinations, `x` varying fastest), matrices
+   `cost` and `qaly` (combinations x strategies) and `base` (the base-case
+   values of `x` and `y` and the optimal strategy there).
+2. The optimal strategy has the highest net monetary benefit at `wtp`;
+   ties go to the strategy listed first, as in the PSA.
+3. Errors name the problem: a model with one strategy, a parameter that is
+   not in the model, the same parameter twice, no range and no DSA values, a range that is not two
+   increasing finite numbers, `n` outside 3 to 101 (at most 10,201 runs), a
+   threshold that is not a number of at least 0, a model with errors, and a
+   run that fails (with the values it was run at).
+4. `print()` says which strategy is optimal in the base case and on which
+   share of the grid each strategy is optimal; the app uses the same
+   sentence.
+5. `pex_plot_twoway()` (in `?pex_plots`) maps the optimal strategy in the
+   strategies' colours, with white lines where it changes, names inside the
+   regions where they fit, the base case as a point and a legend. Between
+   grid values each strategy's net benefit is interpolated (bilinearly) for
+   the drawing only, so the lines are not stair steps.
+6. App: Sensitivity > *Two-way*: the two parameters, the lowest and highest
+   value of each (blank: DSA values), the grid size and a button; the
+   sentence and the plot; marked out of date after an edit and included in
+   the report download while up to date.
+7. Report: `pex_report(twoway = )` takes one result or a list, refuses
+   results of another model version and adds a *Two-way sensitivity
+   analysis* section (sentence and plot).
+8. Article: the Sick-Sicker treatment prices from 0 to 30,000.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `pex_twoway()`, `.pex_twoway_sentence()` and
+   `print.pex_twoway()` after the threshold analysis.
+2. `R/pex_plot_f.R`: `pex_plot_twoway()`.
+3. `R/pex_app_f.R`: the panel, its observer and outputs, the report
+   download; `R/pex_report_f.R`: the argument and the section.
+4. Docs: `_pkgdown.yml`, NEWS, D52, the article, function index,
+   CLAUDE.md.
+
+Plan review against the specification: specs 1 to 4 are plan step 1 and
+its tests, spec 5 step 2, specs 6 and 7 step 3, spec 8 step 4. Only base R
+is used (the interpolation is two small matrix products per strategy), so
+the web version needs nothing more.
+
+Tests (before the code):
+
+- HIV, `rr_comb` and `c_lami`: costs and QALYs at grid points equal
+  `pex_run()` of the model with those values; the optimal strategy is the
+  one with the highest net benefit, and the base case's is the base run's;
+- on the grid row at the base value of `rr_comb`, the switch from
+  Combination to Monotherapy brackets `pex_threshold()`'s value of
+  `c_lami`;
+- the errors of spec 3; `print()` names the optimal strategies;
+- the plot draws four strategies (Sick-Sicker), two (HIV) and one optimal
+  everywhere, and refuses other objects;
+- the report section is added and results of another version are refused;
+  the app runs the analysis from its inputs.
+
+Review against the plan. All new tests passed on their first run (none
+changed); while writing the code, two points were added to the
+specification and tests: a model with one strategy is refused, and the
+window sums that place names keep their matrix shape (`drop = FALSE`) when
+a window covers one row or column. Checks by eye: Sick-Sicker prices (four
+regions), HIV `c_lami` and `rr_comb` (two regions, a straight boundary) and
+one strategy optimal everywhere; the regions fill the plot, the boundaries
+are smooth white lines, every name sits inside its region. Timing (warm,
+Sick-Sicker): 0.10 s at 31 x 31, 0.18 s at 51 x 51, 0.56 s at 101 x 101;
+the plot 0.04 s. In the app (Playwright): the analysis and plot in 1.6 s
+including the round trip, the same parameter twice gives a notification,
+no console messages; the grid-size label was shortened to *Grid size* so
+it fits on one line.
+
+Status: done.

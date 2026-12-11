@@ -4,10 +4,10 @@
 #'
 #' Writes one web page that documents the model in full (settings, health
 #' states, strategies, parameters and every formula), its checks and its
-#' results, with the one-way, threshold, scenario and probabilistic
-#' sensitivity analyses it is given. The page has no scripts and loads nothing from the internet:
-#' plots are embedded images and state diagrams are SVG. Open it in a web
-#' browser to read it, or print it from the browser as a PDF.
+#' results, with the one-way, threshold, two-way, scenario and probabilistic
+#' sensitivity analyses it is given. The page has no scripts and loads nothing
+#' from the internet: plots are embedded images and state diagrams are SVG.
+#' Open it in a web browser to read it, or print it from the browser as a PDF.
 #'
 #' @param model A `pex_model` without errors.
 #' @param file Path of the HTML file to write, or `NULL` to only return the
@@ -19,8 +19,8 @@
 #' @param wtp Thresholds for the acceptability curves and the EVPI of the
 #'   PSA; by default 101 values from 0 to five times the model's threshold
 #'   (or to 100,000 when the threshold is 0).
-#' @param threshold Optional result of [pex_threshold()] for this model, or a
-#'   list of them.
+#' @param threshold,twoway Optional results of [pex_threshold()] and
+#'   [pex_twoway()] for this model, each one result or a list of them.
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -33,7 +33,7 @@
 #' pex_report(m, path, dsa = pex_run_dsa(m))
 #' # utils::browseURL(path)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
-                       wtp = NULL, threshold = NULL) {
+                       wtp = NULL, threshold = NULL, twoway = NULL) {
   .pex_assert_model(model)
   .pex_need("jsonlite")
   analyses <- list(dsa = dsa, scenarios = scenarios, psa = psa)
@@ -50,17 +50,22 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
            "run it again.", call. = FALSE)
     }
   }
-  if (inherits(threshold, "pex_threshold")) threshold <- list(threshold)
-  if (!is.null(threshold)) {
-    if (!is.list(threshold) ||
-        !all(vapply(threshold, inherits, logical(1), what = "pex_threshold"))) {
-      stop("pex_report(): 'threshold' must be the result of pex_threshold() or a list ",
+  # Threshold and two-way analyses: one result or a list of them each.
+  lists <- list(threshold = threshold, twoway = twoway)
+  for (arg in names(lists)) {
+    x <- lists[[arg]]
+    cls <- paste0("pex_", arg)
+    if (inherits(x, cls)) x <- list(x)
+    if (is.null(x)) next
+    if (!is.list(x) || !all(vapply(x, inherits, logical(1), what = cls))) {
+      stop("pex_report(): '", arg, "' must be the result of ", cls, "() or a list ",
            "of them.", call. = FALSE)
     }
-    if (!all(vapply(threshold, function(x) identical(x$model, model), logical(1)))) {
-      stop("pex_report(): 'threshold' was run on another version of the model; ",
+    if (!all(vapply(x, function(r) identical(r$model, model), logical(1)))) {
+      stop("pex_report(): '", arg, "' was run on another version of the model; ",
            "run it again.", call. = FALSE)
     }
+    lists[[arg]] <- x
   }
   res <- pex_run(model)
   if (is.null(wtp)) {
@@ -93,7 +98,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     },
     .pex_report_results(res),
     if (!is.null(dsa)) .pex_report_dsa(dsa, others),
-    if (length(threshold) > 0L) .pex_report_threshold(threshold),
+    if (length(lists$threshold) > 0L) .pex_report_threshold(lists$threshold),
+    if (length(lists$twoway) > 0L) .pex_report_twoway(lists$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others),
     if (!is.null(psa)) .pex_report_psa(psa, others, wtp))
   html <- paste(c(
@@ -361,6 +367,21 @@ img, svg { max-width: 100%; height: auto; }
              .pex_html_plot(function() pex_plot_threshold(th),
                             paste("Net monetary benefit of", th$intervention, "against",
                                   th$parameter)))
+  }
+  out
+}
+
+.pex_report_twoway <- function(twoways) {
+  out <- c("<h2>Two-way sensitivity analysis</h2>",
+           paste0("<p>The strategy with the highest net monetary benefit when two ",
+                  "parameters change together, every other input at its base-case ",
+                  "value.</p>"))
+  for (tw in twoways) {
+    out <- c(out, paste0("<h3>", .pex_xml(tw$x), " and ", .pex_xml(tw$y), "</h3>"),
+             paste0("<p>", .pex_xml(.pex_twoway_sentence(tw)), "</p>"),
+             .pex_html_plot(function() pex_plot_twoway(tw),
+                            paste("Optimal strategy over", tw$x, "and", tw$y),
+                            height = 5.5))
   }
   out
 }

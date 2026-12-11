@@ -11,7 +11,8 @@ pex_report(
   scenarios = NULL,
   psa = NULL,
   wtp = NULL,
-  threshold = NULL
+  threshold = NULL,
+  twoway = NULL
 )
 }
 \arguments{
@@ -29,8 +30,8 @@ refused.}
 PSA; by default 101 values from 0 to five times the model's threshold
 (or to 100,000 when the threshold is 0).}
 
-\item{threshold}{Optional result of \code{\link[=pex_threshold]{pex_threshold()}} for this model, or a
-list of them.}
+\item{threshold, twoway}{Optional results of \code{\link[=pex_threshold]{pex_threshold()}} and
+\code{\link[=pex_twoway]{pex_twoway()}} for this model, each one result or a list of them.}
 }
 \value{
 The HTML text, invisibly.
@@ -38,10 +39,10 @@ The HTML text, invisibly.
 \description{
 Writes one web page that documents the model in full (settings, health
 states, strategies, parameters and every formula), its checks and its
-results, with the one-way, threshold, scenario and probabilistic
-sensitivity analyses it is given. The page has no scripts and loads nothing from the internet:
-plots are embedded images and state diagrams are SVG. Open it in a web
-browser to read it, or print it from the browser as a PDF.
+results, with the one-way, threshold, two-way, scenario and probabilistic
+sensitivity analyses it is given. The page has no scripts and loads nothing
+from the internet: plots are embedded images and state diagrams are SVG.
+Open it in a web browser to read it, or print it from the browser as a PDF.
 }
 \examples{
 m <- pex_example("hiv")

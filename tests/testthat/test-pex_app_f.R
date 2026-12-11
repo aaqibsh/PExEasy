@@ -174,6 +174,24 @@ test_that("the report download holds an up-to-date threshold analysis", {
   })
 })
 
+test_that("server runs a two-way analysis and reports it while up to date", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(tw_x = "c_lami", tw_y = "rr_comb", tw_x_low = 0, tw_x_high = 10000,
+                      tw_n = "11", run_tw = 1)
+    expect_equal(nrow(tw_res()$res$grid), 121)
+    expect_equal(tw_res()$res$y_values[c(1, 11)], c(0.3649514, 0.7099055), tolerance = 1e-6)
+    expect_match(output$tw_text$html, "optimal", fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, ">Two-way sensitivity analysis</h2>", fixed = TRUE)
+    session$setInputs(set_horizon = 10)
+    expect_false(tw_res()$version == version())
+  })
+})
+
 test_that("server asks for a parameter before finding a threshold", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

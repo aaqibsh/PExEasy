@@ -323,6 +323,51 @@ test_that("pex_threshold explains what it cannot do", {
   expect_error(pex_threshold(m, "c_med_A", "Combination", range = c(0, 1e308)), "finite")
 })
 
+test_that("pex_twoway runs every combination of two parameters", {
+  m <- pex_example("hiv")
+  tw <- pex_twoway(m, "c_lami", "rr_comb", x_range = c(0, 10000), y_range = c(0.3, 0.9),
+                   n = 5)
+  expect_equal(tw$grid$x, rep(seq(0, 10000, length.out = 5), 5))
+  expect_equal(tw$grid$y, rep(seq(0.3, 0.9, length.out = 5), each = 5))
+  run_at <- function(price, rr) {
+    x <- unclass(m)
+    x$parameters$value[x$parameters$name == "c_lami"] <- price
+    x$parameters$value[x$parameters$name == "rr_comb"] <- rr
+    pex_run(.pex_as_model(x))$summary
+  }
+  for (k in c(1, 13, 24)) {
+    s <- run_at(tw$grid$x[k], tw$grid$y[k])
+    expect_equal(unname(tw$cost[k, ]), s$cost)
+    expect_equal(unname(tw$qaly[k, ]), s$qaly)
+  }
+  nmb <- 20000 * tw$qaly - tw$cost
+  expect_equal(tw$grid$optimal, colnames(nmb)[max.col(nmb, ties.method = "first")])
+  expect_equal(tw$base, list(x = 2086.5, y = 0.509, optimal = "Combination"))
+  expect_output(print(tw), "Combination is optimal")
+})
+
+test_that("pex_twoway changes strategy where pex_threshold finds the threshold", {
+  m <- pex_example("hiv")
+  tw <- pex_twoway(m, "c_lami", "rr_comb", x_range = c(0, 10000),
+                   y_range = 0.509 + c(-0.2, 0.2), n = 21)
+  row <- tw$grid[abs(tw$grid$y - 0.509) < 1e-12, ]
+  th <- pex_threshold(m, "c_lami", "Combination", range = c(0, 10000))$thresholds
+  expect_equal(row$optimal, ifelse(row$x < th, "Combination", "Monotherapy"))
+})
+
+test_that("pex_twoway explains what it cannot do", {
+  m <- pex_example("hiv")
+  expect_error(pex_twoway(pex_test_two_state(), "a", "b"), "two strategies")
+  expect_error(pex_twoway(m, "nope", "rr_comb"), "nope")
+  expect_error(pex_twoway(m, "rr_comb", "rr_comb"), "different")
+  expect_error(pex_twoway(m, "c_lami", "rr_comb"), "range")
+  expect_error(pex_twoway(m, "rr_comb", "c_med_A", x_range = c(0.9, 0.3)), "range")
+  expect_error(pex_twoway(m, "rr_comb", "c_med_A", n = 2), "'n'")
+  expect_error(pex_twoway(m, "rr_comb", "c_med_A", n = 102), "'n'")
+  expect_error(pex_twoway(m, "rr_comb", "c_med_A", wtp = -1), "'wtp'")
+  expect_error(pex_twoway(m, "rr_comb", "c_med_A", x_range = c(0.5, 6)), "rr_comb = ")
+})
+
 test_that("each scenario equals a run of the model changed by hand", {
   waning <- "ifelse(cycle <= 5, rate_to_prob(base_rate * hr_new), p_HS)"
   m <- pex_add_scenarios(pex_test_three_state(), data.frame(

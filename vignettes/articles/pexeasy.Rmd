@@ -191,6 +191,25 @@ runs at 50 values in the range, and every change of sign between two of
 them is refined to 1e-14 of the range, so a net benefit that goes down and
 up again gives two thresholds.
 
+A two-way analysis moves two parameters together. `pex_twoway()` runs the
+model over a grid of their values, the others at their base values, and
+finds the strategy with the highest net monetary benefit at each point.
+With the prices of the two treatments of the Sick-Sicker example between 0
+and 30,000 a year, each of the four strategies is the best choice somewhere:
+
+```{r}
+tw <- pex_twoway(pex_example("sick_sicker"), "c_trtA", "c_trtB",
+                 x_range = c(0, 30000), y_range = c(0, 30000))
+tw
+pex_plot_twoway(tw)
+```
+
+The grid has 31 values of each parameter by default (961 runs, done together
+in a fraction of a second). The ranges default to the DSA low and high
+values. The lines where the optimal strategy changes are the two-way
+thresholds; between grid values the plot interpolates each strategy's net
+benefit, so they are smooth.
+
 The probabilistic analysis draws all uncertain parameters at once. The same
 seed always gives the same results.
 

@@ -764,3 +764,27 @@ later), **Open** (needs your input before going further).
   named; the table lists the rest.
 - **Where:** `pex_plot_frontier()`, the app's *Incremental analysis* card
   and the report's summary.
+
+### D52. Two-way sensitivity analysis: a map of the optimal strategy — Adopted **[discuss]**
+- **What it answers:** which strategy has the highest net monetary benefit
+  when two parameters move together, the others at their base values (D49
+  left this for discussion). With two strategies the map is the region
+  where the intervention is cost-effective, and its edge is the two-way
+  threshold.
+- **A grid, not root finding:** `pex_twoway()` runs the model at n x n
+  combinations (31 x 31 by default, at most 101 x 101) in one vectorized
+  engine call, in chunks of 5,000 runs like the PSA (961 runs of
+  Sick-Sicker take 0.08 s). The optimal strategy is reported at the grid
+  points; ties go to the strategy listed first, as in the PSA. The ranges
+  default to the DSA low and high values, as in the threshold analysis.
+- **Drawing:** regions in the strategies' colours with white lines where the
+  optimal strategy changes. Between grid points each strategy's net benefit
+  is interpolated bilinearly for the drawing only, so the lines are smooth
+  rather than stair steps; the numbers returned are the model's own at the
+  grid points. Names go inside their regions where they fit; a legend
+  lists every strategy that is optimal somewhere.
+- **The summary is a share of the grid** ("B is optimal at 37% of the
+  combinations"), which is a share of the area searched, not a probability.
+- **[discuss]** A two-way analysis of the PSA (probability cost-effective
+  over the grid), maps of the INMB itself and three-way analyses are not
+  included.

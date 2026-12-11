@@ -63,6 +63,21 @@ test_that("pex_plot_threshold draws the net benefit curve", {
   expect_error(pex_plot_threshold(th$curve), "pex_threshold")
 })
 
+test_that("pex_plot_twoway maps the optimal strategy", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  ss <- pex_twoway(pex_example("sick_sicker"), "c_trtA", "c_trtB",
+                   x_range = c(0, 30000), y_range = c(0, 30000), n = 11)
+  expect_setequal(unique(ss$grid$optimal), c("SoC", "A", "B", "AB"))
+  expect_invisible(pex_plot_twoway(ss))
+  hiv <- pex_example("hiv")
+  expect_invisible(pex_plot_twoway(pex_twoway(hiv, "rr_comb", "c_med_A")))
+  one <- pex_twoway(hiv, "rr_comb", "c_med_A", wtp = 1e6, n = 5)
+  expect_equal(unique(one$grid$optimal), "Combination")
+  expect_invisible(pex_plot_twoway(one))
+  expect_error(pex_plot_twoway(ss$grid), "pex_twoway")
+})
+
 test_that("pex_plot_evppi draws one bar per parameter", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

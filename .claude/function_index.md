@@ -180,9 +180,10 @@
 - `.pex_smooth_fit()` [L614–685]: mgcv's "cr" cubic regression spline in base R (10 knots, one basis for all strategies, penalty by GCV with factor 1.4 on a 0.001-decade grid) or the straight line, whichever has the lower GCV; ranks when knot spacings differ over 1e6 times; group means below four distinct values
 - `pex_run_dsa()` [L707–739] / `pex_tornado()` [L763–812] / `pex_dsa_fill_ranges()` [L831–846] *(exported)*
 - `pex_threshold()` [L887–964] *(exported)*: Values of one parameter where the INMB is 0 (grid of n runs in one engine call, then `uniroot()` to 1e-14 of the range), with regions; none when the strategies do not differ; `.pex_threshold_sentence()` [L967–995] (also used by the app) / `print.pex_threshold()` [L998–1003]
-- `.pex_apply_changes()` [L1011–1032]: Apply one scenario's changes (a calculation's own name in its scenario formula is its base formula)
-- `.pex_warning_key()` [L1037–1043]: Warning text with numbers masked, to drop scenario warnings the base case already has
-- `pex_apply_scenario()` [L1065–1077] / `pex_run_scenarios()` [L1105–1158] / `pex_compare_scenarios()` [L1181–1215] *(exported)*; `print.pex_scenarios()` [L1218–1242]
+- `pex_twoway()` [L1040–1116] *(exported)*: Optimal strategy over an n x n grid of two parameters (one engine call in chunks of 5,000 runs, plus the base case; D52); `.pex_twoway_sentence()` [L1119–1141] (also used by the app and report) / `print.pex_twoway()` [L1144–1148]
+- `.pex_apply_changes()` [L1156–1177]: Apply one scenario's changes (a calculation's own name in its scenario formula is its base formula)
+- `.pex_warning_key()` [L1182–1188]: Warning text with numbers masked, to drop scenario warnings the base case already has
+- `pex_apply_scenario()` [L1210–1222] / `pex_run_scenarios()` [L1250–1303] / `pex_compare_scenarios()` [L1326–1360] *(exported)*; `print.pex_scenarios()` [L1363–1387]
 
 **`R/pex_io_f.R`** — JSON, R script export, examples
 - `.pex_need()` [L7–12]: Check a suggested package is installed
@@ -197,14 +198,14 @@
 - Palette and inks [L8–11]; `.pex_series_col()` / `.pex_series_lty()` [L15–16]
 - `.pex_tick_labels()` / `.pex_par()` / `.pex_widen()` / `.pex_frame()` [L18–63]: Shared plot styling; `.pex_num_label(x, digits = 3)` [L66–68]: numbers in full (also used by threshold sentences and the app's DSA table)
 - `.pex_legend_grid()` [L72–77] / `.pex_legend()` [L82–87]: Legends that wrap to the device width
-- `pex_plot_trace()` [L149–188] / `pex_plot_tornado()` [L192–240] / `pex_plot_ce_plane()` [L244–282] / `pex_plot_frontier()` [L286–347] / `pex_plot_ceac()` [L351–377] / `pex_plot_evpi()` [L381–394] / `pex_plot_evppi()` [L398–431] / `pex_plot_scenarios()` [L435–496] / `pex_plot_threshold()` [L500–543] *(exported, `?pex_plots`)*
-- `.pex_xml()` / `.pex_svg_text()` [L547–561] / `pex_diagram_svg()` [L579–710] *(exported)*: State diagram as SVG text
+- `pex_plot_trace()` [L155–194] / `pex_plot_tornado()` [L198–246] / `pex_plot_ce_plane()` [L250–288] / `pex_plot_frontier()` [L292–353] / `pex_plot_ceac()` [L357–383] / `pex_plot_evpi()` [L387–400] / `pex_plot_evppi()` [L404–437] / `pex_plot_scenarios()` [L441–502] / `pex_plot_threshold()` [L506–549] / `pex_plot_twoway()` [L553–642] *(exported, `?pex_plots`; the two-way map interpolates each strategy's NMB bilinearly on 201 x 201 points for drawing, white contour lines where the optimal strategy changes, names placed where they fit by window sums)*
+- `.pex_xml()` / `.pex_svg_text()` [L646–660] / `pex_diagram_svg()` [L678–809] *(exported)*: State diagram as SVG text
 
 **`R/pex_report_f.R`** — Model report (one self-contained HTML page, D48)
-- `pex_report()` [L35–110] *(exported)*: Report of the model, checks, results and the DSA/threshold(s)/scenario/PSA results it is given (refuses results of another model version); content security policy forbids scripts and loading
+- `pex_report()` [L35–116] *(exported)*: Report of the model, checks, results and the DSA/threshold(s)/two-way/scenario/PSA results it is given (refuses results of another model version); content security policy forbids scripts and loading
 - `.pex_report_css` [L112–132]: Page and print styles
-- `.pex_html_table()` [L136–156] / `.pex_html_plot()` [L159–168] / `.pex_report_num()` [L171–176]: Escaped tables, plots as base64 PNG, numbers to 7 digits in full
-- `.pex_report_summary()` [L178–210] / `.pex_report_model()` [L213–302] / `.pex_report_results()` [L304–320] / `.pex_report_dsa()` [L322–349] / `.pex_report_threshold()` [L351–366] / `.pex_report_scenarios()` [L368–403] / `.pex_report_psa()` [L405–465]: Report sections (the PSA section ranks parameters by EVPPI)
+- `.pex_html_table()` [L142–162] / `.pex_html_plot()` [L165–174] / `.pex_report_num()` [L177–182]: Escaped tables, plots as base64 PNG, numbers to 7 digits in full
+- `.pex_report_summary()` [L184–216] / `.pex_report_model()` [L219–308] / `.pex_report_results()` [L310–326] / `.pex_report_dsa()` [L328–355] / `.pex_report_threshold()` [L357–372] / `.pex_report_twoway()` [L374–387] / `.pex_report_scenarios()` [L389–424] / `.pex_report_psa()` [L426–486]: Report sections (the PSA section ranks parameters by EVPPI)
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
 - `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L11–14]
@@ -219,10 +220,10 @@
 - `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
 - `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L109–189]
 - `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L191–236]: UI helpers
-- `.pex_ui()` [L238–558]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
+- `.pex_ui()` [L238–582]: `page_navbar(fillable = FALSE)` with Build, Results, Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
 - `.pex_max_undo` [L562]: 100 undo steps
-- `.pex_grid_payload()` [L566–582]: Grid message with exact number text
-- `.pex_server()` [L584–1250]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), outputs, downloads (the report holds analyses whose version is current)
+- `.pex_grid_payload()` [L590–606]: Grid message with exact number text
+- `.pex_server()` [L608–1330]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), outputs, downloads (the report holds analyses whose version is current)
 
 **`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker; resolves `data-pex-site` links against the top page), `www/pex.css`
 **`tools/pex_crossvalidate.R`**: Cross-validation (dev only): published HIV/THR/DARTH, WARDEN `run_sim()` cohort + microsimulation, heemod, hesim, dampack, BCEA; skips missing packages; writes `vignettes/articles/pexeasy-validation.csv` (read by `pexeasy_validation.Rmd`); stops on any disagreement

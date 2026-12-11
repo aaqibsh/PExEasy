@@ -76,6 +76,19 @@ test_that("pex_report adds threshold analyses", {
   expect_error(pex_report(m, threshold = list(ths[[1]], pex_run(m))), "'threshold'")
 })
 
+test_that("pex_report adds two-way analyses", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  tw <- pex_twoway(m, "hr_new", "c_new", y_range = c(0, 5000), n = 5)
+  html <- pex_report(m, twoway = tw)
+  expect_match(html, ">Two-way sensitivity analysis</h2>", fixed = TRUE)
+  expect_match(html, .pex_xml(.pex_twoway_sentence(tw)), fixed = TRUE)
+  m2 <- m
+  m2$parameters$value[1] <- 0.3
+  expect_error(pex_report(m2, twoway = tw), "'twoway'.*another version")
+  expect_error(pex_report(m, twoway = list(tw, pex_run(m))), "'twoway'")
+})
+
 test_that("the report's PSA section ranks the parameters by EVPPI", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_three_state()
