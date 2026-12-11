@@ -543,7 +543,13 @@ pexeasy_app <- function(model = NULL) {
         "For example, surv_weibull(time, shape, scale) is a Weibull curve, and",
         "surv_weibull(time, shape, scale)^hr applies a hazard ratio (see Help).")),
       shiny::selectInput("cv_strategy", "Strategy", character(0)),
-      .pex_grid_div("grid_curves")),
+      .pex_grid_div("grid_curves"),
+      bslib::card(
+        bslib::card_header("Curves as the model uses them"),
+        shiny::p(class = "text-muted",
+                 "The curves of every strategy over the time horizon. A curve that is above a",
+                 "later one is lowered to it, with a warning in 8. Check."),
+        .pex_plot_output("cv_plot", 340))),
     bslib::nav_panel(
       "7. Costs and utilities",
       .pex_intro(shiny::p(
@@ -582,9 +588,18 @@ pexeasy_app <- function(model = NULL) {
                 .pex_plot_output("res_frontier", 380),
                 .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
     bslib::card(
-      bslib::card_header("Markov trace"),
+      bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
       .pex_plot_output("res_trace", 380)),
+    bslib::card(
+      bslib::card_header("Survival"),
+      shiny::p(class = "text-muted",
+               "The share of the cohort alive (overall survival) of each strategy and, in a",
+               "partitioned survival model, the share under each survival curve, as the",
+               "model uses them."),
+      .pex_plot_output("res_survival", 380),
+      .pex_table_div("res_survival_table"),
+      shiny::p(class = "text-muted small", .pex_survival_note)),
     bslib::card(
       bslib::card_header("Results by time horizon"),
       shiny::p(class = "text-muted",
@@ -1313,6 +1328,7 @@ pexeasy_app <- function(model = NULL) {
     output$diagram <- shiny::renderUI({
       shiny::HTML(pex_diagram_svg(model(), input$tr_strategy))
     })
+    output$cv_plot <- shiny::renderPlot(pex_plot_survival(need_results()), res = 96)
 
     # Results tab
     output$res_text <- shiny::renderUI({
@@ -1354,6 +1370,9 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
       pex_plot_trace(res, st)
     }, res = 96)
+    output$res_survival <- shiny::renderPlot(pex_plot_survival(need_results()), res = 96)
+    output$res_survival_table <- shiny::renderTable(
+      .pex_survival_table(pex_survival_summary(need_results())), align = "llrrr")
     res_horizon <- shiny::reactive(pex_horizon(need_results()))
     output$res_horizon <- shiny::renderPlot({
       pex_plot_horizon(res_horizon(), input$res_horizon_outcome %||% "inmb",

@@ -242,7 +242,19 @@ example `"cancer_psm"` compares a new drug with standard care:
 ```{r}
 psm <- pex_example("cancer_psm")
 psm$curves[, c("strategy", "state", "expression")]
-summary(pex_run(psm))
+psm_res <- pex_run(psm)
+summary(psm_res)
+```
+
+`pex_plot_survival()` draws the curves of every strategy as the model uses
+them, and `pex_survival_summary()` gives their medians, their means over the
+time horizon and the share left at its end, to compare with the trial and to
+judge the extrapolation. The mean of overall survival is the undiscounted
+life years. A Markov model has overall survival (the share alive) only.
+
+```{r}
+pex_plot_survival(psm_res)
+pex_survival_summary(psm_res)
 ```
 
 The curves are evaluated at the cycle boundaries, where `time` is the time
@@ -255,7 +267,9 @@ above overall survival, is lowered to that curve, with a warning. The
 sensitivity, scenario, probabilistic and value of information analyses work
 as for Markov models. In the app, choose *Partitioned survival* as the model
 type on the Start page; step 6 then asks for the survival curves instead of
-the transitions.
+the transitions, with a plot of the curves under them; the *Survival* card
+of the Results page shows the curves of any model with their medians and
+means.
 
 # Sensitivity analysis
 

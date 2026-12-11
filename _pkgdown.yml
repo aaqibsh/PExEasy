@@ -174,7 +174,7 @@ reference:
       - tte.df
       
       
-  - title: PEx Easy (Markov cohort models)
+  - title: PEx Easy (cohort models)
   - subtitle: Browser app
     contents:
       - run_pexeasy
@@ -194,6 +194,7 @@ reference:
       - pex_compare
       - pex_horizon
       - pex_by_state
+      - pex_survival_summary
       - pex_run_dsa
       - pex_dsa_fill_ranges
       - pex_tornado

@@ -407,6 +407,28 @@ test_that("server shows the results by health state", {
   })
 })
 
+test_that("the app shows the survival curves on the results and curves pages", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- .pex_ui()
+  expect_true(all(c("res_survival", "res_survival_table", "cv_plot") %in% unlist(ui)))
+  expect_match(as.character(ui), "Cohort trace", fixed = TRUE)
+  expect_false(grepl("Markov trace", as.character(ui), fixed = TRUE))
+})
+
+test_that("server shows the medians and means of the survival curves", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("cancer_psm")), {
+    session$flushReact()
+    s <- pex_survival_summary(base_run()$results)
+    expect_match(output$res_survival_table, "Progression-free", fixed = TRUE)
+    expect_match(output$res_survival_table, .pex_fmt(s$median[4], 2), fixed = TRUE)
+    expect_match(output$res_survival_table, .pex_fmt(s$mean[3], 2), fixed = TRUE)
+  })
+})
+
 test_that("the confidence interval note gives the standard error and its interval", {
   rr <- list(name = "rr", value = 0.509, dist = "lognormal")
   x <- .pex_ci_note(rr, 0.365, 0.710, 0.95)

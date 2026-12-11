@@ -2610,3 +2610,116 @@ same expectations). Checked in the browser after the fix: the undo opens
 *6. Survival curves*.
 
 Status: done.
+
+### 7.23 Survival curves of the results (D63)
+
+Design. Oncology appraisals show the extrapolated curves (progression-free
+and overall survival of each strategy over the time horizon) and report
+their medians and means, to check them against the trial and for clinical
+plausibility (NICE DSU TSD 14). PEx Easy shows the share in each state (the
+trace), one strategy at a time, but no curve of the strategies side by side
+and no median. The curves need no new computation: in a partitioned
+survival model, the curve of alive state j is the sum of the shares of the
+alive states up to j in the trace (the curves as the model uses them, after
+any lowering), and in any model overall survival is the share alive. A
+Markov model gets overall survival only (its states have no order).
+
+Specification:
+
+1. `pex_survival_summary(results)`: a data frame with one row per curve and
+   strategy (by curve, then strategy): `curve`, `strategy`, `median` (years
+   until the curve first falls to 50% or below, by straight lines between
+   the cycle boundaries; `NA` if it stays above 50% over the time horizon),
+   `mean` (years under the curve over the time horizon, undiscounted, with
+   the model's half-cycle correction, so that for overall survival it is the
+   undiscounted life years) and `at_end` (the share at the end of the time
+   horizon). Curves: in a partitioned survival model, one per alive state,
+   named after the states it covers ("Progression-free", "A or B"), the last
+   one "Alive (overall survival)"; in a Markov model, "Alive (overall
+   survival)" only.
+2. `pex_plot_survival(results, strategy = NULL)`: one panel per curve, one
+   line per strategy (the strategy's colour as in the other plots), a
+   legend of the strategies below (with one strategy, its name in the panel
+   titles instead); returns the curves invisibly: a list of data frames, one
+   per strategy, with `time` and one column per curve.
+3. App: a *Survival* card on the Results page (the plot and the summary
+   table, with a note on how the median and mean are worked out); the
+   *Survival curves* build step shows the plot under the grid, so an edit
+   can be seen at once; the *Markov trace* card is renamed *Cohort trace*,
+   as in the report (a partitioned survival model has no Markov trace).
+4. Report: a *Survival* section (table and plot) after the cohort trace.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `.pex_survival_curves(results)` (the curves from
+   the trace with one matrix product per strategy, with their names and the
+   boundary times) and `pex_survival_summary()`, documented with roxygen
+   and added to `_pkgdown.yml`.
+2. `R/pex_plot_f.R`: `pex_plot_survival()` in the `pex_plots` topic,
+   following `pex_plot_trace()` (panels, legend, colours).
+3. `R/pex_app_f.R`: the Results card (`res_survival`,
+   `res_survival_table`), the curves step plot (`cv_plot`), the trace card
+   title.
+4. `R/pex_report_f.R`: the Survival section in `.pex_report_results()`.
+5. Docs: NEWS, guide (results and partitioned survival sections), D63,
+   function index, CLAUDE.md.
+
+Plan review against the specification: spec 1 is step 1, spec 2 step 2,
+spec 3 step 3, spec 4 step 4. The curves come from the trace, so they are
+the ones the costs and QALYs use; a curve lowered because it crossed a later
+one is shown lowered (the warning says so). The mean of overall survival is
+tested to equal the undiscounted life years.
+
+Tests (before the code):
+
+- a partitioned survival model with straight-line curves (1 - time/10 and
+  1 - time/20 over 10 yearly cycles), where every number is exact: medians
+  5 and 10, means 5 and 7.5 (trapezoid) or 5.5 and 7.75 (start of cycle), at
+  the end 0 and 0.5, and the overall survival mean equals the undiscounted
+  life years;
+- a Markov model with a constant death probability 0.2: median
+  3 + 0.012 / 0.1024 = 3.1171875, mean equal to the undiscounted life years,
+  at the end 0.8^n; a model that never falls to 50% has median `NA`;
+- curve names with three alive states ("A", "A or B", "Alive (overall
+  survival)");
+- the plot draws for both model types and one strategy, returns the curves
+  and refuses an unknown strategy;
+- the app has the card, table, plot outputs and the *Cohort trace* title;
+  the server's summary table shows the cancer example's medians; the report
+  has the Survival section.
+
+Implementation notes:
+
+- `.pex_survival_curves()` multiplies the alive columns of each trace by an
+  upper triangular matrix of ones (a PSM with two or more alive states) or
+  a column of ones (overall survival); `pex_survival_summary()` and
+  `pex_plot_survival()` share it, so the table and the plot cannot differ.
+- The median uses `match(TRUE, S <= 0.5)` and the straight line between the
+  two boundaries around it, so it moves smoothly with the inputs.
+- `.pex_survival_table()` and `.pex_survival_note` (in `pex_report_f.R`)
+  format the table and explain it, for both the app and the report; a
+  median that is not reached shows as "Not reached".
+- `_pkgdown.yml`: `pex_survival_summary` after `pex_by_state`; the section
+  title is now "PEx Easy (cohort models)".
+- D62's last item no longer says that restricted mean survival is missing.
+
+Results: the new tests passed on the first run after the code (they failed
+before it because the functions did not exist). Full suite: only the four
+known test bugs (5 failed expectations, 2,800 passed). Cancer example:
+median progression-free survival 0.82 years with standard care and 1.23
+with the new drug, median overall survival 1.89 and 2.43 years; the means
+of overall survival (2.474 and 3.177) equal the undiscounted life years.
+The guide knits; `check_pkgdown()` finds no problems. Playwright
+(`e2e_surv.js`): the curves step shows the plot, the Results page has the
+*Cohort trace* and *Survival* cards with the plot and table; no console
+messages.
+
+Code review against the plan: specs 1 to 4 are done as planned, in the
+files planned. The table and plot share `.pex_survival_curves()`; the
+plot keeps each strategy's colour when strategies are left out (index in
+the model, as the other plots); a single strategy is named in the panel
+titles instead of a legend. The app's plot outputs are suspended while
+hidden, so a Markov model never draws the curves step plot. No changes
+were needed to the R script export (it only runs the base case).
+
+Status: done.

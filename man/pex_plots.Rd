@@ -3,6 +3,7 @@
 \name{pex_plots}
 \alias{pex_plots}
 \alias{pex_plot_trace}
+\alias{pex_plot_survival}
 \alias{pex_plot_tornado}
 \alias{pex_plot_ce_plane}
 \alias{pex_plot_frontier}
@@ -17,6 +18,8 @@
 \title{Plot PEx Easy results}
 \usage{
 pex_plot_trace(results, strategy = NULL)
+
+pex_plot_survival(results, strategy = NULL)
 
 pex_plot_tornado(tornado, n = 15L, currency = NULL)
 
@@ -92,8 +95,13 @@ The plotted data, invisibly.
 \description{
 Base-graphics plots of model results:
 \itemize{
-\item \code{pex_plot_trace()}: the Markov trace (share of the cohort in each state
+\item \code{pex_plot_trace()}: the cohort trace (share of the cohort in each state
 over time), one panel per strategy.
+\item \code{pex_plot_survival()}: the curves of \code{\link[=pex_survival_summary]{pex_survival_summary()}}, one panel
+per curve (in a partitioned survival model, each survival curve as the
+model used it, then overall survival; in a Markov model, overall
+survival) and one line per strategy. Returns a data frame per strategy:
+\code{time} (years at each cycle boundary) and one column per curve.
 \item \code{pex_plot_tornado()}: a tornado diagram from \code{\link[=pex_tornado]{pex_tornado()}}.
 \item \code{pex_plot_ce_plane()}: the cost-effectiveness plane of a PSA, with the
 mean and the threshold line.
@@ -137,6 +145,7 @@ bilinearly, for the drawing only.
 \examples{
 m <- pex_example("hiv")
 pex_plot_trace(pex_run(m))
+pex_plot_survival(pex_run(pex_example("cancer_psm")))
 psa <- pex_run_psa(m, n_sim = 300, seed = 1)
 pex_plot_ce_plane(psa, "Combination")
 pex_plot_ceac(pex_ceac(psa, seq(0, 20000, 500)))

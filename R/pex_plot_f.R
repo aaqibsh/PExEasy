@@ -89,8 +89,13 @@
 #' Plot PEx Easy results
 #'
 #' Base-graphics plots of model results:
-#' * `pex_plot_trace()`: the Markov trace (share of the cohort in each state
+#' * `pex_plot_trace()`: the cohort trace (share of the cohort in each state
 #'   over time), one panel per strategy.
+#' * `pex_plot_survival()`: the curves of [pex_survival_summary()], one panel
+#'   per curve (in a partitioned survival model, each survival curve as the
+#'   model used it, then overall survival; in a Markov model, overall
+#'   survival) and one line per strategy. Returns a data frame per strategy:
+#'   `time` (years at each cycle boundary) and one column per curve.
 #' * `pex_plot_tornado()`: a tornado diagram from [pex_tornado()].
 #' * `pex_plot_ce_plane()`: the cost-effectiveness plane of a PSA, with the
 #'   mean and the threshold line.
@@ -157,6 +162,7 @@
 #' @examples
 #' m <- pex_example("hiv")
 #' pex_plot_trace(pex_run(m))
+#' pex_plot_survival(pex_run(pex_example("cancer_psm")))
 #' psa <- pex_run_psa(m, n_sim = 300, seed = 1)
 #' pex_plot_ce_plane(psa, "Combination")
 #' pex_plot_ceac(pex_ceac(psa, seq(0, 20000, 500)))
@@ -203,6 +209,47 @@ pex_plot_trace <- function(results, strategy = NULL) {
                 lty = .pex_series_lty(seq_len(S)), lwd = 2, ncol = lg$ncol)
   }
   invisible(results$trace[strategies])
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_survival <- function(results, strategy = NULL) {
+  curves <- .pex_survival_curves(results, "pex_plot_survival")
+  all_strategies <- results$model$strategies$name
+  strategies <- if (is.null(strategy)) all_strategies else strategy
+  bad <- setdiff(strategies, all_strategies)
+  if (length(bad) > 0L) {
+    stop("pex_plot_survival(): unknown strategy ", .pex_q(bad[1L]), ".", call. = FALSE)
+  }
+  k <- match(strategies, all_strategies)
+  n <- length(strategies)
+  time <- curves[[1L]][[1L]]
+  labels <- names(curves[[1L]])[-1L]
+  Q <- length(labels)
+  nc <- if (Q <= 3L) Q else 2L
+  op <- .pex_par()
+  on.exit(graphics::par(op))
+  lg <- .pex_legend_grid(strategies)
+  op2 <- graphics::par(mfrow = c(ceiling(Q / nc), nc),
+                       oma = c(if (n > 1L) 1.8 + 1.2 * lg$nrow else 0, 0, 0, 0))
+  on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  for (q in seq_len(Q)) {
+    # One strategy has no legend: its name goes in the title.
+    main <- if (n == 1L) paste0(labels[q], ": ", strategies) else labels[q]
+    .pex_frame(range(time), c(0, 1), main, "Years", "Share of the cohort", ypct = TRUE)
+    for (i in seq_len(n)) {
+      graphics::lines(time, curves[[strategies[i]]][[q + 1L]], col = .pex_series_col(k[i]),
+                      lty = .pex_series_lty(k[i]), lwd = 2)
+    }
+  }
+  if (n > 1L) {
+    graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0),
+                  new = TRUE)
+    graphics::plot.new()
+    .pex_legend(legend = strategies, col = .pex_series_col(k), lty = .pex_series_lty(k),
+                lwd = 2, ncol = lg$ncol)
+  }
+  invisible(curves[strategies])
 }
 
 #' @rdname pex_plots

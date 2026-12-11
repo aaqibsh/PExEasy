@@ -58,6 +58,21 @@ test_that("pex_plot_horizon draws each outcome against the time horizon", {
   expect_error(pex_plot_horizon(data.frame(cycle = 1)), "pex_horizon")
 })
 
+test_that("pex_plot_survival draws each curve and returns them", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  res <- pex_run(pex_example("cancer_psm"))
+  expect_invisible(curves <- pex_plot_survival(res))
+  expect_named(curves, c("Standard care", "New drug"))
+  expect_named(curves[[2]], c("time", "Progression-free", "Alive (overall survival)"))
+  expect_equal(curves[[2]]$time, (0:240) / 12)
+  expect_equal(curves[[2]][["Alive (overall survival)"]], 1 - res$trace[["New drug"]][, "Death"])
+  expect_named(pex_plot_survival(res, "New drug"), "New drug")
+  expect_invisible(pex_plot_survival(pex_run(pex_test_three_state())))
+  expect_error(pex_plot_survival(res, "Nope"), "Nope")
+  expect_error(pex_plot_survival(pex_example("hiv")), "pex_run")
+})
+
 test_that("pex_plot_frontier marks the strategies on the efficiency frontier", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

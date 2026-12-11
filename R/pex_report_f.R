@@ -359,6 +359,7 @@ img, svg { max-width: 100%; height: auto; }
     "<h3>Cohort trace</h3>",
     .pex_html_plot(function() pex_plot_trace(res), "Share of the cohort in each state over time",
                    height = if (nrow(s) <= 3L) 4.5 else 7.5),
+    .pex_report_survival(res),
     if (nrow(s) > 1L) .pex_report_horizon(res))
 }
 
@@ -375,6 +376,31 @@ img, svg { max-width: 100%; height: auto; }
     table_of("qaly", "QALYs by health state"),
     table_of("ly", "Life years by health state"),
     table_of("cost", "Costs by health state"))
+}
+
+# The survival summary as shown in the app and the report.
+.pex_survival_table <- function(sv) {
+  data.frame(Curve = sv$curve, Strategy = sv$strategy,
+             `Median (years)` = ifelse(is.na(sv$median), "Not reached", .pex_fmt(sv$median, 2)),
+             `Mean over the time horizon (years)` = .pex_fmt(sv$mean, 2),
+             `At the end of the time horizon` = paste0(.pex_fmt(100 * sv$at_end, 1), "%"),
+             check.names = FALSE)
+}
+
+.pex_survival_note <- paste(
+  "The median is the time when a curve first reaches 50%, with straight lines between the",
+  "cycle boundaries (\"Not reached\": it stays above 50% over the time horizon). The mean",
+  "is the time under the curve over the time horizon, undiscounted, with the model's",
+  "half-cycle correction: for overall survival, the undiscounted life years.")
+
+.pex_report_survival <- function(res) {
+  sv <- pex_survival_summary(res)
+  n_curves <- nrow(sv) / nrow(res$summary)
+  c("<h3>Survival</h3>",
+    paste0("<p>", .pex_xml(.pex_survival_note), "</p>"),
+    .pex_html_table(.pex_survival_table(sv), "llrrr", caption = "Survival of each strategy"),
+    .pex_html_plot(function() pex_plot_survival(res), "Survival curves of each strategy",
+                   height = if (n_curves <= 3L) 4.5 else 7.5))
 }
 
 .pex_report_horizon <- function(res) {

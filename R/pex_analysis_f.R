@@ -333,6 +333,103 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
   out
 }
 
+# Survival curves of the base case, from the trace: in a partitioned survival
+# model, the curve of alive state j is the share in the alive states up to j
+# (as the model used it, after any lowering); otherwise the only curve is
+# the share alive. One data frame per strategy: the time of each cycle
+# boundary, then one column per curve.
+.pex_survival_curves <- function(results, fn) {
+  if (!inherits(results, "pex_results")) {
+    stop(fn, "(): 'results' must come from pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  alive <- !model$states$dead
+  J <- sum(alive)
+  if (model$type == "psm" && J > 1L) {
+    states <- model$states$name[alive]
+    curve_names <- c(vapply(seq_len(J - 1L),
+                            function(j) paste(states[seq_len(j)], collapse = " or "), ""),
+                     "Alive (overall survival)")
+    sum_to <- 1 * upper.tri(diag(J), diag = TRUE)
+  } else {
+    curve_names <- "Alive (overall survival)"
+    sum_to <- matrix(1, J, 1L)
+  }
+  s <- model$settings
+  time <- (seq_len(s$n_cycles + 1L) - 1L) * s$cycle_length
+  lapply(results$trace, function(tr) {
+    out <- data.frame(time, tr[, alive, drop = FALSE] %*% sum_to)
+    names(out) <- c("time", curve_names)
+    out
+  })
+}
+
+# Years until a curve first falls to 50% or below, with straight lines
+# between the cycle boundaries; NA if it stays above 50%.
+.pex_median_time <- function(S, time) {
+  k <- match(TRUE, S <= 0.5)
+  if (is.na(k)) return(NA_real_)
+  if (k == 1L) return(time[1L])
+  time[k - 1L] + (time[k] - time[k - 1L]) * (S[k - 1L] - 0.5) / (S[k - 1L] - S[k])
+}
+
+#' Survival of each strategy
+#'
+#' Summarizes the share of the cohort alive (overall survival) of each
+#' strategy and, in a partitioned survival model, the share under each of its
+#' survival curves, as the base case uses them: their medians and their means
+#' over the time horizon, to compare with a trial and to judge whether the
+#' extrapolation is plausible.
+#'
+#' The curves come from the trace of the results. In a partitioned survival
+#' model, the curve of an alive state is the share in that state or an
+#' earlier alive state of the states table, as the model used it: a curve
+#' that was lowered because it crossed a later one is lowered here too. A
+#' Markov model has overall survival only: the share in the states that are
+#' not death.
+#'
+#' The median is the time when the curve first falls to 50% or below, with
+#' straight lines between the cycle boundaries. The mean is the time under the
+#' curve over the time horizon, undiscounted and with the model's half-cycle
+#' correction, so the mean of overall survival equals the undiscounted life
+#' years of the results. It is restricted to the time horizon: if a curve is
+#' still well above zero at the end, the mean over a lifetime is longer.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#'
+#' @return A data frame with one row per curve and strategy, by curve:
+#'   `curve` (the names of the states it covers; the last one is
+#'   `"Alive (overall survival)"`), `strategy`, `median` (years; `NA` if the
+#'   curve stays above 50% over the time horizon), `mean` (years) and
+#'   `at_end` (the share at the end of the time horizon).
+#' @seealso [pex_plot_survival()] to plot the curves.
+#' @export
+#'
+#' @examples
+#' res <- pex_run(pex_example("cancer_psm"))
+#' pex_survival_summary(res)
+pex_survival_summary <- function(results) {
+  curves <- .pex_survival_curves(results, "pex_survival_summary")
+  s <- results$model$settings
+  n <- s$n_cycles
+  out <- do.call(rbind, lapply(names(curves), function(strategy) {
+    cv <- curves[[strategy]]
+    S <- as.matrix(cv[-1L])
+    before <- S[-(n + 1L), , drop = FALSE]
+    after <- S[-1L, , drop = FALSE]
+    occupancy <- switch(s$correction, start = before, end = after,
+                        trapezoid = (before + after) * 0.5)
+    data.frame(q = seq_len(ncol(S)), curve = names(cv)[-1L], strategy = strategy,
+               median = unname(apply(S, 2L, .pex_median_time, time = cv[[1L]])),
+               mean = unname(colSums(occupancy)) * s$cycle_length,
+               at_end = unname(S[n + 1L, ]), stringsAsFactors = FALSE)
+  }))
+  # order() is stable, so the strategies keep their order within a curve.
+  out <- out[order(out$q), -1L]
+  rownames(out) <- NULL
+  out
+}
+
 .pex_money <- function(x, currency, digits = 0) {
   sep <- if (nchar(currency) <= 1L) "" else " "
   paste0(currency, sep, formatC(x, format = "f", digits = digits, big.mark = ","))

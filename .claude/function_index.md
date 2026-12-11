@@ -177,24 +177,26 @@
 - `pex_horizon()` [L198–239] *(exported)*: Results for every time horizon from the running totals of `results$cycles` (exact: a horizon of k cycles is the first k cycles), incremental results and the optimal strategy per horizon
 - `.pex_horizon_sentence()` [L243–267]: The strategy with the highest NMB over each range of horizons, in years
 - `pex_by_state()` [L303–334] *(exported)*: One outcome (QALYs, life years, costs; discounted or not) by health state for each strategy, increments against the comparator and a Total row (column names made unique)
-- `.pex_money()` / `.pex_interpret()` [L336–381]: Plain-language result sentences
-- `summary.pex_results()` [L390–403] / `print.pex_summary()` [L406–432]
-- `.pex_qtriangle()` / `.pex_quantile()` [L436–452]: Inverse CDFs for sampling
-- `pex_se_from_ci()` [L485–509] *(exported)*: Standard error of a normal, lognormal (log scale), beta or gamma parameter from a confidence interval (D60)
-- `.pex_check_n()` [L511–522]: Whole-number argument check
-- `pex_sample_parameters()` [L556–584] / `pex_run_psa()` [L609–635] *(exported)*: Seeded PSA in chunks
-- `summary.pex_psa()` [L645–685] / `print.pex_psa_summary()` [L688–712]
-- `pex_ceac()` [L730–743] / `pex_evpi()` [L765–778] *(exported)*; `.pex_assert_psa()` [L843–847]
-- `pex_population()` [L809–825] *(exported)*: People a decision affects, discounted yearly from year 1 undiscounted (Rothery et al. 2020, D56); `.pex_check_population()` [L827–832] / `.pex_voi_population()` [L836–841]: multiply per-person EVPI/EVPPI (and an EVPPI's `evpi` attribute) by `population` and set the attribute (also used by the app)
-- `pex_evppi()` [L894–931] *(exported)*: EVPPI of each parameter by regression on the PSA samples (Strong et al. 2014, D50), per person or times `population`
-- `pex_convergence()` [L970–1003] *(exported)*: Running mean INMB of each strategy against the comparator after 1..n PSA samples with its 95% Monte Carlo interval, from cumulative sums of the centred INMB (D57)
-- `.pex_smooth_fit()` [L1013–1084]: mgcv's "cr" cubic regression spline in base R (10 knots, one basis for all strategies, penalty by GCV with factor 1.4 on a 0.001-decade grid) or the straight line, whichever has the lower GCV; ranks when knot spacings differ over 1e6 times; group means below four distinct values
-- `pex_run_dsa()` [L1106–1138] / `pex_tornado()` [L1162–1211] / `pex_dsa_fill_ranges()` [L1230–1245] *(exported)*
-- `pex_threshold()` [L1286–1363] *(exported)*: Values of one parameter where the INMB is 0 (grid of n runs in one engine call, then `uniroot()` to 1e-14 of the range), with regions; none when the strategies do not differ; `.pex_threshold_sentence()` [L1366–1394] (also used by the app) / `print.pex_threshold()` [L1397–1402]
-- `pex_twoway()` [L1439–1515] *(exported)*: Optimal strategy over an n x n grid of two parameters (one engine call in chunks of 5,000 runs, plus the base case; D52); `.pex_twoway_sentence()` [L1518–1540] (also used by the app and report) / `print.pex_twoway()` [L1543–1547]
-- `.pex_apply_changes()` [L1555–1576]: Apply one scenario's changes (a calculation's own name in its scenario formula is its base formula)
-- `.pex_warning_key()` [L1581–1587]: Warning text with numbers masked, to drop scenario warnings the base case already has
-- `pex_apply_scenario()` [L1609–1621] / `pex_run_scenarios()` [L1649–1702] / `pex_compare_scenarios()` [L1725–1759] *(exported)*; `print.pex_scenarios()` [L1762–1786]
+- `.pex_survival_curves()` [L341–365]: Curves of the base case from the trace (PSM: running sums of the alive states' shares, one matrix product; otherwise the share alive), one data frame per strategy with `time`; `.pex_median_time()` [L369–374]: first time at or below 50%, straight lines between boundaries
+- `pex_survival_summary()` [L411–431] *(exported)*: Median, mean over the horizon (model's correction, undiscounted; OS mean = `ly_undisc`) and share at the end of each curve, by curve then strategy (D63)
+- `.pex_money()` / `.pex_interpret()` [L433–478]: Plain-language result sentences
+- `summary.pex_results()` [L487–500] / `print.pex_summary()` [L503–529]
+- `.pex_qtriangle()` / `.pex_quantile()` [L533–549]: Inverse CDFs for sampling
+- `pex_se_from_ci()` [L582–606] *(exported)*: Standard error of a normal, lognormal (log scale), beta or gamma parameter from a confidence interval (D60)
+- `.pex_check_n()` [L608–619]: Whole-number argument check
+- `pex_sample_parameters()` [L653–681] / `pex_run_psa()` [L706–732] *(exported)*: Seeded PSA in chunks
+- `summary.pex_psa()` [L742–782] / `print.pex_psa_summary()` [L785–809]
+- `pex_ceac()` [L827–840] / `pex_evpi()` [L862–875] *(exported)*; `.pex_assert_psa()` [L940–944]
+- `pex_population()` [L906–922] *(exported)*: People a decision affects, discounted yearly from year 1 undiscounted (Rothery et al. 2020, D56); `.pex_check_population()` [L924–929] / `.pex_voi_population()` [L933–938]: multiply per-person EVPI/EVPPI (and an EVPPI's `evpi` attribute) by `population` and set the attribute (also used by the app)
+- `pex_evppi()` [L991–1028] *(exported)*: EVPPI of each parameter by regression on the PSA samples (Strong et al. 2014, D50), per person or times `population`
+- `pex_convergence()` [L1067–1100] *(exported)*: Running mean INMB of each strategy against the comparator after 1..n PSA samples with its 95% Monte Carlo interval, from cumulative sums of the centred INMB (D57)
+- `.pex_smooth_fit()` [L1110–1181]: mgcv's "cr" cubic regression spline in base R (10 knots, one basis for all strategies, penalty by GCV with factor 1.4 on a 0.001-decade grid) or the straight line, whichever has the lower GCV; ranks when knot spacings differ over 1e6 times; group means below four distinct values
+- `pex_run_dsa()` [L1203–1235] / `pex_tornado()` [L1259–1308] / `pex_dsa_fill_ranges()` [L1327–1342] *(exported)*
+- `pex_threshold()` [L1383–1460] *(exported)*: Values of one parameter where the INMB is 0 (grid of n runs in one engine call, then `uniroot()` to 1e-14 of the range), with regions; none when the strategies do not differ; `.pex_threshold_sentence()` [L1463–1491] (also used by the app) / `print.pex_threshold()` [L1494–1499]
+- `pex_twoway()` [L1536–1612] *(exported)*: Optimal strategy over an n x n grid of two parameters (one engine call in chunks of 5,000 runs, plus the base case; D52); `.pex_twoway_sentence()` [L1615–1637] (also used by the app and report) / `print.pex_twoway()` [L1640–1644]
+- `.pex_apply_changes()` [L1652–1673]: Apply one scenario's changes (a calculation's own name in its scenario formula is its base formula)
+- `.pex_warning_key()` [L1678–1684]: Warning text with numbers masked, to drop scenario warnings the base case already has
+- `pex_apply_scenario()` [L1706–1718] / `pex_run_scenarios()` [L1746–1799] / `pex_compare_scenarios()` [L1822–1856] *(exported)*; `print.pex_scenarios()` [L1859–1883]
 
 **`R/pex_io_f.R`** — JSON, R script export, examples
 - `.pex_need()` [L7–12]: Check a suggested package is installed
@@ -209,14 +211,14 @@
 - Palette and inks [L8–11]; `.pex_series_col()` / `.pex_series_lty()` [L15–16]
 - `.pex_tick_labels()` / `.pex_par()` / `.pex_widen()` / `.pex_frame()` [L18–63]: Shared plot styling; `.pex_num_label(x, digits = 3)` [L66–68]: numbers in full (also used by threshold sentences and the app's DSA table)
 - `.pex_legend_grid()` [L72–77] / `.pex_legend()` [L82–87]: Legends that wrap to the device width
-- `pex_plot_trace()` [L167–206] / `pex_plot_tornado()` [L210–258] / `pex_plot_ce_plane()` [L262–300] / `pex_plot_frontier()` [L304–365] / `pex_plot_ceac()` [L369–395] / `pex_plot_evpi()` [L399–413] / `pex_plot_evppi()` [L417–452] / `pex_plot_convergence()` [L456–503] / `pex_plot_horizon()` [L507–555] / `pex_plot_scenarios()` [L559–620] / `pex_plot_threshold()` [L624–667] / `pex_plot_twoway()` [L671–760] *(exported, `?pex_plots`; the two-way map interpolates each strategy's NMB bilinearly on 201 x 201 points for drawing, white contour lines where the optimal strategy changes, names placed where they fit by window sums)*
-- `.pex_xml()` / `.pex_svg_text()` [L764–778] / `pex_diagram_svg()` [L801–953] *(exported)*: State diagram as SVG text
+- `pex_plot_trace()` [L173–212] / `pex_plot_survival()` [L216–253] / `pex_plot_tornado()` [L257–305] / `pex_plot_ce_plane()` [L309–347] / `pex_plot_frontier()` [L351–412] / `pex_plot_ceac()` [L416–442] / `pex_plot_evpi()` [L446–460] / `pex_plot_evppi()` [L464–499] / `pex_plot_convergence()` [L503–550] / `pex_plot_horizon()` [L554–602] / `pex_plot_scenarios()` [L606–667] / `pex_plot_threshold()` [L671–714] / `pex_plot_twoway()` [L718–807] *(exported, `?pex_plots`; the two-way map interpolates each strategy's NMB bilinearly on 201 x 201 points for drawing, white contour lines where the optimal strategy changes, names placed where they fit by window sums)*
+- `.pex_xml()` / `.pex_svg_text()` [L811–825] / `pex_diagram_svg()` [L848–1000] *(exported)*: State diagram as SVG text
 
 **`R/pex_report_f.R`** — Model report (one self-contained HTML page, D48)
 - `pex_report()` [L38–120] *(exported)*: Report of the model, checks, results and the DSA/threshold(s)/two-way/scenario/PSA results it is given (refuses results of another model version); content security policy forbids scripts and loading
 - `.pex_report_css` [L122–142]: Page and print styles
 - `.pex_html_table()` [L146–166] / `.pex_html_plot()` [L169–178] / `.pex_report_num()` [L181–186]: Escaped tables, plots as base64 PNG, numbers to 7 digits in full
-- `.pex_report_summary()` [L188–220] / `.pex_report_model()` [L223–343] / `.pex_report_results()` [L345–363] / `.pex_report_by_state()` [L365–378] / `.pex_report_horizon()` [L380–389] / `.pex_report_dsa()` [L391–418] / `.pex_report_threshold()` [L420–435] / `.pex_report_twoway()` [L437–450] / `.pex_report_scenarios()` [L452–487] / `.pex_report_psa()` [L489–557] / `.pex_report_convergence()` [L559–579]: Report sections (the PSA section ranks parameters by EVPPI, per person or for a population, and ends with the convergence plot and Monte Carlo standard errors)
+- `.pex_report_summary()` [L188–220] / `.pex_report_model()` [L223–343] / `.pex_report_results()` [L345–364] / `.pex_report_by_state()` [L366–379] / `.pex_report_survival()` [L396–404] / `.pex_report_horizon()` [L406–415] / `.pex_report_dsa()` [L417–444] / `.pex_report_threshold()` [L446–461] / `.pex_report_twoway()` [L463–476] / `.pex_report_scenarios()` [L478–513] / `.pex_report_psa()` [L515–583] / `.pex_report_convergence()` [L585–605]: Report sections (`.pex_survival_table()` and `.pex_survival_note` are shared with the app; the PSA section ranks parameters by EVPPI, per person or for a population, and ends with the convergence plot and Monte Carlo standard errors)
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
 - `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L11–14]
@@ -233,10 +235,10 @@
 - `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L159–275]
 - `.pex_ci_note()` [L113–155]: Standard error from a confidence interval for a parameter, with a sentence giving the interval its distribution then has, or why there is none (D60)
 - `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L277–361]: UI helpers
-- `.pex_ui()` [L363–810]: `page_navbar(fillable = FALSE)` with Build (Start has *Model type*; step 6 is *Transitions* or *Survival curves*, nav values `transitions`/`curves`; the Strategies page has *Add a copy*; the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. a *Results by time horizon* card), Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
-- `.pex_max_undo` [L815]: 100 undo steps
-- `.pex_grid_payload()` [L818–834]: Grid message with exact number text
-- `.pex_server()` [L836–1732]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), the model type (`show_type()` shows the build step of the type; the `set_type` observer, D62), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), the value-of-information population (`voi()`: blank people = per person, blank rate = the model's cost rate; D56), the PSA convergence card (`psa_conv()`, D57), results by time horizon (`res_horizon()`, D58), results by health state (`res_by_state`, D59), the standard error calculator (`ci()`, D60), copying a strategy (D61), outputs, downloads (the report holds analyses whose version is current)
+- `.pex_ui()` [L363–825]: `page_navbar(fillable = FALSE)` with Build (Start has *Model type*; step 6 is *Transitions* or *Survival curves*, nav values `transitions`/`curves`, the curves step plots the curves (`cv_plot`); the Strategies page has *Add a copy*; the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. *Cohort trace*, *Survival* (`res_survival`, `res_survival_table`) and *Results by time horizon* cards), Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
+- `.pex_max_undo` [L830]: 100 undo steps
+- `.pex_grid_payload()` [L833–849]: Grid message with exact number text
+- `.pex_server()` [L851–1751]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), the model type (`show_type()` shows the build step of the type; the `set_type` observer, D62), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), the value-of-information population (`voi()`: blank people = per person, blank rate = the model's cost rate; D56), the PSA convergence card (`psa_conv()`, D57), results by time horizon (`res_horizon()`, D58), results by health state (`res_by_state`, D59), the standard error calculator (`ci()`, D60), copying a strategy (D61), outputs, downloads (the report holds analyses whose version is current)
 
 **`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker; resolves `data-pex-site` links against the top page), `www/pex.css`
 **`tools/pex_crossvalidate.R`**: Cross-validation (dev only): published HIV/THR/DARTH, WARDEN `run_sim()` cohort + microsimulation, heemod, hesim, dampack, BCEA; skips missing packages; writes `vignettes/articles/pexeasy-validation.csv` (read by `pexeasy_validation.Rmd`); stops on any disagreement

@@ -177,3 +177,14 @@ test_that("the report of a partitioned survival model shows its curves", {
   expect_false(grepl("Share at start", html, fixed = TRUE))
   expect_match(pex_report(pex_test_three_state()), "<td>Markov</td>", fixed = TRUE)
 })
+
+test_that("the report shows the survival curves and their medians", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_psm()
+  html <- pex_report(m)
+  expect_match(html, ">Survival</h3>", fixed = TRUE)
+  s <- pex_survival_summary(pex_run(m))
+  expect_match(html, paste0(">", .pex_fmt(s$mean[4], 2), "</td>"), fixed = TRUE)
+  expect_match(html, "Alive (overall survival)", fixed = TRUE)
+  expect_match(html, ">Not reached</td>", fixed = TRUE)
+})

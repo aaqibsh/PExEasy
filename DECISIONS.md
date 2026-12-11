@@ -1117,5 +1117,37 @@ later), **Open** (needs your input before going further).
   own?
 - **[discuss]** A one-off cost at progression (the fall in PFS minus the
   deaths among the progression-free) is a common approximation, but the
-  curves do not say who progresses; not included. Neither are restricted
-  mean survival outputs or reading curves from flexsurv fits.
+  curves do not say who progresses; not included. Neither is reading curves
+  from flexsurv fits (restricted mean survival is now in D63).
+
+### D63. Survival curves of the results — Adopted **[discuss]**
+
+- **What:** `pex_survival_summary(results)` gives, for each curve and
+  strategy, the median, the mean over the time horizon and the share left
+  at its end; `pex_plot_survival(results)` draws one panel per curve and one
+  line per strategy. A partitioned survival model has one curve per alive
+  state (named after the states it covers), the last one overall survival;
+  a Markov model has overall survival only. The app shows them in a
+  *Survival* card on the Results page and under the curves grid of a
+  partitioned survival model, and the report has a *Survival* section. The
+  Results page's *Markov trace* card is now *Cohort trace*, as in the
+  report: a partitioned survival model has no Markov trace.
+- **Why:** appraisals check extrapolated curves by eye and against the
+  trial's medians, and judge whether the long-term tail is plausible (NICE
+  DSU TSD 14); the share left at the end shows whether the time horizon is
+  long enough.
+- **How:** from the trace, with no new run: the curve of alive state j is
+  the sum of the shares of the alive states up to j (one matrix product),
+  so the curves are the ones the model used, after any lowering. Median:
+  the first time the curve is at or below 50%, with straight lines between
+  the cycle boundaries (the curves are known there only; the result moves
+  smoothly with the inputs). Mean: the model's half-cycle correction,
+  undiscounted, so the mean of overall survival is exactly the undiscounted
+  life years.
+- **[discuss]** With annual cycles and a steep curve, the straight-line
+  median can differ from the median of the fitted curve by part of a cycle.
+  For a partitioned survival model the curve formula could be solved for
+  50% instead (not possible for a Markov model). Is the interpolation
+  enough?
+- **Revisit when:** Kaplan-Meier data can be uploaded, to overlay on the
+  curves; medians of the PSA samples are wanted.

@@ -165,6 +165,46 @@ test_that("pex_by_state keeps column names unique", {
   expect_named(pex_by_state(res), c("state", "Old", "state.1", "state vs Old"))
 })
 
+test_that("pex_survival_summary gives exact medians and means of straight-line curves", {
+  m <- pex_test_psm(pex_settings(n_cycles = 10, discount_costs = 0, discount_effects = 0))
+  m$curves$expression <- ifelse(m$curves$state == "PF", "1 - time / 10", "1 - time / 20")
+  res <- pex_run(m)
+  s <- pex_survival_summary(res)
+  expect_named(s, c("curve", "strategy", "median", "mean", "at_end"))
+  expect_equal(s$curve, rep(c("PF", "Alive (overall survival)"), each = 2))
+  expect_equal(s$strategy, rep(c("A", "B"), 2))
+  expect_equal(s$median, c(5, 5, 10, 10))
+  expect_equal(s$mean, c(5, 5, 7.5, 7.5))
+  expect_equal(s$at_end, c(0, 0, 0.5, 0.5))
+  expect_equal(s$mean[3:4], res$summary$ly_undisc)
+  m$settings$correction <- "start"
+  s <- pex_survival_summary(pex_run(m))
+  expect_equal(s$mean, c(5.5, 5.5, 7.75, 7.75))
+})
+
+test_that("pex_survival_summary gives overall survival of a Markov model", {
+  res <- pex_run(pex_test_two_state(p = "0.2", n_cycles = 10))
+  s <- pex_survival_summary(res)
+  expect_equal(s$curve, "Alive (overall survival)")
+  expect_equal(s$median, 3 + 0.012 / 0.1024)
+  expect_equal(s$mean, res$summary$ly_undisc)
+  expect_equal(s$at_end, 0.8^10)
+  expect_true(is.na(pex_survival_summary(pex_run(pex_test_two_state(p = "0.01", n_cycles = 10)))$median))
+  expect_error(pex_survival_summary(pex_test_two_state()), "pex_run")
+})
+
+test_that("pex_survival_summary names each curve after the states it covers", {
+  m <- pex_model(
+    type = "psm", settings = pex_settings(n_cycles = 3), strategies = "S",
+    states = data.frame(name = c("A", "B", "C", "Dead"), dead = c(FALSE, FALSE, FALSE, TRUE)),
+    curves = data.frame(state = c("A", "B", "C"),
+                        expression = c("surv_exponential(time, 0.5)",
+                                       "surv_exponential(time, 0.3)",
+                                       "surv_exponential(time, 0.1)")))
+  expect_equal(pex_survival_summary(pex_run(m))$curve,
+               c("A", "A or B", "Alive (overall survival)"))
+})
+
 test_that("pex_se_from_ci gives the standard error of each distribution", {
   hiv <- pex_example("hiv")$parameters
   expect_equal(pex_se_from_ci(0.365, 0.710, "lognormal"), hiv$se[hiv$name == "rr_comb"])
