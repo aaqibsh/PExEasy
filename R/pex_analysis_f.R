@@ -522,6 +522,166 @@ pex_evpi <- function(psa, wtp) {
   }
 }
 
+#' Expected value of partial perfect information
+#'
+#' Estimates, for each parameter, the expected value of partial perfect
+#' information (EVPPI) per person: how much removing the uncertainty in that
+#' parameter alone would be worth at one willingness-to-pay threshold. It
+#' shows which parameters most deserve further research. The EVPI (all
+#' parameters at once) is the most any parameter can be worth.
+#'
+#' The estimates use the PSA samples only, with the regression method of
+#' Strong, Oakley and Brennan (2014): each strategy's incremental net benefit
+#' against the comparator is regressed on the parameter, and the fitted
+#' values estimate the expected net benefit given the parameter. The EVPPI is
+#' the mean of the best fitted value minus the best mean. The regression is a
+#' penalized cubic regression spline with 10 knots at evenly spaced distinct
+#' values of the parameter, or a straight line, whichever has the lower
+#' generalized cross-validation score. The score has a factor of 1.4 on the
+#' degrees of freedom so the fit does not follow noise; the spline is the one
+#' of `mgcv::gam(y ~ s(x, bs = "cr"), method = "GCV.Cp", gamma = 1.4)` with
+#' the same knots. A parameter spread over many orders of magnitude has its
+#' spline built on its ranks, and one with fewer than four distinct values (a
+#' fixed one) uses the mean at each value. The estimates vary with the
+#' samples: use several thousand.
+#'
+#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param parameters Names of the parameters; by default every parameter
+#'   with a distribution.
+#'
+#' @return A data frame with `parameter`, `description` and `evppi`, the
+#'   largest first, with attributes `wtp` and `evpi` (the EVPI at the same
+#'   threshold).
+#' @references Strong M, Oakley JE, Brennan A. Estimating multiparameter
+#'   partial expected value of perfect information from a probabilistic
+#'   sensitivity analysis sample: a nonparametric regression approach. Med
+#'   Decis Making. 2014;34(3):311-326. \doi{10.1177/0272989X13505910}
+#' @seealso [pex_evpi()], [pex_plot_evppi()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+#' pex_evppi(psa)
+pex_evppi <- function(psa, wtp = NULL, parameters = NULL) {
+  .pex_assert_psa(psa)
+  model <- psa$model
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_evppi(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  p <- model$parameters
+  if (is.null(parameters)) parameters <- p$name[p$dist != "fixed"]
+  unknown <- setdiff(parameters, p$name)
+  if (length(unknown) > 0L) {
+    stop("pex_evppi(): ", paste(.pex_q(unknown), collapse = ", "),
+         if (length(unknown) == 1L) " is not a parameter" else " are not parameters",
+         " of the model.", call. = FALSE)
+  }
+  n <- nrow(psa$cost)
+  nmb <- wtp * psa$qaly - psa$cost
+  ic <- match(.pex_comparator(model), psa$strategies)
+  inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
+  evppi <- vapply(parameters, function(par) {
+    # Expected incremental net benefit given the parameter, the comparator's
+    # being 0.
+    g <- cbind(0, .pex_smooth_fit(psa$params[, par], inb))
+    best <- g[cbind(seq_len(n), max.col(g, ties.method = "first"))]
+    # Never negative but for rounding: the mean of the row maxima is at least
+    # the largest column mean.
+    max(sum(best) / n - max(colSums(g)) / n, 0)
+  }, numeric(1))
+  out <- data.frame(parameter = parameters,
+                    description = p$description[match(parameters, p$name)],
+                    evppi = unname(evppi))
+  out <- out[order(-out$evppi), , drop = FALSE]
+  rownames(out) <- NULL
+  attr(out, "wtp") <- wtp
+  attr(out, "evpi") <- pex_evpi(psa, wtp)$evpi
+  out
+}
+
+# Expected value of each column of the matrix y given x: a penalized cubic
+# regression spline, the "cr" smooth of mgcv (Wood 2017, section 5.3.1), with
+# 10 knots at evenly spaced distinct values of x and one basis for all
+# columns, or the straight line, whichever has the lower generalized
+# cross-validation (GCV) score. The score has a factor of 1.4 on the degrees
+# of freedom so the fit does not follow noise, and it also chooses each
+# column's penalty, from none to large. With fewer than four distinct values
+# of x, the mean of y at each value.
+.pex_smooth_fit <- function(x, y) {
+  gamma <- 1.4
+  n <- nrow(y)
+  ux <- sort(unique(x))
+  if (length(ux) < 4L) {
+    for (d in seq_len(ncol(y))) y[, d] <- stats::ave(y[, d], x)
+    return(y)
+  }
+  K <- min(10L, length(ux))
+  knot_at <- unique(round(seq(1, length(ux), length.out = K)))
+  v <- x
+  knots <- ux[knot_at]
+  # Knots more than a million times closer together than others (a parameter
+  # spread over many orders of magnitude) leave too few accurate digits: the
+  # spline is then built on the ranks of x, whose knots are evenly spread.
+  if (max(diff(knots)) > 1e6 * min(diff(knots))) {
+    v <- rank(x)
+    knots <- sort(unique(v))[knot_at]
+  }
+  # The spline is built on v scaled to [0, 1]; each knot is a value of v, so
+  # its row of the basis is a row of the identity and the basis has full rank.
+  vs <- (v - knots[1L]) / (knots[K] - knots[1L])
+  ks <- (knots - knots[1L]) / (knots[K] - knots[1L])
+  h <- diff(ks)
+  # A natural cubic spline is set by its values beta at the knots: its second
+  # derivatives there are F2 beta, and the integral of its squared second
+  # derivative is beta' S beta. Between knots j and j + 1, with weights a and
+  # b = 1 - a, it is a beta_j + b beta_j+1 plus the second-derivative terms.
+  D <- matrix(0, K - 2L, K)
+  B <- matrix(0, K - 2L, K - 2L)
+  for (i in seq_len(K - 2L)) {
+    D[i, i:(i + 2L)] <- c(1 / h[i], -1 / h[i] - 1 / h[i + 1L], 1 / h[i + 1L])
+    B[i, i] <- (h[i] + h[i + 1L]) / 3
+    if (i > 1L) B[i, i - 1L] <- B[i - 1L, i] <- h[i] / 6
+  }
+  BD <- solve(B, D)
+  F2 <- rbind(0, BD, 0)
+  S <- crossprod(D, BD)
+  j <- findInterval(vs, ks, rightmost.closed = TRUE, all.inside = TRUE)
+  a <- (ks[j + 1L] - vs) / h[j]
+  b <- 1 - a
+  id <- diag(K)
+  X <- a * id[j, ] + b * id[j + 1L, ] + (a^3 - a) * h[j]^2 / 6 * F2[j, ] +
+    (b^3 - b) * h[j]^2 / 6 * F2[j + 1L, ]
+  # With X'X = R'R (X'X is at least the identity, so R is accurate) and
+  # R'^-1 S R^-1 = U diag(ev) U', the coefficients for penalty lambda are
+  # R^-1 U diag(1 / (1 + lambda ev)) z, with z = U'R'^-1 X'y. The two smallest
+  # eigenvalues are 0 (the straight lines, which the penalty leaves alone);
+  # rounding can make others 0 too, which then stay unpenalized.
+  Ri <- backsolve(chol(crossprod(X)), id)
+  eg <- eigen(crossprod(Ri, S %*% Ri), symmetric = TRUE)
+  ev <- c(pmax(eg$values[seq_len(K - 2L)], 0), 0, 0)
+  RiU <- Ri %*% eg$vectors
+  z <- crossprod(RiU, crossprod(X, y))
+  rss_unpenalized <- colSums((y - X %*% (RiU %*% z))^2)
+  lambda <- c(0, 10^seq(log10(1e-3 / max(ev)), log10(1e3 / min(ev[ev > 0])), by = 0.001))
+  shrink <- 1 / (1 + outer(lambda, ev))
+  edf <- rowSums(shrink)
+  rss <- (1 - shrink)^2 %*% z^2 + rep(rss_unpenalized, each = length(lambda))
+  gcv <- n * rss / (n - gamma * edf)^2
+  gcv[n - gamma * edf <= 0, ] <- Inf
+  best <- apply(gcv, 2L, which.min)
+  fit <- X %*% (RiU %*% (t(shrink[best, , drop = FALSE]) * z))
+  # The straight line is the spline's limit for a large penalty; fitting it
+  # directly makes it exact, also when the spline is built on the ranks.
+  xc <- x - mean(x)
+  line <- rep(colMeans(y), each = n) + outer(xc, drop(crossprod(xc, y)) / sum(xc^2))
+  use_line <- n * colSums((y - line)^2) / (n - gamma * 2)^2 <=
+    gcv[cbind(best, seq_along(best))]
+  fit[, use_line] <- line[, use_line]
+  fit
+}
+
 # DSA -------------------------------------------------------------------------------
 
 #' Run a deterministic (one-way) sensitivity analysis

@@ -181,7 +181,11 @@ pexeasy_app <- function(model = NULL) {
   "EVPI" = paste(
     "Expected value of perfect information: how much it would be worth, per",
     "person, to remove all parameter uncertainty. An upper limit on the value",
-    "of further research.")
+    "of further research."),
+  "EVPPI" = paste(
+    "Expected value of partial perfect information: how much it would be",
+    "worth, per person, to remove the uncertainty in one parameter. It shows",
+    "which parameters most deserve further research.")
 )
 
 .pex_formula_help <- function() {
@@ -466,14 +470,21 @@ pexeasy_app <- function(model = NULL) {
       shiny::uiOutput("psa_note"),
       .pex_table_div("psa_summary"),
       bslib::layout_columns(
-        col_widths = c(6, 6, 6),
+        col_widths = c(6, 6, 6, 6),
         bslib::card(bslib::card_header("Cost-effectiveness plane"),
                     shiny::selectInput("psa_intervention", "Strategy", character(0)),
                     .pex_plot_output("psa_ce", 400)),
         bslib::card(bslib::card_header("Acceptability curves"),
                     .pex_plot_output("psa_ceac", 480)),
         bslib::card(bslib::card_header("Value of information"),
-                    .pex_plot_output("psa_evpi", 400)))))
+                    .pex_plot_output("psa_evpi", 400)),
+        bslib::card(bslib::card_header("Value of information by parameter"),
+                    shiny::p(class = "text-muted",
+                             "What removing the uncertainty in one parameter would be worth",
+                             "per person (EVPPI) at the model's willingness-to-pay threshold.",
+                             "These are estimates from the PSA samples: more samples give",
+                             "more precise values."),
+                    .pex_plot_output("psa_evppi", 420)))))
 
   export <- bslib::layout_columns(
     col_widths = c(6, 6, 6, 6),
@@ -1187,6 +1198,10 @@ pexeasy_app <- function(model = NULL) {
     output$psa_evpi <- shiny::renderPlot({
       p <- psa()
       pex_plot_evpi(pex_evpi(p, wtp_grid()), currency = p$model$settings$currency)
+    }, res = 96)
+    psa_evppi <- shiny::reactive(pex_evppi(psa()))
+    output$psa_evppi <- shiny::renderPlot({
+      pex_plot_evppi(psa_evppi(), currency = psa()$model$settings$currency)
     }, res = 96)
 
     # Downloads

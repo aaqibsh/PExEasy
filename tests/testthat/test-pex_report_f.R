@@ -75,6 +75,14 @@ test_that("pex_report adds threshold analyses", {
   expect_error(pex_report(m, threshold = list(ths[[1]], pex_run(m))), "'threshold'")
 })
 
+test_that("the report's PSA section ranks the parameters by EVPPI", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  html <- pex_report(m, psa = pex_run_psa(m, n_sim = 100, seed = 1), wtp = c(0, 20000))
+  expect_match(html, ">Value of information by parameter</h3>", fixed = TRUE)
+  expect_match(html, "<td>hr_new</td>", fixed = TRUE)
+})
+
 test_that("report numbers are written in full", {
   expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
 })

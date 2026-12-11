@@ -179,6 +179,18 @@ test_that("server asks for a parameter before finding a threshold", {
   })
 })
 
+test_that("server estimates the EVPPI of the PSA", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(psa_n = 200, psa_seed = 1, run_psa = 1)
+    expect_true("rr_comb" %in% psa_evppi()$parameter)
+    expect_equal(attr(psa_evppi(), "wtp"), 20000)
+  })
+})
+
 test_that("the report download holds the analyses that are up to date", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

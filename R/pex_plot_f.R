@@ -98,6 +98,9 @@
 #'   [pex_ceac()], with the strategy that is optimal on average highlighted
 #'   (the acceptability frontier).
 #' * `pex_plot_evpi()`: per-person EVPI from [pex_evpi()].
+#' * `pex_plot_evppi()`: per-person EVPPI of each parameter from
+#'   [pex_evppi()], with the EVPI (the most any parameter can be worth) as a
+#'   dashed line.
 #' * `pex_plot_scenarios()`: one bar per scenario from
 #'   [pex_compare_scenarios()] (for one strategy), drawn from zero, with the
 #'   base case in grey and marked by a dashed line. An ICER that is not
@@ -118,6 +121,7 @@
 #' @param wtp Threshold for the CE plane line; defaults to the model setting.
 #' @param ceac A data frame from [pex_ceac()].
 #' @param evpi A data frame from [pex_evpi()].
+#' @param evppi A data frame from [pex_evppi()].
 #' @param comparison A data frame from [pex_compare_scenarios()] with one
 #'   strategy.
 #' @param outcome `"inmb"` (incremental net monetary benefit, the default),
@@ -318,6 +322,43 @@ pex_plot_evpi <- function(evpi, currency = NULL) {
                     border = NA)
   graphics::lines(evpi$wtp, evpi$evpi, col = .pex_pal[1L], lwd = 2)
   invisible(evpi)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
+  evpi <- attr(evppi, "evpi")
+  if (!is.data.frame(evppi) || is.null(evpi) ||
+      !all(c("parameter", "evppi") %in% names(evppi))) {
+    stop("'evppi' must be a data frame from pex_evppi().", call. = FALSE)
+  }
+  d <- utils::head(evppi, n)
+  k <- nrow(d)
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  money <- if (is.null(currency)) .pex_num_label(attr(evppi, "wtp"), 6) else
+    .pex_money(attr(evppi, "wtp"), currency)
+  lab_w <- if (k > 0L) max(graphics::strwidth(d$parameter, units = "inches", cex = 0.85)) else 0
+  op <- .pex_par(c(4.3, lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
+  on.exit(graphics::par(op))
+  hi <- max(evpi, d$evppi)
+  .pex_frame(c(0, if (hi > 0) hi else 1), c(0.5, max(k, 1) + 0.5),
+             paste("EVPPI at", money, "per QALY"), paste0("EVPPI per person", cur), "",
+             horizontal = TRUE)
+  if (k > 0L) {
+    y <- rev(seq_len(k))
+    graphics::rect(0, y - 0.32, d$evppi, y + 0.32, col = .pex_pal[1L], border = NA)
+    graphics::mtext(d$parameter, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
+                    col = .pex_ink[["primary"]])
+  }
+  if (hi > 0) {
+    graphics::abline(v = evpi, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+    graphics::mtext(paste("EVPI", .pex_tick_labels(signif(evpi, 4))), side = 3, at = evpi,
+                    line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
+  } else {
+    graphics::text(0.5, (max(k, 1) + 1) / 2, "The EVPI is 0: no decision uncertainty.",
+                   cex = 0.85, col = .pex_ink[["secondary"]])
+  }
+  invisible(evppi)
 }
 
 #' @rdname pex_plots

@@ -437,11 +437,25 @@ img, svg { max-width: 100%; height: auto; }
              .pex_html_plot(function() pex_plot_ce_plane(psa, k),
                             paste("Cost-effectiveness plane for", k), height = 5))
   }
+  ev <- pex_evppi(psa, sm$wtp)
   c(out,
     "<h3>Acceptability curves</h3>",
     .pex_html_plot(function() pex_plot_ceac(pex_ceac(psa, wtp), currency = cur),
                    "Cost-effectiveness acceptability curves", height = 5),
     "<h3>Expected value of perfect information</h3>",
     .pex_html_plot(function() pex_plot_evpi(pex_evpi(psa, wtp), currency = cur),
-                   "Expected value of perfect information per person"))
+                   "Expected value of perfect information per person"),
+    "<h3>Value of information by parameter</h3>",
+    paste0("<p>The expected value of partial perfect information (EVPPI) per person at ",
+           .pex_money(sm$wtp, cur), " per QALY: what removing the uncertainty in one ",
+           "parameter would be worth. The dashed line is the EVPI, the value of removing ",
+           "all uncertainty. The values are estimated from the PSA samples by regression ",
+           "(Strong, Oakley and Brennan, 2014) and vary with the samples.</p>"),
+    .pex_html_plot(function() pex_plot_evppi(ev, currency = cur),
+                   "Expected value of partial perfect information by parameter",
+                   height = 1.8 + 0.3 * min(nrow(ev), 15L)),
+    .pex_html_table(data.frame(Parameter = ev$parameter, Description = ev$description,
+                               `EVPPI per person` = .pex_fmt(ev$evppi, 2),
+                               check.names = FALSE),
+                    "llr"))
 }

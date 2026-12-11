@@ -765,3 +765,103 @@ Status:
 - [x] Report with two thresholds opened in Chromium: no broken images, no
   console messages
 - [x] DECISIONS (D48), NEWS, article, function index, CLAUDE.md
+
+### 7.8 Value of information by parameter: EVPPI (D50)
+
+Design. The EVPI says how much removing all uncertainty is worth; decision
+makers then ask which parameters to research. The expected value of partial
+perfect information (EVPPI) of one parameter answers it. The regression
+method of Strong, Oakley and Brennan (2014) estimates it from the PSA
+already run, with no extra model runs: regress each strategy's incremental
+net benefit on the parameter; the fitted values estimate the expected net
+benefit given the parameter, and EVPPI = mean of the best fitted value
+minus the best mean. The packages that do this (voi, BCEA, dampack) use
+mgcv; PEx Easy must not add a package, so it uses base R. A prototype on
+the three examples compared smoothers with voi's GAM and, for parameters
+that enter the model linearly (costs, utilities), with the exact linear
+regression: a smoothing spline with plain GCV follows noise; choosing
+between a straight line and a spline (GCV with a factor of 1.4 on the
+degrees of freedom), whichever has the lower GCV score, matched the linear
+value whenever the parameter is linear and voi's GAM elsewhere.
+
+Specification:
+
+1. `pex_evppi(psa, wtp = NULL, parameters = NULL)` estimates the per-person
+   EVPPI of each parameter (by default every uncertain parameter) at one
+   threshold (by default the model's), from a `pex_psa`. For each strategy
+   other than the comparator, its incremental net benefit is regressed on
+   the parameter: a penalized cubic regression spline (mgcv's "cr" smooth
+   with 10 knots, written in base R) or the straight line, whichever has the
+   lower GCV score (factor 1.4 on the degrees of freedom); a parameter with
+   fewer than four distinct values uses the mean at each value. (The first
+   version used `stats::smooth.spline()`; see the review below.)
+2. It returns a data frame (`parameter`, `description`, `evppi`), largest
+   first, with the EVPI at the same threshold and the threshold as
+   attributes. Fixed parameters have an EVPPI of 0.
+3. Errors name the problem: not a PSA, unknown parameters, a threshold that
+   is not a number of at least 0.
+4. `pex_plot_evppi()` draws one bar per parameter with the EVPI as a dashed
+   line (the most any single parameter can be worth).
+5. App: the PSA tab gets a *Value of information by parameter* card at the
+   model's threshold; the report's PSA section gets the plot and table.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `pex_evppi()` and its regression helper, next to
+   `pex_evpi()`.
+2. `R/pex_plot_f.R`: `pex_plot_evppi()` in `?pex_plots`.
+3. `R/pex_app_f.R`: the card; `R/pex_report_f.R`: the PSA section.
+4. Docs: `_pkgdown.yml`, NEWS, D50, the article, function index, CLAUDE.md,
+   glossary (EVPPI).
+
+Tests (before the code):
+
+- one uncertain parameter that enters linearly: EVPPI equals the EVPI
+  (the straight line fits exactly); one uncertain parameter that enters
+  nonlinearly: EVPPI equals the EVPI to 0.1% (the spline fits the curve);
+- with several uncertain parameters each EVPPI is between 0 and the EVPI,
+  results are sorted, fixed parameters are 0 and `parameters` selects;
+- errors of spec 3; the plot draws; the app card and the report section
+  exist.
+
+Plan review against the specification: spec 1 to 3 are plan step 1 and the
+tests; spec 4 is step 2; spec 5 is step 3. The estimate uses only the PSA
+object and base R, so the web version needs nothing more.
+
+Review. The first version used a straight line or `stats::smooth.spline()`.
+Profiling at the largest PSA (20,000 samples) showed Sick-Sicker's EVPPI
+took 3.0 s, twice the PSA itself, almost all inside `smooth.spline()` (one
+spline per strategy, and its grouping of tied values in R). Its source also
+showed that it stops when more than half the samples of a parameter are
+equal (an interquartile range of 0), which would break the app card and the
+report download. It was replaced by a penalized cubic regression spline in
+base R, mgcv's "cr" smooth: one basis per parameter serves all strategies,
+each strategy's penalty is chosen by GCV on a grid of 0.001 decades through
+one eigendecomposition, and the straight line is fitted directly. Checks
+(scripts in the scratchpad, not in the repository):
+
+- basis and penalty equal mgcv's (`smoothCon()`) to 2e-15; fits equal
+  `gam(y ~ s(x, bs = "cr"), method = "GCV.Cp", gamma = 1.4)` with the same
+  knots to 4e-5 standard deviations for normal, beta, lognormal and gamma
+  parameters (its GCV score is the same number as mgcv's `gcv.ubre`);
+- EVPPI of HIV, Sick-Sicker and THR at 5,000 and 20,000 samples equals the
+  first version to sampling noise (largest change: 3.67 to 3.84 for
+  u_successP in THR at 5,000 samples, where both fit curves);
+- parameters spread over many orders of magnitude (gamma with shape 0.05 to
+  0.15, beta(0.05, 5), lognormal with log-scale SD 3): the knot spacings then
+  differ by more than a million times and the basis loses accuracy (beyond
+  about 1e19 the Cholesky factor fails), so the spline is built on the
+  ranks; the straight line on the values stays exact (error below 1e-12);
+- time for Sick-Sicker at 20,000 samples 0.23 s (was 3.0 s), HIV 0.17 s.
+
+Two tests were added for the new code, next to the others (none of the
+tests above was changed): the spline against reference values from mgcv,
+and a gamma parameter with shape 0.05 whose EVPPI equals the EVPI.
+
+Status: implemented; every EVPPI test passes but one expectation, which
+awaits the user's permission. "pex_evppi ranks every uncertain parameter
+between 0 and the EVPI" expects the largest EVPPI of the HIV PSA with 1,000
+samples (seed 1) to be above 0, but that PSA's EVPI is 0 (no sample has a
+negative incremental net benefit; the smallest is 1,680), so every EVPPI is
+correctly 0, as in voi. Proposed fix: 5,000 samples (EVPI 2.04, largest
+EVPPI 1.80 for c_med_A), or remove the expectation.

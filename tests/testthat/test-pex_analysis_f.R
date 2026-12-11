@@ -151,6 +151,81 @@ test_that("CEAC and EVPI agree with dampack and BCEA", {
                c(109.91338986, 8629.76448985, 21384.84093475))
 })
 
+test_that("EVPPI equals the EVPI when only one parameter is uncertain", {
+  m <- pex_test_three_state()
+  m$parameters$dist <- "fixed"
+  m$parameters$value[m$parameters$name == "c_new"] <-
+    pex_threshold(m, "c_new", "New", range = c(-1e4, 1e5))$thresholds
+  linear <- m
+  k <- linear$parameters$name == "c_new"
+  linear$parameters$dist[k] <- "normal"
+  linear$parameters$se[k] <- 100
+  psa <- pex_run_psa(linear, n_sim = 500, seed = 1)
+  ev <- pex_evppi(psa)
+  evpi <- pex_evpi(psa, 20000)$evpi
+  expect_gt(evpi, 0)
+  expect_equal(ev$parameter, "c_new")
+  expect_equal(ev$evppi, evpi, tolerance = 1e-8)
+  expect_equal(attr(ev, "evpi"), evpi)
+  curved <- m
+  curved$parameters$dist[curved$parameters$name == "hr_new"] <- "lognormal"
+  psa <- pex_run_psa(curved, n_sim = 500, seed = 1)
+  evpi <- pex_evpi(psa, 20000)$evpi
+  expect_gt(evpi, 0)
+  expect_equal(pex_evppi(psa)$evppi, evpi, tolerance = 1e-3)
+})
+
+test_that("the EVPPI regression is mgcv's cubic regression spline or a line", {
+  x <- (1:200 / 200)^2
+  y <- sin(6 * x) + 0.3 * cos(37 * (1:200))
+  fit <- .pex_smooth_fit(x, cbind(y, 2 + 3 * x))
+  # mgcv::gam(y ~ s(x, bs = "cr", k = 10), method = "GCV.Cp", gamma = 1.4)
+  # with the same knots
+  expect_equal(fit[c(1, 50, 100, 150, 200), 1],
+               c(0.008843, 0.364994, 0.984939, -0.227625, -0.315472),
+               tolerance = 1e-4)
+  expect_equal(fit[, 2], 2 + 3 * x)
+})
+
+test_that("EVPPI stays exact for a parameter spread over many orders of magnitude", {
+  m <- pex_test_three_state()
+  m$parameters$dist <- "fixed"
+  k <- m$parameters$name == "c_new"
+  m$parameters$value[k] <-
+    pex_threshold(m, "c_new", "New", range = c(-1e4, 1e5))$thresholds
+  m$parameters$dist[k] <- "gamma"
+  m$parameters$se[k] <- m$parameters$value[k] / sqrt(0.05)
+  psa <- pex_run_psa(m, n_sim = 500, seed = 1)
+  evpi <- pex_evpi(psa, 20000)$evpi
+  expect_gt(evpi, 0)
+  expect_equal(pex_evppi(psa)$evppi, evpi, tolerance = 1e-8)
+})
+
+test_that("pex_evppi ranks every uncertain parameter between 0 and the EVPI", {
+  m <- pex_example("hiv")
+  psa <- pex_run_psa(m, n_sim = 1000, seed = 1)
+  ev <- pex_evppi(psa)
+  p <- m$parameters
+  expect_setequal(ev$parameter, p$name[p$dist != "fixed"])
+  expect_identical(ev$evppi, sort(ev$evppi, decreasing = TRUE))
+  expect_true(all(ev$evppi >= 0 & ev$evppi <= attr(ev, "evpi")))
+  expect_gt(ev$evppi[1], 0)
+  expect_equal(attr(ev, "wtp"), 20000)
+  expect_equal(ev$description, p$description[match(ev$parameter, p$name)])
+  two <- pex_evppi(psa, wtp = 30000, parameters = c("c_zido", "rr_comb"))
+  expect_setequal(two$parameter, c("c_zido", "rr_comb"))
+  expect_equal(two$evppi[two$parameter == "c_zido"], 0)
+  expect_equal(attr(two, "evpi"), pex_evpi(psa, 30000)$evpi)
+})
+
+test_that("pex_evppi explains what it cannot do", {
+  m <- pex_test_three_state()
+  psa <- pex_run_psa(m, n_sim = 20, seed = 1)
+  expect_error(pex_evppi(pex_run(m)), "pex_psa")
+  expect_error(pex_evppi(psa, parameters = c("u_H", "nope")), "nope")
+  expect_error(pex_evppi(psa, wtp = -1), "wtp")
+})
+
 test_that("DSA runs equal manual runs at each bound", {
   m <- pex_test_three_state()
   dsa <- pex_run_dsa(m)

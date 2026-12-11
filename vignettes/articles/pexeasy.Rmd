@@ -194,6 +194,24 @@ pex_plot_ceac(pex_ceac(psa, wtp), currency = "GBP")
 pex_plot_evpi(pex_evpi(psa, wtp), currency = "GBP")
 ```
 
+The expected value of partial perfect information (EVPPI) shows which
+parameters drive the value of further research. `pex_evppi()` estimates it
+from the same samples, by regressing each strategy's incremental net
+benefit on one parameter at a time (the method of Strong, Oakley and
+Brennan, 2014), at the model's threshold. The estimates vary with the
+samples, so use several thousand for decisions. Here only two parameters
+have value. Perfect information on the medical costs in state A would be
+worth almost as much as perfect information on everything (the EVPI, the
+dashed line), but the EVPI is only about £2 per person, so further research
+would be worth little:
+
+```{r}
+ev <- pex_evppi(pex_run_psa(m, n_sim = 5000, seed = 1))
+ev[ev$evppi > 0, c("parameter", "evppi")]
+attr(ev, "evpi")
+pex_plot_evppi(ev, currency = "GBP")
+```
+
 ## Scenario analysis
 
 A scenario is a named set of changes to the base case, such as a shorter time

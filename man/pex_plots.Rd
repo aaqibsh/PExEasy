@@ -7,6 +7,7 @@
 \alias{pex_plot_ce_plane}
 \alias{pex_plot_ceac}
 \alias{pex_plot_evpi}
+\alias{pex_plot_evppi}
 \alias{pex_plot_scenarios}
 \alias{pex_plot_threshold}
 \title{Plot PEx Easy results}
@@ -20,6 +21,8 @@ pex_plot_ce_plane(psa, intervention, comparator = NULL, wtp = NULL)
 pex_plot_ceac(ceac, currency = NULL)
 
 pex_plot_evpi(evpi, currency = NULL)
+
+pex_plot_evppi(evppi, n = 15L, currency = NULL)
 
 pex_plot_scenarios(
   comparison,
@@ -51,6 +54,8 @@ comparator defaults to the model setting.}
 
 \item{evpi}{A data frame from \code{\link[=pex_evpi]{pex_evpi()}}.}
 
+\item{evppi}{A data frame from \code{\link[=pex_evppi]{pex_evppi()}}.}
+
 \item{comparison}{A data frame from \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} with one
 strategy.}
 
@@ -74,6 +79,9 @@ mean and the threshold line.
 \code{\link[=pex_ceac]{pex_ceac()}}, with the strategy that is optimal on average highlighted
 (the acceptability frontier).
 \item \code{pex_plot_evpi()}: per-person EVPI from \code{\link[=pex_evpi]{pex_evpi()}}.
+\item \code{pex_plot_evppi()}: per-person EVPPI of each parameter from
+\code{\link[=pex_evppi]{pex_evppi()}}, with the EVPI (the most any parameter can be worth) as a
+dashed line.
 \item \code{pex_plot_scenarios()}: one bar per scenario from
 \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} (for one strategy), drawn from zero, with the
 base case in grey and marked by a dashed line. An ICER that is not

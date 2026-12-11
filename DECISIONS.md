@@ -694,3 +694,45 @@ later), **Open** (needs your input before going further).
 - **[discuss]** Two-way threshold analysis (two parameters, a map of the
   cost-effective region) and the threshold of the willingness to pay (the
   ICER) are not included.
+
+### D50. EVPPI by regression on the PSA, with base R only — Adopted **[discuss]**
+- **Method:** the nonparametric regression method of Strong, Oakley and
+  Brennan (Med Decis Making 2014;34:311-26,
+  https://doi.org/10.1177/0272989X13505910): each strategy's incremental net
+  benefit against the comparator is regressed on the parameter, using the
+  PSA that was already run (no inner loop, no extra model runs).
+- **Smoother without a new package:** voi, BCEA and dampack use mgcv's GAM.
+  PEx Easy builds the same penalized cubic regression spline in base R: the
+  "cr" basis of mgcv (Wood 2017, section 5.3.1) with 10 knots at evenly
+  spaced distinct values of the parameter, its penalty chosen per strategy
+  by generalized cross-validation (GCV) with a factor of 1.4 on the degrees
+  of freedom so the fit does not follow noise (a plain-GCV spline did). The
+  straight line is also fitted directly and used when its GCV score is
+  lower, so a parameter that enters the model linearly (its expected net
+  benefit is a straight line) gets the exact fit. The basis and penalty
+  equal mgcv's to 2e-15, and the fits equal
+  `gam(y ~ s(x, bs = "cr"), method = "GCV.Cp", gamma = 1.4)` with the same
+  knots to 4e-5 standard deviations (the penalty is searched on a grid of
+  0.001 decades; the GCV score is mgcv's).
+- **Speed and robustness:** one basis serves all strategies, so Sick-Sicker
+  (15 parameters, 3 comparisons) takes 0.2 s at 20,000 samples. A first
+  version used `stats::smooth.spline()`: it gave the same EVPPI on the three
+  examples to sampling noise, but took 3 s there and stopped when more than
+  half the samples of a parameter were equal. When the knots are more than
+  a million times closer together in one place than in another (a
+  parameter spread over many orders of magnitude, in tests a gamma
+  distribution with a shape below about 0.2), the arithmetic loses its
+  accuracy, so the spline is built on the parameter's ranks; the straight
+  line stays on its values.
+- **Differences from voi:** voi's default GAM gives the same values for most
+  parameters, but lower ones for some whose expected net benefit is a
+  straight line (u_S1 in Sick-Sicker at 5,000 samples, seed 1: 11.73
+  against 34.72 for the line). Their EVPPI comes from the few samples in the
+  tail of the parameter's distribution, where the GAM bends.
+- **One parameter at a time:** the EVPPI of a group of parameters needs a
+  multivariate smoother (mgcv or a Gaussian process). **[discuss]** Group
+  EVPPI, standard errors of the estimates, EVPPI over a range of thresholds
+  and the expected value of sample information are not included.
+- **Precision:** EVPPI estimates vary with the PSA sample (in the examples
+  by 20% or more between seeds at 5,000 samples), so the app and the report
+  say they are estimates and suggest more samples for decisions.

@@ -41,6 +41,15 @@ test_that("pex_plot_threshold draws the net benefit curve", {
   expect_error(pex_plot_threshold(th$curve), "pex_threshold")
 })
 
+test_that("pex_plot_evppi draws one bar per parameter", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  ev <- pex_evppi(pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1))
+  expect_invisible(pex_plot_evppi(ev, currency = "GBP"))
+  expect_invisible(pex_plot_evppi(ev[0, ]))
+  expect_error(pex_plot_evppi(data.frame(parameter = "a", evppi = 1)), "pex_evppi")
+})
+
 test_that("state diagram SVG lists states and escapes text", {
   m <- pex_test_three_state()
   m$states$name[1] <- "Well <&> fine"

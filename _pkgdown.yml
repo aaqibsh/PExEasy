@@ -201,6 +201,7 @@ reference:
       - pex_sample_parameters
       - pex_ceac
       - pex_evpi
+      - pex_evppi
   - subtitle: Plots and diagrams
     contents:
       - pex_plots
