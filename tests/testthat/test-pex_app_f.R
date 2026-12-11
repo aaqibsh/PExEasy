@@ -59,6 +59,60 @@ test_that("help lists the survival curve helpers", {
   expect_match(ui, "Survival curve", fixed = TRUE)
 })
 
+test_that("the app offers partitioned survival models and their survival functions", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  for (f in .pex_curve_funs) expect_match(ui, paste0(f, "(time, "), fixed = TRUE)
+  expect_match(ui, "\"cancer_psm\"", fixed = TRUE)
+  expect_match(ui, "6. Survival curves", fixed = TRUE)
+  expect_true(all(c("set_type", "cv_strategy", "grid_curves") %in% unlist(.pex_ui())))
+})
+
+test_that("server edits the curves and switches the model type", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("cancer_psm")), {
+    session$flushReact()
+    qaly_before <- base_run()$results$summary$qaly
+    session$setInputs(cv_strategy = "New drug")
+    g <- .pex_grid_get(model(), "curves", "New drug")
+    rows <- g$rows
+    rows[[g$context$keys[1]]][2] <- "surv_weibull(time, os_shape, os_scale)^0.5"
+    session$setInputs(grid_curves = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    cv <- model()$curves
+    expect_equal(cv$expression[cv$strategy == "New drug" & cv$state == "Progressed"],
+                 "surv_weibull(time, os_shape, os_scale)^0.5")
+    expect_equal(base_run()$results$summary$qaly[1], qaly_before[1])
+    expect_gt(base_run()$results$summary$qaly[2], qaly_before[2])
+    edited <- model()
+    session$setInputs(set_type = "markov")
+    expect_equal(model()$type, "markov")
+    expect_identical(model()$curves, edited$curves)
+    session$setInputs(undo = 1)
+    expect_identical(model(), edited)
+  })
+})
+
+test_that("server opens the curves page when undo hides the transitions page", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  shiny::testServer(.pex_server(pex_example("cancer_psm")), {
+    session$flushReact()
+    selected <- character(0)
+    session$sendInputMessage <- function(inputId, message) {
+      if (inputId == "build_step") selected <<- c(selected, message$value)
+    }
+    session$setInputs(set_type = "markov")
+    session$setInputs(build_step = "transitions")
+    session$setInputs(undo = 1)
+    expect_equal(model()$type, "psm")
+    expect_identical(selected, "curves")
+  })
+})
+
 test_that("only the web version loads the download helper and links the guide", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

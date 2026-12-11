@@ -176,6 +176,11 @@ pexeasy_app <- function(model = NULL) {
   "Transition probability" = paste(
     "The probability of moving from one state to another during one cycle.",
     "The probabilities out of each state must add up to 1."),
+  "Partitioned survival model" = paste(
+    "A cohort model in which survival curves, not transitions, give the share",
+    "of people in each state: usually progression-free survival (alive",
+    "without progression) and overall survival (alive). The share",
+    "progressed is the difference between the two curves."),
   "Time in a state (tunnel states)" = paste(
     "Some risks, costs or utilities depend on how long people have been in a",
     "state, such as a risk of relapse that falls with the time since",
@@ -187,7 +192,8 @@ pexeasy_app <- function(model = NULL) {
     "progression, by each time, often a parametric curve (Weibull, Gompertz,",
     "...) fitted to trial data. The tp_ functions turn a curve S into the",
     "probability of the event in each cycle, 1 - S(time + cycle_length) /",
-    "S(time), with the parameters as flexsurv reports them."),
+    "S(time), with the parameters as flexsurv reports them; the surv_",
+    "functions give S itself, for the curves of a partitioned survival model."),
   "Complement (C)" = paste(
     "Writing C in a transition means \"everyone who does not move",
     "elsewhere\": 1 minus the other probabilities in the row."),
@@ -303,8 +309,25 @@ pexeasy_app <- function(model = NULL) {
       "tp_gamma(time, cycle_length, 2.2, 0.25)"),
     c("tp_gengamma(time, cycle_length, mu, sigma, Q)", "Generalized gamma curve",
       "tp_gengamma(time, cycle_length, 2.2, 0.7, 0.6)"),
+    c("surv_exponential(time, rate)",
+      "Survival S(time) from a curve, for the survival curves of a partitioned survival model: exponential curve",
+      "surv_exponential(time, 0.5)"),
+    c("surv_weibull(time, shape, scale)", "Weibull curve (flexsurv \"weibull\")",
+      "surv_weibull(time, 1.3, 1.5)^hr"),
+    c("surv_weibull_ph(time, shape, scale)",
+      "Weibull curve, proportional hazards form (flexsurv \"weibullPH\")",
+      "surv_weibull_ph(time, 1.3, 0.6)"),
+    c("surv_gompertz(time, shape, rate)", "Gompertz curve", "surv_gompertz(time, 0.1, 0.5)"),
+    c("surv_loglogistic(time, shape, scale)", "Log-logistic curve (flexsurv \"llogis\")",
+      "surv_loglogistic(time, 1.8, 1.2)"),
+    c("surv_lognormal(time, meanlog, sdlog)", "Lognormal curve (flexsurv \"lnorm\")",
+      "surv_lognormal(time, 0.2, 0.9)"),
+    c("surv_gamma(time, shape, rate)", "Gamma curve", "surv_gamma(time, 1.5, 1.2)"),
+    c("surv_gengamma(time, mu, sigma, Q)", "Generalized gamma curve",
+      "surv_gengamma(time, 0.2, 0.7, 0.6)"),
     c("cycle", "Cycle number: 1, 2, 3, ...", "ifelse(cycle == 1, c_surgery, 0)"),
-    c("time", "Years since the start, at the start of the cycle", "age_start + time"),
+    c("time", "Years since the start: at the start of the cycle, or at its end in a survival curve",
+      "age_start + time"),
     c("cycle_in_state", "Cycle spent in the state: 1 in the first cycle there, 2 in the second, ...",
       "ifelse(cycle_in_state == 1, c_surgery, c_follow_up)"),
     c("time_in_state", "Years spent in the state, at the start of the cycle",
@@ -341,17 +364,22 @@ pexeasy_app <- function(model = NULL) {
   ex_choices <- c("HIV: combination versus monotherapy" = "hiv",
                   "Hip replacement: NP1 versus standard" = "thr",
                   "Sick-Sicker: four strategies" = "sick_sicker",
-                  "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time")
+                  "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time",
+                  "Advanced cancer: partitioned survival (illustrative)" = "cancer_psm")
   build <- bslib::navset_pill_list(
     id = "build_step", widths = c(2, 10), well = FALSE,
     bslib::nav_panel(
       "1. Start",
       .pex_intro(
-        shiny::h4("Build a Markov cohort model"),
-        shiny::p("A Markov cohort model follows a group of people as they move between",
-                 "health states, one cycle at a time. Each health state has a cost and a",
-                 "quality of life (utility). Comparing the total costs and QALYs of each",
-                 "strategy tells you which one gives the most health for the money."),
+        shiny::h4("Build a cohort model"),
+        shiny::p("A cohort model follows a group of people through health states over",
+                 "time. Each health state has a cost and a quality of life (utility).",
+                 "Comparing the total costs and QALYs of each strategy tells you which",
+                 "one gives the most health for the money."),
+        shiny::p("In a Markov model, people move between the states once per cycle,",
+                 "with the transition probabilities you enter. In a partitioned survival",
+                 "model, common in cancer, survival curves such as progression-free and",
+                 "overall survival give the share of people in each state."),
         shiny::p("Work through the steps on the left. Results update as you edit; the",
                  "status panel shows any problems.")),
       bslib::layout_columns(
@@ -360,7 +388,11 @@ pexeasy_app <- function(model = NULL) {
           bslib::card_header("This model"),
           shiny::textInput("set_name", "Name", width = "100%", updateOn = "blur"),
           shiny::textAreaInput("set_description", "Description", width = "100%",
-                               rows = 4, updateOn = "blur")),
+                               rows = 4, updateOn = "blur"),
+          shiny::selectInput("set_type", "Model type",
+                             c("Markov (transition probabilities)" = "markov",
+                               "Partitioned survival (survival curves)" = "psm"),
+                             width = "100%")),
         bslib::card(
           bslib::card_header("Start from"),
           shiny::selectInput("example", "An example", ex_choices, width = "100%"),
@@ -490,7 +522,7 @@ pexeasy_app <- function(model = NULL) {
                    "divided by the product of their SEs."),
           .pex_grid_div("grid_correlations")))),
     bslib::nav_panel(
-      "6. Transitions",
+      "6. Transitions", value = "transitions",
       .pex_intro(shiny::p(
         "For each strategy, enter the probability of moving from each state (row) to",
         "each state (column) during one cycle. Leave a cell empty for 0. Write C in",
@@ -500,6 +532,18 @@ pexeasy_app <- function(model = NULL) {
       bslib::card(
         bslib::card_header("State diagram"),
         shiny::uiOutput("diagram", class = "pex-diagram"))),
+    bslib::nav_panel(
+      "6. Survival curves", value = "curves",
+      .pex_intro(shiny::p(
+        "For each strategy, give a curve for each alive state, in the order of the",
+        "states table: the share of people in that state or an earlier one, as a",
+        "formula of time (years since the start). With the states progression-free,",
+        "progressed and dead, the curves are progression-free and overall survival;",
+        "the share progressed is their difference, and the dead state has the rest.",
+        "For example, surv_weibull(time, shape, scale) is a Weibull curve, and",
+        "surv_weibull(time, shape, scale)^hr applies a hazard ratio (see Help).")),
+      shiny::selectInput("cv_strategy", "Strategy", character(0)),
+      .pex_grid_div("grid_curves")),
     bslib::nav_panel(
       "7. Costs and utilities",
       .pex_intro(shiny::p(
@@ -794,7 +838,7 @@ pexeasy_app <- function(model = NULL) {
   .pex_assert_model(initial_model)
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
-                     "state_values", "entry_values", "scenarios")
+                     "curves", "state_values", "entry_values", "scenarios")
   # Grids to show again after an edit: the scenarios grid offers the names of
   # the parameters and calculations, the correlations grid the parameters with
   # a distribution.
@@ -802,8 +846,8 @@ pexeasy_app <- function(model = NULL) {
                      cost_categories = c("state_values", "entry_values"),
                      parameters = c("scenarios", "correlations"),
                      calculations = "scenarios")
-  strategy_input <- c(transitions = "tr_strategy", state_values = "sv_strategy",
-                      entry_values = "ev_strategy")
+  strategy_input <- c(transitions = "tr_strategy", curves = "cv_strategy",
+                      state_values = "sv_strategy", entry_values = "ev_strategy")
 
   function(input, output, session) {
     model <- shiny::reactiveVal(initial_model)
@@ -864,8 +908,8 @@ pexeasy_app <- function(model = NULL) {
         cur <- shiny::isolate(input[[id]])
         if (!is.null(cur) && cur %in% choices) cur else choices[1L]
       }
-      for (id in c("tr_strategy", "sv_strategy", "ev_strategy", "res_trace_strategy",
-                   "res_cycles_strategy", "copy_from")) {
+      for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy",
+                   "res_trace_strategy", "res_cycles_strategy", "copy_from")) {
         shiny::updateSelectInput(session, id, choices = s, selected = keep(id, s))
       }
       comp <- .pex_comparator(m)
@@ -891,9 +935,23 @@ pexeasy_app <- function(model = NULL) {
       }
     }
 
+    # The type menu, and the build step of the model's type: the transitions
+    # of a Markov model or the curves of a partitioned survival model. Undo
+    # can hide the step on screen; the other one is then opened.
+    show_type <- function() {
+      type <- shiny::isolate(model())$type
+      shown <- if (type == "psm") "curves" else "transitions"
+      hidden <- if (type == "psm") "transitions" else "curves"
+      shiny::updateSelectInput(session, "set_type", selected = type)
+      bslib::nav_show("build_step", shown,
+                      select = identical(shiny::isolate(input$build_step), hidden))
+      bslib::nav_hide("build_step", hidden)
+    }
+
     update_setting_inputs <- function() {
       s <- shiny::isolate(model())$settings
       m <- shiny::isolate(model())
+      show_type()
       unit <- s$cycle_unit
       shiny::updateTextInput(session, "set_name", value = m$name)
       shiny::updateTextAreaInput(session, "set_description", value = m$description)
@@ -1022,6 +1080,16 @@ pexeasy_app <- function(model = NULL) {
       m <- model()
       m$description <- input$set_description
       set_model(.pex_as_model(unclass(m)))
+    }, ignoreInit = TRUE)
+    # A model keeps its transitions and curves when its type changes; the
+    # states table shows the columns of the type.
+    shiny::observeEvent(input$set_type, {
+      m <- model()
+      if (identical(input$set_type, m$type)) return()
+      m$type <- input$set_type
+      set_model(.pex_as_model(unclass(m)))
+      show_type()
+      push_grid("states")
     }, ignoreInit = TRUE)
     # Number inputs show settings rounded to 10 significant digits. An input
     # that still shows the model's value must not write it back: the round

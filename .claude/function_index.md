@@ -220,23 +220,23 @@
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
 - `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L11–14]
-- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L16–72]: Column specs (the scenario *Change* column offers parameters, calculations and settings; the correlation columns offer parameters with a distribution); `.pex_grid_states()` [L78–83]: rows of a matrix grid (curves: alive states, plus a dead state that has a curve)
-- `.pex_grid_get()` [L85–95] / `.pex_grid_get_matrix()` [L97–127]: Model section to grid rows (`.id` column for `.pex_id_sections`)
-- `.pex_grid_rows()` / `.pex_grid_fail()` [L130–136]
-- `.pex_optional_numbers` [L142] / `.pex_grid_bad_number()` [L144–157]: Refuse text in optional number cells (SE, min, max, DSA low/high)
-- `.pex_grid_set()` [L159–177] / `.pex_grid_set_named()` [L179–265] / `.pex_grid_set_formula_names()` [L276–340] / `.pex_grid_set_matrix()` [L342–377]: Grid edits to the model (renames cascade by row id; clean parameter/calculation/table renames rewrite formulas and scenarios and return `changed` sections, names moved between rows do not; reserved cost category names refused)
-- `.pex_copy_strategy()` [L383–394]: Adds a strategy as a copy of another (description and all its matrix rows, curves included; D61)
-- `.pex_grid_input()` [L397–400]: Parse the JSON sent by the grid
+- `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L16–77]: Column specs (the states grid of a partitioned survival model has no share at start or time tracking; the scenario *Change* column offers parameters, calculations and settings; the correlation columns offer parameters with a distribution); `.pex_grid_states()` [L83–88]: rows of a matrix grid (curves: alive states, plus a dead state that has a curve)
+- `.pex_grid_get()` [L90–100] / `.pex_grid_get_matrix()` [L102–132]: Model section to grid rows (`.id` column for `.pex_id_sections`)
+- `.pex_grid_rows()` / `.pex_grid_fail()` [L135–141]
+- `.pex_optional_numbers` [L147] / `.pex_grid_bad_number()` [L149–162]: Refuse text in optional number cells (SE, min, max, DSA low/high)
+- `.pex_grid_set()` [L164–182] / `.pex_grid_set_named()` [L184–279] / `.pex_grid_set_formula_names()` [L290–354] / `.pex_grid_set_matrix()` [L356–391]: Grid edits to the model (renames cascade by row id; the states columns a partitioned survival grid hides keep their values; clean parameter/calculation/table renames rewrite formulas and scenarios and return `changed` sections, names moved between rows do not; reserved cost category names refused)
+- `.pex_copy_strategy()` [L397–408]: Adds a strategy as a copy of another (description and all its matrix rows, curves included; D61)
+- `.pex_grid_input()` [L411–414]: Parse the JSON sent by the grid
 
 **`R/pex_app_f.R`** — Shiny app
 - `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
-- `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L159–269]
+- `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L159–275]
 - `.pex_ci_note()` [L113–155]: Standard error from a confidence interval for a parameter, with a sentence giving the interval its distribution then has, or why there is none (D60)
-- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L271–338]: UI helpers
-- `.pex_ui()` [L340–766]: `page_navbar(fillable = FALSE)` with Build (the Strategies page has *Add a copy*; the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. a *Results by time horizon* card), Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
-- `.pex_max_undo` [L771]: 100 undo steps
-- `.pex_grid_payload()` [L774–790]: Grid message with exact number text
-- `.pex_server()` [L792–1664]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), the value-of-information population (`voi()`: blank people = per person, blank rate = the model's cost rate; D56), the PSA convergence card (`psa_conv()`, D57), results by time horizon (`res_horizon()`, D58), results by health state (`res_by_state`, D59), the standard error calculator (`ci()`, D60), copying a strategy (D61), outputs, downloads (the report holds analyses whose version is current)
+- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L277–361]: UI helpers
+- `.pex_ui()` [L363–810]: `page_navbar(fillable = FALSE)` with Build (Start has *Model type*; step 6 is *Transitions* or *Survival curves*, nav values `transitions`/`curves`; the Strategies page has *Add a copy*; the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. a *Results by time horizon* card), Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
+- `.pex_max_undo` [L815]: 100 undo steps
+- `.pex_grid_payload()` [L818–834]: Grid message with exact number text
+- `.pex_server()` [L836–1732]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), the model type (`show_type()` shows the build step of the type; the `set_type` observer, D62), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), the value-of-information population (`voi()`: blank people = per person, blank rate = the model's cost rate; D56), the PSA convergence card (`psa_conv()`, D57), results by time horizon (`res_horizon()`, D58), results by health state (`res_by_state`, D59), the standard error calculator (`ci()`, D60), copying a strategy (D61), outputs, downloads (the report holds analyses whose version is current)
 
 **`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker; resolves `data-pex-site` links against the top page), `www/pex.css`
 **`tools/pex_crossvalidate.R`**: Cross-validation (dev only): published HIV/THR/DARTH, WARDEN `run_sim()` cohort + microsimulation, heemod, hesim, dampack, BCEA; skips missing packages; writes `vignettes/articles/pexeasy-validation.csv` (read by `pexeasy_validation.Rmd`); stops on any disagreement

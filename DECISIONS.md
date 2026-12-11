@@ -1097,6 +1097,12 @@ later), **Open** (needs your input before going further).
   the curves and partitioned survival models ignore the transitions; both
   are kept, so changing the type loses nothing. The `initial` column is not
   used (the curves at time 0 give the start).
+- **In the app:** *Model type* on the Start page. For a partitioned survival
+  model, step 6 becomes *Survival curves* (one grid per strategy, with the
+  alive states and a dead state only if it already has a curve, so the error
+  can be fixed) and the transitions page is hidden; the states grid hides the
+  share at start and the cycles to track, and keeps their values. Changing
+  the type is one undoable change.
 - **Checked:** hand calculations for every correction and discount timing,
   the example against `pweibull()` directly, the PSA against runs one by
   one, and heemod's `define_part_surv()` and hesim's `Psm` (exact; 36

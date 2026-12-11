@@ -23,12 +23,17 @@
 # .pex_choices (pex_model_f.R) does not exist yet when this file is sourced.
 # The inputs a scenario can change come from the model.
 .pex_grid_columns <- function(section, model = NULL) switch(section,
-  states = list(.pex_col("name", "State"),
-                .pex_col("description", "Description"),
-                .pex_col("initial", "Share at start", "number"),
-                .pex_col("dead", "Dead", "check"),
-                .pex_col("max_cycle_in_state", "Track time in state up to (cycles)",
-                         "number")),
+  states = {
+    cols <- list(.pex_col("name", "State"),
+                 .pex_col("description", "Description"),
+                 .pex_col("initial", "Share at start", "number"),
+                 .pex_col("dead", "Dead", "check"),
+                 .pex_col("max_cycle_in_state", "Track time in state up to (cycles)",
+                          "number"))
+    # A partitioned survival model takes its starting shares from the curves
+    # and does not track the time in a state.
+    if (identical(model$type, "psm")) cols[c(1L, 2L, 4L)] else cols
+  },
   strategies = list(.pex_col("name", "Strategy"),
                     .pex_col("description", "Description")),
   cost_categories = list(.pex_col("name", "Cost category"),
@@ -217,10 +222,19 @@
   rows$.id <- NULL
   if (section == "states") {
     # A blank share means 0; text that is not a number stays missing so the
-    # checks report it.
-    initial <- if (is.null(rows$initial)) rep("", nrow(rows)) else rows$initial
-    rows$initial <- .pex_number(initial)
-    rows$initial[!nzchar(.pex_text(initial))] <- 0
+    # checks report it. The grid of a partitioned survival model has no
+    # starting shares or limits on the time in a state: their values are
+    # kept, for a switch back to Markov (0 and no limit for a new state).
+    if (is.null(rows$initial)) {
+      rows$initial <- ifelse(kept, x$states$initial[match(was, old)], 0)
+    } else {
+      initial <- rows$initial
+      rows$initial <- .pex_number(initial)
+      rows$initial[!nzchar(.pex_text(initial))] <- 0
+    }
+    if (is.null(rows$max_cycle_in_state)) {
+      rows$max_cycle_in_state <- x$states$max_cycle_in_state[match(was, old)]
+    }
     tr <- x$transitions
     tr <- tr[tr$from %in% names(map) & tr$to %in% names(map), , drop = FALSE]
     tr$from <- rename(tr$from)

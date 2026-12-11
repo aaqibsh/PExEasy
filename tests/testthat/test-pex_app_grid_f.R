@@ -289,6 +289,25 @@ test_that("curves grid round trips one strategy and follows renames and copies",
                m$curves$expression[m$curves$strategy == "B"])
 })
 
+test_that("the states grid of a partitioned survival model keeps its hidden columns", {
+  m <- pex_test_psm()
+  m$states$initial <- c(1, 0, 0)
+  m$states$max_cycle_in_state <- c(NA, 2, NA)
+  g <- .pex_grid_get(m, "states")
+  keys <- vapply(g$columns, `[[`, "", "key")
+  expect_false(any(c("initial", "max_cycle_in_state") %in% keys))
+  expect_true("initial" %in% vapply(.pex_grid_get(pex_test_three_state(), "states")$columns,
+                                    `[[`, "", "key"))
+  rows <- g$rows[, c(".id", keys)]
+  rows$name[1] <- "Stable"
+  rows <- rbind(rows, data.frame(.id = "", name = "Extra", description = "", dead = FALSE))
+  m2 <- .pex_grid_set(m, "states", rows, ids = grid_ids(g))$model
+  expect_equal(m2$states$name, c("Stable", "PD", "Dead", "Extra"))
+  expect_equal(m2$states$initial, c(1, 0, 0, 0))
+  expect_equal(m2$states$max_cycle_in_state, c(NA, 2, NA, NA))
+  expect_equal(unique(m2$curves$state), c("Stable", "PD"))
+})
+
 test_that("grid updates for a stale structure are refused", {
   m <- pex_test_three_state()
   g <- .pex_grid_get(m, "transitions", strategy = "Old")

@@ -2509,3 +2509,104 @@ cross-check; spec 8 done (help pages, guide section, validation article,
 NEWS, D62).
 
 Status: done.
+
+### 7.22 Partitioned survival models in the app (D62)
+
+Design. 7.21 added partitioned survival models in R. The app could open and
+run one, but it showed the (unused) transitions and not the curves, and a
+new model could not be one. The app needs a way to choose the type, a page
+for the curves in place of the transitions, a states table without the
+columns a partitioned survival model does not use, the example, and help
+for the `surv_` functions.
+
+Specification:
+
+1. The Start page's "This model" card has a *Model type* menu, "Markov
+   (transition probabilities)" or "Partitioned survival (survival curves)".
+   Changing it changes the model's type, as one undo step; opening a model,
+   undo and redo set the menu.
+2. Build step 6 is "6. Transitions" for a Markov model and "6. Survival
+   curves" for a partitioned survival model; the other is hidden. The
+   curves page has an introduction, a *Strategy* menu and the curves grid
+   (a formula per alive state). Edits, renames and deletions of states and
+   strategies, copies, undo and redo update it as they update the other
+   grids.
+3. The states table of a partitioned survival model has no "Share at start"
+   and "Track time in state" columns; their values are kept, for a switch
+   back to Markov (a new state starts with 0 and no limit).
+4. The examples menu has "Advanced cancer: partitioned survival
+   (illustrative)".
+5. The Start page explains both kinds of model, and Help lists the `surv_`
+   functions with an example.
+
+Plan:
+
+1. `.pex_ui()`: `set_type` in "This model"; the example; the Start text;
+   `value = "transitions"` for the Transitions page and a new page
+   (`value = "curves"`) with `cv_strategy` and `grid_curves`; the `surv_`
+   rows in the formula help.
+2. `.pex_grid_columns("states", model)`: without `initial` and
+   `max_cycle_in_state` for a partitioned survival model;
+   `.pex_grid_set_named()` takes their values by row id when the rows do not
+   have them.
+3. `.pex_server()`: "curves" in `grid_sections` and `strategy_input`
+   (`cv_strategy`), `cv_strategy` in `update_strategy_inputs()`;
+   `show_type()` sets the menu and shows the page of the type
+   (`bslib::nav_show()`/`nav_hide()`), called by `update_setting_inputs()`;
+   an observer of `set_type` changes the type, then `show_type()` and
+   `push_grid("states")`.
+4. Docs: the guide (Start page, table of pages, PSM section), NEWS (first
+   bullet), D62; Playwright walkthrough.
+
+Plan review against the specification: spec 1 is steps 1 and 3; spec 2
+steps 1 and 3 (the curves grid exists since 7.21); spec 3 step 2 (and step
+3 pushes the states grid when the type changes); spec 4 and 5 step 1.
+
+Tests (before the code):
+
+- UI: the type menu, the curves page and grid, the example and the `surv_`
+  functions in Help;
+- grid: the states grid of a partitioned survival model has no starting
+  share or limit columns; a rename and a new state keep the hidden values
+  (0 and no limit for the new state);
+- server: on the cancer example, an edit of the curves grid changes the
+  curve of that strategy and reruns the model; switching to Markov keeps the
+  curves; undo brings the type back.
+
+Implementation notes:
+
+- The type menu is set by `show_type()`, which `update_setting_inputs()`
+  calls, so opening a model, undo and redo all set the menu and the build
+  step. The `set_type` observer returns when the menu already shows the
+  model's type, so setting the menu from the server adds no undo step.
+- The curves grid lists the alive states and, if it has a curve, the dead
+  state (`.pex_grid_states()`, 7.21), so a curve on the dead state can be
+  seen and removed.
+- Switching a Markov example to partitioned survival (or back) gives one
+  error per missing curve (or transition) in the Check page, naming the
+  state and strategy.
+
+Results: the new tests pass; the full suite has only the four known test
+bugs (5 failed expectations, 2,764 passed). Playwright walkthrough of the
+cancer example (`app_run_psm.R`, `e2e_psm.js`): the menu shows partitioned
+survival, step 6 is *Survival curves* and *Transitions* is hidden, both
+strategies' curves are shown, editing the New drug's overall survival curve
+changes only its results, the states grid has State, Description and Dead,
+switching to Markov shows *Transitions* and all five states columns (with
+the starting shares kept), undo brings the type back, a second undo the
+results; no console messages.
+
+Code review against the plan: specs 1 to 5 are done as planned. One bug
+found in the walkthrough: undo could hide the build step on screen (switch
+to Markov, open *6. Transitions*, undo), which left the page empty with no
+step selected. `show_type()` now opens the other step in that case
+(`nav_show(select = TRUE)` when `input$build_step` is the hidden step).
+New server test: it records the messages to `build_step` by replacing the
+mock session's `sendInputMessage()`; it failed without the fix and passes
+with it. While writing it, the first version set the type before the first
+flush, so the observer (which skips its first run) never ran; the test now
+calls `session$flushReact()` first, as the other type test does (setup only,
+same expectations). Checked in the browser after the fix: the undo opens
+*6. Survival curves*.
+
+Status: done.
