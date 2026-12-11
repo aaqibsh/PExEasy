@@ -63,6 +63,25 @@ pex_add_scenarios <- function(model, scenarios) {
   .pex_as_model(x)
 }
 
+pex_add_correlations <- function(model, correlations) {
+  x <- unclass(model)
+  x$correlations <- correlations
+  .pex_as_model(x)
+}
+
+# The covariance matrix of the hip replacement model's revision regression
+# (lngamma, cons, ageC, maleC, lnrrNP1), as in hesim's vignette "Time
+# inhomogeneous Markov cohort models" (Briggs et al. 2006).
+pex_thr_vcov <- function() {
+  matrix(c(0.0474501^2, -0.005691, 0.000000028, 0.0000051, 0.000259,
+           -0.005691, 0.207892^2, -0.000783, -0.007247, -0.000642,
+           0.000000028, -0.000783, 0.0052112^2, 0.000033, -0.000111,
+           0.0000051, -0.007247, 0.000033, 0.109066^2, 0.000184,
+           0.000259, -0.000642, -0.000111, 0.000184, 0.3825815^2),
+         5, 5, byrow = TRUE,
+         dimnames = rep(list(c("lngamma", "cons", "ageC", "maleC", "lnrrNP1")), 2))
+}
+
 pex_manual_trace <- function(init, P_list) {
   m <- matrix(0, length(P_list) + 1, length(init))
   m[1, ] <- init

@@ -37,7 +37,8 @@
   transitions = list(strategy = "", from = "", to = "", expression = ""),
   state_values = list(strategy = "", state = "", value = "", expression = ""),
   entry_values = list(strategy = "", state = "", value = "", expression = ""),
-  scenarios = list(scenario = "", input = "", value = "")
+  scenarios = list(scenario = "", input = "", value = ""),
+  correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_)
 )
 
 # Settings a scenario can change (the time horizon is in years), and the name
@@ -192,6 +193,12 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   `discount_costs` and `discount_effects` (annual rates, e.g. `0.015`),
 #'   `time_horizon` (years, rounded to whole cycles), `correction` and
 #'   `discount_timing`. Values are stored as text.
+#' @param correlations Data frame of correlations between parameters for the
+#'   probabilistic analysis, one row per pair: `parameter_1`, `parameter_2`
+#'   and `correlation` (strictly between -1 and 1). Both parameters need a
+#'   PSA distribution; parameters in no pair are sampled independently. See
+#'   [pex_sample_parameters()] for what the correlation means for each
+#'   distribution.
 #'
 #' @details In `transitions`, `state_values` and `entry_values`, a row with
 #'   `strategy` set to `NA` (or `""`) is copied to every strategy that does not
@@ -228,14 +235,16 @@ pex_model <- function(name = "Untitled model", description = "",
                       strategies = NULL, cost_categories = "cost",
                       parameters = NULL, calculations = NULL, tables = NULL,
                       transitions = NULL, state_values = NULL,
-                      entry_values = NULL, scenarios = NULL) {
+                      entry_values = NULL, scenarios = NULL,
+                      correlations = NULL) {
   .pex_as_model(list(
     spec_version = .pex_spec_version, type = "markov", name = name,
     description = description, settings = settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
-    parameters = parameters, calculations = calculations, tables = tables,
-    transitions = transitions, state_values = state_values,
-    entry_values = entry_values, scenarios = scenarios
+    parameters = parameters, correlations = correlations,
+    calculations = calculations, tables = tables, transitions = transitions,
+    state_values = state_values, entry_values = entry_values,
+    scenarios = scenarios
   ))
 }
 
@@ -331,6 +340,14 @@ pex_model <- function(name = "Untitled model", description = "",
   out
 }
 
+.pex_norm_correlations <- function(x) {
+  out <- .pex_df(x, "correlations")
+  out <- out[nzchar(out$parameter_1) | nzchar(out$parameter_2) | !is.na(out$correlation), ,
+             drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
 # Rows with an empty strategy apply to every strategy without its own row.
 .pex_expand <- function(x, section, keys, strategies, order_keys) {
   df <- .pex_df(x, section)
@@ -390,6 +407,7 @@ pex_model <- function(name = "Untitled model", description = "",
     strategies = strategies,
     cost_categories = cost_categories,
     parameters = .pex_norm_parameters(x[["parameters"]]),
+    correlations = .pex_norm_correlations(x[["correlations"]]),
     calculations = .pex_df(x[["calculations"]], "calculations"),
     tables = .pex_norm_tables(x[["tables"]]),
     transitions = .pex_expand(x[["transitions"]], "transitions", c("from", "to"),
@@ -633,6 +651,82 @@ pex_model <- function(name = "Untitled model", description = "",
   }
 }
 
+# Correlations between parameters for the PSA (D53). The rows are checked
+# first; the correlations of each group of parameters linked by them must
+# then be consistent, which a Cholesky factorization of their matrix tests.
+.pex_check_correlations <- function(log, model) {
+  cr <- model$correlations
+  if (nrow(cr) == 0L) return(invisible(NULL))
+  par <- model$parameters
+  uncertain <- par$name[par$dist != "fixed"]
+  a <- cr$parameter_1
+  b <- cr$parameter_2
+  repeated <- duplicated(paste(pmin(a, b), pmax(a, b), sep = "\r"))
+  usable <- TRUE
+  for (k in seq_len(nrow(cr))) {
+    lab <- paste0("Correlation of ", .pex_q(a[k]), " and ", .pex_q(b[k]), ": ")
+    problem <- if (!nzchar(a[k]) || !nzchar(b[k])) {
+      paste0("Correlations row ", k, ": choose two parameters.")
+    } else if (!all(c(a[k], b[k]) %in% par$name)) {
+      paste0(lab, .pex_q(setdiff(c(a[k], b[k]), par$name)[1L]),
+             " is not a parameter of the model.")
+    } else if (a[k] == b[k]) {
+      paste0(lab, "choose two different parameters.")
+    } else if (!all(c(a[k], b[k]) %in% uncertain)) {
+      paste0(lab, .pex_q(setdiff(c(a[k], b[k]), uncertain)[1L]), " has no PSA ",
+             "distribution (it is fixed), so it cannot be correlated.")
+    } else if (!is.finite(cr$correlation[k]) || abs(cr$correlation[k]) >= 1) {
+      paste0(lab, "the correlation must be a number between -1 and 1, not -1 or 1 ",
+             "themselves.")
+    } else if (repeated[k]) {
+      paste0(lab, "this pair is given more than once.")
+    }
+    if (!is.null(problem)) {
+      log$add("error", "Parameters", paste(a[k], b[k], sep = ", "), problem)
+      usable <- FALSE
+    }
+  }
+  if (!usable) return(invisible(NULL))
+  r <- .pex_correlation_matrix(model)
+  # Parameters linked directly or through others form a group: repeated
+  # products of the links reach every parameter of a group.
+  link <- r != 0
+  repeat {
+    reach <- (link %*% link) > 0
+    if (identical(reach, link)) break
+    link <- reach
+  }
+  for (g in unique(lapply(seq_len(nrow(link)), function(k) which(link[k, ])))) {
+    if (inherits(tryCatch(chol(r[g, g]), error = identity), "error")) {
+      nm <- .pex_q(rownames(r)[g])
+      log$add("error", "Parameters", paste(rownames(r)[g], collapse = ", "),
+              "The correlations between ", paste(nm[-length(nm)], collapse = ", "),
+              " and ", nm[length(nm)], " are not consistent with each other: no ",
+              "parameters can have all of them at once (their correlation matrix is not ",
+              "positive definite). For example, two parameters that are both strongly ",
+              "positively correlated with a third cannot be strongly negatively ",
+              "correlated with each other.")
+    }
+  }
+  invisible(NULL)
+}
+
+# The correlation matrix of the parameters in `correlations`, in the order of
+# the parameters table, or NULL without correlations. Only for correlations
+# that pass the row checks of .pex_check_correlations().
+.pex_correlation_matrix <- function(model) {
+  cr <- model$correlations
+  if (nrow(cr) == 0L) return(NULL)
+  par <- model$parameters$name
+  used <- par[par %in% c(cr$parameter_1, cr$parameter_2)]
+  r <- diag(length(used))
+  dimnames(r) <- list(used, used)
+  ij <- cbind(match(cr$parameter_1, used), match(cr$parameter_2, used))
+  r[ij] <- cr$correlation
+  r[ij[, 2:1, drop = FALSE]] <- cr$correlation
+  r
+}
+
 .pex_formula_where <- function(section, ...) paste0(section, " ", ...)
 
 # Parses and checks every formula; returns parsed expressions (or NULL) keyed
@@ -792,6 +886,7 @@ pex_model <- function(name = "Untitled model", description = "",
   .pex_check_identifiers(log, "Calculations", "Calculation", model$calculations$name)
   .pex_check_identifiers(log, "Tables", "Table", unique(model$tables$name))
   .pex_check_parameters(log, model)
+  .pex_check_correlations(log, model)
   .pex_check_tables(log, model)
   .pex_check_links(log, model)
   comp <- .pex_compile(model, log)
@@ -1007,6 +1102,11 @@ print.pex_model <- function(x, ...) {
   cat("  Strategies: ", paste(x$strategies$name, collapse = ", "), "\n")
   cat("  Parameters: ", nrow(x$parameters), " (", sum(x$parameters$dist != "fixed"),
       " with a PSA distribution), calculations: ", nrow(x$calculations), "\n", sep = "")
+  n_cor <- nrow(x$correlations)
+  if (n_cor > 0L) {
+    cat("  Correlations: ", n_cor, if (n_cor == 1L) " pair" else " pairs",
+        " of parameters (PSA)\n", sep = "")
+  }
   cat("  Cycles:     ", s$n_cycles, " of ", format(s$cycle_length, digits = 4),
       if (identical(s$cycle_length, 1)) " year" else " years",
       " (horizon ", format(s$n_cycles * s$cycle_length, digits = 4), " years)\n",

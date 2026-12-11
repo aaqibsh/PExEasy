@@ -1,8 +1,8 @@
 # PEx Easy import, export and example models ---------------------------------------
 
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
-                   "calculations", "tables", "transitions", "state_values",
-                   "entry_values", "scenarios")
+                   "correlations", "calculations", "tables", "transitions",
+                   "state_values", "entry_values", "scenarios")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -277,8 +277,11 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   The tests also reproduce the published results by entering those
 #'   weights as a calculation.
 #'
-#' The probabilistic distributions are illustrative approximations of the
-#' published ones; DSA ranges are the 95% intervals of those distributions.
+#' The probabilistic distributions of the HIV and Sick-Sicker examples are
+#' illustrative approximations of the published ones; the hip replacement
+#' example has those of hesim's version of the model, including the
+#' correlations between its regression coefficients. DSA ranges are the 95%
+#' intervals of the distributions.
 #' Each example also has a few illustrative scenarios for
 #' [pex_run_scenarios()], which are not part of the publications.
 #'
@@ -296,6 +299,10 @@ pex_to_r_script <- function(model, path = NULL) {
 #' Alarid-Escudero F, Krijkamp E, Enns EA, et al. An introductory tutorial on
 #' cohort state-transition models in R using a cost-effectiveness analysis
 #' example. *Medical Decision Making*. 2023;43(1):3-20.
+#'
+#' Incerti D, Jansen JP. hesim: health economic simulation modeling and
+#' decision analysis. arXiv:2102.09437; 2021. Vignette "Time inhomogeneous
+#' Markov cohort models".
 #' @export
 #'
 #' @examples
@@ -412,15 +419,30 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker")) {
 
 .pex_example_thr <- function() {
   beta_se <- function(a, b) sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+  # The revision regression's standard errors and covariance matrix (Briggs
+  # et al. 2006), as given in hesim's vignette "Time inhomogeneous Markov
+  # cohort models"; the PSA samples the coefficients with these correlations.
+  coefs <- c("lngamma", "cons", "ageC", "maleC", "lnrrNP1")
+  se_coef <- c(0.0474501, 0.207892, 0.0052112, 0.109066, 0.3825815)
+  vcov <- matrix(c(0, -0.005691, 0.000000028, 0.0000051, 0.000259,
+                   -0.005691, 0, -0.000783, -0.007247, -0.000642,
+                   0.000000028, -0.000783, 0, 0.000033, -0.000111,
+                   0.0000051, -0.007247, 0.000033, 0, 0.000184,
+                   0.000259, -0.000642, -0.000111, 0.000184, 0), 5, 5)
+  diag(vcov) <- se_coef^2
+  pairs <- which(upper.tri(vcov), arr.ind = TRUE)
+  pairs <- pairs[order(pairs[, 1L], pairs[, 2L]), , drop = FALSE]
   pex_model(
     name = "Total hip replacement: NP1 versus standard prosthesis",
     description = paste(
       "Hip replacement model of Briggs, Claxton and Sculpher (2006). Women",
       "aged 60 receive a standard or a new (NP1) prosthesis. The risk of",
       "revision increases with time since surgery (Weibull regression), and",
-      "background mortality depends on age (lookup table). The regression",
-      "coefficients are fixed here because PEx Easy cannot yet sample",
-      "correlated parameters; other PSA distributions are illustrative."),
+      "background mortality depends on age (lookup table). The PSA",
+      "distributions are those of hesim's version of the model: the five",
+      "regression coefficients are drawn together from a multivariate",
+      "normal distribution with their published covariance matrix (see",
+      "the correlations between parameters)."),
     settings = pex_settings(cycle_length = 1, n_cycles = 60,
                             discount_costs = 0.06, discount_effects = 0.015,
                             discount_timing = "start", correction = "start",
@@ -456,11 +478,14 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker")) {
         "Cost of the NP1 prosthesis"),
       value = c(60, 0, 0.02, 0.02, 0.04, -5.490935, -0.0367022, 0.768536,
                 0.3740968, -1.344474, 0.85, 0.30, 0.75, 5294, 394, 579),
-      dist = c("fixed", "fixed", "beta", "beta", "beta", "fixed", "fixed",
-               "fixed", "fixed", "normal", "beta", "beta", "beta", "gamma",
+      dist = c("fixed", "fixed", "beta", "beta", "beta", "normal", "normal",
+               "normal", "normal", "normal", "beta", "beta", "beta", "gamma",
                "fixed", "fixed"),
-      se = c(NA, NA, beta_se(2, 98), beta_se(2, 98), beta_se(4, 96), NA, NA, NA,
-             NA, 0.3825815, 0.03, 0.03, 0.04, 1487, NA, NA)),
+      se = c(NA, NA, beta_se(2, 98), beta_se(2, 98), beta_se(4, 96), se_coef[2:4],
+             se_coef[1L], se_coef[5L], 0.03, 0.03, 0.04, 1487, NA, NA)),
+    correlations = data.frame(parameter_1 = coefs[pairs[, 1L]],
+                              parameter_2 = coefs[pairs[, 2L]],
+                              correlation = stats::cov2cor(vcov)[pairs]),
     calculations = data.frame(
       name = c("age", "lambda", "gamma_shape", "rrNP1", "standardRR", "np1RR",
                "mr"),

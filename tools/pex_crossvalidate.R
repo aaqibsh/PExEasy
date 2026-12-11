@@ -14,8 +14,9 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 
 # One row per compared number. `allowed` is the largest difference that still
 # counts as agreement: half the last published digit for published numbers,
-# floating-point error for exact comparisons and 1.96 standard errors for the
-# microsimulation.
+# floating-point error for exact comparisons, 1.96 standard errors for the
+# microsimulation and three standard errors of the difference between two
+# PSAs.
 compare <- function(check, source, model, quantity, strategy, pex, reference,
                     allowed) {
   data.frame(check = check, source = source, model = model,
@@ -381,6 +382,134 @@ if (has("hesim", "data.table")) {
             hiv$cost, unname(hesim_cost), exact(hiv$cost)),
     compare("hesim", version_of("hesim"), "HIV", "life years", hiv$strategy,
             hiv$ly, unname(hesim_ly), exact(hiv$ly))
+  )
+}
+
+# hesim: hip replacement with correlated coefficients ------------------------------
+
+if (has("hesim", "data.table")) {
+  suppressMessages(library(hesim))
+  # The hip replacement model of hesim's vignette "Time inhomogeneous Markov
+  # cohort models", for women aged 60 as in PEx Easy's example. hesim draws
+  # the five coefficients of the revision regression from their multivariate
+  # normal distribution (Briggs et al. 2006); PEx Easy's example has the same
+  # standard errors and correlations, and the same other distributions.
+  thr_coef <- c(lngamma = 0.3740968, cons = -5.490935, age = -0.0367022,
+                male = 0.768536, np1 = -1.344474)
+  thr_vcov <- matrix(c(0.0474501^2, -0.005691, 0.000000028, 0.0000051, 0.000259,
+                       -0.005691, 0.207892^2, -0.000783, -0.007247, -0.000642,
+                       0.000000028, -0.000783, 0.0052112^2, 0.000033, -0.000111,
+                       0.0000051, -0.007247, 0.000033, 0.109066^2, 0.000184,
+                       0.000259, -0.000642, -0.000111, 0.000184, 0.3825815^2),
+                     5, 5, byrow = TRUE, dimnames = list(names(thr_coef), names(thr_coef)))
+  thr_params <- list(
+    omrPTHR_shape1 = 2, omrPTHR_shape2 = 98, rr_coef = thr_coef, rr_vcov = thr_vcov,
+    mr_female = c("35" = .00099, "45" = .0026, "55" = .0067, "65" = .0193,
+                  "75" = .0535, "85" = .1548),
+    omrRTHR_shape1 = 2, omrRTHR_shape2 = 98, rrr_shape1 = 4, rrr_shape2 = 96,
+    u_mean = c(PrimaryTHR = 0, SuccessP = .85, Revision = .30, SuccessR = .75),
+    u_se = c(PrimaryTHR = 0, SuccessP = .03, Revision = .03, SuccessR = .04),
+    c_med_mean = c(PrimaryTHR = 0, SuccessP = 0, Revision = 5294, SuccessR = 0),
+    c_med_se = c(PrimaryTHR = 0, SuccessP = 0, Revision = 1487, SuccessR = 0),
+    c_Standard = 394, c_NP1 = 579)
+  thr_tparams <- define_tparams({
+    scale <- exp(rr_coef$cons + rr_coef$age * age + rr_coef$male * (sex == "Male") +
+                   rr_coef$np1 * (strategy_name == "NP1"))
+    shape <- exp(rr_coef$lngamma)
+    rr <- 1 - exp(scale * ((time - 1)^shape - time^shape))
+    age_new <- age + time
+    mr <- mr_female[["35"]] * (age_new >= 35 & age_new < 45) +
+      mr_female[["45"]] * (age_new >= 45 & age_new < 55) +
+      mr_female[["55"]] * (age_new >= 55 & age_new < 65) +
+      mr_female[["65"]] * (age_new >= 65 & age_new < 75) +
+      mr_female[["75"]] * (age_new >= 75 & age_new < 85) +
+      mr_female[["85"]] * (age_new >= 85)
+    list(tpmatrix = tpmatrix(
+      0, C, 0,   0, omrPTHR,
+      0, C, rr,  0, mr,
+      0, 0, 0,   C, omrRTHR + mr,
+      0, 0, rrr, C, mr,
+      0, 0, 0,   0, 1))
+  }, times = 1:60)
+  thr_statevals <- define_tparams({
+    list(utility = u,
+         costs = list(prosthesis = ifelse(strategy_name == "Standard", c_Standard, c_NP1),
+                      medical = c_med))
+  })
+  thr_data <- expand(hesim_data(
+    strategies = data.table::data.table(strategy_id = 1:2,
+                                        strategy_name = c("Standard", "NP1")),
+    patients = data.table::data.table(patient_id = 1, sex = "Female", age = 60),
+    states = data.table::data.table(
+      state_id = 1:4, state_name = c("PrimaryTHR", "SuccessP", "Revision", "SuccessR"))),
+    by = c("strategies", "patients"))
+  # Total discounted costs and QALYs: samples x strategies.
+  thr_run <- function(rng_def) {
+    econmod <- create_CohortDtstm(
+      define_model(tparams_def = list(thr_tparams, thr_statevals), rng_def = rng_def,
+                   params = thr_params),
+      thr_data, cost_args = list(prosthesis = list(method = "starting"),
+                                 medical = list(method = "wlos")))
+    econmod$sim_stateprobs(n_cycles = 60)
+    # Annual rates of 1.5% and 6% are continuous rates of log(1.015) and
+    # log(1.06); "riemann_left" counts the cohort at the start of each cycle.
+    econmod$sim_qalys(dr = log(1.015), integrate_method = "riemann_left")
+    econmod$sim_costs(dr = log(1.06), integrate_method = "riemann_left")
+    total <- function(x, value) {
+      s <- stats::aggregate(x[[value]], list(sample = x$sample, strategy = x$strategy_id), sum)
+      matrix(s$x[order(s$strategy, s$sample)], ncol = 2)
+    }
+    list(cost = total(econmod$costs_, "costs"), qaly = total(econmod$qalys_, "qalys"))
+  }
+  det <- thr_run(define_rng({
+    list(omrPTHR = omrPTHR_shape1 / (omrPTHR_shape1 + omrPTHR_shape2),
+         rr_coef = fixed(rr_coef), mr_female = fixed(mr_female),
+         omrRTHR = omrRTHR_shape1 / (omrRTHR_shape1 + omrRTHR_shape2),
+         rrr = rrr_shape1 / (rrr_shape1 + rrr_shape2),
+         u = fixed(u_mean), c_med = fixed(c_med_mean),
+         c_Standard = c_Standard, c_NP1 = c_NP1)
+  }, n = 1))
+  n_psa <- 5000
+  set.seed(12345)
+  ref <- thr_run(define_rng({
+    list(omrPTHR = beta_rng(shape1 = omrPTHR_shape1, shape2 = omrPTHR_shape2),
+         rr_coef = multi_normal_rng(mu = rr_coef, Sigma = rr_vcov),
+         mr_female = fixed(mr_female),
+         omrRTHR = beta_rng(shape1 = omrRTHR_shape1, shape2 = omrRTHR_shape2),
+         rrr = beta_rng(shape1 = rrr_shape1, shape2 = rrr_shape2),
+         u = beta_rng(mean = u_mean, sd = u_se),
+         c_med = gamma_rng(mean = c_med_mean, sd = c_med_se),
+         c_Standard = c_Standard, c_NP1 = c_NP1)
+  }, n = n_psa))
+  ours <- pex_run_psa(pex_example("thr"), n_sim = n_psa, seed = 12345)
+  # Each statistic with its standard error: means, standard deviations (by
+  # the delta method, from the fourth central moment) and a probability.
+  thr_stats <- function(cost, qaly) {
+    mean_se <- function(x) c(mean(x), stats::sd(x) / sqrt(length(x)))
+    sd_se <- function(x) {
+      s <- stats::sd(x)
+      c(s, sqrt((mean((x - mean(x))^4) - s^4) / length(x)) / (2 * s))
+    }
+    ic <- cost[, 2] - cost[, 1]
+    iq <- qaly[, 2] - qaly[, 1]
+    p <- mean(2200 * iq - ic > 0)
+    rbind(mean_se(cost[, 1]), mean_se(cost[, 2]), mean_se(qaly[, 1]), mean_se(qaly[, 2]),
+          sd_se(ic), sd_se(iq), c(p, sqrt(p * (1 - p) / length(ic))))
+  }
+  a <- thr_stats(ours$cost, ours$qaly)
+  b <- thr_stats(ref$cost, ref$qaly)
+  checks$hesim_thr <- rbind(
+    compare("hesim", version_of("hesim"), "THR", "cost", thr$strategy,
+            thr$cost, det$cost[1, ], exact(thr$cost)),
+    compare("hesim", version_of("hesim"), "THR", "QALYs", thr$strategy,
+            thr$qaly, det$qaly[1, ], exact(thr$qaly)),
+    compare("hesim PSA", version_of("hesim"),
+            "THR, PSA with correlated coefficients (5,000 samples each)",
+            c("mean cost", "mean cost", "mean QALYs", "mean QALYs",
+              "SD of the incremental cost", "SD of the incremental QALYs",
+              "probability cost-effective, WTP 2,200"),
+            c("Standard", "NP1", "Standard", "NP1", "NP1", "NP1", "NP1"),
+            a[, 1], b[, 1], 3 * sqrt(a[, 2]^2 + b[, 2]^2))
   )
 }
 

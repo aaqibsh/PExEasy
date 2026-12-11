@@ -36,8 +36,11 @@ The tests also reproduce the published results by entering those
 weights as a calculation.
 }
 
-The probabilistic distributions are illustrative approximations of the
-published ones; DSA ranges are the 95\% intervals of those distributions.
+The probabilistic distributions of the HIV and Sick-Sicker examples are
+illustrative approximations of the published ones; the hip replacement
+example has those of hesim's version of the model, including the
+correlations between its regression coefficients. DSA ranges are the 95\%
+intervals of the distributions.
 Each example also has a few illustrative scenarios for
 \code{\link[=pex_run_scenarios]{pex_run_scenarios()}}, which are not part of the publications.
 }
@@ -57,4 +60,8 @@ infection. \emph{PharmacoEconomics}. 1997;12(1):54-66.
 Alarid-Escudero F, Krijkamp E, Enns EA, et al. An introductory tutorial on
 cohort state-transition models in R using a cost-effectiveness analysis
 example. \emph{Medical Decision Making}. 2023;43(1):3-20.
+
+Incerti D, Jansen JP. hesim: health economic simulation modeling and
+decision analysis. arXiv:2102.09437; 2021. Vignette "Time inhomogeneous
+Markov cohort models".
 }

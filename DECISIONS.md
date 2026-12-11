@@ -199,9 +199,9 @@ later), **Open** (needs your input before going further).
   mean = count and SE = sqrt(count) (shape = count, scale = 1), and the
   probabilities are the counts divided by their row total, which is exactly
   Dirichlet-distributed.
-- **Deferred:** a built-in Dirichlet type, correlated parameters (for example
-  multivariate normal regression coefficients, see D32), and "enter a 95% CI"
-  helpers.
+- **Deferred:** a built-in Dirichlet type and "enter a 95% CI" helpers.
+  Correlated parameters (for example multivariate normal regression
+  coefficients) were added later: D53.
 
 ### D18. DSA uses explicit low/high values only — Adopted
 - Only parameters with both `dsa_low` and `dsa_high` are varied; nothing is
@@ -367,7 +367,7 @@ later), **Open** (needs your input before going further).
   paper, but the model would carry a weight formula and warnings about
   utilities above 1.
 
-### D32. THR regression coefficients are fixed in the PSA — Adopted **[discuss]**
+### D32. THR regression coefficients are fixed in the PSA — Superseded by D53
 - In the published THR model the Weibull revision regression (constant, age,
   male and log shape) is sampled from a multivariate normal distribution with
   its covariance matrix. PEx Easy cannot sample correlated parameters yet, so
@@ -376,6 +376,9 @@ later), **Open** (needs your input before going further).
   in revision risk. The deterministic result is unaffected (ICER 2,199).
 - **Revisit when:** correlated parameters are added (multivariate normal via
   a Cholesky factor). This is the most important PSA extension.
+- **Resolved (D53):** the five coefficients (with the log relative risk of
+  NP1) are now sampled from their published multivariate normal
+  distribution.
 
 ### D33. Illustrative uncertainty in the examples — Adopted
 - Where the source gives no uncertainty for a value (for example the HIV
@@ -788,3 +791,49 @@ later), **Open** (needs your input before going further).
 - **[discuss]** A two-way analysis of the PSA (probability cost-effective
   over the grid), maps of the INMB itself and three-way analyses are not
   included.
+
+### D53. Correlated parameters: pairs of parameters and a Gaussian copula — Adopted **[discuss]**
+- **What:** a `correlations` table with one row per pair of parameters
+  (`parameter_1`, `parameter_2`, `correlation`); parameters in no pair are
+  independent, as before. Both parameters need a PSA distribution, a
+  correlation is strictly between -1 and 1, a pair appears once, and the
+  correlations of each group of linked parameters must be consistent
+  (positive definite); otherwise the model has an error naming the group.
+- **Method:** the Gaussian copula of heemod's `define_correlation()` (heemod
+  1.1.1 draws multivariate normal scores with the correlation matrix, maps
+  them to uniforms with `pnorm()` and applies each parameter's quantile
+  function). PEx Easy turns the seeded uniforms of the correlated
+  parameters into normal scores, multiplies them by the Cholesky factor of
+  their correlation matrix and maps them back before the quantile
+  functions, so each parameter keeps its distribution. Normal parameters
+  are then exactly multivariate normal (with their SEs, the covariance
+  matrix of a regression); lognormal parameters have the correlations
+  between their logarithms (log hazard ratios from one model); beta, gamma,
+  uniform and triangular parameters have them between their normal scores,
+  whose rank correlation is (6/pi) asin(rho/2), within 0.02 of rho.
+- **Reproducibility:** the uniforms are drawn as before, so a model without
+  correlations gives the same samples for the same seed, and the
+  uncorrelated parameters of a model with correlations keep theirs.
+- **Pairs rather than a matrix:** most parameters are independent; pairs
+  paste from a spreadsheet, are checked one by one, follow renames, and are
+  heemod's form too. A covariance matrix is entered as the SEs of the
+  parameters and the correlations `cov2cor()` gives; the app says how.
+- **The hip replacement example (resolves D32):** the five revision
+  coefficients are normal with the published SEs and the ten correlations
+  of the covariance matrix of Briggs et al. (2006), as given in hesim's
+  vignette "Time inhomogeneous Markov cohort models". All its PSA
+  distributions are now those of hesim's version, which samples the same
+  coefficients with `multi_normal_rng()`. The validation article checks the
+  base case (exact) and the PSA (seven summaries, each within three
+  standard errors of the difference) against hesim. Drawing the
+  coefficients independently would raise the standard deviation of the
+  incremental cost from 35 to 52.
+- **Not included:** correlations in one-way analyses (each parameter moves
+  alone; for strongly correlated parameters such as regression
+  coefficients the one-way ranges overstate their separate effects, which
+  the PSA shows jointly), a built-in Dirichlet type (D17: gamma counts are
+  exact), correlations between strategies' parameters (parameters are
+  shared, D13).
+- **[discuss]** Pasting a covariance matrix as a block and converting it;
+  an EVPPI for a group of correlated parameters (D50); rank correlations as
+  an alternative input for non-normal parameters.

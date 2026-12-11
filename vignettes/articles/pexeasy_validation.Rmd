@@ -67,6 +67,7 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
     "Numbers" = nrow(g), "Agree" = sum(g$agree),
     "Agreement" = if (g$check[1] == "published") "to the published digits"
                   else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
+                  else if (g$check[1] == "hesim PSA") "within 3 standard errors"
                   else if (is_exact(g)) "exact"
                   else if (g$check[1] == "EVPPI") "within 1% of the EVPPI (see below)"
                   else "exact, except near-ties (see below)",
@@ -315,18 +316,81 @@ show(results[results$check == "heemod", ], "heemod")
 # hesim
 
 hesim (Incerti and Jansen 2021) builds the same HIV model in its vignette
-"Simple Markov cohort model". The vignette draws its parameters at random; the
-check uses their expected values (`fixed()` distributions). Two settings
-match PEx Easy's conventions:
+"Simple Markov cohort model" and the hip replacement model in its vignette
+"Time inhomogeneous Markov cohort models", the latter for a mixed cohort of
+men and women aged 55 to 75. The vignettes draw their parameters at random;
+the check uses their expected values (`fixed()` distributions), and women
+aged 60 as in PEx Easy's example. Two settings match PEx Easy's conventions:
 
 - hesim discounts continuously, so an annual rate of 6% is entered as
   `dr = log(1.06)`. With `dr = 0.06` the discounted costs are about 1% lower.
 - `integrate_method = "riemann_right"` counts the cohort at the end of each
-  cycle, as the HIV example does.
+  cycle, as the HIV example does, and `"riemann_left"` at the start, as the
+  hip replacement example does.
 
 ```{r, echo = FALSE}
 show(results[results$check == "hesim", ], "hesim")
 ```
+
+## Correlated parameters
+
+The risk of revision in the hip replacement model comes from a Weibull
+regression. hesim's vignette draws its five coefficients together from a
+multivariate normal distribution with their covariance matrix (Briggs et al.
+2006), and the other parameters from beta and gamma distributions. PEx
+Easy's example has the same distributions: each coefficient is a normal
+parameter with its standard error, and the ten correlations between them
+come from the covariance matrix (`cov2cor()`). PEx Easy samples correlated
+parameters with a Gaussian copula, so normal parameters with correlations
+are multivariate normal. The coefficients of 20,000 PEx Easy samples have
+the published standard errors and correlations, up to sampling error (the
+standard error of a sample correlation is (1 − *r*^2^)/√20,000, 0.007 for a
+correlation near 0):
+
+```{r, echo = FALSE}
+thr_model <- pex_example("thr")
+coefs <- c("lngamma", "cons", "ageC", "maleC", "lnrrNP1")
+draws <- pex_sample_parameters(thr_model, n_sim = 20000, seed = 1)[, coefs]
+coef_par <- thr_model$parameters[match(coefs, thr_model$parameters$name), ]
+cr <- thr_model$correlations
+pairs <- cbind(match(cr$parameter_1, coefs), match(cr$parameter_2, coefs))
+knitr::kable(data.frame(
+  Quantity = c(paste("SE of", coefs), paste("Correlation of", cr$parameter_1, "and",
+                                            cr$parameter_2)),
+  Published = c(signif(coef_par$se, 4), sprintf("%.3f", cr$correlation)),
+  "PEx Easy samples" = c(signif(apply(draws, 2, sd), 4), sprintf("%.3f", cor(draws)[pairs])),
+  check.names = FALSE), align = "lrr")
+```
+
+Both models were then run with 5,000 samples: hesim with its own random
+draws, PEx Easy with its seeded samples. Their summaries are random, so they
+agree when they differ by less than three standard errors of the
+difference:
+
+```{r, echo = FALSE}
+psa_rows <- results[results$check == "hesim PSA", ]
+knitr::kable(data.frame(Quantity = psa_rows$quantity, Strategy = psa_rows$strategy,
+                        "PEx Easy" = num(psa_rows$pex), hesim = num(psa_rows$reference),
+                        Difference = dif(psa_rows$difference),
+                        "Allowed (3 SE)" = dif(psa_rows$allowed), check.names = FALSE),
+             row.names = FALSE, align = "llrrrr")
+# The same PSA with the coefficients drawn independently.
+spread <- function(model) {
+  psa <- pex_run_psa(model, n_sim = 5000, seed = 12345)
+  c(cost = sd(psa$cost[, 2] - psa$cost[, 1]), qaly = sd(psa$qaly[, 2] - psa$qaly[, 1]))
+}
+independent <- thr_model
+independent$correlations <- independent$correlations[0, ]
+with_cor <- spread(thr_model)
+without_cor <- spread(independent)
+```
+
+The correlations matter. Drawn independently, the coefficients would give a
+standard deviation of the incremental cost of
+`r sprintf("%.1f", without_cor[["cost"]])` instead of
+`r sprintf("%.1f", with_cor[["cost"]])`, and of the incremental QALYs of
+`r sprintf("%.4f", without_cor[["qaly"]])` instead of
+`r sprintf("%.4f", with_cor[["qaly"]])`, far outside the limits above.
 
 # dampack and BCEA
 
@@ -419,21 +483,23 @@ difference is `r sci(ev_gap$difference, 2)` for `r ev_gap$strategy` in the
 of its EVPPI. The check allows 1%.
 
 How many samples an EVPPI comes from matters. Near its ICER, the decision in
-the hip replacement model is uncertain, and all its EVPPIs but that of
-`u_revisionTHR` come from hundreds to thousands of the 5,000 samples, as does
-that of `c_trtA`, the cost of treatment A in the Sick-Sicker model. The other
-EVPPIs come from a few samples in a tail of the parameter's distribution,
-where the fitted incremental net benefit changes the decision. Such estimates
-are imprecise: other samples or other regression settings give other values,
+the hip replacement model is uncertain, and each of its EVPPIs comes from
+more than a thousand of the 5,000 samples; that of `c_trtA`, the cost of
+treatment A in the Sick-Sicker model, comes from 200. The other EVPPIs come
+from a few samples in a tail of the parameter's distribution, where the
+fitted incremental net benefit changes the decision. Such estimates are
+imprecise: other samples or other regression settings give other values,
 and an estimate can even slightly exceed the EVPI, as the one for `rr_comb`
 does here (`r signif(rr_comb, 4)` against an EVPI of
 `r signif(hiv_evpi, 4)` from the same samples). voi's default regression
 (Jackson and Heath 2024) has other settings: a cubic regression spline with
-five knots, GCV without the factor of 1.4 and no separate straight line. With
-voi 1.0.3 on the same samples, the EVPPIs that come from many samples agree
-within 1%; those that come from a few differ by 1% (`rr_comb`) to 50%
-(`u_S1`), and voi gives 0 for `u_revisionTHR`, whose EVPPI is 0.0002 in PEx
-Easy.
+five knots, GCV without the factor of 1.4 and no separate straight line.
+With voi 1.0.3 on the same samples, the EVPPIs that come from many samples
+agree within 1%, except the two smallest of the hip replacement model
+(`maleC` and `omrPTHR`), which voi puts about 5% higher: without the factor its
+fit follows the noise in the samples a little more, which raises an EVPPI.
+Those that come from a few samples differ by 1% (`rr_comb`) to 50%
+(`u_S1`).
 
 # Why results differ between tools
 
@@ -447,6 +513,7 @@ differently. These are the conventions that had to be matched above:
 | How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
 | Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |
 | How the EVPPI regression is fitted | a cubic regression spline with 10 knots, or the straight line if its GCV score is lower; GCV with a factor of 1.4 | mgcv: as set in `gam()`; voi: a cubic regression spline with five knots, GCV without the factor |
+| How correlated parameters are sampled | `correlations`: a Gaussian copula, so normal parameters are multivariate normal and other distributions keep their own shape | hesim: `multi_normal_rng()` for normal parameters; heemod: the same Gaussian copula (`define_correlation()`) |
 
 # Rerunning the checks
 

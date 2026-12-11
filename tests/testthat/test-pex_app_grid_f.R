@@ -172,6 +172,28 @@ test_that("scenarios grid offers the inputs and follows renames", {
   expect_equal(out$model$scenarios$input, c("hr", "p_sick"))
 })
 
+test_that("correlations grid offers the uncertain parameters and follows renames", {
+  m <- pex_example("thr")
+  g <- .pex_grid_get(m, "correlations")
+  uncertain <- m$parameters$name[m$parameters$dist != "fixed"]
+  expect_equal(g$columns[[1]]$options, uncertain)
+  expect_equal(g$columns[[2]]$options, uncertain)
+  rows <- g$rows
+  rows$correlation[1] <- "0.25"
+  expect_equal(.pex_grid_set(m, "correlations", rows)$model$correlations$correlation[1], 0.25)
+
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "cons"] <- "constant"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+  pairs <- c(out$model$correlations$parameter_1, out$model$correlations$parameter_2)
+  expect_false("cons" %in% pairs)
+  expect_equal(sum(pairs == "constant"), sum(c(m$correlations$parameter_1,
+                                                m$correlations$parameter_2) == "cons"))
+  expect_true("correlations" %in% out$changed)
+  expect_false(any(pex_validate(out$model)$severity == "error"))
+})
+
 test_that("parameter grid coerces numbers and keeps blanks as NA", {
   m <- pex_test_three_state()
   g <- .pex_grid_get(m, "parameters")

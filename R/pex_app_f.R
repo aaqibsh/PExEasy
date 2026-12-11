@@ -175,6 +175,10 @@ pexeasy_app <- function(model = NULL) {
   "PSA" = paste(
     "Probabilistic sensitivity analysis: draw all uncertain parameters from",
     "their distributions many times to see the uncertainty in the results."),
+  "Correlated parameters" = paste(
+    "Parameters whose uncertainty is linked, such as the coefficients of one",
+    "regression. The PSA draws them together, with the correlations given in",
+    "Build > 5. Parameters, instead of independently."),
   "CEAC" = paste(
     "Cost-effectiveness acceptability curve: the probability that each",
     "strategy is the most cost-effective, for a range of thresholds."),
@@ -343,7 +347,19 @@ pexeasy_app <- function(model = NULL) {
           shiny::p(class = "text-muted",
                    "Each table has keys (x) and values (y); ", shiny::code("lookup(table, x)"),
                    " returns the value of the largest key at or below x."),
-          .pex_grid_div("grid_tables")))),
+          .pex_grid_div("grid_tables")),
+        bslib::accordion_panel(
+          "Correlations between parameters (probabilistic analysis)",
+          shiny::p(class = "text-muted",
+                   "The PSA draws parameters independently unless a correlation links",
+                   "them, as for the coefficients of one regression. For normal",
+                   "parameters it is the correlation of their values, for lognormal",
+                   "ones that of their logarithms, and for other distributions that of",
+                   "their normal scores (close to their rank correlation). From a",
+                   "covariance matrix, the SE of a parameter is the square root of its",
+                   "variance, and the correlation of two parameters is their covariance",
+                   "divided by the product of their SEs."),
+          .pex_grid_div("grid_correlations")))),
     bslib::nav_panel(
       "6. Transitions",
       .pex_intro(shiny::p(
@@ -609,13 +625,15 @@ pexeasy_app <- function(model = NULL) {
   if (is.null(initial_model)) initial_model <- .pex_new_model()
   .pex_assert_model(initial_model)
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
-                     "calculations", "tables", "transitions", "state_values",
-                     "entry_values", "scenarios")
+                     "correlations", "calculations", "tables", "transitions",
+                     "state_values", "entry_values", "scenarios")
   # Grids to show again after an edit: the scenarios grid offers the names of
-  # the parameters and calculations.
+  # the parameters and calculations, the correlations grid the parameters with
+  # a distribution.
   dependents <- list(states = .pex_matrix_sections, strategies = .pex_matrix_sections,
                      cost_categories = c("state_values", "entry_values"),
-                     parameters = "scenarios", calculations = "scenarios")
+                     parameters = c("scenarios", "correlations"),
+                     calculations = "scenarios")
   strategy_input <- c(transitions = "tr_strategy", state_values = "sv_strategy",
                       entry_values = "ev_strategy")
 

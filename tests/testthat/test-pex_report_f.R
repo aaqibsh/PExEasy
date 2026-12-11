@@ -100,3 +100,12 @@ test_that("the report's PSA section ranks the parameters by EVPPI", {
 test_that("report numbers are written in full", {
   expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
 })
+
+test_that("the report lists the correlations between parameters", {
+  skip_if_not_installed("jsonlite")
+  html <- pex_report(pex_example("thr"))
+  expect_match(html, "Correlations between parameters (probabilistic analysis)", fixed = TRUE)
+  expect_match(html, "<td>lngamma</td><td>cons</td>", fixed = TRUE)
+  expect_false(grepl("Correlations between parameters", pex_report(pex_test_three_state()),
+                     fixed = TRUE))
+})

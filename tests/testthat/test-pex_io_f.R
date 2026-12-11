@@ -58,6 +58,25 @@ test_that("scenarios survive JSON and the R script", {
   expect_equal(env$model, m)
 })
 
+test_that("correlations survive JSON and the R script, and older files open", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_correlations(pex_test_three_state(), data.frame(
+    parameter_1 = "u_H", parameter_2 = "u_S", correlation = 0.1 + 0.2))
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  script <- pex_to_r_script(m)
+  expect_match(script, "correlations = data.frame(", fixed = TRUE)
+  expect_false(grepl("correlations", pex_to_r_script(pex_test_three_state())))
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  lines <- lines[!grepl("^library\\(", lines)]
+  env <- new.env()
+  capture.output(eval(parse(text = lines), envir = env))
+  expect_equal(env$model, m)
+
+  old <- sub(",\"correlations\":\\{[^}]*\\}", "", pex_to_json(pex_test_three_state(), pretty = FALSE))
+  expect_false(grepl("correlations", old))
+  expect_equal(pex_from_json(old), pex_test_three_state())
+})
+
 test_that("pex_example rejects unknown names", {
   expect_error(pex_example("nope"), "arg")
 })

@@ -17,7 +17,8 @@ pex_model(
   transitions = NULL,
   state_values = NULL,
   entry_values = NULL,
-  scenarios = NULL
+  scenarios = NULL,
+  correlations = NULL
 )
 }
 \arguments{
@@ -74,6 +75,13 @@ base-case formula, e.g. \code{p_sick * 1.2}) or one of the settings
 \code{discount_costs} and \code{discount_effects} (annual rates, e.g. \code{0.015}),
 \code{time_horizon} (years, rounded to whole cycles), \code{correction} and
 \code{discount_timing}. Values are stored as text.}
+
+\item{correlations}{Data frame of correlations between parameters for the
+probabilistic analysis, one row per pair: \code{parameter_1}, \code{parameter_2}
+and \code{correlation} (strictly between -1 and 1). Both parameters need a
+PSA distribution; parameters in no pair are sampled independently. See
+\code{\link[=pex_sample_parameters]{pex_sample_parameters()}} for what the correlation means for each
+distribution.}
 }
 \value{
 An object of class \code{pex_model}.

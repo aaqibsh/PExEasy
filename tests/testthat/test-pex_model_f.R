@@ -187,6 +187,43 @@ test_that("pex_model stores scenarios as exact text and drops blank rows", {
   expect_output(print(m), "Scenarios: +Cheap")
 })
 
+test_that("pex_model keeps correlations and drops blank rows", {
+  m <- pex_add_correlations(pex_test_three_state(), data.frame(
+    parameter_1 = c("u_H", "", "base_rate"), parameter_2 = c("u_S", "", "hr_new"),
+    correlation = c(0.5, NA, -0.3)))
+  expect_equal(m$correlations, data.frame(parameter_1 = c("u_H", "base_rate"),
+                                          parameter_2 = c("u_S", "hr_new"),
+                                          correlation = c(0.5, -0.3)))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_output(print(m), "Correlations: 2 pairs of parameters")
+  expect_equal(nrow(pex_test_three_state()$correlations), 0)
+  expect_equal(pex_model(correlations = m$correlations)$correlations, m$correlations)
+})
+
+test_that("pex_validate flags correlations that cannot be used", {
+  correlation_errors <- function(p1, p2, r) {
+    m <- pex_add_correlations(pex_test_three_state(), data.frame(
+      parameter_1 = p1, parameter_2 = p2, correlation = r))
+    chk <- pex_validate(m)
+    chk$message[chk$severity == "error" & chk$section == "Parameters"]
+  }
+  expect_match(correlation_errors("u_H", "u_X", 0.5), "'u_X' is not a parameter")
+  expect_match(correlation_errors("", "u_S", 0.5), "choose two parameters")
+  expect_match(correlation_errors("u_H", "u_H", 0.5), "two different parameters")
+  expect_match(correlation_errors("u_H", "c_new", 0.5), "'c_new' has no PSA distribution")
+  expect_match(correlation_errors("u_H", "u_S", 1), "between -1 and 1")
+  expect_match(correlation_errors("u_H", "u_S", NA), "between -1 and 1")
+  expect_match(correlation_errors(c("u_H", "u_S"), c("u_S", "u_H"), c(0.5, 0.4)),
+               "more than once")
+  expect_length(correlation_errors("u_H", "u_S", -0.99), 0)
+
+  msg <- correlation_errors(c("u_H", "u_S", "u_H", "base_rate"),
+                            c("u_S", "p_SD", "p_SD", "hr_new"), c(0.9, 0.9, -0.9, 0.5))
+  expect_length(msg, 1)
+  expect_match(msg, "'p_SD', 'u_H' and 'u_S' are not consistent", fixed = TRUE)
+  expect_false(grepl("base_rate", msg))
+})
+
 test_that("pex_validate reports scenario rows that cannot be used as warnings", {
   scenario_warnings <- function(model) {
     chk <- pex_validate(model)

@@ -26,6 +26,19 @@ quantile function (\code{\link[=qbeta_mse]{qbeta_mse()}}, \code{\link[=qgamma_ms
 \code{\link[stats:Lognormal]{stats::qlnorm()}}, \code{\link[stats:Uniform]{stats::qunif()}} or a triangular quantile). Fixed
 parameters keep their value.
 }
+\details{
+Correlated parameters (the \code{correlations} of \code{\link[=pex_model]{pex_model()}}) are sampled
+with a Gaussian copula, as in heemod: their uniform draws are turned into
+standard normal scores, multiplied by the Cholesky factor of their
+correlation matrix and turned back into uniforms before the quantile
+functions. Normal parameters then have exactly the given correlations (and
+with their standard errors a multivariate normal distribution), lognormal
+parameters have them between their logarithms, and the other
+distributions between their normal scores, whose rank (Spearman)
+correlation is \eqn{6 \arcsin(\rho / 2) / \pi}, within 0.02 of
+\eqn{\rho}. Each parameter keeps its own distribution, and parameters
+without correlations get the same samples as in a model without any.
+}
 \examples{
 head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))
 }

@@ -277,6 +277,14 @@ img, svg { max-width: 100%; height: auto; }
                                `DSA high` = .pex_report_num(p$dsa_high),
                                check.names = FALSE),
                     "llrllrr", caption = "Parameters"),
+    if (nrow(model$correlations) > 0L) {
+      cr <- model$correlations
+      .pex_html_table(data.frame(Parameter = cr$parameter_1,
+                                 `Correlated with` = cr$parameter_2,
+                                 Correlation = .pex_report_num(cr$correlation),
+                                 check.names = FALSE),
+                      "llr", caption = "Correlations between parameters (probabilistic analysis)")
+    },
     .pex_html_table(data.frame(Name = calcs$name, Description = calcs$description,
                                Formula = calcs$expression),
                     caption = "Calculations", code = 3L),

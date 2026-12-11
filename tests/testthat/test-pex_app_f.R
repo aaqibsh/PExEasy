@@ -14,6 +14,22 @@ test_that("the incremental analysis card shows the efficiency frontier", {
   expect_true("res_frontier" %in% unlist(.pex_ui()))
 })
 
+test_that("server applies edits of the correlations between parameters", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true("grid_correlations" %in% unlist(.pex_ui()))
+  shiny::testServer(.pex_server(pex_example("thr")), {
+    session$flushReact()
+    g <- .pex_grid_get(model(), "correlations")
+    session$setInputs(grid_correlations = as.character(jsonlite::toJSON(
+      list(rows = g$rows[1, ], context = g$context, nonce = 1),
+      auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$correlations, pex_example("thr")$correlations[1, ])
+    expect_false(is.null(base_run()$results))
+  })
+})
+
 test_that("only the web version loads the download helper and links the guide", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

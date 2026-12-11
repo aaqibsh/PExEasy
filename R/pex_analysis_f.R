@@ -299,6 +299,18 @@ print.pex_summary <- function(x, ...) {
 #' [stats::qlnorm()], [stats::qunif()] or a triangular quantile). Fixed
 #' parameters keep their value.
 #'
+#' Correlated parameters (the `correlations` of [pex_model()]) are sampled
+#' with a Gaussian copula, as in heemod: their uniform draws are turned into
+#' standard normal scores, multiplied by the Cholesky factor of their
+#' correlation matrix and turned back into uniforms before the quantile
+#' functions. Normal parameters then have exactly the given correlations (and
+#' with their standard errors a multivariate normal distribution), lognormal
+#' parameters have them between their logarithms, and the other
+#' distributions between their normal scores, whose rank (Spearman)
+#' correlation is \eqn{6 \arcsin(\rho / 2) / \pi}, within 0.02 of
+#' \eqn{\rho}. Each parameter keeps its own distribution, and parameters
+#' without correlations get the same samples as in a model without any.
+#'
 #' @param model A `pex_model`.
 #' @param n_sim Number of samples.
 #' @param seed Random seed. If not `NULL`, [set.seed()] is called with it, so
@@ -315,6 +327,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
   n_sim <- .pex_check_n(n_sim, "n_sim", max = 1e6)
   log <- .pex_new_log()
   .pex_check_parameters(log, model)
+  .pex_check_correlations(log, model)
   .pex_stop_on_errors(.pex_log_df(log))
   p <- model$parameters
   out <- matrix(rep(p$value, each = n_sim), n_sim, nrow(p),
@@ -322,6 +335,16 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
   unc <- which(p$dist != "fixed")
   if (!is.null(seed)) set.seed(seed)
   u <- matrix(stats::runif(n_sim * length(unc)), n_sim, length(unc))
+  r <- .pex_correlation_matrix(model)
+  if (!is.null(r)) {
+    # Gaussian copula. pnorm() rounds to exactly 1 above about 8.3 standard
+    # deviations; the uniforms stay inside (0, 1), as those of runif() do, so
+    # that every quantile is finite.
+    cols <- match(rownames(r), p$name[unc])
+    z <- stats::qnorm(u[, cols, drop = FALSE]) %*% chol(r)
+    u[, cols] <- pmin(pmax(stats::pnorm(z), .Machine$double.xmin),
+                      1 - .Machine$double.eps / 2)
+  }
   for (q in seq_along(unc)) {
     k <- unc[q]
     out[, k] <- .pex_quantile(p[k, ], u[, q])

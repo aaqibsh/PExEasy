@@ -75,6 +75,55 @@ test_that("parameter sampling is reproducible and recovers the moments", {
   expect_true(all(s[, "t"] >= 1 & s[, "t"] <= 10))
 })
 
+test_that("without correlations each parameter maps its own seeded uniforms", {
+  m <- pex_test_three_state()
+  s <- pex_sample_parameters(m, n_sim = 6, seed = 9)
+  unc <- which(m$parameters$dist != "fixed")
+  set.seed(9)
+  u <- matrix(runif(6 * length(unc)), 6, length(unc))
+  for (q in seq_along(unc)) {
+    expect_identical(s[, unc[q]], .pex_quantile(m$parameters[unc[q], ], u[, q]))
+  }
+})
+
+test_that("correlated parameters keep their distributions and the others their samples", {
+  m <- pex_test_three_state()
+  mc <- pex_add_correlations(m, data.frame(parameter_1 = "base_rate", parameter_2 = "p_SD",
+                                           correlation = 0.6))
+  s <- pex_sample_parameters(m, n_sim = 20000, seed = 5)
+  sc <- pex_sample_parameters(mc, n_sim = 20000, seed = 5)
+  others <- c("hr_new", "c_new", "u_H", "u_S")
+  expect_identical(sc[, others], s[, others])
+  expect_equal(cor(sc[, "base_rate"], sc[, "p_SD"], method = "spearman"),
+               6 / pi * asin(0.6 / 2), tolerance = 0.03)
+  expect_lt(abs(cor(s[, "base_rate"], s[, "p_SD"], method = "spearman")), 0.03)
+  expect_equal(mean(sc[, "base_rate"]), 0.2, tolerance = 0.01)
+  expect_equal(sd(sc[, "p_SD"]), 0.02, tolerance = 0.03)
+  expect_identical(pex_sample_parameters(mc, n_sim = 50, seed = 5),
+                   pex_sample_parameters(mc, n_sim = 50, seed = 5))
+
+  bad <- pex_add_correlations(m, data.frame(parameter_1 = c("u_H", "u_S", "u_H"),
+                                            parameter_2 = c("u_S", "p_SD", "p_SD"),
+                                            correlation = c(0.9, 0.9, -0.9)))
+  expect_error(pex_sample_parameters(bad, n_sim = 10), "not consistent")
+  expect_error(pex_run_psa(bad, n_sim = 10), "not consistent")
+})
+
+test_that("the hip replacement coefficients have their published covariance", {
+  m <- pex_example("thr")
+  V <- pex_thr_vcov()
+  coefs <- colnames(V)
+  par <- m$parameters[match(coefs, m$parameters$name), ]
+  expect_equal(par$dist, rep("normal", 5))
+  expect_equal(par$se, sqrt(diag(V)), tolerance = 1e-12)
+  n <- 20000
+  s <- pex_sample_parameters(m, n_sim = n, seed = 1)[, coefs]
+  expect_true(all(abs(colMeans(s) - par$value) < 4 * par$se / sqrt(n)))
+  # The variance of a sample covariance of normal data is (V_ii V_jj + V_ij^2) / n.
+  se_cov <- sqrt((outer(diag(V), diag(V)) + V^2) / n)
+  expect_true(all(abs(cov(s) - V) < 4 * se_cov))
+})
+
 test_that("PSA results equal deterministic runs at the sampled values", {
   m <- pex_test_three_state()
   psa <- pex_run_psa(m, n_sim = 4, seed = 7)

@@ -176,7 +176,8 @@ THR template needs them; (3) row ids added to grids so renames propagate.
 ### 5.1 Test fixes awaiting your permission
 
 The workflow forbids changing tests after implementation without your
-go-ahead, so these two are left failing:
+go-ahead, so these four are left failing. In each the code is right and
+the test has a slip:
 
 1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
    non-negative": `unname(tapply(...))` keeps a one-dimensional `dim`, so
@@ -185,6 +186,15 @@ go-ahead, so these two are left failing:
 2. `test-pex_app_grid_f.R`, "transition matrix grid round trips one
    strategy": the test reads `keys[1]` where it means the Dead to Dead cell,
    which is `keys[3]`. Fix: use `keys[3]`.
+3. `test-pex_analysis_f.R`, "pex_evppi ranks every uncertain parameter
+   between 0 and the EVPI": the HIV PSA it uses (1,000 samples, seed 1) has
+   an EVPI of 0, so every EVPPI is correctly 0 and `expect_gt(..., 0)`
+   fails (7.8). Fix: 5,000 samples, or remove that expectation.
+4. `test-pex_analysis_f.R`, "the hip replacement coefficients have their
+   published covariance" (7.12): `expect_equal(par$se, sqrt(diag(V)))`
+   compares an unnamed column with a named vector; the values are
+   identical (largest difference 0), only the names differ. Fix:
+   `unname(sqrt(diag(V)))`.
 
 ### 5.2 Changes made during the code review
 
@@ -1076,5 +1086,157 @@ the plot 0.04 s. In the app (Playwright): the analysis and plot in 1.6 s
 including the round trip, the same parameter twice gives a notification,
 no console messages; the grid-size label was shortened to *Grid size* so
 it fits on one line.
+
+Status: done.
+
+### 7.12 Correlated parameters in the PSA (D53)
+
+Design. The PSA draws every uncertain parameter independently. That is
+wrong for parameters estimated together, above all the coefficients of a
+regression: the hip replacement example had to fix its five revision
+coefficients at their estimates (D32), so its PSA understated the
+uncertainty in revision risk. D17 deferred correlated parameters and D32
+named them the most important PSA extension. The method is the Gaussian
+copula of heemod's `define_correlation()` (heemod 1.1.1 draws multivariate
+normal scores with the correlation matrix, maps them to uniforms with
+`pnorm()` and applies each parameter's quantile function), so correlations
+mean the same as in heemod: normal parameters become exactly multivariate
+normal, lognormal parameters have the correlation between their logarithms,
+and other distributions have it between their normal scores (rank
+correlation (6/pi) asin(rho/2), within 0.02 of rho). PEx Easy keeps its
+sampling (one seeded uniform per sample and uncertain parameter) and only
+transforms the uniforms of correlated parameters, so models without
+correlations give the same samples as before. Correlations are entered as
+pairs, like heemod: most parameters are independent, and pairs paste from a
+spreadsheet, are checked row by row and follow renames. The covariance
+matrix of the hip replacement coefficients is the one of Briggs et al.
+(2006) as given in hesim's vignette "Time inhomogeneous Markov cohort
+models", where hesim samples the same five coefficients from that
+multivariate normal distribution: a published, independent check of the
+whole PSA.
+
+Specification:
+
+1. `pex_model(correlations = )` takes a data frame with `parameter_1`,
+   `parameter_2` and `correlation`. Rows with nothing in them are dropped.
+   The table is saved in JSON and written by `pex_to_r_script()`; files
+   without it open with no correlations.
+2. Checks (errors in the *Parameters* section, so the model does not run,
+   as for other distribution errors): each row names two different
+   parameters of the model, both with a PSA distribution; the correlation
+   is a number strictly between -1 and 1; a pair appears once (in either
+   order); within each group of parameters linked by correlations the
+   correlations are consistent (their matrix is positive definite), and
+   the message names the group.
+3. `pex_sample_parameters()` draws the uniforms as before and, for the
+   correlated parameters, replaces them by `pnorm(qnorm(u) %*% chol(R))`
+   before the quantile functions, kept inside (0, 1) so every quantile is
+   finite. Without correlations the samples are identical to before for
+   the same seed; with them, uncorrelated parameters keep their samples.
+   Normal parameters have the given covariance and other distributions the
+   rank correlation (6/pi) asin(rho/2).
+4. App: *Build > 5. Parameters* gets an accordion panel *Correlations
+   between parameters (probabilistic analysis)* with a grid (Parameter,
+   Correlated with, Correlation; the choices are the parameters with a PSA
+   distribution). Renaming a parameter renames it there too; the grid is
+   shown again when the parameters change. The glossary explains
+   correlated parameters.
+5. `print()` of a model gives the number of correlated pairs; the report
+   lists the correlations after the parameters.
+6. Hip replacement example: `lngamma`, `cons`, `ageC`, `maleC` and
+   `lnrrNP1` are normal with the SEs of the published covariance matrix and
+   its 10 correlations (`cov2cor()`); the description says so (resolves
+   D32). Its other distributions are already those of hesim's version.
+7. Cross-check (`tools/pex_crossvalidate.R`) and article: hesim's version
+   of the hip replacement model, adapted as for HIV (women aged 60, cohort
+   counted at the start of each cycle, `dr = log(1.06)` and `log(1.015)`):
+   the base case exactly, and the PSA (5,000 samples each, both with the
+   correlated coefficients) through the mean costs and QALYs of each
+   strategy, the standard deviations of the incremental costs and QALYs
+   and the probability that NP1 is cost-effective at 2,200, each within
+   three standard errors of the difference (both are random samples). The
+   article also compares the SEs and correlations of PEx Easy's samples
+   with the published matrix.
+
+Plan:
+
+1. `R/pex_model_f.R`: `correlations` in `.pex_cols`, `pex_model()` and
+   `.pex_as_model()` (`.pex_norm_correlations()` drops blank rows);
+   `.pex_check_correlations()` called from `.pex_check_structure()`;
+   `.pex_correlation_matrix()`; the line in `print.pex_model()`.
+2. `R/pex_io_f.R`: `correlations` in `.pex_sections` (JSON and R script
+   follow); the hip replacement example.
+3. `R/pex_analysis_f.R`: the copula in `pex_sample_parameters()`, which
+   also runs the correlation checks; docs.
+4. `R/pex_app_grid_f.R`: grid columns, `.pex_grid_set()` and renames;
+   `R/pex_app_f.R`: the panel, `grid_sections`, dependents and glossary;
+   `R/pex_report_f.R`: the table.
+5. Cross-check, article, NEWS, D53 (D17, D32 updated), function index,
+   CLAUDE.md.
+
+Plan review against the specification: spec 1 is plan steps 1 and 2, spec
+2 step 1, spec 3 step 3, spec 4 step 4, spec 5 steps 1 and 4, spec 6 step
+2, spec 7 step 5. Only `qnorm()`, `pnorm()` and `chol()` are needed (base R
+and stats), so the web version needs nothing more. Correlations do not
+enter the DSA, thresholds, two-way analyses or scenarios, which are
+deterministic; a scenario keeps the model's correlations, and as it cannot
+change a distribution it cannot make them invalid.
+
+Tests (before the code):
+
+- `pex_model()` keeps correlations, drops blank rows; JSON and R script
+  round trips keep them; an older file without the section opens;
+- each check of spec 2 (unknown parameter, the same parameter twice, a
+  fixed parameter, a correlation of 1 or not a number, a repeated pair in
+  the other order, inconsistent correlations naming their group but not an
+  independent consistent group);
+- sampling: without correlations identical to the samples of the same seed
+  before (the seeded uniforms mapped by the quantile functions); with
+  them, the uncorrelated columns unchanged, the hip replacement
+  coefficients' sample covariance within 4 standard errors of the
+  published matrix (20,000 samples), the rank correlation of a gamma and a
+  beta parameter close to (6/pi) asin(rho/2), and the same seed giving the
+  same samples; `pex_run_psa()` refuses a model with inconsistent
+  correlations;
+- grid: the correlations grid round trips, offers the uncertain
+  parameters, and a parameter rename renames correlations and reports the
+  grid as changed;
+- `print()` and the report mention the correlations; the app UI has the
+  grid and the server applies an edit.
+
+Review against the plan. Every step of the plan is in the code, and every
+new test passes except one expectation with a slip in the test itself
+(5.1, item 4: identical values, but one side has names), which is left
+failing for your decision; the PEx Easy tests give 126 tests, the 4
+failures of 5.1, no errors. One point was added while writing the code:
+the consistency check splits the correlated parameters into groups (by
+repeated products of the matrix of links) and factorizes each group's
+matrix, so the message names only the parameters whose correlations
+conflict. Measured:
+
+- the hip replacement model with hesim: the base case agrees exactly
+  (largest difference 1.1e-13); the PSA (5,000 samples each) gives mean
+  costs 515.67 and 613.39 (hesim 515.30 and 613.36), mean QALYs 14.660 and
+  14.704 (14.641 and 14.685), SDs of the incremental cost 34.81 (34.83) and
+  QALYs 0.01697 (0.01674), probability NP1 is cost-effective at 2,200
+  0.4574 (0.4554), all within three standard errors of the difference;
+- 20,000 PEx Easy samples have the published SEs and correlations within
+  sampling error; drawn independently, the coefficients would give SDs of
+  the incremental cost of 52.1 instead of 34.8 and of the incremental
+  QALYs of 0.0261 instead of 0.0170;
+- the cross-check now has 300 numbers, all agree; 15 are new, and only the
+  8 hip replacement EVPPI values changed (its PSA changed). At 2,200 the
+  EVPI is 24.37 per person and every EVPPI rests on 1,402 to 2,834 of the
+  5,000 samples; voi agrees within 1%, except maleC and omrPTHR (4.6% and
+  4.7% higher, as voi's fit has no 1.4 factor);
+- speed: sampling 5,000 hip replacement samples takes 0.05 s with or
+  without the correlations, and the PSA about 1.0 s either way (the
+  difference between runs is noise: it changes sign with the order of the
+  runs);
+- in the app (Playwright, hip replacement): the grid shows the 10 pairs;
+  a correlation of 0.95 between lngamma and cons gives one error naming the
+  five coefficients; Undo restores it; a PSA of 2,000 samples with its
+  plots takes 1.5 s; no console messages. The validation article knits with
+  no warnings and `pkgdown::check_pkgdown()` finds no problems.
 
 Status: done.
