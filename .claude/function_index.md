@@ -179,20 +179,21 @@
 - `.pex_money()` / `.pex_interpret()` [L336–381]: Plain-language result sentences
 - `summary.pex_results()` [L390–403] / `print.pex_summary()` [L406–432]
 - `.pex_qtriangle()` / `.pex_quantile()` [L436–452]: Inverse CDFs for sampling
-- `.pex_check_n()` [L454–465]: Whole-number argument check
-- `pex_sample_parameters()` [L499–527] / `pex_run_psa()` [L552–578] *(exported)*: Seeded PSA in chunks
-- `summary.pex_psa()` [L588–628] / `print.pex_psa_summary()` [L631–655]
-- `pex_ceac()` [L673–686] / `pex_evpi()` [L708–721] *(exported)*; `.pex_assert_psa()` [L786–790]
-- `pex_population()` [L752–768] *(exported)*: People a decision affects, discounted yearly from year 1 undiscounted (Rothery et al. 2020, D56); `.pex_check_population()` [L770–775] / `.pex_voi_population()` [L779–784]: multiply per-person EVPI/EVPPI (and an EVPPI's `evpi` attribute) by `population` and set the attribute (also used by the app)
-- `pex_evppi()` [L837–874] *(exported)*: EVPPI of each parameter by regression on the PSA samples (Strong et al. 2014, D50), per person or times `population`
-- `pex_convergence()` [L913–946] *(exported)*: Running mean INMB of each strategy against the comparator after 1..n PSA samples with its 95% Monte Carlo interval, from cumulative sums of the centred INMB (D57)
-- `.pex_smooth_fit()` [L956–1027]: mgcv's "cr" cubic regression spline in base R (10 knots, one basis for all strategies, penalty by GCV with factor 1.4 on a 0.001-decade grid) or the straight line, whichever has the lower GCV; ranks when knot spacings differ over 1e6 times; group means below four distinct values
-- `pex_run_dsa()` [L1049–1081] / `pex_tornado()` [L1105–1154] / `pex_dsa_fill_ranges()` [L1173–1188] *(exported)*
-- `pex_threshold()` [L1229–1306] *(exported)*: Values of one parameter where the INMB is 0 (grid of n runs in one engine call, then `uniroot()` to 1e-14 of the range), with regions; none when the strategies do not differ; `.pex_threshold_sentence()` [L1309–1337] (also used by the app) / `print.pex_threshold()` [L1340–1345]
-- `pex_twoway()` [L1382–1458] *(exported)*: Optimal strategy over an n x n grid of two parameters (one engine call in chunks of 5,000 runs, plus the base case; D52); `.pex_twoway_sentence()` [L1461–1483] (also used by the app and report) / `print.pex_twoway()` [L1486–1490]
-- `.pex_apply_changes()` [L1498–1519]: Apply one scenario's changes (a calculation's own name in its scenario formula is its base formula)
-- `.pex_warning_key()` [L1524–1530]: Warning text with numbers masked, to drop scenario warnings the base case already has
-- `pex_apply_scenario()` [L1552–1564] / `pex_run_scenarios()` [L1592–1645] / `pex_compare_scenarios()` [L1668–1702] *(exported)*; `print.pex_scenarios()` [L1705–1729]
+- `pex_se_from_ci()` [L485–509] *(exported)*: Standard error of a normal, lognormal (log scale), beta or gamma parameter from a confidence interval (D60)
+- `.pex_check_n()` [L511–522]: Whole-number argument check
+- `pex_sample_parameters()` [L556–584] / `pex_run_psa()` [L609–635] *(exported)*: Seeded PSA in chunks
+- `summary.pex_psa()` [L645–685] / `print.pex_psa_summary()` [L688–712]
+- `pex_ceac()` [L730–743] / `pex_evpi()` [L765–778] *(exported)*; `.pex_assert_psa()` [L843–847]
+- `pex_population()` [L809–825] *(exported)*: People a decision affects, discounted yearly from year 1 undiscounted (Rothery et al. 2020, D56); `.pex_check_population()` [L827–832] / `.pex_voi_population()` [L836–841]: multiply per-person EVPI/EVPPI (and an EVPPI's `evpi` attribute) by `population` and set the attribute (also used by the app)
+- `pex_evppi()` [L894–931] *(exported)*: EVPPI of each parameter by regression on the PSA samples (Strong et al. 2014, D50), per person or times `population`
+- `pex_convergence()` [L970–1003] *(exported)*: Running mean INMB of each strategy against the comparator after 1..n PSA samples with its 95% Monte Carlo interval, from cumulative sums of the centred INMB (D57)
+- `.pex_smooth_fit()` [L1013–1084]: mgcv's "cr" cubic regression spline in base R (10 knots, one basis for all strategies, penalty by GCV with factor 1.4 on a 0.001-decade grid) or the straight line, whichever has the lower GCV; ranks when knot spacings differ over 1e6 times; group means below four distinct values
+- `pex_run_dsa()` [L1106–1138] / `pex_tornado()` [L1162–1211] / `pex_dsa_fill_ranges()` [L1230–1245] *(exported)*
+- `pex_threshold()` [L1286–1363] *(exported)*: Values of one parameter where the INMB is 0 (grid of n runs in one engine call, then `uniroot()` to 1e-14 of the range), with regions; none when the strategies do not differ; `.pex_threshold_sentence()` [L1366–1394] (also used by the app) / `print.pex_threshold()` [L1397–1402]
+- `pex_twoway()` [L1439–1515] *(exported)*: Optimal strategy over an n x n grid of two parameters (one engine call in chunks of 5,000 runs, plus the base case; D52); `.pex_twoway_sentence()` [L1518–1540] (also used by the app and report) / `print.pex_twoway()` [L1543–1547]
+- `.pex_apply_changes()` [L1555–1576]: Apply one scenario's changes (a calculation's own name in its scenario formula is its base formula)
+- `.pex_warning_key()` [L1581–1587]: Warning text with numbers masked, to drop scenario warnings the base case already has
+- `pex_apply_scenario()` [L1609–1621] / `pex_run_scenarios()` [L1649–1702] / `pex_compare_scenarios()` [L1725–1759] *(exported)*; `print.pex_scenarios()` [L1762–1786]
 
 **`R/pex_io_f.R`** — JSON, R script export, examples
 - `.pex_need()` [L7–12]: Check a suggested package is installed
@@ -212,7 +213,7 @@
 
 **`R/pex_report_f.R`** — Model report (one self-contained HTML page, D48)
 - `pex_report()` [L38–120] *(exported)*: Report of the model, checks, results and the DSA/threshold(s)/two-way/scenario/PSA results it is given (refuses results of another model version); content security policy forbids scripts and loading
-- `.pex_report_css` [L112–132]: Page and print styles
+- `.pex_report_css` [L122–142]: Page and print styles
 - `.pex_html_table()` [L146–166] / `.pex_html_plot()` [L169–178] / `.pex_report_num()` [L181–186]: Escaped tables, plots as base64 PNG, numbers to 7 digits in full
 - `.pex_report_summary()` [L188–220] / `.pex_report_model()` [L223–324] / `.pex_report_results()` [L326–344] / `.pex_report_by_state()` [L346–359] / `.pex_report_horizon()` [L361–370] / `.pex_report_dsa()` [L372–399] / `.pex_report_threshold()` [L401–416] / `.pex_report_twoway()` [L418–431] / `.pex_report_scenarios()` [L433–468] / `.pex_report_psa()` [L470–538] / `.pex_report_convergence()` [L540–560]: Report sections (the PSA section ranks parameters by EVPPI, per person or for a population, and ends with the convergence plot and Monte Carlo standard errors)
 
@@ -221,18 +222,19 @@
 - `.pex_col()` / `.pex_grid_columns()` / `.pex_grid_values()` [L16–71]: Column specs (the scenario *Change* column offers parameters, calculations and settings; the correlation columns offer parameters with a distribution)
 - `.pex_grid_get()` [L73–83] / `.pex_grid_get_matrix()` [L85–114]: Model section to grid rows (`.id` column for `.pex_id_sections`)
 - `.pex_grid_rows()` / `.pex_grid_fail()` [L117–123]
-- `.pex_optional_numbers` [L121] / `.pex_grid_bad_number()` [L131–144]: Refuse text in optional number cells (SE, min, max, DSA low/high)
+- `.pex_optional_numbers` [L129] / `.pex_grid_bad_number()` [L131–144]: Refuse text in optional number cells (SE, min, max, DSA low/high)
 - `.pex_grid_set()` [L146–164] / `.pex_grid_set_named()` [L166–252] / `.pex_grid_set_formula_names()` [L263–327] / `.pex_grid_set_matrix()` [L329–364]: Grid edits to the model (renames cascade by row id; clean parameter/calculation/table renames rewrite formulas and scenarios and return `changed` sections, names moved between rows do not; reserved cost category names refused)
 - `.pex_grid_input()` [L367–370]: Parse the JSON sent by the grid
 
 **`R/pex_app_f.R`** — Shiny app
 - `run_pexeasy()` [L27–30] / `pexeasy_app()` [L34–43] *(exported)*: Launch or build the app (needs shiny >= 1.11.0, bslib, jsonlite)
-- `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L109–189]
-- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L216–283]: UI helpers
-- `.pex_ui()` [L285–686]: `page_navbar(fillable = FALSE)` with Build, Results (incl. a *Results by time horizon* card), Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
-- `.pex_max_undo` [L562]: 100 undo steps
-- `.pex_grid_payload()` [L694–710]: Grid message with exact number text
-- `.pex_server()` [L712–1522]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), the value-of-information population (`voi()`: blank people = per person, blank rate = the model's cost rate; D56), the PSA convergence card (`psa_conv()`, D57), results by time horizon (`res_horizon()`, D58), results by health state (`res_by_state`, D59), outputs, downloads (the report holds analyses whose version is current)
+- `.pex_new_model()` [L47–105]: Starter template; `.pex_glossary` [L157–267]
+- `.pex_ci_note()` [L112–153]: Standard error from a confidence interval for a parameter, with a sentence giving the interval its distribution then has, or why there is none (D60)
+- `.pex_formula_help()` / `.pex_grid_div()` / `.pex_intro()` / `.pex_plot_output()` / `.pex_table_div()` [L269–336]: UI helpers
+- `.pex_ui()` [L338–756]: `page_navbar(fillable = FALSE)` with Build (the Parameters page has a *Standard error from a confidence interval* panel), Results (incl. a *Results by time horizon* card), Sensitivity (DSA with a *Threshold* card, Scenarios, PSA), Save and export (JSON, R script, CSV, report); the PSA tab has an EVPPI card, Help, Undo/Redo buttons; web only (option `pexeasy.web`): loads `pex-web.js` and a *Guide* link (`data-pex-site`)
+- `.pex_max_undo` [L761]: 100 undo steps
+- `.pex_grid_payload()` [L764–780]: Grid message with exact number text
+- `.pex_server()` [L782–1622]: Model state, version counter, undo/redo stacks (`set_model()` pushes, `load_model()` clears, `step_to()`), replace-model modal, grid and settings observers, DSA/threshold/scenario/PSA results (blank threshold range ends take the DSA values), the value-of-information population (`voi()`: blank people = per person, blank rate = the model's cost rate; D56), the PSA convergence card (`psa_conv()`, D57), results by time horizon (`res_horizon()`, D58), results by health state (`res_by_state`, D59), the standard error calculator (`ci()`, D60), outputs, downloads (the report holds analyses whose version is current)
 
 **`inst/pexeasy/`**: `app.R` (deploy entry), `www/pex-grid.js` (grid input binding `pexeasy.grid`), `www/pex-web.js` (web version only: downloads through the service worker; resolves `data-pex-site` links against the top page), `www/pex.css`
 **`tools/pex_crossvalidate.R`**: Cross-validation (dev only): published HIV/THR/DARTH, WARDEN `run_sim()` cohort + microsimulation, heemod, hesim, dampack, BCEA; skips missing packages; writes `vignettes/articles/pexeasy-validation.csv` (read by `pexeasy_validation.Rmd`); stops on any disagreement

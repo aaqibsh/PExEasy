@@ -328,6 +328,46 @@ test_that("server shows the results by health state", {
   })
 })
 
+test_that("the confidence interval note gives the standard error and its interval", {
+  rr <- list(name = "rr", value = 0.509, dist = "lognormal")
+  x <- .pex_ci_note(rr, 0.365, 0.710, 0.95)
+  expect_equal(x$se, pex_se_from_ci(0.365, 0.710, "lognormal"))
+  expect_match(x$text, "on the log scale: 0.1697", fixed = TRUE)
+  expect_match(x$text, "median 0.509 has a 95% interval of 0.365 to 0.71.", fixed = TRUE)
+  wide <- .pex_ci_note(list(name = "p", value = 0.05, dist = "beta"), 0.01, 0.9, 0.95)
+  expect_match(wide$text, "too large for a beta distribution", fixed = TRUE)
+  expect_true(is.na(wide$se))
+  fixed <- .pex_ci_note(list(name = "c", value = 100, dist = "fixed"), 50, 150, 0.95)
+  expect_true(is.na(fixed$se))
+  expect_match(fixed$text, "normal, beta, gamma or lognormal", fixed = TRUE)
+  outside <- .pex_ci_note(list(name = "c", value = 100, dist = "gamma"), 150, 250, 0.95)
+  expect_match(outside$text, "outside the interval", fixed = TRUE)
+  bad <- .pex_ci_note(rr, 0.7, 0.3, 0.95)
+  expect_true(is.na(bad$se))
+})
+
+test_that("server sets a standard error from a confidence interval", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(ci_param = "rr_comb", ci_lower = 0.3, ci_upper = 0.8, ci_level = 95,
+                      ci_dsa = TRUE)
+    expect_match(output$ci_note$html, "on the log scale", fixed = TRUE)
+    session$setInputs(ci_apply = 1)
+    p <- model()$parameters
+    j <- match("rr_comb", p$name)
+    expect_equal(p$se[j], pex_se_from_ci(0.3, 0.8, "lognormal"))
+    expect_equal(c(p$dsa_low[j], p$dsa_high[j]), c(0.3, 0.8))
+    before <- model()
+    session$setInputs(ci_param = "c_zido", ci_lower = 2000, ci_upper = 2500, ci_apply = 2)
+    expect_identical(model(), before)
+    session$setInputs(ci_param = character(0), ci_apply = 3)
+    expect_identical(model(), before)
+  })
+})
+
 test_that("the report download holds the analyses that are up to date", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

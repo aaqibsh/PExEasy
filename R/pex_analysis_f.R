@@ -451,6 +451,63 @@ print.pex_summary <- function(x, ...) {
          rep(v, length(u)))
 }
 
+#' Standard error from a confidence interval
+#'
+#' Converts a confidence interval into the standard error that a PEx Easy
+#' parameter's distribution takes, for estimates published with an interval
+#' only.
+#'
+#' For a lognormal distribution the standard error is on the log scale,
+#' \eqn{(\log(upper) - \log(lower)) / (2 z)}{(log(upper) - log(lower)) /
+#' (2 z)}, where \eqn{z} is the standard normal quantile of the confidence
+#' level (1.96 for 95%): the interval of a ratio, such as a hazard ratio, is
+#' symmetric on that scale. For the normal, beta and gamma distributions it
+#' is \eqn{(upper - lower) / (2 z)}{(upper - lower) / (2 z)}, the normal
+#' approximation; beta and gamma distributions with this standard error have
+#' an interval close to the published one unless it is very skewed. The app
+#' shows the interval each distribution then has, to check.
+#'
+#' @param lower,upper Lower and upper limits of the interval (vectors of the
+#'   same length).
+#' @param dist The parameter's distribution: `"normal"`, `"lognormal"`,
+#'   `"beta"` or `"gamma"`. It has no default, because the lognormal's
+#'   standard error is on another scale.
+#' @param level Confidence level of the interval.
+#'
+#' @return The standard error, one per interval.
+#' @export
+#'
+#' @examples
+#' # A hazard ratio of 0.509 (95% CI 0.365 to 0.710), a lognormal parameter
+#' pex_se_from_ci(0.365, 0.710, "lognormal")
+#' # A utility of 0.85 (95% CI 0.79 to 0.91), a beta parameter
+#' pex_se_from_ci(0.79, 0.91, "beta")
+pex_se_from_ci <- function(lower, upper, dist, level = 0.95) {
+  dist <- match.arg(dist, c("normal", "lognormal", "beta", "gamma"))
+  if (length(lower) != length(upper)) {
+    stop("pex_se_from_ci(): 'lower' and 'upper' must have the same length.", call. = FALSE)
+  }
+  if (!is.numeric(lower) || !is.numeric(upper) || length(lower) == 0L ||
+      !all(is.finite(lower) & is.finite(upper) & lower < upper)) {
+    stop("pex_se_from_ci(): 'lower' and 'upper' must be numbers, each lower limit below ",
+         "its upper limit.", call. = FALSE)
+  }
+  if (!is.numeric(level) || length(level) != 1L || !is.finite(level) || level <= 0 ||
+      level >= 1) {
+    stop("pex_se_from_ci(): 'level' must be a number between 0 and 1, such as 0.95.",
+         call. = FALSE)
+  }
+  bad <- switch(dist, lognormal = any(lower <= 0), beta = any(lower < 0 | upper > 1),
+                gamma = any(lower < 0), FALSE)
+  if (bad) {
+    stop("pex_se_from_ci(): a ", dist, " interval needs limits ",
+         switch(dist, lognormal = "greater than 0", beta = "between 0 and 1",
+                gamma = "of 0 or more"), ".", call. = FALSE)
+  }
+  z <- stats::qnorm((1 + level) / 2)
+  if (dist == "lognormal") (log(upper) - log(lower)) / (2 * z) else (upper - lower) / (2 * z)
+}
+
 .pex_check_n <- function(x, arg, max = Inf) {
   if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 ||
       x != round(x) || x > max) {

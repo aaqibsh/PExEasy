@@ -104,6 +104,56 @@ pexeasy_app <- function(model = NULL) {
   )
 }
 
+# Standard error from a confidence interval (D60) ---------------------------------------
+
+# The standard error a confidence interval gives the distribution of the
+# parameter `par` (a row of the parameters table), NA when the distribution
+# cannot take it, with a sentence that gives the interval the distribution
+# then has, or why there is none.
+.pex_ci_note <- function(par, lower, upper, level) {
+  d <- par$dist
+  none <- function(...) list(se = NA_real_, text = paste0(...))
+  if (!d %in% c("normal", "lognormal", "beta", "gamma")) {
+    return(none("Give ", par$name, " a normal, beta, gamma or lognormal distribution in ",
+                "the table first",
+                if (d %in% c("uniform", "triangular")) {
+                  ": a uniform or triangular one uses the minimum and maximum instead"
+                }, "."))
+  }
+  if (!(lower < upper)) return(none("The lower limit must be below the upper limit."))
+  if (!(level > 0 && level < 1)) {
+    return(none("The confidence level must be between 0 and 100%."))
+  }
+  se <- tryCatch(pex_se_from_ci(lower, upper, d, level),
+                 error = function(e) sub("^pex_se_from_ci\\(\\): ", "", conditionMessage(e)))
+  if (is.character(se)) return(none(toupper(substr(se, 1, 1)), substring(se, 2)))
+  v <- par$value
+  pct <- paste0(.pex_num_label(100 * level, 3), "%")
+  text <- paste0("Standard error", if (d == "lognormal") " on the log scale", ": ",
+                 .pex_num_label(se, 4), ".")
+  valid <- switch(d, normal = is.finite(v), beta = is.finite(v) && v > 0 && v < 1,
+                  is.finite(v) && v > 0)
+  too_large <- valid && d == "beta" && se^2 >= v * (1 - v)
+  if (!valid) {
+    text <- paste0(text, " A ", d, " distribution cannot have the value of ", par$name, ".")
+  } else if (too_large) {
+    text <- paste0(text, " It is too large for a beta distribution with mean ",
+                   .pex_num_label(v, 4), " (it must be below ",
+                   .pex_num_label(sqrt(v * (1 - v)), 4), ").")
+  } else {
+    q <- .pex_quantile(list(value = v, dist = d, se = se), c(1 - level, 1 + level) / 2)
+    text <- paste0(text, " With it, the ", d, " distribution with ",
+                   if (d == "lognormal") "median " else "mean ", .pex_num_label(v, 4),
+                   " has a ", pct, " interval of ", .pex_num_label(q[1L], 3), " to ",
+                   .pex_num_label(q[2L], 3), ".")
+  }
+  if (is.finite(v) && (v < lower || v > upper)) {
+    text <- paste0(text, " The value of ", par$name, ", ", .pex_num_label(v, 4),
+                   ", is outside the interval: check that both are for the same quantity.")
+  }
+  list(se = if (too_large) NA_real_ else se, text = text)
+}
+
 # Help content ------------------------------------------------------------------------
 
 .pex_glossary <- c(
@@ -191,6 +241,11 @@ pexeasy_app <- function(model = NULL) {
     "Parameters whose uncertainty is linked, such as the coefficients of one",
     "regression. The PSA draws them together, with the correlations given in",
     "Build > 5. Parameters, instead of independently."),
+  "Standard error from a confidence interval" = paste(
+    "Published values usually come with a 95% confidence interval. The",
+    "standard error is about the interval's width divided by 3.92 (2 x 1.96);",
+    "for a lognormal parameter, such as a hazard ratio, it is the width of",
+    "the interval of the logarithms. Build > 5. Parameters computes it."),
   "CEAC" = paste(
     "Cost-effectiveness acceptability curve: the probability that each",
     "strategy is the most cost-effective, for a range of thresholds."),
@@ -384,6 +439,24 @@ pexeasy_app <- function(model = NULL) {
       .pex_grid_div("grid_parameters"),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("fill_dsa", "Fill empty DSA values from the distributions")),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Standard error from a confidence interval",
+          shiny::p(class = "text-muted",
+                   "Choose a parameter, after giving it its distribution in the table, and",
+                   "enter the published interval: the standard error is computed for that",
+                   "distribution (on the log scale for a lognormal)."),
+          shiny::div(class = "pex-inline",
+                     shiny::selectInput("ci_param", "Parameter", character(0), width = "14rem"),
+                     shiny::numericInput("ci_lower", "Lower limit", NULL, width = "8rem"),
+                     shiny::numericInput("ci_upper", "Upper limit", NULL, width = "8rem"),
+                     shiny::numericInput("ci_level", "Confidence (%)", 95, min = 1, max = 99.9,
+                                         width = "8rem")),
+          shiny::uiOutput("ci_note"),
+          shiny::checkboxInput("ci_dsa", "Also use the interval as the DSA range", TRUE,
+                               width = "100%"),
+          shiny::actionButton("ci_apply", "Use this standard error"))),
       shiny::h5("Calculations"),
       shiny::p(class = "text-muted",
                "Values computed from parameters with a formula, for example",
@@ -803,7 +876,7 @@ pexeasy_app <- function(model = NULL) {
       if (!force && identical(p, shown_parameters)) return(invisible())
       shown_parameters <<- p
       defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
-                       tw_y = utils::head(p[-1L], 1L))
+                       tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L))
       for (id in names(defaults)) {
         cur <- shiny::isolate(input[[id]])
         shiny::updateSelectInput(session, id, choices = p,
@@ -1021,6 +1094,39 @@ pexeasy_app <- function(model = NULL) {
     })
     shiny::observeEvent(input$fill_dsa, {
       set_model(pex_dsa_fill_ranges(model()))
+      push_grid("parameters")
+    })
+    ci <- shiny::reactive({
+      p <- model()$parameters
+      j <- if (length(input$ci_param) == 1L) match(input$ci_param, p$name) else NA
+      number <- function(x) length(x) == 1L && is.numeric(x) && is.finite(x)
+      if (is.na(j) || !number(input$ci_lower) || !number(input$ci_upper) ||
+          !number(input$ci_level)) {
+        return(NULL)
+      }
+      c(list(j = j), .pex_ci_note(p[j, ], input$ci_lower, input$ci_upper, input$ci_level / 100))
+    })
+    output$ci_note <- shiny::renderUI({
+      x <- ci()
+      if (!is.null(x)) shiny::p(x$text)
+    })
+    shiny::observeEvent(input$ci_apply, {
+      x <- ci()
+      if (is.null(x) || is.na(x$se)) {
+        shiny::showNotification(if (is.null(x)) {
+          "Choose a parameter and enter the limits of its interval."
+        } else {
+          x$text
+        }, type = "warning")
+        return()
+      }
+      m <- model()
+      m$parameters$se[x$j] <- x$se
+      if (isTRUE(input$ci_dsa)) {
+        m$parameters$dsa_low[x$j] <- input$ci_lower
+        m$parameters$dsa_high[x$j] <- input$ci_upper
+      }
+      set_model(m)
       push_grid("parameters")
     })
 

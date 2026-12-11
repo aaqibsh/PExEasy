@@ -204,6 +204,23 @@ A few conventions to keep in mind:
   `time`, the curve starts when people enter the state; `apply_hr()` of the
   probability applies a hazard ratio.
 
+A parameter with a normal, beta, gamma or lognormal distribution needs a
+standard error. When a study reports a confidence interval instead,
+`pex_se_from_ci()` gives the standard error that matches it. The relative
+risk of 0.509 in the HIV example has a 95% confidence interval of 0.365 to
+0.710 and a lognormal distribution, whose standard error is on the log
+scale:
+
+```{r}
+pex_se_from_ci(0.365, 0.710, "lognormal")
+```
+
+For the other three distributions the standard error is the width of the
+interval divided by 2 × 1.96. On the app's Parameters page, *Standard error
+from a confidence interval* does the same, shows the interval of the
+distribution with that standard error, and can also use the limits as the
+DSA range.
+
 # Sensitivity analysis
 
 The one-way analysis sets each parameter with DSA low and high values to each

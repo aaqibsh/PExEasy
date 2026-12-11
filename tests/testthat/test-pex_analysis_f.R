@@ -165,6 +165,25 @@ test_that("pex_by_state keeps column names unique", {
   expect_named(pex_by_state(res), c("state", "Old", "state.1", "state vs Old"))
 })
 
+test_that("pex_se_from_ci gives the standard error of each distribution", {
+  hiv <- pex_example("hiv")$parameters
+  expect_equal(pex_se_from_ci(0.365, 0.710, "lognormal"), hiv$se[hiv$name == "rr_comb"])
+  z <- stats::qnorm(0.975)
+  expect_equal(pex_se_from_ci(1, 3, "normal"), 1 / z)
+  expect_equal(pex_se_from_ci(0.79, 0.91, "beta"), 0.12 / (2 * z))
+  expect_equal(pex_se_from_ci(1, 3, "gamma", level = 0.9), 1 / stats::qnorm(0.95))
+  expect_equal(pex_se_from_ci(c(1, 2), c(3, 6), "normal"), c(1, 2) / z)
+  expect_error(pex_se_from_ci(1, 3), "dist")
+  expect_error(pex_se_from_ci(1, 3, "weibull"), "lognormal")
+  expect_error(pex_se_from_ci(3, 1, "normal"), "lower")
+  expect_error(pex_se_from_ci(1, NA, "normal"), "lower")
+  expect_error(pex_se_from_ci(c(1, 2), 3, "normal"), "same length")
+  expect_error(pex_se_from_ci(0, 2, "lognormal"), "greater than 0")
+  expect_error(pex_se_from_ci(0.5, 1.2, "beta"), "between 0 and 1")
+  expect_error(pex_se_from_ci(-1, 2, "gamma"), "0 or more")
+  expect_error(pex_se_from_ci(1, 3, "normal", level = 95), "level")
+})
+
 test_that("parameter sampling is reproducible and recovers the moments", {
   m <- pex_test_three_state()
   s1 <- pex_sample_parameters(m, n_sim = 5, seed = 42)

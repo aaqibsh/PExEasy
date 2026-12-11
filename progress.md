@@ -2133,3 +2133,121 @@ NEWS, D59). Only the single base-case run computes the values by state,
 so the PSA and DSA run as before.
 
 Status: done.
+
+### 7.19 Standard errors from confidence intervals (D60)
+
+Design. Published inputs usually come as an estimate with a 95%
+confidence interval, while PEx Easy's distributions take a standard error,
+and for a lognormal the standard error of the logarithm. Converting by hand
+is a common source of errors in probabilistic analyses: the standard error
+of a hazard ratio entered instead of that of its logarithm, or the width of
+the interval taken for the standard error. `pex_se_from_ci()` converts an
+interval into the standard error of each distribution, and a calculator on
+the app's Parameters page fills in the standard error of the chosen
+parameter (and, if wanted, its DSA range), after showing the interval its
+distribution then has, so the user sees how well it reproduces the
+published one.
+
+Specification:
+
+1. `pex_se_from_ci(lower, upper, dist, level = 0.95)`, with `dist` one of
+   `"normal"`, `"lognormal"`, `"beta"` or `"gamma"` and no default (a
+   wrong scale must not be chosen silently), returns (log(upper) -
+   log(lower)) / (2 z) for the lognormal and (upper - lower) / (2 z) for
+   the others, z = qnorm((1 + level) / 2); vectorized over `lower` and
+   `upper` (same length). Errors: limits that are not finite numbers or not
+   increasing, a lognormal limit of 0 or less, beta limits outside [0, 1],
+   negative gamma limits, a level outside (0, 1).
+2. Internal `.pex_ci_note(par, lower, upper, level)` returns the standard
+   error and a sentence: the standard error ("on the log scale" for a
+   lognormal) and the interval the parameter's distribution has with it
+   (its mean, or its median for a lognormal, is the parameter's value), or
+   why there is none: a distribution that does not take a standard error,
+   a standard error too large for a beta distribution, a value the
+   distribution cannot have; a warning when the value is outside the
+   interval.
+3. App, Parameters page: an accordion panel "Standard error from a
+   confidence interval" with the parameter, the limits, the confidence
+   level (%), the sentence, a box "Also use the interval as the DSA range"
+   (on) and a button that sets the standard error (and the DSA range); it
+   can be undone. A parameter whose distribution takes no standard error is
+   left unchanged, with a message.
+4. Help topic in `_pkgdown.yml` (with the model helpers), NEWS, the user
+   guide, D60.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `pex_se_from_ci()` next to `.pex_quantile()`.
+2. `R/pex_app_f.R`: `.pex_ci_note()`, the panel, `ci_param` in
+   `update_parameter_input()`, the note output and the observer.
+3. Tests, docs.
+
+Plan review against the specification: spec 1 is step 1, specs 2 and 3
+step 2, spec 4 step 3. The interval in the note comes from
+`.pex_quantile()`, the function the PSA samples with, so it is the
+interval of the distribution the PSA will use.
+
+Tests (before the code):
+
+- `pex_se_from_ci()`: the HIV hazard ratio's published interval gives the
+  example's standard error; normal, another level, vectors; each error;
+  no default distribution;
+- `.pex_ci_note()`: lognormal (log scale, the published interval back);
+  beta standard error too large; a fixed parameter; a value outside the
+  interval;
+- server: the button sets the standard error and the DSA range of a
+  lognormal parameter; a fixed parameter is left unchanged.
+
+Implementation notes:
+
+- `pex_se_from_ci()` sits after `.pex_quantile()`; `match.arg()` gives
+  `dist` no default and refuses several values; the limits are checked
+  before the level and the distribution's range, so each error names one
+  problem.
+- `.pex_ci_note()` builds the note in the order a user needs it: a
+  distribution that takes no standard error (uniform and triangular are
+  told to use the minimum and maximum), limits or level that are wrong (in
+  the app's words: "lower limit", "confidence level"), then the standard
+  error and either the interval of the distribution with it (from
+  `.pex_quantile()`, the PSA's sampler), a value the distribution cannot
+  have, or a standard error too large for the beta; a value outside the
+  interval adds a warning.
+- Code review found two cases the plan did not name, both fixed with a
+  test: an empty parameter choice (a model without parameters) with valid
+  limits made the reactive fail (`match(character(0), ...)` gives a
+  zero-length condition; the threshold card's guard is used), and a
+  standard error too large for a beta distribution could be applied,
+  leaving a model its checks refuse: the note now gives it as NA and the
+  button refuses it. The button's message is the note itself, so it says
+  why.
+- The box "Also use the interval as the DSA range" has the full width, so
+  its label does not wrap.
+
+Results:
+
+- New tests pass: `pex_se_from_ci()` (the HIV relative risk's interval
+  gives the example's standard error 0.1697; normal, beta, gamma, 90%
+  level, vectors, each error, no default distribution); the note
+  (lognormal with the published interval back, beta too wide, a fixed
+  parameter, a value outside the interval, reversed limits); the server
+  (standard error and DSA range set, a fixed parameter and an empty choice
+  left unchanged). Full suite: 436 tests, only the four known failures (5
+  expectations, 0 errors).
+- Playwright (HIV, `rr_comb`): 0.365 to 0.710 gives "Standard error on the
+  log scale: 0.1697. With it, the lognormal distribution with median 0.509
+  has a 95% interval of 0.365 to 0.71."; 0.3 to 0.8 sets the grid's SE to
+  0.2502161 and the DSA range to 0.3 and 0.8; Undo restores 0.1697398 and
+  the earlier range; `c_zido` (fixed) is refused with the note as the
+  message; no console messages.
+- `check_pkgdown()`: no problems; the guide knits (the new chunk prints
+  0.1697398); the examples run.
+
+Code review against the plan: spec 1 is tested value by value and error by
+error; spec 2 by the note tests, the interval coming from the PSA's own
+quantile function; spec 3 by the server test and the Playwright run
+(undo included); spec 4 is done (`_pkgdown.yml`, NEWS, the guide's
+paragraph after the formula conventions, D60, D17's deferred item now
+points to D60). The two fixes above go beyond the plan in the direction of
+its spec 3 (never write a value the model refuses).
+
+Status: done.

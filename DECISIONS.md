@@ -199,9 +199,10 @@ later), **Open** (needs your input before going further).
   mean = count and SE = sqrt(count) (shape = count, scale = 1), and the
   probabilities are the counts divided by their row total, which is exactly
   Dirichlet-distributed.
-- **Deferred:** a built-in Dirichlet type and "enter a 95% CI" helpers.
-  Correlated parameters (for example multivariate normal regression
-  coefficients) were added later: D53.
+- **Deferred:** a built-in Dirichlet type. Correlated parameters (for
+  example multivariate normal regression coefficients) were added later
+  (D53), and so was a helper that turns a 95% CI into a standard error
+  (D60).
 
 ### D18. DSA uses explicit low/high values only — Adopted
 - Only parameters with both `dsa_low` and `dsa_high` are varied; nothing is
@@ -1018,3 +1019,37 @@ later), **Open** (needs your input before going further).
   absolute increments ("% absolute increment"). Should the table have it?
   Should the report give the undiscounted life years by state as clinical
   outcomes, for comparison with trials?
+
+### D60. Standard errors from confidence intervals — Adopted **[discuss]**
+- **What:** `pex_se_from_ci(lower, upper, dist, level = 0.95)` converts a
+  published confidence interval into the standard error that a parameter's
+  distribution takes. On the app's Parameters page, "Standard error from a
+  confidence interval" sets the standard error of the chosen parameter, and
+  its DSA range if wanted, after showing the interval its distribution then
+  has. Entering the standard error of a hazard ratio where that of its
+  logarithm is needed, or the width of the interval as the standard error,
+  are common errors in probabilistic analyses.
+- **How:** for a lognormal, (log(upper) − log(lower)) / (2z), because the
+  interval of a ratio is symmetric on the log scale; for the normal, beta and
+  gamma distributions, (upper − lower) / (2z), the normal approximation,
+  with z = qnorm((1 + level) / 2). `dist` has no default, so that the log
+  scale is never chosen, or missed, silently. The interval shown in the app
+  comes from `.pex_quantile()`, the function the PSA samples with, so it is
+  the interval of the distribution the PSA will use. A parameter value
+  outside the interval gets a warning: the two are probably for different
+  quantities (a log hazard ratio and a hazard ratio, say).
+- **Checks:** the HIV example's relative risk of 0.509 (95% CI 0.365 to
+  0.710) gives the example's standard error, 0.1697, and the lognormal with
+  it has the published interval back; a beta utility of 0.85 (0.79 to 0.91)
+  has an interval of 0.785 to 0.905, and a gamma cost of 2,756 (1,500 to
+  4,500) one of 1,470 to 4,450.
+- **Not included:** uniform and triangular parameters (they take a minimum
+  and maximum), observed counts such as those of the HIV example (D17: their
+  standard error is the square root of the count), and a normal parameter
+  with an asymmetric interval (the standard error then uses its width
+  only).
+- **[discuss]** For a skewed interval, the beta or gamma distribution with
+  the normal-approximation standard error matches the published limits less
+  well (the app shows by how much). Should the calculator instead fit the
+  distribution to both limits? Should it also write the interval into the
+  parameter's description, for traceability?
