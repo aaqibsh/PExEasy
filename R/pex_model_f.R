@@ -809,8 +809,40 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   }
 }
 
+# Parameters in the coefficients of spline curves, directly or through
+# calculations: they can be negative, so the warning about normal
+# distributions below 0 does not apply to them (D70).
+.pex_spline_coefficients <- function(model) {
+  parse_all <- function(text) {
+    lapply(text, function(x) tryCatch(.pex_parse(x, ""), error = function(e) NULL))
+  }
+  coefficient_vars <- function(e) {
+    if (!is.call(e)) return(character())
+    found <- character()
+    fn <- e[[1L]]
+    if (is.symbol(fn) && as.character(fn) %in% .pex_spline_funs) {
+      m <- tryCatch(match.call(get(as.character(fn), mode = "function"), e),
+                    error = function(err) NULL)
+      if (!is.null(m)) found <- all.vars(m$gamma)
+    }
+    c(found, unlist(lapply(as.list(e)[-1L], coefficient_vars)))
+  }
+  calc <- model$calculations
+  calc_expr <- parse_all(calc$expression)
+  formulas <- c(model$transitions$expression, model$curves$expression,
+                model$state_values$expression, model$entry_values$expression)
+  found <- unique(unlist(lapply(c(parse_all(formulas), calc_expr), coefficient_vars)))
+  repeat {
+    more <- setdiff(unlist(lapply(calc_expr[calc$name %in% found], all.vars)), found)
+    if (length(more) == 0L) break
+    found <- c(found, more)
+  }
+  intersect(found, model$parameters$name)
+}
+
 .pex_check_parameters <- function(log, model) {
   p <- model$parameters
+  spline_coefs <- NULL
   for (k in seq_len(nrow(p))) {
     nm <- p$name[k]
     lab <- paste0("Parameter ", .pex_q(nm), ": ")
@@ -840,7 +872,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     switch(d,
       normal = {
         below <- if (need_se("normal") && v > 0) stats::pnorm(0, v, se) else 0
-        if (below > 0.001) {
+        if (below > 0.001 && is.null(spline_coefs)) {
+          spline_coefs <- .pex_spline_coefficients(model)
+        }
+        if (below > 0.001 && !nm %in% spline_coefs) {
           log$add("warning", "Parameters", nm, lab, "its normal distribution gives values ",
                   "below 0 in ", signif(100 * below, 2), "% of PSA samples. If it cannot be ",
                   "negative, as a cost or a probability cannot, a gamma, lognormal or ",
@@ -1717,7 +1752,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 #' or a cost per cycle, a state not marked as dead that people stay in with
 #' a utility of 0, a state no one is ever in, strategies that give the same
 #' costs, QALYs and life years, and a parameter above 0 whose normal
-#' distribution gives values below 0 in more than 0.1% of PSA samples. Rows
+#' distribution gives values below 0 in more than 0.1% of PSA samples (except
+#' the coefficients of spline curves, which can be negative). Rows
 #' of observed survival that cannot be used (an unknown strategy or curve, a
 #' missing or negative time, a survival outside 0 to 1) are warnings too, as
 #' the data change no result; they are left out.

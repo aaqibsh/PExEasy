@@ -1453,3 +1453,95 @@ later), **Open** (needs your input before going further).
   Practices Task Force. Value Health. 2020;23(3):277-286.
   doi:10.1016/j.jval.2020.01.004. Wood SN. Generalized Additive Models: An
   Introduction with R. 2nd ed. CRC Press; 2017 (section 5.6).
+
+### D70. Spline survival curves — Adopted **[discuss]**
+
+- **What:** `surv_spline()`, `surv_spline_odds()` and `surv_spline_normal()`
+  give the survival S(t) of a Royston-Parmar spline model (flexsurv's
+  `flexsurvspline()`) on the hazard, odds and normal scales, and
+  `tp_spline()`, `tp_spline_odds()` and `tp_spline_normal()` the
+  probability of the event in a cycle, 1 - S(t + h) / S(t). They take the
+  coefficients `gamma` (`coef(fit)`) and the knots on log time `knots`
+  (`fit$knots`). In a formula each is written as `c()` of numbers or
+  formulas, `surv_spline(time, c(gamma0, gamma1, gamma2), c(-6.68, -0.24,
+  2.28))`, and each run keeps its own values; in R they can be vectors or
+  matrices with one row per value of `time`, as in flexsurv. The formula
+  help, the glossary (spline curve, cure fraction), step 6 *Survival
+  curves*, `?pex_survival` (reading a fit, covariates, the PSA with
+  `vcov(fit)` and `pex_set_covariance()`, mixture cure curves), the guide
+  and a section of the validation article describe them.
+- **Why:** when the hazard changes shape over time the standard
+  distributions fit poorly, and NICE DSU TSD 21 (Rutherford et al. 2020)
+  describes flexible parametric models as the next step after TSD 14;
+  Royston-Parmar splines are the most used of them and flexsurv fits them.
+  D55 left them out, so a spline fit had to be copied into a lookup table
+  of probabilities, which loses the PSA.
+- **How:** with x = log t, the spline s(x) = gamma0 + gamma1 x + sum_j
+  gamma_(j+1) v_j(x), with flexsurv's natural cubic terms v_j(x) = (x -
+  k_j)+^3 - lambda_j (x - k_min)+^3 - (1 - lambda_j) (x - k_max)+^3 and
+  lambda_j = (k_max - k_j) / (k_max - k_min), is the log cumulative hazard
+  (S = exp(-exp(s))), the log cumulative odds (S = 1 / (1 + exp(s))) or the
+  probit (S = Phi(-s)). Formulas cannot hold text, so each scale has its
+  own function, as the Weibull has `tp_weibull_ph()` (D55). The probability
+  comes from the difference of log S at both ends of the cycle, each scale
+  with its own stable form (`expm1()`, `log1p()`, `pnorm(log.p = TRUE)`),
+  so it stays exact where S itself is too small to represent; flexsurv's
+  `psurvspline(lower.tail = FALSE)` computes S as 1 - (1 - S), with a
+  relative error of about 1e-16 / S (half the digits at S = 1e-8), so its
+  1 - S(t + h) / S(t) drifts in the tail and gives NaN once S rounds to 0.
+- **`c()` in formulas:** every value in a formula is one number per run, so
+  `c()` would join the runs. It is allowed only as the `gamma` and `knots`
+  arguments of the six functions (matched by name or position with
+  `match.call()`), each with at least two values and the same number in
+  both; there it builds a matrix with one row per run, flexsurv's own form.
+  Anywhere else it stays an error, so no existing formula changes meaning.
+- **Checks:** all values finite, knots increasing, the lengths recycled
+  with `time`. The slope gamma1 must be above 0: below the first knot the
+  spline is a straight line in log t, and only a positive slope makes S
+  start at 1 (then S(0) = 1 follows from log 0 = -Inf, with no special
+  case). A spline whose sampled coefficients make it decrease somewhere
+  would have survival going up; the Markov engine stops at the negative
+  probability and the partitioned survival engine at the rising curve, both
+  naming the run, rather than clamping the curve, which would hide the
+  invalid sample (none of the 2,000 samples of the hesim fits below does).
+- **Mixture cure:** no new function: `cure + (1 - cure) * surv_weibull(time,
+  shape, scale)` in a curve, or 1 - S(time + cycle_length) / S(time) of it
+  as a transition, with any curve for those not cured; the help and the
+  glossary show it.
+- **Warning:** coefficients of a spline are often negative, so the warning
+  about normal parameters that can fall below 0 (D67) skips parameters used
+  in `gamma` of a spline curve, directly or through calculations; its advice
+  (a gamma or lognormal distribution) would be wrong for them.
+- **Checked:** against flexsurv 2.4.0's `psurvspline()` for the three
+  scales with 0, 1 and 3 internal knots, before, between and beyond the
+  knots (S within 1e-12, the probability within 1e-10), the tails against
+  closed forms, and without internal knots against the Weibull (PH),
+  log-logistic and lognormal curves. `tools/pex_crossvalidate.R` adds
+  heemod's `define_surv_spline()` on the three scales (annual and monthly
+  cycles) to the survival curve checks, and a partitioned survival model of
+  spline fits to hesim's `psm4_exdata` (progression-free survival on the
+  hazard scale with one internal knot, overall survival on the odds scale
+  with two, two treatments as covariates; three strategies, monthly cycles
+  for 20 years) against heemod's `define_part_surv()` and hesim's `Psm`,
+  and its PSA with the fits' covariance matrices against hesim's (2,000
+  samples each; means and SDs within 3 SE). The PSA takes about 1 s
+  (hesim 3.3 s).
+- **In the guide:** a spline with one internal knot fitted to the lung data
+  is no closer to the Kaplan-Meier curve than the Weibull, and its AIC is
+  higher; a more flexible curve is not always a better one, and the
+  comparison with observed survival (D68) shows it.
+- **[discuss]** flexsurv's `timescale = "identity"` and `spline =
+  "splines2ns"` are not included. Clamping a rising sample to its running
+  minimum, or resampling it, would let a PSA finish where it now stops; both
+  change the distribution, so neither is done. An app form that fills in
+  the formula, the parameters and the covariance matrix from a fit's
+  printout would spare the typing (the roadmap item of D55). Cure models
+  fitted with flexsurvcure are possible by formula but not cross-checked.
+- References: Royston P, Parmar MKB. Flexible parametric
+  proportional-hazards and proportional-odds models for censored survival
+  data, with application to prognostic modelling and estimation of
+  treatment effects. Stat Med. 2002;21(15):2175-2197. doi:10.1002/sim.1203.
+  Jackson C. flexsurv: a platform for parametric survival modeling in R. J
+  Stat Softw. 2016;70(8):1-33. doi:10.18637/jss.v070.i08. Rutherford MJ,
+  Lambert PC, Sweeting MJ, et al. NICE DSU Technical Support Document 21:
+  flexible methods for survival analysis. 2020.

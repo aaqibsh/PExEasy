@@ -44,7 +44,8 @@ show <- function(rows, reference, allowed = NULL) {
 }
 time_rows <- grepl("time spent Sick", results$model)
 surv_rows <- grepl("^Survival curves", results$model)
-psm_rows <- grepl("partitioned survival", results$model)
+spline_rows <- grepl("^Spline curves", results$model)
+psm_rows <- grepl("partitioned survival", results$model) & !spline_rows
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -318,7 +319,8 @@ discount factor unless `discount()` is given `linear = TRUE`; with it, heemod
 discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
-show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows, ], "heemod")
+show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows, ],
+     "heemod")
 ```
 
 # Time spent in a state
@@ -483,15 +485,19 @@ S <- function(t) pweibull(t, shape = 1.4, scale = 12, lower.tail = FALSE)
 ```
 
 The package tests compare the eight functions with the survival functions
-of stats and flexsurv. They also rewrite the hip replacement example's
-Weibull revision risk with `tp_weibull_ph()` and the progression of the
-time-in-state example with `tp_weibull()`; the results do not change.
+of stats and flexsurv, and the spline functions with flexsurv's
+`psurvspline()` (see [Spline curves](#spline-curves)). They also rewrite the
+hip replacement example's Weibull revision risk with `tp_weibull_ph()` and
+the progression of the time-in-state example with `tp_weibull()`; the
+results do not change.
 
 heemod turns a curve into probabilities with `compute_surv()` and applies a
 hazard ratio with `apply_hr()`. A two-state model in which the risk of death
 comes from each distribution, as it is and with a hazard ratio of 0.7
 (`apply_hr()` in both packages), gives the same life years in both, with
-annual cycles over 40 years and monthly cycles over 20 years:
+annual cycles over 40 years and monthly cycles over 20 years. The spline
+curves on the three scales are fits to the overall survival in hesim's
+example data (see below), entered in heemod with `define_surv_spline()`:
 
 ```{r, echo = FALSE}
 sv <- results[surv_rows, ]
@@ -521,7 +527,7 @@ aged 60 as in PEx Easy's example. Two settings match PEx Easy's conventions:
 
 ```{r, echo = FALSE}
 by_state_rows <- grepl("by health state", results$model)
-show(results[results$check == "hesim" & !by_state_rows & !psm_rows, ], "hesim")
+show(results[results$check == "hesim" & !by_state_rows & !psm_rows & !spline_rows, ], "hesim")
 ```
 
 ## Results by health state
@@ -573,7 +579,7 @@ agree when they differ by less than three standard errors of the
 difference:
 
 ```{r, echo = FALSE}
-psa_rows <- results[results$check == "hesim PSA", ]
+psa_rows <- results[results$check == "hesim PSA" & !spline_rows, ]
 knitr::kable(data.frame(Quantity = psa_rows$quantity, Strategy = psa_rows$strategy,
                         "PEx Easy" = num(psa_rows$pex), hesim = num(psa_rows$reference),
                         Difference = dif(psa_rows$difference),
@@ -643,6 +649,51 @@ hesim raises the later curve instead and keeps progression-free survival.
 heemod keeps both curves and sets the share in the progressed state to 0, so
 the shares add up to more than 1. All three warn. The example's curves do not
 cross at the cycle boundaries.
+
+# Spline curves
+
+Royston and Parmar's flexible parametric models (2002), flexsurv's
+`flexsurvspline()`, make a natural cubic spline of log time the log
+cumulative hazard, the log cumulative odds or the probit of the survival.
+PEx Easy's `surv_spline()`, `surv_spline_odds()` and `surv_spline_normal()`,
+and the `tp_` forms, take the coefficients and the knots of such a fit, each
+written as `c(...)`. The package tests compare them with flexsurv's
+`psurvspline()` on the three scales with 0, 1 and 3 internal knots.
+
+Progression-free survival (endpoint 1) and overall survival (endpoint 3) in
+hesim's example data `psm4_exdata` were fitted with `flexsurvspline()`: on
+the hazard scale with one internal knot and on the odds scale with two, the
+strategy being a covariate, which shifts gamma0. The partitioned survival
+model has the three strategies, monthly cycles over 20 years, a drug cost
+while progression-free, a cost of care in each state, and utilities of 0.8
+and 0.65. In PEx Easy the coefficients and the knots are parameters, and
+the curve of the first new strategy's progression-free state reads
+`surv_spline(time, c(pfs_gamma0 + pfs_new1, pfs_gamma1, pfs_gamma2),
+c(pfs_k0, pfs_k1, pfs_k2))`. heemod has the same numbers in
+`define_surv_spline()`; hesim takes the fits themselves
+(`create_PsmCurves()`). The conventions are those of the previous section.
+
+```{r, echo = FALSE}
+show(results[spline_rows & results$check == "heemod", ], "heemod")
+show(results[spline_rows & results$check == "hesim", ], "hesim")
+```
+
+The coefficients of a fit are correlated (−0.995 between gamma2 and gamma3
+of overall survival). For the probabilistic analysis they are normal
+parameters whose standard errors and correlations come from the fit's
+covariance matrix, `pex_set_covariance(model, vcov(fit))`; hesim draws them
+from the same multivariate normal distribution (`uncertainty = "normal"`).
+With 2,000 samples each, counted at the start of each cycle, the summaries
+agree within three standard errors of their difference:
+
+```{r, echo = FALSE}
+sp_psa_rows <- results[spline_rows & results$check == "hesim PSA", ]
+knitr::kable(data.frame(Quantity = sp_psa_rows$quantity, Strategy = sp_psa_rows$strategy,
+                        "PEx Easy" = num(sp_psa_rows$pex), hesim = num(sp_psa_rows$reference),
+                        Difference = dif(sp_psa_rows$difference),
+                        "Allowed (3 SE)" = dif(sp_psa_rows$allowed), check.names = FALSE),
+             row.names = FALSE, align = "llrrrr")
+```
 
 # dampack and BCEA
 
@@ -899,8 +950,17 @@ economic evaluation: the R package heemod. arXiv:1702.03252; 2017.
 Incerti D, Jansen JP. hesim: health economic simulation modeling and decision
 analysis. arXiv:2102.09437; 2021. <https://arxiv.org/abs/2102.09437>
 
+Jackson C. flexsurv: a platform for parametric survival modeling in R.
+*Journal of Statistical Software*. 2016;70(8):1-33.
+<https://doi.org/10.18637/jss.v070.i08>
+
 Jackson C, Heath A. *voi: Expected Value of Information*. R package version
 1.0.3; 2024.
+
+Royston P, Parmar MKB. Flexible parametric proportional-hazards and
+proportional-odds models for censored survival data, with application to
+prognostic modelling and estimation of treatment effects. *Statistics in
+Medicine*. 2002;21(15):2175-2197. <https://doi.org/10.1002/sim.1203>
 
 Strong M, Oakley JE, Brennan A. Estimating multiparameter partial expected
 value of perfect information from a probabilistic sensitivity analysis

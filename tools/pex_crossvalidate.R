@@ -480,9 +480,12 @@ if (has("heemod")) {
 
   # Survival curves: a two-state model whose risk of death comes from a
   # parametric curve, as it is and with a hazard ratio of 0.7: heemod's
-  # define_surv_dist(), apply_hr() and compute_surv() against PEx Easy's tp_
-  # functions. The parameters have flexsurv's names in both, and the PEx Easy
-  # formula is written from the same list.
+  # define_surv_dist() (define_surv_spline() for spline curves), apply_hr()
+  # and compute_surv() against PEx Easy's tp_ functions. The parameters have
+  # flexsurv's names in both, and the PEx Easy formula is written from the
+  # same list. The spline curves are flexsurvspline() fits to endpoint 3 of
+  # hesim's example data psm4_exdata, rounded; their second element is the
+  # scale.
   surv_dists <- list(
     exponential = list("Exponential", "exp", rate = 0.15),
     weibull = list("Weibull", "weibull", shape = 1.4, scale = 12),
@@ -491,11 +494,21 @@ if (has("heemod")) {
     loglogistic = list("Log-logistic", "llogis", shape = 1.8, scale = 9),
     lognormal = list("Lognormal", "lnorm", meanlog = 2, sdlog = 0.9),
     gamma = list("Gamma", "gamma", shape = 2.2, rate = 0.25),
-    gengamma = list("Generalized gamma", "gengamma", mu = 2.2, sigma = 0.7, Q = 0.6)
+    gengamma = list("Generalized gamma", "gengamma", mu = 2.2, sigma = 0.7, Q = 0.6),
+    spline = list("Spline, hazard scale", "hazard", gamma = c(-1.829, 1.184, -0.009945),
+                  knots = c(-4.143, 0.761, 2.616)),
+    spline_odds = list("Spline, odds scale", "odds",
+                       gamma = c(-2.13, 1.06, 0.008254, 0.8804, -1.293),
+                       knots = c(-4.143, 0.122, 0.761, 1.293, 2.616)),
+    spline_normal = list("Spline, normal scale", "normal",
+                         gamma = c(-1.932, 0.2088, -0.04993), knots = c(-4.143, 0.761, 2.616))
   )
   surv_check <- function(name, cycle_length, n_cycles, label) {
     pars <- surv_dists[[name]][-(1:2)]
-    par_text <- paste(names(pars), "=", unlist(pars), collapse = ", ")
+    value_text <- function(v) {
+      if (length(v) > 1L) paste0("c(", paste(v, collapse = ", "), ")") else paste(v)
+    }
+    par_text <- paste(names(pars), "=", vapply(pars, value_text, ""), collapse = ", ")
     tp <- paste0("tp_", name, "(time, cycle_length, ", par_text, ")")
     ours <- pex_run(pex_model(
       name = label,
@@ -513,7 +526,11 @@ if (has("heemod")) {
       state_values = data.frame(strategy = NA, state = "Alive", value = "utility",
                                 expression = "1")
     ))$summary
-    dist <- do.call(define_surv_dist, c(list(distribution = surv_dists[[name]][[2L]]), pars))
+    dist <- if (startsWith(name, "spline")) {
+      define_surv_spline(scale = surv_dists[[name]][[2L]], gamma = pars$gamma, knots = pars$knots)
+    } else {
+      do.call(define_surv_dist, c(list(distribution = surv_dists[[name]][[2L]]), pars))
+    }
     h <- cycle_length
     strategy <- function(d) {
       define_strategy(
@@ -888,6 +905,183 @@ if (has("hesim", "data.table")) {
             paste0("share in ", psm_model$states$name[at$state], ", year ", at$year),
             psm_model$strategies$name[at$strategy], share_pex, share_hesim,
             exact(share_pex))
+  )
+}
+
+# Spline curves in a partitioned survival model -------------------------------------
+
+if (has("heemod", "hesim", "data.table")) {
+  # Progression-free survival (endpoint 1) and overall survival (endpoint 3) in
+  # hesim's example data psm4_exdata, fitted with flexsurvspline(): on the
+  # hazard scale with one internal knot and on the odds scale with two, the
+  # strategy shifting gamma0. PEx Easy has the coefficients and the knots as
+  # parameters, heemod the same numbers in define_surv_spline(), and hesim
+  # takes the fits themselves. The curves do not cross. Costs are per year in
+  # hesim and per month in the other two.
+  sp_data <- hesim::psm4_exdata$survival
+  sp_data$new1 <- as.numeric(sp_data$strategy_id == 2)
+  sp_data$new2 <- as.numeric(sp_data$strategy_id == 3)
+  sp_pfs <- survival::Surv(sp_data$endpoint1_time, sp_data$endpoint1_status)
+  sp_os <- survival::Surv(sp_data$endpoint3_time, sp_data$endpoint3_status)
+  fit_pfs <- flexsurv::flexsurvspline(sp_pfs ~ new1 + new2, data = sp_data, k = 1)
+  fit_os <- flexsurv::flexsurvspline(sp_os ~ new1 + new2, data = sp_data, k = 2,
+                                     scale = "odds")
+  b_pfs <- coef(fit_pfs)
+  b_os <- coef(fit_os)
+  sp_strategies <- c("SOC", "New 1", "New 2")
+  sp_drug <- c(2000, 12000, 15000)
+  # The formula of a curve: coefficients named prefix_gamma0, ..., with the
+  # strategy's shift of gamma0, and knots prefix_k0, ...
+  spline_formula <- function(fn, prefix, n, shift) {
+    g <- paste0(prefix, "_gamma", seq_len(n) - 1L)
+    if (!is.na(shift)) g[1L] <- paste0(g[1L], " + ", prefix, "_", shift)
+    k <- paste0(prefix, "_k", seq_len(n) - 1L)
+    sprintf("%s(time, c(%s), c(%s))", fn, paste(g, collapse = ", "), paste(k, collapse = ", "))
+  }
+  shifts <- c(NA, "new1", "new2")
+  sp_model <- pex_model(
+    name = "Spline curves", type = "psm",
+    settings = pex_settings(cycle_length = 1 / 12, n_cycles = 240, comparator = "SOC"),
+    states = data.frame(name = c("Progression-free", "Progressed", "Death"),
+                        dead = c(FALSE, FALSE, TRUE)),
+    strategies = sp_strategies, cost_categories = c("drug", "care"),
+    parameters = data.frame(
+      name = c(paste0("pfs_", names(b_pfs)), paste0("os_", names(b_os)),
+               paste0("pfs_k", 0:2), paste0("os_k", 0:3)),
+      value = unname(c(b_pfs, b_os, fit_pfs$knots, fit_os$knots)),
+      dist = rep(c("normal", "fixed"), c(length(b_pfs) + length(b_os), 7))),
+    curves = data.frame(
+      strategy = rep(sp_strategies, each = 2),
+      state = rep(c("Progression-free", "Progressed"), 3),
+      expression = c(rbind(vapply(shifts, \(x) spline_formula("surv_spline", "pfs", 3, x), ""),
+                           vapply(shifts, \(x) spline_formula("surv_spline_odds", "os", 4, x),
+                                  "")))),
+    state_values = data.frame(
+      strategy = c(sp_strategies, NA, NA, NA, NA),
+      state = c(rep("Progression-free", 4), "Progressed", "Progression-free", "Progressed"),
+      value = c("drug", "drug", "drug", "care", "care", "utility", "utility"),
+      expression = c(paste(sp_drug, "/ 12"), "1500 / 12", "4000 / 12", "0.8", "0.65")))
+  sp_model <- pex_set_covariance(sp_model, vcov(fit_pfs), paste0("pfs_", names(b_pfs)))
+  sp_model <- pex_set_covariance(sp_model, vcov(fit_os), paste0("os_", names(b_os)))
+  sp_start <- sp_model
+  sp_start$settings$correction <- "start"
+  sp_ours <- pex_run(sp_model)$summary
+  sp_ours_start <- pex_run(sp_start)$summary
+  sp_label <- "Spline curves fitted to hesim's psm4_exdata, partitioned survival"
+
+  # heemod, with the same conventions as for the "cancer_psm" example above.
+  sp_heemod <- local({
+    strategy <- function(j) {
+      gamma_of <- function(b, n) {
+        g <- unname(b[seq_len(n)])
+        g[1L] <- g[1L] + if (j > 1L) unname(b[[c("new1", "new2")[j - 1L]]]) else 0
+        g
+      }
+      define_strategy(
+        transition = define_part_surv(
+          pfs = define_surv_spline(scale = "hazard", gamma = gamma_of(b_pfs, 3),
+                                   knots = fit_pfs$knots),
+          os = define_surv_spline(scale = "odds", gamma = gamma_of(b_os, 4),
+                                  knots = fit_os$knots),
+          state_names = c(progression_free = "PF", progression = "PD", death = "Death"),
+          cycle_length = 1 / 12),
+        PF = define_state(cost = discount(drug_pf / 12 + c_pf / 12, 0.035, period = 12,
+                                          linear = TRUE),
+                          qaly = discount(u_pf / 12, 0.035, period = 12, linear = TRUE)),
+        PD = define_state(cost = discount(c_pd / 12, 0.035, period = 12, linear = TRUE),
+                          qaly = discount(u_pd / 12, 0.035, period = 12, linear = TRUE)),
+        Death = define_state(cost = 0, qaly = 0))
+    }
+    params <- define_parameters(
+      drug_pf = dispatch_strategy(soc = 2000, new1 = 12000, new2 = 15000),
+      c_pf = 1500, c_pd = 4000, u_pf = 0.8, u_pd = 0.65)
+    suppressMessages(run_model(soc = strategy(1L), new1 = strategy(2L), new2 = strategy(3L),
+                               parameters = params, cycles = 240, cost = cost, effect = qaly,
+                               method = "life-table", init = c(1, 0, 0)))
+  })
+
+  # hesim: deterministic with the fits' estimates, then the PSA with its own
+  # draws from the fits' multivariate normal distributions.
+  sp_hesim_data <- hesim_data(
+    strategies = data.table::data.table(strategy_id = 1:3, strategy_name = sp_strategies),
+    patients = data.table::data.table(patient_id = 1),
+    states = data.table::data.table(state_id = 1:2,
+                                    state_name = c("Progression-free", "Progressed")))
+  sp_input <- expand(sp_hesim_data, by = c("strategies", "patients"))
+  sp_input$new1 <- as.numeric(sp_input$strategy_id == 2)
+  sp_input$new2 <- as.numeric(sp_input$strategy_id == 3)
+  sp_psm <- function(n, uncertainty) {
+    fixed <- function(tbl) {
+      create_StateVals(stateval_tbl(tbl, dist = "fixed"), n = n, hesim_data = sp_hesim_data)
+    }
+    m <- Psm$new(
+      survival_models = create_PsmCurves(flexsurvreg_list(pfs = fit_pfs, os = fit_os),
+                                         input_data = sp_input, n = n,
+                                         uncertainty = uncertainty),
+      utility_model = fixed(data.table::data.table(state_id = 1:2, est = c(0.8, 0.65))),
+      cost_models = list(
+        drug = fixed(data.table::data.table(strategy_id = rep(1:3, each = 2),
+                                            state_id = rep(1:2, 3),
+                                            est = c(rbind(sp_drug, 0)))),
+        care = fixed(data.table::data.table(state_id = 1:2, est = c(1500, 4000)))))
+    m$sim_survival(t = seq(0, 20, by = 1 / 12))
+    m$sim_stateprobs()
+    m
+  }
+  # Totals by sample (rows) and strategy (columns).
+  sp_totals <- function(m, dr, method) {
+    m$sim_qalys(dr = dr, integrate_method = method)
+    m$sim_costs(dr = dr, integrate_method = method)
+    total <- function(x, value) {
+      s <- stats::aggregate(x[[value]], list(sample = x$sample, strategy = x$strategy_id), sum)
+      matrix(s$x[order(s$strategy, s$sample)], ncol = 3)
+    }
+    list(cost = total(m$costs_, "costs"), qaly = total(m$qalys_, "qalys"))
+  }
+  sp_det <- sp_psm(1, "none")
+  sp_trapz <- sp_totals(sp_det, 0, "trapz")
+  sp_left <- sp_totals(sp_det, log(1.035), "riemann_left")
+  sp_n <- 2000
+  set.seed(12345)
+  sp_ref <- sp_totals(sp_psm(sp_n, "normal"), log(1.035), "riemann_left")
+  sp_psa <- pex_run_psa(sp_start, n_sim = sp_n, seed = 12345)
+  # Means and SDs with their standard errors, as for the hip replacement PSA.
+  sp_stats <- function(cost, qaly) {
+    mean_se <- function(x) c(mean(x), stats::sd(x) / sqrt(length(x)))
+    sd_se <- function(x) {
+      s <- stats::sd(x)
+      c(s, sqrt((mean((x - mean(x))^4) - s^4) / length(x)) / (2 * s))
+    }
+    rbind(t(apply(cost, 2, mean_se)), t(apply(qaly, 2, mean_se)),
+          sd_se(cost[, 2] - cost[, 1]), sd_se(cost[, 3] - cost[, 1]),
+          sd_se(qaly[, 2] - qaly[, 1]), sd_se(qaly[, 3] - qaly[, 1]))
+  }
+  a <- sp_stats(unname(sp_psa$cost), unname(sp_psa$qaly))
+  b <- sp_stats(sp_ref$cost, sp_ref$qaly)
+  checks$spline_psm <- rbind(
+    compare("heemod", heemod_source, sp_label, "cost", sp_ours$strategy, sp_ours$cost,
+            per_person(sp_heemod, ".cost"), exact(sp_ours$cost)),
+    compare("heemod", heemod_source, sp_label, "QALYs", sp_ours$strategy, sp_ours$qaly,
+            per_person(sp_heemod, ".effect"), exact(sp_ours$qaly)),
+    compare("hesim", version_of("hesim"), sp_label, "cost without discounting",
+            sp_ours$strategy, sp_ours$cost_undisc, sp_trapz$cost[1, ],
+            exact(sp_ours$cost_undisc)),
+    compare("hesim", version_of("hesim"), sp_label, "QALYs without discounting",
+            sp_ours$strategy, sp_ours$qaly_undisc, sp_trapz$qaly[1, ],
+            exact(sp_ours$qaly_undisc)),
+    compare("hesim", version_of("hesim"), paste0(sp_label, ", counted at the start of each cycle"),
+            "cost", sp_ours_start$strategy, sp_ours_start$cost, sp_left$cost[1, ],
+            exact(sp_ours_start$cost)),
+    compare("hesim", version_of("hesim"), paste0(sp_label, ", counted at the start of each cycle"),
+            "QALYs", sp_ours_start$strategy, sp_ours_start$qaly, sp_left$qaly[1, ],
+            exact(sp_ours_start$qaly)),
+    compare("hesim PSA", version_of("hesim"),
+            paste0("Spline curves fitted to hesim's psm4_exdata, PSA with the fits' ",
+                   "covariance matrices (2,000 samples each)"),
+            c(rep("mean cost", 3), rep("mean QALYs", 3), rep("SD of the incremental cost", 2),
+              rep("SD of the incremental QALYs", 2)),
+            c(sp_strategies, sp_strategies, "New 1", "New 2", "New 1", "New 2"),
+            a[, 1], b[, 1], 3 * sqrt(a[, 2]^2 + b[, 2]^2))
   )
 }
 

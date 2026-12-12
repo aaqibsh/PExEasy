@@ -206,9 +206,13 @@ A few conventions to keep in mind:
   `tp_exponential()`, `tp_weibull_ph()`, `tp_gompertz()`,
   `tp_loglogistic()`, `tp_lognormal()`, `tp_gamma()` and `tp_gengamma()` do
   the same for the other usual curves, with the parameters as flexsurv
-  reports them (see `?pex_survival`). With `time_in_state` instead of
-  `time`, the curve starts when people enter the state; `apply_hr()` of the
-  probability applies a hazard ratio.
+  reports them (see `?pex_survival`). `tp_spline()`, `tp_spline_odds()`
+  and `tp_spline_normal()` take a Royston-Parmar spline curve fitted with
+  flexsurv's `flexsurvspline()` on its hazard, odds or normal scale, with
+  its coefficients and its knots each written as `c(...)`, as in
+  `tp_spline(time, cycle_length, c(g0, g1, g2), c(-6.68, -0.24, 2.28))`.
+  With `time_in_state` instead of `time`, the curve starts when people
+  enter the state; `apply_hr()` of the probability applies a hazard ratio.
 
 A parameter with a normal, beta, gamma or lognormal distribution needs a
 standard error. When a study reports a confidence interval instead,
@@ -261,8 +265,9 @@ progression-free survival and the curve of Progressed is overall survival.
 The share in Progressed is then overall minus progression-free survival,
 and Death has the rest. The functions `surv_weibull()`, `surv_lognormal()`
 and so on give S(t) of the usual parametric curves, with flexsurv's
-parameters (see `?pex_survival`), and `^ hr` applies a hazard ratio. The
-example `"cancer_psm"` compares a new drug with standard care:
+parameters (see `?pex_survival`), `surv_spline()` and its odds and normal
+forms give spline curves, and `^ hr` applies a hazard ratio. The example
+`"cancer_psm"` compares a new drug with standard care:
 
 ```{r}
 psm <- pex_example("cancer_psm")
@@ -344,6 +349,38 @@ wrong <- lung_model
 wrong$parameters$value[1] <- survival::survreg(lung_os ~ 1, dist = "weibull")$scale
 pex_compare_observed(pex_run(wrong))
 ```
+
+A spline curve is entered the same way, with the coefficients and the knots
+of a `flexsurvspline()` fit, here as parameters so that the formula shows
+their names. Its coefficients are correlated: for a probabilistic analysis
+they get normal distributions, and `pex_set_covariance()` takes their
+standard errors and correlations from the fit's covariance matrix.
+
+```{r}
+spline_fit <- flexsurv::flexsurvspline(lung_os ~ 1, k = 1)
+spline_model <- pex_model(
+  name = "NCCTG lung cancer trial, spline curve", type = "psm",
+  settings = lung_model$settings, states = lung_model$states,
+  strategies = "Trial cohort",
+  parameters = data.frame(
+    name = c("gamma0", "gamma1", "gamma2", "k_min", "k_1", "k_max"),
+    value = unname(c(coef(spline_fit), spline_fit$knots)),
+    dist = rep(c("normal", "fixed"), each = 3)),
+  curves = data.frame(
+    state = "Alive",
+    expression = "surv_spline(time, c(gamma0, gamma1, gamma2), c(k_min, k_1, k_max))"),
+  state_values = lung_model$state_values, observed = lung_model$observed)
+spline_model <- pex_set_covariance(spline_model, vcov(spline_fit))
+spline_compare <- pex_compare_observed(pex_run(spline_model))
+spline_compare
+```
+
+The spline with one internal knot is no closer to these data than the
+Weibull curve (`r sprintf("%.1f", 100 * abs(spline_compare$largest_difference))`
+percentage points at most, and an AIC of `r sprintf("%.1f", AIC(spline_fit))`
+against `r sprintf("%.1f", AIC(fit))`), so the simpler curve is the better choice
+here. Splines pay off when the hazard changes shape over time in a way the
+standard curves cannot follow.
 
 In the app, *Compare with observed survival* in the *Survival* card of the
 Results page takes the points, which can be pasted from a spreadsheet, and

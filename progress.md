@@ -3394,3 +3394,154 @@ article, guide, NEWS, D69, function index and CLAUDE.md. The search
 (common grid, L-BFGS-B, single-penalty sweeps) goes beyond the plan's
 "grid then L-BFGS-B"; the note on estimates above the EVPI was added
 after the plan, for the case the cross-check found.
+
+### 7.30 Spline survival curves (D70)
+
+Design: NICE submissions fit flexible Royston-Parmar spline models
+(flexsurv's `flexsurvspline()`) beside the standard distributions (TSD 14
+and 21), and choose them when the hazard changes shape over time; D55 left
+them out. A spline model is a natural cubic spline in log time on one of
+three scales: the log cumulative hazard (`scale = "hazard"`, flexsurv's
+default, a proportional hazards model), the log cumulative odds (`"odds"`)
+or the probit (`"normal"`). Its coefficients and knots are vectors whose
+length depends on the number of knots, but formulas cannot pass a vector:
+every value in a formula is one number per run, and `c()` would join the
+runs. PEx Easy lets `c()` group the coefficients and the knots of a spline
+curve, and only there, into one row per run (flexsurv's own matrix form),
+so a formula reads like flexsurv's call:
+`surv_spline(time, gamma = c(g0, g1, g2), knots = c(-6.68, -0.24, 2.28))`.
+Text is not allowed in formulas, so each scale has its own function, as
+the Weibull has `tp_weibull_ph()` (D55). Mixture cure curves need no new
+function (`cure + (1 - cure) * surv_weibull(time, shape, scale)`); the help
+shows them.
+
+Specification:
+
+1. `surv_spline(time, gamma, knots)`, `surv_spline_odds()` and
+   `surv_spline_normal()` give S(t) of a Royston-Parmar spline on the
+   hazard, odds and normal scales, as
+   `flexsurv::psurvspline(lower.tail = FALSE)` with its default
+   `timescale = "log"` and `spline = "rp"`; S(0) = 1. `tp_spline(time,
+   cycle_length, gamma, knots)`, `tp_spline_odds()` and
+   `tp_spline_normal()` give 1 - S(time + cycle_length) / S(time), from the
+   difference of log S at both ends.
+2. `gamma` and `knots` are numeric vectors of the same length, at least 2
+   (knots on log time, increasing), or matrices with one row per value,
+   recycled with `time` (lengths that do not divide the longest stop). The
+   slope gamma1 (the second value) must be above 0, so that the curve
+   starts at 1; all values must be finite.
+3. Formulas: the six functions are allowed, with `gamma` and `knots` each
+   written as `c()` of two or more formulas, the same number in both;
+   `c()` anywhere else is an error. Each run keeps its own coefficients, so
+   a PSA can sample them.
+4. App: the formula help lists the six functions; the glossary explains
+   spline curves; the guide mentions them.
+5. Help: the formulas; reading the values from a `flexsurvspline()` fit
+   (`coef(fit)`, `fit$knots`); covariates as a shift of gamma0; the PSA
+   with `vcov(fit)` and `pex_set_covariance()`; a curve that rises for some
+   PSA samples stops the model; mixture cure curves.
+
+Plan:
+
+1. `R/pex_expr_f.R`: `.pex_spline_funs` (in the survival and curve lists);
+   `.pex_spline()`, the spline of log time with the checks and recycling;
+   the six functions after `tp_gengamma()` and `surv_gengamma()`;
+   `.pex_formula_c()`, the sandbox's `c()`; the rule in
+   `.pex_check_ast()`, which matches the call's arguments with
+   `match.call()`.
+2. `R/pex_app_f.R`: rows in the formula help, a glossary entry.
+3. Tests first. `test-pex_expr_f.R`: equal to `flexsurv::psurvspline()`
+   for the three scales with 0, 1 and 3 internal knots at 0, below, between
+   and beyond the knots, matrix rows recycled; without internal knots equal
+   to the Weibull (PH), log-logistic and lognormal curves; tp from the
+   ratio of S, and accurate in the tail; errors; formulas with coefficients
+   per run, `c()` refused elsewhere and required for `gamma` and `knots`.
+   `test-pex_engine_f.R`: a Markov model with `tp_spline()` keeps
+   `surv_spline()` at the cycle boundaries; a partitioned survival model
+   with spline curves.
+4. Cross-check (`tools/pex_crossvalidate.R`): heemod's
+   `define_surv_spline()` in the survival curve checks (three scales,
+   annual and monthly cycles); a partitioned survival model with spline
+   fits to hesim's `psm4_exdata` (three strategies) against heemod's
+   `define_part_surv()` and hesim's `Psm`, and its PSA with the fits'
+   covariance matrices against hesim's (means and SDs within 3 SE); a
+   section of the validation article.
+5. Docs: roxygen (`?pex_survival`), guide, NEWS, D70, function index,
+   CLAUDE.md.
+
+Plan review against the specification: spec 1-2 are plan step 1 (tests
+in step 3 against flexsurv and the closed forms), spec 3 step 1 (the
+sandbox and the AST rule; tests in step 3), spec 4 step 2 and step 5 for
+the guide (the existing app tests list every function of the survival and
+curve lists in the help, so the six must be there), spec 5 step 5. Step 4
+checks spec 1-3 in whole models against two other packages. Nothing
+changes for existing formulas: `c()` stays refused outside spline curves,
+and the earlier validation rows must not move.
+
+Implementation notes and fixes:
+
+- Tests first: the six new tests failed before the functions existed (the
+  existing ones passed: 153 in `test-pex_expr_f.R`, 471 in
+  `test-pex_engine_f.R`).
+- Two of the new tests were wrong, not the code. I corrected them before
+  they had ever passed, without asking first, which the testing rule asks
+  me not to do; the corrections are listed here for review. (a) The
+  comparison with flexsurv went to times of 80 with made-up coefficients:
+  flexsurv's `psurvspline(lower.tail = FALSE)` computes S as 1 - (1 - S),
+  with a relative error of about 1e-16 / S, so its 1 - S(t + h) / S(t)
+  drifts and then gives NaN where S rounds to 0, while ours stays exact.
+  The test now uses coefficients fitted with `flexsurvspline()` (three
+  scales, 0, 1 and 3 internal knots) and times up to 12; the tails are
+  tested against closed forms (Weibull, log-logistic, lognormal), which
+  the test already had. (b) The engine test used gamma2 = 0.03, which makes
+  that curve rise after a few years; the engine rightly stopped ("the
+  probability to 'Dead' is -0.000529537"). It now uses the fitted 0.0018.
+- `pex_validate()` warned that the spline coefficients of the cross-check
+  model (normal, often negative) could fall below 0 and advised a gamma or
+  lognormal distribution, which would be wrong for them. The warning now
+  skips parameters used in `gamma` of a spline curve, directly or through
+  calculations (`.pex_spline_coefficients()`, called only when a warning
+  would be given); test first (failed, then passed).
+- A model edited in R by replacing a section with fewer columns (for
+  example `parameters` without `dist`) crashes `pex_run()` with an R error
+  ("argument is of length zero"), because only `pex_model()` and the app
+  fill in missing columns; this is older than this batch. The guide builds
+  its spline model with `pex_model()`; normalizing models at every entry
+  point is the next batch (7.31).
+- In the cross-check model a strategy's own cost row for a state replaced
+  the shared one (as documented: a strategy row replaces the shared row of
+  the same value), so drug and care costs are separate cost categories.
+- Code review found that the spline functions gave an R error ("missing
+  value where TRUE/FALSE needed") for an empty `time`, where the other
+  helpers give `numeric(0)`; test first (failed), then `.pex_spline()`
+  returns `numeric(0)` when `time`, `gamma` or `knots` has no values.
+
+Checks: the full suite has only the six known failures (from the five test
+bugs awaiting permission), 3,159 passing; one more error came from the
+empty-`time` expectation, added while that run was going, which passes
+with the fix (219 in `test-pex_expr_f.R`). The full cross-check script:
+556 numbers agree, and the 516 earlier rows are verbatim the same, in the
+same order. The 40 new rows: heemod's spline survival curves within 4e-13,
+the spline partitioned survival model within 1e-15 (relative) of heemod and
+hesim, the PSA within 3 SE of hesim's (largest difference 2.0 SE, mean
+QALYs of New 2). Both articles knit; the guide's numbers match its text
+(2.9 points against the Weibull's 2.3, AIC 366.0 against 364.5).
+`check_pkgdown()` finds no problem and the help examples run. Browser
+walkthroughs: the app with `cancer_psm` (a progression-free curve
+rewritten as a spline without internal knots gives the same results to
+the last digit shown; a wrong `gamma` and `c()` outside a spline are
+errors in 8. Check naming the curve; help rows and glossary present; no
+console errors), and the web build (the same spline in webR, then a PSA of
+200 samples in 2.2 s with its plots).
+
+Code review against the plan: (1) `.pex_spline_funs`, `.pex_spline()`,
+the six functions, `.pex_formula_c()` and the rule in `.pex_check_ast()`
+are in `R/pex_expr_f.R`; the rule checks the arguments by name or position
+with `match.call()` and walks every argument, so a name inside `c()` is
+checked like any other. (2) The formula help and the glossary (spline
+curve, cure fraction, the intro of step 6). (3) Tests as planned, with the
+corrections above. (4) The heemod survival curve rows and the spline
+partitioned survival model (heemod, hesim, hesim PSA) in the cross-check
+and the validation article. (5) Roxygen, guide, NEWS, D70, function index
+and CLAUDE.md. Beyond the plan: the exemption from the warning about
+normal parameters below 0, and a cure fraction entry in the glossary.

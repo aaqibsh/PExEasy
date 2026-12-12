@@ -17,10 +17,16 @@
 # (for partitioned survival models).
 .pex_survival_funs <- c("tp_exponential", "tp_weibull", "tp_weibull_ph",
                         "tp_gompertz", "tp_loglogistic", "tp_lognormal",
-                        "tp_gamma", "tp_gengamma")
+                        "tp_gamma", "tp_gengamma", "tp_spline", "tp_spline_odds",
+                        "tp_spline_normal")
 .pex_curve_funs <- c("surv_exponential", "surv_weibull", "surv_weibull_ph",
                      "surv_gompertz", "surv_loglogistic", "surv_lognormal",
-                     "surv_gamma", "surv_gengamma")
+                     "surv_gamma", "surv_gengamma", "surv_spline", "surv_spline_odds",
+                     "surv_spline_normal")
+# Spline curves take their coefficients and knots as c(...), the only place
+# where formulas allow c() (see .pex_check_ast()).
+.pex_spline_funs <- c("tp_spline", "tp_spline_odds", "tp_spline_normal",
+                      "surv_spline", "surv_spline_odds", "surv_spline_normal")
 
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
@@ -214,6 +220,19 @@ apply_or <- function(prob, or) {
 #'   gamma distribution with shape \eqn{1 / Q^2}{1 / Q^2} when Q > 0, its
 #'   lower tail when Q < 0, and the lognormal with `meanlog = mu` and
 #'   `sdlog = sigma` when Q = 0.
+#' * `tp_spline()`, `tp_spline_odds()` and `tp_spline_normal()`
+#'   (`flexsurvspline()`, the flexible parametric models of Royston and Parmar
+#'   2002): a natural cubic spline of log time,
+#'   \eqn{s(x) = \gamma_0 + \gamma_1 x + \sum_j \gamma_{j+1} v_j(x)}{s(x) =
+#'   gamma0 + gamma1 * x + sum_j gamma_(j+1) * v_j(x)} with
+#'   \eqn{x = \log t}{x = log(t)} and flexsurv's term \eqn{v_j}{v_j} for each
+#'   internal knot, is the log cumulative hazard (flexsurv's default
+#'   `scale = "hazard"`: \eqn{S(t) = e^{-e^{s(x)}}}{S(t) = exp(-exp(s(x)))}),
+#'   the log cumulative odds (`scale = "odds"`:
+#'   \eqn{S(t) = 1 / (1 + e^{s(x)})}{S(t) = 1 / (1 + exp(s(x)))}) or the
+#'   probit (`scale = "normal"`: \eqn{S(t) = \Phi(-s(x))}{S(t) =
+#'   Phi(-s(x))}). Without internal knots they are the Weibull, log-logistic
+#'   and lognormal curves.
 #'
 #' `time`, `cycle_length` and the parameters must use the same unit of time:
 #' for a curve fitted in months in a model in years, use `time * 12` and
@@ -228,6 +247,28 @@ apply_or <- function(prob, or) {
 #' `log_scale` as normal parameters with their standard errors and the
 #' correlation between them from the fit's covariance matrix (see
 #' [pex_model()]), with `exp(log_shape)` and `exp(log_scale)` in the formula.
+#'
+#' A spline curve takes its coefficients `gamma` (`gamma0`, `gamma1`, ... of
+#' `coef(fit)`) and its knots on log time `knots` (`fit$knots`), two vectors
+#' of the same length: two values without internal knots and one more for
+#' each internal knot. In a formula, write each as `c()` of numbers or
+#' formulas, for example
+#' `surv_spline(time, c(gamma0, gamma1, gamma2), c(-6.68, -0.24, 2.28))`, the
+#' only place where formulas allow `c()`; each run keeps its own values. In
+#' R, they can also be matrices with one row per value of `time`, as in
+#' flexsurv. A covariate with coefficient \eqn{\beta}{beta} adds
+#' \eqn{\beta}{beta} to `gamma0`; on the hazard scale this is the hazard
+#' ratio \eqn{e^{\beta}}{exp(beta)}. For the PSA, give the coefficients normal
+#' distributions with the fit's covariance matrix `vcov(fit)`, which
+#' [pex_set_covariance()] turns into standard errors and correlations. A
+#' spline with sampled coefficients can decrease somewhere, so that the
+#' survival would go up; the model then stops and names the run.
+#'
+#' A mixture cure curve, in which a share `cure` of the cohort never has the
+#' event, is `cure + (1 - cure) * surv_weibull(time, shape, scale)`, or the
+#' same with any other curve for those not cured; the probability of the event
+#' in a cycle is 1 - S(time + cycle_length) / S(time) written with that curve,
+#' as in the examples.
 #'
 #' The probability is computed from the difference of the logarithms of the
 #' survival at both ends of the cycle, so it stays accurate where the survival
@@ -254,6 +295,11 @@ apply_or <- function(prob, or) {
 #'   of the time.
 #' @param mu,sigma,Q Location, scale (above 0) and shape of the generalized
 #'   gamma.
+#' @param gamma Coefficients of a spline curve, `gamma0`, `gamma1` (above 0)
+#'   and one more per internal knot: a vector, or a matrix with one row per
+#'   value of `time`.
+#' @param knots Knots of a spline curve on log time, increasing, as many as
+#'   coefficients: a vector, or a matrix with one row per value of `time`.
 #'
 #' @return A numeric vector of probabilities: of the event in the cycle for
 #'   `tp_*()`, of no event by `time` for `surv_*()`.
@@ -272,6 +318,14 @@ apply_or <- function(prob, or) {
 #' Prentice RL. A log gamma model and its maximum likelihood estimation.
 #' *Biometrika*. 1974;61(3):539-544.
 #'
+#' Royston P, Parmar MKB. Flexible parametric proportional-hazards and
+#' proportional-odds models for censored survival data, with application to
+#' prognostic modelling and estimation of treatment effects. *Statistics in
+#' Medicine*. 2002;21(15):2175-2197.
+#'
+#' Rutherford MJ, Lambert PC, Sweeting MJ, et al. *NICE DSU Technical Support
+#' Document 21: flexible methods for survival analysis*. 2020.
+#'
 #' @examples
 #' # Probability of the event in each of the first five annual cycles
 #' tp_weibull(0:4, cycle_length = 1, shape = 1.4, scale = 12)
@@ -285,6 +339,16 @@ apply_or <- function(prob, or) {
 #' # Survival at 0 to 4 years, and with the hazard ratio
 #' surv_weibull_ph(0:4, shape = 1.3, scale = 0.03)
 #' surv_weibull_ph(0:4, shape = 1.3, scale = 0.03)^0.7
+#' # A spline with one internal knot, as coef(fit) and fit$knots give it for
+#' # flexsurvspline(..., k = 1); in a formula,
+#' # tp_spline(time, cycle_length, c(0.119, 1.062, 0.0018), c(-6.68, -0.24, 2.28))
+#' gamma <- c(0.119, 1.062, 0.0018)
+#' knots <- c(-6.68, -0.24, 2.28)
+#' surv_spline(0:4, gamma, knots)
+#' tp_spline(0:4, cycle_length = 1, gamma, knots)
+#' # A mixture cure curve with 20% cured
+#' S <- function(t) 0.2 + 0.8 * surv_weibull(t, shape = 1.2, scale = 3)
+#' 1 - S(1:5) / S(0:4)
 #'
 #' @name pex_survival
 NULL
@@ -409,6 +473,89 @@ tp_gengamma <- function(time, cycle_length, mu, sigma, Q) {
   -expm1(log_s(time + cycle_length) - log_s(time))
 }
 
+# The Royston-Parmar spline of log time, as flexsurv builds it: with knots
+# k_min < k_1 < ... < k_m < k_max on log time and x = log(time),
+# s(x) = gamma0 + gamma1 * x + sum_j gamma_(j+1) * v_j(x), where
+# v_j(x) = (x - k_j)_+^3 - l_j * (x - k_min)_+^3 - (1 - l_j) * (x - k_max)_+^3
+# and l_j = (k_max - k_j) / (k_max - k_min). `gamma` and `knots` are vectors
+# (one curve) or matrices with one row per value, recycled with `time`. At
+# time 0, s is -Inf because gamma1 > 0, so that S(0) = 1 on every scale.
+.pex_spline <- function(time, gamma, knots, fn) {
+  if (!is.matrix(gamma)) gamma <- matrix(gamma, nrow = 1L)
+  if (!is.matrix(knots)) knots <- matrix(knots, nrow = 1L)
+  .pex_check_finite(gamma, "gamma", fn)
+  .pex_check_finite(knots, "knots", fn)
+  k <- ncol(knots)
+  if (ncol(gamma) < 2L || k < 2L) {
+    stop(fn, "(): 'gamma' and 'knots' need at least two values each.", call. = FALSE)
+  }
+  if (ncol(gamma) != k) {
+    stop(fn, "(): 'gamma' and 'knots' need the same number of values (", ncol(gamma),
+         " and ", k, ").", call. = FALSE)
+  }
+  if (any(knots[, -1L] <= knots[, -k])) {
+    stop(fn, "(): 'knots' must increase.", call. = FALSE)
+  }
+  if (any(gamma[, 2L] <= 0)) {
+    stop(fn, "(): gamma1, the second value of 'gamma', must be above 0 for the curve ",
+         "to start at 1, but ", format(gamma[which(gamma[, 2L] <= 0)[1L], 2L]),
+         " was given.", call. = FALSE)
+  }
+  lens <- c(length(time), nrow(gamma), nrow(knots))
+  if (any(lens == 0L)) return(numeric(0))
+  n <- max(lens)
+  if (any(n %% lens != 0L)) {
+    stop(fn, "(): the lengths of 'time' (", lens[1L], ") and of the rows of 'gamma' (",
+         lens[2L], ") and 'knots' (", lens[3L], ") do not match.", call. = FALSE)
+  }
+  # A column, as one number when it is the same for every value.
+  column <- function(m, j) if (nrow(m) == 1L) m[1L, j] else rep_len(m[, j], n)
+  cube <- function(z) pmax(z, 0)^3
+  x <- rep_len(log(time), n)
+  k_min <- column(knots, 1L)
+  k_max <- column(knots, k)
+  cube_min <- cube(x - k_min)
+  cube_max <- cube(x - k_max)
+  s <- column(gamma, 1L) + column(gamma, 2L) * x
+  for (j in seq_len(k - 2L)) {
+    k_j <- column(knots, j + 1L)
+    l_j <- (k_max - k_j) / (k_max - k_min)
+    s <- s + column(gamma, j + 2L) * (cube(x - k_j) - l_j * cube_min - (1 - l_j) * cube_max)
+  }
+  s
+}
+
+#' @rdname pex_survival
+#' @export
+tp_spline <- function(time, cycle_length, gamma, knots) {
+  .pex_check_tp(time, cycle_length, "tp_spline")
+  log_s <- function(t) -exp(.pex_spline(t, gamma, knots, "tp_spline"))
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
+#' @rdname pex_survival
+#' @export
+tp_spline_odds <- function(time, cycle_length, gamma, knots) {
+  .pex_check_tp(time, cycle_length, "tp_spline_odds")
+  # -log(1 + exp(s)), written so that a large s does not overflow.
+  log_s <- function(t) {
+    s <- .pex_spline(t, gamma, knots, "tp_spline_odds")
+    -(pmax(s, 0) + log1p(exp(-abs(s))))
+  }
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
+#' @rdname pex_survival
+#' @export
+tp_spline_normal <- function(time, cycle_length, gamma, knots) {
+  .pex_check_tp(time, cycle_length, "tp_spline_normal")
+  log_s <- function(t) {
+    stats::pnorm(.pex_spline(t, gamma, knots, "tp_spline_normal"), lower.tail = FALSE,
+                 log.p = TRUE)
+  }
+  -expm1(log_s(time + cycle_length) - log_s(time))
+}
+
 .pex_check_time <- function(time, fn) {
   .pex_check_num(time, "time", fn, lower = 0, upper_open = TRUE)
 }
@@ -502,6 +649,27 @@ surv_gengamma <- function(time, mu, sigma, Q) {
   out
 }
 
+#' @rdname pex_survival
+#' @export
+surv_spline <- function(time, gamma, knots) {
+  .pex_check_time(time, "surv_spline")
+  exp(-exp(.pex_spline(time, gamma, knots, "surv_spline")))
+}
+
+#' @rdname pex_survival
+#' @export
+surv_spline_odds <- function(time, gamma, knots) {
+  .pex_check_time(time, "surv_spline_odds")
+  1 / (1 + exp(.pex_spline(time, gamma, knots, "surv_spline_odds")))
+}
+
+#' @rdname pex_survival
+#' @export
+surv_spline_normal <- function(time, gamma, knots) {
+  .pex_check_time(time, "surv_spline_normal")
+  stats::pnorm(.pex_spline(time, gamma, knots, "surv_spline_normal"), lower.tail = FALSE)
+}
+
 # Sandbox internals -------------------------------------------------------------
 
 # Elementwise ifelse(): unlike base::ifelse(), the result always has the length
@@ -520,6 +688,20 @@ surv_gengamma <- function(time, mu, sigma, Q) {
   out[sel] <- rep_len(as.numeric(yes), n)[sel]
   out[is.na(test)] <- NA_real_
   out
+}
+
+# c() in formulas groups the coefficients or the knots of a spline curve, and
+# nothing else (.pex_check_ast()). Each element is one value per run, or per
+# run and cycle; the result has one row per value and one column per element,
+# so that each run keeps its own coefficients.
+.pex_formula_c <- function(...) {
+  x <- list(...)
+  len <- lengths(x)
+  n <- max(len)
+  if (any(n %% len != 0L)) {
+    stop("c(): the values have incompatible lengths.", call. = FALSE)
+  }
+  matrix(unlist(lapply(x, rep_len, length.out = n), use.names = FALSE), nrow = n)
 }
 
 .pex_table <- function(x, y, name = "table") {
@@ -579,6 +761,9 @@ surv_gengamma <- function(time, mu, sigma, Q) {
   env$tp_lognormal <- tp_lognormal
   env$tp_gamma <- tp_gamma
   env$tp_gengamma <- tp_gengamma
+  env$tp_spline <- tp_spline
+  env$tp_spline_odds <- tp_spline_odds
+  env$tp_spline_normal <- tp_spline_normal
   env$surv_exponential <- surv_exponential
   env$surv_weibull <- surv_weibull
   env$surv_weibull_ph <- surv_weibull_ph
@@ -587,6 +772,10 @@ surv_gengamma <- function(time, mu, sigma, Q) {
   env$surv_lognormal <- surv_lognormal
   env$surv_gamma <- surv_gamma
   env$surv_gengamma <- surv_gengamma
+  env$surv_spline <- surv_spline
+  env$surv_spline_odds <- surv_spline_odds
+  env$surv_spline_normal <- surv_spline_normal
+  env$c <- .pex_formula_c
   env$lookup <- .pex_lookup
   lockEnvironment(env, bindings = TRUE)
   env
@@ -680,6 +869,28 @@ surv_gengamma <- function(time, mu, sigma, Q) {
           fail("unknown table '", as.character(args[[1L]]), "' in lookup().")
         }
         walk(args[[2L]])
+      } else if (fname %in% .pex_spline_funs) {
+        # The coefficients and the knots, each as c() of two or more
+        # formulas, the same number in both.
+        m <- tryCatch(as.list(match.call(get(fname, mode = "function"), e))[-1L],
+                      error = function(err) NULL)
+        if (is.null(m)) fail(fname, "(): an argument is unknown, extra or given twice.")
+        for (nm in c("gamma", "knots")) {
+          a <- m[[nm]]
+          if (!is.call(a) || !identical(a[[1L]], as.name("c")) || length(a) < 3L) {
+            fail(fname, "(): write '", nm, "' as c() of at least two values, e.g. ",
+                 if (nm == "gamma") "c(gamma0, gamma1, gamma2)" else "c(-1.2, 0.5, 2.1)", ".")
+          }
+          if (any(as.character(a)[-1L] == "")) fail("a function argument is missing.")
+        }
+        if (length(m$gamma) != length(m$knots)) {
+          fail(fname, "(): 'gamma' and 'knots' need the same number of values (",
+               length(m$gamma) - 1L, " and ", length(m$knots) - 1L, ").")
+        }
+        for (nm in names(m)) {
+          values <- if (nm %in% c("gamma", "knots")) as.list(m[[nm]])[-1L] else list(m[[nm]])
+          for (a in values) walk(a)
+        }
       } else {
         for (a in args) walk(a)
       }

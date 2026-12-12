@@ -594,3 +594,41 @@ test_that("the partitioned survival example equals a direct computation from its
     expect_equal(res$summary$ly_undisc[k], sum(occ[, 1:2]) / 12, tolerance = 1e-12)
   }
 })
+
+test_that("spline curves give the same survival in Markov and partitioned survival models", {
+  spline <- "(time, c(g0, 1.062, 0.0018), c(-6.684, -0.237, 2.278))"
+  tp <- paste0("tp_spline(time, cycle_length, ", substring(spline, 8))
+  settings <- pex_settings(cycle_length = 0.25, n_cycles = 40, discount_costs = 0,
+                           discount_effects = 0)
+  states <- data.frame(name = c("Alive", "Dead"), initial = c(1, 0), dead = c(FALSE, TRUE))
+  parameters <- data.frame(name = c("g0", "hr"), value = c(0.12, 0.7),
+                           dist = c("normal", "fixed"), se = c(0.2, NA))
+  values <- data.frame(state = "Alive", value = "utility", expression = "1")
+  markov <- pex_model(
+    name = "Spline, Markov", settings = settings, states = states, strategies = c("A", "B"),
+    parameters = parameters, state_values = values,
+    transitions = data.frame(strategy = c("A", "B", NA, NA),
+                             from = c("Alive", "Alive", "Alive", "Dead"),
+                             to = c("Dead", "Dead", "Alive", "Dead"),
+                             expression = c(tp, paste0("apply_hr(", tp, ", hr)"), "C", "1")))
+  psm <- pex_model(
+    name = "Spline, partitioned survival", type = "psm", settings = settings,
+    states = states, strategies = c("A", "B"), parameters = parameters,
+    state_values = values,
+    curves = data.frame(strategy = c("A", "B"), state = "Alive",
+                        expression = paste0("surv_spline", spline, c("", "^hr"))))
+  res <- pex_run(markov)
+  S <- surv_spline((0:40) / 4, c(0.12, 1.062, 0.0018), c(-6.684, -0.237, 2.278))
+  expect_equal(unname(res$trace$A[, "Alive"]), S, tolerance = 1e-12)
+  expect_equal(unname(res$trace$B[, "Alive"]), S^0.7, tolerance = 1e-12)
+  expect_equal(pex_run(psm)$summary$ly_undisc, res$summary$ly_undisc, tolerance = 1e-12)
+  # Each PSA run keeps its own coefficient.
+  psa <- pex_run_psa(markov, n_sim = 5, seed = 4)
+  ly <- vapply(psa$params[, "g0"], function(g0) {
+    s <- surv_spline((0:40) / 4, c(g0, 1.062, 0.0018), c(-6.684, -0.237, 2.278))
+    sum(s[-1] + s[-41]) / 8
+  }, 0)
+  expect_equal(unname(psa$qaly[, "A"]), ly, tolerance = 1e-12)
+  expect_equal(unname(pex_run_psa(psm, n_sim = 5, seed = 4)$qaly), unname(psa$qaly),
+               tolerance = 1e-12)
+})

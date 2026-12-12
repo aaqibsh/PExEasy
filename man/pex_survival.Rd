@@ -10,6 +10,9 @@
 \alias{tp_lognormal}
 \alias{tp_gamma}
 \alias{tp_gengamma}
+\alias{tp_spline}
+\alias{tp_spline_odds}
+\alias{tp_spline_normal}
 \alias{surv_exponential}
 \alias{surv_weibull}
 \alias{surv_weibull_ph}
@@ -18,6 +21,9 @@
 \alias{surv_lognormal}
 \alias{surv_gamma}
 \alias{surv_gengamma}
+\alias{surv_spline}
+\alias{surv_spline_odds}
+\alias{surv_spline_normal}
 \title{Transition probabilities and survival from parametric survival curves}
 \usage{
 tp_exponential(time, cycle_length, rate)
@@ -36,6 +42,12 @@ tp_gamma(time, cycle_length, shape, rate)
 
 tp_gengamma(time, cycle_length, mu, sigma, Q)
 
+tp_spline(time, cycle_length, gamma, knots)
+
+tp_spline_odds(time, cycle_length, gamma, knots)
+
+tp_spline_normal(time, cycle_length, gamma, knots)
+
 surv_exponential(time, rate)
 
 surv_weibull(time, shape, scale)
@@ -51,6 +63,12 @@ surv_lognormal(time, meanlog, sdlog)
 surv_gamma(time, shape, rate)
 
 surv_gengamma(time, mu, sigma, Q)
+
+surv_spline(time, gamma, knots)
+
+surv_spline_odds(time, gamma, knots)
+
+surv_spline_normal(time, gamma, knots)
 }
 \arguments{
 \item{time}{Time on the curve's clock at the start of the cycle (0 or
@@ -69,6 +87,13 @@ of the time.}
 
 \item{mu, sigma, Q}{Location, scale (above 0) and shape of the generalized
 gamma.}
+
+\item{gamma}{Coefficients of a spline curve, \code{gamma0}, \code{gamma1} (above 0)
+and one more per internal knot: a vector, or a matrix with one row per
+value of \code{time}.}
+
+\item{knots}{Knots of a spline curve on log time, increasing, as many as
+coefficients: a vector, or a matrix with one row per value of \code{time}.}
 }
 \value{
 A numeric vector of probabilities: of the event in the cycle for
@@ -119,6 +144,19 @@ with \eqn{w = (\log t - mu) / sigma}{w = (log(t) - mu) / sigma} and
 gamma distribution with shape \eqn{1 / Q^2}{1 / Q^2} when Q > 0, its
 lower tail when Q < 0, and the lognormal with \code{meanlog = mu} and
 \code{sdlog = sigma} when Q = 0.
+\item \code{tp_spline()}, \code{tp_spline_odds()} and \code{tp_spline_normal()}
+(\code{flexsurvspline()}, the flexible parametric models of Royston and Parmar
+2002): a natural cubic spline of log time,
+\eqn{s(x) = \gamma_0 + \gamma_1 x + \sum_j \gamma_{j+1} v_j(x)}{s(x) =
+  gamma0 + gamma1 * x + sum_j gamma_(j+1) * v_j(x)} with
+\eqn{x = \log t}{x = log(t)} and flexsurv's term \eqn{v_j}{v_j} for each
+internal knot, is the log cumulative hazard (flexsurv's default
+\code{scale = "hazard"}: \eqn{S(t) = e^{-e^{s(x)}}}{S(t) = exp(-exp(s(x)))}),
+the log cumulative odds (\code{scale = "odds"}:
+\eqn{S(t) = 1 / (1 + e^{s(x)})}{S(t) = 1 / (1 + exp(s(x)))}) or the
+probit (\code{scale = "normal"}: \eqn{S(t) = \Phi(-s(x))}{S(t) =
+  Phi(-s(x))}). Without internal knots they are the Weibull, log-logistic
+and lognormal curves.
 }
 
 \code{time}, \code{cycle_length} and the parameters must use the same unit of time:
@@ -134,6 +172,28 @@ they were estimated, usually the log scale: for example \code{log_shape} and
 \code{log_scale} as normal parameters with their standard errors and the
 correlation between them from the fit's covariance matrix (see
 \code{\link[=pex_model]{pex_model()}}), with \code{exp(log_shape)} and \code{exp(log_scale)} in the formula.
+
+A spline curve takes its coefficients \code{gamma} (\code{gamma0}, \code{gamma1}, ... of
+\code{coef(fit)}) and its knots on log time \code{knots} (\code{fit$knots}), two vectors
+of the same length: two values without internal knots and one more for
+each internal knot. In a formula, write each as \code{c()} of numbers or
+formulas, for example
+\code{surv_spline(time, c(gamma0, gamma1, gamma2), c(-6.68, -0.24, 2.28))}, the
+only place where formulas allow \code{c()}; each run keeps its own values. In
+R, they can also be matrices with one row per value of \code{time}, as in
+flexsurv. A covariate with coefficient \eqn{\beta}{beta} adds
+\eqn{\beta}{beta} to \code{gamma0}; on the hazard scale this is the hazard
+ratio \eqn{e^{\beta}}{exp(beta)}. For the PSA, give the coefficients normal
+distributions with the fit's covariance matrix \code{vcov(fit)}, which
+\code{\link[=pex_set_covariance]{pex_set_covariance()}} turns into standard errors and correlations. A
+spline with sampled coefficients can decrease somewhere, so that the
+survival would go up; the model then stops and names the run.
+
+A mixture cure curve, in which a share \code{cure} of the cohort never has the
+event, is \code{cure + (1 - cure) * surv_weibull(time, shape, scale)}, or the
+same with any other curve for those not cured; the probability of the event
+in a cycle is 1 - S(time + cycle_length) / S(time) written with that curve,
+as in the examples.
 
 The probability is computed from the difference of the logarithms of the
 survival at both ends of the cycle, so it stays accurate where the survival
@@ -163,6 +223,16 @@ apply_hr(tp_weibull_ph(0:4, 1, shape = 1.3, scale = 0.03), hr = 0.7)
 # Survival at 0 to 4 years, and with the hazard ratio
 surv_weibull_ph(0:4, shape = 1.3, scale = 0.03)
 surv_weibull_ph(0:4, shape = 1.3, scale = 0.03)^0.7
+# A spline with one internal knot, as coef(fit) and fit$knots give it for
+# flexsurvspline(..., k = 1); in a formula,
+# tp_spline(time, cycle_length, c(0.119, 1.062, 0.0018), c(-6.68, -0.24, 2.28))
+gamma <- c(0.119, 1.062, 0.0018)
+knots <- c(-6.68, -0.24, 2.28)
+surv_spline(0:4, gamma, knots)
+tp_spline(0:4, cycle_length = 1, gamma, knots)
+# A mixture cure curve with 20\% cured
+S <- function(t) 0.2 + 0.8 * surv_weibull(t, shape = 1.2, scale = 3)
+1 - S(1:5) / S(0:4)
 
 }
 \references{
@@ -178,4 +248,12 @@ patient-level data}. 2011 (updated 2013).
 
 Prentice RL. A log gamma model and its maximum likelihood estimation.
 \emph{Biometrika}. 1974;61(3):539-544.
+
+Royston P, Parmar MKB. Flexible parametric proportional-hazards and
+proportional-odds models for censored survival data, with application to
+prognostic modelling and estimation of treatment effects. \emph{Statistics in
+Medicine}. 2002;21(15):2175-2197.
+
+Rutherford MJ, Lambert PC, Sweeting MJ, et al. \emph{NICE DSU Technical Support
+Document 21: flexible methods for survival analysis}. 2020.
 }

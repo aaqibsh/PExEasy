@@ -155,6 +155,121 @@ test_that("survival helpers work in formulas over runs and cycles", {
   expect_true("tp_lognormal" %in% .pex_reserved_names())
 })
 
+test_that("spline curves give S(t) and 1 - S(t + h) / S(t) of flexsurv's psurvspline", {
+  # flexsurvspline() fits to endpoint 3 of hesim's psm4_exdata with 0, 1 and 3
+  # internal knots; flexsurv's own ratio is accurate up to 12 years.
+  t <- c(0, 0.001, 0.2, 1, 3.5, 12)
+  knots <- list(c(-4.143, 2.616), c(-4.143, 0.761, 2.616),
+                c(-4.143, 0.122, 0.761, 1.293, 2.616))
+  fits <- list(
+    hazard = list(c(-1.634, 1.38), c(-1.829, 1.184, -0.009945),
+                  c(-1.813, 1.184, 0.04006, -0.1443, 0.1145)),
+    odds = list(c(-1.606, 1.859), c(-3.059, 0.6275, -0.07079),
+                c(-2.13, 1.06, 0.008254, 0.8804, -1.293)),
+    normal = list(c(-0.7833, 0.9885), c(-1.932, 0.2088, -0.04993),
+                  c(-1.56, 0.3522, 0.06625, 0.09501, -0.3043)))
+  surv <- list(hazard = surv_spline, odds = surv_spline_odds, normal = surv_spline_normal)
+  tp <- list(hazard = tp_spline, odds = tp_spline_odds, normal = tp_spline_normal)
+  for (scale in names(fits)) {
+    for (i in 1:3) {
+      g <- fits[[scale]][[i]]
+      S <- function(x) {
+        flexsurv::psurvspline(x, gamma = g, knots = knots[[i]], scale = scale,
+                              lower.tail = FALSE)
+      }
+      info <- paste(scale, "scale,", c(0, 1, 3)[i], "internal knots")
+      expect_equal(surv[[scale]](t, g, knots[[i]]), S(t), tolerance = 1e-12, info = info)
+      for (h in c(1, 1 / 12)) {
+        expect_equal(tp[[scale]](t, h, g, knots[[i]]), 1 - S(t + h) / S(t),
+                     tolerance = 1e-10, info = info)
+      }
+    }
+  }
+})
+
+test_that("spline curves without internal knots are Weibull, log-logistic and lognormal", {
+  t <- c(0, 0.5, 2, 9)
+  g <- c(-2.1, 1.4)
+  k <- c(-1, 3)
+  expect_equal(surv_spline(t, g, k), surv_weibull_ph(t, shape = 1.4, scale = exp(-2.1)))
+  expect_equal(surv_spline_odds(t, g, k), surv_loglogistic(t, shape = 1.4, scale = exp(1.5)))
+  expect_equal(surv_spline_normal(t, g, k), surv_lognormal(t, meanlog = 1.5, sdlog = 1 / 1.4))
+  expect_equal(tp_spline(t, 1, g, k), tp_weibull_ph(t, 1, shape = 1.4, scale = exp(-2.1)))
+  # A hazard ratio on the hazard scale shifts gamma0 by its logarithm.
+  g3 <- c(0.12, 1.06, 0.03)
+  k3 <- c(-6.68, -0.24, 2.28)
+  expect_equal(surv_spline(t, g3 + c(log(0.7), 0, 0), k3), surv_spline(t, g3, k3)^0.7)
+})
+
+test_that("spline curves take one row of coefficients per value and stay accurate in tails", {
+  G <- rbind(c(0.12, 1.06, 0.03), c(0.3, 1.2, -0.01))
+  k <- c(-6.68, -0.24, 2.28)
+  expect_equal(surv_spline(c(1, 1, 4, 4), G, k),
+               c(surv_spline(1, G[1, ], k), surv_spline(1, G[2, ], k),
+                 surv_spline(4, G[1, ], k), surv_spline(4, G[2, ], k)))
+  K <- rbind(k, k + c(0, 0.5, 0))
+  expect_equal(tp_spline_odds(2, 1, G, K),
+               c(tp_spline_odds(2, 1, G[1, ], K[1, ]), tp_spline_odds(2, 1, G[2, ], K[2, ])))
+  expect_error(surv_spline(1:3, G, k), "do not match")
+  expect_identical(surv_spline(numeric(0), G, k), numeric(0))
+  expect_identical(tp_spline_normal(numeric(0), 1, c(0.1, 1), c(-1, 1)), numeric(0))
+  # Where the survival itself underflows, the probability is still computed.
+  expect_equal(tp_spline(30, 0.001, c(0, 2), c(-1, 1)), -expm1(-(30.001^2 - 900)))
+  expect_equal(tp_spline_odds(2000, 1, c(0, 100), c(-1, 1)), 1 - (2000 / 2001)^100)
+  expect_equal(tp_spline_normal(1e6, 1, c(-2, 3), c(-1, 1)),
+               tp_lognormal(1e6, 1, meanlog = 2 / 3, sdlog = 1 / 3))
+  expect_true(tp_spline_normal(1e6, 1, c(-2, 3), c(-1, 1)) > 0)
+})
+
+test_that("spline curves reject invalid coefficients and knots", {
+  k <- c(-1, 0.5, 2)
+  expect_error(surv_spline(1, c(0.1, 1.1), k), "same number")
+  expect_error(surv_spline(1, 0.5, 1), "at least two")
+  expect_error(surv_spline(1, c(0.1, 1.1, 0), c(-1, 2, 0.5)), "'knots' must increase")
+  expect_error(surv_spline(1, c(0.1, 0, 0.2), k), "gamma1")
+  expect_error(surv_spline_odds(1, c(0.1, NA, 0.2), k), "'gamma'")
+  expect_error(surv_spline_normal(1, c(0.1, 1, 0.2), c(-1, 0.5, Inf)), "'knots'")
+  expect_error(surv_spline(-1, c(0.1, 1, 0.2), k), "'time'")
+  expect_error(tp_spline(1, 0, c(0.1, 1, 0.2), k), "'cycle_length'")
+  expect_error(tp_spline_normal(1:3, 1, rbind(c(0.1, 1), c(0.2, 1)), c(-1, 1)), "do not match")
+})
+
+test_that("spline curves work in formulas, with c() only for their coefficients and knots", {
+  env <- new.env(parent = .pex_sandbox())
+  env$g0 <- c(0.1, 0.2, 0.3)
+  env$g1 <- 1.2
+  env$time <- rep(c(0, 1.5), each = 3)
+  env$cycle_length <- 0.5
+  syms <- c("g0", "g1", "time", "cycle_length")
+  f <- "surv_spline_odds(time, gamma = c(g0, g1, 0.02), knots = c(-2, 0.4, 2.3))"
+  expect_silent(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"))
+  got <- .pex_eval(.pex_parse(f, "t"), env, 6L, "t", n_runs = 3L)
+  want <- vapply(1:6, function(i) {
+    surv_spline_odds(env$time[i], c(env$g0[(i - 1) %% 3 + 1], 1.2, 0.02), c(-2, 0.4, 2.3))
+  }, 0)
+  expect_equal(got, want)
+  f_tp <- "tp_spline(time, cycle_length, c(g0, g1), c(-1, 2))"
+  expect_silent(.pex_check_ast(.pex_parse(f_tp, "t"), syms, character(), "t"))
+  expect_equal(.pex_eval(.pex_parse(f_tp, "t"), env, 6L, "t", n_runs = 3L),
+               tp_weibull_ph(env$time, 0.5, 1.2, exp(rep(env$g0, 2))))
+  refused <- c("c(g0, g1)" = "'c' is not allowed",
+               "g0 + c(1, 2)" = "'c' is not allowed",
+               "surv_spline(time, c(g0, c(g1, 1)), c(-1, 2))" = "'c' is not allowed",
+               "surv_spline(time, g0, c(-1, 2))" = "write 'gamma' as c\\(",
+               "surv_spline(time, c(g0), c(-1))" = "write 'gamma' as c\\(",
+               "surv_spline(time, c(g0, g1))" = "write 'knots' as c\\(",
+               "surv_spline(time, c(g0, g1), c(-1, 0, 2))" = "the same number of values",
+               "surv_spline(time, gama = c(g0, g1), knots = c(-1, 2))" = "unknown, extra or given twice",
+               "surv_spline(time, c(g0, g1), c(-1, 2), g0)" = "unknown, extra or given twice",
+               "surv_spline(time, c(g0, g1), c(-1, x))" = "unknown name 'x'")
+  for (b in names(refused)) {
+    expect_error(.pex_check_ast(.pex_parse(b, "t"), syms, character(), "t"), refused[[b]],
+                 info = b)
+  }
+  expect_true(all(.pex_spline_funs %in% .pex_reserved_names()))
+  expect_false("c" %in% .pex_reserved_names())
+})
+
 test_that("formula checker accepts safe formulas", {
   syms <- c("p", "hr", "cycle", "lt")
   ok <- c("1 - exp(-p * hr)", "ifelse(cycle <= 2, p * hr, p)", "min(p, 0.5)",

@@ -359,6 +359,22 @@ test_that("pex_validate warns about normal distributions below 0", {
   expect_false(has_check(m, "below 0", "warning"))
 })
 
+test_that("pex_validate does not warn about normal coefficients of spline curves", {
+  m <- pex_model(
+    name = "Spline", type = "psm", settings = pex_settings(n_cycles = 5),
+    states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = c("g0", "g2", "b", "u"), value = c(0.12, 0.0018, 0.2, 0.7),
+                            dist = "normal", se = c(0.2, 0.0023, 0.3, 0.3)),
+    calculations = data.frame(name = "g0_b", expression = "g0 + b"),
+    curves = data.frame(strategy = c("A", "B"), state = "Alive",
+                        expression = c("surv_spline(time, c(g0, 1.06, g2), c(-6.68, -0.24, 2.28))",
+                                       "surv_spline(time, c(g0_b, 1.06, g2), c(-6.68, -0.24, 2.28))")),
+    state_values = data.frame(state = "Alive", value = "utility", expression = "u"))
+  chk <- pex_validate(m)
+  expect_equal(chk$item[grepl("below 0", chk$message)], "u")
+})
+
 test_that("the examples have none of the warnings about common mistakes", {
   pattern <- paste("change the results", "marked as dead but has", "utility of 0",
                    "No one is ever in", "same costs", "below 0", sep = "|")
