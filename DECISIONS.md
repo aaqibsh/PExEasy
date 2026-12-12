@@ -2246,3 +2246,43 @@ later), **Open** (needs your input before going further).
     rules for few distinct values, a rounded time horizon in a scenario).
 - **[discuss]:** whether the report should also carry the methods text;
   whether a later version should map the text to the CHEERS 2022 items.
+
+### D85. One app, two views: expert (the master) and guided — Adopted **[discuss]**
+
+- **Decision:** the app keeps one user interface and one server. The view
+  is a class on the page that the browser sets. Guided-only notes
+  (plain-language text on each step and page) and expert-only options (a
+  short list, hidden in the guided view) are marked in the one interface;
+  the server never learns the view.
+- **Why:** the user asked for an expert view as the master and a guided
+  view adapted from it, on a common base that is easy to maintain, so
+  that checking one view checks both. With one server and no view input,
+  every behavior is in both views; the guided view only adds text and
+  hides options, so the tests of the server cover both and the
+  differences are few enough to check by rules.
+- **Rules:** a guided-only note holds no input and no button; an
+  expert-only option is hidden by the page's style, never removed (its
+  inputs keep their values and work as in the expert view); the guided
+  view sets no value and changes no default; when a model uses an
+  expert-only option, the Status panel of the guided view says so.
+- **Expert-only:** discounting from the end of the cycle (a convention;
+  the default is the usual one); correlations between parameters and
+  *Paste a matrix* (they come from a regression's covariance matrix);
+  expected loss and the values of information, with the groups of
+  parameters (they inform decisions about further research, after the
+  standard results of the PSA); the R script (for R users).
+- **Kept in both views:** everything else, including the time spent in a
+  state, lookup tables, fitting survival curves, the two-way and
+  threshold analyses, scenarios, the convergence of the PSA, the budget
+  impact and observed survival, so that the views stay close.
+- **Choosing the view:** a switch in the menu bar; on the first visit, a
+  welcome dialog asks which view. The choice is kept in a cookie, which
+  belongs to a host and not a port, so the desktop app, which takes a
+  new port at each start, remembers it too.
+- **[discuss]:** the list of expert-only options (the HIV example
+  discounts from the end of each cycle, as the published model does, so
+  in the guided view its first screen names that option: `progress.md`
+  5.1 item 11 proposes showing the timing in both views); whether the
+  welcome dialog should let a visitor close it without choosing; referenced
+  definitions behind "i" buttons in the guided notes (post-v1, as the
+  user asked).

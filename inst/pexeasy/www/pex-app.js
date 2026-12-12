@@ -1,10 +1,57 @@
-// PEx Easy: while the model has changes that are not saved (D83), mark the
-// Save buttons and ask before the page is closed or reloaded. R sends
-// "pex-unsaved" with true or false whenever that changes. Both the desktop
-// and the web version load this script.
+// PEx Easy: the view (D85), and the mark of unsaved changes (D83). Both the
+// desktop and the web version load this script, in the page's head.
 (function () {
   "use strict";
 
+  // The view is a class on the html element: pex-view-expert (the default)
+  // or pex-view-guided; pex.css hides the guided notes in the first and the
+  // expert-only options in the second. The choice is kept for a year in a
+  // cookie, which belongs to the host and not the port, so the desktop app,
+  // which takes a new port at each start, remembers it too. The server never
+  // learns the view.
+  var VIEWS = ["expert", "guided"];
+
+  function savedView() {
+    var match = document.cookie.match(/(?:^|;\s*)pexeasy_view=(expert|guided)(?:;|$)/);
+    return match ? match[1] : null;
+  }
+
+  function showView(view) {
+    VIEWS.forEach(function (v) {
+      document.documentElement.classList.toggle("pex-view-" + v, v === view);
+    });
+    document.querySelectorAll(".pex-view-switch [data-pex-view]").forEach(function (button) {
+      var current = button.getAttribute("data-pex-view") === view;
+      button.classList.toggle("active", current);
+      button.setAttribute("aria-pressed", current ? "true" : "false");
+    });
+  }
+
+  // Before the page is drawn, so that it does not change once shown.
+  showView(savedView() || "expert");
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-pex-view]");
+    if (!button) return;
+    var view = button.getAttribute("data-pex-view");
+    document.cookie = "pexeasy_view=" + view + "; max-age=31536000; path=/; SameSite=Lax";
+    showView(view);
+    var dialog = button.closest(".modal");
+    if (dialog && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(dialog).hide();
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var view = savedView();
+    showView(view || "expert");
+    var dialog = document.getElementById("pex-welcome");
+    if (!view && dialog && window.bootstrap) {
+      window.bootstrap.Modal.getOrCreateInstance(dialog).show();
+    }
+  });
+
+  // While the model has changes that are not saved, mark the Save buttons and
+  // ask before the page is closed or reloaded. R sends "pex-unsaved" with
+  // true or false whenever that changes.
   var unsaved = false;
 
   window.Shiny.addCustomMessageHandler("pex-unsaved", function (value) {

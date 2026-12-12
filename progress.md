@@ -178,7 +178,8 @@ THR template needs them; (3) row ids added to grids so renames propagate.
 The workflow forbids changing tests after implementation without your
 go-ahead, so items 1 to 9 are left failing: in each the code is right and
 the test has a slip. Item 10 passes but asks for a form that pandoc shows
-wrongly:
+wrongly. Item 11 fails because two tests rest on a wrong premise, and it
+needs your choice between two designs:
 
 1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
    non-negative": `unname(tapply(...))` keeps a one-dimensional `dim`, so
@@ -249,6 +250,27 @@ wrongly:
    the body font), or as `<code>` around the escaped text (monospace in
    web pages and on GitHub, body font in Word). Fix: the expectation to the
    chosen form, and the code with it; only formulas with `|` change.
+
+11. `test-pex_app_guided_f.R`, ".pex_expert_options_used lists the expert
+   options a model uses", and `test-pex_app_f.R`, "the Status panel names
+   the expert options a model uses, for the guided view" (8.4): both expect
+   the HIV example to use no expert-only option. It does use one: it
+   discounts from the end of each cycle, as the published model does, and
+   the timing of discounting is on the list of expert-only options (D85).
+   The guided view's Status panel therefore rightly names it (the panel's
+   note shows on the first screen of the HIV example), and no honest code
+   passes both expectations. Two ways out:
+   - Option 1 (recommended): show *Discount each cycle from* in both views.
+     The first example uses it, and the views differ in one option less.
+     The tests change: the timing comes off the expected list of
+     expert-only options and their inputs (`set_discount_timing` joins the
+     inputs kept in both views), the three-state model's expected entries
+     lose the discounting one, and the two-state status check expects no
+     note. The code changes: the option leaves `.pex_expert_options`,
+     `.pex_expert_options_used()` and the help, guide and NEWS texts.
+   - Option 2: keep it expert-only, and change the two HIV expectations to
+     the discounting entry ("discounting from the end of each cycle (Build
+     > 2. Settings)"); no code changes.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -5945,3 +5967,177 @@ of the five example models, with every analysis and without, and of the
 model with every character to escape, are written with warnings turned
 into errors, and pandoc turns all 11 Markdown files into HTML and Word
 without warnings (44 to 104 Word equations per file).
+
+### 8.4 One app, two views: expert and guided (D85)
+
+Design: the user asked for an expert view for health economists (the
+master) and a guided view for researchers who know research methods but
+are new to health economic models, adapted from the expert view: "a
+common base", easy to maintain, so that "if we check just one version, it
+works for checking both of them". So the app keeps one user interface and
+one server. The view is presentation only: a class on the page
+(`pex-view-expert` or `pex-view-guided`) that the browser sets, and two
+kinds of marked elements:
+
+- guided-only elements: plain-language notes on each step and page, shown
+  only in the guided view. They hold text only, so the guided view gives
+  the user nothing to change that the expert view lacks;
+- expert-only elements: a short list of advanced options, hidden in the
+  guided view. Hidden, not removed: their inputs stay in the page, keep
+  their values and work as in the expert view.
+
+The server never learns the view, and the guided view sets no value and
+changes no default, so a model gives the same results in both views and
+the server's tests cover both. What differs between the views is checked
+by tests of the user interface (the rules below) and by one browser
+walkthrough of the guided view.
+
+Contract (what makes "checking one checks both" hold):
+
+1. One `.pex_ui()` and one `.pex_server()`; the view is never an input:
+   the switch and the welcome dialog are plain buttons, not Shiny inputs.
+2. A guided-only element holds no input and no button.
+3. An expert-only element is hidden by the page's style, never removed,
+   and names its option; when a model uses one of these options, the
+   Status panel of the guided view says so.
+4. The guided view sets no value and changes no default.
+
+Expert-only, with reasons (four groups; my choices, [discuss]):
+
+- "Discount each cycle from" (2. Settings): a convention, and the default
+  (from the start of the cycle) is the usual one;
+- correlations between parameters, with *Paste a matrix* (5. Parameters):
+  they come from the covariance matrix of a regression;
+- expected loss, value of information and value of information by
+  parameter, with the groups of parameters (Sensitivity > Probabilistic):
+  they inform decisions about further research, after the standard
+  results of the PSA (the cost-effectiveness plane and the acceptability
+  curves);
+- the R script (Save and export): for R users.
+
+Everything else stays in both views: the time spent in a state, lookup
+tables (life tables), fitting survival curves, the two-way and threshold
+analyses, scenarios, convergence of the PSA, the budget impact and
+observed survival. Keeping them keeps the two views close, as the user
+asked; the guided notes explain them.
+
+Specification:
+
+1. The view is a class on the `html` element, `pex-view-expert` (the
+   default) or `pex-view-guided`, set by `pex-app.js` from the cookie
+   `pexeasy_view` before the page is drawn. The page's style hides
+   expert-only elements in the guided view and guided-only elements in
+   the expert view.
+2. Guided-only notes, each from a list of texts (`.pex_guided_text`) and
+   placed once: "How to use the guided view" on 1. Start; "What to do
+   here" on the other build steps (2 to 8 and 6a); "How to read the
+   results" on Results; "How to read this" on each tab of Sensitivity;
+   and a note on Save and export.
+3. Expert-only marks on the four groups above, each element naming its
+   option (`data-pex-option`); the options are listed with their labels
+   in `.pex_expert_options`.
+4. `.pex_expert_options_used(model)`: the labels of the options a model
+   uses: discounting from the end of each cycle, correlations between
+   parameters, groups of parameters for the value of information, and a
+   population for the value of information (from the analysis
+   settings). The Status panel shows them in a guided-only note: the
+   model uses options of the expert view, which work as there.
+5. A "Guided | Expert" switch in the menu bar, the current view marked
+   (`aria-pressed`). On the first visit (no cookie), a welcome dialog asks
+   which view: both build the same models and give the same results, and
+   the switch is at the top. The choice is kept for a year in the cookie
+   (cookies belong to a host, not a port, so the desktop app, which
+   takes a new port at each start, remembers it too).
+6. The guided notes state only what the app does (no references yet:
+   referenced definitions behind "i" buttons are post-v1).
+
+Plan:
+
+1. Tests (test-writing step), `tests/testthat/test-pex_app_guided_f.R`
+   for the new file and `test-pex_app_f.R` for the server: the
+   guided notes hold no input or button, each text of
+   `.pex_guided_text` is placed once and the list covers every step and
+   page; the expert-only elements are exactly the four options and hold
+   their inputs and outputs; the switch and the welcome dialog are plain
+   buttons; `.pex_expert_options_used()` for the example models and for
+   each option; the Status panel's guided note with `testServer()`.
+2. `R/pex_app_guided_f.R` (new, the adaptation layer in one file): the
+   texts, `.pex_guided()`, `.pex_expert()`, `.pex_expert_options`,
+   `.pex_expert_options_used()`, the switch and the welcome dialog.
+3. `R/pex_app_f.R`: the marks and notes placed in `.pex_ui()`, the switch
+   in the menu bar, the dialog, and the note in `output$status`.
+4. `inst/pexeasy/www/pex-app.js` (cookie, class, switch, dialog) and
+   `pex.css` (hiding rules, the style of the notes and of the switch).
+5. Documentation: `?run_pexeasy`, the guide, NEWS, D85, function index,
+   CLAUDE.md.
+6. Checks: tests in C and UTF-8, a browser walkthrough of both views in
+   the desktop and the web version (first visit, switch, kept choice,
+   hidden and shown elements, no console errors), full suite, code review.
+
+Plan review against the specification: spec 1 is plan step 4; spec 2 and
+3 are plan steps 2 and 3, tested by plan step 1; spec 4 is plan steps 2
+and 3 (the note) with its tests; spec 5 is plan steps 2 (markup) and 4
+(behavior), checked in the browser (no automated test of JavaScript, as
+before); spec 6 is a rule for writing the texts, checked by reading them
+against the code. Contract 1 is tested by the plain buttons (no `id`, no
+input class); contract 2 by walking the tags of every guided note;
+contract 3 by the list of expert-only elements and their inputs, and the
+note; contract 4 holds because no guided element has an input and the
+script changes only classes. The review moved the texts to their own
+file, so that the adaptation can be read and maintained in one place, and
+kept lookup tables and the time spent in a state in both views: life
+tables are common in lifetime models, and the time in a state is set by
+formulas that both views share.
+
+Tests written (test-writing step): `tests/testthat/test-pex_app_guided_f.R`,
+4 tests (each guided note placed once, the texts covering the 16 steps and
+pages, and nothing inside a note with an `id` or that a user can change;
+the expert-only elements are exactly the four options, hold their inputs
+and outputs, and leave the correction, lookup tables, states, the plane,
+the acceptability curves, convergence, two-way and the budget impact
+alone; the switch and the welcome dialog are four plain buttons; the
+options used by the HIV and THR models and by a model with all four), and
+one test in `test-pex_app_f.R` (the Status panel's guided note for THR,
+for a population entered in the app, and for a model with an error). They
+fail before the implementation, as they should.
+
+Implementation: `R/pex_app_guided_f.R` holds the whole adaptation: the 16
+texts, `.pex_guided()`, `.pex_expert_options` with the reasons,
+`.pex_expert()` (it adds the class `pex-expert` and `data-pex-option` with
+`shiny::tagAppendAttributes()`, so bslib's cards and accordion panels keep
+their own classes and behavior), `.pex_expert_options_used()`, the switch
+and the welcome dialog (a Bootstrap modal in the page's footer, with a
+static backdrop so that a view is chosen). `.pex_ui()` places a note on
+each build step after its introduction (before it on 1. Start, where it
+explains the views), on Results, on each Sensitivity tab and on Save and
+export, and marks the four groups: the discount timing select, the
+correlations accordion panel (with *Paste a matrix*), the three value of
+information cards (expected loss, value of information, by parameter with
+its groups and population) and the R script card. bslib's
+`layout_columns()` wraps each card, so the style hides the wrapper of an
+expert-only card too (`:has()`), and the plane, the acceptability curves
+and convergence close up without a gap. `pex-app.js` sets the view before
+the page is drawn, from the cookie (a year, `SameSite=Lax`), marks the
+switch, opens the dialog when there is no cookie and keeps the choice on a
+click. The Status panel adds its guided note after the badge, in both of
+its forms (with and without errors).
+
+Checks: `test-pex_app_guided_f.R` 47 passed and 1 failed, the HIV
+expectation of 5.1 item 11; `test-pex_app_f.R` 285 passed and 4 failed
+(the three of 5.1 item 9 and the HIV expectation of item 11); the fit page
+106 and the grid 123 passed (with item 2's known failure); the same in C
+and in UTF-8. Full suite in C: 4,467 passed, 13 failed (5.1 items 1 to 7
+and 9, and item 11's two), 0 errors, 1 skipped. Browser walkthrough of
+both views with Playwright (`views84.js`, not in the repository), in the
+desktop app (HIV, 34 checks) and in the web version built with
+`tools/build_pexeasy_web.R` (35 checks: it starts from the outline, which
+uses no expert option, then opens HIV): the welcome dialog on the first
+visit, in the expert view; after *Guided view*, the class, the marked
+switch and the cookie; the notes on Start, Settings, PSA and Save and
+export; the Status panel's note; discount timing, correlations, the three
+value of information cards and the R script hidden, the correction,
+lookup tables, the plane, the acceptability curves and convergence shown,
+the plane and the curves side by side with convergence below and no gap;
+no dialog and still the guided view after a reload; the expert view hides
+the notes and shows the hidden options again; no console errors.
+`pkgdown::check_pkgdown()` finds no problems.

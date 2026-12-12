@@ -345,3 +345,43 @@
   font-size: 0.8125rem;
   white-space: pre;
 }
+
+/* Views (D85): the guided view hides the expert-only options (an expert-only
+   card in a grid takes its cell with it); any other view, which is also the
+   page before pex-app.js has run, hides the guided notes. */
+.pex-view-guided .pex-expert,
+.pex-view-guided .bslib-grid-item:has(> .pex-expert),
+html:not(.pex-view-guided) .pex-guided {
+  display: none !important;
+}
+
+.pex-guided {
+  max-width: 62rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #257de0;
+  border-radius: 0 0.375rem 0.375rem 0;
+  background: #f1f6fd;
+  color: #333333;
+}
+
+.pex-guided.small {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.pex-guided p {
+  margin-bottom: 0.5rem;
+}
+
+.pex-guided p:last-child {
+  margin-bottom: 0;
+}
+
+.pex-guided-title {
+  font-weight: 600;
+}
+
+.pex-view-switch {
+  padding: 0.25rem 0.5rem;
+}

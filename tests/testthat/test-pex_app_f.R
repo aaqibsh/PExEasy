@@ -403,6 +403,31 @@ test_that("the Status panel lists the next steps and step 8 the whole checklist"
   })
 })
 
+test_that("the Status panel names the expert options a model uses, for the guided view", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("thr")), {
+    session$flushReact()
+    expect_match(output$status$html, "<div class=\"pex-guided", fixed = TRUE)
+    expect_match(output$status$html,
+                 "correlations between parameters (Build &gt; 5. Parameters)", fixed = TRUE)
+  })
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    expect_false(grepl("options of the expert view", output$status$html, fixed = TRUE))
+    session$setInputs(voi_people = 1000)
+    expect_match(output$status$html, "a population for the value of information", fixed = TRUE)
+  })
+  shiny::testServer(.pex_server(pex_test_two_state(p = "p_missing")), {
+    m <- model()
+    m$settings$discount_timing <- "end"
+    set_model(m)
+    session$flushReact()
+    expect_match(output$status$html, "discounting from the end of each cycle", fixed = TRUE)
+  })
+})
+
 test_that("server copies a strategy under a new name", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

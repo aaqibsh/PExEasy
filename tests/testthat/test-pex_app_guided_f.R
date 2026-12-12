@@ -1,0 +1,94 @@
+# Tests for R/pex_app_guided_f.R
+
+# The tags under x (x itself included) for which keep() is TRUE.
+pex_ui_tags <- function(x, keep = \(t) TRUE) {
+  out <- list()
+  walk <- function(x) {
+    if (inherits(x, "shiny.tag")) {
+      if (keep(x)) out[[length(out) + 1L]] <<- x
+      lapply(x$children, walk)
+    } else if (is.list(x)) {
+      lapply(x, walk)
+    }
+  }
+  walk(x)
+  out
+}
+pex_has_class <- function(cls) {
+  function(t) cls %in% strsplit(shiny::tagGetAttribute(t, "class") %||% "", " ")[[1L]]
+}
+
+test_that("each guided note is placed once and holds text only", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  notes <- pex_ui_tags(.pex_ui(), pex_has_class("pex-guided"))
+  keys <- vapply(notes, shiny::tagGetAttribute, "", "data-pex-guide")
+  expect_setequal(names(.pex_guided_text),
+                  c("start", "settings", "states", "strategies", "parameters", "transitions",
+                    "curves", "fit", "values", "check", "results", "dsa", "twoway",
+                    "scenarios", "psa", "export"))
+  expect_setequal(keys, names(.pex_guided_text))
+  expect_equal(anyDuplicated(keys), 0L)
+  for (note in notes) {
+    inside <- pex_ui_tags(note$children)
+    plain <- vapply(inside, function(t) {
+      is.null(shiny::tagGetAttribute(t, "id")) &&
+        !t$name %in% c("input", "select", "textarea", "button", "a")
+    }, logical(1))
+    expect_true(all(plain), label = shiny::tagGetAttribute(note, "data-pex-guide"))
+  }
+})
+
+test_that("the expert-only elements are the listed options and hold their inputs", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  marked <- pex_ui_tags(.pex_ui(), pex_has_class("pex-expert"))
+  options <- vapply(marked, shiny::tagGetAttribute, "", "data-pex-option")
+  expect_setequal(options, c("discount_timing", "correlations", "value_of_information",
+                             "r_script"))
+  expect_setequal(.pex_expert_options$option, options)
+  ids <- function(option) unlist(marked[options == option])
+  expect_true("set_discount_timing" %in% ids("discount_timing"))
+  expect_true(all(c("grid_correlations", "mx_open") %in% ids("correlations")))
+  expect_true(all(c("psa_loss", "psa_evpi", "voi_people", "psa_evppi",
+                    "grid_parameter_groups") %in% ids("value_of_information")))
+  expect_true("dl_r" %in% ids("r_script"))
+  for (id in c("set_correction", "grid_tables", "grid_states", "psa_ce", "psa_ceac",
+               "psa_conv", "run_tw", "grid_budget")) {
+    expect_false(id %in% unlist(marked), label = id)
+  }
+})
+
+test_that("the view switch and the welcome dialog are buttons, not inputs", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- .pex_ui()
+  view <- pex_ui_tags(ui, \(t) !is.null(shiny::tagGetAttribute(t, "data-pex-view")))
+  expect_length(view, 4L)
+  expect_true(all(vapply(view, \(b) b$name == "button", logical(1))))
+  expect_setequal(vapply(view, shiny::tagGetAttribute, "", "data-pex-view"),
+                  c("guided", "expert"))
+  for (b in view) {
+    expect_null(shiny::tagGetAttribute(b, "id"))
+    expect_false(grepl("action-button", shiny::tagGetAttribute(b, "class")))
+  }
+  expect_length(pex_ui_tags(ui, \(t) identical(shiny::tagGetAttribute(t, "id"), "pex-welcome")),
+                1L)
+})
+
+test_that(".pex_expert_options_used lists the expert options a model uses", {
+  expect_identical(.pex_expert_options_used(pex_example("hiv")), character(0))
+  expect_identical(.pex_expert_options_used(pex_example("thr")),
+                   "correlations between parameters (Build > 5. Parameters)")
+  m <- pex_test_three_state()
+  m$settings$discount_timing <- "end"
+  m$analysis_settings$population_people <- 1000
+  m <- pex_add_parameter_groups(m, data.frame(group = "U", parameter = c("u_H", "u_S")))
+  m <- pex_add_correlations(m, data.frame(parameter_1 = "u_H", parameter_2 = "u_S",
+                                          correlation = 0.3))
+  expect_identical(.pex_expert_options_used(m), c(
+    "discounting from the end of each cycle (Build > 2. Settings)",
+    "correlations between parameters (Build > 5. Parameters)",
+    "groups of parameters for the value of information (Sensitivity > Probabilistic (PSA))",
+    "a population for the value of information (Sensitivity > Probabilistic (PSA))"))
+})

@@ -12,6 +12,15 @@
 #' `run_pexeasy()` starts the app locally. `pexeasy_app()` returns the app
 #' object, for example to deploy it with `inst/pexeasy/app.R`.
 #'
+#' The app has two views of the same pages, chosen on the first visit and
+#' switched at the top of the page. The expert view shows every option. The
+#' guided view adds notes on what to do at each step and how to read the
+#' results, and hides four advanced options: the timing of discounting,
+#' correlations between parameters, the expected loss and value of information
+#' analyses, and the R script. Both views build the same models and give the
+#' same results: a model that uses a hidden option keeps it, and the Status
+#' panel says so.
+#'
 #' @param model A `pex_model` to open; by default a simple starter model.
 #' @param ... Passed to [shiny::runApp()], e.g. `port` or
 #'   `launch.browser`.
@@ -549,6 +558,7 @@ pexeasy_app <- function(model = NULL) {
     id = "build_step", widths = c(2, 10), well = FALSE,
     bslib::nav_panel(
       "1. Start",
+      .pex_guided("start", "How to use the guided view"),
       .pex_intro(
         shiny::h4("Build a cohort model"),
         shiny::p("A cohort model follows a group of people through health states over",
@@ -588,6 +598,7 @@ pexeasy_app <- function(model = NULL) {
         "long enough to capture all important differences between strategies, often",
         "a lifetime. Discounting values future costs and effects less than present",
         "ones.")),
+      .pex_guided("settings"),
       bslib::layout_columns(
         col_widths = c(6, 6),
         bslib::card(
@@ -610,9 +621,10 @@ pexeasy_app <- function(model = NULL) {
                               min = 0, step = 0.5, updateOn = "blur"),
           shiny::numericInput("set_disc_effects", "Discount rate for QALYs and life years (% per year)",
                               3.5, min = 0, step = 0.5, updateOn = "blur"),
-          shiny::selectInput("set_discount_timing", "Discount each cycle from",
-                             c("Its start (the first cycle is not discounted)" = "start",
-                               "Its end" = "end")),
+          .pex_expert(shiny::selectInput(
+            "set_discount_timing", "Discount each cycle from",
+            c("Its start (the first cycle is not discounted)" = "start", "Its end" = "end")),
+            "discount_timing"),
           shiny::numericInput("set_wtp", "Willingness to pay per QALY", 20000, min = 0,
                               step = 1000, updateOn = "blur"),
           shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
@@ -629,6 +641,7 @@ pexeasy_app <- function(model = NULL) {
         "(see Help): the model then tracks the time spent there, over the whole time",
         "horizon or up to the number of cycles in the last column, after which the",
         "values of that last cycle continue. Fewer cycles run faster.")),
+      .pex_guided("states"),
       .pex_grid_div("grid_states")),
     bslib::nav_panel(
       "4. Strategies",
@@ -636,6 +649,7 @@ pexeasy_app <- function(model = NULL) {
         "List the strategies you compare, such as current care and a new treatment.",
         "A new row starts as a copy of the first strategy; to start from another one,",
         "copy it under the table. Then change what differs.")),
+      .pex_guided("strategies"),
       .pex_grid_div("grid_strategies"),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("copy_from", "Strategy to copy", character(0),
@@ -654,6 +668,7 @@ pexeasy_app <- function(model = NULL) {
         "thousands separators (1500.5). You can paste a block of cells copied from a",
         "spreadsheet. Renaming a parameter, calculation or table updates every formula",
         "that uses it, and Undo (top right) takes back any change.")),
+      .pex_guided("parameters"),
       .pex_grid_div("grid_parameters"),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("fill_dsa", "Fill empty DSA values from the distributions")),
@@ -689,7 +704,7 @@ pexeasy_app <- function(model = NULL) {
                    "Each table has keys (x) and values (y); ", shiny::code("lookup(table, x)"),
                    " returns the value of the largest key at or below x."),
           .pex_grid_div("grid_tables")),
-        bslib::accordion_panel(
+        .pex_expert(bslib::accordion_panel(
           "Correlations between parameters (probabilistic analysis)",
           shiny::p(class = "text-muted",
                    "The PSA draws parameters independently unless a correlation links",
@@ -702,13 +717,14 @@ pexeasy_app <- function(model = NULL) {
                    "divided by the product of their SEs:", shiny::em("Paste a matrix"),
                    "fills them in."),
           .pex_grid_div("grid_correlations"),
-          shiny::actionButton("mx_open", "Paste a matrix")))),
+          shiny::actionButton("mx_open", "Paste a matrix")), "correlations"))),
     bslib::nav_panel(
       "6. Transitions", value = "transitions",
       .pex_intro(shiny::p(
         "For each strategy, enter the probability of moving from each state (row) to",
         "each state (column) during one cycle. Leave a cell empty for 0. Write C in",
         "one cell of each row for \"everyone else\" (1 minus the rest of the row).")),
+      .pex_guided("transitions"),
       shiny::selectInput("tr_strategy", "Strategy", character(0)),
       .pex_grid_div("grid_transitions"),
       bslib::card(
@@ -725,6 +741,7 @@ pexeasy_app <- function(model = NULL) {
         "For example, surv_weibull(time, shape, scale) is a Weibull curve,",
         "surv_weibull(time, shape, scale)^hr applies a hazard ratio, and",
         "surv_spline() takes a spline curve fitted with flexsurvspline() (see Help).")),
+      .pex_guided("curves"),
       shiny::selectInput("cv_strategy", "Strategy", character(0)),
       .pex_grid_div("grid_curves"),
       bslib::card(
@@ -740,6 +757,7 @@ pexeasy_app <- function(model = NULL) {
         "Utilities are annual quality-of-life weights (0 = death, 1 = full health);",
         "they are multiplied by the cycle length. Costs are per cycle. Use cost",
         "categories to report costs separately, for example drugs and hospital care.")),
+      .pex_guided("values"),
       shiny::h5("Cost categories"),
       .pex_grid_div("grid_cost_categories"),
       shiny::h5("Values in each state"),
@@ -760,6 +778,7 @@ pexeasy_app <- function(model = NULL) {
         "Errors must be fixed before the model can run. Warnings point to values",
         "that are unusual but may be intended, and to likely mistakes that leave the",
         "model valid but change its results, such as a parameter that no formula uses.")),
+      .pex_guided("check"),
       shiny::uiOutput("checks"),
       shiny::h5(class = "mt-4", "Checklist"),
       shiny::p(class = "text-muted",
@@ -770,6 +789,7 @@ pexeasy_app <- function(model = NULL) {
   outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
                 "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
   results <- shiny::tagList(
+    .pex_guided("results", "How to read the results"),
     bslib::card(bslib::card_header("What the results say"),
                 shiny::uiOutput("res_text")),
     bslib::card(bslib::card_header("Total discounted costs and effects"),
@@ -856,6 +876,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::p(class = "text-muted",
                "Each parameter with DSA low and high values is set to each in turn while",
                "the others keep their base values."),
+      .pex_guided("dsa", "How to read this"),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("dsa_intervention", "Strategy", character(0),
                                     width = "16rem"),
@@ -890,6 +911,7 @@ pexeasy_app <- function(model = NULL) {
                "The strategy with the highest net monetary benefit when two parameters",
                "change together, the others at their base values. Blank values use the",
                "parameters' DSA low and high values."),
+      .pex_guided("twoway", "How to read this"),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("tw_x", "First parameter (across)", character(0),
                                     width = "14rem"),
@@ -921,6 +943,7 @@ pexeasy_app <- function(model = NULL) {
                "base-case formula, as in p_sick * 1.2) or a setting: discount_costs or",
                "discount_effects (an annual rate, 0.015 for 1.5%), time_horizon (years),",
                "correction (trapezoid, start or end) or discount_timing (start or end)."),
+      .pex_guided("scenarios", "How to read this"),
       .pex_grid_div("grid_scenarios"),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("scen_intervention", "Strategy", character(0),
@@ -936,6 +959,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::p(class = "text-muted",
                "All parameters with a distribution are drawn at random many times. The",
                "same seed gives the same results."),
+      .pex_guided("psa", "How to read this"),
       shiny::div(class = "pex-inline",
                  shiny::numericInput("psa_n", "Number of samples", 1000, min = 10,
                                      max = 20000, step = 500, width = "10rem",
@@ -955,7 +979,7 @@ pexeasy_app <- function(model = NULL) {
                     .pex_plot_output("psa_ce", 400)),
         bslib::card(bslib::card_header("Acceptability curves"),
                     .pex_plot_output("psa_ceac", 480)),
-        bslib::card(bslib::card_header("Expected loss"),
+        .pex_expert(bslib::card(bslib::card_header("Expected loss"),
                     shiny::p(class = "text-muted",
                              "The net monetary benefit given up, on average over the",
                              "samples, by choosing each strategy rather than the best one in",
@@ -964,8 +988,8 @@ pexeasy_app <- function(model = NULL) {
                              "its loss is the EVPI. Per person or for the population under",
                              "Value of information, on a log scale: a curve that stops has",
                              "reached 0 (the strategy is best in every sample)."),
-                    .pex_plot_output("psa_loss", 440)),
-        bslib::card(bslib::card_header("Value of information"),
+                    .pex_plot_output("psa_loss", 440)), "value_of_information"),
+        .pex_expert(bslib::card(bslib::card_header("Value of information"),
                     shiny::p(class = "text-muted",
                              "What removing all uncertainty would be worth (EVPI), per",
                              "person or, with the people treated each year, for everyone",
@@ -982,8 +1006,8 @@ pexeasy_app <- function(model = NULL) {
                                                    min = 0, step = 0.5, width = "8.5rem",
                                                    updateOn = "blur")),
                     shiny::uiOutput("voi_note"),
-                    .pex_plot_output("psa_evpi", 400)),
-        bslib::card(bslib::card_header("Value of information by parameter"),
+                    .pex_plot_output("psa_evpi", 400)), "value_of_information"),
+        .pex_expert(bslib::card(bslib::card_header("Value of information by parameter"),
                     shiny::p(class = "text-muted",
                              "What removing the uncertainty in one parameter, or in a group",
                              "of parameters together, would be worth (EVPPI) at the model's",
@@ -1005,7 +1029,7 @@ pexeasy_app <- function(model = NULL) {
                                  "needs at least 50 samples for two parameters, 250 for three",
                                  "and 512 for four. The groups are saved with the model and",
                                  "change no result."),
-                        .pex_grid_div("grid_parameter_groups")))),
+                        .pex_grid_div("grid_parameter_groups")))), "value_of_information"),
         bslib::card(bslib::card_header("Convergence"),
                     shiny::p(class = "text-muted",
                              "The mean incremental net monetary benefit (INMB) against the",
@@ -1033,6 +1057,7 @@ pexeasy_app <- function(model = NULL) {
                                               "Copy link")),
                 shiny::uiOutput("share_note")))
   export <- shiny::tagList(
+    .pex_guided("export"),
     bslib::layout_columns(
       col_widths = 6,
       bslib::card(bslib::card_header("Save the model"),
@@ -1040,10 +1065,11 @@ pexeasy_app <- function(model = NULL) {
                            "with the analysis settings: the same file as Save at the top."),
                   shiny::downloadButton("dl_json", "Save model (.json)", class = "pex-save")),
       !!!share,
-      bslib::card(bslib::card_header("R script"),
-                  shiny::p("R code that rebuilds and runs this model with the PExEasy package,",
-                           "for review, version control or further work in R."),
-                  shiny::downloadButton("dl_r", "Download R script")),
+      .pex_expert(bslib::card(
+        bslib::card_header("R script"),
+        shiny::p("R code that rebuilds and runs this model with the PExEasy package,",
+                 "for review, version control or further work in R."),
+        shiny::downloadButton("dl_r", "Download R script")), "r_script"),
       bslib::card(bslib::card_header("Results"),
                   shiny::p("Base-case costs, QALYs and life years by strategy (CSV)."),
                   shiny::downloadButton("dl_results", "Download results (.csv)")),
@@ -1104,12 +1130,14 @@ pexeasy_app <- function(model = NULL) {
     sidebar = bslib::sidebar(
       title = "Status", width = 300, open = "desktop",
       shiny::uiOutput("status")),
+    footer = .pex_welcome(),
     bslib::nav_panel("Build", build),
     bslib::nav_panel("Results", results),
     bslib::nav_panel("Sensitivity", sensitivity),
     bslib::nav_panel("Save and export", export),
     bslib::nav_panel("Help", help),
     bslib::nav_spacer(),
+    bslib::nav_item(.pex_view_switch()),
     bslib::nav_item(shiny::div(
       class = "pex-history",
       shiny::actionButton("undo", "Undo", class = "btn-outline-secondary btn-sm",
@@ -1884,7 +1912,14 @@ pexeasy_app <- function(model = NULL) {
                            shiny::tags$span(class = "text-muted", paste0("(", cl$step[k], ")")))
           })))
       }
-      if (is.null(b$results)) return(shiny::tagList(badge, next_steps))
+      used <- .pex_expert_options_used(full_model())
+      expert <- if (length(used) > 0L) {
+        shiny::div(class = "pex-guided small",
+                   paste0("This model uses options of the expert view: ",
+                          paste(used, collapse = "; "), ". They work as in the expert view; ",
+                          "switch views at the top of the page to see them."))
+      }
+      if (is.null(b$results)) return(shiny::tagList(badge, expert, next_steps))
       sm <- summary_run()
       cur <- model()$settings$currency
       s <- sm$results
@@ -1905,7 +1940,7 @@ pexeasy_app <- function(model = NULL) {
         }
         shiny::tags$li(shiny::tags$strong(paste0(p$strategy[k], ":")), val)
       })
-      shiny::tagList(badge, next_steps,
+      shiny::tagList(badge, expert, next_steps,
                      shiny::p(class = "small text-muted mb-1", "Base case (discounted)"),
                      tab, if (length(lines)) shiny::p(class = "small text-muted mb-1",
                                                       paste("Compared with", sm$comparator)),

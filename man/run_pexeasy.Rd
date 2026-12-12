@@ -30,6 +30,15 @@ JSON file to open again later, or export it as an R script.
 \details{
 \code{run_pexeasy()} starts the app locally. \code{pexeasy_app()} returns the app
 object, for example to deploy it with \code{inst/pexeasy/app.R}.
+
+The app has two views of the same pages, chosen on the first visit and
+switched at the top of the page. The expert view shows every option. The
+guided view adds notes on what to do at each step and how to read the
+results, and hides four advanced options: the timing of discounting,
+correlations between parameters, the expected loss and value of information
+analyses, and the R script. Both views build the same models and give the
+same results: a model that uses a hidden option keeps it, and the Status
+panel says so.
 }
 \examples{
 if (interactive()) {

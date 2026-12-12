@@ -92,6 +92,26 @@ panel; the *Results*, *Sensitivity* and *Save and export* tabs hold the full
 results, the one-way (DSA), scenario and probabilistic (PSA) analyses, and
 the downloads.
 
+## Two views: guided and expert
+
+The first visit asks for a view, which the browser remembers; *Guided* and
+*Expert* at the top of the page switch between them at any time. The two
+views are the same app, with the same pages, tables and buttons:
+
+- The **expert view** shows every option.
+- The **guided view** adds a short note to each step on what to enter, and to
+  each page of results on how to read it. It also hides four options that a
+  first model rarely needs: whether discounting counts from the start or the
+  end of each cycle (*2. Settings*), correlations between parameters (*5.
+  Parameters*), the expected loss and value of information analyses
+  (*Sensitivity* > *Probabilistic (PSA)*), and the R script (*Save and
+  export*).
+
+Both views build the same models and give the same results. A model that uses
+a hidden option, such as the THR example with its correlated parameters,
+keeps it in the guided view, and the status panel says which options are in
+use and where to find them.
+
 # The same model in R
 
 Three published models are included as examples: `"hiv"` (Chancellor et al.

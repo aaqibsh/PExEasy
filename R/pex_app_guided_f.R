@@ -1,0 +1,215 @@
+# PEx Easy views: the guided view, an adaptation of the expert view ----------
+
+# The app has one user interface and one server, and two views (D85). The
+# view is a class on the page that pex-app.js sets from a cookie: the expert
+# view (the master) shows every option and no guided note; the guided view
+# shows the notes and hides the expert-only options. A note holds text only,
+# and an option is hidden, never removed, so both views have the same inputs,
+# and the server, which never learns the view, gives the same results in
+# both. Everything that makes the guided view is in this file and in the
+# rules for .pex-guided and .pex-expert in pex.css.
+
+# The guided notes, one per step or page, each a set of paragraphs. They say
+# only what the app does.
+.pex_guided_text <- list(
+  start = c(
+    paste("This view adds notes like this one to each step and hides a few advanced",
+          "options. Both views build the same models and give the same results; switch",
+          "between them at the top of the page."),
+    paste("To begin, open an example to see a finished model, or choose Start a new",
+          "model, which asks for the states, the strategies and the time frame and builds",
+          "an outline to fill in. Then work through the steps on the left in order: the",
+          "Status panel lists what is still missing, and the results update as you edit."),
+    "Save (top right) keeps the model in a file that you can open here later to continue."),
+  settings = c(
+    paste("The cycle length should be short enough that people rarely have more than one",
+          "event in a cycle: often a year for a chronic disease, or a month for a",
+          "fast-moving one. The time horizon should be long enough to show every difference",
+          "between the strategies in costs and health, which for a disease that shortens",
+          "life is usually a lifetime."),
+    paste("Keep the trapezoidal correction unless your guidelines say otherwise. Take the",
+          "discount rates and the willingness to pay per QALY from the guidelines you",
+          "report to, and choose the comparator, usually current care.")),
+  states = c(
+    paste("List every state a person can be in, including death: each person is in",
+          "exactly one state in each cycle. Start with few states; you can add more later,",
+          "and renaming a state updates the whole model."),
+    paste("Tick Dead for the state of death. In a Markov model, also give the share of the",
+          "cohort that starts in each state (the shares add up to 1), and leave the last",
+          "column blank unless a formula uses the time spent in a state (see Help).")),
+  strategies = paste(
+    "List the strategies you compare: usually current care and one or more new options.",
+    "A new row starts as a copy of the first strategy, so that you change only what",
+    "differs: its transitions or survival curves, costs and utilities. Choose the",
+    "comparator in 2. Settings."),
+  parameters = c(
+    paste("Enter every number the model uses as a parameter, with a short name, and give",
+          "its source in the description; formulas then use the names. A probability must",
+          "cover one cycle: convert a rate, or a probability over another period, with a",
+          "calculation (see Help)."),
+    paste("For the probabilistic analysis, give each uncertain parameter a distribution",
+          "and a standard error; when a study reports a confidence interval, the",
+          "calculator below gives the standard error. For the one-way analysis, give a low",
+          "and a high value, or fill them from the distributions."),
+    paste("Calculations combine parameters in a formula, such as a probability from a",
+          "rate. A lookup table holds values that change with age or time, such as a life",
+          "table.")),
+  transitions = c(
+    paste("For each strategy, enter the probability of moving from each state (row) to",
+          "each state (column) within one cycle, as a number or a formula of parameters",
+          "and calculations. Each row adds up to 1: write C in one cell of the row,",
+          "usually the one for staying in the same state, and it takes the rest."),
+    paste("Dead leads only to itself. The diagram below shows the transitions you entered:",
+          "check that each arrow is expected and that none is missing.")),
+  curves = c(
+    paste("For each strategy, give one survival curve for each alive state, as a formula",
+          "of time in years. With the states progression-free, progressed and dead, the",
+          "curves are progression-free survival and overall survival. Use curves fitted to",
+          "patient data (6a fits them) or published parameters."),
+    paste("Check the plot: each curve falls over time, and progression-free survival is",
+          "never above overall survival (the model lowers a curve that is, with a",
+          "warning).")),
+  fit = c(
+    paste("Fit survival curves when you have patient data, in a file with a time and an",
+          "event for each person, or a published Kaplan-Meier curve, whose points rebuild",
+          "the patient data. Compare the fits by their AIC and by whether their survival",
+          "after the end of the data is plausible: the choice matters most where there are",
+          "no data."),
+    paste("Then add the fit you choose: its parameters, with their uncertainty, go into",
+          "5. Parameters, and its formula into the survival curve or transition of a",
+          "strategy.")),
+  values = c(
+    paste("For each strategy and state, enter the utility, a quality-of-life weight per",
+          "year (1 is full health and 0 a state as bad as death), and the cost per cycle in",
+          "each cost category: an annual cost times the cycle length in years. The dead",
+          "state usually has neither."),
+    paste("One-off values are for events such as surgery or death: they count once for",
+          "each person who moves into the state.")),
+  check = c(
+    paste("Fix every error: the model does not run until they are fixed. Read each",
+          "warning: it may be intended, or it may point to a mistake, such as a parameter",
+          "that no formula uses."),
+    paste("Then go through the checklist below: it lists what the model still needs before",
+          "its results are used, such as the source of each parameter.")),
+  results = c(
+    paste("The totals are the discounted costs and QALYs per person over the time horizon.",
+          "A strategy is cost-effective compared with another when its incremental net",
+          "monetary benefit is positive; when it costs more and gives more QALYs, that is",
+          "when its ICER, the extra cost per QALY gained, is below the willingness to",
+          "pay."),
+    paste("The incremental analysis puts the strategies in order of cost and sets aside",
+          "the dominated ones, which cost more for fewer QALYs or give QALYs at a higher",
+          "cost than a more effective strategy. The cohort trace shows where people are in",
+          "each cycle: check that it is what you expect, for example that most people have",
+          "died by the end of a lifetime horizon.")),
+  dsa = paste(
+    "The one-way analysis sets each parameter to its low and then its high value, the",
+    "others staying at their base values. The parameters at the top of the tornado",
+    "diagram change the result most: they need the best evidence. The threshold analysis",
+    "finds the value of one parameter at which the decision changes."),
+  twoway = paste(
+    "The map shows the strategy with the highest net monetary benefit for each pair of",
+    "values of the two parameters: the decision changes where the color changes."),
+  scenarios = paste(
+    "A scenario runs the model again with other assumptions, such as a shorter time",
+    "horizon or another source for a parameter. Use scenarios for choices that a range of",
+    "values cannot describe."),
+  psa = c(
+    paste("The probabilistic analysis draws each parameter with a distribution at random,",
+          "many times, and runs the model each time. Use at least 1,000 samples, and check",
+          "under Convergence that the results have settled."),
+    paste("On the cost-effectiveness plane, each point is one sample, and points below the",
+          "dashed line of the willingness to pay are cost-effective. The acceptability",
+          "curves give the share of samples in which each strategy has the highest net",
+          "monetary benefit, at each willingness to pay.")),
+  export = paste(
+    "Save the model to continue later: the file keeps every input and setting. The report",
+    "documents the model and its results for reviewers, and the methods file describes",
+    "what the model does, in sentences and equations, for a paper. In the web version, a",
+    "link shares the model with others.")
+)
+
+# A guided note: shown only in the guided view.
+.pex_guided <- function(key, title = "What to do here") {
+  text <- .pex_guided_text[[key]]
+  if (is.null(text)) stop("No guided note named '", key, "'.", call. = FALSE)
+  shiny::div(class = "pex-guided", `data-pex-guide` = key,
+             shiny::p(class = "pex-guided-title", title),
+             lapply(text, shiny::p))
+}
+
+# The options hidden in the guided view, and why (D85).
+.pex_expert_options <- data.frame(
+  option = c("discount_timing", "correlations", "value_of_information", "r_script"),
+  reason = c("a convention; the default, from the start of the cycle, is the usual one",
+             "they come from the covariance matrix of a regression",
+             paste("they inform decisions about further research, after the standard",
+                   "results of the PSA"),
+             "for R users"))
+
+# An expert-only element: hidden in the guided view, never removed, so its
+# inputs keep their values and work as in the expert view.
+.pex_expert <- function(tag, option) {
+  if (!option %in% .pex_expert_options$option) {
+    stop("No expert-only option named '", option, "'.", call. = FALSE)
+  }
+  shiny::tagAppendAttributes(tag, class = "pex-expert", `data-pex-option` = option)
+}
+
+# The expert-only options a model uses, with where they are, for the Status
+# panel of the guided view. `model` holds its analysis settings.
+.pex_expert_options_used <- function(model) {
+  psa <- "(Sensitivity > Probabilistic (PSA))"
+  used <- c(
+    if (identical(model$settings$discount_timing, "end")) {
+      "discounting from the end of each cycle (Build > 2. Settings)"
+    },
+    if (nrow(model$correlations) > 0L) {
+      "correlations between parameters (Build > 5. Parameters)"
+    },
+    if (nrow(model$parameter_groups) > 0L) {
+      paste("groups of parameters for the value of information", psa)
+    },
+    if (!is.na(model$analysis_settings$population_people)) {
+      paste("a population for the value of information", psa)
+    })
+  if (is.null(used)) character(0) else used
+}
+
+# The switch between the views in the menu bar. Plain buttons, not Shiny
+# inputs: the server never learns the view. pex-app.js marks the current one.
+.pex_view_switch <- function() {
+  button <- function(view, label) {
+    shiny::tags$button(type = "button", class = "btn btn-outline-secondary",
+                       `data-pex-view` = view, `aria-pressed` = "false", label)
+  }
+  shiny::div(class = "btn-group btn-group-sm pex-view-switch", role = "group",
+             `aria-label` = "View", button("guided", "Guided"), button("expert", "Expert"))
+}
+
+# The dialog that asks for a view on the first visit; pex-app.js opens it
+# when no view has been chosen yet.
+.pex_welcome <- function() {
+  shiny::div(
+    id = "pex-welcome", class = "modal fade", tabindex = "-1", role = "dialog",
+    `aria-modal` = "true", `aria-labelledby` = "pex-welcome-title",
+    `data-bs-backdrop` = "static", `data-bs-keyboard` = "false",
+    shiny::div(
+      class = "modal-dialog modal-dialog-centered",
+      shiny::div(
+        class = "modal-content",
+        shiny::div(class = "modal-header",
+                   shiny::h5(id = "pex-welcome-title", class = "modal-title",
+                             "Welcome to PEx Easy")),
+        shiny::div(class = "modal-body",
+                   shiny::p("PEx Easy has two views of the same app. The guided view",
+                            "explains each step and hides a few advanced options; the",
+                            "expert view shows every option, with less text."),
+                   shiny::p("Both build the same models and give the same results, and",
+                            "you can switch at any time at the top of the page.")),
+        shiny::div(class = "modal-footer",
+                   shiny::tags$button(type = "button", class = "btn btn-primary",
+                                      `data-pex-view` = "guided", "Guided view"),
+                   shiny::tags$button(type = "button", class = "btn btn-outline-primary",
+                                      `data-pex-view` = "expert", "Expert view")))))
+}

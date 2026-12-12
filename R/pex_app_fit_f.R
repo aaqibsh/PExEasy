@@ -218,6 +218,7 @@
       "published Kaplan-Meier curve, and put the curve you choose into the model. Its",
       "parameters keep their uncertainty, as standard errors and correlations, for the",
       "probabilistic analysis.")),
+    .pex_guided("fit"),
     bslib::card(
       bslib::card_header("Data"),
       shiny::div(class = "pex-inline",
