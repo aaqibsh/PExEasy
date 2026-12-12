@@ -770,6 +770,76 @@ test_that("pex_validate reports parameter groups it cannot use as warnings", {
   expect_equal(.pex_parameter_groups(m)$groups, list(Utilities = c("u_H", "u_S")))
 })
 
+test_that("pex_checklist lists what a model has and what it still needs", {
+  m <- pex_test_three_state()
+  cl <- pex_checklist(m)
+  expect_s3_class(cl, "pex_checklist")
+  expect_named(cl, c("item", "status", "message", "step"))
+  expect_equal(cl$item, c("Name the model", "Compare two or more strategies",
+                          "Give the source of each parameter",
+                          "Give uncertain parameters a distribution",
+                          "Give each alive state a utility", "Add costs", "Fix the errors",
+                          "Review the warnings"))
+  expect_equal(cl$status, c("done", "done", "to do", "check", "done", "done", "done", "check"))
+  expect_equal(cl$step[c(1, 3, 5, 8)], c("Build > 1. Start", "Build > 5. Parameters",
+                                         "Build > 7. Costs and utilities", "Build > 8. Check"))
+  expect_equal(cl$message[c(1, 2, 6)], c("The model is called 'Three-state'.",
+                                         "The model compares 2 strategies.",
+                                         "2 states have costs."))
+  expect_match(cl$message[3], paste("6 parameters have no description: 'base_rate', 'hr_new',",
+                                    "'p_SD', 'c_new', 'u_H' and 1 more."), fixed = TRUE)
+  expect_match(cl$message[4], "1 parameter is fixed in the PSA: 'c_new'.", fixed = TRUE)
+  expect_match(cl$message[8], "2 warnings", fixed = TRUE)
+  expect_output(print(cl), "Checklist: 1 to do, 2 to check, 5 done")
+
+  m$name <- "Untitled model"
+  m$parameters$description <- paste("Source of", m$parameters$name)
+  m$parameters$dist[m$parameters$name == "c_new"] <- "gamma"
+  m$parameters$se[m$parameters$name == "c_new"] <- 50
+  sv <- m$state_values
+  m$state_values <- sv[!(sv$strategy == "New" & sv$state == "Sick" & sv$value == "utility"), ]
+  cl <- pex_checklist(m)
+  expect_equal(cl$status[1:5], c("to do", "done", "done", "done", "to do"))
+  expect_equal(cl$message[5],
+               "Alive states without a utility, which counts as 0: 'Sick' (in 'New').")
+  m$state_values <- sv[sv$value != "utility", ]
+  expect_match(pex_checklist(m)$message[5], ": 'Healthy' and 'Sick'.", fixed = TRUE)
+})
+
+test_that("pex_checklist flags one strategy, no costs and errors, and leaves out the rest", {
+  one <- pex_test_two_state()
+  one$state_values <- one$state_values[one$state_values$value != "cost", ]
+  cl <- pex_checklist(one)
+  expect_equal(cl$item, c("Name the model", "Compare two or more strategies",
+                          "Give each alive state a utility", "Add costs", "Fix the errors",
+                          "Review the warnings"))
+  expect_equal(cl$status[c(2, 4)], c("to do", "to do"))
+  expect_match(cl$message[2], "one strategy", fixed = TRUE)
+  broken <- pex_test_two_state(p = "p_missing")
+  expect_equal(pex_checklist(broken)$status[5], "to do")
+  expect_equal(pex_checklist(broken)$message[5], "1 error stops the model from running.")
+  expect_equal(pex_checklist(one, checks = pex_validate(broken))$status[5], "to do")
+  expect_error(pex_checklist(one, checks = "none"),
+               "'checks' must be the result of pex_validate()", fixed = TRUE)
+})
+
+test_that("pex_checklist asks for observed survival in models with survival curves", {
+  psm <- pex_test_psm()
+  cl <- pex_checklist(psm)
+  expect_equal(cl$item[9], "Compare the survival with observed data")
+  expect_equal(cl$step[9], "Results > Survival")
+  expect_equal(cl$status[9], "check")
+  psm$observed <- data.frame(strategy = "Z", curve = "Overall survival", time = 1,
+                             survival = 0.8)
+  expect_equal(pex_checklist(psm)$status[9], "check")
+  psm$observed$strategy <- "A"
+  expect_equal(pex_checklist(psm)$status[9], "done")
+  markov <- pex_test_two_state(p = "tp_exponential(time, cycle_length, 0.1)")
+  expect_equal(pex_checklist(markov)$item[7], "Compare the survival with observed data")
+  expect_false("Compare the survival with observed data" %in%
+                 pex_checklist(pex_example("hiv"))$item)
+})
+
 test_that("print methods run", {
   expect_output(print(pex_test_three_state()), "Three-state")
   expect_output(print(pex_validate(pex_test_three_state())), "No problems|error|warning")

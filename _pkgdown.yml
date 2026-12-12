@@ -183,6 +183,7 @@ reference:
       - pex_model
       - pex_settings
       - pex_validate
+      - pex_checklist
       - pex_example
       - pex_conversions
       - pex_se_from_ci

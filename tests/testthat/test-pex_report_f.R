@@ -31,6 +31,16 @@ test_that("pex_report writes one self-contained page about the model", {
   expect_match(html, "rate_to_prob(base_rate * hr_new)", fixed = TRUE)
 })
 
+test_that("the report lists the checklist after the checks", {
+  skip_if_not_installed("jsonlite")
+  html <- pex_report(pex_test_three_state())
+  at <- vapply(c(">Checks</h2>", ">Checklist</h2>", ">Results</h2>"),
+               \(h) regexpr(h, html, fixed = TRUE)[[1]], 1)
+  expect_true(all(at > 0) && !is.unsorted(at))
+  expect_match(html, "<td>To do</td><td>Give the source of each parameter</td>", fixed = TRUE)
+  expect_match(html, "<td>Build &gt; 5. Parameters</td>", fixed = TRUE)
+})
+
 test_that("pex_report adds the analyses it is given and refuses others", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_scenarios(pex_test_three_state(), data.frame(

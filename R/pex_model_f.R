@@ -1873,6 +1873,147 @@ pex_validate <- function(model) {
   .pex_check_and_run(model)$checks
 }
 
+#' List what a model needs before its results are used
+#'
+#' Goes through the tasks a sound model needs done: a name, two or more
+#' strategies, the source and the uncertainty of each parameter, a utility in
+#' each alive state, costs, no errors, the warnings reviewed and, for a model
+#' with survival curves, observed survival to compare them with. The app
+#' shows the tasks left as *Next steps* and all of them at step 8 *Check*,
+#' and [pex_report()] lists them.
+#'
+#' A task is `"to do"` when what was found changes the results or their use:
+#' the model has no name of its own (it is called "Untitled model"), one
+#' strategy, parameters without a description of their source, an alive state
+#' without a utility in a strategy (a missing utility counts as 0), no costs,
+#' or errors. It is `"check"` when what was found may be intended: warnings,
+#' parameters fixed in the PSA (a list price is certain), or survival curves
+#' with no observed survival that can be used. The two tasks on parameters
+#' are left out of a model without parameters, and the task on observed
+#' survival out of a model without survival curves: neither a partitioned
+#' survival model nor one whose calculations or transitions use a survival
+#' helper such as `tp_weibull()`.
+#'
+#' @param model A `pex_model` from [pex_model()].
+#' @param checks The checks of the same model, from [pex_validate()] or the
+#'   `checks` of the results of [pex_run()]; by default they are computed.
+#'
+#' @return A data frame of class `pex_checklist` with a row per task and
+#'   columns `item` (the task), `status` (`"done"`, `"to do"` or `"check"`),
+#'   `message` (what was found) and `step` (where the app does the task).
+#' @seealso [pex_validate()] for the errors and warnings.
+#' @export
+#'
+#' @examples
+#' pex_checklist(pex_example("cancer_psm"))
+pex_checklist <- function(model, checks = NULL) {
+  model <- .pex_read_model(model, "pex_checklist")
+  if (is.null(checks)) {
+    checks <- .pex_check_and_run(model)$checks
+  } else if (!inherits(checks, "pex_checks")) {
+    stop("pex_checklist(): 'checks' must be the result of pex_validate() for the model.",
+         call. = FALSE)
+  }
+  # 'a', 'b' and 'c'; past five, the first five and "and 2 more".
+  listing <- function(x) {
+    n <- length(x)
+    if (n > 5L) return(paste0(paste(x[1:5], collapse = ", "), " and ", n - 5L, " more"))
+    if (n == 1L) x else paste0(paste(x[-n], collapse = ", "), " and ", x[n])
+  }
+  count <- function(n, one, more) paste(n, if (n == 1L) one else more)
+  given <- function(x) !is.na(x) & nzchar(trimws(x))
+  task <- function(item, step, done, message, open = "to do") {
+    c(item = item, status = if (done) "done" else open, message = message, step = step)
+  }
+
+  named <- given(model$name) && model$name != "Untitled model"
+  n_strategies <- nrow(model$strategies)
+
+  p <- model$parameters
+  no_source <- p$name[!given(p$description)]
+  fixed <- p$name[p$dist == "fixed"]
+
+  strategies <- model$strategies$name
+  alive <- model$states$name[!model$states$dead]
+  sv <- model$state_values
+  with_utility <- sv$value == "utility" & given(sv$expression)
+  lacking <- lapply(alive, \(s) setdiff(strategies, sv$strategy[with_utility & sv$state == s]))
+  no_utility <- vapply(which(lengths(lacking) > 0L), function(i) {
+    if (length(lacking[[i]]) == length(strategies)) return(.pex_q(alive[i]))
+    paste0(.pex_q(alive[i]), " (in ", listing(.pex_q(lacking[[i]])), ")")
+  }, "")
+
+  costs <- rbind(model$state_values, model$entry_values)
+  costed <- unique(costs$state[costs$value %in% model$cost_categories$name &
+                                 given(costs$expression)])
+
+  n_err <- sum(checks$severity == "error")
+  n_warn <- sum(checks$severity == "warning")
+
+  helpers <- c(.pex_survival_funs, .pex_curve_funs)
+  uses_helper <- function(text) {
+    e <- tryCatch(.pex_parse(text, "Checklist"), error = function(err) NULL)
+    any(all.names(e) %in% helpers)
+  }
+  has_curves <- model$type == "psm" ||
+    any(vapply(c(model$calculations$expression, model$transitions$expression), uses_helper,
+               logical(1)))
+  n_observed <- if (has_curves) sum(is.na(.pex_observed(model)$problem)) else 0L
+
+  rows <- rbind(
+    task("Name the model", "Build > 1. Start", named,
+         if (named) paste0("The model is called ", .pex_q(model$name), ".") else
+           "The model has no name of its own: reports and saved files show the name."),
+    task("Compare two or more strategies", "Build > 4. Strategies", n_strategies > 1L,
+         if (n_strategies > 1L) paste0("The model compares ", n_strategies, " strategies.") else
+           paste("The model has one strategy: add the strategies to compare it with, such as",
+                 "current care.")),
+    if (nrow(p) > 0L) {
+      task("Give the source of each parameter", "Build > 5. Parameters",
+           length(no_source) == 0L,
+           if (length(no_source) == 0L) "Every parameter has a description." else
+             paste0(count(length(no_source), "parameter has", "parameters have"),
+                    " no description: ", listing(.pex_q(no_source)),
+                    ". Say in each description where the value comes from."))
+    },
+    if (nrow(p) > 0L) {
+      task("Give uncertain parameters a distribution", "Build > 5. Parameters",
+           length(fixed) == 0L, open = "check",
+           if (length(fixed) == 0L) "Every parameter has a distribution for the PSA." else
+             paste0(count(length(fixed), "parameter is", "parameters are"),
+                    " fixed in the PSA: ", listing(.pex_q(fixed)), ". Give ",
+                    if (length(fixed) == 1L) "it" else "each",
+                    " a distribution unless its value is certain, such as a list price."))
+    },
+    task("Give each alive state a utility", "Build > 7. Costs and utilities",
+         length(no_utility) == 0L,
+         if (length(no_utility) == 0L) "Every alive state has a utility in every strategy." else
+           paste0("Alive states without a utility, which counts as 0: ", listing(no_utility),
+                  ".")),
+    task("Add costs", "Build > 7. Costs and utilities", length(costed) > 0L,
+         if (length(costed) > 0L) paste0(count(length(costed), "state has", "states have"),
+                                         " costs.") else
+           paste("No state has a cost: add the costs per cycle in each state, or one-off",
+                 "costs on entering one.")),
+    task("Fix the errors", "Build > 8. Check", n_err == 0L,
+         if (n_err == 0L) "The model has no errors." else
+           paste(count(n_err, "error stops", "errors stop"), "the model from running.")),
+    task("Review the warnings", "Build > 8. Check", n_warn == 0L, open = "check",
+         if (n_warn == 0L) "The model has no warnings." else
+           paste(count(n_warn, "warning points", "warnings point"),
+                 "to values that may be intended or to likely mistakes.")),
+    if (has_curves) {
+      task("Compare the survival with observed data", "Results > Survival", n_observed > 0L,
+           open = "check",
+           if (n_observed > 0L) paste(count(n_observed, "point", "points"),
+                                      "of observed data to compare the curves with.") else
+             paste("No observed data to compare the model's curves with: enter",
+                   "Kaplan-Meier estimates from the trial at a few times."))
+    })
+  structure(data.frame(rows, row.names = NULL, stringsAsFactors = FALSE),
+            class = c("pex_checklist", "data.frame"))
+}
+
 .pex_assert_model <- function(model) {
   if (!inherits(model, "pex_model")) {
     stop("'model' must be a pex_model created with pex_model().", call. = FALSE)
@@ -2003,6 +2144,24 @@ print.pex_checks <- function(x, ...) {
   for (k in seq_len(nrow(x))) {
     cat(sprintf("  [%s] %s: %s\n", toupper(x$severity[k]), x$section[k],
                 x$message[k]))
+  }
+  invisible(x)
+}
+
+#' @export
+print.pex_checklist <- function(x, ...) {
+  heading <- c("to do" = "To do", check = "To check", done = "Done")
+  n <- vapply(names(heading), \(s) sum(x$status == s), 1L)
+  cat("Checklist: ", n[["to do"]], " to do, ", n[["check"]], " to check, ", n[["done"]],
+      " done\n", sep = "")
+  for (s in names(heading)) {
+    k <- which(x$status == s)
+    if (length(k) == 0L) next
+    cat("\n", heading[[s]], ":\n", sep = "")
+    for (i in k) {
+      cat(strwrap(paste0(x$item[i], " (", x$step[i], "): ", x$message[i]),
+                  width = getOption("width") - 2L, indent = 2L, exdent = 4L), sep = "\n")
+    }
   }
   invisible(x)
 }

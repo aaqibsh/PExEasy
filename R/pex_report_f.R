@@ -84,6 +84,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   wtp <- sort(unique(wtp))
   others <- setdiff(model$strategies$name, .pex_comparator(model))
   checks <- res$checks
+  checklist <- pex_checklist(model, checks)
   body <- c(
     paste0("<h1>", .pex_xml(model$name), "</h1>"),
     if (nzchar(model$description)) {
@@ -101,6 +102,13 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
                                  Warning = checks$message),
                       caption = "Warnings (they do not stop the model from running)")
     },
+    "<h2>Checklist</h2>",
+    paste("<p>What the model needs before its results are used: tasks to do change the",
+          "results or their use; tasks to check may be intended.</p>"),
+    .pex_html_table(data.frame(
+      Status = unname(c("to do" = "To do", check = "Check", done = "Done")[checklist$status]),
+      Task = checklist$item, Found = checklist$message, `In the app` = checklist$step,
+      check.names = FALSE)),
     .pex_report_results(res),
     if (!is.null(dsa)) .pex_report_dsa(dsa, others),
     if (length(lists$threshold) > 0L) .pex_report_threshold(lists$threshold),

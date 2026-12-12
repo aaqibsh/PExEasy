@@ -1986,3 +1986,41 @@ later), **Open** (needs your input before going further).
   log cumulative hazard plot shows the data only, not the fitted curves,
   which would add a line per curve and group. The vertical axis at twice
   the data's largest hazard is a choice too.
+
+### D79. A checklist of next steps — Adopted **[discuss]**
+
+- **What:** `pex_checklist()` lists what a model needs before its results
+  are used: nine tasks, from naming the model to comparing its survival
+  with observed data, each done, to do or to check, with what was found and
+  the step of the app where it is done. The app's Status panel lists the
+  tasks left as *Next steps*, step 8 *Check* shows them all, and the report
+  has a *Checklist* section.
+- **Why:** the first step towards the guided mode of the original brief: a
+  researcher new to economic models does not know when a model is complete,
+  and an expert preparing a submission checks the same things by hand.
+  `pex_validate()` finds errors and likely mistakes; the checklist adds what
+  a sound model can still lack: a comparison, utilities, costs, the source
+  and the uncertainty of each input, and a check of its survival against
+  data. CHEERS 2022 asks a report to give every input's value, range and
+  reference with its uncertainty or distribution (Husereau et al. 2022),
+  and NICE DSU TSD 14 asks for survival curves to be judged against the
+  observed data.
+- **How:** nine tasks in the order of the Build steps: name the model (1.
+  Start); compare two or more strategies (4. Strategies); give the source of
+  each parameter, in its description, and give uncertain parameters a
+  distribution (5. Parameters); give each alive state a utility in each
+  strategy, a missing one counting as 0, and add costs (7. Costs and
+  utilities); fix the errors and review the warnings (8. Check); compare
+  the survival with observed data (Results > Survival), only for a
+  partitioned survival model or one whose formulas use a survival helper.
+  "To do" for what changes the results or their use; "check" for what may
+  be intended: warnings, parameters fixed in the PSA (a list price is
+  certain) and survival with no observed data to compare with. Tasks that
+  do not apply are left out (the two on parameters when there are none).
+  The Status panel leaves out the errors and warnings, which its badge
+  counts. The checklist reads the model and its checks only; it runs
+  nothing of its own when given the checks, as the app and the report do.
+- **[discuss]** Which tasks belong: a price year, a perspective, the
+  population and the source of each utility and cost are not part of the
+  model yet. Whether "to do" tasks should hold back the report, and whether
+  a parameter fixed in the PSA should be "to do".

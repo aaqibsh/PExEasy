@@ -287,6 +287,34 @@
   content: ":";
 }
 
+/* Checklist: the tasks at step 8 and the next steps in the Status panel */
+
+.pex-next-steps {
+  list-style: none;
+  padding-left: 0;
+  font-size: 0.8125rem;
+}
+
+/* Width and style only: the color comes from the task's status class. */
+.pex-next-steps li {
+  border-left-width: 3px;
+  border-left-style: solid;
+  padding-left: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.pex-task-todo {
+  border-left-color: #257de0;
+}
+
+.pex-task-check {
+  border-left-color: #f2a600;
+}
+
+.pex-task-done {
+  border-left-color: #008a17;
+}
+
 /* Help */
 
 .pex-glossary dt {

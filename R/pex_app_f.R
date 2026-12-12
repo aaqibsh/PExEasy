@@ -760,7 +760,12 @@ pexeasy_app <- function(model = NULL) {
         "Errors must be fixed before the model can run. Warnings point to values",
         "that are unusual but may be intended, and to likely mistakes that leave the",
         "model valid but change its results, such as a parameter that no formula uses.")),
-      shiny::uiOutput("checks")))
+      shiny::uiOutput("checks"),
+      shiny::h5(class = "mt-4", "Checklist"),
+      shiny::p(class = "text-muted",
+               "What the model needs before its results are used. Tasks to do change the",
+               "results or their use; tasks to check may be intended."),
+      shiny::uiOutput("checklist")))
 
   outcomes <- c("Incremental net monetary benefit" = "inmb", "ICER" = "icer",
                 "Incremental cost" = "inc_cost", "Incremental QALYs" = "inc_qaly")
@@ -1685,6 +1690,8 @@ pexeasy_app <- function(model = NULL) {
                                   "The model has errors. Open Build > 8. Check to fix them."))
       base_run()$results
     }
+    checklist <- shiny::reactive(pex_checklist(model(), base_run()$checks))
+    task_class <- function(status) paste0("pex-task-", sub(" ", "", status, fixed = TRUE))
 
     output$status <- shiny::renderUI({
       b <- base_run()
@@ -1701,7 +1708,21 @@ pexeasy_app <- function(model = NULL) {
       } else {
         shiny::div(class = "alert alert-success py-2", "No problems found")
       }
-      if (is.null(b$results)) return(badge)
+      # The tasks left, but the errors and warnings of step 8, which the badge counts.
+      cl <- checklist()
+      left <- which(cl$status != "done" & cl$step != "Build > 8. Check")
+      next_steps <- if (length(left) > 0L) {
+        shiny::tagList(
+          shiny::p(class = "small text-muted mb-1", "Next steps"),
+          shiny::tags$ul(class = "pex-next-steps", lapply(left, function(k) {
+            shiny::tags$li(class = task_class(cl$status[k]),
+                           shiny::tags$span(class = "pex-check-tag",
+                                            if (cl$status[k] == "to do") "To do" else "Check"),
+                           cl$item[k],
+                           shiny::tags$span(class = "text-muted", paste0("(", cl$step[k], ")")))
+          })))
+      }
+      if (is.null(b$results)) return(shiny::tagList(badge, next_steps))
       sm <- summary_run()
       cur <- model()$settings$currency
       s <- sm$results
@@ -1722,7 +1743,8 @@ pexeasy_app <- function(model = NULL) {
         }
         shiny::tags$li(shiny::tags$strong(paste0(p$strategy[k], ":")), val)
       })
-      shiny::tagList(badge, shiny::p(class = "small text-muted mb-1", "Base case (discounted)"),
+      shiny::tagList(badge, next_steps,
+                     shiny::p(class = "small text-muted mb-1", "Base case (discounted)"),
                      tab, if (length(lines)) shiny::p(class = "small text-muted mb-1",
                                                       paste("Compared with", sm$comparator)),
                      shiny::tags$ul(class = "pex-status-list", lines))
@@ -1742,6 +1764,17 @@ pexeasy_app <- function(model = NULL) {
       }
       ord <- order(chk$severity != "error")
       shiny::tags$ul(class = "pex-checks", lapply(ord, item))
+    })
+    output$checklist <- shiny::renderUI({
+      cl <- checklist()
+      tag <- c("to do" = "To do", check = "Check", done = "Done")
+      shiny::tags$ul(class = "pex-checks", lapply(seq_len(nrow(cl)), function(k) {
+        shiny::tags$li(class = paste("pex-check", task_class(cl$status[k])),
+                       shiny::tags$span(class = "pex-check-tag", tag[[cl$status[k]]]),
+                       shiny::tags$span(class = "pex-check-section", cl$item[k]),
+                       cl$message[k],
+                       shiny::tags$span(class = "text-muted", paste0("(", cl$step[k], ")")))
+      }))
     })
 
     output$diagram <- shiny::renderUI({

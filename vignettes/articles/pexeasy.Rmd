@@ -105,6 +105,16 @@ m
 values that are unusual but may be intended, and mistakes that leave a model
 valid but change its results, such as a parameter that no formula uses, a cost
 per cycle in a dead state or a copied strategy that was never edited.
+`pex_checklist()` goes further and lists what a sound model may still lack
+before its results are used. Each task is done, to do or to check, such as
+giving uncertain parameters a distribution or, for a model with survival
+curves, comparing them with observed data. The app's Status panel shows the
+tasks left as *Next steps*.
+
+```{r}
+pex_checklist(m)
+```
+
 `pex_run()` runs the base case and `summary()` adds the incremental analysis
 and a plain-language reading of the results.
 

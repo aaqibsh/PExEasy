@@ -352,6 +352,28 @@ test_that("server applies grid edits and recomputes the base case", {
   })
 })
 
+test_that("the Status panel lists the next steps and step 8 the whole checklist", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_true("checklist" %in% unlist(.pex_ui()))
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    status <- output$status$html
+    expect_match(status, "Next steps", fixed = TRUE)
+    expect_match(status, "Give the source of each parameter", fixed = TRUE)
+    expect_false(grepl("Review the warnings", status, fixed = TRUE))
+    expect_false(grepl("Name the model", status, fixed = TRUE))
+    for (item in pex_checklist(model())$item) {
+      expect_match(output$checklist$html, item, fixed = TRUE)
+    }
+  })
+  shiny::testServer(.pex_server(pex_test_two_state(p = "p_missing")), {
+    session$flushReact()
+    expect_match(output$status$html, "1 error to fix", fixed = TRUE)
+    expect_match(output$status$html, "Compare two or more strategies", fixed = TRUE)
+  })
+})
+
 test_that("server copies a strategy under a new name", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

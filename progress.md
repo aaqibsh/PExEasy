@@ -5005,3 +5005,123 @@ found now). Help examples (43 pages) without warnings;
 `pkgdown::check_pkgdown()` finds no problems; the guide and the validation
 article render without warnings; re-documenting changes only
 `man/pex_fit_survival.Rd`.
+
+
+### 7.39 A checklist of next steps (D79)
+
+Design: the first step towards the guided mode of the original brief. The
+app says what is wrong with a model (`pex_validate()`), not what a sound
+model still lacks or what to do next. `pex_checklist()` lists the tasks a
+model needs before its results are used; the app shows those left as *Next
+steps* in the Status panel and all of them at step 8, and the report lists
+them.
+
+Specification:
+
+1. `pex_checklist(model, checks = NULL)`: `model` read with
+   `.pex_read_model()`; `checks` the `pex_checks` of the same model (from
+   `pex_validate()`, or a run's `$checks`), computed when `NULL`; anything
+   else is refused ("pex_checklist(): 'checks' must be the result of
+   pex_validate() for the model."). It returns a data frame of class
+   `pex_checklist` with columns `item` (the task), `status` (`"done"`, `"to
+   do"` or `"check"`), `message` (what was found) and `step` (where in the
+   app), a row per task that applies, in this order:
+   1. "Name the model" (1. Start): to do when the name is blank or
+      "Untitled model".
+   2. "Compare two or more strategies" (4. Strategies): to do with one.
+   3. "Give the source of each parameter" (5. Parameters), only with
+      parameters: to do when one has no description, naming up to five and
+      counting the rest.
+   4. "Give uncertain parameters a distribution" (5. Parameters), only with
+      parameters: check when one is fixed in the PSA, naming up to five.
+   5. "Give each alive state a utility" (7. Costs and utilities): to do when
+      an alive state has no utility in a strategy (no row, or a blank
+      formula; both count as 0), naming up to five states, each with its
+      strategies when it lacks the utility in some of them only.
+   6. "Add costs" (7. Costs and utilities): to do when no state value or
+      entry value is a cost with a formula.
+   7. "Fix the errors" (8. Check): to do when the checks have errors.
+   8. "Review the warnings" (8. Check): check when they have warnings.
+   9. "Compare the survival with observed data" (Results > Survival), only
+      for a partitioned survival model or one whose calculations or
+      transitions use a survival helper (`tp_...()`, `surv_...()`): check
+      when no row of observed survival can be used.
+   A done task says what is there ("The model compares 2 strategies.").
+2. `print()`: a line with the counts ("Checklist: 1 to do, 2 to check, 6
+   done"), then the tasks to do, to check and done under those headings,
+   each wrapped to the console's width.
+3. The app: under the Status panel's badge, also when the model has errors,
+   *Next steps*: the tasks to do and to check other than the errors and the
+   warnings (which the badge counts), each with its status and step. Step 8
+   shows under the checks a *Checklist* with every task, its status, what
+   was found and its step.
+4. The report: a section *Checklist* after *Checks*: a table with the
+   status, task, what was found and the step in the app.
+
+Plan:
+
+1. Tests first. In `test-pex_model_f.R`, after the `pex_validate()` tests:
+   the three-state model (tasks, statuses, messages, steps, print), then
+   changed (default name, descriptions, a distribution, a utility removed
+   in one strategy); one strategy without costs and parameters (the two
+   tasks on parameters left out, no survival task); errors found by the
+   checklist and given in `checks`; the partitioned survival model's
+   observed survival (check; an unusable row still check; a usable row
+   done); a refused `checks`. In `test-pex_report_f.R`: the section after
+   Checks. In `test-pex_app_f.R`: with `testServer()`, the Status panel's
+   Next steps (without the errors) and step 8's list.
+2. `R/pex_model_f.R`, after `pex_validate()`: `pex_checklist()` and
+   `print.pex_checklist()`; the names listed by one local function.
+3. `R/pex_report_f.R`: the section after Checks, from `res$checks`.
+4. `R/pex_app_f.R`: a reactive `checklist` from `model()` and
+   `base_run()$checks`; *Next steps* in `output$status` before its early
+   return for a model with errors; step 8's heading, text and
+   `uiOutput("checklist")`; `pex.css`: a border color per status (to do in
+   the primary blue, check in the warnings' amber, done in the palette's
+   green).
+5. Documentation: roxygen, `NAMESPACE`, `_pkgdown.yml` (after
+   `pex_validate`), NEWS, the guide (after the checks), the function index,
+   CLAUDE.md.
+
+Plan review against the specification: spec 1 is plan step 2 with its
+tests (each task's statuses, the order, the steps, the refusal); spec 2 is
+the print test; spec 3 is plan step 4 with the `testServer()` test; spec 4
+is plan step 3 with the report test. Points checked: the checklist takes
+the caller's checks, so the app and the report run nothing twice; reading
+the model again costs about 2 ms against 60-70 ms for the checks (THR,
+`cancer_psm`), so the app uses the exported function; a utility written as
+"0" is a utility (D67 warns when people stay in such a state), only a
+missing one counts as missing; observed rows count only when usable
+(`.pex_observed()`), as the comparison uses them; the function lives in
+`R/pex_model_f.R`, which the web build sources, and needs no new
+dependency.
+
+Implementation notes (7.39):
+
+- `pex_checklist()` sits after `pex_validate()` in `R/pex_model_f.R`; the
+  names it lists are quoted after they are counted, since `.pex_q()` of no
+  names gives `''` (`paste0()` treats an empty argument as ""), which a
+  first version counted as one parameter.
+- Wording kept by an existing test: a report of a model without observed
+  survival must not mention it (`test-pex_report_f.R`), so the task's
+  messages say "observed data".
+- The Status panel lists the tasks left other than those of step 8 (the
+  errors and warnings its badge counts), also above a model with errors;
+  each item has a left border in its status color. The sidebar rule first
+  set `border-left: 3px solid`, whose selector outweighs the status class
+  and reset the color to the text's; it now sets the width and style only.
+- The report's section is a table after the checks: status, task, what was
+  found and the step in the app.
+
+Checks (7.39): `test-pex_model_f.R` 334 passed, `test-pex_report_f.R` 107
+and `test-pex_app_f.R` 238, in the C and the UTF-8 locale. In a browser
+(Playwright, the app with `cancer_psm`): the Status panel lists two next
+steps (the parameters fixed in the PSA and the observed data, both to
+check), not the warnings; step 8 lists the nine tasks; clearing the model's
+name adds "Name the model" to do at the top of the next steps; the border
+of each next step has its status color; no console errors. Full suite:
+4,140 passed, the 8 known failures (5.1), 0 errors, 1 skipped; every PEx
+Easy test file in the UTF-8 locale: the same 8 failures and the 6 errors of
+5.1 item 8. Help examples (44 pages) without warnings;
+`pkgdown::check_pkgdown()` finds no problems; the guide renders without
+warnings.
