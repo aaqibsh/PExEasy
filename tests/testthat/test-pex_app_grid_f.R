@@ -340,6 +340,28 @@ test_that("observed survival grid offers the curves and follows renames and dele
   expect_equal(.pex_copy_strategy(m, "A", "C")$observed, m$observed)
 })
 
+test_that("budget grid takes numbers and follows strategy renames and deletions", {
+  m <- pex_test_budget()
+  g <- .pex_grid_get(m, "budget")
+  expect_equal(vapply(g$columns, `[[`, "", "key"), c("year", "strategy", "current", "new"))
+  expect_equal(g$columns[[2]]$options, c("A", "B"))
+  rows <- g$rows
+  rows$new[1] <- "950"
+  expect_equal(.pex_grid_set(m, "budget", rows)$model$budget$new[1], 950)
+  rows$current[2] <- "many"
+  expect_match(.pex_grid_set(m, "budget", rows)$error, "People, current mix in row 2",
+               fixed = TRUE)
+
+  gk <- .pex_grid_get(m, "strategies")
+  rows <- gk$rows
+  rows$name[1] <- "A2"
+  m2 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(gk))$model
+  expect_equal(m2$budget$strategy, rep(c("A2", "B"), 3))
+  m3 <- .pex_grid_set(m, "strategies", gk$rows[2, ], ids = grid_ids(gk))$model
+  expect_equal(m3$budget$strategy, rep("B", 3))
+  expect_equal(.pex_copy_strategy(m, "A", "C")$budget, m$budget)
+})
+
 test_that("the states grid of a partitioned survival model keeps its hidden columns", {
   m <- pex_test_psm()
   m$states$initial <- c(1, 0, 0)

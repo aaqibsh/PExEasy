@@ -3,7 +3,7 @@
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
                    "correlations", "calculations", "tables", "transitions", "curves",
                    "state_values", "entry_values", "scenarios", "observed",
-                   "parameter_groups")
+                   "parameter_groups", "budget")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -247,6 +247,10 @@ pex_to_r_script <- function(model, path = NULL) {
       c("# scenarios <- pex_run_scenarios(model)",
         "# print(scenarios)")
     },
+    if (nrow(model$budget) > 0L) {
+      c("# budget <- pex_budget_impact(results)",
+        "# print(budget)")
+    },
     ""
   )
   out <- paste(script, collapse = "\n")
@@ -359,7 +363,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
       "(sampled as a Dirichlet distribution in the PSA). Lamivudine is given",
       "for 2 years, during which combination therapy reduces the risk of",
       "progression. Effects are life years (utility 1 in every living state).",
-      "Costs and SEs of the cost parameters are illustrative for the PSA."),
+      "Costs and SEs of the cost parameters are illustrative for the PSA, and so",
+      "is the budget table (the people who start each strategy each year)."),
     settings = pex_settings(cycle_length = 1, n_cycles = 20,
                             discount_costs = 0.06, discount_effects = 0,
                             discount_timing = "end", correction = "end",
@@ -440,7 +445,11 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                    "Discount rates 3.5%"),
       input = c("time_horizon", "rr", "c_lami_t", "discount_costs", "discount_effects"),
       value = c("10", "ifelse(cycle <= 3, rr_comb, 1)", "ifelse(cycle <= 3, c_lami, 0)",
-                "0.035", "0.035"))
+                "0.035", "0.035")),
+    budget = data.frame(
+      year = rep(1:5, each = 2), strategy = c("Monotherapy", "Combination"),
+      current = c(1000, 0, 250, 0, 250, 0, 250, 0, 250, 0),
+      new = c(750, 250, 125, 125, 75, 175, 50, 200, 50, 200))
   )
 }
 

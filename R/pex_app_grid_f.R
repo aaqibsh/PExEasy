@@ -78,7 +78,11 @@
          .pex_col("curve", "Curve", "select", c(.pex_os_curve, curves)),
          .pex_col("time", "Time (years)", "number"),
          .pex_col("survival", "Survival (0 to 1)", "number"))
-  }
+  },
+  budget = list(.pex_col("year", "Year", "number"),
+                .pex_col("strategy", "Strategy", "select", model$strategies$name),
+                .pex_col("current", "People, current mix", "number"),
+                .pex_col("new", "People, new mix", "number"))
 )
 
 .pex_grid_values <- function(model, section) {
@@ -156,12 +160,12 @@
 
 # A blank SE, min, max, DSA low, DSA high or limit on the time in a state
 # means "not given", so text that is not a number there would silently
-# switch it off, and text in a time or survival of observed survival would
-# leave its row out with only a warning: such edits are refused. Other number
-# cells keep the text as a missing value, which the checks report as an
-# error.
+# switch it off, and text in a time or survival of observed survival or in
+# the budget table would leave its row out (or stop the budget impact) with
+# only a warning: such edits are refused. Other number cells keep the text
+# as a missing value, which the checks report as an error.
 .pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high", "max_cycle_in_state",
-                           "time", "survival")
+                           "time", "survival", "year", "current", "new")
 
 .pex_grid_bad_number <- function(section, rows) {
   for (col in .pex_grid_columns(section)) {
@@ -187,7 +191,8 @@
       .pex_grid_set_matrix(model, section, rows, context)
     } else if (section %in% .pex_named_sections) {
       .pex_grid_set_named(model, section, rows, ids)
-    } else if (section %in% c("scenarios", "correlations", "observed", "parameter_groups")) {
+    } else if (section %in% c("scenarios", "correlations", "observed", "parameter_groups",
+                              "budget")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)
@@ -233,8 +238,9 @@
   kept <- !is.na(was)
   map <- stats::setNames(new_names[kept], was[kept])
   rename <- function(v) unname(map[v])
-  # Observed survival follows a renamed state or strategy and goes with a
-  # deleted one (rename() gives NA); overall survival and unknown names stay.
+  # Observed survival and the budget table follow a renamed state or strategy
+  # and go with a deleted one (rename() gives NA); overall survival and
+  # unknown names stay.
   follow <- function(ob, col) {
     v <- ob[[col]]
     own <- v %in% old & (col != "curve" | v != .pex_os_curve)
@@ -288,6 +294,7 @@
       x[[sec]] <- do.call(rbind, c(list(df), copies))
     }
     x$observed <- follow(x$observed, "strategy")
+    x$budget <- follow(x$budget, "strategy")
     comp <- x$settings$comparator
     if (!is.na(comp)) {
       x$settings$comparator <- if (comp %in% names(map)) rename(comp) else NA_character_

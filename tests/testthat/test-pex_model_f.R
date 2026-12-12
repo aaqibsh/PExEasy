@@ -116,6 +116,38 @@ test_that("pex_model() warns about the columns and settings it ignores", {
   expect_no_warning(pex_model(tables = list(t1 = data.frame(x = 1:2, y = 3:4))))
 })
 
+test_that("pex_model keeps a budget table without its blank rows and it changes no result", {
+  m <- pex_test_budget()
+  expect_equal(nrow(m$budget), 6)
+  x <- pex_add_budget(m, list(year = c("1", NA), strategy = c("A", ""),
+                              current = c("10", NA), new = c(5, NA)))
+  expect_equal(x$budget, data.frame(year = 1, strategy = "A", current = 10, new = 5))
+  expect_true(.pex_same_results(m, x))
+  expect_output(print(m), "Budget table: 3 years", fixed = TRUE)
+  expect_false(any(pex_validate(m)$section == "Budget table"))
+})
+
+test_that("budget rows that cannot be used are warnings that name them", {
+  m <- pex_add_budget(pex_test_budget(), data.frame(
+    year = c(NA, 1.5, 1, 1, 2, 2, 12), strategy = c("A", "A", "Z", "B", "A", "A", "B"),
+    current = c(1, 1, 1, -1, 1, 1, 1), new = c(1, 1, 1, NA, 1, 2, 1)))
+  chk <- pex_validate(m)
+  b <- chk[chk$section == "Budget table", ]
+  expect_true(all(b$severity == "warning"))
+  end <- "; the budget impact cannot be computed until the row is fixed."
+  expect_setequal(b$message, c(
+    paste0("Budget table row 1: the year is missing", end),
+    paste0("Budget table row 2: the year must be a whole number of at least 1", end),
+    paste0("Budget table row 3: 'Z' is not a strategy of the model", end),
+    paste0("Budget table row 4: the number of people with the current mix cannot be ",
+           "negative; the number of people with the new mix is missing (enter 0 if no one ",
+           "starts the strategy)", end),
+    paste0("Budget table rows 5-6: there is another row for the same year and strategy; ",
+           "the budget impact cannot be computed until these rows are fixed."),
+    paste0("The budget runs for 12 years, longer than the time horizon of 10 years: ",
+           "lengthen the time horizon to compute the budget impact.")))
+})
+
 test_that("a model edited in R into a shape it cannot have is refused in plain words", {
   m <- pex_test_three_state()
   bad <- m

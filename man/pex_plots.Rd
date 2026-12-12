@@ -16,6 +16,7 @@
 \alias{pex_plot_scenarios}
 \alias{pex_plot_threshold}
 \alias{pex_plot_twoway}
+\alias{pex_plot_budget_impact}
 \title{Plot PEx Easy results}
 \usage{
 pex_plot_trace(results, strategy = NULL)
@@ -53,6 +54,8 @@ pex_plot_scenarios(
 pex_plot_threshold(threshold)
 
 pex_plot_twoway(twoway)
+
+pex_plot_budget_impact(impact, currency = NULL)
 }
 \arguments{
 \item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}.}
@@ -63,7 +66,8 @@ pex_plot_twoway(twoway)
 
 \item{n}{Maximum number of parameters shown.}
 
-\item{currency}{Currency label for axis titles.}
+\item{currency}{Currency label for axis titles (for the budget impact,
+the model's by default).}
 
 \item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}}.}
 
@@ -95,6 +99,8 @@ strategy.}
 \item{threshold}{A \code{pex_threshold} object from \code{\link[=pex_threshold]{pex_threshold()}}.}
 
 \item{twoway}{A \code{pex_twoway} object from \code{\link[=pex_twoway]{pex_twoway()}}.}
+
+\item{impact}{A \code{pex_budget_impact} object from \code{\link[=pex_budget_impact]{pex_budget_impact()}}.}
 }
 \value{
 The plotted data, invisibly.
@@ -158,6 +164,9 @@ over the grid of \code{\link[=pex_twoway]{pex_twoway()}}, with white lines where
 names inside the regions where they fit and the base case as a point.
 Between grid values each strategy's net benefit is interpolated
 bilinearly, for the drawing only.
+\item \code{pex_plot_budget_impact()}: the cost of each year with the current and
+with the new mix of treatments, from \code{\link[=pex_budget_impact]{pex_budget_impact()}}, with the
+budget impact (new minus current) over each year when the labels fit.
 }
 }
 \examples{

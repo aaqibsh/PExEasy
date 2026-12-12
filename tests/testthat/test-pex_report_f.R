@@ -197,6 +197,28 @@ test_that("the report shows observed survival and the comparison with it", {
   expect_false(grepl("bserved survival", pex_report(pex_test_psm()), fixed = TRUE))
 })
 
+test_that("the report shows the budget table and the budget impact", {
+  skip_if_not_installed("jsonlite")
+  html <- pex_report(pex_test_budget())
+  expect_match(html, "<caption>People starting each strategy each year", fixed = TRUE)
+  expect_match(html, "<h3>Budget impact</h3>", fixed = TRUE)
+  expect_match(html, "86,400", fixed = TRUE)
+  expect_false(grepl("udget", pex_report(pex_test_three_state()), fixed = TRUE))
+  bad <- pex_add_budget(pex_test_budget(), data.frame(year = 0, strategy = "A", current = 1,
+                                                       new = 1))
+  expect_match(pex_report(bad), "The budget table has rows that cannot be used", fixed = TRUE)
+})
+
+test_that("the report says why a model without cost categories has no budget impact", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_budget()
+  m$cost_categories <- m$cost_categories[0, ]
+  m$state_values <- m$state_values[m$state_values$value == "utility", ]
+  expect_match(suppressWarnings(pex_report(m)),
+               "The model has no cost categories, so the budget impact is not shown.",
+               fixed = TRUE)
+})
+
 test_that("the report shows parameter groups and their EVPPI", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(

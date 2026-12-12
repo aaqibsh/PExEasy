@@ -126,6 +126,101 @@ test_that("the time horizon sentence names the optimal strategy over ranges", {
                       "years."))
 })
 
+test_that("pex_budget_impact adds up the cohorts that start each year", {
+  bia <- pex_budget_impact(pex_run(pex_test_budget()))
+  expect_s3_class(bia, "pex_budget_impact")
+  y <- bia$years
+  expect_equal(y$year, 1:3)
+  expect_equal(y$cost_current, c(100000, 90000, 82000))
+  expect_equal(y$cost_new, c(120000, 119000, 119400))
+  expect_equal(y$impact, c(20000, 29000, 37400))
+  expect_equal(y$cumulative_impact, c(20000, 49000, 86400))
+  s <- bia$by_strategy
+  expect_equal(s$year, rep(1:3, each = 2))
+  expect_equal(s$strategy, rep(c("A", "B"), 3))
+  expect_equal(s$people_current, c(1000, 0, 100, 0, 100, 0))
+  expect_equal(s$people_new, c(900, 100, 50, 50, 50, 50))
+  expect_equal(s$cost_new, c(90000, 30000, 77000, 42000, 66600, 52800))
+  expect_equal(s$impact, s$cost_new - s$cost_current)
+  k <- bia$by_category
+  expect_equal(k$category, rep(c("drug", "care"), 3))
+  expect_equal(k$cost_current[k$category == "drug"], c(60000, 54000, 49200))
+  expect_equal(k$cost_new[k$category == "drug"], c(79000, 81200, 83960))
+  expect_equal(k$cost_new[k$category == "care"], c(41000, 37800, 35440))
+  expect_equal(bia$per_person$strategy, rep(c("A", "B"), each = 3))
+  expect_equal(bia$per_person$cost, c(100, 80, 64, 300, 270, 243))
+  drug <- pex_budget_impact(pex_run(pex_test_budget()), categories = "drug")
+  expect_equal(drug$years$cost_new, c(79000, 81200, 83960))
+  expect_equal(attr(drug, "categories"), "drug")
+  expect_output(print(bia), "86,400", fixed = TRUE)
+})
+
+test_that("pex_budget_impact sums the cycles of each year and shares those across a year end", {
+  monthly <- pex_budget_impact(pex_run(pex_test_budget(cycle_length = 1 / 12, n_cycles = 36)))
+  first_year <- 100 / 12 * 0.2 / (1 - 0.8^(1 / 12))
+  expect_equal(monthly$per_person$cost[1:3], first_year * 0.8^(0:2))
+  m <- pex_test_budget(cycle_length = 28 / 365.25, n_cycles = 40)
+  m$parameters$value <- c(0, 0)
+  four_weekly <- pex_budget_impact(pex_run(m))
+  expect_equal(four_weekly$per_person$cost, c(100, 100, 100, 300, 300, 300))
+})
+
+test_that("pex_budget_impact follows each cohort from the start of the model", {
+  res <- pex_run(pex_example("thr"))
+  later <- data.frame(year = 1:3, strategy = "NP1", current = 0, new = c(0, 100, 0))
+  bia <- pex_budget_impact(res, budget = later)
+  np1 <- res$cycles$NP1$cost
+  expect_equal(bia$years$cost_new, c(0, 100 * np1[1], 100 * np1[2]))
+  expect_equal(bia$years$cost_current, c(0, 0, 0))
+  expect_equal(bia$per_person$cost[bia$per_person$strategy == "NP1"], np1[1:3])
+  three <- pex_run(pex_test_three_state())
+  one <- data.frame(year = 1, strategy = "New", current = 0, new = 10)
+  expect_equal(pex_budget_impact(three, budget = one)$years$cost_new,
+               10 * three$cycles$New$cost[1])
+})
+
+test_that("the HIV example's budget impact is the sum of its cohorts", {
+  res <- pex_run(pex_example("hiv"))
+  b <- res$model$budget
+  expect_gt(nrow(b), 0)
+  bia <- pex_budget_impact(res)
+  years <- max(b$year)
+  for (w in c("current", "new")) {
+    cost <- numeric(years)
+    for (k in seq_len(nrow(b))) {
+      per_person <- res$cycles[[b$strategy[k]]]$cost
+      for (t in b$year[k]:years) cost[t] <- cost[t] + b[[w]][k] * per_person[t - b$year[k] + 1]
+    }
+    expect_equal(bia$years[[paste0("cost_", w)]], cost)
+  }
+})
+
+test_that("pex_budget_impact explains what it cannot compute", {
+  res <- pex_run(pex_test_budget())
+  expect_error(pex_budget_impact(res$summary), "'results' must come from pex_run()",
+               fixed = TRUE)
+  expect_error(pex_budget_impact(pex_run(pex_test_three_state())),
+               "the model has no budget table", fixed = TRUE)
+  bad <- data.frame(year = c(0, 1), strategy = c("A", "Z"), current = 1, new = 1)
+  expect_error(pex_budget_impact(res, budget = bad),
+               paste0("row 1: the year must be a whole number of at least 1; row 2: 'Z' is ",
+                      "not a strategy of the model"), fixed = TRUE)
+  long <- data.frame(year = 11, strategy = "A", current = 1, new = 1)
+  expect_error(pex_budget_impact(res, budget = long),
+               "the budget runs for 11 years, longer than the time horizon of 10 years",
+               fixed = TRUE)
+  expect_error(pex_budget_impact(res, categories = "drugs"),
+               "'drugs' is not a cost category of the model", fixed = TRUE)
+})
+
+test_that("pex_budget_impact says when the model has no cost categories", {
+  m <- pex_test_budget()
+  m$cost_categories <- m$cost_categories[0, ]
+  m$state_values <- m$state_values[m$state_values$value == "utility", ]
+  expect_error(pex_budget_impact(suppressWarnings(pex_run(m))),
+               "the model has no cost categories, so all its costs are zero", fixed = TRUE)
+})
+
 test_that("pex_by_state tabulates an outcome by health state", {
   res <- pex_run(pex_example("sick_sicker"))
   tab <- pex_by_state(res)

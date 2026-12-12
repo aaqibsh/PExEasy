@@ -3706,3 +3706,169 @@ Checks:
   (ICER 2,199) and no console errors. A file whose missing values were
   written as `{}` is refused with "The 'parameters' section of the file is
   not a table with columns of equal length."
+
+### 7.32 Budget impact analysis (D72)
+
+Design: a cost-effectiveness result says whether a technology is worth its
+price; a budget holder also asks what adopting it costs in each year, and
+many reimbursement bodies ask for a budget impact analysis alongside it.
+According to the ISPOR good practice report (Sullivan et al. 2014,
+https://doi.org/10.1016/j.jval.2013.08.2291), its key elements are the size
+of the eligible population, the current mix of treatments and the mix
+expected with the new one, and the costs of those mixes; a cohort model can
+supply the costs if it accounts for people entering and leaving the
+population over time, and a program should let users include or exclude
+cost categories. A PEx Easy model already gives the cost per person in each
+cycle after starting each strategy (`results$cycles`). The analysis adds the
+numbers of people who start each strategy in each year, without the new
+technology (current mix) and with it (new mix): the cost of year t is the
+sum, over strategies and over the years y up to t, of the people who started
+in year y times the cost per person in their year t - y + 1. Each year's
+starters follow the model from its start, so formulas of time count the
+time since they started (two years of combination therapy for each cohort
+of the HIV model). Costs are not discounted, as a budget is the money spent
+in each year. A cycle that spans the end of a year is shared between the two
+years in proportion to its time in each, which is exact when cycles divide
+a year and lets weekly or 4-weekly models be used. The numbers of people are
+a new section of the model, `budget`, saved with it and changing no other
+result, like observed survival.
+
+Specification:
+
+1. A model section `budget` (`year`, `strategy`, `current`, `new`): whole
+   years from 1, a strategy of the model, and the numbers of people (0 or
+   more) who start it in that year with the current mix and with the new
+   mix. `pex_model(budget = )`, JSON, the R script, the print method, the
+   report and the app carry it; it changes no result
+   (`.pex_same_results()`); blank rows are dropped.
+2. `pex_budget_impact(results, budget = NULL, categories = NULL)`: the budget
+   impact of the base case of `results` (from `pex_run()`), with the model's
+   budget table or another one, and the costs of all or some cost
+   categories. It returns a `pex_budget_impact` object: `years` (year,
+   `cost_current`, `cost_new`, `impact` = new - current,
+   `cumulative_impact`), `by_strategy` (year, strategy, `people_current`,
+   `people_new`, `cost_current`, `cost_new`, `impact`), `by_category`
+   (year, category, `cost_current`, `cost_new`, `impact`) and `per_person`
+   (strategy, year since starting, cost), with attributes `categories` and
+   `currency`, and a print method. It stops in plain words when the table
+   is empty, when rows cannot be used (naming them as Check does), when the
+   time horizon is shorter than the budget years, or when a category is not
+   one of the model's.
+3. Results gain `cycles_by_category`: the undiscounted and discounted cost
+   of each strategy, category and cycle, which add up to `cycles` and
+   `costs_by_category`. The arithmetic of every other result is unchanged.
+4. `pex_plot_budget_impact(x, currency)`: the cost of each year with the
+   current and with the new mix, and the budget impact over each year.
+5. `pex_validate()` warns about budget rows that cannot be used (a missing
+   year or one that is not a whole number from 1; a missing or unknown
+   strategy; a missing or negative number of people; two rows for the same
+   year and strategy), grouped by problem as for observed survival, and
+   about budget years beyond the time horizon. They do not stop the base
+   case.
+6. App: a Results card "Budget impact" with the table of people as a grid
+   (renaming a strategy renames its rows, deleting it deletes them, a copy
+   gets none), the cost categories to include when there are several, the
+   table of years and the plot; problems are shown in place of the results.
+7. Report: a "Budget impact" section when the model has a budget table, or
+   a note when its rows cannot be used.
+8. The HIV example gets an illustrative budget table, said so in its
+   description, so that the app opens with a budget impact.
+9. Checked against heemod's open cohort (`run_model(inflow = )` with method
+   "beginning", which is correction "start"): exact, for yearly and monthly
+   cycles and two cost categories. Hand calculations in the tests cover the
+   other corrections, a time-dependent model (THR) and cycles that do not
+   divide a year.
+
+Plan:
+
+1. `R/pex_model_f.R`: `.pex_cols$budget`; `.pex_norm_budget()`;
+   `pex_model(budget = NULL)` and `.pex_as_model()`; `.pex_budget(model)`
+   (the rows with their `problem`, as `.pex_observed()`) and
+   `.pex_check_budget()`, through `.pex_warn_rows()` given the end of its
+   message (budget rows are not left out: the analysis stops); neutral in
+   `.pex_same_results()`; a line in the print method. `R/pex_io_f.R`:
+   `.pex_sections` gains `budget`, which JSON and the R script follow; the R
+   script adds a commented `pex_budget_impact()` line when there is a
+   budget; the HIV example gets its table and a sentence in its
+   description.
+2. `R/pex_engine_f.R`: runs with `keep_cycles` keep each category's cost per
+   cycle; `.pex_make_results()` adds `cycles_by_category`.
+3. `R/pex_analysis_f.R`: `pex_budget_impact()` and
+   `print.pex_budget_impact()`. The yearly cost per person is W %*% the
+   costs per cycle, W[j, k] the share of cycle k in year j (0 or 1 when the
+   number of cycles per year is whole, which is then made exactly whole);
+   for each world and strategy, the cost of year t is
+   `sum(people[1:t] * per_person[t:1])`.
+4. `R/pex_plot_f.R`: `pex_plot_budget_impact()`.
+5. App: `R/pex_app_grid_f.R` (columns, a plain section, text refused in the
+   number columns, `follow()` on strategy renames and deletions);
+   `R/pex_app_f.R` (card, outputs, category input, grid pushes and
+   dependents).
+6. `R/pex_report_f.R`: `.pex_report_budget()` in the results.
+7. Tests first. `test-pex_analysis_f.R`: hand values for two strategies over
+   three years; monthly cycles; a constant cost with 4-weekly cycles; THR
+   with people starting only in year 2 (the per-person costs shifted by a
+   year); categories; errors. `test-pex_engine_f.R`: `cycles_by_category`
+   adds up. `test-pex_model_f.R`: checks, normalization, results-neutral.
+   `test-pex_io_f.R`: JSON and R script round trips with a budget.
+   `test-pex_app_grid_f.R`: renames, deletions, copies. `test-pex_app_f.R`:
+   a grid edit and the outputs. `test-pex_report_f.R` and
+   `test-pex_plot_f.R`.
+8. `tools/pex_crossvalidate.R`: rows against heemod's open cohort; sections
+   in the validation article and the guide; NEWS, D72, function index,
+   CLAUDE.md, `_pkgdown.yml`.
+
+Plan review against the specification: spec 1 is plan steps 1 and 5; spec 2
+step 3; spec 3 step 2; spec 4 step 4; spec 5 step 1; spec 6 step 5; spec 7
+step 6; spec 8 step 1; spec 9 steps 7 and 8; every spec item has tests in
+step 7. Risks: the engine change must leave every other number as it was
+(checked by the cross-check, whose file must stay byte-identical apart from
+the new rows); the examples' published results cannot move, as the budget
+changes no result; `.pex_warn_rows()` must keep the wording of the other
+sections' warnings.
+
+Implementation notes: the yearly cost per person is `share %*% per_cycle`,
+with `share[j, k]` the part of cycle k in year j measured in cycles. Two
+slips were caught while implementing: `pmax(0, M)` drops the dimensions of
+a matrix (attributes come from the first argument), so the shares are
+clipped in place; and `.pex_html_table()` escapes its caption, so the report
+passes the currency unescaped. heemod's other methods were probed too: with
+`"end"` or `"life-table"` it counts people who join at the start of a cycle
+at the end of the cycle before, so only `"beginning"` matches a cohort that
+starts when its people do. No test was changed after it was written.
+
+Code review against the plan: every step is in place, and the plan review's
+risks held (the cross-check file gained only its new rows). Three problems
+were found and fixed test-first, with new tests:
+1. A model without cost categories, which is allowed with a warning,
+   stopped `pex_run()`: the new `cycles_by_category` combined a strategy
+   name of length 1 with columns of length 0. Such a model runs again
+   (`test-pex_engine_f.R`), and `pex_budget_impact()` and the report say
+   that it has no costs (`test-pex_analysis_f.R`, `test-pex_report_f.R`).
+2. The app showed the cost category boxes for a single category, against
+   spec 6. They are now in a conditional panel (`test-pex_app_f.R`). The
+   output behind it is a function that takes `...`, as Shiny documents,
+   because Shiny's test session calls every output with two arguments.
+3. Undo re-ticked every cost category, because showing the model reset the
+   boxes. The boxes now keep the user's choice while the categories stay
+   the same (found in the web walkthrough).
+
+Checks:
+- Full test suite: 3,297 passed; only the six known failures; no warnings.
+- Cross-check: 626 numbers, all agree. The 556 earlier rows are unchanged
+  byte for byte, and the 70 new rows match heemod's open cohorts exactly
+  (largest relative difference 1.5e-15).
+- Examples of the 38 help pages that use PEx Easy: no warnings or errors.
+- Both articles render without warnings. The new tables and plots were
+  checked by eye; round numbers in the validation table no longer print in
+  scientific notation.
+- App (Playwright): the HIV budget table and plot; unticking the drug costs
+  gives the medical budget; unticking every category asks for one; the
+  table by strategy; a hip replacement model with a budget, opened from a
+  file, has no category boxes; no console errors.
+- Web version (Shinylive): the same card, an edit of the budget grid, the
+  category boxes and undo, and the hip replacement example; the only
+  console message is webR's usual notice. One rebuild failed on a network
+  error while downloading a package from repo.r-wasm.org; the retry
+  worked.
+- `check_pkgdown()`: no problems; function index: 0 mismatches.

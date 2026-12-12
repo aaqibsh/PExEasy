@@ -213,6 +213,7 @@ reference:
       - pex_expected_loss
       - pex_population
       - pex_convergence
+      - pex_budget_impact
   - subtitle: Plots and diagrams
     contents:
       - pex_plots

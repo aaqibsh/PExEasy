@@ -117,6 +117,76 @@
 "heemod","heemod 1.1.1","Advanced cancer, partitioned survival (no one-off cost of dying)","cost","New drug",51196.9331063194,51196.9331063194,0.0000000000145519152283669,0.0000511969331063194,TRUE
 "heemod","heemod 1.1.1","Advanced cancer, partitioned survival (no one-off cost of dying)","QALYs","Standard care",1.46694249490116,1.46694249490116,1.55431223447522e-15,0.00000000146694249490116,TRUE
 "heemod","heemod 1.1.1","Advanced cancer, partitioned survival (no one-off cost of dying)","QALYs","New drug",1.8914600013586,1.8914600013586,1.11022302462516e-15,0.0000000018914600013586,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","budget impact in year 1","all strategies",600000,600000,0,0.0006,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","budget impact in year 2","all strategies",761801.537062468,761801.537062469,-0.000000000465661287307739,0.000761801537062468,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","budget impact in year 3","all strategies",967247.440299252,967247.440299252,0,0.000967247440299252,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","budget impact in year 4","all strategies",1211490.90312023,1211490.90312023,0,0.00121149090312023,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","budget impact in year 5","all strategies",1490549.76813584,1490549.76813584,0,0.00149054976813584,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 1, current mix","all strategies",1200000,1200000,0,0.0012,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 2, current mix","all strategies",1796000,1796000,0,0.001796,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 3, current mix","all strategies",2345480,2345480,0,0.00234548,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 4, current mix","all strategies",2850272.4,2850272.4,0,0.0028502724,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 5, current mix","all strategies",3312552.212,3312552.212,0,0.003312552212,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 1, current mix","all strategies",1000000,1000000,0,0.001,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 2, current mix","all strategies",1080000,1080000,0,0.00108,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 3, current mix","all strategies",1150400,1150400,0,0.0011504,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 4, current mix","all strategies",1212352,1212352,0,0.001212352,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 5, current mix","all strategies",1266869.76,1266869.76,0,0.00126686976,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 1, current mix","all strategies",200000,200000,0,0.0002,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 2, current mix","all strategies",716000,716000,0,0.000716,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 3, current mix","all strategies",1195080,1195080,0,0.00119508,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 4, current mix","all strategies",1637920.4,1637920.4,0.00000000023283064365387,0.0016379204,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 5, current mix","all strategies",2045682.452,2045682.452,-0.00000000023283064365387,0.002045682452,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 1, new mix","all strategies",1800000,1800000,0,0.0018,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 2, new mix","all strategies",2557801.53706247,2557801.53706247,-0.000000000465661287307739,0.00255780153706247,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 3, new mix","all strategies",3312727.44029925,3312727.44029925,0,0.00331272744029925,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 4, new mix","all strategies",4061763.30312023,4061763.30312023,0,0.00406176330312023,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","cost in year 5, new mix","all strategies",4803101.98013584,4803101.98013584,0,0.00480310198013584,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 1, new mix","all strategies",1600000,1600000,0,0.0016,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 2, new mix","all strategies",1878992.31468766,1878992.31468766,0,0.00187899231468766,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 3, new mix","all strategies",2194384.05418746,2194384.05418746,0,0.00219438405418746,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 4, new mix","all strategies",2544103.7957573,2544103.7957573,0,0.0025441037957573,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","drug cost in year 5, new mix","all strategies",2926142.07402829,2926142.07402829,0,0.00292614207402829,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 1, new mix","all strategies",200000,200000,0,0.0002,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 2, new mix","all strategies",678809.222374813,678809.222374813,-0.000000000116415321826935,0.000678809222374813,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 3, new mix","all strategies",1118343.38611179,1118343.38611179,-0.00000000023283064365387,0.00111834338611179,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 4, new mix","all strategies",1517659.50736293,1517659.50736293,0,0.00151765950736293,TRUE
+"heemod","heemod 1.1.1","Budget impact, annual cycles","care cost in year 5, new mix","all strategies",1876959.90610756,1876959.90610756,0,0.00187695990610756,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","budget impact in year 1","all strategies",564574.773323384,564574.773323384,-0.00000000023283064365387,0.000564574773323384,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","budget impact in year 2","all strategies",722409.587981984,722409.587981985,-0.000000000465661287307739,0.000722409587981985,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","budget impact in year 3","all strategies",921941.804299469,921941.80429947,-0.00000000139698386192322,0.000921941804299469,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","budget impact in year 4","all strategies",1158879.45631126,1158879.45631126,-0.00000000139698386192322,0.00115887945631126,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","budget impact in year 5","all strategies",1429655.62739494,1429655.62739494,-0.000000000931322574615479,0.00142965562739494,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 1, current mix","all strategies",1355556.21495811,1355556.21495811,0,0.00135555621495811,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 2, current mix","all strategies",1893582.53043758,1893582.53043758,-0.000000000465661287307739,0.00189358253043758,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 3, current mix","all strategies",2389391.32561885,2389391.32561885,0,0.00238939132561885,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 4, current mix","all strategies",2844767.77785727,2844767.77785727,-0.000000000465661287307739,0.00284476777785727,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 5, current mix","all strategies",3261766.60220947,3261766.60220947,-0.000000000931322574615479,0.00326176660220947,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 1, current mix","all strategies",944615.407881344,944615.407881344,0,0.000944615407881344,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 2, current mix","all strategies",1021925.32294776,1021925.32294776,-0.00000000023283064365387,0.00102192532294776,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 3, current mix","all strategies",1090100.51042961,1090100.51042962,-0.00000000023283064365387,0.00109010051042961,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 4, current mix","all strategies",1150220.30469137,1150220.30469137,-0.00000000023283064365387,0.00115022030469137,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 5, current mix","all strategies",1203236.50890844,1203236.50890844,0,0.00120323650890844,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 1, current mix","all strategies",410940.807076761,410940.807076761,0,0.000410940807076761,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 2, current mix","all strategies",871657.20748982,871657.207489821,-0.00000000023283064365387,0.000871657207489821,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 3, current mix","all strategies",1299290.81518923,1299290.81518923,0.00000000023283064365387,0.00129929081518923,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 4, current mix","all strategies",1694547.4731659,1694547.4731659,-0.000000000465661287307739,0.0016945474731659,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 5, current mix","all strategies",2058530.09330103,2058530.09330103,-0.000000000698491930961609,0.00205853009330103,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 1, new mix","all strategies",1920130.98828149,1920130.98828149,-0.00000000023283064365387,0.00192013098828149,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 2, new mix","all strategies",2615992.11841956,2615992.11841956,-0.000000000931322574615479,0.00261599211841956,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 3, new mix","all strategies",3311333.12991832,3311333.12991832,-0.00000000139698386192322,0.00331133312991832,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 4, new mix","all strategies",4003647.23416853,4003647.23416853,-0.00000000186264514923096,0.00400364723416853,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","cost in year 5, new mix","all strategies",4691422.22960441,4691422.22960442,-0.00000000186264514923096,0.00469142222960441,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 1, new mix","all strategies",1525867.29136043,1525867.29136043,-0.00000000023283064365387,0.00152586729136043,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 2, new mix","all strategies",1796284.42359494,1796284.42359494,-0.000000000465661287307739,0.00179628442359494,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 3, new mix","all strategies",2102242.50186193,2102242.50186193,-0.000000000931322574615479,0.00210224250186193,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 4, new mix","all strategies",2441720.02161722,2441720.02161722,-0.000000000931322574615479,0.00244172002161722,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","drug cost in year 5, new mix","all strategies",2812759.81153076,2812759.81153076,-0.000000000931322574615479,0.00281275981153076,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 1, new mix","all strategies",394263.696921059,394263.696921059,-0.000000000116415321826935,0.000394263696921059,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 2, new mix","all strategies",819707.694824625,819707.694824625,0,0.000819707694824625,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 3, new mix","all strategies",1209090.62805639,1209090.62805639,-0.000000000465661287307739,0.00120909062805639,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 4, new mix","all strategies",1561927.21255131,1561927.21255132,-0.00000000116415321826935,0.00156192721255131,TRUE
+"heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 5, new mix","all strategies",1878662.41807365,1878662.41807365,-0.000000000931322574615479,0.00187866241807365,TRUE
 "hesim","hesim 0.5.8","HIV","cost","Monotherapy",44663.4535636967,44663.4535636967,0,0.0000446634535636967,TRUE
 "hesim","hesim 0.5.8","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
 "hesim","hesim 0.5.8","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,8.88178419700125e-16,0.00000000799120664584088,TRUE

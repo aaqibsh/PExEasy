@@ -36,6 +36,9 @@ each state at the start (row 1) and at the end of each cycle (row
 \code{t + 1} for cycle \code{t}).
 \item \code{cycles}: per strategy, the undiscounted and discounted cost, QALYs
 and life years of each cycle, with the discount factors.
+\item \code{cycles_by_category}: the undiscounted (\code{cost}) and discounted
+(\code{cost_disc}) cost of each strategy, cost category and cycle, with the
+cycle's start \code{time} in years.
 \item \code{checks}: warnings from \code{\link[=pex_validate]{pex_validate()}}.
 }
 

@@ -792,6 +792,26 @@ pexeasy_app <- function(model = NULL) {
       shiny::selectInput("res_horizon_outcome", "Outcome", outcomes[outcomes != "icer"]),
       shiny::uiOutput("res_horizon_note"),
       .pex_plot_output("res_horizon", 380)),
+    bslib::card(
+      bslib::card_header("Budget impact"),
+      shiny::p(class = "text-muted",
+               "What adopting the new technology would cost the budget in each year. Enter the",
+               "number of people who start each strategy in each year without it (current",
+               "mix) and with it (new mix), counting people already treated as starting in",
+               "year 1. Each year's people follow the model from its start, and costs are not",
+               "discounted. A block copied from a spreadsheet can be pasted from any column.",
+               "The table is saved with the model and changes no other result."),
+      .pex_grid_div("grid_budget"),
+      shiny::conditionalPanel(
+        "output.budget_several_categories",
+        shiny::checkboxGroupInput("budget_categories", "Cost categories to include",
+                                  choices = character(0), inline = TRUE)),
+      .pex_table_div("res_budget"),
+      .pex_plot_output("res_budget_plot", 380),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel("By strategy", .pex_table_div("res_budget_strategy")),
+        bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category")))),
     bslib::accordion(
       open = FALSE,
       bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat")),
@@ -1063,13 +1083,13 @@ pexeasy_app <- function(model = NULL) {
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
                      "curves", "state_values", "entry_values", "scenarios", "observed",
-                     "parameter_groups")
+                     "parameter_groups", "budget")
   # Grids to show again after an edit: the scenarios grid offers the names of
   # the parameters and calculations, the correlations grid the parameters with
   # a distribution, the parameter groups grid the parameters, the observed
-  # survival grid the strategies and curves.
+  # survival grid the strategies and curves, the budget grid the strategies.
   dependents <- list(states = c(.pex_matrix_sections, "observed"),
-                     strategies = c(.pex_matrix_sections, "observed"),
+                     strategies = c(.pex_matrix_sections, "observed", "budget"),
                      cost_categories = c("state_values", "entry_values"),
                      parameters = c("scenarios", "correlations", "parameter_groups"),
                      calculations = "scenarios")
@@ -1091,6 +1111,10 @@ pexeasy_app <- function(model = NULL) {
     ids <- new.env(parent = emptyenv())
     shown_strategies <- NULL
     shown_parameters <- NULL
+    shown_categories <- NULL
+    # The cost categories of the budget impact: NULL for all of them, as when
+    # the categories change; character(0) when the user unticks every one.
+    budget_categories <- shiny::reactiveVal(NULL)
     loaded_version <- 0L
     pending <- NULL
     # Earlier versions of the model (most recent last) and undone ones (next
@@ -1173,6 +1197,17 @@ pexeasy_app <- function(model = NULL) {
       }
     }
 
+    # The boxes keep the user's choice while the categories stay the same, as
+    # after an undo.
+    update_category_input <- function() {
+      cats <- shiny::isolate(model())$cost_categories$name
+      if (identical(cats, shown_categories)) return(invisible())
+      shown_categories <<- cats
+      budget_categories(NULL)
+      shiny::updateCheckboxGroupInput(session, "budget_categories", choices = cats,
+                                      selected = cats, inline = TRUE)
+    }
+
     # The type menu, and the build step of the model's type: the transitions
     # of a Markov model or the curves of a partitioned survival model. Undo
     # can hide the step on screen; the other one is then opened.
@@ -1210,6 +1245,7 @@ pexeasy_app <- function(model = NULL) {
       update_setting_inputs()
       update_strategy_inputs(force = TRUE)
       update_parameter_input(force = TRUE)
+      update_category_input()
       for (sec in grid_sections) push_grid(sec)
     }
 
@@ -1295,6 +1331,7 @@ pexeasy_app <- function(model = NULL) {
         for (d in union(dependents[[sec]], res$changed)) push_grid(d)
         if (sec == "strategies") update_strategy_inputs()
         if (sec == "parameters") update_parameter_input()
+        if (sec == "cost_categories") update_category_input()
       })
     })
     for (sec in names(strategy_input)) {
@@ -1589,6 +1626,7 @@ pexeasy_app <- function(model = NULL) {
       set_model(.pex_copy_strategy(m, from, name))
       push_grid("strategies")
       push_grid("observed")
+      push_grid("budget")
       update_strategy_inputs()
       shiny::updateTextInput(session, "copy_name", value = "")
     })
@@ -1731,6 +1769,34 @@ pexeasy_app <- function(model = NULL) {
       if (length(attr(h, "strategies")) < 2L) return(NULL)
       shiny::p(.pex_horizon_sentence(h, model()$settings$currency))
     })
+    shiny::observeEvent(input$budget_categories, {
+      budget_categories(as.character(input$budget_categories))
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
+    # The category boxes show only when there is a choice. An output function
+    # takes `...`, as Shiny passes it `name` and `shinysession`.
+    output$budget_several_categories <- function(...) nrow(model()$cost_categories) > 1L
+    shiny::outputOptions(output, "budget_several_categories", suspendWhenHidden = FALSE)
+    budget_run <- shiny::reactive({
+      res <- need_results()
+      shiny::validate(shiny::need(nrow(res$model$budget) > 0L, paste(
+        "Enter the number of people who start each strategy in each year to see the",
+        "budget impact.")))
+      cats <- budget_categories()
+      shiny::validate(shiny::need(is.null(cats) || length(cats) > 0L,
+                                  "Tick at least one cost category."))
+      cats <- intersect(cats, res$model$cost_categories$name)
+      tryCatch(pex_budget_impact(res, categories = if (length(cats) > 0L) cats),
+               error = function(e) {
+                 msg <- sub("^pex_budget_impact\\(\\): ", "", conditionMessage(e))
+                 shiny::validate(paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L)))
+               })
+    })
+    output$res_budget <- shiny::renderTable(.pex_budget_table(budget_run()), align = "rrrrr")
+    output$res_budget_plot <- shiny::renderPlot(pex_plot_budget_impact(budget_run()), res = 96)
+    output$res_budget_strategy <- shiny::renderTable(.pex_budget_strategy_table(budget_run()),
+                                                     align = "rlrrrr")
+    output$res_budget_category <- shiny::renderTable(.pex_budget_category_table(budget_run()),
+                                                     align = "rlrrr")
     output$res_bycat <- shiny::renderTable({
       b <- need_results()$costs_by_category
       data.frame(Strategy = b$strategy, Category = b$category, Cost = .pex_fmt(b$cost, 0),

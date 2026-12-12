@@ -155,6 +155,24 @@ test_that("observed survival survives JSON and the R script, and older files ope
   expect_equal(pex_from_json(old), pex_test_psm())
 })
 
+test_that("a budget table survives JSON and the R script, and older files open", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_budget()
+  m <- pex_add_budget(m, transform(m$budget, current = current + 1 / 3))
+  expect_identical(pex_from_json(pex_to_json(m))$budget, m$budget)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl("budget = data.frame(", lines, fixed = TRUE)))
+  expect_true(any(grepl("pex_budget_impact(results)", lines, fixed = TRUE)))
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_identical(env$model$budget, m$budget)
+  expect_false(grepl("budget", pex_to_r_script(pex_test_psm()), fixed = TRUE))
+
+  old <- sub(",\"budget\":\\{[^}]*\\}", "", pex_to_json(pex_test_psm(), pretty = FALSE))
+  expect_false(grepl("budget", old, fixed = TRUE))
+  expect_equal(pex_from_json(old), pex_test_psm())
+})
+
 test_that("pex_example rejects unknown names", {
   expect_error(pex_example("nope"), "arg")
 })

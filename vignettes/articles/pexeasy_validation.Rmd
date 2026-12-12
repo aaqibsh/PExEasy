@@ -695,6 +695,57 @@ knitr::kable(data.frame(Quantity = sp_psa_rows$quantity, Strategy = sp_psa_rows$
              row.names = FALSE, align = "llrrrr")
 ```
 
+# Budget impact
+
+A budget impact analysis estimates what adopting a new technology would cost
+the budget holder in each of the next few years (Sullivan et al. 2014). In
+PEx Easy the model's budget table gives the number of people who start each
+strategy in each year without the technology (the current mix) and with it
+(the new mix). `pex_budget_impact()` follows each year's starters as a
+cohort of the model, from the model's start, and adds up the cohorts. The
+costs are not discounted.
+
+heemod does the same calculation with an open cohort: `run_model()` with the
+people who start in year 1 as `init`, and those of later years joining at
+the start of their year through `define_inflow()`. The check uses a
+three-state model (healthy, sick, dead) with a drug cost and a cost of care.
+The new drug costs four times as much and lowers the risk of getting sick by
+a hazard ratio of 0.6. Each strategy and mix was run for five years with
+annual and monthly cycles. In the current mix, 1,000 people start the
+standard strategy in year 1 (most of them already treated) and 200 in each
+later year. In the new mix, the new drug takes 20% of the starters in
+year 1, rising to 70% in year 5. The table shows PEx Easy's costs of each
+year and their largest relative difference from heemod's:
+
+```{r, echo = FALSE}
+bi <- results[grepl("^Budget impact", results$model), ]
+bi$what <- sub(" in year [0-9]+", "", bi$quantity)
+bi$year <- as.integer(sub(".* in year ([0-9]+).*", "\\1", bi$quantity))
+bi_key <- paste(bi$model, bi$what)
+bi_groups <- unique(bi[, c("model", "what")])
+bi_tab <- data.frame(Cycles = ifelse(grepl("annual", bi_groups$model), "Annual", "Monthly"),
+                     Quantity = paste0(toupper(substr(bi_groups$what, 1, 1)),
+                                       substring(bi_groups$what, 2)))
+for (y in sort(unique(bi$year))) {
+  at <- bi$year == y
+  cost <- round(bi$pex[at][match(unique(bi_key), bi_key[at])])
+  bi_tab[[paste("Year", y)]] <- format(cost, big.mark = ",", scientific = FALSE, trim = TRUE)
+}
+bi_tab[["Largest relative difference from heemod"]] <-
+  sci(tapply(bi$relative, factor(bi_key, unique(bi_key)), max))
+knitr::kable(bi_tab, row.names = FALSE, align = c("l", "l", rep("r", ncol(bi_tab) - 2)))
+```
+
+Two conventions had to be matched. heemod's `"beginning"` method counts each
+cycle at its start, as PEx Easy's correction `"start"` does, and counts
+people in the cycle they join. Its other methods also count the people who
+join at the start of a cycle at the end of the cycle before, which PEx Easy
+does not: each cohort starts when its people do. And heemod's `model_time`
+counts the cycles since the first people started, for every cohort, so a
+probability or cost that depends on it follows the calendar. In PEx Easy,
+`time` is the time since each cohort started. The model therefore has no
+values that change over time.
+
 # dampack and BCEA
 
 `pex_icer()` was compared with `calculate_icers()` from dampack
@@ -897,6 +948,7 @@ differently. These are the conventions that had to be matched above:
 | How the time in a state is counted | `cycle_in_state`: 1 in the first cycle in the state; `time_in_state` = (`cycle_in_state` − 1) × cycle length | heemod: `state_time`, as `cycle_in_state`; the DARTH tutorial: tunnel states, one per cycle; WARDEN: as the model keeps it (here a count per person) |
 | One-off values when people move | `entry_values`: counted in the cycle in which people arrive and discounted with it | heemod: none (a value can depend on `state_time`, which counts those in the state rather than those arriving); WARDEN: instant rewards, discounted to the moment they happen |
 | How correlated parameters are sampled | `correlations`: a Gaussian copula, so normal parameters are multivariate normal and other distributions keep their own shape | hesim: `multi_normal_rng()` for normal parameters; heemod: the same Gaussian copula (`define_correlation()`) |
+| Who counts in a year of a budget impact | each year's starters, followed from their own start; costs not discounted | heemod: an open cohort (`define_inflow()`) on one clock, `model_time`, which starts with the first people; with `"life-table"` or `"end"` it also counts people who join at the start of a cycle at the end of the cycle before |
 
 # Rerunning the checks
 
@@ -966,6 +1018,12 @@ Strong M, Oakley JE, Brennan A. Estimating multiparameter partial expected
 value of perfect information from a probabilistic sensitivity analysis
 sample: a nonparametric regression approach. *Medical Decision Making*.
 2014;34(3):311-326. <https://doi.org/10.1177/0272989X13505910>
+
+Sullivan SD, Mauskopf JA, Augustovski F, Caro JJ, Lee KM, Minchin M,
+Orlewska E, Penna P, Rodriguez Barrios JM, Shau WY. Budget impact
+analysis—principles of good practice: report of the ISPOR 2012 Budget
+Impact Analysis Good Practice II Task Force. *Value in Health*.
+2014;17(1):5-14. <https://doi.org/10.1016/j.jval.2013.08.2291>
 
 Wood SN. *Generalized Additive Models: An Introduction with R*. 2nd ed.
 Chapman and Hall/CRC; 2017.

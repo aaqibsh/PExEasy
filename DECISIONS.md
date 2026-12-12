@@ -1596,3 +1596,54 @@ later), **Open** (needs your input before going further).
   through it too, and a model normalized half-way through a series of edits
   (rows dropped, reordered) would surprise; reading at the entry points
   catches every way of editing.
+
+### D72. Budget impact analysis — Adopted **[discuss]**
+
+- **What:** a model section `budget` gives the numbers of people who start
+  each strategy in each year, without the new technology (current mix) and
+  with it (new mix). `pex_budget_impact()` gives the cost of each year in
+  both worlds, the budget impact (new minus current) and its running total,
+  by strategy and by cost category, with the cost per person in each year
+  after starting; `pex_plot_budget_impact()` draws it, and the app and the
+  report show it. The section changes no other result.
+- **Why:** budget holders ask what adopting a technology costs each year,
+  and many reimbursement bodies ask for a budget impact analysis next to
+  the cost-effectiveness analysis. According to the ISPOR good practice
+  report (Sullivan et al. 2014, https://doi.org/10.1016/j.jval.2013.08.2291;
+  earlier Mauskopf et al. 2007,
+  https://doi.org/10.1111/j.1524-4733.2007.00187.x), its key elements are
+  the eligible population, the current and the new mix of treatments and
+  their costs; a cohort model can supply the costs if it accounts for people
+  entering and leaving the population, and users should be able to include
+  or exclude cost categories.
+- **How:** each year's starters are a cohort of the model: the cost of year
+  t is the sum over strategies and over years y up to t of the people who
+  started in year y times the model's cost per person in their year
+  t - y + 1. The cost per person of a year is the sum of the model's
+  undiscounted costs per cycle in it, with the model's half-cycle
+  correction and one-off costs, so that the budget impact uses the costs of
+  the cost-effectiveness analysis; a cycle that spans the end of a year is
+  shared between the two in proportion to its time in each (exact when
+  cycles divide a year). The base case keeps each category's cost per cycle
+  (`results$cycles_by_category`) for the split by category. Checked against
+  heemod's open cohort (`run_model(inflow = )`), whose people entering in a
+  cycle are counted from its start: with method "beginning" (correction
+  "start") the two agree exactly (70 numbers: annual and monthly cycles,
+  two cost categories, five budget years); with "end" and "life-table" heemod counts
+  people entering at a cycle boundary in the cycle before it as well, and
+  its `model_time` is calendar time, so time-dependent models differ by
+  design.
+- **[discuss]** Starters only: people already treated before year 1 are not
+  followed unless counted as starters of year 1, whose costs then follow the
+  model from its start; switching treatments part-way (prevalent patients
+  moving to the new technology from a state other than the starting one)
+  would need a starting distribution per cohort. Each cohort follows the
+  model from its start, so formulas of time count the time since starting;
+  calendar changes, such as a price drop when a patent ends, are not
+  modeled (a scenario with the changed price shows its effect). Costs are
+  not discounted, as a budget is the money spent in each year. The table
+  holds numbers of people rather than an eligible population and market
+  shares, which users multiply themselves. Costs only: the number of
+  people treated or alive and the health outcomes of each year are not
+  reported, and the analysis is deterministic (no PSA of the budget
+  impact).

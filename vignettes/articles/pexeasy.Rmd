@@ -577,6 +577,46 @@ model with the changes of one scenario, for example to run a PSA of it. In
 the app, scenarios are edited and run under *Sensitivity*, *Scenarios*, and
 renaming a parameter or calculation updates the scenarios that use it.
 
+# Budget impact
+
+A budget impact analysis estimates what adopting a new technology would cost
+the budget holder in each of the next few years (Sullivan et al. 2014). The
+model's budget table gives the number of people who start each strategy in
+each year without the technology (the current mix) and with it (the new
+mix). People already treated count as starting in year 1. In the HIV
+example's illustrative table, 1,000 people start in year 1 and 250 in each
+later year; combination therapy takes a quarter of them in year 1 and four
+in five from year 4:
+
+```{r}
+m$budget
+```
+
+`pex_budget_impact()` follows each year's starters as a cohort of the model,
+from its start, and adds up the cohorts. The costs are not discounted,
+because the budget holder pays them in the year they fall, and the model must
+run for at least as many years as the budget. The results come from the base
+case.
+
+```{r}
+bi <- pex_budget_impact(res)
+bi
+pex_plot_budget_impact(bi)
+```
+
+`bi$by_strategy` and `bi$by_category` break the costs down by strategy and
+by cost category. `categories` keeps only some of the categories, such as the
+costs that one budget pays. Combination therapy raises the drug costs and
+lowers the costs of medical care:
+
+```{r}
+pex_budget_impact(res, categories = "medical")$years
+```
+
+In the app, the *Budget impact* card of the Results page has the budget
+table, which can be pasted from a spreadsheet, and boxes to choose the cost
+categories. The table is saved with the model and changes no other result.
+
 # Saving and sharing
 
 Models are saved as JSON, the format of the app's *Save* and *Open* buttons.

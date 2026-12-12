@@ -218,6 +218,34 @@ test_that("costs by category add up to the total", {
   }
 })
 
+test_that("results keep each cost category's cost per cycle", {
+  res <- pex_run(pex_test_budget())
+  cc <- res$cycles_by_category
+  expect_named(cc, c("strategy", "category", "cycle", "time", "cost", "cost_disc"))
+  expect_equal(cc$category[1:10], rep("drug", 10))
+  expect_equal(cc$cost[cc$strategy == "A" & cc$category == "drug"], 60 * 0.8^(0:9))
+  for (s in c("A", "B")) {
+    x <- cc[cc$strategy == s, ]
+    expect_equal(as.vector(tapply(x$cost, x$cycle, sum)), res$cycles[[s]]$cost)
+    expect_equal(as.vector(tapply(x$cost_disc, x$cycle, sum)), res$cycles[[s]]$cost_disc)
+    bc <- res$costs_by_category[res$costs_by_category$strategy == s, ]
+    expect_equal(as.vector(tapply(x$cost, x$category, sum)[bc$category]), bc$cost_undisc)
+    expect_equal(as.vector(tapply(x$cost_disc, x$category, sum)[bc$category]), bc$cost)
+  }
+})
+
+test_that("a model without cost categories runs, with no costs", {
+  m <- pex_test_budget()
+  m$cost_categories <- m$cost_categories[0, ]
+  m$state_values <- m$state_values[m$state_values$value == "utility", ]
+  res <- suppressWarnings(pex_run(m))
+  expect_equal(res$summary$cost, c(0, 0))
+  expect_equal(nrow(res$costs_by_category), 0L)
+  expect_named(res$cycles_by_category,
+               c("strategy", "category", "cycle", "time", "cost", "cost_disc"))
+  expect_equal(nrow(res$cycles_by_category), 0L)
+})
+
 test_that("results by health state add up to the totals", {
   models <- list(pex_test_three_state(), pex_example("hiv"), pex_example("thr"),
                  pex_example("sick_sicker"), pex_example("sick_sicker_time"))

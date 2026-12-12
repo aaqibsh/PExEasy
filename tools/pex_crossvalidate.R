@@ -594,6 +594,108 @@ if (has("heemod")) {
     compare("heemod", heemod_source, psm_label, "QALYs", ours$strategy, ours$qaly,
             per_person(psm_heemod, ".effect"), exact(ours$qaly))
   )
+
+  # Budget impact. PEx Easy follows the people who start a strategy in a year
+  # from the model's start and adds up these cohorts. heemod runs an open
+  # cohort for each strategy and mix: those starting in year 1 are its initial
+  # cohort, and those starting later join at the start of their year
+  # (define_inflow()). heemod's model_time is the time since the first cohort
+  # started, so the model has no time-dependent values. Its "beginning" method
+  # counts each cycle at its start, as correction "start" does, and counts
+  # people in the cycle they join. Neither tool discounts these costs.
+  budget_people <- data.frame(
+    year = rep(1:5, each = 2), strategy = c("Standard", "New"),
+    current = c(1000, 0, 200, 0, 200, 0, 200, 0, 200, 0),
+    new = c(800, 200, 120, 80, 100, 100, 80, 120, 60, 140))
+  budget_pex <- function(cycle_length, n_cycles) {
+    pex_model(
+      name = "Budget impact",
+      settings = pex_settings(cycle_length = cycle_length, n_cycles = n_cycles,
+                              correction = "start", comparator = "Standard"),
+      states = data.frame(name = c("Healthy", "Sick", "Dead"), initial = c(1, 0, 0),
+                          dead = c(FALSE, FALSE, TRUE)),
+      strategies = c("Standard", "New"),
+      cost_categories = c("drug", "care"),
+      parameters = data.frame(name = c("p_hs", "hr_new"), value = c(0.1, 0.6)),
+      calculations = data.frame(
+        name = c("p_hs_cycle", "p_hd", "p_sd"),
+        expression = c("rescale_prob(p_hs, 1, cycle_length)",
+                       "rescale_prob(0.02, 1, cycle_length)",
+                       "rescale_prob(0.15, 1, cycle_length)")),
+      transitions = data.frame(
+        strategy = c(NA, "Standard", "New", NA, NA, NA, NA),
+        from = c("Healthy", "Healthy", "Healthy", "Healthy", "Sick", "Sick", "Dead"),
+        to = c("Healthy", "Sick", "Sick", "Dead", "Sick", "Dead", "Dead"),
+        expression = c("C", "p_hs_cycle", "apply_hr(p_hs_cycle, hr_new)", "p_hd", "C",
+                       "p_sd", "1")),
+      state_values = data.frame(
+        strategy = c(NA, NA, "Standard", "New", NA, NA),
+        state = c("Healthy", "Sick", "Healthy", "Healthy", "Healthy", "Sick"),
+        value = c("utility", "utility", "drug", "drug", "care", "care"),
+        expression = c("0.85", "0.5", "1000 * cycle_length", "4000 * cycle_length",
+                       "200 * cycle_length", "5000 * cycle_length")),
+      budget = budget_people)
+  }
+  # The drug and care costs of each budget year (rows) for the people who
+  # start `strategy` in each year.
+  budget_heemod <- function(cycle_length, strategy, people) {
+    per_year <- round(1 / cycle_length)
+    joining <- numeric(length(people) * per_year)
+    joining[(seq_along(people)[-1] - 1) * per_year + 1] <- people[-1]
+    h <- cycle_length
+    hr <- if (strategy == "New") 0.6 else 1
+    drug_cost <- if (strategy == "New") 4000 else 1000
+    params <- define_parameters(p_hs = 1 - (1 - 0.1)^h, p_hs_hr = 1 - (1 - p_hs)^hr,
+                                p_hd = 1 - (1 - 0.02)^h, p_sd = 1 - (1 - 0.15)^h)
+    run <- suppressMessages(run_model(
+      cohort = define_strategy(
+        transition = define_transition(state_names = c("Healthy", "Sick", "Dead"),
+                                       C, p_hs_hr, p_hd,
+                                       0, C, p_sd,
+                                       0, 0, 1),
+        Healthy = define_state(drug = drug_cost * h, care = 200 * h, cost = drug + care),
+        Sick = define_state(drug = 0, care = 5000 * h, cost = drug + care),
+        Dead = define_state(drug = 0, care = 0, cost = 0)),
+      parameters = params, cycles = length(joining), cost = cost, effect = cost,
+      method = "beginning", init = c(people[1], 0, 0),
+      inflow = define_inflow(Healthy = joining[model_time], Sick = 0, Dead = 0)))
+    v <- run$eval_strategy_list$cohort$values
+    year <- ceiling(v$model_time / per_year)
+    cbind(drug = rowsum(v$drug, year)[, 1], care = rowsum(v$care, year)[, 1])
+  }
+  budget_check <- function(label, cycle_length, n_cycles) {
+    ours <- pex_budget_impact(pex_run(budget_pex(cycle_length, n_cycles)))
+    # heemod needs someone in the initial cohort; no one starts the new
+    # strategy in the current mix, which costs nothing.
+    theirs <- lapply(c(current = "current", new = "new"), function(mix) {
+      Reduce(`+`, lapply(c("Standard", "New"), function(s) {
+        people <- budget_people[[mix]][budget_people$strategy == s]
+        if (any(people > 0)) budget_heemod(cycle_length, s, people) else 0
+      }))
+    })
+    year <- ours$years$year
+    rows <- function(what, mix, pex, reference) {
+      compare("heemod", heemod_source, label, paste0(what, " in year ", year, mix),
+              "all strategies", pex, reference, exact(pex))
+    }
+    by_cat <- ours$by_category
+    out <- list(rows("budget impact", "", ours$years$impact,
+                     rowSums(theirs$new) - rowSums(theirs$current)))
+    for (mix in names(theirs)) {
+      col <- paste0("cost_", mix)
+      label_mix <- paste0(", ", mix, " mix")
+      out <- c(out, list(rows("cost", label_mix, ours$years[[col]], rowSums(theirs[[mix]]))),
+               lapply(c("drug", "care"), function(ct) {
+                 rows(paste(ct, "cost"), label_mix, by_cat[[col]][by_cat$category == ct],
+                      theirs[[mix]][, ct])
+               }))
+    }
+    do.call(rbind, out)
+  }
+  checks$heemod_budget <- rbind(
+    budget_check("Budget impact, annual cycles", 1, 10),
+    budget_check("Budget impact, monthly cycles", 1 / 12, 120)
+  )
 }
 
 # hesim --------------------------------------------------------------------------

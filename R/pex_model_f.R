@@ -43,7 +43,8 @@
   scenarios = list(scenario = "", input = "", value = ""),
   correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_),
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
-  parameter_groups = list(group = "", parameter = "")
+  parameter_groups = list(group = "", parameter = ""),
+  budget = list(year = NA_real_, strategy = "", current = NA_real_, new = NA_real_)
 )
 
 # Settings a scenario can change (the time horizon is in years), and the name
@@ -263,6 +264,11 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   removing their uncertainty together would be worth. The groups change no
 #'   result; [pex_validate()] reports those that cannot be used, which are
 #'   left out.
+#' @param budget Data frame of the people who start each strategy in each
+#'   year, for [pex_budget_impact()]: `year` (whole years from 1),
+#'   `strategy`, `current` (the number of people who start it that year
+#'   without the new technology) and `new` (with it). It changes no result;
+#'   [pex_validate()] reports rows that cannot be used.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
@@ -329,7 +335,8 @@ pex_model <- function(name = "Untitled model", description = "",
                       transitions = NULL, state_values = NULL,
                       entry_values = NULL, scenarios = NULL,
                       correlations = NULL, type = c("markov", "psm"),
-                      curves = NULL, observed = NULL, parameter_groups = NULL) {
+                      curves = NULL, observed = NULL, parameter_groups = NULL,
+                      budget = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings, states = states,
@@ -337,7 +344,8 @@ pex_model <- function(name = "Untitled model", description = "",
     parameters = parameters, correlations = correlations,
     calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, state_values = state_values, entry_values = entry_values,
-    scenarios = scenarios, observed = observed, parameter_groups = parameter_groups
+    scenarios = scenarios, observed = observed, parameter_groups = parameter_groups,
+    budget = budget
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -595,6 +603,12 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   .pex_rows(out, nzchar(out$group) | nzchar(out$parameter))
 }
 
+.pex_norm_budget <- function(x) {
+  out <- .pex_df(x, "budget")
+  .pex_rows(out, !is.na(out$year) | nzchar(out$strategy) | !is.na(out$current) |
+              !is.na(out$new))
+}
+
 # Rows with an empty strategy apply to every strategy without its own row.
 .pex_expand <- function(x, section, keys, strategies, order_keys) {
   df <- .pex_df(x, section)
@@ -672,7 +686,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
                                list(state = states$name, value = value_order)),
     scenarios = .pex_norm_scenarios(x[["scenarios"]]),
     observed = .pex_norm_observed(x[["observed"]]),
-    parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]])
+    parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]]),
+    budget = .pex_norm_budget(x[["budget"]])
   )
   if (is.na(model$name)) model$name <- ""
   structure(model, class = "pex_model")
@@ -1358,6 +1373,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   .pex_check_scenarios(log, model)
   .pex_check_observed(log, model)
   .pex_check_parameter_groups(log, model)
+  .pex_check_budget(log, model)
   .pex_log_df(log)
 }
 
@@ -1535,21 +1551,31 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   data.frame(ob, q = q, problem = problem, stringsAsFactors = FALSE)
 }
 
-# One warning per problem, naming its rows: `problem` has one entry per row,
-# NA for a usable row. The rows of observed survival and parameter groups
-# change no result, so a row that cannot be used is left out rather than
-# stopping the model (D68, D69).
-.pex_warn_rows <- function(log, section, problem) {
+# The rows of each problem, as "row 3" or "rows 1-2, 5" (`item`), with the
+# problem and its number of rows: `problem` has one entry per row, NA for a
+# usable row.
+.pex_row_groups <- function(problem) {
   bad <- which(!is.na(problem))
-  for (p in unique(problem[bad])) {
+  lapply(unique(problem[bad]), function(p) {
     rows <- bad[problem[bad] == p]
     runs <- split(rows, cumsum(c(1L, diff(rows) != 1L)))
     ranges <- vapply(runs, function(r) {
       if (length(r) == 1L) format(r) else paste0(r[1L], "-", r[length(r)])
     }, "")
-    item <- paste(if (length(rows) == 1L) "row" else "rows", paste(ranges, collapse = ", "))
-    log$add("warning", section, item, section, " ", item, ": ", p, "; ",
-            if (length(rows) == 1L) "the row is" else "these rows are", " left out.")
+    list(item = paste(if (length(rows) == 1L) "row" else "rows", paste(ranges, collapse = ", ")),
+         problem = p, n = length(rows))
+  })
+}
+
+# One warning per problem, naming its rows, ending with `ending` for one row
+# or for several. The rows of observed survival and parameter groups change
+# no result, so a row that cannot be used is left out rather than stopping
+# the model (D68, D69).
+.pex_warn_rows <- function(log, section, problem,
+                           ending = c("the row is left out.", "these rows are left out.")) {
+  for (g in .pex_row_groups(problem)) {
+    log$add("warning", section, g$item, section, " ", g$item, ": ", g$problem, "; ",
+            ending[if (g$n == 1L) 1L else 2L])
   }
 }
 
@@ -1622,6 +1648,59 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   .pex_warn_rows(log, "Parameter groups", pg$rows)
   for (k in seq_len(nrow(pg$problems))) {
     log$add("warning", "Parameter groups", pg$problems$item[k], pg$problems$message[k])
+  }
+}
+
+# The rows of the budget table with why each cannot be used (`problem`, NA
+# when it can; D72).
+.pex_budget <- function(model) {
+  b <- model$budget
+  year_ok <- is.finite(b$year) & b$year >= 1 & b$year == round(b$year)
+  people <- function(v, mix) {
+    what <- paste0("the number of people with the ", mix, " mix ")
+    ifelse(is.na(v), paste0(what, "is missing (enter 0 if no one starts the strategy)"),
+           ifelse(v < 0, paste0(what, "cannot be negative"),
+                  ifelse(is.finite(v), NA_character_, paste0(what, "is not a finite number"))))
+  }
+  key <- ifelse(year_ok & nzchar(b$strategy), paste(b$year, b$strategy, sep = "\r"), NA)
+  repeated <- !is.na(key) & (duplicated(key) | duplicated(key, fromLast = TRUE))
+  problems <- cbind(
+    ifelse(is.na(b$year), "the year is missing",
+           ifelse(year_ok, NA_character_, "the year must be a whole number of at least 1")),
+    ifelse(!nzchar(b$strategy), "the strategy is missing",
+           ifelse(b$strategy %in% model$strategies$name, NA_character_,
+                  paste0(.pex_q(b$strategy), " is not a strategy of the model"))),
+    people(b$current, "current"),
+    people(b$new, "new"),
+    ifelse(repeated, "there is another row for the same year and strategy", NA_character_))
+  problem <- vapply(seq_len(nrow(b)), function(k) {
+    p <- problems[k, ]
+    if (all(is.na(p))) NA_character_ else paste(p[!is.na(p)], collapse = "; ")
+  }, "")
+  data.frame(b, problem = problem, stringsAsFactors = FALSE)
+}
+
+# "runs for 12 years, longer than the time horizon of 10 years" when the
+# rows with a usable year go beyond the time horizon, NULL otherwise.
+.pex_budget_too_long <- function(model, budget) {
+  year <- budget$year[is.finite(budget$year) & budget$year >= 1 &
+                        budget$year == round(budget$year)]
+  s <- model$settings
+  horizon <- s$n_cycles * s$cycle_length
+  if (length(year) == 0L || max(year) - horizon <= 1e-9) return(NULL)
+  paste0("runs for ", max(year), " years, longer than the time horizon of ",
+         .pex_num_label(horizon, 3), " years")
+}
+
+.pex_check_budget <- function(log, model) {
+  b <- .pex_budget(model)
+  .pex_warn_rows(log, "Budget table", b$problem,
+                 ending = c("the budget impact cannot be computed until the row is fixed.",
+                            "the budget impact cannot be computed until these rows are fixed."))
+  too_long <- .pex_budget_too_long(model, b)
+  if (!is.null(too_long)) {
+    log$add("warning", "Budget table", "Time horizon", "The budget ", too_long,
+            ": lengthen the time horizon to compute the budget impact.")
   }
 }
 
@@ -1838,7 +1917,7 @@ pex_validate <- function(model) {
 # Two models give the same results when they differ at most in their observed
 # survival and their groups of parameters, which no result uses.
 .pex_same_results <- function(a, b) {
-  neutral <- c("observed", "parameter_groups")
+  neutral <- c("observed", "parameter_groups", "budget")
   identical(a[!names(a) %in% neutral], b[!names(b) %in% neutral])
 }
 
@@ -1897,6 +1976,11 @@ print.pex_model <- function(x, ...) {
   }
   n_groups <- length(unique(m$parameter_groups$group))
   if (n_groups > 0L) cat("  Parameter groups: ", n_groups, " for the EVPPI\n", sep = "")
+  n_years <- length(unique(m$budget$year[!is.na(m$budget$year)]))
+  if (n_years > 0L) {
+    cat("  Budget table: ", n_years, if (n_years == 1L) " year" else " years",
+        " of people starting the strategies\n", sep = "")
+  }
   invisible(x)
 }
 

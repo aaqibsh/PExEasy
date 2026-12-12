@@ -331,6 +331,15 @@ img, svg { max-width: 100%; height: auto; }
                       "llrr", caption = paste("Observed survival, to compare with the model",
                                               "(it changes no result)"))
     },
+    if (nrow(model$budget) > 0L) {
+      b <- model$budget
+      .pex_html_table(data.frame(Year = .pex_report_num(b$year), Strategy = b$strategy,
+                                 `People, current mix` = .pex_report_num(b$current),
+                                 `People, new mix` = .pex_report_num(b$new),
+                                 check.names = FALSE),
+                      "rlrr", caption = paste("People starting each strategy each year, for the",
+                                              "budget impact (it changes no result)"))
+    },
     if (psm) {
       c("<h2>Survival curves</h2>",
         paste0("<p>Each curve gives the share of the cohort in its state or an earlier ",
@@ -375,7 +384,8 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_plot(function() pex_plot_trace(res), "Share of the cohort in each state over time",
                    height = if (nrow(s) <= 3L) 4.5 else 7.5),
     .pex_report_survival(res),
-    if (nrow(s) > 1L) .pex_report_horizon(res))
+    if (nrow(s) > 1L) .pex_report_horizon(res),
+    .pex_report_budget(res))
 }
 
 .pex_report_by_state <- function(res) {
@@ -434,6 +444,68 @@ img, svg { max-width: 100%; height: auto; }
       c(paste0("<p>", .pex_xml(.pex_observed_note), "</p>"),
         .pex_html_table(.pex_observed_table(cmp), "llrrrr",
                         caption = "The model compared with observed survival"))
+    })
+}
+
+# The budget impact by year, by strategy and by cost category, as shown in
+# the app, the report and the print method.
+.pex_budget_table <- function(impact) {
+  y <- impact$years
+  data.frame(Year = y$year, `Current mix` = .pex_fmt(y$cost_current, 0),
+             `New mix` = .pex_fmt(y$cost_new, 0), `Budget impact` = .pex_fmt(y$impact, 0),
+             `Cumulative impact` = .pex_fmt(y$cumulative_impact, 0), check.names = FALSE)
+}
+
+.pex_budget_strategy_table <- function(impact) {
+  s <- impact$by_strategy
+  data.frame(Year = s$year, Strategy = s$strategy,
+             `People starting, current mix` = .pex_fmt(s$people_current, 0),
+             `People starting, new mix` = .pex_fmt(s$people_new, 0),
+             `Cost, current mix` = .pex_fmt(s$cost_current, 0),
+             `Cost, new mix` = .pex_fmt(s$cost_new, 0), check.names = FALSE)
+}
+
+.pex_budget_category_table <- function(impact) {
+  k <- impact$by_category
+  data.frame(Year = k$year, `Cost category` = k$category,
+             `Current mix` = .pex_fmt(k$cost_current, 0), `New mix` = .pex_fmt(k$cost_new, 0),
+             `Budget impact` = .pex_fmt(k$impact, 0), check.names = FALSE)
+}
+
+.pex_budget_note <- paste(
+  "The cost of each year, undiscounted, of the people who start each strategy in that year",
+  "and in the years before, with the current mix of treatments and with the new mix. Each",
+  "year's people follow the model from its start.")
+
+.pex_report_budget <- function(res) {
+  model <- res$model
+  b <- .pex_budget(model)
+  if (nrow(b) == 0L) return(NULL)
+  too_long <- .pex_budget_too_long(model, b)
+  problem <- if (any(!is.na(b$problem))) {
+    "The budget table has rows that cannot be used (see Checks)"
+  } else if (!is.null(too_long)) {
+    paste("The budget", too_long)
+  } else if (nrow(model$cost_categories) == 0L) {
+    "The model has no cost categories"
+  }
+  if (!is.null(problem)) {
+    return(c("<h3>Budget impact</h3>",
+             paste0("<p>", .pex_xml(problem), ", so the budget impact is not shown.</p>")))
+  }
+  bia <- pex_budget_impact(res)
+  cur <- model$settings$currency
+  c("<h3>Budget impact</h3>",
+    paste0("<p>", .pex_xml(.pex_budget_note), "</p>"),
+    .pex_html_table(.pex_budget_table(bia), "rrrrr",
+                    caption = paste0("Budget impact by year (", cur, ")")),
+    .pex_html_plot(function() pex_plot_budget_impact(bia),
+                   "Cost of each year with the current and the new mix"),
+    .pex_html_table(.pex_budget_strategy_table(bia), "rlrrrr",
+                    caption = "People starting each strategy and their costs"),
+    if (length(attr(bia, "categories")) > 1L) {
+      .pex_html_table(.pex_budget_category_table(bia), "rlrrr",
+                      caption = "Budget impact by cost category")
     })
 }
 

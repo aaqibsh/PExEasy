@@ -59,6 +59,43 @@ test_that("server applies edits of observed survival and keeps the analyses", {
   })
 })
 
+test_that("server shows the budget impact and applies edits of the budget table", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("grid_budget", "res_budget", "res_budget_plot") %in% unlist(.pex_ui())))
+  shiny::testServer(.pex_server(pex_test_budget()), {
+    session$flushReact()
+    expect_match(output$res_budget, "86,400", fixed = TRUE)
+    g <- .pex_grid_get(model(), "budget")
+    rows <- data.frame(year = 1, strategy = c("A", "B"), current = c(1000, 0), new = c(900, 100))
+    session$setInputs(grid_budget = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(nrow(model()$budget), 2)
+    expect_match(output$res_budget, "20,000", fixed = TRUE)
+    session$setInputs(budget_categories = "drug")
+    expect_match(output$res_budget, "19,000", fixed = TRUE)
+  })
+})
+
+test_that("the budget card offers the cost categories only when there are several", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_match(as.character(.pex_ui()), "data-display-if=\"output.budget_several_categories\"",
+               fixed = TRUE)
+  shiny::testServer(.pex_server(pex_test_budget()), {
+    session$flushReact()
+    expect_true(output$budget_several_categories)
+    g <- .pex_grid_get(model(), "cost_categories")
+    session$setInputs(grid_cost_categories = as.character(jsonlite::toJSON(
+      list(rows = g$rows[1, , drop = FALSE], context = g$context, nonce = 1),
+      auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$cost_categories$name, "drug")
+    expect_false(output$budget_several_categories)
+  })
+})
+
 test_that("server applies edits of parameter groups and keeps the PSA", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

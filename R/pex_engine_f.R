@@ -310,6 +310,7 @@
   if (keep_cycles) {
     out$trace <- list()
     out$cycles <- list()
+    out$cycles_by_category <- list()
     out$by_state <- list()
     out$diag <- list()
   }
@@ -459,6 +460,7 @@
       trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))
       trace[1L, ] <- m_prev[1L, ]
       cyc <- matrix(0, N, 6L)
+      cyc_cat <- matrix(0, N, n_cat)
       # Life years, QALYs and costs of each state: discounted, then undiscounted.
       by_state <- matrix(0, S, 6L)
       util_max <- rep(-Inf, S)
@@ -608,6 +610,7 @@
           cat_u[, c] <- cat_u[, c] + c_t
           cat_d[, c] <- cat_d[, c] + c_t * dfc
           c_tot <- c_tot + c_t
+          if (keep_cycles) cyc_cat[t, c] <- c_t[1L]
         }
         qaly_u <- qaly_u + q_t
         qaly_d <- qaly_d + q_t * dfe
@@ -667,6 +670,7 @@
         cost = cyc[, 1L], qaly = cyc[, 2L], ly = cyc[, 3L],
         cost_disc = cyc[, 4L], qaly_disc = cyc[, 5L], ly_disc = cyc[, 6L]
       )
+      out$cycles_by_category[[nm]] <- cyc_cat
       limited_curves <- if (psm) {
         q <- which(limited[, 1L] > .pex_tol_cell)
         data.frame(state = alive_states[q], by = alive_states[limited[q, 3L]],
@@ -700,6 +704,16 @@
     cost_undisc = as.vector(out$cat_undisc[1L, , , drop = FALSE]),
     stringsAsFactors = FALSE
   )
+  # Each strategy's cost per cycle by category, category after category
+  # (no rows without categories).
+  cycles_by_category <- do.call(rbind, lapply(strategies, function(nm) {
+    m <- out$cycles_by_category[[nm]]
+    cy <- out$cycles[[nm]]
+    data.frame(strategy = rep(nm, length(m)), category = rep(cats, each = nrow(m)),
+               cycle = rep(cy$cycle, length(cats)), time = rep(cy$time, length(cats)),
+               cost = as.vector(m), cost_disc = as.vector(m) * rep(cy$df_cost, length(cats)),
+               stringsAsFactors = FALSE)
+  }))
   states <- model$states$name
   bs <- do.call(rbind, out$by_state[strategies])
   by_state <- data.frame(strategy = rep(strategies, each = length(states)),
@@ -709,6 +723,7 @@
   structure(list(model = model, summary = summary,
                  costs_by_category = costs_by_category, by_state = by_state,
                  trace = out$trace, cycles = out$cycles,
+                 cycles_by_category = cycles_by_category,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),
             class = "pex_results")
 }
@@ -733,6 +748,9 @@
 #'     `t + 1` for cycle `t`).
 #'   * `cycles`: per strategy, the undiscounted and discounted cost, QALYs
 #'     and life years of each cycle, with the discount factors.
+#'   * `cycles_by_category`: the undiscounted (`cost`) and discounted
+#'     (`cost_disc`) cost of each strategy, cost category and cycle, with the
+#'     cycle's start `time` in years.
 #'   * `checks`: warnings from [pex_validate()].
 #'
 #'   Use [summary()] for incremental results.

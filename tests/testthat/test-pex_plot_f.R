@@ -73,6 +73,15 @@ test_that("pex_plot_horizon draws each outcome against the time horizon", {
   expect_error(pex_plot_horizon(data.frame(cycle = 1)), "pex_horizon")
 })
 
+test_that("pex_plot_budget_impact draws the costs of each year with both mixes", {
+  bia <- pex_budget_impact(pex_run(pex_test_budget()))
+  txt <- pex_drawn_text(function() expect_invisible(pex_plot_budget_impact(bia, "GBP")))
+  expect_match(txt, "(Current mix) Tj", fixed = TRUE)
+  expect_match(txt, "(New mix) Tj", fixed = TRUE)
+  expect_match(txt, "(+20,000) Tj", fixed = TRUE)
+  expect_error(pex_plot_budget_impact(data.frame(year = 1)), "pex_budget_impact", fixed = TRUE)
+})
+
 test_that("pex_plot_survival draws each curve and returns them", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

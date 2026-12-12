@@ -75,13 +75,48 @@ pex_add_observed <- function(model, observed) {
   .pex_as_model(x)
 }
 
-# The text a plot writes, from an uncompressed PDF.
 pex_add_parameter_groups <- function(model, groups) {
   x <- unclass(model)
   x$parameter_groups <- groups
   .pex_as_model(x)
 }
 
+pex_add_budget <- function(model, budget) {
+  x <- unclass(model)
+  x$budget <- budget
+  .pex_as_model(x)
+}
+
+# Two strategies with constant risks and two cost categories, for budget
+# impact by hand: alive people cost 100 a year with A (drug 60, care 40) and
+# 300 with B (drug 250, care 50), counted at the start of each cycle, and 20%
+# of A and 10% of B die each year. With the current mix 1,000 people start A
+# in year 1 and 100 in years 2 and 3; with the new mix 100 of them start B in
+# year 1 and 50 in years 2 and 3.
+pex_test_budget <- function(cycle_length = 1, n_cycles = 10) {
+  pex_model(
+    name = "Budget test",
+    settings = pex_settings(cycle_length = cycle_length, n_cycles = n_cycles,
+                            correction = "start"),
+    states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+    strategies = c("A", "B"),
+    cost_categories = c("drug", "care"),
+    parameters = data.frame(name = c("p_A", "p_B"), value = c(0.2, 0.1)),
+    transitions = data.frame(
+      strategy = c("A", "B", NA, NA), from = c("Alive", "Alive", "Alive", "Dead"),
+      to = c("Dead", "Dead", "Alive", "Dead"),
+      expression = c("rescale_prob(p_A, 1, cycle_length)",
+                     "rescale_prob(p_B, 1, cycle_length)", "C", "1")),
+    state_values = data.frame(
+      strategy = c(NA, "A", "A", "B", "B"), state = "Alive",
+      value = c("utility", "drug", "care", "drug", "care"),
+      expression = c("0.8", paste(c(60, 40, 250, 50), "* cycle_length"))),
+    budget = data.frame(year = rep(1:3, each = 2), strategy = c("A", "B"),
+                        current = c(1000, 0, 100, 0, 100, 0),
+                        new = c(900, 100, 50, 50, 50, 50)))
+}
+
+# The text a plot writes, from an uncompressed PDF.
 pex_drawn_text <- function(draw) {
   f <- tempfile(fileext = ".pdf")
   grDevices::pdf(f, compress = FALSE, useKerning = FALSE)

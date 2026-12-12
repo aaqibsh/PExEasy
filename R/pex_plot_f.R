@@ -38,15 +38,16 @@
   r + c(-1, 1) * max(abs(r[1L]) * 0.1, 1e-6)
 }
 
-# Empty plot with hairline gridlines and recessive axes.
+# Empty plot with hairline gridlines and recessive axes; `xat` gives the
+# ticks of the horizontal axis instead of pretty ones.
 .pex_frame <- function(xlim, ylim, main, xlab, ylab, xpct = FALSE, ypct = FALSE,
-                       horizontal = FALSE, ylog = FALSE) {
+                       horizontal = FALSE, ylog = FALSE, xat = NULL) {
   xlim <- .pex_widen(xlim)
   # A log axis needs positive limits; one value is widened by a factor of 2.
   ylim <- if (!ylog) .pex_widen(ylim) else if (diff(ylim) > 0) ylim else ylim * c(0.5, 2)
   graphics::plot.new()
   graphics::plot.window(xlim, ylim, log = if (ylog) "y" else "")
-  xt <- pretty(xlim)
+  xt <- if (is.null(xat)) pretty(xlim) else xat
   yt <- if (!ylog) {
     pretty(ylim)
   } else if (diff(log10(ylim)) >= 3) {
@@ -155,6 +156,9 @@
 #'   names inside the regions where they fit and the base case as a point.
 #'   Between grid values each strategy's net benefit is interpolated
 #'   bilinearly, for the drawing only.
+#' * `pex_plot_budget_impact()`: the cost of each year with the current and
+#'   with the new mix of treatments, from [pex_budget_impact()], with the
+#'   budget impact (new minus current) over each year when the labels fit.
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param strategy Strategies to plot; all by default.
@@ -177,7 +181,9 @@
 #'   `"icer"` (scenarios only), `"inc_cost"` or `"inc_qaly"`.
 #' @param threshold A `pex_threshold` object from [pex_threshold()].
 #' @param twoway A `pex_twoway` object from [pex_twoway()].
-#' @param currency Currency label for axis titles.
+#' @param impact A `pex_budget_impact` object from [pex_budget_impact()].
+#' @param currency Currency label for axis titles (for the budget impact,
+#'   the model's by default).
 #'
 #' @return The plotted data, invisibly.
 #' @name pex_plots
@@ -890,6 +896,49 @@ pex_plot_twoway <- function(twoway) {
               pt.cex = c(rep(2, length(shown)), if (base_shown) 1.5), pt.lwd = 1.5,
               ncol = lg$ncol)
   invisible(twoway)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_budget_impact <- function(impact, currency = NULL) {
+  if (!inherits(impact, "pex_budget_impact")) {
+    stop("'impact' must be the result of pex_budget_impact().", call. = FALSE)
+  }
+  y <- impact$years
+  n <- nrow(y)
+  if (is.null(currency)) currency <- attr(impact, "currency")
+  keys <- c("Current mix", "New mix")
+  cols <- c(.pex_ink[["secondary"]], .pex_pal[1L])
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  lo <- min(0, y$cost_current, y$cost_new)
+  hi <- max(0, y$cost_current, y$cost_new)
+  # Room above the bars for the labels of the budget impact.
+  ylim <- c(lo, hi + 0.08 * (hi - lo))
+  years <- if (n <= 12L) y$year else {
+    p <- pretty(c(1, n))
+    p[p >= 1 & p <= n & p == round(p)]
+  }
+  .pex_frame(c(0.5, n + 0.5), ylim, "", "Year", paste0("Cost per year (", currency, ")"),
+             xat = years)
+  graphics::abline(h = 0, col = .pex_ink[["axis"]])
+  width <- 0.38
+  gap <- 0.02
+  graphics::rect(y$year - gap - width, 0, y$year - gap, y$cost_current, col = cols[1L],
+                 border = NA)
+  graphics::rect(y$year + gap, 0, y$year + gap + width, y$cost_new, col = cols[2L],
+                 border = NA)
+  label <- paste0(ifelse(y$impact > 0, "+", ""), .pex_num_label(y$impact, 3))
+  fits <- max(graphics::strwidth(label, cex = 0.75)) < 0.95
+  if (fits) {
+    graphics::text(y$year, pmax(y$cost_current, y$cost_new, 0), label, pos = 3, offset = 0.3,
+                   cex = 0.75, col = .pex_ink[["primary"]], xpd = NA)
+  }
+  graphics::title(main = if (fits) "Cost of each year, with the budget impact over it" else
+    "Cost of each year with the current and the new mix", adj = 0, line = 1)
+  .pex_legend(legend = keys, fill = cols, border = NA, ncol = lg$ncol)
+  invisible(y)
 }
 
 # State diagram -----------------------------------------------------------------------

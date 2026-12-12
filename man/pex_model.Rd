@@ -22,7 +22,8 @@ pex_model(
   type = c("markov", "psm"),
   curves = NULL,
   observed = NULL,
-  parameter_groups = NULL
+  parameter_groups = NULL,
+  budget = NULL
 )
 }
 \arguments{
@@ -115,6 +116,12 @@ EVPPI of each group of two to four parameters with a distribution, what
 removing their uncertainty together would be worth. The groups change no
 result; \code{\link[=pex_validate]{pex_validate()}} reports those that cannot be used, which are
 left out.}
+
+\item{budget}{Data frame of the people who start each strategy in each
+year, for \code{\link[=pex_budget_impact]{pex_budget_impact()}}: \code{year} (whole years from 1),
+\code{strategy}, \code{current} (the number of people who start it that year
+without the new technology) and \code{new} (with it). It changes no result;
+\code{\link[=pex_validate]{pex_validate()}} reports rows that cannot be used.}
 }
 \value{
 An object of class \code{pex_model}.

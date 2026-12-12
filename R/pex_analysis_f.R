@@ -266,6 +266,158 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
          "with the highest net monetary benefit is ", listed, ".")
 }
 
+#' Budget impact analysis
+#'
+#' Gives what adopting a new technology would cost a health care budget in
+#' each year: the costs of the people who start each strategy in each year,
+#' with the current mix of treatments (without the new technology) and with
+#' the new mix, and the difference between the two.
+#'
+#' The people who start in a year follow the model from its start, so their
+#' cost in each later year is the model's cost per person in that year after
+#' starting: the sum of its undiscounted costs per cycle in that year, with
+#' the model's half-cycle correction and one-off costs. A cycle that spans the
+#' end of a year is shared between the two years in proportion to its time in
+#' each, which is exact when the cycles divide a year. The cost of a budget
+#' year is the sum, over strategies and over the years up to it, of the
+#' people who started in each year times their cost per person in that year.
+#' Costs are not discounted, as a budget is the money spent in each year.
+#'
+#' @param results A `pex_results` object from [pex_run()].
+#' @param budget A data frame with `year`, `strategy`, `current` and `new`:
+#'   the people who start each strategy in each year without and with the new
+#'   technology, as the `budget` argument of [pex_model()]. Defaults to the
+#'   model's budget table. A strategy without a row for a year has no one
+#'   starting it that year.
+#' @param categories The cost categories to include; defaults to all.
+#'
+#' @return An object of class `pex_budget_impact`, a list of data frames:
+#'   * `years`: for each year, `cost_current` and `cost_new` (the costs with
+#'     each mix), `impact` (new minus current) and `cumulative_impact`;
+#'   * `by_strategy`: the same by year and strategy, with the people who start
+#'     it that year (`people_current`, `people_new`);
+#'   * `by_category`: the costs by year and cost category;
+#'   * `per_person`: the cost per person of each strategy in each year after
+#'     starting it (year 1 is the first).
+#'
+#'   Attributes `categories` (those included), `currency` and `strategies`.
+#' @references Sullivan SD, Mauskopf JA, Augustovski F, et al. Budget impact
+#'   analysis - principles of good practice: report of the ISPOR 2012 Budget
+#'   Impact Analysis Good Practice II Task Force. Value Health.
+#'   2014;17(1):5-14. \doi{10.1016/j.jval.2013.08.2291}
+#' @seealso [pex_plot_budget_impact()]
+#' @export
+#'
+#' @examples
+#' bia <- pex_budget_impact(pex_run(pex_example("hiv")))
+#' bia
+#' pex_plot_budget_impact(bia)
+pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
+  if (!inherits(results, "pex_results")) {
+    stop("pex_budget_impact(): 'results' must come from pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  if (!is.null(budget)) {
+    .pex_warn_unknown(list(budget = budget), "pex_budget_impact")
+    model$budget <- .pex_norm_budget(budget)
+  }
+  b <- .pex_budget(model)
+  if (nrow(b) == 0L) {
+    stop("pex_budget_impact(): the model has no budget table. Give the people who start ",
+         "each strategy in each year in its 'budget' section, or as 'budget'.", call. = FALSE)
+  }
+  groups <- .pex_row_groups(b$problem)
+  if (length(groups) > 0L) {
+    stop("pex_budget_impact(): the budget table has rows that cannot be used: ",
+         paste(vapply(groups, \(g) paste0(g$item, ": ", g$problem), ""), collapse = "; "),
+         ".", call. = FALSE)
+  }
+  too_long <- .pex_budget_too_long(model, b)
+  if (!is.null(too_long)) {
+    stop("pex_budget_impact(): the budget ", too_long, ". Lengthen the time horizon to ",
+         "compute it.", call. = FALSE)
+  }
+  cats <- model$cost_categories$name
+  if (length(cats) == 0L) {
+    stop("pex_budget_impact(): the model has no cost categories, so all its costs are zero.",
+         call. = FALSE)
+  }
+  if (is.null(categories)) categories <- cats
+  if (!is.character(categories) || length(categories) == 0L) {
+    stop("pex_budget_impact(): 'categories' must name cost categories of the model.",
+         call. = FALSE)
+  }
+  unknown <- setdiff(categories, cats)
+  if (length(unknown) > 0L) {
+    stop("pex_budget_impact(): ", .pex_q(unknown[1L]), " is not a cost category of the ",
+         "model.", call. = FALSE)
+  }
+  categories <- cats[cats %in% categories]
+
+  strategies <- model$strategies$name
+  K <- length(strategies)
+  C <- length(categories)
+  years <- seq_len(max(b$year))
+  Y <- length(years)
+  N <- model$settings$n_cycles
+  # The share of each cycle in each year after starting (years x cycles): 0 or
+  # 1 when the cycles divide a year, whose number of cycles is then made whole.
+  per_year <- 1 / model$settings$cycle_length
+  if (abs(per_year - round(per_year)) < 1e-9 * per_year) per_year <- round(per_year)
+  k <- seq_len(N)
+  share <- outer(years * per_year, k, pmin) - outer((years - 1) * per_year, k - 1, pmax)
+  share[share < 0] <- 0
+  # The cost in each budget year of the people who start in each year.
+  budget_years <- function(people, per_person) {
+    vapply(years, \(t) sum(people[seq_len(t)] * per_person[t:1]), numeric(1))
+  }
+  cc <- results$cycles_by_category
+  per_person <- matrix(0, Y, K)
+  people <- list(current = matrix(0, Y, K), new = matrix(0, Y, K))
+  cost <- list(current = array(0, c(Y, K, C)), new = array(0, c(Y, K, C)))
+  for (i in seq_len(K)) {
+    x <- cc[cc$strategy == strategies[i], , drop = FALSE]
+    per_cycle <- matrix(vapply(categories, \(ct) x$cost[x$category == ct], numeric(N)),
+                        nrow = N)
+    pp <- share %*% per_cycle
+    per_person[, i] <- rowSums(pp)
+    rows <- b$strategy == strategies[i]
+    for (w in c("current", "new")) {
+      people[[w]][b$year[rows], i] <- b[[w]][rows]
+      for (j in seq_len(C)) cost[[w]][, i, j] <- budget_years(people[[w]][, i], pp[, j])
+    }
+  }
+  total <- lapply(cost, rowSums)
+  by_strategy <- lapply(cost, rowSums, dims = 2L)
+  by_category <- lapply(cost, \(a) apply(a, c(1L, 3L), sum))
+  by_year <- function(m) as.vector(t(m))
+  out <- list(
+    years = data.frame(year = years, cost_current = total$current, cost_new = total$new,
+                       impact = total$new - total$current,
+                       cumulative_impact = cumsum(total$new - total$current)),
+    by_strategy = data.frame(
+      year = rep(years, each = K), strategy = rep(strategies, Y),
+      people_current = by_year(people$current), people_new = by_year(people$new),
+      cost_current = by_year(by_strategy$current), cost_new = by_year(by_strategy$new),
+      impact = by_year(by_strategy$new - by_strategy$current), stringsAsFactors = FALSE),
+    by_category = data.frame(
+      year = rep(years, each = C), category = rep(categories, Y),
+      cost_current = by_year(by_category$current), cost_new = by_year(by_category$new),
+      impact = by_year(by_category$new - by_category$current), stringsAsFactors = FALSE),
+    per_person = data.frame(strategy = rep(strategies, each = Y), year = rep(years, K),
+                            cost = as.vector(per_person), stringsAsFactors = FALSE))
+  structure(out, class = "pex_budget_impact", categories = categories,
+            currency = model$settings$currency, strategies = strategies)
+}
+
+#' @export
+print.pex_budget_impact <- function(x, ...) {
+  cat("Budget impact, undiscounted (", attr(x, "currency"), ")\n", sep = "")
+  print(.pex_budget_table(x), row.names = FALSE, right = TRUE)
+  cat("Cost categories: ", paste(attr(x, "categories"), collapse = ", "), "\n", sep = "")
+  invisible(x)
+}
+
 #' Results by health state
 #'
 #' Tabulates the QALYs, life years or costs of each strategy by health state,
