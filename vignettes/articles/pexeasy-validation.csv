@@ -653,6 +653,75 @@
 "survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 587 days","",0.0180090213521576,0.0180090213521576,6.93889390390723e-18,0.000000001,TRUE
 "survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 991 days","",0.00900451067607879,0.00900451067607879,3.46944695195361e-18,0.000000001,TRUE
 "survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 999 days","",0,0,0,0.000000001,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","no total of events: points whose counts differ, of 148","Radiotherapy",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","no total of events: people whose time or event differs, of 213","Radiotherapy",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","a total of 120 events: points whose counts differ, of 148","Radiotherapy",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","a total of 120 events: people whose time or event differs, of 213","Radiotherapy",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","a total of 150 events: points whose counts differ, of 148","Radiotherapy",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","a total of 150 events: people whose time or event differs, of 213","Radiotherapy",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","no total of events: points whose counts differ, of 141","Radiotherapy and cetuximab",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","no total of events: people whose time or event differs, of 211","Radiotherapy and cetuximab",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","a total of 120 events: points whose counts differ, of 141","Radiotherapy and cetuximab",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","a total of 120 events: people whose time or event differs, of 211","Radiotherapy and cetuximab",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","a total of 150 events: points whose counts differ, of 141","Radiotherapy and cetuximab",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Bonner trial, locoregional control, as digitized in IPDfromKM 0.1.10","a total of 150 events: people whose time or event differs, of 211","Radiotherapy and cetuximab",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year: points whose counts differ, of 109","Good",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year: people whose time or event differs, of 229","Good",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year and the total of events: points whose counts differ, of 109","Good",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year and the total of events: people whose time or event differs, of 229","Good",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only: points whose counts differ, of 102","Good",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only: people whose time or event differs, of 229","Good",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only and the total of events: points whose counts differ, of 102","Good",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only and the total of events: people whose time or event differs, of 229","Good",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year: points whose counts differ, of 204","Medium",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year: people whose time or event differs, of 229","Medium",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year and the total of events: points whose counts differ, of 204","Medium",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year and the total of events: people whose time or event differs, of 229","Medium",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only: points whose counts differ, of 198","Medium",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only: people whose time or event differs, of 229","Medium",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only and the total of events: points whose counts differ, of 198","Medium",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only and the total of events: people whose time or event differs, of 229","Medium",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year: points whose counts differ, of 283","Poor",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year: people whose time or event differs, of 228","Poor",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","numbers at risk each year and the total of events: Guyot's code stops with an error (missing value where TRUE/FALSE needed); PEx Easy's data miss people or have counts below 0","Poor",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only: points whose counts differ, of 278","Poor",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only: people whose time or event differs, of 228","Poor",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only and the total of events: points whose counts differ, of 278","Poor",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","bc data, digitized","the number at the start only and the total of events: people whose time or event differs, of 228","Poor",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Random curves","Guyot's code finishes with valid counts: curves that differ, of 956","",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Random curves","Guyot's code stops with an error (missing value where TRUE/FALSE needed): curves PEx Easy rebuilds with people missing or counts below 0, of 31","",0,0,0,0,TRUE
+"Guyot","survHE 2.0.52","Random curves","Guyot's code stops with an error (invalid 'times' argument): curves PEx Easy rebuilds with people missing or counts below 0, of 13","",0,0,0,0,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","survival at 1 year","Radiotherapy",0.547011980700573,0.55,-0.00298801929942694,0.01544,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","survival at 2 years","Radiotherapy",0.415201759408045,0.41,0.00520175940804551,0.01544,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","survival at 3 years","Radiotherapy",0.345476269662949,0.34,0.00547626966294912,0.01544,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","log of the median, in months","Radiotherapy",2.69462718077007,2.70136121295141,-0.00673403218134405,0.036,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","survival at 1 year","Radiotherapy and cetuximab",0.618400710951699,0.63,-0.0115992890483008,0.01544,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","survival at 2 years","Radiotherapy and cetuximab",0.503032902364339,0.5,0.00303290236433906,0.01544,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","survival at 3 years","Radiotherapy and cetuximab",0.472423008830422,0.47,0.00242300883042229,0.01544,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","log of the median, in months","Radiotherapy and cetuximab",3.20274644293832,3.19458313229916,0.00816331063916076,0.036,TRUE
+"Guyot published","Guyot et al. (2012)","Bonner trial, locoregional control","log of the hazard ratio","Radiotherapy and cetuximab vs radiotherapy",-0.327642132681506,-0.385662480811985,0.0580203481304783,0.122,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 1 year","Good",0.995495495495496,0.995495495495496,0,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 2 years","Good",0.923435738368182,0.923981725970148,-0.00054598760196567,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 3 years","Good",0.855076660276801,0.85471258776325,0.000364072513551306,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 4 years","Good",0.763939253800898,0.76355098424693,0.000388269553967868,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 5 years","Good",0.715605173068301,0.716560256901391,-0.000955083833090509,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 6 years","Good",0.656523573131334,0.65590451062136,0.000619062509974899,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 1 year","Medium",0.941992897498146,0.941818530859627,0.000174366638518775,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 2 years","Medium",0.759436606981517,0.760244825133694,-0.000808218152177131,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 3 years","Medium",0.672957702371082,0.672784988445857,0.000172713925224999,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 4 years","Medium",0.58386457488772,0.583610024875963,0.000254550011756671,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 5 years","Medium",0.505581302060685,0.506293119798488,-0.000711817737802933,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 6 years","Medium",0.380810470741104,0.387629227772698,-0.00681875703159351,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","log of the median, in years","Medium",1.65914090186089,1.65914090186089,0,0.036,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 1 year","Poor",0.810291371476965,0.80903609634084,0.00125527513612433,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 2 years","Poor",0.552652721509593,0.554923889832569,-0.00227116832297569,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 3 years","Poor",0.396175096695071,0.395473121325491,0.000701975369580277,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 4 years","Poor",0.324602844262407,0.322993891820291,0.00160895244211567,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 5 years","Poor",0.238724560359872,0.239082865487338,-0.000358305127466124,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","survival at 6 years","Poor",0.217022327599884,0.215174578938605,0.00184774866127932,0.01544,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","log of the median, in years","Poor",0.780957325207724,0.780957325207724,0,0.036,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","log of the hazard ratio","Medium vs Good",0.840230740423119,0.840100216113361,0.000130524309757907,0.122,TRUE
+"Guyot round trip","flexsurv 2.4.0, bc data","Data rebuilt from bc's digitized curves","log of the hazard ratio","Poor vs Good",1.60727313200121,1.61807204091505,-0.0107989089138443,0.122,TRUE
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","strategies with the same status","all",100,100,0,0,TRUE
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","97",353.436666398634,353.436666398634,0,0.000000353436666398634,TRUE
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","89",1616.89808477687,1616.89808477687,0,0.00000161689808477687,TRUE

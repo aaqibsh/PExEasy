@@ -22,7 +22,7 @@ library(WARDEN)
 results <- read.csv("pexeasy-validation.csv")
 results$relative <- abs(results$difference) / pmax(1, abs(results$reference))
 is_exact <- function(g) all(abs(g$difference) <= 1e-9 * pmax(1, abs(g$reference)))
-versions <- unique(sub(" run_sim.*", "", results$source[!grepl("et al", results$source)]))
+versions <- unique(regmatches(results$source, regexpr("^[A-Za-z]+ [0-9][0-9.]*", results$source)))
 
 num <- function(x) vapply(x, format, "", digits = 10, big.mark = ",")
 sci <- function(x, digits = 1) sub("e([+-])0", "e\\1", vapply(signif(x, digits), format, ""))
@@ -53,7 +53,9 @@ discrete event simulation engine, against four other R packages for health
 economic evaluation (heemod, hesim, dampack and BCEA) and, for the expected
 value of partial perfect information, against mgcv, which fits the
 regression in voi, BCEA and dampack, and, for survival curves fitted to data
-or read from fitted models, against flexsurv and survival. This article shows
+or read from fitted models, against flexsurv and survival. Patient data
+rebuilt from published Kaplan-Meier curves are checked against the authors'
+own code of the algorithm and a published trial. This article shows
 every comparison and
 explains the conventions that had to be matched, which are also the usual
 reasons why two tools give different numbers for the same model.
@@ -79,6 +81,8 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
                                              "hesim PSA", "flexsurv PSA")) "within 3 standard errors"
                   else if (g$check[1] == "flexsurv fit") "within the optimizers' tolerance (see below)"
+                  else if (g$check[1] %in% c("Guyot published", "Guyot round trip"))
+                    "within the reconstruction errors of Guyot et al. (see below)"
                   else if (is_exact(g)) "exact"
                   else if (g$check[1] %in% c("EVPPI", "EVPPI of groups")) "within 1% of the EVPPI (see below)"
                   else "exact, except near-ties (see below)",
@@ -816,6 +820,134 @@ curves agrees with survival's `survfit()` at each of the `r nrow(km_rows)`
 event times of the veteran data (largest difference
 `r dif(max(abs(km_rows$difference)))`).
 
+# Patient data from published curves
+
+`pex_reconstruct_ipd()` rebuilds patient data from the points read off a
+published Kaplan-Meier curve, the numbers at risk printed under it and, if
+published, the total number of events, with the algorithm of Guyot et al.
+(2012). The authors' R code, as survHE distributes it (`digitise()`), was
+read from survHE's source package, since survHE itself needs Java to
+install, and run on the points that `pex_reconstruct_ipd()` had cleaned. The
+people at risk, the events and the people censored at each point, and each
+person's time and event, are compared on the trial of the paper's example
+(locoregional control in head and neck cancer, Bonner et al. 2006), as
+digitized in the IPDfromKM package (Liu et al. 2021), and on the curves of
+`bc` by prognostic group, read at both ends of each drop to three decimals:
+
+```{r, echo = FALSE}
+guyot_rows <- results[results$check == "Guyot", ]
+named <- guyot_rows[guyot_rows$model != "Random curves", ]
+named$variant <- sub(": .*", "", named$quantity)
+named$detail <- sub("^[^:]*: ", "", named$quantity)
+named_key <- paste(named$model, named$strategy, named$variant)
+named_tab <- do.call(rbind, lapply(split(named, factor(named_key, unique(named_key))), function(g) {
+  counted <- grepl(", of [0-9]+$", g$detail)
+  size <- function(what) sub(".*, of ", "", g$detail[grepl(what, g$detail)])
+  result <- if (!all(counted)) {
+    paste0(sub(";.*", "", g$detail), "; PEx Easy ",
+           if (g$pex == 0) "rebuilds every person" else "misses people")
+  } else if (all(g$pex == 0)) "identical" else "differ"
+  data.frame(Data = if (grepl("^Bonner", g$model[1])) "Bonner trial" else "bc",
+             Curve = g$strategy[1], Information = g$variant[1],
+             Points = if (all(counted)) size("^points") else "",
+             People = if (all(counted)) size("^people") else "",
+             Result = result, check.names = FALSE)
+}))
+named_tab$Data[duplicated(named_tab$Data)] <- ""
+knitr::kable(named_tab, row.names = FALSE, align = "lllrrl")
+```
+
+The counts are the same at every point, for every person, wherever the
+authors' code finishes. Their order of operations matters: with readings to
+three decimals, `n (1 - S)` is often an exact half, such as
+300 × (1 - 0.985) = 4.5, and floating-point error decides whether it is
+rounded up, so `pex_reconstruct_ipd()` computes each number as the code
+does. The code stops with an error on the `bc` Poor group with the total of
+events: once a curve's estimate reaches 0 near its end, the code divides by
+0 when it adjusts the censoring to the total. The comparison was repeated on
+random curves, Weibull survival times with uniform censoring for 20 to 600
+people, read at a share of the drops' ends with noise and to three decimals,
+with numbers at risk at regular times or at the start only, and in 40% of
+the curves a total of events up to 3 from the true one:
+
+```{r, echo = FALSE}
+random <- guyot_rows[guyot_rows$model == "Random curves", ]
+random_valid <- grepl("valid counts", random$quantity)
+random_tab <- data.frame(
+  "Guyot's code" = sub("^Guyot's code ", "", sub(": .*", "", random$quantity)),
+  Curves = as.integer(sub(".*, of ", "", random$quantity)),
+  "PEx Easy" = ifelse(random_valid,
+                      ifelse(random$pex == 0, "identical counts and patient data",
+                             paste(random$pex, "curves differ")),
+                      ifelse(random$pex == 0, "every person rebuilt, no count below 0",
+                             paste(random$pex, "curves incomplete"))),
+  check.names = FALSE)
+knitr::kable(random_tab, row.names = FALSE, align = "lrl")
+```
+
+The code fails in five ways, each also tested in the package with an example
+worked by hand. Rounding an exact half up gives the next point at the same
+survival -0.5 events, rounded to -1, which the code's last step refuses
+("invalid 'times' argument"); `pex_reconstruct_ipd()` keeps events at 0 or
+more. A curve whose estimate reaches 0 before its end, or that is at 0 at a
+time with a number at risk, makes the code divide 0 by 0 ("missing value
+where TRUE/FALSE needed"); `pex_reconstruct_ipd()` gives no events after the
+estimate reaches 0. An interval can end with fewer than 0 people at risk,
+which the next interval starts from; `pex_reconstruct_ipd()` redoes that
+interval without censoring. A total of events already passed by the events
+at the last time at risk makes the code raise the censoring for ever;
+`pex_reconstruct_ipd()` then gives no events or censoring after that time,
+as the code does when the events before it pass the total. And a last
+interval of one point makes the code write 0 over the censoring of the point
+before it; `pex_reconstruct_ipd()` keeps that censoring.
+
+Rebuilt from the IPDfromKM points, the Bonner trial's data give its
+published results (Bonner et al. 2006, as reported by Guyot et al. 2012,
+Table 3) within the errors Guyot et al. found for data rebuilt with both the
+numbers at risk and the total of events (Table 4: 97.5% of survival
+probabilities within 1.544 percentage points of the published ones, and
+medians within 0.036 and hazard ratios within 0.122 on the log scale). The
+trial reported no total of events, without which Guyot et al. found larger
+errors (2.504 percentage points, 0.045 and 0.167), so these allowances are
+the stricter ones. Guyot et al.'s own rebuild, from their own digitization
+of the figure, is shown for comparison; the differences in the table, like
+the allowances, are on the log scale for medians and hazard ratios:
+
+```{r, echo = FALSE}
+# Survival as a proportion; medians in months (Bonner trial) or years (bc);
+# hazard ratios. The reference survival is shown to the decimals it was
+# published with.
+natural <- function(rows, reference, reference_digits = 3) {
+  on_log <- grepl("^log of", rows$quantity)
+  shown <- function(x, digits) {
+    ifelse(on_log, vapply(signif(exp(x), 3), format, ""), sprintf("%.*f", digits, x))
+  }
+  fixed <- function(x) vapply(signif(x, 2), format, "", scientific = FALSE)
+  out <- data.frame(Quantity = sub("^log of the ", "", rows$quantity), Curve = rows$strategy,
+                    PEx = shown(rows$pex, 3), Reference = shown(rows$reference, reference_digits),
+                    Difference = fixed(rows$difference), Allowed = fixed(rows$allowed),
+                    check.names = FALSE)
+  names(out)[3:4] <- c("PEx Easy", reference)
+  out
+}
+bonner_tab <- natural(results[results$check == "Guyot published", ], "Published",
+                      reference_digits = 2)
+# Guyot et al. (2012), Table 3: the results of their rebuilt data.
+bonner_tab[["Guyot et al."]] <- c("0.561", "0.411", "0.347", "14.9", "0.640", "0.504",
+                                  "0.467", "24.3", "0.73")
+knitr::kable(bonner_tab[, c(1:4, 7, 5:6)], row.names = FALSE, align = "llrrrrr")
+```
+
+Last, data rebuilt from `bc`'s digitized curves, with the numbers at risk
+each year and the total of events, give back `bc`'s own Kaplan-Meier curves,
+medians (the Good group's curve stays above 0.5) and hazard ratios between
+the groups from a Cox model, within the same errors:
+
+```{r, echo = FALSE}
+knitr::kable(natural(results[results$check == "Guyot round trip", ], "bc"), row.names = FALSE,
+             align = "llrrrr")
+```
+
 # Budget impact
 
 A budget impact analysis estimates what adopting a new technology would cost
@@ -1109,6 +1241,10 @@ Decision-Analytic Modeling Package*. R package version 1.0.2.1000; 2024.
 Baio G, Berardi A, Heath A. *Bayesian Cost-Effectiveness Analysis with the R
 package BCEA*. Springer; 2017. <https://doi.org/10.1007/978-3-319-55718-2>
 
+Bonner JA, Harari PM, Giralt J, et al. Radiotherapy plus cetuximab for
+squamous-cell carcinoma of the head and neck. *New England Journal of
+Medicine*. 2006;354(6):567-578. <https://doi.org/10.1056/NEJMoa053422>
+
 Briggs A, Claxton K, Sculpher M. *Decision Modelling for Health Economic
 Evaluation*. Oxford University Press; 2006.
 
@@ -1123,6 +1259,11 @@ economic evaluation: the R package heemod. arXiv:1702.03252; 2017.
 Incerti D, Jansen JP. hesim: health economic simulation modeling and decision
 analysis. arXiv:2102.09437; 2021. <https://arxiv.org/abs/2102.09437>
 
+Guyot P, Ades AE, Ouwens MJNM, Welton NJ. Enhanced secondary analysis of
+survival data: reconstructing the data from published Kaplan-Meier survival
+curves. *BMC Medical Research Methodology*. 2012;12:9.
+<https://doi.org/10.1186/1471-2288-12-9>
+
 Jackson C. flexsurv: a platform for parametric survival modeling in R.
 *Journal of Statistical Software*. 2016;70(8):1-33.
 <https://doi.org/10.18637/jss.v070.i08>
@@ -1132,6 +1273,10 @@ Jackson C, Heath A. *voi: Expected Value of Information*. R package version
 
 Kalbfleisch JD, Prentice RL. *The Statistical Analysis of Failure Time
 Data*. Wiley; 1980.
+
+Liu N, Zhou Y, Lee JJ. IPDfromKM: reconstruct individual patient data from
+published Kaplan-Meier survival curves. *BMC Medical Research Methodology*.
+2021;21:111. <https://doi.org/10.1186/s12874-021-01308-8>
 
 Royston P, Parmar MKB. Flexible parametric proportional-hazards and
 proportional-odds models for censored survival data, with application to

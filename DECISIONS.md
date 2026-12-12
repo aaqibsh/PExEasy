@@ -1797,3 +1797,77 @@ later), **Open** (needs your input before going further).
   fitted yet (flexsurvspline's knots at quantiles of the log event times);
   no left truncation, weights or interval censoring; a group acts on the
   location parameter only.
+
+### D76. Patient data from published Kaplan-Meier curves — Adopted **[discuss]**
+
+- **What:** `pex_reconstruct_ipd(curve, at_risk, events)` rebuilds patient
+  data (each person's time and event) from the points read off a published
+  Kaplan-Meier curve, the numbers at risk printed under it and, if
+  published, the total number of events, with the algorithm of Guyot et
+  al. (2012). Two attributes show how: `points` (the people at risk, events
+  and people censored at each cleaned point, with the rebuilt Kaplan-Meier
+  estimate) and `at_risk` (the published and rebuilt numbers at risk).
+- **Why:** most trials publish only their Kaplan-Meier curves, and D75 fits
+  curves to patient data, which an analyst rarely has. Rebuilding the data
+  with Guyot's algorithm is the usual way round, and in base R it runs in
+  the web version (the app page is a later batch).
+- **How:** the counts are those of the authors' R code (as survHE
+  distributes it, `digitise()`), read line by line, computed in the same
+  order of floating-point operations: with readings to three decimals,
+  `n (1 - S)` is often an exact half (300 × 0.015 = 4.5), and the order
+  decides how it rounds. The censored times are counted between the points
+  with `hist()` itself, as the code does, so its fuzz applies. The points
+  are first cleaned as the paper asks its users to do by hand: sorted, a
+  reading above an earlier one lowered to it (with a warning), (0, 1)
+  added, and a point added at each time with a number at risk, with the
+  step's survival there. `.pex_guyot_search()` runs the code's search for
+  the number censored, whose stop rule differs between the intervals and
+  the total of events.
+- **Guards:** a random search found five ways the code fails, each now
+  tested with an example worked by hand: (1) after an exact half is
+  rounded up, the next point at the same survival gets -1 event, which the
+  code's last step refuses: events are kept at 0 or more; (2) once the
+  estimate reaches 0, or with the curve at 0 at a time with a number at
+  risk, the code divides 0 by 0: no events after the estimate reaches 0,
+  and a first guess of no censoring; (3) an interval can end with fewer
+  than 0 people at risk, which the next starts from: it is redone without
+  censoring; (4) a total of events already passed by the events at the
+  last time at risk makes the code raise the censoring for ever: no events
+  or censoring after that time, the code's own rule when the events before
+  it pass the total; (5) a last interval of one point makes the code write
+  0 over the censoring of the point before it: no censoring in it; and with
+  no point between 0 and the last time at risk, the code divides by 0 when
+  it estimates the censoring rate: the rate is measured up to that time. A
+  search that would repeat a count (none did in 30,000 random intervals) or
+  that reaches 1,000 passes keeps the count nearest its target, the smaller
+  at a tie.
+- **Checks:** the cross-check compares the counts at every point and the
+  patient data with the code, run in memory on the same points: identical
+  on IPDfromKM's digitization of the paper's example (the Bonner trial,
+  both arms, with no total and with totals of 120 and 150), on `bc`'s
+  curves digitized by group (with numbers at risk each year or at the start
+  only, with and without the total: 11 identical, and the code stops with
+  an error on the Poor group with yearly numbers and the total), and on
+  956 random curves on which the code finishes; on the
+  44 where it stops, PEx Easy rebuilds every person with no
+  count below 0. The rebuilt Bonner data give the trial's published results
+  (survival at 1 to 3 years, medians, the hazard ratio of 0.72 against 0.68)
+  within the reconstruction errors Guyot et al. report with numbers at risk
+  and a total of events (Table 4; the trial gives no total, for which their
+  errors are larger), and data rebuilt from `bc`'s digitized curves give
+  back `bc`'s curves, medians and hazard ratios within the same errors.
+- **Speed:** a curve of 400 points with yearly numbers at risk for 5,000
+  people takes about 0.1 s; a total of events far below what the curve
+  allows (10 events among 5,000 people, with the number at the start only)
+  makes the search climb slowly, and it stops at the pass limit after 3.5
+  to 5 s with a warning, where the code has no limit.
+- **[discuss]** The code's own assumptions are kept: people censored half
+  way between two points, at the average rate of the earlier intervals
+  after the last time at risk (which is why the Poor group's Weibull scale
+  rebuilt from `bc` is 1.06% off the fit to the data, more than the 1% the
+  round-trip test allows: a test fix awaits your permission). Inputs that
+  cannot be right are refused rather than clipped (survival above 1, with a
+  hint to divide percentages by 100; a point at time 0 below 1). Rises are
+  lowered, not removed as outliers. Later variants of the algorithm, such
+  as IPDfromKM's (Liu et al. 2021), are not implemented; agreeing exactly
+  with the published code keeps the results checkable.

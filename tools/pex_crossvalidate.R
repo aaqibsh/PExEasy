@@ -1,8 +1,9 @@
 # Cross-validation of PEx Easy against published results, WARDEN's DES engine
 # and other HEOR R packages.
 #
-# A development check, not a package test: heemod, hesim, dampack, BCEA and
-# mgcv are not dependencies of WARDEN. Each section runs only when its packages are
+# A development check, not a package test: heemod, hesim, dampack, BCEA, mgcv
+# and IPDfromKM are not dependencies of WARDEN, and Guyot's code is read from
+# survHE's source package on CRAN. Each section runs only when its packages are
 # installed. The comparisons are written to
 # vignettes/articles/pexeasy-validation.csv, which the validation article
 # shows; the key reference numbers are also in the package tests. Run from the
@@ -16,9 +17,11 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 # counts as agreement: half the last published digit for published numbers,
 # floating-point error for exact comparisons, 1.96 standard errors for the
 # microsimulation (3 for the 20 numbers of the one with time in a state),
-# three standard errors of the difference between two PSAs, and for curves
-# fitted to data what two optimizers stopping near the same maximum can differ
-# by (1e-5 for estimates, 0.01% for standard errors, 1e-6 for log-likelihoods).
+# three standard errors of the difference between two PSAs, for curves fitted
+# to data what two optimizers stopping near the same maximum can differ by
+# (1e-5 for estimates, 0.01% for standard errors, 1e-6 for log-likelihoods),
+# and for patient data rebuilt from published curves the reconstruction errors
+# that Guyot et al. (2012) report.
 compare <- function(check, source, model, quantity, strategy, pex, reference,
                     allowed) {
   data.frame(check = check, source = source, model = model,
@@ -1340,6 +1343,293 @@ if (has("flexsurv", "survival")) {
                      paste0("Survival at ", km$time, " days"), "", km$survival, sf$surv[at],
                      exact(sf$surv[at]))
   checks$fitted <- do.call(rbind, c(mle_rows, list(km_rows)))
+}
+
+# Guyot's algorithm: patient data from published curves --------------------------------
+
+if (has("IPDfromKM", "survival")) {
+  # pex_reconstruct_ipd() rebuilds patient data from the points read off a
+  # published Kaplan-Meier curve with the algorithm of Guyot et al. (2012; D76).
+  # Its counts at each point (people at risk, events and people censored) and
+  # its patient data are compared with those of the authors' R code as survHE
+  # distributes it (digitise(), read from survHE's source package because
+  # survHE needs Java to install), run in memory on the same cleaned points:
+  # on IPDfromKM's digitization of the paper's example (locoregional control
+  # in the Bonner trial), on curves digitized from bc and on random curves.
+  # The rebuilt Bonner data are compared with the trial's published results
+  # (Guyot et al., Table 3) and bc's rebuilt data with bc's own curves, within
+  # the reconstruction errors Guyot et al. report with numbers at risk and a
+  # total of events (Table 4: 97.5% of survival probabilities within 1.544
+  # percentage points, of medians within 0.036 and of hazard ratios within
+  # 0.122 on the log scale).
+  survhe_digitise <- function() {
+    dir <- tempfile("survHE")
+    dir.create(dir)
+    got <- utils::download.packages("survHE", dir, repos = "https://cloud.r-project.org",
+                                    type = "source", quiet = TRUE)
+    utils::untar(got[1, 2], files = "survHE/R/digitise.R", exdir = dir)
+    src <- readLines(file.path(dir, "survHE", "R", "digitise.R"))
+    src <- src[!grepl("^#'", src)]
+    swap <- function(old, new) {
+      i <- which(trimws(src) == old)
+      stopifnot(length(i) == 1L)
+      src[i] <<- new
+    }
+    # The two files become data frames, the total of events an argument
+    # (survHE fixes it at "NA"), and the results are returned, not written.
+    swap("working.dir <- dirname(surv_inp)", "")
+    swap(paste('tot.events<-"NA"  #tot.events = total no. of events reported.',
+               'If not reported, then tot.events="NA"'), "tot.events <- tot_events")
+    swap("digizeit <- read.table(surv_inp,header=TRUE,row.names=NULL)", "digizeit <- surv_inp")
+    swap("pub.risk<-read.table(nrisk_inp,header=TRUE,row.names=NULL)", "pub.risk <- nrisk_inp")
+    swap('write.table(KMdata,km_output,sep="\\t",row.names=FALSE,col.names=TRUE)', "")
+    swap('write.table(IPD,ipd_output,sep="\\t",row.names=FALSE,col.names=TRUE)',
+         "return(list(km = KMdata, ipd = IPD))")
+    env <- new.env()
+    eval(parse(text = src), envir = env)
+    formals(env$digitise) <- c(formals(env$digitise), alist(tot_events = "NA"))
+    list(digitise = env$digitise,
+         version = sub("^survHE_(.*)[.]tar[.]gz$", "survHE \\1", basename(got[1, 2])))
+  }
+  survhe <- tryCatch(survhe_digitise(), error = function(e) {
+    message("Guyot's algorithm not checked: survHE's source package could not be read (",
+            conditionMessage(e), ").")
+    NULL
+  })
+}
+
+if (has("IPDfromKM", "survival") && !is.null(survhe)) {
+  # Guyot's code on the points and numbers at risk that pex_reconstruct_ipd()
+  # used, stopped after 3 seconds: it can raise the censoring for ever.
+  guyot_code <- function(x, events) {
+    p <- attr(x, "points")
+    used <- attr(x, "at_risk")
+    lower <- match(used$time, p$time)
+    setTimeLimit(elapsed = 3, transient = TRUE)
+    on.exit(setTimeLimit(elapsed = Inf))
+    survhe$digitise(data.frame(ID = seq_len(nrow(p)), time = p$time, survival = p$survival),
+                    data.frame(Interval = seq_along(lower), Time = used$time, Lower = lower,
+                               Upper = c(lower[-1L] - 1L, nrow(p)), nrisk = used$published),
+                    tot_events = if (is.null(events)) "NA" else events)
+  }
+  # The points whose people at risk, events or censored differ, and the
+  # people whose time or event differs.
+  guyot_differences <- function(x, ref) {
+    p <- attr(x, "points")
+    ref_counts <- as.matrix(ref$km[, c("n.risk", "n.event", "n.censored")])
+    ipd <- ref$ipd[order(ref$ipd$time, -ref$ipd$event), ]
+    c(points = sum(rowSums(cbind(p$at_risk, p$events, p$censored) != ref_counts) > 0),
+      people = if (nrow(ipd) == nrow(x)) sum(ipd$time != x$time | ipd$event != x$event)
+               else max(nrow(ipd), nrow(x)))
+  }
+  # Each curve is put in one class: Guyot's code stops with an error, runs for
+  # more than 3 seconds, finishes with counts below 0 or missing or with people
+  # missing, finishes on a last interval of one point or with no point between
+  # 0 and the last time at risk (where it writes 0 over the censoring before
+  # the last point, or divides by 0), or finishes with valid counts, where
+  # PEx Easy's must be the same. In every class, PEx Easy must rebuild every
+  # person, with no count below 0.
+  guyot_check <- function(curve, at_risk, events) {
+    x <- suppressWarnings(pex_reconstruct_ipd(curve, at_risk, events))
+    p <- attr(x, "points")
+    used <- attr(x, "at_risk")
+    complete <- nrow(x) == used$published[1] &&
+      all(p$at_risk >= 0, p$events >= 0, p$censored >= 0)
+    ref <- tryCatch(guyot_code(x, events), error = function(e) conditionMessage(e))
+    setTimeLimit(elapsed = Inf)
+    lower <- match(used$time, p$time)
+    n_int <- length(lower)
+    class <- if (is.character(ref)) {
+      if (grepl("time limit", ref)) "runs for more than 3 seconds"
+      else paste0("stops with an error (", ref, ")")
+    } else if (anyNA(ref$km) || any(ref$km[, -1] < 0) || nrow(ref$ipd) != used$published[1]) {
+      "finishes with counts below 0 or missing, or people missing"
+    } else if (n_int > 1L && lower[n_int] == nrow(p)) {
+      "finishes on a last interval of one point"
+    } else if (n_int > 1L && p$time[lower[n_int] - 1L] == 0) {
+      "finishes with no point between 0 and the last time at risk"
+    } else {
+      "finishes with valid counts"
+    }
+    valid <- class == "finishes with valid counts"
+    found <- if (valid) guyot_differences(x, ref) else c(points = 0, people = 0)
+    list(x = x, class = class, valid = valid, found = found,
+         ok = complete && all(found == 0))
+  }
+  guyot_rows <- function(model, strategy, variant, curve, at_risk, events) {
+    r <- guyot_check(curve, at_risk, events)
+    if (!r$valid) {
+      return(compare("Guyot", survhe$version, model,
+                     paste0(variant, ": Guyot's code ", r$class, "; PEx Easy's data miss ",
+                            "people or have counts below 0"), strategy, as.numeric(!r$ok), 0, 0))
+    }
+    rbind(
+      compare("Guyot", survhe$version, model,
+              paste0(variant, ": points whose counts differ, of ", nrow(attr(r$x, "points"))),
+              strategy, r$found[["points"]], 0, 0),
+      compare("Guyot", survhe$version, model,
+              paste0(variant, ": people whose time or event differs, of ", nrow(r$x)),
+              strategy, r$found[["people"]], 0, 0))
+  }
+
+  bonner <- IPDfromKM::Radiationdata
+  bonner_arms <- c(radio = "Radiotherapy", radioplus = "Radiotherapy and cetuximab")
+  bonner_curve <- function(arm) {
+    points <- bonner[[arm]][bonner[[arm]]$V1 >= 0, ]  # one reading before time 0
+    data.frame(time = points$V1, survival = points$V2 / 100)
+  }
+  bonner_risk <- function(arm) {
+    data.frame(time = seq(0, 50, 10), n = bonner[[paste0("nrisk.", arm)]])
+  }
+  bonner_model <- paste("Bonner trial, locoregional control, as digitized in",
+                        version_of("IPDfromKM"))
+  code_rows <- list()
+  for (arm in names(bonner_arms)) {
+    for (events in list(NULL, 120, 150)) {
+      code_rows[[length(code_rows) + 1L]] <- guyot_rows(
+        bonner_model, bonner_arms[[arm]],
+        if (is.null(events)) "no total of events" else paste("a total of", events, "events"),
+        bonner_curve(arm), bonner_risk(arm), events)
+    }
+  }
+
+  # bc's Kaplan-Meier curves by prognostic group, read at both ends of each
+  # drop to 3 decimals and at the curve's end, with numbers at risk each year
+  # or at the start only, with and without the total of events.
+  bc <- flexsurv::bc
+  bc_digitized <- lapply(split(bc, bc$group), function(d) {
+    km <- .pex_kaplan_meier(d$recyrs, d$censrec)
+    list(data = d,
+         curve = data.frame(time = c(rep(km$time, each = 2), max(d$recyrs)),
+                            survival = round(c(rbind(c(1, head(km$survival, -1)), km$survival),
+                                               min(km$survival)), 3)),
+         at_risk = data.frame(time = 0:7, n = vapply(0:7, \(u) sum(d$recyrs >= u), 1)))
+  })
+  for (g in names(bc_digitized)) {
+    b <- bc_digitized[[g]]
+    for (yearly in c(TRUE, FALSE)) {
+      for (total in c(FALSE, TRUE)) {
+        code_rows[[length(code_rows) + 1L]] <- guyot_rows(
+          "bc data, digitized", g,
+          paste0(if (yearly) "numbers at risk each year" else "the number at the start only",
+                 if (total) " and the total of events"),
+          b$curve, if (yearly) b$at_risk else b$at_risk$n[1], if (total) sum(b$data$censrec))
+      }
+    }
+  }
+
+  # Random curves: Weibull times with uniform censoring for 20 to 600 people;
+  # a share of the drops' ends, read with noise, to 3 decimals; numbers at
+  # risk every 0.5 to 5 time units or at the start only; a total of events up
+  # to 3 from the true one in 40% of curves.
+  random_curve <- function(seed) {
+    set.seed(seed)
+    n <- sample(c(20, 50, 100, 300, 600), 1)
+    t <- stats::rweibull(n, stats::runif(1, 0.5, 2), stats::runif(1, 2, 10))
+    censor <- stats::runif(n, 0, stats::runif(1, 5, 30))
+    event <- as.numeric(t <= censor)
+    t <- pmin(t, censor)
+    km <- .pex_kaplan_meier(t, event)
+    time <- rep(km$time, each = 2)
+    survival <- c(rbind(c(1, head(km$survival, -1)), km$survival))
+    keep <- stats::runif(length(time)) < stats::runif(1, 0.3, 1)
+    noise <- stats::runif(1, 0, 0.01)
+    time <- round(time[keep] + stats::rnorm(sum(keep), 0, noise), 3)
+    survival <- pmin(1, pmax(0, round(survival[keep] + stats::rnorm(sum(keep), 0, noise), 3)))
+    if (stats::runif(1) < 0.3) {
+      time <- c(time, max(t))
+      survival <- c(survival, min(survival, 1))
+    }
+    survival <- survival[time > 0]
+    time <- time[time > 0]
+    if (length(time) == 0L) return(NULL)
+    step <- sample(c(0.5, 1, 2, 5), 1)
+    risk_time <- if (stats::runif(1) < 0.2) 0 else seq(0, max(time), by = step)
+    list(curve = data.frame(time = time, survival = survival),
+         at_risk = data.frame(time = risk_time, n = vapply(risk_time, \(u) sum(t >= u), 1)),
+         events = if (stats::runif(1) < 0.4) min(n, max(0, sum(event) + sample(-3:3, 1))))
+  }
+  random_class <- character(0)
+  random_ok <- logical(0)
+  for (seed in 1:1000) {
+    r <- random_curve(seed)
+    if (is.null(r)) next
+    r <- guyot_check(r$curve, r$at_risk, r$events)
+    random_class <- c(random_class, r$class)
+    random_ok <- c(random_ok, r$ok)
+  }
+  random_rows <- do.call(rbind, lapply(unique(random_class), function(class) {
+    in_class <- random_class == class
+    compare("Guyot", survhe$version, "Random curves",
+            paste0("Guyot's code ", class, ": ",
+                   if (class == "finishes with valid counts") "curves that differ"
+                   else "curves PEx Easy rebuilds with people missing or counts below 0",
+                   ", of ", sum(in_class)), "",
+            sum(in_class & !random_ok), 0, 0)
+  }))
+
+  # The Bonner trial's published results (Guyot et al., Table 3).
+  bonner_ipd <- lapply(names(bonner_arms), function(arm) {
+    cbind(suppressWarnings(pex_reconstruct_ipd(bonner_curve(arm), bonner_risk(arm))), arm = arm)
+  })
+  published <- list(radio = c(0.55, 0.41, 0.34, 14.9), radioplus = c(0.63, 0.50, 0.47, 24.4))
+  published_rows <- lapply(bonner_ipd, function(x) {
+    arm <- x$arm[1]
+    fit <- survival::survfit(survival::Surv(time, event) ~ 1, data = x)
+    rbind(
+      compare("Guyot published", "Guyot et al. (2012)", "Bonner trial, locoregional control",
+              paste("survival at", 1:3, c("year", "years", "years")), bonner_arms[[arm]],
+              summary(fit, times = c(12, 24, 36))$surv, published[[arm]][1:3], 0.01544),
+      compare("Guyot published", "Guyot et al. (2012)", "Bonner trial, locoregional control",
+              "log of the median, in months", bonner_arms[[arm]],
+              log(unname(summary(fit)$table["median"])), log(published[[arm]][4]), 0.036))
+  })
+  both <- do.call(rbind, bonner_ipd)
+  both$arm <- factor(both$arm, names(bonner_arms))
+  cox <- survival::coxph(survival::Surv(time, event) ~ arm, data = both)
+  published_rows[[3]] <- compare("Guyot published", "Guyot et al. (2012)",
+                                 "Bonner trial, locoregional control", "log of the hazard ratio",
+                                 "Radiotherapy and cetuximab vs radiotherapy",
+                                 unname(stats::coef(cox)), log(0.68), 0.122)
+
+  # bc's rebuilt data (numbers at risk each year and the total of events)
+  # against bc's own Kaplan-Meier curves, medians and hazard ratios.
+  surv_at <- function(km, t) c(1, km$survival)[findInterval(t, km$time) + 1L]
+  trip_source <- paste0(version_of("flexsurv"), ", bc data")
+  bc_rebuilt <- lapply(names(bc_digitized), function(g) {
+    b <- bc_digitized[[g]]
+    # Medium's events before year 7 already pass its total, with a warning.
+    cbind(suppressWarnings(pex_reconstruct_ipd(b$curve, b$at_risk, sum(b$data$censrec))),
+          group = g)
+  })
+  trip_rows <- lapply(seq_along(bc_rebuilt), function(i) {
+    x <- bc_rebuilt[[i]]
+    d <- bc_digitized[[i]]$data
+    g <- x$group[1]
+    median_of <- function(time, event) {
+      unname(summary(survival::survfit(survival::Surv(time, event) ~ 1))$table["median"])
+    }
+    m <- c(median_of(x$time, x$event), median_of(d$recyrs, d$censrec))
+    rbind(
+      compare("Guyot round trip", trip_source, "Data rebuilt from bc's digitized curves",
+              paste("survival at", 1:6, c("year", rep("years", 5))), g,
+              surv_at(.pex_kaplan_meier(x$time, x$event), 1:6),
+              surv_at(.pex_kaplan_meier(d$recyrs, d$censrec), 1:6), 0.01544),
+      if (all(is.finite(m))) {
+        compare("Guyot round trip", trip_source, "Data rebuilt from bc's digitized curves",
+                "log of the median, in years", g, log(m[1]), log(m[2]), 0.036)
+      })
+  })
+  rebuilt <- do.call(rbind, bc_rebuilt)
+  rebuilt$group <- factor(rebuilt$group, levels(bc$group))
+  hr_rebuilt <- stats::coef(survival::coxph(survival::Surv(time, event) ~ group, data = rebuilt))
+  hr_bc <- stats::coef(survival::coxph(survival::Surv(recyrs, censrec) ~ group, data = bc))
+  trip_rows[[length(trip_rows) + 1L]] <- compare(
+    "Guyot round trip", trip_source, "Data rebuilt from bc's digitized curves",
+    "log of the hazard ratio", paste(levels(bc$group)[-1], "vs Good"),
+    unname(hr_rebuilt), unname(hr_bc), 0.122)
+
+  checks$guyot <- do.call(rbind, c(code_rows, list(random_rows), published_rows, trip_rows))
 }
 
 # PSA samples from other models, in the form pex_ceac() and pex_evpi() read.

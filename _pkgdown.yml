@@ -189,6 +189,7 @@ reference:
       - pex_set_covariance
       - pex_survival
       - pex_fit_survival
+      - pex_reconstruct_ipd
       - pex_survival_fit
       - pex_add_survival_fit
   - subtitle: Run and analyse

@@ -176,7 +176,7 @@ THR template needs them; (3) row ids added to grids so renames propagate.
 ### 5.1 Test fixes awaiting your permission
 
 The workflow forbids changing tests after implementation without your
-go-ahead, so these six are left failing. In each the code is right and
+go-ahead, so these seven are left failing. In each the code is right and
 the test has a slip:
 
 1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
@@ -206,6 +206,21 @@ the test has a slip:
    earlier). By hand, the model's survival equals `pweibull()` with
    `exp()` for all three groups at 0 to 10 years (difference 0). Fix:
    `p[["os_scale"]] * exp(p[["os_armGood"]])`.
+7. `test-pex_reconstruct_ipd_f.R`, "data rebuilt from bc's Kaplan-Meier
+   curves give back its curves and fits" (7.36): the Weibull fitted to the
+   Poor group's rebuilt data has a scale 1.06% from the fit to the original
+   data, above the 1% the test allows. The counts at every point are
+   identical to those of Guyot's code (checked for all three groups), so
+   the difference is the algorithm's own (it censors the last year's few
+   people at the average rate of the earlier years); the Kaplan-Meier
+   expectations of the same test pass. Fix: allow 2%.
+
+Not failures: the same 7.35 test file also gives six warnings from its own
+helpers, not from the package: `estimation_scale()` takes `log()` of every
+value inside `ifelse()`, negative coefficients included ("NaNs produced"),
+and the exponential curve's empty table of correlations gives `max()` of
+nothing. Fix: `log()` only the lognormal values, and skip the correlation
+check for a one-parameter curve.
 
 ### 5.2 Changes made during the code review
 
@@ -4441,3 +4456,226 @@ Checks:
 - The guide and the validation article render without warnings or errors;
   the new sections, tables and plot read as intended.
 
+
+### 7.36 Patient data from published Kaplan-Meier curves (D76)
+
+Design: 7.35 fits curves to patient data, which an analyst rarely has for
+published trials. The standard way round (NICE DSU TSD 14, most
+submissions) is to rebuild the data from the published Kaplan-Meier curve
+with the algorithm of Guyot et al. (2012): the points read off the curve
+with a digitizer, the numbers at risk printed under it and, if reported,
+the total number of events give back the time of each person's event or
+censoring. `pex_reconstruct_ipd()` does this in base R, so that the web
+version can go from a published figure to fitted curves and a model (the
+app page is a later batch).
+
+Guyot's R code (as distributed in survHE's `digitise()`) was read line by
+line and run against a prototype on the Bonner trial's two arms
+(IPDfromKM's digitization of Guyot's example), with and without a total
+of events: identical events and censored counts at every point. A random
+search over digitized curves found five ways the published code fails, each
+reproduced by a hand-checkable example:
+
+1. Negative events: with readings rounded to three decimals, n (1 - S)
+   often is an exact half (300 x 0.015 = 4.5); floating-point error rounds
+   it up (4.500000000000004 gives 5), and the next point at the same
+   survival then gets -0.50000000000002, rounded to -1 event, which the
+   code's patient-data step refuses ("invalid 'times' argument"). Five of
+   400 random curves.
+2. 0/0 when the Kaplan-Meier estimate reaches 0 before the last interval,
+   or when the curve is at 0 at an at-risk time (19 of 400 curves).
+3. An interval that ends with fewer than 0 people at risk: the search for
+   the number censored stops when the next count would be 0 or less, but
+   keeps the pass it just ran (one person at risk, one censored and one
+   event at the same point gives -1, which the next interval starts from).
+4. A total of events that cannot be reached because the events at the
+   first point of the last interval already pass it: the code raises the
+   censoring for ever.
+5. A last interval of one point (an at-risk time at the curve's last
+   point): the code writes 0 over the previous point's censoring; if all
+   points before the last at-risk time are at time 0, it divides by 0
+   when it estimates the censoring of the last interval.
+
+No search repeated itself (a cycle, which would also loop for ever) in
+30,000 random intervals: the next count is the published number lost minus
+the events at the current count, and more censoring never gave more
+events.
+
+Specification:
+
+1. `pex_reconstruct_ipd(curve, at_risk, events = NULL)`:
+   - `curve`: a data frame with numeric columns `time` and `survival`, the
+     points read off the curve in any order: survival as a proportion (a
+     hint to divide by 100 when the largest is above 1), times 0 or more,
+     no missing values, a point at time 0 only with survival 1, at least
+     one point after time 0. Refusals name the column and the first row at
+     fault.
+   - The points are cleaned as Guyot's paper asks the user to do by hand:
+     sorted by time (higher survival first at equal times); a reading above
+     an earlier one lowered to it, with a warning that gives how many and
+     the largest change; (0, 1) added if missing; a point added at each
+     time with a number at risk, with the survival of the step there.
+   - `at_risk`: a data frame with numeric columns `time` and `n` (the
+     numbers printed under the curve): times increasing from 0, numbers
+     whole, not increasing, the first at least 1; or one whole number of at
+     least 1, the people at the start. Rows after the curve's last time are
+     dropped, with a warning when any of them has people at risk.
+   - `events`: `NULL` or one whole number from 0 to the people at the start.
+   - The events and censored counts at every point are those of Guyot's
+     code wherever it finishes with valid numbers, computed in the same
+     order of operations. Where it does not: events are never below 0 and
+     there are none once the estimate is 0; a curve at 0 at an at-risk time
+     gives a first guess of no censoring; an interval that would end with
+     fewer than 0 people at risk is redone with no censoring; a last
+     interval of one point has no censoring; the censoring rate before the
+     last interval is measured to the last at-risk time when every earlier
+     point is at time 0; a total of events passed already at the first
+     point of the last interval gives no events or censoring after it, as
+     the code does for a total passed before it; a search that would repeat
+     a count, or that reaches 1,000 passes, keeps the count whose result is
+     nearest its target (then the smaller count).
+   - Returns a data frame with `time` and `event` (1 event, 0 censored), one
+     row per person, by time with events first at equal times. Attributes:
+     `points` (each cleaned point: `time`, `survival`, `at_risk`, `events`,
+     `censored`, `rebuilt` = the Kaplan-Meier estimate of the returned data
+     at that time) and `at_risk` (`time`, `published`, `rebuilt`). Warnings
+     when a rebuilt number at risk differs from the published one and when
+     the rebuilt events differ from `events`.
+2. Documentation: help page; the guide (digitize, rebuild, fit, add to a
+   model); the validation article: the events and censored counts against
+   Guyot's code on the Bonner curves, on curves digitized from `bc` and on
+   random curves, the trial's published results, and a round trip from
+   known data.
+
+Plan:
+
+1. New file `R/pex_reconstruct_ipd_f.R`: `pex_reconstruct_ipd()` (checks,
+   cleaning, the patient data, the attributes, the warnings), `.pex_guyot()`
+   (the algorithm on cleaned points, with the guards above),
+   `.pex_guyot_search()` (the search for a number censored, shared by the
+   intervals and the total of events: the exit rules, the repeat and the
+   pass limit), `.pex_hist_counts()` (`hist()`'s counts of the spread
+   censoring times, with its fuzz, without the graphics package).
+2. Tests first, in `test-pex_reconstruct_ipd_f.R`: a five-point example
+   worked by hand; Guyot's Table 1 points (his paper) with numbers at risk
+   at 0 and 5 months, with and without a total, and with the number at the
+   start only, against Guyot's code (vectors in the test); a published
+   number at risk the curve cannot reach (warning); each failure above with
+   its hand-checkable example; a search that cycles and one that reaches the
+   pass limit (`.pex_guyot_search()` with a made-up gap); `.pex_hist_counts()`
+   against `hist()`; the cleaning (order, lowering with its warning, (0, 1),
+   inserted points, dropped rows); the refusals; a round trip (curves
+   digitized from `bc` by group, rebuilt, Kaplan-Meier within 0.01 of the
+   original at each year); the patient data in `pex_fit_survival()`.
+3. `tools/pex_crossvalidate.R`: a block that reads Guyot's code from
+   survHE's source package (downloaded from CRAN: survHE itself needs Java
+   to install) and compares the counts at every point on the Bonner arms
+   (IPDfromKM), curves digitized from `bc` (with and without numbers at
+   risk and totals) and random curves; the trial's published results
+   (Guyot's Table 3) with his reported error bounds as allowances; the
+   round trip. The validation article's section.
+4. The guide's section, NEWS, `_pkgdown.yml`, D76, the function index,
+   CLAUDE.md.
+
+Plan review against the specification: spec 1's input rules, cleaning and
+attributes are step 1, tested in step 2 (every refusal and warning has a
+test, including rows dropped after the curve's end with and without people
+at risk). The guards are each tested with an example worked by hand,
+including the two that only `.pex_guyot_search()` can show. Exactness is
+tested on the paper's own points against embedded results of Guyot's code
+and cross-checked more widely in step 3. Spec 2 is steps 3 and 4. Risks:
+the order of floating-point operations (a different order changes an
+exact half: tested by the exact-half example and by the identical counts);
+`hist()`'s fuzz (`.pex_hist_counts()` tested against `hist()` with equal,
+repeated and close breaks); slow searches (the pass limit; timed in the
+checks); an attribute lost when the data are subset (documented).
+
+Implementation notes:
+
+- `.pex_hist_counts()` was not written: `.pex_guyot()` calls
+  `graphics::hist(..., plot = FALSE)$counts` itself, as Guyot's code does
+  (graphics is in Imports and in webR), so the counts agree by construction
+  and the plan's risk from `hist()`'s fuzz does not arise. Its planned test
+  went with it. A span of zero (all points of an interval at one time) puts
+  every censored time at its first point, where `hist()` would warn or
+  fail.
+- The plan's last risk was wrong: `[.data.frame` keeps the `points` and
+  `at_risk` attributes when rows are taken (checked), so the help page
+  says nothing about it.
+- The help page's example first used a total of 56 events that the curve
+  could not reach (the last number at risk at the curve's last time); it
+  now gives the numbers at risk to 24 months and 53 events, and runs with
+  no warnings.
+- The cross-check first failed on `bc`'s Poor group with yearly numbers at
+  risk and the total: Guyot's code stops there ("missing value where
+  TRUE/FALSE needed"). Named curves now go through the same classification
+  as the random curves (finishes with valid counts, stops with an error,
+  runs for more than 3 seconds, finishes with counts below 0 or people
+  missing, ...), and the article reports the failure. My first harness also
+  passed Guyot's code the at-risk row after the curve's end that
+  `pex_reconstruct_ipd()` drops; it now passes the cleaned `at_risk`
+  attribute, and the counts are identical for all three groups.
+- Test bug (5.1, item 7): the round-trip test allows 1% between the Weibull
+  fitted to rebuilt and to original data; for the Poor group the scale is
+  1.06% off. The counts are those of Guyot's code, and the Kaplan-Meier
+  expectations of the same test pass; the test is left failing for your
+  permission.
+
+Code review against the plan:
+
+- Step 1: `pex_reconstruct_ipd()`, `.pex_guyot()` and `.pex_guyot_search()`
+  as planned, without `.pex_hist_counts()` (above).
+- `.pex_guyot()` read again side by side with survHE's `digitise()`: the
+  first guess (n S2 / S1 - target, in that order), the events
+  `round(n (1 - S / km))` and the estimate `km (1 - d / n)`, the censored
+  times `a + j (b - a) / (c + 1)`, the exits of both searches (survHE starts
+  its numbers at risk at n + 1, so every interval runs at least one pass, as
+  `.pex_guyot_search()` does), the censoring kept for the last interval
+  (count + gap, which can be below 0), the numbers at risk lowered to the
+  rebuilt ones, the last interval's first guess with its `min()`, the
+  clamp at 0 and the rule for a total already passed. survHE sets the
+  counts `cen` to 0 when a count is 0 or less, as `spread(0)` does. The
+  closures `run()` read `i`, `k`, `end` and `target` of the iteration that
+  calls them, and `keep()` writes into `.pex_guyot()`'s frame.
+- The people placed by `pex_reconstruct_ipd()` cannot be fewer than 0: within
+  an interval the number at risk only falls, every interval but the last
+  ends at 0 or more (guard 3), and the last is clamped at 0, so the people
+  left at the last time are the last number at risk.
+- Step 2: 13 tests as planned, less the one for `.pex_hist_counts()`.
+- Step 3: done, with the five failure classes; the round trip adds Cox
+  hazard ratios between the groups to the planned curves and medians.
+- Step 4: done. The validation article first said Guyot et al.'s bounds
+  (Table 4) were for data rebuilt with the numbers at risk; they are for
+  the numbers at risk and the total of events (checked in the paper). The
+  Bonner trial gives no total, for which the paper's bounds are larger
+  (2.504 percentage points, 0.045, 0.167), so the article now says the
+  allowances used are the stricter ones.
+- Added after the plan: a test that the web version's sources rebuild the
+  same data without WARDEN (`test-pex_app_f.R`).
+
+Checks:
+
+- Cross-check: 1,058 numbers compared, all agree; the 989 earlier rows are
+  unchanged to the last digit. Of the 69 new rows, 38 compare counts with
+  Guyot's code (17 named curves by point and by person, all identical; the
+  bc Poor curve on which the code stops; the 956, 31 and 13 random curves
+  of the three classes), 9 the Bonner trial's published results (the
+  largest difference uses 75% of its allowance: survival at 1 year with
+  cetuximab, 0.618 against 0.63) and 22 the round trip on `bc` (largest 44%:
+  the Medium group at 6 years).
+- Time: curves of up to 300 points take at most 0.3 s, and 400 points with
+  5,000 people 0.12 s with yearly numbers at risk. An inconsistent total
+  (10 events where the curve implies hundreds, with the number at the
+  start only) reaches the pass limit in 3.5 s and warns that the data have
+  54 events: each pass raises the censoring by the 44 events too many, far
+  short of the million censored times it would take to empty the first
+  gap between points. The limit bounds it; a faster exit would change the
+  search, so it is left for the app page, where it can be timed in webR.
+- Full test suite: 3,944 passed, 8 failed (the seven test bugs of 5.1), 0
+  errors, 1 skip. `test-pex_reconstruct_ipd_f.R` 125 passed;
+  `test-pex_app_f.R` 223.
+- Examples of all 43 help pages: no warnings or errors.
+  `pkgdown::check_pkgdown()`: no problems. Function index: 0 mismatches.
+- The guide and the validation article render without warnings or errors.
+  The Bonner table now shows the published values to the decimals they
+  were published with, and the differences in fixed notation.

@@ -522,6 +522,89 @@ against external data. Where the arms' curves differ in shape, as here, where
 they cross, a curve fitted to each arm on its own, with `data` limited to that
 arm and a name for each, lets the shape differ too.
 
+## Curves from published figures
+
+Most trials publish their survival only as Kaplan-Meier curves.
+`pex_reconstruct_ipd()` rebuilds the patient data behind a published curve
+with the algorithm of Guyot et al. (2012) from three things: the points read
+off the curve with a digitizer such as WebPlotDigitizer, the numbers at risk
+printed under it and, if published, the total number of events. Its counts
+are those of the authors' own R code (see the validation article), and the
+rebuilt data go into `pex_fit_survival()` like patient data from the trial.
+
+To see how close the rebuilt data come, the two curves of the veteran trial
+can be read as a digitizer would read them: both ends of each drop, to three
+decimals, with the numbers at risk every three months and the deaths in each
+arm.
+
+```{r}
+published <- lapply(split(vet, vet$arm), function(d) {
+  km <- survival::survfit(survival::Surv(years, died) ~ 1, data = d)
+  drop <- km$n.event > 0
+  before <- c(1, head(km$surv[drop], -1))
+  at <- seq(0, 2.5, by = 0.25)
+  list(curve = data.frame(time = rep(km$time[drop], each = 2),
+                          survival = round(c(rbind(before, km$surv[drop])), 3)),
+       at_risk = data.frame(time = at, n = summary(km, times = at, extend = TRUE)$n.risk),
+       events = sum(d$died))
+})
+head(published$Test$curve)
+rebuilt <- lapply(published, \(p) pex_reconstruct_ipd(p$curve, p$at_risk, p$events))
+attr(rebuilt$Test, "at_risk")
+```
+
+The `at_risk` attribute compares the rebuilt numbers at risk with those
+published. A warning points out any that the curve cannot reach, which
+usually means a misread point, and the `points` attribute gives the people
+at risk, the events and the people censored at each point. The rebuilt
+curves follow the original ones:
+
+```{r, fig.width = 7, fig.height = 3.5}
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+for (arm in levels(vet$arm)) {
+  plot(survival::survfit(survival::Surv(years, died) ~ 1, data = vet[vet$arm == arm, ]),
+       conf.int = FALSE, col = "#666666", main = arm, xlab = "Years", ylab = "Survival")
+  lines(survival::survfit(survival::Surv(time, event) ~ 1, data = rebuilt[[arm]]),
+        conf.int = FALSE, col = "#257de0", lty = 2, lwd = 2)
+}
+legend("topright", c("Trial data", "Rebuilt data"), col = c("#666666", "#257de0"),
+       lty = 1:2, lwd = 1:2, bty = "n")
+par(op)
+```
+
+So do the curves fitted to them:
+
+```{r}
+vet_rebuilt <- rbind(cbind(rebuilt$Standard, arm = "Standard"),
+                     cbind(rebuilt$Test, arm = "Test"))
+rebuilt_fits <- pex_fit_survival(vet_rebuilt, "time", "event", "os", group = "arm")
+data.frame(parameter = vet_fits$weibull$parameters$name,
+           trial_data = vet_fits$weibull$parameters$value,
+           rebuilt_data = rebuilt_fits$weibull$parameters$value)
+```
+
+```{r, include = FALSE}
+w_trial <- vet_fits$weibull$parameters
+w_rebuilt <- rebuilt_fits$weibull$parameters
+w_shift <- abs(w_rebuilt$value[3] - w_trial$value[3])
+```
+
+The Weibull shape and scale come within
+`r sprintf("%.1f", 100 * max(abs(w_rebuilt$value[1:2] / w_trial$value[1:2] - 1)))`%
+of those fitted to the trial data. The test arm's coefficient, close to 0 in
+this trial, moves by `r sprintf("%.2f", w_shift)`, a small part of its
+standard error of `r sprintf("%.2f", w_trial$se[3])`, and the three
+distributions with the lowest AIC are the same:
+`r paste(head(summary(rebuilt_fits)$label, 3), collapse = ", ")`. With the
+numbers at risk and the total of events, Guyot et al. found 97.5% of the
+survival probabilities from rebuilt data within 1.5 percentage points of
+the published ones; without the numbers at risk the data are rebuilt less
+well, because the censoring then has to be guessed from the curve alone.
+Reading many points, at both ends of each drop, also helps. The rebuilt data
+remain an estimate, with people censored evenly between the times with a
+number at risk, and they hold no covariates: an analysis that adjusts for
+age, for example, still needs the trial's own data.
+
 # Sensitivity analysis
 
 The one-way analysis sets each parameter with DSA low and high values to each

@@ -204,6 +204,11 @@
 - `plot.pex_survival_fits()` [L566–614]: Fitted curves over the Kaplan-Meier curve, one panel per group
 - `.pex_fit_survival_values()` [L619–625]: A curve's survival formula evaluated in the sandbox at model times
 
+**`R/pex_reconstruct_ipd_f.R`** — Patient data from published Kaplan-Meier curves (D76)
+- `pex_reconstruct_ipd()` [L97–238] *(exported)*: Checks the points, numbers at risk and total; cleans the points (order, rises lowered, (0, 1), at-risk times inserted); rebuilds the patient data with `.pex_guyot()`; attributes `points` and `at_risk`; warnings for rebuilt numbers at risk or totals that differ
+- `.pex_guyot()` [L247–345]: Guyot et al.'s algorithm as the authors' code computes it (same order of operations, `hist()` counts), with the guards for the code's five failures (events >= 0, none once the estimate is 0, negative at-risk exit redone, last interval of one point, zero span, unreachable total)
+- `.pex_guyot_search()` [L355–372]: The code's search for a number censored (count + gap; stop rules of intervals and of the total); a repeated count or 1,000 passes keeps the nearest result
+
 **`R/pex_engine_f.R`** — Cohort engine
 - Constants [L16–19]: block size, cells per engine chunk (`.pex_max_cells`, for tunnels), probability tolerances (cell 1e-9, row sum 1e-6)
 - `.pex_base_values()` [L21–23] / `.pex_label_fun()` [L25–29]: Parameter vector and run labels

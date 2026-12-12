@@ -319,6 +319,18 @@ test_that("the web sources fit survival curves without WARDEN", {
   expect_equal(fits_web$gengamma$correlations, fits$gengamma$correlations)
 })
 
+test_that("the web sources rebuild patient data from a published curve without WARDEN", {
+  files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
+                      full.names = TRUE)
+  skip_if(length(files) == 0, "package sources not available")
+  web <- new.env(parent = as.environment("package:stats"))
+  for (f in files) sys.source(f, envir = web)
+  curve <- data.frame(time = 1:4, survival = c(0.9, 0.8, 0.7, 0.6))
+  at_risk <- data.frame(time = c(0, 2), n = c(10, 8))
+  expect_equal(web$pex_reconstruct_ipd(curve, at_risk, events = 3),
+               pex_reconstruct_ipd(curve, at_risk, events = 3))
+})
+
 test_that("server applies grid edits and recomputes the base case", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
