@@ -1,0 +1,1058 @@
+# PEx Easy methods file: the methods of a model in fixed sentences and equations --
+
+#' Write the methods of a PEx Easy model
+#'
+#' Writes the methods of a model, and of the analyses run on it, in the words
+#' and equations of a methods section: the type of model and its structure,
+#' the time horizon, the within-cycle correction and the discounting, how the
+#' costs, QALYs and life years of each cycle were counted, the inputs and every
+#' formula, how each sensitivity analysis was run, the base-case results and
+#' the references of the methods used.
+#'
+#' Every sentence and equation follows from the model and the analyses by fixed
+#' rules, so the same model and analyses always give the same text, but for the
+#' date: nothing is written freely. What a model does not record is for the
+#' authors to add: the decision problem, the perspective, the population and
+#' setting, the price year of the costs and the reasons for the choices made
+#' (the CHEERS 2022 checklist lists what to report). The results of the
+#' sensitivity analyses are in the report of the model ([pex_report()]), which
+#' takes the same analyses.
+#'
+#' Markdown has the equations in LaTeX between dollar signs, for Quarto, R
+#' Markdown, GitHub or pandoc (which turns the file into a Word document, with
+#' Word equations, or into LaTeX). The web page has them in HTML: it opens in a
+#' browser and pastes into a word processor.
+#'
+#' @param model A `pex_model` without errors.
+#' @param file Path of the file to write, or `NULL` to only return the text.
+#' @param dsa,scenarios,psa Optional results of [pex_run_dsa()],
+#'   [pex_run_scenarios()] and [pex_run_psa()] for this model, whose methods are
+#'   described. Results that were run on another version of the model are
+#'   refused, as by [pex_report()].
+#' @param wtp Thresholds of the acceptability and expected loss curves and the
+#'   EVPI of the PSA, as for [pex_report()]: by default 101 values from 0 to
+#'   five times the model's threshold.
+#' @param threshold,twoway Optional results of [pex_threshold()] and
+#'   [pex_twoway()] for this model, each one result or a list of them.
+#' @param population Number of people the decision affects, for the value of
+#'   information of the PSA (see [pex_population()]); the default 1 gives
+#'   values per person.
+#' @param format `"markdown"` or `"html"`. By default `"html"` when `file` ends
+#'   in `.html` or `.htm`, and `"markdown"` otherwise.
+#'
+#' @return The text, invisibly when it is written to a file.
+#' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
+#'   Health Economic Evaluation Reporting Standards 2022 (CHEERS 2022)
+#'   statement: updated reporting guidance for health economic evaluations.
+#'   Value Health. 2022;25(1):3-9. \doi{10.1016/j.jval.2021.11.1351}
+#' @seealso [pex_report()] for the results of the analyses, and
+#'   [pex_to_r_script()] to share the model itself.
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' md <- pex_methods(m)
+#' writeLines(strsplit(md, "\n")[[1]][1:20])
+#' path <- tempfile(fileext = ".html")
+#' pex_methods(m, path, dsa = pex_run_dsa(m))
+#' # utils::browseURL(path)
+pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
+                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
+                        format = NULL) {
+  model <- .pex_read_model(model, "pex_methods")
+  .pex_check_population(population, "pex_methods")
+  if (is.null(format)) {
+    html <- is.character(file) && grepl("\\.html?$", file, ignore.case = TRUE)
+    format <- if (html) "html" else "markdown"
+  }
+  if (!identical(format, "markdown") && !identical(format, "html")) {
+    stop("pex_methods(): 'format' must be \"markdown\" or \"html\".", call. = FALSE)
+  }
+  analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway)
+  res <- pex_run(model)
+  wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
+  blocks <- c(.pex_methods_head(model),
+              .pex_methods_key_points(model, analyses),
+              .pex_methods_structure(model),
+              .pex_methods_calculations(model),
+              .pex_methods_inputs(model),
+              .pex_methods_formulas(model),
+              .pex_methods_analyses(model, analyses, wtp, population),
+              .pex_methods_budget(model),
+              .pex_methods_results(res),
+              .pex_methods_references(model, analyses, population))
+  # Sections leave out what does not apply as NULL.
+  blocks <- Filter(Negate(is.null), blocks)
+  text <- if (format == "html") {
+    .pex_doc_html(blocks, paste0("Methods: ", model$name))
+  } else {
+    .pex_doc_md(blocks)
+  }
+  if (is.null(file)) return(text)
+  writeLines(enc2utf8(text), file, useBytes = TRUE)
+  invisible(text)
+}
+
+# Documents -------------------------------------------------------------------------
+
+# A methods file is a list of blocks (headings, paragraphs, notes, lists,
+# equations and tables), written as Markdown by .pex_doc_md() or as a web page
+# by .pex_doc_html(). The text of a block is a list of pieces: plain strings,
+# formulas (.pex_doc_code()), symbols with their TeX and their HTML
+# (.pex_doc_math()) and web addresses (.pex_doc_url()). Only plain strings and
+# formulas hold the model's text; symbols and addresses are fixed.
+.pex_doc_code <- function(x) structure(x, class = "pex_code")
+.pex_doc_math <- function(tex, html) structure(tex, html = html, class = "pex_math")
+.pex_doc_url <- function(x) structure(x, class = "pex_url")
+
+# The pieces given, with lists of pieces spliced in and NULLs left out.
+.pex_doc_text <- function(...) {
+  pieces <- do.call(c, lapply(list(...), function(p) if (is.list(p)) p else list(p)))
+  Filter(Negate(is.null), pieces)
+}
+
+.pex_doc_h <- function(level, ...) list(type = paste0("h", level), text = .pex_doc_text(...))
+.pex_doc_p <- function(...) list(type = "p", text = .pex_doc_text(...))
+.pex_doc_note <- function(...) list(type = "note", text = .pex_doc_text(...))
+.pex_doc_eq <- function(tex, html) list(type = "eq", tex = tex, html = html)
+
+# A list with one item per argument; NULL arguments are left out.
+.pex_doc_ul <- function(...) {
+  items <- Filter(Negate(is.null), list(...))
+  list(type = "ul", items = lapply(items, .pex_doc_text))
+}
+
+.pex_doc_table <- function(df, align = strrep("l", ncol(df)), caption = NULL,
+                           code = integer(0)) {
+  list(type = "table", df = df, align = align, caption = caption, code = code)
+}
+
+# The symbols of an equation and what they stand for: one item each.
+.pex_doc_where <- function(...) list(.pex_doc_p("where:"), .pex_doc_ul(...))
+
+# Plain text as Markdown for pandoc and GitHub: every character that could
+# start markup is escaped with a backslash, and a line may not start a block (a
+# list, a heading underline, a definition or code). `first` is FALSE for text
+# that continues a line. A line break is kept as a hard break; in a table cell
+# or a heading (`one_line`) it becomes a space.
+.pex_md_text <- function(x, first = TRUE, one_line = FALSE) {
+  x <- gsub("\r\n?", "\n", x)
+  x <- gsub("([][\\\\`*_{}<>|$~^&#@])", "\\\\\\1", x, perl = TRUE)
+  if (one_line) return(gsub("[ \t]*\n[ \t]*", " ", x))
+  start <- if (first) "(^|\n)" else "(\n)"
+  x <- gsub(paste0(start, "[ \t]+"), "\\1", x, perl = TRUE)
+  x <- gsub(paste0(start, "([-+=:])"), "\\1\\\\\\2", x, perl = TRUE)
+  x <- gsub(paste0(start, "([0-9]+)([.)])"), "\\1\\2\\\\\\3", x, perl = TRUE)
+  gsub("\n", "\\\n", x, fixed = TRUE)
+}
+
+# A formula as a Markdown code span: fenced with one backtick more than the
+# longest run of backticks in it, and padded with a space when it starts or ends
+# with a backtick or a space (a renderer takes one space off each end).
+.pex_md_code <- function(x) {
+  x <- gsub("[ \t]*\r?\n[ \t]*", " ", x)
+  runs <- attr(gregexpr("`+", x)[[1L]], "match.length")
+  fence <- strrep("`", max(0L, runs) + 1L)
+  pad <- if (grepl("^[` ]|[` ]$", x)) " " else ""
+  paste0(fence, pad, x, pad, fence)
+}
+
+.pex_md_inline <- function(text, one_line = FALSE) {
+  out <- character(length(text))
+  for (i in seq_along(text)) {
+    p <- text[[i]]
+    out[i] <- if (inherits(p, "pex_code")) {
+      .pex_md_code(p)
+    } else if (inherits(p, "pex_math")) {
+      paste0("$", p, "$")
+    } else if (inherits(p, "pex_url")) {
+      paste0("<", p, ">")
+    } else {
+      .pex_md_text(p, first = i == 1L, one_line = one_line)
+    }
+  }
+  paste(out, collapse = "")
+}
+
+# A pipe table, with its caption before it as pandoc reads one. A `|` in a
+# cell is escaped, in a formula too, as GitHub needs (pandoc's own Markdown
+# then shows the backslash in the formula: progress.md 5.1).
+.pex_md_table <- function(b) {
+  df <- b$df
+  if (nrow(df) == 0L) return(.pex_md_text(paste0(b$caption %||% "Table", ": none.")))
+  cells <- lapply(seq_along(df), function(j) {
+    x <- as.character(df[[j]])
+    x[is.na(x)] <- ""
+    if (!j %in% b$code) return(.pex_md_text(x, one_line = TRUE))
+    code <- vapply(x, function(v) if (nzchar(v)) .pex_md_code(v) else "", character(1),
+                   USE.NAMES = FALSE)
+    gsub("|", "\\|", code, fixed = TRUE)
+  })
+  align <- strsplit(b$align, "", fixed = TRUE)[[1L]]
+  paste(c(if (!is.null(b$caption)) c(paste("Table:", .pex_md_text(b$caption, one_line = TRUE)), ""),
+          paste0("| ", paste(.pex_md_text(names(df), one_line = TRUE), collapse = " | "), " |"),
+          paste0("|", paste(ifelse(align == "r", "---:", "---"), collapse = "|"), "|"),
+          paste0("| ", do.call(paste, c(cells, sep = " | ")), " |")),
+        collapse = "\n")
+}
+
+.pex_doc_md <- function(blocks) {
+  out <- vapply(blocks, function(b) {
+    switch(b$type,
+           h1 = paste("#", .pex_md_inline(b$text, one_line = TRUE)),
+           h2 = paste("##", .pex_md_inline(b$text, one_line = TRUE)),
+           h3 = paste("###", .pex_md_inline(b$text, one_line = TRUE)),
+           p = , note = .pex_md_inline(b$text),
+           ul = paste0("- ", vapply(b$items, .pex_md_inline, character(1)), collapse = "\n"),
+           eq = paste0("$$", b$tex, "$$"),
+           table = .pex_md_table(b))
+  }, character(1))
+  paste(out, collapse = "\n\n")
+}
+
+.pex_html_inline <- function(text) {
+  paste(vapply(text, function(p) {
+    if (inherits(p, "pex_code")) {
+      paste0("<code>", .pex_xml(p), "</code>")
+    } else if (inherits(p, "pex_math")) {
+      .pex_html_stack(attr(p, "html"))
+    } else if (inherits(p, "pex_url")) {
+      paste0("<a href=\"", .pex_xml(p), "\">", .pex_xml(p), "</a>")
+    } else {
+      gsub("\r?\n", "<br>", .pex_xml(p))
+    }
+  }, character(1)), collapse = "")
+}
+
+# A symbol with both a subscript and a superscript has them one above the
+# other, as in print: each pair is put in one order, then wrapped.
+.pex_html_stack <- function(x) {
+  x <- gsub("<sub>((?:(?!</sub>).)*)</sub><sup>((?:(?!</sup>).)*)</sup>",
+            "<sup>\\2</sup><sub>\\1</sub>", x, perl = TRUE)
+  gsub("<sup>((?:(?!</sup>).)*)</sup><sub>((?:(?!</sub>).)*)</sub>",
+       "<span class=\"ss\"><sup>\\1</sup><sub>\\2</sub></span>", x, perl = TRUE)
+}
+
+.pex_methods_css <- "
+.eq { margin: 0.9em 0; text-align: center; font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif; font-size: 1.1em; }
+.ss { display: inline-flex; flex-direction: column; align-items: flex-start; vertical-align: middle; }
+.ss > sup, .ss > sub { font-size: 0.72em; line-height: 1.15; vertical-align: baseline; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+li { margin: 0.2em 0; }"
+
+# The web page: no scripts, nothing loaded, the style of the report.
+.pex_doc_html <- function(blocks, title) {
+  body <- unlist(lapply(blocks, function(b) {
+    switch(b$type,
+           h1 = , h2 = , h3 = paste0("<", b$type, ">", .pex_html_inline(b$text), "</", b$type, ">"),
+           p = paste0("<p>", .pex_html_inline(b$text), "</p>"),
+           note = paste0("<p class=\"meta\">", .pex_html_inline(b$text), "</p>"),
+           ul = c("<ul>", paste0("<li>", vapply(b$items, .pex_html_inline, character(1)),
+                                 "</li>"), "</ul>"),
+           eq = paste0("<p class=\"eq\">", .pex_html_stack(b$html), "</p>"),
+           table = .pex_html_table(b$df, b$align, b$caption, b$code))
+  }))
+  paste(c("<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
+          paste0("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; ",
+                 "style-src 'unsafe-inline'\">"),
+          "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+          paste0("<title>", .pex_xml(title), " | PEx Easy</title>"),
+          "<style>", .pex_report_css, .pex_methods_css, "</style>", "</head>", "<body>",
+          "<main>", body, "</main>", "</body>", "</html>"),
+        collapse = "\n")
+}
+
+# "a", "a and b", "a, b and c".
+.pex_and <- function(x) {
+  n <- length(x)
+  if (n <= 1L) return(paste(x, collapse = ""))
+  paste(paste(x[-n], collapse = ", "), "and", x[n])
+}
+
+# Sections ----------------------------------------------------------------------------
+
+.pex_methods_head <- function(model) {
+  c(list(.pex_doc_h(1, "Methods: ", model$name),
+         .pex_doc_note("Written on ", format(Sys.Date(), "%Y-%m-%d"), " with PEx Easy ",
+                       .pex_version(), "."),
+         .pex_doc_p("This text follows from the model and the analyses run on it by fixed ",
+                    "rules, so the same model and analyses give the same text. What a model ",
+                    "does not record is for the authors to add: the decision problem, the ",
+                    "perspective, the population and setting, the price year of the costs ",
+                    "and the reasons for the choices made, as the CHEERS 2022 checklist asks ",
+                    "(Husereau et al., 2022).")),
+    if (nzchar(model$description)) {
+      list(.pex_doc_h(2, "Model description"), .pex_doc_p("As entered in the model:"),
+           .pex_doc_p(model$description))
+    })
+}
+
+# "20 cycles of 1 year, a time horizon of 20 years".
+.pex_methods_cycles <- function(s) {
+  years <- signif(s$n_cycles * s$cycle_length, 6)
+  paste0(format(s$n_cycles, big.mark = ","), " cycle", if (s$n_cycles != 1) "s", " of ",
+         .pex_cycle_text(s), ", a time horizon of ", format(years), " year",
+         if (years != 1) "s")
+}
+
+.pex_methods_rate <- function(r) paste0(format(signif(100 * r, 6)), "%")
+
+.pex_methods_key_points <- function(model, analyses) {
+  s <- model$settings
+  st <- model$states
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model)
+  cats <- model$cost_categories$name
+  rc <- s$discount_costs
+  re <- s$discount_effects
+  rate <- .pex_methods_rate
+  timing <- c(start = "each cycle from its start (the first cycle was not discounted)",
+              end = "each cycle from its end")[[s$discount_timing]]
+  names_ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
+                 scenarios = "scenario", psa = "probabilistic")
+  ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
+  b <- .pex_budget(model)
+  budget <- nrow(b) > 0L && is.null(.pex_budget_problem(model, b))
+  list(
+    .pex_doc_h(2, "Key points"),
+    .pex_doc_ul(
+      paste0(if (model$type == "psm") "A partitioned survival model" else "A Markov cohort model",
+             " with ", nrow(st), " health state", if (nrow(st) != 1L) "s", " (",
+             .pex_and(st$name), ")",
+             if (length(strategies) == 1L) {
+               paste0(" followed 1 strategy: ", strategies, ".")
+             } else {
+               paste0(" compared ", length(strategies), " strategies: ",
+                      .pex_and(ifelse(strategies == comparator,
+                                      paste(strategies, "(the comparator)"), strategies)), ".")
+             }),
+      paste0("The model ran ", .pex_methods_cycles(s), "."),
+      c(trapezoid = paste("People were counted in each cycle with the trapezoidal rule",
+                          "(half-cycle correction): the average of the cohort at the start and",
+                          "at the end of the cycle."),
+        start = paste("No within-cycle correction was applied: people were counted in the",
+                      "state they were in at the start of each cycle."),
+        end = paste("No within-cycle correction was applied: people were counted in the",
+                    "state they were in at the end of each cycle."))[[s$correction]],
+      if (rc == 0 && re == 0) {
+        "Costs, QALYs and life years were not discounted."
+      } else if (rc == re) {
+        paste0("Costs, QALYs and life years were discounted at ", rate(rc), " per year, ",
+               timing, ".")
+      } else {
+        paste0("Costs were discounted at ", rate(rc), " per year and QALYs and life years at ",
+               rate(re), " per year, ", timing, ".")
+      },
+      paste0("Outcomes: ",
+             if (length(cats) == 0L) {
+               "no costs (the model has no cost categories)"
+             } else {
+               paste0("costs in ", s$currency, " (", if (length(cats) == 1L) "cost category: " else
+                 "cost categories: ", .pex_and(cats), ")")
+             },
+             ", QALYs and life years",
+             if (length(strategies) > 1L) {
+               paste0("; the willingness to pay was ", .pex_money(s$wtp, s$currency), " per QALY")
+             }, "."),
+      paste0("Sensitivity analyses: ", if (length(ran) == 0L) "none" else .pex_and(ran), "."),
+      if (budget) {
+        years <- max(b$year)
+        paste0("Budget impact: the costs of the people starting each strategy over ", years,
+               " year", if (years != 1) "s", ".")
+      }))
+}
+
+.pex_methods_structure <- function(model) {
+  st <- model$states
+  N <- model$settings$n_cycles
+  dead <- st$name[st$dead]
+  tunnel <- .pex_tracked_states(model)
+  states <- .pex_states_table(model)
+  code <- .pex_doc_code
+  c(list(.pex_doc_h(2, "Model structure"),
+         .pex_doc_table(states, paste(ifelse(names(states) == "Share at start", "r", "l"),
+                                      collapse = ""), caption = "Health states"),
+         .pex_doc_p(if (length(dead) == 0L) {
+           "No state was a dead state, so all the time in the model counted as life years."
+         } else {
+           paste0(.pex_and(dead), if (length(dead) == 1L) " was the dead state: time in it" else
+             " were the dead states: time in them", " counted no life years.")
+         })),
+    if (model$type == "psm") {
+      list(.pex_doc_p("Each alive state had a survival curve (under Survival curves): the share ",
+                      "of the cohort in that state or an earlier one, in the order above, at ",
+                      "each cycle boundary. The share in an alive state was its curve minus the ",
+                      "curve of the state before it, and the dead state had the rest; a curve ",
+                      "above a later one was lowered to it, so that no share was negative."))
+    },
+    lapply(unname(which(tunnel > 1L)), function(X) {
+      .pex_doc_p("In ", st$name[X], ", people were followed by the number of cycles spent ",
+                 "there, ",
+                 if (tunnel[X] >= N) "over the whole time horizon" else
+                   paste0("up to ", tunnel[X], " cycles (for people who stayed longer, the ",
+                          "time in the state stayed at ", tunnel[X], " cycles)"),
+                 ", so that the formulas of its transitions and values could use the time ",
+                 "spent in it (", code("cycle_in_state"), " and ", code("time_in_state"), ").")
+    }),
+    list(.pex_doc_table(data.frame(Strategy = model$strategies$name,
+                                   Description = model$strategies$description),
+                        caption = "Strategies"),
+         .pex_doc_table(data.frame(`Cost category` = model$cost_categories$name,
+                                   Description = model$cost_categories$description,
+                                   check.names = FALSE),
+                        caption = "Cost categories")))
+}
+
+# The equations of the model's calculations, chosen by its type and settings.
+.pex_methods_calculations <- function(model) {
+  s <- model$settings
+  st <- model$states
+  psm <- model$type == "psm"
+  N <- s$n_cycles
+  math <- .pex_doc_math
+  code <- .pex_doc_code
+  eq <- .pex_doc_eq
+  where <- .pex_doc_where
+  t <- math("t", "<i>t</i>")
+  s_ <- math("s", "<i>s</i>")
+  dead <- st$name[st$dead]
+  h_text <- paste0(.pex_report_num(s$cycle_length), " year", if (s$cycle_length != 1) "s",
+                   if (s$cycle_unit != "years") paste0(" (", .pex_cycle_text(s), ")"))
+  horizon <- list(math("T", "<i>T</i>"), " = ", format(N, big.mark = ","), " cycles, the time horizon")
+
+  shares <- if (psm) {
+    alive <- st$name[!st$dead]
+    c(list(.pex_doc_h(3, "Shares from the survival curves"),
+           .pex_doc_p("The shares of the cohort in the health states came from the curves at ",
+                      "each cycle boundary, each curve lowered to the later ones where it was ",
+                      "above them:"),
+           eq(paste0("\\tilde S_J(x) = S_J(x), \\qquad \\tilde S_k(x) = \\min\\left(S_k(x), ",
+                     "\\tilde S_{k+1}(x)\\right), \\quad k = J - 1, \\dots, 1"),
+              paste0("<i>S&#771;</i><sub><i>J</i></sub>(<i>x</i>) = <i>S</i><sub><i>J</i></sub>",
+                     "(<i>x</i>), &emsp; <i>S&#771;</i><sub><i>k</i></sub>(<i>x</i>) = min(",
+                     "<i>S</i><sub><i>k</i></sub>(<i>x</i>), <i>S&#771;</i><sub><i>k</i>+1</sub>",
+                     "(<i>x</i>)), &ensp; <i>k</i> = <i>J</i> &minus; 1, &hellip;, 1")),
+           eq(paste0("m_{t,1} = \\tilde S_1(t h), \\qquad m_{t,k} = \\tilde S_k(t h) - ",
+                     "\\tilde S_{k-1}(t h), \\qquad m_{t,D} = 1 - \\tilde S_J(t h)"),
+              paste0("<i>m</i><sub><i>t</i>,1</sub> = <i>S&#771;</i><sub>1</sub>(<i>t h</i>), ",
+                     "&emsp; <i>m</i><sub><i>t</i>,<i>k</i></sub> = <i>S&#771;</i><sub><i>k</i>",
+                     "</sub>(<i>t h</i>) &minus; <i>S&#771;</i><sub><i>k</i>&minus;1</sub>(",
+                     "<i>t h</i>), &emsp; <i>m</i><sub><i>t</i>,<i>D</i></sub> = 1 &minus; ",
+                     "<i>S&#771;</i><sub><i>J</i></sub>(<i>t h</i>)"))),
+      where(list(math("S_k(x)", "<i>S</i><sub><i>k</i></sub>(<i>x</i>)"), " = the curve of the ",
+                 math("k", "<i>k</i>"), "-th alive state at ", math("x", "<i>x</i>"),
+                 " years: the share of the cohort in that state or an earlier one, from the ",
+                 "formulas under Survival curves"),
+            list(math("\\tilde S_k", "<i>S&#771;</i><sub><i>k</i></sub>"),
+                 " = the curve after it was lowered to the later curves"),
+            list(math("J", "<i>J</i>"), " = ", length(alive), ", the number of alive states (",
+                 .pex_and(alive), "), and ", math("D", "<i>D</i>"), " = the dead state (",
+                 .pex_and(dead), ")"),
+            list(math("m_{t,s}", "<i>m</i><sub><i>t</i>,<i>s</i></sub>"),
+                 " = the share of the cohort in state ", s_, " at the end of cycle ", t,
+                 ", with ", math("t = 0", "<i>t</i> = 0"), " the start"),
+            list(math("h", "<i>h</i>"), " = ", h_text, ", the length of a cycle"),
+            horizon),
+      list(.pex_doc_p("The formulas of the curves can change with the time: ", code("time"),
+                      " is ", math("t h", "<i>t h</i>"), " years at the end of cycle ", t,
+                      " (", code("cycle"), " is ", t, ").")))
+  } else {
+    c(list(.pex_doc_h(3, "Cohort trace"),
+           .pex_doc_p("The cohort moved between the health states once in each cycle:"),
+           eq("m_t = m_{t-1} P_t, \\quad t = 1, \\dots, T",
+              paste0("<i>m</i><sub><i>t</i></sub> = <i>m</i><sub><i>t</i>&minus;1</sub> ",
+                     "<i>P</i><sub><i>t</i></sub>, &emsp; <i>t</i> = 1, &hellip;, <i>T</i>"))),
+      where(list(math("m_t", "<i>m</i><sub><i>t</i></sub>"), " = the shares of the cohort in ",
+                 "the health states at the end of cycle ", t, ", a row vector, with ",
+                 math("m_0", "<i>m</i><sub>0</sub>"), " the shares at the start"),
+            list(math("P_t", "<i>P</i><sub><i>t</i></sub>"), " = the probabilities of moving ",
+                 "from each state (rows) to each state (columns) in cycle ", t, ", from the ",
+                 "formulas under Transitions"),
+            horizon),
+      list(.pex_doc_p("The formulas can change with the cycle: ", code("cycle"), " is ", t,
+                      " and ", code("time"), " is ",
+                      math("(t - 1) h", "(<i>t</i> &minus; 1)<i>h</i>"), ", the years from ",
+                      "the start of the model to the start of the cycle, where ",
+                      math("h", "<i>h</i>"), " = ", h_text, " is the length of a cycle.")))
+  }
+
+  m_bar <- math("\\bar m_t", "<i>m&#772;</i><sub><i>t</i></sub>")
+  counted <- c(
+    list(.pex_doc_h(3, "People counted in a cycle")),
+    switch(s$correction,
+           trapezoid = list(
+             .pex_doc_p("The people counted in each cycle were the average of the cohort at ",
+                        "its start and at its end: the trapezoidal rule, a half-cycle ",
+                        "correction (Elbasha and Chhatwal, 2016):"),
+             eq("\\bar m_t = \\tfrac{1}{2}\\left(m_{t-1} + m_t\\right)",
+                paste0("<i>m&#772;</i><sub><i>t</i></sub> = &frac12;(<i>m</i><sub><i>t</i>",
+                       "&minus;1</sub> + <i>m</i><sub><i>t</i></sub>)"))),
+           start = list(
+             .pex_doc_p("No within-cycle correction was applied: the people counted in each ",
+                        "cycle were those at its start:"),
+             eq("\\bar m_t = m_{t-1}",
+                "<i>m&#772;</i><sub><i>t</i></sub> = <i>m</i><sub><i>t</i>&minus;1</sub>")),
+           end = list(
+             .pex_doc_p("No within-cycle correction was applied: the people counted in each ",
+                        "cycle were those at its end:"),
+             eq("\\bar m_t = m_t", "<i>m&#772;</i><sub><i>t</i></sub> = <i>m</i><sub><i>t</i></sub>"))),
+    where(list(m_bar, " = the shares of the cohort counted in cycle ", t, ", with ",
+               math("\\bar m_{t,s}", "<i>m&#772;</i><sub><i>t</i>,<i>s</i></sub>"),
+               " that of state ", s_)))
+
+  entry <- any(nzchar(model$entry_values$expression))
+  cats <- model$cost_categories$name
+  tracked <- st$name[.pex_tracked_states(model) > 1L]
+  a_ts <- math("a_{t,s}", "<i>a</i><sub><i>t</i>,<i>s</i></sub>")
+  values <- c(
+    list(.pex_doc_h(3, "Costs, QALYs and life years of a cycle"),
+         .pex_doc_p("The costs, QALYs and life years of the cohort in each cycle were:"),
+         eq(paste0("c_t = \\sum_{s} \\bar m_{t,s}\\, c_{t,s}",
+                   if (entry) " + \\sum_{s} a_{t,s}\\, e^{C}_{t,s}"),
+            paste0("<i>c</i><sub><i>t</i></sub> = &sum;<sub><i>s</i></sub> <i>m&#772;</i><sub>",
+                   "<i>t</i>,<i>s</i></sub> <i>c</i><sub><i>t</i>,<i>s</i></sub>",
+                   if (entry) paste0(" + &sum;<sub><i>s</i></sub> <i>a</i><sub><i>t</i>,<i>s",
+                                     "</i></sub> <i>e</i><sup>C</sup><sub><i>t</i>,<i>s</i></sub>"))),
+         eq(paste0("q_t = h \\sum_{s} \\bar m_{t,s}\\, u_{t,s}",
+                   if (entry) " + \\sum_{s} a_{t,s}\\, e^{Q}_{t,s}"),
+            paste0("<i>q</i><sub><i>t</i></sub> = <i>h</i> &sum;<sub><i>s</i></sub> <i>m&#772;",
+                   "</i><sub><i>t</i>,<i>s</i></sub> <i>u</i><sub><i>t</i>,<i>s</i></sub>",
+                   if (entry) paste0(" + &sum;<sub><i>s</i></sub> <i>a</i><sub><i>t</i>,<i>s",
+                                     "</i></sub> <i>e</i><sup>Q</sup><sub><i>t</i>,<i>s</i></sub>"))),
+         eq("l_t = h \\sum_{s \\notin D} \\bar m_{t,s}",
+            paste0("<i>l</i><sub><i>t</i></sub> = <i>h</i> &sum;<sub><i>s</i> &notin; <i>D</i>",
+                   "</sub> <i>m&#772;</i><sub><i>t</i>,<i>s</i></sub>"))),
+    where(list(math("c_{t,s}", "<i>c</i><sub><i>t</i>,<i>s</i></sub>"), " = the cost of one ",
+               "cycle in state ", s_, " in cycle ", t,
+               if (length(cats) == 0L) ", 0 as the model has no cost categories" else
+                 paste0(", the sum of its cost categories (", .pex_and(cats), ")"),
+               ", from the formulas under Costs and utilities"),
+          list(math("u_{t,s}", "<i>u</i><sub><i>t</i>,<i>s</i></sub>"), " = the utility of ",
+               "state ", s_, " in cycle ", t, ", a value per year"),
+          if (!psm) {
+            list(math("D", "<i>D</i>"), " = ",
+                 if (length(dead) == 0L) "the dead states, none in this model" else
+                   paste0("the dead state", if (length(dead) > 1L) "s", " (", .pex_and(dead), ")"),
+                 ", whose time counts no life years")
+          },
+          if (entry && psm) {
+            list(a_ts, " = the share of the cohort entering state ", s_, " in cycle ", t,
+                 ": in a partitioned survival model only the dead state takes one-off values, ",
+                 "with ", math("a_{t,D} = m_{t,D} - m_{t-1,D}",
+                               paste0("<i>a</i><sub><i>t</i>,<i>D</i></sub> = <i>m</i><sub><i>t",
+                                      "</i>,<i>D</i></sub> &minus; <i>m</i><sub><i>t</i>&minus;1,",
+                                      "<i>D</i></sub>")),
+                 ", the new deaths")
+          } else if (entry) {
+            list(a_ts, " = the share of the cohort entering state ", s_, " in cycle ", t,
+                 " from another state, ",
+                 math("a_{t,s} = \\sum_{r \\neq s} m_{t-1,r}\\, p_{t,rs}",
+                      paste0("<i>a</i><sub><i>t</i>,<i>s</i></sub> = &sum;<sub><i>r</i> &ne; ",
+                             "<i>s</i></sub> <i>m</i><sub><i>t</i>&minus;1,<i>r</i></sub> ",
+                             "<i>p</i><sub><i>t</i>,<i>rs</i></sub>")),
+                 ", where ", math("p_{t,rs}", "<i>p</i><sub><i>t</i>,<i>rs</i></sub>"),
+                 " is the probability of moving from state ", math("r", "<i>r</i>"),
+                 " to state ", s_, " in cycle ", t)
+          },
+          if (entry) {
+            list(math("e^{C}_{t,s}", "<i>e</i><sup>C</sup><sub><i>t</i>,<i>s</i></sub>"), " and ",
+                 math("e^{Q}_{t,s}", "<i>e</i><sup>Q</sup><sub><i>t</i>,<i>s</i></sub>"),
+                 " = the one-off cost and QALYs of entering state ", s_, " in cycle ", t,
+                 ", from the formulas of one-off values, counted once and not per year")
+          }),
+    if (length(tracked) > 0L) {
+      list(.pex_doc_p("In ", .pex_and(tracked), ", which ", if (length(tracked) == 1L) "tracks" else
+        "track", " the time spent there, each share and value was kept by the number of ",
+        "cycles spent in the state, ", math("\\tau", "&tau;"), " (", code("cycle_in_state"),
+        "), and each product of a share and a value, such as ",
+        math("\\bar m_{t,s}\\, u_{t,s}",
+             "<i>m&#772;</i><sub><i>t</i>,<i>s</i></sub> <i>u</i><sub><i>t</i>,<i>s</i></sub>"),
+        ", was the sum over them, ",
+        math("\\sum_{\\tau} \\bar m_{t,s,\\tau}\\, u_{t,s,\\tau}",
+             paste0("&sum;<sub>&tau;</sub> <i>m&#772;</i><sub><i>t</i>,<i>s</i>,&tau;</sub> ",
+                    "<i>u</i><sub><i>t</i>,<i>s</i>,&tau;</sub>")), "."))
+    })
+
+  rc <- s$discount_costs
+  re <- s$discount_effects
+  rate <- .pex_methods_rate
+  start <- s$discount_timing == "start"
+  totals <- c(
+    list(.pex_doc_h(3, "Discounting and totals"),
+         .pex_doc_p(if (start) "Each cycle was discounted from its start, so the first cycle " else
+           "Each cycle was discounted from its end:", if (start) "was not discounted:"),
+         if (start) {
+           eq("d_t = (1 + r)^{-(t - 1) h}",
+              "<i>d</i><sub><i>t</i></sub> = (1 + <i>r</i>)<sup>&minus;(<i>t</i> &minus; 1)<i>h</i></sup>")
+         } else {
+           eq("d_t = (1 + r)^{-t h}", "<i>d</i><sub><i>t</i></sub> = (1 + <i>r</i>)<sup>&minus;<i>t h</i></sup>")
+         }),
+    where(list(math("r", "<i>r</i>"), " = ",
+               if (rc == re) paste0(rate(rc), " for costs, QALYs and life years") else
+                 paste0(rate(rc), " for costs and ", rate(re), " for QALYs and life years"),
+               ", the discount rate per year")),
+    list(.pex_doc_p("The totals of each strategy were:"),
+         eq(paste0("C = \\sum_{t=1}^{T} d^{C}_t\\, c_t, \\qquad Q = \\sum_{t=1}^{T} d^{E}_t\\, q_t, ",
+                   "\\qquad L = \\sum_{t=1}^{T} d^{E}_t\\, l_t"),
+            paste0("<i>C</i> = &sum;<sub><i>t</i>=1</sub><sup><i>T</i></sup> <i>d</i><sup>C</sup>",
+                   "<sub><i>t</i></sub> <i>c</i><sub><i>t</i></sub>, &emsp; <i>Q</i> = ",
+                   "&sum;<sub><i>t</i>=1</sub><sup><i>T</i></sup> <i>d</i><sup>E</sup><sub><i>t",
+                   "</i></sub> <i>q</i><sub><i>t</i></sub>, &emsp; <i>L</i> = &sum;<sub><i>t</i>",
+                   "=1</sub><sup><i>T</i></sup> <i>d</i><sup>E</sup><sub><i>t</i></sub> <i>l</i>",
+                   "<sub><i>t</i></sub>"))),
+    where(list(math("C", "<i>C</i>"), ", ", math("Q", "<i>Q</i>"), " and ", math("L", "<i>L</i>"),
+               " = the discounted costs, QALYs and life years"),
+          list(math("d^{C}_t", "<i>d</i><sup>C</sup><sub><i>t</i></sub>"), " and ",
+               math("d^{E}_t", "<i>d</i><sup>E</sup><sub><i>t</i></sub>"), " = the discount ",
+               "factors with the rate for costs and with the rate for QALYs and life years")),
+    list(.pex_doc_p("The totals without discounting have ",
+                    math("d_t = 1", "<i>d</i><sub><i>t</i></sub> = 1"), ".")))
+
+  comparison <- if (nrow(model$strategies) > 1L) {
+    k <- math("k", "<i>k</i>")
+    c(list(.pex_doc_h(3, "Comparison of strategies"),
+           .pex_doc_p("Each strategy was compared with the comparator:"),
+           eq("\\Delta C_j = C_j - C_0, \\qquad \\Delta Q_j = Q_j - Q_0",
+              paste0("&Delta;<i>C</i><sub><i>j</i></sub> = <i>C</i><sub><i>j</i></sub> &minus; ",
+                     "<i>C</i><sub>0</sub>, &emsp; &Delta;<i>Q</i><sub><i>j</i></sub> = <i>Q</i>",
+                     "<sub><i>j</i></sub> &minus; <i>Q</i><sub>0</sub>")),
+           eq(paste0("\\mathrm{ICER}_j = \\frac{\\Delta C_j}{\\Delta Q_j}, \\qquad ",
+                     "\\mathrm{INMB}_j = \\lambda\\, \\Delta Q_j - \\Delta C_j"),
+              paste0("ICER<sub><i>j</i></sub> = &Delta;<i>C</i><sub><i>j</i></sub> / &Delta;",
+                     "<i>Q</i><sub><i>j</i></sub>, &emsp; INMB<sub><i>j</i></sub> = &lambda; ",
+                     "&Delta;<i>Q</i><sub><i>j</i></sub> &minus; &Delta;<i>C</i><sub><i>j</i></sub>"))),
+      where(list(math("j", "<i>j</i>"), " = a strategy, and ", math("0", "0"),
+                 " = the comparator, ", .pex_comparator(model)),
+            list(math("\\lambda", "&lambda;"), " = ", .pex_money(s$wtp, s$currency),
+                 ", the willingness to pay per QALY")),
+      list(.pex_doc_p("A strategy with a positive INMB was cost-effective compared with the ",
+                      "comparator."),
+           .pex_doc_h(3, "Full incremental analysis"),
+           .pex_doc_p("In the full incremental analysis, the strategies were sorted by cost. A ",
+                      "strategy with the same costs and QALYs as one before it was set aside. A ",
+                      "strategy was dominated when another cost as much or less and gave at ",
+                      "least as many QALYs (and better in one of the two), and extendedly ",
+                      "dominated when its ICER was higher than that of the next more effective ",
+                      "strategy (removed one at a time). Each remaining strategy, on the ",
+                      "efficiency frontier, was compared with the one before it:"),
+           eq("\\mathrm{ICER}_{(k)} = \\frac{C_{(k)} - C_{(k-1)}}{Q_{(k)} - Q_{(k-1)}}",
+              paste0("ICER<sub>(<i>k</i>)</sub> = (<i>C</i><sub>(<i>k</i>)</sub> &minus; <i>C",
+                     "</i><sub>(<i>k</i>&minus;1)</sub>) / (<i>Q</i><sub>(<i>k</i>)</sub> &minus; ",
+                     "<i>Q</i><sub>(<i>k</i>&minus;1)</sub>)"))),
+      where(list(math("(k)", "(<i>k</i>)"), " = the ", k, "-th strategy on the efficiency ",
+                 "frontier, by increasing cost")))
+  }
+  c(list(.pex_doc_h(2, "Calculations")), shares, counted, values, totals, comparison)
+}
+
+.pex_methods_inputs <- function(model) {
+  p <- model$parameters
+  cr <- model$correlations
+  pg <- model$parameter_groups
+  calcs <- model$calculations
+  tables <- model$tables
+  lookup <- unique(tables$name)
+  c(list(.pex_doc_h(2, "Inputs"),
+         .pex_doc_p("Formulas are written in R notation."),
+         .pex_doc_table(data.frame(Name = p$name, Description = p$description,
+                                   Value = .pex_report_num(p$value), Distribution = p$dist,
+                                   Uncertainty = .pex_uncertainty_text(p),
+                                   `DSA low` = .pex_report_num(p$dsa_low),
+                                   `DSA high` = .pex_report_num(p$dsa_high), check.names = FALSE),
+                        "llrllrr", caption = "Parameters", code = 1L)),
+    if (nrow(cr) > 0L) {
+      list(.pex_doc_table(data.frame(Parameter = cr$parameter_1,
+                                     `Correlated with` = cr$parameter_2,
+                                     Correlation = .pex_report_num(cr$correlation),
+                                     check.names = FALSE),
+                          "llr", caption = "Correlations between parameters (probabilistic analysis)",
+                          code = 1:2))
+    },
+    if (nrow(pg) > 0L) {
+      list(.pex_doc_table(data.frame(Group = pg$group, Parameter = pg$parameter),
+                          caption = "Groups of parameters for the EVPPI", code = 2L))
+    },
+    list(.pex_doc_table(data.frame(Name = calcs$name, Description = calcs$description,
+                                   Formula = calcs$expression),
+                        caption = "Calculations", code = c(1L, 3L)),
+         .pex_doc_table(data.frame(Name = lookup,
+                                   Rows = vapply(lookup, function(n) sum(tables$name == n),
+                                                 integer(1), USE.NAMES = FALSE)),
+                        "lr", caption = "Lookup tables", code = 1L)))
+}
+
+# The formulas of each strategy, as in the report.
+.pex_methods_formulas <- function(model) {
+  strategies <- model$strategies$name
+  ev <- model$entry_values
+  table_of <- function(section, k, caption) {
+    df <- .pex_formula_table(model, section, k)
+    .pex_doc_table(df, caption = caption, code = seq_along(df)[-1L])
+  }
+  c(if (model$type == "psm") {
+      c(list(.pex_doc_h(2, "Survival curves"),
+             .pex_doc_p("Each curve gives the share of the cohort in its state or an earlier one ",
+                        "at each cycle boundary; time is in years from the start.")),
+        lapply(strategies, function(k) table_of("curves", k, k)))
+    } else {
+      c(list(.pex_doc_h(2, "Transitions"),
+             .pex_doc_p("Each row gives the probabilities of moving from a state to each state ",
+                        "in one cycle. C is one minus the other probabilities of its row; an ",
+                        "empty cell is 0.")),
+        lapply(strategies, function(k) table_of("transitions", k, k)))
+    },
+    list(.pex_doc_h(2, "Costs and utilities"),
+         .pex_doc_p("Utilities are values per year, counted for the length of each cycle; costs ",
+                    "are per cycle. One-off values are counted once for the people entering a ",
+                    "state.")),
+    do.call(c, lapply(strategies, function(k) {
+      c(list(table_of("state_values", k, k)),
+        if (any(nzchar(ev$expression[ev$strategy == k]))) {
+          list(table_of("entry_values", k, paste0(k, ": one-off values on entering a state")))
+        })
+    })))
+}
+
+# How each sensitivity analysis was run, from its own settings.
+.pex_methods_analyses <- function(model, analyses, wtp, population) {
+  out <- list(.pex_doc_h(2, "Sensitivity analyses"))
+  if (all(lengths(analyses) == 0L)) {
+    return(c(out, list(.pex_doc_p("No sensitivity analysis was run."))))
+  }
+  s <- model$settings
+  money <- function(x) .pex_money(x, s$currency)
+  num <- function(v) .pex_num_label(v, 6)
+  code <- .pex_doc_code
+  comparator <- .pex_comparator(model)
+  several <- nrow(model$strategies) > 1L
+  out <- c(out, list(.pex_doc_p("The analyses below were run on this version of the model; ",
+                                "their results are in the report of the model.")))
+  if (!is.null(analyses$dsa)) {
+    n <- length(unique(analyses$dsa$runs$parameter))
+    out <- c(out, list(
+      .pex_doc_h(3, "One-way sensitivity analysis"),
+      .pex_doc_p(if (n == 1L) "The only parameter" else paste("Each of the", n, "parameters"),
+                 " with a low and a high value (DSA low and DSA high under Inputs) was set to ",
+                 "its low and then to its high value, every other input at its base-case ",
+                 "value. ",
+                 if (several) {
+                   paste0("The outcome was the incremental net monetary benefit of each strategy ",
+                          "against ", comparator, " at ", money(s$wtp), " per QALY, shown as a ",
+                          "tornado diagram.")
+                 } else {
+                   "With one strategy, there was nothing to compare."
+                 })))
+  }
+  if (length(analyses$threshold) > 0L) {
+    out <- c(out, list(.pex_doc_h(3, "Threshold analysis")),
+             lapply(analyses$threshold, function(th) {
+               .pex_doc_p("For ", code(th$parameter), ", the value at which the incremental net ",
+                          "monetary benefit of ", th$intervention, " against ", th$comparator,
+                          " at ", money(th$wtp), " per QALY was 0 was searched for from ",
+                          num(th$range[1L]), " to ", num(th$range[2L]), ": the model was run at ",
+                          nrow(th$curve), " evenly spaced values, every other input at its ",
+                          "base-case value, and each change of sign between neighboring values ",
+                          "was located by root finding (", code("uniroot()"), " in R).")
+             }))
+  }
+  if (length(analyses$twoway) > 0L) {
+    out <- c(out, list(.pex_doc_h(3, "Two-way sensitivity analysis")),
+             lapply(analyses$twoway, function(tw) {
+               n <- length(tw$x_values)
+               .pex_doc_p(code(tw$x), " (from ", num(tw$x_values[1L]), " to ",
+                          num(tw$x_values[n]), ") and ", code(tw$y), " (from ",
+                          num(tw$y_values[1L]), " to ", num(tw$y_values[n]), ") were varied ",
+                          "together over a grid of ", n, " \u00d7 ", n, " evenly spaced values, ",
+                          "every other input at its base-case value. At each combination, the ",
+                          "optimal strategy was the one with the highest net monetary benefit at ",
+                          money(tw$wtp), " per QALY (ties went to the strategy listed first).")
+             }))
+  }
+  if (!is.null(analyses$scenarios)) {
+    sm <- analyses$scenarios$model
+    rows <- sm$scenarios[sm$scenarios$scenario %in% analyses$scenarios$runs$scenario, ,
+                         drop = FALSE]
+    n <- length(unique(rows$scenario))
+    out <- c(out, list(
+      .pex_doc_h(3, "Scenario analysis"),
+      .pex_doc_p(if (n == 1L) "The scenario was" else paste("Each of the", n, "scenarios was"),
+                 " the base case with the changes below, run as a model of its own",
+                 if (several) {
+                   paste0("; its results were compared with ", comparator, " at ", money(s$wtp),
+                          " per QALY")
+                 }, "."),
+      .pex_doc_table(data.frame(Scenario = rows$scenario, Change = rows$input,
+                                Value = rows$value),
+                     caption = "Scenarios", code = 3L)))
+  }
+  if (!is.null(analyses$psa)) {
+    out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population))
+  }
+  out
+}
+
+.pex_methods_psa <- function(model, psa, wtp, population) {
+  s <- model$settings
+  money <- function(x) .pex_money(x, s$currency)
+  math <- .pex_doc_math
+  code <- .pex_doc_code
+  eq <- .pex_doc_eq
+  where <- .pex_doc_where
+  comparator <- .pex_comparator(model)
+  several <- nrow(model$strategies) > 1L
+  p <- psa$model$parameters
+  k <- sum(p$dist != "fixed")
+  n_sim <- format(psa$n_sim, big.mark = ",")
+  i <- math("i", "<i>i</i>")
+  j <- math("j", "<i>j</i>")
+  mu <- math("\\mu", "&mu;")
+  sigma <- math("\\sigma", "&sigma;")
+  nmb_i <- "\\mathrm{NMB}^{(i)}_j(\\lambda)"
+  dists <- list(
+    normal = list("Normal: mean ", mu, " and standard deviation ", sigma, "."),
+    lognormal = list("Lognormal: the logarithm of the parameter is normal with mean ",
+                     math("\\log \\mu", "log &mu;"), " and standard deviation ", sigma,
+                     " (the SE on the log scale), so ", mu, " is the median."),
+    beta = list("Beta: shape parameters ",
+                math("\\alpha = \\mu \\left(\\mu (1 - \\mu) / \\sigma^2 - 1\\right)",
+                     "&alpha; = &mu;(&mu;(1 &minus; &mu;)/&sigma;<sup>2</sup> &minus; 1)"),
+                " and ", math("\\beta = \\alpha (1 - \\mu) / \\mu", "&beta; = &alpha;(1 &minus; &mu;)/&mu;"),
+                ", by the method of moments."),
+    gamma = list("Gamma: shape ", math("a = \\mu^2 / \\sigma^2", "<i>a</i> = &mu;<sup>2</sup>/&sigma;<sup>2</sup>"),
+                 " and scale ", math("b = \\sigma^2 / \\mu", "<i>b</i> = &sigma;<sup>2</sup>/&mu;"),
+                 ", by the method of moments."),
+    uniform = list("Uniform: from the minimum to the maximum (Uncertainty under Inputs)."),
+    triangular = list("Triangular: from the minimum to the maximum, with its mode at ", mu, "."))
+  used <- names(dists)[names(dists) %in% p$dist]
+  out <- c(
+    list(.pex_doc_h(3, "Probabilistic sensitivity analysis"),
+         .pex_doc_p("The probabilistic sensitivity analysis drew ", n_sim, " samples of ",
+                    if (k == 1L) "the one parameter" else paste("the", k, "parameters"),
+                    " with a distribution (Distribution and Uncertainty under Inputs), ",
+                    if (is.null(psa$seed)) "without a seed" else
+                      list("with seed ", format(psa$seed), " (", code("set.seed()"), " in R)"),
+                    ", and ran the model once with each sample. Each value was drawn by inverse ",
+                    "transform sampling, from a uniform random number:"),
+         eq("x^{(i)}_p = F_p^{-1}\\left(u^{(i)}_p\\right), \\qquad u^{(i)}_p \\sim \\mathrm{U}(0, 1)",
+            paste0("<i>x</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub> = <i>F</i><sub><i>p</i></sub>",
+                   "<sup>&minus;1</sup>(<i>u</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub>), &emsp; ",
+                   "<i>u</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub> ~ U(0, 1)"))),
+    where(list(math("x^{(i)}_p", "<i>x</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub>"),
+               " = the value of parameter ", math("p", "<i>p</i>"), " in sample ", i),
+          list(math("F_p^{-1}", "<i>F</i><sub><i>p</i></sub><sup>&minus;1</sup>"),
+               " = the quantile function of its distribution")),
+    if (length(used) > 0L) {
+      list(.pex_doc_p("With ", mu, " the value of a parameter and ", sigma, " its SE, the ",
+                      "distributions were:"),
+           do.call(.pex_doc_ul, dists[used]))
+    })
+  cr <- psa$model$correlations
+  if (nrow(cr) > 0L) {
+    out <- c(out,
+             list(.pex_doc_p("The ", if (nrow(cr) == 1L) "correlation" else
+               paste(nrow(cr), "correlations"), " between parameters (under Inputs) ",
+               if (nrow(cr) == 1L) "was" else "were", " imposed with a Gaussian copula, as in ",
+               "the heemod package: the uniform numbers of the correlated parameters were ",
+               "turned into standard normal scores, multiplied by the Cholesky factor of their ",
+               "correlation matrix and turned back into uniform numbers before the quantile ",
+               "functions:"),
+               eq("\\tilde u^{(i)} = \\Phi\\left(\\Phi^{-1}\\left(u^{(i)}\\right) U\\right), \\qquad U^\\top U = R",
+                  paste0("<i>u&#771;</i><sup>(<i>i</i>)</sup> = &Phi;(&Phi;<sup>&minus;1</sup>(",
+                         "<i>u</i><sup>(<i>i</i>)</sup>) <i>U</i>), &emsp; <i>U</i><sup>T</sup>",
+                         "<i>U</i> = <i>R</i>"))),
+             where(list(math("u^{(i)}", "<i>u</i><sup>(<i>i</i>)</sup>"), " = the uniform numbers ",
+                        "of the correlated parameters in sample ", i, ", a row vector, and ",
+                        math("\\Phi", "&Phi;"), " the standard normal distribution function"),
+                   list(math("R", "<i>R</i>"), " = their correlation matrix, and ",
+                        math("U", "<i>U</i>"), " its upper triangular Cholesky factor")),
+             list(.pex_doc_p("Normal parameters then had exactly the given correlations, ",
+                             "lognormal ones between their logarithms, and the others between ",
+                             "their normal scores.")))
+  }
+  targets <- .pex_evppi_targets(model, psa$n_sim)
+  groups <- setdiff(names(targets$targets), "")
+  left_out <- targets$left_out
+  nmb <- math(nmb_i, paste0("NMB<sup>(<i>i</i>)</sup><sub><i>j</i></sub>(&lambda;)"))
+  sum_i <- "\\frac{1}{n} \\sum_{i=1}^{n}"
+  sum_i_html <- "(1/<i>n</i>) &sum;<sub><i>i</i>=1</sub><sup><i>n</i></sup>"
+  c(out,
+    list(.pex_doc_p("Intervals were the 2.5th and 97.5th percentiles of the samples.",
+                    if (several) {
+                      paste0(" Cost-effectiveness planes showed the incremental costs and QALYs ",
+                             "of each strategy against ", comparator, " in each sample.")
+                    }),
+         .pex_doc_p("Acceptability curves gave the share of the samples in which each strategy ",
+                    "had the highest net monetary benefit (ties went to the strategy listed ",
+                    "first), at ", length(wtp), " thresholds ", math("\\lambda", "&lambda;"),
+                    " from ", money(min(wtp)), " to ", money(max(wtp)), " per QALY:"),
+         eq(paste0(nmb_i, " = \\lambda\\, Q^{(i)}_j - C^{(i)}_j"),
+            paste0("NMB<sup>(<i>i</i>)</sup><sub><i>j</i></sub>(&lambda;) = &lambda; <i>Q</i><sup>",
+                   "(<i>i</i>)</sup><sub><i>j</i></sub> &minus; <i>C</i><sup>(<i>i</i>)</sup><sub>",
+                   "<i>j</i></sub>")),
+         eq(paste0("P_j(\\lambda) = ", sum_i, " \\mathbf{1}\\left[", nmb_i,
+                   " = \\max_k \\mathrm{NMB}^{(i)}_k(\\lambda)\\right]"),
+            paste0("<i>P</i><sub><i>j</i></sub>(&lambda;) = ", sum_i_html, " <b>1</b>[NMB<sup>",
+                   "(<i>i</i>)</sup><sub><i>j</i></sub>(&lambda;) = max<sub><i>k</i></sub> NMB",
+                   "<sup>(<i>i</i>)</sup><sub><i>k</i></sub>(&lambda;)]"))),
+    where(list(nmb, " = the net monetary benefit of strategy ", j, " in sample ", i, ", from ",
+               "its QALYs ", math("Q^{(i)}_j", "<i>Q</i><sup>(<i>i</i>)</sup><sub><i>j</i></sub>"),
+               " and costs ", math("C^{(i)}_j", "<i>C</i><sup>(<i>i</i>)</sup><sub><i>j</i></sub>")),
+          list(math("n", "<i>n</i>"), " = ", n_sim, ", the number of samples")),
+    list(.pex_doc_p("The expected loss of each strategy (Alarid-Escudero et al., 2019) was the ",
+                    "net monetary benefit given up, on average over the samples, by choosing it ",
+                    "rather than the best strategy of each sample. The strategy with the lowest ",
+                    "expected loss is optimal, and its loss is the expected value of perfect ",
+                    "information (EVPI):"),
+         eq(paste0("\\mathrm{EL}_j(\\lambda) = ", sum_i, " \\left(\\max_k ",
+                   "\\mathrm{NMB}^{(i)}_k(\\lambda) - ", nmb_i, "\\right)"),
+            paste0("EL<sub><i>j</i></sub>(&lambda;) = ", sum_i_html, " (max<sub><i>k</i></sub> ",
+                   "NMB<sup>(<i>i</i>)</sup><sub><i>k</i></sub>(&lambda;) &minus; NMB<sup>(<i>i",
+                   "</i>)</sup><sub><i>j</i></sub>(&lambda;))")),
+         eq(paste0("\\mathrm{EVPI}(\\lambda) = ", sum_i, " \\max_j ", nmb_i, " - \\max_j ",
+                   sum_i, " ", nmb_i),
+            paste0("EVPI(&lambda;) = ", sum_i_html, " max<sub><i>j</i></sub> NMB<sup>(<i>i</i>)",
+                   "</sup><sub><i>j</i></sub>(&lambda;) &minus; max<sub><i>j</i></sub> ",
+                   sum_i_html, " NMB<sup>(<i>i</i>)</sup><sub><i>j</i></sub>(&lambda;)")),
+         .pex_doc_p("The expected value of partial perfect information (EVPPI) at ",
+                    money(s$wtp), " per QALY was estimated for each parameter with a ",
+                    "distribution",
+                    if (length(groups) > 0L) {
+                      paste0(" and for the group", if (length(groups) > 1L) "s",
+                             " of parameters ", .pex_and(groups))
+                    },
+                    ", from the samples by regression (Strong, Oakley and Brennan, 2014): the ",
+                    "incremental net monetary benefit of each strategy against ", comparator,
+                    " was regressed on the parameter",
+                    if (length(groups) > 0L) " (or on the parameters of the group)",
+                    ", and the fitted values estimate its expected value given the parameter:"),
+         eq(paste0("\\mathrm{EVPPI}_\\phi = ", sum_i, " \\max_j \\hat g_j\\left(\\phi^{(i)}\\right)",
+                   " - \\max_j ", sum_i, " \\hat g_j\\left(\\phi^{(i)}\\right)"),
+            paste0("EVPPI<sub>&phi;</sub> = ", sum_i_html, " max<sub><i>j</i></sub> <i>g&#770;</i>",
+                   "<sub><i>j</i></sub>(&phi;<sup>(<i>i</i>)</sup>) &minus; max<sub><i>j</i></sub> ",
+                   sum_i_html, " <i>g&#770;</i><sub><i>j</i></sub>(&phi;<sup>(<i>i</i>)</sup>)"))),
+    where(list(math("\\phi^{(i)}", "&phi;<sup>(<i>i</i>)</sup>"), " = the value of the ",
+               "parameter", if (length(groups) > 0L) ", or of the parameters of the group,",
+               " in sample ", i),
+          list(math("\\hat g_j", "<i>g&#770;</i><sub><i>j</i></sub>"), " = the fitted ",
+               "incremental net monetary benefit of strategy ", j, ", with ",
+               math("\\hat g_0 = 0", "<i>g&#770;</i><sub>0</sub> = 0"), " for the comparator")),
+    list(.pex_doc_p("The regression was a penalized cubic regression spline with 10 knots, or ",
+                    "a straight line, whichever had the lower generalized cross-validation ",
+                    "score with a factor of 1.4 on the degrees of freedom (as ",
+                    code("mgcv::gam()"), " with ", code("bs = \"cr\""), " and ",
+                    code("gamma = 1.4"), ")",
+                    if (length(groups) > 0L) {
+                      paste0("; a group was regressed on the tensor product of its parameters' ",
+                             "splines, with 5 knots each (4 with four parameters)")
+                    },
+                    ". The estimates vary with the samples."),
+         if (nrow(left_out) > 0L) {
+           .pex_doc_p(paste0("The group ", left_out$group, " (", left_out$parameters,
+                             " parameters) was left out: it needs at least ",
+                             format(left_out$samples, big.mark = ","), " samples, and the ",
+                             "analysis had ", n_sim, ".", collapse = " "))
+         },
+         .pex_doc_p(if (population == 1) "The values of information were per person." else
+           paste0("The values of information were for a population of ",
+                  .pex_fmt(population, 0), " people: the values per person times the ",
+                  "population (Rothery et al., 2020).")),
+         if (several) {
+           .pex_doc_p("Convergence was shown by the mean incremental net monetary benefit of ",
+                      "each strategy against ", comparator, " at ", money(s$wtp), " per QALY as ",
+                      "samples were added, with its 95% Monte Carlo interval (the mean plus or ",
+                      "minus 1.96 standard errors).")
+         }))
+}
+
+.pex_methods_budget <- function(model) {
+  b <- .pex_budget(model)
+  if (nrow(b) == 0L) return(NULL)
+  out <- list(.pex_doc_h(2, "Budget impact"))
+  problem <- .pex_budget_problem(model, b)
+  if (!is.null(problem)) {
+    return(c(out, list(.pex_doc_p(problem, ", so the budget impact was not computed."))))
+  }
+  math <- .pex_doc_math
+  y <- math("y", "<i>y</i>")
+  j <- math("j", "<i>j</i>")
+  raw <- model$budget
+  c(out,
+    list(.pex_doc_p("The budget impact (Sullivan et al., 2014) was the cost of each year, ",
+                    "undiscounted, of the people who started each strategy in that year and in ",
+                    "the years before, with the current mix of treatments and with the new mix. ",
+                    "The people who started in a year followed the model from its start:"),
+         .pex_doc_eq(paste0("B_y = \\sum_{j} \\sum_{x=1}^{y} n_{x,j}\\, \\kappa_{j,\\,y-x+1}, ",
+                            "\\qquad \\mathrm{BI}_y = B^{\\mathrm{new}}_y - B^{\\mathrm{current}}_y"),
+                     paste0("<i>B</i><sub><i>y</i></sub> = &sum;<sub><i>j</i></sub> &sum;<sub>",
+                            "<i>x</i>=1</sub><sup><i>y</i></sup> <i>n</i><sub><i>x</i>,<i>j</i>",
+                            "</sub> &kappa;<sub><i>j</i>,<i>y</i>&minus;<i>x</i>+1</sub>, &emsp; ",
+                            "BI<sub><i>y</i></sub> = <i>B</i><sup>new</sup><sub><i>y</i></sub> ",
+                            "&minus; <i>B</i><sup>current</sup><sub><i>y</i></sub>"))),
+    .pex_doc_where(
+      list(math("n_{x,j}", "<i>n</i><sub><i>x</i>,<i>j</i></sub>"), " = the people starting ",
+           "strategy ", j, " in year ", math("x", "<i>x</i>"), " with one mix (the table below)"),
+      list(math("\\kappa_{j,a}", "&kappa;<sub><i>j</i>,<i>a</i></sub>"), " = the undiscounted ",
+           "cost per person of strategy ", j, " in year ", math("a", "<i>a</i>"), " after ",
+           "starting it: the costs of its cycles in that year, with the within-cycle ",
+           "correction and one-off costs, a cycle across the end of a year shared between the ",
+           "two years in proportion to its time in each"),
+      list(math("B_y", "<i>B</i><sub><i>y</i></sub>"), " = the cost in year ", y, " with one ",
+           "mix, and ", math("\\mathrm{BI}_y", "BI<sub><i>y</i></sub>"), " = the budget impact ",
+           "of year ", y)),
+    list(.pex_doc_table(data.frame(Year = .pex_report_num(raw$year), Strategy = raw$strategy,
+                                   `People, current mix` = .pex_report_num(raw$current),
+                                   `People, new mix` = .pex_report_num(raw$new),
+                                   check.names = FALSE),
+                        "rlrr", caption = "People starting each strategy each year")))
+}
+
+.pex_methods_results <- function(res) {
+  sm <- summary(res)
+  c(list(.pex_doc_h(2, "Base-case results"),
+         .pex_doc_p(paste(sm$interpretation, collapse = " "))),
+    lapply(.pex_summary_tables(sm), function(t) .pex_doc_table(t$df, t$align, t$caption)))
+}
+
+.pex_methods_references <- function(model, analyses, population) {
+  url <- .pex_doc_url
+  b <- .pex_budget(model)
+  refs <- list(
+    alarid = list(paste("Alarid-Escudero F, Enns EA, Kuntz KM, Michaud TL, Jalal H. \"Time",
+                        "traveling is just too dangerous\" but some methods are worth",
+                        "revisiting: the advantages of expected loss curves over",
+                        "cost-effectiveness acceptability curves and frontier. Value Health.",
+                        "2019;22(5):611-618. "),
+                  url("https://doi.org/10.1016/j.jval.2019.02.008")),
+    elbasha = list(paste("Elbasha EH, Chhatwal J. Theoretical foundations and practical",
+                         "applications of within-cycle correction methods. Med Decis Making.",
+                         "2016;36(1):115-131. "),
+                   url("https://doi.org/10.1177/0272989X15585121")),
+    husereau = list(paste("Husereau D, Drummond M, Augustovski F, et al. Consolidated Health",
+                          "Economic Evaluation Reporting Standards 2022 (CHEERS 2022) statement:",
+                          "updated reporting guidance for health economic evaluations. Value",
+                          "Health. 2022;25(1):3-9. "),
+                    url("https://doi.org/10.1016/j.jval.2021.11.1351")),
+    rothery = list(paste("Rothery C, Strong M, Koffijberg HE, et al. Value of information",
+                         "analytical methods: report 2 of the ISPOR Value of Information",
+                         "Analysis Emerging Good Practices Task Force. Value Health.",
+                         "2020;23(3):277-286. "),
+                   url("https://doi.org/10.1016/j.jval.2020.01.004")),
+    strong = list(paste("Strong M, Oakley JE, Brennan A. Estimating multiparameter partial",
+                        "expected value of perfect information from a probabilistic sensitivity",
+                        "analysis sample: a nonparametric regression approach. Med Decis",
+                        "Making. 2014;34(3):311-326. "),
+                  url("https://doi.org/10.1177/0272989X13505910")),
+    sullivan = list(paste("Sullivan SD, Mauskopf JA, Augustovski F, et al. Budget impact",
+                          "analysis - principles of good practice: report of the ISPOR 2012",
+                          "Budget Impact Analysis Good Practice II Task Force. Value Health.",
+                          "2014;17(1):5-14. "),
+                    url("https://doi.org/10.1016/j.jval.2013.08.2291")))
+  psa <- !is.null(analyses$psa)
+  used <- c(alarid = psa, elbasha = model$settings$correction == "trapezoid", husereau = TRUE,
+            rothery = psa && population != 1, strong = psa,
+            sullivan = nrow(b) > 0L && is.null(.pex_budget_problem(model, b)))
+  list(.pex_doc_h(2, "Software and references"),
+       .pex_doc_p("The model was built and run with PEx Easy ", .pex_version(),
+                  " (the PExEasy package) in ", R.version.string, "."),
+       do.call(.pex_doc_ul, refs[names(used)[used]]))
+}

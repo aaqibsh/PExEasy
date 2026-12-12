@@ -1051,7 +1051,17 @@ pexeasy_app <- function(model = NULL) {
                   shiny::p("A web page that describes the model, its inputs, checks and results,",
                            "with the sensitivity analyses that are up to date. Open it in a",
                            "browser to read it or to print it as a PDF."),
-                  shiny::downloadButton("dl_report", "Download report (.html)"))),
+                  shiny::downloadButton("dl_report", "Download report (.html)")),
+      bslib::card(bslib::card_header("Methods"),
+                  shiny::p("The methods in fixed sentences and equations, to adapt for a paper,",
+                           "a protocol or a submission: the structure, the equations, the inputs",
+                           "and the sensitivity analyses that are up to date. The web page",
+                           "pastes into a word processor; the Markdown file, with LaTeX",
+                           "equations, is for Quarto, R Markdown or pandoc (which turns it into",
+                           "a Word document)."),
+                  shiny::div(class = "d-flex flex-wrap gap-2",
+                             shiny::downloadButton("dl_methods_html", "Download methods (.html)"),
+                             shiny::downloadButton("dl_methods_md", "Download methods (.md)")))),
     bslib::card(bslib::card_header("Changes"),
                 shiny::p("What the current model changes from the model as it was opened",
                          "(the example, file or link you opened, or the model you started),",
@@ -2389,22 +2399,45 @@ pexeasy_app <- function(model = NULL) {
           utils::write.csv(res$summary, file, row.names = FALSE)
         }
       })
+    # Only analyses of the current version of the model go in the report and
+    # the methods.
+    fresh <- function(r) if (!is.null(r) && r$version == results_version()) r$res
+    # When a report or the methods cannot be written, the file says why, as
+    # the notification does.
+    failed_download <- function(file, what, e, html = TRUE) {
+      shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+      text <- if (html) {
+        c("<!DOCTYPE html>", "<meta charset=\"utf-8\">", paste0("<title>No ", what, "</title>"),
+          paste0("<p>The ", what, " could not be written:</p>"),
+          paste0("<pre>", .pex_xml(conditionMessage(e)), "</pre>"))
+      } else {
+        c(paste0("The ", what, " could not be written:"), "", conditionMessage(e))
+      }
+      writeLines(enc2utf8(text), file, useBytes = TRUE)
+    }
     output$dl_report <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_report.html"),
       content = function(file) {
-        # Only analyses of the current version of the model go in the report.
-        fresh <- function(r) if (!is.null(r) && r$version == results_version()) r$res
         tryCatch(
           pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
                      psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
                      twoway = fresh(tw_res()), population = voi_population()),
-          error = function(e) {
-            shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
-            writeLines(c("<!DOCTYPE html>", "<meta charset=\"utf-8\">",
-                         "<title>No report</title>", "<p>The report could not be written:</p>",
-                         paste0("<pre>", .pex_xml(conditionMessage(e)), "</pre>")), file)
-          })
+          error = function(e) failed_download(file, "report", e))
       })
+    methods_download <- function(format, extension) {
+      shiny::downloadHandler(
+        filename = function() paste0(file_stub(), "_methods.", extension),
+        content = function(file) {
+          tryCatch(
+            pex_methods(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
+                        psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
+                        twoway = fresh(tw_res()), population = voi_population(),
+                        format = format),
+            error = function(e) failed_download(file, "methods", e, html = format == "html"))
+        })
+    }
+    output$dl_methods_html <- methods_download("html", "html")
+    output$dl_methods_md <- methods_download("markdown", "md")
 
     # Changes (D80): from the model as opened, or from a saved file chosen in
     # the card until the user goes back or opens another model.

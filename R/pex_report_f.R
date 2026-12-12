@@ -41,47 +41,9 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite")
   .pex_check_population(population, "pex_report")
-  analyses <- list(dsa = dsa, scenarios = scenarios, psa = psa)
-  classes <- c(dsa = "pex_dsa", scenarios = "pex_scenarios", psa = "pex_psa")
-  for (arg in names(classes)) {
-    x <- analyses[[arg]]
-    if (is.null(x)) next
-    if (!inherits(x, classes[[arg]])) {
-      stop("pex_report(): '", arg, "' must be the result of pex_run_", arg, "().",
-           call. = FALSE)
-    }
-    if (!.pex_same_results(x$model, model)) {
-      stop("pex_report(): '", arg, "' was run on another version of the model; ",
-           "run it again.", call. = FALSE)
-    }
-  }
-  # Threshold and two-way analyses: one result or a list of them each.
-  lists <- list(threshold = threshold, twoway = twoway)
-  for (arg in names(lists)) {
-    x <- lists[[arg]]
-    cls <- paste0("pex_", arg)
-    if (inherits(x, cls)) x <- list(x)
-    if (is.null(x)) next
-    if (!is.list(x) || !all(vapply(x, inherits, logical(1), what = cls))) {
-      stop("pex_report(): '", arg, "' must be the result of ", cls, "() or a list ",
-           "of them.", call. = FALSE)
-    }
-    if (!all(vapply(x, function(r) .pex_same_results(r$model, model), logical(1)))) {
-      stop("pex_report(): '", arg, "' was run on another version of the model; ",
-           "run it again.", call. = FALSE)
-    }
-    lists[[arg]] <- x
-  }
+  analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway)
   res <- pex_run(model)
-  if (is.null(wtp)) {
-    hi <- 5 * model$settings$wtp
-    wtp <- seq(0, if (hi > 0) hi else 100000, length.out = 101L)
-  }
-  if (!is.numeric(wtp) || length(unique(wtp)) < 2L || !all(is.finite(wtp)) ||
-      any(wtp < 0)) {
-    stop("pex_report(): 'wtp' must be at least two thresholds of 0 or more.", call. = FALSE)
-  }
-  wtp <- sort(unique(wtp))
+  wtp <- .pex_wtp_grid(model, wtp, "pex_report")
   others <- setdiff(model$strategies$name, .pex_comparator(model))
   checks <- res$checks
   checklist <- pex_checklist(model, checks)
@@ -111,8 +73,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       check.names = FALSE)),
     .pex_report_results(res),
     if (!is.null(dsa)) .pex_report_dsa(dsa, others),
-    if (length(lists$threshold) > 0L) .pex_report_threshold(lists$threshold),
-    if (length(lists$twoway) > 0L) .pex_report_twoway(lists$twoway),
+    if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
+    if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others),
     if (!is.null(psa)) .pex_report_psa(psa, model, others, wtp, population))
   html <- paste(c(
@@ -126,6 +88,57 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     "</main>", "</body>", "</html>"), collapse = "\n")
   if (!is.null(file)) writeLines(enc2utf8(html), file, useBytes = TRUE)
   invisible(html)
+}
+
+# The analyses given to pex_report() or pex_methods() (`fn`, named in the
+# messages), each checked to be the result of its function for this version of
+# the model. A threshold or two-way analysis may be one result or a list of
+# them; both come back as lists.
+.pex_check_analyses <- function(model, fn, dsa, scenarios, psa, threshold, twoway) {
+  single <- list(dsa = dsa, scenarios = scenarios, psa = psa)
+  for (arg in names(single)) {
+    x <- single[[arg]]
+    if (is.null(x)) next
+    if (!inherits(x, paste0("pex_", arg))) {
+      stop(fn, "(): '", arg, "' must be the result of pex_run_", arg, "().", call. = FALSE)
+    }
+    if (!.pex_same_results(x$model, model)) {
+      stop(fn, "(): '", arg, "' was run on another version of the model; run it again.",
+           call. = FALSE)
+    }
+  }
+  lists <- list(threshold = threshold, twoway = twoway)
+  for (arg in names(lists)) {
+    x <- lists[[arg]]
+    cls <- paste0("pex_", arg)
+    if (inherits(x, cls)) x <- list(x)
+    if (is.null(x)) next
+    if (!is.list(x) || !all(vapply(x, inherits, logical(1), what = cls))) {
+      stop(fn, "(): '", arg, "' must be the result of ", cls, "() or a list of them.",
+           call. = FALSE)
+    }
+    if (!all(vapply(x, function(r) .pex_same_results(r$model, model), logical(1)))) {
+      stop(fn, "(): '", arg, "' was run on another version of the model; run it again.",
+           call. = FALSE)
+    }
+    lists[[arg]] <- x
+  }
+  c(single, lists)
+}
+
+# The thresholds of the PSA's acceptability and expected loss curves and EVPI,
+# sorted: by default 101 values from 0 to five times the model's threshold (or
+# to 100,000 when it is 0).
+.pex_wtp_grid <- function(model, wtp, fn) {
+  if (is.null(wtp)) {
+    hi <- 5 * model$settings$wtp
+    wtp <- seq(0, if (hi > 0) hi else 100000, length.out = 101L)
+  }
+  if (!is.numeric(wtp) || length(unique(wtp)) < 2L || !all(is.finite(wtp)) ||
+      any(wtp < 0)) {
+    stop(fn, "(): 'wtp' must be at least two thresholds of 0 or more.", call. = FALSE)
+  }
+  sort(unique(wtp))
 }
 
 .pex_report_css <- "
@@ -196,43 +209,83 @@ img, svg { max-width: 100%; height: auto; }
 
 .pex_report_summary <- function(res) {
   sm <- summary(res)
-  cur <- sm$currency
-  s <- sm$results
-  p <- sm$pairwise
-  i <- sm$incremental
   c("<h2>Summary</h2>",
     paste0("<p>", .pex_xml(sm$interpretation), "</p>"),
-    .pex_html_table(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
-                               QALYs = .pex_fmt(s$qaly, 3),
-                               `Life years` = .pex_fmt(s$ly, 3), check.names = FALSE),
-                    "lrrr", caption = paste0("Results (discounted, costs in ", cur, ")")),
-    if (nrow(p) > 0L) {
-      .pex_html_table(data.frame(Strategy = p$strategy,
-                                 `Inc. cost` = .pex_fmt(p$inc_cost, 0),
-                                 `Inc. QALYs` = .pex_fmt(p$inc_effect, 3),
-                                 ICER = .pex_fmt(p$icer, 0), INMB = .pex_fmt(p$inmb, 0),
-                                 Quadrant = p$quadrant, check.names = FALSE),
-                      "lrrrrl", caption = paste0("Compared with ", sm$comparator,
-                                                 " (threshold ", .pex_money(sm$wtp, cur),
-                                                 " per QALY)"))
-    },
-    .pex_html_table(data.frame(Strategy = i$strategy, Status = i$status,
-                               `Compared with` = ifelse(is.na(i$compared_to), "-",
-                                                        i$compared_to),
-                               ICER = .pex_fmt(i$icer, 0), Note = i$note,
-                               check.names = FALSE),
-                    "lllrl", caption = "Full incremental analysis"),
-    if (nrow(s) > 1L) {
+    unlist(lapply(.pex_summary_tables(sm),
+                  function(t) .pex_html_table(t$df, t$align, caption = t$caption))),
+    if (nrow(sm$results) > 1L) {
       .pex_html_plot(function() pex_plot_frontier(res),
                      "Costs and QALYs of each strategy, with the efficiency frontier")
     })
 }
 
+# The base-case results of `sm`, from summary() of a model's results, as the
+# report and the methods file show them: each strategy's results, the comparison
+# with the comparator (with two or more strategies) and the full incremental
+# analysis, each a list of the table (`df`), its `align`ment and `caption`.
+.pex_summary_tables <- function(sm) {
+  cur <- sm$currency
+  s <- sm$results
+  p <- sm$pairwise
+  i <- sm$incremental
+  c(list(list(df = data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
+                              QALYs = .pex_fmt(s$qaly, 3), `Life years` = .pex_fmt(s$ly, 3),
+                              check.names = FALSE),
+              align = "lrrr", caption = paste0("Results (discounted, costs in ", cur, ")"))),
+    if (nrow(p) > 0L) {
+      list(list(df = data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
+                                `Inc. QALYs` = .pex_fmt(p$inc_effect, 3),
+                                ICER = .pex_fmt(p$icer, 0), INMB = .pex_fmt(p$inmb, 0),
+                                Quadrant = p$quadrant, check.names = FALSE),
+                align = "lrrrrl",
+                caption = paste0("Compared with ", sm$comparator, " (threshold ",
+                                 .pex_money(sm$wtp, cur), " per QALY)")))
+    },
+    list(list(df = data.frame(Strategy = i$strategy, Status = i$status,
+                              `Compared with` = ifelse(is.na(i$compared_to), "-", i$compared_to),
+                              ICER = .pex_fmt(i$icer, 0), Note = i$note, check.names = FALSE),
+              align = "lllrl", caption = "Full incremental analysis")))
+}
+
+# The length of a cycle in its unit, such as "1 year" or "2 weeks".
+.pex_cycle_text <- function(settings) {
+  unit <- settings$cycle_unit
+  n <- signif(settings$cycle_length * .pex_unit_per_year[[unit]], 6)
+  paste(format(n), if (n == 1) sub("s$", "", unit) else unit)
+}
+
+# The health states as the report and the methods file show them. The curves of
+# a partitioned survival model give its shares at the start, so it has none.
+.pex_states_table <- function(model) {
+  st <- model$states
+  out <- data.frame(State = st$name, Description = st$description,
+                    `Share at start` = .pex_report_num(st$initial),
+                    Dead = ifelse(st$dead, "yes", "no"), check.names = FALSE)
+  if (model$type == "psm") out$`Share at start` <- NULL
+  tunnel <- .pex_tracked_states(model)
+  if (any(tunnel > 1L)) {
+    out$`Time in state` <- ifelse(tunnel > 1L, paste("tracked for", tunnel, "cycles"), "")
+  }
+  out
+}
+
+# The uncertainty of each parameter of `p` (the parameters table) in words.
+.pex_uncertainty_text <- function(p) {
+  ifelse(p$dist %in% c("normal", "beta", "gamma"), paste("SE", .pex_report_num(p$se)),
+         ifelse(p$dist == "lognormal", paste("SE", .pex_report_num(p$se), "(log scale)"),
+                ifelse(p$dist %in% c("uniform", "triangular"),
+                       paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)), "")))
+}
+
+# The formulas of one section and strategy, laid out as in the app.
+.pex_formula_table <- function(model, section, strategy) {
+  g <- .pex_grid_get_matrix(model, section, strategy)
+  stats::setNames(g$rows, vapply(g$columns, `[[`, "", "label"))
+}
+
 # Settings, structure, inputs and every formula of the model.
 .pex_report_model <- function(model) {
   s <- model$settings
-  unit <- s$cycle_unit
-  n_units <- signif(s$cycle_length * .pex_unit_per_year[[unit]], 6)
   pct <- function(r) paste0(format(signif(100 * r, 6)), "% per year")
   psm <- model$type == "psm"
   settings <- data.frame(
@@ -240,7 +293,7 @@ img, svg { max-width: 100%; height: auto; }
                 "Discount rate for costs", "Discount rate for QALYs and life years",
                 "Discounting of each cycle", "Willingness to pay per QALY", "Comparator"),
     Value = c(if (psm) "Partitioned survival" else "Markov",
-              paste(format(n_units), if (n_units == 1) sub("s$", "", unit) else unit),
+              .pex_cycle_text(s),
               paste0(s$n_cycles, " cycles (", format(signif(s$n_cycles * s$cycle_length, 6)),
                      " years)"),
               c(trapezoid = "Trapezoidal (half-cycle)",
@@ -250,31 +303,15 @@ img, svg { max-width: 100%; height: auto; }
               c(start = "From its start (the first cycle is not discounted)",
                 end = "From its end")[[s$discount_timing]],
               .pex_money(s$wtp, s$currency), .pex_comparator(model)))
-  st <- model$states
   p <- model$parameters
-  uncertainty <- ifelse(
-    p$dist %in% c("normal", "beta", "gamma"), paste("SE", .pex_report_num(p$se)),
-    ifelse(p$dist == "lognormal", paste("SE", .pex_report_num(p$se), "(log scale)"),
-           ifelse(p$dist %in% c("uniform", "triangular"),
-                  paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)), "")))
   calcs <- model$calculations
   tables <- model$tables
-  # One table of formulas per strategy, laid out as in the app.
   formulas <- function(section, k, caption) {
-    g <- .pex_grid_get_matrix(model, section, k)
-    df <- stats::setNames(g$rows, vapply(g$columns, `[[`, "", "label"))
+    df <- .pex_formula_table(model, section, k)
     .pex_html_table(df, caption = caption, code = seq_along(df)[-1L])
   }
   strategies <- model$strategies$name
-  states <- data.frame(State = st$name, Description = st$description,
-                       `Share at start` = .pex_report_num(st$initial),
-                       Dead = ifelse(st$dead, "yes", "no"), check.names = FALSE)
-  # The curves of a partitioned survival model give the shares at the start.
-  if (psm) states$`Share at start` <- NULL
-  tunnel <- .pex_tracked_states(model)
-  if (any(tunnel > 1L)) {
-    states$`Time in state` <- ifelse(tunnel > 1L, paste("tracked for", tunnel, "cycles"), "")
-  }
+  states <- .pex_states_table(model)
   c("<h2>Settings</h2>",
     .pex_html_table(settings),
     "<h2>Model structure</h2>",
@@ -299,7 +336,7 @@ img, svg { max-width: 100%; height: auto; }
     "<h2>Inputs</h2>",
     .pex_html_table(data.frame(Name = p$name, Description = p$description,
                                Value = .pex_report_num(p$value), Distribution = p$dist,
-                               Uncertainty = uncertainty,
+                               Uncertainty = .pex_uncertainty_text(p),
                                `DSA low` = .pex_report_num(p$dsa_low),
                                `DSA high` = .pex_report_num(p$dsa_high),
                                check.names = FALSE),
@@ -489,14 +526,7 @@ img, svg { max-width: 100%; height: auto; }
   model <- res$model
   b <- .pex_budget(model)
   if (nrow(b) == 0L) return(NULL)
-  too_long <- .pex_budget_too_long(model, b)
-  problem <- if (any(!is.na(b$problem))) {
-    "The budget table has rows that cannot be used (see Checks)"
-  } else if (!is.null(too_long)) {
-    paste("The budget", too_long)
-  } else if (nrow(model$cost_categories) == 0L) {
-    "The model has no cost categories"
-  }
+  problem <- .pex_budget_problem(model, b, see = "Checks")
   if (!is.null(problem)) {
     return(c("<h3>Budget impact</h3>",
              paste0("<p>", .pex_xml(problem), ", so the budget impact is not shown.</p>")))
@@ -515,6 +545,19 @@ img, svg { max-width: 100%; height: auto; }
       .pex_html_table(.pex_budget_category_table(bia), "rlrrr",
                       caption = "Budget impact by cost category")
     })
+}
+
+# Why the budget impact of a model with a budget table `b` (from .pex_budget())
+# cannot be computed, or NULL when it can; `see` is where the checks are.
+.pex_budget_problem <- function(model, b, see = "the checks of the model") {
+  too_long <- .pex_budget_too_long(model, b)
+  if (any(!is.na(b$problem))) {
+    paste0("The budget table has rows that cannot be used (see ", see, ")")
+  } else if (!is.null(too_long)) {
+    paste("The budget", too_long)
+  } else if (nrow(model$cost_categories) == 0L) {
+    "The model has no cost categories"
+  }
 }
 
 .pex_report_horizon <- function(res) {

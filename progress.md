@@ -176,8 +176,9 @@ THR template needs them; (3) row ids added to grids so renames propagate.
 ### 5.1 Test fixes awaiting your permission
 
 The workflow forbids changing tests after implementation without your
-go-ahead, so these nine are left failing. In each the code is right and
-the test has a slip:
+go-ahead, so items 1 to 9 are left failing: in each the code is right and
+the test has a slip. Item 10 passes but asks for a form that pandoc shows
+wrongly:
 
 1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
    non-negative": `unname(tapply(...))` keeps a one-dimensional `dim`, so
@@ -235,6 +236,19 @@ the test has a slip:
    it back), so one edit in the app is one change. Fix: `digits = I(17)` in
    that test's `toJSON()`; a copy of the test with it passes (7
    expectations).
+
+10. `test-pex_methods_f.R`, "formulas are code spans that hold any text"
+   (8.3): this test passes, but one expectation encodes an assumption
+   the pandoc check proved wrong. In a table, a formula that holds `|` is
+   written `` `ifelse(cycle > 5 \| cycle < 2, 0.02, 0.01)` ``: GitHub shows
+   it right, but pandoc's own Markdown (Quarto, R Markdown, `pandoc` to
+   Word) keeps the backslash inside the formula. No code span works in
+   both: pandoc wants a bare `|` between the backticks, which splits the
+   cell on GitHub. Forms right in both: the formula as escaped text in
+   that cell (`ifelse(cycle \> 5 \| cycle \< 2, 0.02, 0.01)`, shown in
+   the body font), or as `<code>` around the escaped text (monospace in
+   web pages and on GitHub, body font in Word). Fix: the expectation to the
+   chosen form, and the code with it; only formulas with `|` change.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -5681,3 +5695,189 @@ settings back (the history holds the model without them), so the select
 then shows its first choice and the file keeps the newer name until another
 is chosen, as for a removed parameter.
 
+
+### 8.3 A methods file in fixed sentences and equations (D84)
+
+Design: the report documents a model in full with its results. What a user
+writing a paper, a protocol or a submission still lacks is the methods in
+words and equations: the kind of model, how time, correction and
+discounting work, how costs, QALYs and life years are counted, and which
+sensitivity analyses were run and how. All of it follows from the model
+and the analyses, so it can be written by fixed rules: a sentence template
+for each fact and an equation for each calculation, chosen by the model's
+settings and filled in with its values. Nothing is written freely (no
+language model): the same model and analyses give the same text, except
+the date. `pex_methods()` writes the file as Markdown, with LaTeX equations
+(for Quarto, R Markdown, pandoc, Overleaf or GitHub; pandoc turns them into
+Word equations), or as a web page in the style of the report, which opens
+in a browser and pastes into a word processor. The app downloads both from
+*Save and export*, with the analyses that are up to date, as for the
+report.
+
+Specification:
+
+1. `pex_methods(model, file = NULL, dsa = NULL, scenarios = NULL, psa =
+   NULL, wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
+   format = NULL)`, with the arguments of `pex_report()` (`wtp`: the
+   thresholds of the acceptability and expected loss curves, with the same
+   default). The model must have no errors; the analyses are checked as
+   `pex_report()` checks them (the same helper, with the function's name in
+   the messages). `format` is `"markdown"` or `"html"`; by default `"html"`
+   when `file` ends in `.html` or `.htm` and `"markdown"` otherwise. The
+   text is returned, invisibly when a file is written.
+2. Content, the same in both formats, in this order:
+   - the title "Methods: <name>", the date and PEx Easy version, and a note:
+     the text follows from the model by fixed rules, and what a model does
+     not record (the decision problem, the perspective, the population and
+     setting, the price year and the reasons for the choices) is for the
+     authors to add, for example by the CHEERS 2022 checklist;
+   - the model's description, labeled as entered;
+   - *Key points*: the type and states, the strategies and the comparator,
+     the cycle length and time horizon, the within-cycle correction, the
+     discount rates and timing, the outcomes and the willingness to pay,
+     and the analyses run;
+   - *Model structure*: the states, the dead states (no life years), the
+     shares at the start (Markov) or the curves (partitioned survival, with
+     the lowering of a curve above a later one), the states that track the
+     time spent in them and for how long, and the strategies;
+   - *Calculations*: the equations that apply, each with a list of its
+     symbols and the model's values: the trace (Markov) or the shares from
+     the curves (partitioned survival); the people counted in a cycle for
+     the chosen correction; the costs, QALYs and life years of a cycle
+     (with the one-off values on entering a state only when the model has
+     them, and a sentence for states that track the time in them); the
+     discount factor for the chosen timing; the totals; and, with two or
+     more strategies, the comparison with the comparator (incremental
+     costs and QALYs, ICER, INMB) and the full incremental analysis;
+   - *Inputs*: the parameters (name, description, value, distribution,
+     uncertainty, DSA range, source), the correlations, the calculations
+     and the lookup tables (name and number of rows);
+   - *Transitions* (Markov) or *Survival curves* (partitioned survival),
+     then *Costs and utilities*: the formulas of each strategy, as in the
+     report;
+   - *Sensitivity analyses*: one paragraph for each analysis given, from
+     its own settings (the parameters varied and the outcome of the
+     one-way analysis; each threshold analysis's parameter, strategies,
+     range and grid; the two-way analysis's parameters, ranges and grid;
+     each scenario and its changes; the PSA's samples, seed, sampling,
+     correlations, intervals, acceptability curves, expected loss, EVPI and
+     EVPPI, with their equations, per person or for the population given);
+     "No sensitivity analysis was run." when none is given;
+   - *Budget impact*, when the model has a budget table: the method and
+     the table;
+   - *Base-case results*: the results of each strategy, the comparison
+     with the comparator, the full incremental analysis and the sentences
+     of `summary()`;
+   - *Software and references*: the PEx Easy and R versions and only the
+     references of the methods used (CHEERS 2022 always; the trapezoidal
+     correction, the EVPPI, the expected loss, the population and the
+     budget impact when used).
+3. Markdown (pandoc and GitHub): headings, pipe tables, display equations
+   between `$$`, symbols between `$`. Every piece of plain text, the
+   model's included, is escaped (Markdown's characters, `$` of a currency
+   and `|` in tables; a description's lines keep their breaks); formulas
+   are code spans, fenced with more backticks when they hold one. The web
+   page has no scripts, a content security policy and the report's
+   style; equations are HTML with italic symbols, sub- and superscripts.
+4. App: a *Methods* card on *Save and export* downloads the web page and
+   the Markdown file, from the current model with its analysis settings and
+   the analyses that are up to date, as the report.
+
+Details settled in design: sentences in the past tense (as a methods
+section); numbers as in the report (`.pex_report_num()`, money with the
+currency); the results of the sensitivity analyses stay in the report (the
+methods file says so), so the two exports complement each other; the
+report itself is unchanged.
+
+Plan:
+
+1. Tests (test-writing step): `tests/testthat/test-pex_methods_f.R` (the
+   facts and equations of the HIV model in Markdown; partitioned survival,
+   corrections, timings, one-off values and tunnels choosing their
+   equations; each analysis's paragraph and the PSA's equations; no
+   sensitivity analysis; references only when used; escaping of the
+   model's text in both formats; the format from the extension and the
+   argument; the same headings in both formats; refusals); `test-pex_app_f.R`
+   (the card and both downloads).
+2. `R/pex_methods_f.R`: a document as a list of blocks (headings,
+   paragraphs, lists, tables, equations) whose text is plain, code or
+   symbol pieces; a Markdown and an HTML renderer; the section builders
+   and `pex_methods()`.
+3. Shared with the report: the checks of the analyses, the text of a
+   parameter's uncertainty and the formula tables of a strategy.
+4. The app's card and downloads.
+5. Documentation: help, `_pkgdown.yml`, NEWS, guide, D84, function index,
+   CLAUDE.md.
+6. Checks: tests in C and UTF-8, examples, `check_pkgdown()`, the guide
+   renders, pandoc turns the Markdown of each example model into HTML and
+   Word without warnings, and a browser check of the downloads.
+
+Plan review against the specification: spec 1 is plan steps 2 and 3 (the
+checks of the analyses move from `pex_report()` into a helper that names
+the calling function); spec 2 is plan step 2, with the tables of plan step
+3; spec 3 is the two renderers of plan step 2; spec 4 is plan step 4. The
+review added the `wtp` argument to spec 1: the PSA's paragraph states the
+range of thresholds of its curves, which the report also takes as an
+argument. Points checked: the analyses carry their own settings
+(`n_sim`, `seed`, a threshold's `range`, `wtp` and the number of rows of
+its `curve`, a two-way analysis's `x_values` and `y_values`, the DSA's
+varied parameters in `runs`, the scenarios of the model they were run
+on), so the methods describe what was run, not the current analysis
+settings; parameters with a distribution are those not `"fixed"`, as
+`pex_sample_parameters()` takes them; the EVPPI groups are those the
+report estimates (`.pex_evppi_targets()`); non-ASCII symbols are written as
+`\u` escapes in the R code (R CMD check); the date line is the only text
+that changes between runs.
+
+
+Tests written (test-writing step): `tests/testthat/test-pex_methods_f.R`, 13
+tests (the HIV model's facts, equations, references and h2 headings in
+Markdown; the trapezoid and start corrections, start timing, a single
+discount rate, one-off values and tunnels, with and without a limit on
+the time in a state; a partitioned survival model; one strategy; each
+sensitivity analysis and the order of their headings; the PSA without a
+seed, with correlations and with groups of parameters, one left out;
+escaping of the model's text in both formats; code spans and `|` in a
+formula; the format from the file name and the argument; the same
+headings in both formats; HTML equations; the same text on each run; the
+refusals), and one test in `test-pex_app_f.R` (the card's two downloads,
+with a DSA while it is up to date). Settled while writing them: a model
+keeps a parameter's source in its description (the checklist asks for
+it there), so the parameters table has no separate source column; the
+cycle length is written as the report writes numbers (0.08333333 years
+for a month); the analyses and their h3 headings follow the report's
+order (one-way, threshold, two-way, scenario, probabilistic).
+
+Implementation: `R/pex_methods_f.R` (a document as blocks of plain, code
+and symbol pieces; a Markdown and an HTML renderer; the sections and
+`pex_methods()`); `R/pex_report_f.R` shares with it the checks of the
+analyses, the thresholds of the curves, the results tables, the cycle
+length, the states table, the uncertainty text, the formula tables and
+the reasons a budget impact cannot be computed (the report keeps "see
+Checks" through an argument); the app's *Methods* card downloads both
+files through the report's rules (`fresh()`: only analyses of the
+current version; `failed_download()`: a file that says why, with a
+notification). Fixed while testing: the R code had a raw `×`, which the
+C locale turned into `<U+00D7>` (and R CMD check flags); it is now
+`×`, as the plan said. Added in the browser check: in the web page,
+a symbol with both a subscript and a superscript has them one above the
+other (`.pex_html_stack()`), as in print.
+
+Checks: `test-pex_methods_f.R` 109 passed in C and in UTF-8;
+`test-pex_app_f.R` fails only in the three expectations of item 9. Full
+suite: C 4,397 passed, 11 failed (items 1-7 and 9), 0 errors; UTF-8 4,356
+passed, the same 11 failed and the six errors of item 8. The report is
+unchanged: the reports of the five example models with every analysis,
+and of the HIV model with an unusable budget row, are identical to those
+of the previous commit but for the date. Help examples (47 pages) run
+without warnings; `pkgdown::check_pkgdown()` finds no problems; the guide
+renders. pandoc 3.1.3 turns the Markdown of each example model, with and
+without analyses, and of a model with every character to escape, into
+HTML (MathML) and Word without warnings: every caption gives a table,
+every display equation an equation (Word: native equations, 82 to 94 per
+file), the model's text shows as typed; the one exception is a formula
+with `|` in a table (5.1, item 10). In Chromium: the desktop app
+downloads `HIV_combination_versus_monotherapy_methods.html` and `.md`,
+the DSA appears in them once run, and neither the app nor the page shows
+an error (the page's content security policy blocks nothing); the web
+version (webR) downloads both.

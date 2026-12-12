@@ -1,0 +1,192 @@
+# Tests for R/pex_methods_f.R
+
+test_that("pex_methods writes the methods of the HIV model in Markdown", {
+  md <- pex_methods(pex_example("hiv"))
+  expect_match(md, "^# Methods: HIV: combination versus monotherapy\n")
+  for (x in c("A Markov cohort model with 4 health states", "Monotherapy (the comparator)",
+              "20 cycles of 1 year", "$$m_t = m_{t-1} P_t", "\\bar m_t = m_t$$",
+              "$$d_t = (1 + r)^{-t h}$$", "$r$ = 6% for costs and 0% for QALYs and life years",
+              "$h$ = 1 year", "$T$ = 20 cycles", "\\mathrm{INMB}_j", "`rr_comb`",
+              "No sensitivity analysis was run.", "GBP 6,276 per QALY gained", "Husereau D",
+              "## Budget impact", "Sullivan SD")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  for (x in c("Elbasha", "Strong M", "a_{t,s}", "\\tilde S", "Gaussian copula")) {
+    expect_false(grepl(x, md, fixed = TRUE))
+  }
+  heads <- regmatches(md, gregexpr("(?m)^## .*$", md, perl = TRUE))[[1]]
+  expect_identical(heads, paste("##", c("Model description", "Key points", "Model structure",
+                                        "Calculations", "Inputs", "Transitions",
+                                        "Costs and utilities", "Sensitivity analyses",
+                                        "Budget impact", "Base-case results",
+                                        "Software and references")))
+})
+
+test_that("the correction, the discounting, one-off values and tunnels choose the equations", {
+  ss <- pex_methods(pex_example("sick_sicker"))
+  expect_match(ss, "\\bar m_t = \\tfrac{1}{2}\\left(m_{t-1} + m_t\\right)$$", fixed = TRUE)
+  expect_match(ss, "$$d_t = (1 + r)^{-(t - 1) h}$$", fixed = TRUE)
+  expect_match(ss, "$r$ = 3% for costs, QALYs and life years", fixed = TRUE)
+  expect_match(ss, "Elbasha EH", fixed = TRUE)
+  expect_false(grepl("a_{t,s}", ss, fixed = TRUE))
+  thr <- pex_methods(pex_example("thr"))
+  expect_match(thr, "\\bar m_t = m_{t-1}$$", fixed = TRUE)
+  expect_false(grepl("Elbasha", thr, fixed = TRUE))
+  m <- pex_example("sick_sicker_time")
+  sst <- pex_methods(m)
+  for (x in c("a_{t,s}", "e^{C}_{t,s}", "e^{Q}_{t,s}",
+              "followed by the number of cycles spent there")) {
+    expect_match(sst, x, fixed = TRUE)
+  }
+  expect_false(grepl("up to 75 cycles", sst, fixed = TRUE))
+  m$states$max_cycle_in_state[m$states$name == "Sick"] <- 10
+  expect_match(pex_methods(m), "up to 10 cycles", fixed = TRUE)
+})
+
+test_that("the methods of a partitioned survival model follow its curves", {
+  md <- pex_methods(pex_example("cancer_psm"))
+  for (x in c("A partitioned survival model with 3 health states", "\\tilde S_k",
+              "## Survival curves", "surv_weibull", "240 cycles of 1 month",
+              "$h$ = 0.08333333 years (1 month)", "a_{t,D} = m_{t,D} - m_{t-1,D}")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  for (x in c("P_t", "## Transitions", "Share at start")) {
+    expect_false(grepl(x, md, fixed = TRUE))
+  }
+})
+
+test_that("a model with one strategy has no comparison", {
+  md <- pex_methods(pex_test_two_state())
+  expect_match(md, "followed 1 strategy: Base.", fixed = TRUE)
+  expect_false(grepl("\\mathrm{INMB}", md, fixed = TRUE))
+  expect_false(grepl("\\mathrm{ICER}", md, fixed = TRUE))
+})
+
+test_that("pex_methods describes each sensitivity analysis it is given", {
+  m <- pex_example("hiv")
+  dsa <- pex_run_dsa(m)
+  th <- pex_threshold(m, "rr_comb", "Combination", n = 20)
+  tw <- pex_twoway(m, "c_lami", "rr_comb", x_range = c(0, 10000), n = 11)
+  sc <- pex_run_scenarios(m)
+  psa <- pex_run_psa(m, n_sim = 200, seed = 7)
+  md <- pex_methods(m, dsa = dsa, scenarios = sc, psa = psa, threshold = th, twoway = tw,
+                    population = 5000)
+  for (x in c("Each of the 13 parameters with a low and a high value", "`rr_comb`",
+              "of Combination against Monotherapy", "at 20 evenly spaced values",
+              "11 \u00d7 11", "Each of the 3 scenarios", "Lamivudine for 3 years",
+              "`ifelse(cycle <= 3, rr_comb, 1)`",
+              "200 samples of the 13 parameters with a distribution", "with seed 7",
+              "\\mathrm{EVPI}", "\\mathrm{EVPPI}", "Strong M", "Alarid-Escudero F",
+              "Rothery C", "a population of 5,000 people")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_false(grepl("No sensitivity analysis was run.", md, fixed = TRUE))
+  expect_false(grepl("Gaussian copula", md, fixed = TRUE))
+  heads <- regmatches(md, gregexpr("(?m)^### .*$", md, perl = TRUE))[[1]]
+  analyses <- c("One-way sensitivity analysis", "Threshold analysis",
+                "Two-way sensitivity analysis", "Scenario analysis",
+                "Probabilistic sensitivity analysis")
+  expect_identical(heads[heads %in% paste("###", analyses)], paste("###", analyses))
+})
+
+test_that("the PSA's paragraph follows its seed, correlations and groups", {
+  thr <- pex_example("thr")
+  md <- pex_methods(thr, psa = pex_run_psa(thr, n_sim = 20, seed = NULL))
+  for (x in c("Gaussian copula", "without a seed", "per person")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_false(grepl("Rothery C", md, fixed = TRUE))
+  m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
+    group = c("Utilities", "Utilities", "Rates", "Rates", "Rates"),
+    parameter = c("u_H", "u_S", "base_rate", "hr_new", "p_SD")))
+  md <- pex_methods(m, psa = pex_run_psa(pex_test_three_state(), n_sim = 100, seed = 1))
+  expect_match(md, "for the group of parameters Utilities", fixed = TRUE)
+  expect_match(md, "The group Rates (3 parameters) was left out", fixed = TRUE)
+})
+
+test_that("the model's text is escaped in both formats", {
+  m <- pex_test_three_state()
+  m$name <- "A *bold* | <b>name</b> $5"
+  m$description <- "# Not a heading\n1. not a list\n- not an item"
+  m$parameters$description[1] <- "cost | per <i>cycle</i> & $ more"
+  md <- pex_methods(m)
+  expect_match(md, "# Methods: A \\*bold\\* \\| \\<b\\>name\\</b\\> \\$5\n", fixed = TRUE)
+  expect_match(md, "\\# Not a heading\\\n1\\. not a list\\\n\\- not an item", fixed = TRUE)
+  expect_match(md, "cost \\| per \\<i\\>cycle\\</i\\> \\& \\$ more", fixed = TRUE)
+  html <- pex_methods(m, format = "html")
+  expect_match(html, "<h1>Methods: A *bold* | &lt;b&gt;name&lt;/b&gt; $5</h1>", fixed = TRUE)
+  expect_match(html, "# Not a heading<br>1. not a list<br>- not an item", fixed = TRUE)
+  expect_match(html, "cost | per &lt;i&gt;cycle&lt;/i&gt; &amp; $ more", fixed = TRUE)
+  expect_false(grepl("<script", html, ignore.case = TRUE))
+  expect_false(grepl("<b>name", html, fixed = TRUE))
+  expect_match(html, "Content-Security-Policy\" content=\"default-src 'none'", fixed = TRUE)
+})
+
+test_that("formulas are code spans that hold any text", {
+  expect_identical(.pex_md_code("a + b"), "`a + b`")
+  expect_identical(.pex_md_code("a`b"), "``a`b``")
+  expect_identical(.pex_md_code("`a`"), "`` `a` ``")
+  m <- pex_test_three_state()
+  m$calculations$expression[3] <- "ifelse(cycle > 5 | cycle < 2, 0.02, 0.01)"
+  expect_match(pex_methods(m), "`ifelse(cycle > 5 \\| cycle < 2, 0.02, 0.01)`", fixed = TRUE)
+  expect_match(pex_methods(m, format = "html"),
+               "ifelse(cycle &gt; 5 | cycle &lt; 2, 0.02, 0.01)", fixed = TRUE)
+})
+
+test_that("pex_methods chooses the format from the file name or the argument", {
+  m <- pex_test_three_state()
+  paths <- tempfile(fileext = c(".html", ".md", ".txt"))
+  on.exit(unlink(paths))
+  expect_invisible(pex_methods(m, paths[1]))
+  expect_match(readLines(paths[1], n = 1), "^<!DOCTYPE html>")
+  md <- pex_methods(m, paths[2])
+  expect_identical(readLines(paths[2], encoding = "UTF-8"), strsplit(md, "\n", fixed = TRUE)[[1]])
+  expect_match(md, "^# Methods: Three-state")
+  pex_methods(m, paths[3], format = "html")
+  expect_match(readLines(paths[3], n = 1), "^<!DOCTYPE html>")
+  expect_visible(pex_methods(m))
+  expect_error(pex_methods(m, format = "pdf"), "pex_methods\\(\\): 'format'")
+})
+
+test_that("both formats have the same headings", {
+  m <- pex_example("hiv")
+  dsa <- pex_run_dsa(m)
+  sc <- pex_run_scenarios(m)
+  md <- pex_methods(m, dsa = dsa, scenarios = sc)
+  html <- pex_methods(m, dsa = dsa, scenarios = sc, format = "html")
+  md_h <- regmatches(md, gregexpr("(?m)^#{1,3} [^\n]*", md, perl = TRUE))[[1]]
+  md_h <- paste0("h", nchar(sub(" .*", "", md_h)), ":", sub("^#+ ", "", md_h))
+  html_h <- regmatches(html, gregexpr("<h[1-3]>[^<]*</h[1-3]>", html))[[1]]
+  html_h <- paste0(substr(html_h, 2, 3), ":", gsub("<[^>]+>", "", html_h))
+  expect_gt(length(md_h), 15)
+  expect_identical(md_h, html_h)
+})
+
+test_that("the web page writes the equations in HTML", {
+  html <- pex_methods(pex_example("hiv"), format = "html")
+  expect_match(html, "^<!DOCTYPE html>")
+  expect_match(html, "<i>P</i><sub><i>t</i></sub>", fixed = TRUE)
+  for (x in c("$$", "\\mathrm", "\\bar")) expect_false(grepl(x, html, fixed = TRUE))
+})
+
+test_that("the same model and analyses give the same text", {
+  m <- pex_example("hiv")
+  undated <- function(x) sub("Written on [^\n]*", "", x)
+  expect_identical(undated(pex_methods(m)), undated(pex_methods(m)))
+})
+
+test_that("pex_methods refuses analyses of another model and models with errors", {
+  m <- pex_example("hiv")
+  dsa <- pex_run_dsa(m)
+  m2 <- m
+  m2$parameters$value[m2$parameters$name == "c_lami"] <- 2000
+  expect_error(pex_methods(m2, dsa = dsa), "pex_methods\\(\\): 'dsa' was run on another version")
+  expect_error(pex_methods(m, psa = dsa), "pex_methods\\(\\): 'psa' must be the result of pex_run_psa")
+  expect_error(pex_methods(m, threshold = list(dsa)),
+               "pex_methods\\(\\): 'threshold' must be the result of pex_threshold")
+  expect_error(pex_methods(m, population = -1), "pex_methods\\(\\): 'population'")
+  expect_error(pex_methods(m, wtp = 5), "pex_methods\\(\\): 'wtp'")
+  bad <- m
+  bad$transitions$expression[1] <- "1 +"
+  expect_error(pex_methods(bad), "The model has 1 error")
+})

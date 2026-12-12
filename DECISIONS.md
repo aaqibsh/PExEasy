@@ -2195,3 +2195,47 @@ later), **Open** (needs your input before going further).
 - **[discuss]:** whether some display choices should be saved too (a user
   who always looks at the same strategy); whether the welcome of the guided
   view (8.4) should offer to open the last file.
+
+### D84. Methods file in fixed sentences and equations — Adopted **[discuss]**
+
+- **Decision:** `pex_methods()` writes the methods of a model and of the
+  sensitivity analyses run on it, by fixed rules: a sentence template for
+  each fact and an equation for each calculation, chosen by the model's
+  settings and filled in with its values, as Markdown with LaTeX equations
+  or as a web page. The app downloads both from *Save and export*.
+- **Why:** the user asked for the key points of the methodology,
+  "formulaic, exactly what was done in that model", without generative AI.
+  Every statement can then be traced to the model, and the same model
+  always gives the same text.
+- **Rules:** only what the model and the analyses determine is stated;
+  what a model does not record (decision problem, perspective, population
+  and setting, price year, reasons for the choices) is left to the
+  authors, pointing to CHEERS 2022 (Husereau et al. 2022); equations
+  appear only when they apply (the chosen correction and discount timing,
+  one-off values, tunnels, partitioned survival); references only for the
+  methods used.
+- **Left out:** the results of the sensitivity analyses (they are in the
+  report, which keeps its form); a Word file (it needs a zip program or a
+  package; pandoc turns the Markdown into one, with native equations).
+- **Settled while building it:**
+  - A model keeps a parameter's source in its description (the checklist,
+    D79, asks for it there), so the parameters table has no source column.
+  - Numbers are written as the report writes them (a month is 0.08333333
+    years), and the analyses follow the report's order.
+  - Markdown: every character of plain text that could start markup is
+    escaped with a backslash, a line may not start a block (a list, a
+    heading underline), formulas are code spans with a longer fence when
+    they hold a backtick, and `|` is escaped in table cells, formulas
+    included, as pandoc and GitHub need.
+  - Symbols outside ASCII are written as `\u` escapes in the R code: R CMD
+    check asks for it, and a raw `×` became `<U+00D7>` when the package was
+    loaded in the C locale.
+  - The report shares its code for the checks of the analyses (which name
+    the calling function), the thresholds of the curves, the results
+    tables, the cycle length, the states table, the uncertainty of a
+    parameter, the formula tables and the reasons a budget impact cannot be
+    computed. Its output is unchanged: the reports of the five example
+    models with every analysis are identical to those of the previous
+    version but for the date.
+- **[discuss]:** whether the report should also carry the methods text;
+  whether a later version should map the text to the CHEERS 2022 items.

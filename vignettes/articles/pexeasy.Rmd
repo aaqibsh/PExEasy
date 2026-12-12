@@ -971,6 +971,30 @@ report <- tempfile(fileext = ".html")
 pex_report(m, report, dsa = dsa, scenarios = sc, psa = psa, threshold = th)
 ```
 
+`pex_methods()` writes the methods of the model in the words and equations of
+a methods section, to adapt for a paper, a protocol or a submission: the type
+of model and its structure, the time horizon, the within-cycle correction and
+the discounting, the equations by which the costs, QALYs and life years of
+each cycle were counted, every input and formula, how each sensitivity
+analysis it is given was run, the base-case results and the references of the
+methods used. Every sentence and equation follows from the model and the
+analyses by fixed rules, so the same model and analyses always give the same
+text: nothing is written freely. What a model does not record, such as the
+decision problem, the perspective and the price year of the costs, is left
+for the authors to add (the CHEERS 2022 checklist lists what to report). The
+Markdown file has the equations in LaTeX, for Quarto, R Markdown or pandoc,
+which turns it into a Word document; the web page has them in HTML and pastes
+into a word processor. The *Methods* card of the *Save and export* tab
+downloads both, with the analyses that are up to date.
+
+```{r}
+methods <- pex_methods(m, dsa = dsa, scenarios = sc, psa = psa, threshold = th)
+lines <- strsplit(methods, "\n")[[1]]
+start <- match("## Key points", lines)
+cat(lines[start:(start + 8)], sep = "\n")
+pex_methods(m, tempfile(fileext = ".html"), dsa = dsa, psa = psa)
+```
+
 # How the results are calculated
 
 - The trace is `m[t] = m[t - 1] %*% P[t]`, where `P[t]` is the transition

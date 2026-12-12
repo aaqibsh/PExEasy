@@ -766,6 +766,29 @@ test_that("the report download holds an up-to-date threshold analysis", {
   })
 })
 
+test_that("the Methods card downloads the methods with the analyses up to date", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("dl_methods_html", "dl_methods_md") %in% unlist(.pex_ui())))
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    read <- function(path) paste(readLines(path, encoding = "UTF-8"), collapse = "\n")
+    html <- read(output$dl_methods_html)
+    expect_match(html, "<h1>Methods: HIV: combination versus monotherapy</h1>", fixed = TRUE)
+    md <- read(output$dl_methods_md)
+    expect_match(md, "^# Methods: HIV: combination versus monotherapy")
+    expect_match(md, "No sensitivity analysis was run.", fixed = TRUE)
+    session$setInputs(run_dsa = 1)
+    md <- read(output$dl_methods_md)
+    expect_match(md, "Each of the 13 parameters with a low and a high value", fixed = TRUE)
+    session$setInputs(set_horizon = 10)
+    md <- read(output$dl_methods_md)
+    expect_match(md, "No sensitivity analysis was run.", fixed = TRUE)
+    expect_match(md, "10 cycles of 1 year", fixed = TRUE)
+  })
+})
+
 test_that("server runs a two-way analysis and reports it while up to date", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

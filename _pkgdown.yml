@@ -115,6 +115,7 @@ reference:
       - pex_to_link
       - pex_to_r_script
       - pex_report
+      - pex_methods
 
   - title: "WARDEN engine: main modelling functions"
     desc: Functions of the WARDEN package, which PExEasy includes.
