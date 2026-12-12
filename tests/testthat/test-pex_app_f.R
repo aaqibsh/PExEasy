@@ -59,6 +59,58 @@ test_that("server applies edits of observed survival and keeps the analyses", {
   })
 })
 
+test_that("server applies edits of parameter groups and keeps the PSA", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("grid_parameter_groups", "psa_evppi_note") %in% unlist(.pex_ui())))
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(psa_n = 100, psa_seed = 1, run_psa = 1)
+    g <- .pex_grid_get(model(), "parameter_groups")
+    rows <- data.frame(group = c("Costs", "Costs", "Big", "Big", "Big"),
+                       parameter = c("c_med_A", "c_med_B", "c_med_A", "c_med_B", "c_med_C"))
+    session$setInputs(grid_parameter_groups = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$parameter_groups, rows)
+    expect_true("Costs" %in% psa_evppi()$parameter)
+    expect_false("Big" %in% psa_evppi()$parameter)
+    expect_match(output$psa_evppi_note$html, "Big", fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, ">Probabilistic sensitivity analysis</h2>", fixed = TRUE)
+    expect_match(html, "<tr><td>Costs</td><td>c_med_A, c_med_B</td>", fixed = TRUE)
+    session$setInputs(undo = 1)
+    expect_equal(nrow(model()$parameter_groups), 0)
+  })
+})
+
+test_that("server keeps the EVPPI of a PSA run before a parameter was renamed", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(psa_n = 100, psa_seed = 1, run_psa = 1)
+    g <- .pex_grid_get(model(), "parameters")
+    rows <- g$rows
+    rows$name[rows$name == "rr_comb"] <- "rr_new"
+    session$setInputs(grid_parameters = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_true("rr_new" %in% model()$parameters$name)
+    expect_true("rr_comb" %in% psa_evppi()$parameter)
+  })
+})
+
+test_that("server asks for a PSA before the EVPPI note", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    expect_error(output$psa_evppi_note, "Press Run PSA.", fixed = TRUE)
+  })
+})
+
 test_that(".pex_parse_matrix reads a matrix pasted from a spreadsheet, R or a CSV file", {
   expected <- matrix(c(0.04, -0.006, -0.006, 0.01), 2, 2,
                      dimnames = rep(list(c("hr_new", "base_rate")), 2))

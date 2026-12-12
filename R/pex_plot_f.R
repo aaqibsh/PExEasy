@@ -1,16 +1,16 @@
 # PEx Easy plots (base graphics) and state diagram (SVG) ---------------------------
 #
-# Colours: a categorical palette validated for colour-vision deficiency
+# Colors: a categorical palette validated for color-vision deficiency
 # (adjacent pairs) on a white surface, assigned to states and strategies in
-# their model order so an item keeps its colour across plots. Text uses ink
-# colours, never series colours.
+# their model order so an item keeps its color across plots. Text uses ink
+# colors, never series colors.
 
 .pex_pal <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17",
               "#6a4ce2", "#ec4647")
 .pex_ink <- c(primary = "#191919", secondary = "#666666", grid = "#e7e7e7",
               axis = "#c2c2c2")
 
-# Colour and line type of series k: past 8 series the colours repeat with a
+# Color and line type of series k: past 8 series the colors repeat with a
 # different line type, so no two series share both.
 .pex_series_col <- function(k) .pex_pal[(k - 1L) %% length(.pex_pal) + 1L]
 .pex_series_lty <- function(k) (k - 1L) %/% length(.pex_pal) + 1L
@@ -63,7 +63,7 @@
     graphics::abline(v = xt, col = .pex_ink[["grid"]], lwd = 1)
   } else {
     graphics::abline(h = yt, col = .pex_ink[["grid"]], lwd = 1)
-    # Log ticks span powers of 10, so each is labelled on its own scale.
+    # Log ticks span powers of 10, so each is labeled on its own scale.
     graphics::axis(2, at = yt, labels = if (ylog) vapply(yt, .pex_tick_labels, "") else
       lab(yt, ypct), lwd = 0, lwd.ticks = 0)
   }
@@ -86,7 +86,7 @@
   list(ncol = ncol, nrow = ceiling(length(labels) / ncol))
 }
 
-# Legend centred at the bottom edge of the current figure (below the axis
+# Legend centered at the bottom edge of the current figure (below the axis
 # title), so it never covers data. Pass only the key arguments that apply:
 # legend() lays out keys differently when 'pch' is given.
 .pex_legend <- function(...) {
@@ -106,7 +106,7 @@
 #'   model used it, then overall survival; in a Markov model, overall
 #'   survival) and one line per strategy, with the observed survival saved
 #'   with the model (see [pex_compare_observed()]) as points in the
-#'   strategy's colour; the time axis extends to the last observed point.
+#'   strategy's color; the time axis extends to the last observed point.
 #'   Returns a data frame per strategy: `time` (years at each cycle boundary)
 #'   and one column per curve.
 #' * `pex_plot_tornado()`: a tornado diagram from [pex_tornado()].
@@ -115,7 +115,7 @@
 #' * `pex_plot_frontier()`: the discounted costs and QALYs of each strategy,
 #'   with the efficiency frontier of [pex_icer()]: filled markers on the
 #'   frontier, open markers off it. With more than 8 strategies the points
-#'   are drawn in one colour and only those on the frontier are named.
+#'   are drawn in one color and only those on the frontier are named.
 #' * `pex_plot_ceac()`: cost-effectiveness acceptability curves from
 #'   [pex_ceac()], with the strategy that is optimal on average highlighted
 #'   (the acceptability frontier).
@@ -128,9 +128,10 @@
 #'   no loss is above 0).
 #' * `pex_plot_evpi()`: EVPI from [pex_evpi()], per person or for a
 #'   population.
-#' * `pex_plot_evppi()`: EVPPI of each parameter from [pex_evppi()], per
-#'   person or for a population, with the EVPI (the most any parameter can be
-#'   worth) as a dashed line.
+#' * `pex_plot_evppi()`: EVPPI of each parameter, and of each group of
+#'   parameters in a second color, from [pex_evppi()], per person or for a
+#'   population, with the EVPI (the most any parameter can be worth) as a
+#'   dashed line.
 #' * `pex_plot_convergence()`: the mean incremental net monetary benefit of
 #'   each strategy against the number of PSA samples, from
 #'   [pex_convergence()], with its 95% Monte Carlo interval as a band. The
@@ -142,7 +143,7 @@
 #'   off from the horizon where its line crosses the zero line.
 #' * `pex_plot_scenarios()`: one bar per scenario from
 #'   [pex_compare_scenarios()] (for one strategy), drawn from zero, with the
-#'   base case in grey and marked by a dashed line. An ICER that is not
+#'   base case in gray and marked by a dashed line. An ICER that is not
 #'   defined has no bar and names the quadrant instead (for example dominant);
 #'   the ICER of a strategy that is less costly and less effective is marked
 #'   as a saving per QALY lost.
@@ -547,12 +548,17 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
   }
   d <- utils::head(evppi, n)
   k <- nrow(d)
+  # Groups of parameters get the second color and a legend.
+  group <- if (is.null(d$n_parameters)) rep(FALSE, k) else d$n_parameters > 1L
+  keys <- c("One parameter", "Group of parameters")
+  lg <- .pex_legend_grid(keys)
   cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
   money <- if (is.null(currency)) .pex_num_label(attr(evppi, "wtp"), 6) else
     .pex_money(attr(evppi, "wtp"), currency)
   per_person <- is.null(attr(evppi, "population")) || attr(evppi, "population") == 1
   lab_w <- if (k > 0L) max(graphics::strwidth(d$parameter, units = "inches", cex = 0.85)) else 0
-  op <- .pex_par(c(4.3, lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
+  op <- .pex_par(c(4.3 + if (any(group)) 1.2 * lg$nrow else 0,
+                   lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
   on.exit(graphics::par(op))
   hi <- max(evpi, d$evppi)
   .pex_frame(c(0, if (hi > 0) hi else 1), c(0.5, max(k, 1) + 0.5),
@@ -561,7 +567,8 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
              horizontal = TRUE)
   if (k > 0L) {
     y <- rev(seq_len(k))
-    graphics::rect(0, y - 0.32, d$evppi, y + 0.32, col = .pex_pal[1L], border = NA)
+    graphics::rect(0, y - 0.32, d$evppi, y + 0.32,
+                   col = ifelse(group, .pex_pal[2L], .pex_pal[1L]), border = NA)
     graphics::mtext(d$parameter, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
                     col = .pex_ink[["primary"]])
   }
@@ -573,6 +580,7 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
     graphics::text(0.5, (max(k, 1) + 1) / 2, "The EVPI is 0: no decision uncertainty.",
                    cex = 0.85, col = .pex_ink[["secondary"]])
   }
+  if (any(group)) .pex_legend(legend = keys, fill = .pex_pal[1:2], border = NA, ncol = lg$ncol)
   invisible(evppi)
 }
 
@@ -821,7 +829,7 @@ pex_plot_twoway <- function(twoway) {
                  matrix(0, m, m))
   best <- matrix(.pex_nmb_best(matrix(fine, m * m, K)), m, m)
   shown <- sort(unique(c(best)))
-  # Opaque tints of the strategies' colours, so they read as areas.
+  # Opaque tints of the strategies' colors, so they read as areas.
   tint <- grDevices::rgb(t(1 - 0.45 * (1 - grDevices::col2rgb(.pex_series_col(seq_len(K))) / 255)))
   base_shown <- tw$base$x >= tw$x_values[1L] && tw$base$x <= tw$x_values[nx] &&
     tw$base$y >= tw$y_values[1L] && tw$base$y <= tw$y_values[length(tw$y_values)]
@@ -845,7 +853,7 @@ pex_plot_twoway <- function(twoway) {
                         col = "white", lwd = 2)
     }
   }
-  # Each name at the point of its region nearest the region's centre where a
+  # Each name at the point of its region nearest the region's center where a
   # rectangle the size of the name lies inside the region: the region's cells
   # in the window around each point are counted from cumulative sums.
   pin <- graphics::par("pin")
@@ -866,9 +874,9 @@ pex_plot_twoway <- function(twoway) {
     fits <- which(count == (2 * a + 1) * (2 * b + 1), arr.ind = TRUE)
     if (nrow(fits) == 0L) next
     region <- which(inside, arr.ind = TRUE)
-    centre <- colMeans(region)
-    pick <- which.min(((i[fits[, 1L]] - centre[1L]) * cell[1L])^2 +
-                        ((j[fits[, 2L]] - centre[2L]) * cell[2L])^2)
+    center <- colMeans(region)
+    pick <- which.min(((i[fits[, 1L]] - center[1L]) * cell[1L])^2 +
+                        ((j[fits[, 2L]] - center[2L]) * cell[2L])^2)
     graphics::text(fx$at[i[fits[pick, 1L]]], fy$at[j[fits[pick, 2L]]], strategies[k],
                    cex = 0.85, col = ink)
   }
@@ -906,7 +914,7 @@ pex_plot_twoway <- function(twoway) {
 #'
 #' Draws the states of a model and the transitions of one strategy: alive
 #' states in rows, dead states below, an arrow for every transition that is
-#' not 0, labelled with its formula (hover to see long formulas in full).
+#' not 0, labeled with its formula (hover to see long formulas in full).
 #' States that track the time spent in them (their formulas use
 #' `cycle_in_state` or `time_in_state`) are marked "time in state". For a
 #' partitioned survival model the arrows, without formulas, join each alive
@@ -971,7 +979,7 @@ pex_diagram_svg <- function(model, strategy = NULL) {
   ti <- match(tr$to, st$name)
   pair <- paste(fi, ti)
   ink <- .pex_ink
-  # Point where the segment from the centre of box i towards (x, y) leaves it.
+  # Point where the segment from the center of box i towards (x, y) leaves it.
   border_pt <- function(i, x, y) {
     c0 <- pos[i, ]
     d <- c(x, y) - c0
@@ -1006,7 +1014,7 @@ pex_diagram_svg <- function(model, strategy = NULL) {
       x2 <- pos[j, 1L]
       y <- pos[i, 2L] + sgn * bh / 2
       peak <- 62 + 26 * (abs(col_of[i] - col_of[j]) - 2)
-      # Ends offset from the box centres, clear of the self-loops.
+      # Ends offset from the box centers, clear of the self-loops.
       off <- 40 * sign(x2 - x)
       d <- sprintf("M %.1f %.1f Q %.1f %.1f %.1f %.1f", x + off, y, (x + x2) / 2,
                    y + sgn * 2 * peak, x2 - off, y)

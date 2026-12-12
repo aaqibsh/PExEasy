@@ -174,6 +174,16 @@ test_that("pex_plot_evppi draws one bar per parameter", {
   expect_error(pex_plot_evppi(data.frame(parameter = "a", evppi = 1)), "pex_evppi")
 })
 
+test_that("pex_plot_evppi shows groups of parameters in their own color", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1)
+  ev <- pex_evppi(psa, parameters = list("rr_comb", Costs = c("c_med_A", "c_med_B")))
+  grouped <- pex_drawn_text(function() pex_plot_evppi(ev))
+  expect_match(grouped, "(Group of parameters) Tj", fixed = TRUE)
+  expect_match(grouped, "(One parameter) Tj", fixed = TRUE)
+  single <- pex_drawn_text(function() pex_plot_evppi(pex_evppi(psa)))
+  expect_false(grepl("Group of parameters", single, fixed = TRUE))
+})
+
 test_that("state diagram SVG lists states and escapes text", {
   m <- pex_test_three_state()
   m$states$name[1] <- "Well <&> fine"

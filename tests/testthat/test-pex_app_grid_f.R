@@ -289,6 +289,23 @@ test_that("curves grid round trips one strategy and follows renames and copies",
                m$curves$expression[m$curves$strategy == "B"])
 })
 
+test_that("parameter groups grid offers the parameters and follows renames", {
+  m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
+    group = "Utilities", parameter = c("u_H", "u_S")))
+  g <- .pex_grid_get(m, "parameter_groups")
+  expect_equal(vapply(g$columns, `[[`, "", "key"), c("group", "parameter"))
+  expect_equal(g$columns[[2]]$options, m$parameters$name)
+  rows <- data.frame(group = c("Utilities", "Utilities", "Rates"),
+                     parameter = c("u_H", "u_S", "hr_new"))
+  expect_equal(.pex_grid_set(m, "parameter_groups", rows)$model$parameter_groups, rows)
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "u_S"] <- "u_sick"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+  expect_equal(out$model$parameter_groups$parameter, c("u_H", "u_sick"))
+  expect_true("parameter_groups" %in% out$changed)
+})
+
 test_that("observed survival grid offers the curves and follows renames and deletions", {
   m <- pex_add_observed(pex_test_psm(), data.frame(
     strategy = c("A", "A", "B"), curve = c("PF", "Overall survival", "PF"),

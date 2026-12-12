@@ -108,6 +108,24 @@ test_that("a partitioned survival model survives JSON and the R script", {
   expect_equal(env$model, m)
 })
 
+test_that("parameter groups survive JSON and the R script, and older files open", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
+    group = c("Utilities", "Utilities"), parameter = c("u_H", "u_S")))
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl("parameter_groups = data.frame(", lines, fixed = TRUE)))
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_equal(env$model, m)
+  expect_false(grepl("parameter_groups", pex_to_r_script(pex_test_three_state()),
+                     fixed = TRUE))
+  old <- sub(",\"parameter_groups\":\\{[^}]*\\}", "",
+             pex_to_json(pex_test_three_state(), pretty = FALSE))
+  expect_false(grepl("parameter_groups", old, fixed = TRUE))
+  expect_equal(pex_from_json(old), pex_test_three_state())
+})
+
 test_that("observed survival survives JSON and the R script, and older files open", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_observed(pex_test_psm(), data.frame(

@@ -1094,6 +1094,65 @@ if (has("mgcv")) {
     evppi_rows("thr", "Total hip replacement, PEx Easy PSA (5,000)", 5000, wtp = 2200),
     evppi_rows("sick_sicker", "Sick-Sicker, PEx Easy PSA (5,000)", 5000)
   )
+
+  # Groups of parameters: mgcv's tensor product of the parameters' cubic
+  # regression splines, te(..., bs = "cr"), with PEx Easy's knots (five per
+  # parameter, four for four parameters, as in voi) and GCV with gamma = 1.4.
+  # Each model is checked near its ICER, where the decision is uncertain and
+  # the EVPPI comes from many samples. At the same penalties the GCV scores
+  # agree to about 1e-7, but with a penalty per parameter the score can have
+  # several local minima, and the two searches can stop at different ones; the
+  # allowed difference is 1% of the EVPPI, as for one parameter.
+  mgcv_group_evppi <- function(psa, wtp, pars) {
+    nmb <- wtp * psa$qaly - psa$cost
+    ic <- match(.pex_comparator(psa$model), psa$strategies)
+    inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
+    k <- .pex_group_knots(length(pars))
+    data <- as.data.frame(psa$params[, pars])
+    knots <- lapply(data, function(x) {
+      ux <- sort(unique(x))
+      ux[unique(round(seq(1, length(ux), length.out = k)))]
+    })
+    smooth <- stats::as.formula(paste0("y ~ te(", paste(pars, collapse = ", "),
+                                       ", bs = \"cr\", k = ", k, ")"))
+    fits <- vapply(seq_len(ncol(inb)), function(d) {
+      data$y <- inb[, d]
+      as.vector(stats::fitted(mgcv::gam(smooth, data = data, knots = knots,
+                                        method = "GCV.Cp", gamma = 1.4)))
+    }, numeric(nrow(inb)))
+    g <- cbind(0, fits)
+    max(mean(apply(g, 1, max)) - max(colMeans(g)), 0)
+  }
+  group_rows <- function(example, label, groups, wtp = NULL) {
+    psa <- pex_run_psa(pex_example(example), n_sim = 5000, seed = 12345)
+    ours <- pex_evppi(psa, wtp = wtp, parameters = groups)
+    reference <- vapply(groups[ours$parameter], function(pars) {
+      mgcv_group_evppi(psa, attr(ours, "wtp"), pars)
+    }, numeric(1))
+    compare("EVPPI of groups", mgcv_source, paste0(label, ", groups of parameters"),
+            paste0("EVPPI per person, WTP ",
+                   format(attr(ours, "wtp"), big.mark = ",", scientific = FALSE),
+                   ": ", ours$description),
+            ours$parameter, ours$evppi, reference,
+            0.01 * reference + exact(attr(ours, "evpi")))
+  }
+  checks$evppi_groups <- rbind(
+    # HIV near its ICER of 6,276 per life year (its QALYs are life years).
+    group_rows("hiv", "HIV, PEx Easy PSA (5,000)",
+               list(`Effect and cost in A` = c("rr_comb", "c_med_A"),
+                    `Costs in A, B and C` = c("c_med_A", "c_med_B", "c_med_C"),
+                    `Effect and costs` = c("rr_comb", "c_med_A", "c_med_B", "c_med_C")),
+               wtp = 6300),
+    group_rows("thr", "Total hip replacement, PEx Easy PSA (5,000)",
+               list(`Revision risk` = c("lngamma", "cons", "lnrrNP1"),
+                    Utilities = c("u_successP", "u_revisionTHR", "u_successR"),
+                    `Risk and cost of revision` = c("lnrrNP1", "c_revisionTHR")),
+               wtp = 2200),
+    group_rows("sick_sicker", "Sick-Sicker, PEx Easy PSA (5,000)",
+               list(Utilities = c("u_S1", "u_S2", "u_trtA"),
+                    Costs = c("c_H", "c_S1", "c_S2", "c_trtA"),
+                    Treatments = c("c_trtA", "c_trtB")))
+  )
 }
 
 # Results ------------------------------------------------------------------------

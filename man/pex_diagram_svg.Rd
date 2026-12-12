@@ -19,7 +19,7 @@ A string with an SVG image.
 \description{
 Draws the states of a model and the transitions of one strategy: alive
 states in rows, dead states below, an arrow for every transition that is
-not 0, labelled with its formula (hover to see long formulas in full).
+not 0, labeled with its formula (hover to see long formulas in full).
 States that track the time spent in them (their formulas use
 \code{cycle_in_state} or \code{time_in_state}) are marked "time in state". For a
 partitioned survival model the arrows, without formulas, join each alive

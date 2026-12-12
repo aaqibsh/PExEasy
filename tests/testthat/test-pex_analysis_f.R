@@ -597,6 +597,83 @@ test_that("pex_evppi explains what it cannot do", {
   expect_error(pex_evppi(psa, wtp = -1), "wtp")
 })
 
+test_that("the EVPPI regression of a group is mgcv's tensor product spline", {
+  i <- 1:300
+  x1 <- (i / 300)^2
+  x2 <- ((i * 37) %% 300 + 1) / 300
+  y <- sin(4 * x1) * cos(3 * x2) + 0.2 * cos(41 * i)
+  plane <- 1 + 2 * x1 - 3 * x2 + 0.5 * x1 * x2
+  fit <- .pex_tensor_fit(cbind(x1, x2), cbind(y, plane))
+  # mgcv::gam(y ~ te(x1, x2, bs = "cr", k = 5), method = "GCV.Cp",
+  # gamma = 1.4) with the same knots
+  expect_equal(fit[c(1, 60, 120, 180, 240, 300), 1],
+               c(0.026749, 0.052961, -0.423845, 0.758224, -0.117708, -0.963495),
+               tolerance = 1e-3)
+  expect_equal(fit[, 2], plane, tolerance = 1e-8)
+  i <- 1:600
+  z <- sapply(c(7, 11, 13, 17), \(m) ((i * m) %% 600 + 1) / 600)
+  y <- sin(3 * z[, 1]) + z[, 2] * z[, 3] + cos(2 * z[, 4]) * z[, 1] + 0.2 * cos(53 * i)
+  # The same with four parameters and k = 4
+  expect_equal(.pex_tensor_fit(z, cbind(y))[c(1, 120, 240, 360, 480, 600), 1],
+               c(0.072072, 1.309550, 0.731532, 1.230334, 1.494285, 0.022530),
+               tolerance = 1e-3)
+})
+
+test_that("EVPPI of a group equals the EVPI when only its parameters are uncertain", {
+  m <- pex_test_three_state()
+  m$parameters$dist <- "fixed"
+  k <- m$parameters$name == "c_new"
+  m$parameters$value[k] <-
+    pex_threshold(m, "c_new", "New", range = c(-1e4, 1e5))$thresholds
+  m$parameters$dist[k] <- "normal"
+  m$parameters$se[k] <- 100
+  m$parameters$dist[m$parameters$name == "u_S"] <- "beta"
+  psa <- pex_run_psa(m, n_sim = 500, seed = 1)
+  evpi <- pex_evpi(psa, 20000)$evpi
+  ev <- pex_evppi(psa, parameters = list(Both = c("c_new", "u_S")))
+  expect_gt(evpi, 0)
+  expect_equal(ev$parameter, "Both")
+  expect_equal(ev$description, "c_new, u_S")
+  expect_equal(ev$n_parameters, 2)
+  expect_equal(ev$evppi, evpi, tolerance = 1e-6)
+  m$parameters$dist[m$parameters$name == "hr_new"] <- "lognormal"
+  psa <- pex_run_psa(m, n_sim = 1000, seed = 1)
+  evpi <- pex_evpi(psa, 20000)$evpi
+  all3 <- pex_evppi(psa, parameters = list(c("c_new", "u_S", "hr_new")))
+  expect_equal(all3$parameter, "c_new + u_S + hr_new")
+  expect_equal(all3$evppi, evpi, tolerance = 1e-2)
+})
+
+test_that("pex_evppi estimates groups of parameters next to single ones", {
+  m <- pex_test_three_state()
+  psa <- pex_run_psa(m, n_sim = 300, seed = 1)
+  ev <- pex_evppi(psa, parameters = list("u_S", Utilities = c("u_H", "u_S"),
+                                         c("hr_new", "base_rate", "c_new")))
+  expect_named(ev, c("parameter", "description", "n_parameters", "evppi"))
+  row <- match(c("u_S", "Utilities", "hr_new + base_rate + c_new"), ev$parameter)
+  expect_false(anyNA(row))
+  expect_equal(ev$description[row], c("", "u_H, u_S", "hr_new, base_rate, c_new"))
+  expect_equal(ev$n_parameters[row], c(1, 2, 3))
+  expect_equal(ev$evppi[row[3]],
+               pex_evppi(psa, parameters = list(c("hr_new", "base_rate")))$evppi)
+  expect_equal(pex_evppi(psa, parameters = list(G = c("c_new", "u_S", "u_S")))$evppi,
+               pex_evppi(psa, parameters = "u_S")$evppi)
+  expect_equal(pex_evppi(psa, parameters = c("u_H", "u_S")),
+               pex_evppi(psa, parameters = list("u_H", "u_S")))
+  expect_error(pex_evppi(psa, parameters = list(G = c("u_H", "nope"))), "nope")
+  expect_error(pex_evppi(psa, parameters = list(
+    Big = c("base_rate", "hr_new", "p_SD", "u_H", "u_S"))), "four")
+  expect_error(pex_evppi(pex_run_psa(m, n_sim = 100, seed = 1),
+                         parameters = list(G = c("base_rate", "hr_new", "u_H"))), "250")
+  grouped <- pex_add_parameter_groups(m, data.frame(
+    group = c("Utilities", "Utilities", "Rates", "Rates", "Rates"),
+    parameter = c("u_H", "u_S", "base_rate", "hr_new", "p_SD")))
+  small <- pex_evppi(pex_run_psa(grouped, n_sim = 100, seed = 1))
+  expect_equal(small$parameter[small$n_parameters > 1], "Utilities")
+  expect_setequal(pex_evppi(pex_run_psa(grouped, n_sim = 300, seed = 1))$parameter,
+                  c(m$parameters$name[m$parameters$dist != "fixed"], "Utilities", "Rates"))
+})
+
 test_that("DSA runs equal manual runs at each bound", {
   m <- pex_test_three_state()
   dsa <- pex_run_dsa(m)

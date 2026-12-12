@@ -76,7 +76,7 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
                                              "hesim PSA")) "within 3 standard errors"
                   else if (is_exact(g)) "exact"
-                  else if (g$check[1] == "EVPPI") "within 1% of the EVPPI (see below)"
+                  else if (g$check[1] %in% c("EVPPI", "EVPPI of groups")) "within 1% of the EVPPI (see below)"
                   else "exact, except near-ties (see below)",
     "Largest relative difference" = sci(max(g$relative)),
     check.names = FALSE)
@@ -779,6 +779,57 @@ fit follows the noise in the samples a little more, which raises an EVPPI.
 Those that come from a few samples differ by 1% (`rr_comb`) to 50%
 (`u_S1`).
 
+## Groups of parameters
+
+`pex_evppi()` also estimates the EVPPI of a group of two to four parameters,
+such as those one study would measure, by regression on the tensor product
+of the parameters' cubic regression splines with one penalty per parameter.
+This is voi's default regression for groups, mgcv's `te(..., bs = "cr")`, with
+five knots per parameter (four for four parameters); PEx Easy chooses the
+penalties by GCV with the factor of 1.4. The check fits the same regression
+with mgcv itself for three groups of each example, each model near its ICER,
+where the decision is uncertain and an EVPPI comes from many samples: HIV at
+6,300 per life year (its QALYs are life years), the hip replacement model at
+2,200 per QALY and the Sick-Sicker model at its threshold.
+
+```{r, echo = FALSE}
+gr_rows <- results[results$check == "EVPPI of groups", ]
+gr_rel <- abs(gr_rows$difference) / gr_rows$reference
+gr_gap <- gr_rows[which.max(gr_rel), ]
+knitr::kable(data.frame(Model = sub(",.*", "", gr_rows$model),
+                        WTP = sub("^.*WTP ([0-9,]+):.*$", "\\1", gr_rows$quantity),
+                        Group = gr_rows$strategy,
+                        Parameters = sub("^[^:]*: ", "", gr_rows$quantity),
+                        "PEx Easy" = num(gr_rows$pex), mgcv = num(gr_rows$reference),
+                        Difference = dif(gr_rows$difference),
+                        Allowed = dif(gr_rows$allowed), check.names = FALSE),
+             row.names = FALSE, align = "lrllrrrr")
+```
+
+`r sum(gr_rel < 1e-5)` of the `r nrow(gr_rows)` EVPPIs agree within 1e-5 of
+their value. At the same penalties, the two give the same GCV score to about
+1e-7, but with one penalty per parameter the score can have several local
+minima, and the two searches can stop at different ones. For the
+`r tolower(gr_gap$strategy)` of the `r sub(",.*", "", gr_gap$model)` model,
+PEx Easy's search finds a lower score than mgcv's for two of the three
+comparisons and mgcv's a lower one (by 1e-4) for the third; the EVPPIs differ
+by `r sprintf("%.1f%%", 100 * max(gr_rel))`. The check allows 1%, as for one
+parameter. With voi 1.0.3's default (the same tensor product with mgcv's own
+knot placement and GCV without the factor of 1.4) on the same samples, the
+nine EVPPIs agree with PEx Easy's within 2%.
+
+mgcv's search can also go to penalties of about 1e11 times the scale of the
+data, where rounding in the penalty (about 1e-16 of its size) starts to
+penalize the products of straight lines in each parameter, which have no
+penalty in exact arithmetic; PEx Easy keeps the penalties below 1e7 times the
+scale, where rounding is negligible. At HIV's own threshold of 20,000, where
+the EVPI is about 1.6 per person and every EVPPI rests on a few samples, the
+two then differ for the three state costs: 0.026 with mgcv and 0.071 with PEx
+Easy. There, both also give 2.09 for the treatment effect and the cost in
+state A together, above the EVPI: such estimates are imprecise, and the app
+and the report say so when an estimate is more than 1% above the EVPI or a
+group's is more than 1% below that of one of its parameters.
+
 # Why results differ between tools
 
 The same model gives different numbers when tools count or discount the cohort
@@ -791,6 +842,7 @@ differently. These are the conventions that had to be matched above:
 | How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
 | Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |
 | How the EVPPI regression is fitted | a cubic regression spline with 10 knots, or the straight line if its GCV score is lower; GCV with a factor of 1.4 | mgcv: as set in `gam()`; voi: a cubic regression spline with five knots, GCV without the factor |
+| How the EVPPI regression of a group is fitted | the tensor product of the parameters' cubic regression splines, five knots each (four for four parameters); GCV with a factor of 1.4, penalties between 1e-5 and 1e7 times the scale of the data | mgcv: as set in `gam()`, penalties without bounds; voi: the same tensor product with mgcv's knot placement, GCV without the factor; a Gaussian process for more than four parameters |
 | How the time in a state is counted | `cycle_in_state`: 1 in the first cycle in the state; `time_in_state` = (`cycle_in_state` − 1) × cycle length | heemod: `state_time`, as `cycle_in_state`; the DARTH tutorial: tunnel states, one per cycle; WARDEN: as the model keeps it (here a count per person) |
 | One-off values when people move | `entry_values`: counted in the cycle in which people arrive and discounted with it | heemod: none (a value can depend on `state_time`, which counts those in the state rather than those arriving); WARDEN: instant rewards, discounted to the moment they happen |
 | How correlated parameters are sampled | `correlations`: a Gaussian copula, so normal parameters are multivariate normal and other distributions keep their own shape | hesim: `multi_normal_rng()` for normal parameters; heemod: the same Gaussian copula (`define_correlation()`) |

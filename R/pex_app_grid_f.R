@@ -6,8 +6,8 @@
 # categories carry row ids, so a rename is applied to every table that uses
 # the name, and a deletion removes the rows that refer to it (observed
 # survival included). Parameters, calculations and tables carry row ids too,
-# so a rename rewrites the formulas, scenarios and correlations that use the
-# name.
+# so a rename rewrites the formulas, scenarios, correlations and parameter
+# groups that use the name.
 
 .pex_named_sections <- c("states", "strategies", "cost_categories")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
@@ -66,6 +66,9 @@
          .pex_col("parameter_2", "Correlated with", "select", uncertain),
          .pex_col("correlation", "Correlation", "number"))
   },
+  parameter_groups = list(.pex_col("group", "Group"),
+                          .pex_col("parameter", "Parameter", "select",
+                                   model$parameters$name)),
   # The last alive state of a partitioned survival model has the curve of
   # overall survival, so it is not offered twice.
   observed = {
@@ -184,7 +187,7 @@
       .pex_grid_set_matrix(model, section, rows, context)
     } else if (section %in% .pex_named_sections) {
       .pex_grid_set_named(model, section, rows, ids)
-    } else if (section %in% c("scenarios", "correlations", "observed")) {
+    } else if (section %in% c("scenarios", "correlations", "observed", "parameter_groups")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)
@@ -310,7 +313,7 @@
 # another order) leave the formulas alone, as do invalid names; the checks
 # report any unknown name. Scenarios follow renamed parameters and
 # calculations, and their calculation formulas are rewritten too;
-# correlations follow renamed parameters. `changed`
+# correlations and parameter groups follow renamed parameters. `changed`
 # lists the sections that were rewritten, so the app can show them again.
 .pex_grid_set_formula_names <- function(model, section, rows, ids) {
   old <- model[[section]]$name
@@ -372,6 +375,12 @@
         x$correlations[[col]][hit] <- unname(map[cr[[col]][hit]])
       }
       changed <- c(changed, "correlations")
+    }
+    pg <- x$parameter_groups
+    if (section == "parameters" && any(pg$parameter %in% names(map))) {
+      hit <- pg$parameter %in% names(map)
+      x$parameter_groups$parameter[hit] <- unname(map[pg$parameter[hit]])
+      changed <- c(changed, "parameter_groups")
     }
   }
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids),

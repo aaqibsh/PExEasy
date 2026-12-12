@@ -80,7 +80,7 @@ later), **Open** (needs your input before going further).
 ### D06. Dependencies: `shiny`, `bslib`, `jsonlite` added to Suggests only — Adopted **[discuss]**
 - CLAUDE.md asks for no new dependencies without asking. A browser app in R is
   impossible without a web framework, so this was the minimum:
-  - `shiny (>= 1.11.0)` in **Suggests** (not Imports). The modelling engine
+  - `shiny (>= 1.11.0)` in **Suggests** (not Imports). The modeling engine
     works without it; only `run_pexeasy()` needs it, and it says so clearly
     if missing. Version 1.11.0 (2025) is the first with `updateOn = "blur"`,
     which makes text and number boxes report a value when you leave them
@@ -110,7 +110,7 @@ later), **Open** (needs your input before going further).
 
 ---
 
-## C. Modelling conventions (these change numbers: please review)
+## C. Modeling conventions (these change numbers: please review)
 
 ### D08. Within-cycle correction defaults to the trapezoidal (life-table) method — Adopted **[discuss]**
 - Options: `"trapezoid"` (default), `"start"` (beginning of cycle), `"end"`.
@@ -761,8 +761,8 @@ later), **Open** (needs your input before going further).
   `pex_icer()`), filled markers on the frontier and open markers off it,
   named next to the points. ICERs stay in the table next to it, so the plot
   carries no numbers that could collide with the names.
-- **Colours:** strategies keep their colours from the other plots (model
-  order); status is shown by the marker (filled or open), not by colour.
+- **Colors:** strategies keep their colors from the other plots (model
+  order); status is shown by the marker (filled or open), not by color.
   With more than 8 strategies the palette would repeat, so all points are
   drawn in the primary ink and only the strategies on the frontier are
   named; the table lists the rest.
@@ -781,7 +781,7 @@ later), **Open** (needs your input before going further).
   Sick-Sicker take 0.08 s). The optimal strategy is reported at the grid
   points; ties go to the strategy listed first, as in the PSA. The ranges
   default to the DSA low and high values, as in the threshold analysis.
-- **Drawing:** regions in the strategies' colours with white lines where the
+- **Drawing:** regions in the strategies' colors with white lines where the
   optimal strategy changes. Between grid points each strategy's net benefit
   is interpolated bilinearly for the drawing only, so the lines are smooth
   rather than stair steps; the numbers returned are the model's own at the
@@ -1363,3 +1363,93 @@ later), **Open** (needs your input before going further).
   alongside clinical trials—extrapolation with patient-level data:
   inconsistencies, limitations, and a practical guide. Med Decis Making.
   2013;33(6):743-754. doi:10.1177/0272989X12472398.
+
+### D69. EVPPI of groups of parameters — Adopted **[discuss]**
+
+- **What:** `pex_evppi()` takes groups of two to four parameters as
+  elements of a list (labeled by the list's names, an unnamed group by its
+  parameters joined with " + ") and estimates each group's EVPPI next to
+  the single parameters; the output gains `n_parameters`, and a group's
+  description lists its parameters. A model holds named groups
+  (`parameter_groups`: `group`, `parameter`), saved in JSON and the R
+  script, which `pex_evppi()` adds by default when the PSA has enough
+  samples; they change no result, like observed survival (D68). The app
+  enters them under *Groups of parameters* in the *Value of information by
+  parameter* card (parameters chosen from a list; renamed parameters
+  follow); the plot draws groups in a second color with a legend; a note
+  names the groups that need more samples and the estimates above the
+  EVPI; the report lists the groups among the inputs and in the EVPPI
+  table.
+- **Why:** a study usually measures several parameters at once (a trial
+  gives the treatment effect and the utilities, a cost survey all the
+  costs), and EVPPIs do not add up. In Sick-Sicker (5,000 samples, seed 1)
+  each utility alone is worth at most $35 per person and the three together
+  $178, because the benefit of treatment A turns on the difference between
+  two utilities. The value of a proposed study is the EVPPI of the
+  parameters it would measure (ISPOR task force, Rothery et al. 2020).
+- **How:** the regression of Strong, Oakley and Brennan (2014) on the
+  tensor product of the parameters' cubic regression splines, mgcv's
+  `te(..., bs = "cr")`, built in base R from the basis of D50: five knots
+  per parameter at evenly spaced distinct values (four for four
+  parameters, as in voi), one penalty per parameter scaled to a largest
+  eigenvalue of 1 as in mgcv, the product constrained to mean 0 with the
+  intercept fitted apart, and the penalties chosen per strategy by GCV
+  with the factor 1.4. The search, on the logs of the penalties between
+  1e-5 and 1e7 times the mean diagonal of X'X: the best common penalty on
+  a 13-point grid, L-BFGS-B, then each penalty alone over the grid, with
+  L-BFGS-B again from any better point (the score often has several local
+  minima). A group needs twice as many samples as coefficients (50, 250 and
+  512); fixed parameters are left out of a group (they change nothing);
+  `pex_validate()` warns about rows and groups it cannot use (no name, an
+  unknown or fixed parameter, fewer than two or more than four parameters
+  with a distribution, the name of a parameter). Two parameters take
+  0.05 s; for two strategies, three take 0.5 s at 1,000 samples and 1.3 s
+  at 5,000, four 4 s and 6 s (mgcv: up to 20 s for one group).
+- **Checked against mgcv:** `tools/pex_crossvalidate.R` fits nine groups
+  (three per example, 5,000 samples, seed 12345, each model near its
+  ICER: HIV at 6,300, THR at 2,200, Sick-Sicker at its threshold) with
+  `gam(y ~ te(..., bs = "cr", k = k), method = "GCV.Cp", gamma = 1.4)` and
+  the same knots. At the same penalties the GCV scores agree to about
+  1e-7. Eight EVPPIs agree within 1e-5 of their value; for the Sick-Sicker
+  utilities the two searches stop at different local minima (ours lower for
+  two strategies, mgcv's lower by 1e-4 for the third) and the EVPPIs
+  differ by 0.7%; 1% is allowed, as for one parameter. voi 1.0.3's default
+  (mgcv's own knot placement, GCV without the factor) agrees within 2%.
+  mgcv's search can go to penalties of 1e11 times the scale of the data,
+  where rounding in the penalty (about 1e-16 of its size) penalizes the
+  products of straight lines, which have no penalty in exact arithmetic:
+  at HIV's threshold of 20,000 (EVPI 1.59 per person, every EVPPI from a
+  few samples), mgcv's fit of the three state costs then has 7 degrees of
+  freedom instead of 8 and an EVPPI of 0.026 against our 0.071. A lower
+  bound below 1e-5 lets the search reach lower scores in some cases (HIV's
+  four parameters at 20,000: 3,899.7 at 1e-8 against mgcv's 3,929.6 and our
+  3,940.8, EVPPIs within 0.5%), but at 1e-10 the factorization failed when
+  some penalties were small and others large, so the bounds stay; 80 random
+  groups of two to four parameters of the five examples (300 to 2,000
+  samples) all ran.
+- **Impossible estimates:** at HIV's threshold of 20,000 both tools give
+  2.09 for the effect and the cost in state A, against an EVPI of 1.59, and
+  with seed 1 the three state costs together get 1.63 against 1.80 for the
+  cost in A alone; near the ICER (6,300) the same samples give 801 and 717.
+  An EVPPI that rests on a few samples is imprecise, and a group's
+  regression has more freedom near the corners of the parameters' range,
+  where samples are few. The app and the report say so when an estimate is
+  more than 1% (and 0.005 per person) above the EVPI or a group's is that
+  much below one of its parameters'; the help example of a group uses
+  6,300.
+- **[discuss]** Groups of more than four parameters need a Gaussian process
+  (voi's default beyond four), which is not included; the app and
+  `pex_validate()` explain the limit. A search from several starting points
+  would find the lowest GCV score more often, at several times the cost.
+  Standard errors of the estimates (Strong et al. give a method) would show
+  how far an EVPPI can be trusted. The examples have no groups; the guide
+  shows one on Sick-Sicker.
+- References: Strong M, Oakley JE, Brennan A. Estimating multiparameter
+  partial expected value of perfect information from a probabilistic
+  sensitivity analysis sample: a nonparametric regression approach. Med
+  Decis Making. 2014;34(3):311-326. doi:10.1177/0272989X13505910. Rothery
+  C, Strong M, Koffijberg HE, et al. Value of information analytical methods:
+  report 2 of the ISPOR Value of Information Analysis Emerging Good
+  Practices Task Force. Value Health. 2020;23(3):277-286.
+  doi:10.1016/j.jval.2020.01.004. Wood SN. Generalized Additive Models: An
+  Introduction with R. 2nd ed. CRC Press; 2017 (section 5.6).

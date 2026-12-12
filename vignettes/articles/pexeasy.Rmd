@@ -465,6 +465,30 @@ pex_evpi(psa_5000, 20000, population = pop)
 In the app, enter the people treated a year in the value of information card
 of the PSA page; the plots and the report then show population values.
 
+A study often measures several parameters at once: a trial gives the
+treatment effect and the utilities together. EVPPIs do not add up, so the
+value of a group of parameters needs its own estimate. `pex_evppi()` takes
+groups of two to four parameters as elements of a list and regresses on all
+of them together (the tensor product of their splines, as the voi package
+does with mgcv). In the Sick-Sicker model, each utility alone is worth at
+most about $35 per person, but the three together about $178: the benefit
+of treatment A turns on the difference between the utilities of being Sick
+with and without it, which neither utility settles alone:
+
+```{r}
+ss <- pex_example("sick_sicker")
+psa_ss <- pex_run_psa(ss, n_sim = 5000, seed = 1)
+ev_ss <- pex_evppi(psa_ss, parameters = list(
+  "u_S1", "u_S2", "u_trtA", Utilities = c("u_S1", "u_S2", "u_trtA")))
+ev_ss[, c("parameter", "n_parameters", "evppi")]
+```
+
+A group has more coefficients than one parameter, so it needs more samples:
+at least 50 for two parameters, 250 for three and 512 for four. In the app,
+name groups under *Groups of parameters* in the card of the EVPPI, one row
+per parameter. They are saved with the model (`parameter_groups` in
+`pex_model()`), and the plot and the report show them in a second color.
+
 PSA results are averages over random samples, so they have a Monte Carlo
 error, which shrinks as samples are added. `pex_convergence()` gives the
 mean incremental net monetary benefit after each sample with its 95% Monte

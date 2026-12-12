@@ -449,7 +449,7 @@ Specification:
    `inmb`, `inmb_change` (from the base case), `quadrant` and
    `cost_effective`, as `pex_compare()` computes them.
 6. `pex_plot_scenarios(comparison, outcome, currency)`: one bar per scenario
-   from zero, the base case in grey and marked by a dashed line.
+   from zero, the base case in gray and marked by a dashed line.
 7. App: *Sensitivity > Scenarios* holds the scenarios grid (scenario, change
    chosen from the parameters, calculations and settings, value), a strategy
    and outcome choice, *Run scenarios*, the plot, the table and the
@@ -945,7 +945,7 @@ Specification:
    of cost, filled markers for the strategies on the frontier and open
    markers for the others (dominated, extendedly dominated or identical),
    with the strategy names next to the points.
-2. Colours follow the strategy order of the model, as in the other plots;
+2. Colors follow the strategy order of the model, as in the other plots;
    with more than 8 strategies (the palette's size) the points are drawn in
    the primary ink and only the strategies on the frontier are named.
    Strategies with exactly the same costs and QALYs share one label.
@@ -990,7 +990,7 @@ inches) until every name fits. Checked by eye: Sick-Sicker, HIV, 12
 strategies (only the frontier named) and an edge case with a long name at
 the left edge and two identical strategies (one shared name). In the app the
 plot fills the *Incremental analysis* card above the tables (1,058 by 380
-pixels, no console messages). The colours follow the model's strategy order
+pixels, no console messages). The colors follow the model's strategy order
 (checked with the strategies reordered).
 
 Status: done; the new tests pass.
@@ -1032,7 +1032,7 @@ Specification:
    share of the grid each strategy is optimal; the app uses the same
    sentence.
 5. `pex_plot_twoway()` (in `?pex_plots`) maps the optimal strategy in the
-   strategies' colours, with white lines where it changes, names inside the
+   strategies' colors, with white lines where it changes, names inside the
    regions where they fit, the base case as a point and a legend. Between
    grid values each strategy's net benefit is interpolated (bilinearly) for
    the drawing only, so the lines are not stair steps.
@@ -2638,7 +2638,7 @@ Specification:
    one "Alive (overall survival)"; in a Markov model, "Alive (overall
    survival)" only.
 2. `pex_plot_survival(results, strategy = NULL)`: one panel per curve, one
-   line per strategy (the strategy's colour as in the other plots), a
+   line per strategy (the strategy's color as in the other plots), a
    legend of the strategies below (with one strategy, its name in the panel
    titles instead); returns the curves invisibly: a list of data frames, one
    per strategy, with `time` and one column per curve.
@@ -2656,7 +2656,7 @@ Plan:
    boundary times) and `pex_survival_summary()`, documented with roxygen
    and added to `_pkgdown.yml`.
 2. `R/pex_plot_f.R`: `pex_plot_survival()` in the `pex_plots` topic,
-   following `pex_plot_trace()` (panels, legend, colours).
+   following `pex_plot_trace()` (panels, legend, colors).
 3. `R/pex_app_f.R`: the Results card (`res_survival`,
    `res_survival_table`), the curves step plot (`cv_plot`), the trace card
    title.
@@ -2716,7 +2716,7 @@ messages.
 
 Code review against the plan: specs 1 to 4 are done as planned, in the
 files planned. The table and plot share `.pex_survival_curves()`; the
-plot keeps each strategy's colour when strategies are left out (index in
+plot keeps each strategy's color when strategies are left out (index in
 the model, as the other plots); a single strategy is named in the panel
 titles instead of a legend. The app's plot outputs are suspended while
 hidden, so a Markov model never draws the curves step plot. No changes
@@ -2728,7 +2728,7 @@ Status: done.
 
 Design. The Start page's "Start a new model from the template" opens a fixed
 worked example (Healthy, Sick and Dead with made-up values). Someone new to
-modelling (tier 2 of the brief) then has to understand all of it and replace
+modeling (tier 2 of the brief) then has to understand all of it and replace
 it. A short dialog that asks five plain questions builds the skeleton of
 their own model instead: the type, the health states, the strategies, the
 cycle length and the time horizon. The rest (parameters, transitions or
@@ -2925,8 +2925,8 @@ Specification:
    `pex_ceac()`), whose loss equals `pex_evpi()` exactly. The attribute
    `population` is kept, as for `pex_evpi()`.
 2. `pex_plot_expected_loss(loss, currency = NULL, log_y = TRUE)`: one line
-   per strategy in its model colour, the optimal strategy's loss (the EVPI)
-   under a wide grey band; a log scale by default, because a dominated
+   per strategy in its model color, the optimal strategy's loss (the EVPI)
+   under a wide gray band; a log scale by default, because a dominated
    strategy can lose a hundred times more than those near the frontier (as
    dampack's plot); a loss of 0 cannot be drawn on a log scale and is left
    out (a linear scale is used if no loss is above 0). The axis says per
@@ -2948,7 +2948,7 @@ Plan:
    rounding guard), roxygen with the reference; `_pkgdown.yml` after
    `pex_evpi`.
 2. `R/pex_plot_f.R`: `.pex_frame(ylog = FALSE)` (log axis, ticks from
-   `axTicks()`, each labelled like the linear ones);
+   `axTicks()`, each labeled like the linear ones);
    `pex_plot_expected_loss()` in `pex_plots`.
 3. `R/pex_app_f.R`: the card and its output; `R/pex_report_f.R`: the
    section.
@@ -3127,7 +3127,7 @@ Specification:
    outside 0 to 1 (with "0.85 for 85%" when it is between 1 and 100). Such
    rows are left out of the plot and the comparison.
 3. `pex_plot_survival()` draws the usable points of the plotted strategies
-   in each curve's panel, in the strategy's colour, with a legend key
+   in each curve's panel, in the strategy's color, with a legend key
    "Observed"; the time axis extends to the last observed time.
 4. `pex_compare_observed(results)`: one row per curve and strategy with
    observed points: `curve` (named as in `pex_survival_summary()`),
@@ -3222,3 +3222,175 @@ there is no curve; the comment on `step_to()` and the grid's introduction
 `?pex_compare_observed` was wrapped at 80 characters. Nothing in a run
 changed: the points are read only by the checks, the plot, the
 comparison and the report. Status: done.
+
+### 7.29 EVPPI of groups of parameters (D69)
+
+Design: the EVPPI of one parameter at a time (D50) cannot answer the
+question a research proposal asks: what would a study that measures
+several parameters at once be worth (a trial gives the treatment effect
+and the utilities together; a cost survey all the costs). EVPPIs do not
+add up: two parameters can be worth more together than the sum of each
+alone, or less, so a group needs its own estimate. Strong, Oakley and
+Brennan (2014) regress the net benefit on all the group's parameters with
+a tensor product of splines; the voi package uses mgcv's
+`te(..., bs = "cr")` for groups of up to four parameters (four knots per
+parameter for four, mgcv's five otherwise) and a Gaussian process beyond.
+PEx Easy builds the same tensor product in base R, on the basis of the
+one-parameter spline, with one penalty per parameter chosen by GCV with
+the factor 1.4 of D50, and checks it against mgcv. Groups are saved with
+the model, as a table of rows (group, parameter), so the app, the report
+and a reopened file show them; editing them changes no result, like
+observed survival (D68).
+
+Specification:
+
+1. `pex_evppi(parameters = )` also takes a list: each element is a
+   parameter name or a group of names, labeled by the list's names (an
+   unnamed group by its names joined with " + "). A character vector
+   keeps today's result, one EVPPI per parameter. The output gains
+   `n_parameters` (after `description`); a group's description lists its
+   parameters. Parameters without uncertainty in the PSA are left out of a
+   group (they change nothing); a group of one is that parameter's EVPPI.
+2. A group has at most four parameters with uncertainty, and needs at
+   least twice as many PSA samples as its spline has coefficients (50 for
+   two parameters, 250 for three, 512 for four); explicit groups that break
+   either rule, or name an unknown parameter, are errors.
+3. The regression of a group: products of the parameters' cubic
+   regression splines (5 knots each at evenly spaced distinct values, 4
+   for four parameters), constrained to mean 0 with the intercept fitted
+   apart, one penalty per parameter, chosen per strategy by GCV with the
+   factor 1.4 (search: the best common penalty on a grid, then L-BFGS-B
+   within bounds where the fit is effectively unpenalized and effectively
+   the multilinear limit). It equals mgcv's
+   `gam(y ~ te(x1, ..., bs = "cr", k = k), method = "GCV.Cp",
+   gamma = 1.4)` with the same knots, within the tolerance of the
+   searches.
+4. The model gains `parameter_groups` (columns `group` and `parameter`),
+   in `pex_model()`, JSON and the R script; older files open with none.
+   `pex_validate()` warns about rows and groups it cannot use (no group
+   name, an unknown parameter, a parameter without a distribution, fewer
+   than two or more than four parameters with a distribution, a group
+   named like a parameter), which are left out. By default `pex_evppi()`
+   adds the model's usable groups that the PSA has enough samples for.
+5. App: the *Value of information by parameter* card gets *Groups of
+   parameters*: a grid (group name, parameter from a list) under the
+   plot. Groups follow renamed parameters. The plot shows groups in a
+   second color with a legend; groups that need more samples are named in
+   a note. Editing groups keeps the PSA current.
+6. Report: the groups in the inputs; group rows in the EVPPI table and
+   plot, with the same note.
+
+Plan:
+
+1. `R/pex_analysis_f.R`: `.pex_cr_basis()` (the basis and penalty, taken
+   out of `.pex_smooth_fit()`, which keeps its arithmetic);
+   `.pex_tensor_fit()`; `pex_evppi()` with groups; `.pex_evppi_targets()`
+   (default targets and the groups left out for want of samples).
+2. `R/pex_model_f.R`: `.pex_cols$parameter_groups`, the argument,
+   `.pex_parameter_groups()` (usable groups and problems),
+   `.pex_check_parameter_groups()`, `print.pex_model()`,
+   `.pex_same_results()` ignores the groups; `R/pex_io_f.R`: the section.
+3. `R/pex_plot_f.R`: the color and legend in `pex_plot_evppi()`.
+4. `R/pex_app_grid_f.R`: columns, plain section, renames;
+   `R/pex_app_f.R`: the accordion, the targets and the note.
+5. `R/pex_report_f.R`: the inputs table, the targets and the note.
+6. Tests first: the tensor fit against mgcv values (two and four
+   parameters); a group whose net benefit is linear in its parameters
+   gives the EVPI exactly, and a group of every uncertain parameter gives
+   it nearly; list labels, descriptions, `n_parameters`, errors; model
+   (normalization, warnings), io round trip, plot, grid renames, app edit
+   keeping the PSA, report.
+7. Cross-check against mgcv in `tools/pex_crossvalidate.R` and the
+   validation article; docs: roxygen, guide, NEWS, D69, function index,
+   CLAUDE.md.
+
+Plan review against the specification: spec 1 and 2 are plan step 1,
+spec 3 steps 1 and 7, spec 4 step 2, spec 5 steps 3-4, spec 6 step 5;
+each spec has tests in step 6. Single-parameter EVPPIs keep their
+arithmetic (the basis is moved, not changed), so their tests and the
+validation numbers must not move.
+
+Tests first: the new tests (tensor fit against mgcv's values for two and
+four parameters, a group whose net benefit is linear in its parameters
+giving the EVPI, labels and errors of `pex_evppi()`, model normalization
+and warnings, JSON round trip, plot, grid columns and renames, app edits
+keeping the PSA, report) gave 13 failures and 8 errors before any code,
+with the existing tests of the same files passing (57).
+
+Implementation notes and fixes:
+
+- A misplaced parenthesis after the groups grid in the app UI (parse
+  error), fixed.
+- The report showed no groups: `.pex_report_psa()` replaced the report's
+  model with the PSA's (`model <- psa$model`); the line is gone.
+- For four parameters, L-BFGS-B from the best common penalty stopped at a
+  local minimum (GCV 0.02466 against mgcv's 0.02379 in the test); the
+  search now also tries each penalty alone over the grid and restarts
+  L-BFGS-B from any better point, which reaches 0.023788 and mgcv's fit to
+  5e-6. A looser L-BFGS-B tolerance (factr 1e9) moved the two-parameter
+  fit away from mgcv's and was reverted.
+- Differences from mgcv, investigated: at the same penalties the scores
+  agree to about 1e-7. mgcv's penalties can reach 1e11 times the data
+  scale, where rounding in the penalty (its null-space eigenvalues are
+  about 1e-16 of the largest) shrinks the products of straight lines: at
+  HIV's threshold of 20,000 mgcv's fit of the three state costs has 7
+  degrees of freedom instead of 8 (our arithmetic at its penalties: 7.88),
+  so our upper bound of 1e7 stays. A lower bound of 1e-8 found lower scores
+  than mgcv's for HIV's four parameters (checked with a QR-based
+  calculation to 1e-9), but 1e-10 made the factorization fail when some
+  penalties were small and others large, so the lower bound stays at 1e-5
+  and the comment says what the bounds do. 80 random groups of the five
+  examples (300 to 2,000 samples) all ran, the slowest in 11.5 s (four
+  parameters, three strategies).
+- Estimates above the EVPI: at HIV's threshold both tools give 2.09 for
+  rr_comb and c_med_A against an EVPI of 1.59. `.pex_evppi_note()` now
+  also names estimates more than 1% (and 0.005 per person) above the EVPI,
+  in the app and the report. Its test, written first, failed (unused
+  argument), then caught two bugs: `paste0()` and `.pex_q()` turn an empty
+  vector into one empty string, so the note was never NULL.
+- The help example of a group showed the three HIV state costs below the
+  cost in A alone at 20,000 (1.63 against 1.80, seed 1), which a true EVPPI
+  cannot be. The note also names a group more than 1% (and 0.005 per
+  person) below one of its parameters (test first, which failed), and the
+  example uses 6,300, near the ICER (801 against 717).
+- Code review found a regression: the app's EVPPI targets came from the
+  current model, so after a parameter was renamed, the EVPPI of the
+  earlier PSA (still shown, with the note that the model has changed)
+  failed on the new name. The targets now come from the current model only
+  while the PSA is current, and from the PSA's own model otherwise. Two
+  server tests, written first, failed: one on the rename, and one on the
+  first fix, which gave a raw error instead of "Press Run PSA." before any
+  PSA.
+- US spelling throughout the PEx Easy files ("colour", "centre",
+  "labelled", "grey", "neighbour", "modelling" outside titles), including
+  the description of this batch's plot test.
+
+Checks: the full suite has only the six known failures (from the five test
+bugs awaiting permission), no errors, 3,084 passing before the two server
+tests above, which pass with the app and report files in full (192 and 98
+expectations); browser walkthroughs of the app (Sick-Sicker, 300 samples:
+pasted groups, the note for the four-parameter group, the second color, a
+warning for a group of one on the Check step, a rename followed, no console
+errors) and of the web build (a three-parameter group in 1.7 s in webR);
+the full cross-check script (516 numbers agree; the 507 earlier rows are
+bit-identical), whose nine new rows compare groups with mgcv (D69 and the
+validation article): eight within 1e-5 of the EVPPI, the Sick-Sicker
+utilities within 0.7% (another local minimum of the GCV score); voi
+1.0.3's default within 2%. The guide's numbers match its text (u_S1
+$34.72, the three utilities $177.57); `check_pkgdown()` finds no problem;
+the help examples run (2 s).
+
+Code review against the plan: (1) `.pex_cr_basis()` keeps the arithmetic
+of `.pex_smooth_fit()` (the single-parameter validation rows did not
+move); `.pex_tensor_fit()`, `pex_evppi()` with lists and
+`.pex_evppi_targets()` are in `R/pex_analysis_f.R`. (2) The section,
+argument, `.pex_parameter_groups()`, the check (with `.pex_warn_rows()`
+shared with observed survival), the print line and `.pex_same_results()`
+are in `R/pex_model_f.R`; the section is saved by `R/pex_io_f.R`. (3) The
+plot's second color and legend. (4) The grid columns, plain section and
+renames; the accordion, targets and note in the app. (5) The report's
+inputs table, targets and note. (6) Tests as planned. (7) Cross-check,
+article, guide, NEWS, D69, function index and CLAUDE.md. The search
+(common grid, L-BFGS-B, single-penalty sweeps) goes beyond the plan's
+"grid then L-BFGS-B"; the note on estimates above the EVPI was added
+after the plan, for the case the cross-check found.

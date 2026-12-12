@@ -11,24 +11,32 @@ pex_evppi(psa, wtp = NULL, parameters = NULL, population = 1)
 
 \item{wtp}{Willingness-to-pay threshold; defaults to the model setting.}
 
-\item{parameters}{Names of the parameters; by default every parameter
-with a distribution.}
+\item{parameters}{Names of the parameters, one EVPPI each; or a list
+whose elements are a parameter's name or the names of a group of up to
+four parameters, labeled by the list's names (an unnamed group by its
+parameters joined with " + "). By default every parameter with a
+distribution, then every usable group of the model's
+\code{parameter_groups} that the PSA has enough samples for.}
 
 \item{population}{Number of people the decision affects, usually from
 \code{\link[=pex_population]{pex_population()}}; the default 1 gives values per person.}
 }
 \value{
-A data frame with \code{parameter}, \code{description} and \code{evppi} (per
-person times \code{population}), the largest first, with attributes \code{wtp},
-\code{evpi} (the EVPI at the same threshold, times \code{population}) and
+A data frame with \code{parameter} (the parameter or the group's
+label), \code{description} (a group's parameters), \code{n_parameters} and \code{evppi}
+(per person times \code{population}), the largest first, with attributes
+\code{wtp}, \code{evpi} (the EVPI at the same threshold, times \code{population}) and
 \code{population}.
 }
 \description{
-Estimates, for each parameter, the expected value of partial perfect
-information (EVPPI) per person: how much removing the uncertainty in that
-parameter alone would be worth at one willingness-to-pay threshold. It
-shows which parameters most deserve further research. The EVPI (all
-parameters at once) is the most any parameter can be worth.
+Estimates, for each parameter or group of parameters, the expected value
+of partial perfect information (EVPPI) per person: how much removing the
+uncertainty in that parameter alone, or in the parameters of the group
+together, would be worth at one willingness-to-pay threshold. It shows
+which parameters most deserve further research; a group answers what a
+study that measures several parameters at once would be worth, which the
+EVPPIs of its parameters do not (they do not add up). The EVPI (all
+parameters at once) is the most any parameter or group can be worth.
 }
 \details{
 The estimates use the PSA samples only, with the regression method of
@@ -43,14 +51,31 @@ degrees of freedom so the fit does not follow noise; the spline is the one
 of \code{mgcv::gam(y ~ s(x, bs = "cr"), method = "GCV.Cp", gamma = 1.4)} with
 the same knots. A parameter spread over many orders of magnitude has its
 spline built on its ranks, and one with fewer than four distinct values (a
-fixed one) uses the mean at each value. The estimates vary with the
-samples, most when the EVPPI comes from a few samples in a tail of the
-parameter's distribution, and can then even slightly exceed the EVPI: use
-several thousand samples.
+fixed one) uses the mean at each value.
+
+A group of two to four parameters is regressed on the tensor product of
+the parameters' splines, as the voi package does: the spline of
+\code{mgcv::gam(y ~ te(x1, x2, bs = "cr", k = 5), method = "GCV.Cp", gamma = 1.4)}, with 5 knots per parameter (4 for four parameters) and one
+penalty per parameter. It has many more coefficients, so a group needs at
+least 50 PSA samples for two parameters, 250 for three and 512 for four;
+four parameters take a few seconds per strategy. Parameters without
+uncertainty in the PSA (fixed ones) are left out of a group: they change
+nothing.
+
+The estimates vary with the samples, most when the EVPPI comes from a few
+samples in a tail of the parameter's distribution, and can then even
+exceed the EVPI, which the true values cannot, or put a group below one of
+its parameters: use several thousand samples. The app and \code{\link[=pex_report]{pex_report()}}
+say when an estimate is more than 1\% above the EVPI or a group's is more
+than 1\% below that of one of its parameters.
 }
 \examples{
 psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 1)
 pex_evppi(psa)
+# A group of parameters, near the ICER, where the decision is uncertain
+pex_evppi(psa, wtp = 6300,
+          parameters = list("rr_comb", "c_med_A",
+                            Costs = c("c_med_A", "c_med_B", "c_med_C")))
 }
 \references{
 Strong M, Oakley JE, Brennan A. Estimating multiparameter

@@ -26,7 +26,7 @@
 #' A strategy is *dominated* if another costs the same or less and is at least
 #' as effective (and better on one of the two). It is *extendedly dominated*
 #' if its ICER is higher than that of the next more effective strategy on the
-#' frontier, so a mix of its neighbours would do better. Strategies with
+#' frontier, so a mix of its neighbors would do better. Strategies with
 #' exactly the same costs and effects as a cheaper-listed one are marked
 #' `"identical"`.
 #'
@@ -1072,11 +1072,14 @@ pex_population <- function(per_year, years, discount = 0.035) {
 
 #' Expected value of partial perfect information
 #'
-#' Estimates, for each parameter, the expected value of partial perfect
-#' information (EVPPI) per person: how much removing the uncertainty in that
-#' parameter alone would be worth at one willingness-to-pay threshold. It
-#' shows which parameters most deserve further research. The EVPI (all
-#' parameters at once) is the most any parameter can be worth.
+#' Estimates, for each parameter or group of parameters, the expected value
+#' of partial perfect information (EVPPI) per person: how much removing the
+#' uncertainty in that parameter alone, or in the parameters of the group
+#' together, would be worth at one willingness-to-pay threshold. It shows
+#' which parameters most deserve further research; a group answers what a
+#' study that measures several parameters at once would be worth, which the
+#' EVPPIs of its parameters do not (they do not add up). The EVPI (all
+#' parameters at once) is the most any parameter or group can be worth.
 #'
 #' The estimates use the PSA samples only, with the regression method of
 #' Strong, Oakley and Brennan (2014): each strategy's incremental net benefit
@@ -1090,20 +1093,39 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #' of `mgcv::gam(y ~ s(x, bs = "cr"), method = "GCV.Cp", gamma = 1.4)` with
 #' the same knots. A parameter spread over many orders of magnitude has its
 #' spline built on its ranks, and one with fewer than four distinct values (a
-#' fixed one) uses the mean at each value. The estimates vary with the
-#' samples, most when the EVPPI comes from a few samples in a tail of the
-#' parameter's distribution, and can then even slightly exceed the EVPI: use
-#' several thousand samples.
+#' fixed one) uses the mean at each value.
+#'
+#' A group of two to four parameters is regressed on the tensor product of
+#' the parameters' splines, as the voi package does: the spline of
+#' `mgcv::gam(y ~ te(x1, x2, bs = "cr", k = 5), method = "GCV.Cp",
+#' gamma = 1.4)`, with 5 knots per parameter (4 for four parameters) and one
+#' penalty per parameter. It has many more coefficients, so a group needs at
+#' least 50 PSA samples for two parameters, 250 for three and 512 for four;
+#' four parameters take a few seconds per strategy. Parameters without
+#' uncertainty in the PSA (fixed ones) are left out of a group: they change
+#' nothing.
+#'
+#' The estimates vary with the samples, most when the EVPPI comes from a few
+#' samples in a tail of the parameter's distribution, and can then even
+#' exceed the EVPI, which the true values cannot, or put a group below one of
+#' its parameters: use several thousand samples. The app and [pex_report()]
+#' say when an estimate is more than 1% above the EVPI or a group's is more
+#' than 1% below that of one of its parameters.
 #'
 #' @param psa A `pex_psa` object from [pex_run_psa()].
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
-#' @param parameters Names of the parameters; by default every parameter
-#'   with a distribution.
+#' @param parameters Names of the parameters, one EVPPI each; or a list
+#'   whose elements are a parameter's name or the names of a group of up to
+#'   four parameters, labeled by the list's names (an unnamed group by its
+#'   parameters joined with " + "). By default every parameter with a
+#'   distribution, then every usable group of the model's
+#'   `parameter_groups` that the PSA has enough samples for.
 #' @inheritParams pex_evpi
 #'
-#' @return A data frame with `parameter`, `description` and `evppi` (per
-#'   person times `population`), the largest first, with attributes `wtp`,
-#'   `evpi` (the EVPI at the same threshold, times `population`) and
+#' @return A data frame with `parameter` (the parameter or the group's
+#'   label), `description` (a group's parameters), `n_parameters` and `evppi`
+#'   (per person times `population`), the largest first, with attributes
+#'   `wtp`, `evpi` (the EVPI at the same threshold, times `population`) and
 #'   `population`.
 #' @references Strong M, Oakley JE, Brennan A. Estimating multiparameter
 #'   partial expected value of perfect information from a probabilistic
@@ -1115,6 +1137,10 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #' @examples
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 1)
 #' pex_evppi(psa)
+#' # A group of parameters, near the ICER, where the decision is uncertain
+#' pex_evppi(psa, wtp = 6300,
+#'           parameters = list("rr_comb", "c_med_A",
+#'                             Costs = c("c_med_A", "c_med_B", "c_med_C")))
 pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
   .pex_assert_psa(psa)
   .pex_check_population(population, "pex_evppi")
@@ -1123,35 +1149,92 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
   if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
     stop("pex_evppi(): 'wtp' must be a number of at least 0.", call. = FALSE)
   }
+  n <- nrow(psa$cost)
+  if (is.null(parameters)) parameters <- .pex_evppi_targets(model, n)$targets
+  if (!is.character(parameters) &&
+      !(is.list(parameters) && all(vapply(parameters, is.character, logical(1))))) {
+    stop("pex_evppi(): 'parameters' must be parameter names, or a list of names ",
+         "and groups of names.", call. = FALSE)
+  }
+  # A vector of names is one parameter per name, labeled by itself.
+  if (is.character(parameters)) parameters <- as.list(unname(parameters))
+  groups <- lapply(parameters, unique)
+  if (any(lengths(groups) == 0L)) {
+    stop("pex_evppi(): every group in 'parameters' needs a parameter.", call. = FALSE)
+  }
   p <- model$parameters
-  if (is.null(parameters)) parameters <- p$name[p$dist != "fixed"]
-  unknown <- setdiff(parameters, p$name)
+  unknown <- setdiff(unlist(groups), p$name)
   if (length(unknown) > 0L) {
     stop("pex_evppi(): ", paste(.pex_q(unknown), collapse = ", "),
          if (length(unknown) == 1L) " is not a parameter" else " are not parameters",
          " of the model.", call. = FALSE)
   }
-  n <- nrow(psa$cost)
+  labels <- names(parameters) %||% character(length(groups))
+  unnamed <- is.na(labels) | !nzchar(labels)
+  labels[unnamed] <- vapply(groups[unnamed], paste, "", collapse = " + ")
   nmb <- wtp * psa$qaly - psa$cost
   ic <- match(.pex_comparator(model), psa$strategies)
   inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
-  evppi <- vapply(parameters, function(par) {
-    # Expected incremental net benefit given the parameter, the comparator's
+  evppi <- vapply(seq_along(groups), function(i) {
+    xs <- psa$params[, groups[[i]], drop = FALSE]
+    xs <- xs[, apply(xs, 2L, \(v) any(v != v[1L])), drop = FALSE]
+    d <- ncol(xs)
+    fit <- if (d <= 1L) {
+      .pex_smooth_fit(if (d == 1L) xs[, 1L] else numeric(n), inb)
+    } else {
+      label <- .pex_q(labels[i])
+      if (d > 4L) {
+        stop("pex_evppi(): the EVPPI of a group is estimated for up to four parameters ",
+             "with uncertainty; ", label, " has ", d, ".", call. = FALSE)
+      }
+      if (n < .pex_group_samples(d)) {
+        stop("pex_evppi(): the EVPPI of ", label, " (", d, " parameters) needs a PSA of ",
+             "at least ", .pex_group_samples(d), " samples; this one has ", n, ".",
+             call. = FALSE)
+      }
+      few <- apply(xs, 2L, \(v) length(unique(v))) < .pex_group_knots(d)
+      if (any(few)) {
+        stop("pex_evppi(): ", .pex_q(colnames(xs)[few][1L]), " takes fewer than ",
+             .pex_group_knots(d), " different values in the PSA, too few for the EVPPI ",
+             "of ", label, ".", call. = FALSE)
+      }
+      tryCatch(.pex_tensor_fit(xs, inb), error = function(e) {
+        stop("pex_evppi(): the EVPPI of ", label, " cannot be estimated: ",
+             conditionMessage(e), ".", call. = FALSE)
+      })
+    }
+    # Expected incremental net benefit given the parameters, the comparator's
     # being 0.
-    g <- cbind(0, .pex_smooth_fit(psa$params[, par], inb))
+    g <- cbind(0, fit)
     best <- g[cbind(seq_len(n), max.col(g, ties.method = "first"))]
     # Never negative but for rounding: the mean of the row maxima is at least
     # the largest column mean.
     max(sum(best) / n - max(colSums(g)) / n, 0)
   }, numeric(1))
-  out <- data.frame(parameter = parameters,
-                    description = p$description[match(parameters, p$name)],
-                    evppi = unname(evppi))
+  single <- lengths(groups) == 1L
+  description <- vapply(groups, paste, "", collapse = ", ")
+  description[single] <- p$description[match(unlist(groups[single]), p$name)]
+  out <- data.frame(parameter = labels, description = description,
+                    n_parameters = lengths(groups), evppi = evppi)
   out <- out[order(-out$evppi), , drop = FALSE]
   rownames(out) <- NULL
   attr(out, "wtp") <- wtp
   attr(out, "evpi") <- pex_evpi(psa, wtp)$evpi
   .pex_voi_population(out, "evppi", population)
+}
+
+# The default targets of pex_evppi(): every parameter with a distribution,
+# then the model's usable groups that n PSA samples are enough for.
+# `left_out` lists the groups that need more samples.
+.pex_evppi_targets <- function(model, n) {
+  p <- model$parameters
+  groups <- .pex_parameter_groups(model)$groups
+  need <- .pex_group_samples(unname(lengths(groups)))
+  enough <- n >= need
+  list(targets = c(as.list(p$name[p$dist != "fixed"]), groups[enough]),
+       left_out = data.frame(group = names(groups)[!enough],
+                             parameters = unname(lengths(groups)[!enough]),
+                             samples = need[!enough]))
 }
 
 #' Convergence of a probabilistic sensitivity analysis
@@ -1208,12 +1291,12 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
     x <- nmb[, k] - nmb[, ic]
     # Sums of the INMB minus its overall mean keep the sums of squares
     # accurate when the mean is large compared with the spread.
-    centre <- mean(x)
-    s1 <- cumsum(x - centre)
-    s2 <- cumsum((x - centre)^2)
+    center <- mean(x)
+    s1 <- cumsum(x - center)
+    s2 <- cumsum((x - center)^2)
     se <- sqrt(pmax(s2 - s1^2 / n, 0) / (n - 1) / n)
     se[1L] <- NA
-    inmb <- centre + s1 / n
+    inmb <- center + s1 / n
     data.frame(n = n, strategy = psa$strategies[k], inmb = inmb,
                lower = inmb - z * se, upper = inmb + z * se)
   })
@@ -1226,29 +1309,17 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
   out
 }
 
-# Expected value of each column of the matrix y given x: a penalized cubic
-# regression spline, the "cr" smooth of mgcv (Wood 2017, section 5.3.1), with
-# 10 knots at evenly spaced distinct values of x and one basis for all
-# columns, or the straight line, whichever has the lower generalized
-# cross-validation (GCV) score. The score has a factor of 1.4 on the degrees
-# of freedom so the fit does not follow noise, and it also chooses each
-# column's penalty, from none to large. With fewer than four distinct values
-# of x, the mean of y at each value.
-.pex_smooth_fit <- function(x, y) {
-  gamma <- 1.4
-  n <- nrow(y)
+# The "cr" basis of mgcv (Wood 2017, section 5.3.1) for x, with K knots at
+# evenly spaced distinct values of x (x has at least K): the n x K basis X
+# and the K x K penalty S, the integral of the squared second derivative.
+# Knots more than a million times closer together than others (a parameter
+# spread over many orders of magnitude) leave too few accurate digits: the
+# basis is then built on the ranks of x, whose knots are evenly spread.
+.pex_cr_basis <- function(x, K) {
   ux <- sort(unique(x))
-  if (length(ux) < 4L) {
-    for (d in seq_len(ncol(y))) y[, d] <- stats::ave(y[, d], x)
-    return(y)
-  }
-  K <- min(10L, length(ux))
   knot_at <- unique(round(seq(1, length(ux), length.out = K)))
   v <- x
   knots <- ux[knot_at]
-  # Knots more than a million times closer together than others (a parameter
-  # spread over many orders of magnitude) leave too few accurate digits: the
-  # spline is then built on the ranks of x, whose knots are evenly spread.
   if (max(diff(knots)) > 1e6 * min(diff(knots))) {
     v <- rank(x)
     knots <- sort(unique(v))[knot_at]
@@ -1271,19 +1342,41 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
   }
   BD <- solve(B, D)
   F2 <- rbind(0, BD, 0)
-  S <- crossprod(D, BD)
   j <- findInterval(vs, ks, rightmost.closed = TRUE, all.inside = TRUE)
   a <- (ks[j + 1L] - vs) / h[j]
   b <- 1 - a
   id <- diag(K)
   X <- a * id[j, ] + b * id[j + 1L, ] + (a^3 - a) * h[j]^2 / 6 * F2[j, ] +
     (b^3 - b) * h[j]^2 / 6 * F2[j + 1L, ]
+  list(X = X, S = crossprod(D, BD))
+}
+
+# Expected value of each column of the matrix y given x: a penalized cubic
+# regression spline, the "cr" smooth of mgcv (Wood 2017, section 5.3.1), with
+# 10 knots at evenly spaced distinct values of x and one basis for all
+# columns, or the straight line, whichever has the lower generalized
+# cross-validation (GCV) score. The score has a factor of 1.4 on the degrees
+# of freedom so the fit does not follow noise, and it also chooses each
+# column's penalty, from none to large. With fewer than four distinct values
+# of x, the mean of y at each value.
+.pex_smooth_fit <- function(x, y) {
+  gamma <- 1.4
+  n <- nrow(y)
+  ux <- sort(unique(x))
+  if (length(ux) < 4L) {
+    for (d in seq_len(ncol(y))) y[, d] <- stats::ave(y[, d], x)
+    return(y)
+  }
+  K <- min(10L, length(ux))
+  basis <- .pex_cr_basis(x, K)
+  X <- basis$X
+  S <- basis$S
   # With X'X = R'R (X'X is at least the identity, so R is accurate) and
   # R'^-1 S R^-1 = U diag(ev) U', the coefficients for penalty lambda are
   # R^-1 U diag(1 / (1 + lambda ev)) z, with z = U'R'^-1 X'y. The two smallest
   # eigenvalues are 0 (the straight lines, which the penalty leaves alone);
   # rounding can make others 0 too, which then stay unpenalized.
-  Ri <- backsolve(chol(crossprod(X)), id)
+  Ri <- backsolve(chol(crossprod(X)), diag(K))
   eg <- eigen(crossprod(Ri, S %*% Ri), symmetric = TRUE)
   ev <- c(pmax(eg$values[seq_len(K - 2L)], 0), 0, 0)
   RiU <- Ri %*% eg$vectors
@@ -1304,6 +1397,106 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
   use_line <- n * colSums((y - line)^2) / (n - gamma * 2)^2 <=
     gcv[cbind(best, seq_along(best))]
   fit[, use_line] <- line[, use_line]
+  fit
+}
+
+# Knots per parameter of the regression of a group, as in the voi package:
+# mgcv's five for two or three parameters, four for four.
+.pex_group_knots <- function(d) ifelse(d >= 4, 4L, 5L)
+
+# PSA samples a group of d parameters needs: twice the number of
+# coefficients of its regression (50, 250 and 512).
+.pex_group_samples <- function(d) 2 * .pex_group_knots(d)^d
+
+# Expected value of each column of the matrix y given the two to four
+# columns of xs (a group of parameters): the tensor product of the
+# parameters' cubic regression splines, mgcv's te(..., bs = "cr"), with one
+# penalty per parameter. The product is constrained to have mean 0, so it is
+# orthogonal to the intercept, which is the mean of y. The penalties are
+# chosen for each column of y by GCV with the factor 1.4 of .pex_smooth_fit(),
+# between 1e-5 and 1e7 times the mean diagonal of X'X. At the upper end the
+# fit is the penalties' limit, the products of straight lines in each
+# parameter, to a negligible difference; past it, rounding in the penalties
+# (about 1e-16 of their size) would start to penalize those products too.
+# Smaller penalties would make M too close to singular to factorize where the
+# samples barely determine some coefficients, as in the corners of the
+# parameters' range.
+.pex_tensor_fit <- function(xs, y) {
+  gamma <- 1.4
+  n <- nrow(y)
+  d <- ncol(xs)
+  k <- .pex_group_knots(d)
+  X <- matrix(1, n, 1L)
+  S <- list()
+  for (j in seq_len(d)) {
+    m <- .pex_cr_basis(xs[, j], k)
+    # Each parameter's penalty is scaled to a largest eigenvalue of 1, as in
+    # mgcv. Row by row, X becomes the Kronecker product of X and the new basis,
+    # so the index of an earlier parameter changes slowest, as does the first
+    # factor's in kronecker().
+    Sj <- m$S / max(eigen(m$S, symmetric = TRUE, only.values = TRUE)$values)
+    p <- ncol(X)
+    X <- X[, rep(seq_len(p), each = k), drop = FALSE] * m$X[, rep(seq_len(k), p), drop = FALSE]
+    S <- c(lapply(S, \(s) s %x% diag(k)), list(diag(p) %x% Sj))
+  }
+  # The columns of X Z sum to 0: Z spans the directions orthogonal to the
+  # column sums of X.
+  Z <- qr.Q(qr(colSums(X)), complete = TRUE)[, -1L, drop = FALSE]
+  X <- X %*% Z
+  S <- lapply(S, \(s) crossprod(Z, s %*% Z))
+  mu <- colMeans(y)
+  yc <- y - rep(mu, each = n)
+  G <- crossprod(X)
+  Xy <- crossprod(X, yc)
+  scale <- mean(diag(G))
+  lower <- log(1e-5 * scale)
+  upper <- log(1e7 * scale)
+  penalized <- function(rho) {
+    M <- G
+    for (j in seq_len(d)) M <- M + exp(rho[j]) * S[[j]]
+    M
+  }
+  # Larger penalties only add to M, so if M is positive definite at the lower
+  # bound, it is at every penalty searched.
+  if (inherits(try(chol(penalized(rep(lower, d))), silent = TRUE), "try-error")) {
+    stop("its parameters are too closely related in the PSA samples", call. = FALSE)
+  }
+  coefficients <- function(R, col) {
+    backsolve(R, forwardsolve(R, Xy[, col], upper.tri = TRUE, transpose = TRUE))
+  }
+  score <- function(rho, col) {
+    R <- chol(penalized(rho))
+    edf <- 1 + sum(chol2inv(R) * G)
+    rss <- sum((yc[, col] - X %*% coefficients(R, col))^2)
+    n * rss / (n - gamma * edf)^2
+  }
+  # The search, on the logs of the penalties: the best common penalty on a
+  # grid, then L-BFGS-B. The GCV score often has several local minima, so each
+  # penalty alone is then tried over the grid, and L-BFGS-B starts again from
+  # any better point, until no penalty alone improves the score.
+  grid <- seq(lower, upper, length.out = 13L)
+  fit <- matrix(mu, n, ncol(y), byrow = TRUE)
+  for (col in seq_len(ncol(y))) {
+    f <- function(rho) score(rho, col)
+    common <- vapply(grid, \(r) f(rep(r, d)), numeric(1))
+    rho <- rep(grid[which.min(common)], d)
+    repeat {
+      opt <- stats::optim(rho, f, method = "L-BFGS-B", lower = lower, upper = upper)
+      rho <- opt$par
+      best <- opt$value
+      moved <- FALSE
+      for (j in seq_len(d)) {
+        trial <- vapply(grid, \(r) f(replace(rho, j, r)), numeric(1))
+        if (min(trial) < best * (1 - 1e-9)) {
+          rho[j] <- grid[which.min(trial)]
+          best <- min(trial)
+          moved <- TRUE
+        }
+      }
+      if (!moved) break
+    }
+    fit[, col] <- fit[, col] + X %*% coefficients(chol(penalized(rho)), col)
+  }
   fit
 }
 
@@ -1597,7 +1790,7 @@ pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp
     return(paste0(x$intervention, " has the same net monetary benefit as ", x$comparator,
                   at, "at every value of ", x$parameter, searched))
   }
-  # Neighbouring regions on the same side are merged before they are named.
+  # Neighboring regions on the same side are merged before they are named.
   runs <- rle(x$regions$cost_effective)
   last <- cumsum(runs$lengths)
   first <- last - runs$lengths + 1L

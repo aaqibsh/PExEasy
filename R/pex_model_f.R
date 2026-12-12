@@ -42,7 +42,8 @@
   entry_values = list(strategy = "", state = "", value = "", expression = ""),
   scenarios = list(scenario = "", input = "", value = ""),
   correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_),
-  observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_)
+  observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
+  parameter_groups = list(group = "", parameter = "")
 )
 
 # Settings a scenario can change (the time horizon is in years), and the name
@@ -255,6 +256,13 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   share between 0 and 1). The data change no result: [pex_plot_survival()]
 #'   draws them and [pex_compare_observed()] compares the model with them.
 #'   [pex_validate()] reports rows that cannot be used, which are left out.
+#' @param parameter_groups Data frame of groups of parameters for the
+#'   expected value of partial perfect information, one row per parameter of
+#'   a group: `group` (its name) and `parameter`. [pex_evppi()] estimates the
+#'   EVPPI of each group of two to four parameters with a distribution, what
+#'   removing their uncertainty together would be worth. The groups change no
+#'   result; [pex_validate()] reports those that cannot be used, which are
+#'   left out.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
@@ -312,7 +320,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       transitions = NULL, state_values = NULL,
                       entry_values = NULL, scenarios = NULL,
                       correlations = NULL, type = c("markov", "psm"),
-                      curves = NULL, observed = NULL) {
+                      curves = NULL, observed = NULL, parameter_groups = NULL) {
   .pex_as_model(list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings, states = states,
@@ -320,7 +328,7 @@ pex_model <- function(name = "Untitled model", description = "",
     parameters = parameters, correlations = correlations,
     calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, state_values = state_values, entry_values = entry_values,
-    scenarios = scenarios, observed = observed
+    scenarios = scenarios, observed = observed, parameter_groups = parameter_groups
   ))
 }
 
@@ -566,6 +574,13 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   out
 }
 
+.pex_norm_parameter_groups <- function(x) {
+  out <- .pex_df(x, "parameter_groups")
+  out <- out[nzchar(out$group) | nzchar(out$parameter), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
 # Rows with an empty strategy apply to every strategy without its own row.
 .pex_expand <- function(x, section, keys, strategies, order_keys) {
   df <- .pex_df(x, section)
@@ -640,7 +655,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
                                c("state", "value"), strategies$name,
                                list(state = states$name, value = value_order)),
     scenarios = .pex_norm_scenarios(x[["scenarios"]]),
-    observed = .pex_norm_observed(x[["observed"]])
+    observed = .pex_norm_observed(x[["observed"]]),
+    parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]])
   )
   if (is.na(model$name)) model$name <- ""
   structure(model, class = "pex_model")
@@ -1290,6 +1306,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   if (!any(vapply(log$rows, `[`, "", 1L) == "error")) .pex_check_unused(log, model, comp, deps)
   .pex_check_scenarios(log, model)
   .pex_check_observed(log, model)
+  .pex_check_parameter_groups(log, model)
   .pex_log_df(log)
 }
 
@@ -1467,20 +1484,93 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   data.frame(ob, q = q, problem = problem, stringsAsFactors = FALSE)
 }
 
-# One warning per problem, naming its rows (D68). The data change no result,
-# so a row that cannot be used is left out rather than stopping the model.
-.pex_check_observed <- function(log, model) {
-  ob <- .pex_observed(model)
-  bad <- which(!is.na(ob$problem))
-  for (p in unique(ob$problem[bad])) {
-    rows <- bad[ob$problem[bad] == p]
+# One warning per problem, naming its rows: `problem` has one entry per row,
+# NA for a usable row. The rows of observed survival and parameter groups
+# change no result, so a row that cannot be used is left out rather than
+# stopping the model (D68, D69).
+.pex_warn_rows <- function(log, section, problem) {
+  bad <- which(!is.na(problem))
+  for (p in unique(problem[bad])) {
+    rows <- bad[problem[bad] == p]
     runs <- split(rows, cumsum(c(1L, diff(rows) != 1L)))
     ranges <- vapply(runs, function(r) {
       if (length(r) == 1L) format(r) else paste0(r[1L], "-", r[length(r)])
     }, "")
     item <- paste(if (length(rows) == 1L) "row" else "rows", paste(ranges, collapse = ", "))
-    log$add("warning", "Observed survival", item, "Observed survival ", item, ": ", p, "; ",
+    log$add("warning", section, item, section, " ", item, ": ", p, "; ",
             if (length(rows) == 1L) "the row is" else "these rows are", " left out.")
+  }
+}
+
+.pex_check_observed <- function(log, model) {
+  .pex_warn_rows(log, "Observed survival", .pex_observed(model)$problem)
+}
+
+# The groups of parameters for the EVPPI (D69): `groups`, the usable groups by
+# name in the order of their first row; `rows`, the problem of each row (NA if
+# none); and `problems`, the groups left out and the parameters left out of a
+# group, with why. A usable group has two to four parameters with a PSA
+# distribution; a parameter repeated in a group counts once.
+.pex_parameter_groups <- function(model) {
+  pg <- model$parameter_groups
+  par <- model$parameters
+  uncertain <- par$name[par$dist != "fixed"]
+  problems <- cbind(
+    ifelse(nzchar(pg$group), NA_character_, "the group has no name"),
+    ifelse(!nzchar(pg$parameter), "the parameter is missing",
+           ifelse(pg$parameter %in% par$name, NA_character_,
+                  paste0(.pex_q(pg$parameter), " is not a parameter of the model"))))
+  rows <- vapply(seq_len(nrow(pg)), function(k) {
+    p <- problems[k, ]
+    if (all(is.na(p))) NA_character_ else paste(p[!is.na(p)], collapse = "; ")
+  }, "")
+  ok <- is.na(rows)
+  groups <- stats::setNames(list(), character(0))
+  item <- message <- character(0)
+  for (g in unique(pg$group[ok])) {
+    lab <- paste0("Parameter group ", .pex_q(g))
+    members <- unique(pg$parameter[ok & pg$group == g])
+    if (g %in% par$name) {
+      item <- c(item, g)
+      message <- c(message, paste0(lab, " has the name of a parameter: rename it so the ",
+                                   "results are not confused; the group is left out."))
+      next
+    }
+    fixed <- setdiff(members, uncertain)
+    if (length(fixed) > 0L) {
+      one <- length(fixed) == 1L
+      q <- .pex_q(fixed)
+      if (!one) q <- paste(paste(q[-length(q)], collapse = ", "), "and", q[length(q)])
+      item <- c(item, g)
+      message <- c(message, paste0(lab, ": ", q, if (one) " has" else " have",
+                                   " no PSA distribution (", if (one) "it is" else "they are",
+                                   " fixed), so ", if (one) "it is" else "they are",
+                                   " left out of the group."))
+    }
+    members <- intersect(members, uncertain)
+    size <- if (length(members) < 2L) {
+      paste(" has fewer than two parameters with a PSA distribution: a single",
+            "parameter's EVPPI is shown on its own, so the group is left out.")
+    } else if (length(members) > 4L) {
+      paste0(" has ", length(members), " parameters with a PSA distribution: the EVPPI ",
+             "of a group is estimated for up to four, so the group is left out.")
+    }
+    if (is.null(size)) {
+      groups[[g]] <- members
+    } else {
+      item <- c(item, g)
+      message <- c(message, paste0(lab, size))
+    }
+  }
+  list(groups = groups, rows = rows,
+       problems = data.frame(item = item, message = message, stringsAsFactors = FALSE))
+}
+
+.pex_check_parameter_groups <- function(log, model) {
+  pg <- .pex_parameter_groups(model)
+  .pex_warn_rows(log, "Parameter groups", pg$rows)
+  for (k in seq_len(nrow(pg$problems))) {
+    log$add("warning", "Parameter groups", pg$problems$item[k], pg$problems$message[k])
   }
 }
 
@@ -1653,9 +1743,10 @@ pex_validate <- function(model) {
 }
 
 # Two models give the same results when they differ at most in their observed
-# survival, which no result uses.
+# survival and their groups of parameters, which no result uses.
 .pex_same_results <- function(a, b) {
-  identical(a[names(a) != "observed"], b[names(b) != "observed"])
+  neutral <- c("observed", "parameter_groups")
+  identical(a[!names(a) %in% neutral], b[!names(b) %in% neutral])
 }
 
 .pex_stop_on_errors <- function(checks) {
@@ -1710,6 +1801,8 @@ print.pex_model <- function(x, ...) {
     cat("  Observed survival: ", n_obs, if (n_obs == 1L) " point" else " points",
         " to compare with the model\n", sep = "")
   }
+  n_groups <- length(unique(x$parameter_groups$group))
+  if (n_groups > 0L) cat("  Parameter groups: ", n_groups, " for the EVPPI\n", sep = "")
   invisible(x)
 }
 

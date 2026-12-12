@@ -506,3 +506,12 @@
 "EVPPI","mgcv 1.9.1","Sick-Sicker, PEx Easy PSA (5,000)","EVPPI per person, WTP 100,000","c_S2",0,0,0,0.00000130588340954925,TRUE
 "EVPPI","mgcv 1.9.1","Sick-Sicker, PEx Easy PSA (5,000)","EVPPI per person, WTP 100,000","u_S2",0,0,0,0.00000130588340954925,TRUE
 "EVPPI","mgcv 1.9.1","Sick-Sicker, PEx Easy PSA (5,000)","EVPPI per person, WTP 100,000","u_trtA",0,0,0,0.00000130588340954925,TRUE
+"EVPPI of groups","mgcv 1.9.1","HIV, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 6,300: rr_comb, c_med_A, c_med_B, c_med_C","Effect and costs",851.815956640899,851.810629238199,0.00532740270023169,8.51810714436717,TRUE
+"EVPPI of groups","mgcv 1.9.1","HIV, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 6,300: c_med_A, c_med_B, c_med_C","Costs in A, B and C",788.49834381332,788.498344157594,-0.000000344274440067238,7.88498429356112,TRUE
+"EVPPI of groups","mgcv 1.9.1","HIV, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 6,300: rr_comb, c_med_A","Effect and cost in A",761.586620559458,761.586627754599,-0.00000719514105185226,7.61586712953117,TRUE
+"EVPPI of groups","mgcv 1.9.1","Total hip replacement, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 2,200: lngamma, cons, lnrrNP1","Revision risk",15.598001844387,15.5980764002411,-0.0000745558541410674,0.155980788367916,TRUE
+"EVPPI of groups","mgcv 1.9.1","Total hip replacement, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 2,200: lnrrNP1, c_revisionTHR","Risk and cost of revision",15.3829655169683,15.382963981291,0.00000153567732397164,0.153829664178415,TRUE
+"EVPPI of groups","mgcv 1.9.1","Total hip replacement, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 2,200: u_successP, u_revisionTHR, u_successR","Utilities",10.0806973311531,10.0806808640019,0.0000164671512656867,0.100806833005523,TRUE
+"EVPPI of groups","mgcv 1.9.1","Sick-Sicker, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 100,000: c_trtA, c_trtB","Treatments",229.344526980662,229.344862502643,-0.000335521981469356,2.29344993090984,TRUE
+"EVPPI of groups","mgcv 1.9.1","Sick-Sicker, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 100,000: c_H, c_S1, c_S2, c_trtA","Costs",193.159352245391,193.159374888281,-0.000022642889234703,1.93159505476622,TRUE
+"EVPPI of groups","mgcv 1.9.1","Sick-Sicker, PEx Easy PSA (5,000), groups of parameters","EVPPI per person, WTP 100,000: u_S1, u_S2, u_trtA","Utilities",137.600226066032,136.611644259821,0.988581806210277,1.36611774848162,TRUE

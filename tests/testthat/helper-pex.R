@@ -76,6 +76,12 @@ pex_add_observed <- function(model, observed) {
 }
 
 # The text a plot writes, from an uncompressed PDF.
+pex_add_parameter_groups <- function(model, groups) {
+  x <- unclass(model)
+  x$parameter_groups <- groups
+  .pex_as_model(x)
+}
+
 pex_drawn_text <- function(draw) {
   f <- tempfile(fileext = ".pdf")
   grDevices::pdf(f, compress = FALSE, useKerning = FALSE)

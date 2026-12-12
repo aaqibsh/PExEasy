@@ -106,7 +106,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (length(lists$threshold) > 0L) .pex_report_threshold(lists$threshold),
     if (length(lists$twoway) > 0L) .pex_report_twoway(lists$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others),
-    if (!is.null(psa)) .pex_report_psa(psa, others, wtp, population))
+    if (!is.null(psa)) .pex_report_psa(psa, model, others, wtp, population))
   html <- paste(c(
     "<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
     # Nothing in the page may run code or load anything, whatever the model holds.
@@ -303,6 +303,12 @@ img, svg { max-width: 100%; height: auto; }
                                  Correlation = .pex_report_num(cr$correlation),
                                  check.names = FALSE),
                       "llr", caption = "Correlations between parameters (probabilistic analysis)")
+    },
+    if (nrow(model$parameter_groups) > 0L) {
+      pg <- model$parameter_groups
+      .pex_html_table(data.frame(Group = pg$group, Parameter = pg$parameter),
+                      caption = paste("Groups of parameters for the EVPPI (they change no",
+                                      "result)"))
     },
     .pex_html_table(data.frame(Name = calcs$name, Description = calcs$description,
                                Formula = calcs$expression),
@@ -540,8 +546,9 @@ img, svg { max-width: 100%; height: auto; }
   })
 }
 
-.pex_report_psa <- function(psa, others, wtp, population) {
-  model <- psa$model
+# `model` is the report's: the PSA's model may differ from it only in what
+# changes no result, such as the groups of parameters for the EVPPI.
+.pex_report_psa <- function(psa, model, others, wtp, population) {
   cur <- model$settings$currency
   sm <- summary(psa)
   r <- sm$results
@@ -579,14 +586,19 @@ img, svg { max-width: 100%; height: auto; }
              .pex_html_plot(function() pex_plot_ce_plane(psa, k),
                             paste("Cost-effectiveness plane for", k), height = 5))
   }
-  ev <- pex_evppi(psa, sm$wtp, population = population)
+  targets <- .pex_evppi_targets(model, psa$n_sim)
+  ev <- pex_evppi(psa, sm$wtp, parameters = targets$targets, population = population)
+  grouped <- any(ev$n_parameters > 1L)
   loss <- pex_expected_loss(psa, wtp, population)
   per_person <- population == 1
   who <- if (per_person) " per person" else
     paste0(" for a population of ", .pex_fmt(population, 0), " people")
   evppi_table <- data.frame(Parameter = ev$parameter, Description = ev$description,
                             EVPPI = .pex_fmt(ev$evppi, if (per_person) 2 else 0))
-  names(evppi_table)[3L] <- if (per_person) "EVPPI per person" else "Population EVPPI"
+  names(evppi_table) <- c(if (grouped) "Parameter or group" else "Parameter",
+                          if (grouped) "Description or parameters" else "Description",
+                          if (per_person) "EVPPI per person" else "Population EVPPI")
+  note <- .pex_evppi_note(targets$left_out, psa$n_sim, ev)
   c(out,
     "<h3>Acceptability curves</h3>",
     .pex_html_plot(function() pex_plot_ceac(pex_ceac(psa, wtp), currency = cur),
@@ -614,14 +626,65 @@ img, svg { max-width: 100%; height: auto; }
     "<h3>Value of information by parameter</h3>",
     paste0("<p>The expected value of partial perfect information (EVPPI)", who, " at ",
            .pex_money(sm$wtp, cur), " per QALY: what removing the uncertainty in one ",
-           "parameter would be worth. The dashed line is the EVPI, the value of removing ",
+           "parameter",
+           if (grouped) ", or in the parameters of a group together (in the second color),",
+           " would be worth. The dashed line is the EVPI, the value of removing ",
            "all uncertainty. The values are estimated from the PSA samples by regression ",
            "(Strong, Oakley and Brennan, 2014) and vary with the samples.</p>"),
+    if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
     .pex_html_plot(function() pex_plot_evppi(ev, currency = cur),
                    "Expected value of partial perfect information by parameter",
                    height = 1.8 + 0.3 * min(nrow(ev), 15L)),
     .pex_html_table(evppi_table, "llr"),
     .pex_report_convergence(psa, sm, cur))
+}
+
+# Notes under the EVPPI: the groups of parameters missing from it (`left_out`
+# from .pex_evppi_targets(), for a PSA of n samples) and the estimates in `ev`,
+# from pex_evppi(), that true values could not have: above the EVPI, or a
+# group below one of its parameters. NULL when there is nothing to say.
+.pex_evppi_note <- function(left_out, n, ev) {
+  notes <- character()
+  if (nrow(left_out) > 0L) {
+    notes <- paste0("Group ", .pex_q(left_out$group), " (", left_out$parameters,
+                    " parameters) needs at least ", format(left_out$samples, big.mark = ","),
+                    " samples, so it is not shown; the PSA has ", format(n, big.mark = ","),
+                    ".")
+  }
+  # Only differences of more than 1% and 0.005 per person are flagged, so
+  # rounding is not.
+  slack <- 0.005 * attr(ev, "population")
+  over <- ev$parameter[ev$evppi > 1.01 * attr(ev, "evpi") + slack]
+  k <- length(over)
+  over <- .pex_q(over)
+  if (k == 1L) {
+    notes <- c(notes, paste("The estimate for", over, "is above the EVPI, the most any",
+                            "information can be worth, so it is imprecise, usually because",
+                            "few samples change the best strategy: more samples give a more",
+                            "precise estimate."))
+  } else if (k > 1L) {
+    notes <- c(notes, paste("The estimates for", paste(over[-k], collapse = ", "), "and",
+                            over[k], "are above the EVPI, the most any information can be",
+                            "worth, so they are imprecise, usually because few samples change",
+                            "the best strategy: more samples give more precise estimates."))
+  }
+  # A group's description lists its parameters; its estimate is compared with
+  # the highest of theirs among the single parameters shown.
+  single <- ev$n_parameters == 1L
+  for (i in which(ev$n_parameters > 1L)) {
+    members <- which(single & ev$parameter %in% strsplit(ev$description[i], ", ")[[1L]])
+    if (length(members) == 0L) next
+    top <- members[which.max(ev$evppi[members])]
+    if (ev$evppi[i] < 0.99 * ev$evppi[top] - slack) {
+      notes <- c(notes, paste0("The estimate for group ", .pex_q(ev$parameter[i]),
+                               " is below that for ", .pex_q(ev$parameter[top]),
+                               ", one of its parameters, but a group is worth at least as ",
+                               "much as each of its parameters: the estimates are ",
+                               "imprecise, usually because few samples change the best ",
+                               "strategy, and more samples give more precise ones."))
+    }
+  }
+  if (length(notes) == 0L) NULL else paste(notes, collapse = " ")
 }
 
 .pex_report_convergence <- function(psa, sm, cur) {

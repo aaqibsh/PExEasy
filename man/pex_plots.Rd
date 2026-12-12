@@ -109,7 +109,7 @@ per curve (in a partitioned survival model, each survival curve as the
 model used it, then overall survival; in a Markov model, overall
 survival) and one line per strategy, with the observed survival saved
 with the model (see \code{\link[=pex_compare_observed]{pex_compare_observed()}}) as points in the
-strategy's colour; the time axis extends to the last observed point.
+strategy's color; the time axis extends to the last observed point.
 Returns a data frame per strategy: \code{time} (years at each cycle boundary)
 and one column per curve.
 \item \code{pex_plot_tornado()}: a tornado diagram from \code{\link[=pex_tornado]{pex_tornado()}}.
@@ -118,7 +118,7 @@ mean and the threshold line.
 \item \code{pex_plot_frontier()}: the discounted costs and QALYs of each strategy,
 with the efficiency frontier of \code{\link[=pex_icer]{pex_icer()}}: filled markers on the
 frontier, open markers off it. With more than 8 strategies the points
-are drawn in one colour and only those on the frontier are named.
+are drawn in one color and only those on the frontier are named.
 \item \code{pex_plot_ceac()}: cost-effectiveness acceptability curves from
 \code{\link[=pex_ceac]{pex_ceac()}}, with the strategy that is optimal on average highlighted
 (the acceptability frontier).
@@ -131,9 +131,10 @@ of 0 cannot be drawn on it and is left out (a linear scale is used when
 no loss is above 0).
 \item \code{pex_plot_evpi()}: EVPI from \code{\link[=pex_evpi]{pex_evpi()}}, per person or for a
 population.
-\item \code{pex_plot_evppi()}: EVPPI of each parameter from \code{\link[=pex_evppi]{pex_evppi()}}, per
-person or for a population, with the EVPI (the most any parameter can be
-worth) as a dashed line.
+\item \code{pex_plot_evppi()}: EVPPI of each parameter, and of each group of
+parameters in a second color, from \code{\link[=pex_evppi]{pex_evppi()}}, per person or for a
+population, with the EVPI (the most any parameter can be worth) as a
+dashed line.
 \item \code{pex_plot_convergence()}: the mean incremental net monetary benefit of
 each strategy against the number of PSA samples, from
 \code{\link[=pex_convergence]{pex_convergence()}}, with its 95\% Monte Carlo interval as a band. The
@@ -145,7 +146,7 @@ from \code{\link[=pex_horizon]{pex_horizon()}}. The vertical axis includes 0, so
 off from the horizon where its line crosses the zero line.
 \item \code{pex_plot_scenarios()}: one bar per scenario from
 \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} (for one strategy), drawn from zero, with the
-base case in grey and marked by a dashed line. An ICER that is not
+base case in gray and marked by a dashed line. An ICER that is not
 defined has no bar and names the quadrant instead (for example dominant);
 the ICER of a strategy that is less costly and less effective is marked
 as a saving per QALY lost.

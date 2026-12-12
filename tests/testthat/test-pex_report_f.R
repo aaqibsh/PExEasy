@@ -197,6 +197,55 @@ test_that("the report shows observed survival and the comparison with it", {
   expect_false(grepl("bserved survival", pex_report(pex_test_psm()), fixed = TRUE))
 })
 
+test_that("the report shows parameter groups and their EVPPI", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
+    group = c("Utilities", "Utilities", "Rates", "Rates", "Rates"),
+    parameter = c("u_H", "u_S", "base_rate", "hr_new", "p_SD")))
+  psa <- pex_run_psa(pex_test_three_state(), n_sim = 100, seed = 1)
+  html <- pex_report(m, psa = psa)
+  expect_match(html, "<caption>Groups of parameters for the EVPPI", fixed = TRUE)
+  expect_match(html, "<tr><td>Rates</td><td>hr_new</td></tr>", fixed = TRUE)
+  ev <- pex_evppi(psa, parameters = list(Utilities = c("u_H", "u_S")))
+  expect_match(html, paste0("<tr><td>Utilities</td><td>u_H, u_S</td><td class=\"num\">",
+                            .pex_fmt(ev$evppi, 2), "</td></tr>"), fixed = TRUE)
+  expect_match(html, "Group &#39;Rates&#39; (3 parameters) needs at least 250 samples",
+               fixed = TRUE)
+  expect_false(grepl("Groups of parameters", pex_report(pex_test_three_state()),
+                     fixed = TRUE))
+})
+
+test_that(".pex_evppi_note flags estimates above the EVPI", {
+  none <- data.frame(group = character(), parameters = integer(), samples = numeric())
+  ev <- function(x) structure(data.frame(parameter = c("a", "Costs"), evppi = x),
+                              evpi = 1.6, population = 1)
+  expect_null(.pex_evppi_note(none, 100, ev(c(1.61, 0.2))))
+  expect_equal(.pex_evppi_note(none, 100, ev(c(2.1, 0.2))),
+               paste("The estimate for 'a' is above the EVPI, the most any information",
+                     "can be worth, so it is imprecise, usually because few samples change",
+                     "the best strategy: more samples give a more precise estimate."))
+  expect_match(.pex_evppi_note(none, 100, ev(c(2.1, 1.7))),
+               "^The estimates for 'a' and 'Costs' are above the EVPI")
+  left <- data.frame(group = "Big", parameters = 3L, samples = 250)
+  expect_match(.pex_evppi_note(left, 100, ev(c(2.1, 0.2))),
+               "the PSA has 100. The estimate for 'a' is above", fixed = TRUE)
+})
+
+test_that(".pex_evppi_note flags a group estimated below one of its parameters", {
+  none <- data.frame(group = character(), parameters = integer(), samples = numeric())
+  ev <- structure(data.frame(parameter = c("c_A", "Costs", "c_B"),
+                             description = c("Cost in A", "c_A, c_B", "Cost in B"),
+                             n_parameters = c(1L, 2L, 1L), evppi = c(1.8, 1.6, 0.1)),
+                  evpi = 2, population = 1)
+  expect_equal(.pex_evppi_note(none, 100, ev),
+               paste("The estimate for group 'Costs' is below that for 'c_A', one of its",
+                     "parameters, but a group is worth at least as much as each of its",
+                     "parameters: the estimates are imprecise, usually because few samples",
+                     "change the best strategy, and more samples give more precise ones."))
+  ev$evppi[2] <- 1.79
+  expect_null(.pex_evppi_note(none, 100, ev))
+})
+
 test_that("the report shows the survival curves and their medians", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_psm()

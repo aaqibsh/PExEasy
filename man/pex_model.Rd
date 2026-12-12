@@ -21,7 +21,8 @@ pex_model(
   correlations = NULL,
   type = c("markov", "psm"),
   curves = NULL,
-  observed = NULL
+  observed = NULL,
+  parameter_groups = NULL
 )
 }
 \arguments{
@@ -106,6 +107,14 @@ or an earlier one), \code{time} (years since the start) and \code{survival} (a
 share between 0 and 1). The data change no result: \code{\link[=pex_plot_survival]{pex_plot_survival()}}
 draws them and \code{\link[=pex_compare_observed]{pex_compare_observed()}} compares the model with them.
 \code{\link[=pex_validate]{pex_validate()}} reports rows that cannot be used, which are left out.}
+
+\item{parameter_groups}{Data frame of groups of parameters for the
+expected value of partial perfect information, one row per parameter of
+a group: \code{group} (its name) and \code{parameter}. \code{\link[=pex_evppi]{pex_evppi()}} estimates the
+EVPPI of each group of two to four parameters with a distribution, what
+removing their uncertainty together would be worth. The groups change no
+result; \code{\link[=pex_validate]{pex_validate()}} reports those that cannot be used, which are
+left out.}
 }
 \value{
 An object of class \code{pex_model}.

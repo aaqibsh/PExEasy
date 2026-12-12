@@ -899,11 +899,27 @@ pexeasy_app <- function(model = NULL) {
                     .pex_plot_output("psa_evpi", 400)),
         bslib::card(bslib::card_header("Value of information by parameter"),
                     shiny::p(class = "text-muted",
-                             "What removing the uncertainty in one parameter would be worth",
-                             "(EVPPI) at the model's willingness-to-pay threshold. These are",
-                             "estimates from the PSA samples: more samples give more",
-                             "precise values."),
-                    .pex_plot_output("psa_evppi", 420)),
+                             "What removing the uncertainty in one parameter, or in a group",
+                             "of parameters together, would be worth (EVPPI) at the model's",
+                             "willingness-to-pay threshold. These are estimates from the PSA",
+                             "samples: more samples give more precise values."),
+                    .pex_plot_output("psa_evppi", 420),
+                    shiny::uiOutput("psa_evppi_note"),
+                    bslib::accordion(
+                      open = FALSE,
+                      bslib::accordion_panel(
+                        "Groups of parameters",
+                        shiny::p(class = "text-muted",
+                                 "A study often measures several parameters at once, such as",
+                                 "a trial that gives the treatment effect and the utilities.",
+                                 "Name a group and list its parameters, one row each, to see",
+                                 "what removing their uncertainty together would be worth:",
+                                 "EVPPIs do not add up, so a group needs its own estimate.",
+                                 "A group has two to four parameters with a distribution and",
+                                 "needs at least 50 samples for two parameters, 250 for three",
+                                 "and 512 for four. The groups are saved with the model and",
+                                 "change no result."),
+                        .pex_grid_div("grid_parameter_groups")))),
         bslib::card(bslib::card_header("Convergence"),
                     shiny::p(class = "text-muted",
                              "The mean incremental net monetary benefit (INMB) against the",
@@ -1012,14 +1028,16 @@ pexeasy_app <- function(model = NULL) {
   .pex_assert_model(initial_model)
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
-                     "curves", "state_values", "entry_values", "scenarios", "observed")
+                     "curves", "state_values", "entry_values", "scenarios", "observed",
+                     "parameter_groups")
   # Grids to show again after an edit: the scenarios grid offers the names of
   # the parameters and calculations, the correlations grid the parameters with
-  # a distribution, the observed survival grid the strategies and curves.
+  # a distribution, the parameter groups grid the parameters, the observed
+  # survival grid the strategies and curves.
   dependents <- list(states = c(.pex_matrix_sections, "observed"),
                      strategies = c(.pex_matrix_sections, "observed"),
                      cost_categories = c("state_values", "entry_values"),
-                     parameters = c("scenarios", "correlations"),
+                     parameters = c("scenarios", "correlations", "parameter_groups"),
                      calculations = "scenarios")
   strategy_input <- c(transitions = "tr_strategy", curves = "cv_strategy",
                       state_values = "sv_strategy", entry_values = "ev_strategy")
@@ -1978,7 +1996,19 @@ pexeasy_app <- function(model = NULL) {
       pex_plot_expected_loss(pex_expected_loss(p, wtp_grid(), voi_population()),
                              currency = p$model$settings$currency)
     }, res = 96)
-    psa_evppi <- shiny::reactive(pex_evppi(psa()))
+    # The groups come from the current model, so editing them keeps the PSA;
+    # a PSA of an earlier version of the model keeps its own parameters and
+    # groups.
+    evppi_targets <- shiny::reactive({
+      p <- psa()
+      current <- psa_res()$version == results_version()
+      .pex_evppi_targets(if (current) model() else p$model, p$n_sim)
+    })
+    psa_evppi <- shiny::reactive(pex_evppi(psa(), parameters = evppi_targets()$targets))
+    output$psa_evppi_note <- shiny::renderUI({
+      note <- .pex_evppi_note(evppi_targets()$left_out, psa()$n_sim, psa_evppi())
+      if (!is.null(note)) shiny::p(class = "text-muted", note)
+    })
     voi_evppi <- shiny::reactive(.pex_voi_population(psa_evppi(), "evppi", voi_population()))
     output$psa_evppi <- shiny::renderPlot({
       pex_plot_evppi(voi_evppi(), currency = psa()$model$settings$currency)

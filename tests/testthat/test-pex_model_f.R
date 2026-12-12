@@ -577,6 +577,47 @@ test_that("pex_validate reports observed survival it cannot use as warnings", {
     "a Markov model has overall survival only", fixed = TRUE)
 })
 
+test_that("pex_model keeps parameter groups and drops blank rows", {
+  m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
+    group = c("Utilities", NA, "Utilities"), parameter = c("u_H", "", "u_S")))
+  expect_equal(m$parameter_groups, data.frame(group = "Utilities", parameter = c("u_H", "u_S")))
+  expect_false(any(pex_validate(m)$section == "Parameter groups"))
+  expect_equal(.pex_parameter_groups(m)$groups, list(Utilities = c("u_H", "u_S")))
+  expect_output(print(m), "Parameter groups: 1 for the EVPPI", fixed = TRUE)
+  expect_equal(pex_model(parameter_groups = m$parameter_groups)$parameter_groups,
+               m$parameter_groups)
+  none <- pex_test_three_state()
+  expect_named(none$parameter_groups, c("group", "parameter"))
+  expect_equal(nrow(none$parameter_groups), 0)
+  expect_false(any(grepl("Parameter groups", capture.output(print(none)))))
+})
+
+test_that("pex_validate reports parameter groups it cannot use as warnings", {
+  m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
+    group = c("Utilities", "Utilities", "", "Bad", "Bad", "Fixed", "Fixed", rep("Big", 5),
+              "u_S", "u_S", "One", "Utilities"),
+    parameter = c("u_H", "u_S", "u_H", "u_H", "nope", "c_new", "u_S", "base_rate",
+                  "hr_new", "p_SD", "u_H", "u_S", "u_H", "hr_new", "u_H", "")))
+  chk <- pex_validate(m)
+  expect_false(any(chk$severity == "error"))
+  fewer <- paste("has fewer than two parameters with a PSA distribution: a single",
+                 "parameter's EVPPI is shown on its own, so the group is left out.")
+  expect_equal(chk$message[chk$section == "Parameter groups"], c(
+    "Parameter groups row 3: the group has no name; the row is left out.",
+    "Parameter groups row 5: 'nope' is not a parameter of the model; the row is left out.",
+    "Parameter groups row 16: the parameter is missing; the row is left out.",
+    paste("Parameter group 'Bad'", fewer),
+    paste("Parameter group 'Fixed': 'c_new' has no PSA distribution (it is fixed), so it",
+          "is left out of the group."),
+    paste("Parameter group 'Fixed'", fewer),
+    paste("Parameter group 'Big' has 5 parameters with a PSA distribution: the EVPPI of a",
+          "group is estimated for up to four, so the group is left out."),
+    paste("Parameter group 'u_S' has the name of a parameter: rename it so the results",
+          "are not confused; the group is left out."),
+    paste("Parameter group 'One'", fewer)))
+  expect_equal(.pex_parameter_groups(m)$groups, list(Utilities = c("u_H", "u_S")))
+})
+
 test_that("print methods run", {
   expect_output(print(pex_test_three_state()), "Three-state")
   expect_output(print(pex_validate(pex_test_three_state())), "No problems|error|warning")
