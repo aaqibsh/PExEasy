@@ -43,6 +43,40 @@
 
 .pex_time_vars <- c("cycle", "time", "cycle_length", "cycle_in_state", "time_in_state")
 
+# Random numbers, quantiles and distribution functions of stats. The
+# translation calls them as stats::f, so that no object of the R session can
+# take their place.
+.pex_des_stats_funs <- as.vector(outer(
+  c("r", "q", "p"),
+  c("exp", "weibull", "gamma", "lnorm", "norm", "unif", "beta", "binom", "pois", "logis",
+    "nbinom"),
+  paste0))
+
+# The functions that only simulation formulas have: those of stats above,
+# flexsurv's that WARDEN imports and WARDEN's helpers. Their names are
+# reserved in simulations.
+.pex_des_sim_funs <- c(
+  .pex_des_stats_funs,
+  "pgompertz", "pllogis", "pweibullPH", "rgengamma", "rgompertz", "rllogis", "rweibullPH",
+  "draw_tte", "get_event", "has_event", "luck_adj", "qcond_exp", "qcond_weibull",
+  "qcond_weibullPH", "qcond_llogis", "qcond_gompertz", "qcond_lnorm", "qcond_norm",
+  "qcond_gamma", "pcond_gompertz", "rcond_gompertz", "rcond_gompertz_lu", "rgamma_mse",
+  "qgamma_mse", "rbeta_mse", "qbeta_mse", "rdirichlet", "rdirichlet_prob", "rpoisgamma",
+  "draw_categorical", "qcategorical"
+)
+
+# The functions of patient-level simulations' formulas (D86), which WARDEN
+# evaluates for one patient at a time, so min() and max() are R's own. An
+# item can have the name of a base function, such as c: R skips values that
+# are not functions when it looks up the function of a call.
+.pex_des_funs <- c(
+  .pex_operators, "&&", "||", "if", "[", ":", .pex_math_funs,
+  "is.na", "is.finite", "as.numeric", "as.integer",
+  "c", "rep", "seq", "seq_len", "length", "sum", "mean", "cumsum", "cumprod", "prod", "rev",
+  "which.min", "which.max", "findInterval", "any", "all",
+  "matrix", "nrow", "ncol", "t", "diag", "%*%", "sample", "sample.int", .pex_des_sim_funs
+)
+
 # The time spent in the current state. A state whose formulas use these is
 # split into tunnel states by the engine (D54).
 .pex_state_vars <- c("cycle_in_state", "time_in_state")

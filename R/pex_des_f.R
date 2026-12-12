@@ -1,0 +1,1046 @@
+# PEx Easy patient-level simulations (D86) ---------------------------------------
+#
+# A simulation model (type "des") is run by WARDEN's run_sim(): the parameters
+# and calculations become constants of each run, the items the inputs of each
+# run, patient and patient in a strategy, and the reactions the code of
+# WARDEN's events. WARDEN evaluates that code in its own environments, not in
+# PEx Easy's sandbox, so every formula is checked against the functions of
+# .pex_des_funs and the names it may use before it is translated; the
+# translation adds only fixed code around the formulas.
+
+.pex_des_levels <- c("run", "patient", "patient_strategy")
+.pex_des_actions <- c("set", "schedule", "change_time", "remove", "end")
+.pex_des_kinds <- c("cost", "qaly", "other")
+.pex_des_accruals <- c("ongoing", "instant")
+.pex_des_max_patients <- 1e6
+
+# PEx Easy's built-in names and WARDEN's names for them.
+.pex_des_builtins <- c(strategy = "arm", time = "curtime", previous_time = "prevtime",
+                       patient = "i", patients = "npats", run = "simulation")
+
+# Names that WARDEN keeps in the environments where it evaluates the model,
+# or uses as columns of its patient-level data, and the endings of the
+# columns it adds for each outcome. A parameter, item or event with one of
+# these names would overwrite WARDEN's own.
+.pex_warden_names <- c(
+  "arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i",
+  "prevtime", "sens", "simulation", "sens_name_used", "list_env", "uc_lists", "npats", "ipd",
+  "psa_bool", "init_event_list", "precision_times", "evt_react_list", "input_out", "n_sim",
+  "sensitivity_bool", "n_sensitivity", "length_sensitivities", "sensitivity_names",
+  "sens_iter_local", "timed_freq", "debug", "accum_backwards", "continue_on_error",
+  "log_list", "log_sink", "n_elem_before", "n_sens_before", "drc", "drq", "evt_arm",
+  "evt_arm_lookup", "ongoing_inputs_lu", "env_setup_pt", "env_setup_arm", "names_rm_debug",
+  "evtname", "evttime", "pat_id", "nexttime", "sensitivity", "number_events", "lys",
+  "qalys", "costs", "lys_undisc", "qalys_undisc", "costs_undisc", "total_lys",
+  "total_qalys", "total_costs", "total_lys_undisc", "total_qalys_undisc",
+  "total_costs_undisc"
+)
+.pex_warden_suffixes <- c("_undisc", "_lastupdate", "_cycle_l", "_cycle_starttime",
+                          "_max_cycles")
+
+.pex_des_reserved <- function() {
+  unique(c(.pex_reserved_names(), names(.pex_des_builtins), .pex_warden_names,
+           .pex_des_sim_funs))
+}
+
+# The largest seed that keeps WARDEN's seeds, up to
+# seed * (n_sim * 1007 + patients * 349), below R's largest integer.
+.pex_des_seed_max <- function(n_sim, patients) {
+  floor(.Machine$integer.max / (as.double(n_sim) * 1007 + as.double(patients) * 349))
+}
+
+# Sections ------------------------------------------------------------------------
+
+# Blank rows are dropped; a blank choice takes its default.
+.pex_norm_items <- function(x) {
+  out <- .pex_df(x, "items")
+  out <- .pex_rows(out, nzchar(out$name) | nzchar(out$description) | nzchar(out$expression))
+  out$level <- tolower(out$level)
+  out$level[!nzchar(out$level)] <- "patient_strategy"
+  out
+}
+
+.pex_norm_events <- function(x) {
+  out <- .pex_named_df(x, "events")
+  .pex_rows(out, nzchar(out$name) | nzchar(out$description))
+}
+
+.pex_norm_reactions <- function(x) {
+  out <- .pex_df(x, "reactions")
+  out <- .pex_rows(out, Reduce(`|`, lapply(out, nzchar)))
+  out$action <- tolower(out$action)
+  out$action[!nzchar(out$action)] <- "set"
+  out
+}
+
+.pex_norm_outcomes <- function(x) {
+  out <- .pex_df(x, "outcomes")
+  out <- .pex_rows(out, nzchar(out$variable) | nzchar(out$description))
+  out$kind <- tolower(out$kind)
+  out$kind[!nzchar(out$kind)] <- "cost"
+  out$accrual <- tolower(out$accrual)
+  out$accrual[!nzchar(out$accrual)] <- "ongoing"
+  out
+}
+
+# Checks --------------------------------------------------------------------------
+
+.pex_check_des_settings <- function(log, model) {
+  s <- model$settings
+  ok_count <- function(x, lowest, highest = Inf) {
+    is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x) && x >= lowest &&
+      x <= highest
+  }
+  n_ok <- ok_count(s$patients, 1, .pex_des_max_patients)
+  if (!n_ok) {
+    log$add("error", "Settings", "patients", "The number of patients must be a whole ",
+            "number from 1 to ", format(.pex_des_max_patients, big.mark = ",",
+                                        scientific = FALSE), ".")
+  }
+  if (!ok_count(s$simulation_seed, 1)) {
+    log$add("error", "Settings", "simulation_seed",
+            "The simulation seed must be a whole number of at least 1.")
+  } else if (n_ok && s$simulation_seed > .pex_des_seed_max(1, s$patients)) {
+    log$add("error", "Settings", "simulation_seed", "The simulation seed is too large ",
+            "for ", format(s$patients, big.mark = ","), " patients: WARDEN's seeds would ",
+            "pass R's largest integer. Use a seed of at most ",
+            format(.pex_des_seed_max(1, s$patients), big.mark = ","), ".")
+  }
+}
+
+# Names of items and events: like other names, not reserved, different from
+# every parameter, calculation and table and from each other; events need two
+# characters and there must be two of them (WARDEN's rules).
+.pex_check_des_names <- function(log, model, reserved) {
+  it <- model$items$name
+  ev <- model$events$name
+  .pex_check_names(log, "Items", "Item", it)
+  .pex_check_names(log, "Events", "Event", ev)
+  .pex_check_identifiers(log, "Items", "Item", it, reserved, .pex_warden_suffixes)
+  .pex_check_identifiers(log, "Events", "Event", ev, reserved, .pex_warden_suffixes)
+  kinds <- c(rep("a parameter", nrow(model$parameters)),
+             rep("a calculation", nrow(model$calculations)),
+             rep("a table", length(unique(model$tables$name))))
+  pool <- c(model$parameters$name, model$calculations$name, unique(model$tables$name))
+  taken <- function(section, label, names, pool, kinds) {
+    for (nm in unique(names[nzchar(names) & names %in% pool])) {
+      log$add("error", section, nm, label, " ", .pex_q(nm), ": the name is already used by ",
+              kinds[match(nm, pool)], "; parameters, calculations, tables, items and ",
+              "events need different names.")
+    }
+  }
+  taken("Items", "Item", it, c(pool, ev), c(kinds, rep("an event", length(ev))))
+  taken("Events", "Event", ev, pool, kinds)
+  for (nm in unique(ev[nzchar(ev) & nchar(ev) < 2L])) {
+    log$add("error", "Events", nm, "Event ", .pex_q(nm), ": an event name needs at ",
+            "least two characters.")
+  }
+  if (length(ev) < 2L) {
+    log$add("error", "Events", "", "Add at least two events, such as the start of the ",
+            "simulation and death: WARDEN needs two.")
+  }
+}
+
+.pex_check_des_items <- function(log, model) {
+  it <- model$items
+  for (k in seq_len(nrow(it))) {
+    lab <- paste0("Item ", .pex_q(it$name[k]), ": ")
+    if (!it$level[k] %in% .pex_des_levels) {
+      log$add("error", "Items", it$name[k], lab, "the level must be ",
+              paste(.pex_q(.pex_des_levels), collapse = ", "), " (not ",
+              .pex_q(it$level[k]), ").")
+    } else if (it$output[k] && it$level[k] == "run") {
+      log$add("error", "Items", it$name[k], lab, "only items at the patient or ",
+              "patient-and-strategy level can be kept for each patient.")
+    }
+  }
+}
+
+# Where a row of the reactions is, in messages.
+.pex_des_row_where <- function(rx, k) {
+  paste0("Reactions row ", k, if (nzchar(rx$event[k])) {
+    paste0(" (event ", .pex_q(rx$event[k]), ")")
+  } else {
+    " (at the start)"
+  })
+}
+
+.pex_check_des_reactions <- function(log, model) {
+  rx <- model$reactions
+  it <- model$items
+  ev <- model$events$name
+  for (k in seq_len(nrow(rx))) {
+    where <- paste0(.pex_des_row_where(rx, k), ": ")
+    add <- function(...) log$add("error", "Reactions", paste("row", k), where, ...)
+    act <- rx$action[k]
+    target <- rx$target[k]
+    if (nzchar(rx$event[k]) && !rx$event[k] %in% ev) {
+      add("there is no event ", .pex_q(rx$event[k]), ".")
+    }
+    if (nzchar(rx$strategy[k]) && !rx$strategy[k] %in% model$strategies$name) {
+      add("there is no strategy ", .pex_q(rx$strategy[k]), ".")
+    }
+    if (!act %in% .pex_des_actions) {
+      add("the action must be one of ", paste(.pex_q(.pex_des_actions), collapse = ", "),
+          " (not ", .pex_q(act), ").")
+      next
+    }
+    if (!nzchar(rx$event[k]) && !act %in% c("set", "schedule")) {
+      add("at the start only 'set' and 'schedule' can be used (not ", .pex_q(act), ").")
+    }
+    if (act == "set") {
+      j <- match(target, it$name)
+      if (is.na(j) || !it$level[j] %in% c("patient", "patient_strategy")) {
+        add("'set' changes an item at the patient or patient-and-strategy level, ",
+            if (!nzchar(target)) "so choose one as the target." else
+              paste0("and ", .pex_q(target), " is not one."))
+      }
+    } else if (act == "end") {
+      if (nzchar(target)) add("'end' has no target; leave it empty.")
+    } else if (!target %in% ev) {
+      add(.pex_q(act), " needs an event as its target",
+          if (nzchar(target)) paste0("; ", .pex_q(target), " is not an event") else "", ".")
+    }
+    needs_formula <- act %in% c("set", "schedule", "change_time")
+    if (needs_formula && !nzchar(rx$expression[k])) {
+      add(.pex_q(act), " needs a formula.")
+    } else if (!needs_formula && nzchar(rx$expression[k])) {
+      add(.pex_q(act), " has no formula; leave it empty.")
+    }
+  }
+  scheduled <- rx$target[rx$action == "schedule"]
+  for (nm in setdiff(ev[nzchar(ev)], scheduled)) {
+    log$add("warning", "Events", nm, "Event ", .pex_q(nm), " is never scheduled, so it ",
+            "never happens.")
+  }
+  # WARDEN resets instant outcomes to 0 before the reactions to each event.
+  instant <- model$outcomes$variable[model$outcomes$accrual == "instant"]
+  for (k in which(!nzchar(rx$event) & rx$action == "set" & rx$target %in% instant)) {
+    log$add("warning", "Reactions", paste("row", k), .pex_des_row_where(rx, k), ": ",
+            .pex_q(rx$target[k]), " is counted once at each event and is reset to 0 before ",
+            "the reactions to each event, so a value set at the start never counts. Set it in ",
+            "the reaction to the event it belongs to.")
+  }
+}
+
+.pex_check_des_outcomes <- function(log, model) {
+  oc <- model$outcomes
+  it <- model$items
+  for (k in seq_len(nrow(oc))) {
+    v <- oc$variable[k]
+    add <- function(...) log$add("error", "Outcomes", v, ...)
+    j <- match(v, it$name)
+    if (!nzchar(v)) {
+      log$add("error", "Outcomes", paste("row", k), "Outcomes row ", k,
+              ": choose the item it counts.")
+    } else if (is.na(j)) {
+      add("Outcome ", .pex_q(v), " is not an item.")
+    } else if (!it$level[j] %in% c("patient", "patient_strategy")) {
+      add("Outcome ", .pex_q(v), ": an outcome must be an item at the patient or ",
+          "patient-and-strategy level, which reactions can change.")
+    }
+    if (nzchar(v) && v %in% oc$variable[seq_len(k - 1L)]) {
+      add("Outcome ", .pex_q(v), " is listed more than once.")
+    }
+    if (!oc$kind[k] %in% .pex_des_kinds) {
+      add("Outcome ", .pex_q(v), ": the kind must be ",
+          paste(.pex_q(.pex_des_kinds), collapse = ", "), " (not ", .pex_q(oc$kind[k]), ").")
+    }
+    if (!oc$accrual[k] %in% .pex_des_accruals) {
+      add("Outcome ", .pex_q(v), ": the accrual must be ",
+          paste(.pex_q(.pex_des_accruals), collapse = " or "), " (not ",
+          .pex_q(oc$accrual[k]), ").")
+    }
+  }
+  if (!"qaly" %in% oc$kind) {
+    log$add("warning", "Outcomes", "", "No outcome is of kind 'qaly', so every strategy ",
+            "gives 0 QALYs: add the item that holds the utility (or the QALYs of an event).")
+  }
+  if (!"cost" %in% oc$kind) {
+    log$add("warning", "Outcomes", "", "No outcome is of kind 'cost', so every strategy ",
+            "costs 0: add the items that hold the costs.")
+  }
+}
+
+# A formula of an item or a reaction against the whitelist of simulations:
+# `symbols` are the names it may use, `events` the events get_event() and
+# has_event() may name, and `in_reaction` whether those two may be used.
+.pex_check_des_ast <- function(expr, symbols, events, where, in_reaction) {
+  fail <- function(...) stop(where, ": ", ..., call. = FALSE)
+  is_missing <- function(a) is.symbol(a) && !nzchar(as.character(a))
+  walk <- function(e) {
+    if (is.numeric(e)) {
+      # Inf is WARDEN's time of an event that does not happen.
+      if (length(e) != 1L || is.na(e)) fail("numbers must be finite, or Inf.")
+    } else if (is.logical(e)) {
+      if (length(e) != 1L || is.na(e)) fail("NA is not allowed.")
+    } else if (is.character(e)) {
+      if (length(e) != 1L || is.na(e)) fail("text must be one value in quotes.")
+    } else if (is.symbol(e)) {
+      nm <- as.character(e)
+      if (!nm %in% symbols) fail("unknown name '", nm, "'.")
+    } else if (is.call(e)) {
+      fn <- e[[1L]]
+      if (!is.symbol(fn)) fail("this kind of expression is not allowed.")
+      fname <- as.character(fn)
+      if (!fname %in% .pex_des_funs) {
+        fail("'", fname, "' is not allowed in formulas. See the formula reference for ",
+             "the functions you can use.")
+      }
+      args <- as.list(e)[-1L]
+      if (any(vapply(args, is_missing, logical(1)))) fail("a function argument is missing.")
+      if (fname == "if" && length(args) != 3L) {
+        fail("write if (condition) value else other_value: a formula needs both values.")
+      }
+      if (fname %in% c("get_event", "has_event")) {
+        if (!in_reaction) {
+          fail(fname, "() can only be used in reactions to events, once the patient's ",
+               "events are scheduled.")
+        }
+        nms <- names(args)
+        if (is.null(nms)) nms <- rep("", length(args))
+        first_ok <- length(args) >= 1L && nms[1L] %in% c("", "event_name") &&
+          is.character(args[[1L]]) && length(args[[1L]]) == 1L
+        extra_ok <- if (fname == "get_event") length(args) == 1L else {
+          length(args) == 1L ||
+            (length(args) == 2L && nms[2L] == "exclude_inf" && is.logical(args[[2L]]) &&
+               length(args[[2L]]) == 1L && !is.na(args[[2L]]))
+        }
+        if (!first_ok || !extra_ok) {
+          fail(fname, "() takes the name of an event in quotes, such as ", fname, "(\"",
+               if (length(events)) events[1L] else "death", "\")",
+               if (fname == "has_event") ", and optionally exclude_inf = TRUE" else "", ".")
+        }
+        if (!args[[1L]] %in% events) fail("unknown event '", args[[1L]], "' in ", fname, "().")
+        return(invisible(NULL))
+      }
+      for (a in args) walk(a)
+    } else {
+      fail("this kind of value is not allowed.")
+    }
+    invisible(NULL)
+  }
+  walk(expr)
+  invisible(TRUE)
+}
+
+# Parses and checks every formula of a simulation; returns the parsed
+# expressions (NULL where there is an error) and whether any failed. The
+# names a formula sees:
+# * calculations: parameters and calculations (they are PEx Easy formulas,
+#   evaluated once per run);
+# * run items: also the run items above them, `patients` and `run`;
+# * patient items: also every run item, the patient items above them and
+#   `patient`;
+# * patient-and-strategy items: also every patient item, the items of their
+#   level above them and `strategy`;
+# * the start: every item, the events scheduled at the start in the rows
+#   above for every strategy the row is for (their times; Inf when such a
+#   row's condition was FALSE), `strategy`, `patient`, `patients` and `run`;
+# * reactions: every item and every built-in name.
+.pex_des_compile <- function(model, log = NULL) {
+  failed <- FALSE
+  attempt <- function(section, item, code) {
+    tryCatch(code, error = function(e) {
+      failed <<- TRUE
+      if (!is.null(log)) log$add("error", section, item, conditionMessage(e))
+      NULL
+    })
+  }
+  par <- model$parameters$name
+  calc <- model$calculations$name
+  tbl <- unique(model$tables$name)
+  ev <- model$events$name
+  base <- c(par, calc)
+  calc_expr <- lapply(seq_along(calc), function(k) {
+    where <- paste0("Calculation ", .pex_q(calc[k]))
+    attempt("Calculations", calc[k], {
+      e <- .pex_parse(model$calculations$expression[k], where)
+      .pex_check_ast(e, base, tbl, where)
+      e
+    })
+  })
+  it <- model$items
+  item_expr <- vector("list", nrow(it))
+  builtins <- list(run = c("patients", "run"), patient = c("patients", "run", "patient"),
+                   patient_strategy = c("patients", "run", "patient", "strategy"))
+  visible <- base
+  for (lv in .pex_des_levels) {
+    above <- character()
+    for (k in which(it$level == lv)) {
+      where <- paste0("Item ", .pex_q(it$name[k]))
+      item_expr[k] <- list(attempt("Items", it$name[k], {
+        e <- .pex_parse(it$expression[k], where)
+        .pex_check_des_ast(e, c(visible, above, builtins[[lv]]), ev, where, FALSE)
+        e
+      }))
+      above <- c(above, it$name[k])
+    }
+    visible <- c(visible, above)
+  }
+  rx <- model$reactions
+  react_expr <- cond_expr <- vector("list", nrow(rx))
+  scheduled <- scheduled_for <- character()
+  for (k in seq_len(nrow(rx))) {
+    at_start <- !nzchar(rx$event[k])
+    symbols <- c(base, it$name, if (at_start) {
+      c("strategy", "patient", "patients", "run",
+        scheduled[scheduled_for %in% c("", rx$strategy[k])])
+    } else {
+      names(.pex_des_builtins)
+    })
+    where <- .pex_des_row_where(rx, k)
+    check <- function(text, part) {
+      attempt("Reactions", paste("row", k), {
+        w <- paste0(where, ", ", part)
+        e <- .pex_parse(text, w)
+        .pex_check_des_ast(e, symbols, ev, w, !at_start)
+        e
+      })
+    }
+    if (nzchar(rx$expression[k])) react_expr[k] <- list(check(rx$expression[k], "formula"))
+    if (nzchar(rx$condition[k])) cond_expr[k] <- list(check(rx$condition[k], "condition"))
+    if (at_start && rx$action[k] == "schedule") {
+      scheduled <- c(scheduled, rx$target[k])
+      scheduled_for <- c(scheduled_for, rx$strategy[k])
+    }
+  }
+  list(calc_expr = calc_expr, item_expr = item_expr, react_expr = react_expr,
+       cond_expr = cond_expr, failed = failed)
+}
+
+.pex_check_des_structure <- function(model) {
+  log <- .pex_new_log()
+  .pex_check_settings(log, model)
+  .pex_check_des_settings(log, model)
+  .pex_check_strategies(log, model)
+  par <- model$parameters$name
+  calc <- model$calculations$name
+  tbl <- unique(model$tables$name)
+  reserved <- .pex_des_reserved()
+  .pex_check_names(log, "Parameters", "Parameter, calculation and table", c(par, calc, tbl))
+  .pex_check_identifiers(log, "Parameters", "Parameter", par, reserved, .pex_warden_suffixes)
+  .pex_check_identifiers(log, "Calculations", "Calculation", calc, reserved,
+                         .pex_warden_suffixes)
+  .pex_check_identifiers(log, "Tables", "Table", tbl, reserved, .pex_warden_suffixes)
+  .pex_check_parameters(log, model)
+  .pex_check_correlations(log, model)
+  .pex_check_tables(log, model)
+  .pex_check_des_names(log, model, reserved)
+  .pex_check_des_items(log, model)
+  .pex_check_des_reactions(log, model)
+  .pex_check_des_outcomes(log, model)
+  comp <- .pex_des_compile(model, log)
+  deps <- lapply(comp$calc_expr, \(e) if (is.null(e)) character() else all.vars(e))
+  ord <- .pex_calc_order(calc, deps)
+  if (length(ord$cyclic) > 0L) {
+    log$add("error", "Calculations", paste(ord$cyclic, collapse = ", "),
+            "These calculations depend on each other in a circular way: ",
+            paste(.pex_q(ord$cyclic), collapse = ", "), ".")
+  }
+  if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
+    .pex_check_unused(log, model, c(comp$item_expr, comp$react_expr, comp$cond_expr), deps)
+  }
+  .pex_check_scenarios(log, model)
+  .pex_check_parameter_groups(log, model)
+  .pex_log_df(log)
+}
+
+# Translation ---------------------------------------------------------------------
+
+# Renames PEx Easy's built-in names to WARDEN's and calls the functions of
+# stats as stats::f, in a checked formula.
+.pex_des_rename <- function(expr) {
+  if (is.symbol(expr)) {
+    nm <- as.character(expr)
+    return(if (nm %in% names(.pex_des_builtins)) as.name(.pex_des_builtins[[nm]]) else expr)
+  }
+  if (!is.call(expr)) return(expr)
+  fn <- expr[[1L]]
+  if (is.symbol(fn) && as.character(fn) %in% .pex_des_stats_funs) {
+    fn <- call("::", as.name("stats"), fn)
+  }
+  as.call(c(list(fn), lapply(as.list(expr)[-1L], .pex_des_rename)))
+}
+
+# What runs the same in every run of a simulation: the translated items, the
+# start of each strategy and the reactions, in WARDEN's formats, with what is
+# needed to evaluate the calculations of each run.
+.pex_des_prepare <- function(model) {
+  comp <- .pex_des_compile(model)
+  calc_names <- model$calculations$name
+  calc_order <- .pex_calc_order(calc_names, lapply(comp$calc_expr, all.vars))$order
+  if (comp$failed || length(calc_order) != length(calc_names)) {
+    stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+  }
+  it <- model$items
+  rx <- model$reactions
+  oc <- model$outcomes
+  events <- model$events$name
+  strategies <- model$strategies$name
+  block <- function(statements) as.call(c(list(as.name("{")), statements))
+  assign_to <- function(name, value) call("<-", as.name(name), value)
+  item_block <- function(level) {
+    rows <- which(it$level == level)
+    if (length(rows) == 0L) return(NULL)
+    block(lapply(rows, \(k) assign_to(it$name[k], .pex_des_rename(comp$item_expr[[k]]))))
+  }
+  # A row of the reactions as code: its action, under its condition and, in
+  # a reaction to an event, its strategy (the start has a block per strategy).
+  statement <- function(k, with_strategy) {
+    e <- if (is.null(comp$react_expr[[k]])) NULL else .pex_des_rename(comp$react_expr[[k]])
+    target <- rx$target[k]
+    s <- switch(rx$action[k],
+      set = assign_to(target, e),
+      schedule = if (nzchar(rx$event[k])) {
+        call("new_event", as.call(c(list(as.name("c")), stats::setNames(list(e), target))))
+      } else {
+        assign_to(target, e)
+      },
+      change_time = call("modify_event",
+                         as.call(c(list(as.name("c")), stats::setNames(list(e), target))),
+                         create_if_missing = FALSE),
+      remove = call("remove_event", target),
+      end = quote(curtime <- Inf))
+    cond <- if (is.null(comp$cond_expr[[k]])) NULL else .pex_des_rename(comp$cond_expr[[k]])
+    strategy <- if (with_strategy && nzchar(rx$strategy[k])) {
+      call("==", as.name("arm"), rx$strategy[k])
+    }
+    test <- if (is.null(strategy)) cond else if (is.null(cond)) strategy else {
+      call("&&", strategy, call("(", cond))
+    }
+    if (is.null(test)) s else call("if", test, s)
+  }
+  # Outcomes must be numbers: WARDEN's totals would leave out a missing value.
+  values <- oc$variable
+  outcome_check <- if (length(values) > 0L) {
+    total <- Reduce(\(a, b) call("+", a, b), lapply(values, as.name))
+    parts <- unlist(lapply(seq_along(values), function(j) {
+      list(paste0(if (j == 1L) "an outcome is missing or not a number: " else ", ",
+                  values[j], " = "), as.name(values[j]))
+    }), recursive = FALSE)
+    list(call("if", call("!", call("is.finite", total)),
+              as.call(c(list(as.name("stop")), parts))))
+  }
+  # A patient without an event would be left out of WARDEN's averages.
+  event_check <- call("if", call("all", call("is.infinite", as.call(c(
+    list(as.name("c")), lapply(events, as.name))))),
+    call("stop", paste("no event of this patient has a finite time; schedule an event",
+                       "that every patient has, such as death")))
+  init <- lapply(strategies, function(s) {
+    rows <- which(!nzchar(rx$event) & rx$strategy %in% c("", s))
+    list(expr = block(c(lapply(rows, statement, with_strategy = FALSE), list(event_check),
+                        outcome_check)),
+         evts = events, other_inp = NULL)
+  })
+  names(init) <- strategies
+  # A patient's simulation ends after the other rows of the event, which see
+  # the time of the event; an end row with a condition tests it where it is,
+  # in a flag no item can be named.
+  react <- lapply(events, function(e) {
+    rows <- which(rx$event == e)
+    last <- rows[rx$action[rows] == "end"]
+    conditional <- any(!vapply(comp$cond_expr[last], is.null, logical(1)))
+    if (conditional) {
+      flagged <- lapply(rows, function(k) {
+        s <- statement(k, with_strategy = TRUE)
+        if (rx$action[k] != "end") return(s)
+        if (!identical(s[[1L]], as.name("if"))) return(quote(.pex_end <- TRUE))
+        s[[3L]] <- quote(.pex_end <- TRUE)
+        s
+      })
+      return(list(react = block(c(list(quote(.pex_end <- FALSE)), flagged, outcome_check,
+                                  list(quote(if (.pex_end) curtime <- Inf))))))
+    }
+    first <- setdiff(rows, last)
+    list(react = block(c(lapply(first, statement, with_strategy = TRUE),
+                         if (length(rows) > 0L) outcome_check,
+                         lapply(last, statement, with_strategy = TRUE))))
+  })
+  names(react) <- events
+  lists <- list()
+  for (kind in .pex_des_kinds) {
+    for (accrual in .pex_des_accruals) {
+      v <- oc$variable[oc$kind == kind & oc$accrual == accrual]
+      if (length(v) > 0L) {
+        lists[[paste0(c(cost = "cost", qaly = "util", other = "other")[[kind]], "_",
+                      accrual, "_list")]] <- v
+      }
+    }
+  }
+  tables <- list()
+  for (nm in unique(model$tables$name)) {
+    rows <- model$tables$name == nm
+    tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm)
+  }
+  s <- model$settings
+  list(
+    type = "des", strategies = strategies, events = events,
+    par_names = model$parameters$name, calc_names = calc_names,
+    calc_expr = comp$calc_expr, calc_order = calc_order,
+    calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
+    sandbox = .pex_sandbox(), run_items = item_block("run"),
+    common_pt = item_block("patient"), unique_pt = item_block("patient_strategy"),
+    init = init, react = react, lists = lists, outcomes = oc,
+    cost_outcomes = oc$variable[oc$kind == "cost"],
+    output_items = it$name[it$output], patients = as.integer(s$patients),
+    seed = as.integer(s$simulation_seed), backward = s$accumulate == "backward",
+    r_c = s$discount_costs, r_e = s$discount_effects
+  )
+}
+
+# WARDEN's run_sim() arguments for runs with the parameter values of `pm`
+# (runs x parameters). The values that differ between runs are chosen by
+# `index`: WARDEN's `sens` (one-way and scenario runs, which simulate the
+# same patients) or `simulation` (PSA samples, each with its own patients).
+.pex_des_args <- function(prep, pm, run_labels = NULL, index = "sens", ipd = 0L) {
+  R <- nrow(pm)
+  label <- .pex_label_fun(run_labels)
+  env <- new.env(parent = prep$sandbox)
+  for (p in prep$par_names) assign(p, unname(pm[, p]), envir = env)
+  for (tn in names(prep$tables)) assign(tn, prep$tables[[tn]], envir = env)
+  for (k in prep$calc_order) {
+    assign(prep$calc_names[k],
+           .pex_eval(prep$calc_expr[[k]], env, R, prep$calc_where[k], label), envir = env)
+  }
+  names_c <- c(prep$par_names, prep$calc_names[prep$calc_order])
+  constants <- lapply(names_c, function(nm) {
+    v <- get(nm, envir = env, inherits = FALSE)
+    value <- if (length(unique(v)) == 1L) v[1L] else call("[", v, as.name(index))
+    call("<-", as.name(nm), value)
+  })
+  rates <- list(call("<-", as.name("drc"), prep$r_c), call("<-", as.name("drq"), prep$r_e))
+  run_items <- if (is.null(prep$run_items)) list() else as.list(prep$run_items)[-1L]
+  common_all <- as.call(c(list(as.name("{")), constants, rates, run_items))
+  c(list(arm_list = prep$strategies, common_all_inputs = common_all,
+         common_pt_inputs = prep$common_pt, unique_pt_inputs = prep$unique_pt,
+         init_event_list = prep$init, evt_react_list = prep$react),
+    prep$lists,
+    list(npats = prep$patients,
+         n_sim = if (index == "simulation") R else 1L,
+         n_sensitivity = if (index == "sens") R else 1L,
+         psa_bool = index == "simulation", input_out = prep$output_items, ipd = ipd,
+         accum_backwards = prep$backward, seed = prep$seed))
+}
+
+# Where WARDEN's functions are: PExEasy's namespace, which includes WARDEN,
+# or WARDEN's own in the web version, which sources PEx Easy's R files
+# without the package.
+.pex_warden <- function() {
+  if (isTRUE(getOption("pexeasy.web"))) {
+    if (!requireNamespace("WARDEN", quietly = TRUE)) {
+      stop("Patient-level simulations need the WARDEN package, which is not installed.",
+           call. = FALSE)
+    }
+    return(asNamespace("WARDEN"))
+  }
+  asNamespace("PExEasy")
+}
+
+# Calls run_sim() quietly. It is called from an empty environment, as it
+# refuses to run when its caller holds one of its reserved names; its
+# messages and progress bar are kept from the console, its warnings are
+# returned, and an error names the run, strategy, patient and event where it
+# happened. The random numbers of the session are left as they were.
+.pex_des_call <- function(args, run_labels = NULL, index = "sens") {
+  run_sim <- .pex_warden()$run_sim
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (had_seed) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit({
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      rm(".Random.seed", envir = globalenv())
+    }
+  })
+  messages <- character()
+  warnings <- character()
+  result <- NULL
+  err <- tryCatch({
+    utils::capture.output(
+      result <- withCallingHandlers(
+        do.call(run_sim, args, quote = TRUE, envir = new.env(parent = baseenv())),
+        message = function(m) {
+          messages <<- c(messages, conditionMessage(m))
+          invokeRestart("muffleMessage")
+        },
+        warning = function(w) {
+          warnings <<- c(warnings, conditionMessage(w))
+          invokeRestart("muffleWarning")
+        }),
+      type = "message")
+    NULL
+  }, error = identity)
+  if (!is.null(err)) {
+    stop(.pex_des_error(conditionMessage(err), messages, run_labels, index), call. = FALSE)
+  }
+  list(result = result, warnings = unique(warnings))
+}
+
+# WARDEN's error in plain words, with where it happened from WARDEN's last
+# message before its note that an error occurred, such as "Error in
+# engine:event reaction; Analysis 2; Simulation 1; Arm int; Patient 3; Event
+# sicker; Time 2.31; ".
+.pex_des_error <- function(message, messages, run_labels, index) {
+  note <- grep("^An error occurred", messages)
+  ctx <- if (length(note) > 0L && note[1L] > 1L) messages[note[1L] - 1L] else ""
+  parts <- strsplit(ctx, "; ", fixed = TRUE)[[1L]]
+  part <- function(key) {
+    p <- grep(paste0("^", key, " "), parts, value = TRUE)
+    if (length(p) == 0L) NA_character_ else sub(paste0("^", key, " "), "", p[1L])
+  }
+  run <- suppressWarnings(as.integer(part(if (index == "sens") "Analysis" else "Simulation")))
+  where <- c(
+    if (!is.na(run) && !is.null(run_labels)) .pex_label_fun(run_labels)(run),
+    if (!is.na(part("Arm"))) paste0("strategy ", .pex_q(part("Arm"))),
+    if (!is.na(part("Patient"))) paste0("patient ", part("Patient")),
+    if (!is.na(part("Event"))) paste0("event ", .pex_q(part("Event"))),
+    if (!is.na(part("Time"))) paste0("time ", part("Time")),
+    if (grepl("initiate_evt", parts[1L], fixed = TRUE)) "at the start"
+  )
+  paste0("The simulation stopped", if (length(where)) paste0(" (", paste(where, collapse = ", "),
+                                                             ")"), ": ", message)
+}
+
+# Runs a simulation for the parameter values of `pm`: one run_sim() whose
+# runs are one-way or scenario runs (`psa = FALSE`, the same patients in
+# each) or PSA samples (`psa = TRUE`). Returns, like the cohort engine,
+# runs x strategies matrices of mean discounted and undiscounted costs,
+# QALYs and life years per patient, and runs x cost outcomes x strategies
+# arrays; with `keep_patients` (a single run) also the patients' totals, the
+# events, the outcomes and how many patients have a first event after time 0.
+.pex_des_engine <- function(prep, pm, run_labels = NULL, psa = FALSE,
+                            keep_patients = FALSE) {
+  R <- nrow(pm)
+  if (keep_patients && R != 1L) stop("keep_patients needs a single run.", call. = FALSE)
+  index <- if (psa) "simulation" else "sens"
+  if (psa && prep$seed > .pex_des_seed_max(R, prep$patients)) {
+    stop("The simulation seed is too large for ", format(R, big.mark = ","), " PSA samples ",
+         "of ", format(prep$patients, big.mark = ","), " patients: WARDEN's seeds would pass ",
+         "R's largest integer. Use a seed of at most ",
+         format(.pex_des_seed_max(R, prep$patients), big.mark = ","), ".", call. = FALSE)
+  }
+  args <- .pex_des_args(prep, pm, run_labels, index, ipd = if (keep_patients) 1L else 0L)
+  called <- .pex_des_call(args, run_labels, index)
+  sims <- if (psa) called$result[[1L]] else lapply(called$result, `[[`, 1L)
+  strategies <- prep$strategies
+  K <- length(strategies)
+  n_cat <- length(prep$cost_outcomes)
+  res_mat <- function() matrix(0, R, K, dimnames = list(NULL, strategies))
+  out <- list(cost = res_mat(), qaly = res_mat(), ly = res_mat(), cost_undisc = res_mat(),
+              qaly_undisc = res_mat(), ly_undisc = res_mat(),
+              cat_disc = array(0, c(R, n_cat, K)), cat_undisc = array(0, c(R, n_cat, K)),
+              warnings = called$warnings)
+  label <- .pex_label_fun(run_labels)
+  fields <- c(cost = "total_costs", qaly = "total_qalys", ly = "total_lys",
+              cost_undisc = "total_costs_undisc", qaly_undisc = "total_qalys_undisc",
+              ly_undisc = "total_lys_undisc")
+  for (r in seq_len(R)) {
+    sim <- sims[[r]]
+    for (nm in names(fields)) {
+      v <- unname(sim[[fields[[nm]]]][strategies])
+      if (length(v) != K || !all(is.finite(v))) {
+        stop("The simulation gave no finite result for the ", nm, " of every strategy (",
+             label(r), ").", call. = FALSE)
+      }
+      out[[nm]][r, ] <- v
+    }
+    for (j in seq_len(n_cat)) {
+      out$cat_disc[r, j, ] <- unname(sim[[prep$cost_outcomes[j]]][strategies])
+      out$cat_undisc[r, j, ] <- unname(sim[[paste0(prep$cost_outcomes[j], "_undisc")]][strategies])
+    }
+  }
+  if (keep_patients) out <- c(out, .pex_des_patients(prep, sims[[1L]]))
+  out
+}
+
+# The patients' totals, the events per patient and the outcomes of a run
+# kept with WARDEN's patient-level data (ipd = 1), whose rows are in the
+# order of the strategies, then the patients, then their events.
+.pex_des_patients <- function(prep, sim) {
+  md <- sim$merged_df
+  strategies <- prep$strategies
+  arm <- md[["arm"]]
+  pid <- md[["pat_id"]]
+  key <- paste(arm, pid, sep = "\r")
+  first <- which(!duplicated(key))
+  last <- which(!duplicated(key, fromLast = TRUE))
+  n_found <- tabulate(match(arm[first], strategies), length(strategies))
+  if (any(n_found != prep$patients)) {
+    stop("WARDEN returned results for ", min(n_found), " of ", prep$patients,
+         " patients in a strategy; every patient needs an event.", call. = FALSE)
+  }
+  ord <- order(match(arm[first], strategies), pid[first])
+  first <- first[ord]
+  last <- last[order(match(arm[last], strategies), pid[last])]
+  patients <- data.frame(strategy = arm[first], patient = as.integer(pid[first]),
+                         cost = md[["total_costs"]][first], qaly = md[["total_qalys"]][first],
+                         ly = md[["total_lys"]][first],
+                         cost_undisc = md[["total_costs_undisc"]][first],
+                         qaly_undisc = md[["total_qalys_undisc"]][first],
+                         ly_undisc = md[["total_lys_undisc"]][first],
+                         stringsAsFactors = FALSE)
+  for (nm in prep$output_items) {
+    v <- md[[nm]]
+    if (!is.numeric(v)) {
+      stop("Item ", .pex_q(nm), " is kept for each patient, so it must be a single number.",
+           call. = FALSE)
+    }
+    patients[[nm]] <- v[last]
+  }
+  events <- prep$events
+  counts <- table(factor(arm, strategies), factor(md[["evtname"]], events))
+  oc <- prep$outcomes
+  K <- length(strategies)
+  value <- function(suffix) {
+    by_strategy <- lapply(strategies, function(s) {
+      vapply(oc$variable, \(v) unname(sim[[paste0(v, suffix)]][s]), numeric(1))
+    })
+    unlist(by_strategy, use.names = FALSE)
+  }
+  list(
+    patients = patients,
+    events = data.frame(strategy = rep(strategies, each = length(events)),
+                        event = rep(events, K), count = as.vector(t(counts)),
+                        per_patient = as.vector(t(counts)) / prep$patients,
+                        stringsAsFactors = FALSE),
+    outcomes = data.frame(strategy = rep(strategies, each = nrow(oc)),
+                          variable = rep(oc$variable, K), kind = rep(oc$kind, K),
+                          accrual = rep(oc$accrual, K), value = value(""),
+                          value_undisc = value("_undisc"), stringsAsFactors = FALSE),
+    late_start = if (!prep$backward) {
+      tabulate(match(arm[first][md[["evttime"]][first] > 0], strategies), K)
+    } else {
+      integer(K)
+    }
+  )
+}
+
+# Warnings from a run of a simulation: WARDEN's own, and patients whose
+# first event is after time 0 when values accumulate forward.
+.pex_des_diagnostics <- function(log, model, out) {
+  for (w in out$warnings) log$add("warning", "Run", "", "WARDEN warned: ", w)
+  strategies <- model$strategies$name
+  n <- model$settings$patients
+  for (k in which(out$late_start > 0L)) {
+    log$add("warning", "Reactions", strategies[k], "Strategy ", .pex_q(strategies[k]),
+            ": the first event of ", out$late_start[k], " of ", n, " patients is after ",
+            "time 0, and values accumulate forward from each event, so nothing counts ",
+            "before a patient's first event (no costs, QALYs or life years). Schedule an ",
+            "event at time 0 for every patient, or accumulate backward.")
+  }
+}
+
+# Results ---------------------------------------------------------------------------
+
+.pex_des_results <- function(model, out, checks) {
+  strategies <- model$strategies$name
+  K <- length(strategies)
+  cats <- model$outcomes$variable[model$outcomes$kind == "cost"]
+  summary <- data.frame(strategy = strategies, cost = unname(out$cost[1L, ]),
+                        qaly = unname(out$qaly[1L, ]), ly = unname(out$ly[1L, ]),
+                        cost_undisc = unname(out$cost_undisc[1L, ]),
+                        qaly_undisc = unname(out$qaly_undisc[1L, ]),
+                        ly_undisc = unname(out$ly_undisc[1L, ]), stringsAsFactors = FALSE)
+  costs_by_category <- data.frame(
+    strategy = rep(strategies, each = length(cats)), category = rep(cats, K),
+    cost = as.vector(out$cat_disc[1L, , , drop = FALSE]),
+    cost_undisc = as.vector(out$cat_undisc[1L, , , drop = FALSE]), stringsAsFactors = FALSE)
+  structure(list(model = model, summary = summary, costs_by_category = costs_by_category,
+                 outcomes = out$outcomes, mc_se = .pex_des_mc_se(model, out$patients),
+                 events = out$events, patients = out$patients, by_state = NULL,
+                 trace = NULL, cycles = NULL, cycles_by_category = NULL,
+                 checks = checks[checks$severity == "warning", , drop = FALSE]),
+            class = "pex_results")
+}
+
+# Monte Carlo standard errors of each strategy's mean discounted cost, QALYs
+# and life years per patient, and of its mean difference from the
+# comparator, whose patients are the same people.
+.pex_des_mc_se <- function(model, patients, comparator = NULL) {
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  se <- function(x) stats::sd(x) / sqrt(length(x))
+  rows <- lapply(strategies, function(s) {
+    lapply(c("cost", "qaly", "ly"), function(m) {
+      x <- patients[[m]][patients$strategy == s]
+      d <- if (s != comparator) x - patients[[m]][patients$strategy == comparator]
+      data.frame(strategy = s, measure = m, mean = mean(x), se = se(x),
+                 difference = if (is.null(d)) NA_real_ else mean(d),
+                 se_difference = if (is.null(d)) NA_real_ else se(d),
+                 stringsAsFactors = FALSE)
+    })
+  })
+  do.call(rbind, unlist(rows, recursive = FALSE))
+}
+
+# Stops the analyses that need the cohort's results by cycle, which a
+# simulation does not have.
+.pex_assert_cohort <- function(model, fn, why = "it uses the results of each cycle of a cohort model") {
+  if (identical(model$type, "des")) {
+    stop(fn, "() is not available for patient-level simulations yet: ", why, ".",
+         call. = FALSE)
+  }
+}
+
+# R script ----------------------------------------------------------------------
+
+# One statement of the script. A number is written so that it reads back
+# exactly; other code as R writes it, with 17 digits where 15 would change a
+# number.
+.pex_des_code <- function(e) {
+  if (is.call(e) && identical(e[[1L]], as.name("<-")) && is.numeric(e[[3L]]) &&
+      length(e[[3L]]) == 1L) {
+    return(paste(as.character(e[[2L]]), "<-", .pex_num_text(e[[3L]])))
+  }
+  text <- deparse(e, width.cutoff = 70L)
+  if (!identical(str2lang(paste(text, collapse = "\n")), e)) {
+    text <- deparse(e, width.cutoff = 70L,
+                    control = c("keepNA", "keepInteger", "niceNames", "showAttributes",
+                                "digits17"))
+  }
+  text
+}
+
+.pex_des_block_code <- function(b, indent = "  ") {
+  statements <- as.list(b)[-1L]
+  if (length(statements) == 0L) return("{}")
+  lines <- unlist(lapply(statements, .pex_des_code))
+  paste0("{\n", paste0(indent, lines, collapse = "\n"), "\n}")
+}
+
+# A WARDEN script with the base case of a simulation, which gives the same
+# results as pex_run().
+.pex_des_script <- function(model) {
+  .pex_stop_on_errors(.pex_check_structure(model))
+  prep <- .pex_des_prepare(model)
+  args <- .pex_des_args(prep, rbind(.pex_base_values(model)), ipd = 1L)
+  str <- .pex_r_str
+  vec <- function(x) if (length(x) == 1L) str(x) else paste0("c(", paste(str(x), collapse = ", "), ")")
+  item_code <- function(name, b, comment) {
+    if (is.null(b)) return(NULL)
+    c(comment, paste0(name, " <- add_item(input = ", .pex_des_block_code(b), ")"), "")
+  }
+  # Strategies with the same start share one add_tte().
+  starts <- vapply(prep$init, \(x) paste(.pex_des_block_code(x$expr), collapse = "\n"), "")
+  groups <- split(prep$strategies, factor(starts, unique(starts)))
+  tte <- vapply(seq_along(groups), function(g) {
+    paste0(if (g > 1L) "  add_tte(" else "init_events <- add_tte(",
+           "arm = ", vec(groups[[g]]), ", evts = ", vec(prep$events),
+           ", input = ", gsub("\n", "\n  ", names(groups)[g], fixed = TRUE), ")")
+  }, "")
+  react <- vapply(seq_along(prep$react), function(k) {
+    paste0(if (k > 1L) "  add_reactevt(" else "reactions <- add_reactevt(",
+           "name_evt = ", str(prep$events[k]), ", input = ",
+           gsub("\n", "\n  ", .pex_des_block_code(prep$react[[k]]$react), fixed = TRUE), ")")
+  }, "")
+  lists <- vapply(names(prep$lists), \(nm) paste0("  ", nm, " = ", vec(prep$lists[[nm]]), ","), "")
+  c(
+    paste0("# PEx Easy simulation: ", gsub("[\r\n]+", " ", model$name)),
+    paste0("# Exported from PEx Easy ", .pex_version(), " as a script for WARDEN (Sanchez ",
+           "Alvarez et al.),"),
+    "# which runs it: run_sim() gives the base case of the model, with the same patients.",
+    "",
+    "library(WARDEN)",
+    "",
+    item_code("common_all", args$common_all_inputs,
+              "# The inputs of each run: parameters, calculations, discount rates, run items"),
+    item_code("common_pt", args$common_pt_inputs, "# The inputs of each patient"),
+    item_code("unique_pt", args$unique_pt_inputs,
+              "# The inputs of each patient in each strategy"),
+    "# The events of each patient at the start",
+    paste(tte, collapse = " |>\n"),
+    "",
+    "# What happens at each event",
+    paste(react, collapse = " |>\n"),
+    "",
+    "results <- run_sim(",
+    paste0("  arm_list = ", vec(prep$strategies), ","),
+    "  common_all_inputs = common_all,",
+    if (!is.null(args$common_pt_inputs)) "  common_pt_inputs = common_pt,",
+    if (!is.null(args$unique_pt_inputs)) "  unique_pt_inputs = unique_pt,",
+    "  init_event_list = init_events,",
+    "  evt_react_list = reactions,",
+    lists,
+    if (length(prep$output_items)) paste0("  input_out = ", vec(prep$output_items), ","),
+    paste0("  npats = ", prep$patients, ","),
+    paste0("  accum_backwards = ", prep$backward, ","),
+    paste0("  seed = ", prep$seed, ","),
+    "  ipd = 1",
+    ")",
+    "",
+    "# Mean discounted costs, QALYs and life years per patient",
+    "print(results[[1]][[1]][c(\"total_costs\", \"total_qalys\", \"total_lys\")])",
+    ""
+  )
+}
+
+# Example -------------------------------------------------------------------------
+
+# WARDEN's example_ssd (the vignette "Example for a Sick-Sicker-Dead model"):
+# its inputs, its one-way ranges, the PSA distributions of its pick_psa()
+# choices and its scenarios. Its second scenario lists nine values for
+# eight parameters; the eighth, log(0.1), is left out, so the hazard ratio
+# of that scenario is 0.9 as its one-way maximum.
+.pex_example_warden_ssd <- function() {
+  pv <- c(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
+          cost.int = 1000, coef_noint = log(0.2), coef_death = log(0.05), HR_int = 0.7)
+  pex_model(
+    type = "des",
+    name = "Sick-Sicker-Dead simulation (WARDEN's example_ssd)",
+    description = paste(
+      "WARDEN's example of a discrete event simulation: patients start sick and may",
+      "become sicker, which shortens their remaining life by 20%; the intervention",
+      "lowers the hazard of becoming sicker and costs 1,000 a year."),
+    settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
+                            comparator = "noint", patients = 1000L),
+    strategies = data.frame(name = c("int", "noint"),
+                            description = c("Intervention", "No intervention")),
+    parameters = data.frame(
+      name = names(pv),
+      description = c("Utility while sick", "Utility while sicker",
+                      "Cost per year while sick", "Cost per year while sicker",
+                      "Cost per year of the intervention",
+                      "Log of the rate of becoming sicker", "Log of the rate of death",
+                      "Hazard ratio of becoming sicker with the intervention"),
+      value = unname(pv),
+      dist = c("normal", "beta", "gamma", "gamma", "gamma", "normal", "normal", "lognormal"),
+      se = c(0.16, 0.1, 600, 1400, 200, abs(log(0.2) / 5), abs(log(0.05) / 5),
+             abs(log(0.7) / 5)),
+      dsa_low = c(0.6, 0.3, 1000, 5000, 800, log(0.1), log(0.1), 0.5),
+      dsa_high = c(0.9, 0.7, 5000, 9000, 2000, log(0.4), log(0.03), 0.9)),
+    items = data.frame(
+      name = c("random_seed_sicker_i", "random_seed_death_i", "time_death", "fl.sick",
+               "q_default", "c_default"),
+      description = c("Seed of each patient's time to becoming sicker",
+                      "Each patient's chance of dying", "Each patient's time to death",
+                      "Sick (1) or sicker (0)", "Utility", "Cost per year"),
+      level = c("run", "run", "patient", "patient_strategy", "patient_strategy",
+                "patient_strategy"),
+      expression = c("sample.int(100000, patients, replace = FALSE)", "runif(patients)",
+                     "qexp(random_seed_death_i[patient], exp(coef_death))", "1",
+                     "util.sick", "cost.sick + if (strategy == \"int\") cost.int else 0")),
+    events = data.frame(name = c("sick", "sicker", "death"),
+                        description = c("Start, sick", "Becomes sicker", "Death")),
+    reactions = data.frame(
+      event = c("", "", "", "sicker", "sicker", "sicker", "sicker", "death", "death",
+                "death"),
+      action = c("schedule", "schedule", "schedule", "set", "set", "set", "change_time",
+                 "set", "set", "end"),
+      target = c("sick", "sicker", "death", "q_default", "c_default", "fl.sick", "death",
+                 "q_default", "c_default", ""),
+      expression = c(
+        "0",
+        paste0("draw_tte(1, dist = \"exp\", coef1 = coef_noint, beta_tx = ",
+               "ifelse(strategy == \"int\", HR_int, 1), seed = random_seed_sicker_i[patient])"),
+        "time_death", "util.sicker", "cost.sicker + if (strategy == \"int\") cost.int else 0",
+        "0", "max(time + (get_event(\"death\") - time) * 0.8, time)", "0", "0", "")),
+    outcomes = data.frame(variable = c("q_default", "c_default"), kind = c("qaly", "cost"),
+                          description = c("QALYs", "Costs")),
+    scenarios = data.frame(
+      scenario = rep(c("scenario_1", "scenario_2"), each = 8L),
+      input = rep(names(pv), 2L),
+      value = c(0.6, 0.3, 1000, 5000, 800, log(0.1), log(0.03), 0.5,
+                0.9, 0.7, 5000, 9000, 2000, log(0.4), log(0.2), 0.9))
+  )
+}

@@ -46,9 +46,18 @@ pexeasy_app <- function(model = NULL) {
     stop("pexeasy_app() needs shiny 1.11.0 or later. Update it with ",
          "install.packages(\"shiny\").", call. = FALSE)
   }
-  if (!is.null(model)) model <- .pex_read_model(model, "pexeasy_app")
+  if (!is.null(model)) model <- .pex_app_model(.pex_read_model(model, "pexeasy_app"))
   shiny::addResourcePath("pexeasy", system.file("pexeasy", "www", package = utils::packageName()))
   shiny::shinyApp(.pex_ui(), .pex_server(model))
+}
+
+# The app has no pages for patient-level simulations yet (D86, phase 1b).
+.pex_app_model <- function(model) {
+  if (identical(model$type, "des")) {
+    stop("Patient-level simulations cannot be opened in the app yet; build and run them in ",
+         "R with pex_model(type = \"des\") and pex_run().", call. = FALSE)
+  }
+  model
 }
 
 # Starter model -------------------------------------------------------------------------
@@ -1776,7 +1785,7 @@ pexeasy_app <- function(model = NULL) {
     # A saved model, or NULL after saying why the file could not be read.
     read_model_file <- function(path) {
       read <- function() {
-        withCallingHandlers(pex_read_json(path), pex_unknown_names = function(w) {
+        withCallingHandlers(.pex_app_model(pex_read_json(path)), pex_unknown_names = function(w) {
           shiny::showNotification(paste0("This file has names that PEx Easy does not use, ",
                                          "so they were left out: ",
                                          paste(w$names, collapse = "; "), "."),
@@ -2546,7 +2555,7 @@ pexeasy_app <- function(model = NULL) {
     # when the app starts.
     shiny::observeEvent(input$shared_model, once = TRUE, {
       read_link <- function(link) {
-        withCallingHandlers(pex_from_link(link), pex_unknown_names = function(w) {
+        withCallingHandlers(.pex_app_model(pex_from_link(link)), pex_unknown_names = function(w) {
           shiny::showNotification(paste0("This link has names that PEx Easy does not use, ",
                                          "so they were left out: ",
                                          paste(w$names, collapse = "; "), "."),

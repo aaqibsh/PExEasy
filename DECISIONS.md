@@ -2336,6 +2336,24 @@ later), **Open** (needs your input before going further).
   simulations: patient 20 of simulation 1 and patient 1 of simulation 2
   get the same random numbers for their patient items. PEx Easy keeps
   WARDEN's seeding unchanged, so its PSA is WARDEN's.
+- **Phase 1a, as built (R):** `R/pex_des_f.R`. WARDEN leaves a missing
+  outcome out of its totals and a patient with no event out of its means
+  without a word, so the translation adds two checks to the code: every
+  outcome a number after the start and after each event, and an event with
+  a finite time for every patient. Start rows cannot use `time` or
+  `get_event()` (WARDEN has no events yet) but see the events scheduled
+  above them. Reserved names are WARDEN's and the functions only
+  simulations have (stats, flexsurv, WARDEN); base functions such as `c`
+  stay usable as names. Results add the Monte Carlo standard errors from
+  the patients' totals (paired for differences). Analyses that need the
+  cohort's cycles, and threshold and two-way analyses (many runs), stop
+  with a message. The R script of a simulation is a WARDEN script that
+  gives the same base case. After the code review: a start row sees only
+  the events scheduled above it for every strategy it is for; `Inf` is
+  allowed; an `end` row's condition is tested where the row is, the
+  simulation ending after the event's other rows; the app refuses
+  simulations until it has their pages. The app and the web engine are
+  phase 1b.
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only;

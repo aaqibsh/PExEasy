@@ -19,12 +19,16 @@ pex_model(
   entry_values = NULL,
   scenarios = NULL,
   correlations = NULL,
-  type = c("markov", "psm"),
+  type = c("markov", "psm", "des"),
   curves = NULL,
   observed = NULL,
   parameter_groups = NULL,
   budget = NULL,
-  analysis_settings = pex_analysis_settings()
+  analysis_settings = pex_analysis_settings(),
+  items = NULL,
+  events = NULL,
+  reactions = NULL,
+  outcomes = NULL
 )
 }
 \arguments{
@@ -94,7 +98,9 @@ PSA distribution; parameters in no pair are sampled independently. See
 distribution.}
 
 \item{type}{Model type: \code{"markov"} (Markov cohort model, from
-\code{transitions}) or \code{"psm"} (partitioned survival model, from \code{curves}).}
+\code{transitions}), \code{"psm"} (partitioned survival model, from \code{curves}) or
+\code{"des"} (patient-level simulation, from \code{items}, \code{events}, \code{reactions}
+and \code{outcomes}).}
 
 \item{curves}{Data frame with \code{strategy}, \code{state}, \code{expression}: for a
 partitioned survival model, the share of the cohort in each alive state
@@ -127,13 +133,52 @@ without the new technology) and \code{new} (with it). It changes no result;
 \item{analysis_settings}{A list from \code{\link[=pex_analysis_settings]{pex_analysis_settings()}}: the
 choices of the app's analysis pages, saved with the model. They change
 no result.}
+
+\item{items}{For a simulation, a data frame of the values patients have:
+\code{name}, \code{description}, \code{level} (\code{"run"}: the same for every patient of a
+run; \code{"patient"}: each patient's own, the same in every strategy;
+\code{"patient_strategy"}, the default: each patient's own in each strategy),
+\code{expression} (a formula; random numbers drawn at the patient levels
+differ between patients) and \code{output} (\code{TRUE} keeps each patient's last
+value in the results).}
+
+\item{events}{For a simulation, the names of the events (two characters
+or more), or a data frame with \code{name} and \code{description}. When events
+happen at the same time, the one listed first happens first.}
+
+\item{reactions}{For a simulation, a data frame of what happens, one row
+per change, in order: \code{event} (empty for the start of each patient's
+simulation), \code{strategy} (empty for every strategy), \code{action}
+(\code{"set"} an item to the value of the formula; \code{"schedule"} an event at
+the time of the formula, in years since the start, replacing its time if
+it is scheduled; \code{"change_time"} of a scheduled event; \code{"remove"} a
+scheduled event; \code{"end"} the patient's simulation, after the other rows
+of the event, though its condition is tested where the row is), \code{target}
+(the item or event), \code{expression} (the formula)
+and \code{condition} (a formula; the row applies only when it is \code{TRUE}). At
+the start only \code{"set"} and \code{"schedule"} can be used.}
+
+\item{outcomes}{For a simulation, a data frame of the items that are
+results: \code{variable} (an item at the patient or patient-and-strategy
+level), \code{kind} (\code{"cost"}, \code{"qaly"} or \code{"other"}), \code{accrual}
+(\code{"ongoing"}: a value per year, counted for the time it holds, see
+\code{accumulate} in \code{\link[=pex_settings]{pex_settings()}}; \code{"instant"}: counted once at each
+event, the value the reactions to that event give it, as it is reset to
+0 before them, so a value set at the start never counts) and
+\code{description}. Ongoing values are discounted continuously, \eqn{v
+  (e^{-\rho t_1} - e^{-\rho t_2}) / \rho}{v (exp(-rho t1) - exp(-rho
+  t2)) / rho} between times \eqn{t_1}{t1} and \eqn{t_2}{t2} with \eqn{\rho
+  = \log(1 + r)}{rho = log(1 + r)}, instant values as \eqn{v (1 +
+  r)^{-t}}{v (1 + r)^(-t)}; QALYs and life years use the discount rate of
+effects, \code{"other"} outcomes too.}
 }
 \value{
 An object of class \code{pex_model}.
 }
 \description{
-Builds the specification of a Markov cohort model or a partitioned survival
-model. All tables are data frames with one row per item, the same structure
+Builds the specification of a Markov cohort model, a partitioned survival
+model or a patient-level simulation. All tables are data frames with one
+row per item, the same structure
 the PEx Easy app edits and saves as JSON. The function only normalizes the
 inputs; use \code{\link[=pex_validate]{pex_validate()}} to check the model and \code{\link[=pex_run]{pex_run()}} to run it.
 }
@@ -175,6 +220,33 @@ who enters the other states), and no formula can use \code{cycle_in_state} or
 \code{initial} column of \code{states} is not used. A Markov model ignores \code{curves}
 and a partitioned survival model ignores \code{transitions}, so a model keeps
 both when its type changes.
+
+With \code{type = "des"}, a patient-level simulation (a discrete event
+simulation), each of \code{patients} simulated people goes through each
+strategy, and WARDEN (Sanchez Alvarez) runs the model: see
+\code{\link[=pex_settings]{pex_settings()}} for its settings. Time is in years. \code{items} are values
+each run, each patient or each patient in each strategy has; \code{events} can
+happen to a patient; \code{reactions} say when events happen and what changes
+when they do; \code{outcomes} say which items are costs, utilities (QALYs per
+year) or other values, counted over time or once at an event. Life years
+are the time over which values count, up to the patient's last event (see
+\code{accumulate} in \code{\link[=pex_settings]{pex_settings()}}). A formula of an item or
+a reaction can use parameters, calculations, items defined before it (run
+items before patient items, those before items of a patient in a
+strategy) and the built-in names \code{patients} (the number of patients),
+\code{run} (the PSA sample, 1 otherwise), \code{patient} (1, 2, ...), \code{strategy}
+(its name, as text), and in reactions to events \code{time} (years since the
+start) and \code{previous_time} (the time of the patient's previous event). At
+the start, a formula can use the time of an event scheduled in a row
+above. Besides the functions of other formulas, simulation formulas can
+use text in quotes, \code{if (...) a else b}, \code{&&}, \code{||}, \code{x[k]}, \code{c()},
+\code{rep()}, \code{seq()}, \code{sum()}, \code{length()}, random numbers such as \code{rexp()}
+and \code{runif()}, quantile and distribution functions such as \code{qexp()},
+WARDEN's \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events, \code{get_event("name")}
+(the time an event is scheduled for) and \code{has_event("name")}.
+Calculations are evaluated once per run and cannot use the built-in
+names. A simulation does not use states, transitions, curves, state values
+or entry values, which a model keeps when its type changes.
 
 In \code{transitions}, \code{curves}, \code{state_values} and \code{entry_values}, a
 row with \code{strategy} set to \code{NA} (or \code{""}) is copied to every strategy that
@@ -229,6 +301,24 @@ psm <- pex_model(
                             value = "utility", expression = c("0.8", "0.6"))
 )
 pex_run(psm)$summary
+
+# A patient-level simulation: each patient's time to death is drawn from
+# an exponential distribution, whose rate the new drug lowers
+des <- pex_model(
+  type = "des",
+  settings = pex_settings(patients = 500),
+  strategies = c("Usual care", "New drug"),
+  parameters = data.frame(name = c("rate", "hr"), value = c(0.1, 0.7)),
+  items = data.frame(name = c("u", "c"),
+                     expression = c("0.8", "if (strategy == \"New drug\") 3000 else 1000")),
+  events = c("start", "death"),
+  reactions = data.frame(
+    event = c("", "", "death"), action = c("schedule", "schedule", "end"),
+    target = c("start", "death", ""),
+    expression = c("0", "rexp(1, if (strategy == \"New drug\") rate * hr else rate)", "")),
+  outcomes = data.frame(variable = c("u", "c"), kind = c("qaly", "cost"))
+)
+summary(pex_run(des))
 }
 \seealso{
 \code{\link[=pex_settings]{pex_settings()}}, \code{\link[=pex_validate]{pex_validate()}}, \code{\link[=pex_run]{pex_run()}}, \code{\link[=pex_example]{pex_example()}},

@@ -228,10 +228,24 @@ img, svg { max-width: 100%; height: auto; }
   s <- sm$results
   p <- sm$pairwise
   i <- sm$incremental
+  se <- sm$mc_se
+  pick <- function(measure, col) se[[col]][se$measure == measure]
   c(list(list(df = data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
                               QALYs = .pex_fmt(s$qaly, 3), `Life years` = .pex_fmt(s$ly, 3),
                               check.names = FALSE),
               align = "lrrr", caption = paste0("Results (discounted, costs in ", cur, ")"))),
+    if (!is.null(se)) {
+      list(list(df = data.frame(Strategy = se$strategy[se$measure == "cost"],
+                                Cost = .pex_fmt(pick("cost", "se"), 1),
+                                QALYs = .pex_fmt(pick("qaly", "se"), 4),
+                                `Life years` = .pex_fmt(pick("ly", "se"), 4),
+                                `Inc. cost` = .pex_fmt(pick("cost", "se_difference"), 1),
+                                `Inc. QALYs` = .pex_fmt(pick("qaly", "se_difference"), 4),
+                                check.names = FALSE),
+                align = "lrrrrr",
+                caption = paste0("Monte Carlo standard errors of the means (increments ",
+                                 "against ", sm$comparator, ", with the same patients)")))
+    },
     if (nrow(p) > 0L) {
       list(list(df = data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
                                 `Inc. QALYs` = .pex_fmt(p$inc_effect, 3),
@@ -285,6 +299,7 @@ img, svg { max-width: 100%; height: auto; }
 
 # Settings, structure, inputs and every formula of the model.
 .pex_report_model <- function(model) {
+  if (model$type == "des") return(.pex_report_des_model(model))
   s <- model$settings
   pct <- function(r) paste0(format(signif(100 * r, 6)), "% per year")
   psm <- model$type == "psm"
@@ -303,9 +318,6 @@ img, svg { max-width: 100%; height: auto; }
               c(start = "From its start (the first cycle is not discounted)",
                 end = "From its end")[[s$discount_timing]],
               .pex_money(s$wtp, s$currency), .pex_comparator(model)))
-  p <- model$parameters
-  calcs <- model$calculations
-  tables <- model$tables
   formulas <- function(section, k, caption) {
     df <- .pex_formula_table(model, section, k)
     .pex_html_table(df, caption = caption, code = seq_along(df)[-1L])
@@ -333,7 +345,41 @@ img, svg { max-width: 100%; height: auto; }
           paste0("<div class=\"diagram\">", pex_diagram_svg(model, strategy = k), "</div>"))
       }))
     },
-    "<h2>Inputs</h2>",
+    .pex_report_inputs(model),
+    if (psm) {
+      c("<h2>Survival curves</h2>",
+        paste0("<p>Each curve gives the share of the cohort in its state or an earlier ",
+               "one at each cycle boundary; time is in years from the start. The share ",
+               "in a state is its curve minus the curve of the state before it, and ",
+               "the dead state has the rest.</p>"),
+        unlist(lapply(strategies, function(k) formulas("curves", k, k))))
+    } else {
+      c("<h2>Transitions</h2>",
+        paste0("<p>Each row gives the probability of moving from a state to each state ",
+               "in one cycle. C is one minus the other probabilities of the row; an ",
+               "empty cell is 0.</p>"),
+        unlist(lapply(strategies, function(k) formulas("transitions", k, k))))
+    },
+    "<h2>Costs and utilities</h2>",
+    paste0("<p>Utilities are values per year, counted for the length of each cycle; costs ",
+           "are per cycle. One-off values are counted for people entering a state.</p>"),
+    unlist(lapply(strategies, function(k) {
+      ev <- model$entry_values
+      c(formulas("state_values", k, k),
+        if (any(nzchar(ev$expression[ev$strategy == k]))) {
+          formulas("entry_values", k, paste0(k, ": one-off values on entering a state"))
+        })
+    })))
+}
+
+# The parameters, correlations, groups of parameters, calculations and lookup
+# tables, and, for a cohort model, the observed survival and the budget table.
+.pex_report_inputs <- function(model) {
+  p <- model$parameters
+  calcs <- model$calculations
+  tables <- model$tables
+  des <- model$type == "des"
+  c("<h2>Inputs</h2>",
     .pex_html_table(data.frame(Name = p$name, Description = p$description,
                                Value = .pex_report_num(p$value), Distribution = p$dist,
                                Uncertainty = .pex_uncertainty_text(p),
@@ -368,7 +414,7 @@ img, svg { max-width: 100%; height: auto; }
                         "rr", caption = paste("Lookup table", nm))
       }))
     },
-    if (nrow(model$observed) > 0L) {
+    if (nrow(model$observed) > 0L && !des) {
       ob <- model$observed
       .pex_html_table(data.frame(Strategy = ob$strategy, Curve = ob$curve,
                                  `Time (years)` = .pex_report_num(ob$time),
@@ -376,7 +422,7 @@ img, svg { max-width: 100%; height: auto; }
                       "llrr", caption = paste("Observed survival, to compare with the model",
                                               "(it changes no result)"))
     },
-    if (nrow(model$budget) > 0L) {
+    if (nrow(model$budget) > 0L && !des) {
       b <- model$budget
       .pex_html_table(data.frame(Year = .pex_report_num(b$year), Strategy = b$strategy,
                                  `People, current mix` = .pex_report_num(b$current),
@@ -384,34 +430,114 @@ img, svg { max-width: 100%; height: auto; }
                                  check.names = FALSE),
                       "rlrr", caption = paste("People starting each strategy each year, for the",
                                               "budget impact (it changes no result)"))
-    },
-    if (psm) {
-      c("<h2>Survival curves</h2>",
-        paste0("<p>Each curve gives the share of the cohort in its state or an earlier ",
-               "one at each cycle boundary; time is in years from the start. The share ",
-               "in a state is its curve minus the curve of the state before it, and ",
-               "the dead state has the rest.</p>"),
-        unlist(lapply(strategies, function(k) formulas("curves", k, k))))
-    } else {
-      c("<h2>Transitions</h2>",
-        paste0("<p>Each row gives the probability of moving from a state to each state ",
-               "in one cycle. C is one minus the other probabilities of the row; an ",
-               "empty cell is 0.</p>"),
-        unlist(lapply(strategies, function(k) formulas("transitions", k, k))))
-    },
-    "<h2>Costs and utilities</h2>",
-    paste0("<p>Utilities are values per year, counted for the length of each cycle; costs ",
-           "are per cycle. One-off values are counted for people entering a state.</p>"),
-    unlist(lapply(strategies, function(k) {
-      ev <- model$entry_values
-      c(formulas("state_values", k, k),
-        if (any(nzchar(ev$expression[ev$strategy == k]))) {
-          formulas("entry_values", k, paste0(k, ": one-off values on entering a state"))
-        })
-    })))
+    })
+}
+
+# The settings and sections of a simulation as the report and the methods file
+# show them (the model has no errors).
+.pex_des_settings_table <- function(model) {
+  s <- model$settings
+  pct <- function(r) paste0(format(signif(100 * r, 6)), "% per year, continuously")
+  data.frame(
+    Setting = c("Model type", "Patients", "Simulation seed", "Values over time",
+                "Discount rate for costs", "Discount rate for QALYs and life years",
+                "Willingness to pay per QALY", "Comparator"),
+    Value = c("Patient-level simulation (discrete event simulation), run by WARDEN",
+              paste(format(s$patients, big.mark = ","),
+                    "in each strategy (the same patients in every strategy)"),
+              format(s$simulation_seed),
+              c(forward = paste("Accumulated forward: a value counts from an event to the",
+                                "patient's next event"),
+                backward = paste("Accumulated backward: a value counts back to the previous",
+                                 "event at which a reaction set it"))[[s$accumulate]],
+              pct(s$discount_costs), pct(s$discount_effects), .pex_money(s$wtp, s$currency),
+              .pex_comparator(model)))
+}
+
+.pex_des_tables <- function(model) {
+  it <- model$items
+  rx <- model$reactions
+  oc <- model$outcomes
+  level <- c(run = "Each run", patient = "Each patient",
+             patient_strategy = "Each patient, in each strategy")
+  action <- c(set = "Set", schedule = "Schedule", change_time = "Change the time of",
+              remove = "Remove", end = "End the patient's simulation")
+  kind <- c(cost = "Cost", qaly = "Utility (QALYs)", other = "Other")
+  accrual <- c(ongoing = "Per year, over time", instant = "Once, at an event")
+  list(
+    events = data.frame(Event = model$events$name, Description = model$events$description),
+    items = data.frame(Item = it$name, Description = it$description,
+                       Level = unname(level[it$level]), Formula = it$expression,
+                       `Kept for each patient` = ifelse(it$output, "yes", "no"),
+                       check.names = FALSE),
+    reactions = data.frame(Event = ifelse(nzchar(rx$event), rx$event, "At the start"),
+                           Strategy = ifelse(nzchar(rx$strategy), rx$strategy, "All"),
+                           Action = unname(action[rx$action]), Target = rx$target,
+                           Formula = rx$expression, Condition = rx$condition),
+    outcomes = data.frame(Item = oc$variable, Kind = unname(kind[oc$kind]),
+                          Counted = unname(accrual[oc$accrual]), Description = oc$description))
+}
+
+# The paragraph on reactions, shared by the report and the methods file.
+.pex_des_reactions_note <- paste(
+  "At the start of each patient's simulation in each strategy, and at each event, the rows",
+  "were applied in order; a row with a condition applied only when it was TRUE, and a row",
+  "for one strategy only in that strategy. In formulas, time is the time of the event in",
+  "years since the start, previous_time that of the patient's previous event, and",
+  "get_event(\"name\") the time an event is scheduled for. An event not scheduled at the",
+  "start has no time until a reaction schedules it.")
+
+.pex_report_des_model <- function(model) {
+  tb <- .pex_des_tables(model)
+  c("<h2>Settings</h2>",
+    .pex_html_table(.pex_des_settings_table(model)),
+    "<h2>Model structure</h2>",
+    paste0("<p>Each patient's simulation moves from one event to the next. When two events ",
+           "are due at the same time, the one listed first happens first.</p>"),
+    .pex_html_table(tb$events, caption = "Events", code = 1L),
+    .pex_html_table(data.frame(Strategy = model$strategies$name,
+                               Description = model$strategies$description),
+                    caption = "Strategies"),
+    .pex_report_inputs(model),
+    "<h2>Items</h2>",
+    paste0("<p>What is known about a patient, computed in this order: once per run, once ",
+           "per patient (the same in every strategy) or once per patient in each strategy.",
+           "</p>"),
+    .pex_html_table(tb$items, caption = "Items", code = c(1L, 4L)),
+    "<h2>Reactions</h2>",
+    paste0("<p>", .pex_xml(.pex_des_reactions_note), "</p>"),
+    .pex_html_table(tb$reactions, caption = "Reactions", code = 4:6),
+    "<h2>Outcomes</h2>",
+    paste0("<p>Values counted over time are per year and are discounted continuously; ",
+           "values counted at an event are discounted from the time of the event.</p>"),
+    .pex_html_table(tb$outcomes, caption = "Outcomes", code = 1L))
+}
+
+.pex_report_des_results <- function(res) {
+  s <- res$summary
+  oc <- res$outcomes
+  ev <- res$events
+  n <- format(res$model$settings$patients, big.mark = ",")
+  fmt <- function(x) ifelse(oc$kind == "cost", .pex_fmt(x, 0), .pex_fmt(x, 3))
+  c("<h2>Results</h2>",
+    paste0("<p>Means per patient over the ", n, " simulated patients of each strategy.</p>"),
+    .pex_html_table(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost_undisc, 0),
+                               QALYs = .pex_fmt(s$qaly_undisc, 3),
+                               `Life years` = .pex_fmt(s$ly_undisc, 3), check.names = FALSE),
+                    "lrrr", caption = "Results without discounting"),
+    .pex_html_table(data.frame(Strategy = oc$strategy, Item = oc$variable,
+                               Kind = c(cost = "Cost", qaly = "QALYs", other = "Other")[oc$kind],
+                               Value = fmt(oc$value),
+                               `Value without discounting` = fmt(oc$value_undisc),
+                               check.names = FALSE),
+                    "lllrr", caption = "Outcomes", code = 2L),
+    .pex_html_table(data.frame(Strategy = ev$strategy, Event = ev$event,
+                               `Per patient` = .pex_fmt(ev$per_patient, 3), check.names = FALSE),
+                    "llr", caption = "Events per patient", code = 2L))
 }
 
 .pex_report_results <- function(res) {
+  if (res$model$type == "des") return(.pex_report_des_results(res))
   s <- res$summary
   cc <- res$costs_by_category
   c("<h2>Results</h2>",

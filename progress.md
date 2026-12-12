@@ -6443,9 +6443,15 @@ Specification:
 3. Checks (errors name the section and the row in plain words):
    - item and event names: syntactic, unique among parameters,
      calculations, tables, items and events, not reserved (the built-in
-     names, WARDEN's reserved names, `drc`, `drq`, the functions of
-     formulas); event names of at least two characters, and at least two
-     events scheduled at the start (WARDEN's rules);
+     names, WARDEN's reserved names and endings such as `_undisc`, `drc`,
+     `drq`, the cohort models' reserved names and the functions that only
+     simulation formulas have: those of stats, flexsurv and WARDEN; base
+     functions such as `c` stay usable as names, as R skips values that are
+     not functions when it looks up the function of a call); event names
+     of at least two characters and at least two
+     events (WARDEN's rules; WARDEN also needs every event in its list of
+     first events, so an event not scheduled at the start gets the time
+     `Inf`, at which it never happens);
    - a formula sees, besides parameters and calculations: at run level,
      the run items above it, `patients` and `run`; at patient level, also
      every run item, the patient items above it and `patient`; at
@@ -6453,6 +6459,12 @@ Specification:
      level above it and `strategy`; at the start and in reactions, every
      item, `strategy`, `time`, `previous_time`, `patient`, `patients` and
      `run`. Calculations do not use the built-in names;
+   - start rows do not see `time` and `previous_time` (WARDEN sets them
+     only at events) but see the times of the events scheduled in the
+     start rows above them for every strategy the row is for (code review:
+     an event scheduled for another strategy only would be Inf); `Inf` is
+     allowed in formulas (WARDEN's time of an event that does not happen); `get_event()` and `has_event()` are allowed in
+     reactions to events only (WARDEN has no events before the start);
    - reactions: the event is blank or an event; the strategy blank or a
      strategy; `set` targets a patient or patient-and-strategy item;
      `schedule`, `change_time` and `remove` target an event; `end` has no
@@ -6460,7 +6472,9 @@ Specification:
      `change_time` need a formula, `remove` and `end` have none;
    - outcomes: each variable a patient or patient-and-strategy item,
      listed once; a warning when there is no QALY outcome (QALYs are then
-     0) or no cost outcome;
+     0) or no cost outcome, and when a start row sets an instant outcome
+     (WARDEN resets instant outcomes to 0 before the reactions to each
+     event, so that value never counts);
    - settings: `patients` a whole number from 1 to 1,000,000;
      `simulation_seed` a whole number of at least 1 that WARDEN's seeds
      keep below R's largest integer (checked again for the PSA, whose
@@ -6482,7 +6496,24 @@ Specification:
    patients; the PSA is one `run_sim()` with one simulation per sample,
    each sample's values chosen by `simulation`. WARDEN's messages and
    progress bar are not shown; an error stops the run with WARDEN's
-   message, under "Run".
+   message, under "Run". `run_sim()` refuses to run when the function
+   that calls it holds a variable with one of its reserved names (`i`,
+   `arm`, `npats` and others), so it is called from an empty
+   environment. Patient-level data are kept for the base case only
+   (`ipd = 1`; the other runs use `ipd = 0`). One-way runs are one
+   `run_sim()` whose runs are chosen by `sens`; each scenario is a model
+   of its own (it may change a discount rate), run like the base case.
+   The translation: `schedule` adds an event or replaces its time
+   (`new_event()`), `change_time` changes the time of a scheduled event
+   only (`modify_event(create_if_missing = FALSE)`), `remove` removes it,
+   and `end` rows run after the event's other rows (`curtime <- Inf`).
+   The translation adds two checks to the code, because WARDEN's totals
+   leave out a missing value and its means leave out a patient with no
+   event without a word: after the start and after the reactions to each
+   event, every outcome must be a number; at the start, a patient needs
+   an event with a finite time. Functions of stats are called as
+   `stats::f`, so that no object of the session takes their place, and
+   the session's random numbers are restored after a run.
 6. Results of `pex_run()`: `summary` (the same columns), `costs_by_category`
    (each cost outcome), `outcomes` (each outcome variable, discounted and
    not), `mc_se` (Monte Carlo standard error of each strategy's mean cost,

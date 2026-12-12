@@ -200,6 +200,7 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
     stop("pex_horizon(): 'results' must come from pex_run().", call. = FALSE)
   }
   model <- results$model
+  .pex_assert_cohort(model, "pex_horizon")
   strategies <- model$strategies$name
   wtp <- wtp %||% model$settings$wtp
   if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
@@ -317,6 +318,7 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
     stop("pex_budget_impact(): 'results' must come from pex_run().", call. = FALSE)
   }
   model <- results$model
+  .pex_assert_cohort(model, "pex_budget_impact")
   if (!is.null(budget)) {
     .pex_warn_unknown(list(budget = budget), "pex_budget_impact")
     model$budget <- .pex_norm_budget(budget)
@@ -458,6 +460,8 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
   if (!inherits(results, "pex_results")) {
     stop("pex_by_state(): 'results' must come from pex_run().", call. = FALSE)
   }
+  .pex_assert_cohort(results$model, "pex_by_state",
+                     "a simulation has events rather than health states")
   if (is.null(results$by_state)) {
     stop("pex_by_state(): these results have no values by health state; run the model ",
          "again with pex_run().", call. = FALSE)
@@ -495,6 +499,7 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
     stop(fn, "(): 'results' must come from pex_run().", call. = FALSE)
   }
   model <- results$model
+  .pex_assert_cohort(model, fn, "it uses the cohort's trace by cycle")
   alive <- !model$states$dead
   J <- sum(alive)
   if (model$type == "psm" && J > 1L) {
@@ -722,12 +727,13 @@ summary.pex_results <- function(object, comparator = NULL, wtp = NULL, ...) {
   s <- object$summary
   pairwise <- pex_compare(s$cost, s$qaly, s$strategy, comparator, wtp)
   incremental <- pex_icer(s$cost, s$qaly, s$strategy)
-  structure(list(results = s, pairwise = pairwise, incremental = incremental,
-                 comparator = comparator, wtp = wtp,
-                 currency = model$settings$currency,
-                 interpretation = .pex_interpret(pairwise, incremental,
-                                                 model$settings$currency, wtp)),
-            class = "pex_summary")
+  out <- list(results = s, pairwise = pairwise, incremental = incremental,
+              comparator = comparator, wtp = wtp, currency = model$settings$currency,
+              interpretation = .pex_interpret(pairwise, incremental,
+                                              model$settings$currency, wtp))
+  # A simulation's means come from a sample of patients.
+  if (!is.null(object$mc_se)) out$mc_se <- .pex_des_mc_se(model, object$patients, comparator)
+  structure(out, class = "pex_summary")
 }
 
 #' @export
@@ -747,6 +753,17 @@ print.pex_summary <- function(x, ...) {
                      ICER = .pex_fmt(p$icer, 0), INMB = .pex_fmt(p$inmb, 0),
                      Quadrant = p$quadrant, check.names = FALSE),
           row.names = FALSE, right = FALSE)
+  }
+  se <- x$mc_se
+  if (!is.null(se)) {
+    pick <- function(measure, col) se[[col]][se$measure == measure]
+    cat("\nMonte Carlo standard errors of the means (the simulated patients are a sample)\n")
+    print(data.frame(Strategy = se$strategy[se$measure == "cost"],
+                     Cost = .pex_fmt(pick("cost", "se"), 1),
+                     QALYs = .pex_fmt(pick("qaly", "se"), 4),
+                     `Inc. cost` = .pex_fmt(pick("cost", "se_difference"), 1),
+                     `Inc. QALYs` = .pex_fmt(pick("qaly", "se_difference"), 4),
+                     check.names = FALSE), row.names = FALSE, right = FALSE)
   }
   cat("\nFull incremental analysis\n")
   i <- x$incremental
@@ -942,15 +959,22 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   pm <- pex_sample_parameters(model, n_sim, seed)
   n_sim <- nrow(pm)
   prep <- .pex_prepare(model)
-  chunks <- split(seq_len(n_sim), ceiling(seq_len(n_sim) / chunk_size))
-  parts <- vector("list", length(chunks))
-  done <- 0L
-  for (k in seq_along(chunks)) {
-    idx <- chunks[[k]]
-    parts[[k]] <- .pex_engine(prep, pm[idx, , drop = FALSE],
-                              run_labels = function(i) paste("PSA sample", idx[i]))
-    done <- done + length(idx)
-    if (is.function(progress)) progress(done, n_sim)
+  if (model$type == "des") {
+    # A simulation's samples are one run_sim(), which seeds each sample by
+    # its number, so they cannot be split into chunks.
+    parts <- list(.pex_des_engine(prep, pm, \(i) paste("PSA sample", i), psa = TRUE))
+    if (is.function(progress)) progress(n_sim, n_sim)
+  } else {
+    chunks <- split(seq_len(n_sim), ceiling(seq_len(n_sim) / chunk_size))
+    parts <- vector("list", length(chunks))
+    done <- 0L
+    for (k in seq_along(chunks)) {
+      idx <- chunks[[k]]
+      parts[[k]] <- .pex_engine(prep, pm[idx, , drop = FALSE],
+                                run_labels = function(i) paste("PSA sample", idx[i]))
+      done <- done + length(idx)
+      if (is.function(progress)) progress(done, n_sim)
+    }
   }
   stack <- function(field) do.call(rbind, lapply(parts, `[[`, field))
   structure(list(model = model, n_sim = n_sim, seed = seed,
@@ -1855,6 +1879,8 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
 pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp = NULL,
                           range = NULL, n = 50L) {
   model <- .pex_read_model(model, "pex_threshold")
+  .pex_assert_cohort(model, "pex_threshold",
+                     "it runs the model many times, which is slow for a simulation")
   p <- model$parameters
   if (!is.character(parameter) || length(parameter) != 1L || !parameter %in% p$name) {
     stop("pex_threshold(): ", .pex_q(as.character(parameter)[1L]),
@@ -2008,6 +2034,8 @@ print.pex_threshold <- function(x, ...) {
 pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
                        n = 31L) {
   model <- .pex_read_model(model, "pex_twoway")
+  .pex_assert_cohort(model, "pex_twoway",
+                     "it runs the model many times, which is slow for a simulation")
   if (nrow(model$strategies) < 2L) {
     stop("pex_twoway(): the model needs at least two strategies to compare.", call. = FALSE)
   }

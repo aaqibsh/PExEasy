@@ -29,6 +29,7 @@
 }
 
 .pex_prepare <- function(model) {
+  if (model$type == "des") return(.pex_des_prepare(model))
   comp <- .pex_compile(model)
   psm <- model$type == "psm"
   states <- model$states$name
@@ -174,6 +175,8 @@
 
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
                         max_cells = .pex_max_cells) {
+  # One-way and threshold-like runs of a simulation simulate the same patients.
+  if (prep$type == "des") return(.pex_des_engine(prep, pm, run_labels))
   R <- nrow(pm)
   S <- prep$S
   K <- prep$K
@@ -685,6 +688,7 @@
 }
 
 .pex_make_results <- function(model, out, checks) {
+  if (model$type == "des") return(.pex_des_results(model, out, checks))
   strategies <- model$strategies$name
   cats <- model$cost_categories$name
   K <- length(strategies)
@@ -776,10 +780,15 @@ print.pex_results <- function(x, ...) {
                     Cost = .pex_fmt(s$cost, 0), QALYs = .pex_fmt(s$qaly, 3),
                     `Life years` = .pex_fmt(s$ly, 3), check.names = FALSE)
   print(out, row.names = FALSE, right = FALSE)
+  if (identical(x$model$type, "des")) {
+    cat("\nMeans over ", format(x$model$settings$patients, big.mark = ","),
+        " simulated patients in each strategy.\n", sep = "")
+  }
   if (nrow(x$checks) > 0L) {
     cat("\n", nrow(x$checks), " warning(s); see $checks.\n", sep = "")
   }
-  cat("\nUse summary() for incremental results.\n")
+  cat("\nUse summary() for incremental results",
+      if (identical(x$model$type, "des")) " and Monte Carlo errors", ".\n", sep = "")
   invisible(x)
 }
 

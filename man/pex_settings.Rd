@@ -14,7 +14,10 @@ pex_settings(
   wtp = 20000,
   currency = "GBP",
   comparator = NA,
-  cycle_unit = c("years", "months", "weeks", "days")
+  cycle_unit = c("years", "months", "weeks", "days"),
+  patients = 1000L,
+  simulation_seed = 1L,
+  accumulate = c("forward", "backward")
 )
 }
 \arguments{
@@ -45,13 +48,30 @@ benefit and in the app.}
 \item{cycle_unit}{Unit used to display the cycle length in the app:
 \code{"years"}, \code{"months"}, \code{"weeks"} or \code{"days"}. It does not change any
 calculation.}
+
+\item{patients}{Number of patients a simulation follows in each strategy
+(1 to 1,000,000). The same patients go through every strategy.}
+
+\item{simulation_seed}{Random seed of a simulation (a whole number of at
+least 1, WARDEN's \code{seed}): the same seed gives the same patients.}
+
+\item{accumulate}{How a simulation counts values that accrue over time,
+such as a cost per year: \code{"forward"} (WARDEN's default) counts the value
+an item has after the reactions to an event until the patient's next
+event, and nothing before the first event; \code{"backward"} (WARDEN's
+\code{accum_backwards = TRUE}) counts the value an item has at an event where
+a reaction sets it, and at the patient's last event, back to the previous
+such event or to time 0.}
 }
 \value{
 A list of settings.
 }
 \description{
-Collects the general settings of a Markov cohort model built with
-\code{\link[=pex_model]{pex_model()}}.
+Collects the general settings of a model built with \code{\link[=pex_model]{pex_model()}}. Cohort
+models (Markov and partitioned survival) use the cycles, the within-cycle
+correction and the timing of discounting; patient-level simulations use
+the number of patients, the seed and how values accumulate. Both use the
+discount rates, the threshold, the currency and the comparator.
 }
 \examples{
 pex_settings(cycle_length = 1 / 12, n_cycles = 120, cycle_unit = "months")

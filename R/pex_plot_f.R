@@ -207,6 +207,7 @@ pex_plot_trace <- function(results, strategy = NULL) {
     stop("'results' must be a pex_results object from pex_run().", call. = FALSE)
   }
   model <- results$model
+  .pex_assert_cohort(model, "pex_plot_trace", "a simulation has no cohort trace")
   strategies <- if (is.null(strategy)) model$strategies$name else strategy
   bad <- setdiff(strategies, names(results$trace))
   if (length(bad) > 0L) {

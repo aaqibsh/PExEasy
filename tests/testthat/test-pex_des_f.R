@@ -1,0 +1,381 @@
+# Patient-level simulations (D86) ---------------------------------------------
+
+des_checks <- function(m, severity = "error") {
+  ch <- pex_validate(m)
+  ch[ch$severity == severity, , drop = FALSE]
+}
+
+expect_des_check <- function(m, section, pattern, severity = "error") {
+  ch <- des_checks(m, severity)
+  hit <- ch$section == section & grepl(pattern, ch$message)
+  expect_true(any(hit), info = paste(c(section, pattern, ch$message), collapse = " | "))
+}
+
+ssd_patients <- function(n) {
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- n
+  m
+}
+
+test_that("a simulation model has its sections and settings", {
+  m <- pex_test_des()
+  expect_identical(m$type, "des")
+  expect_named(m$items, c("name", "description", "level", "expression", "output"))
+  expect_named(m$events, c("name", "description"))
+  expect_named(m$reactions, c("event", "strategy", "action", "target", "expression",
+                              "condition"))
+  expect_named(m$outcomes, c("variable", "kind", "accrual", "description"))
+  expect_identical(m$settings$patients, 1L)
+  s <- pex_settings()
+  expect_identical(s$patients, 1000L)
+  expect_identical(s$simulation_seed, 1L)
+  expect_identical(s$accumulate, "forward")
+  expect_identical(nrow(pex_model()$items), 0L)
+  expect_error(pex_settings(accumulate = "sideways"), "accumulate")
+  expect_identical(nrow(des_checks(m)), 0L)
+})
+
+test_that("blank rows are dropped from the simulation's sections", {
+  m <- unclass(pex_test_des())
+  m$items[nrow(m$items) + 1L, ] <- list("", "", "patient", "", FALSE)
+  m$reactions[nrow(m$reactions) + 1L, ] <- ""
+  m$events[nrow(m$events) + 1L, ] <- ""
+  m$outcomes[nrow(m$outcomes) + 1L, ] <- list("", "cost", "ongoing", "")
+  n <- .pex_as_model(m)
+  expect_identical(nrow(n$items), 3L)
+  expect_identical(nrow(n$reactions), 11L)
+  expect_identical(nrow(n$events), 3L)
+  expect_identical(nrow(n$outcomes), 3L)
+})
+
+test_that("names of items and events are checked", {
+  for (nm in c("time", "arm", "i", "drc", "patients", "rexp")) {
+    m <- pex_test_des()
+    m$items$name[2] <- nm
+    expect_des_check(m, "Items", "reserved")
+  }
+  m <- pex_test_des()
+  m$items$name[2] <- "1x"
+  expect_des_check(m, "Items", "not a valid name")
+  m <- pex_test_des()
+  m$items$name[2] <- "cost_on"
+  expect_des_check(m, "Items", "already used")
+  m <- pex_test_des()
+  m$items$name[2] <- "death"
+  expect_des_check(m, "Items", "already used")
+  m <- pex_test_des()
+  m$events$name[2] <- "c"
+  expect_des_check(m, "Events", "two characters")
+  m <- pex_test_des()
+  m$events <- m$events[3, , drop = FALSE]
+  m$reactions <- m$reactions[c(3, 10, 11), ]
+  expect_des_check(m, "Events", "at least two events")
+})
+
+test_that("a formula sees only what is defined before it", {
+  base <- pex_test_des()
+  m <- base
+  m$items <- rbind(data.frame(name = c("a", "b"), description = "",
+                              level = c("run", "patient"),
+                              expression = c("patient", "strategy == \"A\""),
+                              output = FALSE),
+                   m$items)
+  expect_des_check(m, "Items", "unknown name 'patient'")
+  expect_des_check(m, "Items", "unknown name 'strategy'")
+  m$items$expression[1:2] <- c("b", "a + patient + patients + run")
+  expect_des_check(m, "Items", "unknown name 'b'")
+  m$items$expression[1] <- "patients + run"
+  expect_identical(nrow(des_checks(m)), 0L)
+  m <- base
+  m$items$expression[1] <- "q_on"
+  expect_des_check(m, "Items", "unknown name 'q_on'")
+  m <- base
+  m$calculations <- data.frame(name = "k", expression = "patient")
+  expect_des_check(m, "Calculations", "unknown name 'patient'")
+  m <- base
+  m$reactions$expression[4] <- "cost_check * (time + previous_time + patient + patients)"
+  expect_identical(nrow(des_checks(m)), 0L)
+})
+
+test_that("simulation formulas allow only the listed functions", {
+  bad <- c("system(\"ls\")", "base::exp(1)", "list_env$x", "c(1, 2)[[1]]",
+           "(function(x) x)(1)", "get(\"cost_on\")", "assign(\"x\", 1)", "eval(1)",
+           "c_on <- 1")
+  for (b in bad) {
+    m <- pex_test_des()
+    m$items$expression[2] <- b
+    expect_des_check(m, "Items", "not allowed|unknown name|cannot be read")
+  }
+  m <- pex_test_des()
+  m$items$expression[2] <- paste0("if (strategy == \"B\" && TRUE) c(1, 2)[2] * ",
+                                  "max(cost_on, 0) else sum(rep(1, 2)) / 2")
+  expect_identical(nrow(des_checks(m)), 0L)
+  m$reactions$expression[4] <- "cost_check + get_event(\"nope\")"
+  expect_des_check(m, "Reactions", "unknown event 'nope'")
+})
+
+test_that("reactions are checked", {
+  base <- pex_test_des()
+  m <- base
+  m$reactions$event[4] <- "nope"
+  expect_des_check(m, "Reactions", "event 'nope'")
+  m <- base
+  m$reactions$strategy[5] <- "C"
+  expect_des_check(m, "Reactions", "strategy 'C'")
+  m <- base
+  m$reactions$action[4] <- "jump"
+  expect_des_check(m, "Reactions", "action")
+  m <- base
+  m$reactions$target[4] <- "cost_on"
+  expect_des_check(m, "Reactions", "patient")
+  m <- base
+  m$reactions$target[6] <- "c_on"
+  expect_des_check(m, "Reactions", "event")
+  m <- base
+  m$reactions$target[11] <- "death"
+  expect_des_check(m, "Reactions", "target")
+  m <- base
+  m$reactions$expression[7] <- "1"
+  expect_des_check(m, "Reactions", "formula")
+  m <- base
+  m$reactions$action[1] <- "change_time"
+  expect_des_check(m, "Reactions", "at the start")
+  m <- base
+  m$reactions$expression[4] <- ""
+  expect_des_check(m, "Reactions", "formula")
+  m <- base
+  m$reactions$condition[8] <- "time >"
+  expect_des_check(m, "Reactions", "cannot be read")
+})
+
+test_that("outcomes are checked", {
+  base <- pex_test_des()
+  m <- base
+  m$outcomes$variable[1] <- "nope"
+  expect_des_check(m, "Outcomes", "not an item")
+  m <- base
+  m$items$level[2] <- "run"
+  expect_des_check(m, "Outcomes", "patient")
+  m <- base
+  m$outcomes <- rbind(m$outcomes, m$outcomes[1, ])
+  expect_des_check(m, "Outcomes", "more than once")
+  m <- base
+  m$outcomes$kind[1] <- "money"
+  expect_des_check(m, "Outcomes", "kind")
+  m <- base
+  m$outcomes <- m$outcomes[1:2, ]
+  expect_des_check(m, "Outcomes", "QALY", severity = "warning")
+})
+
+test_that("simulation settings are checked", {
+  for (n in c(0, 1.5, 2e6)) {
+    m <- pex_test_des()
+    m$settings$patients <- n
+    expect_des_check(m, "Settings", "patients")
+  }
+  m <- pex_test_des()
+  m$settings$simulation_seed <- 0
+  expect_des_check(m, "Settings", "seed")
+  m <- pex_test_des()
+  m$settings$patients <- 1e6
+  m$settings$simulation_seed <- 1e4
+  expect_des_check(m, "Settings", "seed")
+})
+
+test_that("built-in names become WARDEN's", {
+  e <- .pex_des_rename(quote(if (strategy == "A") time + previous_time * patient /
+                               patients + run else draw_tte(1, seed = patient)))
+  expect_identical(e, quote(if (arm == "A") curtime + prevtime * i / npats +
+                              simulation else draw_tte(1, seed = i)))
+  expect_true(is.function(.pex_warden()$run_sim))
+})
+
+test_that("a simulation with fixed times gives the totals worked out by hand", {
+  res <- pex_run(pex_test_des())
+  expect_identical(res$summary$strategy, c("A", "B"))
+  expect_equal(res$summary$cost_undisc, c(450, 650))
+  expect_equal(res$summary$cost, c(450, 650))
+  expect_equal(res$summary$qaly_undisc, c(4, 3))
+  expect_equal(res$summary$ly_undisc, c(4, 3))
+  cc <- res$costs_by_category
+  expect_equal(cc$cost[cc$category == "c_on"], c(400, 600))
+  expect_equal(cc$cost[cc$category == "c_inst"], c(50, 50))
+  ev <- res$events
+  expect_equal(ev$per_patient[ev$strategy == "A"], c(1, 0, 1))
+  expect_equal(ev$per_patient[ev$strategy == "B"], c(1, 1, 1))
+  expect_identical(ev$event[ev$strategy == "A"], c("check", "check2", "death"))
+  expect_true(any(grepl("first event", res$checks$message)))
+  expect_null(res$trace)
+  back <- pex_run(pex_test_des(accumulate = "backward"))
+  expect_equal(back$summary$cost_undisc, c(550, 850))
+  expect_equal(back$summary$qaly_undisc, c(5, 4))
+  expect_equal(back$summary$ly_undisc, c(5, 4))
+  expect_false(any(grepl("first event", back$checks$message)))
+  d <- pex_run(pex_test_des(discount = 0.035))
+  rho <- log(1.035)
+  ong <- \(v, t1, t2) v * (exp(-rho * t1) - exp(-rho * t2)) / rho
+  expect_equal(d$summary$cost, c(ong(100, 1, 5), ong(200, 1, 4)) + 50 / 1.035)
+  expect_equal(d$summary$qaly, c(ong(1, 1, 5), ong(1, 1, 4)))
+  expect_equal(d$summary$cost_undisc, c(450, 650))
+})
+
+test_that("a run works when its caller holds WARDEN's reserved names", {
+  f <- function() {
+    i <- 1
+    npats <- 2
+    arm <- "x"
+    pex_run(pex_test_des())
+  }
+  expect_equal(f()$summary$cost, c(450, 650))
+})
+
+test_that("example_ssd's results are reproduced exactly", {
+  m <- ssd_patients(200L)
+  res <- pex_run(m)
+  ref <- pex_ssd_vignette(200L)
+  expect_identical(res$summary$strategy, c("int", "noint"))
+  expect_identical(res$summary$cost, unname(ref$total_costs))
+  expect_identical(res$summary$qaly, unname(ref$total_qalys))
+  expect_identical(res$summary$ly, unname(ref$total_lys))
+  expect_identical(res$summary$cost_undisc, unname(ref$total_costs_undisc))
+  expect_identical(res$summary$qaly_undisc, unname(ref$total_qalys_undisc))
+  expect_identical(res$summary$ly_undisc, unname(ref$total_lys_undisc))
+  o <- res$outcomes
+  expect_identical(o$value[o$variable == "c_default"], unname(ref$c_default))
+  expect_identical(o$value_undisc[o$variable == "q_default"], unname(ref$q_default_undisc))
+  n <- table(ref$merged_df$arm, ref$merged_df$evtname)
+  ev <- res$events
+  expect_equal(ev$per_patient[ev$strategy == "int" & ev$event == "sicker"],
+               n["int", "sicker"] / 200)
+})
+
+test_that("Monte Carlo errors come from the patients' totals", {
+  res <- pex_run(ssd_patients(200L))
+  p <- res$patients
+  ci <- p$cost[p$strategy == "int"]
+  cn <- p$cost[p$strategy == "noint"]
+  expect_equal(mean(ci), res$summary$cost[1])
+  se <- res$mc_se
+  expect_equal(se$se[se$strategy == "int" & se$measure == "cost"], sd(ci) / sqrt(200))
+  expect_equal(se$se_difference[se$strategy == "int" & se$measure == "cost"],
+               sd(ci - cn) / sqrt(200))
+  expect_true(is.na(se$se_difference[se$strategy == "noint" & se$measure == "cost"]))
+  expect_output(print(summary(res)), "Monte Carlo")
+})
+
+test_that("one-way runs and scenarios simulate the vignette's patients", {
+  m <- ssd_patients(100L)
+  keep <- m$parameters$name == "HR_int"
+  m$parameters$dsa_low[!keep] <- NA
+  m$parameters$dsa_high[!keep] <- NA
+  d <- pex_run_dsa(m)
+  low <- d$runs[d$runs$bound == "low", ]
+  ref <- pex_ssd_vignette(100L, list(HR_int = 0.5))
+  expect_identical(low$cost, unname(ref$total_costs))
+  expect_identical(low$qaly, unname(ref$total_qalys))
+  sc <- pex_run_scenarios(m, "scenario_1")
+  ref1 <- pex_ssd_vignette(100L, list(util.sick = 0.6, util.sicker = 0.3, cost.sick = 1000,
+                                      cost.sicker = 5000, cost.int = 800,
+                                      coef_noint = log(0.1), coef_death = log(0.03),
+                                      HR_int = 0.5))
+  r1 <- sc$runs[sc$runs$scenario == "scenario_1", ]
+  expect_identical(r1$cost, unname(ref1$total_costs))
+  expect_identical(r1$qaly, unname(ref1$total_qalys))
+})
+
+test_that("a simulation's PSA gives each sample its own patients", {
+  m <- ssd_patients(50L)
+  psa <- pex_run_psa(m, n_sim = 3, seed = 7)
+  expect_identical(dim(psa$cost), c(3L, 2L))
+  expect_identical(psa$params, pex_sample_parameters(m, 3, 7))
+  expect_identical(pex_run_psa(m, n_sim = 3, seed = 7)$cost, psa$cost)
+  one <- function(k) {
+    x <- m
+    x$parameters$value <- unname(psa$params[k, x$parameters$name])
+    pex_run(x)$summary$cost
+  }
+  expect_identical(unname(psa$cost[1, ]), one(1))
+  expect_false(identical(unname(psa$cost[2, ]), one(2)))
+})
+
+test_that("simulated times to death agree with an exponential curve", {
+  m <- pex_model(
+    type = "des",
+    settings = pex_settings(discount_costs = 0, discount_effects = 0.035, patients = 4000L),
+    strategies = "All",
+    parameters = data.frame(name = "rate", value = 0.2),
+    items = data.frame(name = c("q", "c"), level = "patient_strategy",
+                       expression = c("1", "0")),
+    events = data.frame(name = c("start", "death")),
+    reactions = data.frame(event = c("", "", "death"),
+                           action = c("schedule", "schedule", "end"),
+                           target = c("start", "death", ""),
+                           expression = c("0", "rexp(1, rate)", "")),
+    outcomes = data.frame(variable = c("q", "c"), kind = c("qaly", "cost")))
+  res <- pex_run(m)
+  se <- res$mc_se
+  expect_lt(abs(res$summary$ly_undisc - 1 / 0.2),
+            3 * sd(res$patients$ly_undisc) / sqrt(4000))
+  expect_lt(abs(res$summary$qaly - 1 / (0.2 + log(1.035))),
+            3 * se$se[se$measure == "qaly"])
+})
+
+test_that("analyses that need cycles refuse simulations", {
+  m <- pex_test_des()
+  res <- pex_run(m)
+  calls <- list(\() pex_horizon(res), \() pex_by_state(res), \() pex_survival_summary(res),
+                \() pex_plot_trace(res), \() pex_plot_survival(res),
+                \() pex_compare_observed(res), \() pex_budget_impact(res),
+                \() pex_threshold(m, "cost_on", "B"),
+                \() pex_twoway(m, "cost_on", "cost_check"))
+  for (f in calls) expect_error(f(), "not available for patient-level simulations")
+})
+
+test_that("a simulation survives JSON and gives a WARDEN script", {
+  m <- pex_example("warden_ssd")
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  m$settings$patients <- 100L
+  script <- pex_to_r_script(m)
+  expect_match(script, "library(WARDEN)", fixed = TRUE)
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  env <- new.env(parent = globalenv())
+  utils::capture.output(suppressMessages(
+    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    type = "message")
+  expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
+})
+
+test_that("a simulation prints, reports and is described in fixed sentences", {
+  m <- pex_test_des()
+  expect_output(print(m), "patient-level simulation")
+  s <- ssd_patients(50L)
+  html <- pex_report(s)
+  expect_match(html, "Monte Carlo")
+  expect_match(html, "Reactions")
+  md <- pex_methods(s)
+  expect_match(md, "discrete event simulation")
+  expect_match(md, "50 patients")
+  expect_match(md, "WARDEN")
+})
+
+test_that("changes and the checklist know a simulation's sections", {
+  a <- pex_test_des()
+  b <- a
+  b$reactions$expression[3] <- "6"
+  b$items$expression[1] <- "cost_on * 2"
+  ch <- pex_changes(a, b)
+  expect_true(all(c("Reactions", "Items") %in% ch$section))
+  cl <- pex_checklist(a)
+  expect_true(all(c("Add a QALY outcome", "Add a cost outcome") %in% cl$item))
+  expect_false("Give each alive state a utility" %in% cl$item)
+})
+
+test_that("the warden_ssd example holds example_ssd's inputs", {
+  m <- pex_example("warden_ssd")
+  expect_identical(m$type, "des")
+  expect_identical(m$strategies$name, c("int", "noint"))
+  expect_identical(m$settings$patients, 1000L)
+  expect_identical(m$settings$comparator, "noint")
+  expect_identical(m$parameters$value[m$parameters$name == "coef_noint"], log(0.2))
+  expect_identical(nrow(des_checks(ssd_patients(20L))), 0L)
+})

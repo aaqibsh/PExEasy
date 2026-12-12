@@ -19,6 +19,13 @@ Writes R code that rebuilds the model with \code{\link[=pex_model]{pex_model()}}
 runs the base case. The script documents the model in a form that can be
 reviewed, version-controlled and extended in R.
 }
+\details{
+The script of a patient-level simulation is a script for WARDEN
+(Sanchez Alvarez), which runs it: its parameters and calculations at their
+base-case values, its items, events, reactions and outcomes as WARDEN's
+inputs, and \code{run_sim()}, which gives the base case of \code{\link[=pex_run]{pex_run()}} with the
+same patients. It needs only the WARDEN package.
+}
 \examples{
 cat(pex_to_r_script(pex_example("hiv")))
 }

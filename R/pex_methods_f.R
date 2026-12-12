@@ -306,6 +306,7 @@ li { margin: 0.2em 0; }"
 .pex_methods_rate <- function(r) paste0(format(signif(100 * r, 6)), "%")
 
 .pex_methods_key_points <- function(model, analyses) {
+  if (model$type == "des") return(.pex_methods_des_key_points(model, analyses))
   s <- model$settings
   st <- model$states
   strategies <- model$strategies$name
@@ -371,6 +372,7 @@ li { margin: 0.2em 0; }"
 }
 
 .pex_methods_structure <- function(model) {
+  if (model$type == "des") return(.pex_methods_des_structure(model))
   st <- model$states
   N <- model$settings$n_cycles
   dead <- st$name[st$dead]
@@ -421,6 +423,7 @@ li { margin: 0.2em 0; }"
 
 # The equations of the model's calculations, chosen by its type and settings.
 .pex_methods_calculations <- function(model) {
+  if (model$type == "des") return(.pex_methods_des_calculations(model))
   s <- model$settings
   st <- model$states
   psm <- model$type == "psm"
@@ -644,7 +647,180 @@ li { margin: 0.2em 0; }"
     list(.pex_doc_p("The totals without discounting have ",
                     math("d_t = 1", "<i>d</i><sub><i>t</i></sub> = 1"), ".")))
 
-  comparison <- if (nrow(model$strategies) > 1L) {
+  c(list(.pex_doc_h(2, "Calculations")), shares, counted, values, totals,
+    .pex_methods_comparison(model))
+}
+
+# Patient-level simulations (D86) -----------------------------------------------
+
+.pex_methods_des_key_points <- function(model, analyses) {
+  s <- model$settings
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model)
+  oc <- model$outcomes
+  rc <- s$discount_costs
+  re <- s$discount_effects
+  rate <- .pex_methods_rate
+  names_ran <- c(dsa = "one-way", scenarios = "scenario", psa = "probabilistic")
+  ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
+  costs <- oc$variable[oc$kind == "cost"]
+  qalys <- oc$variable[oc$kind == "qaly"]
+  list(
+    .pex_doc_h(2, "Key points"),
+    .pex_doc_ul(
+      paste0("A patient-level simulation (a discrete event simulation) of ",
+             format(s$patients, big.mark = ","), " patient", if (s$patients != 1) "s",
+             if (length(strategies) == 1L) {
+               paste0(" followed 1 strategy: ", strategies, ".")
+             } else {
+               paste0(" compared ", length(strategies), " strategies: ",
+                      .pex_and(ifelse(strategies == comparator,
+                                      paste(strategies, "(the comparator)"), strategies)), ".")
+             }),
+      paste0("Each patient went through every strategy with the same random numbers (seed ",
+             s$simulation_seed, "), moving from one event to the next (",
+             .pex_and(model$events$name), "): there were no cycles, and each patient's ",
+             "simulation ended at the event that ended it."),
+      if (rc == 0 && re == 0) {
+        "Costs, QALYs and life years were not discounted."
+      } else if (rc == re) {
+        paste0("Costs, QALYs and life years were discounted continuously at ", rate(rc),
+               " per year.")
+      } else {
+        paste0("Costs were discounted continuously at ", rate(rc), " per year and QALYs and ",
+               "life years at ", rate(re), " per year.")
+      },
+      paste0("Outcomes: ",
+             if (length(costs) == 0L) "no costs (no outcome is of kind cost)" else
+               paste0("costs in ", s$currency, " (", .pex_and(costs), ")"),
+             ", QALYs ", if (length(qalys) == 0L) "(none: no outcome is of kind QALY)" else
+               paste0("(", .pex_and(qalys), ")"),
+             " and life years",
+             if (length(strategies) > 1L) {
+               paste0("; the willingness to pay was ", .pex_money(s$wtp, s$currency), " per QALY")
+             }, "."),
+      paste0("Sensitivity analyses: ", if (length(ran) == 0L) "none" else .pex_and(ran), "."),
+      "The simulation was run by WARDEN (Sanchez Alvarez et al., 2026), included in PEx Easy."))
+}
+
+.pex_methods_des_structure <- function(model) {
+  tb <- .pex_des_tables(model)
+  list(.pex_doc_h(2, "Model structure"),
+       .pex_doc_p("Each patient's simulation moved from one event to the next. When two events ",
+                  "were due at the same time, the one listed first happened first."),
+       .pex_doc_table(tb$events, caption = "Events", code = 1L),
+       .pex_doc_table(data.frame(Strategy = model$strategies$name,
+                                 Description = model$strategies$description),
+                      caption = "Strategies"))
+}
+
+.pex_methods_des_formulas <- function(model) {
+  tb <- .pex_des_tables(model)
+  code <- .pex_doc_code
+  list(.pex_doc_h(2, "Items"),
+       .pex_doc_p("What was known about a patient was computed in this order: once per run, once ",
+                  "per patient (the same in every strategy) or once per patient in each ",
+                  "strategy. Besides parameters and calculations, formulas could use ",
+                  code("patients"), " (the number of patients), ", code("run"), " (the sample ",
+                  "of the probabilistic analysis, 1 otherwise), ", code("patient"), " (the ",
+                  "patient's number) and ", code("strategy"), " (the strategy's name)."),
+       .pex_doc_table(tb$items, caption = "Items", code = c(1L, 4L)),
+       .pex_doc_h(2, "Reactions"),
+       .pex_doc_p("At the start of each patient's simulation in each strategy, and at each ",
+                  "event, the rows below were applied in order; a row with a condition applied ",
+                  "only when it was ", code("TRUE"), ", and a row for one strategy only in that ",
+                  "strategy. In formulas, ", code("time"), " was the time of the event in years ",
+                  "since the start, ", code("previous_time"), " that of the patient's previous ",
+                  "event, and ", code("get_event(\"name\")"), " the time an event was scheduled ",
+                  "for. An event not scheduled at the start had no time until a reaction ",
+                  "scheduled it."),
+       .pex_doc_table(tb$reactions, caption = "Reactions", code = 4:6),
+       .pex_doc_h(2, "Outcomes"),
+       .pex_doc_table(tb$outcomes, caption = "Outcomes", code = 1L))
+}
+
+.pex_methods_des_calculations <- function(model) {
+  s <- model$settings
+  math <- .pex_doc_math
+  eq <- .pex_doc_eq
+  where <- .pex_doc_where
+  rc <- s$discount_costs
+  re <- s$discount_effects
+  rate <- .pex_methods_rate
+  t <- math("t", "<i>t</i>")
+  t1 <- math("t_1", "<i>t</i><sub>1</sub>")
+  t2 <- math("t_2", "<i>t</i><sub>2</sub>")
+  v <- math("v", "<i>v</i>")
+  r <- math("r", "<i>r</i>")
+  N <- math("N", "<i>N</i>")
+  i <- math("i", "<i>i</i>")
+  k <- math("k", "<i>k</i>")
+  c(list(.pex_doc_h(2, "Calculations"),
+         .pex_doc_h(3, "Values of a patient"),
+         .pex_doc_p("An outcome counted over time was a value per year. Between two times ", t1,
+                    " and ", t2, ", in years since the start, it counted:"),
+         eq(paste0("v \\int_{t_1}^{t_2} e^{-\\rho t}\\, dt = \\frac{v}{\\rho}\\left(e^{-\\rho t_1}",
+                   " - e^{-\\rho t_2}\\right), \\qquad \\rho = \\ln(1 + r)"),
+            paste0("<i>v</i> &int;<sub><i>t</i><sub>1</sub></sub><sup><i>t</i><sub>2</sub></sup> ",
+                   "<i>e</i><sup>&minus;&rho;<i>t</i></sup> d<i>t</i> = (<i>v</i> / &rho;)(",
+                   "<i>e</i><sup>&minus;&rho;<i>t</i><sub>1</sub></sup> &minus; <i>e</i><sup>",
+                   "&minus;&rho;<i>t</i><sub>2</sub></sup>), &emsp; &rho; = ln(1 + <i>r</i>)")),
+         .pex_doc_p("and an outcome counted at an event at time ", t, " counted:"),
+         eq("v\\,(1 + r)^{-t}", "<i>v</i> (1 + <i>r</i>)<sup>&minus;<i>t</i></sup>")),
+    where(list(v, " = the value of the outcome's item"),
+          list(r, " = ", if (rc == re) paste0(rate(rc), " for every outcome") else
+            paste0(rate(rc), " for costs and ", rate(re), " for QALYs, life years and other ",
+                   "outcomes"), ", the discount rate per year; with ",
+            math("r = 0", "<i>r</i> = 0"), " the value counted over time is ",
+            math("v\\,(t_2 - t_1)", "<i>v</i> (<i>t</i><sub>2</sub> &minus; <i>t</i><sub>1</sub>)"))),
+    list(.pex_doc_p(if (s$accumulate == "forward") {
+           paste("Values accumulated forward: the value an item had after the reactions to an",
+                 "event counted until the patient's next event, and nothing counted before the",
+                 "first event.")
+         } else {
+           paste("Values accumulated backward: the value an item had at an event where a",
+                 "reaction set it, and at the patient's last event, counted back to the",
+                 "previous such event or to time 0.")
+         }),
+         .pex_doc_p("A patient's cost was the sum of the outcomes of kind cost, their QALYs the sum ",
+                    "of the outcomes of kind QALY, and their life years the time over which values ",
+                    "counted, up to their last event."),
+         .pex_doc_h(3, "Means over the patients"),
+         .pex_doc_p("The result of each strategy was the mean over its patients:"),
+         eq(paste0("C_k = \\frac{1}{N} \\sum_{i=1}^{N} C_{ik}, \\qquad Q_k = \\frac{1}{N} ",
+                   "\\sum_{i=1}^{N} Q_{ik}, \\qquad L_k = \\frac{1}{N} \\sum_{i=1}^{N} L_{ik}"),
+            paste0("<i>C</i><sub><i>k</i></sub> = (1/<i>N</i>) &sum;<sub><i>i</i>=1</sub><sup>",
+                   "<i>N</i></sup> <i>C</i><sub><i>ik</i></sub>, &emsp; <i>Q</i><sub><i>k</i>",
+                   "</sub> = (1/<i>N</i>) &sum;<sub><i>i</i>=1</sub><sup><i>N</i></sup> <i>Q</i>",
+                   "<sub><i>ik</i></sub>, &emsp; <i>L</i><sub><i>k</i></sub> = (1/<i>N</i>) ",
+                   "&sum;<sub><i>i</i>=1</sub><sup><i>N</i></sup> <i>L</i><sub><i>ik</i></sub>"))),
+    where(list(N, " = ", format(s$patients, big.mark = ","), ", the number of patients"),
+          list(math("C_{ik}", "<i>C</i><sub><i>ik</i></sub>"), ", ",
+               math("Q_{ik}", "<i>Q</i><sub><i>ik</i></sub>"), " and ",
+               math("L_{ik}", "<i>L</i><sub><i>ik</i></sub>"), " = the discounted cost, QALYs ",
+               "and life years of patient ", i, " in strategy ", k)),
+    list(.pex_doc_p("The Monte Carlo standard error of a mean, the error from simulating a sample ",
+                    "of patients, was the standard deviation of the patients' values divided by ",
+                    "the square root of ", N, "; that of a difference from the comparator used ",
+                    "each patient's difference, as each patient went through every strategy:"),
+         eq(paste0("\\mathrm{SE}(C_k) = \\frac{\\mathrm{sd}_i(C_{ik})}{\\sqrt{N}}, \\qquad ",
+                   "\\mathrm{SE}(C_k - C_0) = \\frac{\\mathrm{sd}_i(C_{ik} - C_{i0})}{\\sqrt{N}}"),
+            paste0("SE(<i>C</i><sub><i>k</i></sub>) = sd<sub><i>i</i></sub>(<i>C</i><sub><i>ik",
+                   "</i></sub>) / &radic;<i>N</i>, &emsp; SE(<i>C</i><sub><i>k</i></sub> &minus; ",
+                   "<i>C</i><sub>0</sub>) = sd<sub><i>i</i></sub>(<i>C</i><sub><i>ik</i></sub> ",
+                   "&minus; <i>C</i><sub><i>i</i>0</sub>) / &radic;<i>N</i>")),
+         .pex_doc_p("and likewise for QALYs and life years.")),
+    .pex_methods_comparison(model))
+}
+
+# The equations of the comparison of strategies and the full incremental
+# analysis, for two or more strategies.
+.pex_methods_comparison <- function(model) {
+  s <- model$settings
+  math <- .pex_doc_math
+  eq <- .pex_doc_eq
+  where <- .pex_doc_where
+  if (nrow(model$strategies) > 1L) {
     k <- math("k", "<i>k</i>")
     c(list(.pex_doc_h(3, "Comparison of strategies"),
            .pex_doc_p("Each strategy was compared with the comparator:"),
@@ -682,7 +858,6 @@ li { margin: 0.2em 0; }"
       where(list(math("(k)", "(<i>k</i>)"), " = the ", k, "-th strategy on the efficiency ",
                  "frontier, by increasing cost")))
   }
-  c(list(.pex_doc_h(2, "Calculations")), shares, counted, values, totals, comparison)
 }
 
 .pex_methods_inputs <- function(model) {
@@ -733,6 +908,7 @@ li { margin: 0.2em 0; }"
 
 # The formulas of each strategy, as in the report.
 .pex_methods_formulas <- function(model) {
+  if (model$type == "des") return(.pex_methods_des_formulas(model))
   strategies <- model$strategies$name
   ev <- model$entry_values
   table_of <- function(section, k, caption) {
@@ -854,6 +1030,19 @@ li { margin: 0.2em 0; }"
   }
   if (!is.null(analyses$psa)) {
     out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population))
+  }
+  if (model$type == "des") {
+    n <- format(s$patients, big.mark = ",")
+    out <- c(out, list(.pex_doc_p(
+      if (!is.null(analyses$dsa) || !is.null(analyses$scenarios)) {
+        paste0("Each one-way or scenario run simulated the same ", n, " patients with the same ",
+               "random numbers as the base case, so that the differences between runs came from ",
+               "the inputs rather than from chance. ")
+      },
+      if (!is.null(analyses$psa)) {
+        paste0("Each sample of the probabilistic analysis simulated ", n, " patients of its own, ",
+               "so its results include the Monte Carlo error of a sample of ", n, " patients.")
+      })))
   }
   out
 }
@@ -1042,7 +1231,7 @@ li { margin: 0.2em 0; }"
 
 .pex_methods_budget <- function(model) {
   b <- .pex_budget(model)
-  if (nrow(b) == 0L) return(NULL)
+  if (nrow(b) == 0L || model$type == "des") return(NULL)
   out <- list(.pex_doc_h(2, "Budget impact"))
   problem <- .pex_budget_problem(model, b)
   if (!is.null(problem)) {
@@ -1118,6 +1307,10 @@ li { margin: 0.2em 0; }"
                         "analysis sample: a nonparametric regression approach. Med Decis",
                         "Making. 2014;34(3):311-326. "),
                   url("https://doi.org/10.1177/0272989X13505910")),
+    sanchez = list(paste("Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for",
+                         "Health Technology Assessments in R using Discrete EveNts. R package",
+                         "version 2.0.6; 2026. "),
+                   url("https://CRAN.R-project.org/package=WARDEN")),
     sullivan = list(paste("Sullivan SD, Mauskopf JA, Augustovski F, et al. Budget impact",
                           "analysis - principles of good practice: report of the ISPOR 2012",
                           "Budget Impact Analysis Good Practice II Task Force. Value Health.",
@@ -1125,9 +1318,10 @@ li { margin: 0.2em 0; }"
                     url("https://doi.org/10.1016/j.jval.2013.08.2291")))
   # The values of information need two or more strategies.
   voi <- !is.null(analyses$psa) && nrow(model$strategies) > 1L
-  used <- c(alarid = voi, elbasha = model$settings$correction == "trapezoid", husereau = TRUE,
-            rothery = voi && population != 1, strong = voi,
-            sullivan = nrow(b) > 0L && is.null(.pex_budget_problem(model, b)))
+  des <- model$type == "des"
+  used <- c(alarid = voi, elbasha = !des && model$settings$correction == "trapezoid",
+            husereau = TRUE, rothery = voi && population != 1, sanchez = des, strong = voi,
+            sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)))
   list(.pex_doc_h(2, "Software and references"),
        .pex_doc_p("The model was built and run with PEx Easy ", .pex_version(),
                   " (the PExEasy package) in ", R.version.string, "."),

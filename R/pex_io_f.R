@@ -3,7 +3,7 @@
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
                    "correlations", "calculations", "tables", "transitions", "curves",
                    "state_values", "entry_values", "scenarios", "observed",
-                   "parameter_groups", "budget")
+                   "parameter_groups", "budget", "items", "events", "reactions", "outcomes")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -367,6 +367,12 @@ pex_from_link <- function(link) {
 #' runs the base case. The script documents the model in a form that can be
 #' reviewed, version-controlled and extended in R.
 #'
+#' The script of a patient-level simulation is a script for WARDEN
+#' (Sanchez Alvarez), which runs it: its parameters and calculations at their
+#' base-case values, its items, events, reactions and outcomes as WARDEN's
+#' inputs, and `run_sim()`, which gives the base case of [pex_run()] with the
+#' same patients. It needs only the WARDEN package.
+#'
 #' @param model A `pex_model`.
 #' @param path Optional file path; if given, the script is also written there.
 #'
@@ -377,11 +383,30 @@ pex_from_link <- function(link) {
 #' cat(pex_to_r_script(pex_example("hiv")))
 pex_to_r_script <- function(model, path = NULL) {
   model <- .pex_read_model(model, "pex_to_r_script")
+  out <- if (model$type == "des") {
+    paste(.pex_des_script(model), collapse = "\n")
+  } else {
+    .pex_model_script(model)
+  }
+  if (!is.null(path)) {
+    writeLines(out, path, useBytes = TRUE)
+    return(invisible(out))
+  }
+  out
+}
+
+# The script of a cohort model: pex_model() with its sections, then its
+# checks, base case and analyses.
+.pex_model_script <- function(model) {
   value <- function(v) {
     if (is.null(v)) "NULL" else if (length(v) == 1L && is.na(v)) "NA" else
       .pex_r_vector(v, "      ")
   }
+  # The settings of simulations are written only if they are not the
+  # defaults.
   s <- model$settings
+  sim_settings <- c("patients", "simulation_seed", "accumulate")
+  s <- s[!(names(s) %in% sim_settings & mapply(identical, s, pex_settings()[names(s)]))]
   settings <- paste0("    ", names(s), " = ", vapply(s, value, character(1)))
   # Only the analysis settings that differ from the defaults.
   a <- model$analysis_settings
@@ -421,12 +446,7 @@ pex_to_r_script <- function(model, path = NULL) {
     .pex_script_analyses(model),
     ""
   )
-  out <- paste(script, collapse = "\n")
-  if (!is.null(path)) {
-    writeLines(out, path, useBytes = TRUE)
-    return(invisible(out))
-  }
-  out
+  paste(script, collapse = "\n")
 }
 
 # The commented analyses of the R script, run with the model's analysis
@@ -537,13 +557,23 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   hazards by hazard ratios, and it is given until progression. Monthly
 #'   cycles over 20 years. The tests compare it with a direct computation from
 #'   its curves.
+#' * `"warden_ssd"`: WARDEN's example of a patient-level simulation (the
+#'   vignette "Example for a Sick-Sicker-Dead model", Sanchez Alvarez),
+#'   with its names, values, one-way ranges and scenarios: 1,000 patients
+#'   start sick, may become sicker, which shortens their remaining life by
+#'   20%, and die; the intervention lowers the hazard of becoming sicker. Its
+#'   PSA distributions are those of the vignette's PSA. The vignette's second
+#'   scenario lists nine values for eight parameters; its eighth value is left
+#'   out, so the hazard ratio of that scenario is 0.9. The tests reproduce the
+#'   vignette's results exactly with its own code.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
 #' correlation of 0.5 between the two Weibull parameters); the hip replacement
 #' example has those of hesim's version of the model, including the
 #' correlations between its regression coefficients. DSA ranges are the 95%
-#' intervals of the distributions.
+#' intervals of the distributions, except those of WARDEN's example, which
+#' are the vignette's.
 #' Each example also has a few illustrative scenarios for
 #' [pex_run_scenarios()], which are not part of the publications.
 #'
@@ -569,6 +599,10 @@ pex_to_r_script <- function(model, path = NULL) {
 #' Incerti D, Jansen JP. hesim: health economic simulation modeling and
 #' decision analysis. arXiv:2102.09437; 2021. Vignette "Time inhomogeneous
 #' Markov cohort models".
+#'
+#' Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for Health
+#' Technology Assessments in R using Discrete EveNts. R package version 2.0.6;
+#' 2026. Vignette "Example for a Sick-Sicker-Dead model".
 #' @export
 #'
 #' @examples
@@ -576,14 +610,15 @@ pex_to_r_script <- function(model, path = NULL) {
 #' m
 #' summary(pex_run(m))
 pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time",
-                                 "cancer_psm")) {
+                                 "cancer_psm", "warden_ssd")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
                   thr = .pex_example_thr(),
                   sick_sicker = .pex_example_sick_sicker(),
                   sick_sicker_time = .pex_example_sick_sicker_time(),
-                  cancer_psm = .pex_example_cancer_psm())
+                  cancer_psm = .pex_example_cancer_psm(),
+                  warden_ssd = .pex_example_warden_ssd())
   pex_dsa_fill_ranges(model)
 }
 

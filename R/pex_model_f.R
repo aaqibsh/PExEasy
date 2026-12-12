@@ -3,12 +3,13 @@
 .pex_spec_version <- 1L
 
 .pex_choices <- list(
-  type = c("markov", "psm"),
+  type = c("markov", "psm", "des"),
   correction = c("trapezoid", "start", "end"),
   discount_timing = c("start", "end"),
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
-           "triangular")
+           "triangular"),
+  accumulate = c("forward", "backward")
 )
 
 .pex_unit_per_year <- c(years = 1, months = 12, weeks = 365.25 / 7,
@@ -44,7 +45,13 @@
   correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_),
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
   parameter_groups = list(group = "", parameter = ""),
-  budget = list(year = NA_real_, strategy = "", current = NA_real_, new = NA_real_)
+  budget = list(year = NA_real_, strategy = "", current = NA_real_, new = NA_real_),
+  items = list(name = "", description = "", level = "patient_strategy", expression = "",
+               output = FALSE),
+  events = list(name = "", description = ""),
+  reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
+                   condition = ""),
+  outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "")
 )
 
 # Settings a scenario can change (the time horizon is in years), and the name
@@ -58,8 +65,11 @@
 
 #' Settings for a PEx Easy model
 #'
-#' Collects the general settings of a Markov cohort model built with
-#' [pex_model()].
+#' Collects the general settings of a model built with [pex_model()]. Cohort
+#' models (Markov and partitioned survival) use the cycles, the within-cycle
+#' correction and the timing of discounting; patient-level simulations use
+#' the number of patients, the seed and how values accumulate. Both use the
+#' discount rates, the threshold, the currency and the comparator.
 #'
 #' @param cycle_length Cycle length in years (e.g. `1/12` for monthly cycles).
 #' @param n_cycles Number of cycles (time horizon = `n_cycles * cycle_length`
@@ -80,6 +90,17 @@
 #' @param cycle_unit Unit used to display the cycle length in the app:
 #'   `"years"`, `"months"`, `"weeks"` or `"days"`. It does not change any
 #'   calculation.
+#' @param patients Number of patients a simulation follows in each strategy
+#'   (1 to 1,000,000). The same patients go through every strategy.
+#' @param simulation_seed Random seed of a simulation (a whole number of at
+#'   least 1, WARDEN's `seed`): the same seed gives the same patients.
+#' @param accumulate How a simulation counts values that accrue over time,
+#'   such as a cost per year: `"forward"` (WARDEN's default) counts the value
+#'   an item has after the reactions to an event until the patient's next
+#'   event, and nothing before the first event; `"backward"` (WARDEN's
+#'   `accum_backwards = TRUE`) counts the value an item has at an event where
+#'   a reaction sets it, and at the patient's last event, back to the previous
+#'   such event or to time 0.
 #'
 #' @return A list of settings.
 #' @seealso [pex_model()]
@@ -92,13 +113,17 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          discount_timing = c("start", "end"),
                          correction = c("trapezoid", "start", "end"),
                          wtp = 20000, currency = "GBP", comparator = NA,
-                         cycle_unit = c("years", "months", "weeks", "days")) {
+                         cycle_unit = c("years", "months", "weeks", "days"),
+                         patients = 1000L, simulation_seed = 1L,
+                         accumulate = c("forward", "backward")) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   correction <- .pex_match_arg(correction, "correction")
   cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
+  accumulate <- .pex_match_arg(accumulate, "accumulate")
   num_args <- list(cycle_length = cycle_length, n_cycles = n_cycles,
                    discount_costs = discount_costs,
-                   discount_effects = discount_effects, wtp = wtp)
+                   discount_effects = discount_effects, wtp = wtp,
+                   patients = patients, simulation_seed = simulation_seed)
   for (nm in names(num_args)) {
     v <- num_args[[nm]]
     if (!is.numeric(v) || length(v) != 1L) {
@@ -122,7 +147,10 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     correction = correction,
     wtp = as.numeric(wtp),
     currency = currency,
-    comparator = if (is.na(comparator)) NA_character_ else as.character(comparator)
+    comparator = if (is.na(comparator)) NA_character_ else as.character(comparator),
+    patients = .pex_as_count(patients),
+    simulation_seed = .pex_as_count(simulation_seed),
+    accumulate = accumulate
   )
 }
 
@@ -265,8 +293,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 
 #' Create a PEx Easy model
 #'
-#' Builds the specification of a Markov cohort model or a partitioned survival
-#' model. All tables are data frames with one row per item, the same structure
+#' Builds the specification of a Markov cohort model, a partitioned survival
+#' model or a patient-level simulation. All tables are data frames with one
+#' row per item, the same structure
 #' the PEx Easy app edits and saves as JSON. The function only normalizes the
 #' inputs; use [pex_validate()] to check the model and [pex_run()] to run it.
 #'
@@ -307,6 +336,33 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `initial` column of `states` is not used. A Markov model ignores `curves`
 #' and a partitioned survival model ignores `transitions`, so a model keeps
 #' both when its type changes.
+#'
+#' With `type = "des"`, a patient-level simulation (a discrete event
+#' simulation), each of `patients` simulated people goes through each
+#' strategy, and WARDEN (Sanchez Alvarez) runs the model: see
+#' [pex_settings()] for its settings. Time is in years. `items` are values
+#' each run, each patient or each patient in each strategy has; `events` can
+#' happen to a patient; `reactions` say when events happen and what changes
+#' when they do; `outcomes` say which items are costs, utilities (QALYs per
+#' year) or other values, counted over time or once at an event. Life years
+#' are the time over which values count, up to the patient's last event (see
+#' `accumulate` in [pex_settings()]). A formula of an item or
+#' a reaction can use parameters, calculations, items defined before it (run
+#' items before patient items, those before items of a patient in a
+#' strategy) and the built-in names `patients` (the number of patients),
+#' `run` (the PSA sample, 1 otherwise), `patient` (1, 2, ...), `strategy`
+#' (its name, as text), and in reactions to events `time` (years since the
+#' start) and `previous_time` (the time of the patient's previous event). At
+#' the start, a formula can use the time of an event scheduled in a row
+#' above. Besides the functions of other formulas, simulation formulas can
+#' use text in quotes, `if (...) a else b`, `&&`, `||`, `x[k]`, `c()`,
+#' `rep()`, `seq()`, `sum()`, `length()`, random numbers such as `rexp()`
+#' and `runif()`, quantile and distribution functions such as `qexp()`,
+#' WARDEN's [draw_tte()] and, in reactions to events, `get_event("name")`
+#' (the time an event is scheduled for) and `has_event("name")`.
+#' Calculations are evaluated once per run and cannot use the built-in
+#' names. A simulation does not use states, transitions, curves, state values
+#' or entry values, which a model keeps when its type changes.
 #'
 #' @param name,description Model name and description.
 #' @param settings A list from [pex_settings()].
@@ -361,7 +417,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   [pex_sample_parameters()] for what the correlation means for each
 #'   distribution.
 #' @param type Model type: `"markov"` (Markov cohort model, from
-#'   `transitions`) or `"psm"` (partitioned survival model, from `curves`).
+#'   `transitions`), `"psm"` (partitioned survival model, from `curves`) or
+#'   `"des"` (patient-level simulation, from `items`, `events`, `reactions`
+#'   and `outcomes`).
 #' @param curves Data frame with `strategy`, `state`, `expression`: for a
 #'   partitioned survival model, the share of the cohort in each alive state
 #'   or an alive state listed before it, as a formula of `time` (see
@@ -389,6 +447,40 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param analysis_settings A list from [pex_analysis_settings()]: the
 #'   choices of the app's analysis pages, saved with the model. They change
 #'   no result.
+#' @param items For a simulation, a data frame of the values patients have:
+#'   `name`, `description`, `level` (`"run"`: the same for every patient of a
+#'   run; `"patient"`: each patient's own, the same in every strategy;
+#'   `"patient_strategy"`, the default: each patient's own in each strategy),
+#'   `expression` (a formula; random numbers drawn at the patient levels
+#'   differ between patients) and `output` (`TRUE` keeps each patient's last
+#'   value in the results).
+#' @param events For a simulation, the names of the events (two characters
+#'   or more), or a data frame with `name` and `description`. When events
+#'   happen at the same time, the one listed first happens first.
+#' @param reactions For a simulation, a data frame of what happens, one row
+#'   per change, in order: `event` (empty for the start of each patient's
+#'   simulation), `strategy` (empty for every strategy), `action`
+#'   (`"set"` an item to the value of the formula; `"schedule"` an event at
+#'   the time of the formula, in years since the start, replacing its time if
+#'   it is scheduled; `"change_time"` of a scheduled event; `"remove"` a
+#'   scheduled event; `"end"` the patient's simulation, after the other rows
+#'   of the event, though its condition is tested where the row is), `target`
+#'   (the item or event), `expression` (the formula)
+#'   and `condition` (a formula; the row applies only when it is `TRUE`). At
+#'   the start only `"set"` and `"schedule"` can be used.
+#' @param outcomes For a simulation, a data frame of the items that are
+#'   results: `variable` (an item at the patient or patient-and-strategy
+#'   level), `kind` (`"cost"`, `"qaly"` or `"other"`), `accrual`
+#'   (`"ongoing"`: a value per year, counted for the time it holds, see
+#'   `accumulate` in [pex_settings()]; `"instant"`: counted once at each
+#'   event, the value the reactions to that event give it, as it is reset to
+#'   0 before them, so a value set at the start never counts) and
+#'   `description`. Ongoing values are discounted continuously, \eqn{v
+#'   (e^{-\rho t_1} - e^{-\rho t_2}) / \rho}{v (exp(-rho t1) - exp(-rho
+#'   t2)) / rho} between times \eqn{t_1}{t1} and \eqn{t_2}{t2} with \eqn{\rho
+#'   = \log(1 + r)}{rho = log(1 + r)}, instant values as \eqn{v (1 +
+#'   r)^{-t}}{v (1 + r)^(-t)}; QALYs and life years use the discount rate of
+#'   effects, `"other"` outcomes too.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
@@ -448,15 +540,34 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'                             value = "utility", expression = c("0.8", "0.6"))
 #' )
 #' pex_run(psm)$summary
+#'
+#' # A patient-level simulation: each patient's time to death is drawn from
+#' # an exponential distribution, whose rate the new drug lowers
+#' des <- pex_model(
+#'   type = "des",
+#'   settings = pex_settings(patients = 500),
+#'   strategies = c("Usual care", "New drug"),
+#'   parameters = data.frame(name = c("rate", "hr"), value = c(0.1, 0.7)),
+#'   items = data.frame(name = c("u", "c"),
+#'                      expression = c("0.8", "if (strategy == \"New drug\") 3000 else 1000")),
+#'   events = c("start", "death"),
+#'   reactions = data.frame(
+#'     event = c("", "", "death"), action = c("schedule", "schedule", "end"),
+#'     target = c("start", "death", ""),
+#'     expression = c("0", "rexp(1, if (strategy == \"New drug\") rate * hr else rate)", "")),
+#'   outcomes = data.frame(variable = c("u", "c"), kind = c("qaly", "cost"))
+#' )
+#' summary(pex_run(des))
 pex_model <- function(name = "Untitled model", description = "",
                       settings = pex_settings(), states = NULL,
                       strategies = NULL, cost_categories = "cost",
                       parameters = NULL, calculations = NULL, tables = NULL,
                       transitions = NULL, state_values = NULL,
                       entry_values = NULL, scenarios = NULL,
-                      correlations = NULL, type = c("markov", "psm"),
+                      correlations = NULL, type = c("markov", "psm", "des"),
                       curves = NULL, observed = NULL, parameter_groups = NULL,
-                      budget = NULL, analysis_settings = pex_analysis_settings()) {
+                      budget = NULL, analysis_settings = pex_analysis_settings(),
+                      items = NULL, events = NULL, reactions = NULL, outcomes = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -466,7 +577,8 @@ pex_model <- function(name = "Untitled model", description = "",
     calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, state_values = state_values, entry_values = entry_values,
     scenarios = scenarios, observed = observed, parameter_groups = parameter_groups,
-    budget = budget
+    budget = budget, items = items, events = events, reactions = reactions,
+    outcomes = outcomes
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -763,7 +875,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   type <- if (is.null(x[["type"]])) "markov" else x[["type"]]
   if (!(is.character(type) && length(type) == 1L && type %in% .pex_choices$type)) {
     stop("Model type '", paste(type, collapse = "', '"), "' is not supported; use ",
-         "'markov' (Markov cohort) or 'psm' (partitioned survival).", call. = FALSE)
+         "'markov' (Markov cohort), 'psm' (partitioned survival) or 'des' (patient-level ",
+         "simulation).", call. = FALSE)
   }
   s <- x[["settings"]]
   if (is.null(s)) s <- list()
@@ -818,7 +931,11 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     scenarios = .pex_norm_scenarios(x[["scenarios"]]),
     observed = .pex_norm_observed(x[["observed"]]),
     parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]]),
-    budget = .pex_norm_budget(x[["budget"]])
+    budget = .pex_norm_budget(x[["budget"]]),
+    items = .pex_norm_items(x[["items"]]),
+    events = .pex_norm_events(x[["events"]]),
+    reactions = .pex_norm_reactions(x[["reactions"]]),
+    outcomes = .pex_norm_outcomes(x[["outcomes"]])
   )
   if (is.na(model$name)) model$name <- ""
   structure(model, class = "pex_model")
@@ -863,9 +980,11 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
                           " is longer than ", max_chars, " characters.")
 }
 
-.pex_check_identifiers <- function(log, section, label, names) {
-  reserved <- .pex_reserved_names()
+# `suffixes` are endings a name cannot have (WARDEN's, in simulations).
+.pex_check_identifiers <- function(log, section, label, names,
+                                   reserved = .pex_reserved_names(), suffixes = character()) {
   for (nm in names[nzchar(names)]) {
+    ending <- suffixes[endsWith(nm, suffixes)]
     if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$", nm)) {
       log$add("error", section, nm, label, " ", .pex_q(nm), " is not a valid ",
               "name: start with a letter and use only letters, numbers, '_' ",
@@ -873,6 +992,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     } else if (nm %in% reserved) {
       log$add("error", section, nm, label, " ", .pex_q(nm), " is a reserved ",
               "name; choose another.")
+    } else if (length(ending) > 0L) {
+      log$add("error", section, nm, label, " ", .pex_q(nm), " is a reserved name: ",
+              "WARDEN gives names ending in ", .pex_q(ending[1L]), " to its own values; ",
+              "choose another.")
     }
   }
 }
@@ -880,12 +1003,13 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 .pex_check_settings <- function(log, model) {
   s <- model$settings
   ok_num <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
-  if (!ok_num(s$cycle_length) || s$cycle_length <= 0) {
+  # A simulation has no cycles (see .pex_check_des_settings()).
+  if (model$type != "des" && (!ok_num(s$cycle_length) || s$cycle_length <= 0)) {
     log$add("error", "Settings", "cycle_length",
             "Cycle length must be a positive number of years.")
   }
-  if (!ok_num(s$n_cycles) || s$n_cycles != round(s$n_cycles) ||
-      s$n_cycles < 1 || s$n_cycles > .pex_max_cycles) {
+  if (model$type != "des" && (!ok_num(s$n_cycles) || s$n_cycles != round(s$n_cycles) ||
+                                s$n_cycles < 1 || s$n_cycles > .pex_max_cycles)) {
     log$add("error", "Settings", "n_cycles", "The number of cycles must be a ",
             "whole number between 1 and ", .pex_max_cycles, ".")
   }
@@ -1477,6 +1601,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 }
 
 .pex_check_structure <- function(model) {
+  if (model$type == "des") return(.pex_check_des_structure(model))
   log <- .pex_new_log()
   .pex_check_settings(log, model)
   .pex_check_states(log, model)
@@ -1504,7 +1629,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     .pex_check_state_time(log, model, comp)
   }
   # A formula with an error would hide what it uses.
-  if (!any(vapply(log$rows, `[`, "", 1L) == "error")) .pex_check_unused(log, model, comp, deps)
+  if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
+    .pex_check_unused(log, model, c(if (model$type == "psm") comp$cv_expr else comp$tr_expr,
+                                    comp$sv_expr, comp$ev_expr), deps)
+  }
   .pex_check_scenarios(log, model)
   .pex_check_observed(log, model)
   .pex_check_parameter_groups(log, model)
@@ -1512,10 +1640,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   .pex_log_df(log)
 }
 
-# Parameters, calculations and tables that no formula of the model uses,
-# directly or through calculations (D67). A scenario's formula for a
-# calculation counts as part of that calculation.
-.pex_check_unused <- function(log, model, comp, deps) {
+# Parameters, calculations and tables that none of the model's `formulas`
+# uses, directly or through calculations (`deps`, what each uses; D67). A
+# scenario's formula for a calculation counts as part of that calculation.
+.pex_check_unused <- function(log, model, formulas, deps) {
   calc <- model$calculations$name
   sc <- model$scenarios
   for (k in which(sc$input %in% calc)) {
@@ -1523,8 +1651,6 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     j <- match(sc$input[k], calc)
     if (!is.null(e)) deps[[j]] <- union(deps[[j]], all.vars(e))
   }
-  formulas <- c(if (model$type == "psm") comp$cv_expr else comp$tr_expr,
-                comp$sv_expr, comp$ev_expr)
   used <- unique(unlist(lapply(formulas, all.vars)))
   repeat {
     more <- setdiff(unlist(deps[calc %in% used]), used)
@@ -1554,13 +1680,17 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   sc <- model$scenarios
   par <- model$parameters$name
   calc <- model$calculations$name
-  symbols <- c(par, calc, .pex_time_vars)
+  des <- model$type == "des"
+  # A simulation's calculations are evaluated once per run, and it has no
+  # cycles.
+  symbols <- c(par, calc, if (!des) .pex_time_vars)
+  settings <- if (des) c("discount_costs", "discount_effects") else .pex_scenario_settings
   tables <- unique(model$tables$name)
   cycle_length <- model$settings$cycle_length
   if (!(is.finite(cycle_length) && cycle_length > 0)) cycle_length <- NA_real_
   kind <- ifelse(sc$input %in% par, "parameter",
                  ifelse(sc$input %in% calc, "calculation",
-                        ifelse(sc$input %in% .pex_scenario_settings, "setting", "")))
+                        ifelse(sc$input %in% settings, "setting", "")))
   number <- .pex_number(sc$value)
   cycles <- number / cycle_length
   n_cycles <- round(cycles)
@@ -1579,14 +1709,14 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
       return(paste0(lab, "the name is longer than ", .pex_max_name_chars, " characters."))
     }
     if (!nzchar(input)) return(paste0(lab, "choose what the scenario changes."))
-    if (input %in% .pex_scenario_settings && input %in% c(par, calc)) {
+    if (input %in% settings && input %in% c(par, calc)) {
       return(paste0(lab, .pex_q(input), " is both a setting and a parameter or ",
                     "calculation; rename the parameter or calculation."))
     }
     if (!nzchar(kind[k])) {
       return(paste0(lab, .pex_q(input), " is not a parameter or calculation, nor a ",
-                    "setting a scenario can change (",
-                    paste(.pex_scenario_settings, collapse = ", "), ")."))
+                    "setting a scenario can change (", paste(settings, collapse = ", "),
+                    ")."))
     }
     if (pair[k] %in% pair[seq_len(k - 1L)]) {
       return(paste0(lab, "it changes ", .pex_q(input), " more than once."))
@@ -1953,15 +2083,22 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   checks <- .pex_check_structure(model)
   if (any(checks$severity == "error")) return(list(checks = checks, out = NULL))
   log <- .pex_new_log()
+  des <- model$type == "des"
   out <- tryCatch({
     prep <- .pex_prepare(model)
-    .pex_engine(prep, rbind(.pex_base_values(model)), run_labels = "base case",
-                keep_cycles = TRUE)
+    if (des) {
+      .pex_des_engine(prep, rbind(.pex_base_values(model)), "base case", keep_patients = TRUE)
+    } else {
+      .pex_engine(prep, rbind(.pex_base_values(model)), run_labels = "base case",
+                  keep_cycles = TRUE)
+    }
   }, error = function(e) {
     log$add("error", "Run", "", conditionMessage(e))
     NULL
   })
-  if (!is.null(out)) .pex_run_diagnostics(log, model, out)
+  if (!is.null(out)) {
+    if (des) .pex_des_diagnostics(log, model, out) else .pex_run_diagnostics(log, model, out)
+  }
   extra <- .pex_log_df(log)
   checks <- .pex_checks_df(c(checks$severity, extra$severity),
                            c(checks$section, extra$section),
@@ -2024,7 +2161,9 @@ pex_validate <- function(model) {
 #' are left out of a model without parameters, and the task on observed
 #' survival out of a model without survival curves: neither a partitioned
 #' survival model nor one whose calculations or transitions use a survival
-#' helper such as `tp_weibull()`.
+#' helper such as `tp_weibull()`. In a patient-level simulation, the tasks on
+#' utilities and costs are to add an outcome of kind `"qaly"` and one of kind
+#' `"cost"`, and there is no task on observed survival.
 #'
 #' @param model A `pex_model` from [pex_model()].
 #' @param checks The checks of the same model, from [pex_validate()] or the
@@ -2060,6 +2199,8 @@ pex_checklist <- function(model, checks = NULL) {
 
   named <- given(model$name) && model$name != "Untitled model"
   n_strategies <- nrow(model$strategies)
+  des <- model$type == "des"
+  outcome_kinds <- model$outcomes$kind[nzchar(model$outcomes$variable)]
 
   p <- model$parameters
   no_source <- p$name[!given(p$description)]
@@ -2087,9 +2228,9 @@ pex_checklist <- function(model, checks = NULL) {
     e <- tryCatch(.pex_parse(text, "Checklist"), error = function(err) NULL)
     any(all.names(e) %in% helpers)
   }
-  has_curves <- model$type == "psm" ||
+  has_curves <- !des && (model$type == "psm" ||
     any(vapply(c(model$calculations$expression, model$transitions$expression), uses_helper,
-               logical(1)))
+               logical(1))))
   n_observed <- if (has_curves) sum(is.na(.pex_observed(model)$problem)) else 0L
 
   rows <- rbind(
@@ -2117,16 +2258,33 @@ pex_checklist <- function(model, checks = NULL) {
                     if (length(fixed) == 1L) "it" else "each",
                     " a distribution unless its value is certain, such as a list price."))
     },
-    task("Give each alive state a utility", "Build > 7. Costs and utilities",
-         length(no_utility) == 0L,
-         if (length(no_utility) == 0L) "Every alive state has a utility in every strategy." else
-           paste0("Alive states without a utility, which counts as 0: ", listing(no_utility),
-                  ".")),
-    task("Add costs", "Build > 7. Costs and utilities", length(costed) > 0L,
-         if (length(costed) > 0L) paste0(count(length(costed), "state has", "states have"),
-                                         " costs.") else
-           paste("No state has a cost: add the costs per cycle in each state, or one-off",
-                 "costs on entering one.")),
+    if (des) {
+      task("Add a QALY outcome", "Build > 7. Reactions and outcomes",
+           "qaly" %in% outcome_kinds,
+           if ("qaly" %in% outcome_kinds) "An outcome of kind 'qaly' counts the QALYs." else
+             paste("No outcome is of kind 'qaly', so every strategy gives 0 QALYs: add the",
+                   "item that holds the utility as an outcome."))
+    } else {
+      task("Give each alive state a utility", "Build > 7. Costs and utilities",
+           length(no_utility) == 0L,
+           if (length(no_utility) == 0L) "Every alive state has a utility in every strategy." else
+             paste0("Alive states without a utility, which counts as 0: ", listing(no_utility),
+                    "."))
+    },
+    if (des) {
+      n_cost <- sum(outcome_kinds == "cost")
+      task("Add a cost outcome", "Build > 7. Reactions and outcomes", n_cost > 0L,
+           if (n_cost > 0L) paste(count(n_cost, "outcome counts", "outcomes count"),
+                                  "costs.") else
+             paste("No outcome is of kind 'cost', so every strategy costs 0: add the items",
+                   "that hold the costs as outcomes."))
+    } else {
+      task("Add costs", "Build > 7. Costs and utilities", length(costed) > 0L,
+           if (length(costed) > 0L) paste0(count(length(costed), "state has", "states have"),
+                                           " costs.") else
+             paste("No state has a cost: add the costs per cycle in each state, or one-off",
+                   "costs on entering one."))
+    },
     task("Fix the errors", "Build > 8. Check", n_err == 0L,
          if (n_err == 0L) "The model has no errors." else
            paste(count(n_err, "error stops", "errors stop"), "the model from running.")),
@@ -2224,10 +2382,16 @@ pex_checklist <- function(model, checks = NULL) {
 print.pex_model <- function(x, ...) {
   m <- .pex_read_model(x, "print")
   s <- m$settings
-  cat("PEx Easy", if (m$type == "psm") "partitioned survival model:" else "Markov model:",
+  des <- m$type == "des"
+  cat("PEx Easy", switch(m$type, psm = "partitioned survival model:",
+                         des = "patient-level simulation:", "Markov model:"),
       if (nzchar(m$name)) m$name else "(untitled)", "\n")
   if (nzchar(m$description)) cat(strwrap(m$description, prefix = "  "), sep = "\n")
-  cat("  States:     ", paste(m$states$name, collapse = ", "), "\n")
+  if (des) {
+    cat("  Events:     ", paste(m$events$name, collapse = ", "), "\n")
+  } else {
+    cat("  States:     ", paste(m$states$name, collapse = ", "), "\n")
+  }
   cat("  Strategies: ", paste(m$strategies$name, collapse = ", "), "\n")
   cat("  Parameters: ", nrow(m$parameters), " (", sum(m$parameters$dist != "fixed"),
       " with a PSA distribution), calculations: ", nrow(m$calculations), "\n", sep = "")
@@ -2236,14 +2400,23 @@ print.pex_model <- function(x, ...) {
     cat("  Correlations: ", n_cor, if (n_cor == 1L) " pair" else " pairs",
         " of parameters (PSA)\n", sep = "")
   }
-  cat("  Cycles:     ", s$n_cycles, " of ", format(s$cycle_length, digits = 4),
-      if (identical(s$cycle_length, 1)) " year" else " years",
-      " (horizon ", format(s$n_cycles * s$cycle_length, digits = 4), " years)\n",
-      sep = "")
-  cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
-      100 * s$discount_effects, "% (", s$discount_timing, " of cycle); correction: ",
-      s$correction, "\n", sep = "")
-  len <- .pex_tracked_states(m)
+  if (des) {
+    cat("  Items:      ", nrow(m$items), ", reactions: ", nrow(m$reactions), ", outcomes: ",
+        nrow(m$outcomes), "\n", sep = "")
+    cat("  Patients:   ", format(s$patients, big.mark = ","), " (seed ", s$simulation_seed,
+        "); values accumulate ", s$accumulate, "\n", sep = "")
+    cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
+        100 * s$discount_effects, "% (continuous)\n", sep = "")
+  } else {
+    cat("  Cycles:     ", s$n_cycles, " of ", format(s$cycle_length, digits = 4),
+        if (identical(s$cycle_length, 1)) " year" else " years",
+        " (horizon ", format(s$n_cycles * s$cycle_length, digits = 4), " years)\n",
+        sep = "")
+    cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
+        100 * s$discount_effects, "% (", s$discount_timing, " of cycle); correction: ",
+        s$correction, "\n", sep = "")
+  }
+  len <- if (des) integer() else .pex_tracked_states(m)
   tracked <- which(len > 1L)
   if (length(tracked) > 0L) {
     cat("  Time in state: tracked for ",

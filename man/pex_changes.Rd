@@ -22,7 +22,8 @@ text). The attributes \code{old_name} and \code{new_name} keep the models' names
 Lists what \code{new} changes from \code{old}: the name, description and type of the
 model, each setting and analysis setting (\code{\link[=pex_analysis_settings]{pex_analysis_settings()}}), and
 each row added, removed or changed in every section, from the health
-states to the budget table, with the old and the new value of each field.
+states to the outcomes of a simulation, with the old and the new value of
+each field.
 In the app, \emph{Save and export} lists what the current model changes from
 the model as it was opened, or from a saved file.
 }
@@ -36,8 +37,10 @@ transition; the strategy and state of a survival curve; the strategy,
 state and value of a value in a state or on entry; the scenario and input
 of a scenario row; the pair of parameters of a correlation, in either
 order; the strategy, curve and time of an observed point; the group and
-parameter of a parameter group; and the year and strategy of a budget
-row. A renamed row is therefore removed and added. A repeated row (which
+parameter of a parameter group; the year and strategy of a budget row;
+the name of an item or an event; the event, strategy, action and target of
+a reaction; and the item of an outcome. A renamed row is therefore removed
+and added. A repeated row (which
 makes a model invalid) is matched in turn. Numbers are compared exactly,
 as saved files keep them, and written with 15 significant digits, or 17
 when 15 would write two different numbers alike.

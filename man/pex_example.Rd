@@ -5,7 +5,7 @@
 \title{Example PEx Easy models}
 \usage{
 pex_example(
-  name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm")
+  name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd")
 )
 }
 \arguments{
@@ -51,6 +51,15 @@ standard care follow Weibull curves, the new drug multiplies their
 hazards by hazard ratios, and it is given until progression. Monthly
 cycles over 20 years. The tests compare it with a direct computation from
 its curves.
+\item \code{"warden_ssd"}: WARDEN's example of a patient-level simulation (the
+vignette "Example for a Sick-Sicker-Dead model", Sanchez Alvarez),
+with its names, values, one-way ranges and scenarios: 1,000 patients
+start sick, may become sicker, which shortens their remaining life by
+20\%, and die; the intervention lowers the hazard of becoming sicker. Its
+PSA distributions are those of the vignette's PSA. The vignette's second
+scenario lists nine values for eight parameters; its eighth value is left
+out, so the hazard ratio of that scenario is 0.9. The tests reproduce the
+vignette's results exactly with its own code.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are
@@ -58,7 +67,8 @@ illustrative approximations of the published ones (with the published
 correlation of 0.5 between the two Weibull parameters); the hip replacement
 example has those of hesim's version of the model, including the
 correlations between its regression coefficients. DSA ranges are the 95\%
-intervals of the distributions.
+intervals of the distributions, except those of WARDEN's example, which
+are the vignette's.
 Each example also has a few illustrative scenarios for
 \code{\link[=pex_run_scenarios]{pex_run_scenarios()}}, which are not part of the publications.
 }
@@ -86,4 +96,8 @@ example. \emph{Medical Decision Making}. 2023;43(1):21-41.
 Incerti D, Jansen JP. hesim: health economic simulation modeling and
 decision analysis. arXiv:2102.09437; 2021. Vignette "Time inhomogeneous
 Markov cohort models".
+
+Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for Health
+Technology Assessments in R using Discrete EveNts. R package version 2.0.6;
+2026. Vignette "Example for a Sick-Sicker-Dead model".
 }

@@ -36,7 +36,9 @@ with no observed survival that can be used. The two tasks on parameters
 are left out of a model without parameters, and the task on observed
 survival out of a model without survival curves: neither a partitioned
 survival model nor one whose calculations or transitions use a survival
-helper such as \code{tp_weibull()}.
+helper such as \code{tp_weibull()}. In a patient-level simulation, the tasks on
+utilities and costs are to add an outcome of kind \code{"qaly"} and one of kind
+\code{"cost"}, and there is no task on observed survival.
 }
 \examples{
 pex_checklist(pex_example("cancer_psm"))

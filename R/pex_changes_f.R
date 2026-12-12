@@ -10,7 +10,8 @@
   curves = c("strategy", "state"), state_values = c("strategy", "state", "value"),
   entry_values = c("strategy", "state", "value"), scenarios = c("scenario", "input"),
   observed = c("strategy", "curve", "time"), parameter_groups = c("group", "parameter"),
-  budget = c("year", "strategy"))
+  budget = c("year", "strategy"), items = "name", events = "name",
+  reactions = c("event", "strategy", "action", "target"), outcomes = "variable")
 
 .pex_change_sections <- c(
   states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
@@ -18,7 +19,8 @@
   tables = "Tables", transitions = "Transitions", curves = "Survival curves",
   state_values = "Values in each state", entry_values = "One-off values on entry",
   scenarios = "Scenarios", observed = "Observed survival",
-  parameter_groups = "Parameter groups", budget = "Budget")
+  parameter_groups = "Parameter groups", budget = "Budget", items = "Items",
+  events = "Events", reactions = "Reactions", outcomes = "Outcomes")
 
 # The app's names of the columns that are not keys (a scenario's value is
 # named apart, see pex_changes()), and of the settings.
@@ -28,14 +30,17 @@
   dist = "Distribution (PSA)", se = "SE", min = "Min", max = "Max", dsa_low = "DSA low",
   dsa_high = "DSA high", expression = "Formula", y = "Value (y)",
   correlation = "Correlation", survival = "Survival (0 to 1)",
-  current = "People, current mix", new = "People, new mix")
+  current = "People, current mix", new = "People, new mix", level = "Level",
+  output = "Kept for each patient", condition = "Condition", kind = "Kind",
+  accrual = "Counted")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   n_cycles = "Number of cycles", correction = "Within-cycle correction",
   discount_costs = "Discount rate for costs",
   discount_effects = "Discount rate for QALYs and life years",
   discount_timing = "Discounting of each cycle", wtp = "Willingness to pay per QALY",
-  currency = "Currency", comparator = "Comparator")
+  currency = "Currency", comparator = "Comparator", patients = "Number of patients",
+  simulation_seed = "Simulation seed", accumulate = "Values accumulate")
 .pex_change_analysis <- c(
   psa_samples = "PSA: number of samples", psa_seed = "PSA: random seed",
   wtp_max = "PSA: highest threshold for the curves",
@@ -73,7 +78,8 @@
 #' Lists what `new` changes from `old`: the name, description and type of the
 #' model, each setting and analysis setting ([pex_analysis_settings()]), and
 #' each row added, removed or changed in every section, from the health
-#' states to the budget table, with the old and the new value of each field.
+#' states to the outcomes of a simulation, with the old and the new value of
+#' each field.
 #' In the app, *Save and export* lists what the current model changes from
 #' the model as it was opened, or from a saved file.
 #'
@@ -86,8 +92,10 @@
 #' state and value of a value in a state or on entry; the scenario and input
 #' of a scenario row; the pair of parameters of a correlation, in either
 #' order; the strategy, curve and time of an observed point; the group and
-#' parameter of a parameter group; and the year and strategy of a budget
-#' row. A renamed row is therefore removed and added. A repeated row (which
+#' parameter of a parameter group; the year and strategy of a budget row;
+#' the name of an item or an event; the event, strategy, action and target of
+#' a reaction; and the item of an outcome. A renamed row is therefore removed
+#' and added. A repeated row (which
 #' makes a model invalid) is matched in turn. Numbers are compared exactly,
 #' as saved files keep them, and written with 15 significant digits, or 17
 #' when 15 would write two different numbers alike.
@@ -133,7 +141,8 @@ pex_changes <- function(old, new) {
     list(was, now)
   }
 
-  type_text <- c(markov = "Markov", psm = "Partitioned survival")
+  type_text <- c(markov = "Markov", psm = "Partitioned survival",
+                 des = "Patient-level simulation")
   for (f in c("name", "description", "type")) {
     if (!identical(old[[f]], new[[f]])) {
       txt <- if (f == "type") type_text[c(old$type, new$type)] else c(old[[f]], new[[f]])
@@ -195,6 +204,11 @@ pex_changes <- function(old, new) {
              observed = paste0(df$strategy, ", ", df$curve, ", ", num(df$time)),
              parameter_groups = paste0(df$group, ": ", df$parameter),
              budget = paste0("Year ", num(df$year), ", ", df$strategy),
+             reactions = paste0(ifelse(nzchar(df$event), df$event, "start"), ": ", df$action,
+                                ifelse(nzchar(df$target), paste0(" ", df$target), ""),
+                                ifelse(nzchar(df$strategy), paste0(" (", df$strategy, ")"),
+                                       "")),
+             outcomes = df$variable,
              df$name)
     }
     # The fields of whole rows, as "Label: value; ...", blank fields left out.

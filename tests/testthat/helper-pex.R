@@ -250,3 +250,75 @@ pex_psm_hand <- function(r_pfs, r_os, h, n, correction, rate, timing) {
   list(trace = trace, cost = sum(c_t * df), qaly = sum(q_t * df), ly = sum(l_t * df),
        cost_undisc = sum(c_t), qaly_undisc = sum(q_t), ly_undisc = sum(l_t))
 }
+
+# A simulation with fixed event times, one patient (D86): events at 1 (check),
+# 3 (check2) and 5 (death). At check every strategy gets a one-off cost; B's
+# ongoing cost doubles and its death moves to 4; A's check2 is removed; a
+# condition that is false at time 1 leaves the utility alone.
+pex_test_des <- function(accumulate = "forward", discount = 0) {
+  pex_model(
+    type = "des", name = "Fixed-time simulation",
+    settings = pex_settings(discount_costs = discount, discount_effects = discount,
+                            patients = 1L, accumulate = accumulate),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = c("cost_on", "cost_check"), value = c(100, 50)),
+    items = data.frame(name = c("c_on", "q_on", "c_inst"), level = "patient_strategy",
+                       expression = c("cost_on", "1", "0")),
+    events = data.frame(name = c("check", "check2", "death")),
+    reactions = data.frame(
+      event = c("", "", "", "check", "check", "check", "check", "check", "check2",
+                "death", "death"),
+      strategy = c("", "", "", "", "B", "B", "A", "", "", "", ""),
+      action = c("schedule", "schedule", "schedule", "set", "set", "change_time",
+                 "remove", "set", "set", "set", "end"),
+      target = c("check", "check2", "death", "c_inst", "c_on", "death", "check2",
+                 "q_on", "c_inst", "c_inst", ""),
+      expression = c("1", "3", "5", "cost_check", "2 * cost_on", "4", "", "0.5", "0",
+                     "0", ""),
+      condition = c("", "", "", "", "", "", "", "time > 2", "", "", "")),
+    outcomes = data.frame(variable = c("c_on", "c_inst", "q_on"),
+                          kind = c("cost", "cost", "qaly"),
+                          accrual = c("ongoing", "instant", "ongoing")))
+}
+
+# WARDEN's example_ssd as its vignette writes it (the base case), run by WARDEN
+# itself; `values` changes inputs by name. run_sim() refuses to run when its
+# caller holds a variable with one of its reserved names, such as `npats`.
+pex_ssd_vignette <- function(n_patients = 200L, values = list()) {
+  p <- list(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
+            cost.int = 1000, coef_noint = log(0.2), coef_death = log(0.05),
+            HR_int = 0.7, drc = 0.035, drq = 0.035)
+  p[names(values)] <- values
+  ca <- do.call(add_item, c(p, list(
+    random_seed_sicker_i = quote(sample.int(100000, npats, replace = FALSE)),
+    random_seed_death_i = quote(runif(npats)))))
+  cp <- add_item(death = qexp(random_seed_death_i[i], exp(coef_death)))
+  up <- add_item(fl.sick = 1, q_default = util.sick,
+                 c_default = cost.sick + if (arm == "int") {cost.int} else {0})
+  init <- add_tte(arm = c("noint", "int"), evts = c("sick", "sicker", "death"), input = {
+    sick <- 0
+    sicker <- draw_tte(1, dist = "exp", coef1 = coef_noint,
+                       beta_tx = ifelse(arm == "int", HR_int, 1),
+                       seed = random_seed_sicker_i[i])
+  })
+  react <- add_reactevt(name_evt = "sick", input = {}) |>
+    add_reactevt(name_evt = "sicker", input = {
+      q_default <- util.sicker
+      c_default <- cost.sicker + if (arm == "int") {cost.int} else {0}
+      fl.sick <- 0
+      modify_event(c("death" = max(curtime + (get_event("death") - curtime) * 0.8,
+                                   curtime)))
+    }) |>
+    add_reactevt(name_evt = "death", input = {
+      q_default <- 0
+      c_default <- 0
+      curtime <- Inf
+    })
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = n_patients, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "noint"),
+    common_all_inputs = ca, common_pt_inputs = cp, unique_pt_inputs = up,
+    init_event_list = init, evt_react_list = react, util_ongoing_list = "q_default",
+    cost_ongoing_list = "c_default", ipd = 1)), type = "message")
+  res[[1]][[1]]
+}
