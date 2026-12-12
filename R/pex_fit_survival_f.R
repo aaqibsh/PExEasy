@@ -592,6 +592,9 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   lg <- .pex_legend_grid(labels)
   op2 <- graphics::par(mfrow = c(ceiling(G / nc), nc), oma = c(1.8 + 1.2 * lg$nrow, 0, 0, 0))
   on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  # Panels in one row are tall enough for text at full size, which mfrow
+  # shrinks to 66% with three panels.
+  if (G <= nc) graphics::par(cex = 1)
   for (g in seq_len(G)) {
     rows <- if (is.null(dat$group)) seq_along(dat$time) else which(dat$group == g)
     .pex_frame(c(0, max_time), c(0, 1), if (G > 1L) dat$levels[g] else "",

@@ -4679,3 +4679,194 @@ Checks:
 - The guide and the validation article render without warnings or errors.
   The Bonner table now shows the published values to the decimals they
   were published with, and the differences in fixed notation.
+
+### 7.37 A page of the app to fit survival curves (D77)
+
+Design: D75 and D76 work from R only. Users who do not write R fit curves
+elsewhere and copy the numbers by hand, which is where transcription errors
+creep in. A Build step of the app, *6a. Fit survival curves*, takes patient
+data from a file or rebuilds it from published Kaplan-Meier curves, fits
+the curves, shows how they follow the data and how they extrapolate, and
+puts the chosen curve into the model in one undoable step. The R functions
+are called unchanged.
+
+Specification:
+
+1. The step *6a. Fit survival curves* (nav value `fit`) follows step 6 for
+   both model types, with an introduction and three cards.
+2. Data (`fit_source`: patient data from a file, or a published
+   Kaplan-Meier curve; `fit_unit`: the unit of the times, with no default):
+   - File: `fit_file` (`.csv`, `.txt`, `.tsv`) read by
+     `.pex_read_data_file()`: separated by tabs, else semicolons, else
+     commas (else spaces), a header line, quoted text, blank or `NA` cells
+     missing, a byte-order mark removed; read errors as plain messages. A
+     note gives the rows and the columns. `fit_time`, `fit_event` and
+     `fit_group` choose the columns, with no default (the group column is
+     optional).
+   - Published curve: `rb_name` (blank: "Curve 1", "Curve 2", ...),
+     `rb_points` (time and survival) and `rb_at_risk` (time and number)
+     pasted as text and read by `.pex_read_pasted()`: tabs, else
+     semicolons, else commas, else spaces between the two values of a line;
+     blank lines skipped; a first line with no number in it is a header
+     (corrected during implementation: "any cell that is not a number" would
+     take a misread first point, such as "0 abc", for a header); any other
+     line must hold two numbers, written with a
+     decimal point and no thousands separators; errors name the line as
+     the user sees it. `rb_percent` divides the survival readings by 100;
+     without it a reading above 1 is refused with a hint to tick it.
+     `rb_events` is the total of events if published (blank: none).
+     `rb_add` calls `pex_reconstruct_ipd()`; the curve is kept under its
+     name for the session (the same name replaces it), and `rb_note` shows
+     what was rebuilt, any warnings, or the error. `rb_table` lists the
+     rebuilt curves (people, events, numbers at risk as published or where
+     they differ); `rb_clear` removes them all.
+3. Fit: `fit_name` (default "os"), `fit_groups` (the levels of the group
+   column, or the rebuilt curves; all chosen when the choices change; one
+   gives its own curve, several a group effect on the location
+   parameter), `fit_dists` (the seven distributions, all chosen),
+   `fit_clock` (Markov models only: the time since the start, or since
+   entering the state; partitioned survival models use `"time"`) and
+   `fit_run`, which calls `pex_fit_survival()` on the chosen rows. Errors
+   go to `fit_note`. `fit_table` lists the fits by AIC (parameters,
+   log-likelihood, AIC, BIC, difference from the lowest AIC, and the note
+   of a fit that did not converge); `fit_plot` draws the Kaplan-Meier
+   curves and the fitted curves (`fit_show`, all by default) to the longer
+   of the model's time horizon and the data, in the data's unit. The card
+   says the choice rests on the fit and the plausibility of the
+   extrapolation, not on AIC alone, and that the data are not saved with
+   the model.
+4. Add to the model: `fit_use` (the converged fits, the lowest AIC first
+   chosen) with its parameters (`fit_params`) and formulas (`fit_formulas`:
+   survival formulas for a partitioned survival model, transition
+   probabilities for a Markov model, one per group). `fit_add` adds the
+   parameters and correlations with `pex_add_survival_fit()`. `fit_place`
+   does the same and, in the same step, puts the formula of group
+   `fit_pattern` into strategy `fit_strategy` as the curve of state
+   `fit_state` (alive states) or the transition from `fit_from` to
+   `fit_to`, with `.pex_place_formula()`. A curve fitted with the time in
+   the state is refused as a partitioned survival curve. Each is one step
+   of undo; a note under the buttons (`fit_add_note`) says what was added
+   or replaced, or gives the error, such as a parameter name taken by a
+   calculation (corrected: the tests written first read notes, not
+   notifications, which a user can miss).
+5. Help and documentation: the Help page's paragraph on survival curves
+   points to the step; the guide mentions it in its fitting and rebuilding
+   sections; NEWS.
+
+Plan:
+
+1. New file `R/pex_app_fit_f.R`: `.pex_read_pasted(text, columns, label)`,
+   `.pex_read_data_file(path)`, `.pex_place_formula(model, strategy,
+   expression, state, from, to)`, `.pex_fit_ui()` (the nav panel) and
+   `.pex_fit_server(input, output, session, model, set_model, show_model)`
+   (the page's logic: the data, the rebuilt curves, the fits, the
+   choices of the selects kept in step with the model's strategies,
+   states and type, and the two actions). `.pex_ui()` adds the panel after
+   step 6; `.pex_server()` calls `.pex_fit_server()` once. The plot uses
+   `plot.pex_survival_fits()` as it is.
+2. Tests first, in `test-pex_app_fit_f.R`: the two readers (separators,
+   headers, quotes, blank lines, the byte-order mark, missing cells, each
+   refusal with the line it names), `.pex_place_formula()` (a curve and a
+   transition replaced and added, unknown names refused), and
+   `shiny::testServer()` runs: a file of `bc` fitted by group and its curve
+   placed in `cancer_psm`, undone in one step; two rebuilt curves fitted
+   together and a probability placed in a Markov model with the time in
+   the state; the refusals (no unit, no columns, a curve with the time in
+   the state into a partitioned survival model); the UI holds the step.
+3. Documentation: Help, the guide, NEWS, the function index, CLAUDE.md.
+4. Checks: the tests; the app in a browser with Playwright (a file
+   uploaded, curves pasted, fitted, placed; the plot); the web build in
+   webR, timing the fits there.
+
+Plan review against the specification: spec 1 is plan step 1 (`.pex_ui()`)
+and is tested by the UI test; spec 2's readers are separate functions
+tested on their own, and the rebuilt curves' list and notes through
+`testServer()`; spec 3 and 4 go through `testServer()` with both model
+types and both clocks; spec 5 is step 3. Risks: an upload in the web version
+(Shinylive passes files to webR's file system: checked in step 4); the time
+the fits take in webR (seven distributions with a group: timed in step 4,
+with a progress message while they run); select inputs that go stale when
+strategies or states change (refreshed from the model on every change, as
+the strategy menus are); a fit run with one model type and placed after the
+type changed (the clock check).
+
+Implementation notes (7.37):
+
+- `R/pex_app_fit_f.R` holds the page. `.pex_read_pasted(text, what)` takes
+  `what = "points"` or `"at_risk"`, as the tests call it, rather than the
+  plan's `(text, columns, label)`.
+- `.pex_file_lines(path)` (new) reads a file's lines for
+  `.pex_read_data_file()` and for the line numbers of its rows. The
+  byte-order mark is removed by its bytes (`sub("^\xef\xbb\xbf", "", x,
+  useBytes = TRUE)`): in a C locale the pattern `"\ufeff"` is not marked as
+  UTF-8 while the line is, so `sub()` translated the pattern and missed the
+  mark. Lines that are not UTF-8 go through `iconv(..., "latin1")`, and all
+  are marked UTF-8, so values compare with the browser's in any locale.
+- `.pex_read_data_file()` checks the names before taking the columns:
+  `[.data.frame` makes repeated names unique ("time", "time.1"), which hid
+  a repeated name. Blank lines are dropped before `read.table()`, so data
+  row k is line `filled[k + 1]` of the file, which the server keeps to name
+  lines in messages. A time or event column of numbers written with commas
+  is refused when the fit starts, with its first such line (the review
+  moved this check from the reader, where it refused a whole file for a
+  column not used in the fit, such as a quoted list of codes). A file that
+  cannot be read also clears the one read before, so that no fit uses it
+  unnoticed (found in the review).
+- The functions' messages are reworded by two helpers kept apart:
+  `.pex_fit_message()` (`pex_fit_survival()`, `pex_add_survival_fit()`:
+  "row k of 'x'" becomes "line L of the file: 'x'") and
+  `.pex_rebuild_message()` (`pex_reconstruct_ipd()`: argument names become
+  the page's boxes, "row k" the line pasted). One helper for both would
+  rename a file's column called 'events' or 'curve'. The readers' own
+  messages are shown as they are.
+- With *Percentages* ticked, readings above 100 or all at 1 or less are
+  refused before rebuilding. A group column with a missing value is refused
+  with its line, since choosing groups would otherwise drop those people
+  silently.
+- The browser check found "Warning: The curve ." under a fit in which every
+  curve converged: `paste0()` turns zero-length arguments into "" when
+  others have length 1, so the warnings use `recycle0 = TRUE`.
+- The fit table keeps its numbers numeric (`digits = 2, na = ""`, so they
+  are right-aligned) and shows the Note column only when a fit has a note.
+  Buttons sit in `pex-actions` divs (a button directly in a card body
+  stretched across it); each card's main action is `btn-primary`; column
+  labels were shortened so they fit on one line.
+- Plot text: three groups give three panels in a row, where R shrinks text
+  to 66%. Panels in one row now keep text at full size in
+  `plot.pex_survival_fits()`, `pex_plot_trace()` and
+  `pex_plot_survival()`; two rows keep R's sizes (the trace of the four
+  Sick-Sicker strategies is byte-identical to before).
+- Help: two glossary entries (fitting a curve and AIC; patient data rebuilt
+  from a published curve) and a sentence in "Survival curve". Guide: a
+  section "Fitting curves in the app".
+- Tests added during implementation, in new blocks (the blocks written
+  first are unchanged): a Latin-1 file with a real byte-order mark and a
+  blank line, and numbers written with commas kept as text; the rewording
+  of messages; the percentage refusals, the file's line in the group, comma
+  and fit refusals, a fit with no warning, and a bad file that clears the
+  good one.
+
+Code review against the plan: specification 1 to 5 are all in place.
+Changes from the specification, all recorded above: the header rule, notes
+instead of notifications, groups that keep the user's ticks when the choices
+change (new groups are ticked), the Note column only when needed. The
+selects of strategies and states follow the model through one observer; the
+clock check runs on the model's type at the time of placing, so a curve
+fitted before the type changed is still checked.
+
+Checks (7.37): `test-pex_app_fit_f.R` 102 passed in the C and the UTF-8
+locale; `test-pex_app_f.R` 223 passed; `test-pex_plot_f.R` 80 passed;
+`test-pex_fit_survival_f.R` 262 passed with the known test bug (5.1 item
+6). In a browser (Playwright, the app with `cancer_psm`): the `bc` file
+read (686 rows, 3 columns), refusals in order, seven fits by group, the
+generalized gamma (lowest AIC) placed as New drug's progression-free curve;
+switched to Markov, the clock and the transition menus shown and the state
+menu hidden; a curve pasted in percentages rebuilt (50 people, 11 events),
+fitted with the time in the state and placed as a transition; no console
+errors. In the web build (webR): the file uploaded and read, seven fits for
+three groups of 686 people in 1.6 s, the curve placed, a pasted curve
+rebuilt in 1.3 s; no console errors. Full suite: 4,046 passed, the 8 known
+failures (5.1), 0 errors, 1 skipped; help examples without warnings;
+`pkgdown::check_pkgdown()` finds no problems; the guide renders without
+warnings; re-documenting changes no Rd file.
+

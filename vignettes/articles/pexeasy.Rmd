@@ -605,6 +605,24 @@ remain an estimate, with people censored evenly between the times with a
 number at risk, and they hold no covariates: an analysis that adjusts for
 age, for example, still needs the trial's own data.
 
+## Fitting curves in the app
+
+Step 6a of the app, *Fit survival curves*, does all of this without code. It
+reads a CSV or tab-separated file with one row per person and the names of
+its columns in the first line, or rebuilds each published curve from the
+points and the numbers at risk pasted into two boxes (from a digitizer and a
+spreadsheet, for example). It fits the distributions ticked to the groups
+ticked and lists them by AIC, with a plot of the curves to the end of the
+model's time horizon. The curve with the lowest AIC is chosen first, with the
+reminder that the choice also weighs the plot and the extrapolation. The
+chosen curve's parameters and correlations can then be added to the model,
+with or without its formula as the curve of a state in a partitioned survival
+model or as a transition of a Markov model, and Undo takes either back. The
+page names the line of the file or of the pasted text that it cannot read,
+and it refuses numbers written with a decimal comma rather than guess what
+they mean. The data and the fits are not saved with the model; the
+parameters are.
+
 # Sensitivity analysis
 
 The one-way analysis sets each parameter with DSA low and high values to each

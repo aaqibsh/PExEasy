@@ -221,6 +221,9 @@ pex_plot_trace <- function(results, strategy = NULL) {
   op2 <- graphics::par(mfrow = c(nr, nc),
                        oma = c(if (S > 1L) 1.8 + 1.2 * lg$nrow else 0, 0, 0, 0))
   on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  # Panels in one row are tall enough for text at full size, which mfrow
+  # shrinks to 66% with three panels.
+  if (nr == 1L) graphics::par(cex = 1)
   for (s in strategies) {
     tr <- results$trace[[s]]
     .pex_frame(range(time), c(0, 1), s, "Years", "Share of the cohort",
@@ -266,6 +269,9 @@ pex_plot_survival <- function(results, strategy = NULL) {
   op2 <- graphics::par(mfrow = c(ceiling(Q / nc), nc),
                        oma = c(if (legend) 1.8 + 1.2 * lg$nrow else 0, 0, 0, 0))
   on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  # Panels in one row are tall enough for text at full size, which mfrow
+  # shrinks to 66% with three panels.
+  if (Q <= nc) graphics::par(cex = 1)
   for (q in seq_len(Q)) {
     # With one strategy, its name goes in the title.
     main <- if (n == 1L) paste0(labels[q], ": ", strategies) else labels[q]

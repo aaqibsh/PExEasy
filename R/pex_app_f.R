@@ -324,7 +324,20 @@ pexeasy_app <- function(model = NULL) {
     "curve S into the probability of the event in each cycle, 1 - S(time +",
     "cycle_length) / S(time), with the parameters as flexsurv reports them;",
     "the surv_ functions give S itself, for the curves of a partitioned",
-    "survival model."),
+    "survival model. Step 6a fits such curves and adds them to the model."),
+  "Fitting a survival curve (AIC)" = paste(
+    "Step 6a fits curves to patient data by maximum likelihood and lists them",
+    "by AIC, a measure of how well each fits the data with a penalty for each",
+    "parameter: the lower, the better. AIC says nothing about the curve",
+    "beyond the follow-up, where curves that fit equally well can part, so",
+    "choose a curve also by its plot and by whether its extrapolation is",
+    "plausible."),
+  "Patient data rebuilt from a published curve" = paste(
+    "Most trials publish survival only as a Kaplan-Meier curve. Step 6a",
+    "rebuilds the patient data behind one (Guyot et al. 2012) from the points",
+    "read off the curve with a digitizer, the numbers at risk printed under",
+    "it and, if published, the total number of events, and fits curves to",
+    "them as to a trial's own data."),
   "Spline curve (Royston-Parmar)" = paste(
     "A flexible survival curve whose log cumulative hazard (or log odds, or",
     "probit) is a smooth curve of log time that can bend at a few knots,",
@@ -717,6 +730,7 @@ pexeasy_app <- function(model = NULL) {
                  "The curves of every strategy over the time horizon. A curve that is above a",
                  "later one is lowered to it, with a warning in 8. Check."),
         .pex_plot_output("cv_plot", 340))),
+    .pex_fit_ui(),
     bslib::nav_panel(
       "7. Costs and utilities",
       .pex_intro(shiny::p(
@@ -1305,6 +1319,8 @@ pexeasy_app <- function(model = NULL) {
       future <<- future[-1L]
       step_to(m)
     })
+
+    fit_page <- .pex_fit_server(input, output, session, model, set_model, show_model)
 
     # Opening another model asks first if the current one has been edited.
     # The question replaces the Start a new model dialog; without it, the

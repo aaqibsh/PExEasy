@@ -1871,3 +1871,73 @@ later), **Open** (needs your input before going further).
   lowered, not removed as outliers. Later variants of the algorithm, such
   as IPDfromKM's (Liu et al. 2021), are not implemented; agreeing exactly
   with the published code keeps the results checkable.
+
+### D77. A page of the app to fit survival curves — Adopted **[discuss]**
+
+- **What:** the Build step *6a. Fit survival curves*, shown for both model
+  types after step 6, brings D75 and D76 to users who do not write R: the
+  patient data come from a file (CSV or tab-separated) or are rebuilt from
+  published Kaplan-Meier curves pasted as text (the points read with a
+  digitizer and the numbers at risk, one per line); the page fits the
+  chosen distributions, shows the table of fits and the Kaplan-Meier curves
+  with the fitted curves to the model's time horizon, and adds a curve's
+  parameters (with their correlations) to the model and, in one undoable
+  step, its formula as the curve of a state (partitioned survival) or a
+  transition probability (Markov).
+- **Why:** every earlier step of PEx Easy works without code, and survival
+  curves are the input most models get wrong; fitting outside the app and
+  copying numbers by hand is where transcription errors creep in.
+- **How:** the page calls `pex_reconstruct_ipd()`, `pex_fit_survival()` and
+  `pex_add_survival_fit()` unchanged, so it gives exactly what the R
+  functions give. The points and numbers at risk are pasted text, not a
+  grid: a digitizer's export or a spreadsheet's columns paste as they are,
+  separated by tabs, semicolons, commas or spaces, as the *Paste a matrix*
+  dialog reads them (D65), with an optional header line. Numbers take a
+  decimal point and no thousands separators, as everywhere in the app:
+  "1,500" is refused rather than guessed. Files are read with R's own
+  reader (quoted text with commas inside it, a spreadsheet's byte-order
+  mark, removed by its bytes so in any locale; a line that is not UTF-8 is
+  read as Latin-1), separated by tabs, semicolons or commas, whichever the
+  first line has outside quotes, else by spaces. Blank lines are skipped.
+  A time or event column whose values are numbers written with commas is
+  refused when the fit starts, with its first such line, since R reads them
+  as text and the fit would only say that the column must hold numbers;
+  columns not used in the fit are left alone, so a quoted list such as
+  "1,3" in another column does not stop the file.
+- **Messages:** every refusal names the line at fault as the user sees it:
+  the line of the pasted text (blank lines and a header counted), or the
+  line of the file, which is also its row in a spreadsheet. The R
+  functions' own messages are reworded for the page: their name goes, their
+  argument names become the boxes ("the points", "the numbers at risk", "the
+  total number of events"), "row k" becomes that line, and the hint to
+  divide percentages by 100 becomes the hint to tick *Percentages*. With
+  *Percentages* ticked, readings above 100, and readings that are all 1 or
+  less (proportions, not percentages), are refused.
+- **Plots:** three groups give three panels in a row, for which R shrinks
+  text to two thirds; panels in one row are tall enough for text at full
+  size, which this plot, the trace and the survival curves of three
+  strategies now keep (two rows of panels keep R's sizes).
+- **Safety:** nothing is guessed that could mislead without showing it: the
+  unit of the times and the columns of the file have no default and the
+  fit refuses until they are chosen, since a wrong unit rescales every
+  curve; readings in percentages are divided by 100 only when the user says
+  so. The distribution chosen at first is the one with the lowest AIC, and
+  the page says that the choice rests on the fit to the Kaplan-Meier curve
+  and the plausibility of the extrapolation, not on AIC alone (NICE DSU TSD
+  14).
+- **Groups:** the groups of a file's group column, or the rebuilt curves,
+  can be chosen: one group gets its own curve, several one curve with a
+  group effect on the location parameter (a shared shape), as
+  `pex_fit_survival()` fits them; separate curves per arm come from fitting
+  one group at a time under different names.
+- **Clock:** the curves of a partitioned survival model use the time since
+  the start; a Markov model's formulas can use the time since entering the
+  state instead (`time_in_state`, D54). A curve fitted with the time in the
+  state is refused as a partitioned survival curve.
+- **[discuss]** The data and the fits are not saved with the model, only
+  the parameters and formulas added from them; saving the data would make
+  models larger and is left with the VOI population (D56). The page shows
+  no plots of the hazards yet, which help judge whether a curve's shape can
+  be carried beyond the data; they are the next addition. Decimal commas are
+  refused rather than converted, so European spreadsheet exports need
+  decimal points.
