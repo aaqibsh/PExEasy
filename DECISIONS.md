@@ -2145,3 +2145,53 @@ later), **Open** (needs your input before going further).
 - **Revisit when:** WARDEN gains vectorized pure-R versions of these, or
   PEx Easy gets a discrete event front end (then WARDEN's engine is the
   natural back end).
+
+### D83. Analysis settings saved with the model — Adopted **[discuss]**
+
+- **Decision:** the choices made on the analysis pages are a section of the
+  model, `analysis_settings` (`pex_analysis_settings()`): the number of PSA
+  samples and the seed, the highest willingness to pay of the curves, the
+  parameter, strategy and range of the threshold analysis, the parameters,
+  ranges and grid of the two-way analysis, the people, years and discount
+  rate of the population for the value of information, and the cost
+  categories of the budget impact. Files and links save them, *Open* brings
+  them back, `pex_changes()` lists them and the R script writes them and
+  runs its commented analyses with them. Like the budget table, they change
+  no result.
+- **Why:** a model built over several visits should come back as it was
+  left, analyses included; a choice that is not saved has to be made again
+  at each visit, and may be made differently.
+- **Rules:**
+  - A blank box is a missing value (`NA`) and means what it means in the
+    app: a random seed, the DSA range, values per person, the model's
+    discount rate for costs. JSON writes it as `null`, which now also reads
+    back as a missing value for the number settings (a blank horizon or
+    discount rate came back as the default before), so unfinished models
+    open as they were saved.
+  - The R functions keep their arguments and defaults: the saved choices
+    set the app's boxes and the R script's arguments, never a function's
+    defaults behind the user's back.
+  - Undo and redo step through edits of the model and leave the analysis
+    settings as they are.
+  - A saved name that is no longer in the model (a removed parameter,
+    strategy or cost category) is not shown and stays saved until another
+    is chosen; renaming a parameter, strategy or cost category renames it
+    in the analysis settings.
+  - In the app, the model and its analysis settings are kept apart, so
+    that choosing the number of PSA samples reruns nothing; they are put
+    together to save, share, compare or export.
+- **Left out:** what is displayed (the strategy of a trace or plot, the
+  outcome of the tornado), which are views of results rather than inputs;
+  results (the PSA is seeded, so the same settings give the same results);
+  the fit page's data file (patient data stay on the user's computer) and
+  its pasted curve readings (only the fitted curves added to the model are
+  part of it).
+- **Also adopted:** a *Save* button in the navigation bar, next to Undo and
+  Redo, that saves the same file as *Save and export*; while the model has
+  changes since it was opened or last saved, the button is marked and the
+  browser asks before the page is closed or reloaded, and opening another
+  model asks first only then (before, it asked after any edit, even once
+  saved).
+- **[discuss]:** whether some display choices should be saved too (a user
+  who always looks at the same strategy); whether the welcome of the guided
+  view (8.4) should offer to open the last file.

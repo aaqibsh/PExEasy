@@ -23,7 +23,8 @@ pex_model(
   curves = NULL,
   observed = NULL,
   parameter_groups = NULL,
-  budget = NULL
+  budget = NULL,
+  analysis_settings = pex_analysis_settings()
 )
 }
 \arguments{
@@ -122,6 +123,10 @@ year, for \code{\link[=pex_budget_impact]{pex_budget_impact()}}: \code{year} (wh
 \code{strategy}, \code{current} (the number of people who start it that year
 without the new technology) and \code{new} (with it). It changes no result;
 \code{\link[=pex_validate]{pex_validate()}} reports rows that cannot be used.}
+
+\item{analysis_settings}{A list from \code{\link[=pex_analysis_settings]{pex_analysis_settings()}}: the
+choices of the app's analysis pages, saved with the model. They change
+no result.}
 }
 \value{
 An object of class \code{pex_model}.

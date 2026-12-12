@@ -36,6 +36,22 @@
   discount_effects = "Discount rate for QALYs and life years",
   discount_timing = "Discounting of each cycle", wtp = "Willingness to pay per QALY",
   currency = "Currency", comparator = "Comparator")
+.pex_change_analysis <- c(
+  psa_samples = "PSA: number of samples", psa_seed = "PSA: random seed",
+  wtp_max = "PSA: highest threshold for the curves",
+  threshold_parameter = "Threshold: parameter", threshold_strategy = "Threshold: strategy",
+  threshold_low = "Threshold: lowest value", threshold_high = "Threshold: highest value",
+  twoway_x = "Two-way: first parameter",
+  twoway_x_low = "Two-way: lowest value of the first parameter",
+  twoway_x_high = "Two-way: highest value of the first parameter",
+  twoway_y = "Two-way: second parameter",
+  twoway_y_low = "Two-way: lowest value of the second parameter",
+  twoway_y_high = "Two-way: highest value of the second parameter",
+  twoway_grid = "Two-way: grid size",
+  population_people = "Value of information: people treated a year",
+  population_years = "Value of information: years it applies",
+  population_discount = "Value of information: discount rate",
+  budget_categories = "Budget impact: cost categories")
 
 # Values as text: numbers with `digits` significant digits and never in
 # scientific notation, TRUE and FALSE as "yes" and "no", missing values blank.
@@ -55,11 +71,11 @@
 #' List the changes between two versions of a model
 #'
 #' Lists what `new` changes from `old`: the name, description and type of the
-#' model, each setting, and each row added, removed or changed in every
-#' section, from the health states to the budget table, with the old and the
-#' new value of each field. In the app, *Save and export* lists what the
-#' current model changes from the model as it was opened, or from a saved
-#' file.
+#' model, each setting and analysis setting ([pex_analysis_settings()]), and
+#' each row added, removed or changed in every section, from the health
+#' states to the budget table, with the old and the new value of each field.
+#' In the app, *Save and export* lists what the current model changes from
+#' the model as it was opened, or from a saved file.
 #'
 #' Both models are read as [pex_model()] reads its arguments, so the same
 #' model entered in two ways (a row with a blank strategy for every strategy,
@@ -132,6 +148,22 @@ pex_changes <- function(old, new) {
     txt <- changed_text(if (is.null(x)) NA else x, if (is.null(y)) NA else y)
     label <- if (k %in% names(.pex_change_settings)) .pex_change_settings[[k]] else k
     add("Settings", label, "changed", "", txt[[1L]], txt[[2L]])
+  }
+  # The budget categories are compared as sets: NULL is all of them.
+  categories <- function(v) {
+    if (is.null(v)) "all" else if (length(v) == 0L) "none" else paste(v, collapse = ", ")
+  }
+  for (k in names(.pex_change_analysis)) {
+    x <- old$analysis_settings[[k]]
+    y <- new$analysis_settings[[k]]
+    if (k == "budget_categories") {
+      if (is.null(x) == is.null(y) && setequal(x, y)) next
+      add("Analysis settings", .pex_change_analysis[[k]], "changed", "", categories(x),
+          categories(y))
+    } else if (!identical(x, y)) {
+      txt <- changed_text(x, y)
+      add("Analysis settings", .pex_change_analysis[[k]], "changed", "", txt[[1L]], txt[[2L]])
+    }
   }
 
   for (sec in names(.pex_change_keys)) {

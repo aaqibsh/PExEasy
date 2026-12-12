@@ -362,6 +362,33 @@ test_that("budget grid takes numbers and follows strategy renames and deletions"
   expect_equal(.pex_copy_strategy(m, "A", "C")$budget, m$budget)
 })
 
+test_that("analysis settings follow renamed parameters, strategies and cost categories", {
+  m <- pex_test_budget()
+  m$parameters <- rbind(m$parameters, transform(m$parameters[1, ], name = "p_C"))
+  m$analysis_settings <- pex_analysis_settings(
+    threshold_parameter = "p_A", threshold_strategy = "B", twoway_x = "p_B", twoway_y = "p_A",
+    budget_categories = c("care", "gone"))
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "p_A"] <- "p_alive"
+  a <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))$model$analysis_settings
+  expect_equal(c(a$threshold_parameter, a$twoway_x, a$twoway_y), c("p_alive", "p_B", "p_alive"))
+  a <- .pex_grid_set(m, "parameters", g$rows[-1, ], ids = grid_ids(g))$model$analysis_settings
+  expect_equal(a$threshold_parameter, "p_A")
+  gk <- .pex_grid_get(m, "strategies")
+  rows <- gk$rows
+  rows$name[2] <- "B2"
+  a <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(gk))$model$analysis_settings
+  expect_equal(a$threshold_strategy, "B2")
+  a <- .pex_grid_set(m, "strategies", gk$rows[1, ], ids = grid_ids(gk))$model$analysis_settings
+  expect_equal(a$threshold_strategy, "B")
+  gc <- .pex_grid_get(m, "cost_categories")
+  rows <- gc$rows
+  rows$name[rows$name == "care"] <- "nursing"
+  a <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(gc))$model$analysis_settings
+  expect_equal(a$budget_categories, c("nursing", "gone"))
+})
+
 test_that("the states grid of a partitioned survival model keeps its hidden columns", {
   m <- pex_test_psm()
   m$states$initial <- c(1, 0, 0)

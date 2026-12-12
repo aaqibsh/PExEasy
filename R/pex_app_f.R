@@ -6,8 +6,8 @@
 #' models. It runs in the browser: build the model step by step (settings,
 #' health states, strategies, parameters, transitions, costs and utilities),
 #' see the results update as you edit, run deterministic and probabilistic
-#' sensitivity analyses, and save the model as a JSON file or export it as an
-#' R script.
+#' sensitivity analyses, and save the model with its analysis settings as a
+#' JSON file to open again later, or export it as an R script.
 #'
 #' `run_pexeasy()` starts the app locally. `pexeasy_app()` returns the app
 #' object, for example to deploy it with `inst/pexeasy/app.R`.
@@ -876,8 +876,10 @@ pexeasy_app <- function(model = NULL) {
                                       width = "14rem"),
                    shiny::selectInput("th_intervention", "Strategy", character(0),
                                       width = "16rem"),
-                   shiny::numericInput("th_low", "Lowest value", NULL, width = "9rem"),
-                   shiny::numericInput("th_high", "Highest value", NULL, width = "9rem"),
+                   shiny::numericInput("th_low", "Lowest value", NULL, width = "9rem",
+                                       updateOn = "blur"),
+                   shiny::numericInput("th_high", "Highest value", NULL, width = "9rem",
+                                       updateOn = "blur"),
                    shiny::actionButton("run_th", "Find threshold",
                                        class = "btn-primary pex-btn-inline")),
         shiny::uiOutput("th_text"),
@@ -891,13 +893,17 @@ pexeasy_app <- function(model = NULL) {
       shiny::div(class = "pex-inline",
                  shiny::selectInput("tw_x", "First parameter (across)", character(0),
                                     width = "14rem"),
-                 shiny::numericInput("tw_x_low", "Lowest value", NULL, width = "9rem"),
-                 shiny::numericInput("tw_x_high", "Highest value", NULL, width = "9rem")),
+                 shiny::numericInput("tw_x_low", "Lowest value", NULL, width = "9rem",
+                                     updateOn = "blur"),
+                 shiny::numericInput("tw_x_high", "Highest value", NULL, width = "9rem",
+                                     updateOn = "blur")),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("tw_y", "Second parameter (up)", character(0),
                                     width = "14rem"),
-                 shiny::numericInput("tw_y_low", "Lowest value", NULL, width = "9rem"),
-                 shiny::numericInput("tw_y_high", "Highest value", NULL, width = "9rem")),
+                 shiny::numericInput("tw_y_low", "Lowest value", NULL, width = "9rem",
+                                     updateOn = "blur"),
+                 shiny::numericInput("tw_y_high", "Highest value", NULL, width = "9rem",
+                                     updateOn = "blur")),
       shiny::div(class = "pex-inline",
                  shiny::selectInput("tw_n", "Grid size",
                                     c("21 x 21" = "21", "31 x 31" = "31", "51 x 51" = "51"),
@@ -932,11 +938,13 @@ pexeasy_app <- function(model = NULL) {
                "same seed gives the same results."),
       shiny::div(class = "pex-inline",
                  shiny::numericInput("psa_n", "Number of samples", 1000, min = 10,
-                                     max = 20000, step = 500, width = "10rem"),
+                                     max = 20000, step = 500, width = "10rem",
+                                     updateOn = "blur"),
                  shiny::numericInput("psa_seed", "Random seed", 12345, min = 1, step = 1,
-                                     width = "10rem"),
+                                     width = "10rem", updateOn = "blur"),
                  shiny::numericInput("psa_wtp_max", "Highest threshold for the curves", 100000,
-                                     min = 0, step = 10000, width = "16rem"),
+                                     min = 0, step = 10000, width = "16rem",
+                                     updateOn = "blur"),
                  shiny::actionButton("run_psa", "Run PSA", class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("psa_note"),
       .pex_table_div("psa_summary"),
@@ -965,12 +973,14 @@ pexeasy_app <- function(model = NULL) {
                              "discount rate uses the model's rate for costs."),
                     shiny::div(class = "pex-inline",
                                shiny::numericInput("voi_people", "People treated a year",
-                                                   NULL, min = 0, step = 100, width = "10.5rem"),
+                                                   NULL, min = 0, step = 100, width = "10.5rem",
+                                                   updateOn = "blur"),
                                shiny::numericInput("voi_years", "Years it applies", 10,
                                                    min = 1, max = 1000, step = 1,
-                                                   width = "8rem"),
+                                                   width = "8rem", updateOn = "blur"),
                                shiny::numericInput("voi_discount", "Discount rate (%)", NULL,
-                                                   min = 0, step = 0.5, width = "8.5rem")),
+                                                   min = 0, step = 0.5, width = "8.5rem",
+                                                   updateOn = "blur")),
                     shiny::uiOutput("voi_note"),
                     .pex_plot_output("psa_evpi", 400)),
         bslib::card(bslib::card_header("Value of information by parameter"),
@@ -1026,8 +1036,9 @@ pexeasy_app <- function(model = NULL) {
     bslib::layout_columns(
       col_widths = 6,
       bslib::card(bslib::card_header("Save the model"),
-                  shiny::p("A JSON file you can open again in PEx Easy (Build > Start)."),
-                  shiny::downloadButton("dl_json", "Save model (.json)")),
+                  shiny::p("A JSON file you can open again in PEx Easy (Build > Start),",
+                           "with the analysis settings: the same file as Save at the top."),
+                  shiny::downloadButton("dl_json", "Save model (.json)", class = "pex-save")),
       !!!share,
       bslib::card(bslib::card_header("R script"),
                   shiny::p("R code that rebuilds and runs this model with the PExEasy package,",
@@ -1044,8 +1055,8 @@ pexeasy_app <- function(model = NULL) {
     bslib::card(bslib::card_header("Changes"),
                 shiny::p("What the current model changes from the model as it was opened",
                          "(the example, file or link you opened, or the model you started),",
-                         "or from a saved model: each setting, and each row added, removed",
-                         "or changed."),
+                         "or from a saved model: each setting and analysis setting, and each",
+                         "row added, removed or changed."),
                 shiny::fileInput("chg_file", "Compare with a saved model (.json)",
                                  accept = ".json"),
                 shiny::actionButton("chg_opened", "Compare with the model as opened",
@@ -1077,6 +1088,7 @@ pexeasy_app <- function(model = NULL) {
     header = shiny::tags$head(
       shiny::tags$link(rel = "stylesheet", href = "pexeasy/pex.css"),
       shiny::tags$script(src = "pexeasy/pex-grid.js"),
+      shiny::tags$script(src = "pexeasy/pex-app.js"),
       # The web version (tools/build_pexeasy_web.R) sets this option.
       if (isTRUE(getOption("pexeasy.web"))) shiny::tags$script(src = "pexeasy/pex-web.js")),
     sidebar = bslib::sidebar(
@@ -1093,7 +1105,10 @@ pexeasy_app <- function(model = NULL) {
       shiny::actionButton("undo", "Undo", class = "btn-outline-secondary btn-sm",
                           disabled = TRUE),
       shiny::actionButton("redo", "Redo", class = "btn-outline-secondary btn-sm",
-                          disabled = TRUE))),
+                          disabled = TRUE),
+      # pex-app.js marks it while the model has unsaved changes.
+      shiny::downloadButton("dl_json_nav", "Save", icon = NULL,
+                            class = "btn-outline-primary btn-sm pex-save"))),
     # The web version runs on the package website, next to the guide. The
     # website has the app page at app/ and Shinylive runs the app in a frame
     # at app/app_<id>/; pex-web.js resolves data-pex-site against app/.
@@ -1147,12 +1162,42 @@ pexeasy_app <- function(model = NULL) {
                      calculations = "scenarios")
   strategy_input <- c(transitions = "tr_strategy", curves = "cv_strategy",
                       state_values = "sv_strategy", entry_values = "ev_strategy")
+  # The inputs of the analysis settings (D83). The discount rate of the
+  # population is shown in percent.
+  analysis_numbers <- c(psa_n = "psa_samples", psa_seed = "psa_seed",
+                        psa_wtp_max = "wtp_max", th_low = "threshold_low",
+                        th_high = "threshold_high", tw_x_low = "twoway_x_low",
+                        tw_x_high = "twoway_x_high", tw_y_low = "twoway_y_low",
+                        tw_y_high = "twoway_y_high", voi_people = "population_people",
+                        voi_years = "population_years", voi_discount = "population_discount")
+  number_scale <- c(voi_discount = 100)
+  analysis_selects <- c(th_parameter = "threshold_parameter",
+                        th_intervention = "threshold_strategy", tw_x = "twoway_x",
+                        tw_y = "twoway_y")
+  default_analysis <- pex_analysis_settings()
 
   function(input, output, session) {
-    model <- shiny::reactiveVal(initial_model)
-    # `version` counts every change, for the question before another model
-    # replaces this one; `results_version` only changes that can change
-    # results, so that analyses stay current when observed survival changes.
+    # The model and its analysis settings are kept apart (D83): `model` holds
+    # the model with the default analysis settings, so that choosing an
+    # analysis setting reruns nothing, and `analysis` the settings chosen.
+    # full_model() puts them together to save, share, compare or export.
+    without_analysis <- function(m) {
+      m$analysis_settings <- default_analysis
+      m
+    }
+    model <- shiny::reactiveVal(without_analysis(initial_model))
+    analysis <- shiny::reactiveVal(initial_model$analysis_settings)
+    full_model <- function() {
+      m <- model()
+      m$analysis_settings <- analysis()
+      m
+    }
+    # The model as last opened or saved, for the unsaved changes.
+    saved_model <- shiny::reactiveVal(initial_model)
+    unsaved <- shiny::reactive(!identical(full_model(), saved_model()))
+    # `version` counts every change; `results_version` only changes that can
+    # change results, so that analyses stay current when observed survival
+    # changes.
     version <- shiny::reactiveVal(0L)
     results_version <- shiny::reactiveVal(0L)
     dsa_res <- shiny::reactiveVal(NULL)
@@ -1164,10 +1209,10 @@ pexeasy_app <- function(model = NULL) {
     shown_strategies <- NULL
     shown_parameters <- NULL
     shown_categories <- NULL
-    # The cost categories of the budget impact: NULL for all of them, as when
-    # the categories change; character(0) when the user unticks every one.
-    budget_categories <- shiny::reactiveVal(NULL)
-    loaded_version <- 0L
+    # What the app last selected in the selects and boxes of the analysis
+    # settings, so that an input reporting it back is not taken for a choice
+    # of the user's.
+    shown_choice <- new.env(parent = emptyenv())
     # The Changes card compares the model with the model as it was opened or
     # started, or with a saved file (a list of the model and the file's name).
     opened_model <- shiny::reactiveVal(NULL)
@@ -1217,51 +1262,80 @@ pexeasy_app <- function(model = NULL) {
       session$sendInputMessage(paste0("grid_", section), .pex_grid_payload(g))
     }
 
-    update_strategy_inputs <- function(force = FALSE) {
+    # A select keeps the choice on screen when it is still one of the
+    # choices. A select of the analysis settings shows the saved choice
+    # first, when it is one of them, and the default when a model is opened
+    # without one.
+    choose <- function(id, choices, default, opening) {
+      analysis_input <- id %in% names(analysis_selects)
+      saved <- if (analysis_input) shiny::isolate(analysis())[[analysis_selects[[id]]]]
+      cur <- if (!(opening && analysis_input)) shiny::isolate(input[[id]])
+      selected <- if (isTRUE(saved %in% choices)) {
+        saved
+      } else if (length(cur) == 1L && cur %in% choices) {
+        cur
+      } else {
+        default
+      }
+      if (analysis_input) shown_choice[[id]] <- selected
+      shiny::updateSelectInput(session, id, choices = choices, selected = selected)
+    }
+
+    update_strategy_inputs <- function(force = FALSE, opening = FALSE) {
       m <- shiny::isolate(model())
       s <- m$strategies$name
       if (!force && identical(s, shown_strategies)) return(invisible())
       shown_strategies <<- s
-      keep <- function(id, choices) {
-        cur <- shiny::isolate(input[[id]])
-        if (!is.null(cur) && cur %in% choices) cur else choices[1L]
-      }
       for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy",
                    "res_trace_strategy", "res_cycles_strategy", "copy_from")) {
-        shiny::updateSelectInput(session, id, choices = s, selected = keep(id, s))
+        choose(id, s, s[1L], opening)
       }
       comp <- .pex_comparator(m)
       others <- setdiff(s, comp)
       for (id in c("dsa_intervention", "psa_intervention", "scen_intervention",
                    "th_intervention")) {
-        shiny::updateSelectInput(session, id, choices = others, selected = keep(id, others))
+        choose(id, others, others[1L], opening)
       }
       shiny::updateSelectInput(session, "set_comparator", choices = s,
                                selected = if (comp %in% s) comp else character(0))
     }
 
-    update_parameter_input <- function(force = FALSE) {
+    update_parameter_input <- function(force = FALSE, opening = FALSE) {
       p <- shiny::isolate(model())$parameters$name
       if (!force && identical(p, shown_parameters)) return(invisible())
       shown_parameters <<- p
       defaults <- list(th_parameter = utils::head(p, 1L), tw_x = utils::head(p, 1L),
                        tw_y = utils::head(p[-1L], 1L), ci_param = utils::head(p, 1L))
-      for (id in names(defaults)) {
-        cur <- shiny::isolate(input[[id]])
-        shiny::updateSelectInput(session, id, choices = p,
-                                 selected = if (!is.null(cur) && cur %in% p) cur else defaults[[id]])
-      }
+      for (id in names(defaults)) choose(id, p, defaults[[id]], opening)
     }
 
-    # The boxes keep the user's choice while the categories stay the same, as
-    # after an undo.
-    update_category_input <- function() {
+    # The boxes of the budget impact's cost categories show the saved choice
+    # (.pex_budget_choice()) when a model is opened and when the categories
+    # change.
+    update_category_input <- function(force = FALSE) {
       cats <- shiny::isolate(model())$cost_categories$name
-      if (identical(cats, shown_categories)) return(invisible())
+      if (!force && identical(cats, shown_categories)) return(invisible())
       shown_categories <<- cats
-      budget_categories(NULL)
+      selected <- .pex_budget_choice(shiny::isolate(analysis())$budget_categories, cats)
+      shown_choice$budget_categories <- selected
       shiny::updateCheckboxGroupInput(session, "budget_categories", choices = cats,
-                                      selected = cats, inline = TRUE)
+                                      selected = selected, inline = TRUE)
+    }
+
+    # The number boxes and the grid size of the analysis settings, when a
+    # model is opened. Numbers are rounded to 10 significant digits, as in
+    # the settings, and a blank box is a missing value.
+    update_analysis_inputs <- function() {
+      a <- shiny::isolate(analysis())
+      for (id in names(analysis_numbers)) {
+        v <- a[[analysis_numbers[[id]]]]
+        if (id %in% names(number_scale)) v <- v * number_scale[[id]]
+        shiny::updateNumericInput(session, id, value = if (is.na(v)) "" else signif(v, 10))
+      }
+      grid <- as.character(a$twoway_grid)
+      if (!isTRUE(grid %in% c("21", "31", "51"))) grid <- "31"
+      shown_choice$tw_n <- grid
+      shiny::updateSelectInput(session, "tw_n", selected = grid)
     }
 
     # The type menu, and the build step of the model's type: the transitions
@@ -1297,19 +1371,27 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateTextInput(session, "set_currency", value = s$currency)
     }
 
-    show_model <- function() {
+    show_model <- function(opening = FALSE) {
       update_setting_inputs()
-      update_strategy_inputs(force = TRUE)
-      update_parameter_input(force = TRUE)
-      update_category_input()
+      update_strategy_inputs(force = TRUE, opening = opening)
+      update_parameter_input(force = TRUE, opening = opening)
+      update_category_input(force = opening)
+      if (opening) update_analysis_inputs()
       for (sec in grid_sections) push_grid(sec)
+    }
+
+    # A model with its analysis settings, as the grids give it after a
+    # rename (D83), goes in as one step.
+    set_full_model <- function(m) {
+      analysis(m$analysis_settings)
+      set_model(without_analysis(m))
     }
 
     # Another model starts a new history.
     load_model <- function(m) {
-      set_model(m)
-      loaded_version <<- shiny::isolate(version())
+      set_full_model(m)
       opened_model(m)
+      saved_model(m)
       chg_file_model(NULL)
       history <<- list()
       future <<- list()
@@ -1319,7 +1401,7 @@ pexeasy_app <- function(model = NULL) {
       scen_res(NULL)
       th_res(NULL)
       tw_res(NULL)
-      show_model()
+      show_model(opening = TRUE)
     }
 
     # Undo and redo show another version of the same model. It counts as a
@@ -1348,19 +1430,19 @@ pexeasy_app <- function(model = NULL) {
 
     fit_page <- .pex_fit_server(input, output, session, model, set_model, show_model)
 
-    # Opening another model asks first if the current one has been edited.
-    # The question replaces the Start a new model dialog; without it, the
-    # dialog closes here.
+    # Opening another model asks first if the current one has changes that
+    # are not saved. The question replaces the Start a new model dialog;
+    # without it, the dialog closes here.
     replace_model <- function(m) {
-      if (shiny::isolate(version()) == loaded_version) {
+      if (!shiny::isolate(unsaved())) {
         shiny::removeModal()
         return(load_model(m))
       }
       pending <<- m
       shiny::showModal(shiny::modalDialog(
         title = "Replace the current model?",
-        "Your changes to the current model will be lost unless you saved it",
-        "(Save and export > Save model).",
+        "The current model has changes that are not saved, which will be lost. To",
+        "keep them, cancel and save the model first (Save, at the top).",
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
           shiny::actionButton("confirm_replace", "Replace it", class = "btn-danger"))))
@@ -1379,7 +1461,8 @@ pexeasy_app <- function(model = NULL) {
       shiny::observeEvent(input[[id]], {
         inp <- tryCatch(.pex_grid_input(input[[id]]), error = function(e) NULL)
         if (is.null(inp)) return()
-        res <- .pex_grid_set(model(), sec, inp$rows, ids = ids[[sec]],
+        # The full model, so that renames reach the analysis settings.
+        res <- .pex_grid_set(full_model(), sec, inp$rows, ids = ids[[sec]],
                              context = inp$context)
         if (!is.null(res$error)) {
           shiny::showNotification(res$error, type = "error", duration = 8)
@@ -1387,7 +1470,7 @@ pexeasy_app <- function(model = NULL) {
           return()
         }
         if (sec %in% .pex_id_sections) ids[[sec]] <- res$ids
-        set_model(res$model)
+        set_full_model(res$model)
         for (d in union(dependents[[sec]], res$changed)) push_grid(d)
         if (sec == "strategies") update_strategy_inputs()
         if (sec == "parameters") update_parameter_input()
@@ -1497,6 +1580,53 @@ pexeasy_app <- function(model = NULL) {
              signif(len, 4), " ", unit, " (", signif(s$n_cycles * s$cycle_length, 4),
              " years).")
     })
+
+    # Analysis settings (D83): each change of their inputs is stored at once,
+    # without an undo step. An input that shows the saved value, or the
+    # choice the app selected, is not stored again.
+    store_analysis <- function(field, value) {
+      a <- shiny::isolate(analysis())
+      a[field] <- list(value)
+      a <- tryCatch(do.call(pex_analysis_settings, a), error = function(e) NULL)
+      if (!is.null(a)) analysis(a)
+    }
+    lapply(names(analysis_numbers), function(id) {
+      field <- analysis_numbers[[id]]
+      scale <- if (id %in% names(number_scale)) number_scale[[id]] else 1
+      shiny::observeEvent(input[[id]], {
+        v <- input[[id]]
+        if (!is.numeric(v) || length(v) != 1L) v <- NA_real_
+        saved <- scale * analysis()[[field]]
+        if (if (is.na(saved)) is.na(v) else isTRUE(v == signif(saved, 10))) return()
+        store_analysis(field, v / scale)
+      }, ignoreInit = TRUE)
+    })
+    lapply(names(analysis_selects), function(id) {
+      shiny::observeEvent(input[[id]], {
+        v <- input[[id]]
+        if (identical(v, shown_choice[[id]])) return()
+        shown_choice[[id]] <- v
+        store_analysis(analysis_selects[[id]],
+                       if (length(v) == 1L && nzchar(v)) v else NA_character_)
+      }, ignoreInit = TRUE)
+    })
+    shiny::observeEvent(input$tw_n, {
+      v <- input$tw_n
+      if (identical(v, shown_choice$tw_n)) return()
+      shown_choice$tw_n <- v
+      n <- suppressWarnings(as.numeric(v))
+      store_analysis("twoway_grid", if (length(n) == 1L && is.finite(n)) n else NA_real_)
+    }, ignoreInit = TRUE)
+    # Every box ticked is saved as NULL (all categories), so that a category
+    # added later is included; no box ticked is character(0).
+    shiny::observeEvent(input$budget_categories, {
+      v <- as.character(input$budget_categories)
+      shown <- shown_choice$budget_categories
+      if (!is.null(shown) && setequal(v, shown)) return()
+      shown_choice$budget_categories <- v
+      store_analysis("budget_categories",
+                     if (!setequal(v, model()$cost_categories$name)) v)
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
     # Start: examples, new model, open file
     shiny::observeEvent(input$load_example, replace_model(pex_example(input$example)))
@@ -1861,9 +1991,6 @@ pexeasy_app <- function(model = NULL) {
       if (length(attr(h, "strategies")) < 2L) return(NULL)
       shiny::p(.pex_horizon_sentence(h, model()$settings$currency))
     })
-    shiny::observeEvent(input$budget_categories, {
-      budget_categories(as.character(input$budget_categories))
-    }, ignoreNULL = FALSE, ignoreInit = TRUE)
     # The category boxes show only when there is a choice. An output function
     # takes `...`, as Shiny passes it `name` and `shinysession`.
     output$budget_several_categories <- function(...) nrow(model()$cost_categories) > 1L
@@ -1873,10 +2000,10 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(nrow(res$model$budget) > 0L, paste(
         "Enter the number of people who start each strategy in each year to see the",
         "budget impact.")))
-      cats <- budget_categories()
-      shiny::validate(shiny::need(is.null(cats) || length(cats) > 0L,
+      all_categories <- res$model$cost_categories$name
+      cats <- .pex_budget_choice(analysis()$budget_categories, all_categories)
+      shiny::validate(shiny::need(length(cats) > 0L || length(all_categories) == 0L,
                                   "Tick at least one cost category."))
-      cats <- intersect(cats, res$model$cost_categories$name)
       tryCatch(pex_budget_impact(res, categories = if (length(cats) > 0L) cats),
                error = function(e) {
                  msg <- sub("^pex_budget_impact\\(\\): ", "", conditionMessage(e))
@@ -2238,12 +2365,20 @@ pexeasy_app <- function(model = NULL) {
       nm <- gsub("[^A-Za-z0-9_-]+", "_", model()$name)
       if (!nzchar(gsub("_", "", nm))) "pexeasy_model" else nm
     }
-    output$dl_json <- shiny::downloadHandler(
-      filename = function() paste0(file_stub(), ".json"),
-      content = function(file) pex_write_json(model(), file))
+    # Save model and the Save button of the navigation bar save the same
+    # file, which is then the model as last saved.
+    for (id in c("dl_json", "dl_json_nav")) {
+      output[[id]] <- shiny::downloadHandler(
+        filename = function() paste0(file_stub(), ".json"),
+        content = function(file) {
+          m <- full_model()
+          pex_write_json(m, file)
+          saved_model(m)
+        })
+    }
     output$dl_r <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), ".R"),
-      content = function(file) pex_to_r_script(model(), path = file))
+      content = function(file) pex_to_r_script(full_model(), path = file))
     output$dl_results <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_results.csv"),
       content = function(file) {
@@ -2260,7 +2395,7 @@ pexeasy_app <- function(model = NULL) {
         # Only analyses of the current version of the model go in the report.
         fresh <- function(r) if (!is.null(r) && r$version == results_version()) r$res
         tryCatch(
-          pex_report(model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
+          pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
                      psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
                      twoway = fresh(tw_res()), population = voi_population()),
           error = function(e) {
@@ -2281,7 +2416,7 @@ pexeasy_app <- function(model = NULL) {
     changes <- shiny::reactive({
       ref <- chg_file_model()
       if (is.null(ref)) ref <- list(model = opened_model(), name = "the model as opened")
-      list(changes = pex_changes(ref$model, model()), from = ref$name)
+      list(changes = pex_changes(ref$model, full_model()), from = ref$name)
     })
     output$chg_note <- shiny::renderUI({
       n <- nrow(changes()$changes)
@@ -2296,6 +2431,16 @@ pexeasy_app <- function(model = NULL) {
                  Was = ch$old, Now = ch$new)
     })
 
+    # The page marks the Save button and asks before it is closed while the
+    # model has changes that are not saved (pex-app.js).
+    shown_unsaved <- NULL
+    shiny::observe({
+      u <- unsaved()
+      if (identical(u, shown_unsaved)) return()
+      shown_unsaved <<- u
+      session$sendCustomMessage("pex-unsaved", u)
+    })
+
     # Links (web version, D73). The page adds the payload to its own address.
     # A link shows only the model it was made from: any change removes it.
     share_payload <- shiny::reactiveVal(NULL)
@@ -2304,7 +2449,7 @@ pexeasy_app <- function(model = NULL) {
       session$sendCustomMessage("pex-share-link", if (is.null(payload)) "" else payload)
     }
     shiny::observeEvent(input$share_create, {
-      payload <- tryCatch(.pex_link_payload(model()), error = function(e) {
+      payload <- tryCatch(.pex_link_payload(full_model()), error = function(e) {
         shiny::showNotification(paste("The link could not be made:", conditionMessage(e)),
                                 type = "error", duration = 10)
         NULL
@@ -2319,8 +2464,8 @@ pexeasy_app <- function(model = NULL) {
       }
       show_link(payload)
     })
-    shiny::observeEvent(model(), if (!is.null(share_payload())) show_link(NULL),
-                        ignoreInit = TRUE)
+    shiny::observeEvent(list(model(), analysis()),
+                        if (!is.null(share_payload())) show_link(NULL), ignoreInit = TRUE)
     output$share_note <- shiny::renderUI({
       payload <- share_payload()
       if (is.null(payload) || nchar(payload) <= .pex_link_long) return(NULL)

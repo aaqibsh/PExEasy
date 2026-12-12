@@ -49,8 +49,9 @@ inside the web page (with [webR](https://docs.r-wasm.org/webr/) and
 [Shinylive](https://posit-dev.github.io/r-shinylive/)), so there is nothing to
 install and models never leave your computer. The first visit downloads about
 65 MB, so the app can take a minute to start on a slow connection. Nothing is
-kept when the page is closed: save the model as a file first, and open it
-again with *Open a saved model*. The web version needs a recent version of
+kept when the page is closed: save the model as a file first, with *Save* at
+the top of the app, and open it again with *Open a saved model* (see [Saving
+and sharing](#saving-and-sharing)). The web version needs a recent version of
 Chrome, Edge, Firefox or Safari.
 
 ## In R
@@ -900,6 +901,25 @@ pex_write_json(m, path)
 identical(pex_read_json(path), m)
 ```
 
+A model file also keeps the choices made on the analysis pages, so a model
+can be built and analyzed over several visits: the number of PSA samples and
+the seed, the highest threshold of the acceptability curves, the parameters,
+strategy and ranges of the threshold and two-way analyses, the population of
+the value of information and the cost categories of the budget impact
+(`pex_analysis_settings()`). Opening the file shows them again. They change
+no result. While the model has changes that are not saved, the *Save* button
+at the top of the app is marked with a dot, opening another model asks
+first, and the browser asks before the page is closed or reloaded.
+
+```{r}
+m3 <- m
+m3$analysis_settings <- pex_analysis_settings(
+  psa_samples = 5000, threshold_parameter = "rr_comb", threshold_low = 0.3,
+  threshold_high = 0.8)
+pex_write_json(m3, path)
+pex_read_json(path)$analysis_settings$threshold_parameter
+```
+
 `pex_changes()` lists what one version of a model changes from another, for
 a record of the changes or a review of them: the settings, and each row
 added, removed or changed, with the old and the new values. In the app, the
@@ -929,10 +949,14 @@ identical(pex_from_link(link), m)
 ```
 
 `pex_to_r_script()` writes R code that rebuilds and runs the model, for
-review, version control or further work in R.
+review, version control or further work in R. Its last lines are the
+sensitivity analyses, commented out, with the analysis settings saved with
+the model.
 
 ```{r}
-cat(head(strsplit(pex_to_r_script(m), "\n")[[1]], 12), sep = "\n")
+script <- strsplit(pex_to_r_script(m3), "\n")[[1]]
+cat(head(script, 12), sep = "\n")
+cat(grep("^# (threshold|psa) <-", script, value = TRUE), sep = "\n")
 ```
 
 `pex_report()` writes a report for readers who will not open the model: one

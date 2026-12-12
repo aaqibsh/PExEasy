@@ -146,6 +146,123 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   }
 }
 
+#' Analysis settings saved with a PEx Easy model
+#'
+#' Collects the choices made on the analysis pages of the app, which are
+#' saved with the model so that opening it again brings them back: the
+#' probabilistic analysis, the threshold and two-way analyses, the population
+#' of the value of information and the cost categories of the budget impact.
+#' They change no result of the model. In R they are what the app shows and
+#' what [pex_to_r_script()] passes to the analyses; the analysis functions
+#' keep their own arguments and defaults.
+#'
+#' A missing value (`NA`) is a blank box in the app, which means what the
+#' app does with it, as described for each argument. Ranges are checked
+#' when an analysis is run, as in the app. A saved name that is not in the
+#' model (a parameter or strategy removed since) is not shown in the app and
+#' is kept until another is chosen.
+#'
+#' @param psa_samples Number of samples of the probabilistic analysis (the
+#'   app runs 10 to 20,000).
+#' @param psa_seed Random seed of the probabilistic analysis; `NA` sets no
+#'   seed, so each run draws other samples.
+#' @param wtp_max Highest willingness to pay per QALY of the acceptability
+#'   and expected loss curves (the app uses 100,000 when it is missing or
+#'   not above 0).
+#' @param threshold_parameter,threshold_strategy The parameter and the
+#'   strategy of the threshold analysis ([pex_threshold()]); `NA` uses the
+#'   first parameter and the first strategy that is not the comparator.
+#' @param threshold_low,threshold_high The range searched; `NA` uses the
+#'   parameter's DSA low or high value.
+#' @param twoway_x,twoway_y The two parameters of the two-way analysis
+#'   ([pex_twoway()]); `NA` uses the first and the second parameter.
+#' @param twoway_x_low,twoway_x_high,twoway_y_low,twoway_y_high Their
+#'   ranges; `NA` uses the parameter's DSA low or high value.
+#' @param twoway_grid Number of values of each parameter of the two-way
+#'   analysis (the app offers 21, 31 and 51).
+#' @param population_people People who start treatment each year, for the
+#'   value of information of a population ([pex_population()]); `NA` gives
+#'   values per person.
+#' @param population_years Years over which the decision applies.
+#' @param population_discount Annual discount rate of the population, e.g.
+#'   `0.035` for 3.5%; `NA` uses the model's discount rate for costs.
+#' @param budget_categories Names of the cost categories of the budget
+#'   impact ([pex_budget_impact()]); `NULL` includes them all.
+#'
+#' @return A list of analysis settings, for the `analysis_settings` argument
+#'   of [pex_model()].
+#' @seealso [pex_model()], [pex_to_json()]
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' m$analysis_settings <- pex_analysis_settings(psa_samples = 5000,
+#'                                              threshold_parameter = "rr_comb")
+#' # The R script runs the PSA with 5,000 samples and the threshold analysis
+#' cat(grep("psa <-|threshold <-", strsplit(pex_to_r_script(m), "\n")[[1]],
+#'          value = TRUE), sep = "\n")
+pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max = 100000,
+                                  threshold_parameter = NA, threshold_strategy = NA,
+                                  threshold_low = NA, threshold_high = NA,
+                                  twoway_x = NA, twoway_x_low = NA, twoway_x_high = NA,
+                                  twoway_y = NA, twoway_y_low = NA, twoway_y_high = NA,
+                                  twoway_grid = 31, population_people = NA,
+                                  population_years = 10, population_discount = NA,
+                                  budget_categories = NULL) {
+  number <- function(v, arg, count = FALSE) {
+    if (length(v) != 1L || !(is.numeric(v) || (is.logical(v) && is.na(v)))) {
+      stop("pex_analysis_settings(): '", arg, "' must be a single number or NA.",
+           call. = FALSE)
+    }
+    if (count) .pex_as_count(v) else as.numeric(v)
+  }
+  name <- function(v, arg) {
+    if (length(v) != 1L || !(is.character(v) || (is.logical(v) && is.na(v)))) {
+      stop("pex_analysis_settings(): '", arg, "' must be a single name or NA.", call. = FALSE)
+    }
+    if (is.na(v) || !nzchar(v)) NA_character_ else as.character(v)
+  }
+  # A JSON file writes no categories as [], which reads back as list().
+  if (is.list(budget_categories) && length(budget_categories) == 0L) {
+    budget_categories <- character(0)
+  }
+  if (!is.null(budget_categories) && (!is.character(budget_categories) ||
+                                      anyNA(budget_categories))) {
+    stop("pex_analysis_settings(): 'budget_categories' must be the names of cost ",
+         "categories, or NULL for all of them.", call. = FALSE)
+  }
+  list(
+    psa_samples = number(psa_samples, "psa_samples", count = TRUE),
+    psa_seed = number(psa_seed, "psa_seed", count = TRUE),
+    wtp_max = number(wtp_max, "wtp_max"),
+    threshold_parameter = name(threshold_parameter, "threshold_parameter"),
+    threshold_strategy = name(threshold_strategy, "threshold_strategy"),
+    threshold_low = number(threshold_low, "threshold_low"),
+    threshold_high = number(threshold_high, "threshold_high"),
+    twoway_x = name(twoway_x, "twoway_x"),
+    twoway_x_low = number(twoway_x_low, "twoway_x_low"),
+    twoway_x_high = number(twoway_x_high, "twoway_x_high"),
+    twoway_y = name(twoway_y, "twoway_y"),
+    twoway_y_low = number(twoway_y_low, "twoway_y_low"),
+    twoway_y_high = number(twoway_y_high, "twoway_y_high"),
+    twoway_grid = number(twoway_grid, "twoway_grid", count = TRUE),
+    population_people = number(population_people, "population_people"),
+    population_years = number(population_years, "population_years", count = TRUE),
+    population_discount = number(population_discount, "population_discount"),
+    budget_categories = if (!is.null(budget_categories)) unname(budget_categories)
+  )
+}
+
+# The cost categories of the budget impact, in the model's order: the saved
+# ones that exist; all of them when none is saved (NULL), when none of the
+# saved ones exists any more, or when there is only one, which has no box to
+# tick in the app.
+.pex_budget_choice <- function(saved, categories) {
+  if (is.null(saved) || length(categories) <= 1L) return(categories)
+  chosen <- intersect(categories, saved)
+  if (length(chosen) == 0L && length(saved) > 0L) categories else chosen
+}
+
 #' Create a PEx Easy model
 #'
 #' Builds the specification of a Markov cohort model or a partitioned survival
@@ -269,6 +386,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   `strategy`, `current` (the number of people who start it that year
 #'   without the new technology) and `new` (with it). It changes no result;
 #'   [pex_validate()] reports rows that cannot be used.
+#' @param analysis_settings A list from [pex_analysis_settings()]: the
+#'   choices of the app's analysis pages, saved with the model. They change
+#'   no result.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
@@ -336,10 +456,11 @@ pex_model <- function(name = "Untitled model", description = "",
                       entry_values = NULL, scenarios = NULL,
                       correlations = NULL, type = c("markov", "psm"),
                       curves = NULL, observed = NULL, parameter_groups = NULL,
-                      budget = NULL) {
+                      budget = NULL, analysis_settings = pex_analysis_settings()) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
-    name = name, description = description, settings = settings, states = states,
+    name = name, description = description, settings = settings,
+    analysis_settings = analysis_settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
     parameters = parameters, correlations = correlations,
     calculations = calculations, tables = tables, transitions = transitions,
@@ -653,6 +774,15 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   defaults <- pex_settings()
   s <- utils::modifyList(defaults, s[intersect(names(s), names(defaults))])
   settings <- do.call(pex_settings, s)
+  a <- x[["analysis_settings"]]
+  if (is.null(a)) a <- list()
+  if (!is.list(a)) {
+    stop("The model's analysis settings must be a list, such as one made by ",
+         "pex_analysis_settings().", call. = FALSE)
+  }
+  defaults <- pex_analysis_settings()
+  a <- utils::modifyList(defaults, a[intersect(names(a), names(defaults))])
+  analysis_settings <- do.call(pex_analysis_settings, a)
 
   states <- .pex_norm_states(x[["states"]])
   strategies <- .pex_named_df(x[["strategies"]], "strategies")
@@ -666,6 +796,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     name = .pex_text(if (is.null(x[["name"]])) "" else x[["name"]])[1L],
     description = .pex_text(if (is.null(x[["description"]])) "" else x[["description"]])[1L],
     settings = settings,
+    analysis_settings = analysis_settings,
     states = states,
     strategies = strategies,
     cost_categories = cost_categories,
@@ -1685,13 +1816,14 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 }
 
 # "runs for 12 years, longer than the time horizon of 10 years" when the
-# rows with a usable year go beyond the time horizon, NULL otherwise.
+# rows with a usable year go beyond the time horizon, NULL otherwise (also
+# when the horizon is missing, which the checks of the settings report).
 .pex_budget_too_long <- function(model, budget) {
   year <- budget$year[is.finite(budget$year) & budget$year >= 1 &
                         budget$year == round(budget$year)]
   s <- model$settings
   horizon <- s$n_cycles * s$cycle_length
-  if (length(year) == 0L || max(year) - horizon <= 1e-9) return(NULL)
+  if (length(year) == 0L || !is.finite(horizon) || max(year) - horizon <= 1e-9) return(NULL)
   paste0("runs for ", max(year), " years, longer than the time horizon of ",
          .pex_num_label(horizon, 3), " years")
 }
@@ -2039,9 +2171,13 @@ pex_checklist <- function(model, checks = NULL) {
     paste0(prefix, .pex_q(names), suffix)
   }
   unknown <- name_list("element ", names(x), c("spec_version", "type", "name", "description",
-                                               "settings", .pex_sections))
+                                               "settings", "analysis_settings", .pex_sections))
   if (is.list(x[["settings"]])) {
     unknown <- c(unknown, name_list("setting ", names(x[["settings"]]), names(pex_settings())))
+  }
+  if (is.list(x[["analysis_settings"]])) {
+    unknown <- c(unknown, name_list("analysis setting ", names(x[["analysis_settings"]]),
+                                    names(pex_analysis_settings())))
   }
   # A section can be a data frame or a list of columns; tables can also be a
   # list of tables, whose names are their own.
@@ -2062,9 +2198,10 @@ pex_checklist <- function(model, checks = NULL) {
 }
 
 # Two models give the same results when they differ at most in their observed
-# survival and their groups of parameters, which no result uses.
+# survival, groups of parameters, budget table and analysis settings, which
+# no result of the model uses.
 .pex_same_results <- function(a, b) {
-  neutral <- c("observed", "parameter_groups", "budget")
+  neutral <- c("observed", "parameter_groups", "budget", "analysis_settings")
   identical(a[!names(a) %in% neutral], b[!names(b) %in% neutral])
 }
 

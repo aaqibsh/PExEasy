@@ -6,8 +6,8 @@
 # categories carry row ids, so a rename is applied to every table that uses
 # the name, and a deletion removes the rows that refer to it (observed
 # survival included). Parameters, calculations and tables carry row ids too,
-# so a rename rewrites the formulas, scenarios, correlations and parameter
-# groups that use the name.
+# so a rename rewrites the formulas, scenarios, correlations, parameter
+# groups and analysis settings that use the name.
 
 .pex_named_sections <- c("states", "strategies", "cost_categories")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
@@ -299,6 +299,10 @@
     if (!is.na(comp)) {
       x$settings$comparator <- if (comp %in% names(map)) rename(comp) else NA_character_
     }
+    # The analysis settings follow a renamed strategy and keep a deleted one
+    # until another is chosen (D83).
+    iv <- x$analysis_settings$threshold_strategy
+    if (isTRUE(iv %in% names(map))) x$analysis_settings$threshold_strategy <- rename(iv)
   } else {
     for (sec in c("state_values", "entry_values")) {
       df <- x[[sec]]
@@ -307,6 +311,12 @@
       is_cat <- df$value %in% old
       df$value[is_cat] <- rename(df$value[is_cat])
       x[[sec]] <- df
+    }
+    cats <- x$analysis_settings$budget_categories
+    hit <- cats %in% names(map)
+    if (any(hit)) {
+      cats[hit] <- rename(cats[hit])
+      x$analysis_settings$budget_categories <- cats
     }
   }
   x[[section]] <- rows
@@ -388,6 +398,12 @@
       hit <- pg$parameter %in% names(map)
       x$parameter_groups$parameter[hit] <- unname(map[pg$parameter[hit]])
       changed <- c(changed, "parameter_groups")
+    }
+    if (section == "parameters") {
+      for (field in c("threshold_parameter", "twoway_x", "twoway_y")) {
+        v <- x$analysis_settings[[field]]
+        if (isTRUE(v %in% names(map))) x$analysis_settings[[field]] <- unname(map[[v]])
+      }
     }
   }
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids),

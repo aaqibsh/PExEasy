@@ -518,6 +518,108 @@ test_that("server only asks before replacing a model that was edited", {
   })
 })
 
+test_that("server shows the saved analysis settings and keeps changes out of the undo steps", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  m$analysis_settings <- pex_analysis_settings(
+    psa_samples = 200, psa_seed = NA, population_discount = 0.015,
+    threshold_parameter = "rr_comb", twoway_grid = 21, budget_categories = "drug")
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path))
+  pex_write_json(m, path)
+  shiny::testServer(.pex_server(pex_example("thr")), {
+    session$flushReact()
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(open_file = list(datapath = path, name = "hiv.json"))
+    expect_identical(full_model(), m)
+    expect_identical(model()$analysis_settings, pex_analysis_settings())
+    expect_equal(lapply(sent[c("psa_n", "psa_seed", "psa_wtp_max", "voi_people", "voi_discount",
+                               "th_low", "th_parameter", "th_intervention", "tw_x", "tw_y",
+                               "tw_n", "budget_categories")], `[[`, "value"),
+                 list(psa_n = "200", psa_seed = "", psa_wtp_max = "100000", voi_people = "",
+                      voi_discount = "1.5", th_low = "", th_parameter = "rr_comb",
+                      th_intervention = "Combination", tw_x = "n_AA", tw_y = "n_AB",
+                      tw_n = "21", budget_categories = "drug"))
+    expect_false(unsaved())
+
+    session$setInputs(psa_n = 500, psa_seed = 200, voi_discount = 2.5, th_parameter = "c_lami",
+                      tw_x = "n_AA", tw_n = "51", budget_categories = c("medical", "drug"))
+    a <- full_model()$analysis_settings
+    expect_identical(a[c("psa_samples", "psa_seed", "population_discount", "threshold_parameter",
+                         "twoway_x", "twoway_grid")],
+                     list(psa_samples = 500L, psa_seed = 200L, population_discount = 0.025,
+                          threshold_parameter = "c_lami", twoway_x = NA_character_,
+                          twoway_grid = 51L))
+    expect_null(a$budget_categories)
+    expect_identical(model()$analysis_settings, pex_analysis_settings())
+    expect_length(history, 0)
+    expect_true(unsaved())
+    expect_true("PSA: number of samples" %in% changes()$changes$item)
+    session$setInputs(psa_seed = NA, psa_n = 500)
+    expect_identical(full_model()$analysis_settings$psa_seed, NA_real_)
+
+    session$setInputs(set_horizon = 10)
+    session$setInputs(psa_n = 800)
+    session$setInputs(undo = 1)
+    expect_equal(model()$settings$n_cycles, 20L)
+    expect_identical(full_model()$analysis_settings$psa_samples, 800L)
+    session$setInputs(redo = 1)
+    expect_equal(model()$settings$n_cycles, 10L)
+    expect_identical(full_model()$analysis_settings$psa_samples, 800L)
+
+    g <- .pex_grid_get(model(), "parameters")
+    rows <- g$rows
+    rows$name[rows$name == "c_lami"] <- "cost_lami"
+    session$setInputs(grid_parameters = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_identical(full_model()$analysis_settings$threshold_parameter, "cost_lami")
+    expect_equal(sent$th_parameter$value, "cost_lami")
+  })
+})
+
+test_that("the Save button saves the whole model and clears the unsaved changes", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  ui <- .pex_ui()
+  expect_match(as.character(ui), "id=\"dl_json_nav\"", fixed = TRUE)
+  expect_true("pexeasy/pex-app.js" %in% unlist(ui))
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    marks <- logical(0)
+    session$sendCustomMessage <- function(type, message) {
+      if (type == "pex-unsaved") marks <<- c(marks, message)
+    }
+    expect_false(unsaved())
+    session$setInputs(psa_n = 300)
+    expect_true(unsaved())
+    session$setInputs(share_create = 1)
+    expect_identical(pex_from_link(share_payload()), full_model())
+    session$setInputs(psa_n = 400)
+    expect_null(share_payload())
+    saved <- pex_read_json(output$dl_json_nav)
+    expect_identical(saved, full_model())
+    expect_identical(saved$analysis_settings$psa_samples, 400L)
+    session$flushReact()
+    expect_false(unsaved())
+    session$setInputs(set_horizon = 30)
+    expect_true(unsaved())
+    session$setInputs(example = "thr", load_example = 1)
+    expect_equal(model()$name, pex_example("hiv")$name)
+    session$setInputs(confirm_replace = 1)
+    expect_identical(model(), pex_example("thr"))
+    expect_false(unsaved())
+    session$setInputs(set_horizon = 25)
+    invisible(output$dl_json)
+    session$setInputs(example = "sick_sicker", load_example = 2)
+    expect_equal(model()$name, pex_example("sick_sicker")$name)
+    expect_equal(marks, c(TRUE, FALSE, TRUE, FALSE, TRUE, FALSE))
+  })
+})
+
 test_that("server opens a file with names it ignores and keeps the warning in the app", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

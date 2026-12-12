@@ -29,6 +29,18 @@
   padding: 0.25rem 0.5rem;
 }
 
+/* A Save button while the model has changes that are not saved
+   (pex-app.js). */
+.pex-save.pex-unsaved {
+  font-weight: 600;
+}
+
+.pex-save.pex-unsaved::after {
+  content: "\2022";
+  content: "\2022" / "";
+  margin-left: 0.35em;
+}
+
 .pex-actions {
   margin: 0.5rem 0 1.5rem;
 }

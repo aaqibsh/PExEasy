@@ -50,6 +50,31 @@ test_that("pex_changes lists changed, removed and added rows with their fields",
   expect_output(print(ch), "changed c_new: Value 500 -> 600", fixed = TRUE)
 })
 
+test_that("pex_changes lists the analysis settings that changed, after the settings", {
+  old <- pex_test_three_state()
+  new <- old
+  new$settings$wtp <- 30000
+  new$analysis_settings$psa_samples <- 5000
+  new$analysis_settings$psa_seed <- NA
+  new$analysis_settings$threshold_parameter <- "c_new"
+  new$analysis_settings$population_discount <- 0.015
+  new$analysis_settings$budget_categories <- character(0)
+  ch <- pex_changes(old, new)
+  expect_equal(ch$section, c("Settings", rep("Analysis settings", 5)))
+  expect_equal(ch$item[-1], c("PSA: number of samples", "PSA: random seed",
+                              "Threshold: parameter", "Value of information: discount rate",
+                              "Budget impact: cost categories"))
+  expect_equal(ch$change, rep("changed", 6))
+  expect_equal(ch$old[-1], c("1000", "12345", "", "", "all"))
+  expect_equal(ch$new[-1], c("5000", "", "c_new", "0.015", "none"))
+  x <- new
+  x$analysis_settings$budget_categories <- c("cost", "other")
+  y <- x
+  y$analysis_settings$budget_categories <- c("other", "cost")
+  expect_equal(nrow(pex_changes(x, y)), 0)
+  expect_equal(pex_changes(new, x)$new, "cost, other")
+})
+
 test_that("pex_changes names the rows of curves, values and observed survival", {
   old <- pex_test_psm()
   new <- old

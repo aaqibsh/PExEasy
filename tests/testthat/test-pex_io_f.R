@@ -245,8 +245,101 @@ test_that("a budget table survives JSON and the R script, and older files open",
   expect_false(grepl("budget", pex_to_r_script(pex_test_psm()), fixed = TRUE))
 
   old <- sub(",\"budget\":\\{[^}]*\\}", "", pex_to_json(pex_test_psm(), pretty = FALSE))
-  expect_false(grepl("budget", old, fixed = TRUE))
+  expect_false(grepl("\"budget\":", old, fixed = TRUE))
   expect_equal(pex_from_json(old), pex_test_psm())
+})
+
+test_that("analysis settings survive JSON, links and the R script, and older files open", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  m$analysis_settings <- pex_analysis_settings(
+    psa_samples = 5000, psa_seed = NA, wtp_max = 50000, threshold_parameter = "c_lami",
+    threshold_strategy = "Combination", threshold_low = 0, threshold_high = 0.1 + 0.2,
+    twoway_x = "c_lami", twoway_x_high = 10000, twoway_y = "rr_comb", twoway_grid = 21,
+    population_people = 1500, population_years = 5, population_discount = 0.015,
+    budget_categories = "drug")
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  for (cats in list(NULL, character(0), c("medical", "drug"))) {
+    m$analysis_settings["budget_categories"] <- list(cats)
+    expect_identical(pex_from_json(pex_to_json(m))$analysis_settings$budget_categories, cats)
+  }
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl("analysis_settings = pex_analysis_settings(", lines, fixed = TRUE)))
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_identical(env$model, m)
+  hiv <- pex_example("hiv")
+  expect_false(grepl("analysis_settings", pex_to_r_script(hiv), fixed = TRUE))
+  old <- sub(",\"analysis_settings\":\\{[^}]*\\}", "", pex_to_json(m, pretty = FALSE))
+  expect_false(grepl("analysis_settings", old, fixed = TRUE))
+  expect_identical(pex_from_json(old), hiv)
+})
+
+test_that("the R script runs its commented analyses with the saved choices", {
+  m <- pex_example("hiv")
+  plain <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true("# psa <- pex_run_psa(model, n_sim = 1000, seed = 12345)" %in% plain)
+  expect_true("# pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 100000, length.out = 101)))" %in% plain)
+  expect_false(any(grepl("pex_threshold|pex_twoway|pex_population", plain)))
+  m$analysis_settings <- pex_analysis_settings(
+    psa_samples = 50, psa_seed = 7, wtp_max = 50000, threshold_parameter = "rr_comb",
+    threshold_high = 0.9, twoway_x = "c_lami", twoway_x_low = 0, twoway_x_high = 10000,
+    twoway_y = "rr_comb", twoway_grid = 11, population_people = 1500, population_years = 5)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(all(c(
+    "# psa <- pex_run_psa(model, n_sim = 50, seed = 7)",
+    "# pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 50000, length.out = 101)))",
+    "# pex_plot_threshold(threshold)", "# pex_plot_twoway(twoway)",
+    "# population <- pex_population(1500, 5, model$settings$discount_costs)",
+    "# print(pex_evpi(psa, model$settings$wtp, population = population))") %in% lines))
+  run <- sub("^# ", "", grep("^# (psa|threshold|twoway|population) <- ", lines, value = TRUE))
+  expect_length(run, 4)
+  env <- new.env()
+  capture.output(eval(parse(text = c(lines[!grepl("^library\\(", lines)], run)), envir = env))
+  low <- m$parameters$dsa_low[m$parameters$name == "rr_comb"]
+  expect_equal(env$psa, pex_run_psa(m, n_sim = 50, seed = 7))
+  expect_equal(env$threshold, pex_threshold(m, "rr_comb", "Combination", range = c(low, 0.9)))
+  expect_equal(env$twoway, pex_twoway(m, "c_lami", "rr_comb", x_range = c(0, 10000), n = 11))
+  expect_identical(env$population, pex_population(1500, 5, 0.06))
+
+  m$analysis_settings <- pex_analysis_settings(psa_samples = NA, psa_seed = NA, wtp_max = NA,
+                                               threshold_parameter = "gone", twoway_x = "c_lami",
+                                               twoway_y = "c_lami", population_discount = 0.02)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true("# psa <- pex_run_psa(model, seed = NULL)" %in% lines)
+  expect_true("# pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 100000, length.out = 101)))" %in% lines)
+  expect_false(any(grepl("pex_threshold|pex_twoway|pex_population", lines)))
+
+  b <- pex_test_budget()
+  b$analysis_settings$budget_categories <- "drug"
+  expect_true("# budget <- pex_budget_impact(results, categories = \"drug\")" %in%
+                strsplit(pex_to_r_script(b), "\n", fixed = TRUE)[[1]])
+  for (cats in list(c("care", "drug"), character(0), "gone")) {
+    b$analysis_settings$budget_categories <- cats
+    expect_true("# budget <- pex_budget_impact(results)" %in%
+                  strsplit(pex_to_r_script(b), "\n", fixed = TRUE)[[1]])
+  }
+})
+
+test_that("unfinished models survive JSON and links unchanged", {
+  skip_if_not_installed("jsonlite")
+  bare <- pex_model(name = "Draft", states = c("Well", "Dead"), strategies = "Care")
+  m <- pex_example("hiv")
+  m$settings$n_cycles <- NA_real_
+  m$settings$discount_costs <- NA_real_
+  m$settings$wtp <- NA_real_
+  m$parameters$value[1] <- NA
+  m$parameters$dist[2] <- ""
+  m$transitions$expression[1:2] <- c("1 +", "")
+  m$state_values$expression[1] <- "unknown_name * 2"
+  m <- .pex_read_model(m, "test")
+  expect_true(any(pex_validate(m)$severity == "error"))
+  for (x in list(bare, m)) {
+    expect_identical(pex_from_json(pex_to_json(x)), x)
+    expect_identical(pex_from_link(pex_to_link(x, "https://example.org/app/")), x)
+  }
+  expect_identical(pex_from_json(pex_to_json(m))$settings$n_cycles, NA_real_)
 })
 
 test_that("pex_example rejects unknown names", {

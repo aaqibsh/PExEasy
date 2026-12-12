@@ -20,11 +20,11 @@ text). The attributes \code{old_name} and \code{new_name} keep the models' names
 }
 \description{
 Lists what \code{new} changes from \code{old}: the name, description and type of the
-model, each setting, and each row added, removed or changed in every
-section, from the health states to the budget table, with the old and the
-new value of each field. In the app, \emph{Save and export} lists what the
-current model changes from the model as it was opened, or from a saved
-file.
+model, each setting and analysis setting (\code{\link[=pex_analysis_settings]{pex_analysis_settings()}}), and
+each row added, removed or changed in every section, from the health
+states to the budget table, with the old and the new value of each field.
+In the app, \emph{Save and export} lists what the current model changes from
+the model as it was opened, or from a saved file.
 }
 \details{
 Both models are read as \code{\link[=pex_model]{pex_model()}} reads its arguments, so the same

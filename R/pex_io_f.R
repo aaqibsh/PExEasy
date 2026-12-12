@@ -72,11 +72,18 @@ pex_to_json <- function(model, pretty = TRUE) {
     s[!is.finite(v)] <- "null"
     raw(paste0("[", paste(s, collapse = ","), "]"))
   }
+  # The budget categories stay a list, also when there is one; NULL (all of
+  # them) is null.
+  a <- model$analysis_settings
+  cats <- a$budget_categories
+  analysis <- c(lapply(a[names(a) != "budget_categories"], scalar),
+                list(budget_categories = if (is.null(cats)) raw("null") else cats))
   x <- list(format = jsonlite::unbox("PEx Easy model"),
             spec_version = scalar(model$spec_version),
             type = scalar(model$type), name = scalar(model$name),
             description = scalar(model$description),
-            settings = lapply(model$settings, scalar))
+            settings = lapply(model$settings, scalar),
+            analysis_settings = analysis)
   for (sec in .pex_sections) x[[sec]] <- lapply(as.list(model[[sec]]), column)
   as.character(jsonlite::toJSON(x, json_verbatim = TRUE, na = "null",
                                 pretty = pretty))
@@ -124,6 +131,23 @@ pex_from_json <- function(json) {
   }
   for (sec in .pex_sections) x[[sec]] <- .pex_json_df(x[[sec]], sec)
   x[["format"]] <- NULL # the label of the file, not part of the model
+  # A blank box of the app is a missing value, which JSON writes as null and
+  # reads back as NULL: put the missing value back, of the setting's type,
+  # where one is possible. The settings chosen from a list and the budget
+  # categories (NULL for all) take their defaults.
+  missing_back <- function(values, defaults, keys) {
+    if (!is.list(values)) return(values)
+    for (k in intersect(keys, names(values))) {
+      if (is.null(values[[k]])) values[[k]] <- defaults[[k]][NA_integer_]
+    }
+    values
+  }
+  s <- pex_settings()
+  x[["settings"]] <- missing_back(x[["settings"]], s,
+                                  c(names(s)[vapply(s, is.numeric, logical(1))], "comparator"))
+  a <- pex_analysis_settings()
+  x[["analysis_settings"]] <- missing_back(x[["analysis_settings"]], a,
+                                           setdiff(names(a), "budget_categories"))
   .pex_warn_unknown(x, fn)
   .pex_as_model(x)
 }
@@ -353,16 +377,25 @@ pex_from_link <- function(link) {
 #' cat(pex_to_r_script(pex_example("hiv")))
 pex_to_r_script <- function(model, path = NULL) {
   model <- .pex_read_model(model, "pex_to_r_script")
+  value <- function(v) {
+    if (is.null(v)) "NULL" else if (length(v) == 1L && is.na(v)) "NA" else
+      .pex_r_vector(v, "      ")
+  }
   s <- model$settings
-  settings <- vapply(names(s), function(nm) {
-    v <- s[[nm]]
-    paste0("    ", nm, " = ", if (is.na(v)) "NA" else .pex_r_value(v))
-  }, character(1))
+  settings <- paste0("    ", names(s), " = ", vapply(s, value, character(1)))
+  # Only the analysis settings that differ from the defaults.
+  a <- model$analysis_settings
+  changed <- names(a)[!mapply(identical, a, pex_analysis_settings())]
+  analysis <- paste0("    ", changed, " = ", vapply(a[changed], value, character(1)))
   args <- c(
     paste0("  name = ", .pex_r_str(model$name)),
     paste0("  description = ", .pex_r_str(model$description)),
     if (model$type != "markov") paste0("  type = ", .pex_r_str(model$type)),
-    paste0("  settings = pex_settings(\n", paste(settings, collapse = ",\n"), "\n  )")
+    paste0("  settings = pex_settings(\n", paste(settings, collapse = ",\n"), "\n  )"),
+    if (length(changed) > 0L) {
+      paste0("  analysis_settings = pex_analysis_settings(\n",
+             paste(analysis, collapse = ",\n"), "\n  )")
+    }
   )
   for (sec in .pex_sections) {
     df <- model[[sec]]
@@ -385,18 +418,7 @@ pex_to_r_script <- function(model, path = NULL) {
     "print(summary(results))",
     "",
     "# Sensitivity analyses (uncomment to run)",
-    "# dsa <- pex_run_dsa(model)",
-    "# pex_plot_tornado(pex_tornado(dsa, intervention = model$strategies$name[2]))",
-    "# psa <- pex_run_psa(model, n_sim = 1000, seed = 12345)",
-    "# print(summary(psa))",
-    if (nrow(model$scenarios) > 0L) {
-      c("# scenarios <- pex_run_scenarios(model)",
-        "# print(scenarios)")
-    },
-    if (nrow(model$budget) > 0L) {
-      c("# budget <- pex_budget_impact(results)",
-        "# print(budget)")
-    },
+    .pex_script_analyses(model),
     ""
   )
   out <- paste(script, collapse = "\n")
@@ -405,6 +427,76 @@ pex_to_r_script <- function(model, path = NULL) {
     return(invisible(out))
   }
   out
+}
+
+# The commented analyses of the R script, run with the model's analysis
+# settings as the app runs them (D83).
+.pex_script_analyses <- function(model) {
+  a <- model$analysis_settings
+  p <- model$parameters
+  num <- .pex_num_text
+  # A range with a blank end takes the parameter's DSA value; with both ends
+  # blank, the function's default (the DSA range) applies.
+  range_text <- function(parameter, low, high) {
+    if (is.na(low) && is.na(high)) return(NULL)
+    j <- match(parameter, p$name)
+    paste0("c(", num(if (is.na(low)) p$dsa_low[j] else low), ", ",
+           num(if (is.na(high)) p$dsa_high[j] else high), ")")
+  }
+  others <- setdiff(model$strategies$name, .pex_comparator(model))
+  lines <- c("# dsa <- pex_run_dsa(model)",
+             "# pex_plot_tornado(pex_tornado(dsa, intervention = model$strategies$name[2]))")
+  if (isTRUE(a$threshold_parameter %in% p$name) && length(others) > 0L) {
+    iv <- if (isTRUE(a$threshold_strategy %in% others)) a$threshold_strategy else others[1L]
+    r <- range_text(a$threshold_parameter, a$threshold_low, a$threshold_high)
+    lines <- c(lines,
+               paste0("# threshold <- pex_threshold(model, ", .pex_r_str(a$threshold_parameter),
+                      ", ", .pex_r_str(iv), if (!is.null(r)) paste0(", range = ", r), ")"),
+               "# pex_plot_threshold(threshold)")
+  }
+  x <- a$twoway_x
+  y <- a$twoway_y
+  if (isTRUE(x %in% p$name) && isTRUE(y %in% p$name) && x != y && length(others) > 0L) {
+    rx <- range_text(x, a$twoway_x_low, a$twoway_x_high)
+    ry <- range_text(y, a$twoway_y_low, a$twoway_y_high)
+    n <- a$twoway_grid
+    lines <- c(lines,
+               paste0("# twoway <- pex_twoway(model, ", .pex_r_str(x), ", ", .pex_r_str(y),
+                      if (!is.null(rx)) paste0(", x_range = ", rx),
+                      if (!is.null(ry)) paste0(", y_range = ", ry),
+                      if (is.finite(n) && n != 31) paste0(", n = ", num(n)), ")"),
+               "# pex_plot_twoway(twoway)")
+  }
+  psa <- c(if (is.finite(a$psa_samples)) paste0("n_sim = ", num(a$psa_samples)),
+           paste0("seed = ", if (is.finite(a$psa_seed)) num(a$psa_seed) else "NULL"))
+  wtp_max <- if (is.finite(a$wtp_max) && a$wtp_max > 0) a$wtp_max else 100000
+  lines <- c(lines,
+             paste0("# psa <- pex_run_psa(model, ", paste(psa, collapse = ", "), ")"),
+             "# print(summary(psa))",
+             paste0("# pex_plot_ceac(pex_ceac(psa, wtp = seq(0, ", num(wtp_max),
+                    ", length.out = 101)))"))
+  if (is.finite(a$population_people)) {
+    rate <- if (is.finite(a$population_discount)) num(a$population_discount) else
+      "model$settings$discount_costs"
+    lines <- c(lines,
+               paste0("# population <- pex_population(", num(a$population_people), ", ",
+                      num(a$population_years), ", ", rate, ")"),
+               "# print(pex_evpi(psa, model$settings$wtp, population = population))")
+  }
+  if (nrow(model$scenarios) > 0L) {
+    lines <- c(lines, "# scenarios <- pex_run_scenarios(model)", "# print(scenarios)")
+  }
+  if (nrow(model$budget) > 0L) {
+    all_categories <- model$cost_categories$name
+    chosen <- .pex_budget_choice(a$budget_categories, all_categories)
+    lines <- c(lines,
+               paste0("# budget <- pex_budget_impact(results",
+                      if (length(chosen) > 0L && length(chosen) < length(all_categories)) {
+                        paste0(", categories = ", .pex_r_vector(chosen, "#   "))
+                      }, ")"),
+               "# print(budget)")
+  }
+  lines
 }
 
 # Example models --------------------------------------------------------------------

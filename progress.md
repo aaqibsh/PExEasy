@@ -5438,3 +5438,246 @@ Checks (2026-12-12):
 - Code review against the plan: specification 1-7 are done; D44's facts
   follow the new option name; WARDEN's files changed only as
   `inst/COPYRIGHTS` lists.
+
+### 8.2 Model files that bring back the whole session (D83)
+
+Design: the model file already holds the whole model, and *Open* brings it
+back exactly. What a user loses between visits is what they typed on the
+analysis pages: the number of PSA samples and the seed, the highest
+willingness to pay of the curves, the threshold and two-way choices, the
+population for the value of information and the cost categories of the
+budget impact. These choices become a section of the model,
+`analysis_settings`, saved with it and brought back by *Open* and by
+links. Like the budget table and the groups of parameters, the section
+changes no result. Two more things make several visits safe: a model that
+is not finished (errors, blank cells, missing rows) must save and open
+again exactly as it was (a probe showed that it already does, which the
+tests now guard), and the app should not lose work silently, so *Save
+model* is always one click away and closing the page with unsaved changes
+asks first.
+
+Specification:
+
+1. `pex_analysis_settings()` returns the analysis settings, with these
+   arguments and defaults: `psa_samples = 1000`, `psa_seed = 12345`
+   (`NA`: a different random seed each run), `wtp_max = 100000`,
+   `threshold_parameter`, `threshold_strategy`, `threshold_low`,
+   `threshold_high`, `twoway_x`, `twoway_x_low`, `twoway_x_high`,
+   `twoway_y`, `twoway_y_low`, `twoway_y_high` (all `NA`: the app's
+   blank box or first choice), `twoway_grid = 31`, `population_people =
+   NA` (values per person), `population_years = 10`,
+   `population_discount = NA` (the model's discount rate for costs; a
+   rate, 0.035 for 3.5%), `budget_categories = NULL` (all categories).
+   As `pex_settings()` does, it checks the type of each argument (a single
+   number or `NA`, a single name or `NA`, `budget_categories` names or
+   `NULL`) with plain messages; ranges are checked where a value is used,
+   as today.
+2. `pex_model(analysis_settings = pex_analysis_settings())`: a new
+   argument and model element. A model without it (older files) gets the
+   defaults; unknown names in it are ignored with the warning about
+   unknown names (D71). It is results-neutral (`.pex_same_results()`).
+3. JSON files and links save it (numbers exactly, `NA` as null, the
+   categories as a list, `null` for all) and read it back. `pex_changes()`
+   lists each changed analysis setting under "Analysis settings", with the
+   app's labels. The R script passes `analysis_settings =
+   pex_analysis_settings(...)` to `pex_model()` with the settings that
+   differ from the defaults, and its commented lines run the analyses with
+   the saved choices: the PSA with the saved samples and seed, the
+   threshold and two-way analyses when their parameters are chosen, the
+   population when the people are given and the budget impact with the
+   chosen categories.
+4. The R functions keep their arguments and defaults (the defaults are
+   the same numbers): the saved choices are what the app shows and what
+   the R script writes, not hidden defaults.
+5. The app sets the analysis inputs from the model when it opens one
+   (file, example, link, new model) and stores each change of an input in
+   the model at once. Undo and redo leave the analysis settings as they
+   are: they step through edits of the model, and choosing the number of
+   PSA samples is not one. A saved name that no longer exists (a removed
+   parameter or category) is not shown, and the model keeps it until the
+   user picks another; renaming a parameter or cost category renames it in
+   the analysis settings too. The number boxes report their value when the
+   user leaves them, so typing 5000 stores 5000, not 5, 50 and 500.
+6. Unfinished models (only states and strategies; errors, blank cells and
+   missing values) save as JSON and as links and open again unchanged.
+   Design found one gap: a blank number setting (horizon, discount rate,
+   willingness to pay) is saved as JSON `null`, which read back as the
+   default. `null` in a number setting, or in the comparator, now reads
+   back as a missing value; the settings chosen from a list keep their
+   defaults.
+7. A *Save* button in the navigation bar, next to Undo and Redo, saves
+   the same JSON file as *Save and export*. The app remembers the model as
+   last saved or opened; while the current model differs from it, the
+   button shows that there are unsaved changes and the browser asks before
+   the page is closed or reloaded. Opening another model asks first only
+   when there are unsaved changes (before, it asked after any edit, even
+   when the model had been saved since).
+
+Details settled in design:
+
+- Budget categories: the saved categories that exist; all of them when
+  none is saved (`NULL`), when none of the saved ones exists any more, or
+  when the model has one category (there is no box to tick). Ticking every
+  box saves `NULL`, so a category added later is included; unticking every
+  box saves `character(0)`, and the budget impact asks for one.
+- A select of the analyses shows the saved choice when it exists, else the
+  choice on screen when it exists (after an edit), else the first choice
+  (the second parameter for the two-way's second); opening a model never
+  keeps the previous model's choice. Choosing the first choice when none
+  was saved saves nothing, which means the same.
+- Number boxes show values rounded to 10 significant digits, as the
+  settings do, and a box that shows the saved value does not write it back.
+- The R script's commented lines: the PSA with `n_sim` (left out when the
+  box is blank) and `seed` (`NULL` when blank); the acceptability curve up
+  to the saved highest willingness to pay (100,000 when blank or not above
+  0, as in the app); the threshold analysis when its parameter is saved and
+  in the model, with the saved strategy (or the first that is not the
+  comparator) and `range` when an end is given (a blank end is the
+  parameter's DSA value); the two-way analysis when both its parameters
+  are saved, in the model and different, with each range as for the
+  threshold and `n` when not 31; the EVPI for the population when the
+  people are given (`pex_population()` with the saved years and rate, or
+  `model$settings$discount_costs`); the budget impact with `categories`
+  when they are not all of them.
+
+Left out, with the reason (D83 [discuss]): the choices of what is
+displayed (the strategy of a trace or plot, the outcome of the tornado)
+are views of the results, not inputs; results are not saved (the PSA is
+seeded, so the same settings give the same results); the fit page's data
+file (patient data stay on the user's computer) and its pasted curve
+readings (not part of the model; the fitted curves are, once added).
+
+Plan:
+
+1. Tests (test-writing step): `test-pex_model_f.R` (the constructor's
+   defaults and checks, `pex_model()` defaults and unknown names,
+   results-neutral), `test-pex_io_f.R` (JSON and link round trips of the
+   section and of unfinished models, older files, the R script's
+   arguments and lines rebuild the same model), `test-pex_changes_f.R`
+   (analysis settings listed), `test-pex_app_f.R` (opening a model sets
+   the inputs, an input change is stored without an undo step and survives
+   undo, renaming a parameter renames the threshold parameter, the Save
+   button, unsaved changes after an edit and none after saving or
+   opening).
+2. `pex_analysis_settings()` and the model element (R/pex_model_f.R):
+   constructor, `.pex_as_model()`, `.pex_warn_unknown()`,
+   `.pex_same_results()`; docs.
+3. JSON writer and reader, R script (R/pex_io_f.R); `pex_changes()`.
+4. App: the server keeps the model (with default analysis settings) and
+   the analysis settings in two reactive values, so that a change of an
+   analysis setting reruns nothing; `full_model()` joins them for saving,
+   links, the R script, the report, the Changes card and the unsaved
+   state. Inputs set from the analysis settings when a model is opened;
+   observers that store changes; undo and redo keep the analysis settings
+   (nothing to do: they are not in the history); renames in the grid
+   functions (`.pex_grid_set()` gets the full model); the Save button
+   (same handler), the saved model, the replace question and a message to
+   the page; `pex-app.js` for the mark and the warning before closing
+   (loaded in both versions).
+5. Documentation: help, guide (saving work between visits), NEWS, D83,
+   function index, CLAUDE.md.
+6. Checks: tests (C and UTF-8), help examples, `check_pkgdown()`, the
+   guide renders, a browser walkthrough (desktop and web): change
+   analysis settings, save, reopen, see them back; edit and try to close
+   the page (the browser asks); save and close (it does not).
+
+Plan review against the specification: spec 1-2 are plan step 2; spec 3
+is plan step 3; spec 4 needs no code (the tests check that the R
+functions' defaults are unchanged by keeping their existing tests); spec
+5 and 7 are plan step 4, spec 6 is covered by the tests of plan step 1.
+Points checked: `.pex_same_results()` must ignore the new element, or
+every change of a PSA setting would mark the analyses out of date; undo
+snapshots must not hold the analysis settings, or undo would bring back an
+older choice (the model in the history keeps the defaults); inputs updated
+by `show_model()` fire their observers,
+which must not store a value equal to the model's (as `shows()` does for
+the settings); the downloadHandler can serve two buttons; the warning
+before closing must not appear after *Save* or on a fresh start; the web
+version runs in a frame, where the browser still asks if the frame has
+been used.
+
+Tests written (test-writing step): `test-pex_model_f.R` (the constructor's
+defaults, coercions and type errors; `pex_model()` keeps the section, fills
+it in, warns about unknown names and treats it as results-neutral; the
+budget categories rule), `test-pex_io_f.R` (JSON, link and R script round
+trips of the section and older files; the R script's commented analyses
+run and match the direct calls, and leave out what is blank or missing;
+unfinished models, blank number settings included, round trip exactly),
+`test-pex_changes_f.R` (the section listed after the settings, categories
+compared as sets), `test-pex_app_grid_f.R` (renames followed, deletions
+kept), `test-pex_app_f.R` (opening a file sets the inputs and leaves the
+model's own analysis settings at their defaults; changes are stored without
+undo steps and survive undo and redo; a choice shown by default is not
+stored; a rename reaches the select; the Save button saves the full model,
+clears the unsaved state, and opening another model asks only when there
+are unsaved changes; a link is withdrawn when an analysis setting changes).
+One existing test changed with the format: the budget round trip in
+`test-pex_io_f.R` checked that an older file had no text "budget", which the
+new key `budget_categories` contains; it now checks for the key
+`"budget":`.
+
+Implementation (plan steps 2-5), as planned, with these details:
+
+- `pex_analysis_settings()` keeps counts as integers where they are whole
+  (`.pex_as_count()`) and accepts any number, as `pex_settings()` does, so
+  an unfinished choice (2.5 samples) saves and opens unchanged; the
+  analyses check the values when they run, as before.
+- The JSON reader turns `null` back into `NA` for every number setting, the
+  comparator and every analysis setting except the categories (`null`
+  there means all of them).
+- The R script writes only the analysis settings that differ from the
+  defaults; its commented analyses come from `.pex_script_analyses()`.
+- The app: `model()` holds the model with the default analysis settings and
+  `analysis()` the settings, so a choice reruns nothing and undo never
+  touches it; `full_model()` joins them for *Save*, links, the R script,
+  the report, the Changes card and the unsaved state. A grid edit goes
+  through `.pex_grid_set(full_model(), ...)` and `set_full_model()`, so a
+  rename reaches the analysis settings in the same step. `choose()` picks
+  each select's choice and records it in `shown_choice`, so the value the
+  input reports back is not stored as the user's choice; the number boxes
+  compare with the saved value rounded to 10 digits. The server sends
+  `pex-unsaved` only when the state changes; `pex-app.js` marks the
+  `.pex-save` buttons (bold, a dot after the label, and a title) and asks
+  before the page is closed. The confirmation to replace a model now says
+  how to keep the changes.
+
+Bug found by a new test: `pex_validate()` stopped with "missing value where
+TRUE/FALSE needed" for a model with a budget table and a blank time horizon:
+`.pex_budget_too_long()` compared the budget's last year with a missing
+horizon. It now skips that check until the horizon is given (the blank
+horizon is reported as an error). Found by "unfinished models survive JSON
+and links unchanged", which checks that the HIV example with blank settings
+has errors before saving it.
+
+Checks: full tests in the C locale fail only the 11 expectations of the
+eight known test bugs (5.1), with 0 errors and 4,281 passed; in C.UTF-8 the
+same failures plus the six known errors of `pex_drawn_text()` (4,240
+passed). Help examples of 46 pages run without warnings,
+`pkgdown::check_pkgdown()` finds no problems and the guide renders (the new
+section, its link and the script's commented analyses). The cross-check is
+not rerun: no result changes. Browser walkthrough of the desktop app
+(Playwright, HIV example): no mark at the start; changing the PSA samples,
+seed, highest threshold, population, threshold parameter and range and
+unticking a budget category marks both Save buttons (bold, a dot, a title);
+closing the page then brings the browser's question and the page stays; the
+nav *Save* downloads a file with exactly those settings (the strategy shown
+by default saved as blank) and clears the mark; opening the THR example
+then asks nothing and shows its defaults; opening the saved file shows every
+setting again, unmarked; an edit marks it again, and opening an example
+then asks, with the new text; after *Save*, the page closes without a
+question. No console errors. The web build (Shinylive, served locally) does
+the same inside its frame: the mark, the question before closing, *Save*
+through `pex-web.js` with the setting in the file, and closing without a
+question once saved.
+
+Code review against the plan: the plan's steps are all done. Changes made
+in review: the server's model starts without its analysis settings
+(`without_analysis()`, also used by `set_full_model()`), so opening a model
+with saved settings does not count as a change; the script writer's local
+`range()` is `range_text()`, not to hide `base::range()`; the help of
+`psa_seed` says that `NA` sets no seed. Known limitation, as the
+specification allows: undo of a rename does not rename the analysis
+settings back (the history holds the model without them), so the select
+then shows its first choice and the file keeps the newer name until another
+is chosen, as for a removed parameter.
+

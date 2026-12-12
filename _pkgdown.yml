@@ -66,6 +66,7 @@ reference:
     contents:
       - pex_model
       - pex_settings
+      - pex_analysis_settings
       - pex_validate
       - pex_checklist
       - pex_example

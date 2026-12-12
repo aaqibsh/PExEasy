@@ -17,6 +17,72 @@ test_that("pex_settings stores defaults and rejects bad types", {
   expect_error(pex_settings(n_cycles = "ten"), "n_cycles")
 })
 
+test_that("pex_analysis_settings stores the app's defaults and rejects bad types", {
+  a <- pex_analysis_settings()
+  expect_named(a, c("psa_samples", "psa_seed", "wtp_max", "threshold_parameter",
+                    "threshold_strategy", "threshold_low", "threshold_high", "twoway_x",
+                    "twoway_x_low", "twoway_x_high", "twoway_y", "twoway_y_low",
+                    "twoway_y_high", "twoway_grid", "population_people", "population_years",
+                    "population_discount", "budget_categories"))
+  expect_identical(a[c("psa_samples", "psa_seed", "wtp_max", "twoway_grid", "population_years")],
+                   list(psa_samples = 1000L, psa_seed = 12345L, wtp_max = 1e5,
+                        twoway_grid = 31L, population_years = 10L))
+  expect_identical(a$threshold_parameter, NA_character_)
+  expect_identical(a$twoway_y_high, NA_real_)
+  expect_identical(a$population_discount, NA_real_)
+  expect_null(a$budget_categories)
+  b <- pex_analysis_settings(psa_samples = 5000, psa_seed = NA, threshold_parameter = "",
+                             threshold_low = 0L, population_people = 2500L,
+                             budget_categories = list())
+  expect_identical(b$psa_samples, 5000L)
+  expect_identical(b$psa_seed, NA_real_)
+  expect_identical(b$threshold_parameter, NA_character_)
+  expect_identical(b$threshold_low, 0)
+  expect_identical(b$population_people, 2500)
+  expect_identical(b$budget_categories, character(0))
+  expect_identical(pex_analysis_settings(psa_samples = 2.5)$psa_samples, 2.5)
+  expect_error(pex_analysis_settings(psa_samples = "many"),
+               "pex_analysis_settings(): 'psa_samples' must be a single number or NA.",
+               fixed = TRUE)
+  expect_error(pex_analysis_settings(wtp_max = c(1, 2)), "'wtp_max'", fixed = TRUE)
+  expect_error(pex_analysis_settings(threshold_parameter = 1),
+               "'threshold_parameter' must be a single name or NA.", fixed = TRUE)
+  expect_error(pex_analysis_settings(budget_categories = c("drug", NA)),
+               "'budget_categories' must be the names", fixed = TRUE)
+})
+
+test_that("pex_model keeps analysis settings, which change no result", {
+  m <- pex_test_three_state()
+  expect_identical(m$analysis_settings, pex_analysis_settings())
+  expect_identical(names(m)[5:6], c("settings", "analysis_settings"))
+  a <- pex_analysis_settings(psa_samples = 200, threshold_parameter = "c_new")
+  expect_identical(pex_model(states = c("A", "B"), strategies = "S",
+                             analysis_settings = a)$analysis_settings, a)
+  x <- m
+  x$analysis_settings$psa_samples <- 5000
+  x$analysis_settings$budget_categories <- "cost"
+  expect_true(.pex_same_results(m, x))
+  x <- .pex_read_model(x, "test")
+  expect_identical(x$analysis_settings$psa_samples, 5000L)
+  expect_identical(x$analysis_settings$budget_categories, "cost")
+  x$analysis_settings$psa_seed <- NULL
+  expect_identical(.pex_read_model(x, "test")$analysis_settings$psa_seed, 12345L)
+  expect_warning(y <- pex_model(analysis_settings = list(psa_samples = 10, samples = 5)),
+                 "analysis setting 'samples'", fixed = TRUE)
+  expect_identical(y$analysis_settings$psa_samples, 10L)
+  expect_error(pex_model(analysis_settings = 5), "analysis settings must be a list", fixed = TRUE)
+})
+
+test_that("the budget impact uses the saved cost categories that exist, or all of them", {
+  cats <- c("drug", "care", "admin")
+  expect_identical(.pex_budget_choice(NULL, cats), cats)
+  expect_identical(.pex_budget_choice(c("admin", "drug"), cats), c("drug", "admin"))
+  expect_identical(.pex_budget_choice(c("admin", "gone"), cats), "admin")
+  expect_identical(.pex_budget_choice("gone", cats), cats)
+  expect_identical(.pex_budget_choice(character(0), cats), character(0))
+  expect_identical(.pex_budget_choice(character(0), "drug"), "drug")
+})
+
 test_that("pex_model normalizes inputs and expands rows for all strategies", {
   m <- pex_test_two_state()
   expect_s3_class(m, "pex_model")

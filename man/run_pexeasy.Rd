@@ -24,8 +24,8 @@ PEx Easy is a point-and-click builder for Markov cohort cost-effectiveness
 models. It runs in the browser: build the model step by step (settings,
 health states, strategies, parameters, transitions, costs and utilities),
 see the results update as you edit, run deterministic and probabilistic
-sensitivity analyses, and save the model as a JSON file or export it as an
-R script.
+sensitivity analyses, and save the model with its analysis settings as a
+JSON file to open again later, or export it as an R script.
 }
 \details{
 \code{run_pexeasy()} starts the app locally. \code{pexeasy_app()} returns the app
