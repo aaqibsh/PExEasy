@@ -5233,3 +5233,17 @@ Implementation notes:
   give no changes (normalization makes them alike); a removed description
   shows as changed to blank; a vector `wtp` is refused by `pex_settings()`
   first. `sick_sicker` against `sick_sicker_time`: 30 changes in 16 ms.
+
+Checks: `test-pex_changes_f.R` 23 passed. The 14 PEx Easy test files fail
+only where 5.1 says, in the C locale (items 1-7, and item 9: three
+expectations of the card's test) and in UTF-8 (also the six errors of item
+8). Full suite (C): 4,167 passed, 11 failed (in the eight tests of items
+1-7 and 9), 0 errors, 1 skipped. Help examples (45 pages) run without
+warnings; `pkgdown::check_pkgdown()` finds no problems; the guide renders
+without warnings and prints its example's two changes. In Chromium
+(Playwright, HIV example): no changes at start; one grid edit gives "1
+change from the model as opened." (rr_comb, Value, 0.509 to 0.6); a saved
+file with another name and 15 cycles gives 3 changes; the button returns
+to the one change and undo to none; no console errors. Code review against
+the plan: done as planned; the count now has a thousands separator (two
+unrelated models can differ in more than 999 rows).
