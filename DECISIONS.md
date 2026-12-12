@@ -2286,3 +2286,64 @@ later), **Open** (needs your input before going further).
   welcome dialog should let a visitor close it without choosing; referenced
   definitions behind "i" buttons in the guided notes (post-v1, as the
   user asked).
+
+---
+
+## M. Patient-level simulations
+
+### D86. WARDEN's simulations in the app, as a third model type — Adopted **[discuss]**
+
+- **Decision:** discrete event simulations are a third model type
+  (`type = "des"`), built from tables (items, events, reactions,
+  outcomes) next to the shared sections (strategies, parameters,
+  calculations, scenarios), translated statement by statement into
+  WARDEN's inputs and run by WARDEN's `run_sim()`, unchanged: on the
+  desktop the copy included in PExEasy, in the web version WARDEN's
+  WebAssembly build. Phases: (1) the type end to end on example_ssd; (2)
+  the vignettes that need cycle outcomes, random streams, patient data and
+  timed outputs; (3) the expert view's code statements and functions,
+  shared resources, workbook tables, Sobol points; (4) heemod's one-way
+  analysis and subgroups, hesim's individual-level models. `progress.md`
+  section 9 lists the 13 vignettes with their phase.
+- **Why:** the user asked for WARDEN's other features, all its vignettes
+  included, and earlier asked to reuse WARDEN's functions where they fit,
+  for easier and more acceptable validation. One engine, WARDEN's own,
+  gives the vignettes' exact results when the tables keep their
+  statements in order, because the order decides each patient's random
+  numbers.
+- **Web version:** WARDEN 2.0.6 from repo.r-wasm.org gives the desktop's
+  results to 10 decimals in webR. Shinylive downloads every package it
+  bundles before the app starts, so WARDEN and its imports (about 83 MB)
+  go into a folder of the site that Shinylive does not know about, and the
+  app installs them with `webr::install()` when a simulation first runs
+  (23 seconds from a local server in the check). Cohort models download
+  nothing more.
+- **Formulas:** WARDEN evaluates statements in its own environments, whose
+  parents reach PExEasy's namespace and the global environment, so every
+  formula is checked before a run: each function on a list for
+  simulations, each name the model's or a built-in one (`strategy`,
+  `time`, `previous_time`, `patient`, `patients`, `run`, which become
+  WARDEN's `arm`, `curtime`, `prevtime`, `i`, `npats`, `simulation`). No
+  `function`, `::`, `$` or `[[` in phase 1.
+- **Runs:** the base case, each one-way run and each scenario are one
+  `run_sim()` each with the model's seed, so they simulate the same
+  patients (WARDEN reseeds every run alike); the PSA is one `run_sim()`
+  with one simulation per sample, so each sample has its own patients, as
+  in WARDEN. PEx Easy draws the PSA samples (seeded, with correlations),
+  so the PSA's results and the EVPPI work as for cohort models.
+- **Observed:** WARDEN seeds a patient with `seed * (simulation * 1007 +
+  patient * 53)` (and with 349 for the events), so seeds repeat across
+  simulations: patient 20 of simulation 1 and patient 1 of simulation 2
+  get the same random numbers for their patient items. PEx Easy keeps
+  WARDEN's seeding unchanged, so its PSA is WARDEN's.
+- **[discuss]:** (1) installing WARDEN at the first simulation (about 83
+  MB once per visit) rather than a smaller engine written for the browser
+  (it would need its own validation) or simulations on the desktop only;
+  (2) tables of formulas in both views, with code statements and functions
+  only in the expert view (phase 3), still checked; no mode that runs any
+  R code, because a shared model file or link would then run code on the
+  recipient's computer; (3) the built-in names follow PEx Easy's words
+  (`strategy`, `time`, `patient`) rather than WARDEN's (`arm`, `curtime`,
+  `i`), and the R script uses WARDEN's; (4) Sobol points (example_ssd_sobol)
+  need randtoolbox, a new dependency, or a generator of our own: to ask
+  before phase 3.

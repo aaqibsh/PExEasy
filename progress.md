@@ -6190,3 +6190,368 @@ Checks after the review: the views tests 47 passed, the app tests 285
 passed, the failures unchanged (5.1 items 9 and 11), in C and in UTF-8; the
 walkthrough 35 checks in the desktop app and 36 in the web version, all
 passing, no console errors.
+
+## 9. Fourth request: WARDEN's simulations in the app, validated against other packages
+
+Request (2026-12-12): "Go ahead to cover other features of the WARDEN
+package including all its vignettes (and of one-few other popular HEOR
+modelling package, in order to validate the web tool)".
+
+What this asks for: (1) the app covers WARDEN's other features, which are
+patient-level discrete event simulations, so that every WARDEN vignette
+can be built in the app; (2) features of one to a few other popular HEOR
+packages, chosen so that their solved examples can be rebuilt in the web
+tool and the results checked against theirs. The questions in 5.1 (items
+1 to 11) are still open; this work does not depend on them.
+
+### 9.1 Design (D86)
+
+Feasibility (checked before the design, in a scratch app):
+
+- WARDEN runs in the browser. repo.r-wasm.org's R 4.6 repository has a
+  WebAssembly build of WARDEN 2.0.6 (the version PExEasy includes) and of
+  all its imports. ?run_sim's example (1,000 patients, seed 42) gives the
+  same costs and QALYs in webR as on the desktop, to 10 decimals.
+- WARDEN and its imports are about 83 MB (flexsurv alone brings rstpm2,
+  mgcv, Matrix, ggplot2 and dplyr). Shinylive downloads every package it
+  bundles before the app starts, even when `library()` is called later, so
+  bundling them would add 83 MB to every visit (the web version now
+  downloads about 65 MB).
+- Installing on demand works: the packages are put in a CRAN-like folder
+  of the site, which Shinylive does not know about, and the app calls
+  `webr::install("WARDEN", repos = <that folder>)` at the first
+  simulation. The page still starts with 83 MB in 12 seconds (webR and
+  Shiny); the first simulation then fetched 53 packages and took 23 seconds
+  from a local server; the results were the same to 10 decimals.
+
+Architecture:
+
+1. A third model type, `type = "des"`, next to `"markov"` and `"psm"`:
+   the same model object, file format, app and analyses where they apply.
+   The engine is WARDEN's `run_sim()`, unchanged: on the desktop the copy
+   included in PExEasy, in the web version WARDEN's WebAssembly build,
+   installed when a simulation first runs. Reusing WARDEN keeps one
+   engine, which is checked against its own vignettes, as the user asked
+   (D81, D82).
+2. Shared sections, as in cohort models: strategies (WARDEN's arms),
+   parameters (values, distributions, one-way ranges, correlations),
+   calculations, lookup tables, scenarios and parameter groups. The
+   settings add the number of patients, the simulation's seed and the
+   direction in which ongoing outcomes are added up; the discount rates
+   are WARDEN's `drc` and `drq`. Cycle length, horizon, half-cycle
+   correction and discount timing do not apply (WARDEN discounts
+   continuously; a patient's simulation ends at the event that ends it).
+3. New sections, used only by simulations:
+   - `items`: what is known about a patient, in order, each computed once
+     per run (WARDEN's `common_all_inputs`), once per patient and the same
+     in every strategy (`common_pt_inputs`), or once per patient in each
+     strategy (`unique_pt_inputs`); a formula; whether it is kept in the
+     patient-level output (`input_out`);
+   - `events`: identifiers and names, in order (the order breaks ties
+     between events at the same time, as WARDEN's event list does);
+   - `reactions`: what happens, in order, when an event occurs, or at
+     `start` (WARDEN's `add_tte`, which sets the first event times): set a
+     variable, schedule an event, change an event's time, remove an event,
+     end the patient's simulation, each with an optional condition and an
+     optional strategy (blank for all);
+   - `outcomes`: which variables are costs, QALYs or other outcomes, and
+     whether each is added up over time (ongoing), at an event (instant)
+     or once per cycle.
+   The sections follow WARDEN's blocks one to one, so a vignette's
+   statements keep their order, which decides the random numbers each
+   patient gets: that is what makes an exact match with the vignette
+   possible.
+4. Formulas: the cohort models' sandbox, with a list of functions for
+   simulations: the random-number, quantile and distribution functions the
+   vignettes use, WARDEN's helpers (`draw_tte()`, `get_event()`,
+   `luck_adj()`, `qtimecov()`, `adj_val()` and others), vectors, matrices
+   and indexing with `[` (for example a seed for each patient), and
+   `if`/`else`. WARDEN evaluates the statements in its own environments,
+   whose parents reach PExEasy's namespace and the global environment, so
+   the safety comes from checking every formula before a run: each
+   function must be on the list and each name must be the model's or a
+   built-in one (`strategy`, `time`, `patient`, `patients`, `run`, which
+   become WARDEN's `arm`, `curtime`, `i`, `npats` and `simulation`). No
+   `function`, `::`, `$` or `[[` (later phases: `$` only for a declared
+   random stream or resource and its listed methods; functions only from
+   a functions section of the expert view). Functions that are neither
+   base R nor WARDEN's (PEx Easy's survival helpers, flexsurv functions
+   that WARDEN does not import) are added to the run as items, so that a
+   model runs the same on the desktop and in the browser.
+5. Translation: `.pex_des_inputs()` writes the sections as WARDEN's
+   inputs (`add_item()`, `add_tte()`, `add_reactevt()` and the lists of
+   outcomes), with the run's parameter values written into the
+   statements, because WARDEN's environments cannot see a caller's local
+   variables. Parameters and calculations come first in
+   `common_all_inputs` (no random numbers), then the run's items.
+6. Runs: the base case is one `run_sim()`; one-way analyses and scenarios
+   are one `run_sim()` with one sensitivity per run (each run's values
+   chosen by WARDEN's `sens`), so every run simulates the same patients
+   (WARDEN seeds each simulation with `simulation * 1007 * seed`); the PSA
+   is one `run_sim()` with one simulation per sample (values chosen by
+   `simulation`), so each sample simulates its own patients, as in WARDEN.
+   PEx Easy draws the PSA samples as for cohort models (seeded, with
+   correlations), so the EVPPI and every PSA result work unchanged.
+7. Results: a `pex_results` object with the same totals per strategy
+   (costs, QALYs, life years, discounted and not) and, for simulations,
+   each cost and outcome variable's total and the Monte Carlo standard
+   error of each mean and of each difference against the comparator
+   (paired: the same patients in every strategy). Available for
+   simulations: the frontier and ICERs, pairwise comparisons, one-way
+   analyses, scenarios, the PSA with its plane, acceptability curves,
+   expected loss, value of information (EVPI, EVPPI), convergence and
+   population results. Not available yet, with reasons in the app: results
+   by time horizon and by health state, survival curves and observed
+   survival, and the budget impact (they need a trace of cycles; WARDEN's
+   timed outputs could give one, phase 2); threshold and two-way analyses
+   (phase 2: many runs of a simulation, slow in a browser).
+8. App: the model type on Start gets a third choice, "Patient-level
+   simulation". Three build steps change with the type, as step 6 does
+   now for partitioned survival: 3. Health states becomes 3. Events; 6.
+   Transitions becomes 6. Patients (the items); 7. Costs and utilities
+   becomes 7. Reactions and outcomes. Settings shows the simulation's
+   settings instead of the cycle settings. Guided notes for the new pages;
+   the expert view later adds code statements and functions (phase 3).
+   Results and Sensitivity are the same pages.
+9. Web: `tools/build_pexeasy_web.R` puts WARDEN and its imports in
+   `app/wasm/` (a CRAN-like folder, version checked against the included
+   WARDEN) and the app installs them at the first simulation, with a
+   message ("Downloading the simulation engine, about 80 MB, once per
+   visit"). Cohort models download nothing more.
+10. Save and export: JSON with the new sections; the R script of a
+    simulation is a WARDEN script (`library(WARDEN)`, CRAN's 2.0.6 runs it
+    unchanged); the report and the methods file describe the simulation in
+    fixed sentences (patients, seed, items, events, reactions, outcomes,
+    continuous discounting).
+
+Validation:
+
+- Translation, exact: each vignette rebuilt as a PEx Easy model gives
+  exactly the results of the vignette's own code (same seeds), for the
+  base case and, where the vignette runs them, the one-way analyses and
+  scenarios. PSA results are compared within Monte Carlo error, because
+  PEx Easy draws the parameters (the vignettes draw them with WARDEN's
+  `pick_psa()` inside the model).
+- Engine, against other packages and closed forms: times to events from
+  exponential and Weibull curves against closed-form expected (discounted)
+  life years; a clock-forward multi-state model against flexsurv's
+  `totlos.fs()` and hesim's `IndivCtstm` (within 3 standard errors); a
+  simulation with exponential times against the same model as a Markov
+  cohort with short cycles.
+- Other packages' examples in the web tool: hesim (individual-level
+  multi-state models, `IndivCtstm`, besides the cohort and partitioned
+  survival models already matched) and heemod (its one-way analysis
+  vignette, eight ICERs, the discount-rate rows through scenarios; its
+  heterogeneity vignette, which needs subgroups: phase 4). Both are
+  already in `tools/pex_crossvalidate.R`; the new checks are added there
+  and to the validation article.
+
+The 13 WARDEN vignettes, with the phase that covers each:
+
+| Vignette | Needs | Phase |
+|---|---|---|
+| example_ssd (sick-sicker-dead) | items at three levels, random numbers in items, first events, reactions that change an event's time, ongoing outcomes, one-way analyses and scenarios | 1 |
+| warden_explained | no model (concepts) | the guide links to it |
+| inputs_selector | parameters chosen by scenario | 2 |
+| example_eBC (early breast cancer) | random streams, `qpois()`, `rcond_gompertz()`, instant outcomes, `new_event()` | 2 |
+| example_ipd | patient data (`tte.df`) as a lookup table | 2 |
+| example_markov | a cohort model written as a simulation (its double-counted first cycle stays as written, D45) | 2 |
+| example_uncertainty | Monte Carlo error, `ceac_des()`, `evpi_des()` (the app's CEAC and EVPI) | 2 |
+| example_ssd_stream | `random_stream()` and `luck_adj()` | 2 |
+| example_avoiding_cycles | `qtimecov()`, `adj_val()`, cycle outcomes, a user function | 2 (function: 3) |
+| example_colon_degeling | user functions (cure models), counters | 3 |
+| example_ssd_constrained | shared resources (`resource_discrete()`, `seize()`, `release()`), WARDEN's constrained engine | 3 |
+| example_ScotCVD_LinBriggs | a workbook's tables, matrices, spline functions, 30,000 patients | 3 |
+| example_ssd_sobol | Sobol points from randtoolbox, which PExEasy does not use | 3, after asking the user (a new dependency, or our own generator) |
+
+Oddities found in the vignettes (each is reproduced as written and noted
+in the example's description): the one-way and scenario sections of
+example_ssd leave out `drc` and `drq` (so WARDEN's default of 0.03 applies
+there); the "simple PSA" of example_ssd_constrained varies nothing;
+example_eBC, example_ipd and example_markov compute values from flags
+before the flags change; in example_eBC the utility off treatment
+evaluates to 1; in example_ipd the comment on the adverse-event rate does
+not match the code, and `beta_tx` lengthens times instead of shortening
+them; in example_markov the intervention's cost is also charged to the
+comparator; in example_colon_degeling `next_event()$event_time` is NULL,
+so the number of cycles is always 10, the PSA's mean toxicity
+probabilities are half the base values, and only `psa_bool = TRUE` runs;
+in example_ScotCVD_LinBriggs the PSA of women uses the men's columns.
+
+WARDEN's other exported functions: those used in a model's statements
+are on the formula list (distributions, conditional quantiles,
+`draw_tte()`, `luck_adj()`, `qtimecov()`, `adj_val()`, `apply_hr()`,
+`waning_hr()`, `rdirichlet()`, `cond_mvn()`, `draw_categorical()` and the
+like); `run_sim_parallel()` (several cores on the desktop: phase 2);
+`ceac_des()`, `evpi_des()`, `summary_results_*()` and `pick_psa()`,
+`input_block()`, `pick_val_v()`, `create_indicators()` and
+`sens_iterator()` are replaced by PEx Easy's analyses and parameters
+table; `extract_from_reactions()` gives a table of what each event
+changes (phase 2, on 7. Reactions and outcomes); `replicate_profiles()`
+(phase 2, with lookup tables); `validate_model()` is replaced by the
+model checks; the queue functions and debug mode are for R users (the R
+script keeps them available).
+
+Phases:
+
+1. The model type end to end on example_ssd: sections, checks,
+   translation, runs (base case, one-way, scenarios, PSA), results and the
+   analyses listed in point 7, the app pages, the web version's engine
+   on demand, JSON, the R script, the report and the methods file, the
+   example `pex_example("warden_ssd")`; checks against the vignette's code
+   (exact), closed forms and hesim/flexsurv.
+2. The vignettes of phase 2: cycle outcomes, random streams, patient data
+   as lookup tables, the table of what each event changes, timed outputs
+   (results by time), several cores on the desktop, threshold and two-way
+   analyses.
+3. The vignettes of phase 3: the expert view's code statements and
+   functions, shared resources (WARDEN's constrained engine), workbook
+   tables and matrices, Sobol points (after asking).
+4. Other packages: heemod's one-way analysis vignette and subgroups
+   (weighted profiles) for its heterogeneity vignette; hesim's
+   `IndivCtstm` examples in the web tool.
+
+Questions, decided for now and marked [discuss] in D86: (1) the web
+version installs WARDEN when a simulation first runs (83 MB, once per
+visit) rather than a smaller engine written for the browser (which would
+need its own validation) or simulations on the desktop only; (2)
+simulations are built from tables of formulas in both views, with code
+statements and functions only in the expert view and still checked
+formulas; there is no mode that runs any R code, because a shared model
+file or link would then run code on the recipient's computer.
+
+### 9.2 Phase 1a: simulations in R (D86)
+
+Specification:
+
+1. `pex_model(type = "des", items, events, reactions, outcomes)`; the
+   other sections as for cohort models (states, transitions, curves and
+   state values are kept but not used). `pex_settings()` gains
+   `patients` (1,000), `simulation_seed` (1, WARDEN's `seed`) and
+   `accumulate` (`"forward"`, WARDEN's default, or `"backward"`, its
+   `accum_backwards = TRUE`). Time is in years and the discount rates are
+   annual, as in WARDEN.
+2. Columns: `items` (`name`, `description`, `level`: `"run"`,
+   `"patient"` or `"patient_strategy"`, `expression`, `output`: kept in the
+   patient-level output); `events` (`name`, `description`); `reactions`
+   (`event`: blank for "at the start", `strategy`: blank for all,
+   `action`: `"set"`, `"schedule"`, `"change_time"`, `"remove"` or
+   `"end"`, `target`, `expression`, `condition`: blank for always);
+   `outcomes` (`variable`, `kind`: `"cost"`, `"qaly"` or `"other"`,
+   `accrual`: `"ongoing"` or `"instant"`, `description`). Blank rows are
+   dropped.
+3. Checks (errors name the section and the row in plain words):
+   - item and event names: syntactic, unique among parameters,
+     calculations, tables, items and events, not reserved (the built-in
+     names, WARDEN's reserved names, `drc`, `drq`, the functions of
+     formulas); event names of at least two characters, and at least two
+     events scheduled at the start (WARDEN's rules);
+   - a formula sees, besides parameters and calculations: at run level,
+     the run items above it, `patients` and `run`; at patient level, also
+     every run item, the patient items above it and `patient`; at
+     patient-and-strategy level, also every patient item, the items of its
+     level above it and `strategy`; at the start and in reactions, every
+     item, `strategy`, `time`, `previous_time`, `patient`, `patients` and
+     `run`. Calculations do not use the built-in names;
+   - reactions: the event is blank or an event; the strategy blank or a
+     strategy; `set` targets a patient or patient-and-strategy item;
+     `schedule`, `change_time` and `remove` target an event; `end` has no
+     target; at the start only `set` and `schedule`; `set`, `schedule` and
+     `change_time` need a formula, `remove` and `end` have none;
+   - outcomes: each variable a patient or patient-and-strategy item,
+     listed once; a warning when there is no QALY outcome (QALYs are then
+     0) or no cost outcome;
+   - settings: `patients` a whole number from 1 to 1,000,000;
+     `simulation_seed` a whole number of at least 1 that WARDEN's seeds
+     keep below R's largest integer (checked again for the PSA, whose
+     samples count).
+4. Formulas of simulations: the cohort rules plus text in quotes, `[`,
+   `if`/`else`, `&&`, `||`, `:` and the functions listed in
+   `.pex_des_funs` (R's maths, `c()`, `rep()`, `seq()`, `seq_len()`,
+   `length()`, `sum()`, `mean()`, `cumsum()`, random numbers and quantile
+   and distribution functions of stats, flexsurv's functions that WARDEN
+   imports, and WARDEN's helpers: `draw_tte()`, `get_event()`,
+   `has_event()`, `luck_adj()`, `qcond_*()`, `pcond_gompertz()`,
+   `rcond_gompertz()`, `rgamma_mse()`, `rbeta_mse()`, `qgamma_mse()`,
+   `qbeta_mse()`, `rdirichlet()`, `rpoisgamma()`, `draw_categorical()`,
+   `qcategorical()`). `get_event()` and `has_event()` name an event in
+   quotes. `min()` and `max()` are R's own (a simulation evaluates one
+   patient at a time).
+5. Runs: the base case and each one-way or scenario run are one
+   `run_sim()` each, with the model's seed, so they simulate the same
+   patients; the PSA is one `run_sim()` with one simulation per sample,
+   each sample's values chosen by `simulation`. WARDEN's messages and
+   progress bar are not shown; an error stops the run with WARDEN's
+   message, under "Run".
+6. Results of `pex_run()`: `summary` (the same columns), `costs_by_category`
+   (each cost outcome), `outcomes` (each outcome variable, discounted and
+   not), `mc_se` (Monte Carlo standard error of each strategy's mean cost,
+   QALYs and life years, and of each difference against the comparator,
+   from the patients' totals), `events` (events per patient by strategy),
+   `patients` (each patient's totals); `trace`, `cycles`, `by_state` and
+   `cycles_by_category` are NULL. `summary()` adds the Monte Carlo errors.
+7. Analyses: frontier, pairwise comparison, one-way analysis and tornado,
+   scenarios, PSA and its summaries, CEAC, expected loss, EVPI, EVPPI,
+   convergence and population as for cohort models. `pex_horizon()`,
+   `pex_by_state()`, `pex_survival_summary()`, `pex_plot_survival()`,
+   `pex_plot_trace()`, `pex_compare_observed()`, `pex_budget_impact()`,
+   `pex_threshold()` and `pex_twoway()` stop with a message that they are
+   not available for simulations yet and why.
+8. Files: JSON keeps the new sections and settings; `pex_to_r_script()`
+   writes a WARDEN script (`library(WARDEN)`) that gives the same base
+   case; `pex_report()` and `pex_methods()` describe the simulation
+   (settings, items, events, reactions, outcomes, continuous discounting:
+   an ongoing value v between times t1 and t2 counts v (e^(-rho t1) -
+   e^(-rho t2)) / rho with rho = log(1 + r), an instant value at time t
+   counts v (1 + r)^(-t)) and show the Monte Carlo errors;
+   `pex_changes()` and `pex_checklist()` know the new sections.
+9. `pex_example("warden_ssd")`: example_ssd as written (strategies `int`
+   and `noint` in WARDEN's order, the vignette's names and values, its
+   one-way ranges, PSA distributions close to its `pick_psa()` choices,
+   and its two scenarios).
+
+Plan:
+
+- `R/pex_des_f.R` (new): constants (`.pex_des_funs`, `.pex_des_builtins`
+  with WARDEN's names, `.pex_des_reserved`, choices of level, action,
+  kind and accrual); `.pex_check_des_ast()` (the DES whitelist on a parsed
+  formula); `.pex_check_des()` (sections and formulas, with scoping);
+  `.pex_des_rename()` (built-in names to WARDEN's, on the parsed
+  formula); `.pex_des_inputs()` (WARDEN's inputs for given parameter
+  values, one run or a PSA); `.pex_warden()` (where WARDEN's functions
+  are: PExEasy's namespace, or WARDEN's in the web version);
+  `.pex_des_engine()` (runs and totals); `.pex_des_results()` (the
+  results object); `.pex_des_script()` (the WARDEN script);
+  `.pex_example_warden_ssd()`.
+- `R/pex_model_f.R`: type and settings choices, `.pex_cols`, `pex_settings()`,
+  `pex_model()` arguments and roxygen, `.pex_as_model()`,
+  `.pex_check_structure()` and `.pex_check_and_run()` branch to the
+  simulation's checks and engine, `print.pex_model()`, `pex_checklist()`.
+- `R/pex_engine_f.R`: `pex_run()` and `.pex_engine()`/`.pex_prepare()`
+  branch for simulations; `print.pex_results()`.
+- `R/pex_analysis_f.R`: `pex_run_psa()` for simulations, `.pex_assert_cohort()`
+  in the analyses that need cycles, `summary.pex_results()`.
+- `R/pex_io_f.R`: JSON sections, the script, the example; `R/pex_report_f.R`,
+  `R/pex_methods_f.R`, `R/pex_changes_f.R`, `R/pex_plot_f.R` (trace and
+  survival plots refuse simulations).
+- Tests: `tests/testthat/test-pex_des_f.R` (new): sections and defaults,
+  each check, the whitelist, scoping, translation, the exact match with
+  example_ssd's own code (base case, a one-way run, a scenario), PSA
+  determinism and shape, Monte Carlo errors from the patients' totals,
+  closed forms (exponential death: undiscounted QALYs 1/lambda and
+  discounted 1/(lambda + rho), within 3 standard errors), refusals, JSON
+  round trip, the script's base case; `helper-pex.R`: a small simulation
+  builder.
+
+Plan review against the specification: every numbered point has a place
+in the plan; the exact match rests on the translation keeping the
+vignette's statements in order (point 3 of the design) and on WARDEN
+seeding each run alike (point 5); the PSA cannot be split into chunks
+(each `run_sim()` would start its simulations at 1 and repeat the first
+chunk's patients), so the progress of a simulation's PSA is reported once,
+at the end. WARDEN's seeds can repeat across simulations (patient 20 of
+simulation 1 and patient 1 of simulation 2 share a seed, as
+`seed * (simulation * 1007 + patient * 53)` shows); PEx Easy keeps
+WARDEN's seeding, so its PSA is WARDEN's, and D86 notes this. Lookup
+tables, PEx Easy's own helpers (`apply_hr()`, the survival helpers) and
+cycle outcomes in simulation formulas wait for phase 2.
