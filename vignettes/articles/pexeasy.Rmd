@@ -497,6 +497,29 @@ vet_fits
 plot(vet_fits, distributions = c("weibull", "lognormal", "gengamma"))
 ```
 
+With `type = "hazard"` it draws their hazards instead: the risk of death at
+each time among those still alive, in the data (the deaths divided by the time
+at risk, in intervals with equal numbers of deaths) and in each curve. A
+curve's hazard keeps its shape beyond the data, which decides the
+extrapolation:
+
+```{r, fig.width = 7, fig.height = 3.5}
+plot(vet_fits, distributions = c("weibull", "lognormal", "gengamma"),
+     type = "hazard")
+```
+
+With `type = "cloglog"` it draws the log cumulative hazard of each group's
+Kaplan-Meier curve against the log of time. Parallel lines suggest that one
+curve with an effect of the arm suits both arms, and straight lines suggest a
+Weibull curve (Latimer 2011):
+
+```{r, fig.width = 5, fig.height = 3.5}
+plot(vet_fits, type = "cloglog")
+```
+
+Here the arms' lines cross, and the standard arm's hazard rises again after
+about three months while every curve's falls: the arms do not share a shape.
+
 Each curve is what `pex_survival_fit()` gives for a fit by flexsurv, so it
 goes into a model in the same way, here into the model as it was before the
 Weibull curves were added:
@@ -612,8 +635,9 @@ reads a CSV or tab-separated file with one row per person and the names of
 its columns in the first line, or rebuilds each published curve from the
 points and the numbers at risk pasted into two boxes (from a digitizer and a
 spreadsheet, for example). It fits the distributions ticked to the groups
-ticked and lists them by AIC, with a plot of the curves to the end of the
-model's time horizon. The curve with the lowest AIC is chosen first, with the
+ticked and lists them by AIC, with a plot of the curves or of their hazards
+to the end of the model's time horizon, or of the groups' log cumulative
+hazards. The curve with the lowest AIC is chosen first, with the
 reminder that the choice also weighs the plot and the extrapolation. The
 chosen curve's parameters and correlations can then be added to the model,
 with or without its formula as the curve of a state in a partitioned survival

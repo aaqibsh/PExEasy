@@ -1342,7 +1342,67 @@ if (has("flexsurv", "survival")) {
                      "Kaplan-Meier curve of survival's veteran data",
                      paste0("Survival at ", km$time, " days"), "", km$survival, sf$surv[at],
                      exact(sf$surv[at]))
-  checks$fitted <- do.call(rbind, c(mle_rows, list(km_rows)))
+
+  # The hazard plot (D78): each curve's hazard at five times, for each group,
+  # against flexsurv's hazard functions at the same parameters (a group's
+  # location parameter worked out by hand from its coefficient), and the
+  # data's hazard (events and time at risk in each interval) against
+  # survival's pyears() over the same intervals.
+  fs_hazards <- list(
+    exponential = list(h = flexsurv::hexp, pars = "rate", location = "rate"),
+    weibull = list(h = flexsurv::hweibull, pars = c("shape", "scale"), location = "scale"),
+    gompertz = list(h = flexsurv::hgompertz, pars = c("shape", "rate"), location = "rate"),
+    loglogistic = list(h = flexsurv::hllogis, pars = c("shape", "scale"), location = "scale"),
+    lognormal = list(h = flexsurv::hlnorm, pars = c("meanlog", "sdlog"), location = "meanlog"),
+    gamma = list(h = flexsurv::hgamma, pars = c("shape", "rate"), location = "rate"),
+    gengamma = list(h = flexsurv::hgengamma, pars = c("mu", "sigma", "Q"), location = "mu"))
+  hazard_times <- list(years = c(0.5, 1, 2, 5, 10), days = c(30, 90, 180, 365, 730))
+  hazard_rows <- lapply(mle_sets, function(set) {
+    fits <- pex_fit_survival(set$data, set$time, set$event, "s", group = set$group,
+                             unit = set$unit)
+    levels <- attr(fits, "data")$levels
+    t <- hazard_times[[set$unit]]
+    label <- sub("Curves fitted by PEx Easy", "Hazards of the curves fitted", set$label)
+    do.call(rbind, lapply(names(fs_hazards), function(dist) {
+      x <- fits[[dist]]
+      v <- stats::setNames(x$parameters$value, sub("^s_", "", x$parameters$name))
+      do.call(rbind, lapply(seq_len(max(1L, length(levels))), function(g) {
+        q <- v[fs_hazards[[dist]]$pars]
+        if (g > 1L) {
+          loc <- fs_hazards[[dist]]$location
+          effect <- v[[paste0(set$group, levels[g])]]
+          q[[loc]] <- if (loc %in% c("meanlog", "mu")) q[[loc]] + effect else q[[loc]] * exp(effect)
+        }
+        reference <- do.call(fs_hazards[[dist]]$h, c(list(t), unname(as.list(q))))
+        compare("flexsurv hazard", version_of("flexsurv"), label,
+                paste0(x$curve$label, " hazard at ", t, " ", set$unit,
+                       if (length(levels) > 0L) paste0(", ", levels[g])), "",
+                .pex_fit_hazard_values(x, g, t / .pex_unit_per_year[[set$unit]]), reference,
+                exact(reference))
+      }))
+    }))
+  })
+  pyears_rows <- lapply(mle_sets, function(set) {
+    d <- set$data
+    groups <- if (is.null(set$group)) list(seq_len(nrow(d))) else
+      split(seq_len(nrow(d)), d[[set$group]])
+    label <- sub("Curves fitted by PEx Easy to", "The data's hazard in the hazard plot of",
+                 set$label)
+    do.call(rbind, lapply(seq_along(groups), function(g) {
+      dd <- data.frame(tt = d[[set$time]][groups[[g]]], ee = d[[set$event]][groups[[g]]])
+      h <- .pex_data_hazard(dd$tt, dd$ee)
+      breaks <- c(0, h$end)
+      py <- survival::pyears(survival::Surv(tt, ee) ~ survival::tcut(rep(0, nrow(dd)), breaks),
+                             data = dd, scale = 1)
+      what <- paste0(if (!is.null(names(groups))) paste0(names(groups)[g], ", "), "interval ",
+                     seq_len(nrow(h)))
+      rbind(compare("pyears", version_of("survival"), label, paste0(what, ": events"), "",
+                    h$events, as.vector(py$event), exact(as.vector(py$event))),
+            compare("pyears", version_of("survival"), label, paste0(what, ": time at risk"), "",
+                    h$time_at_risk, as.vector(py$pyears), exact(as.vector(py$pyears))))
+    }))
+  })
+  checks$fitted <- do.call(rbind, c(mle_rows, list(km_rows), hazard_rows, pyears_rows))
 }
 
 # Guyot's algorithm: patient data from published curves --------------------------------

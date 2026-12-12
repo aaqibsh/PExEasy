@@ -187,6 +187,76 @@ test_that("plot draws the Kaplan-Meier curves with the fitted curves", {
   expect_error(plot(fits, max_time = -1), "max_time")
 })
 
+test_that("the hazards of the fitted curves are flexsurv's for each group", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group")
+  t <- c(0.01, 0.5, 2, 6, 15, 40)
+  hazard <- list(exponential = \(p) flexsurv::hexp(t, p[["rate"]]),
+                 weibull = \(p) flexsurv::hweibull(t, p[["shape"]], p[["scale"]]),
+                 gompertz = \(p) flexsurv::hgompertz(t, p[["shape"]], p[["rate"]]),
+                 loglogistic = \(p) flexsurv::hllogis(t, p[["shape"]], p[["scale"]]),
+                 lognormal = \(p) flexsurv::hlnorm(t, p[["meanlog"]], p[["sdlog"]]),
+                 gamma = \(p) flexsurv::hgamma(t, p[["shape"]], p[["rate"]]),
+                 gengamma = \(p) flexsurv::hgengamma(t, p[["mu"]], p[["sigma"]], p[["Q"]]))
+  location <- c(exponential = "rate", weibull = "scale", gompertz = "rate",
+                loglogistic = "scale", lognormal = "meanlog", gamma = "rate", gengamma = "mu")
+  for (d in names(hazard)) {
+    x <- fits[[d]]
+    v <- stats::setNames(x$parameters$value, sub("^rfs_", "", x$parameters$name))
+    for (g in 1:3) {
+      p <- v
+      if (g > 1) {
+        effect <- v[[c("groupMedium", "groupPoor")[g - 1]]]
+        p[[location[[d]]]] <- if (location[[d]] %in% c("meanlog", "mu")) {
+          p[[location[[d]]]] + effect
+        } else {
+          p[[location[[d]]]] * exp(effect)
+        }
+      }
+      expect_equal(.pex_fit_hazard_values(x, g, t), hazard[[d]](p), tolerance = 1e-8,
+                   label = paste(d, g))
+    }
+  }
+  months <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                             unit = "months")$weibull
+  p <- months$parameters$value
+  expect_equal(.pex_fit_hazard_values(months, 1, t / 12), flexsurv::hweibull(t, p[1], p[2]))
+})
+
+test_that("the data's hazard is the events over the time at risk in each interval", {
+  expect_equal(.pex_data_hazard(c(2, 3, 5, 7, 11), c(1, 0, 1, 1, 0)),
+               data.frame(start = 0, end = 11, events = 3L, time_at_risk = 28, hazard = 3 / 28))
+  t <- c(1:12, 12, 14:25, 6.5, 30)
+  h <- .pex_data_hazard(t, c(rep(1, 25), 0, 0))
+  expect_equal(h$start, c(0, 12))
+  expect_equal(h$end, c(12, 30))
+  expect_equal(h$events, c(13L, 12L))
+  expect_equal(h$time_at_risk, c(sum(pmin(t, 12)), sum(pmax(t - 12, 0))))
+  expect_equal(h$hazard, c(13 / sum(pmin(t, 12)), 12 / sum(pmax(t - 12, 0))))
+  many <- .pex_data_hazard(1:150, rep(1, 150))
+  expect_equal(nrow(many), 10L)
+  expect_equal(sum(many$events), 150L)
+  expect_equal(sum(many$time_at_risk), sum(1:150))
+})
+
+test_that("plot draws the hazards and the log cumulative hazards", {
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("weibull", "gompertz"))
+  text <- pex_drawn_text(function() expect_invisible(plot(fits, type = "hazard", max_time = 30)))
+  for (label in c("Good", "Poor", "Hazard per year", "events / time at risk", "Gompertz")) {
+    expect_match(text, label, fixed = TRUE)
+  }
+  text <- pex_drawn_text(function() expect_invisible(plot(fits, type = "cloglog")))
+  for (label in c("Good", "Medium", "Poor", "Cumulative hazard")) {
+    expect_match(text, label, fixed = TRUE)
+  }
+  one <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", distributions = "weibull")
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_invisible(plot(one, type = "hazard"))
+  expect_invisible(plot(one, type = "cloglog"))
+  expect_error(plot(fits, type = "density"), "'type' must be")
+})
+
 test_that("the Kaplan-Meier curve is survfit's", {
   v <- survival::veteran
   km <- .pex_kaplan_meier(v$time, v$status)

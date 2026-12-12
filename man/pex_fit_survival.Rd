@@ -19,7 +19,7 @@ pex_fit_survival(
 
 \method{summary}{pex_survival_fits}(object, ...)
 
-\method{plot}{pex_survival_fits}(x, distributions = names(x), max_time = NULL, ...)
+\method{plot}{pex_survival_fits}(x, distributions = names(x), max_time = NULL, type = "survival", ...)
 }
 \arguments{
 \item{data}{A data frame with one row per person.}
@@ -51,6 +51,21 @@ or \code{"days"}. The formulas convert the model's years to it.}
 
 \item{max_time}{Longest time of the plot, in the unit of the data; by
 default the longest time in the data.}
+
+\item{type}{The plot: \code{"survival"}, the fitted curves over the Kaplan-Meier
+curve; \code{"hazard"}, the hazard of each fitted curve (per unit of the data's
+times) over the data's hazard, the events divided by the time at risk in
+intervals with equal numbers of events (an interval per 10 events, from 1
+to 10 intervals); or \code{"cloglog"}, the Kaplan-Meier cumulative hazard of
+each group against time, both on log scales, as survival's
+\code{plot.survfit(fun = "cloglog")}. The shape of a curve's hazard carries on
+beyond the data and decides the extrapolation. On the log cumulative hazard
+plot, parallel lines suggest that one curve with a group effect suits the
+groups, and straight lines suggest a Weibull curve (NICE DSU TSD 14); it
+shows the data only, so \code{max_time} is not used. The vertical axis of the
+hazard plot runs to twice the data's largest hazard: a curve whose hazard
+rises higher, or is infinite at time 0 (a shape below 1), leaves the top
+of the plot.}
 }
 \value{
 \code{pex_fit_survival()} returns a \code{pex_survival_fits} object: a list of
@@ -59,7 +74,8 @@ the curves that converged, named by distribution, each a
 number of people and events, the log-likelihood, the AIC and the BIC.
 \code{summary()} returns a data frame with a row per distribution, sorted by
 AIC with the curves that did not converge last. \code{plot()} draws a panel
-per group with its Kaplan-Meier curve and the fitted curves, and returns
+per group with its Kaplan-Meier curve and the fitted curves, or their
+hazards, or one panel of the groups' log cumulative hazards, and returns
 \code{x} invisibly.
 }
 \description{
@@ -69,8 +85,8 @@ lognormal, gamma and generalized gamma (NICE DSU TSD 14). Each fit is a
 curve as from \code{\link[=pex_survival_fit]{pex_survival_fit()}}, with flexsurv's parameters, the
 standard errors and correlations of the estimates, and the formulas of the
 curve for each group, so \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}} adds it to a model. The
-log-likelihood, AIC and BIC of each fit, and the plot of the fitted curves
-over the Kaplan-Meier curves, help choose among them.
+log-likelihood, AIC and BIC of each fit, and the plots of the fitted
+curves and their hazards over the data's, help choose among them.
 }
 \details{
 Each curve is estimated on the scale flexsurv estimates it on: the log of
@@ -100,6 +116,9 @@ fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
 fits
 plot(fits, distributions = c("weibull", "lognormal", "gengamma"),
      max_time = 15)
+plot(fits, distributions = c("weibull", "lognormal", "gengamma"),
+     max_time = 15, type = "hazard")
+plot(fits, type = "cloglog")
 fits$weibull$formulas
 }
 \references{

@@ -331,7 +331,10 @@ pexeasy_app <- function(model = NULL) {
     "parameter: the lower, the better. AIC says nothing about the curve",
     "beyond the follow-up, where curves that fit equally well can part, so",
     "choose a curve also by its plot and by whether its extrapolation is",
-    "plausible."),
+    "plausible. The hazard plot shows each curve's hazard, the risk of the",
+    "event at each time among those still at risk, over the data's: its shape",
+    "carries on beyond the data. On the log cumulative hazard plot, parallel",
+    "lines suggest that the groups can share one curve's shape."),
   "Patient data rebuilt from a published curve" = paste(
     "Most trials publish survival only as a Kaplan-Meier curve. Step 6a",
     "rebuilds the patient data behind one (Guyot et al. 2012) from the points",

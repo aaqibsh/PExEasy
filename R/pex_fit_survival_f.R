@@ -257,6 +257,24 @@
              survival = cumprod(1 - events / at_risk))
 }
 
+# The data's hazard, constant within intervals that hold equal numbers of
+# events: each interval's events divided by its time at risk (the time each
+# person was followed within it). E events give k = floor(E / 10) intervals,
+# from 1 to 10; interval j < k ends at the time of event round(j E / k), the
+# last at the last time, and an event at an end belongs to the interval it
+# ends (tied event times can merge two ends).
+.pex_data_hazard <- function(time, event) {
+  ev <- sort(time[event == 1])
+  E <- length(ev)
+  k <- max(1L, min(10L, E %/% 10L))
+  ends <- unique(c(ev[round(seq_len(k - 1L) * E / k)], max(time)))
+  starts <- c(0, ends[-length(ends)])
+  at_risk <- vapply(seq_along(ends), \(j) sum(pmax(0, pmin(time, ends[j]) - starts[j])), 1)
+  events <- tabulate(findInterval(ev, ends, left.open = TRUE) + 1L, length(ends))
+  data.frame(start = starts, end = ends, events = events, time_at_risk = at_risk,
+             hazard = events / at_risk)
+}
+
 #' Fit survival curves to data
 #'
 #' Fits the standard parametric survival curves to right-censored times by
@@ -265,8 +283,8 @@
 #' curve as from [pex_survival_fit()], with flexsurv's parameters, the
 #' standard errors and correlations of the estimates, and the formulas of the
 #' curve for each group, so [pex_add_survival_fit()] adds it to a model. The
-#' log-likelihood, AIC and BIC of each fit, and the plot of the fitted curves
-#' over the Kaplan-Meier curves, help choose among them.
+#' log-likelihood, AIC and BIC of each fit, and the plots of the fitted
+#' curves and their hazards over the data's, help choose among them.
 #'
 #' Each curve is estimated on the scale flexsurv estimates it on: the log of
 #' each parameter above 0, and the others as they are. The estimates agree
@@ -306,6 +324,20 @@
 #' @param x,object Curves from `pex_fit_survival()`.
 #' @param max_time Longest time of the plot, in the unit of the data; by
 #'   default the longest time in the data.
+#' @param type The plot: `"survival"`, the fitted curves over the Kaplan-Meier
+#'   curve; `"hazard"`, the hazard of each fitted curve (per unit of the data's
+#'   times) over the data's hazard, the events divided by the time at risk in
+#'   intervals with equal numbers of events (an interval per 10 events, from 1
+#'   to 10 intervals); or `"cloglog"`, the Kaplan-Meier cumulative hazard of
+#'   each group against time, both on log scales, as survival's
+#'   `plot.survfit(fun = "cloglog")`. The shape of a curve's hazard carries on
+#'   beyond the data and decides the extrapolation. On the log cumulative hazard
+#'   plot, parallel lines suggest that one curve with a group effect suits the
+#'   groups, and straight lines suggest a Weibull curve (NICE DSU TSD 14); it
+#'   shows the data only, so `max_time` is not used. The vertical axis of the
+#'   hazard plot runs to twice the data's largest hazard: a curve whose hazard
+#'   rises higher, or is infinite at time 0 (a shape below 1), leaves the top
+#'   of the plot.
 #' @param ... Not used.
 #'
 #' @return `pex_fit_survival()` returns a `pex_survival_fits` object: a list of
@@ -314,7 +346,8 @@
 #'   number of people and events, the log-likelihood, the AIC and the BIC.
 #'   `summary()` returns a data frame with a row per distribution, sorted by
 #'   AIC with the curves that did not converge last. `plot()` draws a panel
-#'   per group with its Kaplan-Meier curve and the fitted curves, and returns
+#'   per group with its Kaplan-Meier curve and the fitted curves, or their
+#'   hazards, or one panel of the groups' log cumulative hazards, and returns
 #'   `x` invisibly.
 #' @seealso [pex_survival_fit()] for curves fitted with flexsurv,
 #'   [pex_add_survival_fit()], [pex_compare_observed()].
@@ -335,6 +368,9 @@
 #' fits
 #' plot(fits, distributions = c("weibull", "lognormal", "gengamma"),
 #'      max_time = 15)
+#' plot(fits, distributions = c("weibull", "lognormal", "gengamma"),
+#'      max_time = 15, type = "hazard")
+#' plot(fits, type = "cloglog")
 #' fits$weibull$formulas
 pex_fit_survival <- function(data, time, event, name, group = NULL,
                              distributions = names(.pex_mle_dists), unit = "years",
@@ -563,8 +599,13 @@ print.pex_survival_fits <- function(x, ...) {
 
 #' @rdname pex_fit_survival
 #' @export
-plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL, ...) {
+plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
+                                   type = "survival", ...) {
   refuse <- function(...) stop("plot(): ", ..., call. = FALSE)
+  if (!is.character(type) || length(type) != 1L ||
+      !type %in% c("survival", "hazard", "cloglog")) {
+    refuse("'type' must be \"survival\", \"hazard\" or \"cloglog\".")
+  }
   if (!is.character(distributions) || length(distributions) == 0L) {
     refuse("'distributions' must name one or more of the fitted curves: ",
            paste(.pex_q(names(x)), collapse = ", "), ".")
@@ -580,40 +621,107 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
       max_time <= 0) {
     refuse("'max_time' must be a number above 0.")
   }
-  times <- seq(0, max_time, length.out = 201L)
-  years <- times / .pex_unit_per_year[[dat$unit]]
-  # Each distribution keeps its color whichever curves are drawn.
-  k <- match(distributions, names(.pex_mle_dists))
-  labels <- c("Kaplan-Meier", vapply(x[distributions], \(cv) cv$curve$label, ""))
-  G <- max(1L, length(dat$levels))
-  nc <- min(G, 3L)
   op <- .pex_par()
   on.exit(graphics::par(op))
+  if (type == "cloglog") {
+    .pex_plot_cloglog(dat)
+    return(invisible(x))
+  }
+  times <- seq(0, max_time, length.out = 201L)
+  # Some hazards are infinite at time 0.
+  if (type == "hazard") times <- times[-1L]
+  years <- times / .pex_unit_per_year[[dat$unit]]
+  value <- if (type == "survival") .pex_fit_survival_values else .pex_fit_hazard_values
+  # Each distribution keeps its color whichever curves are drawn.
+  k <- match(distributions, names(.pex_mle_dists))
+  labels <- c(if (type == "survival") "Kaplan-Meier" else "Data (events / time at risk)",
+              vapply(x[distributions], \(cv) cv$curve$label, ""))
+  G <- max(1L, length(dat$levels))
+  nc <- min(G, 3L)
   lg <- .pex_legend_grid(labels)
   op2 <- graphics::par(mfrow = c(ceiling(G / nc), nc), oma = c(1.8 + 1.2 * lg$nrow, 0, 0, 0))
   on.exit(graphics::par(op2), add = TRUE, after = FALSE)
   # Panels in one row are tall enough for text at full size, which mfrow
   # shrinks to 66% with three panels.
   if (G <= nc) graphics::par(cex = 1)
+  xlab <- paste0("Time (", dat$unit, ")")
   for (g in seq_len(G)) {
     rows <- if (is.null(dat$group)) seq_along(dat$time) else which(dat$group == g)
-    .pex_frame(c(0, max_time), c(0, 1), if (G > 1L) dat$levels[g] else "",
-               paste0("Time (", dat$unit, ")"), "Survival", ypct = TRUE)
-    for (i in seq_along(distributions)) {
-      graphics::lines(times, .pex_fit_survival_values(x[[distributions[i]]], g, years),
-                      col = .pex_series_col(k[i]), lwd = 2)
+    main <- if (G > 1L) dat$levels[g] else ""
+    curves <- lapply(distributions, \(d) value(x[[d]], g, years))
+    if (type == "survival") {
+      .pex_frame(c(0, max_time), c(0, 1), main, xlab, "Survival", ypct = TRUE)
+    } else {
+      steps <- .pex_data_hazard(dat$time[rows], dat$event[rows])
+      # Up to twice the data's largest hazard, so that the data stay readable
+      # when a curve rises far above them (or is infinite at time 0); such a
+      # curve leaves the top of the plot.
+      .pex_frame(c(0, max_time), c(0, 2 * max(steps$hazard)), main, xlab,
+                 paste("Hazard per", sub("s$", "", dat$unit)))
     }
-    # The Kaplan-Meier steps on top, to the group's last time.
-    km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
-    surv <- c(1, km$survival)
-    graphics::lines(c(0, km$time, max(dat$time[rows])), c(surv, surv[length(surv)]),
-                    type = "s", col = .pex_ink[["primary"]], lwd = 1.5)
+    for (i in seq_along(curves)) {
+      graphics::lines(times, curves[[i]], col = .pex_series_col(k[i]), lwd = 2)
+    }
+    # The data on top, to the group's last time.
+    if (type == "survival") {
+      km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
+      surv <- c(1, km$survival)
+      graphics::lines(c(0, km$time, max(dat$time[rows])), c(surv, surv[length(surv)]),
+                      type = "s", col = .pex_ink[["primary"]], lwd = 1.5)
+    } else {
+      last <- nrow(steps)
+      graphics::lines(c(steps$start, steps$end[last]), c(steps$hazard, steps$hazard[last]),
+                      type = "s", col = .pex_ink[["primary"]], lwd = 1.5)
+    }
   }
   graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
   graphics::plot.new()
   .pex_legend(legend = labels, col = c(.pex_ink[["primary"]], .pex_series_col(k)),
               lwd = c(1.5, rep(2, length(k))), ncol = lg$ncol)
   invisible(x)
+}
+
+# The Kaplan-Meier cumulative hazard, -log S, of each group against time, both
+# on log scales, in one panel: steps at the event times where S is above 0,
+# to the group's last time when S stays above 0. A color per group, with a
+# legend when there are groups.
+.pex_plot_cloglog <- function(dat) {
+  G <- max(1L, length(dat$levels))
+  steps <- lapply(seq_len(G), function(g) {
+    rows <- if (is.null(dat$group)) seq_along(dat$time) else which(dat$group == g)
+    km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
+    above <- km$survival > 0
+    time <- km$time[above]
+    H <- -log(km$survival[above])
+    last <- max(dat$time[rows])
+    if (all(above) && last > km$time[length(km$time)]) {
+      time <- c(time, last)
+      H <- c(H, H[length(H)])
+    }
+    list(time = time, H = H)
+  })
+  all_time <- unlist(lapply(steps, `[[`, "time"))
+  if (length(all_time) == 0L) {
+    stop("plot(): the Kaplan-Meier curves fall to 0 at their first event, so there is no ",
+         "cumulative hazard to show.", call. = FALSE)
+  }
+  col <- if (G > 1L) .pex_series_col(seq_len(G)) else .pex_ink[["primary"]]
+  if (G > 1L) {
+    lg <- .pex_legend_grid(dat$levels)
+    op <- graphics::par(oma = c(1.8 + 1.2 * lg$nrow, 0, 0, 0))
+    on.exit(graphics::par(op))
+  }
+  .pex_frame(range(all_time), range(unlist(lapply(steps, `[[`, "H"))), "",
+             paste0("Time (", dat$unit, ", log scale)"), "Cumulative hazard (log scale)",
+             xlog = TRUE, ylog = TRUE)
+  for (g in seq_len(G)) {
+    graphics::lines(steps[[g]]$time, steps[[g]]$H, type = "s", col = col[g], lwd = 1.5)
+  }
+  if (G > 1L) {
+    graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+    graphics::plot.new()
+    .pex_legend(legend = dat$levels, col = col, lwd = 1.5, ncol = lg$ncol)
+  }
 }
 
 # A curve's survival formula for covariate pattern `row` at `time` (the model's
@@ -625,4 +733,32 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   for (j in seq_len(nrow(p))) assign(p$name[j], p$value[j], envir = env)
   env$time <- env$time_in_state <- time
   .pex_eval(.pex_parse(curve$formulas$survival[row], "plot"), env, length(time), "plot")
+}
+
+# A curve's hazard for covariate pattern `row` at `time` (the model's years),
+# per unit of the data's times. The survival formula surv_<distribution>(t,
+# ...) gives t and the distribution's parameters, its arguments evaluated as
+# the engine evaluates them; the hazard is in closed form, or exp(log f -
+# log S) with log densities and log upper tails, so that no 0 / 0 arises in
+# the tails.
+.pex_fit_hazard_values <- function(curve, row, time) {
+  env <- new.env(parent = .pex_sandbox())
+  p <- curve$parameters
+  for (j in seq_len(nrow(p))) assign(p$name[j], p$value[j], envir = env)
+  env$time <- env$time_in_state <- time
+  call <- .pex_parse(curve$formulas$survival[row], "plot")
+  a <- lapply(as.list(call)[-1L], \(e) .pex_eval(e, env, length(time), "plot"))
+  t <- a[[1L]]
+  switch(sub("^surv_", "", as.character(call[[1L]])),
+         exponential = a[[2L]],
+         weibull = a[[2L]] / a[[3L]] * (t / a[[3L]])^(a[[2L]] - 1),
+         gompertz = a[[3L]] * exp(a[[2L]] * t),
+         loglogistic = a[[2L]] / a[[3L]] * (t / a[[3L]])^(a[[2L]] - 1) /
+           (1 + (t / a[[3L]])^a[[2L]]),
+         lognormal = exp(stats::dlnorm(t, a[[2L]], a[[3L]], log = TRUE) -
+                           stats::plnorm(t, a[[2L]], a[[3L]], lower.tail = FALSE, log.p = TRUE)),
+         gamma = exp(stats::dgamma(t, a[[2L]], a[[3L]], log = TRUE) -
+                       stats::pgamma(t, a[[2L]], a[[3L]], lower.tail = FALSE, log.p = TRUE)),
+         gengamma = exp(.pex_gengamma_logf(t, a[[2L]], a[[3L]], a[[4L]]) -
+                          .pex_gengamma_logS(t, a[[2L]], a[[3L]], a[[4L]])))
 }

@@ -293,13 +293,23 @@
                  shiny::actionButton("fit_run", "Fit the curves", class = "btn-primary")),
       shiny::uiOutput("fit_note"),
       .pex_table_div("fit_table"),
-      shiny::checkboxGroupInput("fit_show", "Curves in the plot", character(0), inline = TRUE),
+      shiny::selectInput("fit_plot_type", "Plot",
+                         c("Survival" = "survival", "Hazard" = "hazard",
+                           "Log cumulative hazard" = "cloglog"), width = "14rem"),
+      shiny::conditionalPanel(
+        "input.fit_plot_type != 'cloglog'",
+        shiny::checkboxGroupInput("fit_show", "Curves in the plot", character(0), inline = TRUE)),
       .pex_plot_output("fit_plot", 420),
       shiny::p(class = "text-muted",
-               "The curves run to the end of the model's time horizon. Choose a curve by how",
-               "closely it follows the Kaplan-Meier curve and by whether its extrapolation",
-               "beyond the data is plausible, not by AIC alone. The data are not saved with",
-               "the model; the parameters you add are.")),
+               "The curves run to the end of the model's time horizon. The hazard is the risk",
+               "of the event at each time among those still at risk: in the data, the events",
+               "divided by the time at risk in intervals with equal numbers of events; in each",
+               "curve, a shape that carries on beyond the data and decides the extrapolation.",
+               "On the log cumulative hazard plot, parallel lines suggest that one curve with",
+               "a group effect suits the groups, and straight lines suggest a Weibull curve.",
+               "Choose a curve by how closely it follows the data and by whether its",
+               "extrapolation is plausible, not by AIC alone. The data are not saved with the",
+               "model; the parameters you add are.")),
     bslib::card(
       bslib::card_header("Add to the model"),
       shiny::p(class = "text-muted",
@@ -573,7 +583,8 @@
     if (length(shown) == 0L) shown <- names(f)
     s <- model()$settings
     horizon <- s$n_cycles * s$cycle_length * .pex_unit_per_year[[attr(f, "data")$unit]]
-    plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time))
+    type <- if (chosen(input$fit_plot_type)) input$fit_plot_type else "survival"
+    plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time), type = type)
   })
 
   # The curve chosen to add, or NULL with a note.

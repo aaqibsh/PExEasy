@@ -311,6 +311,30 @@ test_that("the fit page checks percentages and names the lines of a file", {
   })
 })
 
+test_that("the fit page draws the hazards and the log cumulative hazards", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_match(as.character(.pex_ui()), "id=\"fit_plot_type\"", fixed = TRUE)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(flexsurv::bc[, c("recyrs", "censrec", "group")], path, row.names = FALSE)
+  shiny::testServer(.pex_server(pex_example("cancer_psm")), {
+    session$flushReact()
+    session$setInputs(fit_source = "file", fit_file = list(datapath = path, name = "bc.csv"))
+    session$setInputs(fit_unit = "years", fit_time = "recyrs", fit_event = "censrec",
+                      fit_group = "group", fit_groups = c("Good", "Poor"), fit_name = "rfs",
+                      fit_dists = c("weibull", "gompertz"), fit_run = 1)
+    expect_named(fit_page$fits(), c("weibull", "gompertz"))
+    plots <- character(0)
+    for (type in c("survival", "hazard", "cloglog")) {
+      session$setInputs(fit_plot_type = type)
+      plots[type] <- output$fit_plot$src
+    }
+    expect_match(plots, "^data:image/png;base64,")
+    expect_length(unique(plots), 3L)
+  })
+})
+
 test_that("the app has a step to fit survival curves", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

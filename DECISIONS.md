@@ -1941,3 +1941,48 @@ later), **Open** (needs your input before going further).
   be carried beyond the data; they are the next addition. Decimal commas are
   refused rather than converted, so European spreadsheet exports need
   decimal points.
+
+### D78. Hazard plots of fitted curves — Adopted **[discuss]**
+
+- **What:** `plot()` of `pex_fit_survival()` results takes `type`:
+  `"survival"` (as before), `"hazard"` (the hazard of each fitted curve over
+  time, with the data's hazard) and `"cloglog"` (the Kaplan-Meier cumulative
+  hazard of each group against time, both on log scales, as survival's
+  `plot.survfit(fun = "cloglog")`). Step 6a of the app chooses among them.
+- **Why:** curves that follow the Kaplan-Meier curve equally well can have
+  hazards of different shapes (falling for the log-logistic, rising for the
+  Gompertz), and the shape carries on beyond the data: it decides the
+  extrapolation. NICE DSU TSD 14 checks with log cumulative hazard plots
+  whether the groups' hazards are proportional and whether a Weibull curve
+  suits the data; TSD 21 asks for the hazard over time, which a survival
+  plot hides.
+- **How:** the hazard of a curve is computed from the arguments of its
+  survival formula for the group, evaluated as the engine evaluates them,
+  so the plot shows the curve the model would use. Closed forms for the
+  exponential, Weibull, Gompertz and log-logistic; for the lognormal, gamma
+  and generalized gamma, exp(log f - log S) from R's log densities and log
+  upper tails and D75's generalized gamma functions, so no 0/0 arises in
+  the tails. Hazards are per unit of the data's times ("Hazard per month")
+  and drawn from the first point after time 0, where some are infinite.
+  The data's hazard is the number of events divided by the time at risk,
+  constant within intervals that hold equal numbers of events: with E
+  events, max(1, min(10, floor(E / 10))) intervals, the jth ending at event
+  round(jE / k) and the last at the group's last time, an event at an end
+  belonging to the interval it ends. The vertical axis runs to twice the
+  data's largest hazard: a curve whose hazard rises higher (a Gompertz
+  extrapolated over a lifetime) or is infinite at 0 (a shape below 1)
+  leaves the top of the plot instead of flattening the data (an axis that
+  took in every curve's extrapolation was tried first and left the data of
+  `bc` as a flat line). The log cumulative hazard plot is one
+  panel with a line per group (palette order, the reference group first):
+  parallel lines suggest that one curve with a group effect suits the
+  groups (shifted up or down for proportional hazards, sideways for an
+  accelerated failure time; the same for straight lines, a Weibull), lines
+  that cross suggest separate curves.
+- **[discuss]** The data's hazard is piecewise constant rather than kernel
+  smoothed (muhaz, bshazard): its numbers can be checked by hand and need
+  no bandwidth, but its steps are coarse with few events; the rule of at
+  least 10 events per interval and at most 10 intervals is a choice. The
+  log cumulative hazard plot shows the data only, not the fitted curves,
+  which would add a line per curve and group. The vertical axis at twice
+  the data's largest hazard is a choice too.

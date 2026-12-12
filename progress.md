@@ -176,7 +176,7 @@ THR template needs them; (3) row ids added to grids so renames propagate.
 ### 5.1 Test fixes awaiting your permission
 
 The workflow forbids changing tests after implementation without your
-go-ahead, so these seven are left failing. In each the code is right and
+go-ahead, so these eight are left failing. In each the code is right and
 the test has a slip:
 
 1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
@@ -214,6 +214,16 @@ the test has a slip:
    the difference is the algorithm's own (it censors the last year's few
    people at the average rate of the earlier years); the Kaplan-Meier
    expectations of the same test pass. Fix: allow 2%.
+8. `helper-pex.R`, `pex_drawn_text()` (7.28): it reads a plot's PDF with
+   `readLines()`, but a PDF's second line is a comment of bytes above 127
+   (so that tools treat the file as binary), which are not valid UTF-8. In
+   a UTF-8 locale (R on Windows since 4.2, most Linux and macOS set-ups),
+   `grepl()` then stops with "input string 1 is invalid", so the six tests
+   that read a plot's text error: four in `test-pex_plot_f.R` (value of
+   information, budget impact, observed survival, EVPPI of groups) and two
+   in `test-pex_fit_survival_f.R` (7.35, 7.38). They pass in the C locale,
+   where they were run until 7.38. Fix: `readLines(f, warn = FALSE,
+   encoding = "latin1")`, checked in both locales.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -4870,3 +4880,128 @@ failures (5.1), 0 errors, 1 skipped; help examples without warnings;
 `pkgdown::check_pkgdown()` finds no problems; the guide renders without
 warnings; re-documenting changes no Rd file.
 
+
+### 7.38 Hazard plots of fitted curves (D78)
+
+Design: the fit page (7.37) shows the fitted survival curves only. Curves
+that follow the Kaplan-Meier curve equally well can have hazards of
+different shapes, and the shape decides the extrapolation; NICE DSU TSD 14
+also checks with log cumulative hazard plots whether groups can share a
+curve's shape. Two plot types are added to `plot()` of
+`pex_fit_survival()` results and to the page.
+
+Specification:
+
+1. `plot.pex_survival_fits(x, distributions, max_time, type = "survival")`:
+   `type` is `"survival"`, `"hazard"` or `"cloglog"`; anything else is
+   refused ("plot(): 'type' must be "survival", "hazard" or "cloglog".").
+   `"survival"` draws what it draws now.
+2. `"hazard"`: a panel per group, as for survival. Each chosen curve's
+   hazard at 200 times from `max_time / 200` to `max_time`, per unit of the
+   data's times (vertical axis "Hazard per <unit>"), in the curve's color;
+   the data's hazard as steps in the primary ink (legend "Data (events /
+   time at risk)"), to the group's last time. The vertical axis runs from 0
+   to twice the data's largest hazard (corrected during implementation: an
+   axis covering the fitted hazards after the first 5% of the time took in
+   the Gompertz's extrapolation and left the data of `bc` as a flat line).
+3. The hazard of a curve for group g comes from its survival formula
+   `surv_<distribution>(time expression, arguments)` for g: the arguments
+   are evaluated with the parameters' values, as `plot()` evaluates the
+   survival formula now, and give the hazard by closed forms (exponential:
+   rate; Weibull: (a / b) (t / b)^(a - 1); Gompertz: b exp(a t);
+   log-logistic: (a / b) (t / b)^(a - 1) / (1 + (t / b)^a)) or as exp(log f
+   - log S) (lognormal and gamma with `log = TRUE` and `log.p = TRUE`;
+   generalized gamma with `.pex_gengamma_logf()` and `.pex_gengamma_logS()`).
+   They equal flexsurv's `hexp()`, `hweibull()`, `hgompertz()`, `hllogis()`,
+   `hlnorm()`, `hgamma()` and `hgengamma()`.
+4. The data's hazard: E events give k = max(1, min(10, floor(E / 10)))
+   intervals; interval j < k ends at the time of event round(jE / k) of the
+   sorted event times, interval k at the last time; repeated ends are
+   merged. Each interval's hazard is its events (an event at an end belongs
+   to the interval it ends) divided by its time at risk, the sum over people
+   of the part of the interval they were followed.
+5. `"cloglog"`: one panel with the Kaplan-Meier cumulative hazard,
+   -log S(t), of each group at its event times (where S > 0) as steps,
+   extended to the group's last time when S stays above 0, both axes on log
+   scales; a color per group in the order of the groups, with a legend when
+   there are groups. `distributions` must still name fitted curves;
+   `max_time` is not used.
+6. The page: a select *Plot* (`fit_plot_type`: Survival, Hazard, Log
+   cumulative hazard) before *Curves in the plot*, which is hidden for the
+   log cumulative hazard; the text under the plot says what the two new
+   plots show.
+
+Plan:
+
+1. In `R/pex_fit_survival_f.R`: `.pex_fit_hazard_values(curve, row, time)`
+   beside `.pex_fit_survival_values()`; `.pex_data_hazard(time, event)`
+   returning `start`, `end`, `events`, `time_at_risk`, `hazard`; `type` in
+   `plot.pex_survival_fits()`. In `R/pex_plot_f.R`: an `xlog` argument of
+   `.pex_frame()` (default `FALSE`, so the other plots are unchanged), its
+   ticks as the log vertical axis's.
+2. Tests first, in `test-pex_fit_survival_f.R` next to the plot tests: the
+   hazard of each of the seven fits to `bc` by group, for each group, against
+   flexsurv's hazard functions with the group's parameters worked out by
+   hand; the data's hazard by hand on a small data set (one interval) and on
+   one with 25 events (two intervals, a tie at the end of the first); both
+   plot types draw for one group and for three, and a wrong `type` is
+   refused. In `test-pex_app_fit_f.R`: the UI has `fit_plot_type`, and the
+   plot renders for each type after a fit.
+3. Documentation: roxygen (`type`, the return value unchanged), NEWS, the
+   guide's fitting section, the help glossary entry on fitting, D78, the
+   function index.
+4. Checks: the tests; the plots looked at (one group, three groups, a
+   Weibull with shape below 1, a Gompertz rising beyond the data); the page
+   in a browser.
+
+Plan review against the specification: spec 1 and 5 are plan step 1 and
+the plot tests; spec 2 and 4 are `.pex_data_hazard()` and the plot,
+tested by hand; spec 3 is `.pex_fit_hazard_values()`, tested against
+flexsurv for every distribution and group; spec 6 is the app test. Risk:
+`.pex_frame()` is shared by every plot, so `xlog` defaults to the current
+behavior and the existing plot tests run unchanged.
+
+Implementation notes (7.38):
+
+- `.pex_fit_hazard_values()` parses the curve's survival formula for the
+  group, evaluates its arguments in the sandbox as `plot()` evaluates the
+  formula, and computes the hazard per unit of the data's times; the time
+  grid of the hazard plot starts after 0, where some hazards are infinite
+  (and the generalized gamma's log density is 0 * Inf).
+- The vertical axis of the hazard plot was first set to cover the fitted
+  hazards after 5% of the time shown: on `bc` by group to 30 years, the
+  Gompertz's rising extrapolation (to a hazard of 11 per year) left the data
+  as a flat line. It now runs to twice the data's largest hazard, and a curve
+  above it leaves the top of the plot (spec 2 corrected, D78).
+- `.pex_plot_cloglog()` draws the log cumulative hazard plot on its own: it
+  shares no layout with the panels per group.
+- `.pex_frame()` takes `xlog`; its log ticks are those of the log vertical
+  axis, through one local function. The nine plots that use it (trace,
+  plane, CEAC, expected loss, EVPI, survival, frontier, budget impact,
+  tornado) are byte-identical to those drawn with the old `.pex_frame()`.
+- `tools/pex_crossvalidate.R`: the 140 hazards of the seven fits to `bc` (by
+  group) and `veteran` at five times against flexsurv's `hexp()` ...
+  `hgengamma()` at the same parameters, and the 70 events and times at risk
+  of the data's hazard against survival's `pyears()` over the same intervals
+  (`tcut()` intervals are closed on the right, as the data's hazard's are);
+  all exact (relative differences up to 3e-15). The validation article
+  reports both.
+- Guide: the two plots of the veteran data by arm, after the survival plot:
+  the arms' log cumulative hazards cross, and the standard arm's hazard
+  rises again after about three months while every curve's falls.
+
+Checks (7.38): `test-pex_fit_survival_f.R` 307 passed with the known test
+bug (5.1 item 6); `test-pex_plot_f.R` 80 passed; `test-pex_app_fit_f.R` 106
+passed in the C and the UTF-8 locale. In a browser (Playwright, the app
+with `cancer_psm`): the plot menu shows Survival first; the curves' check
+boxes show for the survival and the hazard plots and hide for the log
+cumulative hazards; no plot errors and no console errors. Cross-check:
+1,268 numbers compared, all agree (the 1,058 earlier rows unchanged, plus
+the 140 hazards and the 70 events and times at risk). Full suite: 4,095
+passed, the 8 known failures (5.1), 0 errors, 1 skipped; every PEx Easy
+test file also run in the UTF-8 locale: the same 8 failures and 6 errors
+from the test helper `pex_drawn_text()` (5.1 item 8, there since 7.28 and
+found now). Help examples (43 pages) without warnings;
+`pkgdown::check_pkgdown()` finds no problems; the guide and the validation
+article render without warnings; re-documenting changes only
+`man/pex_fit_survival.Rd`.

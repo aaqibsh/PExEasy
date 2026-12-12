@@ -92,7 +92,7 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
 knitr::kable(overview, row.names = FALSE, align = "llrrlr")
 ```
 
-All `r nrow(results)` numbers agree. "Exact" means a relative difference below
+All `r format(nrow(results), big.mark = ",")` numbers agree. "Exact" means a relative difference below
 one in a billion: the remaining differences, of the order of 1e-12 or less,
 come from adding up the same numbers in a different order. The relative
 difference is the difference divided by the reference value (or by 1 for
@@ -819,6 +819,21 @@ up to 0.8% off. The Kaplan-Meier curve that `plot()` draws under the fitted
 curves agrees with survival's `survfit()` at each of the `r nrow(km_rows)`
 event times of the veteran data (largest difference
 `r dif(max(abs(km_rows$difference)))`).
+
+```{r, echo = FALSE}
+haz_rows <- results[results$check == "flexsurv hazard", ]
+py_rows <- results[results$check == "pyears", ]
+```
+
+The hazards that `plot()` draws with `type = "hazard"` agree with flexsurv's
+hazard functions, `hexp()` to `hgengamma()`, at the parameters of each curve:
+the `r nrow(haz_rows)` hazards of the seven distributions at five times, for
+each group of the `bc` data and for the `veteran` data (largest relative
+difference `r sci(max(haz_rows$relative))`). The data's hazard drawn with
+them, the events divided by the time at risk in intervals with equal numbers
+of events, agrees with the events and the time at risk that survival's
+`pyears()` counts over the same intervals (`r nrow(py_rows)` numbers, largest
+relative difference `r sci(max(py_rows$relative))`).
 
 # Patient data from published curves
 

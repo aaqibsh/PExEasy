@@ -39,32 +39,35 @@
 }
 
 # Empty plot with hairline gridlines and recessive axes; `xat` gives the
-# ticks of the horizontal axis instead of pretty ones.
+# ticks of the horizontal axis instead of pretty ones, and `xlog` and `ylog`
+# put an axis on a log scale.
 .pex_frame <- function(xlim, ylim, main, xlab, ylab, xpct = FALSE, ypct = FALSE,
-                       horizontal = FALSE, ylog = FALSE, xat = NULL) {
-  xlim <- .pex_widen(xlim)
+                       horizontal = FALSE, ylog = FALSE, xat = NULL, xlog = FALSE) {
   # A log axis needs positive limits; one value is widened by a factor of 2.
-  ylim <- if (!ylog) .pex_widen(ylim) else if (diff(ylim) > 0) ylim else ylim * c(0.5, 2)
-  graphics::plot.new()
-  graphics::plot.window(xlim, ylim, log = if (ylog) "y" else "")
-  xt <- if (is.null(xat)) pretty(xlim) else xat
-  yt <- if (!ylog) {
-    pretty(ylim)
-  } else if (diff(log10(ylim)) >= 3) {
-    # Over three or more powers of 10, ticks at 2 or 5 times them crowd.
-    graphics::axTicks(2, axp = c(graphics::par("yaxp")[1:2], 1))
-  } else {
-    graphics::axTicks(2)
+  widen <- function(lim, log) {
+    if (!log) .pex_widen(lim) else if (diff(lim) > 0) lim else lim * c(0.5, 2)
   }
+  xlim <- widen(xlim, xlog)
+  ylim <- widen(ylim, ylog)
+  graphics::plot.new()
+  graphics::plot.window(xlim, ylim, log = paste0(if (xlog) "x" else "", if (ylog) "y" else ""))
+  log_ticks <- function(side, lim) {
+    if (diff(log10(lim)) < 3) return(graphics::axTicks(side))
+    # Over three or more powers of 10, ticks at 2 or 5 times them crowd.
+    graphics::axTicks(side, axp = c(graphics::par(if (side == 1L) "xaxp" else "yaxp")[1:2], 1))
+  }
+  xt <- if (!is.null(xat)) xat else if (xlog) log_ticks(1L, xlim) else pretty(xlim)
+  yt <- if (ylog) log_ticks(2L, ylim) else pretty(ylim)
   xt <- xt[xt >= xlim[1L] & xt <= xlim[2L]]
   yt <- yt[yt >= ylim[1L] & yt <= ylim[2L]]
   lab <- function(at, pct) if (pct) paste0(round(100 * at), "%") else .pex_tick_labels(at)
-  graphics::axis(1, at = xt, labels = lab(xt, xpct), lwd = 0, lwd.ticks = 1)
+  # Log ticks span powers of 10, so each is labeled on its own scale.
+  graphics::axis(1, at = xt, labels = if (xlog) vapply(xt, .pex_tick_labels, "") else
+    lab(xt, xpct), lwd = 0, lwd.ticks = 1)
   if (horizontal) {
     graphics::abline(v = xt, col = .pex_ink[["grid"]], lwd = 1)
   } else {
     graphics::abline(h = yt, col = .pex_ink[["grid"]], lwd = 1)
-    # Log ticks span powers of 10, so each is labeled on its own scale.
     graphics::axis(2, at = yt, labels = if (ylog) vapply(yt, .pex_tick_labels, "") else
       lab(yt, ypct), lwd = 0, lwd.ticks = 0)
   }
