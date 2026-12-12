@@ -1,7 +1,7 @@
 # PEx Easy survival curves from fitted models (D74) -----------------------------
 #
 # The fit's elements are read directly and no flexsurv function is called, so
-# that the web version, which sources R/pex_*.R without WARDEN's imports,
+# that the web version, which sources R/pex_*.R without the package's imports,
 # loads this file too.
 
 # flexsurv's distributions and the survival helpers with their

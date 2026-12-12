@@ -637,7 +637,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   version <- if (is.null(x[["spec_version"]])) .pex_spec_version else x[["spec_version"]]
   if (!is.numeric(version) || length(version) != 1L || version > .pex_spec_version) {
     stop("This model was saved with a newer PEx Easy format (spec_version ",
-         format(version), "); update WARDEN to open it.", call. = FALSE)
+         format(version), "); update PExEasy to open it.", call. = FALSE)
   }
   type <- if (is.null(x[["type"]])) "markov" else x[["type"]]
   if (!(is.character(type) && length(type) == 1L && type %in% .pex_choices$type)) {

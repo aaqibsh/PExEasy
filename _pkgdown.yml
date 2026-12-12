@@ -1,32 +1,27 @@
-url: https://jsanchezalv.github.io/WARDEN/
+url: https://aaqibsh.github.io/PExEasy/
 template:
   bootstrap: 5
-  includes:
-    in_header: |
-       <!-- Global site tag (gtag.js) - Google Analytics -->
-       <script async src="https://www.googletagmanager.com/gtag/js?id=G-ZEDNGW5QRP" ></script>
-       <script>
-         window.dataLayer = window.dataLayer || [];
-         function gtag(){dataLayer.push(arguments);}
-         gtag('js', new Date());
-
-         gtag('config', 'G-ZEDNGW5QRP');
-       </script>
-       <!-- Google tag (gtag.js) -->
 
 destination: docs
 
 navbar:
-  title: "WARDEN"
+  title: "PEx Easy"
   left:
     - icon: fa-home
       href: index.html
       aria-label: View Index
+    - text: "Open PEx Easy"
+      href: app/index.html
+      aria-label: Open the PEx Easy app, which runs in your browser
+    - text: "Guide"
+      href: articles/pexeasy.html
+    - text: "Validation"
+      href: articles/pexeasy_validation.html
     - text: "Reference"
       href: reference/index.html
-    - text: "Articles"
+    - text: "WARDEN engine"
       menu:
-        - text: "Core Tutorials"
+        - text: "Articles from WARDEN (discrete event simulation)"
         - text: "Warden Explained"
           href: articles/warden_explained.html
         - text: "Sick-Sicker-Dead Model (SSD)"
@@ -52,129 +47,18 @@ navbar:
           href: articles/example_ssd_sobol.html
         - text: "Degeling (2025) using WARDEN instead of simmer"
           href: articles/example_colon_degeling.html
-        - text: "Lin and Briggs (2025) Scottish CVD DES using WARDEN'"
+        - text: "Lin and Briggs (2025) Scottish CVD DES using WARDEN"
           href: articles/example_ScotCVD_LinBriggs.html
-        - text: "PEx Easy"
-        - text: "PEx Easy: Markov cohort models in the browser"
-          href: articles/pexeasy.html
-        - text: "PEx Easy: checks against published models and other R packages"
-          href: articles/pexeasy_validation.html
-    - text: "Open PEx Easy"
-      href: app/index.html
-      aria-label: Open the PEx Easy app, which runs in your browser
   right:
     - icon: fa-github
-      href: https://github.com/jsanchezalv/WARDEN
+      href: https://github.com/aaqibsh/PExEasy
       aria-label: View on Github
 
 reference:
-  - title: Main Modelling Functions
-  - subtitle: Core Functions
-    contents:
-      - run_sim
-      - run_sim_parallel
-      - validate_model
-      - add_item
-      - add_reactevt
-      - add_tte
-      - new_event
-      - modify_event
-      - remove_event
-      - get_event
-      - has_event
-      - next_event
-      - next_event_pt
-      - queue_empty
-      - queue_size
-      - queue_create
-      - pop_event
-      - pop_and_return_event
-
-      
-  - subtitle: Resource constrained specific functions
-    contents:
-      - resource_discrete
-      - shared_input
-      - discrete_resource_clone
-      - seize
-      - release
-      - release_if_using
-      - seize_all
-      - release_all
-      - release_all_if_using
-      - shared_incr
-      - shared_decr
-
-
-  - subtitle: Auxiliary Functions
-    contents:
-      - create_indicators
-      - sens_iterator
-      - pick_psa
-      - pick_val_v
-      - input_block
-      - replicate_profiles
-
-  - subtitle: Summary Functions
-    contents:
-      - ceac_des
-      - evpi_des
-      - summary_results_det
-      - summary_results_sens
-      - summary_results_sim
-      
-
-  - title: Statistics Functions
-  - subtitle: Auxiliary Functions
-    contents:
-      - draw_tte
-      - random_stream
-      - luck_adj
-      - qtimecov
-      - adj_val
-      - waning_hr
-      - draw_categorical
-      - qcategorical
-      - scale_remaining_time
-      
-  - subtitle: Distributions Functions
-    contents:
-      - cond_dirichlet
-      - cond_mvn
-      - rgamma_mse
-      - qgamma_mse
-      - rpoisgamma
-      - rpoisgamma_rcpp
-      - qbeta_mse
-      - qcond_exp
-      - qcond_gamma
-      - qcond_gompertz
-      - qcond_llogis
-      - qcond_lnorm
-      - qcond_norm
-      - qcond_weibull
-      - qcond_weibullPH
-      - rbeta_mse
-      - rcond_gompertz
-      - rcond_gompertz_lu
-      - rdirichlet
-      - rdirichlet_prob
-      - pcond_gompertz
-      
-
-  - title: Other Functions and Utilities
-    contents:
-      - disc_cycle_v
-      - disc_instant_v
-      - disc_ongoing_v
-      - ast_as_list
-      - extract_elements_from_list
-      - extract_from_reactions
-      - extract_psa_result
-      - tte.df
-      
-      
   - title: PEx Easy (cohort models)
+  - subtitle: About the package
+    contents:
+      - PExEasy-package
   - subtitle: Browser app
     contents:
       - run_pexeasy
@@ -231,7 +115,113 @@ reference:
       - pex_to_r_script
       - pex_report
 
-  - title: Deprecated Functions
+  - title: "WARDEN engine: main modelling functions"
+    desc: Functions of the WARDEN package, which PExEasy includes.
+  - subtitle: Core Functions
+    contents:
+      - run_sim
+      - run_sim_parallel
+      - validate_model
+      - add_item
+      - add_reactevt
+      - add_tte
+      - new_event
+      - modify_event
+      - remove_event
+      - get_event
+      - has_event
+      - next_event
+      - next_event_pt
+      - queue_empty
+      - queue_size
+      - queue_create
+      - pop_event
+      - pop_and_return_event
+
+      
+  - subtitle: Resource constrained specific functions
+    contents:
+      - resource_discrete
+      - shared_input
+      - discrete_resource_clone
+      - seize
+      - release
+      - release_if_using
+      - seize_all
+      - release_all
+      - release_all_if_using
+      - shared_incr
+      - shared_decr
+
+
+  - subtitle: Auxiliary Functions
+    contents:
+      - create_indicators
+      - sens_iterator
+      - pick_psa
+      - pick_val_v
+      - input_block
+      - replicate_profiles
+
+  - subtitle: Summary Functions
+    contents:
+      - ceac_des
+      - evpi_des
+      - summary_results_det
+      - summary_results_sens
+      - summary_results_sim
+      
+
+  - title: "WARDEN engine: statistics functions"
+  - subtitle: Auxiliary Functions
+    contents:
+      - draw_tte
+      - random_stream
+      - luck_adj
+      - qtimecov
+      - adj_val
+      - waning_hr
+      - draw_categorical
+      - qcategorical
+      - scale_remaining_time
+      
+  - subtitle: Distributions Functions
+    contents:
+      - cond_dirichlet
+      - cond_mvn
+      - rgamma_mse
+      - qgamma_mse
+      - rpoisgamma
+      - rpoisgamma_rcpp
+      - qbeta_mse
+      - qcond_exp
+      - qcond_gamma
+      - qcond_gompertz
+      - qcond_llogis
+      - qcond_lnorm
+      - qcond_norm
+      - qcond_weibull
+      - qcond_weibullPH
+      - rbeta_mse
+      - rcond_gompertz
+      - rcond_gompertz_lu
+      - rdirichlet
+      - rdirichlet_prob
+      - pcond_gompertz
+      
+
+  - title: "WARDEN engine: other functions and utilities"
+    contents:
+      - disc_cycle_v
+      - disc_instant_v
+      - disc_ongoing_v
+      - ast_as_list
+      - extract_elements_from_list
+      - extract_from_reactions
+      - extract_psa_result
+      - tte.df
+
+  - title: "WARDEN engine: deprecated functions"
     contents:
       - add_item2
       - modify_item

@@ -15,6 +15,11 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
+> This article comes from the
+> [WARDEN](https://CRAN.R-project.org/package=WARDEN) package, whose code
+> PExEasy includes (see `?PExEasy`). Its functions work as in WARDEN,
+> loaded with `library(PExEasy)`.
+
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
@@ -30,7 +35,7 @@ library("kableExtra")
 library("knitr")
 library("purrr")
 library("MASS")
-library("WARDEN")
+library("PExEasy")
 ```
 
 ```{r main_opt, results='hide', message=FALSE}

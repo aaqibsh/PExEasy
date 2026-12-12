@@ -1,0 +1,78 @@
+PExEasy: copyright and licence notices
+======================================
+
+PExEasy is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version. The licence is in LICENSE.md in the source repository
+and at <https://www.gnu.org/licenses/gpl-3.0.html>.
+
+
+1. Code from the WARDEN package
+-------------------------------
+
+WARDEN: Workflows for Health Technology Assessments in R using Discrete
+EveNts, version 2.0.6 (commit 85f7344 of
+<https://github.com/jsanchezalv/WARDEN>, 24 July 2026).
+Copyright (C) Javier Sanchez Alvarez, with contributions from Gabriel
+Lemyre and Valerie Aponte Ribero.
+Licence: GPL (>= 3). <https://CRAN.R-project.org/package=WARDEN>
+
+PExEasy includes these files from WARDEN:
+
+- R/: calculator_f.R, data.R, engine_helper_f.R, input_f.R,
+  old_R_nowincpp.R, results_summary_f.R, run_engine.R,
+  run_engine_constrained.R, run_sim.R, run_sim_parallel.R, utilities.R,
+  validate.R, RcppExports.R, and PExEasy-package.R (WARDEN-package.R in
+  WARDEN).
+- src/: adj_luck.cpp, condq.cpp, disc_cycle_v.cpp, disc_instant_v.cpp,
+  disc_ongoing_v.cpp, evt_queue.cpp, resource_constrained.cpp,
+  rpoisgamma_rcpp.cpp, Makevars.win, RcppExports.cpp, and
+  PExEasy-package.cpp (WARDEN-package.cpp in WARDEN).
+- data/: tte.df.rda (and CVDparameters.xlsx in the source repository).
+- man/: the help pages of WARDEN's functions and data, generated from the
+  files in R/.
+- tests/testthat/: test-input_f.R, test-model_runs.R, test-queues.R,
+  test-regression_eBC.R, test-regression_inputs_selector.R,
+  test-regression_ssd.R, test-regression_ssd_constrained.R,
+  test-resource_discrete.R, test-resource_helpers.R, test-utilities.R and
+  test-validate.R.
+- vignettes/: example_ssd.Rmd, and in articles/ example_*.Rmd,
+  inputs_selector.Rmd and warden_explained.Rmd.
+- inst/figures/: WARDEN_logo.png (man/figures/logo.png in WARDEN) and
+  WARDEN_logo_small.png.
+- inst/NEWS-WARDEN.md: WARDEN's history of changes (NEWS.md in WARDEN,
+  with a short header added).
+
+Changes made to these files for PExEasy (December 2026):
+
+- The compiled code is registered as PExEasy instead of WARDEN
+  (PExEasy-package.R, and RcppExports.R and RcppExports.cpp regenerated
+  by Rcpp::compileAttributes()).
+- The tests and articles load PExEasy instead of WARDEN, and each article
+  says that it comes from WARDEN.
+- Files were renamed or moved as listed above.
+
+
+2. Methods that PEx Easy reimplements from other work
+-----------------------------------------------------
+
+PEx Easy's own code (R/pex_*.R) reimplements in base R methods published
+by others, so that the app also runs in a web browser:
+
+- pex_reconstruct_ipd(): the algorithm of Guyot P, Ades AE, Ouwens MJNM,
+  Welton NJ (2012). Enhanced secondary analysis of survival data:
+  reconstructing the data from published Kaplan-Meier survival curves.
+  BMC Medical Research Methodology 12:9. <https://doi.org/10.1186/1471-2288-12-9>.
+  The counts follow the authors' R code published with the article.
+- pex_evppi(): the cubic regression splines and their tensor products of
+  the mgcv package (Simon N. Wood; GPL (>= 2)), s(bs = "cr") and
+  te(bs = "cr"), in the regression method of Strong M, Oakley JE,
+  Brennan A (2014), <https://doi.org/10.1177/0272989X13505910>, with the
+  numbers of knots of the voi package (Christopher Jackson; GPL-3).
+- pex_run_psa(): correlated parameters through a Gaussian copula, as in
+  the heemod package (GPL (>= 3)).
+- The survival helpers (surv_*(), tp_*()), pex_survival_fit() and
+  pex_fit_survival(): the parametrizations of the flexsurv package
+  (Christopher Jackson; GPL (>= 2)), whose fitted models
+  pex_survival_fit() reads.

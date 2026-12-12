@@ -1030,7 +1030,7 @@ pexeasy_app <- function(model = NULL) {
                   shiny::downloadButton("dl_json", "Save model (.json)")),
       !!!share,
       bslib::card(bslib::card_header("R script"),
-                  shiny::p("R code that rebuilds and runs this model with the WARDEN package,",
+                  shiny::p("R code that rebuilds and runs this model with the PExEasy package,",
                            "for review, version control or further work in R."),
                   shiny::downloadButton("dl_r", "Download R script")),
       bslib::card(bslib::card_header("Results"),

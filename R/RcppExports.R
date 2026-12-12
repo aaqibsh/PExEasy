@@ -72,7 +72,7 @@
 #'                      scale = 1/0.015,
 #'                      lower_bound = 25) + 25 #final TTE
 luck_adj <- function(prevsurv, cursurv, luck, condq = TRUE) {
-    .Call(`_WARDEN_luck_adj`, prevsurv, cursurv, luck, condq)
+    .Call(`_PExEasy_luck_adj`, prevsurv, cursurv, luck, condq)
 }
 
 #' Conditional quantile function for exponential distribution 
@@ -89,7 +89,7 @@ luck_adj <- function(prevsurv, cursurv, luck, condq = TRUE) {
 #' @examples
 #' qcond_exp(rnd = 0.5,rate = 3)
 qcond_exp <- function(rnd, rate) {
-    .Call(`_WARDEN_qcond_exp`, rnd, rate)
+    .Call(`_PExEasy_qcond_exp`, rnd, rate)
 }
 
 #' Conditional quantile function for weibull distribution 
@@ -106,7 +106,7 @@ qcond_exp <- function(rnd, rate) {
 #' @examples
 #' qcond_weibull(rnd = 0.5,shape = 3,scale = 66.66,lower_bound = 50)
 qcond_weibull <- function(rnd, shape, scale, lower_bound = as.numeric( c(0.0))) {
-    .Call(`_WARDEN_qcond_weibull`, rnd, shape, scale, lower_bound)
+    .Call(`_PExEasy_qcond_weibull`, rnd, shape, scale, lower_bound)
 }
 
 #' Conditional quantile function for WeibullPH (flexsurv)
@@ -123,7 +123,7 @@ qcond_weibull <- function(rnd, shape, scale, lower_bound = as.numeric( c(0.0))) 
 #' @examples
 #' qcond_weibullPH(rnd = 0.5, shape = 2, scale = 0.01, lower_bound = 5)
 qcond_weibullPH <- function(rnd, shape, scale, lower_bound = as.numeric( c(0.0))) {
-    .Call(`_WARDEN_qcond_weibullPH`, rnd, shape, scale, lower_bound)
+    .Call(`_PExEasy_qcond_weibullPH`, rnd, shape, scale, lower_bound)
 }
 
 #' Conditional quantile function for loglogistic distribution 
@@ -140,7 +140,7 @@ qcond_weibullPH <- function(rnd, shape, scale, lower_bound = as.numeric( c(0.0))
 #' @examples
 #' qcond_llogis(rnd = 0.5,shape = 1,scale = 1,lower_bound = 1)
 qcond_llogis <- function(rnd, shape, scale, lower_bound = as.numeric( c(0.0))) {
-    .Call(`_WARDEN_qcond_llogis`, rnd, shape, scale, lower_bound)
+    .Call(`_PExEasy_qcond_llogis`, rnd, shape, scale, lower_bound)
 }
 
 #' Quantile function for conditional Gompertz distribution (lower bound only)
@@ -157,7 +157,7 @@ qcond_llogis <- function(rnd, shape, scale, lower_bound = as.numeric( c(0.0))) {
 #' @examples
 #' qcond_gompertz(rnd=0.5,shape=0.05,rate=0.01,lower_bound = 50)
 qcond_gompertz <- function(rnd, shape, rate, lower_bound = as.numeric( c(0.0))) {
-    .Call(`_WARDEN_qcond_gompertz`, rnd, shape, rate, lower_bound)
+    .Call(`_PExEasy_qcond_gompertz`, rnd, shape, rate, lower_bound)
 }
 
 #' Conditional quantile function for lognormal distribution 
@@ -178,7 +178,7 @@ qcond_gompertz <- function(rnd, shape, rate, lower_bound = as.numeric( c(0.0))) 
 #' @examples
 #' qcond_lnorm(rnd = 0.5, meanlog = 1,sdlog = 1,lower_bound = 1, s_obs=0.8)
 qcond_lnorm <- function(rnd, meanlog, sdlog, lower_bound, s_obs) {
-    .Call(`_WARDEN_qcond_lnorm`, rnd, meanlog, sdlog, lower_bound, s_obs)
+    .Call(`_PExEasy_qcond_lnorm`, rnd, meanlog, sdlog, lower_bound, s_obs)
 }
 
 #' Conditional quantile function for normal distribution 
@@ -199,7 +199,7 @@ qcond_lnorm <- function(rnd, meanlog, sdlog, lower_bound, s_obs) {
 #' @examples
 #' qcond_norm(rnd = 0.5, mean = 1,sd = 1,lower_bound = 1, s_obs=0.8)
 qcond_norm <- function(rnd, mean, sd, lower_bound, s_obs) {
-    .Call(`_WARDEN_qcond_norm`, rnd, mean, sd, lower_bound, s_obs)
+    .Call(`_PExEasy_qcond_norm`, rnd, mean, sd, lower_bound, s_obs)
 }
 
 #' Conditional quantile function for gamma distribution 
@@ -220,7 +220,7 @@ qcond_norm <- function(rnd, mean, sd, lower_bound, s_obs) {
 #' @examples
 #' qcond_gamma(rnd = 0.5, shape = 1.06178, rate = 0.01108,lower_bound = 1, s_obs=0.8)
 qcond_gamma <- function(rnd, shape, rate, lower_bound, s_obs) {
-    .Call(`_WARDEN_qcond_gamma`, rnd, shape, rate, lower_bound, s_obs)
+    .Call(`_PExEasy_qcond_gamma`, rnd, shape, rate, lower_bound, s_obs)
 }
 
 #' Draw time-to-event with time-dependent covariates and luck adjustment
@@ -376,7 +376,7 @@ qcond_gamma <- function(rnd, shape, rate, lower_bound, s_obs) {
 #' #final TTE is
 #' qtimecov(luck = new_luck,a_fun = rate_exp3,dist = "exp", dt = 0.005, start_time=a$tte)
 qtimecov <- function(luck, a_fun, b_fun = NULL, dist = "exp", dt = 0.1, max_time = 100, start_time = 0) {
-    .Call(`_WARDEN_qtimecov`, luck, a_fun, b_fun, dist, dt, max_time, start_time)
+    .Call(`_PExEasy_qtimecov`, luck, a_fun, b_fun, dist, dt, max_time, start_time)
 }
 
 #' Cycle discounting for vectors
@@ -420,7 +420,7 @@ qtimecov <- function(luck, a_fun, b_fun = NULL, dist = "exp", dt = 0.1, max_time
 #'   )
 #' @export
 disc_cycle_v <- function(lcldr, lclprvtime, cyclelength, lclcurtime, lclval, starttime, max_cycles = NULL) {
-    .Call(`_WARDEN_disc_cycle_v`, lcldr, lclprvtime, cyclelength, lclcurtime, lclval, starttime, max_cycles)
+    .Call(`_PExEasy_disc_cycle_v`, lcldr, lclprvtime, cyclelength, lclcurtime, lclval, starttime, max_cycles)
 }
 
 #' Calculate instantaneous discounted costs or qalys for vectors
@@ -437,7 +437,7 @@ disc_cycle_v <- function(lcldr, lclprvtime, cyclelength, lclcurtime, lclval, sta
 #'
 #' @export
 disc_instant_v <- function(lcldr, lclcurtime, lclval) {
-    .Call(`_WARDEN_disc_instant_v`, lcldr, lclcurtime, lclval)
+    .Call(`_PExEasy_disc_instant_v`, lcldr, lclcurtime, lclval)
 }
 
 #' Calculate discounted costs and qalys between events for vectors
@@ -455,171 +455,171 @@ disc_instant_v <- function(lcldr, lclcurtime, lclval) {
 #'
 #' @export
 disc_ongoing_v <- function(lcldr, lclprvtime, lclcurtime, lclval) {
-    .Call(`_WARDEN_disc_ongoing_v`, lcldr, lclprvtime, lclcurtime, lclval)
+    .Call(`_PExEasy_disc_ongoing_v`, lcldr, lclprvtime, lclcurtime, lclval)
 }
 
 queue_create_cpp <- function(priority_order) {
-    .Call(`_WARDEN_queue_create_cpp`, priority_order)
+    .Call(`_PExEasy_queue_create_cpp`, priority_order)
 }
 
 new_event_cpp <- function(ptr, patient_id, events) {
-    invisible(.Call(`_WARDEN_new_event_cpp`, ptr, patient_id, events))
+    invisible(.Call(`_PExEasy_new_event_cpp`, ptr, patient_id, events))
 }
 
 next_event_cpp <- function(ptr, n = 1L) {
-    .Call(`_WARDEN_next_event_cpp`, ptr, n)
+    .Call(`_PExEasy_next_event_cpp`, ptr, n)
 }
 
 next_event_pt_cpp <- function(ptr, patient_id, n = 1L) {
-    .Call(`_WARDEN_next_event_pt_cpp`, ptr, patient_id, n)
+    .Call(`_PExEasy_next_event_pt_cpp`, ptr, patient_id, n)
 }
 
 pop_event_cpp <- function(ptr) {
-    invisible(.Call(`_WARDEN_pop_event_cpp`, ptr))
+    invisible(.Call(`_PExEasy_pop_event_cpp`, ptr))
 }
 
 pop_and_return_event_cpp <- function(ptr) {
-    .Call(`_WARDEN_pop_and_return_event_cpp`, ptr)
+    .Call(`_PExEasy_pop_and_return_event_cpp`, ptr)
 }
 
 pop_into_cpp <- function(ptr, out_list) {
-    invisible(.Call(`_WARDEN_pop_into_cpp`, ptr, out_list))
+    invisible(.Call(`_PExEasy_pop_into_cpp`, ptr, out_list))
 }
 
 remove_event_cpp <- function(ptr, patient_id, events) {
-    invisible(.Call(`_WARDEN_remove_event_cpp`, ptr, patient_id, events))
+    invisible(.Call(`_PExEasy_remove_event_cpp`, ptr, patient_id, events))
 }
 
 modify_event_cpp <- function(ptr, patient_id, events, create_if_missing = FALSE) {
-    invisible(.Call(`_WARDEN_modify_event_cpp`, ptr, patient_id, events, create_if_missing))
+    invisible(.Call(`_PExEasy_modify_event_cpp`, ptr, patient_id, events, create_if_missing))
 }
 
 queue_empty_cpp <- function(ptr, exclude_inf = FALSE) {
-    .Call(`_WARDEN_queue_empty_cpp`, ptr, exclude_inf)
+    .Call(`_PExEasy_queue_empty_cpp`, ptr, exclude_inf)
 }
 
 queue_size_cpp <- function(ptr, exclude_inf = FALSE) {
-    .Call(`_WARDEN_queue_size_cpp`, ptr, exclude_inf)
+    .Call(`_PExEasy_queue_size_cpp`, ptr, exclude_inf)
 }
 
 has_event_cpp <- function(ptr, patient_id, event_name, exclude_inf = FALSE) {
-    .Call(`_WARDEN_has_event_cpp`, ptr, patient_id, event_name, exclude_inf)
+    .Call(`_PExEasy_has_event_cpp`, ptr, patient_id, event_name, exclude_inf)
 }
 
 get_event_cpp <- function(ptr, patient_id, event_name) {
-    .Call(`_WARDEN_get_event_cpp`, ptr, patient_id, event_name)
+    .Call(`_PExEasy_get_event_cpp`, ptr, patient_id, event_name)
 }
 
 create_discrete_resource_cpp <- function(n, lifo = FALSE, max_queue_capacity = -1L, allow_multiple_queue = TRUE) {
-    .Call(`_WARDEN_create_discrete_resource_cpp`, n, lifo, max_queue_capacity, allow_multiple_queue)
+    .Call(`_PExEasy_create_discrete_resource_cpp`, n, lifo, max_queue_capacity, allow_multiple_queue)
 }
 
 discrete_resource_size_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_size_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_size_cpp`, xptr)
 }
 
 discrete_resource_queue_size_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_queue_size_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_queue_size_cpp`, xptr)
 }
 
 discrete_resource_n_free_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_n_free_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_n_free_cpp`, xptr)
 }
 
 discrete_resource_patients_using_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_patients_using_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_patients_using_cpp`, xptr)
 }
 
 discrete_resource_patients_using_times_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_patients_using_times_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_patients_using_times_cpp`, xptr)
 }
 
 discrete_resource_is_patient_in_queue_cpp <- function(xptr, patient_id) {
-    .Call(`_WARDEN_discrete_resource_is_patient_in_queue_cpp`, xptr, patient_id)
+    .Call(`_PExEasy_discrete_resource_is_patient_in_queue_cpp`, xptr, patient_id)
 }
 
 discrete_resource_is_patient_using_cpp <- function(xptr, patient_id) {
-    .Call(`_WARDEN_discrete_resource_is_patient_using_cpp`, xptr, patient_id)
+    .Call(`_PExEasy_discrete_resource_is_patient_using_cpp`, xptr, patient_id)
 }
 
 discrete_resource_attempt_block_cpp <- function(xptr, patient_id, priority, start_time, amount = 1L) {
-    .Call(`_WARDEN_discrete_resource_attempt_block_cpp`, xptr, patient_id, priority, start_time, amount)
+    .Call(`_PExEasy_discrete_resource_attempt_block_cpp`, xptr, patient_id, priority, start_time, amount)
 }
 
 discrete_resource_attempt_free_cpp <- function(xptr, patient_id, remove_all = FALSE, amount = NA_integer_) {
-    invisible(.Call(`_WARDEN_discrete_resource_attempt_free_cpp`, xptr, patient_id, remove_all, amount))
+    invisible(.Call(`_PExEasy_discrete_resource_attempt_free_cpp`, xptr, patient_id, remove_all, amount))
 }
 
 discrete_resource_attempt_free_if_using_cpp <- function(xptr, patient_id, remove_all = FALSE, amount = NA_integer_) {
-    invisible(.Call(`_WARDEN_discrete_resource_attempt_free_if_using_cpp`, xptr, patient_id, remove_all, amount))
+    invisible(.Call(`_PExEasy_discrete_resource_attempt_free_if_using_cpp`, xptr, patient_id, remove_all, amount))
 }
 
 discrete_resource_next_patient_in_line_cpp <- function(xptr, n = 1L) {
-    .Call(`_WARDEN_discrete_resource_next_patient_in_line_cpp`, xptr, n)
+    .Call(`_PExEasy_discrete_resource_next_patient_in_line_cpp`, xptr, n)
 }
 
 discrete_resource_queue_priorities_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_queue_priorities_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_queue_priorities_cpp`, xptr)
 }
 
 discrete_resource_queue_start_times_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_queue_start_times_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_queue_start_times_cpp`, xptr)
 }
 
 discrete_resource_modify_priority_cpp <- function(xptr, patient_id, new_priority) {
-    invisible(.Call(`_WARDEN_discrete_resource_modify_priority_cpp`, xptr, patient_id, new_priority))
+    invisible(.Call(`_PExEasy_discrete_resource_modify_priority_cpp`, xptr, patient_id, new_priority))
 }
 
 discrete_resource_add_resource_cpp <- function(xptr, n_to_add) {
-    invisible(.Call(`_WARDEN_discrete_resource_add_resource_cpp`, xptr, n_to_add))
+    invisible(.Call(`_PExEasy_discrete_resource_add_resource_cpp`, xptr, n_to_add))
 }
 
 discrete_resource_remove_resource_cpp <- function(xptr, n_to_remove, current_time) {
-    invisible(.Call(`_WARDEN_discrete_resource_remove_resource_cpp`, xptr, n_to_remove, current_time))
+    invisible(.Call(`_PExEasy_discrete_resource_remove_resource_cpp`, xptr, n_to_remove, current_time))
 }
 
 discrete_resource_queue_wait_time_cpp <- function(xptr, patient_id) {
-    .Call(`_WARDEN_discrete_resource_queue_wait_time_cpp`, xptr, patient_id)
+    .Call(`_PExEasy_discrete_resource_queue_wait_time_cpp`, xptr, patient_id)
 }
 
 discrete_resource_queue_elapsed_time_cpp <- function(xptr, patient_id, current_time) {
-    .Call(`_WARDEN_discrete_resource_queue_elapsed_time_cpp`, xptr, patient_id, current_time)
+    .Call(`_PExEasy_discrete_resource_queue_elapsed_time_cpp`, xptr, patient_id, current_time)
 }
 
 discrete_resource_had_to_queue_cpp <- function(xptr, patient_id) {
-    .Call(`_WARDEN_discrete_resource_had_to_queue_cpp`, xptr, patient_id)
+    .Call(`_PExEasy_discrete_resource_had_to_queue_cpp`, xptr, patient_id)
 }
 
 discrete_resource_get_patient_using_start_time_cpp <- function(xptr, patient_id) {
-    .Call(`_WARDEN_discrete_resource_get_patient_using_start_time_cpp`, xptr, patient_id)
+    .Call(`_PExEasy_discrete_resource_get_patient_using_start_time_cpp`, xptr, patient_id)
 }
 
 discrete_resource_total_patients_blocked_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_total_patients_blocked_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_total_patients_blocked_cpp`, xptr)
 }
 
 discrete_resource_total_patients_queued_cpp <- function(xptr) {
-    .Call(`_WARDEN_discrete_resource_total_patients_queued_cpp`, xptr)
+    .Call(`_PExEasy_discrete_resource_total_patients_queued_cpp`, xptr)
 }
 
 discrete_resource_batch_seize_cpp <- function(xptr, patient_ids, priority, start_time, amount_each = 1L) {
-    .Call(`_WARDEN_discrete_resource_batch_seize_cpp`, xptr, patient_ids, priority, start_time, amount_each)
+    .Call(`_PExEasy_discrete_resource_batch_seize_cpp`, xptr, patient_ids, priority, start_time, amount_each)
 }
 
 discrete_resource_seize_all_cpp <- function(resource_xptrs, patient_id, priorities, start_time, amounts, policy, force_unblock = FALSE, accum_queue = TRUE) {
-    .Call(`_WARDEN_discrete_resource_seize_all_cpp`, resource_xptrs, patient_id, priorities, start_time, amounts, policy, force_unblock, accum_queue)
+    .Call(`_PExEasy_discrete_resource_seize_all_cpp`, resource_xptrs, patient_id, priorities, start_time, amounts, policy, force_unblock, accum_queue)
 }
 
 discrete_resource_release_all_cpp <- function(resource_xptrs, patient_id, amounts, purge_queues = TRUE) {
-    .Call(`_WARDEN_discrete_resource_release_all_cpp`, resource_xptrs, patient_id, amounts, purge_queues)
+    .Call(`_PExEasy_discrete_resource_release_all_cpp`, resource_xptrs, patient_id, amounts, purge_queues)
 }
 
 discrete_resource_release_all_if_using_cpp <- function(resource_xptrs, patient_id, amounts) {
-    .Call(`_WARDEN_discrete_resource_release_all_if_using_cpp`, resource_xptrs, patient_id, amounts)
+    .Call(`_PExEasy_discrete_resource_release_all_if_using_cpp`, resource_xptrs, patient_id, amounts)
 }
 
 discrete_resource_clone_xptrs_cpp <- function(wrapper_env, n = 1L) {
-    .Call(`_WARDEN_discrete_resource_clone_xptrs_cpp`, wrapper_env, n)
+    .Call(`_PExEasy_discrete_resource_clone_xptrs_cpp`, wrapper_env, n)
 }
 
 #' Draw time to event (tte) from a Poisson or Poisson-Gamma (PG) Mixture/Negative Binomial (NB) Process using C++
@@ -642,6 +642,6 @@ discrete_resource_clone_xptrs_cpp <- function(wrapper_env, n = 1L) {
 #' 
 #' @export
 rpoisgamma_rcpp <- function(n, rate, theta = NULL, obs_time = 1.0, t_reps = NULL, seed = NULL, return_ind_rate = FALSE, return_df = FALSE) {
-    .Call(`_WARDEN_rpoisgamma_rcpp`, n, rate, theta, obs_time, t_reps, seed, return_ind_rate, return_df)
+    .Call(`_PExEasy_rpoisgamma_rcpp`, n, rate, theta, obs_time, t_reps, seed, return_ind_rate, return_df)
 }
 

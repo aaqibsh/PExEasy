@@ -12,7 +12,7 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 
 // luck_adj
 NumericVector luck_adj(NumericVector prevsurv, NumericVector cursurv, NumericVector luck, bool condq);
-RcppExport SEXP _WARDEN_luck_adj(SEXP prevsurvSEXP, SEXP cursurvSEXP, SEXP luckSEXP, SEXP condqSEXP) {
+RcppExport SEXP _PExEasy_luck_adj(SEXP prevsurvSEXP, SEXP cursurvSEXP, SEXP luckSEXP, SEXP condqSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -26,7 +26,7 @@ END_RCPP
 }
 // qcond_exp
 NumericVector qcond_exp(NumericVector rnd, NumericVector rate);
-RcppExport SEXP _WARDEN_qcond_exp(SEXP rndSEXP, SEXP rateSEXP) {
+RcppExport SEXP _PExEasy_qcond_exp(SEXP rndSEXP, SEXP rateSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -38,7 +38,7 @@ END_RCPP
 }
 // qcond_weibull
 NumericVector qcond_weibull(NumericVector rnd, NumericVector shape, NumericVector scale, NumericVector lower_bound);
-RcppExport SEXP _WARDEN_qcond_weibull(SEXP rndSEXP, SEXP shapeSEXP, SEXP scaleSEXP, SEXP lower_boundSEXP) {
+RcppExport SEXP _PExEasy_qcond_weibull(SEXP rndSEXP, SEXP shapeSEXP, SEXP scaleSEXP, SEXP lower_boundSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -52,7 +52,7 @@ END_RCPP
 }
 // qcond_weibullPH
 NumericVector qcond_weibullPH(NumericVector rnd, NumericVector shape, NumericVector scale, NumericVector lower_bound);
-RcppExport SEXP _WARDEN_qcond_weibullPH(SEXP rndSEXP, SEXP shapeSEXP, SEXP scaleSEXP, SEXP lower_boundSEXP) {
+RcppExport SEXP _PExEasy_qcond_weibullPH(SEXP rndSEXP, SEXP shapeSEXP, SEXP scaleSEXP, SEXP lower_boundSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -66,7 +66,7 @@ END_RCPP
 }
 // qcond_llogis
 NumericVector qcond_llogis(NumericVector rnd, NumericVector shape, NumericVector scale, NumericVector lower_bound);
-RcppExport SEXP _WARDEN_qcond_llogis(SEXP rndSEXP, SEXP shapeSEXP, SEXP scaleSEXP, SEXP lower_boundSEXP) {
+RcppExport SEXP _PExEasy_qcond_llogis(SEXP rndSEXP, SEXP shapeSEXP, SEXP scaleSEXP, SEXP lower_boundSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -80,7 +80,7 @@ END_RCPP
 }
 // qcond_gompertz
 NumericVector qcond_gompertz(NumericVector rnd, NumericVector shape, NumericVector rate, NumericVector lower_bound);
-RcppExport SEXP _WARDEN_qcond_gompertz(SEXP rndSEXP, SEXP shapeSEXP, SEXP rateSEXP, SEXP lower_boundSEXP) {
+RcppExport SEXP _PExEasy_qcond_gompertz(SEXP rndSEXP, SEXP shapeSEXP, SEXP rateSEXP, SEXP lower_boundSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -94,7 +94,7 @@ END_RCPP
 }
 // qcond_lnorm
 NumericVector qcond_lnorm(NumericVector rnd, NumericVector meanlog, NumericVector sdlog, NumericVector lower_bound, NumericVector s_obs);
-RcppExport SEXP _WARDEN_qcond_lnorm(SEXP rndSEXP, SEXP meanlogSEXP, SEXP sdlogSEXP, SEXP lower_boundSEXP, SEXP s_obsSEXP) {
+RcppExport SEXP _PExEasy_qcond_lnorm(SEXP rndSEXP, SEXP meanlogSEXP, SEXP sdlogSEXP, SEXP lower_boundSEXP, SEXP s_obsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -109,7 +109,7 @@ END_RCPP
 }
 // qcond_norm
 NumericVector qcond_norm(NumericVector rnd, NumericVector mean, NumericVector sd, NumericVector lower_bound, NumericVector s_obs);
-RcppExport SEXP _WARDEN_qcond_norm(SEXP rndSEXP, SEXP meanSEXP, SEXP sdSEXP, SEXP lower_boundSEXP, SEXP s_obsSEXP) {
+RcppExport SEXP _PExEasy_qcond_norm(SEXP rndSEXP, SEXP meanSEXP, SEXP sdSEXP, SEXP lower_boundSEXP, SEXP s_obsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -124,7 +124,7 @@ END_RCPP
 }
 // qcond_gamma
 NumericVector qcond_gamma(NumericVector rnd, NumericVector shape, NumericVector rate, NumericVector lower_bound, NumericVector s_obs);
-RcppExport SEXP _WARDEN_qcond_gamma(SEXP rndSEXP, SEXP shapeSEXP, SEXP rateSEXP, SEXP lower_boundSEXP, SEXP s_obsSEXP) {
+RcppExport SEXP _PExEasy_qcond_gamma(SEXP rndSEXP, SEXP shapeSEXP, SEXP rateSEXP, SEXP lower_boundSEXP, SEXP s_obsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -139,7 +139,7 @@ END_RCPP
 }
 // qtimecov
 List qtimecov(double luck, Function a_fun, RObject b_fun, std::string dist, double dt, double max_time, double start_time);
-RcppExport SEXP _WARDEN_qtimecov(SEXP luckSEXP, SEXP a_funSEXP, SEXP b_funSEXP, SEXP distSEXP, SEXP dtSEXP, SEXP max_timeSEXP, SEXP start_timeSEXP) {
+RcppExport SEXP _PExEasy_qtimecov(SEXP luckSEXP, SEXP a_funSEXP, SEXP b_funSEXP, SEXP distSEXP, SEXP dtSEXP, SEXP max_timeSEXP, SEXP start_timeSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -156,7 +156,7 @@ END_RCPP
 }
 // disc_cycle_v
 NumericVector disc_cycle_v(double lcldr, NumericVector lclprvtime, NumericVector cyclelength, NumericVector lclcurtime, NumericVector lclval, NumericVector starttime, Nullable<NumericVector> max_cycles);
-RcppExport SEXP _WARDEN_disc_cycle_v(SEXP lcldrSEXP, SEXP lclprvtimeSEXP, SEXP cyclelengthSEXP, SEXP lclcurtimeSEXP, SEXP lclvalSEXP, SEXP starttimeSEXP, SEXP max_cyclesSEXP) {
+RcppExport SEXP _PExEasy_disc_cycle_v(SEXP lcldrSEXP, SEXP lclprvtimeSEXP, SEXP cyclelengthSEXP, SEXP lclcurtimeSEXP, SEXP lclvalSEXP, SEXP starttimeSEXP, SEXP max_cyclesSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -173,7 +173,7 @@ END_RCPP
 }
 // disc_instant_v
 NumericVector disc_instant_v(double lcldr, NumericVector lclcurtime, NumericVector lclval);
-RcppExport SEXP _WARDEN_disc_instant_v(SEXP lcldrSEXP, SEXP lclcurtimeSEXP, SEXP lclvalSEXP) {
+RcppExport SEXP _PExEasy_disc_instant_v(SEXP lcldrSEXP, SEXP lclcurtimeSEXP, SEXP lclvalSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -186,7 +186,7 @@ END_RCPP
 }
 // disc_ongoing_v
 NumericVector disc_ongoing_v(double lcldr, NumericVector lclprvtime, NumericVector lclcurtime, NumericVector lclval);
-RcppExport SEXP _WARDEN_disc_ongoing_v(SEXP lcldrSEXP, SEXP lclprvtimeSEXP, SEXP lclcurtimeSEXP, SEXP lclvalSEXP) {
+RcppExport SEXP _PExEasy_disc_ongoing_v(SEXP lcldrSEXP, SEXP lclprvtimeSEXP, SEXP lclcurtimeSEXP, SEXP lclvalSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -200,7 +200,7 @@ END_RCPP
 }
 // queue_create_cpp
 SEXP queue_create_cpp(std::vector<std::string> priority_order);
-RcppExport SEXP _WARDEN_queue_create_cpp(SEXP priority_orderSEXP) {
+RcppExport SEXP _PExEasy_queue_create_cpp(SEXP priority_orderSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -211,7 +211,7 @@ END_RCPP
 }
 // new_event_cpp
 void new_event_cpp(SEXP ptr, int patient_id, NumericVector events);
-RcppExport SEXP _WARDEN_new_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP eventsSEXP) {
+RcppExport SEXP _PExEasy_new_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP eventsSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type ptr(ptrSEXP);
@@ -223,7 +223,7 @@ END_RCPP
 }
 // next_event_cpp
 List next_event_cpp(SEXP ptr, int n);
-RcppExport SEXP _WARDEN_next_event_cpp(SEXP ptrSEXP, SEXP nSEXP) {
+RcppExport SEXP _PExEasy_next_event_cpp(SEXP ptrSEXP, SEXP nSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -235,7 +235,7 @@ END_RCPP
 }
 // next_event_pt_cpp
 List next_event_pt_cpp(SEXP ptr, int patient_id, int n);
-RcppExport SEXP _WARDEN_next_event_pt_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP nSEXP) {
+RcppExport SEXP _PExEasy_next_event_pt_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP nSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -248,7 +248,7 @@ END_RCPP
 }
 // pop_event_cpp
 void pop_event_cpp(SEXP ptr);
-RcppExport SEXP _WARDEN_pop_event_cpp(SEXP ptrSEXP) {
+RcppExport SEXP _PExEasy_pop_event_cpp(SEXP ptrSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type ptr(ptrSEXP);
@@ -258,7 +258,7 @@ END_RCPP
 }
 // pop_and_return_event_cpp
 List pop_and_return_event_cpp(SEXP ptr);
-RcppExport SEXP _WARDEN_pop_and_return_event_cpp(SEXP ptrSEXP) {
+RcppExport SEXP _PExEasy_pop_and_return_event_cpp(SEXP ptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -269,7 +269,7 @@ END_RCPP
 }
 // pop_into_cpp
 void pop_into_cpp(SEXP ptr, SEXP out_list);
-RcppExport SEXP _WARDEN_pop_into_cpp(SEXP ptrSEXP, SEXP out_listSEXP) {
+RcppExport SEXP _PExEasy_pop_into_cpp(SEXP ptrSEXP, SEXP out_listSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type ptr(ptrSEXP);
@@ -280,7 +280,7 @@ END_RCPP
 }
 // remove_event_cpp
 void remove_event_cpp(SEXP ptr, int patient_id, SEXP events);
-RcppExport SEXP _WARDEN_remove_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP eventsSEXP) {
+RcppExport SEXP _PExEasy_remove_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP eventsSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type ptr(ptrSEXP);
@@ -292,7 +292,7 @@ END_RCPP
 }
 // modify_event_cpp
 void modify_event_cpp(SEXP ptr, int patient_id, NumericVector events, bool create_if_missing);
-RcppExport SEXP _WARDEN_modify_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP eventsSEXP, SEXP create_if_missingSEXP) {
+RcppExport SEXP _PExEasy_modify_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP eventsSEXP, SEXP create_if_missingSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type ptr(ptrSEXP);
@@ -305,7 +305,7 @@ END_RCPP
 }
 // queue_empty_cpp
 bool queue_empty_cpp(SEXP ptr, bool exclude_inf);
-RcppExport SEXP _WARDEN_queue_empty_cpp(SEXP ptrSEXP, SEXP exclude_infSEXP) {
+RcppExport SEXP _PExEasy_queue_empty_cpp(SEXP ptrSEXP, SEXP exclude_infSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -317,7 +317,7 @@ END_RCPP
 }
 // queue_size_cpp
 int queue_size_cpp(SEXP ptr, bool exclude_inf);
-RcppExport SEXP _WARDEN_queue_size_cpp(SEXP ptrSEXP, SEXP exclude_infSEXP) {
+RcppExport SEXP _PExEasy_queue_size_cpp(SEXP ptrSEXP, SEXP exclude_infSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -329,7 +329,7 @@ END_RCPP
 }
 // has_event_cpp
 bool has_event_cpp(SEXP ptr, int patient_id, std::string event_name, bool exclude_inf);
-RcppExport SEXP _WARDEN_has_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP event_nameSEXP, SEXP exclude_infSEXP) {
+RcppExport SEXP _PExEasy_has_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP event_nameSEXP, SEXP exclude_infSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -343,7 +343,7 @@ END_RCPP
 }
 // get_event_cpp
 double get_event_cpp(SEXP ptr, int patient_id, std::string event_name);
-RcppExport SEXP _WARDEN_get_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP event_nameSEXP) {
+RcppExport SEXP _PExEasy_get_event_cpp(SEXP ptrSEXP, SEXP patient_idSEXP, SEXP event_nameSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -356,7 +356,7 @@ END_RCPP
 }
 // create_discrete_resource_cpp
 SEXP create_discrete_resource_cpp(int n, bool lifo, int max_queue_capacity, bool allow_multiple_queue);
-RcppExport SEXP _WARDEN_create_discrete_resource_cpp(SEXP nSEXP, SEXP lifoSEXP, SEXP max_queue_capacitySEXP, SEXP allow_multiple_queueSEXP) {
+RcppExport SEXP _PExEasy_create_discrete_resource_cpp(SEXP nSEXP, SEXP lifoSEXP, SEXP max_queue_capacitySEXP, SEXP allow_multiple_queueSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -370,7 +370,7 @@ END_RCPP
 }
 // discrete_resource_size_cpp
 int discrete_resource_size_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_size_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_size_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -381,7 +381,7 @@ END_RCPP
 }
 // discrete_resource_queue_size_cpp
 int discrete_resource_queue_size_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_queue_size_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_queue_size_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -392,7 +392,7 @@ END_RCPP
 }
 // discrete_resource_n_free_cpp
 int discrete_resource_n_free_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_n_free_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_n_free_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -403,7 +403,7 @@ END_RCPP
 }
 // discrete_resource_patients_using_cpp
 IntegerVector discrete_resource_patients_using_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_patients_using_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_patients_using_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -414,7 +414,7 @@ END_RCPP
 }
 // discrete_resource_patients_using_times_cpp
 NumericVector discrete_resource_patients_using_times_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_patients_using_times_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_patients_using_times_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -425,7 +425,7 @@ END_RCPP
 }
 // discrete_resource_is_patient_in_queue_cpp
 bool discrete_resource_is_patient_in_queue_cpp(SEXP xptr, int patient_id);
-RcppExport SEXP _WARDEN_discrete_resource_is_patient_in_queue_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_is_patient_in_queue_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -437,7 +437,7 @@ END_RCPP
 }
 // discrete_resource_is_patient_using_cpp
 bool discrete_resource_is_patient_using_cpp(SEXP xptr, int patient_id);
-RcppExport SEXP _WARDEN_discrete_resource_is_patient_using_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_is_patient_using_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -449,7 +449,7 @@ END_RCPP
 }
 // discrete_resource_attempt_block_cpp
 int discrete_resource_attempt_block_cpp(SEXP xptr, int patient_id, int priority, double start_time, int amount);
-RcppExport SEXP _WARDEN_discrete_resource_attempt_block_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP prioritySEXP, SEXP start_timeSEXP, SEXP amountSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_attempt_block_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP prioritySEXP, SEXP start_timeSEXP, SEXP amountSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -464,7 +464,7 @@ END_RCPP
 }
 // discrete_resource_attempt_free_cpp
 void discrete_resource_attempt_free_cpp(SEXP xptr, int patient_id, bool remove_all, int amount);
-RcppExport SEXP _WARDEN_discrete_resource_attempt_free_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP remove_allSEXP, SEXP amountSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_attempt_free_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP remove_allSEXP, SEXP amountSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type xptr(xptrSEXP);
@@ -477,7 +477,7 @@ END_RCPP
 }
 // discrete_resource_attempt_free_if_using_cpp
 void discrete_resource_attempt_free_if_using_cpp(SEXP xptr, int patient_id, bool remove_all, int amount);
-RcppExport SEXP _WARDEN_discrete_resource_attempt_free_if_using_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP remove_allSEXP, SEXP amountSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_attempt_free_if_using_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP remove_allSEXP, SEXP amountSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type xptr(xptrSEXP);
@@ -490,7 +490,7 @@ END_RCPP
 }
 // discrete_resource_next_patient_in_line_cpp
 IntegerVector discrete_resource_next_patient_in_line_cpp(SEXP xptr, int n);
-RcppExport SEXP _WARDEN_discrete_resource_next_patient_in_line_cpp(SEXP xptrSEXP, SEXP nSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_next_patient_in_line_cpp(SEXP xptrSEXP, SEXP nSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -502,7 +502,7 @@ END_RCPP
 }
 // discrete_resource_queue_priorities_cpp
 IntegerVector discrete_resource_queue_priorities_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_queue_priorities_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_queue_priorities_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -513,7 +513,7 @@ END_RCPP
 }
 // discrete_resource_queue_start_times_cpp
 NumericVector discrete_resource_queue_start_times_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_queue_start_times_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_queue_start_times_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -524,7 +524,7 @@ END_RCPP
 }
 // discrete_resource_modify_priority_cpp
 void discrete_resource_modify_priority_cpp(SEXP xptr, int patient_id, int new_priority);
-RcppExport SEXP _WARDEN_discrete_resource_modify_priority_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP new_prioritySEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_modify_priority_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP new_prioritySEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type xptr(xptrSEXP);
@@ -536,7 +536,7 @@ END_RCPP
 }
 // discrete_resource_add_resource_cpp
 void discrete_resource_add_resource_cpp(SEXP xptr, int n_to_add);
-RcppExport SEXP _WARDEN_discrete_resource_add_resource_cpp(SEXP xptrSEXP, SEXP n_to_addSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_add_resource_cpp(SEXP xptrSEXP, SEXP n_to_addSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type xptr(xptrSEXP);
@@ -547,7 +547,7 @@ END_RCPP
 }
 // discrete_resource_remove_resource_cpp
 void discrete_resource_remove_resource_cpp(SEXP xptr, int n_to_remove, double current_time);
-RcppExport SEXP _WARDEN_discrete_resource_remove_resource_cpp(SEXP xptrSEXP, SEXP n_to_removeSEXP, SEXP current_timeSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_remove_resource_cpp(SEXP xptrSEXP, SEXP n_to_removeSEXP, SEXP current_timeSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type xptr(xptrSEXP);
@@ -559,7 +559,7 @@ END_RCPP
 }
 // discrete_resource_queue_wait_time_cpp
 double discrete_resource_queue_wait_time_cpp(SEXP xptr, int patient_id);
-RcppExport SEXP _WARDEN_discrete_resource_queue_wait_time_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_queue_wait_time_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -571,7 +571,7 @@ END_RCPP
 }
 // discrete_resource_queue_elapsed_time_cpp
 double discrete_resource_queue_elapsed_time_cpp(SEXP xptr, int patient_id, double current_time);
-RcppExport SEXP _WARDEN_discrete_resource_queue_elapsed_time_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP current_timeSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_queue_elapsed_time_cpp(SEXP xptrSEXP, SEXP patient_idSEXP, SEXP current_timeSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -584,7 +584,7 @@ END_RCPP
 }
 // discrete_resource_had_to_queue_cpp
 int discrete_resource_had_to_queue_cpp(SEXP xptr, int patient_id);
-RcppExport SEXP _WARDEN_discrete_resource_had_to_queue_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_had_to_queue_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -596,7 +596,7 @@ END_RCPP
 }
 // discrete_resource_get_patient_using_start_time_cpp
 double discrete_resource_get_patient_using_start_time_cpp(SEXP xptr, int patient_id);
-RcppExport SEXP _WARDEN_discrete_resource_get_patient_using_start_time_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_get_patient_using_start_time_cpp(SEXP xptrSEXP, SEXP patient_idSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -608,7 +608,7 @@ END_RCPP
 }
 // discrete_resource_total_patients_blocked_cpp
 int discrete_resource_total_patients_blocked_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_total_patients_blocked_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_total_patients_blocked_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -619,7 +619,7 @@ END_RCPP
 }
 // discrete_resource_total_patients_queued_cpp
 int discrete_resource_total_patients_queued_cpp(SEXP xptr);
-RcppExport SEXP _WARDEN_discrete_resource_total_patients_queued_cpp(SEXP xptrSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_total_patients_queued_cpp(SEXP xptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -630,7 +630,7 @@ END_RCPP
 }
 // discrete_resource_batch_seize_cpp
 IntegerVector discrete_resource_batch_seize_cpp(SEXP xptr, IntegerVector patient_ids, int priority, double start_time, int amount_each);
-RcppExport SEXP _WARDEN_discrete_resource_batch_seize_cpp(SEXP xptrSEXP, SEXP patient_idsSEXP, SEXP prioritySEXP, SEXP start_timeSEXP, SEXP amount_eachSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_batch_seize_cpp(SEXP xptrSEXP, SEXP patient_idsSEXP, SEXP prioritySEXP, SEXP start_timeSEXP, SEXP amount_eachSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -645,7 +645,7 @@ END_RCPP
 }
 // discrete_resource_seize_all_cpp
 int discrete_resource_seize_all_cpp(List resource_xptrs, int patient_id, IntegerVector priorities, double start_time, IntegerVector amounts, int policy, bool force_unblock, bool accum_queue);
-RcppExport SEXP _WARDEN_discrete_resource_seize_all_cpp(SEXP resource_xptrsSEXP, SEXP patient_idSEXP, SEXP prioritiesSEXP, SEXP start_timeSEXP, SEXP amountsSEXP, SEXP policySEXP, SEXP force_unblockSEXP, SEXP accum_queueSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_seize_all_cpp(SEXP resource_xptrsSEXP, SEXP patient_idSEXP, SEXP prioritiesSEXP, SEXP start_timeSEXP, SEXP amountsSEXP, SEXP policySEXP, SEXP force_unblockSEXP, SEXP accum_queueSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -663,7 +663,7 @@ END_RCPP
 }
 // discrete_resource_release_all_cpp
 LogicalVector discrete_resource_release_all_cpp(List resource_xptrs, int patient_id, IntegerVector amounts, bool purge_queues);
-RcppExport SEXP _WARDEN_discrete_resource_release_all_cpp(SEXP resource_xptrsSEXP, SEXP patient_idSEXP, SEXP amountsSEXP, SEXP purge_queuesSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_release_all_cpp(SEXP resource_xptrsSEXP, SEXP patient_idSEXP, SEXP amountsSEXP, SEXP purge_queuesSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -677,7 +677,7 @@ END_RCPP
 }
 // discrete_resource_release_all_if_using_cpp
 LogicalVector discrete_resource_release_all_if_using_cpp(List resource_xptrs, int patient_id, IntegerVector amounts);
-RcppExport SEXP _WARDEN_discrete_resource_release_all_if_using_cpp(SEXP resource_xptrsSEXP, SEXP patient_idSEXP, SEXP amountsSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_release_all_if_using_cpp(SEXP resource_xptrsSEXP, SEXP patient_idSEXP, SEXP amountsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -690,7 +690,7 @@ END_RCPP
 }
 // discrete_resource_clone_xptrs_cpp
 Rcpp::List discrete_resource_clone_xptrs_cpp(SEXP wrapper_env, int n);
-RcppExport SEXP _WARDEN_discrete_resource_clone_xptrs_cpp(SEXP wrapper_envSEXP, SEXP nSEXP) {
+RcppExport SEXP _PExEasy_discrete_resource_clone_xptrs_cpp(SEXP wrapper_envSEXP, SEXP nSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -702,7 +702,7 @@ END_RCPP
 }
 // rpoisgamma_rcpp
 List rpoisgamma_rcpp(int n, double rate, Nullable<double> theta, double obs_time, Nullable<int> t_reps, Nullable<int> seed, bool return_ind_rate, bool return_df);
-RcppExport SEXP _WARDEN_rpoisgamma_rcpp(SEXP nSEXP, SEXP rateSEXP, SEXP thetaSEXP, SEXP obs_timeSEXP, SEXP t_repsSEXP, SEXP seedSEXP, SEXP return_ind_rateSEXP, SEXP return_dfSEXP) {
+RcppExport SEXP _PExEasy_rpoisgamma_rcpp(SEXP nSEXP, SEXP rateSEXP, SEXP thetaSEXP, SEXP obs_timeSEXP, SEXP t_repsSEXP, SEXP seedSEXP, SEXP return_ind_rateSEXP, SEXP return_dfSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -720,65 +720,65 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_WARDEN_luck_adj", (DL_FUNC) &_WARDEN_luck_adj, 4},
-    {"_WARDEN_qcond_exp", (DL_FUNC) &_WARDEN_qcond_exp, 2},
-    {"_WARDEN_qcond_weibull", (DL_FUNC) &_WARDEN_qcond_weibull, 4},
-    {"_WARDEN_qcond_weibullPH", (DL_FUNC) &_WARDEN_qcond_weibullPH, 4},
-    {"_WARDEN_qcond_llogis", (DL_FUNC) &_WARDEN_qcond_llogis, 4},
-    {"_WARDEN_qcond_gompertz", (DL_FUNC) &_WARDEN_qcond_gompertz, 4},
-    {"_WARDEN_qcond_lnorm", (DL_FUNC) &_WARDEN_qcond_lnorm, 5},
-    {"_WARDEN_qcond_norm", (DL_FUNC) &_WARDEN_qcond_norm, 5},
-    {"_WARDEN_qcond_gamma", (DL_FUNC) &_WARDEN_qcond_gamma, 5},
-    {"_WARDEN_qtimecov", (DL_FUNC) &_WARDEN_qtimecov, 7},
-    {"_WARDEN_disc_cycle_v", (DL_FUNC) &_WARDEN_disc_cycle_v, 7},
-    {"_WARDEN_disc_instant_v", (DL_FUNC) &_WARDEN_disc_instant_v, 3},
-    {"_WARDEN_disc_ongoing_v", (DL_FUNC) &_WARDEN_disc_ongoing_v, 4},
-    {"_WARDEN_queue_create_cpp", (DL_FUNC) &_WARDEN_queue_create_cpp, 1},
-    {"_WARDEN_new_event_cpp", (DL_FUNC) &_WARDEN_new_event_cpp, 3},
-    {"_WARDEN_next_event_cpp", (DL_FUNC) &_WARDEN_next_event_cpp, 2},
-    {"_WARDEN_next_event_pt_cpp", (DL_FUNC) &_WARDEN_next_event_pt_cpp, 3},
-    {"_WARDEN_pop_event_cpp", (DL_FUNC) &_WARDEN_pop_event_cpp, 1},
-    {"_WARDEN_pop_and_return_event_cpp", (DL_FUNC) &_WARDEN_pop_and_return_event_cpp, 1},
-    {"_WARDEN_pop_into_cpp", (DL_FUNC) &_WARDEN_pop_into_cpp, 2},
-    {"_WARDEN_remove_event_cpp", (DL_FUNC) &_WARDEN_remove_event_cpp, 3},
-    {"_WARDEN_modify_event_cpp", (DL_FUNC) &_WARDEN_modify_event_cpp, 4},
-    {"_WARDEN_queue_empty_cpp", (DL_FUNC) &_WARDEN_queue_empty_cpp, 2},
-    {"_WARDEN_queue_size_cpp", (DL_FUNC) &_WARDEN_queue_size_cpp, 2},
-    {"_WARDEN_has_event_cpp", (DL_FUNC) &_WARDEN_has_event_cpp, 4},
-    {"_WARDEN_get_event_cpp", (DL_FUNC) &_WARDEN_get_event_cpp, 3},
-    {"_WARDEN_create_discrete_resource_cpp", (DL_FUNC) &_WARDEN_create_discrete_resource_cpp, 4},
-    {"_WARDEN_discrete_resource_size_cpp", (DL_FUNC) &_WARDEN_discrete_resource_size_cpp, 1},
-    {"_WARDEN_discrete_resource_queue_size_cpp", (DL_FUNC) &_WARDEN_discrete_resource_queue_size_cpp, 1},
-    {"_WARDEN_discrete_resource_n_free_cpp", (DL_FUNC) &_WARDEN_discrete_resource_n_free_cpp, 1},
-    {"_WARDEN_discrete_resource_patients_using_cpp", (DL_FUNC) &_WARDEN_discrete_resource_patients_using_cpp, 1},
-    {"_WARDEN_discrete_resource_patients_using_times_cpp", (DL_FUNC) &_WARDEN_discrete_resource_patients_using_times_cpp, 1},
-    {"_WARDEN_discrete_resource_is_patient_in_queue_cpp", (DL_FUNC) &_WARDEN_discrete_resource_is_patient_in_queue_cpp, 2},
-    {"_WARDEN_discrete_resource_is_patient_using_cpp", (DL_FUNC) &_WARDEN_discrete_resource_is_patient_using_cpp, 2},
-    {"_WARDEN_discrete_resource_attempt_block_cpp", (DL_FUNC) &_WARDEN_discrete_resource_attempt_block_cpp, 5},
-    {"_WARDEN_discrete_resource_attempt_free_cpp", (DL_FUNC) &_WARDEN_discrete_resource_attempt_free_cpp, 4},
-    {"_WARDEN_discrete_resource_attempt_free_if_using_cpp", (DL_FUNC) &_WARDEN_discrete_resource_attempt_free_if_using_cpp, 4},
-    {"_WARDEN_discrete_resource_next_patient_in_line_cpp", (DL_FUNC) &_WARDEN_discrete_resource_next_patient_in_line_cpp, 2},
-    {"_WARDEN_discrete_resource_queue_priorities_cpp", (DL_FUNC) &_WARDEN_discrete_resource_queue_priorities_cpp, 1},
-    {"_WARDEN_discrete_resource_queue_start_times_cpp", (DL_FUNC) &_WARDEN_discrete_resource_queue_start_times_cpp, 1},
-    {"_WARDEN_discrete_resource_modify_priority_cpp", (DL_FUNC) &_WARDEN_discrete_resource_modify_priority_cpp, 3},
-    {"_WARDEN_discrete_resource_add_resource_cpp", (DL_FUNC) &_WARDEN_discrete_resource_add_resource_cpp, 2},
-    {"_WARDEN_discrete_resource_remove_resource_cpp", (DL_FUNC) &_WARDEN_discrete_resource_remove_resource_cpp, 3},
-    {"_WARDEN_discrete_resource_queue_wait_time_cpp", (DL_FUNC) &_WARDEN_discrete_resource_queue_wait_time_cpp, 2},
-    {"_WARDEN_discrete_resource_queue_elapsed_time_cpp", (DL_FUNC) &_WARDEN_discrete_resource_queue_elapsed_time_cpp, 3},
-    {"_WARDEN_discrete_resource_had_to_queue_cpp", (DL_FUNC) &_WARDEN_discrete_resource_had_to_queue_cpp, 2},
-    {"_WARDEN_discrete_resource_get_patient_using_start_time_cpp", (DL_FUNC) &_WARDEN_discrete_resource_get_patient_using_start_time_cpp, 2},
-    {"_WARDEN_discrete_resource_total_patients_blocked_cpp", (DL_FUNC) &_WARDEN_discrete_resource_total_patients_blocked_cpp, 1},
-    {"_WARDEN_discrete_resource_total_patients_queued_cpp", (DL_FUNC) &_WARDEN_discrete_resource_total_patients_queued_cpp, 1},
-    {"_WARDEN_discrete_resource_batch_seize_cpp", (DL_FUNC) &_WARDEN_discrete_resource_batch_seize_cpp, 5},
-    {"_WARDEN_discrete_resource_seize_all_cpp", (DL_FUNC) &_WARDEN_discrete_resource_seize_all_cpp, 8},
-    {"_WARDEN_discrete_resource_release_all_cpp", (DL_FUNC) &_WARDEN_discrete_resource_release_all_cpp, 4},
-    {"_WARDEN_discrete_resource_release_all_if_using_cpp", (DL_FUNC) &_WARDEN_discrete_resource_release_all_if_using_cpp, 3},
-    {"_WARDEN_discrete_resource_clone_xptrs_cpp", (DL_FUNC) &_WARDEN_discrete_resource_clone_xptrs_cpp, 2},
-    {"_WARDEN_rpoisgamma_rcpp", (DL_FUNC) &_WARDEN_rpoisgamma_rcpp, 8},
+    {"_PExEasy_luck_adj", (DL_FUNC) &_PExEasy_luck_adj, 4},
+    {"_PExEasy_qcond_exp", (DL_FUNC) &_PExEasy_qcond_exp, 2},
+    {"_PExEasy_qcond_weibull", (DL_FUNC) &_PExEasy_qcond_weibull, 4},
+    {"_PExEasy_qcond_weibullPH", (DL_FUNC) &_PExEasy_qcond_weibullPH, 4},
+    {"_PExEasy_qcond_llogis", (DL_FUNC) &_PExEasy_qcond_llogis, 4},
+    {"_PExEasy_qcond_gompertz", (DL_FUNC) &_PExEasy_qcond_gompertz, 4},
+    {"_PExEasy_qcond_lnorm", (DL_FUNC) &_PExEasy_qcond_lnorm, 5},
+    {"_PExEasy_qcond_norm", (DL_FUNC) &_PExEasy_qcond_norm, 5},
+    {"_PExEasy_qcond_gamma", (DL_FUNC) &_PExEasy_qcond_gamma, 5},
+    {"_PExEasy_qtimecov", (DL_FUNC) &_PExEasy_qtimecov, 7},
+    {"_PExEasy_disc_cycle_v", (DL_FUNC) &_PExEasy_disc_cycle_v, 7},
+    {"_PExEasy_disc_instant_v", (DL_FUNC) &_PExEasy_disc_instant_v, 3},
+    {"_PExEasy_disc_ongoing_v", (DL_FUNC) &_PExEasy_disc_ongoing_v, 4},
+    {"_PExEasy_queue_create_cpp", (DL_FUNC) &_PExEasy_queue_create_cpp, 1},
+    {"_PExEasy_new_event_cpp", (DL_FUNC) &_PExEasy_new_event_cpp, 3},
+    {"_PExEasy_next_event_cpp", (DL_FUNC) &_PExEasy_next_event_cpp, 2},
+    {"_PExEasy_next_event_pt_cpp", (DL_FUNC) &_PExEasy_next_event_pt_cpp, 3},
+    {"_PExEasy_pop_event_cpp", (DL_FUNC) &_PExEasy_pop_event_cpp, 1},
+    {"_PExEasy_pop_and_return_event_cpp", (DL_FUNC) &_PExEasy_pop_and_return_event_cpp, 1},
+    {"_PExEasy_pop_into_cpp", (DL_FUNC) &_PExEasy_pop_into_cpp, 2},
+    {"_PExEasy_remove_event_cpp", (DL_FUNC) &_PExEasy_remove_event_cpp, 3},
+    {"_PExEasy_modify_event_cpp", (DL_FUNC) &_PExEasy_modify_event_cpp, 4},
+    {"_PExEasy_queue_empty_cpp", (DL_FUNC) &_PExEasy_queue_empty_cpp, 2},
+    {"_PExEasy_queue_size_cpp", (DL_FUNC) &_PExEasy_queue_size_cpp, 2},
+    {"_PExEasy_has_event_cpp", (DL_FUNC) &_PExEasy_has_event_cpp, 4},
+    {"_PExEasy_get_event_cpp", (DL_FUNC) &_PExEasy_get_event_cpp, 3},
+    {"_PExEasy_create_discrete_resource_cpp", (DL_FUNC) &_PExEasy_create_discrete_resource_cpp, 4},
+    {"_PExEasy_discrete_resource_size_cpp", (DL_FUNC) &_PExEasy_discrete_resource_size_cpp, 1},
+    {"_PExEasy_discrete_resource_queue_size_cpp", (DL_FUNC) &_PExEasy_discrete_resource_queue_size_cpp, 1},
+    {"_PExEasy_discrete_resource_n_free_cpp", (DL_FUNC) &_PExEasy_discrete_resource_n_free_cpp, 1},
+    {"_PExEasy_discrete_resource_patients_using_cpp", (DL_FUNC) &_PExEasy_discrete_resource_patients_using_cpp, 1},
+    {"_PExEasy_discrete_resource_patients_using_times_cpp", (DL_FUNC) &_PExEasy_discrete_resource_patients_using_times_cpp, 1},
+    {"_PExEasy_discrete_resource_is_patient_in_queue_cpp", (DL_FUNC) &_PExEasy_discrete_resource_is_patient_in_queue_cpp, 2},
+    {"_PExEasy_discrete_resource_is_patient_using_cpp", (DL_FUNC) &_PExEasy_discrete_resource_is_patient_using_cpp, 2},
+    {"_PExEasy_discrete_resource_attempt_block_cpp", (DL_FUNC) &_PExEasy_discrete_resource_attempt_block_cpp, 5},
+    {"_PExEasy_discrete_resource_attempt_free_cpp", (DL_FUNC) &_PExEasy_discrete_resource_attempt_free_cpp, 4},
+    {"_PExEasy_discrete_resource_attempt_free_if_using_cpp", (DL_FUNC) &_PExEasy_discrete_resource_attempt_free_if_using_cpp, 4},
+    {"_PExEasy_discrete_resource_next_patient_in_line_cpp", (DL_FUNC) &_PExEasy_discrete_resource_next_patient_in_line_cpp, 2},
+    {"_PExEasy_discrete_resource_queue_priorities_cpp", (DL_FUNC) &_PExEasy_discrete_resource_queue_priorities_cpp, 1},
+    {"_PExEasy_discrete_resource_queue_start_times_cpp", (DL_FUNC) &_PExEasy_discrete_resource_queue_start_times_cpp, 1},
+    {"_PExEasy_discrete_resource_modify_priority_cpp", (DL_FUNC) &_PExEasy_discrete_resource_modify_priority_cpp, 3},
+    {"_PExEasy_discrete_resource_add_resource_cpp", (DL_FUNC) &_PExEasy_discrete_resource_add_resource_cpp, 2},
+    {"_PExEasy_discrete_resource_remove_resource_cpp", (DL_FUNC) &_PExEasy_discrete_resource_remove_resource_cpp, 3},
+    {"_PExEasy_discrete_resource_queue_wait_time_cpp", (DL_FUNC) &_PExEasy_discrete_resource_queue_wait_time_cpp, 2},
+    {"_PExEasy_discrete_resource_queue_elapsed_time_cpp", (DL_FUNC) &_PExEasy_discrete_resource_queue_elapsed_time_cpp, 3},
+    {"_PExEasy_discrete_resource_had_to_queue_cpp", (DL_FUNC) &_PExEasy_discrete_resource_had_to_queue_cpp, 2},
+    {"_PExEasy_discrete_resource_get_patient_using_start_time_cpp", (DL_FUNC) &_PExEasy_discrete_resource_get_patient_using_start_time_cpp, 2},
+    {"_PExEasy_discrete_resource_total_patients_blocked_cpp", (DL_FUNC) &_PExEasy_discrete_resource_total_patients_blocked_cpp, 1},
+    {"_PExEasy_discrete_resource_total_patients_queued_cpp", (DL_FUNC) &_PExEasy_discrete_resource_total_patients_queued_cpp, 1},
+    {"_PExEasy_discrete_resource_batch_seize_cpp", (DL_FUNC) &_PExEasy_discrete_resource_batch_seize_cpp, 5},
+    {"_PExEasy_discrete_resource_seize_all_cpp", (DL_FUNC) &_PExEasy_discrete_resource_seize_all_cpp, 8},
+    {"_PExEasy_discrete_resource_release_all_cpp", (DL_FUNC) &_PExEasy_discrete_resource_release_all_cpp, 4},
+    {"_PExEasy_discrete_resource_release_all_if_using_cpp", (DL_FUNC) &_PExEasy_discrete_resource_release_all_if_using_cpp, 3},
+    {"_PExEasy_discrete_resource_clone_xptrs_cpp", (DL_FUNC) &_PExEasy_discrete_resource_clone_xptrs_cpp, 2},
+    {"_PExEasy_rpoisgamma_rcpp", (DL_FUNC) &_PExEasy_rpoisgamma_rcpp, 8},
     {NULL, NULL, 0}
 };
 
-RcppExport void R_init_WARDEN(DllInfo *dll) {
+RcppExport void R_init_PExEasy(DllInfo *dll) {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
 }

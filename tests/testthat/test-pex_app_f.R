@@ -288,10 +288,10 @@ test_that("the web version runs from the PEx Easy sources and two helpers", {
   web <- new.env(parent = as.environment("package:stats"))
   for (f in files) sys.source(f, envir = web)
   for (helper in c("qbeta_mse", "qgamma_mse")) {
-    web[[helper]] <- get(helper, envir = asNamespace("WARDEN"))
+    web[[helper]] <- get(helper, envir = asNamespace("PExEasy"))
     environment(web[[helper]]) <- web
   }
-  old <- options(pexeasy.warden_version = "9.9.9")
+  old <- options(pexeasy.version = "9.9.9")
   on.exit(options(old))
   m <- web$pex_example("thr")
   expect_equal(web$pex_run(m)$summary, pex_run(pex_example("thr"))$summary)
@@ -299,12 +299,12 @@ test_that("the web version runs from the PEx Easy sources and two helpers", {
   psa <- pex_run_psa(pex_example("thr"), n_sim = 20, seed = 1)
   expect_equal(psa_web$cost, psa$cost)
   expect_equal(psa_web$qaly, psa$qaly)
-  expect_match(web$pex_to_r_script(m), "(WARDEN 9.9.9)", fixed = TRUE)
+  expect_match(web$pex_to_r_script(m), "# Exported from PEx Easy 9.9.9.", fixed = TRUE)
   skip_if_not_installed("jsonlite")
-  expect_match(web$pex_report(m), "WARDEN 9.9.9", fixed = TRUE)
+  expect_match(web$pex_report(m), "with PEx Easy 9.9.9.", fixed = TRUE)
 })
 
-test_that("the web sources fit survival curves without WARDEN", {
+test_that("the web sources fit survival curves without the installed package", {
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
                       full.names = TRUE)
   skip_if(length(files) == 0, "package sources not available")
@@ -319,7 +319,7 @@ test_that("the web sources fit survival curves without WARDEN", {
   expect_equal(fits_web$gengamma$correlations, fits$gengamma$correlations)
 })
 
-test_that("the web sources rebuild patient data from a published curve without WARDEN", {
+test_that("the web sources rebuild patient data from a published curve without the installed package", {
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
                       full.names = TRUE)
   skip_if(length(files) == 0, "package sources not available")

@@ -15,7 +15,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
 ```
 
 ```{r setup, include = FALSE}
-library(WARDEN)
+library(PExEasy)
 
 # The comparisons written by tools/pex_crossvalidate.R in the source
 # repository: one row per compared number.

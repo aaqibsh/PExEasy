@@ -118,7 +118,7 @@ test_that("R script export rebuilds the same model", {
   for (ex in c("hiv", "thr", "sick_sicker")) {
     m <- pex_example(ex)
     script <- pex_to_r_script(m)
-    expect_match(script, "library(WARDEN)", fixed = TRUE)
+    expect_match(script, "library(PExEasy)", fixed = TRUE)
     lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
     lines <- lines[!grepl("^library\\(", lines)]
     env <- new.env()

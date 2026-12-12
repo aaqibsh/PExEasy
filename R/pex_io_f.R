@@ -12,11 +12,11 @@
   }
 }
 
-# WARDEN's version, for the header of exported scripts. The web app
+# PExEasy's version, for exported scripts and reports. The web app
 # (tools/build_pexeasy_web.R) runs without the installed package and sets
 # the option instead.
-.pex_warden_version <- function() {
-  getOption("pexeasy.warden_version", as.character(utils::packageVersion("WARDEN")))
+.pex_version <- function() {
+  getOption("pexeasy.version", as.character(utils::packageVersion("PExEasy")))
 }
 
 # Shortest decimal text that reads back as exactly the same double: 15
@@ -371,9 +371,9 @@ pex_to_r_script <- function(model, path = NULL) {
   }
   script <- c(
     paste0("# PEx Easy model: ", gsub("[\r\n]+", " ", model$name)),
-    paste0("# Exported from PEx Easy (WARDEN ", .pex_warden_version(), ")."),
+    paste0("# Exported from PEx Easy ", .pex_version(), "."),
     "",
-    "library(WARDEN)",
+    "library(PExEasy)",
     "",
     "model <- pex_model(",
     paste(args, collapse = ",\n"),

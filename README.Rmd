@@ -3,60 +3,100 @@ output: github_document
 always_allow_html: true
 ---
 
-# WARDEN: Workflows for health technology Assessments in R using Discrete EveNts
+<!-- README.md is generated from README.Rmd. Please edit that file. -->
 
-## Introduction
-`WARDEN` is a user-friendly package that facilitates the use of discrete event simulations with or without resource constraints for cost-effectiveness analysis.
-The package supports a flexible, transparent, practical approach to discrete event simulation while keeping an acceptable performance.
+# PEx Easy: point-and-click cohort models for health technology assessment
 
-The current version supports:
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/aaqibsh/PExEasy/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/aaqibsh/PExEasy/actions/workflows/R-CMD-check.yaml)
+<!-- badges: end -->
 
-* Discrete event simulation models, Markov/semi-Markov models and hybrid models using parallel and non-parallel engines
-* Constrained and unconstrained models (with or without interactivity between patients)
-* Seamlessly integrating data.frames and other objects into the model
-* Delayed execution of the main inputs to facilitate readability of the model
-* Implementation of structural and parameter uncertainty
-* Helper functions to facilitate drawing of time to events and the use of hazard ratios, as well as other functions to facilitate transparency
-* Performing cost-effectiveness and uncertainty analysis
-* Building Markov cohort models point and click in the browser with PEx Easy
+PEx Easy builds, checks and analyzes cost-effectiveness models for health
+technology assessment (HTA) without writing code: Markov cohort models and
+partitioned survival models. It is an app that runs in the web browser, and
+every model it builds is also an R object, so analysts who prefer code get
+exactly the same results.
 
-It is recommended that the user checks the vignettes, first the simple [Sick-Sicker-Dead model](https://jsanchezalv.github.io/WARDEN/articles/example_ssd.html) and then the more complex model for [early breast cancer](https://jsanchezalv.github.io/WARDEN/articles/example_eBC.html). The [markov](https://jsanchezalv.github.io/WARDEN/articles/example_markov.html) example shows how to run a cohort Markov model while using the same modeling framework. Similarly, a simulation based Markov model could be run. Structural and parametric uncertainty are explored in the [corresponding vignette](https://jsanchezalv.github.io/WARDEN/articles/example_uncertainty.html). The [IPD vignette](https://jsanchezalv.github.io/WARDEN/articles/example_ipd.html) shows how WARDEN can be used when individual patient data is available. It is also suggested to check the constrained resources DES example on the website.
+## Try it
 
-## PEx Easy: Markov cohort models in the browser
+**In the browser, with nothing to install:**
+[Open PEx Easy](https://aaqibsh.github.io/PExEasy/app/). R and the app run
+inside the web page, so models never leave your computer. The first visit
+downloads about 65 MB.
 
-`run_pexeasy()` opens PEx Easy, a point-and-click app for building, checking and running Markov cohort cost-effectiveness models without writing code. You enter health states, strategies, parameters with their uncertainty, transition probabilities, costs and utilities; the app checks the model as you go, explains the results in words, and runs one-way (DSA) and probabilistic (PSA) sensitivity analyses. Models are saved as JSON files and can be exported as R scripts. The same models can be built and run in R with `pex_model()` and `pex_run()`; see the [PEx Easy article](https://jsanchezalv.github.io/WARDEN/articles/pexeasy.html).
+**In R:**
 
 ``` r
+# install.packages("remotes")
+remotes::install_github("aaqibsh/PExEasy")
 install.packages(c("shiny", "bslib", "jsonlite")) # needed by the app
-WARDEN::run_pexeasy(WARDEN::pex_example("hiv"))
+
+library(PExEasy)
+run_pexeasy(pex_example("hiv"))   # opens a published example in the app
 ```
 
-PEx Easy also runs in the web browser with nothing to install: use *Open PEx Easy* in the menu of the package website. R and the app then run inside the web page, so models never leave your computer.
+The same model in R:
+
+``` r
+m <- pex_example("hiv")   # the HIV model of Chancellor et al. (1997)
+res <- pex_run(m)
+summary(res)              # incremental costs, QALYs and ICERs
+psa <- pex_run_psa(m, n_sim = 1000, seed = 1)
+pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 20000, 500)))
+```
+
+## What it does
+
+- **Models:** health states, strategies, parameters with their uncertainty,
+  calculations and lookup tables, and transitions or survival curves
+  written as formulas; costs by category, utilities and one-off values;
+  time spent in a state; parametric and spline survival curves.
+- **Checks:** the model is checked as it is built, with plain messages that
+  name the section and row, warnings about likely mistakes and a checklist
+  of next steps.
+- **Analyses:** incremental cost-effectiveness with dominance and the
+  efficiency frontier; one-way (tornado), threshold, two-way and scenario
+  analyses; probabilistic sensitivity analysis with correlated parameters;
+  acceptability and expected loss curves; the value of information (EVPI and
+  EVPPI, per person or for a population); results by health state and by
+  time horizon; budget impact.
+- **Survival data:** curves fitted to patient data, read from fitted flexsurv
+  models, or fitted to patient data rebuilt from published Kaplan-Meier
+  curves.
+- **Saving and sharing:** model files that keep every number exactly, links,
+  R scripts that rebuild the model, results as CSV, a self-contained HTML
+  report and the changes between two versions of a model.
+
+## Checked against published models and other packages
+
+PEx Easy reproduces the published HIV and total hip replacement models of
+Briggs, Claxton and Sculpher (2006) and the Sick-Sicker tutorial, and agrees
+with WARDEN, heemod, hesim, flexsurv, dampack, BCEA and mgcv: see
+[the validation article](https://aaqibsh.github.io/PExEasy/articles/pexeasy_validation.html).
 
 ## Documentation
 
-Have a look at the [package home site](https://jsanchezalv.github.io/WARDEN/index.html) for more details on documentation and specific tutorials.
+- [Guide to PEx Easy](https://aaqibsh.github.io/PExEasy/articles/pexeasy.html)
+- [Reference](https://aaqibsh.github.io/PExEasy/reference/index.html)
+- `DECISIONS.md` in the repository gives the reasons for the main build
+  decisions.
 
-For more details on the code, check our [Github repository](https://github.com/jsanchezalv/WARDEN), or our [CRAN site](https://cran.r-project.org/package=WARDEN).
+## WARDEN
 
-## Installation
-
-`WARDEN` can now be installed directly from CRAN or this repo via
-
-``` r
-install.packages("WARDEN") #CRAN version 
-
-# install.packages("devtools")
-devtools::install_github("jsanchezalv/WARDEN", ref="main") #github version
-```
+PExEasy includes the code of
+[WARDEN](https://CRAN.R-project.org/package=WARDEN) (Workflows for Health
+Technology Assessments in R using Discrete EveNts) by Javier Sanchez
+Alvarez, with contributions from Gabriel Lemyre and Valerie Aponte Ribero:
+a toolkit for discrete event simulation, with or without resource
+constraints, for cost-effectiveness analysis. Its functions (`run_sim()` and
+the others) and articles work as in WARDEN. PEx Easy uses two of its
+functions and is checked against its engine. `?PExEasy` and
+`inst/COPYRIGHTS` give the details.
 
 ## Citation
 
-If you use `WARDEN`, please contact the authors for the most up to date appropriate citation.
+`citation("PExEasy")` gives the citations of PEx Easy and WARDEN.
 
-<!-- badges: start -->
-  [![R-CMD-check](https://github.com/jsanchezalv/WARDEN/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/jsanchezalv/WARDEN/actions/workflows/R-CMD-check.yaml)
-<!-- badges: end -->
+## License
 
-
-# WARDEN <a href="https://jsanchezalv.github.io/WARDEN/"><img src="man/figures/logo.png" align="right" height="137" alt="WARDEN website" /></a>
+GPL (>= 3), as WARDEN.

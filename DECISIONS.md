@@ -36,7 +36,7 @@ later), **Open** (needs your input before going further).
 
 ## B. Architecture
 
-### D03. A Shiny app inside the WARDEN package — Adopted **[discuss]**
+### D03. A Shiny app inside the WARDEN package — Superseded by D81
 - The browser tool is an R Shiny app shipped in this package and launched with
   `run_pexeasy()`; `pexeasy_app()` returns the app object for hosting
   (shinyapps.io, Posit Connect, ShinyProxy, Docker).
@@ -516,8 +516,8 @@ later), **Open** (needs your input before going further).
   point upstream. The upstream Google Analytics tag in `_pkgdown.yml` would
   also report this site's visitors to the upstream author's account (the app
   itself sends nothing). pkgdown also publishes `DECISIONS.md` and
-  `progress.md` as pages that nothing links to. Left unchanged until you
-  decide where the site lives.
+  `progress.md` as pages that nothing links to. Settled by D81: the site
+  lives at `https://aaqibsh.github.io/PExEasy/` and the tag is removed.
 - **Revisit when:** start-up time matters more than privacy and cost (then
   a hosted server), or webR becomes smaller and faster.
 
@@ -525,19 +525,21 @@ later), **Open** (needs your input before going further).
 - `tools/build_pexeasy_web.R` builds the app from the package sources:
   `R/pex_*.R`, plus `qbeta_mse()` and `qgamma_mse()` copied from
   `R/calculator_f.R`, which are the only WARDEN functions PEx Easy uses.
-  WARDEN itself is not installed in the browser: it has compiled C++ code and
-  many dependencies the app does not need. A test sources the files into an
-  environment without WARDEN and checks that the base case and PSA match the
-  package (`test-pex_app_f.R`). The script also stops if the sources ever
-  name the WARDEN package.
+  The package itself (WARDEN then, PExEasy since D81) is not installed in
+  the browser: it has compiled C++ code and many dependencies the app does
+  not need. A test sources the files into an environment without the
+  package and checks that the base case and PSA match the package
+  (`test-pex_app_f.R`). The script also stops if the sources ever name the
+  package (PExEasy or WARDEN).
 - The webR builds of shiny, bslib, jsonlite and all their dependencies are
   bundled with the site, so it does not depend on the webR package
   repository at run time and always runs the versions it was built with
   (the latest webR builds when the site is built: shiny 1.13 at the time of
   writing, which has the 1.11 features the app needs).
 - The app reads two options that only the web build sets:
-  `pexeasy.warden_version` (for the header of exported R scripts) and
-  `pexeasy.web`, which loads `pex-web.js`.
+  `pexeasy.version` (`pexeasy.warden_version` before D81; for the header of
+  exported R scripts and the report) and `pexeasy.web`, which loads
+  `pex-web.js`.
 - **Downloads.** Chromium sends the request of a link with a `download`
   attribute, which Shiny's download buttons have, straight to the web host
   instead of to Shinylive's service worker, so every download failed.
@@ -2061,3 +2063,85 @@ later), **Open** (needs your input before going further).
   would hide them, and also a real difference in the 16th or 17th digit,
   which changes results only in their last digits. The app's own files,
   links and grid keep numbers exactly, so they never cause such changes.
+
+---
+
+## L. A standalone package
+
+### D81. PExEasy: a standalone package that includes WARDEN — Adopted **[discuss]**
+
+- **What:** the repository is the R package **PExEasy**, version
+  0.0.0.9000. PEx Easy is the package; WARDEN's code (its discrete event
+  simulation engine, C++ files, datasets, articles and tests) is included,
+  credited and exported unchanged, so that PEx Easy can use it and users
+  keep every WARDEN function. Supersedes D03 (an app inside the WARDEN
+  package) and settles D43's question of where the site lives:
+  `https://aaqibsh.github.io/PExEasy/`, without the upstream analytics tag.
+- **Credit and licence:** WARDEN is GPL (>= 3), which allows copying its
+  code into another package on three conditions: the package has the same
+  licence, the copyright and licence notices stay, and the changes are
+  stated. Credit alone would not be enough. So PExEasy is GPL (>= 3);
+  WARDEN's author is an author and copyright holder in DESCRIPTION and its
+  two contributors are contributors; `inst/COPYRIGHTS` lists the files that
+  come from WARDEN and the one change made to them (the compiled code
+  registers under the new package name); `citation("PExEasy")` cites
+  WARDEN; the README, the website and `?PExEasy` credit it; WARDEN's
+  history is kept in `inst/NEWS-WARDEN.md`. Methods that PEx Easy
+  reimplements from other work (Guyot's algorithm, mgcv's splines, heemod's
+  copula) are listed in `inst/COPYRIGHTS` too.
+- **Maintainer:** a placeholder (`PEx Easy maintainer`, an `example.com`
+  address) until the user gives the details; no personal details are in
+  the repository.
+- **Names:** the package is `PExEasy` (R is case-sensitive:
+  `library(PExEasy)`); the app keeps its name, PEx Easy, and its functions
+  keep theirs (`run_pexeasy()`, `pex_*()`). Exported R scripts call
+  `library(PExEasy)`, and scripts and reports name PEx Easy's version.
+  WARDEN's own output keeps its name ("WARDEN Simulation Results"), because
+  it is WARDEN's engine.
+- **Alternatives:** (1) importing WARDEN from CRAN: the cleanest credit,
+  but every change PEx Easy needed in WARDEN would wait for a CRAN
+  release, and CRAN's WARDEN brings 72 packages with it; it remains the
+  plan once both settle (the user's answer: "we may later call WARDEN from
+  outside"). (2) Leaving WARDEN's engine out: PEx Easy uses only two of
+  its functions today, but the user plans to bring WARDEN's features into
+  the app. (3) Keeping the name WARDEN: a fork published under another
+  author's package name confuses users and CRAN.
+- **[discuss]** Before a CRAN release: CRAN may ask why a package on CRAN
+  is copied rather than imported, and attaching both packages masks one
+  with the other (the same functions). Asking WARDEN's author (who may
+  prefer importing, or a joint package) is the courteous step before
+  publishing. The maintainer's name and address are needed.
+- **Revisit when:** WARDEN's author is consulted, a CRAN release is
+  planned, or the included WARDEN falls behind the published one.
+
+### D82. Which WARDEN functions PEx Easy reuses — Adopted
+
+- **Reused:** `qbeta_mse()` and `qgamma_mse()` (beta and gamma quantiles
+  from a mean and standard error) for the PSA. They are pure R, so the web
+  version runs them too (`tools/build_pexeasy_web.R` copies them).
+- **Not reused, with the reason:**
+  - `rbeta_mse()`, `rgamma_mse()`, `rdirichlet()`, `pick_val_v()`,
+    `pick_psa()`: they draw random numbers. PEx Easy's PSA turns one set
+    of seeded uniforms into every parameter by inverse CDFs, which is what
+    makes the Gaussian copula of correlated parameters (D53) and the
+    reproducibility from a seed work.
+  - `disc_cycle_v()`, `disc_instant_v()`, `disc_ongoing_v()`: compiled
+    (C++) code, which the web version cannot run (webR runs R compiled to
+    WebAssembly, not packages' C++ code unless they are built for it).
+    PEx Easy discounts by exact time in base R (D09), checked against
+    WARDEN's engine run as a cohort (exact).
+  - `ceac_des()`, `evpi_des()`, `summary_results_*()`: they read the
+    results of `run_sim()`. PEx Easy's versions read its own results and
+    add the efficiency frontier, the population and the per-strategy
+    analyses; they are checked against BCEA and dampack.
+  - `draw_tte()`, `qcond_*()`, `luck_adj()` and the event queue: discrete
+    event simulation only.
+  - `waning_hr()`: it takes one time at a time (`if (time_on_tx <=
+    start)`), while PEx Easy evaluates a formula for all runs and cycles
+    at once. A vectorized form for formulas is a candidate for 8.5.
+  - The conversion helpers (`rate_to_prob()` ... `apply_or()`) and the
+    survival helpers (`surv_*()`, `tp_*()`) are PEx Easy's own, written
+    for its formulas (vectorized, argument checks with plain messages).
+- **Revisit when:** WARDEN gains vectorized pure-R versions of these, or
+  PEx Easy gets a discrete event front end (then WARDEN's engine is the
+  natural back end).

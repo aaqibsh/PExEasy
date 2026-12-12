@@ -16,6 +16,11 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
+> This article comes from the
+> [WARDEN](https://CRAN.R-project.org/package=WARDEN) package, whose code
+> PExEasy includes (see `?PExEasy`). Its functions work as in WARDEN,
+> loaded with `library(PExEasy)`.
+
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
@@ -35,7 +40,7 @@ In this document I have made a few modifications to ensure the random numbers us
 ## Main options
 
 ```{r setup}
-library(WARDEN)
+library(PExEasy)
 library(flexsurv)
 library(dplyr)
 library(ggplot2)

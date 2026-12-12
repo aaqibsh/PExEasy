@@ -1,0 +1,21 @@
+bibentry(
+  bibtype = "Manual",
+  header = paste("PExEasy includes the code of WARDEN. To cite it, please",
+                 "cite PEx Easy and, for its discrete event simulation",
+                 "engine or as the source of included code, WARDEN:"),
+  title = "{PExEasy}: Point-and-Click Cohort Models for Health Technology Assessment",
+  author = person("PEx Easy maintainer"),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/aaqibsh/PExEasy"
+)
+
+bibentry(
+  bibtype = "Manual",
+  title = "{WARDEN}: Workflows for Health Technology Assessments in {R} using Discrete EveNts",
+  author = c(person("Javier", "Sanchez Alvarez"), person("Gabriel", "Lemyre"),
+             person("Valerie", "Aponte Ribero")),
+  year = "2026",
+  note = "R package version 2.0.6",
+  url = "https://CRAN.R-project.org/package=WARDEN"
+)

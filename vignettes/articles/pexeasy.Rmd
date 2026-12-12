@@ -26,9 +26,11 @@ prefer code get exactly the same results.
 A Markov cohort model is a *discrete-state, discrete-time* model: a group of
 identical people (the cohort) moves between a fixed set of health states once
 per cycle. In a partitioned survival model, common in cancer, survival curves
-give the share of the cohort in each state instead. The rest of WARDEN does
-*discrete event simulation* (DES), which follows individual people in
-continuous time. PEx Easy covers cohort models only.
+give the share of the cohort in each state instead. The package also
+includes WARDEN, by Javier Sanchez Alvarez and colleagues, which does
+*discrete event simulation* (DES): it follows individual people in
+continuous time. The app and the functions in this article cover cohort
+models; WARDEN's articles cover DES.
 
 The app is written for two groups:
 
@@ -57,7 +59,7 @@ The app needs the `shiny` (1.11.0 or later), `bslib` and `jsonlite`
 packages.
 
 ```{r, eval = FALSE}
-library(WARDEN)
+library(PExEasy)
 run_pexeasy()                     # starts from a simple template
 run_pexeasy(pex_example("hiv"))   # opens a published example
 ```
@@ -96,7 +98,7 @@ Three published models are included as examples: `"hiv"` (Chancellor et al.
 model with four strategies).
 
 ```{r}
-library(WARDEN)
+library(PExEasy)
 m <- pex_example("hiv")
 m
 ```

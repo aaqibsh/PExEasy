@@ -15,6 +15,11 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
+> This article comes from the
+> [WARDEN](https://CRAN.R-project.org/package=WARDEN) package, whose code
+> PExEasy includes (see `?PExEasy`). Its functions work as in WARDEN,
+> loaded with `library(PExEasy)`.
+
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
@@ -28,7 +33,7 @@ This document runs a discrete event simulation model in the context of early bre
 
 ## Main options
 ```{r setup}
-library(WARDEN)
+library(PExEasy)
 
 library(dplyr)
 library(purrr)

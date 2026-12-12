@@ -1,31 +1,33 @@
-Package: WARDEN
-Title: Workflows for Health Technology Assessments in R using Discrete EveNts
-Version: 2.0.6.9000
-Authors@R: 
-    c(person(given = "Javier",
-           family = "Sanchez Alvarez",
-           role = c("aut", "cre"),
-           email = "javiersanchezeco@gmail.com"),
-      person(given = "Gabriel",
-      family = "Lemyre",
-      role = "ctb",
-      email = "gabriel.lemyre@evidera.com"),                    
-      person(given = "Valerie",
-      family = "Aponte Ribero",
-      role = "ctb",
-      email = ""))     
-Description: Toolkit to support and perform discrete event simulations with and without
-    resource constraints in the context of health technology assessments (HTA).
-    The package focuses on cost-effectiveness modelling and aims to be submission-ready
-    to relevant HTA bodies in alignment with 'NICE TSD 15'
-    <https://sheffield.ac.uk/nice-dsu/tsds/patient-level-simulation>.
-    More details an examples can be found in the package website <https://jsanchezalv.github.io/WARDEN/>.
+Package: PExEasy
+Title: Point-and-Click Cohort Models for Health Technology Assessment
+Version: 0.0.0.9000
+Authors@R: c(
+    person("PEx Easy", "maintainer", role = c("aut", "cre"),
+           email = "maintainer@example.com",
+           comment = "placeholder until the maintainer's details are given"),
+    person("Javier", "Sanchez Alvarez", role = c("aut", "cph"),
+           comment = "author of WARDEN, whose code is included"),
+    person("Gabriel", "Lemyre", role = "ctb",
+           comment = "contributor to WARDEN"),
+    person("Valerie", "Aponte Ribero", role = "ctb",
+           comment = "contributor to WARDEN")
+  )
+Description: A browser app and R functions to build, check and analyze
+    cohort models for health technology assessment (HTA): Markov models and
+    partitioned survival models. Analyses include incremental
+    cost-effectiveness with dominance, one-way, threshold, two-way, scenario
+    and probabilistic sensitivity analyses, acceptability curves, value of
+    information, budget impact, fitting survival curves to data and
+    rebuilding patient data from published Kaplan-Meier curves. The app also
+    runs in a web browser without installing R. Includes the discrete event
+    simulation toolkit of the 'WARDEN' package
+    <https://CRAN.R-project.org/package=WARDEN>.
 License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.2
-BugReports: https://github.com/jsanchezalv/WARDEN/issues
+BugReports: https://github.com/aaqibsh/PExEasy/issues
 Suggests: 
     dplyr,
     ggplot2,
@@ -58,6 +60,7 @@ VignetteBuilder: knitr
 Config/testthat/edition: 3
 Depends: 
     R (>= 4.1.0)
-URL: https://jsanchezalv.github.io/WARDEN/
+URL: https://github.com/aaqibsh/PExEasy,
+    https://aaqibsh.github.io/PExEasy/
 LinkingTo: 
     Rcpp

@@ -7,6 +7,6 @@
 # * https://testthat.r-lib.org/articles/special-files.html
 
 library(testthat)
-library(WARDEN)
+library(PExEasy)
 
-test_check("WARDEN")
+test_check("PExEasy")

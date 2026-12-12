@@ -1,4 +1,4 @@
-^WARDEN\.Rproj$
+^PExEasy\.Rproj$
 ^\.Rproj\.user$
 ^_pkgdown\.yml$
 ^docs$
@@ -14,8 +14,6 @@
 ^doc$
 ^Meta$
 ^LICENSE\.md$
-^cran-comments\.md$
-^CRAN-SUBMISSION$
 ^\.claude$
 ^src/.*\.o$
 ^src/.*\.dll$

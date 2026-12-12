@@ -122,6 +122,9 @@
 
 **`R/data.R`** — Dataset documentation
 - `tte.df`: Example time-to-event data frame for package examples
+
+**`R/PExEasy-package.R`** — Package help page `?PExEasy` (credits WARDEN), `useDynLib(PExEasy)`
+- `.onUnload()` [L26–28]: Unloads the compiled code
 ### PEx Easy (Markov cohort and partitioned survival models, browser app)
 
 **`R/pex_expr_f.R`** — Formula sandbox and conversion helpers
@@ -261,7 +264,7 @@
 
 **`R/pex_io_f.R`** — JSON, links, R script export, examples
 - `.pex_need()` [L8–13]: Check a suggested package is installed
-- `.pex_warden_version()` [L18–20]: WARDEN version for script headers (option `pexeasy.warden_version` in the web build)
+- `.pex_version()` [L18–20]: PExEasy's version for script headers and reports (option `pexeasy.version` in the web build)
 - `.pex_num_text()` [L24–33]: Shortest text that reads back as the exact double
 - `pex_to_json()` [L58–83] / `pex_from_json()` [L101–107] / `pex_write_json()` [L133–137] / `pex_read_json()` [L141–143] *(exported)*: JSON via `jsonlite::parse_json` (never `fromJSON`)
 - `.pex_model_from_json()` [L111–129]: JSON text to a model; `fn` names the caller in the unknown-names warning

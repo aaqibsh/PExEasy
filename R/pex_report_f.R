@@ -91,7 +91,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       paste0("<p>", gsub("\r?\n", "<br>", .pex_xml(model$description)), "</p>")
     },
     paste0("<p class=\"meta\">Written on ", format(Sys.time(), "%Y-%m-%d at %H:%M"),
-           " with PEx Easy (WARDEN ", .pex_warden_version(), ").</p>"),
+           " with PEx Easy ", .pex_version(), ".</p>"),
     .pex_report_summary(res),
     .pex_report_model(model),
     "<h2>Checks</h2>",

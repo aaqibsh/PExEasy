@@ -2,7 +2,7 @@
 # and other HEOR R packages.
 #
 # A development check, not a package test: heemod, hesim, dampack, BCEA, mgcv
-# and IPDfromKM are not dependencies of WARDEN, and Guyot's code is read from
+# and IPDfromKM are not dependencies of PExEasy, and Guyot's code is read from
 # survHE's source package on CRAN. Each section runs only when its packages are
 # installed. The comparisons are written to
 # vignettes/articles/pexeasy-validation.csv, which the validation article
@@ -155,7 +155,8 @@ cohort <- run_sim(
   evt_react_list = cohort_reactions, util_ongoing_list = "q_default",
   cost_ongoing_list = "c_default", accum_backwards = TRUE
 )[[1]][[1]]
-warden_source <- paste("WARDEN", utils::packageVersion("WARDEN"), "run_sim()")
+# WARDEN's engine is included in PExEasy (inst/COPYRIGHTS gives its version).
+warden_source <- "WARDEN 2.0.6 run_sim(), included in PExEasy"
 checks$warden_cohort <- rbind(
   compare("WARDEN cohort", warden_source, "WARDEN Markov article",
           "cost, undiscounted", warden_pex$strategy, warden_pex$cost_undisc,
