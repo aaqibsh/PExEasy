@@ -176,7 +176,7 @@ THR template needs them; (3) row ids added to grids so renames propagate.
 ### 5.1 Test fixes awaiting your permission
 
 The workflow forbids changing tests after implementation without your
-go-ahead, so these eight are left failing. In each the code is right and
+go-ahead, so these nine are left failing. In each the code is right and
 the test has a slip:
 
 1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
@@ -224,6 +224,17 @@ the test has a slip:
    in `test-pex_fit_survival_f.R` (7.35, 7.38). They pass in the C locale,
    where they were run until 7.38. Fix: `readLines(f, warn = FALSE,
    encoding = "latin1")`, checked in both locales.
+9. `test-pex_app_f.R`, "the Changes card lists edits since opening and
+   changes from a saved file" (7.40): the test sends its grid edit as
+   `jsonlite::toJSON(..., digits = NA)`, which writes numbers with 15
+   significant digits. The HIV example has 34 numbers that need 16 or 17
+   (10 SEs, 13 DSA lows and 11 DSA highs of 13 parameters), so they come
+   back changed in their last digits, and the card rightly counts 35
+   changes, not 1. The app's grid sends numbers as text that reads back
+   exactly (`.pex_grid_payload()`; `pex-grid.js` keeps that text and sends
+   it back), so one edit in the app is one change. Fix: `digits = I(17)` in
+   that test's `toJSON()`; a copy of the test with it passes (7
+   expectations).
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -5125,3 +5136,100 @@ Easy test file in the UTF-8 locale: the same 8 failures and the 6 errors of
 5.1 item 8. Help examples (44 pages) without warnings;
 `pkgdown::check_pkgdown()` finds no problems; the guide renders without
 warnings.
+
+
+### 7.40 The changes between two versions of a model (D80)
+
+Design: models for a decision go through versions (a company's base case,
+the review group's corrections, the committee's preferred assumptions), and
+reviewers list every change between them by eye. Undo covers one session.
+`pex_changes()` lists the changes; the app shows what the current model
+changes from the model as it was opened, or from a saved file, so that
+edits can be reviewed before the model is saved or its results used.
+
+Specification:
+
+1. `pex_changes(old, new)`: both read with `.pex_read_model()`. A data frame
+   of class `pex_changes` with columns `section`, `item`, `change`
+   (`"added"`, `"removed"` or `"changed"`), `field`, `old` and `new` (text),
+   and attributes `old_name` and `new_name` (the models' names). Sections in
+   this order: Model (name, description, type), Settings, Health states,
+   Strategies, Cost categories, Parameters, Correlations, Calculations,
+   Tables, Transitions, Survival curves, Values in each state, One-off
+   values on entry, Scenarios, Observed survival, Parameter groups, Budget.
+2. Rows are matched by key (D80); a repeated key is matched by its
+   occurrence. A matched row gives a `"changed"` row per field that differs
+   (`field` the app's label of the column, `old` and `new` its values); a
+   row of `old` without a match a `"removed"` row and a row of `new` without
+   one an `"added"` row, with `field` blank and the row's other fields as
+   "Label: value" joined by "; " (blank fields left out) in `old` or `new`.
+   In a section, the old model's rows in their order, then the added rows
+   in the new model's order. `item` names the row: the name; "x = 40" after
+   a table's name; "Healthy -> Sick (New)" for a transition; "PF (A)" for a
+   curve; "Sick: utility (New)" for a value; "High cost: c_new" for a
+   scenario row; "u_H and u_S" for a correlation; "A, Overall survival, 2"
+   for an observed point; "Utilities: u_H" for a group's parameter; "Year 1,
+   A" for a budget row. Settings and the model's fields give `"changed"`
+   rows with the setting's label as `item` and `field` blank.
+3. Values as text: numbers with 15 significant digits, or 17 when 15 show
+   two different numbers alike, never in scientific notation; `TRUE` and
+   `FALSE` as "yes" and "no"; missing values blank.
+4. `print()`: "3 changes from 'A' to 'B':" (or "No changes."), then each
+   section's changes under its name, one line each ("changed c_new: Value
+   500 -> 600", "added u_X: Value: 0.5; ...", "removed ...").
+5. The app, *Save and export*: a card *Changes* with what the current model
+   changes from the model as it was opened (the starting model, or the last
+   one opened or started) or from a saved model chosen in the card; a line
+   says which and how many changes, and a table lists them (Section, Item,
+   Change, Field, Was, Now). A button compares with the model as opened
+   again; opening or starting a model resets the comparison to it.
+
+Plan:
+
+1. Tests first, in a new `test-pex_changes_f.R`: no changes between a model
+   and itself, nor between the same model entered in two ways (a blank
+   strategy, numbers as text); a changed parameter value and distribution, a
+   removed and an added parameter (with their fields), a changed formula
+   (transition, state value), a changed setting and name, a correlation
+   entered in the other order, a repeated key, the number text (0.1 + 0.2
+   against 0.3, 1e6, a logical); the section order; `print()`. In
+   `test-pex_app_f.R`: with `testServer()`, the card lists a grid edit,
+   compares with a saved file, and returns to the model as opened.
+2. `R/pex_changes_f.R`: `pex_changes()` and `print.pex_changes()`; the keys
+   and labels in two lists at the top of the file.
+3. `R/pex_app_f.R`: the card's UI on the Save and export page; in the
+   server, `opened_model` (set at start and by `load_model()`), `chg_file`
+   (NULL or the file's model and name), the note and the table.
+4. Documentation: roxygen, NAMESPACE, `_pkgdown.yml` (Save and share),
+   NEWS, the guide, the function index, CLAUDE.md, D80.
+
+Plan review against the specification: spec 1-3 are plan step 2 with the
+tests of plan step 1 (every kind of row, both value formats, the order);
+spec 4 is the print test; spec 5 is plan step 3 with the `testServer()`
+test. Points checked: both models are normalized first, so two entries of
+the same model compare equal (a blank strategy is one row per strategy in
+both); hidden outputs do not compute in Shiny, so the card costs nothing
+while another page is shown; the function is base R in a `pex_` file,
+which the web build sources.
+
+Implementation notes:
+
+- `R/pex_changes_f.R` as planned. Keys of numbers are written with 17
+  digits (`%.17g`), so they match exactly; a key's occurrence comes from
+  `stats::ave()`. The changed fields and removed rows of a section are
+  collected with their row and field order and sorted once.
+- The app's card is full width under the other cards of *Save and export*
+  (its table has six columns); the table scrolls inside the card after
+  30rem (`pex-scroll`); the button is aligned left (`align-self-start`),
+  not stretched across the card. `read_model_file()` reads a saved file for
+  *Open* and for the card, with the same notifications. `load_model()` sets
+  the model as opened and clears a chosen file; it also runs for the
+  starting model, so there is always a model to compare with.
+- The `testServer()` test of the card fails: its grid edit is sent with 15
+  significant digits, which changes 34 other numbers of the HIV example
+  (5.1, item 9). In a browser the same edit gives one change, because the
+  grid keeps each cell's exact text.
+- Probed by hand: integer and double settings, and `NA` and blank text,
+  give no changes (normalization makes them alike); a removed description
+  shows as changed to blank; a vector `wtp` is refused by `pex_settings()`
+  first. `sick_sicker` against `sick_sicker_time`: 30 changes in 16 ms.

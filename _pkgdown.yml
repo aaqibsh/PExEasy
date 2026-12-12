@@ -226,6 +226,7 @@ reference:
   - subtitle: Save and export
     contents:
       - pex_to_json
+      - pex_changes
       - pex_to_link
       - pex_to_r_script
       - pex_report

@@ -352,6 +352,35 @@ test_that("server applies grid edits and recomputes the base case", {
   })
 })
 
+test_that("the Changes card lists edits since opening and changes from a saved file", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("chg_file", "chg_table") %in% unlist(.pex_ui())))
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    expect_match(output$chg_note$html, "No changes from the model as opened", fixed = TRUE)
+    g <- .pex_grid_get(model(), "parameters")
+    rows <- g$rows
+    rows$value[rows$name == "rr_comb"] <- 0.6
+    session$setInputs(grid_parameters = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_match(output$chg_note$html, "1 change from the model as opened", fixed = TRUE)
+    expect_match(output$chg_table, "rr_comb", fixed = TRUE)
+    older <- pex_example("hiv")
+    older$name <- "Older version"
+    path <- tempfile(fileext = ".json")
+    on.exit(unlink(path))
+    pex_write_json(older, path)
+    session$setInputs(chg_file = data.frame(name = "older.json", size = file.size(path),
+                                            type = "application/json", datapath = path))
+    expect_match(output$chg_note$html, "2 changes from older.json", fixed = TRUE)
+    expect_match(output$chg_table, "Older version", fixed = TRUE)
+    session$setInputs(chg_opened = 1)
+    expect_match(output$chg_note$html, "1 change from the model as opened", fixed = TRUE)
+  })
+})
+
 test_that("the Status panel lists the next steps and step 8 the whole checklist", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

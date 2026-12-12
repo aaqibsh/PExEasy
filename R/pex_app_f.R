@@ -1022,24 +1022,36 @@ pexeasy_app <- function(model = NULL) {
                                               class = "btn btn-outline-secondary pex-share-copy",
                                               "Copy link")),
                 shiny::uiOutput("share_note")))
-  export <- bslib::layout_columns(
-    col_widths = 6,
-    bslib::card(bslib::card_header("Save the model"),
-                shiny::p("A JSON file you can open again in PEx Easy (Build > Start)."),
-                shiny::downloadButton("dl_json", "Save model (.json)")),
-    !!!share,
-    bslib::card(bslib::card_header("R script"),
-                shiny::p("R code that rebuilds and runs this model with the WARDEN package,",
-                         "for review, version control or further work in R."),
-                shiny::downloadButton("dl_r", "Download R script")),
-    bslib::card(bslib::card_header("Results"),
-                shiny::p("Base-case costs, QALYs and life years by strategy (CSV)."),
-                shiny::downloadButton("dl_results", "Download results (.csv)")),
-    bslib::card(bslib::card_header("Report"),
-                shiny::p("A web page that describes the model, its inputs, checks and results,",
-                         "with the sensitivity analyses that are up to date. Open it in a",
-                         "browser to read it or to print it as a PDF."),
-                shiny::downloadButton("dl_report", "Download report (.html)")))
+  export <- shiny::tagList(
+    bslib::layout_columns(
+      col_widths = 6,
+      bslib::card(bslib::card_header("Save the model"),
+                  shiny::p("A JSON file you can open again in PEx Easy (Build > Start)."),
+                  shiny::downloadButton("dl_json", "Save model (.json)")),
+      !!!share,
+      bslib::card(bslib::card_header("R script"),
+                  shiny::p("R code that rebuilds and runs this model with the WARDEN package,",
+                           "for review, version control or further work in R."),
+                  shiny::downloadButton("dl_r", "Download R script")),
+      bslib::card(bslib::card_header("Results"),
+                  shiny::p("Base-case costs, QALYs and life years by strategy (CSV)."),
+                  shiny::downloadButton("dl_results", "Download results (.csv)")),
+      bslib::card(bslib::card_header("Report"),
+                  shiny::p("A web page that describes the model, its inputs, checks and results,",
+                           "with the sensitivity analyses that are up to date. Open it in a",
+                           "browser to read it or to print it as a PDF."),
+                  shiny::downloadButton("dl_report", "Download report (.html)"))),
+    bslib::card(bslib::card_header("Changes"),
+                shiny::p("What the current model changes from the model as it was opened",
+                         "(the example, file or link you opened, or the model you started),",
+                         "or from a saved model: each setting, and each row added, removed",
+                         "or changed."),
+                shiny::fileInput("chg_file", "Compare with a saved model (.json)",
+                                 accept = ".json"),
+                shiny::actionButton("chg_opened", "Compare with the model as opened",
+                                    class = "mb-3 align-self-start"),
+                shiny::uiOutput("chg_note"),
+                shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("chg_table"))))
 
   help <- bslib::layout_columns(
     col_widths = c(6, 6),
@@ -1156,6 +1168,10 @@ pexeasy_app <- function(model = NULL) {
     # the categories change; character(0) when the user unticks every one.
     budget_categories <- shiny::reactiveVal(NULL)
     loaded_version <- 0L
+    # The Changes card compares the model with the model as it was opened or
+    # started, or with a saved file (a list of the model and the file's name).
+    opened_model <- shiny::reactiveVal(NULL)
+    chg_file_model <- shiny::reactiveVal(NULL)
     pending <- NULL
     # Earlier versions of the model (most recent last) and undone ones (next
     # first). Every change made through set_model() is one step.
@@ -1293,6 +1309,8 @@ pexeasy_app <- function(model = NULL) {
     load_model <- function(m) {
       set_model(m)
       loaded_version <<- shiny::isolate(version())
+      opened_model(m)
+      chg_file_model(NULL)
       history <<- list()
       future <<- list()
       update_history_buttons()
@@ -1587,8 +1605,9 @@ pexeasy_app <- function(model = NULL) {
       push_grid("parameters")
       push_grid("correlations")
     })
-    shiny::observeEvent(input$open_file, {
-      read_file <- function(path) {
+    # A saved model, or NULL after saying why the file could not be read.
+    read_model_file <- function(path) {
+      read <- function() {
         withCallingHandlers(pex_read_json(path), pex_unknown_names = function(w) {
           shiny::showNotification(paste0("This file has names that PEx Easy does not use, ",
                                          "so they were left out: ",
@@ -1597,11 +1616,14 @@ pexeasy_app <- function(model = NULL) {
           invokeRestart("muffleWarning")
         })
       }
-      m <- tryCatch(read_file(input$open_file$datapath), error = function(e) {
+      tryCatch(read(), error = function(e) {
         shiny::showNotification(paste("This file could not be opened:", conditionMessage(e)),
                                 type = "error", duration = 10)
         NULL
       })
+    }
+    shiny::observeEvent(input$open_file, {
+      m <- read_model_file(input$open_file$datapath)
       if (!is.null(m)) replace_model(m)
     })
     shiny::observeEvent(input$fill_dsa, {
@@ -2248,6 +2270,31 @@ pexeasy_app <- function(model = NULL) {
                          paste0("<pre>", .pex_xml(conditionMessage(e)), "</pre>")), file)
           })
       })
+
+    # Changes (D80): from the model as opened, or from a saved file chosen in
+    # the card until the user goes back or opens another model.
+    shiny::observeEvent(input$chg_file, {
+      m <- read_model_file(input$chg_file$datapath)
+      if (!is.null(m)) chg_file_model(list(model = m, name = input$chg_file$name))
+    })
+    shiny::observeEvent(input$chg_opened, chg_file_model(NULL))
+    changes <- shiny::reactive({
+      ref <- chg_file_model()
+      if (is.null(ref)) ref <- list(model = opened_model(), name = "the model as opened")
+      list(changes = pex_changes(ref$model, model()), from = ref$name)
+    })
+    output$chg_note <- shiny::renderUI({
+      n <- nrow(changes()$changes)
+      shiny::p(paste0(if (n == 0L) "No changes" else
+        paste(format(n, big.mark = ","), if (n == 1L) "change" else "changes"),
+        " from ", changes()$from, "."))
+    })
+    output$chg_table <- shiny::renderTable({
+      ch <- changes()$changes
+      if (nrow(ch) == 0L) return(NULL)
+      data.frame(Section = ch$section, Item = ch$item, Change = ch$change, Field = ch$field,
+                 Was = ch$old, Now = ch$new)
+    })
 
     # Links (web version, D73). The page adds the payload to its own address.
     # A link shows only the model it was made from: any change removes it.

@@ -2024,3 +2024,40 @@ later), **Open** (needs your input before going further).
   population and the source of each utility and cost are not part of the
   model yet. Whether "to do" tasks should hold back the report, and whether
   a parameter fixed in the PSA should be "to do".
+
+### D80. The changes between two versions of a model — Adopted **[discuss]**
+
+- **What:** `pex_changes(old, new)` lists what `new` changes from `old`:
+  the name, description and type, each setting, and each row added,
+  removed or changed in every section (states to budget), with the old and
+  the new value of each field. The app's *Save and export* page lists what
+  the current model changes from the model as it was opened, or from a
+  saved file.
+- **Why:** a model for a decision goes through versions: a company's base
+  case, the review group's corrections, the committee's preferred
+  assumptions, a colleague's edits. Reviewers list every change between
+  versions, which with spreadsheets is done by eye; undo covers one session
+  only. A list of changes is also a quality check: an edit made by mistake
+  shows up before the results are used.
+- **How:** both models are read as `pex_model()` reads them, so the same
+  model entered in two ways (a blank strategy for every strategy, numbers
+  as text) has no changes. Rows are matched by their key: the name of a
+  state, strategy, cost category, parameter, calculation or table row
+  (with its x); strategy, from and to of a transition; strategy and state
+  of a curve; strategy, state and value of a state or entry value; scenario
+  and input; the pair of parameters of a correlation, in either order;
+  strategy, curve and time of an observed point; group and parameter;
+  year and strategy of a budget row. A repeated key (an invalid model) is
+  matched by its occurrence. Numbers are compared exactly, as saved files
+  keep them, and shown with 15 significant digits (17 when 15 would show
+  two different numbers alike). Fields carry the names the app's tables use
+  ("Distribution (PSA)", "Formula").
+- **[discuss]** Renamed rows show as removed and added (a rename cannot be
+  told from a removal and an addition without the app's history); the
+  changes are not in the report. Exact comparison lists numbers that a
+  spreadsheet or a JSON writer rounded to 15 significant digits (Excel
+  keeps 15; `jsonlite::toJSON(digits = NA)` writes 15) as changes, shown
+  with 17 digits so that the two values differ; comparing to 15 digits
+  would hide them, and also a real difference in the 16th or 17th digit,
+  which changes results only in their last digits. The app's own files,
+  links and grid keep numbers exactly, so they never cause such changes.

@@ -898,6 +898,20 @@ pex_write_json(m, path)
 identical(pex_read_json(path), m)
 ```
 
+`pex_changes()` lists what one version of a model changes from another, for
+a record of the changes or a review of them: the settings, and each row
+added, removed or changed, with the old and the new values. In the app, the
+*Changes* card of the *Save and export* page lists what the current model
+changes from the model as it was opened, or from a saved model chosen in the
+card.
+
+```{r}
+m2 <- m
+m2$parameters$value[m2$parameters$name == "rr_comb"] <- 0.45
+m2$settings$n_cycles <- 30
+pex_changes(m, m2)
+```
+
 The web version also shares models as links: *Share as a link* on its *Save
 and export* page creates a link that holds the whole model, compressed, after
 `#model=`. Browsers do not send that part of a link to the web host, so the

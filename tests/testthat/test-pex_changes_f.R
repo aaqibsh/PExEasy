@@ -1,0 +1,97 @@
+# Tests for R/pex_changes_f.R
+
+test_that("pex_changes finds no changes between two entries of the same model", {
+  m <- pex_test_three_state()
+  ch <- pex_changes(m, m)
+  expect_s3_class(ch, "pex_changes")
+  expect_named(ch, c("section", "item", "change", "field", "old", "new"))
+  expect_equal(nrow(ch), 0)
+  expect_output(print(ch), "No changes.", fixed = TRUE)
+  x <- unclass(m)
+  x$parameters$value <- as.character(x$parameters$value)
+  healthy <- x$state_values$state == "Healthy" & x$state_values$value == "utility"
+  x$state_values <- rbind(data.frame(strategy = "", state = "Healthy", value = "utility",
+                                     expression = "u_H"),
+                          x$state_values[!healthy, ])
+  class(x) <- "pex_model"
+  expect_equal(nrow(pex_changes(m, x)), 0)
+})
+
+test_that("pex_changes lists changed, removed and added rows with their fields", {
+  old <- pex_test_three_state()
+  new <- old
+  p <- new$parameters
+  p$value[p$name == "c_new"] <- 600
+  p$dist[p$name == "base_rate"] <- "lognormal"
+  p <- rbind(p[p$name != "u_S", ],
+             data.frame(name = "u_X", description = "", value = 0.5, dist = "beta", se = 0.1,
+                        min = NA, max = NA, dsa_low = NA, dsa_high = NA))
+  new$parameters <- p
+  tr <- new$transitions
+  tr$expression[tr$strategy == "New" & tr$from == "Healthy" & tr$to == "Sick"] <- "p_HS_new * 0.9"
+  new$transitions <- tr
+  new$settings$discount_costs <- 0.035
+  new$name <- "Three-state, revised"
+  ch <- pex_changes(old, new)
+  expect_equal(ch$section, c("Model", "Settings", rep("Parameters", 4), "Transitions"))
+  expect_equal(ch$item, c("Name", "Discount rate for costs", "base_rate", "c_new", "u_S", "u_X",
+                          "Healthy -> Sick (New)"))
+  expect_equal(ch$change, c("changed", "changed", "changed", "changed", "removed", "added",
+                            "changed"))
+  expect_equal(ch$field, c("", "", "Distribution (PSA)", "Value", "", "", "Formula"))
+  expect_equal(ch$old[c(1, 2, 4, 5)],
+               c("Three-state", "0.03", "500",
+                 "Value: 0.6; Distribution (PSA): beta; SE: 0.05; DSA low: 0.5; DSA high: 0.7"))
+  expect_equal(ch$new[c(2, 6, 7)], c("0.035", "Value: 0.5; Distribution (PSA): beta; SE: 0.1",
+                                     "p_HS_new * 0.9"))
+  expect_equal(attr(ch, "new_name"), "Three-state, revised")
+  expect_output(print(ch), "7 changes from 'Three-state' to 'Three-state, revised':",
+                fixed = TRUE)
+  expect_output(print(ch), "changed c_new: Value 500 -> 600", fixed = TRUE)
+})
+
+test_that("pex_changes names the rows of curves, values and observed survival", {
+  old <- pex_test_psm()
+  new <- old
+  cv <- new$curves
+  cv$expression[cv$strategy == "B" & cv$state == "PF"] <- "surv_exponential(time, r_pfs * 0.4)"
+  new$curves <- cv
+  sv <- new$state_values
+  sv$expression[sv$strategy == "A" & sv$state == "PD" & sv$value == "cost"] <- "3500"
+  new$state_values <- sv
+  new <- pex_add_observed(new, data.frame(strategy = "A", curve = "Overall survival",
+                                          time = 1, survival = 0.8))
+  ch <- pex_changes(old, new)
+  expect_equal(ch$section, c("Survival curves", "Values in each state", "Observed survival"))
+  expect_equal(ch$item, c("PF (B)", "PD: cost (A)", "A, Overall survival, 1"))
+  expect_equal(ch$new[3], "Survival (0 to 1): 0.8")
+})
+
+test_that("pex_changes matches correlations in either order and repeated rows in turn", {
+  old <- pex_add_correlations(pex_test_three_state(),
+                              data.frame(parameter_1 = "u_H", parameter_2 = "u_S",
+                                         correlation = 0.5))
+  new <- pex_add_correlations(old, data.frame(parameter_1 = "u_S", parameter_2 = "u_H",
+                                              correlation = 0.5))
+  expect_equal(nrow(pex_changes(old, new)), 0)
+  twice <- pex_test_three_state()
+  twice$parameters <- rbind(twice$parameters, twice$parameters[4, ])
+  ch <- pex_changes(twice, pex_test_three_state())
+  expect_equal(unname(unlist(ch[, c("section", "item", "change")])),
+               c("Parameters", "c_new", "removed"))
+})
+
+test_that("pex_changes writes numbers in full and flags as yes or no", {
+  old <- pex_test_three_state()
+  new <- old
+  old$parameters$value[1] <- 0.1 + 0.2
+  new$parameters$value[1] <- 0.3
+  new$parameters$value[4] <- 1e6
+  new$states$dead[2] <- TRUE
+  ch <- pex_changes(old, new)
+  expect_equal(ch$old[ch$item == "base_rate"], "0.30000000000000004")
+  expect_equal(ch$new[ch$item == "base_rate"], "0.29999999999999999")
+  expect_equal(ch$new[ch$item == "c_new"], "1000000")
+  expect_equal(unname(unlist(ch[ch$item == "Sick", c("section", "field", "old", "new")])),
+               c("Health states", "Dead", "no", "yes"))
+})
