@@ -1734,3 +1734,66 @@ later), **Open** (needs your input before going further).
   comparing with exp(−H(t)) from `summary(type = "cumhaz")`, which flexsurv
   computes without that loss, would widen the margin (a change to a test,
   so it waits for your permission).
+
+### D75. Fitting survival curves to data — Adopted **[discuss]**
+
+- **What:** `pex_fit_survival(data, time, event, name, group)` fits the
+  exponential, Weibull, Gompertz, log-logistic, lognormal, gamma and
+  generalized gamma curves to right-censored times by maximum likelihood,
+  in base R, and returns each as a curve in the format of D74 (parameters
+  with standard errors and correlations, and formulas per group) with its
+  log-likelihood, AIC and BIC. `plot()` draws the Kaplan-Meier curve of
+  each group with the fitted curves.
+- **Why:** fitting and choosing the survival curves (NICE DSU TSD 14) is
+  the step of most cancer models that still needs R and flexsurv. The web
+  version loads only base R and PEx Easy's own files (D44), so curves
+  fitted in base R let a visitor go from trial data to a model in the
+  browser (the app page is a later batch).
+- **How:** flexsurv's parametrizations and estimation scales (the log of
+  each positive parameter), so the results feed D74's formulas unchanged
+  and can be checked against flexsurv. The negative log-likelihood is
+  minimized by BFGS with central-difference gradients, starting from
+  nested fits: the exponential (exact in closed form, per group) starts the
+  Weibull (shape 1), Gompertz (shape 0) and gamma (shape 1); the Weibull
+  starts the lognormal; the lognormal starts the log-logistic; the best of
+  the Weibull (Q = 1), lognormal (Q = 0) and gamma (Q = sigma) starts the
+  generalized gamma, so its likelihood is never below theirs. Newton steps
+  with a finite-difference Hessian and a five-point gradient then polish
+  the estimates, and the covariance is the inverse of that Hessian. The
+  differences step 1e-3 of 1 / sqrt(curvature) along each axis, the
+  distance over which the log-likelihood changes by about 1/2: with a step
+  of 1e-3 of the parameter, the Gompertz fitted in days (a shape near
+  -0.0015 per day with a standard error of 6e-4) had standard errors 0.4%
+  and 0.8% off the exact Hessian's; with the scaled steps they agree within
+  4e-8. A curve counts as converged
+  only if the Hessian is positive definite and a Newton step could raise
+  the log-likelihood by less than 5e-9; any other is listed with the
+  reason, without a curve. A group (such as the treatment arm) changes the
+  location parameter only, as flexsurv's `~ group`: a hazard ratio for the
+  Gompertz, a time ratio for the log-logistic, lognormal, gamma and
+  generalized gamma, both for the exponential and Weibull. Separate curves
+  per group come from fitting each group's data.
+- **Precision:** the generalized gamma's density is written so that the
+  terms that cancel near Q = 0 are computed as series, and its survival
+  uses a second-order expansion in Q for |Q| < 1e-5, where `pgamma()` (as
+  in flexsurv) loses digits; at 1e-5 the two agree within 6e-12. In the
+  prototype, against flexsurv run with a tight tolerance on `bc` with and
+  without the group, the log-likelihoods agreed within 1e-9 (PEx Easy's
+  never lower), the estimates within 4e-6 and the standard errors within
+  1.2e-5 relative. At its default tolerance flexsurv's Gompertz and
+  generalized gamma estimates were up to 4e-4 away, with lower
+  log-likelihoods. The cross-check (validation article) compares 98
+  estimates, standard errors and log-likelihoods on `bc` by group and on
+  survival's `veteran` data in days; where the estimates differ most
+  (4e-6, the gamma on `bc`), PEx Easy's log-likelihood is 5e-10 higher.
+- **Speed:** with 10,000 people and a group, each curve with the fits that
+  start it takes 0.1 s (exponential, Gompertz) to 1.3 s (generalized
+  gamma); the seven curves of `bc` by group take 0.4 s together.
+- **Refusals:** times of 0 or less (flexsurv refuses them too; some
+  analysts add half a day to events on day 0), events other than 0/1,
+  missing values, a group with one value or without an event.
+- **[discuss]** BIC uses the number of people, as flexsurv's `BIC()` does
+  by default; some prefer the number of events. Spline curves are not
+  fitted yet (flexsurvspline's knots at quantiles of the log event times);
+  no left truncation, weights or interval censoring; a group acts on the
+  location parameter only.

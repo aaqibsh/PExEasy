@@ -423,7 +423,7 @@ of each arm as observed survival:
 ```{r}
 km <- summary(survival::survfit(survival::Surv(years, died) ~ arm, data = vet),
               times = seq(0, 2, by = 0.25))
-vet_model <- pex_model(
+vet_base <- pex_model(
   name = "Veterans' Administration lung cancer trial", type = "psm",
   settings = pex_settings(cycle_length = 1 / 12, n_cycles = 60),
   states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
@@ -433,7 +433,7 @@ vet_model <- pex_model(
   state_values = data.frame(state = "Alive", value = "utility", expression = "1"),
   observed = data.frame(strategy = sub("arm=", "", km$strata), time = km$time,
                         survival = km$surv))
-vet_model <- pex_add_survival_fit(vet_model, vet_curves)
+vet_model <- pex_add_survival_fit(vet_base, vet_curves)
 vet_compare <- pex_compare_observed(pex_run(vet_model))
 vet_compare
 ```
@@ -474,6 +474,53 @@ such as the strategy, kept next to the formulas. The curve at the mean age
 is not the mean of the curves of people of different ages, so for a varied
 population the mean of the curves of a few subgroups, weighted by their
 sizes, comes closer (Latimer 2011, NICE DSU Technical Support Document 14).
+
+## Fitting curves to data
+
+`pex_fit_survival()` fits the curves itself, in base R, from a data frame
+with one row per person: the exponential, Weibull, Gompertz, log-logistic,
+lognormal, gamma and generalized gamma distributions, by maximum likelihood,
+with flexsurv's parameters (the validation article compares the two). A
+group column, such as the arm, changes each curve's location parameter: the
+rate of the exponential, Gompertz and gamma, the scale of the Weibull and
+log-logistic, the meanlog of the lognormal and the mu of the generalized
+gamma. The curves are listed by AIC:
+
+```{r}
+vet_fits <- pex_fit_survival(vet, "years", "died", "os", group = "arm")
+vet_fits
+```
+
+`plot()` draws the curves of each group over its Kaplan-Meier curve:
+
+```{r, fig.width = 7, fig.height = 3.5}
+plot(vet_fits, distributions = c("weibull", "lognormal", "gengamma"))
+```
+
+Each curve is what `pex_survival_fit()` gives for a fit by flexsurv, so it
+goes into a model in the same way, here into the model as it was before the
+Weibull curves were added:
+
+```{r}
+gg <- vet_fits$gengamma
+gg_model <- pex_add_survival_fit(vet_base, gg)
+gg_model$curves$expression <- gg$formulas$survival
+gg_compare <- pex_compare_observed(pex_run(gg_model))
+gg_compare
+```
+
+With the arm acting on its location alone, the generalized gamma too is up to
+`r sprintf("%.0f", 100 * max(abs(gg_compare$largest_difference)))` percentage
+points from the data. AIC and BIC measure how well each curve fits the data
+within the follow-up, but curves that fit equally well there can part beyond
+it, where much of a lifetime model's results lie. NICE DSU Technical Support
+Document 14 (Latimer 2011) therefore asks that the choice also weigh the plot,
+whether the arm's effect suits the curve (a hazard ratio for the Gompertz, a
+time ratio for the others, which for the exponential and Weibull is also a
+hazard ratio), and whether the extrapolation is plausible, clinically and
+against external data. Where the arms' curves differ in shape, as here, where
+they cross, a curve fitted to each arm on its own, with `data` limited to that
+arm and a name for each, lets the shape differ too.
 
 # Sensitivity analysis
 
@@ -784,8 +831,8 @@ Evaluation* (Briggs, Claxton and Sculpher, 2006); both are part of the
 package tests. The article [PEx Easy: checks against published models and
 other R packages](pexeasy_validation.html) also compares PEx Easy with the
 Sick-Sicker tutorial, WARDEN's discrete event simulation engine, heemod,
-hesim, dampack and BCEA, including partitioned survival models in heemod and
-hesim.
+hesim, flexsurv, mgcv, dampack and BCEA, including partitioned survival
+models in heemod and hesim and survival curves fitted to data in flexsurv.
 
 Formulas are evaluated in a restricted environment that only allows
 arithmetic, comparisons and a short list of functions, so a model file cannot

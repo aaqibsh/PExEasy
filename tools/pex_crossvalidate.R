@@ -15,8 +15,10 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 # One row per compared number. `allowed` is the largest difference that still
 # counts as agreement: half the last published digit for published numbers,
 # floating-point error for exact comparisons, 1.96 standard errors for the
-# microsimulation (3 for the 20 numbers of the one with time in a state) and
-# three standard errors of the difference between two PSAs.
+# microsimulation (3 for the 20 numbers of the one with time in a state),
+# three standard errors of the difference between two PSAs, and for curves
+# fitted to data what two optimizers stopping near the same maximum can differ
+# by (1e-5 for estimates, 0.01% for standard errors, 1e-6 for log-likelihoods).
 compare <- function(check, source, model, quantity, strategy, pex, reference,
                     allowed) {
   data.frame(check = check, source = source, model = model,
@@ -1286,6 +1288,58 @@ if (has("flexsurv", "survival")) {
     do.call(rbind, rows)
   })
   checks$flexsurv <- do.call(rbind, c(fs_rows, fs_psa_rows))
+}
+
+# flexsurv: curves fitted to data ------------------------------------------------------
+
+if (has("flexsurv", "survival")) {
+  # pex_fit_survival() fits seven distributions by maximum likelihood in base R
+  # (D75). Its estimates (on the scale they are estimated on), standard errors
+  # and log-likelihoods are compared with flexsurv's flexsurvreg() run with a
+  # tight tolerance (reltol 1e-15: at its default, flexsurv stops the Gompertz
+  # and generalized gamma up to 4e-4 from the maximum), on bc by prognostic
+  # group and on survival's veteran data as one curve, in days. Its
+  # Kaplan-Meier curve is compared with survival's survfit().
+  mle_dists <- c(exponential = "exp", weibull = "weibull", gompertz = "gompertz",
+                 loglogistic = "llogis", lognormal = "lnorm", gamma = "gamma",
+                 gengamma = "gengamma")
+  mle_sets <- list(
+    list(label = "Curves fitted by PEx Easy to flexsurv's bc data by prognostic group",
+         data = flexsurv::bc, time = "recyrs", event = "censrec", group = "group",
+         unit = "years", formula = survival::Surv(recyrs, censrec) ~ group),
+    list(label = "Curves fitted by PEx Easy to survival's veteran data, in days",
+         data = survival::veteran, time = "time", event = "status", group = NULL,
+         unit = "days", formula = survival::Surv(time, status) ~ 1))
+  mle_rows <- lapply(mle_sets, function(set) {
+    fits <- pex_fit_survival(set$data, set$time, set$event, "s", group = set$group,
+                             unit = set$unit)
+    do.call(rbind, lapply(names(mle_dists), function(dist) {
+      ref <- flexsurv::flexsurvreg(set$formula, data = set$data, dist = mle_dists[[dist]],
+                                   control = list(reltol = 1e-15, maxit = 10000))
+      x <- fits[[dist]]
+      p <- x$parameters
+      what <- paste0(x$curve$label, ": ", sub("^s_", "", p$name))
+      se_ref <- unname(sqrt(diag(ref$cov)))
+      rbind(
+        compare("flexsurv fit", version_of("flexsurv"), set$label, paste(what, "estimate"), "",
+                ifelse(p$dist == "lognormal", log(p$value), p$value),
+                unname(ref$res.t[, "est"]), 1e-5),
+        compare("flexsurv fit", version_of("flexsurv"), set$label,
+                paste(what, "standard error"), "", p$se, se_ref, 1e-4 * se_ref),
+        compare("flexsurv fit", version_of("flexsurv"), set$label,
+                paste0(x$curve$label, ": log-likelihood"), "", x$statistics$log_likelihood,
+                ref$loglik, 1e-6))
+    }))
+  })
+  vet <- survival::veteran
+  km <- .pex_kaplan_meier(vet$time, vet$status)
+  sf <- survival::survfit(survival::Surv(time, status) ~ 1, data = vet)
+  at <- sf$n.event > 0
+  km_rows <- compare("survfit", version_of("survival"),
+                     "Kaplan-Meier curve of survival's veteran data",
+                     paste0("Survival at ", km$time, " days"), "", km$survival, sf$surv[at],
+                     exact(sf$surv[at]))
+  checks$fitted <- do.call(rbind, c(mle_rows, list(km_rows)))
 }
 
 # PSA samples from other models, in the form pex_ceac() and pex_evpi() read.

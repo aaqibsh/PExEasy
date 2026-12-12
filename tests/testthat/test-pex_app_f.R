@@ -304,6 +304,21 @@ test_that("the web version runs from the PEx Easy sources and two helpers", {
   expect_match(web$pex_report(m), "WARDEN 9.9.9", fixed = TRUE)
 })
 
+test_that("the web sources fit survival curves without WARDEN", {
+  files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
+                      full.names = TRUE)
+  skip_if(length(files) == 0, "package sources not available")
+  web <- new.env(parent = as.environment("package:stats"))
+  for (f in files) sys.source(f, envir = web)
+  args <- list(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+               distributions = c("weibull", "gengamma"))
+  fits_web <- do.call(web$pex_fit_survival, args)
+  fits <- do.call(pex_fit_survival, args)
+  expect_equal(attr(fits_web, "table"), attr(fits, "table"))
+  expect_equal(fits_web$gengamma$parameters, fits$gengamma$parameters)
+  expect_equal(fits_web$gengamma$correlations, fits$gengamma$correlations)
+})
+
 test_that("server applies grid edits and recomputes the base case", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

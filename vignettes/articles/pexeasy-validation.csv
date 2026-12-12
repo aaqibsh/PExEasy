@@ -458,6 +458,201 @@
 "flexsurv PSA","flexsurv 2.4.0","Curves fitted to flexsurv's bc data by prognostic group, PSA (10,000 samples each)","generalized gamma: SD of the survival at 3 years","Poor",0.0288513050428314,0.0291258699090243,-0.000274564866192848,0.000858060680470173,TRUE
 "flexsurv PSA","flexsurv 2.4.0","Curves fitted to flexsurv's bc data by prognostic group, PSA (10,000 samples each)","generalized gamma: mean of the survival at 5 years","Poor",0.269555435992063,0.26902001378386,0.000535422208202907,0.00131607402372925,TRUE
 "flexsurv PSA","flexsurv 2.4.0","Curves fitted to flexsurv's bc data by prognostic group, PSA (10,000 samples each)","generalized gamma: SD of the survival at 5 years","Poor",0.0308250036317114,0.0312141006585412,-0.000389097026829769,0.000914233597071088,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","exponential: rate estimate","",-2.80703426595479,-2.80703426596042,0.00000000000562971891326924,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","exponential: groupMedium estimate","",0.818021897704005,0.818021897705403,-0.00000000000139843692181785,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","exponential: groupPoor estimate","",1.53752320420986,1.53752320421143,-0.00000000000156719082156087,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","exponential: rate standard error","",0.140028144065271,0.140028008403153,0.000000135662118733171,0.0000140028008403153,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","exponential: groupMedium standard error","",0.171220985987521,0.171220854458448,0.000000131529072605607,0.0000171220854458448,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","exponential: groupPoor standard error","",0.162801865967519,0.162801704111249,0.000000161856270497474,0.0000162801704111249,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","exponential: log-likelihood","",-831.106125446327,-831.106125446327,-0.000000000000113686837721616,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: shape estimate","",0.321831132708928,0.321831133074873,-0.000000000365944108349225,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: scale estimate","",2.43561677718181,2.43561677434278,0.0000000028390285677915,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: groupMedium estimate","",-0.613589167971066,-0.61358916596134,-0.00000000200972594122106,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: groupPoor estimate","",-1.21221372659599,-1.21221372401801,-0.00000000257798005165455,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: shape standard error","",0.0484090180117301,0.0484090174412009,0.000000000570529248844487,0.00000484090174412009,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: scale standard error","",0.111429124173819,0.111429157768443,-0.0000000335946246238228,0.0000111429157768443,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: groupMedium standard error","",0.126901349057395,0.126901382010522,-0.0000000329531268383754,0.0000126901382010522,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: groupPoor standard error","",0.125572048259141,0.1255720985123,-0.0000000502531593560285,0.00001255720985123,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Weibull: log-likelihood","",-811.941906529211,-811.941906529211,0,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: shape estimate","",0.131443422872958,0.131443427259279,-0.00000000438632116739335,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: rate estimate","",-3.12266997926512,-3.12266997785505,-0.00000000141006983866987,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: groupMedium estimate","",0.837219809021613,0.837219808023628,0.000000000997984805906071,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: groupPoor estimate","",1.6217859010553,1.62178590277573,-0.00000000172042891044555,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: shape standard error","",0.0380992889657475,0.0380993032567945,-0.0000000142910470124491,0.00000380993032567945,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: rate standard error","",0.170876488860438,0.170876590822233,-0.000000101961794535255,0.0000170876590822233,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: groupMedium standard error","",0.171323024691373,0.171323098932805,-0.0000000742414318355422,0.0000171323098932805,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: groupPoor standard error","",0.164869254056332,0.164869329994887,-0.0000000759385550552771,0.0000164869329994887,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","Gompertz: log-likelihood","",-825.385830435415,-825.385830435415,0.000000000000113686837721616,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: shape estimate","",0.562221728273836,0.562221728287811,-0.0000000000139748213001667,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: scale estimate","",2.13704422245028,2.1370442224684,-0.0000000000181161752266235,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: groupMedium estimate","",-0.622963773123272,-0.622963773129696,0.00000000000642419450969101,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: groupPoor estimate","",-1.28826987304505,-1.28826987305258,0.00000000000752931050840289,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: shape standard error","",0.0483755936529976,0.0483755951286836,-0.00000000147568601088777,0.00000483755951286836,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: scale standard error","",0.0986963596699142,0.098696425624945,-0.0000000659550308257373,0.0000098696425624945,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: groupMedium standard error","",0.120129981352835,0.120130061776371,-0.0000000804235360113426,0.0000120130061776371,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: groupPoor standard error","",0.118296514878405,0.118296592881445,-0.0000000780030396524412,0.0000118296592881445,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","log-logistic: log-likelihood","",-799.052285555736,-799.052285555736,0.000000000000113686837721616,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: meanlog estimate","",2.15548054801115,2.15548054819252,-0.000000000181368697838025,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: sdlog estimate","",-0.0255518100774273,-0.0255518071286489,-0.0000000029487783846649,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: groupMedium estimate","",-0.638583115844205,-0.638583115757295,-0.0000000000869102567691016,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: groupPoor estimate","",-1.28287210918289,-1.28287210912853,-0.0000000000543529665719689,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: meanlog standard error","",0.0972693211239721,0.097269340574653,-0.0000000194506808437467,0.0000097269340574653,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: sdlog standard error","",0.0442215554862973,0.0442215285236945,0.0000000269626027893377,0.00000442215285236945,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: groupMedium standard error","",0.116566518307323,0.116566529372569,-0.0000000110652466078776,0.0000116566529372569,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: groupPoor standard error","",0.115902339049676,0.115902363833198,-0.0000000247835224981285,0.0000115902363833198,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","lognormal: log-likelihood","",-790.765065437136,-790.765065437136,0,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: shape estimate","",0.535324345856665,0.535322116145619,0.00000222971104613112,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: rate estimate","",-1.81303853055566,-1.81304245220952,0.00000392165385787457,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: groupMedium estimate","",0.601533966124584,0.601534666969585,-0.000000700845001255779,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: groupPoor estimate","",1.20990520302479,1.2099062785429,-0.00000107551811034945,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: shape standard error","",0.0710883221236367,0.0710881831205112,0.00000013900312552384,0.00000710881831205112,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: rate standard error","",0.15188894158099,0.151888857044485,0.000000084536505434718,0.0000151888857044485,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: groupMedium standard error","",0.119833927145603,0.119834081343743,-0.000000154198139770689,0.0000119834081343743,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: groupPoor standard error","",0.117519947563755,0.117520080889359,-0.000000133325603918211,0.0000117520080889359,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","gamma: log-likelihood","",-805.798035948029,-805.79803594853,0.000000000501700014865492,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: mu estimate","",1.93889015734291,1.9388896100116,0.000000547331310496446,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: sigma estimate","",0.0546047026106055,0.0546051881207877,-0.000000485510182196558,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: Q estimate","",-0.592821360456546,-0.592823327352706,0.00000196689616027701,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: groupMedium estimate","",-0.649294634220793,-0.649294916656728,0.000000282435934972902,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: groupPoor estimate","",-1.28299644585964,-1.28299657434708,0.000000128487446682257,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: mu standard error","",0.130804267349985,0.130804369009635,-0.000000101659650197927,0.0000130804369009635,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: sigma standard error","",0.0474880931439946,0.0474880496598897,0.0000000434841049279378,0.00000474880496598897,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: Q standard error","",0.237902994596656,0.237903277761846,-0.000000283165190767543,0.0000237903277761846,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: groupMedium standard error","",0.111642999558236,0.111642994733652,0.0000000048245840100769,0.0000111642994733652,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: groupPoor standard error","",0.1118706903772,0.111870677910762,0.0000000124664377987305,0.0000111870677910762,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to flexsurv's bc data by prognostic group","generalized gamma: log-likelihood","",-787.568341586685,-787.568341586752,0.0000000000673026079311967,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","exponential: rate estimate","",-4.86891570761907,-4.868915707619,-0.0000000000000719424519957101,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","exponential: rate standard error","",0.0883883513350636,0.0883883476483181,0.00000000368674546447068,0.00000883883476483181,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","exponential: log-likelihood","",-751.221210575233,-751.221210575233,0,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Weibull: shape estimate","",-0.160069249762268,-0.160069250576486,0.000000000814217859801403,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Weibull: scale estimate","",4.79314563678655,4.79314563714814,-0.000000000361588092800957,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Weibull: shape standard error","",0.0669293224910067,0.0669293238574954,-0.00000000136648865833866,0.00000669293238574954,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Weibull: scale standard error","",0.107801111253602,0.107801109329677,0.0000000019239254356318,0.0000107801109329677,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Weibull: log-likelihood","",-748.091213991611,-748.091213991611,0.000000000000113686837721616,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Gompertz: shape estimate","",-0.00146672490643862,-0.00146672497922221,0.0000000000727835849315822,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Gompertz: rate estimate","",-4.66301134516263,-4.66301134516391,0.00000000000127364785384998,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Gompertz: shape standard error","",0.000616958902334578,0.000616958936333033,-0.0000000000339984543339458,0.0000000616958936333033,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Gompertz: rate standard error","",0.116144461770382,0.116144462793938,-0.0000000010235560732319,0.0000116144462793938,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","Gompertz: log-likelihood","",-747.793295918403,-747.793295918403,0,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","log-logistic: shape estimate","",0.237345175178216,0.23734517475297,0.000000000425246005075763,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","log-logistic: scale estimate","",4.2193159241261,4.21931592391129,0.000000000214811279874993,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","log-logistic: shape standard error","",0.0729511164443112,0.0729511132862443,0.00000000315806686357334,0.00000729511132862443,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","log-logistic: scale standard error","",0.118622760241948,0.118622764254035,-0.00000000401208702371925,0.0000118622764254035,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","log-logistic: log-likelihood","",-750.265787977616,-750.265787977616,0,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","lognormal: meanlog estimate","",4.15766495616537,4.15766495616817,-0.0000000000028075319846721,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","lognormal: sdlog estimate","",0.320843188536496,0.320843193895633,-0.00000000535913713406444,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","lognormal: meanlog standard error","",0.119054453465863,0.119054447052741,0.0000000064131226162889,0.0000119054447052741,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","lognormal: sdlog standard error","",0.0628166342724731,0.062816585440186,0.0000000488322870195734,0.0000062816585440186,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","lognormal: log-likelihood","",-749.473984949077,-749.473984949076,-0.000000000000113686837721616,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","gamma: shape estimate","",-0.211373749335164,-0.211374306863844,0.000000557528679390185,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","gamma: rate estimate","",-5.08901783382925,-5.08901863796326,0.00000080413401448709,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","gamma: shape standard error","",0.106201610376234,0.106201551604597,0.0000000587716374594871,0.0000106201551604597,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","gamma: rate standard error","",0.148362091981467,0.148362058411337,0.0000000335701297593527,0.0000148362058411337,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","gamma: log-likelihood","",-749.121586249558,-749.121586249575,0.0000000000162572177941911,0.000001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","generalized gamma: mu estimate","",4.52639954220661,4.52639945984338,0.0000000823632291258036,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","generalized gamma: sigma estimate","",0.231952400289862,0.231952701024292,-0.000000300734429553584,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","generalized gamma: Q estimate","",0.568855012731625,0.568854898795697,0.000000113935928136577,0.00001,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","generalized gamma: mu standard error","",0.184494772434768,0.184494928701435,-0.000000156266666717642,0.0000184494928701435,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","generalized gamma: sigma standard error","",0.075638129623067,0.0756381194957765,0.0000000101272904923233,0.00000756381194957765,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","generalized gamma: Q standard error","",0.232740598319304,0.232740735808491,-0.000000137489186508022,0.0000232740735808491,TRUE
+"flexsurv fit","flexsurv 2.4.0","Curves fitted by PEx Easy to survival's veteran data, in days","generalized gamma: log-likelihood","",-746.470779362621,-746.470779362631,0.00000000000954969436861575,0.000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 1 days","",0.985401459854015,0.985401459854015,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 2 days","",0.978102189781022,0.978102189781022,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 3 days","",0.970802919708029,0.970802919708029,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 4 days","",0.963503649635036,0.963503649635036,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 7 days","",0.941605839416058,0.941605839416058,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 8 days","",0.912408759124087,0.912408759124087,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 10 days","",0.897810218978102,0.897810218978102,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 11 days","",0.890510948905109,0.890510948905109,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 12 days","",0.875912408759124,0.875912408759124,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 13 days","",0.861313868613139,0.861313868613139,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 15 days","",0.846715328467153,0.846715328467153,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 16 days","",0.83941605839416,0.83941605839416,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 18 days","",0.817518248175182,0.817518248175182,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 19 days","",0.802919708029197,0.802919708029197,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 20 days","",0.788321167883211,0.788321167883212,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 21 days","",0.773722627737226,0.773722627737226,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 22 days","",0.766423357664234,0.766423357664234,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 24 days","",0.751824817518248,0.751824817518248,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 25 days","",0.72992700729927,0.72992700729927,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 27 days","",0.72255400722554,0.72255400722554,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 29 days","",0.71518100715181,0.71518100715181,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 30 days","",0.70043500700435,0.70043500700435,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 31 days","",0.68568900685689,0.68568900685689,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 33 days","",0.67831600678316,0.67831600678316,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 35 days","",0.67094300670943,0.67094300670943,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 36 days","",0.6635700066357,0.6635700066357,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 42 days","",0.65619700656197,0.65619700656197,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 43 days","",0.64882400648824,0.64882400648824,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 44 days","",0.64145100641451,0.64145100641451,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 45 days","",0.63407800634078,0.63407800634078,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 48 days","",0.62670500626705,0.62670500626705,-2.22044604925031e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 49 days","",0.61933200619332,0.61933200619332,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 51 days","",0.59721300597213,0.59721300597213,-2.22044604925031e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 52 days","",0.57509400575094,0.57509400575094,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 53 days","",0.56772100567721,0.56772100567721,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 54 days","",0.55297500552975,0.55297500552975,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 56 days","",0.54560200545602,0.54560200545602,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 59 days","",0.53822900538229,0.53822900538229,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 61 days","",0.53085600530856,0.53085600530856,-2.22044604925031e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 63 days","",0.52348300523483,0.52348300523483,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 72 days","",0.5161100051611,0.5161100051611,-2.22044604925031e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 73 days","",0.50873700508737,0.50873700508737,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 80 days","",0.49399100493991,0.49399100493991,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 82 days","",0.48661800486618,0.48661800486618,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 84 days","",0.479131574022085,0.479131574022085,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 87 days","",0.47164514317799,0.47164514317799,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 90 days","",0.464037963449313,0.464037963449313,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 92 days","",0.456430783720635,0.456430783720636,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 95 days","",0.441216424263281,0.441216424263281,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 99 days","",0.425735146218955,0.425735146218955,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 100 days","",0.417994507196792,0.417994507196793,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 103 days","",0.410107818381759,0.410107818381759,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 105 days","",0.402066488609567,0.402066488609567,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 110 days","",0.394025158837376,0.394025158837376,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 111 days","",0.377942499292993,0.377942499292993,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 112 days","",0.369901169520802,0.369901169520802,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 117 days","",0.353818509976419,0.353818509976419,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 118 days","",0.345777180204228,0.345777180204228,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 122 days","",0.337735850432036,0.337735850432037,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 126 days","",0.329498390665401,0.329498390665402,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 132 days","",0.321260930898766,0.321260930898767,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 133 days","",0.313023471132131,0.313023471132132,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 139 days","",0.304786011365496,0.304786011365496,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 140 days","",0.296548551598861,0.296548551598861,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 143 days","",0.288311091832226,0.288311091832226,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 144 days","",0.280073632065591,0.280073632065591,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 151 days","",0.271836172298956,0.271836172298956,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 153 days","",0.263598712532321,0.263598712532321,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 156 days","",0.255361252765686,0.255361252765686,-1.66533453693773e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 162 days","",0.238886333232416,0.238886333232416,-1.11022302462516e-16,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 164 days","",0.230648873465781,0.230648873465781,-8.32667268468867e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 177 days","",0.222411413699146,0.222411413699146,-8.32667268468867e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 186 days","",0.213857128556871,0.213857128556871,-8.32667268468867e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 200 days","",0.205302843414596,0.205302843414596,-8.32667268468867e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 201 days","",0.196748558272321,0.196748558272322,-5.55111512312578e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 216 days","",0.188194273130047,0.188194273130047,-5.55111512312578e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 228 days","",0.179639987987772,0.179639987987772,-2.77555756156289e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 231 days","",0.171085702845497,0.171085702845497,-5.55111512312578e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 242 days","",0.162081192169418,0.162081192169418,-2.77555756156289e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 250 days","",0.153076681493339,0.153076681493339,-2.77555756156289e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 260 days","",0.144072170817261,0.144072170817261,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 278 days","",0.135067660141182,0.135067660141182,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 283 days","",0.126063149465103,0.126063149465103,2.77555756156289e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 287 days","",0.117058638789024,0.117058638789024,1.38777878078145e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 314 days","",0.108054128112945,0.108054128112945,1.38777878078145e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 340 days","",0.0990496174368667,0.0990496174368666,1.38777878078145e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 357 days","",0.0900451067607879,0.0900451067607879,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 378 days","",0.0810405960847091,0.0810405960847091,0,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 384 days","",0.0720360854086303,0.0720360854086303,1.38777878078145e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 389 days","",0.0630315747325515,0.0630315747325515,1.38777878078145e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 392 days","",0.0540270640564727,0.0540270640564727,1.38777878078145e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 411 days","",0.0450225533803939,0.0450225533803939,1.38777878078145e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 467 days","",0.0360180427043152,0.0360180427043151,1.38777878078145e-17,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 553 days","",0.0270135320282364,0.0270135320282364,6.93889390390723e-18,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 587 days","",0.0180090213521576,0.0180090213521576,6.93889390390723e-18,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 991 days","",0.00900451067607879,0.00900451067607879,3.46944695195361e-18,0.000000001,TRUE
+"survfit","survival 3.8.13","Kaplan-Meier curve of survival's veteran data","Survival at 999 days","",0,0,0,0.000000001,TRUE
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","strategies with the same status","all",100,100,0,0,TRUE
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","97",353.436666398634,353.436666398634,0,0.000000353436666398634,TRUE
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","89",1616.89808477687,1616.89808477687,0,0.00000161689808477687,TRUE

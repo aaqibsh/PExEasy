@@ -180,11 +180,29 @@
 
 **`R/pex_survival_fit_f.R`** — Survival curves from fitted models (D74)
 - Constants [L9–21]: flexsurv's distributions and their survival helpers (`.pex_fit_helpers`), curve labels (`.pex_fit_labels`), the supported fits in words (`.pex_fit_supported`)
-- `pex_survival_fit()` [L100–267] *(exported)*: A flexsurv fit as parameters (lognormal for log-scale estimates, normal otherwise, fixed if fixed in the fit), correlations from `fit$cov`, and `surv_`/`tp_` formulas per covariate pattern in the given unit and clock; reads the fit's elements only (no flexsurv call) and refuses fits it does not recognize
-- `.pex_fit_patterns()` [L274–355]: Covariate patterns (`newdata`, or every combination of factor levels) and their design rows as flexsurv's `form.model.matrix()` builds them, with each coefficient's parameter and column, checked against the fit's coefficient names and `mx`
-- `.pex_fit_parameter_text()` [L361–371]: A parameter with its covariates' effects (`scale * exp(b1 + b2 * x)` on the log scale, `mu + b1` otherwise)
-- `print.pex_survival_fit()` [L374–395]: Print method (parameters, number of correlations, formulas per pattern)
-- `pex_add_survival_fit()` [L431–451] *(exported)*: Add a curve's parameters (same names replaced in place) and correlations (pairs among them replaced); refuses names of calculations or tables
+- `pex_survival_fit()` [L103–196] *(exported)*: Reads a flexsurv fit (helper, estimates, `cov`, covariates, knots, statistics) and hands it to `.pex_fit_curve()`; reads the fit's elements only (no flexsurv call) and refuses fits it does not recognize
+- `.pex_check_curve_args()` [L200–218]: Checks of `name`, `unit` and `clock`, shared with `pex_fit_survival()`
+- `.pex_fit_curve()` [L228–314]: A curve's estimates as parameters (lognormal for log-scale estimates, normal otherwise, fixed if fixed in the fit), correlations from the covariance, `surv_`/`tp_` formulas per covariate pattern in the given unit and clock, and the fit's statistics; class `pex_survival_fit`
+- `.pex_fit_patterns()` [L321–402]: Covariate patterns (`newdata`, or every combination of factor levels) and their design rows as flexsurv's `form.model.matrix()` builds them, with each coefficient's parameter and column, checked against the fit's coefficient names and `mx`
+- `.pex_fit_parameter_text()` [L408–418]: A parameter with its covariates' effects (`scale * exp(b1 + b2 * x)` on the log scale, `mu + b1` otherwise)
+- `.pex_fit_data_text()` [L421–424]: "686 people, 299 events"
+- `print.pex_survival_fit()` [L427–456]: Print method (data, log-likelihood, AIC, BIC, parameters, number of correlations, formulas per pattern)
+- `pex_add_survival_fit()` [L492–512] *(exported)*: Add a curve's parameters (same names replaced in place) and correlations (pairs among them replaced); refuses names of calculations or tables
+
+**`R/pex_fit_survival_f.R`** — Survival curves fitted to data (D75)
+- Constants [L11–31]: the distributions' parameters, log scales and location parameter (`.pex_mle_dists`, in the order of the results), the fits that start each (`.pex_mle_starts`) and an order that respects them (`.pex_mle_fit_order`)
+- `.pex_log1pexp()` [L34–34]: log(1 + exp(x)) without overflow
+- `.pex_gengamma_logf()` [L44–63] / `.pex_gengamma_logS()` [L72–94]: Generalized gamma log density and log survival, exact near Q = 0 (Stirling series of the constant, series of k(e^x - 1 - x), and a second-order series of log S for |Q| < 1e-5)
+- `.pex_mle_loglik` [L101–145]: Log-likelihood of each distribution (events and censored rows apart)
+- `.pex_num_gradient()` [L148–154]: Central-difference gradient (for BFGS)
+- `.pex_num_derivatives()` [L166–193]: Five-point gradient and Hessian with steps of 1e-3 / sqrt(curvature) per axis, rescaled until settled; NULL where a curvature is not positive
+- `.pex_mle()` [L204–248]: BFGS, then Newton steps with a final polishing step; converged when the Hessian is positive definite and the decrement is below 1e-8; covariance = inverse Hessian
+- `.pex_kaplan_meier()` [L252–258]: Kaplan-Meier estimate at the event times, as `survfit()`
+- `pex_fit_survival()` [L339–463] *(exported)*: Checks the data, fits each distribution (group on the location parameter) and returns the converged curves as `pex_survival_fit` objects (class `pex_survival_fits`, with the table of fits and the data)
+- `.pex_mle_start()` [L467–527]: Starting values from the nested fits (closed-form exponential, Weibull to lognormal, lognormal to log-logistic, the best of Weibull, lognormal and gamma for the generalized gamma), with moment fallbacks
+- `summary.pex_survival_fits()` [L531–536] / `print.pex_survival_fits()` [L539–562]: Table of fits by AIC (non-converged last, with the reason) and its print with the data and the best fits
+- `plot.pex_survival_fits()` [L566–614]: Fitted curves over the Kaplan-Meier curve, one panel per group
+- `.pex_fit_survival_values()` [L619–625]: A curve's survival formula evaluated in the sandbox at model times
 
 **`R/pex_engine_f.R`** — Cohort engine
 - Constants [L16–19]: block size, cells per engine chunk (`.pex_max_cells`, for tunnels), probability tolerances (cell 1e-9, row sum 1e-6)

@@ -52,8 +52,9 @@ PEx Easy is checked against published analyses, against WARDEN's own
 discrete event simulation engine, against four other R packages for health
 economic evaluation (heemod, hesim, dampack and BCEA) and, for the expected
 value of partial perfect information, against mgcv, which fits the
-regression in voi, BCEA and dampack, and, for survival curves read from
-fitted models, against flexsurv. This article shows every comparison and
+regression in voi, BCEA and dampack, and, for survival curves fitted to data
+or read from fitted models, against flexsurv and survival. This article shows
+every comparison and
 explains the conventions that had to be matched, which are also the usual
 reasons why two tools give different numbers for the same model.
 
@@ -77,6 +78,7 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
                   else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
                                              "hesim PSA", "flexsurv PSA")) "within 3 standard errors"
+                  else if (g$check[1] == "flexsurv fit") "within the optimizers' tolerance (see below)"
                   else if (is_exact(g)) "exact"
                   else if (g$check[1] %in% c("EVPPI", "EVPPI of groups")) "within 1% of the EVPPI (see below)"
                   else "exact, except near-ties (see below)",
@@ -758,6 +760,62 @@ if (length(unique(fs_psa_tab$Curve)) > 1) {
 knitr::kable(fs_psa_tab, row.names = FALSE, align = "lllrrrr")
 ```
 
+# Curves fitted to data
+
+`pex_fit_survival()` fits the exponential, Weibull, Gompertz, log-logistic,
+lognormal, gamma and generalized gamma distributions to individual patient
+data by maximum likelihood, in base R, so that the web version can fit curves
+too. Each distribution was fitted to flexsurv's `bc` data with the prognostic
+group as a covariate, and to survival's `veteran` data, the survival in days
+of 137 patients with advanced lung cancer (Kalbfleisch and Prentice 1980), as
+one curve. flexsurv's `flexsurvreg()` fitted the same curves with a tight
+tolerance (`reltol = 1e-15`): at its default tolerance it stops the Gompertz
+and the generalized gamma up to 4e-4 from the maximum. The estimates are
+compared on the scale on which they are estimated, such as the log of a
+Weibull scale, and the standard errors relative to flexsurv's:
+
+```{r, echo = FALSE}
+fit_rows <- results[results$check == "flexsurv fit", ]
+fit_rows$data <- ifelse(grepl("bc data", fit_rows$model), "bc, by group", "veteran, in days")
+fit_rows$curve <- sub(": .*", "", fit_rows$quantity)
+fit_rows$kind <- sub(".* (estimate|standard error|log-likelihood)$", "\\1", fit_rows$quantity)
+fit_key <- paste(fit_rows$data, fit_rows$curve)
+fit_tab <- do.call(rbind, lapply(split(fit_rows, factor(fit_key, unique(fit_key))), function(g) {
+  est <- g$kind == "estimate"
+  se <- g$kind == "standard error"
+  ll <- g$kind == "log-likelihood"
+  data.frame(Data = g$data[1], Curve = g$curve[1], Parameters = sum(est),
+             "Estimates, largest difference" = dif(max(abs(g$difference[est]))),
+             "Standard errors, largest relative difference" =
+               dif(max(abs(g$difference[se]) / g$reference[se])),
+             "Log-likelihood, PEx Easy minus flexsurv" = dif(g$difference[ll]),
+             check.names = FALSE)
+}))
+fit_tab$Data[duplicated(fit_tab$Data)] <- ""
+knitr::kable(fit_tab, row.names = FALSE, align = "llrrrr")
+fit_est <- fit_rows[fit_rows$kind == "estimate", ]
+fit_worst <- fit_est[which.max(abs(fit_est$difference)), ]
+fit_worst_ll <- fit_rows$difference[fit_rows$kind == "log-likelihood" &
+                                      fit_rows$model == fit_worst$model &
+                                      fit_rows$curve == fit_worst$curve]
+fit_worst_data <- if (grepl("bc data", fit_worst$model)) "bc data by group" else "veteran data in days"
+km_rows <- results[results$check == "survfit", ]
+```
+
+Two optimizers stop near the same maximum, so their estimates can differ in
+digits that the log-likelihood barely tells apart: where they differ most, for
+the `r fit_worst$curve` on the `r fit_worst_data` (by
+`r dif(abs(fit_worst$difference))`), PEx Easy's log-likelihood is
+`r if (fit_worst_ll >= 0) "the higher" else "the lower"`, by
+`r dif(abs(fit_worst_ll))`. The standard errors come from the curvature of
+the log-likelihood at its maximum, which PEx Easy computes by finite
+differences with a step scaled to each parameter: the Gompertz shape per day
+has a standard error near 6e-4, and a fixed step of 1e-3 gave standard errors
+up to 0.8% off. The Kaplan-Meier curve that `plot()` draws under the fitted
+curves agrees with survival's `survfit()` at each of the `r nrow(km_rows)`
+event times of the veteran data (largest difference
+`r dif(max(abs(km_rows$difference)))`).
+
 # Budget impact
 
 A budget impact analysis estimates what adopting a new technology would cost
@@ -1072,6 +1130,9 @@ Jackson C. flexsurv: a platform for parametric survival modeling in R.
 Jackson C, Heath A. *voi: Expected Value of Information*. R package version
 1.0.3; 2024.
 
+Kalbfleisch JD, Prentice RL. *The Statistical Analysis of Failure Time
+Data*. Wiley; 1980.
+
 Royston P, Parmar MKB. Flexible parametric proportional-hazards and
 proportional-odds models for censored survival data, with application to
 prognostic modelling and estimation of treatment effects. *Statistics in
@@ -1087,6 +1148,9 @@ Orlewska E, Penna P, Rodriguez Barrios JM, Shau WY. Budget impact
 analysis—principles of good practice: report of the ISPOR 2012 Budget
 Impact Analysis Good Practice II Task Force. *Value in Health*.
 2014;17(1):5-14. <https://doi.org/10.1016/j.jval.2013.08.2291>
+
+Therneau TM. *A Package for Survival Analysis in R*. R package.
+<https://CRAN.R-project.org/package=survival>
 
 Wood SN. *Generalized Additive Models: An Introduction with R*. 2nd ed.
 Chapman and Hall/CRC; 2017.

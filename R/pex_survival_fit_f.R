@@ -73,7 +73,10 @@
 #'   * `formulas`: a data frame with one row per curve, with the columns of
 #'     `newdata` (or the levels of the covariates), `survival` (a
 #'     `surv_*()` formula) and `probability` (a `tp_*()` formula);
-#'   * `curve`: the `name`, `distribution`, `label`, `unit` and `clock`.
+#'   * `curve`: the `name`, `distribution`, `label`, `unit` and `clock`;
+#'   * `statistics`: the number of people `n`, the `events`, the
+#'     `log_likelihood`, `aic` and `bic` (with the number of people, as
+#'     flexsurv's `BIC()`), or `NULL` if the fit does not keep them.
 #' @seealso [pex_survival] for the formulas, [pex_add_survival_fit()], and
 #'   [pex_compare_observed()] to compare a model's survival with the data.
 #' @references
@@ -103,21 +106,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   if (!inherits(fit, "flexsurvreg")) {
     refuse("'fit' must be a model fitted with flexsurv's flexsurvreg() or flexsurvspline().")
   }
-  if (!is.character(name) || length(name) != 1L || is.na(name)) {
-    refuse("'name' must be a single name, such as \"os\".")
-  }
-  if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$", name)) {
-    refuse(.pex_q(name), " is not a valid name: start with a letter and use only letters, ",
-           "numbers, '_' and '.'.")
-  }
-  units <- names(.pex_unit_per_year)
-  if (!is.character(unit) || length(unit) != 1L || !unit %in% units) {
-    refuse("'unit' must be one of ", paste(.pex_q(units), collapse = ", "), ".")
-  }
-  clocks <- c("time", "time_in_state")
-  if (!is.character(clock) || length(clock) != 1L || !clock %in% clocks) {
-    refuse("'clock' must be ", paste(.pex_q(clocks), collapse = " or "), ".")
-  }
+  .pex_check_curve_args(name, unit, clock, fn)
 
   dl <- fit$dlist
   if (!is.list(dl) || !is.character(dl$name) || length(dl$name) != 1L || !is.character(dl$pars)) {
@@ -191,7 +180,64 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
            "unknown. flexsurv gives none when a fit has not converged: check the fit.")
   }
   coefs <- rownames(res)[-seq_len(n_par)]
-  patterns <- .pex_fit_patterns(fit, newdata, coefs, fn)
+  # The fit's statistics, if this version of flexsurv keeps them as numbers.
+  number <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+  statistics <- NULL
+  if (number(fit$N) && number(fit$events) && number(fit$loglik) && number(fit$AIC) &&
+      number(fit$npars)) {
+    statistics <- list(n = fit$N, events = fit$events, log_likelihood = fit$loglik,
+                       aic = fit$AIC, bic = -2 * fit$loglik + fit$npars * log(fit$N))
+  }
+  .pex_fit_curve(list(helper = helper, pars = pars, log_scale = log_scale, estimates = est,
+                      opt = opt, cov = v, coefs = coefs,
+                      patterns = .pex_fit_patterns(fit, newdata, coefs, fn), knots = knots,
+                      statistics = statistics),
+                 name, unit, clock, fn)
+}
+
+# Checks of the arguments that name a curve and give its time scale, shared by
+# pex_survival_fit() and pex_fit_survival().
+.pex_check_curve_args <- function(name, unit, clock, fn) {
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  if (!is.character(name) || length(name) != 1L || is.na(name)) {
+    refuse("'name' must be a single name, such as \"os\".")
+  }
+  if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$", name)) {
+    refuse(.pex_q(name), " is not a valid name: start with a letter and use only letters, ",
+           "numbers, '_' and '.'.")
+  }
+  units <- names(.pex_unit_per_year)
+  if (!is.character(unit) || length(unit) != 1L || !unit %in% units) {
+    refuse("'unit' must be one of ", paste(.pex_q(units), collapse = ", "), ".")
+  }
+  clocks <- c("time", "time_in_state")
+  if (!is.character(clock) || length(clock) != 1L || !clock %in% clocks) {
+    refuse("'clock' must be ", paste(.pex_q(clocks), collapse = " or "), ".")
+  }
+  invisible(TRUE)
+}
+
+# A curve's parameters, correlations and formulas from its estimates, shared by
+# pex_survival_fit() and pex_fit_survival(). `est` holds the survival helper,
+# the base parameters and whether each was estimated on the log scale, the
+# estimates on the scale they were estimated on (base parameters, then
+# coefficients), the indices of the estimated (not fixed) ones and their
+# covariance matrix, the coefficients' names, the covariate patterns of
+# .pex_fit_patterns(), the spline knots (or NULL) and the fit's statistics
+# (or NULL).
+.pex_fit_curve <- function(est, name, unit, clock, fn) {
+  refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
+  helper <- est$helper
+  pars <- est$pars
+  n_par <- length(pars)
+  log_scale <- est$log_scale
+  coefs <- est$coefs
+  patterns <- est$patterns
+  opt <- est$opt
+  v <- est$cov
+  knots <- est$knots
+  estimates <- est$estimates
+  n_est <- length(estimates)
 
   # Names: <name>_<parameter> and <name>_<coefficient made a valid name>.
   suffix <- c(pars, gsub("^_+|_+$", "", gsub("[^A-Za-z0-9.]+", "_", coefs)))
@@ -199,8 +245,8 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   dup <- which(duplicated(par_names))
   if (length(dup) > 0L) {
     first <- match(par_names[dup[1L]], par_names)
-    refuse("the fit's estimates ", .pex_q(rownames(res)[first]), " and ",
-           .pex_q(rownames(res)[dup[1L]]), " would both be named ", .pex_q(par_names[first]),
+    refuse("the fit's estimates ", .pex_q(c(pars, coefs)[first]), " and ",
+           .pex_q(c(pars, coefs)[dup[1L]]), " would both be named ", .pex_q(par_names[first]),
            ": rename the covariate in the data.")
   }
   long <- par_names[nchar(par_names) > .pex_max_name_chars]
@@ -227,7 +273,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   se[opt] <- sqrt(diag(v))
   parameters <- data.frame(
     name = par_names, description = description,
-    value = ifelse(on_log, exp(est), est),
+    value = ifelse(on_log, exp(estimates), estimates),
     dist = ifelse(fixed, "fixed", ifelse(on_log, "lognormal", "normal")),
     se = se, min = NA_real_, max = NA_real_, dsa_low = NA_real_, dsa_high = NA_real_
   )
@@ -262,7 +308,8 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   row.names(formulas) <- NULL
   structure(list(parameters = parameters, correlations = correlations, formulas = formulas,
                  curve = list(name = name, distribution = helper, label = label, unit = unit,
-                              clock = clock)),
+                              clock = clock),
+                 statistics = est$statistics),
             class = "pex_survival_fit")
 }
 
@@ -370,11 +417,25 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   if (log_scale) paste0(parameter, " * exp(", effects, ")") else paste0(parameter, " + ", effects)
 }
 
+# "686 people, 299 events", for the print methods.
+.pex_fit_data_text <- function(n, events) {
+  paste0(format(n, big.mark = ","), if (n == 1) " person, " else " people, ",
+         format(events, big.mark = ","), if (events == 1) " event" else " events")
+}
+
 #' @export
 print.pex_survival_fit <- function(x, ...) {
   cv <- x$curve
   cat("Survival curve ", .pex_q(cv$name), ": ", cv$label, ", fitted in ", cv$unit,
-      "; formulas on the clock ", .pex_q(cv$clock), "\n\n", sep = "")
+      "; formulas on the clock ", .pex_q(cv$clock), "\n", sep = "")
+  st <- x$statistics
+  if (!is.null(st)) {
+    cat(.pex_fit_data_text(st$n, st$events), "; log-likelihood ",
+        format(round(st$log_likelihood, 2), nsmall = 2), ", AIC ",
+        format(round(st$aic, 2), nsmall = 2), ", BIC ", format(round(st$bic, 2), nsmall = 2),
+        "\n", sep = "")
+  }
+  cat("\n")
   p <- x$parameters
   print(data.frame(name = p$name, dist = p$dist, value = signif(p$value, 6),
                    se = signif(p$se, 6)), row.names = FALSE)

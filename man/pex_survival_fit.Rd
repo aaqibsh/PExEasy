@@ -37,7 +37,10 @@ A \code{pex_survival_fit} object, a list with
 \item \code{formulas}: a data frame with one row per curve, with the columns of
 \code{newdata} (or the levels of the covariates), \code{survival} (a
 \verb{surv_*()} formula) and \code{probability} (a \verb{tp_*()} formula);
-\item \code{curve}: the \code{name}, \code{distribution}, \code{label}, \code{unit} and \code{clock}.
+\item \code{curve}: the \code{name}, \code{distribution}, \code{label}, \code{unit} and \code{clock};
+\item \code{statistics}: the number of people \code{n}, the \code{events}, the
+\code{log_likelihood}, \code{aic} and \code{bic} (with the number of people, as
+flexsurv's \code{BIC()}), or \code{NULL} if the fit does not keep them.
 }
 }
 \description{

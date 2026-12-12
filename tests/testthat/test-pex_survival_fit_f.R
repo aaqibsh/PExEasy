@@ -142,6 +142,17 @@ test_that("pex_survival_fit gives the parameters on flexsurv's scale with the fi
   expect_output(print(x), "surv_weibull(time, rfs_shape, rfs_scale * exp(rfs_groupPoor))", fixed = TRUE)
 })
 
+test_that("pex_survival_fit gives the fit's log-likelihood, AIC and BIC", {
+  fit <- fs_bc_fit("weibull")
+  x <- pex_survival_fit(fit, "rfs")
+  expect_equal(x$statistics, list(n = 686, events = 299, log_likelihood = fit$loglik,
+                                  aic = fit$AIC, bic = -2 * fit$loglik + 4 * log(686)))
+  expect_equal(x$statistics$bic, stats::BIC(fit))
+  expect_output(print(x), "686 people, 299 events")
+  fixed <- pex_survival_fit(fs_bc_fit("weibull", fixedpars = 1), "rfs")
+  expect_equal(fixed$statistics$aic, -2 * fixed$statistics$log_likelihood + 2 * 3)
+})
+
 test_that("the PSA draws a fitted curve's parameters from the fit's multivariate normal distribution", {
   fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group, anc = list(shape = ~ group),
                                data = flexsurv::bc, dist = "weibull")

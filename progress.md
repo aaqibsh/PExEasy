@@ -176,7 +176,7 @@ THR template needs them; (3) row ids added to grids so renames propagate.
 ### 5.1 Test fixes awaiting your permission
 
 The workflow forbids changing tests after implementation without your
-go-ahead, so these four are left failing. In each the code is right and
+go-ahead, so these six are left failing. In each the code is right and
 the test has a slip:
 
 1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
@@ -195,6 +195,17 @@ the test has a slip:
    compares an unnamed column with a named vector; the values are
    identical (largest difference 0), only the names differ. Fix:
    `unname(sqrt(diag(V)))`.
+5. `test-pex_analysis_f.R`, "pex_compare_observed gives the largest
+   difference ..." (7.28): compares with a value that keeps the name
+   "Dead". Fix: `unname()`.
+6. `test-pex_fit_survival_f.R`, "pex_fit_survival names the groups'
+   coefficients as flexsurv and keeps the reference" (7.35): the last
+   expectation computes the Good group's Weibull scale as `os_scale *
+   os_armGood`, but the coefficient acts on the log scale, so the scale is
+   `os_scale * exp(os_armGood)` (the formula the test checks two lines
+   earlier). By hand, the model's survival equals `pweibull()` with
+   `exp()` for all three groups at 0 to 10 years (difference 0). Fix:
+   `p[["os_scale"]] * exp(p[["os_armGood"]])`.
 
 ### 5.2 Changes made during the code review
 
@@ -4225,3 +4236,208 @@ Checks:
   (largest difference 65% of what is allowed).
 - Help examples: 41 pages, no warnings or errors. `check_pkgdown()`: no
   problems. Guide and validation article render without warnings.
+
+### 7.35 Fitting survival curves to data (D75)
+
+Design: 7.34 reads curves fitted with flexsurv, which needs R. Most models
+of cancer rest on curves fitted to trial data, chosen among the standard
+distributions by AIC, BIC and how well they follow the Kaplan-Meier curve
+(NICE DSU TSD 14). The web version runs base R only (D44), so a visitor
+who has the data (or, later, data reconstructed from a published
+Kaplan-Meier curve) cannot fit curves there. `pex_fit_survival()` fits the
+seven distributions of TSD 14 and flexsurv's `flexsurvreg()` (exponential,
+Weibull, Gompertz, log-logistic, lognormal, gamma, generalized gamma) by
+maximum likelihood in base R, in flexsurv's parametrizations, and returns
+each fit as a `pex_survival_fit` curve, so `pex_add_survival_fit()` and the
+formulas of 7.34 apply unchanged. A group column (such as the treatment
+arm) acts on the location parameter, as flexsurv's `~ group`. The fits
+come with their log-likelihood, AIC and BIC, and `plot()` draws the
+Kaplan-Meier curve of each group with the fitted curves, the two checks
+TSD 14 asks for. The app page that uses this comes in a later batch.
+
+A prototype settled the method (D75): BFGS with central-difference
+gradients from nested starting fits, then Newton steps with a
+finite-difference Hessian; on `bc`, with and without the group, every
+distribution reached a log-likelihood at least as high as flexsurv's with
+a tight tolerance (gamma and generalized gamma 1e-10 higher), estimates
+within 4e-6, standard errors within 1.2e-5 relative, at most 0.13 s per
+fit. The generalized gamma needs care near Q = 0: its density is written
+with series for the terms that cancel, and its survival uses a
+second-order expansion in Q (derived for this batch: log S = log Phi(-w) +
+Q a1 + Q^2 (a2 - a1^2 / 2), a1 = -(w^2 + 2) h / 6, a2 = (w^5 + 2 w^3 + 6
+w) h / 72, h = phi(w) / Phi(-w)) for |Q| < 1e-5, where `pgamma()` loses
+digits.
+
+Specification:
+
+1. `pex_fit_survival(data, time, event, name, group = NULL, distributions
+   = c("exponential", "weibull", "gompertz", "loglogistic", "lognormal",
+   "gamma", "gengamma"), unit = "years", clock = "time")`:
+   - `data`: a data frame; `time`, `event` and `group`: names of its
+     columns. Times numeric, finite and above 0; events 1 (event) or 0
+     (censored), or `TRUE`/`FALSE`; no missing values. Each refusal names
+     the column and the first row at fault.
+   - `group`: its values are categories; the reference is the first level
+     of a factor, otherwise the first value in sorted order (as
+     `factor()`). At least two groups, each with at least one event.
+   - `distributions`: a subset of the seven, in any order; unknown or
+     repeated names are refused. The curves come in the order above.
+   - `name`, `unit` and `clock` as in `pex_survival_fit()`.
+   - Each distribution is fitted by maximum likelihood, with flexsurv's
+     parameters and estimation scales. With a group, each group other than
+     the reference has a coefficient on the location parameter (rate for
+     the exponential, Gompertz and gamma, scale for the Weibull and
+     log-logistic, meanlog, mu), named as flexsurv names it
+     (`<group><level>`, so the parameter is `<name>_<group><level>` made a
+     valid name).
+   - A fit counts as converged when the Hessian of the negative
+     log-likelihood is positive definite and the Newton decrement is below
+     1e-8; others have no curve and are listed with the reason.
+   - The estimates agree with flexsurv's (run with a tight tolerance)
+     within 1e-5 on the estimation scale, the log-likelihood within 1e-6
+     and never more than 1e-9 below flexsurv's, the standard errors within
+     1e-4 relative.
+   - Returns a `pex_survival_fits` object: a named list of the converged
+     curves, each a `pex_survival_fit` with formulas per group (a column
+     named after the group) and `statistics` (`n`, `events`,
+     `log_likelihood`, `aic`, `bic`, BIC with the number of people), with
+     the table of all requested distributions and the data as attributes.
+2. `summary()` of the fits returns the table (distribution, label,
+   parameters, log-likelihood, AIC, BIC, converged, note), sorted by AIC
+   with the curves that did not converge last; `print()` shows the data
+   (people, events, groups, unit), the table and the lowest AIC and BIC.
+3. `plot(x, distributions = names(x), max_time = NULL, ...)`: one panel per
+   group with its Kaplan-Meier curve (steps) and the fitted curves up to
+   `max_time` in the data's unit (default: the longest time in the data),
+   a fixed color per distribution in the palette's order, and a legend.
+4. `pex_survival_fit()` also returns `statistics`, from the flexsurv fit
+   (`N`, `events`, `loglik`, `AIC`, and the BIC with `N`), and
+   `print.pex_survival_fit()` shows them.
+5. Documentation: help pages, the guide, a validation section against
+   flexsurv for every distribution with and without a group, and the
+   Kaplan-Meier curve against `survival::survfit()`.
+
+Plan:
+
+1. `R/pex_survival_fit_f.R`: move the end of `pex_survival_fit()` (names,
+   parameters, correlations, formulas) into `.pex_fit_curve(est, name,
+   unit, clock, fn)`, where `est` lists the curve's helper, parameters,
+   log scales, estimates, estimated (not fixed) indices, covariance,
+   coefficient names, covariate patterns, knots and statistics.
+   `pex_survival_fit()` reads the flexsurv fit into `est`. The print
+   method shows the statistics.
+2. New file `R/pex_fit_survival_f.R`: the table of the seven distributions
+   (parameters, log scales, location parameter), their log-likelihoods
+   with events and censored rows apart (computed once), the generalized
+   gamma's log density and log survival as above, `.pex_kaplan_meier()`,
+   `.pex_mle()` (BFGS, then Newton steps; convergence check),
+   `pex_fit_survival()` (checks, the chain of starting values, the
+   curves), and the `print`, `summary` and `plot` methods.
+3. Tests first, in `test-pex_fit_survival_f.R`: every distribution against
+   flexsurv on `bc`, with and without the group; the generalized gamma's
+   likelihood at least that of the nested curves; the exponential's
+   standard error 1 / sqrt(events) (exact); the generalized gamma's log
+   density and survival near Q = 0 (both signs) against flexsurv and the
+   expansion; the names, formulas and `pex_add_survival_fit()` with a
+   model run; refusals; the summary's order; the print; the plot runs; the
+   Kaplan-Meier curve against `survfit()`; `pex_survival_fit()` statistics.
+4. `tools/pex_crossvalidate.R`: a block comparing estimates, standard
+   errors, log-likelihoods and AIC with flexsurv (tight tolerance) on `bc`
+   with the group and on `survival::veteran` by arm; the validation
+   article's section.
+5. NEWS, `_pkgdown.yml`, the guide, D75, the function index, CLAUDE.md.
+
+Plan review against the specification: spec 1 is plan steps 1 and 2; its
+tests (step 3) also need the reference level (a factor's first level, or
+the first sorted value), the order of the curves for a subset of the
+distributions, and a curve that cannot converge: with every event at the
+same time and no censoring, the Weibull's likelihood grows without bound as
+its shape grows, so it must be listed as not converged while the
+exponential converges. Spec 2 and 3 are step 2, with tests of the order of
+the table, the print and the plot (and a plot of a distribution that was
+not fitted, refused). Spec 4 is step 1, tested in
+`test-pex_survival_fit_f.R`. Spec 5 is steps 4 and 5. Risks: a flat or
+unbounded likelihood (reported, not returned); the refactor of
+`pex_survival_fit()` (its 157 tests guard it); ties in the Kaplan-Meier
+curve (people censored at an event time are at risk at that time, as in
+`survfit()`); the speed in the web version, measured in the app batch.
+
+Implementation notes:
+
+- Plan steps 1 and 2 as written. `.pex_check_curve_args()` holds the
+  checks of `name`, `unit` and `clock` that both functions need.
+- The exponential's estimate came out 4e-9 from its closed form: BFGS
+  stopped there and the first Newton decrement was already below 1e-8.
+  Once the decrement is below 1e-14, one more Newton step is now taken; its
+  gain is below what a double shows of the log-likelihood, so it is kept
+  unless the log-likelihood falls by more than rounding (1e-12 relative).
+  The estimate is now within 6e-12.
+- `pgamma()` warns ("NaNs produced") at points the optimizer tries far from
+  the maximum. The log-likelihood is computed inside `suppressWarnings()`,
+  and a value that is not finite counts as infinite, which the optimizer
+  avoids.
+- The cross-check found the Gompertz on `veteran` in days with standard
+  errors 0.45% and 0.8% off flexsurv's. An exact Hessian (by hand, in a
+  scratch script) showed the error was PEx Easy's: the finite differences
+  stepped 1e-3 of the parameter, 1.6 standard errors of a shape of -0.0015
+  per day. `.pex_num_derivatives()` now steps 1e-3 of 1 / sqrt(curvature)
+  along each axis, rescaled until within a factor 2 (never below 1e-8 of
+  the parameter), and gives the gradient by the five-point stencil (with
+  these steps the two-point gradient moved the exponential's estimate 5e-10
+  from its closed form). The standard errors now agree with the exact
+  Hessian's within 4e-8. The gradient and the Hessian share the
+  evaluations along each axis, so the Newton phase costs less than before:
+  with 10,000 people and a group, each curve with the fits that start it
+  takes 0.08 s (exponential, Gompertz), 0.14 s (Weibull), 0.21 s
+  (lognormal), 0.31 s (log-logistic), 0.49 s (gamma) and 1.31 s
+  (generalized gamma); the seven curves of `bc` by group take 0.4 s.
+- Test bug (5.1, item 6): in the test of the groups' names I wrote the
+  Good group's Weibull scale as `os_scale * os_armGood` instead of
+  `os_scale * exp(os_armGood)`; the code is right (checked by hand against
+  `pweibull()`), and the test is left failing for your permission.
+
+Code review against the plan:
+
+- Step 1: `pex_survival_fit()` now reads the fit into `est` and
+  `.pex_fit_curve()` builds the curve; its 157 tests pass unchanged, and a
+  new one checks the statistics against flexsurv's `AIC()` and `BIC()`.
+- Step 2: as planned, plus `.pex_num_derivatives()` (above), the closed-form
+  start and fallbacks of `.pex_mle_start()`, and
+  `.pex_fit_survival_values()`, which evaluates a curve's formula in the
+  sandbox for the plot, so the plot draws exactly what a model computes.
+- Step 3: ten tests in `test-pex_fit_survival_f.R` as planned, including
+  the reference level, the order of a subset, the curve that cannot
+  converge and the plot's refusals.
+- Step 4: the block compares the estimates, standard errors and
+  log-likelihoods; the AIC follows from the log-likelihood and the number
+  of parameters, which the tests check. It uses `veteran` as one curve in
+  days rather than by arm, because a curve in days is where the scaling of
+  the Gompertz shows; `veteran` by arm is in the tests (the generalized
+  gamma at least the nested curves, the formula in days). It also compares
+  the Kaplan-Meier curve at the 97 event times with `survfit()`.
+- Step 5: done; the guide fits the trial's arms and adds the generalized
+  gamma to the model of the previous section.
+- Read again for errors: the Kaplan-Meier risk sets (`findInterval(...,
+  left.open = TRUE)` counts the times below each event time), the
+  covariance taken at the final estimate (after the polishing step), the
+  line search's exit, a group of numbers or of factor levels, and a curve
+  with no group. No further changes.
+- Added after the plan: a test that the web version's sources fit the
+  same curves without WARDEN (`test-pex_app_f.R`).
+
+Checks:
+
+- Cross-check: 989 numbers compared, all agree; the 794 earlier rows are
+  unchanged to the last digit. Of the 195 new rows, 98 compare estimates,
+  standard errors and log-likelihoods with flexsurv (the largest gap uses
+  39% of its allowance: the gamma on `bc`, where PEx Easy's log-likelihood
+  is 5e-10 higher) and 97 the Kaplan-Meier curve with `survfit()` (largest
+  difference 2.2e-16).
+- Full test suite: 3,815 passed, 7 failed (the six test bugs of 5.1), 0
+  errors, 1 skip. `test-pex_fit_survival_f.R` 262 passed;
+  `test-pex_survival_fit_f.R` 161; `test-pex_app_f.R` 222.
+- Examples of all 42 help pages: no warnings or errors.
+  `pkgdown::check_pkgdown()`: no problems. Function index: 0 mismatches.
+- The guide and the validation article render without warnings or errors;
+  the new sections, tables and plot read as intended.
+
