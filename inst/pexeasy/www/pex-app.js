@@ -5,15 +5,31 @@
 
   // The view is a class on the html element: pex-view-expert (the default)
   // or pex-view-guided; pex.css hides the guided notes in the first and the
-  // expert-only options in the second. The choice is kept for a year in a
-  // cookie, which belongs to the host and not the port, so the desktop app,
-  // which takes a new port at each start, remembers it too. The server never
-  // learns the view.
+  // expert-only options in the second. The choice is kept in a cookie, which
+  // belongs to the host and not the port, so the desktop app, which takes a
+  // new port at each start, remembers it too. The server never learns the
+  // view.
   var VIEWS = ["expert", "guided"];
 
+  // A sandboxed frame refuses cookies: the page then opens in the expert
+  // view, and the rest of this script still runs.
   function savedView() {
-    var match = document.cookie.match(/(?:^|;\s*)pexeasy_view=(expert|guided)(?:;|$)/);
-    return match ? match[1] : null;
+    try {
+      var match = document.cookie.match(/(?:^|;\s*)pexeasy_view=(expert|guided)(?:;|$)/);
+      return match ? match[1] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Kept for a year; Safari keeps a cookie set by a script for 7 days, so
+  // each visit saves the choice again.
+  function saveView(view) {
+    try {
+      document.cookie = "pexeasy_view=" + view + "; max-age=31536000; path=/; SameSite=Lax";
+    } catch (e) {
+      // The choice then lasts until the page is closed.
+    }
   }
 
   function showView(view) {
@@ -25,6 +41,13 @@
       button.classList.toggle("active", current);
       button.setAttribute("aria-pressed", current ? "true" : "false");
     });
+    // Shiny before 1.14, which the web version runs, checks whether an output
+    // is hidden only when it hears "shown" or "hidden", as conditionalPanel()
+    // sends. Without these, the outputs of the options the expert view shows
+    // again would stay suspended (a disabled download, a blank plot).
+    if (window.jQuery) {
+      window.jQuery(".pex-expert").trigger(view === "expert" ? "shown" : "hidden");
+    }
   }
 
   // Before the page is drawn, so that it does not change once shown.
@@ -34,7 +57,7 @@
     var button = event.target.closest("[data-pex-view]");
     if (!button) return;
     var view = button.getAttribute("data-pex-view");
-    document.cookie = "pexeasy_view=" + view + "; max-age=31536000; path=/; SameSite=Lax";
+    saveView(view);
     showView(view);
     var dialog = button.closest(".modal");
     if (dialog && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(dialog).hide();
@@ -43,8 +66,14 @@
   document.addEventListener("DOMContentLoaded", function () {
     var view = savedView();
     showView(view || "expert");
+    if (view) saveView(view);
     var dialog = document.getElementById("pex-welcome");
     if (!view && dialog && window.bootstrap) {
+      // Once a view is chosen, keyboard users continue from the switch.
+      dialog.addEventListener("hidden.bs.modal", function () {
+        var current = document.querySelector(".pex-view-switch [aria-pressed='true']");
+        if (current) current.focus();
+      });
       window.bootstrap.Modal.getOrCreateInstance(dialog).show();
     }
   });

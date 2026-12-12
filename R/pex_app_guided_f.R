@@ -193,6 +193,7 @@
   shiny::div(
     id = "pex-welcome", class = "modal fade", tabindex = "-1", role = "dialog",
     `aria-modal` = "true", `aria-labelledby` = "pex-welcome-title",
+    `aria-describedby` = "pex-welcome-text",
     `data-bs-backdrop` = "static", `data-bs-keyboard` = "false",
     shiny::div(
       class = "modal-dialog modal-dialog-centered",
@@ -201,7 +202,7 @@
         shiny::div(class = "modal-header",
                    shiny::h5(id = "pex-welcome-title", class = "modal-title",
                              "Welcome to PEx Easy")),
-        shiny::div(class = "modal-body",
+        shiny::div(id = "pex-welcome-text", class = "modal-body",
                    shiny::p("PEx Easy has two views of the same app. The guided view",
                             "explains each step and hides a few advanced options; the",
                             "expert view shows every option, with less text."),

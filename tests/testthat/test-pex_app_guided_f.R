@@ -15,7 +15,7 @@ pex_ui_tags <- function(x, keep = \(t) TRUE) {
   out
 }
 pex_has_class <- function(cls) {
-  function(t) cls %in% strsplit(shiny::tagGetAttribute(t, "class") %||% "", " ")[[1L]]
+  \(t) cls %in% strsplit(shiny::tagGetAttribute(t, "class") %||% "", " ")[[1L]]
 }
 
 test_that("each guided note is placed once and holds text only", {

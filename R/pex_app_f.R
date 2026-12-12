@@ -570,7 +570,7 @@ pexeasy_app <- function(model = NULL) {
                  "model, common in cancer, survival curves such as progression-free and",
                  "overall survival give the share of people in each state."),
         shiny::p("Work through the steps on the left. Results update as you edit; the",
-                 "status panel shows any problems.")),
+                 "Status panel shows any problems.")),
       bslib::layout_columns(
         col_widths = c(6, 6),
         bslib::card(

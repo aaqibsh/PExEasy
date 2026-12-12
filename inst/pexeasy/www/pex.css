@@ -346,12 +346,16 @@
   white-space: pre;
 }
 
-/* Views (D85): the guided view hides the expert-only options (an expert-only
-   card in a grid takes its cell with it); any other view, which is also the
-   page before pex-app.js has run, hides the guided notes. */
+/* Views (D85): the guided view hides the expert-only options; any other
+   view, which is also the page before pex-app.js has run, hides the guided
+   notes. An expert-only card in a grid takes its cell with it, in a rule of
+   its own: a browser without :has() drops a whole rule it cannot read. */
 .pex-view-guided .pex-expert,
-.pex-view-guided .bslib-grid-item:has(> .pex-expert),
 html:not(.pex-view-guided) .pex-guided {
+  display: none !important;
+}
+
+.pex-view-guided .bslib-grid-item:has(> .pex-expert) {
   display: none !important;
 }
 

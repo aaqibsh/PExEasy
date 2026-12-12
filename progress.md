@@ -6034,8 +6034,8 @@ Specification:
    results" on Results; "How to read this" on each tab of Sensitivity;
    and a note on Save and export.
 3. Expert-only marks on the four groups above, each element naming its
-   option (`data-pex-option`); the options are listed with their labels
-   in `.pex_expert_options`.
+   option (`data-pex-option`); the options are listed with the reasons
+   for hiding them in `.pex_expert_options`.
 4. `.pex_expert_options_used(model)`: the labels of the options a model
    uses: discounting from the end of each cycle, correlations between
    parameters, groups of parameters for the value of information, and a
@@ -6047,7 +6047,8 @@ Specification:
    which view: both build the same models and give the same results, and
    the switch is at the top. The choice is kept for a year in the cookie
    (cookies belong to a host, not a port, so the desktop app, which
-   takes a new port at each start, remembers it too).
+   takes a new port at each start, remembers it too; Safari keeps a
+   cookie set by a script for 7 days, so each visit saves it again).
 6. The guided notes state only what the app does (no references yet:
    referenced definitions behind "i" buttons are post-v1).
 
@@ -6117,9 +6118,10 @@ its groups and population) and the R script card. bslib's
 `layout_columns()` wraps each card, so the style hides the wrapper of an
 expert-only card too (`:has()`), and the plane, the acceptability curves
 and convergence close up without a gap. `pex-app.js` sets the view before
-the page is drawn, from the cookie (a year, `SameSite=Lax`), marks the
-switch, opens the dialog when there is no cookie and keeps the choice on a
-click. The Status panel adds its guided note after the badge, in both of
+the page is drawn, from the cookie (a year, `SameSite=Lax`, saved again
+at each visit), marks the switch, opens the dialog when there is no cookie
+and keeps the choice on a click; after a switch it sends Shiny's `shown`
+or `hidden` event to the expert-only elements (code review, below). The Status panel adds its guided note after the badge, in both of
 its forms (with and without errors).
 
 Checks: `test-pex_app_guided_f.R` 47 passed and 1 failed, the HIV
@@ -6141,3 +6143,50 @@ the plane and the curves side by side with convergence below and no gap;
 no dialog and still the guided view after a reload; the expert view hides
 the notes and shows the hidden options again; no console errors.
 `pkgdown::check_pkgdown()` finds no problems.
+
+Code review (an independent reviewer, then my checks of each finding):
+
+- Shiny before 1.14 checks whether an output is hidden only when Bootstrap
+  shows or hides something, or when it hears a `shown` or `hidden` event;
+  a change of class is neither. The web version runs webR's shiny 1.13, and
+  DESCRIPTION allows 1.11, so after a switch to the expert view the R script
+  download stayed disabled and the value of information plots blank until
+  the user left the page and came back. Reproduced in the web build and in
+  the desktop app with shiny 1.13. `showView()` now sends `shown` (expert)
+  or `hidden` (guided) to the expert-only elements, as `conditionalPanel()`
+  does. Checked with a new walkthrough step (`live84.js`, not in the
+  repository) in the web build (shiny 1.13) and the desktop app with shiny
+  1.13 and 1.16: after the switch, the download has its link, the outputs
+  are no longer flagged hidden, a PSA run draws the plane, the expected loss
+  and the value of information, and switching back suspends them again.
+- `:has()` shared a rule with the other two hiding selectors; a browser
+  that cannot read one selector drops the whole rule (Firefox before 121,
+  Safari before 15.4), so nothing would have been hidden in either view.
+  The `:has()` selector now has its own rule: checked in Chromium with
+  `:has()` replaced by a pseudo-class it does not know, the options and
+  the notes are still hidden, and only an empty grid cell is left.
+- Reading `document.cookie` throws in a sandboxed frame, which would have
+  stopped the rest of `pex-app.js`, the unsaved-changes guard included: the
+  cookie is now read and written in `try`; the page then opens in the
+  expert view.
+- Safari keeps a cookie set by a script for 7 days: each visit now saves
+  the choice again.
+- The welcome dialog is described by its text (`aria-describedby`), and
+  after a choice the keyboard focus goes to the switch (a new walkthrough
+  check, in both versions).
+- Wording: the guide no longer says the views have the same tables and
+  buttons (the guided view hides two tables and two buttons); "Status
+  panel" is written as the panel is titled, everywhere; the specification
+  now says that `.pex_expert_options` holds the reasons, as the code does.
+- Style: `test-pex_app_guided_f.R`'s helper `pex_has_class()` wrote a
+  one-line anonymous function as `function(t)`; it is now `\(t)`, as the
+  project's rules ask. Only the spelling changed; the tests check the same
+  things and give the same results.
+- Left as they are: on narrow screens the switch is in the collapsed menu,
+  still at the top of the page; Escape does not close the dialog, by
+  design (a view is chosen).
+
+Checks after the review: the views tests 47 passed, the app tests 285
+passed, the failures unchanged (5.1 items 9 and 11), in C and in UTF-8; the
+walkthrough 35 checks in the desktop app and 36 in the web version, all
+passing, no console errors.

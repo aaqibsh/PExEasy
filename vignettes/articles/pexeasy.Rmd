@@ -87,7 +87,7 @@ down, paste a block copied from Excel, add and delete rows. Renaming a state,
 strategy or cost category updates every table that uses it, and renaming a
 parameter, calculation or lookup table updates every formula that uses it.
 *Undo* and *Redo* (top right) take back or repeat the last 100 changes. The
-base case is recalculated after every edit and summarized in the status
+base case is recalculated after every edit and summarized in the Status
 panel; the *Results*, *Sensitivity* and *Save and export* tabs hold the full
 results, the one-way (DSA), scenario and probabilistic (PSA) analyses, and
 the downloads.
@@ -96,7 +96,7 @@ the downloads.
 
 The first visit asks for a view, which the browser remembers; *Guided* and
 *Expert* at the top of the page switch between them at any time. The two
-views are the same app, with the same pages, tables and buttons:
+views are the same app, with the same pages:
 
 - The **expert view** shows every option.
 - The **guided view** adds a short note to each step on what to enter, and to
@@ -109,7 +109,7 @@ views are the same app, with the same pages, tables and buttons:
 
 Both views build the same models and give the same results. A model that uses
 a hidden option, such as the THR example with its correlated parameters,
-keeps it in the guided view, and the status panel says which options are in
+keeps it in the guided view, and the Status panel says which options are in
 use and where to find them.
 
 # The same model in R
