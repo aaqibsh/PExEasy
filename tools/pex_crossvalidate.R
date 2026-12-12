@@ -325,6 +325,268 @@ psm_v <- stats::setNames(psm_model$parameters$value, psm_model$parameters$name)
 psm_res <- pex_run(psm_model)
 psm_label <- "Advanced cancer, partitioned survival (no one-off cost of dying)"
 
+# WARDEN: patient-level simulations ------------------------------------------------
+
+# WARDEN's vignette example_ssd as the vignette writes it, run by WARDEN, and
+# the same model as PEx Easy's example warden_ssd (D86): the same seeds give
+# the same patients, so every number agrees exactly. `values` changes inputs
+# by name, as a one-way run or a scenario does. run_sim() refuses to run when
+# its caller holds a variable with one of its reserved names, so this
+# function keeps its own names apart from WARDEN's.
+ssd_vignette <- function(n_patients, values = list()) {
+  p <- list(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
+            cost.int = 1000, coef_noint = log(0.2), coef_death = log(0.05),
+            HR_int = 0.7, drc = 0.035, drq = 0.035)
+  p[names(values)] <- values
+  ca <- do.call(add_item, c(p, list(
+    random_seed_sicker_i = quote(sample.int(100000, npats, replace = FALSE)),
+    random_seed_death_i = quote(runif(npats)))))
+  cp <- add_item(death = qexp(random_seed_death_i[i], exp(coef_death)))
+  up <- add_item(fl.sick = 1, q_default = util.sick,
+                 c_default = cost.sick + if (arm == "int") {cost.int} else {0})
+  init <- add_tte(arm = c("noint", "int"), evts = c("sick", "sicker", "death"), input = {
+    sick <- 0
+    sicker <- draw_tte(1, dist = "exp", coef1 = coef_noint,
+                       beta_tx = ifelse(arm == "int", HR_int, 1),
+                       seed = random_seed_sicker_i[i])
+  })
+  react <- add_reactevt(name_evt = "sick", input = {}) |>
+    add_reactevt(name_evt = "sicker", input = {
+      q_default <- util.sicker
+      c_default <- cost.sicker + if (arm == "int") {cost.int} else {0}
+      fl.sick <- 0
+      modify_event(c("death" = max(curtime + (get_event("death") - curtime) * 0.8,
+                                   curtime)))
+    }) |>
+    add_reactevt(name_evt = "death", input = {
+      q_default <- 0
+      c_default <- 0
+      curtime <- Inf
+    })
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = n_patients, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "noint"),
+    common_all_inputs = ca, common_pt_inputs = cp, unique_pt_inputs = up,
+    init_event_list = init, evt_react_list = react, util_ongoing_list = "q_default",
+    cost_ongoing_list = "c_default", ipd = 1)), type = "message")
+  res[[1]][[1]]
+}
+ssd <- pex_example("warden_ssd")
+ssd_n <- ssd$settings$patients
+ssd_source <- paste0("WARDEN's vignette example_ssd, its own code, ",
+                     format(ssd_n, big.mark = ","), " patients")
+ssd_rows <- function(label, strategy, pex, ref, measures) {
+  do.call(rbind, lapply(names(measures), function(q) {
+    w <- measures[[q]]
+    compare("WARDEN simulation", ssd_source, label, q, strategy, pex[[w[1]]],
+            unname(ref[[w[2]]][strategy]), exact(pex[[w[1]]]))
+  }))
+}
+ssd_base <- pex_run(ssd)$summary
+ssd_all <- list(
+  "cost, discounted" = c("cost", "total_costs"), "QALYs, discounted" = c("qaly", "total_qalys"),
+  "life years, discounted" = c("ly", "total_lys"),
+  "cost, undiscounted" = c("cost_undisc", "total_costs_undisc"),
+  "QALYs, undiscounted" = c("qaly_undisc", "total_qalys_undisc"),
+  "life years, undiscounted" = c("ly_undisc", "total_lys_undisc"))
+ssd_two <- ssd_all[1:2]
+checks$warden_ssd <- ssd_rows("example_ssd, base case", ssd_base$strategy, ssd_base,
+                              ssd_vignette(ssd_n), ssd_all)
+# One-way runs: each parameter at its low and high value, the others at their
+# base values; scenarios: the vignette's two sets of changes.
+dsa <- pex_run_dsa(ssd)$runs
+checks$warden_ssd_dsa <- do.call(rbind, lapply(split(dsa, list(dsa$parameter, dsa$bound),
+                                                     drop = TRUE), function(r) {
+  ssd_rows(paste0("example_ssd, one-way: ", r$parameter[1], " ", r$bound[1], " (",
+                  format(r$value[1], digits = 6), ")"),
+           r$strategy, r, ssd_vignette(ssd_n, stats::setNames(list(r$value[1]), r$parameter[1])),
+           ssd_two)
+}))
+scen <- pex_run_scenarios(ssd)$runs
+checks$warden_ssd_scenarios <- do.call(rbind, lapply(setdiff(unique(scen$scenario), "Base case"),
+                                                     function(s) {
+  r <- scen[scen$scenario == s, ]
+  ch <- ssd$scenarios[ssd$scenarios$scenario == s, ]
+  values <- stats::setNames(as.list(as.numeric(ch$value)), ch$input)
+  ssd_rows(paste0("example_ssd, ", s), r$strategy, r, ssd_vignette(ssd_n, values), ssd_two)
+}))
+
+# Closed forms. Simulated means agree with expected values within three
+# Monte Carlo standard errors (from the patients' own totals). One strategy;
+# costs and effects discounted continuously at the same rate, rho = log(1.035).
+mc_rows <- function(label, res, quantity, column, reference, outcome = NULL) {
+  p <- res$patients
+  x <- if (is.null(outcome)) p[[column]] else p[[outcome]]
+  n <- length(x)
+  compare("WARDEN simulation, closed forms",
+          paste0("Expected value of the model's distribution, ",
+                 format(n, big.mark = ","), " patients"),
+          label, quantity, p$strategy[1], mean(x), reference, 3 * stats::sd(x) / sqrt(n))
+}
+rho <- log(1.035)
+one_death <- function(time_formula, parameters, patients = 20000L) {
+  pex_model(
+    type = "des",
+    settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
+                            patients = patients),
+    strategies = "All",
+    parameters = parameters,
+    items = data.frame(name = c("q", "c", "c_death"), level = "patient_strategy",
+                       expression = c("u", "c_year", "0")),
+    events = data.frame(name = c("start", "death")),
+    reactions = data.frame(event = c("", "", "death"), action = c("schedule", "schedule", "set"),
+                           target = c("start", "death", "c_death"),
+                           expression = c("0", time_formula, "c_once")) |>
+      rbind(data.frame(event = "death", action = "end", target = "", expression = "")),
+    outcomes = data.frame(variable = c("q", "c", "c_death"), kind = c("qaly", "cost", "cost"),
+                          accrual = c("ongoing", "ongoing", "instant")))
+}
+death_par <- function(...) {
+  x <- c(..., u = 0.8, c_year = 1500, c_once = 10000)
+  data.frame(name = names(x), value = unname(x))
+}
+# Exponential: life expectancy 1/lambda; discounted, 1/(lambda + rho); a cost
+# at death, c E[exp(-rho T)] = c lambda / (lambda + rho).
+lambda <- 0.08
+expo <- pex_run(one_death("rexp(1, lambda)", death_par(lambda = lambda)))
+# Weibull (R's shape and scale): life expectancy scale * gamma(1 + 1/shape);
+# the discounted values by numerical integration of S(t) exp(-rho t).
+wsh <- 1.4
+wsc <- 14
+weib <- pex_run(one_death("rweibull(1, shape, scale)", death_par(shape = wsh, scale = wsc)))
+w_disc <- stats::integrate(\(t) stats::pweibull(t, wsh, wsc, lower.tail = FALSE) * exp(-rho * t),
+                           0, Inf, rel.tol = 1e-12)$value
+w_death <- stats::integrate(\(t) stats::dweibull(t, wsh, wsc) * exp(-rho * t), 0, Inf,
+                            rel.tol = 1e-12)$value
+checks$des_closed <- rbind(
+  mc_rows("Exponential death (rate 0.08)", expo, "life years, undiscounted", "ly_undisc",
+          1 / lambda),
+  mc_rows("Exponential death (rate 0.08)", expo, "life years, discounted", "ly",
+          1 / (lambda + rho)),
+  mc_rows("Exponential death (rate 0.08)", expo, "QALYs, discounted (utility 0.8)", "qaly",
+          0.8 / (lambda + rho)),
+  mc_rows("Exponential death (rate 0.08)", expo,
+          "cost, discounted (1,500 a year and 10,000 at death)", "cost",
+          1500 / (lambda + rho) + 10000 * lambda / (lambda + rho)),
+  mc_rows("Weibull death (shape 1.4, scale 14)", weib, "life years, undiscounted", "ly_undisc",
+          wsc * gamma(1 + 1 / wsh)),
+  mc_rows("Weibull death (shape 1.4, scale 14)", weib, "life years, discounted", "ly", w_disc),
+  mc_rows("Weibull death (shape 1.4, scale 14)", weib, "QALYs, discounted (utility 0.8)",
+          "qaly", 0.8 * w_disc),
+  mc_rows("Weibull death (shape 1.4, scale 14)", weib,
+          "cost, discounted (1,500 a year and 10,000 at death)", "cost",
+          1500 * w_disc + 10000 * w_death)
+)
+
+# An illness-death model in continuous time: from Healthy to Sick and to Dead,
+# and from Sick to Dead, with Weibull hazards in the time since the start
+# (clock forward; R's shape and scale), the competing times drawn at the
+# start. At Sick, the time of death is drawn again from the Sick-to-Dead
+# curve, given survival to now, with WARDEN's qcond_weibull(). The time in
+# each state is counted over time by an item that is 1 while the patient is
+# in it: the time Healthy as the QALYs and the time Sick as the cost, so the
+# patient data hold each patient's times.
+ms_par <- c(a_hs = 1.3, b_hs = 8, a_hd = 1.1, b_hd = 25, a_sd = 1.6, b_sd = 12)
+ms_n <- 20000L
+ms <- pex_model(
+  name = "Illness-death, Weibull hazards",
+  type = "des",
+  settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035, patients = ms_n),
+  strategies = "All",
+  parameters = data.frame(name = names(ms_par), value = unname(ms_par)),
+  items = data.frame(name = c("in_healthy", "in_sick"), level = "patient_strategy",
+                     expression = c("1", "0")),
+  events = data.frame(name = c("start", "sick", "death")),
+  reactions = data.frame(
+    event = c("", "", "", "sick", "sick", "sick", "death"),
+    action = c("schedule", "schedule", "schedule", "set", "set", "change_time", "end"),
+    target = c("start", "sick", "death", "in_healthy", "in_sick", "death", ""),
+    expression = c("0", "rweibull(1, a_hs, b_hs)", "rweibull(1, a_hd, b_hd)", "0", "1",
+                   "time + qcond_weibull(runif(1), a_sd, b_sd, time)", "")),
+  outcomes = data.frame(variable = c("in_healthy", "in_sick"), kind = c("qaly", "cost")))
+ms_patients <- pex_run(ms)$patients
+ms_times <- list(
+  "time Healthy, undiscounted" = ms_patients$qaly_undisc,
+  "time Healthy, discounted" = ms_patients$qaly,
+  "time Sick, undiscounted" = ms_patients$cost_undisc,
+  "time Sick, discounted" = ms_patients$cost)
+ms_mean <- vapply(ms_times, mean, numeric(1))
+ms_se <- vapply(ms_times, \(x) stats::sd(x) / sqrt(ms_n), numeric(1))
+ms_label <- "Illness-death, Weibull hazards (clock forward)"
+
+if (has("flexsurv", "survival")) {
+  # flexsurv: the same three hazards as fitted models whose parameters are
+  # fixed (fixedpars = TRUE, on any data), joined as a multi-state model.
+  # totlos.fs() integrates the transition probabilities (Kolmogorov's forward
+  # equations) to give the expected time in each state up to a time; by 100
+  # years nobody is alive. The discounted times integrate pmatrix.fs()'s
+  # probabilities times exp(-rho t) by Simpson's rule (steps of 0.05 years).
+  dummy <- data.frame(time = c(1, 2, 3, 4), status = c(1, 0, 1, 1))
+  fixed_fit <- function(shape, scale) {
+    flexsurv::flexsurvreg(survival::Surv(time, status) ~ 1, data = dummy, dist = "weibull",
+                          inits = c(shape, scale), fixedpars = TRUE)
+  }
+  ms_tmat <- rbind(c(NA, 1, 2), c(NA, NA, 3), c(NA, NA, NA))
+  ms_fits <- list(fixed_fit(ms_par[["a_hs"]], ms_par[["b_hs"]]),
+                  fixed_fit(ms_par[["a_hd"]], ms_par[["b_hd"]]),
+                  fixed_fit(ms_par[["a_sd"]], ms_par[["b_sd"]]))
+  fmsm <- do.call(flexsurv::fmsm, c(ms_fits, list(trans = ms_tmat)))
+  totlos <- flexsurv::totlos.fs(fmsm, trans = ms_tmat, t = 100)
+  grid <- seq(0, 100, by = 0.05)
+  pm <- flexsurv::pmatrix.fs(fmsm, trans = ms_tmat, t = grid)
+  simpson <- vapply(1:2, function(j) {
+    f <- vapply(pm, \(p) p[1L, j], numeric(1)) * exp(-rho * grid)
+    w <- c(1, rep(c(4, 2), length.out = length(grid) - 2L), 1)
+    sum(w * f) * 0.05 / 3
+  }, numeric(1))
+  checks$des_flexsurv <- compare(
+    "WARDEN simulation, other packages",
+    paste0(version_of("flexsurv"), " totlos.fs() and pmatrix.fs(); PEx Easy ",
+           format(ms_n, big.mark = ","), " patients"),
+    ms_label, names(ms_times), "All", ms_mean,
+    c(totlos[1L, 1L], simpson[1L], totlos[1L, 2L], simpson[2L]), 3 * ms_se)
+}
+
+if (has("hesim", "data.table", "flexsurv", "survival")) {
+  # hesim's individual-level continuous-time state transition model from the
+  # same fixed fits: its own simulation of 20,000 patients up to 100 years.
+  # Each patient's time in a state, discounted continuously, comes from the
+  # disease paths hesim simulates; the two means agree within three standard
+  # errors of their difference.
+  suppressMessages(library(hesim))
+  hesim_patients <- hesim_data(strategies = data.table::data.table(strategy_id = 1L),
+                               patients = data.table::data.table(patient_id = seq_len(ms_n)))
+  set.seed(2026)
+  ms_trans <- create_IndivCtstmTrans(flexsurvreg_list(ms_fits),
+                                     input_data = expand(hesim_patients,
+                                                         by = c("strategies", "patients")),
+                                     trans_mat = ms_tmat, clock = "forward",
+                                     uncertainty = "none")
+  ms_hesim <- IndivCtstm$new(trans_model = ms_trans)
+  ms_hesim$sim_disease(max_t = 100)
+  paths <- as.data.frame(ms_hesim$disprog_)
+  hesim_time <- function(state, r) {
+    d <- paths[paths$from == state, ]
+    v <- if (r == 0) {
+      d$time_stop - d$time_start
+    } else {
+      (exp(-r * d$time_start) - exp(-r * d$time_stop)) / r
+    }
+    x <- numeric(ms_n)
+    x[d$patient_id] <- v
+    x
+  }
+  hesim_times <- list(hesim_time(1, 0), hesim_time(1, rho), hesim_time(2, 0),
+                      hesim_time(2, rho))
+  hesim_se <- vapply(hesim_times, \(x) stats::sd(x) / sqrt(ms_n), numeric(1))
+  checks$des_hesim <- compare(
+    "WARDEN simulation, other packages",
+    paste0(version_of("hesim"), " IndivCtstm, ", format(ms_n, big.mark = ","),
+           " patients each"),
+    ms_label, names(ms_times), "All", ms_mean, vapply(hesim_times, mean, numeric(1)),
+    3 * sqrt(ms_se^2 + hesim_se^2))
+}
+
 # heemod -----------------------------------------------------------------------
 
 if (has("heemod")) {
