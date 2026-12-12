@@ -44,6 +44,89 @@ test_that("pex_model normalizes inputs and expands rows for all strategies", {
   expect_equal(nrow(m4$transitions), 0)
 })
 
+test_that("functions that take a model read a model edited in R as pex_model() does", {
+  m <- pex_test_three_state()
+  edited <- m
+  edited$strategies <- c("Old", "New")
+  edited$parameters$value <- as.character(edited$parameters$value)
+  edited$parameters$dist <- toupper(edited$parameters$dist)
+  sv <- edited$state_values
+  edited$state_values <- rbind(
+    sv[!(sv$strategy == "Old" & sv$state == "Sick" & sv$value == "cost"), ],
+    data.frame(strategy = "", state = "Sick", value = "cost", expression = "1000"))
+  res <- pex_run(edited)
+  expect_identical(res$model, m)
+  expect_identical(res$summary, pex_run(m)$summary)
+  expect_identical(pex_validate(edited), pex_validate(m))
+  expect_identical(pex_run_psa(edited, n_sim = 20, seed = 1), pex_run_psa(m, n_sim = 20, seed = 1))
+  expect_identical(pex_sample_parameters(edited, n_sim = 5, seed = 2),
+                   pex_sample_parameters(m, n_sim = 5, seed = 2))
+  expect_identical(pex_run_dsa(edited), pex_run_dsa(m))
+  expect_identical(pex_dsa_fill_ranges(edited), pex_dsa_fill_ranges(m))
+  expect_identical(pex_threshold(edited, "c_new", "New", range = c(0, 5000)),
+                   pex_threshold(m, "c_new", "New", range = c(0, 5000)))
+  expect_identical(pex_to_json(edited), pex_to_json(m))
+  expect_identical(pex_to_r_script(edited), pex_to_r_script(m))
+  expect_identical(pex_diagram_svg(edited, "Old"), pex_diagram_svg(m, "Old"))
+  expect_output(print(edited), "Three-state")
+
+  bare <- m
+  bare$parameters <- bare$parameters[c("name", "value")]
+  bare$states$initial <- NULL
+  bare$states$initial <- c(0.9, 0.1, 0)
+  res_bare <- pex_run(bare)
+  expect_identical(res_bare$summary, res$summary)
+  expect_true(all(res_bare$model$parameters$dist == "fixed"))
+  expect_identical(.pex_read_model(m, "test"), m)
+  for (ex in c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm")) {
+    expect_identical(.pex_read_model(pex_example(ex), "test"), pex_example(ex), info = ex)
+  }
+  expect_error(pex_run(unclass(m)), "must be a pex_model")
+})
+
+test_that("functions that take a model warn once about names they ignore", {
+  m <- pex_test_three_state()
+  odd <- m
+  odd$parameterz <- m$parameters
+  odd$settings$horizon <- 20
+  names(odd$parameters)[names(odd$parameters) == "se"] <- "SE"
+  w <- testthat::capture_warnings(chk <- pex_validate(odd))
+  expect_length(w, 1)
+  expect_match(w, paste0("pex_validate(): these names are not part of a PEx Easy model and are ",
+                         "ignored: element 'parameterz'; setting 'horizon'; column 'SE' of ",
+                         "'parameters'"), fixed = TRUE)
+  expect_true(any(chk$severity == "error"))
+  expect_warning(pex_to_json(odd), "pex_to_json(): ", fixed = TRUE)
+  expect_warning(pex_diagram_svg(odd, "Old"), "pex_diagram_svg(): ", fixed = TRUE)
+  expect_no_warning(pex_validate(m))
+  expect_no_warning(pex_run_psa(m, n_sim = 5, seed = 1))
+})
+
+test_that("pex_model() warns about the columns and settings it ignores", {
+  expect_warning(
+    m <- pex_model(states = c("A", "B"), strategies = "S",
+                   parameters = data.frame(name = "p", value = 0.1, Dist = "beta"),
+                   settings = list(n_cycles = 5, horizon = 10)),
+    paste0("pex_model(): these names are not part of a PEx Easy model and are ignored: ",
+           "setting 'horizon'; column 'Dist' of 'parameters'."), fixed = TRUE)
+  expect_identical(m$parameters$dist, "fixed")
+  expect_equal(m$settings$n_cycles, 5)
+  expect_warning(pex_model(parameters = list(name = "p", value = 0.1, SE = 0.01)),
+                 "column 'SE' of 'parameters'", fixed = TRUE)
+  expect_no_warning(pex_model(tables = list(t1 = data.frame(x = 1:2, y = 3:4))))
+})
+
+test_that("a model edited in R into a shape it cannot have is refused in plain words", {
+  m <- pex_test_three_state()
+  bad <- m
+  bad$parameters$value <- cbind(bad$parameters$value, bad$parameters$value)
+  expect_error(pex_run(bad), "Column 'value' of 'parameters' must hold one value per row",
+               fixed = TRUE)
+  bad <- m
+  bad$settings <- 20
+  expect_error(pex_run(bad), "The model's settings must be a list", fixed = TRUE)
+})
+
 test_that("built-in examples validate without errors", {
   for (ex in c("hiv", "thr", "sick_sicker")) {
     chk <- pex_validate(pex_example(ex))

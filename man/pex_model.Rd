@@ -168,6 +168,15 @@ In \code{transitions}, \code{curves}, \code{state_values} and \code{entry_values
 row with \code{strategy} set to \code{NA} (or \code{""}) is copied to every strategy that
 does not have its own row for the same item. The stored model always lists
 every strategy explicitly.
+
+A model is a list of these tables and can be edited in R, for example
+\code{m$parameters$value[1] <- 0.2} or \code{m$settings$n_cycles <- 40}. Every
+function that takes a model reads it as \code{pex_model()} reads its
+arguments: missing columns get their defaults, numbers given as text
+become numbers, and a row added with a blank strategy is copied to the
+strategies without their own row. Names that are not part of a model (a
+misspelled element, setting or column, such as \code{m$settings$horizon} or a
+column \code{SE}) are ignored with a warning, by \code{pex_model()} too.
 }
 \examples{
 m <- pex_model(

@@ -37,7 +37,7 @@ pexeasy_app <- function(model = NULL) {
     stop("pexeasy_app() needs shiny 1.11.0 or later. Update it with ",
          "install.packages(\"shiny\").", call. = FALSE)
   }
-  if (!is.null(model)) .pex_assert_model(model)
+  if (!is.null(model)) model <- .pex_read_model(model, "pexeasy_app")
   shiny::addResourcePath("pexeasy", system.file("pexeasy", "www", package = utils::packageName()))
   shiny::shinyApp(.pex_ui(), .pex_server(model))
 }
@@ -1509,7 +1509,16 @@ pexeasy_app <- function(model = NULL) {
       push_grid("correlations")
     })
     shiny::observeEvent(input$open_file, {
-      m <- tryCatch(pex_read_json(input$open_file$datapath), error = function(e) {
+      read_file <- function(path) {
+        withCallingHandlers(pex_read_json(path), pex_unknown_names = function(w) {
+          shiny::showNotification(paste0("This file has names that PEx Easy does not use, ",
+                                         "so they were left out: ",
+                                         paste(w$names, collapse = "; "), "."),
+                                  type = "warning", duration = 15)
+          invokeRestart("muffleWarning")
+        })
+      }
+      m <- tryCatch(read_file(input$open_file$datapath), error = function(e) {
         shiny::showNotification(paste("This file could not be opened:", conditionMessage(e)),
                                 type = "error", duration = 10)
         NULL

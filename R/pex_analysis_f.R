@@ -730,7 +730,7 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95) {
 #' @examples
 #' head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))
 pex_sample_parameters <- function(model, n_sim, seed = NULL) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_sample_parameters")
   n_sim <- .pex_check_n(n_sim, "n_sim", max = 1e6)
   log <- .pex_new_log()
   .pex_check_parameters(log, model)
@@ -784,7 +784,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #' summary(psa)
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                         progress = NULL) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_run_psa")
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
   .pex_stop_on_errors(.pex_check_and_run(model)$checks)
   pm <- pex_sample_parameters(model, n_sim, seed)
@@ -1521,7 +1521,7 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
 #' dsa <- pex_run_dsa(pex_example("sick_sicker"))
 #' head(pex_tornado(dsa, intervention = "B"))
 pex_run_dsa <- function(model) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_run_dsa")
   chk <- .pex_check_and_run(model)
   .pex_stop_on_errors(chk$checks)
   p <- model$parameters
@@ -1645,7 +1645,7 @@ pex_tornado <- function(dsa, intervention, comparator = NULL,
 #' m <- pex_dsa_fill_ranges(pex_example("hiv"))
 #' m$parameters[, c("name", "value", "dsa_low", "dsa_high")]
 pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_dsa_fill_ranges")
   if (!is.numeric(level) || length(level) != 1L || level <= 0 || level >= 1) {
     stop("'level' must be a number between 0 and 1.", call. = FALSE)
   }
@@ -1702,7 +1702,7 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
 #' th
 pex_threshold <- function(model, parameter, intervention, comparator = NULL, wtp = NULL,
                           range = NULL, n = 50L) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_threshold")
   p <- model$parameters
   if (!is.character(parameter) || length(parameter) != 1L || !parameter %in% p$name) {
     stop("pex_threshold(): ", .pex_q(as.character(parameter)[1L]),
@@ -1855,7 +1855,7 @@ print.pex_threshold <- function(x, ...) {
 #' tw
 pex_twoway <- function(model, x, y, wtp = NULL, x_range = NULL, y_range = NULL,
                        n = 31L) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_twoway")
   if (nrow(model$strategies) < 2L) {
     stop("pex_twoway(): the model needs at least two strategies to compare.", call. = FALSE)
   }
@@ -2024,7 +2024,7 @@ print.pex_twoway <- function(x, ...) {
 #' short <- pex_apply_scenario(m, "Time horizon 10 years")
 #' short$settings$n_cycles
 pex_apply_scenario <- function(model, scenario) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_apply_scenario")
   if (!is.character(scenario) || length(scenario) != 1L || is.na(scenario) ||
       !scenario %in% model$scenarios$scenario || !nzchar(scenario)) {
     stop("pex_apply_scenario(): ", .pex_q(as.character(scenario)[1L]),
@@ -2064,7 +2064,7 @@ pex_apply_scenario <- function(model, scenario) {
 #' sc
 #' pex_compare_scenarios(sc)
 pex_run_scenarios <- function(model, scenarios = NULL) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_run_scenarios")
   ch <- .pex_scenario_changes(model)
   if (nrow(ch) == 0L) {
     stop("The model has no scenarios. Add them to its scenarios table.", call. = FALSE)

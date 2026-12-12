@@ -403,6 +403,22 @@ test_that("server only asks before replacing a model that was edited", {
   })
 })
 
+test_that("server opens a file with names it ignores and keeps the warning in the app", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path))
+  json <- sub('"spec_version"', '"notes": "draft", "spec_version"',
+              pex_to_json(pex_example("thr")), fixed = TRUE)
+  writeLines(json, path)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    expect_no_warning(session$setInputs(open_file = list(datapath = path, name = "thr.json")))
+    expect_identical(model(), pex_example("thr"))
+  })
+})
+
 test_that("undo and redo step through the changes of a model", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

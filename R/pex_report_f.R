@@ -38,7 +38,7 @@
 #' # utils::browseURL(path)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite")
   .pex_check_population(population, "pex_report")
   analyses <- list(dsa = dsa, scenarios = scenarios, psa = psa)

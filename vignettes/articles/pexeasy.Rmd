@@ -354,22 +354,22 @@ A spline curve is entered the same way, with the coefficients and the knots
 of a `flexsurvspline()` fit, here as parameters so that the formula shows
 their names. Its coefficients are correlated: for a probabilistic analysis
 they get normal distributions, and `pex_set_covariance()` takes their
-standard errors and correlations from the fit's covariance matrix.
+standard errors and correlations from the fit's covariance matrix. Like
+`wrong`, the spline model is the lung model edited in R: every function
+reads an edited model as `pex_model()` would, so the new parameters table
+needs only the columns it uses, and a misspelled column or setting is
+ignored with a warning.
 
 ```{r}
 spline_fit <- flexsurv::flexsurvspline(lung_os ~ 1, k = 1)
-spline_model <- pex_model(
-  name = "NCCTG lung cancer trial, spline curve", type = "psm",
-  settings = lung_model$settings, states = lung_model$states,
-  strategies = "Trial cohort",
-  parameters = data.frame(
-    name = c("gamma0", "gamma1", "gamma2", "k_min", "k_1", "k_max"),
-    value = unname(c(coef(spline_fit), spline_fit$knots)),
-    dist = rep(c("normal", "fixed"), each = 3)),
-  curves = data.frame(
-    state = "Alive",
-    expression = "surv_spline(time, c(gamma0, gamma1, gamma2), c(k_min, k_1, k_max))"),
-  state_values = lung_model$state_values, observed = lung_model$observed)
+spline_model <- lung_model
+spline_model$name <- "NCCTG lung cancer trial, spline curve"
+spline_model$parameters <- data.frame(
+  name = c("gamma0", "gamma1", "gamma2", "k_min", "k_1", "k_max"),
+  value = unname(c(coef(spline_fit), spline_fit$knots)),
+  dist = rep(c("normal", "fixed"), each = 3))
+spline_model$curves$expression <-
+  "surv_spline(time, c(gamma0, gamma1, gamma2), c(k_min, k_1, k_max))"
 spline_model <- pex_set_covariance(spline_model, vcov(spline_fit))
 spline_compare <- pex_compare_observed(pex_run(spline_model))
 spline_compare

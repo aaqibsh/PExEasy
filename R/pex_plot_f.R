@@ -932,7 +932,7 @@ pex_plot_twoway <- function(twoway) {
 #' svg <- pex_diagram_svg(pex_example("sick_sicker"), strategy = "B")
 #' substr(svg, 1, 60)
 pex_diagram_svg <- function(model, strategy = NULL) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_diagram_svg")
   st <- model$states
   S <- nrow(st)
   if (S == 0L) {

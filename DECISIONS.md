@@ -1545,3 +1545,54 @@ later), **Open** (needs your input before going further).
   Stat Softw. 2016;70(8):1-33. doi:10.18637/jss.v070.i08. Rutherford MJ,
   Lambert PC, Sweeting MJ, et al. NICE DSU Technical Support Document 21:
   flexible methods for survival analysis. 2020.
+
+### D71. Models edited in R — Adopted **[discuss]**
+
+- **What:** every exported function that takes a model (`pex_run()`,
+  `pex_validate()`, the analyses, `pex_set_covariance()`, the exports,
+  `pex_diagram_svg()`, `pex_report()`, `pexeasy_app()` and the print
+  method) reads it as `pex_model()` reads its arguments, and warns once
+  about names that are not part of a model: elements of the list, settings
+  and columns of a section. `pex_from_json()` warns in the same way about a
+  file's names, and the app shows the warning in plain words when it opens
+  such a file. Results and returned models hold the model as read.
+  `pex_model()` itself warns about the columns and settings it ignores (a
+  `Dist` column given to it was dropped without a word too), and a section
+  column with more values than rows (a matrix) or settings that are not a
+  list are refused in plain words.
+- **Why:** a model is a list of data frames, and R users edit it directly.
+  Only `pex_model()`, the app and the JSON reader normalized a model, so an
+  edited one could crash with an R error (a section without its `dist`
+  column, strategies as plain text, a misspelled column: "argument is of
+  length zero", "$ operator is invalid for atomic vectors"), be checked as
+  written rather than as `pex_model()` reads it (numbers as text "missing or
+  not a number", "Beta" an unknown distribution, a row with a blank strategy
+  naming an unknown strategy ''), or lose an input without a word: a
+  misspelled setting (`m$settings$horizon`), element (`m$parameter`) or
+  column was ignored, and a column `Dist` would have made every parameter
+  fixed in the PSA once normalized.
+- **How:** `.pex_read_model()` checks the class (anything else is refused,
+  as before), warns with `.pex_warn_unknown()` and normalizes with
+  `.pex_as_model()`. A model already normalized comes back identical, so
+  no result changes (the five examples and the test models are identical
+  before and after, and the 556 cross-checked numbers do not move). The
+  internal runs of the analyses (`.pex_prepare()`, `.pex_engine()`) and the
+  app's runs on each edit are unchanged. Normalizing took about 4.5 ms per
+  model, mostly in `data.frame()` and in subsetting data frames; it now
+  builds them with `list2DF()` and selects rows column by column
+  (`.pex_rows()`), with identical output, in about 2 ms (most of the rest is
+  `trimws()` on each text column, kept for clarity). The warning is a
+  condition of class `pex_unknown_names` carrying the names, so the app
+  words it for people who do not use R.
+- **Warning, not error:** an unknown name changes nothing, so the model
+  still runs; the warning names each one so that a misspelling is noticed.
+  Users who keep their own columns (a source for each parameter, say) see
+  the warning every time; the `description` column holds such notes and is
+  saved with the model.
+- **[discuss]** Extra columns are dropped rather than kept: keeping them
+  would carry them into JSON and the app, which have no place for them.
+  Editing a model with `$<-` could normalize on assignment instead (an S3
+  method), but sub-assignment such as `m$parameters$value[1] <- 2` goes
+  through it too, and a model normalized half-way through a series of edits
+  (rows dropped, reordered) would surprise; reading at the entry points
+  catches every way of editing.

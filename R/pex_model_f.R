@@ -269,6 +269,15 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   does not have its own row for the same item. The stored model always lists
 #'   every strategy explicitly.
 #'
+#'   A model is a list of these tables and can be edited in R, for example
+#'   `m$parameters$value[1] <- 0.2` or `m$settings$n_cycles <- 40`. Every
+#'   function that takes a model reads it as `pex_model()` reads its
+#'   arguments: missing columns get their defaults, numbers given as text
+#'   become numbers, and a row added with a blank strategy is copied to the
+#'   strategies without their own row. Names that are not part of a model (a
+#'   misspelled element, setting or column, such as `m$settings$horizon` or a
+#'   column `SE`) are ignored with a warning, by `pex_model()` too.
+#'
 #' @return An object of class `pex_model`.
 #' @seealso [pex_settings()], [pex_validate()], [pex_run()], [pex_example()],
 #'   [run_pexeasy()]
@@ -321,7 +330,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       entry_values = NULL, scenarios = NULL,
                       correlations = NULL, type = c("markov", "psm"),
                       curves = NULL, observed = NULL, parameter_groups = NULL) {
-  .pex_as_model(list(
+  x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
@@ -329,7 +338,9 @@ pex_model <- function(name = "Untitled model", description = "",
     calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, state_values = state_values, entry_values = entry_values,
     scenarios = scenarios, observed = observed, parameter_groups = parameter_groups
-  ))
+  )
+  .pex_warn_unknown(x, "pex_model")
+  .pex_as_model(x)
 }
 
 #' Set standard errors and correlations from a covariance matrix
@@ -378,7 +389,7 @@ pex_model <- function(name = "Untitled model", description = "",
 #' m$correlations
 pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
                                type = c("covariance", "correlation")) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_set_covariance")
   type <- match.arg(type)
   if (is.data.frame(matrix)) matrix <- as.matrix(matrix)
   if (!is.matrix(matrix) || !is.numeric(matrix) || nrow(matrix) == 0L ||
@@ -467,6 +478,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 # Normalization -------------------------------------------------------------------
 
 .pex_text <- function(x) {
+  if (length(x) == 0L) return(character(0))
   if (is.factor(x)) x <- as.character(x)
   x <- as.character(x)
   x[is.na(x)] <- ""
@@ -491,20 +503,30 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 .pex_df <- function(x, section) {
   cols <- .pex_cols[[section]]
   if (is.null(x) || (is.list(x) && !is.data.frame(x) && length(x) == 0L)) {
-    x <- data.frame()
+    x <- list()
+  } else if (!is.data.frame(x)) {
+    x <- as.data.frame(x, stringsAsFactors = FALSE)
   }
-  if (!is.data.frame(x)) x <- as.data.frame(x, stringsAsFactors = FALSE)
-  n <- nrow(x)
+  n <- if (is.data.frame(x)) nrow(x) else 0L
   out <- lapply(names(cols), function(nm) {
     default <- cols[[nm]]
     v <- if (nm %in% names(x)) x[[nm]] else rep(default, n)
-    if (is.character(default)) .pex_text(v)
-    else if (is.logical(default)) .pex_flag(v)
-    else .pex_number(v)
+    v <- if (is.character(default)) .pex_text(v)
+         else if (is.logical(default)) .pex_flag(v)
+         else .pex_number(v)
+    # A matrix column of an edited data frame, say, has more values than rows.
+    if (length(v) != n) {
+      stop("Column '", nm, "' of '", section, "' must hold one value per row.", call. = FALSE)
+    }
+    v
   })
   names(out) <- names(cols)
-  data.frame(out, stringsAsFactors = FALSE)
+  list2DF(out)
 }
+
+# Rows `i` (logical or integer) of a data frame, numbered from 1; much faster
+# than df[i, , drop = FALSE] for the small sections of a model.
+.pex_rows <- function(df, i) list2DF(lapply(df, \(col) col[i]))
 
 .pex_named_df <- function(x, section) {
   if (is.character(x) || is.factor(x)) {
@@ -551,59 +573,49 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     x[["value"]] <- v
   }
   out <- .pex_df(x, "scenarios")
-  out <- out[nzchar(out$scenario) | nzchar(out$input) | nzchar(out$value), , drop = FALSE]
-  rownames(out) <- NULL
-  out
+  .pex_rows(out, nzchar(out$scenario) | nzchar(out$input) | nzchar(out$value))
 }
 
 .pex_norm_correlations <- function(x) {
   out <- .pex_df(x, "correlations")
-  out <- out[nzchar(out$parameter_1) | nzchar(out$parameter_2) | !is.na(out$correlation), ,
-             drop = FALSE]
-  rownames(out) <- NULL
-  out
+  .pex_rows(out, nzchar(out$parameter_1) | nzchar(out$parameter_2) | !is.na(out$correlation))
 }
 
 # Blank rows are dropped; a blank curve is overall survival.
 .pex_norm_observed <- function(x) {
   out <- .pex_df(x, "observed")
-  out <- out[nzchar(out$strategy) | nzchar(out$curve) | !is.na(out$time) |
-               !is.na(out$survival), , drop = FALSE]
+  out <- .pex_rows(out, nzchar(out$strategy) | nzchar(out$curve) | !is.na(out$time) |
+                     !is.na(out$survival))
   out$curve[!nzchar(out$curve)] <- .pex_os_curve
-  rownames(out) <- NULL
   out
 }
 
 .pex_norm_parameter_groups <- function(x) {
   out <- .pex_df(x, "parameter_groups")
-  out <- out[nzchar(out$group) | nzchar(out$parameter), , drop = FALSE]
-  rownames(out) <- NULL
-  out
+  .pex_rows(out, nzchar(out$group) | nzchar(out$parameter))
 }
 
 # Rows with an empty strategy apply to every strategy without its own row.
 .pex_expand <- function(x, section, keys, strategies, order_keys) {
   df <- .pex_df(x, section)
-  df <- df[nzchar(df$expression), , drop = FALSE]
+  df <- .pex_rows(df, nzchar(df$expression))
   is_generic <- !nzchar(df$strategy)
   if (any(is_generic)) {
-    explicit <- df[!is_generic, , drop = FALSE]
-    generic <- df[is_generic, , drop = FALSE]
+    explicit <- .pex_rows(df, !is_generic)
+    generic <- .pex_rows(df, is_generic)
     explicit_key <- do.call(paste, c(explicit[c("strategy", keys)], sep = "\r"))
     copies <- lapply(strategies, function(s) {
       g <- generic
       g$strategy <- rep(s, nrow(g))
       g_key <- do.call(paste, c(g[c("strategy", keys)], sep = "\r"))
-      g[!g_key %in% explicit_key, , drop = FALSE]
+      .pex_rows(g, !g_key %in% explicit_key)
     })
     df <- do.call(rbind, c(list(explicit), copies))
   }
   ord_args <- c(list(match(df$strategy, strategies)),
                 lapply(names(order_keys), function(k) match(df[[k]], order_keys[[k]])),
                 list(seq_len(nrow(df))))
-  df <- df[do.call(order, c(ord_args, list(na.last = TRUE))), , drop = FALSE]
-  rownames(df) <- NULL
-  df
+  .pex_rows(df, do.call(order, c(ord_args, list(na.last = TRUE))))
 }
 
 .pex_as_model <- function(x) {
@@ -620,6 +632,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   }
   s <- x[["settings"]]
   if (is.null(s)) s <- list()
+  if (!is.list(s)) {
+    stop("The model's settings must be a list, such as one made by pex_settings().",
+         call. = FALSE)
+  }
   defaults <- pex_settings()
   s <- utils::modifyList(defaults, s[intersect(names(s), names(defaults))])
   settings <- do.call(pex_settings, s)
@@ -1768,13 +1784,54 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 #' @examples
 #' pex_validate(pex_example("hiv"))
 pex_validate <- function(model) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_validate")
   .pex_check_and_run(model)$checks
 }
 
 .pex_assert_model <- function(model) {
   if (!inherits(model, "pex_model")) {
     stop("'model' must be a pex_model created with pex_model().", call. = FALSE)
+  }
+}
+
+# A model given to an exported function, read as pex_model() reads its
+# inputs, so that a model edited in R works like one built with pex_model()
+# (D71). A model that is already normalized comes back identical.
+.pex_read_model <- function(model, fn) {
+  .pex_assert_model(model)
+  .pex_warn_unknown(model, fn)
+  .pex_as_model(model)
+}
+
+# Warns about the elements, settings and columns of a model (or of a model
+# file) that PEx Easy does not use: normalizing drops them, so a misspelled
+# name would otherwise be lost without a word.
+.pex_warn_unknown <- function(x, fn) {
+  name_list <- function(prefix, names, known, suffix = "") {
+    names <- setdiff(names, known)
+    if (length(names) == 0L) return(character(0))
+    paste0(prefix, .pex_q(names), suffix)
+  }
+  unknown <- name_list("element ", names(x), c("spec_version", "type", "name", "description",
+                                               "settings", .pex_sections))
+  if (is.list(x[["settings"]])) {
+    unknown <- c(unknown, name_list("setting ", names(x[["settings"]]), names(pex_settings())))
+  }
+  # A section can be a data frame or a list of columns; tables can also be a
+  # list of tables, whose names are their own.
+  for (sec in .pex_sections) {
+    v <- x[[sec]]
+    if (is.data.frame(v) || (is.list(v) && sec != "tables")) {
+      unknown <- c(unknown, name_list("column ", names(v), names(.pex_cols[[sec]]),
+                                      paste0(" of ", .pex_q(sec))))
+    }
+  }
+  if (length(unknown) > 0L) {
+    msg <- paste0(fn, "(): these names are not part of a PEx Easy model and are ignored: ",
+                  paste(unknown, collapse = "; "), ". Check their spelling (see ?pex_model).")
+    # The class and the names let the app say the same in its own words.
+    warning(structure(class = c("pex_unknown_names", "warning", "condition"),
+                      list(message = msg, call = NULL, names = unknown)))
   }
 }
 
@@ -1802,15 +1859,16 @@ pex_validate <- function(model) {
 
 #' @export
 print.pex_model <- function(x, ...) {
-  s <- x$settings
-  cat("PEx Easy", if (x$type == "psm") "partitioned survival model:" else "Markov model:",
-      if (nzchar(x$name)) x$name else "(untitled)", "\n")
-  if (nzchar(x$description)) cat(strwrap(x$description, prefix = "  "), sep = "\n")
-  cat("  States:     ", paste(x$states$name, collapse = ", "), "\n")
-  cat("  Strategies: ", paste(x$strategies$name, collapse = ", "), "\n")
-  cat("  Parameters: ", nrow(x$parameters), " (", sum(x$parameters$dist != "fixed"),
-      " with a PSA distribution), calculations: ", nrow(x$calculations), "\n", sep = "")
-  n_cor <- nrow(x$correlations)
+  m <- .pex_read_model(x, "print")
+  s <- m$settings
+  cat("PEx Easy", if (m$type == "psm") "partitioned survival model:" else "Markov model:",
+      if (nzchar(m$name)) m$name else "(untitled)", "\n")
+  if (nzchar(m$description)) cat(strwrap(m$description, prefix = "  "), sep = "\n")
+  cat("  States:     ", paste(m$states$name, collapse = ", "), "\n")
+  cat("  Strategies: ", paste(m$strategies$name, collapse = ", "), "\n")
+  cat("  Parameters: ", nrow(m$parameters), " (", sum(m$parameters$dist != "fixed"),
+      " with a PSA distribution), calculations: ", nrow(m$calculations), "\n", sep = "")
+  n_cor <- nrow(m$correlations)
   if (n_cor > 0L) {
     cat("  Correlations: ", n_cor, if (n_cor == 1L) " pair" else " pairs",
         " of parameters (PSA)\n", sep = "")
@@ -1822,22 +1880,22 @@ print.pex_model <- function(x, ...) {
   cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
       100 * s$discount_effects, "% (", s$discount_timing, " of cycle); correction: ",
       s$correction, "\n", sep = "")
-  len <- .pex_tracked_states(x)
+  len <- .pex_tracked_states(m)
   tracked <- which(len > 1L)
   if (length(tracked) > 0L) {
     cat("  Time in state: tracked for ",
         paste0(.pex_q(names(len)[tracked]), " (", len[tracked], " cycles)", collapse = ", "),
         "\n", sep = "")
   }
-  if (nrow(x$scenarios) > 0L) {
-    cat("  Scenarios:  ", paste(unique(x$scenarios$scenario), collapse = ", "), "\n")
+  if (nrow(m$scenarios) > 0L) {
+    cat("  Scenarios:  ", paste(unique(m$scenarios$scenario), collapse = ", "), "\n")
   }
-  n_obs <- nrow(x$observed)
+  n_obs <- nrow(m$observed)
   if (n_obs > 0L) {
     cat("  Observed survival: ", n_obs, if (n_obs == 1L) " point" else " points",
         " to compare with the model\n", sep = "")
   }
-  n_groups <- length(unique(x$parameter_groups$group))
+  n_groups <- length(unique(m$parameter_groups$group))
   if (n_groups > 0L) cat("  Parameter groups: ", n_groups, " for the EVPPI\n", sep = "")
   invisible(x)
 }

@@ -56,7 +56,7 @@
 #' json <- pex_to_json(m)
 #' identical(pex_from_json(json), m)
 pex_to_json <- function(model, pretty = TRUE) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_to_json")
   .pex_need("jsonlite", "pex_to_json")
   raw <- function(x) structure(x, class = "json")
   scalar <- function(v) {
@@ -118,6 +118,8 @@ pex_from_json <- function(json) {
          "'type').", call. = FALSE)
   }
   for (sec in .pex_sections) x[[sec]] <- .pex_json_df(x[[sec]], sec)
+  x[["format"]] <- NULL # the label of the file, not part of the model
+  .pex_warn_unknown(x, "pex_from_json")
   .pex_as_model(x)
 }
 
@@ -204,7 +206,7 @@ pex_read_json <- function(path) {
 #' @examples
 #' cat(pex_to_r_script(pex_example("hiv")))
 pex_to_r_script <- function(model, path = NULL) {
-  .pex_assert_model(model)
+  model <- .pex_read_model(model, "pex_to_r_script")
   s <- model$settings
   settings <- vapply(names(s), function(nm) {
     v <- s[[nm]]

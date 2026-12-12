@@ -151,7 +151,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - Rcpp wrapper functions end with `_cpp` (internal); R-level wrappers drop that suffix
 - Vectorised Rcpp versions of discounting functions end with `_v` (e.g., `disc_cycle_v()`)
 - `_old` suffix = legacy R implementations superseded by Rcpp
-- PEx Easy: exported functions start with `pex_` (plus `run_pexeasy()`, `pexeasy_app()` and the conversion helpers such as `rescale_prob()`); internal helpers start with `.pex_`; error messages name the section and row in plain language
+- PEx Easy: exported functions start with `pex_` (plus `run_pexeasy()`, `pexeasy_app()` and the conversion helpers such as `rescale_prob()`); internal helpers start with `.pex_`; error messages name the section and row in plain language; an exported function that takes a model starts with `model <- .pex_read_model(model, "fn")` (normalizes as `pex_model()` does, warns about unknown names; D71)
 - Sensitivity/PSA iterations use `sens` (integer index) throughout
 
 ### Known bugs & next TODOs
@@ -161,7 +161,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - No known bugs remaining in resource engine (all identified issues from v2.0.5 review resolved in v2.0.5 patch)
 - PEx Easy: five test bugs (six failures) await the user's permission to fix (`progress.md` 5.1): in `test-pex_analysis_f.R` the CEAC test (use `as.vector`), the EVPPI ranking test (HIV PSA of 1,000 samples has EVPI 0; use 5,000), the THR covariance and `pex_compare_observed` tests (named vs unnamed; use `unname`); in `test-pex_app_grid_f.R` the matrix round trip (Dead->Dead is `keys[3]`, not `keys[1]`)
 - WARDEN article `example_markov.Rmd` counts the starting cohort twice and drops cycle 30 under default forward accumulation (D45 [discuss]; not changed)
-- PEx Easy roadmap: guided mode for non-HEOR users, an app form that writes survival formulas from a fit (D55, D70), normalizing models edited in R at every entry point (7.31), saving the VOI population with the model (D56), probabilistic scenarios in the app, EVPPI of groups of more than four parameters (Gaussian process), two-way analysis of the PSA, partitioned survival and DES front ends, larger diagram font; `[discuss]` items in `DECISIONS.md`
+- PEx Easy roadmap: guided mode for non-HEOR users, an app form that writes survival formulas from a fit (D55, D70), saving the VOI population with the model (D56), probabilistic scenarios in the app, EVPPI of groups of more than four parameters (Gaussian process), two-way analysis of the PSA, partitioned survival and DES front ends, larger diagram font; `[discuss]` items in `DECISIONS.md`
 
 ### Test scenarios not yet completed
 

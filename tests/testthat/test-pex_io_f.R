@@ -29,6 +29,15 @@ test_that("pex_from_json rejects files that are not PEx Easy models", {
   expect_error(pex_from_json("not json"), "JSON")
 })
 
+test_that("pex_from_json warns about names that are not part of a model", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  json <- sub('"spec_version"', '"notes": "draft", "spec_version"', pex_to_json(m), fixed = TRUE)
+  expect_warning(read <- pex_from_json(json), "pex_from_json\\(\\): .*element 'notes'")
+  expect_identical(read, m)
+  expect_no_warning(pex_from_json(pex_to_json(m)))
+})
+
 test_that("R script export rebuilds the same model", {
   for (ex in c("hiv", "thr", "sick_sicker")) {
     m <- pex_example(ex)

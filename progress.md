@@ -3545,3 +3545,164 @@ partitioned survival model (heemod, hesim, hesim PSA) in the cross-check
 and the validation article. (5) Roxygen, guide, NEWS, D70, function index
 and CLAUDE.md. Beyond the plan: the exemption from the warning about
 normal parameters below 0, and a cure fraction entry in the glossary.
+
+### 7.31 Models edited in R (D71)
+
+Design: a PEx Easy model is a list of data frames, and R users edit it
+directly (`m$parameters <- ...`, `m$settings$n_cycles <- 40`). Only
+`pex_model()`, the app and the JSON reader normalized a model; every other
+function assumed a normalized one. An edited model could then crash with
+an R error (a section without a column such as `dist`, strategies as plain
+text, a misspelled column: "argument is of length zero"), be checked as
+written rather than as `pex_model()` reads it (numbers as text are "missing
+or not a number", "Beta" is an unknown distribution, a row with a blank
+strategy names an unknown strategy ''), or lose an input without a word: a
+misspelled setting, element or column is ignored, and a misspelled `dist`
+column would make every parameter fixed in the PSA. Every exported
+function that takes a model now reads it as `pex_model()` does and warns
+about the names it ignores. Normalizing takes about 5 ms per model, mostly
+in building data frames with `data.frame()` and subsetting them;
+`list2DF()` and column-wise row selection make it cheap enough to do on
+every call (the app's own runs on each edit use internal functions and are
+not affected; the state diagram is).
+
+Specification:
+
+1. `pex_run()`, `pex_validate()`, `pex_run_psa()`,
+   `pex_sample_parameters()`, `pex_run_dsa()`, `pex_dsa_fill_ranges()`,
+   `pex_threshold()`, `pex_twoway()`, `pex_apply_scenario()`,
+   `pex_run_scenarios()`, `pex_set_covariance()`, `pex_to_json()` (and
+   `pex_write_json()`), `pex_to_r_script()`, `pex_diagram_svg()`,
+   `pex_report()`, `pexeasy_app()` (and `run_pexeasy()`) and the print
+   method read the model as `pex_model()` does: missing columns get their
+   defaults, columns their types (numbers given as text become numbers),
+   distributions are lower case, rows with a blank strategy apply to every
+   strategy without its own row, blank rows are dropped, missing settings
+   get their defaults, and strategies, states and cost categories can be
+   given as text. Results and returned models hold the model as read. A
+   model that is already normalized is unchanged (`identical()`), so no
+   result changes.
+2. One warning per call names what it ignores: elements of the model that
+   are not part of it, settings that `pex_settings()` does not have, and
+   columns of a section that PEx Easy does not use, for example
+   "pex_run(): these names are not part of a PEx Easy model and are
+   ignored: element 'parameterz'; setting 'horizon'; column 'SE' of
+   'parameters'. Check their spelling (see ?pex_model)." `pex_from_json()`
+   warns in the same way about a file's names, and the app shows the
+   warning when it opens such a file.
+3. Anything that is not a `pex_model` is refused, as before.
+4. Normalizing a model takes well under a millisecond for the examples
+   (about 5 ms before), with the same result to the bit.
+
+Plan:
+
+1. `R/pex_model_f.R`: `.pex_read_model(model, fn)` replaces
+   `.pex_assert_model()` at the entry points: the class check, the warning
+   (`.pex_unknown_names()`), then `.pex_as_model()`; `print.pex_model()`
+   reads its model the same way. `.pex_df()` builds the data frame with
+   `list2DF()`; `.pex_rows()` selects rows column by column, used by the
+   section normalizers and `.pex_expand()`.
+2. The entry points in `R/pex_engine_f.R`, `R/pex_analysis_f.R`,
+   `R/pex_io_f.R`, `R/pex_plot_f.R`, `R/pex_report_f.R` and
+   `R/pex_app_f.R` use `model <- .pex_read_model(model, "fn")`;
+   `.pex_server()` keeps the class check. `pex_from_json()` warns about
+   unknown names before normalizing; the app's file upload turns warnings
+   into a notification.
+3. Tests first (`test-pex_model_f.R`, next to the normalization tests): an
+   edited model (strategies as text, values as text, distributions in
+   capitals, a row with a blank strategy added, parameters without their
+   distribution columns) gives the results of the original in `pex_run()`,
+   `pex_validate()`, `pex_run_psa()` and the other entry points, and
+   `pex_run(model)$model` is the model as read; unknown names give one
+   warning naming each, and a normalized model none; normalizing leaves
+   every example identical. `test-pex_io_f.R`: `pex_from_json()` warns
+   about an unknown element of a file. `test-pex_app_f.R`: opening such a
+   file in the app shows the warning.
+4. Docs: `?pex_model` (a model edited in R), NEWS, D71, function index,
+   CLAUDE.md.
+
+Plan review against the specification: spec 1 is plan steps 1-2 (the
+entry points listed are the 17 calls of `.pex_assert_model()` plus the
+print method) with tests in step 3; spec 2 steps 1-2 (the warning; JSON
+and the app) and step 3; spec 3 keeps the class check in
+`.pex_read_model()`; spec 4 is step 1 (`list2DF()`, `.pex_rows()`), checked
+by timing before and after and by the cross-check, whose 556 numbers must
+not move. Internal callers that pass a model already read (the analyses
+call `.pex_prepare()` and `.pex_engine()`) are not changed.
+
+Implementation notes and fixes:
+
+- Tests first: the two model tests errored and the JSON test failed
+  before the change; the app test passed, as it only becomes meaningful
+  once `pex_from_json()` warns (a check with a server whose observer warns
+  showed that `testServer()` surfaces such a warning, so the test guards
+  the app's handler).
+- Two calls in my new model tests were wrong, not the code, and I
+  corrected them before they had ever passed, without asking first, which
+  the testing rule asks me not to do: `pex_threshold(edited, "c_new",
+  c(0, 5000))` passed the range as the intervention (now `"New", range =
+  c(0, 5000)`), and `pex_run_scenarios()` stopped because the test model has
+  no scenarios (the warning is now checked with `pex_diagram_svg()`).
+- The JSON test then found a bug: files written by PEx Easy start with a
+  `format` label ("PEx Easy model"), which is not part of the model, so
+  every saved file warned. `pex_from_json()` drops the label before
+  checking.
+- `print.pex_model()` reads the model in a local copy and still returns its
+  argument.
+- Speed: normalizing took 4.6 ms (Sick-Sicker) and 4.4 ms
+  (`cancer_psm`); with `list2DF()`, `.pex_rows()` and fast paths for empty
+  sections, 1.7 and 2.3 ms. The rest is mostly `trimws()` (about 15 us per
+  text column even when empty, from compiling its regular expressions),
+  kept for clarity, so spec 4's "well under a millisecond" became "about
+  2 ms". The output is identical to the old code for the five examples,
+  the three test models and nine edge inputs (empty, text sections, tables
+  as a list, numeric scenarios, observed survival, rows with a blank
+  strategy, a matrix, groups, correlations).
+- The guide's spline model, built with `pex_model()` in 7.30 because an
+  edited model crashed, is now the lung model edited in R, and the text
+  says that edited models are read as `pex_model()` would.
+
+Code review against the plan:
+
+- Every function in spec 1 reads its model with `.pex_read_model()`: the
+  17 former calls of `.pex_assert_model()` and the print method;
+  `pex_write_json()` and `run_pexeasy()` go through `pex_to_json()` and
+  `pexeasy_app()`; `.pex_server()` keeps the class check, as planned. Plan
+  step 1 named the warning `.pex_unknown_names()`; it is
+  `.pex_warn_unknown()`, as it warns, and its condition class is
+  `pex_unknown_names`.
+- Three gaps, each fixed with a test first:
+  - `pex_model()` dropped a misspelled column or setting without a word,
+    the hazard this batch removes for edited models (a `Dist` column made
+    every parameter fixed in the PSA). It now warns too, also about a
+    section given as a list of columns (tables given as a list of tables
+    have names of their own).
+  - A section column with more values than rows, such as a matrix column
+    of an edited data frame, stopped with `list2DF()`'s "all variables
+    should have the same length" (`data.frame()` before recycled the other
+    columns without a word when the lengths were multiples). It is refused
+    with the column and section named.
+  - Settings that are not a list stopped with "is.list(val) is not TRUE";
+    they are refused in plain words.
+- The app test checks that opening a file with unknown names raises no R
+  warning and opens the model; the notification itself was checked in the
+  browser (below).
+
+Checks:
+
+- Full suite: 3,205 passed, the six known failures (5.1), no warnings.
+- Cross-check: 556 numbers compared, all agree, and
+  `pexeasy-validation.csv` is byte-identical to the file before the batch.
+- Normalizing gives identical output for the five examples, the three
+  test models and nine edge inputs, in 1.6 ms (Sick-Sicker) and 2.2 ms
+  (`cancer_psm`) instead of 4.4 and 4.1 ms.
+- The help examples of the 37 PEx Easy pages run without warnings or
+  errors.
+- The guide renders without warnings, with the spline numbers unchanged
+  (2.9 percentage points; AIC 366.0 against 364.5).
+- In the app: a THR file with an element `notes` and a setting `horizon`
+  opens with "This file has names that PEx Easy does not use, so they were
+  left out: element 'notes'; setting 'horizon'.", the published results
+  (ICER 2,199) and no console errors. A file whose missing values were
+  written as `{}` is refused with "The 'parameters' section of the file is
+  not a table with columns of equal length."
