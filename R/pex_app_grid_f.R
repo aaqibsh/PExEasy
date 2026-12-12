@@ -7,16 +7,32 @@
 # the name, and a deletion removes the rows that refer to it (observed
 # survival included). Parameters, calculations and tables carry row ids too,
 # so a rename rewrites the formulas, scenarios, correlations, parameter
-# groups and analysis settings that use the name.
+# groups and analysis settings that use the name; so do the items and events
+# of a simulation, whose renames reach its reactions and outcomes.
 
 .pex_named_sections <- c("states", "strategies", "cost_categories")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
-.pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections)
+.pex_des_name_sections <- c("items", "events")
+.pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections, .pex_des_name_sections)
 .pex_matrix_sections <- c("transitions", "state_values", "entry_values", "curves")
 
-.pex_col <- function(key, label, type = "text", options = NULL) {
+# The formula columns of each section, which renames rewrite.
+.pex_formula_columns <- list(calculations = "expression", transitions = "expression",
+                             state_values = "expression", entry_values = "expression",
+                             curves = "expression", items = "expression",
+                             reactions = c("expression", "condition"))
+
+# A column of a grid. A select shows `labels` for its `options` (the values
+# the model stores) when given; a new row takes `initial`, or else the first
+# option. In a list that can grow, a row is left out until it has text or a
+# ticked box, or a choice in a `counts` column other than a new row's.
+.pex_col <- function(key, label, type = "text", options = NULL, labels = NULL,
+                     counts = FALSE, initial = NULL) {
   out <- list(key = key, label = label, type = type)
   if (!is.null(options)) out$options <- options
+  if (!is.null(labels)) out$labels <- labels
+  if (counts) out$counts <- TRUE
+  if (!is.null(initial)) out$initial <- initial
   out
 }
 
@@ -55,11 +71,17 @@
   tables = list(.pex_col("name", "Table"),
                 .pex_col("x", "Key (x)", "number"),
                 .pex_col("y", "Value (y)", "number")),
-  scenarios = list(.pex_col("scenario", "Scenario"),
-                   .pex_col("input", "Change", "select",
-                            unique(c(model$parameters$name, model$calculations$name,
-                                     .pex_scenario_settings))),
-                   .pex_col("value", "Value in the scenario", "formula")),
+  scenarios = {
+    settings <- if (identical(model$type, "des")) {
+      c("discount_costs", "discount_effects")
+    } else {
+      .pex_scenario_settings
+    }
+    list(.pex_col("scenario", "Scenario"),
+         .pex_col("input", "Change", "select",
+                  unique(c(model$parameters$name, model$calculations$name, settings))),
+         .pex_col("value", "Value in the scenario", "formula"))
+  },
   correlations = {
     uncertain <- model$parameters$name[model$parameters$dist != "fixed"]
     list(.pex_col("parameter_1", "Parameter", "select", uncertain),
@@ -82,7 +104,41 @@
   budget = list(.pex_col("year", "Year", "number"),
                 .pex_col("strategy", "Strategy", "select", model$strategies$name),
                 .pex_col("current", "People, current mix", "number"),
-                .pex_col("new", "People, new mix", "number"))
+                .pex_col("new", "People, new mix", "number")),
+  # Patient-level simulations (D86). Reactions and outcomes name the items a
+  # reaction can set: those of a patient, not of the whole run.
+  events = list(.pex_col("name", "Event"),
+                .pex_col("description", "Description")),
+  items = list(.pex_col("name", "Item"),
+               .pex_col("description", "Description"),
+               .pex_col("level", "Computed", "select", .pex_des_levels,
+                        labels = c("Once per run", "Per patient", "Per patient and strategy"),
+                        initial = "patient_strategy"),
+               .pex_col("expression", "Formula", "formula"),
+               .pex_col("output", "Kept for each patient", "check")),
+  reactions = {
+    ev <- model$events$name
+    items <- model$items$name[model$items$level != "run"]
+    list(.pex_col("event", "When", "select", c("", ev), labels = c("At the start", ev),
+                  counts = TRUE),
+         .pex_col("strategy", "Strategy", "select", c("", model$strategies$name),
+                  labels = c("All strategies", model$strategies$name)),
+         .pex_col("action", "Action", "select", .pex_des_actions,
+                  labels = c("Set an item", "Schedule an event", "Change an event's time",
+                             "Remove an event", "End the simulation"), counts = TRUE),
+         .pex_col("target", "Item or event", "select", c("", items, ev),
+                  labels = c("(none)", items, ev), counts = TRUE),
+         .pex_col("expression", "Formula", "formula"),
+         .pex_col("condition", "Only if (blank: always)", "formula"))
+  },
+  outcomes = list(.pex_col("variable", "Item", "select",
+                           model$items$name[model$items$level != "run"], counts = TRUE,
+                           initial = ""),
+                  .pex_col("kind", "Kind", "select", .pex_des_kinds,
+                           labels = c("Cost", "QALYs", "Other")),
+                  .pex_col("accrual", "Counted", "select", .pex_des_accruals,
+                           labels = c("Over time (per year)", "At events (one-off)")),
+                  .pex_col("description", "Description"))
 )
 
 .pex_grid_values <- function(model, section) {
@@ -192,10 +248,12 @@
     } else if (section %in% .pex_named_sections) {
       .pex_grid_set_named(model, section, rows, ids)
     } else if (section %in% c("scenarios", "correlations", "observed", "parameter_groups",
-                              "budget")) {
+                              "budget", "reactions", "outcomes")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)
+    } else if (section %in% .pex_des_name_sections) {
+      .pex_grid_set_des_names(model, section, rows, ids)
     } else {
       .pex_grid_set_formula_names(model, section, rows, ids)
     }
@@ -295,6 +353,16 @@
     }
     x$observed <- follow(x$observed, "strategy")
     x$budget <- follow(x$budget, "strategy")
+    # A simulation's reactions go with a deleted strategy, and its formulas
+    # follow a renamed one where they compare `strategy` with its name.
+    x$reactions <- follow(x$reactions, "strategy")
+    renamed <- map[names(map) != map]
+    if (length(renamed) > 0L) {
+      x$items$expression <- .pex_rename_strategy_strings(x$items$expression, renamed)
+      for (col in c("expression", "condition")) {
+        x$reactions[[col]] <- .pex_rename_strategy_strings(x$reactions[[col]], renamed)
+      }
+    }
     comp <- x$settings$comparator
     if (!is.na(comp)) {
       x$settings$comparator <- if (comp %in% names(map)) rename(comp) else NA_character_
@@ -323,12 +391,43 @@
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids), error = NULL)
 }
 
-# Parameters, calculations and tables. A rename rewrites the formulas that
-# use the old name only when it is a clean rename: every row that had the old
-# name now has the same new name, the old name is gone, and the new name is
-# valid and was not used before. Names moved between rows (rows pasted in
-# another order) leave the formulas alone, as do invalid names; the checks
-# report any unknown name. Scenarios follow renamed parameters and
+# The clean renames of an edited list of names, as a map from old to new
+# names: every row that had the old name now has the same new name, the old
+# name is gone (also from the `others` lists), and the new name is valid and
+# not `taken`. Names moved between rows (rows pasted in another order) give
+# none, as do invalid names; the checks report any unknown name. Ids from an
+# older version of the list cannot say what was renamed.
+.pex_grid_renames <- function(old, new_names, was, others, taken) {
+  map <- character(0)
+  if (!all(is.na(was) | was %in% old)) return(map)
+  for (from in unique(was[!is.na(was) & was != new_names])) {
+    to <- unique(new_names[was %in% from])
+    if (length(to) == 1L && !from %in% c(new_names, others) &&
+        identical(unique(was[new_names == to]), from) &&
+        grepl("^[A-Za-z][A-Za-z0-9_.]*$", to) && !to %in% taken) {
+      map[[from]] <- to
+    }
+  }
+  map
+}
+
+# The row ids of an edited list; new rows get ids of their own.
+.pex_grid_row_ids <- function(rows) {
+  row_ids <- if (is.null(rows$.id)) rep("", nrow(rows)) else .pex_text(rows$.id)
+  blank <- !nzchar(row_ids)
+  row_ids[blank] <- sprintf("n%d_%d", seq_len(sum(blank)), nrow(rows))
+  row_ids
+}
+
+# The names a rename to a parameter, calculation, table, item or event
+# cannot take: the reserved names of the model's type.
+.pex_grid_reserved <- function(model) {
+  if (identical(model$type, "des")) .pex_des_reserved() else .pex_reserved_names()
+}
+
+# Parameters, calculations and tables. A clean rename (.pex_grid_renames())
+# rewrites the formulas that use the old name, those of a simulation's items
+# and reactions included. Scenarios follow renamed parameters and
 # calculations, and their calculation formulas are rewritten too;
 # correlations and parameter groups follow renamed parameters. `changed`
 # lists the sections that were rewritten, so the app can show them again.
@@ -336,39 +435,29 @@
   old <- model[[section]]$name
   if (is.null(ids)) ids <- stats::setNames(old, sprintf("r%d", seq_along(old)))
   new_names <- .pex_text(if (is.null(rows$name)) character(nrow(rows)) else rows$name)
-  row_ids <- if (is.null(rows$.id)) rep("", nrow(rows)) else .pex_text(rows$.id)
-  blank <- !nzchar(row_ids)
-  row_ids[blank] <- sprintf("n%d_%d", seq_len(sum(blank)), nrow(rows))
+  row_ids <- .pex_grid_row_ids(rows)
   if (anyDuplicated(row_ids)) {
     return(.pex_grid_fail(model, ids, "The table has duplicate row ids; it has been refreshed."))
   }
   was <- unname(ids[row_ids])
-  map <- character(0)
-  # Ids from an older version of the list cannot say what was renamed.
-  if (all(is.na(was) | was %in% old)) {
-    others <- unlist(lapply(setdiff(.pex_formula_name_sections, section),
-                            function(s) model[[s]]$name))
-    taken <- c(.pex_reserved_names(), others, old)
-    for (from in unique(was[!is.na(was) & was != new_names])) {
-      to <- unique(new_names[was %in% from])
-      if (length(to) == 1L && !from %in% c(new_names, others) &&
-          identical(unique(was[new_names == to]), from) &&
-          grepl("^[A-Za-z][A-Za-z0-9_.]*$", to) && !to %in% taken) {
-        map[[from]] <- to
-      }
-    }
-  }
+  others <- c(unlist(lapply(setdiff(.pex_formula_name_sections, section),
+                            function(s) model[[s]]$name)),
+              model$items$name, model$events$name)
+  map <- .pex_grid_renames(old, new_names, was, others,
+                           c(.pex_grid_reserved(model), others, old))
   x <- unclass(model)
   rows$.id <- NULL
   x[[section]] <- rows
   changed <- character(0)
   if (length(map) > 0L) {
-    for (sec in c("calculations", .pex_matrix_sections)) {
-      e <- x[[sec]]$expression
-      renamed <- .pex_rename_symbols(e, map)
-      if (!identical(renamed, e)) {
-        x[[sec]]$expression <- renamed
-        changed <- c(changed, sec)
+    for (sec in names(.pex_formula_columns)) {
+      for (col in .pex_formula_columns[[sec]]) {
+        e <- x[[sec]][[col]]
+        renamed <- .pex_rename_symbols(e, map)
+        if (!identical(renamed, e)) {
+          x[[sec]][[col]] <- renamed
+          changed <- union(changed, sec)
+        }
       }
     }
     sc <- x$scenarios
@@ -408,6 +497,63 @@
   }
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids),
        error = NULL, changed = changed)
+}
+
+# A simulation's items and events, with the clean renames of parameters: an
+# item is renamed in the formulas of items and reactions, in the reactions'
+# targets and in the outcomes; an event in the reactions' events and targets
+# and in their formulas, where start formulas use the times of the events
+# scheduled above them and get_event() and has_event() name events in
+# quotes. Rows that use a deleted item or event stay, and the checks list
+# them.
+.pex_grid_set_des_names <- function(model, section, rows, ids) {
+  old <- model[[section]]$name
+  if (is.null(ids)) ids <- stats::setNames(old, sprintf("r%d", seq_along(old)))
+  new_names <- .pex_text(if (is.null(rows$name)) character(nrow(rows)) else rows$name)
+  row_ids <- .pex_grid_row_ids(rows)
+  if (anyDuplicated(row_ids)) {
+    return(.pex_grid_fail(model, ids, "The table has duplicate row ids; it has been refreshed."))
+  }
+  events <- section == "events"
+  others <- c(model$parameters$name, model$calculations$name, unique(model$tables$name),
+              model[[if (events) "items" else "events"]]$name)
+  map <- .pex_grid_renames(old, new_names, unname(ids[row_ids]), others,
+                           c(.pex_des_reserved(), others, old))
+  x <- unclass(model)
+  rows$.id <- NULL
+  x[[section]] <- rows
+  changed <- character(0)
+  if (length(map) > 0L) {
+    rename <- function(v) {
+      hit <- v %in% names(map)
+      v[hit] <- unname(map[v[hit]])
+      v
+    }
+    if (!events) {
+      e <- .pex_rename_symbols(x$items$expression, map)
+      if (!identical(e, x$items$expression)) {
+        x$items$expression <- e
+        changed <- "items"
+      }
+    }
+    rx <- x$reactions
+    if (events) rx$event <- rename(rx$event)
+    rx$target <- rename(rx$target)
+    for (col in c("expression", "condition")) {
+      rx[[col]] <- .pex_rename_symbols(rx[[col]], map, event_calls = events)
+    }
+    if (!identical(rx, x$reactions)) {
+      x$reactions <- rx
+      changed <- c(changed, "reactions")
+    }
+    v <- rename(x$outcomes$variable)
+    if (!events && !identical(v, x$outcomes$variable)) {
+      x$outcomes$variable <- v
+      changed <- c(changed, "outcomes")
+    }
+  }
+  list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids), error = NULL,
+       changed = changed)
 }
 
 .pex_grid_set_matrix <- function(model, section, rows, context) {

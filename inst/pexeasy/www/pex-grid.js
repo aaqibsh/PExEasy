@@ -13,8 +13,11 @@
     "powers of ten, for example 0.05, 1500 or 3e-05.";
   var DELETE_WARNING = {
     states: "Its transitions, costs and utilities are removed from every strategy.",
-    strategies: "Its transitions, costs and utilities are removed.",
-    cost_categories: "Its costs are removed from every state."
+    strategies: "Its transitions, costs and utilities (in a simulation, its own reactions) " +
+      "are removed.",
+    cost_categories: "Its costs are removed from every state.",
+    events: "Reactions that name it stay, and 8. Check lists them.",
+    items: "Reactions and outcomes that name it stay, and 8. Check lists them."
   };
   var nonce = 0;
 
@@ -41,10 +44,17 @@
     return rows;
   }
 
+  // The choice a new row gets in a select column.
+  function firstChoice(c) {
+    return c.initial !== null ? c.initial : text(c.options[0]);
+  }
+
+  // A choice counts only in a column marked so, and only when it differs
+  // from a new row's.
   function isBlank(g, row) {
     return g.columns.every(function (c) {
       if (c.type === "check") return row[c.key] !== true;
-      if (c.type === "select") return true;
+      if (c.type === "select") return !c.counts || row[c.key] === firstChoice(c);
       return text(row[c.key]).trim() === "";
     });
   }
@@ -53,7 +63,7 @@
     var g = el._pex;
     var row = {};
     g.columns.forEach(function (c) {
-      row[c.key] = c.type === "check" ? false : c.type === "select" ? text(c.options[0]) : "";
+      row[c.key] = c.type === "check" ? false : c.type === "select" ? firstChoice(c) : "";
     });
     if (g.hasIds) {
       el._pexNextId = (el._pexNextId || 0) + 1;
@@ -100,7 +110,10 @@
     var t = value.trim();
     if (col.type === "check") return /^(true|yes|y|x|1)$/i.test(t);
     if (col.type === "select") {
-      var hit = col.options.filter(function (o) { return o.toLowerCase() === t.toLowerCase(); });
+      var lower = t.toLowerCase();
+      var hit = col.options.filter(function (o, k) {
+        return o.toLowerCase() === lower || label(col, k).toLowerCase() === lower;
+      });
       return hit.length ? hit[0] : t;
     }
     return t;
@@ -163,6 +176,11 @@
     focusCell(el, g.rows.length - 1, 0);
   }
 
+  // The label shown for option k of a select column.
+  function label(col, k) {
+    return col.labels.length === col.options.length ? col.labels[k] : col.options[k];
+  }
+
   function makeCell(el, col, value, i, j) {
     var node;
     if (col.type === "label") {
@@ -179,11 +197,18 @@
     } else if (col.type === "select") {
       node = document.createElement("select");
       node.className = "form-select form-select-sm";
-      var options = col.options.indexOf(value) < 0 ? [value].concat(col.options) : col.options;
-      options.forEach(function (o) {
+      // A value that is not one of the options, such as a deleted name, is
+      // shown as it is.
+      if (col.options.indexOf(value) < 0) {
+        var own = document.createElement("option");
+        own.value = value;
+        own.textContent = value;
+        node.appendChild(own);
+      }
+      col.options.forEach(function (o, k) {
         var opt = document.createElement("option");
         opt.value = o;
-        opt.textContent = o;
+        opt.textContent = label(col, k);
         node.appendChild(opt);
       });
       node.value = value;
@@ -295,7 +320,12 @@
     },
     receiveMessage: function (el, data) {
       var columns = asArray(data.columns).map(function (c) {
-        return { key: c.key, label: text(c.label), type: c.type, options: asArray(c.options).map(text) };
+        return {
+          key: c.key, label: text(c.label), type: c.type,
+          options: asArray(c.options).map(text), labels: asArray(c.labels).map(text),
+          counts: c.counts === true,
+          initial: c.initial === undefined || c.initial === null ? null : text(c.initial)
+        };
       });
       var cols = data.rows || {};
       var hasIds = cols[".id"] !== undefined;

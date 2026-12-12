@@ -70,7 +70,7 @@
 # item can have the name of a base function, such as c: R skips values that
 # are not functions when it looks up the function of a call.
 .pex_des_funs <- c(
-  .pex_operators, "&&", "||", "if", "[", ":", .pex_math_funs,
+  .pex_operators, "&&", "||", "%in%", "if", "[", ":", .pex_math_funs,
   "is.na", "is.finite", "as.numeric", "as.integer",
   "c", "rep", "seq", "seq_len", "length", "sum", "mean", "cumsum", "cumprod", "prod", "rev",
   "which.min", "which.max", "findInterval", "any", "all",
@@ -854,7 +854,32 @@ surv_spline_normal <- function(time, gamma, knots) {
 # name are left alone, and so is the layout. `map` gives the new name of each
 # old name; all are replaced at once, so two names can be swapped. A formula
 # that cannot be read is returned unchanged.
-.pex_rename_symbols <- function(text, map) {
+#
+# With `event_calls`, the names of `map` are events, which a formula also
+# names in quotes in get_event() and has_event(): those are renamed too.
+.pex_rename_symbols <- function(text, map, event_calls = FALSE) {
+  .pex_rename_tokens(text, function(pd) {
+    hit <- pd[pd$token == "SYMBOL" & pd$text %in% names(map), , drop = FALSE]
+    found <- list(tokens = hit, new = unname(map[hit$text]))
+    if (event_calls) found <- .pex_rename_texts(found, .pex_pd_event_texts(pd), map)
+    found
+  })
+}
+
+# Renames the strategies of `map` (old names as names, new names as values)
+# where a formula compares `strategy` with them in quotes, keeping the rest
+# of the text as it is.
+.pex_rename_strategy_strings <- function(text, map) {
+  .pex_rename_tokens(text, function(pd) {
+    .pex_rename_texts(list(tokens = pd[0L, ], new = character()),
+                      .pex_pd_strategy_texts(pd), map)
+  })
+}
+
+# Replaces tokens of each formula: `find(pd)` takes the formula's parse data
+# and gives the tokens to replace (rows of the parse data) and their new
+# texts. Formulas that cannot be read stay as they are.
+.pex_rename_tokens <- function(text, find) {
   out <- text
   for (i in which(!is.na(text) & nzchar(text))) {
     # R's parse data counts a tab as several columns; a space keeps every
@@ -863,20 +888,101 @@ surv_spline_normal <- function(time, gamma, knots) {
     pd <- tryCatch(utils::getParseData(parse(text = plain, keep.source = TRUE)),
                    error = function(e) NULL)
     if (is.null(pd)) next
-    hit <- pd[pd$token == "SYMBOL" & pd$text %in% names(map), , drop = FALSE]
+    found <- find(pd)
+    hit <- found$tokens
     if (nrow(hit) == 0L) next
     newlines <- gregexpr("\n", plain, fixed = TRUE)[[1L]]
     line_start <- c(0L, newlines[newlines > 0L])
     start <- line_start[hit$line1] + hit$col1
     s <- text[i]
-    # From the last name to the first, so the earlier positions stay valid.
+    # From the last token to the first, so the earlier positions stay valid.
     for (k in order(start, decreasing = TRUE)) {
-      s <- paste0(substr(s, 1L, start[k] - 1L), map[[hit$text[k]]],
+      s <- paste0(substr(s, 1L, start[k] - 1L), found$new[k],
                   substr(s, start[k] + nchar(hit$text[k]), nchar(s)))
     }
     out[i] <- s
   }
   out
+}
+
+# Adds to `found` the text tokens `texts` whose value is a name of `map`,
+# with the new name in the same quotes. A raw string is left alone.
+.pex_rename_texts <- function(found, texts, map) {
+  quote <- substr(texts$text, 1L, 1L)
+  value <- vapply(texts$text, \(t) as.character(parse(text = t)[[1L]]), "", USE.NAMES = FALSE)
+  keep <- quote %in% c("\"", "'") & value %in% names(map)
+  q <- quote[keep]
+  name <- unname(map[value[keep]])
+  escaped <- vapply(seq_along(name), function(j) {
+    gsub(q[j], paste0("\\", q[j]), gsub("\\", "\\\\", name[j], fixed = TRUE), fixed = TRUE)
+  }, "")
+  list(tokens = rbind(found$tokens, texts[keep, , drop = FALSE]),
+       new = c(found$new, paste0(q, escaped, q)))
+}
+
+# The rows of parse data `pd` directly under the expression `id`, in the
+# order they are written.
+.pex_pd_children <- function(pd, id) {
+  ch <- pd[pd$parent == id, , drop = FALSE]
+  ch[order(ch$line1, ch$col1), , drop = FALSE]
+}
+
+# Whether the expression `id` is the symbol `name` and nothing else.
+.pex_pd_is_symbol <- function(pd, id, name) {
+  ch <- .pex_pd_children(pd, id)
+  nrow(ch) == 1L && ch$token == "SYMBOL" && ch$text == name
+}
+
+# The function the expression `id` calls by name ("" if it is not such a
+# call).
+.pex_pd_call_name <- function(pd, id) {
+  ch <- .pex_pd_children(pd, id)
+  if (nrow(ch) < 3L || ch$token[1L] != "expr" || ch$token[2L] != "'('") return("")
+  fn <- .pex_pd_children(pd, ch$id[1L])
+  if (nrow(fn) == 1L && fn$token == "SYMBOL_FUNCTION_CALL") fn$text else ""
+}
+
+# The expression that holds the expression `id` (0 at the top).
+.pex_pd_parent <- function(pd, id) pd$parent[pd$id == id]
+
+# The text tokens that name an event: the first argument of get_event() and
+# has_event().
+.pex_pd_event_texts <- function(pd) {
+  str <- which(pd$token == "STR_CONST")
+  keep <- vapply(str, function(k) {
+    arg <- pd$parent[k]
+    call <- .pex_pd_parent(pd, arg)
+    if (call == 0L || !.pex_pd_call_name(pd, call) %in% c("get_event", "has_event")) {
+      return(FALSE)
+    }
+    ch <- .pex_pd_children(pd, call)
+    args <- ch$id[ch$token == "expr"][-1L]
+    length(args) >= 1L && args[1L] == arg
+  }, logical(1))
+  pd[str[keep], , drop = FALSE]
+}
+
+# The text tokens a formula compares with `strategy`: in strategy == "A",
+# "A" != strategy, strategy %in% "A" and strategy %in% c("A", "B").
+.pex_pd_strategy_texts <- function(pd) {
+  str <- which(pd$token == "STR_CONST")
+  keep <- vapply(str, function(k) {
+    arg <- pd$parent[k]
+    up <- .pex_pd_parent(pd, arg)
+    if (up != 0L && .pex_pd_call_name(pd, up) == "c") {
+      arg <- up
+      up <- .pex_pd_parent(pd, arg)
+    }
+    if (up == 0L) return(FALSE)
+    ch <- .pex_pd_children(pd, up)
+    if (nrow(ch) != 3L || !arg %in% ch$id[c(1L, 3L)]) return(FALSE)
+    op <- ch$text[2L]
+    if (op %in% c("==", "!=")) {
+      return(.pex_pd_is_symbol(pd, setdiff(ch$id[c(1L, 3L)], arg), "strategy"))
+    }
+    op == "%in%" && ch$id[3L] == arg && .pex_pd_is_symbol(pd, ch$id[1L], "strategy")
+  }, logical(1))
+  pd[str[keep], , drop = FALSE]
 }
 
 .pex_check_ast <- function(expr, symbols, tables, where) {

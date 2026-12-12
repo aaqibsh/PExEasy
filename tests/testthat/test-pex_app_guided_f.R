@@ -26,7 +26,7 @@ test_that("each guided note is placed once and holds text only", {
   expect_setequal(names(.pex_guided_text),
                   c("start", "settings", "states", "strategies", "parameters", "transitions",
                     "curves", "fit", "values", "check", "results", "dsa", "twoway",
-                    "scenarios", "psa", "export"))
+                    "scenarios", "psa", "export", "events", "items", "reactions"))
   expect_setequal(keys, names(.pex_guided_text))
   expect_equal(anyDuplicated(keys), 0L)
   for (note in notes) {
@@ -45,7 +45,7 @@ test_that("the expert-only elements are the listed options and hold their inputs
   marked <- pex_ui_tags(.pex_ui(), pex_has_class("pex-expert"))
   options <- vapply(marked, shiny::tagGetAttribute, "", "data-pex-option")
   expect_setequal(options, c("discount_timing", "correlations", "value_of_information",
-                             "r_script"))
+                             "r_script", "accumulate"))
   expect_setequal(.pex_expert_options$option, options)
   ids <- function(option) unlist(marked[options == option])
   expect_true("set_discount_timing" %in% ids("discount_timing"))
@@ -53,6 +53,7 @@ test_that("the expert-only elements are the listed options and hold their inputs
   expect_true(all(c("psa_loss", "psa_evpi", "voi_people", "psa_evppi",
                     "grid_parameter_groups") %in% ids("value_of_information")))
   expect_true("dl_r" %in% ids("r_script"))
+  expect_true("set_accumulate" %in% ids("accumulate"))
   for (id in c("set_correction", "grid_tables", "grid_states", "psa_ce", "psa_ceac",
                "psa_conv", "run_tw", "grid_budget")) {
     expect_false(id %in% unlist(marked), label = id)
@@ -91,4 +92,8 @@ test_that(".pex_expert_options_used lists the expert options a model uses", {
     "correlations between parameters (Build > 5. Parameters)",
     "groups of parameters for the value of information (Sensitivity > Probabilistic (PSA))",
     "a population for the value of information (Sensitivity > Probabilistic (PSA))"))
+  m <- pex_example("warden_ssd")
+  m$settings$accumulate <- "backward"
+  expect_identical(.pex_expert_options_used(m),
+                   "values that accrue over time counted backward (Build > 2. Settings)")
 })

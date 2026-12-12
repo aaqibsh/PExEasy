@@ -29,7 +29,12 @@
           "life is usually a lifetime."),
     paste("Keep the trapezoidal correction unless your guidelines say otherwise. Take the",
           "discount rates and the willingness to pay per QALY from the guidelines you",
-          "report to, and choose the comparator, usually current care.")),
+          "report to, and choose the comparator, usually current care."),
+    paste("A patient-level simulation has no cycles or time horizon: each patient is",
+          "followed until a reaction ends their simulation. Start with a few hundred",
+          "patients while you build the model, then use enough for the Monte Carlo errors",
+          "under Results > Simulated patients to be small next to the differences between",
+          "the strategies.")),
   states = c(
     paste("List every state a person can be in, including death: each person is in",
           "exactly one state in each cycle. Start with few states; you can add more later,",
@@ -54,6 +59,30 @@
     paste("Calculations combine parameters in a formula, such as a probability from a",
           "rate. A lookup table holds values that change with age or time, such as a life",
           "table.")),
+  events = c(
+    paste("List the events that can happen to a patient: usually the start of the",
+          "simulation, the events of the disease, such as a progression, and death. An",
+          "event happens only when a reaction schedules it, at the time the reaction",
+          "gives."),
+    paste("Events that fall at the same time happen in the order of this list, so put",
+          "death last unless it should come first.")),
+  items = c(
+    paste("Items are the values each patient has: their characteristics, such as an age,",
+          "the times drawn for their events, and their current utility and cost. Give",
+          "each item a formula: a random draw, such as a time to death drawn from a",
+          "distribution, gives each patient a value of their own."),
+    paste("An item for each patient in each strategy can differ between the strategies,",
+          "as a treatment effect does, and the reactions can change it at events. Tick",
+          "Kept for each patient to see its last value in the patient data.")),
+  reactions = c(
+    paste("The reactions at the start schedule each patient's first events, at the times",
+          "of items or formulas. At each event, set the items that change, such as the",
+          "utility, schedule the events that become possible, and end the patient's",
+          "simulation at death."),
+    paste("Then list the outcomes: a utility counted over time gives QALYs, a cost per",
+          "year counted over time gives costs, and a one-off cost that a reaction sets",
+          "is counted at its event. Life years are counted for every patient. Press Run",
+          "simulation in the Status panel to see the results.")),
   transitions = c(
     paste("For each strategy, enter the probability of moving from each state (row) to",
           "each state (column) within one cycle, as a number or a formula of parameters",
@@ -101,7 +130,11 @@
           "the dominated ones, which cost more for fewer QALYs or give QALYs at a higher",
           "cost than a more effective strategy. The cohort trace shows where people are in",
           "each cycle: check that it is what you expect, for example that most people have",
-          "died by the end of a lifetime horizon.")),
+          "died by the end of a lifetime horizon."),
+    paste("In a patient-level simulation, the totals are means over the simulated",
+          "patients. Simulated patients gives their Monte Carlo errors, which shrink as",
+          "patients are added, and the number of each event per patient: check that the",
+          "events happen as often as you expect.")),
   dsa = paste(
     "The one-way analysis sets each parameter to its low and then its high value, the",
     "others staying at their base values. The parameters at the top of the tornado",
@@ -140,12 +173,14 @@
 
 # The options hidden in the guided view, and why (D85).
 .pex_expert_options <- data.frame(
-  option = c("discount_timing", "correlations", "value_of_information", "r_script"),
+  option = c("discount_timing", "correlations", "value_of_information", "r_script",
+             "accumulate"),
   reason = c("a convention; the default, from the start of the cycle, is the usual one",
              "they come from the covariance matrix of a regression",
              paste("they inform decisions about further research, after the standard",
                    "results of the PSA"),
-             "for R users"))
+             "for R users",
+             "a convention; the default, forward from each event, is WARDEN's and the usual one"))
 
 # An expert-only element: hidden in the guided view, never removed, so its
 # inputs keep their values and work as in the expert view.
@@ -160,9 +195,14 @@
 # panel of the guided view. `model` holds its analysis settings.
 .pex_expert_options_used <- function(model) {
   psa <- "(Sensitivity > Probabilistic (PSA))"
+  des <- identical(model$type, "des")
   used <- c(
-    if (identical(model$settings$discount_timing, "end")) {
+    # Each type uses one of the two settings.
+    if (!des && identical(model$settings$discount_timing, "end")) {
       "discounting from the end of each cycle (Build > 2. Settings)"
+    },
+    if (des && identical(model$settings$accumulate, "backward")) {
+      "values that accrue over time counted backward (Build > 2. Settings)"
     },
     if (nrow(model$correlations) > 0L) {
       "correlations between parameters (Build > 5. Parameters)"

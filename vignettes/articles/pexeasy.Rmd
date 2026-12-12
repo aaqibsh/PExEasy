@@ -17,8 +17,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
 
 # What PEx Easy is
 
-PEx Easy builds, checks and runs cohort cost-effectiveness models without
-writing code: Markov models and partitioned survival models. It is a
+PEx Easy builds, checks and runs cost-effectiveness models without writing
+code: Markov models and partitioned survival models and, in the desktop
+version, patient-level simulations. It is a
 point-and-click app that runs in the browser, and every model it builds is
 also an R object that the functions in this article can run, so analysts who
 prefer code get exactly the same results.
@@ -29,8 +30,9 @@ per cycle. In a partitioned survival model, common in cancer, survival curves
 give the share of the cohort in each state instead. The package also
 includes WARDEN, by Javier Sanchez Alvarez and colleagues, which does
 *discrete event simulation* (DES): it follows individual people in
-continuous time. The app and the functions in this article cover cohort
-models; WARDEN's articles cover DES.
+continuous time. PEx Easy's patient-level simulations are run by WARDEN (see
+[Patient-level simulations](#patient-level-simulations)); WARDEN's own
+articles show what its functions can do beyond them.
 
 The app is written for two groups:
 
@@ -679,6 +681,107 @@ page names the line of the file or of the pasted text that it cannot read,
 and it refuses numbers written with a decimal comma rather than guess what
 they mean. The data and the fits are not saved with the model; the
 parameters are.
+
+# Patient-level simulations
+
+A patient-level simulation follows simulated patients one at a time, each
+with values of their own drawn at random, such as a time to death. Events
+happen to each patient in continuous time, at the times the model draws, and
+the results are means over the patients. PEx Easy builds these models, checks
+them and translates them for WARDEN's `run_sim()`, which runs them. The
+desktop app builds them too; the web version does not run them yet.
+
+## The model
+
+A simulation (`type = "des"`) has four tables in place of the states,
+transitions and values of a cohort model:
+
+- `events`: what can happen to a patient, such as a progression and death;
+- `items`: the values the simulation keeps, each with a formula, computed
+  once per run, for each patient, or for each patient in each strategy (such
+  as the current utility and cost, which can change at events);
+- `reactions`: what happens, row by row, at the start of each patient's
+  simulation and at each event: an item is set, an event is scheduled or its
+  time changed, or the simulation ends;
+- `outcomes`: the items that are costs, QALYs or other results, counted over
+  time (a rate per year) or at events (an amount).
+
+WARDEN's own example, `"warden_ssd"`, is included. Patients start sick, may
+become sicker, which brings their death closer, and die; the intervention
+lowers the hazard of becoming sicker and costs 1,000 a year. A random number
+drawn once per run for each patient gives each patient their own time to
+death, the same in both strategies:
+
+```{r}
+s <- pex_example("warden_ssd")
+s$items[, c("name", "level", "expression")]
+```
+
+At the start, each patient's three events are scheduled: sick at time 0,
+sicker at a time drawn from an exponential curve whose hazard the
+intervention lowers, and death. Becoming sicker changes the patient's
+utility and cost and moves death to 80% of the time left; death ends the
+simulation:
+
+```{r}
+s$reactions[, c("event", "action", "target")]
+s$reactions$expression[c(2, 7)]
+```
+
+Formulas of items and reactions are computed for one patient at a time, by
+WARDEN, so they can use `if` and `else`, `strategy` (the strategy's name,
+`strategy == "int"`), `time` (the time of the event), random numbers from R's
+distributions and WARDEN's helpers such as `draw_tte()` and `get_event()`.
+`pex_validate()` checks every formula against the functions they may use
+before anything runs, and reports, for example, a formula that compares
+`strategy` with a name that is not one of the strategies.
+
+## Results and their precision
+
+```{r}
+s$settings$patients <- 500
+res <- pex_run(s)
+summary(res)
+```
+
+The means come from a sample of patients, so they carry a Monte Carlo error:
+`summary()` gives the standard error of each mean and of each difference from
+the comparator. The same patients go through every strategy, so the
+differences are much more precise than the totals; more patients make both
+smaller (four times as many halve them). `res$patients` holds each patient's
+totals and `res$events` the number of each event per patient:
+
+```{r}
+res$events
+```
+
+`pex_run_dsa()`, `pex_run_scenarios()` (which can change parameters,
+calculations and the discount rates) and `pex_run_psa()` work as for cohort
+models, with one simulation for each of their runs, and `pex_to_r_script()`
+writes the WARDEN script that gives the same base case. The analyses that use
+the results of each cycle (the threshold and two-way analyses, results by
+time horizon or health state, survival curves and the budget impact) are not
+available for simulations yet.
+
+## Simulations in the app
+
+In the desktop app, *Model type* on the Start page offers *Patient-level
+simulation*, and the example menu WARDEN's example. The build steps follow:
+*3. Events*, *6. Items* and *7. Reactions and outcomes* take the places of the
+health states, the transitions and the costs and utilities, and *2. Settings*
+asks for the number of patients and the random seed. Choices are shown in
+words, such as *At the start* and *Schedule an event*, and renaming an event,
+an item or a strategy updates the reactions and the formulas that use it.
+
+A simulation takes seconds or minutes, so it runs when you press *Run
+simulation* in the Status panel, not after every edit; the checks still
+follow each edit. The results stay while the inputs they depend on are
+unchanged, are made again from the same patients when only the
+willingness-to-pay threshold, the currency or the comparator changes, and
+come back with Undo. *Results > Simulated patients* shows the Monte Carlo
+errors, the events and outcomes per patient and the run time, and downloads
+each patient's totals. An analysis estimated to take more than two minutes
+asks before it starts.
 
 # Sensitivity analysis
 

@@ -324,6 +324,32 @@
   invisible(TRUE)
 }
 
+# The texts a parsed formula compares with `strategy`: in strategy == "A",
+# "A" != strategy, strategy %in% "A" and strategy %in% c("A", "B").
+.pex_des_strategy_texts <- function(e) {
+  if (!is.call(e)) return(character())
+  is_strategy <- function(a) identical(a, quote(strategy))
+  texts <- function(a) {
+    if (is.character(a)) return(a)
+    if (is.call(a) && identical(a[[1L]], quote(c))) {
+      return(unlist(Filter(is.character, as.list(a)[-1L])))
+    }
+    character()
+  }
+  fn <- e[[1L]]
+  args <- as.list(e)[-1L]
+  own <- character()
+  if (length(args) == 2L) {
+    if (identical(fn, quote(`==`)) || identical(fn, quote(`!=`))) {
+      if (is_strategy(args[[1L]])) own <- texts(args[[2L]])
+      if (is_strategy(args[[2L]])) own <- texts(args[[1L]])
+    } else if (identical(fn, quote(`%in%`)) && is_strategy(args[[1L]])) {
+      own <- texts(args[[2L]])
+    }
+  }
+  unique(c(own, unlist(lapply(args, .pex_des_strategy_texts))))
+}
+
 # Parses and checks every formula of a simulation; returns the parsed
 # expressions (NULL where there is an error) and whether any failed. The
 # names a formula sees:
@@ -352,6 +378,15 @@
   tbl <- unique(model$tables$name)
   ev <- model$events$name
   base <- c(par, calc)
+  # A typo, or a strategy renamed outside the app, would match no patient.
+  check_strategies <- function(e, where) {
+    unknown <- setdiff(.pex_des_strategy_texts(e), model$strategies$name)
+    if (length(unknown) > 0L) {
+      stop(where, ": strategy is compared with ", .pex_q(unknown[1L]), ", which is not a ",
+           "strategy (", paste(.pex_q(model$strategies$name), collapse = ", "), ").",
+           call. = FALSE)
+    }
+  }
   calc_expr <- lapply(seq_along(calc), function(k) {
     where <- paste0("Calculation ", .pex_q(calc[k]))
     attempt("Calculations", calc[k], {
@@ -372,6 +407,7 @@
       item_expr[k] <- list(attempt("Items", it$name[k], {
         e <- .pex_parse(it$expression[k], where)
         .pex_check_des_ast(e, c(visible, above, builtins[[lv]]), ev, where, FALSE)
+        check_strategies(e, where)
         e
       }))
       above <- c(above, it$name[k])
@@ -395,6 +431,7 @@
         w <- paste0(where, ", ", part)
         e <- .pex_parse(text, w)
         .pex_check_des_ast(e, symbols, ev, w, !at_start)
+        check_strategies(e, w)
         e
       })
     }
@@ -852,6 +889,21 @@
                  trace = NULL, cycles = NULL, cycles_by_category = NULL,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),
             class = "pex_results")
+}
+
+# What a simulation's run depends on: the model without its name and
+# description, the sections that change no result (D80), what only the
+# analyses use (scenarios, correlations, and the parameters' distributions
+# and ranges), and the threshold, currency and comparator, from which the
+# results are made again without a new run. Equal inputs give the same
+# simulated patients.
+.pex_des_run_inputs <- function(model) {
+  x <- unclass(model)
+  x <- x[!names(x) %in% c("name", "description", "observed", "parameter_groups", "budget",
+                          "analysis_settings", "scenarios", "correlations")]
+  x$parameters <- x$parameters[c("name", "value")]
+  x$settings[c("wtp", "currency", "comparator")] <- NULL
+  x
 }
 
 # Monte Carlo standard errors of each strategy's mean discounted cost, QALYs

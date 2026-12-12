@@ -445,3 +445,128 @@ test_that("tables grid converts long rows", {
   expect_equal(m2$tables$y[1], 0.002)
   expect_equal(nrow(m2$tables), nrow(m$tables))
 })
+
+grid_ssd <- function() {
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- 30L
+  m
+}
+grid_col <- function(g, key) Find(\(c) c$key == key, g$columns)
+
+test_that("simulation grids have their columns, with labels for the stored choices", {
+  m <- grid_ssd()
+  g <- .pex_grid_get(m, "reactions")
+  expect_equal(vapply(g$columns, `[[`, "", "key"),
+               c("event", "strategy", "action", "target", "expression", "condition"))
+  expect_equal(grid_col(g, "event")$options, c("", "sick", "sicker", "death"))
+  expect_equal(grid_col(g, "event")$labels[1], "At the start")
+  expect_equal(grid_col(g, "strategy")$options, c("", "int", "noint"))
+  expect_equal(grid_col(g, "strategy")$labels[1], "All strategies")
+  expect_equal(grid_col(g, "action")$options, .pex_des_actions)
+  expect_length(grid_col(g, "action")$labels, length(.pex_des_actions))
+  expect_equal(grid_col(g, "target")$options,
+               c("", "time_death", "fl.sick", "q_default", "c_default", "sick", "sicker",
+                 "death"))
+  expect_true(all(vapply(c("event", "action", "target"),
+                         \(k) isTRUE(grid_col(g, k)$counts), logical(1))))
+  expect_null(grid_col(g, "strategy")$counts)
+  expect_identical(g$rows, m$reactions)
+  gi <- .pex_grid_get(m, "items")
+  expect_equal(vapply(gi$columns, `[[`, "", "key"),
+               c("name", "description", "level", "expression", "output"))
+  expect_equal(grid_col(gi, "level")$options, .pex_des_levels)
+  expect_length(grid_col(gi, "level")$labels, 3L)
+  expect_equal(gi$rows$.id, sprintf("r%d", seq_len(nrow(m$items))))
+  go <- .pex_grid_get(m, "outcomes")
+  expect_equal(grid_col(go, "variable")$options, c("time_death", "fl.sick", "q_default",
+                                                     "c_default"))
+  expect_equal(grid_col(go, "kind")$options, .pex_des_kinds)
+  expect_equal(grid_col(go, "accrual")$options, .pex_des_accruals)
+  expect_equal(.pex_grid_get(m, "events")$rows$name, m$events$name)
+  expect_equal(grid_col(.pex_grid_get(m, "scenarios"), "input")$options,
+               c(m$parameters$name, "discount_costs", "discount_effects"))
+  expect_null(grid_col(.pex_grid_get(pex_example("hiv"), "parameters"), "dist")$labels)
+})
+
+test_that("simulation grids apply edits, and a reaction to end the simulation is kept", {
+  m <- grid_ssd()
+  g <- .pex_grid_get(m, "reactions")
+  rows <- g$rows[-10, ]
+  out <- .pex_grid_set(m, "reactions", rows, context = g$context)
+  expect_null(out$error)
+  expect_equal(nrow(out$model$reactions), 9L)
+  rows <- rbind(rows, data.frame(event = "death", strategy = "", action = "end", target = "",
+                                 expression = "", condition = ""))
+  out <- .pex_grid_set(out$model, "reactions", rows, context = g$context)
+  expect_identical(out$model$reactions, m$reactions)
+  go <- .pex_grid_get(m, "outcomes")
+  rows <- go$rows
+  rows$kind[2] <- "other"
+  expect_equal(.pex_grid_set(m, "outcomes", rows)$model$outcomes$kind, c("qaly", "other"))
+})
+
+test_that("renaming an event or an item follows it through the simulation", {
+  m <- grid_ssd()
+  g <- .pex_grid_get(m, "events")
+  rows <- g$rows
+  rows$name[rows$name == "death"] <- "dead"
+  out <- .pex_grid_set(m, "events", rows, ids = grid_ids(g))
+  expect_null(out$error)
+  r <- out$model$reactions
+  expect_equal(r$event[8:10], rep("dead", 3L))
+  expect_equal(r$target[c(3, 7)], c("dead", "dead"))
+  expect_equal(r$expression[7], "max(time + (get_event(\"dead\") - time) * 0.8, time)")
+  expect_equal(out$changed, "reactions")
+  expect_equal(pex_run(out$model)$summary, pex_run(m)$summary)
+
+  g <- .pex_grid_get(m, "items")
+  rows <- g$rows
+  rows$name[rows$name == "q_default"] <- "utility"
+  rows$name[rows$name == "random_seed_death_i"] <- "u_death"
+  out <- .pex_grid_set(m, "items", rows, ids = grid_ids(g))
+  expect_equal(out$model$items$expression[3], "qexp(u_death[patient], exp(coef_death))")
+  expect_equal(out$model$reactions$target[c(4, 8)], c("utility", "utility"))
+  expect_equal(out$model$outcomes$variable, c("utility", "c_default"))
+  expect_setequal(out$changed, c("items", "reactions", "outcomes"))
+  expect_equal(pex_run(out$model)$summary, pex_run(m)$summary)
+
+  # A name that is taken, reserved or invalid is not passed on.
+  for (bad in c("death", "arm", "cost.int", "2nd")) {
+    rows <- g$rows
+    rows$name[rows$name == "fl.sick"] <- bad
+    res <- .pex_grid_set(m, "items", rows, ids = grid_ids(g))
+    expect_equal(res$model$reactions$target[6], "fl.sick", info = bad)
+    expect_length(res$changed, 0L)
+  }
+  # Renaming a parameter rewrites the formulas of items and reactions.
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "HR_int"] <- "hr_int"
+  rows$name[rows$name == "cost.sicker"] <- "cost_sicker"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+  expect_match(out$model$reactions$expression[2],
+               "beta_tx = ifelse(strategy == \"int\", hr_int, 1)", fixed = TRUE)
+  expect_equal(out$model$reactions$expression[5],
+               "cost_sicker + if (strategy == \"int\") cost.int else 0")
+  expect_true(all(c("reactions", "scenarios") %in% out$changed))
+})
+
+test_that("renaming a strategy follows it into reactions and formulas, and deleting it removes its reactions", {
+  m <- pex_test_des()
+  m$items$expression[1] <- "if (strategy == \"B\") 2 * cost_on else cost_on"
+  g <- .pex_grid_get(m, "strategies")
+  rows <- g$rows
+  rows$name[rows$name == "B"] <- "New drug"
+  out <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(g))
+  expect_null(out$error)
+  expect_equal(out$model$reactions$strategy[5:6], c("New drug", "New drug"))
+  expect_equal(out$model$items$expression[1],
+               "if (strategy == \"New drug\") 2 * cost_on else cost_on")
+  expect_equal(unname(as.list(pex_run(out$model)$summary[-1])),
+               unname(as.list(pex_run(m)$summary[-1])))
+  rows <- rows[rows$name != "New drug", ]
+  out2 <- .pex_grid_set(out$model, "strategies", rows, ids = out$ids)
+  expect_false(any(out2$model$reactions$strategy == "New drug"))
+  expect_equal(nrow(out2$model$reactions), nrow(m$reactions) - 2L)
+  expect_true(any(grepl("'New drug', which is not a strategy", pex_validate(out2$model)$message)))
+})

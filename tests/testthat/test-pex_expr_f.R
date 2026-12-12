@@ -355,3 +355,33 @@ test_that("renaming symbols changes whole names and keeps the layout", {
   expect_equal(.pex_rename_symbols("x +\n  p_HS", map), "x +\n  p_sick")
   expect_equal(.pex_rename_symbols(character(0), map), character(0))
 })
+
+test_that("renaming an event also renames it inside get_event() and has_event()", {
+  f <- c("get_event(\"death\") - time", "has_event('death', exclude_inf = TRUE)",
+         "get_event(event_name = \"death\") + death", "c(\"death\", 'death')",
+         "get_event(\"death_2\") + has_event(\"other\")", "get_event(\n  \"death\")")
+  map <- c(death = "dead")
+  expect_equal(.pex_rename_symbols(f, map, event_calls = TRUE),
+               c("get_event(\"dead\") - time", "has_event('dead', exclude_inf = TRUE)",
+                 "get_event(event_name = \"dead\") + dead", "c(\"death\", 'death')",
+                 "get_event(\"death_2\") + has_event(\"other\")", "get_event(\n  \"dead\")"))
+  expect_equal(.pex_rename_symbols(f[1:3], map),
+               c("get_event(\"death\") - time", "has_event('death', exclude_inf = TRUE)",
+                 "get_event(event_name = \"death\") + dead"))
+})
+
+test_that("renaming a strategy renames the texts compared with strategy", {
+  f <- c("if (strategy == \"int\") cost.int else 0", "ifelse('int' != strategy, 1, HR)",
+         "strategy %in% c(\"int\", \"noint\")", "draw_tte(1, dist = \"int\")",
+         "x == \"int\"", "strategy == \"intx\"", "strategy %in% 'int'", "", NA)
+  expect_equal(.pex_rename_strategy_strings(f, c(int = "New drug")),
+               c("if (strategy == \"New drug\") cost.int else 0",
+                 "ifelse('New drug' != strategy, 1, HR)",
+                 "strategy %in% c(\"New drug\", \"noint\")", "draw_tte(1, dist = \"int\")",
+                 "x == \"int\"", "strategy == \"intx\"", "strategy %in% 'New drug'", "", NA))
+  expect_equal(.pex_rename_strategy_strings("strategy == 'a'", c(a = "Dr 'B' \\ C")),
+               "strategy == 'Dr \\'B\\' \\\\ C'")
+  expect_equal(eval(parse(text = .pex_rename_strategy_strings("\"x\" == strategy",
+                                                               c(x = "say \"hi\""))),
+                    list(strategy = "say \"hi\"")), TRUE)
+})

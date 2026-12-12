@@ -148,6 +148,19 @@ test_that("reactions are checked", {
   expect_des_check(m, "Reactions", "cannot be read")
 })
 
+test_that("a formula that compares strategy with text that is not a strategy is an error", {
+  m <- pex_test_des()
+  m$items$expression[1] <- "if (strategy == \"C\") 2 * cost_on else cost_on"
+  expect_des_check(m, "Items", "strategy is compared with 'C', which is not a strategy")
+  m <- pex_test_des()
+  m$reactions$condition[8] <- "strategy %in% c(\"A\", \"b\")"
+  expect_des_check(m, "Reactions", "'b', which is not a strategy")
+  m <- pex_test_des()
+  m$reactions$expression[4] <- "ifelse(\"B\" != strategy, cost_check, 0)"
+  m$reactions$condition[8] <- "strategy %in% c(\"A\", \"B\") && strategy == 'A'"
+  expect_identical(nrow(des_checks(m)), 0L)
+})
+
 test_that("outcomes are checked", {
   base <- pex_test_des()
   m <- base

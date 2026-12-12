@@ -2354,9 +2354,37 @@ later), **Open** (needs your input before going further).
   simulation ending after the event's other rows; the app refuses
   simulations until it has their pages. The app and the web engine are
   phase 1b.
+- **Web engine deferred (2026-12-12):** the user asked to build the
+  simulations "as comfortable" first and to explore later how to keep them
+  web-based, the final aim. Phase 1b gives the desktop app its simulation
+  pages; the web version offers no simulation and refuses to open one,
+  with a message, until its engine is chosen.
+- **Phase 1b, as built (desktop app):** `R/pex_app_f.R`,
+  `R/pex_app_grid_f.R`, `R/pex_app_guided_f.R`, `pex-grid.js`. A
+  simulation runs only on *Run simulation* (or when an analysis or a
+  download needs it); `sim_res()` keeps the run with
+  `.pex_des_run_inputs()`, the model without the sections and settings
+  that change no simulated patient (also what only the analyses use:
+  scenarios, correlations, distributions and DSA ranges), and `base_run()` makes the results from
+  it while those are identical, so the threshold, currency and comparator
+  change the results without a run and undo restores them. Its warnings and
+  errors join the checks while it is current. Each analysis of a
+  simulation first makes the base case current, which times a run, and
+  asks before one estimated at more than 120 seconds. Renames: an event in
+  `get_event()`/`has_event()` and a strategy compared with `strategy` are
+  renamed in R's parse data (`.pex_rename_tokens()`), keeping quotes and
+  formatting; a rename reaches the formulas only when it is clean, as for
+  parameters (D27). Selects show labels for stored values, and a row of
+  choices only counts when a choice marked `counts` differs from a new
+  row's (`initial` sets a new row's choice), so an *End the simulation* row
+  is kept. Found in the browser: the reactions grid needs about 1,000
+  pixels, so it scrolls on small screens (the action and level choices are
+  wider). The step on screen when a change of type hides it gives way to
+  the step in its place (`type_pages`).
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
-  (it would need its own validation) or simulations on the desktop only;
+  (it would need its own validation) or simulations on the desktop only
+  (deferred by the user, above);
   (2) tables of formulas in both views, with code statements and functions
   only in the expert view (phase 3), still checked; no mode that runs any
   R code, because a shared model file or link would then run code on the

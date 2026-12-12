@@ -179,7 +179,8 @@ The workflow forbids changing tests after implementation without your
 go-ahead, so items 1 to 9 are left failing: in each the code is right and
 the test has a slip. Item 10 passes but asks for a form that pandoc shows
 wrongly. Item 11 fails because two tests rest on a wrong premise, and it
-needs your choice between two designs:
+needs your choice between two designs. Item 12 fails because its test reads
+a value in a way `testServer()` cannot show it:
 
 1. `test-pex_analysis_f.R`, "CEAC probabilities sum to one and EVPI is
    non-negative": `unname(tapply(...))` keeps a one-dimensional `dim`, so
@@ -271,6 +272,18 @@ needs your choice between two designs:
    - Option 2: keep it expert-only, and change the two HIV expectations to
      the discounting entry ("discounting from the end of each cycle (Build
      > 2. Settings)"); no code changes.
+
+12. `test-pex_app_f.R`, "a simulation's downloads and analyses run it when
+   needed, and long analyses ask first" (9.3), lines 387 and 390: the test
+   reads `pending_analysis` as a plain variable that the server changes
+   with `<<-`. `testServer()` runs its expressions in a copy of the
+   server's environment taken when the server function returned, so later
+   changes to plain variables never reach the test (the analysis that
+   waits for the answer is stored, but the copy still holds `NULL`). The
+   code now keeps it in `shiny::reactiveVal()`, which the copy shares, as
+   the other state the tests read (`sim_res`, `model_rv`). Fix:
+   `pending_analysis` becomes `pending_analysis()` at both lines; a scratch
+   copy of the test with this change passes all five expectations.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -6586,3 +6599,194 @@ simulation 1 and patient 1 of simulation 2 share a seed, as
 WARDEN's seeding, so its PSA is WARDEN's, and D86 notes this. Lookup
 tables, PEx Easy's own helpers (`apply_hr()`, the survival helpers) and
 cycle outcomes in simulation formulas wait for phase 2.
+
+### 9.3 Phase 1b: simulations in the desktop app (D86)
+
+The user's answer (2026-12-12): "let's build as comfortable, we will later
+explore how to keep it web-based because this is the clear cut final
+aim". So the app gets the simulation pages on the desktop first; the web
+version's engine (WARDEN installed at the first simulation, 9.1 point 9)
+waits, and until then the web version refuses simulations with a message.
+
+Specification:
+
+1. Type and examples: the Start page's Model type offers "Patient-level
+   simulation" (`des`) and the example menu WARDEN's example_ssd
+   (`warden_ssd`), on the desktop only. Changing the type keeps every
+   section, as between Markov and partitioned survival. The web version
+   offers neither, and refuses to open a simulation from a file or a link:
+   simulations run in the desktop version for now (`run_pexeasy()`).
+2. Build steps of a simulation: 3. Events instead of 3. Health states, 6.
+   Items instead of 6. Transitions or 6. Survival curves, 7. Reactions and
+   outcomes instead of 7. Costs and utilities. 6a. Fit survival curves is
+   hidden: the formulas it writes use PEx Easy's survival helpers, which
+   simulation formulas cannot use yet (phase 2). 2. Settings shows a
+   Simulation card (patients, random seed and, in the expert view only, how
+   values that accrue over time are counted) instead of the Time card, and
+   no discount timing; the discount rates, threshold, currency and
+   comparator stay.
+3. Grids, each with the columns of its section:
+   - events: event, description;
+   - items: item, description, computed (once per run, for each patient,
+     or for each patient in each strategy), formula, kept for each patient;
+   - reactions: when (at the start, or an event), strategy (all, or one),
+     action (set an item, schedule an event, change an event's time, remove
+     an event, end the simulation), target (an item or an event), formula,
+     condition (blank: always);
+   - outcomes: item, kind (cost, QALYs, other), counted (over time, or at
+     events), description.
+   Choices show labels ("At the start", "All strategies", "Set an item") for
+   the values the model stores ("", "", "set"). A row whose only entries are
+   choices is kept when its when, action or target differs from a new row's
+   (so an "End the simulation" row counts); other grids keep their rule
+   (choices alone leave a row blank).
+4. Renames: events and items carry row ids. Renaming an event renames it in
+   the reactions' when and target columns, as a name in formulas (start
+   formulas see the times of the events scheduled above them) and inside
+   `get_event("...")` and `has_event("...")`; renaming an item renames it
+   in the formulas of items and reactions, in the reactions' target column
+   and in the outcomes. Renaming a parameter, calculation or table also
+   rewrites the formulas of items and reactions. Renaming a strategy renames
+   it in the reactions' strategy column and in formulas that compare
+   `strategy` with its name in quotes (`strategy == "int"`, `"int" !=
+   strategy`, `strategy %in% c("int", "other")`); deleting a strategy
+   removes its own reactions, as it removes its transitions. Deleting an
+   event or item keeps the rows that use it, and the checks list them. A
+   rename is applied only when it is clean, as for parameters (D27).
+5. A new check, for every simulation (R and app): a formula that compares
+   `strategy` with text that is not one of the strategies is an error, as a
+   typo or a strategy renamed outside the app would otherwise match no
+   patient without a word. `%in%` joins the functions of simulation
+   formulas, for `strategy %in% c("A", "B")`.
+6. Runs: a simulation runs when the user presses Run simulation, a button
+   of the Status panel shown for simulations (a run takes seconds to
+   minutes, too long to repeat after every edit). The checks of the
+   structure still follow every edit. The results stay on screen while the
+   inputs the simulation uses are unchanged: everything but the name,
+   description, observed survival, parameter groups, budget table, analysis
+   settings, scenarios, correlations, the parameters' distributions and
+   ranges, threshold, currency and comparator (`.pex_des_run_inputs()`; the
+   scenarios, correlations, distributions and ranges since the code review).
+   When only the threshold, currency or comparator changes, the results are
+   made again from the same simulated patients; undoing a change brings
+   back the results of the inputs it restores. The run's own warnings and
+   errors (WARDEN's) join the checks while its results are current. The
+   Status panel says when the simulation has not run, or the model has
+   changed since it ran, and shows the totals when it is current.
+7. Results of a simulation: the cards that need cycles are hidden (cohort
+   trace, survival and observed survival, results by time horizon, budget
+   impact, results by health state, results by cycle). A Simulated patients
+   card shows the number of patients, the seed and the run time, the Monte
+   Carlo standard errors (each mean, and each difference from the
+   comparator), the events per patient, each outcome's total (discounted
+   and not), and downloads the patient data (each patient's totals and the
+   items kept for each patient) as CSV. Costs by category lists the cost
+   outcomes.
+8. Sensitivity of a simulation: the threshold card and the two-way tab are
+   hidden (phase 2). The one-way analysis, scenarios and PSA run as for
+   cohort models, after the base case if it is not current; each takes
+   about one run of the simulation per run of the analysis (two per
+   parameter, one per scenario and the base case, one per PSA sample), so
+   one estimated, from the base case's run time, to take more than two
+   minutes asks before it starts (the app cannot be used while it runs).
+   The scenarios grid offers only the discount rates among the settings.
+9. Downloads: the results CSV uses the current results or runs the
+   simulation; the report and the methods run it, as they do now (the same
+   seed gives the same results).
+10. Start a new model: the dialog offers a patient-level simulation on the
+    desktop and asks for its events (one per line; the first starts each
+    patient's simulation and the last ends it), strategies and number of
+    patients. The outline schedules the first event at time 0 and the last
+    with a formula left to fill in, ends the simulation at the last event,
+    and has a utility and a cost per year (formulas to fill in) as its QALY
+    and cost outcomes, so that 8. Check lists what is missing.
+11. Help: a table of what simulation formulas can use (the built-in names,
+    quotes, `[`, `if`/`else`, the random-number and distribution functions
+    and WARDEN's helpers), glossary entries for patient-level simulation,
+    event, item, reaction and the Monte Carlo error of a simulation; guided
+    notes for 3. Events, 6. Items and 7. Reactions and outcomes, and
+    sentences for simulations in the notes of settings and results. The
+    expert-only option "accumulate" (values counted backward) is listed in
+    the Status panel of the guided view when a model uses it.
+
+Plan:
+
+- `R/pex_expr_f.R`: `.pex_rename_symbols(text, map, event_calls = FALSE)`
+  also renames the event named in `get_event()`/`has_event()`;
+  `.pex_rename_strategy_strings(text, map)` renames the strategy names
+  compared with `strategy`; both work on R's parse data, so formatting and
+  comments stay.
+- `R/pex_des_f.R`: `.pex_des_strategy_texts()` (the texts a formula
+  compares with `strategy`) and the check in `.pex_des_compile()`;
+  `.pex_des_run_inputs()`.
+- `R/pex_model_f.R`: `.pex_check_and_run()` also returns the run's own
+  checks (`run_checks`).
+- `R/pex_app_grid_f.R`: `.pex_col(labels, counts)`; columns of events,
+  items, reactions and outcomes; scenario options by type; items and events
+  as id sections; `.pex_grid_renames()` (the clean renames, shared);
+  `.pex_grid_set_des_names()`; the formula-name renames also rewrite items
+  and reactions (`.pex_formula_columns`); strategy renames and deletions in
+  reactions and formulas.
+- `inst/pexeasy/www/pex-grid.js`: option labels; the counting choices;
+  delete warnings for events and items.
+- `R/pex_app_f.R`: type and example choices by version; the three pages;
+  the Simulation card; conditional panels for the cohort-only and
+  simulation-only parts; the Simulated patients card; the Run simulation
+  button; help tables and glossary; server: `show_type()` for three types,
+  settings inputs, `sim_res`, `base_run()` and `need_results()` for
+  simulations, the Status panel, the run, the estimate and question before
+  long analyses, the patient data download, the new model dialog
+  (`.pex_skeleton_des()`), `.pex_app_model()` refusing simulations in the
+  web version only.
+- `R/pex_app_guided_f.R`: notes `events`, `items`, `reactions`; option
+  `accumulate`.
+- Tests first: `test-pex_expr_f.R` (event and strategy renames in text),
+  `test-pex_des_f.R` (the strategy text check), `test-pex_app_grid_f.R`
+  (columns, labels, renames, deletions), `test-pex_app_f.R` (choices by
+  version, a server flow from the example: type, run, current and stale
+  results, the threshold kept, undo, the patient data, the analyses' gate;
+  the new simulation dialog; refusal in the web version),
+  `test-pex_app_guided_f.R` (new notes; the accumulate option).
+- Docs: the article's section on simulations, NEWS, D86, the function
+  index, CLAUDE.md; a browser walkthrough of the example.
+
+Plan review against the specification: points 1 and 2 are the UI's
+choices and `show_type()`; 3 the columns, labels and the JS rule; 4 the
+renames in `R/pex_app_grid_f.R` with the text functions of
+`R/pex_expr_f.R`; 5 the new check; 6 `sim_res`, `.pex_des_run_inputs()` and
+`base_run()`; 7 the conditional panels and the new card; 8 the gate before
+analyses; 9 the downloads; 10 `.pex_skeleton_des()`; 11 help and guided
+notes. Nothing in the plan changes cohort models' results; the shared
+changes (`.pex_col()`, the JS rule, renames) keep their behavior for
+existing grids, which the existing tests cover. The run's random numbers
+come from the model's seed, so a run repeated for a download gives the
+same results as the one on screen.
+
+Status: done (2026-12-12). Tests: the new tests pass but one, whose own
+defect is 5.1 item 12 (awaiting permission); the full suite's other
+failures are the known ones of 5.1. Browser walkthrough (Playwright, the
+desktop app with `warden_ssd`, 1280 x 900): the three simulation steps
+replace the cohort ones; the Status panel asks for a run; a reactions row
+whose only entries are choices ("End the simulation") is kept; Run
+simulation gives int 71,262 / 6.981 and noint 63,063 / 6.629 (ICER GBP
+23,297, means over 1,000 patients); the Simulated patients card and its
+CSV (2,000 rows); no two-way tab or threshold card; the DSA table; a
+switch to Markov and its undo; the new model dialog for a simulation; no
+errors in the console. Found on the way and fixed: the fit page's
+*Total events* input started as `NA`, which browsers reject with a console
+warning for every model (now blank); long choice labels of the reactions
+grid were shortened and their column widened. The reactions grid needs
+about 1,000 pixels and scrolls on smaller screens.
+
+Code review against this plan (high effort; five minor findings): fixed:
+editing what only the analyses use (scenarios, correlations, the
+parameters' distributions and DSA ranges) no longer makes the run stale, so
+setting DSA ranges and pressing Run DSA does not run the base case again;
+the report and methods downloads, which run the model again, show a
+progress message; the new simulation dialog accepts one-letter event names
+(as the checks do) and refuses names ending in WARDEN's suffixes and the
+names of its own items (utility, cost), which gave a model with an error;
+the time estimate of an analysis no longer counts the base case, which has
+run. Left for phase 2: a simulation's PSA reports progress only at its end
+(`pex_run_psa()` runs a simulation's samples in one call; running them in
+chunks must keep each sample's random numbers).

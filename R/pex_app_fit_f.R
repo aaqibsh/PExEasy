@@ -263,7 +263,7 @@
         shiny::div(class = "pex-inline",
                    shiny::checkboxInput("rb_percent", "Percentages (readings from 0 to 100)",
                                         FALSE),
-                   shiny::numericInput("rb_events", "Total events (if published)", NA, min = 0,
+                   shiny::numericInput("rb_events", "Total events (if published)", NULL, min = 0,
                                        step = 1, width = "14rem"),
                    shiny::actionButton("rb_add", "Rebuild the patient data",
                                        class = "btn-primary pex-btn-inline")),

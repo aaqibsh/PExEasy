@@ -127,6 +127,12 @@
   min-width: 8.5rem;
 }
 
+/* The longer choices of a simulation's items and reactions. */
+.pex-grid-table td.pex-key-action .form-select,
+.pex-grid-table td.pex-key-level .form-select {
+  min-width: 12.5rem;
+}
+
 .pex-grid-table td.pex-key-name .form-control {
   min-width: 8rem;
 }

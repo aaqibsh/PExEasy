@@ -51,11 +51,13 @@ pexeasy_app <- function(model = NULL) {
   shiny::shinyApp(.pex_ui(), .pex_server(model))
 }
 
-# The app has no pages for patient-level simulations yet (D86, phase 1b).
+# The web version has no simulation engine yet: the user deferred it (D86),
+# so it opens no patient-level simulation.
 .pex_app_model <- function(model) {
-  if (identical(model$type, "des")) {
-    stop("Patient-level simulations cannot be opened in the app yet; build and run them in ",
-         "R with pex_model(type = \"des\") and pex_run().", call. = FALSE)
+  if (identical(model$type, "des") && isTRUE(getOption("pexeasy.web"))) {
+    stop("Patient-level simulations run in the desktop version of PEx Easy for now: ",
+         "install the PExEasy package in R and open the model with run_pexeasy().",
+         call. = FALSE)
   }
   model
 }
@@ -137,13 +139,7 @@ pexeasy_app <- function(model = NULL) {
 # Stops with a message for the dialog when an answer cannot be used.
 .pex_skeleton_model <- function(name, type, states, strategies, cycle_length,
                                 cycle_unit, horizon) {
-  repeated <- function(x, what) {
-    d <- x[duplicated(x)]
-    if (length(d) > 0L) {
-      stop("Each ", what, " needs its own name: ", .pex_q(d[1L]), " is used more than once.",
-           call. = FALSE)
-    }
-  }
+  repeated <- .pex_stop_repeated
   if (length(states) < 2L) {
     stop("Enter at least two health states, one per line; the last one is death.",
          call. = FALSE)
@@ -180,6 +176,66 @@ pexeasy_app <- function(model = NULL) {
     transitions = if (type == "markov") {
       data.frame(from = states, to = states, expression = c(rep("C", n_alive), "1"))
     })
+}
+
+# Stops when a name of the dialog is used more than once.
+.pex_stop_repeated <- function(x, what) {
+  d <- x[duplicated(x)]
+  if (length(d) > 0L) {
+    stop("Each ", what, " needs its own name: ", .pex_q(d[1L]), " is used more than once.",
+         call. = FALSE)
+  }
+}
+
+# A simulation with these events, strategies and patients, and the outline
+# of its reactions (D86): each patient starts with the first event at time 0
+# and the last one, death, at a time to enter, and their simulation ends at
+# death; a utility and a cost, to give formulas, are its outcomes. Stops with
+# a message for the dialog when an answer cannot be used.
+.pex_skeleton_des <- function(name, events, strategies, patients) {
+  if (length(events) < 2L) {
+    stop("Enter at least two events, one per line: the first happens at the start and the ",
+         "last one is death.", call. = FALSE)
+  }
+  # The outline's items are named utility and cost.
+  suffix <- vapply(events, \(e) any(endsWith(e, .pex_warden_suffixes)), logical(1))
+  bad <- events[!grepl("^[A-Za-z][A-Za-z0-9_.]*$", events) | suffix |
+                  nchar(events) > .pex_max_name_chars |
+                  events %in% c(.pex_des_reserved(), "utility", "cost")]
+  if (length(bad) > 0L) {
+    stop("The event ", .pex_q(bad[1L]), " needs another name: formulas use event names, so ",
+         "they start with a letter, have at most ", .pex_max_name_chars, " letters, numbers, ",
+         "'_' or '.', and are not names that PEx Easy or WARDEN use (nor utility or cost, ",
+         "the names of the new simulation's items).", call. = FALSE)
+  }
+  .pex_stop_repeated(events, "event")
+  if (length(strategies) < 1L) stop("Enter at least one strategy, one per line.", call. = FALSE)
+  .pex_stop_repeated(strategies, "strategy")
+  if (!(is.numeric(patients) && length(patients) == 1L && is.finite(patients) &&
+        patients == round(patients) && patients >= 1 && patients <= .pex_des_max_patients)) {
+    stop("The number of patients must be a whole number from 1 to ",
+         format(.pex_des_max_patients, big.mark = ",", scientific = FALSE), ".", call. = FALSE)
+  }
+  first <- events[1L]
+  death <- events[length(events)]
+  name <- trimws(name)
+  pex_model(
+    name = if (nzchar(name)) name else "New simulation", type = "des",
+    description = paste0(
+      "Next: the parameters (5), the items (6), such as the time to death, and the reactions ",
+      "(7): the time of death at the start and what changes at each event. 8. Check lists ",
+      "what is missing."),
+    settings = pex_settings(patients = patients, comparator = strategies[1L]),
+    strategies = strategies,
+    events = events,
+    items = data.frame(name = c("utility", "cost"),
+                       description = c("Utility of the patient's current state",
+                                       "Annual cost of the patient's current state"),
+                       level = "patient_strategy", expression = ""),
+    reactions = data.frame(event = c("", "", death), action = c("schedule", "schedule", "end"),
+                           target = c(first, death, ""), expression = c("0", "", "")),
+    outcomes = data.frame(variable = c("utility", "cost"), kind = c("qaly", "cost"),
+                          accrual = "ongoing"))
 }
 
 # A pasted covariance or correlation matrix (D65) -------------------------------------
@@ -452,6 +508,76 @@ pexeasy_app <- function(model = NULL) {
     "less than this.")
 )
 
+# The terms of patient-level simulations, which only the desktop version
+# has (D86).
+.pex_des_glossary <- c(
+  "Patient-level simulation" = paste(
+    "A model that follows simulated patients one at a time, each with values of",
+    "their own drawn at random, such as an age or a time to death. Events happen",
+    "to each patient in continuous time, at the times the model draws (a discrete",
+    "event simulation). The results are means over the patients."),
+  "Event" = paste(
+    "Something that happens to a patient at a point in time, such as a",
+    "progression or death. It happens when a reaction has scheduled it; its own",
+    "reactions then change the patient's items and the times of their next",
+    "events."),
+  "Item" = paste(
+    "A value a simulation keeps, from a formula: the same for every patient of a",
+    "run, each patient's own, or each patient's own in each strategy, such as",
+    "their current utility."),
+  "Reaction" = paste(
+    "What happens at the start of a patient's simulation or at an event: an item",
+    "is set, an event is scheduled, moved or removed, or the patient's simulation",
+    "ends.")
+)
+
+# What the formulas of a simulation's items and reactions can use (D86).
+.pex_des_formula_help <- function() {
+  rows <- list(
+    c("Names", "Parameters, calculations and items (an item's formula, the items above it)",
+      "util.sick * 0.9"),
+    c("strategy", "The strategy, as text in quotes", "if (strategy == \"int\") hr_int else 1"),
+    c("time", "Years since the start, at the event", "age_start + time"),
+    c("previous_time", "The time of the patient's previous event", "c_year * (time - previous_time)"),
+    c("patient, patients", "The patient's number, and the number of patients", "patient"),
+    c("run", "The run: 1 in the base case, the sample in the PSA", "run"),
+    c("if (test) yes else no", "Choose a value (ifelse() works too)",
+      "if (fl.sick) util.sick else util.healthy"),
+    c("==  !=  <  >  <=  >=  &&  ||  !  %in%",
+      "Comparisons and logic; %in% tests for one of several values",
+      "strategy %in% c(\"int\", \"int2\")"),
+    c("exp(), log(), sqrt(), min(), max(), round(), ...", "Mathematical functions",
+      "min(time_death, 100)"),
+    c("c(), x[i], rep(), seq(), sum(), length(), ...", "Several values, and one of them",
+      "c(0.5, 0.3, 0.2)[2]"),
+    c("rexp(), rweibull(), rgamma(), rlnorm(), rnorm(), runif(), rbeta(), ...",
+      paste("Random numbers from R's distributions (also rbinom, rpois, rlogis,",
+            "rnbinom), with their quantiles (qweibull, ...) and probabilities (pexp, ...)"),
+      "rweibull(1, shape, scale)"),
+    c("rgompertz(), rllogis(), rweibullPH(), rgengamma()",
+      "Random numbers from flexsurv's distributions", "rgompertz(1, shape, rate)"),
+    c("draw_tte(n, dist, coef1, coef2, beta_tx = 1)",
+      paste("WARDEN: a time to event from a fitted curve, with flexsurv's coefficients",
+            "(log shape and log scale for \"weibull\") and an effect such as a hazard",
+            "ratio in beta_tx"),
+      "draw_tte(1, \"weibull\", log_shape, log_scale, beta_tx = hr)"),
+    c("get_event(\"name\"), has_event(\"name\")",
+      "WARDEN: the time an event of the patient is scheduled at, and whether it is scheduled",
+      "get_event(\"death\") - time"),
+    c("qcond_weibull(luck, shape, scale, lower_bound), ...",
+      paste("WARDEN: the time left to an event for a patient who has reached",
+            "lower_bound, from a quantile (also qcond_exp, qcond_gompertz, qcond_lnorm, ...)"),
+      "time + qcond_weibull(luck, shape, scale, time)"),
+    c("luck_adj(prevsurv, cursurv, luck)",
+      "WARDEN: a patient's luck (quantile) when the curve of an event changes",
+      "luck_adj(1, 1 - pweibull(time, 3, 50), luck)"),
+    c("rbeta_mse(), rgamma_mse(), rpoisgamma(), draw_categorical(), ...",
+      "WARDEN: other random numbers (see the WARDEN documentation in R)",
+      "rgamma_mse(1, c_mean, c_se)")
+  )
+  .pex_help_table(rows)
+}
+
 .pex_formula_help <- function() {
   rows <- list(
     c("Numbers and names", "0.25, p_sick, c_treatment", "Parameters and calculations by name"),
@@ -532,6 +658,10 @@ pexeasy_app <- function(model = NULL) {
     c("cycle_length", "Cycle length in years", "rescale_prob(p_year, 1, cycle_length)"),
     c("C (transitions only)", "One minus the other probabilities in the row", "C")
   )
+  .pex_help_table(rows)
+}
+
+.pex_help_table <- function(rows) {
   shiny::tags$table(
     class = "table table-sm pex-help-table",
     shiny::tags$thead(shiny::tags$tr(shiny::tags$th("You can write"),
@@ -558,18 +688,30 @@ pexeasy_app <- function(model = NULL) {
 .pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))
 
 .pex_ui <- function() {
+  # The web version has no simulation engine yet (D86).
+  web <- isTRUE(getOption("pexeasy.web"))
   ex_choices <- c("HIV: combination versus monotherapy" = "hiv",
                   "Hip replacement: NP1 versus standard" = "thr",
                   "Sick-Sicker: four strategies" = "sick_sicker",
                   "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time",
-                  "Advanced cancer: partitioned survival (illustrative)" = "cancer_psm")
+                  "Advanced cancer: partitioned survival (illustrative)" = "cancer_psm",
+                  if (!web) {
+                    c("Sick-Sicker-Dead: patient-level simulation (WARDEN's example)" =
+                        "warden_ssd")
+                  })
+  type_choices <- c("Markov (transition probabilities)" = "markov",
+                    "Partitioned survival (survival curves)" = "psm",
+                    if (!web) c("Patient-level simulation (events and reactions)" = "des"))
+  # Parts shown only for cohort models or only for simulations.
+  cohort_only <- function(...) shiny::conditionalPanel("input.set_type != 'des'", ...)
+  des_only <- function(...) shiny::conditionalPanel("input.set_type == 'des'", ...)
   build <- bslib::navset_pill_list(
     id = "build_step", widths = c(2, 10), well = FALSE,
     bslib::nav_panel(
       "1. Start",
       .pex_guided("start", "How to use the guided view"),
       .pex_intro(
-        shiny::h4("Build a cohort model"),
+        shiny::h4(if (web) "Build a cohort model" else "Build a model"),
         shiny::p("A cohort model follows a group of people through health states over",
                  "time. Each health state has a cost and a quality of life (utility).",
                  "Comparing the total costs and QALYs of each strategy tells you which",
@@ -578,8 +720,15 @@ pexeasy_app <- function(model = NULL) {
                  "with the transition probabilities you enter. In a partitioned survival",
                  "model, common in cancer, survival curves such as progression-free and",
                  "overall survival give the share of people in each state."),
-        shiny::p("Work through the steps on the left. Results update as you edit; the",
-                 "Status panel shows any problems.")),
+        if (!web) {
+          shiny::p("In a patient-level simulation, each simulated person has values of",
+                   "their own, such as an age or a time to death, and events happen to",
+                   "them at the times the model draws; at each event, reactions change",
+                   "their values and the times of their next events.")
+        },
+        shiny::p("Work through the steps on the left. Results update as you edit (a",
+                 "simulation runs when you press Run simulation); the Status panel shows",
+                 "any problems.")),
       bslib::layout_columns(
         col_widths = c(6, 6),
         bslib::card(
@@ -587,10 +736,7 @@ pexeasy_app <- function(model = NULL) {
           shiny::textInput("set_name", "Name", width = "100%", updateOn = "blur"),
           shiny::textAreaInput("set_description", "Description", width = "100%",
                                rows = 4, updateOn = "blur"),
-          shiny::selectInput("set_type", "Model type",
-                             c("Markov (transition probabilities)" = "markov",
-                               "Partitioned survival (survival curves)" = "psm"),
-                             width = "100%")),
+          shiny::selectInput("set_type", "Model type", type_choices, width = "100%")),
         bslib::card(
           bslib::card_header("Start from"),
           shiny::selectInput("example", "An example", ex_choices, width = "100%"),
@@ -602,44 +748,65 @@ pexeasy_app <- function(model = NULL) {
                            width = "100%")))),
     bslib::nav_panel(
       "2. Settings",
-      .pex_intro(shiny::p(
-        "The cycle length is the time step of the model. The time horizon should be",
-        "long enough to capture all important differences between strategies, often",
-        "a lifetime. Discounting values future costs and effects less than present",
-        "ones.")),
+      .pex_intro(
+        cohort_only(shiny::p(
+          "The cycle length is the time step of the model. The time horizon should be",
+          "long enough to capture all important differences between strategies, often",
+          "a lifetime. Discounting values future costs and effects less than present",
+          "ones.")),
+        des_only(shiny::p(
+          "A simulation follows each patient until a reaction ends their simulation,",
+          "usually at death, so it has no cycles or time horizon. The same patients go",
+          "through every strategy: more patients give more precise results and take",
+          "longer. The same seed gives the same patients, so the results can be",
+          "repeated. Costs and effects are discounted continuously over time."))),
       .pex_guided("settings"),
       bslib::layout_columns(
         col_widths = c(6, 6),
-        bslib::card(
-          bslib::card_header("Time"),
-          shiny::div(class = "pex-inline",
-                     shiny::numericInput("set_cycle_length", "Cycle length", 1, min = 0,
-                                         width = "9rem", updateOn = "blur"),
-                     shiny::selectInput("set_cycle_unit", "Unit", .pex_choices$cycle_unit,
-                                        width = "9rem")),
-          shiny::numericInput("set_horizon", "Time horizon (years)", 20, min = 0,
-                              updateOn = "blur"),
-          shiny::textOutput("horizon_note"),
-          shiny::selectInput("set_correction", "Within-cycle correction",
-                             c("Trapezoidal (half-cycle)" = "trapezoid",
-                               "None: count people at the start of each cycle" = "start",
-                               "None: count people at the end of each cycle" = "end"))),
+        shiny::div(
+          cohort_only(bslib::card(
+            bslib::card_header("Time"),
+            shiny::div(class = "pex-inline",
+                       shiny::numericInput("set_cycle_length", "Cycle length", 1, min = 0,
+                                           width = "9rem", updateOn = "blur"),
+                       shiny::selectInput("set_cycle_unit", "Unit", .pex_choices$cycle_unit,
+                                          width = "9rem")),
+            shiny::numericInput("set_horizon", "Time horizon (years)", 20, min = 0,
+                                updateOn = "blur"),
+            shiny::textOutput("horizon_note"),
+            shiny::selectInput("set_correction", "Within-cycle correction",
+                               c("Trapezoidal (half-cycle)" = "trapezoid",
+                                 "None: count people at the start of each cycle" = "start",
+                                 "None: count people at the end of each cycle" = "end")))),
+          des_only(bslib::card(
+            bslib::card_header("Simulation"),
+            shiny::numericInput("set_patients", "Patients (each goes through every strategy)",
+                                1000, min = 1, max = .pex_des_max_patients, step = 100,
+                                updateOn = "blur"),
+            shiny::numericInput("set_simulation_seed", "Random seed", 1, min = 1, step = 1,
+                                updateOn = "blur"),
+            .pex_expert(shiny::selectInput(
+              "set_accumulate", "Count values that accrue over time, such as a cost per year",
+              c("Forward: from the event that sets them to the next event" = "forward",
+                "Backward: at an event that sets them, back to the previous one" =
+                  "backward"), width = "100%"),
+              "accumulate")))),
         bslib::card(
           bslib::card_header("Discounting and decision rule"),
           shiny::numericInput("set_disc_costs", "Discount rate for costs (% per year)", 3.5,
                               min = 0, step = 0.5, updateOn = "blur"),
           shiny::numericInput("set_disc_effects", "Discount rate for QALYs and life years (% per year)",
                               3.5, min = 0, step = 0.5, updateOn = "blur"),
-          .pex_expert(shiny::selectInput(
+          .pex_expert(cohort_only(shiny::selectInput(
             "set_discount_timing", "Discount each cycle from",
-            c("Its start (the first cycle is not discounted)" = "start", "Its end" = "end")),
+            c("Its start (the first cycle is not discounted)" = "start", "Its end" = "end"))),
             "discount_timing"),
           shiny::numericInput("set_wtp", "Willingness to pay per QALY", 20000, min = 0,
                               step = 1000, updateOn = "blur"),
           shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
           shiny::selectInput("set_comparator", "Comparator", character(0))))),
     bslib::nav_panel(
-      "3. Health states",
+      "3. Health states", value = "states",
       .pex_intro(shiny::p(
         "List the health states. Everyone is in exactly one state in each cycle.",
         "Give the share of the cohort that starts in each state (they must add up",
@@ -652,6 +819,17 @@ pexeasy_app <- function(model = NULL) {
         "values of that last cycle continue. Fewer cycles run faster.")),
       .pex_guided("states"),
       .pex_grid_div("grid_states")),
+    bslib::nav_panel(
+      "3. Events", value = "events",
+      .pex_intro(shiny::p(
+        "List the events that can happen to a patient, such as the start of the",
+        "simulation, a progression and death. Each patient's events are scheduled at",
+        "the times 7. Reactions and outcomes gives them; when two events of a patient",
+        "fall at the same time, the one higher in this list happens first. Event names",
+        "are used in formulas, so they start with a letter and have no spaces.",
+        "Renaming an event updates every reaction that uses it.")),
+      .pex_guided("events"),
+      .pex_grid_div("grid_events")),
     bslib::nav_panel(
       "4. Strategies",
       .pex_intro(shiny::p(
@@ -759,9 +937,23 @@ pexeasy_app <- function(model = NULL) {
                  "The curves of every strategy over the time horizon. A curve that is above a",
                  "later one is lowered to it, with a warning in 8. Check."),
         .pex_plot_output("cv_plot", 340))),
+    bslib::nav_panel(
+      "6. Items", value = "items",
+      .pex_intro(shiny::p(
+        "Items are the values the simulation keeps, each with a formula. An item",
+        "computed once per run is the same for every patient, such as a random seed",
+        "for each patient; one computed for each patient is the same in every",
+        "strategy, such as an age or a time to death; one computed for each patient",
+        "in each strategy can differ between strategies and change at events, such as",
+        "the current utility and cost. A formula can use the parameters, the",
+        "calculations, the items above it and the built-in names (see Help). Tick",
+        "Kept for each patient to see an item's last value in the patient data",
+        "(Results > Simulated patients).")),
+      .pex_guided("items"),
+      .pex_grid_div("grid_items")),
     .pex_fit_ui(),
     bslib::nav_panel(
-      "7. Costs and utilities",
+      "7. Costs and utilities", value = "values",
       .pex_intro(shiny::p(
         "Utilities are annual quality-of-life weights (0 = death, 1 = full health);",
         "they are multiplied by the cycle length. Costs are per cycle. Use cost",
@@ -781,6 +973,26 @@ pexeasy_app <- function(model = NULL) {
                    "for each person who moves into the state."),
           shiny::selectInput("ev_strategy", "Strategy", character(0)),
           .pex_grid_div("grid_entry_values")))),
+    bslib::nav_panel(
+      "7. Reactions and outcomes", value = "reactions",
+      .pex_intro(shiny::p(
+        "Reactions say what happens, in order: at the start of each patient's",
+        "simulation, which schedules the first events, and at each event. A reaction",
+        "sets an item to a formula, schedules an event at a time (or moves it if it is",
+        "scheduled), changes the time of a scheduled event, removes one, or ends the",
+        "patient's simulation (after the event's other reactions). A reaction can be",
+        "for one strategy only, and its condition, a formula that is TRUE or FALSE,",
+        "decides whether it happens. Times are in years since the start; time is the",
+        "time of the event and get_event(\"death\") the time scheduled for an event.")),
+      .pex_guided("reactions"),
+      .pex_grid_div("grid_reactions"),
+      shiny::h5(class = "mt-4", "Outcomes"),
+      shiny::p(class = "text-muted",
+               "The items that are costs, QALYs or other outcomes. Counted over time, an",
+               "item's value is a rate per year (a utility, a cost per year) added up",
+               "while it holds; counted at events, it is an amount (a one-off cost) added",
+               "when a reaction sets it. Life years are counted for every patient."),
+      .pex_grid_div("grid_outcomes")),
     bslib::nav_panel(
       "8. Check",
       .pex_intro(shiny::p(
@@ -806,11 +1018,19 @@ pexeasy_app <- function(model = NULL) {
     bslib::card(bslib::card_header("Incremental analysis"),
                 .pex_plot_output("res_frontier", 380),
                 .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
-    bslib::card(
+    des_only(bslib::card(
+      bslib::card_header("Simulated patients"),
+      shiny::uiOutput("res_des_note"),
+      .pex_table_div("res_des_mc"),
+      .pex_table_div("res_des_events"),
+      .pex_table_div("res_des_outcomes"),
+      shiny::downloadButton("dl_patients", "Download patient data (.csv)",
+                            class = "align-self-start"))),
+    cohort_only(bslib::card(
       bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
-      .pex_plot_output("res_trace", 380)),
-    bslib::card(
+      .pex_plot_output("res_trace", 380))),
+    cohort_only(bslib::card(
       bslib::card_header("Survival"),
       shiny::p(class = "text-muted",
                "The share of the cohort alive (overall survival) of each strategy and, in a",
@@ -833,8 +1053,8 @@ pexeasy_app <- function(model = NULL) {
                    "with the model and change no result."),
           .pex_grid_div("grid_observed"),
           .pex_table_div("res_observed"),
-          shiny::p(class = "text-muted small", .pex_observed_note)))),
-    bslib::card(
+          shiny::p(class = "text-muted small", .pex_observed_note))))),
+    cohort_only(bslib::card(
       bslib::card_header("Results by time horizon"),
       shiny::p(class = "text-muted",
                "The results the model gives when it stops after each cycle, compared with",
@@ -842,8 +1062,8 @@ pexeasy_app <- function(model = NULL) {
                "monetary benefit line crosses zero."),
       shiny::selectInput("res_horizon_outcome", "Outcome", outcomes[outcomes != "icer"]),
       shiny::uiOutput("res_horizon_note"),
-      .pex_plot_output("res_horizon", 380)),
-    bslib::card(
+      .pex_plot_output("res_horizon", 380))),
+    cohort_only(bslib::card(
       bslib::card_header("Budget impact"),
       shiny::p(class = "text-muted",
                "What adopting the new technology would cost the budget in each year. Enter the",
@@ -862,10 +1082,12 @@ pexeasy_app <- function(model = NULL) {
       bslib::accordion(
         open = FALSE,
         bslib::accordion_panel("By strategy", .pex_table_div("res_budget_strategy")),
-        bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category")))),
+        bslib::accordion_panel("By cost category", .pex_table_div("res_budget_category"))))),
     bslib::accordion(
       open = FALSE,
-      bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat")),
+      bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat"))),
+    cohort_only(bslib::accordion(
+      open = FALSE,
       bslib::accordion_panel(
         "Results by health state",
         shiny::div(class = "pex-inline",
@@ -877,11 +1099,12 @@ pexeasy_app <- function(model = NULL) {
       bslib::accordion_panel(
         "Results by cycle",
         shiny::selectInput("res_cycles_strategy", "Strategy", character(0)),
-        shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles")))))
+        shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles"))))))
 
   sensitivity <- bslib::navset_card_underline(
+    id = "sensitivity_tab",
     bslib::nav_panel(
-      "One-way (DSA)",
+      "One-way (DSA)", value = "dsa",
       shiny::p(class = "text-muted",
                "Each parameter with DSA low and high values is set to each in turn while",
                "the others keep their base values."),
@@ -894,7 +1117,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::uiOutput("dsa_note"),
       .pex_plot_output("dsa_plot", 480),
       .pex_table_div("dsa_table"),
-      bslib::card(
+      cohort_only(bslib::card(
         bslib::card_header("Threshold"),
         shiny::p(class = "text-muted",
                  "The value of one parameter at which the strategy stops (or starts) being",
@@ -913,9 +1136,9 @@ pexeasy_app <- function(model = NULL) {
                    shiny::actionButton("run_th", "Find threshold",
                                        class = "btn-primary pex-btn-inline")),
         shiny::uiOutput("th_text"),
-        .pex_plot_output("th_plot", 380))),
+        .pex_plot_output("th_plot", 380)))),
     bslib::nav_panel(
-      "Two-way",
+      "Two-way", value = "twoway",
       shiny::p(class = "text-muted",
                "The strategy with the highest net monetary benefit when two parameters",
                "change together, the others at their base values. Blank values use the",
@@ -951,7 +1174,8 @@ pexeasy_app <- function(model = NULL) {
                "calculation (give its formula, in which its own name stands for its",
                "base-case formula, as in p_sick * 1.2) or a setting: discount_costs or",
                "discount_effects (an annual rate, 0.015 for 1.5%), time_horizon (years),",
-               "correction (trapezoid, start or end) or discount_timing (start or end)."),
+               "correction (trapezoid, start or end) or discount_timing (start or end).",
+               "In a simulation, the settings a scenario can change are the discount rates."),
       .pex_guided("scenarios", "How to read this"),
       .pex_grid_div("grid_scenarios"),
       shiny::div(class = "pex-inline",
@@ -968,6 +1192,11 @@ pexeasy_app <- function(model = NULL) {
       shiny::p(class = "text-muted",
                "All parameters with a distribution are drawn at random many times. The",
                "same seed gives the same results."),
+      des_only(shiny::p(class = "text-muted",
+                        "In a simulation, each sample simulates every patient again, so the",
+                        "PSA takes as long as that many runs: try a few samples, or fewer",
+                        "patients, first. An analysis estimated to take more than two",
+                        "minutes asks before it starts.")),
       .pex_guided("psa", "How to read this"),
       shiny::div(class = "pex-inline",
                  shiny::numericInput("psa_n", "Number of samples", 1000, min = 10,
@@ -1109,18 +1338,34 @@ pexeasy_app <- function(model = NULL) {
                 shiny::uiOutput("chg_note"),
                 shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("chg_table"))))
 
+  glossary <- .pex_glossary
+  if (!web) {
+    glossary[["Monte Carlo error"]] <- paste(
+      glossary[["Monte Carlo error"]], "The results of a patient-level simulation have one",
+      "too, from the limited number of patients: Results > Simulated patients shows it.")
+    glossary <- c(glossary, .pex_des_glossary)
+  }
   help <- bslib::layout_columns(
     col_widths = c(6, 6),
     bslib::card(bslib::card_header("Glossary"),
                 shiny::tags$dl(class = "pex-glossary",
-                               lapply(names(.pex_glossary), function(term) {
+                               lapply(names(glossary), function(term) {
                                  shiny::tagList(shiny::tags$dt(term),
-                                                shiny::tags$dd(.pex_glossary[[term]]))
+                                                shiny::tags$dd(glossary[[term]]))
                                }))),
-    bslib::card(bslib::card_header("Writing formulas"),
-                shiny::p("Formulas use R syntax. Every name must be a parameter, a",
-                         "calculation, a table (inside lookup) or one of the time variables."),
-                .pex_formula_help()))
+    shiny::div(
+      bslib::card(bslib::card_header("Writing formulas"),
+                  shiny::p("Formulas use R syntax. Every name must be a parameter, a",
+                           "calculation, a table (inside lookup) or one of the time",
+                           "variables."),
+                  .pex_formula_help()),
+      if (!web) {
+        bslib::card(bslib::card_header("Formulas of a patient-level simulation"),
+                    shiny::p("Calculations are computed once per run, with the functions",
+                             "above. The formulas of items and reactions are computed",
+                             "for one patient at a time, by WARDEN, and can use these:"),
+                    .pex_des_formula_help())
+      }))
 
   bslib::page_navbar(
     title = "PEx Easy",
@@ -1138,6 +1383,8 @@ pexeasy_app <- function(model = NULL) {
       if (isTRUE(getOption("pexeasy.web"))) shiny::tags$script(src = "pexeasy/pex-web.js")),
     sidebar = bslib::sidebar(
       title = "Status", width = 300, open = "desktop",
+      des_only(shiny::actionButton("run_sim", "Run simulation",
+                                   class = "btn-primary w-100 mb-3")),
       shiny::uiOutput("status")),
     footer = .pex_welcome(),
     bslib::nav_panel("Build", build),
@@ -1172,6 +1419,15 @@ pexeasy_app <- function(model = NULL) {
 # Undo keeps this many earlier versions of the model.
 .pex_max_undo <- 100L
 
+# An analysis of a simulation estimated to take longer asks before it starts.
+.pex_long_run_seconds <- 120
+
+# A duration of minutes or hours in words.
+.pex_duration <- function(seconds) {
+  minutes <- seconds / 60
+  if (minutes < 90) paste(round(minutes), "minutes") else paste(signif(minutes / 60, 2), "hours")
+}
+
 # Numbers in the grid are sent as text that reads back exactly.
 .pex_grid_payload <- function(g) {
   cols <- lapply(g$rows, function(v) {
@@ -1194,19 +1450,31 @@ pexeasy_app <- function(model = NULL) {
 .pex_server <- function(initial_model = NULL) {
   if (is.null(initial_model)) initial_model <- .pex_new_model()
   .pex_assert_model(initial_model)
+  # The web version has no simulation engine yet (D86).
+  web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
                      "curves", "state_values", "entry_values", "scenarios", "observed",
-                     "parameter_groups", "budget")
+                     "parameter_groups", "budget", "events", "items", "reactions", "outcomes")
   # Grids to show again after an edit: the scenarios grid offers the names of
   # the parameters and calculations, the correlations grid the parameters with
   # a distribution, the parameter groups grid the parameters, the observed
-  # survival grid the strategies and curves, the budget grid the strategies.
+  # survival grid the strategies and curves, the budget grid the strategies,
+  # the reactions grid the strategies, events and items, and the outcomes
+  # grid the items. Renaming a strategy also renames it in the formulas of
+  # items and reactions.
   dependents <- list(states = c(.pex_matrix_sections, "observed"),
-                     strategies = c(.pex_matrix_sections, "observed", "budget"),
+                     strategies = c(.pex_matrix_sections, "observed", "budget", "items",
+                                    "reactions"),
                      cost_categories = c("state_values", "entry_values"),
                      parameters = c("scenarios", "correlations", "parameter_groups"),
-                     calculations = "scenarios")
+                     calculations = "scenarios", events = "reactions",
+                     items = c("reactions", "outcomes"))
+  # The build steps of each type of model, in matching places: when a change
+  # of type hides the step on screen, the step in its place is opened.
+  type_pages <- list(markov = c("states", "transitions", "fit", "values"),
+                     psm = c("states", "curves", "fit", "values"),
+                     des = c("events", "items", "items", "reactions"))
   strategy_input <- c(transitions = "tr_strategy", curves = "cv_strategy",
                       state_values = "sv_strategy", entry_values = "ev_strategy")
   # The inputs of the analysis settings (D83). The discount rate of the
@@ -1252,6 +1520,10 @@ pexeasy_app <- function(model = NULL) {
     scen_res <- shiny::reactiveVal(NULL)
     th_res <- shiny::reactiveVal(NULL)
     tw_res <- shiny::reactiveVal(NULL)
+    # The last run of a simulation (see base_run()), and an analysis of a
+    # simulation that waits for the user's go-ahead.
+    sim_res <- shiny::reactiveVal(NULL)
+    pending_analysis <- shiny::reactiveVal(NULL)
     ids <- new.env(parent = emptyenv())
     shown_strategies <- NULL
     shown_parameters <- NULL
@@ -1385,17 +1657,30 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateSelectInput(session, "tw_n", selected = grid)
     }
 
-    # The type menu, and the build step of the model's type: the transitions
-    # of a Markov model or the curves of a partitioned survival model. Undo
-    # can hide the step on screen; the other one is then opened.
+    # The type menu, and the build steps of the model's type (type_pages);
+    # a simulation has no two-way analysis. A change of type, or undo, can
+    # hide the step on screen; the step in its place is then opened.
     show_type <- function() {
       type <- shiny::isolate(model())$type
-      shown <- if (type == "psm") "curves" else "transitions"
-      hidden <- if (type == "psm") "transitions" else "curves"
+      shown <- type_pages[[type]]
+      hidden <- setdiff(unlist(type_pages), shown)
       shiny::updateSelectInput(session, "set_type", selected = type)
-      bslib::nav_show("build_step", shown,
-                      select = identical(shiny::isolate(input$build_step), hidden))
-      bslib::nav_hide("build_step", hidden)
+      on_screen <- shiny::isolate(input$build_step)
+      open <- if (length(on_screen) == 1L && on_screen %in% hidden) {
+        shown[match(on_screen, Find(\(pages) on_screen %in% pages, type_pages))]
+      }
+      for (page in unique(shown)) {
+        bslib::nav_show("build_step", page, select = identical(page, open))
+      }
+      for (page in hidden) bslib::nav_hide("build_step", page)
+      if (type == "des") {
+        if (identical(shiny::isolate(input$sensitivity_tab), "twoway")) {
+          bslib::nav_select("sensitivity_tab", "dsa")
+        }
+        bslib::nav_hide("sensitivity_tab", "twoway")
+      } else {
+        bslib::nav_show("sensitivity_tab", "twoway")
+      }
     }
 
     update_setting_inputs <- function() {
@@ -1416,6 +1701,9 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateSelectInput(session, "set_discount_timing", selected = s$discount_timing)
       shiny::updateNumericInput(session, "set_wtp", value = s$wtp)
       shiny::updateTextInput(session, "set_currency", value = s$currency)
+      shiny::updateNumericInput(session, "set_patients", value = s$patients)
+      shiny::updateNumericInput(session, "set_simulation_seed", value = s$simulation_seed)
+      shiny::updateSelectInput(session, "set_accumulate", selected = s$accumulate)
     }
 
     show_model <- function(opening = FALSE) {
@@ -1448,6 +1736,7 @@ pexeasy_app <- function(model = NULL) {
       scen_res(NULL)
       th_res(NULL)
       tw_res(NULL)
+      sim_res(NULL)
       show_model(opening = TRUE)
     }
 
@@ -1562,6 +1851,7 @@ pexeasy_app <- function(model = NULL) {
       show_type()
       push_grid("states")
       push_grid("observed")
+      push_grid("scenarios")
     }, ignoreInit = TRUE)
     # Number inputs show settings rounded to 10 significant digits. An input
     # that still shows the model's value must not write it back: the round
@@ -1610,6 +1900,16 @@ pexeasy_app <- function(model = NULL) {
       change_settings(wtp = input$set_wtp)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_currency, change_settings(currency = input$set_currency),
+                        ignoreInit = TRUE)
+    shiny::observeEvent(input$set_patients, {
+      if (shows(input$set_patients, model()$settings$patients)) return()
+      change_settings(patients = input$set_patients)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_simulation_seed, {
+      if (shows(input$set_simulation_seed, model()$settings$simulation_seed)) return()
+      change_settings(simulation_seed = input$set_simulation_seed)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_accumulate, change_settings(accumulate = input$set_accumulate),
                         ignoreInit = TRUE)
     shiny::observeEvent(input$set_comparator, {
       comp <- input$set_comparator
@@ -1680,7 +1980,11 @@ pexeasy_app <- function(model = NULL) {
     # Start a new model: a dialog asks for the type, states, strategies and
     # time settings (D64).
     nm_states_default <- c(markov = "Healthy\nSick\nDead",
-                           psm = "Progression-free\nProgressed\nDead")
+                           psm = "Progression-free\nProgressed\nDead", des = "start\ndeath")
+    nm_states_label <- c(
+      markov = "Health states, one per line, in order (the last one is death)",
+      psm = "Health states, one per line, in order (the last one is death)",
+      des = "Events, one per line (the first happens at the start; the last one is death)")
     nm_error <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$new_model, {
       nm_error(NULL)
@@ -1689,47 +1993,64 @@ pexeasy_app <- function(model = NULL) {
         shiny::textInput("nm_name", "Name", "New model", width = "100%"),
         shiny::radioButtons(
           "nm_type", "Model type", width = "100%",
-          choiceNames = list(
-            "Markov: people move between health states each cycle, with probabilities you enter",
-            "Partitioned survival: survival curves give the share of people in each state (common in cancer)"),
-          choiceValues = list("markov", "psm")),
-        shiny::textAreaInput("nm_states", "Health states, one per line, in order (the last one is death)",
+          choiceNames = c(
+            list("Markov: people move between health states each cycle, with probabilities you enter",
+                 "Partitioned survival: survival curves give the share of people in each state (common in cancer)"),
+            if (!web) {
+              list("Patient-level simulation: simulated patients go through events at the times the model draws")
+            }),
+          choiceValues = c(list("markov", "psm"), if (!web) list("des"))),
+        shiny::textAreaInput("nm_states", nm_states_label[["markov"]],
                              nm_states_default[["markov"]], rows = 4, width = "100%"),
         shiny::textAreaInput("nm_strategies",
                              "Strategies to compare, one per line (the first is the comparator)",
                              "Current care\nNew treatment", rows = 3, width = "100%"),
-        shiny::div(class = "pex-inline",
-                   shiny::numericInput("nm_cycle_length", "Cycle length", 1, min = 0,
-                                       width = "9rem"),
-                   shiny::selectInput("nm_cycle_unit", "Unit", .pex_choices$cycle_unit,
-                                      width = "9rem"),
-                   shiny::numericInput("nm_horizon", "Time horizon (years)", 20, min = 0,
-                                       width = "11rem")),
-        shiny::p(class = "text-muted",
-                 "You enter the parameters, the transitions or survival curves, and the",
-                 "costs and utilities in the next steps."),
+        shiny::conditionalPanel(
+          "input.nm_type != 'des'",
+          shiny::div(class = "pex-inline",
+                     shiny::numericInput("nm_cycle_length", "Cycle length", 1, min = 0,
+                                         width = "9rem"),
+                     shiny::selectInput("nm_cycle_unit", "Unit", .pex_choices$cycle_unit,
+                                        width = "9rem"),
+                     shiny::numericInput("nm_horizon", "Time horizon (years)", 20, min = 0,
+                                         width = "11rem")),
+          shiny::p(class = "text-muted",
+                   "You enter the parameters, the transitions or survival curves, and the",
+                   "costs and utilities in the next steps.")),
+        shiny::conditionalPanel(
+          "input.nm_type == 'des'",
+          shiny::numericInput("nm_patients", "Patients", 1000, min = 1,
+                              max = .pex_des_max_patients, step = 100, width = "11rem"),
+          shiny::p(class = "text-muted",
+                   "You enter the parameters, the items (such as the times of the events,",
+                   "the utility and the cost) and the reactions to each event in the next",
+                   "steps.")),
         shiny::uiOutput("nm_error"),
         footer = shiny::tagList(
           shiny::actionButton("nm_template", "Open the worked template instead"),
           shiny::modalButton("Cancel"),
           shiny::actionButton("nm_create", "Create", class = "btn-primary"))))
     })
-    # The default states follow the type until they are edited.
+    # The default states or events follow the type until they are edited.
     shiny::observeEvent(input$nm_type, {
-      other <- setdiff(names(nm_states_default), input$nm_type)
-      if (identical(input$nm_states, unname(nm_states_default[other]))) {
-        shiny::updateTextAreaInput(session, "nm_states",
-                                   value = nm_states_default[[input$nm_type]])
-      }
+      type <- input$nm_type
+      unedited <- isTRUE(input$nm_states %in% nm_states_default)
+      shiny::updateTextAreaInput(session, "nm_states", label = nm_states_label[[type]],
+                                 value = if (unedited) nm_states_default[[type]])
     }, ignoreInit = TRUE)
     output$nm_error <- shiny::renderUI({
       if (!is.null(nm_error())) shiny::div(class = "alert alert-danger py-2", nm_error())
     })
     shiny::observeEvent(input$nm_create, {
       m <- tryCatch(
-        .pex_skeleton_model(input$nm_name, input$nm_type, .pex_lines(input$nm_states),
-                            .pex_lines(input$nm_strategies), input$nm_cycle_length,
-                            input$nm_cycle_unit, input$nm_horizon),
+        if (identical(input$nm_type, "des")) {
+          .pex_skeleton_des(input$nm_name, .pex_lines(input$nm_states),
+                            .pex_lines(input$nm_strategies), input$nm_patients)
+        } else {
+          .pex_skeleton_model(input$nm_name, input$nm_type, .pex_lines(input$nm_states),
+                              .pex_lines(input$nm_strategies), input$nm_cycle_length,
+                              input$nm_cycle_unit, input$nm_horizon)
+        },
         error = function(e) {
           nm_error(conditionMessage(e))
           NULL
@@ -1872,22 +2193,74 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateTextInput(session, "copy_name", value = "")
     })
 
-    # Base case
+    # Base case. A cohort model runs after every change. A simulation, which
+    # takes seconds, runs only when asked: by Run simulation, or by an
+    # analysis or a download that needs it. Its run is kept in sim_res() with
+    # the inputs it depends on (.pex_des_run_inputs()) and the seconds it
+    # took; while they stay the same, the results are made from the same
+    # patients again when the threshold, the currency or the comparator
+    # changes, and undo back to them brings them back. `ran` says whether the
+    # run is of the current model, `stale` whether there is only an older one.
     base_run <- shiny::reactive({
       m <- model()
-      chk <- .pex_check_and_run(m)
-      ok <- !any(chk$checks$severity == "error")
-      list(checks = chk$checks,
-           results = if (ok) .pex_make_results(m, chk$out, chk$checks) else NULL)
+      if (m$type != "des") {
+        chk <- .pex_check_and_run(m)
+        ok <- !any(chk$checks$severity == "error")
+        return(list(checks = chk$checks,
+                    results = if (ok) .pex_make_results(m, chk$out, chk$checks)))
+      }
+      checks <- .pex_check_structure(m)
+      r <- sim_res()
+      ran <- !is.null(r) && identical(r$inputs, .pex_des_run_inputs(m))
+      if (ran) checks <- .pex_join_checks(checks, r$run_checks)
+      ok <- ran && !is.null(r$out) && !any(checks$severity == "error")
+      list(checks = checks, results = if (ok) .pex_make_results(m, r$out, checks),
+           ran = ran, stale = !is.null(r) && !ran)
+    })
+    # Runs the simulation of the current model unless it has run. TRUE when
+    # the base case has results.
+    simulate <- function() {
+      b <- shiny::isolate(base_run())
+      if (!isTRUE(b$ran) && !any(b$checks$severity == "error")) {
+        m <- shiny::isolate(model())
+        start <- proc.time()[["elapsed"]]
+        chk <- shiny::withProgress(.pex_check_and_run(m), message = "Running the simulation")
+        sim_res(list(inputs = .pex_des_run_inputs(m), out = chk$out,
+                     run_checks = chk$run_checks, seconds = proc.time()[["elapsed"]] - start))
+        b <- shiny::isolate(base_run())
+      }
+      !is.null(b$results)
+    }
+    is_des <- function() identical(shiny::isolate(model())$type, "des")
+    cannot_simulate <- function() {
+      shiny::showNotification("The simulation cannot run: fix the errors in Build > 8. Check.",
+                              type = "error", duration = 8)
+    }
+    shiny::observeEvent(input$run_sim, {
+      if (!is_des()) return()
+      already <- isTRUE(base_run()$ran)
+      if (!simulate()) {
+        cannot_simulate()
+      } else if (already) {
+        shiny::showNotification(paste("The results are up to date: the model has not changed",
+                                      "since the simulation ran."), type = "message")
+      }
     })
     summary_run <- shiny::reactive({
       res <- base_run()$results
       if (is.null(res)) NULL else summary(res)
     })
     need_results <- function() {
-      shiny::validate(shiny::need(!is.null(base_run()$results),
-                                  "The model has errors. Open Build > 8. Check to fix them."))
-      base_run()$results
+      b <- base_run()
+      shiny::validate(shiny::need(!is.null(b$results), if (any(b$checks$severity == "error")) {
+        "The model has errors. Open Build > 8. Check to fix them."
+      } else if (isTRUE(b$stale)) {
+        paste("The model has changed since the simulation ran. Press Run simulation (in the",
+              "Status panel) to update the results.")
+      } else {
+        "Press Run simulation (in the Status panel) to see the results."
+      }))
+      b$results
     }
     checklist <- shiny::reactive(pex_checklist(model(), base_run()$checks))
     task_class <- function(status) paste0("pex-task-", sub(" ", "", status, fixed = TRUE))
@@ -1900,6 +2273,19 @@ pexeasy_app <- function(model = NULL) {
       badge <- if (n_err > 0L) {
         shiny::div(class = "alert alert-danger py-2",
                    paste0(n_err, " error", if (n_err > 1L) "s", " to fix (see Build > 8. Check)"))
+      } else if (is.null(b$results)) {
+        # A simulation that has not run since the model changed.
+        shiny::div(class = "alert alert-info py-2",
+                   if (isTRUE(b$stale)) {
+                     paste("The model has changed since the simulation ran: press Run",
+                           "simulation to update the results.")
+                   } else {
+                     "Press Run simulation to see the results."
+                   },
+                   if (n_warn > 0L) {
+                     paste0(" ", n_warn, " warning", if (n_warn > 1L) "s",
+                            " so far (see Build > 8. Check).")
+                   })
       } else if (n_warn > 0L) {
         shiny::div(class = "alert alert-warning py-2",
                    paste0("Runs, with ", n_warn, " warning", if (n_warn > 1L) "s",
@@ -1949,10 +2335,16 @@ pexeasy_app <- function(model = NULL) {
         }
         shiny::tags$li(shiny::tags$strong(paste0(p$strategy[k], ":")), val)
       })
+      patients <- if (identical(b$results$model$type, "des")) {
+        shiny::p(class = "small text-muted mb-1",
+                 paste0("Means over ", format(b$results$model$settings$patients,
+                                              big.mark = ","), " simulated patients"))
+      }
       shiny::tagList(badge, expert, next_steps,
                      shiny::p(class = "small text-muted mb-1", "Base case (discounted)"),
-                     tab, if (length(lines)) shiny::p(class = "small text-muted mb-1",
-                                                      paste("Compared with", sm$comparator)),
+                     tab, patients,
+                     if (length(lines)) shiny::p(class = "small text-muted mb-1",
+                                                 paste("Compared with", sm$comparator)),
                      shiny::tags$ul(class = "pex-status-list", lines))
     })
 
@@ -2070,6 +2462,49 @@ pexeasy_app <- function(model = NULL) {
                                                      align = "rlrrrr")
     output$res_budget_category <- shiny::renderTable(.pex_budget_category_table(budget_run()),
                                                      align = "rlrrr")
+    # Simulated patients
+    output$res_des_note <- shiny::renderUI({
+      s <- need_results()$model$settings
+      shiny::p(paste0(
+        "Means over ", format(s$patients, big.mark = ","), " simulated patients, the same ",
+        "patients in each strategy (seed ", s$simulation_seed, "); the simulation took ",
+        format(round(sim_res()$seconds, 1), nsmall = 1), " seconds. Their Monte Carlo ",
+        "standard errors shrink as patients are added: halving them takes four times as ",
+        "many. Differences from the comparator are usually more precise than the totals, ",
+        "as each patient goes through every strategy."))
+    })
+    output$res_des_mc <- shiny::renderTable({
+      need_results()
+      se <- summary_run()$mc_se
+      digits <- c(cost = 0, qaly = 3, ly = 3)[se$measure]
+      fmt <- function(x, extra = 0) {
+        vapply(seq_along(x), \(k) .pex_fmt(x[k], digits[[k]] + extra), "")
+      }
+      data.frame(Strategy = se$strategy,
+                 Outcome = unname(c(cost = "Cost", qaly = "QALYs", ly = "Life years")[se$measure]),
+                 Mean = fmt(se$mean), `Standard error` = fmt(se$se, 1),
+                 `Difference from the comparator` = fmt(se$difference),
+                 `Its standard error` = fmt(se$se_difference, 1), check.names = FALSE)
+    }, align = "llrrrr", caption = "Monte Carlo standard errors (discounted)",
+    caption.placement = "top")
+    output$res_des_events <- shiny::renderTable({
+      ev <- need_results()$events
+      tab <- data.frame(Event = unique(ev$event))
+      for (s in unique(ev$strategy)) tab[[s]] <- .pex_fmt(ev$per_patient[ev$strategy == s], 3)
+      tab
+    }, align = function() paste0("l", strrep("r", nrow(model()$strategies))),
+    caption = "Events per patient",
+    caption.placement = "top")
+    output$res_des_outcomes <- shiny::renderTable({
+      oc <- need_results()$outcomes
+      digits <- ifelse(oc$kind == "cost", 0, 3)
+      fmt <- function(x) vapply(seq_along(x), \(k) .pex_fmt(x[k], digits[k]), "")
+      data.frame(Strategy = oc$strategy, Item = oc$variable,
+                 Kind = unname(c(cost = "Cost", qaly = "QALYs", other = "Other")[oc$kind]),
+                 Counted = unname(c(ongoing = "Over time", instant = "At events")[oc$accrual]),
+                 Discounted = fmt(oc$value), Undiscounted = fmt(oc$value_undisc),
+                 check.names = FALSE)
+    }, align = "llllrr", caption = "Outcomes per patient", caption.placement = "top")
     output$res_bycat <- shiny::renderTable({
       b <- need_results()$costs_by_category
       data.frame(Strategy = b$strategy, Category = b$category, Cost = .pex_fmt(b$cost, 0),
@@ -2104,12 +2539,43 @@ pexeasy_app <- function(model = NULL) {
                    "The model has changed since this analysis was run. Run it again to update it.")
       }
     }
+    # An analysis of a simulation first runs the base case, which times a
+    # run, and asks before it starts when its `runs` (runs of the simulation
+    # other than the base case, which is kept) would take longer than
+    # .pex_long_run_seconds. `run` runs the analysis.
+    start_analysis <- function(runs, run) {
+      if (!is_des()) return(run())
+      if (!simulate()) return(cannot_simulate())
+      seconds <- runs * shiny::isolate(sim_res())$seconds
+      if (seconds <= .pex_long_run_seconds) return(run())
+      pending_analysis(run)
+      shiny::showModal(shiny::modalDialog(
+        title = "This analysis may take a while",
+        paste0("It runs the simulation ", format(runs, big.mark = ","), " times, which would ",
+               "take about ", .pex_duration(seconds), " at the speed of the base case. The ",
+               "app waits until it ends. Fewer patients or samples take less time."),
+        footer = shiny::tagList(
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("confirm_analysis", "Run it", class = "btn-primary"))))
+    }
+    shiny::observeEvent(input$confirm_analysis, {
+      shiny::removeModal()
+      run <- pending_analysis()
+      pending_analysis(NULL)
+      if (is.function(run)) run()
+    })
+    analysis_error <- function(e) {
+      shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+      NULL
+    }
     shiny::observeEvent(input$run_dsa, {
-      out <- tryCatch(pex_run_dsa(model()), error = function(e) {
-        shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
-        NULL
+      m <- model()
+      p <- m$parameters
+      start_analysis(2L * sum(is.finite(p$dsa_low) & is.finite(p$dsa_high)), function() {
+        out <- tryCatch(shiny::withProgress(pex_run_dsa(m), message = "Running the DSA"),
+                        error = analysis_error)
+        if (!is.null(out)) dsa_res(list(res = out, version = results_version()))
       })
-      if (!is.null(out)) dsa_res(list(res = out, version = results_version()))
     })
     dsa_tornado <- shiny::reactive({
       r <- dsa_res()
@@ -2226,11 +2692,13 @@ pexeasy_app <- function(model = NULL) {
 
     # Scenarios
     shiny::observeEvent(input$run_scen, {
-      out <- tryCatch(pex_run_scenarios(model()), error = function(e) {
-        shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
-        NULL
+      m <- model()
+      start_analysis(length(unique(m$scenarios$scenario)), function() {
+        out <- tryCatch(shiny::withProgress(pex_run_scenarios(m),
+                                            message = "Running the scenarios"),
+                        error = analysis_error)
+        if (!is.null(out)) scen_res(list(res = out, version = results_version()))
       })
-      if (!is.null(out)) scen_res(list(res = out, version = results_version()))
     })
     scen_compare <- shiny::reactive({
       r <- scen_res()
@@ -2273,17 +2741,16 @@ pexeasy_app <- function(model = NULL) {
         return()
       }
       seed <- input$psa_seed
-      out <- tryCatch(
-        shiny::withProgress(message = "Running the PSA", value = 0, {
-          pex_run_psa(m, n_sim = round(n), seed = if (isTRUE(is.finite(seed))) seed else NULL,
-                      chunk_size = max(100L, ceiling(n / 20)),
-                      progress = function(done, total) shiny::setProgress(done / total))
-        }),
-        error = function(e) {
-          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
-          NULL
-        })
-      if (!is.null(out)) psa_res(list(res = out, version = results_version()))
+      start_analysis(round(n), function() {
+        out <- tryCatch(
+          shiny::withProgress(message = "Running the PSA", value = 0, {
+            pex_run_psa(m, n_sim = round(n), seed = if (isTRUE(is.finite(seed))) seed else NULL,
+                        chunk_size = max(100L, ceiling(n / 20)),
+                        progress = function(done, total) shiny::setProgress(done / total))
+          }),
+          error = analysis_error)
+        if (!is.null(out)) psa_res(list(res = out, version = results_version()))
+      })
     })
     psa <- shiny::reactive({
       r <- psa_res()
@@ -2436,11 +2903,22 @@ pexeasy_app <- function(model = NULL) {
     output$dl_results <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_results.csv"),
       content = function(file) {
+        if (is_des()) simulate()
         res <- base_run()$results
         if (is.null(res)) {
           writeLines("The model has errors; fix them to export results.", file)
         } else {
           utils::write.csv(res$summary, file, row.names = FALSE)
+        }
+      })
+    output$dl_patients <- shiny::downloadHandler(
+      filename = function() paste0(file_stub(), "_patients.csv"),
+      content = function(file) {
+        res <- if (is_des() && simulate()) base_run()$results
+        if (is.null(res)) {
+          writeLines("The simulation has errors; fix them to export the patient data.", file)
+        } else {
+          utils::write.csv(res$patients, file, row.names = FALSE)
         }
       })
     # Only analyses of the current version of the model go in the report and
@@ -2462,10 +2940,13 @@ pexeasy_app <- function(model = NULL) {
     output$dl_report <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_report.html"),
       content = function(file) {
+        # It runs the model again: a simulation can take a while.
         tryCatch(
-          pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
-                     psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
-                     twoway = fresh(tw_res()), population = voi_population()),
+          shiny::withProgress(
+            pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
+                       psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
+                       twoway = fresh(tw_res()), population = voi_population()),
+            message = "Writing the report"),
           error = function(e) failed_download(file, "report", e))
       })
     methods_download <- function(format, extension) {
@@ -2473,10 +2954,13 @@ pexeasy_app <- function(model = NULL) {
         filename = function() paste0(file_stub(), "_methods.", extension),
         content = function(file) {
           tryCatch(
-            pex_methods(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
-                        psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
-                        twoway = fresh(tw_res()), population = voi_population(),
-                        format = format),
+            shiny::withProgress(
+              pex_methods(full_model(), file, dsa = fresh(dsa_res()),
+                          scenarios = fresh(scen_res()), psa = fresh(psa_res()),
+                          wtp = wtp_grid(), threshold = fresh(th_res()),
+                          twoway = fresh(tw_res()), population = voi_population(),
+                          format = format),
+              message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, html = format == "html"))
         })
     }

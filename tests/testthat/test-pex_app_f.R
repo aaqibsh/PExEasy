@@ -271,6 +271,166 @@ test_that("server opens the curves page when undo hides the transitions page", {
   })
 })
 
+app_ssd <- function(patients = 40L) {
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- patients
+  m
+}
+
+test_that("the desktop app offers simulations and the web version refuses them", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "value=\"des\"", fixed = TRUE)
+  expect_match(ui, "value=\"warden_ssd\"", fixed = TRUE)
+  expect_true(all(c("grid_events", "grid_items", "grid_reactions", "grid_outcomes", "run_sim",
+                    "set_patients", "set_simulation_seed", "set_accumulate", "dl_patients",
+                    "res_des_mc", "res_des_events", "res_des_outcomes") %in% unlist(.pex_ui())))
+  m <- pex_example("warden_ssd")
+  expect_identical(.pex_app_model(m), m)
+  expect_s3_class(pexeasy_app(m), "shiny.appobj")
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  ui <- as.character(.pex_ui())
+  expect_false(grepl("value=\"des\"", ui, fixed = TRUE))
+  expect_false(grepl("value=\"warden_ssd\"", ui, fixed = TRUE))
+  expect_error(.pex_app_model(m), "desktop version")
+})
+
+test_that("server shows the build steps of a simulation and hides the others", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    shown <- list()
+    session$sendChangeTabVisibility <- function(inputId, target, type) {
+      shown[[target]] <<- type
+    }
+    session$setInputs(set_type = "des")
+    session$flushReact()
+    expect_equal(model()$type, "des")
+    expect_equal(unlist(shown[c("events", "items", "reactions")]),
+                 c(events = "show", items = "show", reactions = "show"))
+    expect_equal(unname(unlist(shown[c("states", "transitions", "curves", "values", "fit")])),
+                 rep("hide", 5L))
+    session$setInputs(set_type = "markov")
+    session$flushReact()
+    expect_equal(unlist(shown[c("states", "transitions", "events")]),
+                 c(states = "show", transitions = "show", events = "hide"))
+  })
+})
+
+test_that("server runs a simulation on demand and keeps its results while they are current", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- app_ssd()
+  ref <- pex_run(m)
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    expect_null(base_run()$results)
+    expect_match(output$status$html, "Press Run simulation", fixed = TRUE)
+    session$setInputs(run_sim = 1)
+    expect_equal(base_run()$results$summary, ref$summary)
+    expect_match(output$status$html, "Base case (discounted)", fixed = TRUE)
+    expect_match(output$res_des_mc, "Life years", fixed = TRUE)
+    expect_match(output$res_des_events, "sicker", fixed = TRUE)
+    expect_match(output$res_des_outcomes, "q_default", fixed = TRUE)
+    session$setInputs(set_wtp = 30000)
+    expect_equal(base_run()$results$summary, ref$summary)
+    expect_equal(summary_run()$wtp, 30000)
+    g <- .pex_grid_get(model(), "parameters")
+    rows <- g$rows
+    rows$value[rows$name == "cost.int"] <- 2000
+    session$setInputs(grid_parameters = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_null(base_run()$results)
+    expect_match(output$status$html, "changed since the simulation ran", fixed = TRUE)
+    session$setInputs(undo = 1)
+    expect_equal(base_run()$results$summary, ref$summary)
+  })
+})
+
+test_that("server shows the errors of a simulation's run in the checks", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  m <- pex_test_des()
+  m$items$expression[2] <- "sqrt(-1)"
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    expect_identical(sum(base_run()$checks$severity == "error"), 0L)
+    session$setInputs(run_sim = 1)
+    expect_null(base_run()$results)
+    expect_true(any(base_run()$checks$section == "Run"))
+    expect_match(output$status$html, "1 error to fix", fixed = TRUE)
+  })
+})
+
+test_that("a simulation's downloads and analyses run it when needed, and long analyses ask first", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  shiny::testServer(.pex_server(app_ssd(30L)), {
+    session$flushReact()
+    csv <- utils::read.csv(output$dl_results)
+    expect_equal(csv$strategy, c("int", "noint"))
+    expect_false(is.null(base_run()$results))
+    patients <- utils::read.csv(output$dl_patients)
+    expect_equal(nrow(patients), 60L)
+    expect_true(all(c("strategy", "patient", "cost", "qaly", "ly") %in% names(patients)))
+    session$setInputs(dsa_intervention = "int", dsa_outcome = "inmb", run_dsa = 1)
+    expect_s3_class(dsa_res()$res, "pex_dsa")
+    r <- sim_res()
+    r$seconds <- 1000
+    sim_res(r)
+    session$setInputs(psa_n = 10, psa_seed = 1, run_psa = 1)
+    expect_null(psa_res())
+    expect_false(is.null(pending_analysis))
+    session$setInputs(confirm_analysis = 1)
+    expect_s3_class(psa_res()$res, "pex_psa")
+    expect_null(pending_analysis)
+  })
+})
+
+test_that(".pex_skeleton_des builds the outline of a simulation", {
+  m <- .pex_skeleton_des("Screening", c("start", "death"), c("No screening", "Screening"), 500)
+  expect_equal(m$type, "des")
+  expect_equal(m$settings$patients, 500L)
+  expect_equal(m$settings$comparator, "No screening")
+  expect_equal(m$events$name, c("start", "death"))
+  expect_equal(m$reactions$event, c("", "", "death"))
+  expect_equal(m$reactions$action, c("schedule", "schedule", "end"))
+  expect_equal(m$reactions$target, c("start", "death", ""))
+  expect_equal(m$reactions$expression, c("0", "", ""))
+  expect_equal(m$items$name, c("utility", "cost"))
+  expect_equal(m$outcomes$variable, c("utility", "cost"))
+  expect_equal(m$outcomes$kind, c("qaly", "cost"))
+  ch <- pex_validate(m)
+  expect_setequal(ch$section[ch$severity == "error"], c("Items", "Reactions"))
+  expect_error(.pex_skeleton_des("x", "start", "A", 100), "at least two events")
+  expect_error(.pex_skeleton_des("x", c("start", "Death of any cause"), "A", 100),
+               "Death of any cause")
+  expect_error(.pex_skeleton_des("x", c("start", "start"), "A", 100), "more than once")
+  expect_error(.pex_skeleton_des("x", c("start", "death"), "A", 0), "patients")
+})
+
+test_that("server starts a new simulation from the dialog", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(new_model = 1)
+    session$setInputs(nm_name = "Screening", nm_type = "des",
+                      nm_states = "start\nDeath of any cause",
+                      nm_strategies = "No screening\nScreening", nm_patients = 500,
+                      nm_create = 1)
+    expect_match(nm_error(), "Death of any cause", fixed = TRUE)
+    session$setInputs(nm_states = "start\ndeath", nm_create = 2)
+    expect_equal(model()$type, "des")
+    expect_equal(model()$events$name, c("start", "death"))
+    expect_equal(model()$settings$patients, 500L)
+  })
+})
+
 test_that("only the web version loads the download helper and links the guide", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

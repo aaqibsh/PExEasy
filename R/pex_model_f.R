@@ -2081,7 +2081,9 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 # checks and (when successful) the raw engine output.
 .pex_check_and_run <- function(model) {
   checks <- .pex_check_structure(model)
-  if (any(checks$severity == "error")) return(list(checks = checks, out = NULL))
+  if (any(checks$severity == "error")) {
+    return(list(checks = checks, out = NULL, run_checks = .pex_checks_df()))
+  }
   log <- .pex_new_log()
   des <- model$type == "des"
   out <- tryCatch({
@@ -2100,11 +2102,13 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     if (des) .pex_des_diagnostics(log, model, out) else .pex_run_diagnostics(log, model, out)
   }
   extra <- .pex_log_df(log)
-  checks <- .pex_checks_df(c(checks$severity, extra$severity),
-                           c(checks$section, extra$section),
-                           c(checks$item, extra$item),
-                           c(checks$message, extra$message))
-  list(checks = checks, out = out)
+  list(checks = .pex_join_checks(checks, extra), out = out, run_checks = extra)
+}
+
+# Two sets of checks as one.
+.pex_join_checks <- function(a, b) {
+  .pex_checks_df(c(a$severity, b$severity), c(a$section, b$section), c(a$item, b$item),
+                 c(a$message, b$message))
 }
 
 #' Check a PEx Easy model
