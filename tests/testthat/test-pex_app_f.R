@@ -297,6 +297,24 @@ test_that("the desktop app offers simulations and the web version refuses them",
   expect_error(.pex_app_model(m), "desktop version")
 })
 
+test_that("the desktop app's example menu offers WARDEN's examples", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  for (ex in c("warden_markov", "warden_inputs")) {
+    expect_match(ui, paste0("value=\"", ex, "\""), fixed = TRUE)
+  }
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_false(grepl("warden_markov", as.character(.pex_ui()), fixed = TRUE))
+})
+
+test_that("the desktop app's example menu offers WARDEN's random streams example", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_match(as.character(.pex_ui()), "value=\"warden_ssd_stream\"", fixed = TRUE)
+})
+
 test_that("server shows the build steps of a simulation and hides the others", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

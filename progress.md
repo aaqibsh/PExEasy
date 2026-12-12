@@ -6790,3 +6790,171 @@ the time estimate of an analysis no longer counts the base case, which has
 run. Left for phase 2: a simulation's PSA reports progress only at its end
 (`pex_run_psa()` runs a simulation's samples in one call; running them in
 chunks must keep each sample's random numbers).
+
+### 9.4 Phase 1 validation: simulations against WARDEN, closed forms, flexsurv and hesim (D86)
+
+Specification (from 9.1, Validation):
+
+1. Translation, exact: `pex_example("warden_ssd")` against WARDEN's
+   vignette example_ssd run by its own code with the same patients: the
+   base case (discounted and undiscounted costs, QALYs and life years of
+   both strategies), every one-way run (each parameter with a range at its
+   low and high value: costs and QALYs) and the vignette's two scenarios.
+2. Closed forms, within three Monte Carlo standard errors from the
+   patients' own totals (20,000 patients): an exponential and a Weibull
+   time to death (life years undiscounted and discounted, QALYs, and a cost
+   per year plus a one-off cost at death, discounted continuously).
+3. A clock-forward illness-death model with Weibull hazards, the time of
+   death redrawn at Sick with WARDEN's `qcond_weibull()`: the expected time
+   Healthy and Sick, undiscounted and discounted, against flexsurv
+   (`totlos.fs()`; `pmatrix.fs()` integrated by Simpson's rule) within
+   three standard errors, and against hesim's `IndivCtstm` (its own
+   simulation of 20,000 patients) within three standard errors of the
+   difference.
+4. The checks go in `tools/pex_crossvalidate.R` (section "WARDEN:
+   patient-level simulations", before heemod) and in the validation
+   article (section "Patient-level simulations").
+
+The design's third engine check (exponential times against a Markov cohort
+with short cycles) is replaced by the closed forms, which are exact rather
+than approximate, and by the multi-state model, which checks moving between
+states.
+
+Plan: the section's code builds the models in R, runs the vignette's code
+(a copy of the test helper `pex_ssd_vignette()`, which run_sim() needs at
+the script's top level), fits flexsurv models with fixed parameters on
+dummy data (`fixedpars = TRUE`) for flexsurv and hesim, and writes rows
+with the script's `compare()`; the article's summary counts the new
+statistical checks as "within 3 standard errors".
+
+Plan review: points 1 to 3 are each a block of rows; the exact rows use the
+script's floating-point allowance; the statistical rows use three standard
+errors because each block is judged together (as for the time-in-state
+microsimulation). The hesim and flexsurv blocks run only when their
+packages are installed.
+
+Status: done (2026-12-12). `tools/pex_crossvalidate.R` compares 1,368
+numbers, all in agreement (100 new): example_ssd 84 identical (12 of the
+base case, 64 of the one-way runs, 8 of the scenarios); the closed forms 8,
+largest difference 0.11 of the allowed three standard errors in absolute
+terms (the Weibull life expectancy, 0.012 years with 20,000 patients);
+flexsurv 4 and hesim 4 (largest 0.28 of the allowed difference, the time
+Healthy against hesim). The validation article has a section "Patient-level
+simulations" with the tables and the code of the illness-death model.
+
+### 9.5 Phase 2a: WARDEN vignettes the model type already expresses (D86)
+
+Trying each phase 2 vignette showed that two need no new feature: the
+items take vectors and matrices (`c()`, `matrix()`, `%*%`), an event can
+schedule itself again, and WARDEN's one-way runs and scenarios are PEx
+Easy's. They become examples, checked exactly against the vignettes' own
+code.
+
+Specification:
+
+1. `pex_example("warden_markov")`: WARDEN's article "Example for a Markov
+   Model" as its code writes it. One patient carries the trace of four
+   states through 30 annual cycles: items `trace`, `transition` (each
+   strategy's matrix), `cycle_time`, `q_default` and `c_default`; events
+   `start` and `annual` (the vignette's `cycle` is a reserved name in PEx
+   Easy, the cycle number of cohort models; an event's name changes no
+   result). As in the vignette, the start schedules an `annual` event at
+   time 1 and the reaction to `start` schedules another one, so the first
+   cycle is counted twice, and the comparator, not the intervention, pays
+   `cost_int` (both noted in the description; D45 discusses the first).
+   Discount rates 3% (WARDEN's default; the vignette sets none). The PSA
+   distributions are the vignette's: beta utilities with SE 0.02, gamma
+   costs with SE a fifth of the value (`cost4`, 0, fixed), and
+   `max_n_cycles` fixed. Base case identical to the vignette's code.
+2. `pex_example("warden_inputs")`: the model of WARDEN's article "Selecting
+   inputs" (inputs_selector): seven parameters with the article's base
+   values, PSA distributions (only the first four vary, as its
+   `psa_indicators` say), one-way ranges and two scenarios; five patients
+   with events `a1` at 0 and `b1` at 2, the utility `util.sick` and the
+   cost `cost.sick`, plus `cost.int` with the intervention, until `b1`.
+   Discount rates 3%. Base case, the 14 one-way runs and the two scenarios
+   identical to WARDEN's own runs of the article's code
+   (`sensitivity_bool = TRUE`).
+3. Both are offered in the desktop app's example menu, described in
+   `?pex_example`, checked in `tools/pex_crossvalidate.R` and shown in the
+   validation article.
+
+Plan: `R/pex_des_f.R`: `.pex_example_warden_markov()` and
+`.pex_example_warden_inputs()`; `R/pex_io_f.R`: `pex_example()` choices
+and documentation; `R/pex_app_f.R`: the example menu; tests first in
+`test-pex_des_f.R` with the vignettes' code in `helper-pex.R`
+(`pex_markov_vignette()`, `pex_inputs_vignette()`); NEWS, the article
+sections, the cross-check rows, the function index.
+
+Plan review: points 1 and 2 are data (examples), checked by tests against
+the vignettes' code run by WARDEN; point 3 is the menu and documentation.
+No engine change, so no cohort result can change.
+
+Status: done. Tests first (`test-pex_des_f.R`: both examples against the
+articles' code; `test-pex_app_f.R`: the example menu); the cross-check adds
+76 exact rows (the Markov base case; the inputs model's base case, 14
+one-way runs and 2 scenarios), shown in the validation article's section
+"WARDEN's examples". Review: the Markov example's PSA follows the article's
+tables (`util.data` SE 0.02, `cost.data` SE a fifth of the value).
+
+### 9.6 Phase 2b: random streams (D86)
+
+WARDEN's article "Example for a Sick-Sicker-Dead model with random streams"
+(example_ssd_stream), and later example_eBC and example_uncertainty, draw
+each patient's random numbers from streams: `random_stream(n)` makes a
+stream of n uniform numbers, `s$draw_n()` takes the next one, `s$random_n`
+is the last one drawn and a luck adjustment replaces it
+(`s$random_n <- luck_adj(...)`). PEx Easy's formulas forbid `$`, so a
+stream needs words of its own.
+
+Specification:
+
+1. An item whose whole formula is `random_stream(n)` is a random stream,
+   made for each patient (level `patient`) or for each patient in each
+   strategy (`patient_strategy`); not at the run level. `random_stream()`
+   is allowed nowhere else.
+2. In formulas, `draw_n(s)` takes the next number of stream `s` and
+   `random_n(s)` is the last number drawn from it; their one argument is
+   the name of a stream the formula can see. A stream's name is used
+   nowhere else: not on its own, not as an outcome, not kept for each
+   patient, not the target of `set`.
+3. A new reaction action, `set_random_n` ("Set the last number drawn"):
+   the target is a stream and the formula its new last number, as in a
+   luck adjustment: `luck_adj(prevsurv, cursurv, luck = random_n(s),
+   condq = FALSE)`. Allowed at the start and in reactions.
+4. Translation: `draw_n(s)` -> `s$draw_n()`, `random_n(s)` ->
+   `s$random_n`, `set_random_n` -> `s$random_n <- formula`. Report,
+   methods file and R script show them like the other actions.
+5. `pex_example("warden_ssd_stream")`: the article's model (1,000
+   patients, discount rates 3.5%), its base case identical to the
+   article's code run by WARDEN; parameters with the article's one-way
+   ranges, PSA distributions (`b` = a tenth of the value) and two
+   scenarios, the one-way runs and scenarios identical to the article's
+   model run with the same values (as for `warden_ssd`).
+6. Documented: a stream made for each patient is shared by the
+   strategies, which draw from it in turn (WARDEN's behavior: the second
+   strategy takes the numbers after the first strategy's), and a stream
+   made for each patient in each strategy gives each strategy other
+   numbers (checked with WARDEN). Numbers the strategies should share are
+   drawn in items at the patient level (`u = runif(1)`), not from a
+   stream. Noted in D86 `[discuss]`.
+
+Plan: `R/pex_des_f.R` (streams from the items, checks in
+`.pex_check_des_ast` and `.pex_des_compile`, the action in the checks and
+`statement()`, renames in `.pex_des_rename`, the example),
+`R/pex_expr_f.R` (`draw_n`, `random_n` in `.pex_des_funs`),
+`R/pex_report_f.R` (action label), `R/pex_model_f.R` (roxygen of actions),
+`R/pex_io_f.R`/`R/pex_app_f.R` (example), tests first in
+`test-pex_des_f.R` (checks, translation, the example vs the article's code
+in `helper-pex.R`), NEWS, article, cross-check, index.
+
+Status: done. Tests first (`test-pex_des_f.R`: the checks of streams, the
+translation, a luck adjustment by hand, the example against the article's
+code, its JSON, report and WARDEN script; `test-pex_app_f.R`: the menu).
+Implementation fix found by the existing grid test: the action select needs
+a label for the new action ("Set a stream's number", short enough for its
+column, checked in the browser, where the example runs: int 54,126 and
+5.883, noint 45,748 and 5.571). The cross-check adds 76 exact rows (base
+case, 14 one-way runs, 2 scenarios). Review against the plan: points 1-6
+are covered; streams keep WARDEN's sharing between strategies (D86
+`[discuss]` 5).

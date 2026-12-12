@@ -461,7 +461,8 @@ img, svg { max-width: 100%; height: auto; }
   level <- c(run = "Each run", patient = "Each patient",
              patient_strategy = "Each patient, in each strategy")
   action <- c(set = "Set", schedule = "Schedule", change_time = "Change the time of",
-              remove = "Remove", end = "End the patient's simulation")
+              remove = "Remove", end = "End the patient's simulation",
+              set_random_n = "Set the last number drawn from")
   kind <- c(cost = "Cost", qaly = "Utility (QALYs)", other = "Other")
   accrual <- c(ongoing = "Per year, over time", instant = "Once, at an event")
   list(

@@ -5,7 +5,8 @@
 \title{Example PEx Easy models}
 \usage{
 pex_example(
-  name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd")
+  name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
+    "warden_markov", "warden_inputs", "warden_ssd_stream")
 )
 }
 \arguments{
@@ -60,6 +61,24 @@ PSA distributions are those of the vignette's PSA. The vignette's second
 scenario lists nine values for eight parameters; its eighth value is left
 out, so the hazard ratio of that scenario is 0.9. The tests reproduce the
 vignette's results exactly with its own code.
+\item \code{"warden_markov"}: WARDEN's article "Example for a Markov Model": one
+patient carries the trace of a four-state cohort model through 30
+annual cycles. As in the article's code, the first cycle is counted
+twice and the comparator pays the intervention's cost; its event
+\code{cycle} is named \code{annual}, as \code{cycle} is a reserved name. Utilities and
+costs of 0 are fixed in the PSA.
+\item \code{"warden_inputs"}: the model of WARDEN's article "Selecting inputs":
+seven parameters with the article's base values, PSA distributions (the
+first four vary), one-way ranges and scenarios, in a model of two years
+with a constant utility and cost. The tests reproduce its base case,
+one-way runs and scenarios exactly with WARDEN's own runs.
+\item \code{"warden_ssd_stream"}: WARDEN's article "Example for a Sick-Sicker-Dead
+model with random streams": each patient's times come from two random
+streams (\code{random_stream()}, \code{draw_n()}) and a luck adjustment
+(\code{set_random_n}) moves the time of death of some patients who become
+sicker. The parameters hold the one-way ranges, PSA distributions and
+scenarios of the article's sensitivity analysis. The tests reproduce its
+results exactly with its own code.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are

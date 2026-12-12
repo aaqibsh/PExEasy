@@ -392,3 +392,146 @@ test_that("the warden_ssd example holds example_ssd's inputs", {
   expect_identical(m$parameters$value[m$parameters$name == "coef_noint"], log(0.2))
   expect_identical(nrow(des_checks(ssd_patients(20L))), 0L)
 })
+
+test_that("WARDEN's Markov article is reproduced exactly", {
+  m <- pex_example("warden_markov")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(m$settings$patients, 1L)
+  res <- pex_run(m)
+  ref <- pex_markov_vignette()
+  s <- res$summary
+  expect_identical(s$strategy, c("int", "noint"))
+  expect_identical(s$cost, unname(ref$total_costs[s$strategy]))
+  expect_identical(s$qaly, unname(ref$total_qalys[s$strategy]))
+  expect_identical(s$ly, unname(ref$total_lys[s$strategy]))
+  expect_identical(s$cost_undisc, unname(ref$total_costs_undisc[s$strategy]))
+  expect_identical(s$qaly_undisc, unname(ref$total_qalys_undisc[s$strategy]))
+  p <- m$parameters
+  expect_identical(p$dist[p$name == "util2"], "beta")
+  expect_identical(p$se[p$name == "cost3"], 6000 / 5)
+  expect_identical(p$dist[p$name %in% c("cost4", "max_n_cycles")], c("fixed", "fixed"))
+})
+
+test_that("WARDEN's inputs article is reproduced exactly, one-way runs and scenarios included", {
+  m <- pex_example("warden_inputs")
+  expect_identical(nrow(des_checks(m)), 0L)
+  p <- m$parameters
+  expect_identical(p$dist, c("normal", "beta", "gamma", "gamma", "fixed", "fixed", "fixed"))
+  ref <- pex_inputs_vignette()[[1]]
+  s <- pex_run(m)$summary
+  expect_identical(s$cost, unname(ref$total_costs[s$strategy]))
+  expect_identical(s$qaly, unname(ref$total_qalys[s$strategy]))
+  runs <- pex_run_dsa(m)$runs
+  ref_dsa <- pex_inputs_vignette(c("DSA_min", "DSA_max"))
+  for (k in seq_along(ref_dsa)) {
+    r <- runs[runs$parameter == p$name[(k - 1L) %% 7L + 1L] &
+                runs$bound == if (k <= 7L) "low" else "high", ]
+    expect_identical(r$cost, unname(ref_dsa[[k]]$total_costs[r$strategy]), info = k)
+    expect_identical(r$qaly, unname(ref_dsa[[k]]$total_qalys[r$strategy]), info = k)
+  }
+  sc <- pex_run_scenarios(m)$runs
+  ref_sc <- pex_inputs_vignette(c("scenario_1", "scenario_2"))
+  for (k in 1:2) {
+    r <- sc[sc$scenario == paste0("scenario_", k), ]
+    expect_identical(r$cost, unname(ref_sc[[k]]$total_costs[r$strategy]), info = k)
+    expect_identical(r$qaly, unname(ref_sc[[k]]$total_qalys[r$strategy]), info = k)
+  }
+})
+
+test_that("random streams are checked", {
+  m <- pex_test_des_stream()
+  expect_identical(nrow(des_checks(m)), 0L)
+  bad_item <- function(level = "patient", expression = "random_stream(5)", output = FALSE) {
+    x <- pex_test_des_stream()
+    x$items[1, c("level", "expression", "output")] <- list(level, expression, output)
+    x
+  }
+  expect_des_check(bad_item(level = "run"), "Items", "random stream")
+  expect_des_check(bad_item(expression = "random_stream(5) + 1"), "Items", "whole formula")
+  expect_des_check(bad_item(output = TRUE), "Items", "random stream")
+  x <- m
+  x$reactions$expression[5] <- "cost_check + s"
+  expect_des_check(x, "Reactions", "draw_n\\(s\\) or random_n\\(s\\)")
+  x <- m
+  x$reactions$expression[5] <- "random_n(c_on)"
+  expect_des_check(x, "Reactions", "not a random stream")
+  x <- m
+  x$reactions$expression[5] <- "draw_n(s, 2)"
+  expect_des_check(x, "Reactions", "name of a random stream")
+  x <- m
+  x$reactions$expression[5] <- "random_stream(3)"
+  expect_des_check(x, "Reactions", "whole formula")
+  x <- m
+  x$reactions$action[5] <- "set"
+  x$reactions$target[5] <- "s"
+  expect_des_check(x, "Reactions", "random stream")
+  x <- m
+  x$reactions$target[4] <- "c_on"
+  expect_des_check(x, "Reactions", "set_random_n")
+  x <- m
+  x$reactions$expression[4] <- ""
+  expect_des_check(x, "Reactions", "formula")
+  x <- m
+  x$outcomes$variable[1] <- "s"
+  expect_des_check(x, "Outcomes", "random stream")
+  x <- m
+  x$items$expression[2] <- "cost_on + draw_n(s)"
+  expect_identical(nrow(des_checks(x)), 0L)
+  x$items$level[1] <- "patient_strategy"
+  x$items$level[2] <- "patient"
+  expect_des_check(x, "Items", "unknown name 's'")
+})
+
+test_that("random streams become WARDEN's and a luck adjustment sets the last number", {
+  expect_identical(.pex_des_rename(quote(draw_n(s) + random_n(s) * time)),
+                   quote(s$draw_n() + s$random_n * curtime))
+  res <- pex_run(pex_test_des_stream())
+  expect_equal(res$summary$cost_undisc, c(451, 651))
+  expect_equal(res$summary$qaly_undisc, c(4, 3))
+})
+
+test_that("WARDEN's random streams article is reproduced exactly, one-way runs and scenarios included", {
+  m <- pex_example("warden_ssd_stream")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(m$settings$patients, 1000L)
+  ref <- pex_stream_vignette()
+  s <- pex_run(m)$summary
+  expect_identical(s$strategy, c("int", "noint"))
+  expect_identical(s$cost, unname(ref$total_costs[s$strategy]))
+  expect_identical(s$qaly, unname(ref$total_qalys[s$strategy]))
+  expect_identical(s$ly, unname(ref$total_lys[s$strategy]))
+  m$settings$patients <- 100L
+  keep <- m$parameters$name == "HR_int"
+  m$parameters$dsa_low[!keep] <- NA
+  m$parameters$dsa_high[!keep] <- NA
+  low <- pex_run_dsa(m)$runs
+  low <- low[low$bound == "low", ]
+  ref_low <- pex_stream_vignette(100L, list(HR_int = 0.5))
+  expect_identical(low$cost, unname(ref_low$total_costs[low$strategy]))
+  expect_identical(low$qaly, unname(ref_low$total_qalys[low$strategy]))
+  sc <- pex_run_scenarios(m, "scenario_2")$runs
+  sc <- sc[sc$scenario == "scenario_2", ]
+  ref2 <- pex_stream_vignette(100L, list(util.sick = 0.9, util.sicker = 0.7, cost.sick = 5000,
+                                          cost.sicker = 9000, cost.int = 2000,
+                                          coef_noint = log(0.4), HR_int = 0.9))
+  expect_identical(sc$cost, unname(ref2$total_costs[sc$strategy]))
+  expect_identical(sc$qaly, unname(ref2$total_qalys[sc$strategy]))
+  p <- m$parameters
+  expect_identical(p$se[p$name == "cost.sick"], 300)
+  expect_identical(p$dist[p$name == "HR_int"], "lognormal")
+})
+
+test_that("a model with random streams survives JSON, reports its actions and gives a WARDEN script", {
+  m <- pex_example("warden_ssd_stream")
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  expect_match(pex_report(pex_test_des_stream()), "Set the last number drawn")
+  m$settings$patients <- 50L
+  script <- pex_to_r_script(m)
+  expect_match(script, "rnd_stream_b$random_n <- ", fixed = TRUE)
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  env <- new.env(parent = globalenv())
+  utils::capture.output(suppressMessages(
+    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    type = "message")
+  expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
+})

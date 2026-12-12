@@ -140,7 +140,14 @@ run; \code{"patient"}: each patient's own, the same in every strategy;
 \code{"patient_strategy"}, the default: each patient's own in each strategy),
 \code{expression} (a formula; random numbers drawn at the patient levels
 differ between patients) and \code{output} (\code{TRUE} keeps each patient's last
-value in the results).}
+value in the results). An item whose formula is \code{random_stream(n)} is a
+stream of n random numbers for each patient, used in formulas through
+\code{draw_n(stream)} (the next number) and \code{random_n(stream)} (the last one
+drawn). A stream made for each patient is shared by the strategies,
+which draw from it in turn, and one made for each patient in each
+strategy holds other numbers in each strategy: numbers the strategies
+should share are drawn in items at the patient level, such as
+\code{runif(1)}.}
 
 \item{events}{For a simulation, the names of the events (two characters
 or more), or a data frame with \code{name} and \code{description}. When events
@@ -153,10 +160,12 @@ simulation), \code{strategy} (empty for every strategy), \code{action}
 the time of the formula, in years since the start, replacing its time if
 it is scheduled; \code{"change_time"} of a scheduled event; \code{"remove"} a
 scheduled event; \code{"end"} the patient's simulation, after the other rows
-of the event, though its condition is tested where the row is), \code{target}
-(the item or event), \code{expression} (the formula)
-and \code{condition} (a formula; the row applies only when it is \code{TRUE}). At
-the start only \code{"set"} and \code{"schedule"} can be used.}
+of the event, though its condition is tested where the row is;
+\code{"set_random_n"}: the last number drawn from a random stream, as in a
+luck adjustment), \code{target} (the item, event or stream), \code{expression}
+(the formula) and \code{condition} (a formula; the row applies only when it
+is \code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and
+\code{"set_random_n"} can be used.}
 
 \item{outcomes}{For a simulation, a data frame of the items that are
 results: \code{variable} (an item at the patient or patient-and-strategy

@@ -571,6 +571,11 @@ pexeasy_app <- function(model = NULL) {
     c("luck_adj(prevsurv, cursurv, luck)",
       "WARDEN: a patient's luck (quantile) when the curve of an event changes",
       "luck_adj(1, 1 - pweibull(time, 3, 50), luck)"),
+    c("random_stream(n), draw_n(stream), random_n(stream)",
+      paste("WARDEN: an item that is a stream of n random numbers for each patient; the",
+            "next number of a stream, and the last number drawn from it (the action",
+            "set_random_n replaces that number, as in a luck adjustment)"),
+      "qexp(draw_n(rnd_stream_a), rate)"),
     c("rbeta_mse(), rgamma_mse(), rpoisgamma(), draw_categorical(), ...",
       "WARDEN: other random numbers (see the WARDEN documentation in R)",
       "rgamma_mse(1, c_mean, c_se)")
@@ -697,7 +702,12 @@ pexeasy_app <- function(model = NULL) {
                   "Advanced cancer: partitioned survival (illustrative)" = "cancer_psm",
                   if (!web) {
                     c("Sick-Sicker-Dead: patient-level simulation (WARDEN's example)" =
-                        "warden_ssd")
+                        "warden_ssd",
+                      "Markov model run as a simulation (WARDEN's example)" = "warden_markov",
+                      "Selecting inputs: ranges and scenarios (WARDEN's example)" =
+                        "warden_inputs",
+                      "Sick-Sicker-Dead with random streams (WARDEN's example)" =
+                        "warden_ssd_stream")
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",
@@ -980,7 +990,8 @@ pexeasy_app <- function(model = NULL) {
         "simulation, which schedules the first events, and at each event. A reaction",
         "sets an item to a formula, schedules an event at a time (or moves it if it is",
         "scheduled), changes the time of a scheduled event, removes one, or ends the",
-        "patient's simulation (after the event's other reactions). A reaction can be",
+        "patient's simulation (after the event's other reactions), or sets the last",
+        "number drawn from a random stream, for a luck adjustment. A reaction can be",
         "for one strategy only, and its condition, a formula that is TRUE or FALSE,",
         "decides whether it happens. Times are in years since the start; time is the",
         "time of the event and get_event(\"death\") the time scheduled for an event.")),

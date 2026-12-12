@@ -2381,6 +2381,19 @@ later), **Open** (needs your input before going further).
   pixels, so it scrolls on small screens (the action and level choices are
   wider). The step on screen when a change of type hides it gives way to
   the step in its place (`type_pages`).
+- **Phase 2a/2b (2026-12-12):** WARDEN's articles example_markov and
+  inputs_selector need no new feature and become the examples
+  `warden_markov` (its event `cycle` named `annual`, a reserved name; the
+  article's double count of the first cycle and the comparator paying
+  `cost_int` kept, so the numbers are the article's) and `warden_inputs`.
+  example_ssd_stream needs random streams: an item whose whole formula is
+  `random_stream(n)` (patient or patient-and-strategy level), the formula
+  functions `draw_n(s)` and `random_n(s)` (translated to `s$draw_n()` and
+  `s$random_n`, as formulas forbid `$`) and the action `set_random_n`
+  (`s$random_n <- formula`) for luck adjustments; a stream's name is used
+  nowhere else, so a formula cannot replace it or count it. Example
+  `warden_ssd_stream`. All three are identical to the articles' code,
+  one-way runs and scenarios included (cross-check, tests).
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only
@@ -2392,4 +2405,11 @@ later), **Open** (needs your input before going further).
   (`strategy`, `time`, `patient`) rather than WARDEN's (`arm`, `curtime`,
   `i`), and the R script uses WARDEN's; (4) Sobol points (example_ssd_sobol)
   need randtoolbox, a new dependency, or a generator of our own: to ask
-  before phase 3.
+  before phase 3. (5) checked with WARDEN: a random stream made for
+  each patient is shared by the strategies, which draw from it in turn,
+  and one made for each patient in each strategy holds other numbers in
+  each strategy, so a stream never gives the strategies common random
+  numbers (they come from values drawn at the patient level); PEx Easy
+  keeps WARDEN's behavior and documents it, rather than giving each
+  strategy a copy of the patient's streams, which would change the
+  articles' results.

@@ -483,11 +483,11 @@ show(sst_rows, "WARDEN", allowed = "Allowed (3 SE)")
 
 A patient-level simulation in PEx Easy (`pex_model(type = "des")`) is
 translated into a model for WARDEN's `run_sim()`, which simulates the
-patients. Three kinds of check cover it: WARDEN's own example run by its
+patients. Three kinds of check cover it: WARDEN's own examples run by their
 own code, expected values known in closed form, and a multi-state model
 that flexsurv and hesim also compute.
 
-## WARDEN's example
+## WARDEN's examples
 
 WARDEN's vignette "Example for a Sick-Sicker-Dead model" (example_ssd) is
 the example `pex_example("warden_ssd")`. The vignette's code, run unchanged
@@ -496,7 +496,8 @@ Easy's model, because the translation keeps the vignette's statements in
 their order and WARDEN seeds each run alike. Every number is identical:
 
 ```{r, echo = FALSE}
-ssd_rows <- results[results$check == "WARDEN simulation", ]
+sim_rows <- results[results$check == "WARDEN simulation", ]
+ssd_rows <- sim_rows[startsWith(sim_rows$model, "example_ssd,"), ]
 show(ssd_rows[ssd_rows$model == "example_ssd, base case", ], "WARDEN")
 ```
 
@@ -521,6 +522,55 @@ The vignette's one-way and scenario code leaves out the discount rates, so
 WARDEN's default of 3% applies there instead of the base case's 3.5%. PEx
 Easy keeps the model's rates in every run, and the comparison runs the
 vignette's model with them.
+
+Two more of WARDEN's articles are examples of PEx Easy. "Example for a
+Markov Model" (example_markov) runs a four-state Markov model as a
+simulation of one patient whose attributes hold the state membership: an
+event each year multiplies them by the strategy's transition matrix and
+adds up that year's costs and QALYs, and a condition ends the simulation
+after the last cycle. It is `pex_example("warden_markov")`, with the
+transition matrices as items and the yearly event's statements, in their
+order, as reactions:
+
+```{r, echo = FALSE}
+show(sim_rows[startsWith(sim_rows$model, "example_markov"), ], "WARDEN")
+```
+
+"Selecting inputs" (inputs_selector) describes the inputs of a simulation
+with WARDEN's `input_block()`: base values, distributions for the PSA,
+one-way ranges and two scenarios in one table. It is
+`pex_example("warden_inputs")`, in which these are the parameters'
+columns and the model's scenarios. WARDEN's own one-way runs (each
+parameter at its `DSA_min`, then each at its `DSA_max`) and scenarios agree
+with PEx Easy's one-way runs and scenarios to the last digit:
+
+```{r, echo = FALSE}
+inp_rows <- sim_rows[startsWith(sim_rows$model, "inputs_selector"), ]
+show(inp_rows[!grepl("one-way", inp_rows$model), ], "WARDEN")
+```
+
+The `r nrow(inp_rows[grepl("one-way", inp_rows$model), ])` costs and QALYs
+of the one-way runs also agree exactly (the largest difference is
+`r sci(max(abs(inp_rows$difference)))`).
+
+"Example for a Sick-Sicker-Dead model with random streams"
+(example_ssd_stream) draws each patient's times from two streams of random
+numbers and, for some patients who become sicker, moves the time of death
+to another curve with a luck adjustment, which replaces the last number
+drawn from a stream. In PEx Easy, `pex_example("warden_ssd_stream")`, a
+stream is an item whose formula is `random_stream(100)`, `draw_n()` takes
+its next number and the action `set_random_n` replaces its last one. The
+base case, the one-way runs and the two scenarios (the article's model run
+with the same values, as for example_ssd) agree exactly:
+
+```{r, echo = FALSE}
+str_rows <- sim_rows[startsWith(sim_rows$model, "example_ssd_stream"), ]
+show(str_rows[!grepl("one-way", str_rows$model), ], "WARDEN")
+```
+
+The `r nrow(str_rows[grepl("one-way", str_rows$model), ])` costs and QALYs
+of its one-way runs also agree exactly (the largest difference is
+`r sci(max(abs(str_rows$difference)))`).
 
 ## Closed forms
 

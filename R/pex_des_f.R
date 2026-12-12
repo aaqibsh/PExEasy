@@ -9,7 +9,7 @@
 # translation adds only fixed code around the formulas.
 
 .pex_des_levels <- c("run", "patient", "patient_strategy")
-.pex_des_actions <- c("set", "schedule", "change_time", "remove", "end")
+.pex_des_actions <- c("set", "schedule", "change_time", "remove", "end", "set_random_n")
 .pex_des_kinds <- c("cost", "qaly", "other")
 .pex_des_accruals <- c("ongoing", "instant")
 .pex_des_max_patients <- 1e6
@@ -141,17 +141,36 @@
   }
 }
 
+# The items that are random streams: those whose formula is a call to
+# random_stream(), WARDEN's stream of uniform numbers for each patient.
+.pex_des_streams <- function(items) {
+  is_stream <- vapply(items$expression, function(x) {
+    e <- tryCatch(str2lang(x), error = function(err) NULL)
+    is.call(e) && identical(e[[1L]], as.name("random_stream"))
+  }, logical(1), USE.NAMES = FALSE)
+  items$name[is_stream]
+}
+
 .pex_check_des_items <- function(log, model) {
   it <- model$items
+  streams <- .pex_des_streams(it)
   for (k in seq_len(nrow(it))) {
     lab <- paste0("Item ", .pex_q(it$name[k]), ": ")
     if (!it$level[k] %in% .pex_des_levels) {
       log$add("error", "Items", it$name[k], lab, "the level must be ",
               paste(.pex_q(.pex_des_levels), collapse = ", "), " (not ",
               .pex_q(it$level[k]), ").")
+    } else if (it$name[k] %in% streams && it$level[k] == "run") {
+      log$add("error", "Items", it$name[k], lab, "a random stream is made for each patient ",
+              "or each patient in a strategy, not at the run level.")
     } else if (it$output[k] && it$level[k] == "run") {
       log$add("error", "Items", it$name[k], lab, "only items at the patient or ",
               "patient-and-strategy level can be kept for each patient.")
+    }
+    if (it$output[k] && it$name[k] %in% streams) {
+      log$add("error", "Items", it$name[k], lab, "a random stream holds numbers still to be ",
+              "drawn, so it cannot be kept for each patient; keep an item set to ",
+              "random_n(", it$name[k], ") instead.")
     }
   }
 }
@@ -169,6 +188,7 @@
   rx <- model$reactions
   it <- model$items
   ev <- model$events$name
+  streams <- .pex_des_streams(it)
   for (k in seq_len(nrow(rx))) {
     where <- paste0(.pex_des_row_where(rx, k), ": ")
     add <- function(...) log$add("error", "Reactions", paste("row", k), where, ...)
@@ -185,13 +205,24 @@
           " (not ", .pex_q(act), ").")
       next
     }
-    if (!nzchar(rx$event[k]) && !act %in% c("set", "schedule")) {
-      add("at the start only 'set' and 'schedule' can be used (not ", .pex_q(act), ").")
+    if (!nzchar(rx$event[k]) && !act %in% c("set", "schedule", "set_random_n")) {
+      add("at the start only 'set', 'schedule' and 'set_random_n' can be used (not ",
+          .pex_q(act), ").")
     }
     if (act == "set") {
       j <- match(target, it$name)
       if (is.na(j) || !it$level[j] %in% c("patient", "patient_strategy")) {
         add("'set' changes an item at the patient or patient-and-strategy level, ",
+            if (!nzchar(target)) "so choose one as the target." else
+              paste0("and ", .pex_q(target), " is not one."))
+      } else if (target %in% streams) {
+        add("'set' would replace the random stream ", .pex_q(target), "; use 'set_random_n' ",
+            "to set the last number drawn from it.")
+      }
+    } else if (act == "set_random_n") {
+      if (!target %in% streams) {
+        add("'set_random_n' sets the last number drawn from a random stream (an item whose ",
+            "formula is random_stream(n)), ",
             if (!nzchar(target)) "so choose one as the target." else
               paste0("and ", .pex_q(target), " is not one."))
       }
@@ -201,7 +232,7 @@
       add(.pex_q(act), " needs an event as its target",
           if (nzchar(target)) paste0("; ", .pex_q(target), " is not an event") else "", ".")
     }
-    needs_formula <- act %in% c("set", "schedule", "change_time")
+    needs_formula <- act %in% c("set", "schedule", "change_time", "set_random_n")
     if (needs_formula && !nzchar(rx$expression[k])) {
       add(.pex_q(act), " needs a formula.")
     } else if (!needs_formula && nzchar(rx$expression[k])) {
@@ -224,6 +255,7 @@
 }
 
 .pex_check_des_outcomes <- function(log, model) {
+  streams <- .pex_des_streams(model$items)
   oc <- model$outcomes
   it <- model$items
   for (k in seq_len(nrow(oc))) {
@@ -238,6 +270,8 @@
     } else if (!it$level[j] %in% c("patient", "patient_strategy")) {
       add("Outcome ", .pex_q(v), ": an outcome must be an item at the patient or ",
           "patient-and-strategy level, which reactions can change.")
+    } else if (v %in% streams) {
+      add("Outcome ", .pex_q(v), " is a random stream, not a value to count.")
     }
     if (nzchar(v) && v %in% oc$variable[seq_len(k - 1L)]) {
       add("Outcome ", .pex_q(v), " is listed more than once.")
@@ -264,8 +298,10 @@
 
 # A formula of an item or a reaction against the whitelist of simulations:
 # `symbols` are the names it may use, `events` the events get_event() and
-# has_event() may name, and `in_reaction` whether those two may be used.
-.pex_check_des_ast <- function(expr, symbols, events, where, in_reaction) {
+# has_event() may name, `in_reaction` whether those two may be used, and
+# `streams` the random streams, used only through draw_n() and random_n().
+.pex_check_des_ast <- function(expr, symbols, events, where, in_reaction,
+                               streams = character()) {
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)
   is_missing <- function(a) is.symbol(a) && !nzchar(as.character(a))
   walk <- function(e) {
@@ -279,10 +315,31 @@
     } else if (is.symbol(e)) {
       nm <- as.character(e)
       if (!nm %in% symbols) fail("unknown name '", nm, "'.")
+      if (nm %in% streams) {
+        fail("the random stream '", nm, "' is used through draw_n(", nm, ") or random_n(",
+             nm, ").")
+      }
     } else if (is.call(e)) {
       fn <- e[[1L]]
       if (!is.symbol(fn)) fail("this kind of expression is not allowed.")
       fname <- as.character(fn)
+      if (fname == "random_stream") {
+        fail("random_stream() must be the whole formula of an item, such as ",
+             "random_stream(100).")
+      }
+      if (fname %in% c("draw_n", "random_n")) {
+        a <- as.list(e)[-1L]
+        if (length(a) != 1L || !is.null(names(a)) || !is.symbol(a[[1L]])) {
+          fail(fname, "() takes the name of a random stream, such as ", fname, "(stream).")
+        }
+        nm <- as.character(a[[1L]])
+        if (!nm %in% symbols) fail("unknown name '", nm, "'.")
+        if (!nm %in% streams) {
+          fail("'", nm, "' is not a random stream (an item whose formula is ",
+               "random_stream(n)), so ", fname, "() cannot use it.")
+        }
+        return(invisible(NULL))
+      }
       if (!fname %in% .pex_des_funs) {
         fail("'", fname, "' is not allowed in formulas. See the formula reference for ",
              "the functions you can use.")
@@ -396,6 +453,7 @@
     })
   })
   it <- model$items
+  streams <- .pex_des_streams(it)
   item_expr <- vector("list", nrow(it))
   builtins <- list(run = c("patients", "run"), patient = c("patients", "run", "patient"),
                    patient_strategy = c("patients", "run", "patient", "strategy"))
@@ -406,7 +464,16 @@
       where <- paste0("Item ", .pex_q(it$name[k]))
       item_expr[k] <- list(attempt("Items", it$name[k], {
         e <- .pex_parse(it$expression[k], where)
-        .pex_check_des_ast(e, c(visible, above, builtins[[lv]]), ev, where, FALSE)
+        seen <- c(visible, above, builtins[[lv]])
+        if (it$name[k] %in% streams) {
+          if (length(e) != 2L || !is.null(names(e))) {
+            stop(where, ": write random_stream(n), with n the number of random numbers ",
+                 "to make for each patient.", call. = FALSE)
+          }
+          .pex_check_des_ast(e[[2L]], seen, ev, where, FALSE, streams)
+        } else {
+          .pex_check_des_ast(e, seen, ev, where, FALSE, streams)
+        }
         check_strategies(e, where)
         e
       }))
@@ -430,7 +497,7 @@
       attempt("Reactions", paste("row", k), {
         w <- paste0(where, ", ", part)
         e <- .pex_parse(text, w)
-        .pex_check_des_ast(e, symbols, ev, w, !at_start)
+        .pex_check_des_ast(e, symbols, ev, w, !at_start, streams)
         check_strategies(e, w)
         e
       })
@@ -494,6 +561,9 @@
   }
   if (!is.call(expr)) return(expr)
   fn <- expr[[1L]]
+  # A random stream's next number and last number drawn (checked: one name).
+  if (identical(fn, as.name("draw_n"))) return(as.call(list(call("$", expr[[2L]], fn))))
+  if (identical(fn, as.name("random_n"))) return(call("$", expr[[2L]], fn))
   if (is.symbol(fn) && as.character(fn) %in% .pex_des_stats_funs) {
     fn <- call("::", as.name("stats"), fn)
   }
@@ -538,7 +608,8 @@
                          as.call(c(list(as.name("c")), stats::setNames(list(e), target))),
                          create_if_missing = FALSE),
       remove = call("remove_event", target),
-      end = quote(curtime <- Inf))
+      end = quote(curtime <- Inf),
+      set_random_n = call("<-", call("$", as.name(target), as.name("random_n")), e))
     cond <- if (is.null(comp$cond_expr[[k]])) NULL else .pex_des_rename(comp$cond_expr[[k]])
     strategy <- if (with_strategy && nzchar(rx$strategy[k])) {
       call("==", as.name("arm"), rx$strategy[k])
@@ -1094,5 +1165,188 @@
       input = rep(names(pv), 2L),
       value = c(0.6, 0.3, 1000, 5000, 800, log(0.1), log(0.03), 0.5,
                 0.9, 0.7, 5000, 9000, 2000, log(0.4), log(0.2), 0.9))
+  )
+}
+
+# WARDEN's article "Example for a Markov Model" as its code writes it: one
+# patient carries the trace of four states through 30 annual cycles. Its
+# event `cycle` is named `annual`, as cycle is a reserved name; the start
+# schedules an annual event at time 1 and so does the reaction to `start`,
+# so the first cycle counts twice (D45); the comparator pays cost_int. The
+# PSA distributions are the article's, except that a value of 0 (util4,
+# cost4) is fixed, as a beta or gamma distribution with mean 0 has none.
+.pex_example_warden_markov <- function() {
+  pv <- c(util1 = 0.9, util2 = 0.75, util3 = 0.6, util4 = 0, cost1 = 1000, cost2 = 3000,
+          cost3 = 6000, cost4 = 0, cost_int = 1000, max_n_cycles = 30)
+  utility <- "trace %*% c(util1, util2, util3, util4)"
+  cost <- paste("if (strategy == \"noint\") trace %*% c(cost1 + cost_int, cost2 + cost_int,",
+                "cost3 + cost_int, cost4) else trace %*% c(cost1, cost2, cost3, cost4)")
+  matrix_of <- function(p) {
+    paste0("matrix(c(", paste(p, collapse = ", "), "), nrow = 4, byrow = TRUE)")
+  }
+  transition <- paste0(
+    "if (strategy == \"noint\") ",
+    matrix_of(c(0.4, 0.3, 0.2, 0.1, 0.1, 0.4, 0.3, 0.2, 0.1, 0.1, 0.5, 0.3, 0, 0, 0, 1)),
+    " else ",
+    matrix_of(c(0.5, 0.3, 0.1, 0.1, 0.2, 0.4, 0.3, 0.1, 0.1, 0.2, 0.5, 0.2, 0, 0, 0, 1)))
+  pex_model(
+    type = "des",
+    name = "Markov model as a simulation (WARDEN's example_markov)",
+    description = paste(
+      "WARDEN's example of a cohort Markov model run by its event engine: one patient",
+      "carries the share of the cohort in each of four states (the trace) through 30",
+      "annual cycles. As in the article's code, the first cycle is counted twice (the",
+      "start schedules a cycle at time 1 and so does the reaction to the start) and the",
+      "cost of the intervention is paid in the comparator."),
+    settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
+                            comparator = "noint", patients = 1L),
+    strategies = data.frame(name = c("int", "noint"),
+                            description = c("Intervention", "No intervention")),
+    parameters = data.frame(
+      name = names(pv),
+      description = c(paste("Utility of state", 1:4), paste("Cost per year in state", 1:4),
+                      "Cost per year of the intervention", "Number of cycles"),
+      value = unname(pv),
+      dist = c("beta", "beta", "beta", "fixed", "gamma", "gamma", "gamma", "fixed", "gamma",
+               "fixed"),
+      se = c(0.02, 0.02, 0.02, NA, 200, 600, 1200, NA, 200, NA)),
+    items = data.frame(
+      name = c("trace", "transition", "cycle_time", "q_default", "c_default"),
+      description = c("Share of the cohort in each state", "Transition probabilities",
+                      "Cycles so far", "Utility of the cohort", "Cost per year of the cohort"),
+      level = "patient_strategy",
+      expression = c("c(1, 0, 0, 0)", transition, "0", utility, cost)),
+    events = data.frame(name = c("start", "annual"),
+                        description = c("Start", "End of a cycle")),
+    reactions = data.frame(
+      event = c("", "", "start", rep("annual", 6L)),
+      action = c("schedule", "schedule", "schedule", "set", "set", "set", "set", "end",
+                 "schedule"),
+      target = c("start", "annual", "annual", "q_default", "c_default", "cycle_time", "trace",
+                 "", "annual"),
+      expression = c("0", "1", "time + 1", utility, cost, "cycle_time + 1",
+                     "trace %*% transition", "", "time + 1"),
+      condition = c(rep("", 7L), "max_n_cycles == cycle_time", "max_n_cycles != cycle_time")),
+    outcomes = data.frame(variable = c("q_default", "c_default"), kind = c("qaly", "cost"),
+                          description = c("QALYs", "Costs"))
+  )
+}
+
+# The model of WARDEN's article "Selecting inputs" (inputs_selector): its
+# seven parameters with their base values, PSA distributions (only the first
+# four vary, as its psa_indicators say), one-way ranges and scenarios, in a
+# model of two years with a constant utility and cost.
+.pex_example_warden_inputs <- function() {
+  pv <- c(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
+          cost.int = 1000, coef_noint = log(0.2), HR_int = 0.8)
+  low <- c(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5)
+  high <- c(0.9, 0.7, 5000, 9000, 2000, log(0.4), 0.9)
+  cost <- "cost.sick + if (strategy == \"int\") cost.int else 0"
+  pex_model(
+    type = "des",
+    name = "Selecting inputs (WARDEN's inputs_selector)",
+    description = paste(
+      "The model of WARDEN's article on selecting inputs: seven parameters with base",
+      "values, PSA distributions (the first four vary), one-way ranges and two",
+      "scenarios, used by five patients who are sick for two years. Only the utility",
+      "while sick and the costs while sick and of the intervention change the results."),
+    settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
+                            comparator = "noint", patients = 5L),
+    strategies = data.frame(name = c("int", "noint"),
+                            description = c("Intervention", "No intervention")),
+    parameters = data.frame(
+      name = names(pv),
+      description = c("Utility while sick", "Utility while sicker", "Cost per year while sick",
+                      "Cost per year while sicker", "Cost per year of the intervention",
+                      "Log of the rate of becoming sicker",
+                      "Hazard ratio of becoming sicker with the intervention"),
+      value = unname(pv),
+      dist = c("normal", "beta", "gamma", "gamma", "fixed", "fixed", "fixed"),
+      se = c(0.16, 0.1, 600, 1400, NA, NA, NA),
+      dsa_low = low, dsa_high = high),
+    items = data.frame(name = c("q_default", "c_default"),
+                       description = c("Utility", "Cost per year"), level = "patient_strategy",
+                       expression = c("util.sick", cost)),
+    events = data.frame(name = c("a1", "b1"), description = c("Start", "End, after two years")),
+    reactions = data.frame(
+      event = c("", "", "b1", "b1", "b1"),
+      action = c("schedule", "schedule", "set", "set", "end"),
+      target = c("a1", "b1", "q_default", "c_default", ""),
+      expression = c("0", "2", "0", "0", "")),
+    outcomes = data.frame(variable = c("q_default", "c_default"), kind = c("qaly", "cost"),
+                          description = c("QALYs", "Costs")),
+    scenarios = data.frame(scenario = rep(c("scenario_1", "scenario_2"), each = 7L),
+                           input = rep(names(pv), 2L), value = c(low, high))
+  )
+}
+
+# WARDEN's article "Example for a Sick-Sicker-Dead model with random streams"
+# (example_ssd_stream) as its code writes it: each patient's times come from
+# two random streams, and a luck adjustment moves the time of death of some
+# patients who become sicker. The parameters have the one-way ranges, PSA
+# distributions (standard errors a tenth of the value) and scenarios of the
+# article's sensitivity analysis.
+.pex_example_warden_ssd_stream <- function() {
+  pv <- c(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
+          cost.int = 1000, coef_noint = log(0.2), HR_int = 0.8)
+  low <- c(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5)
+  high <- c(0.9, 0.7, 5000, 9000, 2000, log(0.4), 0.9)
+  cost <- "cost.sick + if (strategy == \"int\") cost.int else 0"
+  luck <- "(common_luck + ifelse(strategy == \"noint\", 0.1, 0)) > 0.7"
+  pex_model(
+    type = "des",
+    name = "Sick-Sicker-Dead simulation with random streams (WARDEN's example_ssd_stream)",
+    description = paste(
+      "WARDEN's example of random streams: each patient draws the time to becoming",
+      "sicker and the time to death from streams of random numbers of their own. When a",
+      "patient becomes sicker, a luck adjustment moves the time of death of some patients",
+      "(more often without the intervention) to a curve with a shorter life, keeping",
+      "their luck."),
+    settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
+                            comparator = "noint", patients = 1000L),
+    strategies = data.frame(name = c("int", "noint"),
+                            description = c("Intervention", "No intervention")),
+    parameters = data.frame(
+      name = names(pv),
+      description = c("Utility while sick", "Utility while sicker", "Cost per year while sick",
+                      "Cost per year while sicker", "Cost per year of the intervention",
+                      "Log of the rate of becoming sicker",
+                      "Hazard ratio of becoming sicker with the intervention"),
+      value = unname(pv),
+      dist = c("normal", "beta", "gamma", "gamma", "gamma", "normal", "lognormal"),
+      se = c(0.08, 0.05, 300, 700, 100, abs(log(0.2) / 10), abs(log(0.8) / 10)),
+      dsa_low = low, dsa_high = high),
+    items = data.frame(
+      name = c("rnd_stream_a", "rnd_stream_b", "common_luck", "fl.sick", "q_default",
+               "c_default"),
+      description = c("Random numbers of the time to becoming sicker",
+                      "Random numbers of the time to death",
+                      "Chance of a luck adjustment", "Sick (1) or sicker (0)", "Utility",
+                      "Cost per year"),
+      level = c(rep("patient", 5L), "patient_strategy"),
+      expression = c("random_stream(100)", "random_stream(100)", "runif(1)", "1",
+                     "util.sick", cost)),
+    events = data.frame(name = c("sick", "sicker", "death"),
+                        description = c("Start, sick", "Becomes sicker", "Death")),
+    reactions = data.frame(
+      event = c("", "", "", rep("sicker", 5L), rep("death", 3L)),
+      action = c("schedule", "schedule", "schedule", "set", "set", "set", "set_random_n",
+                 "change_time", "set", "set", "end"),
+      target = c("sick", "sicker", "death", "q_default", "c_default", "fl.sick",
+                 "rnd_stream_b", "death", "q_default", "c_default", ""),
+      expression = c(
+        "0",
+        paste("qexp(draw_n(rnd_stream_a), exp(coef_noint + ifelse(strategy == \"int\",",
+              "log(HR_int), 0)))"),
+        "max(0.0000001, qnorm(draw_n(rnd_stream_b), mean = 12, sd = 3))",
+        "util.sicker", "cost.sicker + if (strategy == \"int\") cost.int else 0", "0",
+        paste("luck_adj(prevsurv = 1 - pnorm(q = time, 12, 3), cursurv = 1 - pnorm(q = time,",
+              "8, 2), luck = random_n(rnd_stream_b), condq = FALSE)"),
+        "max(time, qnorm(random_n(rnd_stream_b), mean = 8, sd = 2))", "0", "0", ""),
+      condition = c(rep("", 6L), luck, luck, "", "", "")),
+    outcomes = data.frame(variable = c("q_default", "c_default"), kind = c("qaly", "cost"),
+                          description = c("QALYs", "Costs")),
+    scenarios = data.frame(scenario = rep(c("scenario_1", "scenario_2"), each = 7L),
+                           input = rep(names(pv), 2L), value = c(low, high))
   )
 }

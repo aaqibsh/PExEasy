@@ -375,10 +375,10 @@ ssd <- pex_example("warden_ssd")
 ssd_n <- ssd$settings$patients
 ssd_source <- paste0("WARDEN's vignette example_ssd, its own code, ",
                      format(ssd_n, big.mark = ","), " patients")
-ssd_rows <- function(label, strategy, pex, ref, measures) {
+ssd_rows <- function(label, strategy, pex, ref, measures, source = ssd_source) {
   do.call(rbind, lapply(names(measures), function(q) {
     w <- measures[[q]]
-    compare("WARDEN simulation", ssd_source, label, q, strategy, pex[[w[1]]],
+    compare("WARDEN simulation", source, label, q, strategy, pex[[w[1]]],
             unname(ref[[w[2]]][strategy]), exact(pex[[w[1]]]))
   }))
 }
@@ -410,6 +410,217 @@ checks$warden_ssd_scenarios <- do.call(rbind, lapply(setdiff(unique(scen$scenari
   values <- stats::setNames(as.list(as.numeric(ch$value)), ch$input)
   ssd_rows(paste0("example_ssd, ", s), r$strategy, r, ssd_vignette(ssd_n, values), ssd_two)
 }))
+
+# WARDEN's articles example_markov and inputs_selector, their own code, and
+# PEx Easy's examples warden_markov and warden_inputs: exact.
+# WARDEN's article "Example for a Markov Model" as its code writes it (the
+# base case), run by WARDEN itself.
+markov_vignette <- function() {
+  ca <- add_item(max_n_cycles = 30, util1 = 0.9, util2 = 0.75, util3 = 0.6, util4 = 0,
+                 cost1 = 1000, cost2 = 3000, cost3 = 6000, cost4 = 0, cost_int = 1000)
+  up <- add_item(
+    trace = c(1, 0, 0, 0),
+    transition = if (arm == "noint") {
+      matrix(c(0.4, 0.3, 0.2, 0.1, 0.1, 0.4, 0.3, 0.2, 0.1, 0.1, 0.5, 0.3, 0, 0, 0, 1),
+             nrow = 4, byrow = TRUE)
+    } else {
+      matrix(c(0.5, 0.3, 0.1, 0.1, 0.2, 0.4, 0.3, 0.1, 0.1, 0.2, 0.5, 0.2, 0, 0, 0, 1),
+             nrow = 4, byrow = TRUE)
+    },
+    cycle_time = 0,
+    q_default = trace %*% c(util1, util2, util3, util4),
+    c_default = if (arm == "noint") {
+      trace %*% c(cost1 + cost_int, cost2 + cost_int, cost3 + cost_int, cost4)
+    } else {
+      trace %*% c(cost1, cost2, cost3, cost4)
+    })
+  init <- add_tte(arm = c("noint", "int"), evts = c("start", "cycle"), input = {
+    start <- 0
+    cycle <- 1
+  })
+  react <- add_reactevt(name_evt = "start", input = {
+    new_event(list("cycle" = curtime + 1))
+  }) |>
+    add_reactevt(name_evt = "cycle", input = {
+      q_default <- trace %*% c(util1, util2, util3, util4)
+      c_default <- if (arm == "noint") {
+        trace %*% c(cost1 + cost_int, cost2 + cost_int, cost3 + cost_int, cost4)
+      } else {
+        trace %*% c(cost1, cost2, cost3, cost4)
+      }
+      cycle_time <- cycle_time + 1
+      trace <- trace %*% transition
+      if (max_n_cycles == cycle_time) {
+        curtime <- Inf
+      } else {
+        new_event(list("cycle" = curtime + 1))
+      }
+    })
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = 1, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "noint"),
+    common_all_inputs = ca, unique_pt_inputs = up, init_event_list = init,
+    evt_react_list = react, util_ongoing_list = "q_default",
+    cost_ongoing_list = "c_default")), type = "message")
+  res[[1]][[1]]
+}
+
+# The model of WARDEN's article "Selecting inputs" (inputs_selector) as its
+# code writes it, run by WARDEN: the base case, or with `sensitivity_names`
+# WARDEN's own one-way runs (each parameter at DSA_min, then each at
+# DSA_max) or scenarios. A list with one run per element.
+inputs_vignette <- function(sensitivity_names = NULL) {
+  l_inputs <- list(
+    parameter_name = list("util.sick", "util.sicker", "cost.sick", "cost.sicker", "cost.int",
+                          "coef_noint", "HR_int"),
+    base_value = list(0.8, 0.5, 3000, 7000, 1000, log(0.2), 0.8),
+    PSA_dist = list("rnorm", "rbeta_mse", "rgamma_mse", "rgamma_mse", "rgamma_mse", "rnorm",
+                    "rlnorm"),
+    a = list(0.8, 0.5, 3000, 7000, 1000, log(0.2), log(0.8)),
+    b = lapply(list(0.8, 0.5, 3000, 7000, 1000, log(0.2), log(0.8)), function(x) abs(x / 5)),
+    n = as.list(rep(1, 7)),
+    DSA_min = list(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5),
+    DSA_max = list(0.9, 0.7, 5000, 9000, 2000, log(0.4), 0.9),
+    scenario_1 = list(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5),
+    scenario_2 = list(0.9, 0.7, 5000, 9000, 2000, log(0.4), 0.9),
+    psa_indicators = as.list(c(rep(1, 4), rep(0, 3))))
+  # input_block() keeps some arguments as expressions, which run_sim()
+  # evaluates where it cannot see this function's variables: the values are
+  # written into the call.
+  i_simple <- eval(bquote(input_block(
+    base = .(l_inputs[["base_value"]]),
+    psa = pick_psa(.(l_inputs[["PSA_dist"]]), .(l_inputs[["n"]]), .(l_inputs[["a"]]),
+                   .(l_inputs[["b"]])),
+    sens = .(l_inputs), names_out = .(l_inputs[["parameter_name"]]),
+    psa_indicators = .(l_inputs[["psa_indicators"]]), dsa_names = c("DSA_min", "DSA_max"))))
+  i_arm <- add_item(q_default = util.sick,
+                    c_default = cost.sick + if (arm == "int") {cost.int} else {0})
+  init <- add_tte(arm = c("noint", "int"), evts = c("a1", "b1"), input = {
+    a1 <- 0
+    b1 <- 2
+  })
+  react <- add_reactevt(name_evt = "a1", input = {}) |>
+    add_reactevt(name_evt = "b1", input = {
+      q_default <- 0
+      c_default <- 0
+      curtime <- Inf
+    })
+  # Called directly: do.call() would evaluate the input block.
+  one_way <- !is.null(sensitivity_names)
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = 5, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "noint"),
+    common_all_inputs = i_simple, unique_pt_inputs = i_arm, init_event_list = init,
+    evt_react_list = react, util_ongoing_list = "q_default",
+    cost_ongoing_list = "c_default", ipd = 1, sensitivity_bool = one_way,
+    sensitivity_names = sensitivity_names)), type = "message")
+  lapply(res, `[[`, 1L)
+}
+markov_source <- "WARDEN's article example_markov, its own code, 1 patient"
+markov_ref <- markov_vignette()
+markov_base <- pex_run(pex_example("warden_markov"))$summary
+checks$warden_markov <- ssd_rows("example_markov, base case", markov_base$strategy,
+                                 markov_base, markov_ref, ssd_all[c(1, 2, 4, 5)],
+                                 markov_source)
+inp <- pex_example("warden_inputs")
+inp_source <- paste0("WARDEN's article inputs_selector, its own code, ",
+                     inp$settings$patients, " patients")
+inp_base <- pex_run(inp)$summary
+inp_rows <- ssd_rows("inputs_selector, base case", inp_base$strategy, inp_base,
+                     inputs_vignette()[[1]], ssd_two, inp_source)
+# WARDEN's one-way runs: each parameter at DSA_min, then each at DSA_max.
+inp_dsa <- pex_run_dsa(inp)$runs
+inp_ref_dsa <- inputs_vignette(c("DSA_min", "DSA_max"))
+n_inp <- nrow(inp$parameters)
+for (k in seq_along(inp_ref_dsa)) {
+  par <- inp$parameters$name[(k - 1L) %% n_inp + 1L]
+  bound <- if (k <= n_inp) "low" else "high"
+  r <- inp_dsa[inp_dsa$parameter == par & inp_dsa$bound == bound, ]
+  inp_rows <- rbind(inp_rows, ssd_rows(
+    paste0("inputs_selector, one-way: ", par, " ", bound, " (",
+           format(r$value[1], digits = 6), ")"),
+    r$strategy, r, inp_ref_dsa[[k]], ssd_two, inp_source))
+}
+inp_sc <- pex_run_scenarios(inp)$runs
+inp_ref_sc <- inputs_vignette(c("scenario_1", "scenario_2"))
+for (k in 1:2) {
+  r <- inp_sc[inp_sc$scenario == paste0("scenario_", k), ]
+  inp_rows <- rbind(inp_rows, ssd_rows(paste0("inputs_selector, scenario_", k),
+                                       r$strategy, r, inp_ref_sc[[k]], ssd_two, inp_source))
+}
+checks$warden_inputs <- inp_rows
+
+# WARDEN's article "Example for a Sick-Sicker-Dead model with random streams"
+# (example_ssd_stream) as its code writes it (the base case), run by WARDEN;
+# `values` changes inputs by name, as a one-way run or a scenario does.
+stream_vignette <- function(n_patients = 1000L, values = list()) {
+  p <- list(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
+            cost.int = 1000, coef_noint = log(0.2), HR_int = 0.8, drc = 0.035, drq = 0.035)
+  p[names(values)] <- values
+  ca <- do.call(add_item, p)
+  cp <- add_item(input = {
+    rnd_stream_a <- random_stream(100)
+    rnd_stream_b <- random_stream(100)
+    common_luck <- runif(1)
+    fl.sick <- 1
+    q_default <- util.sick
+  })
+  up <- add_item(c_default = cost.sick + if (arm == "int") {cost.int} else {0})
+  init <- add_tte(arm = c("noint", "int"), evts = c("sick", "sicker", "death"), input = {
+    sick <- 0
+    sicker <- qexp(rnd_stream_a$draw_n(), exp(coef_noint + ifelse(arm == "int", log(HR_int), 0)))
+    death <- max(0.0000001, qnorm(rnd_stream_b$draw_n(), mean = 12, sd = 3))
+  })
+  react <- add_reactevt(name_evt = "sick", input = {}) |>
+    add_reactevt(name_evt = "sicker", input = {
+      q_default <- util.sicker
+      c_default <- cost.sicker + if (arm == "int") {cost.int} else {0}
+      fl.sick <- 0
+      if ((common_luck + ifelse(arm == "noint", 0.1, 0)) > 0.7) {
+        rnd_stream_b$random_n <- luck_adj(prevsurv = 1 - pnorm(q = curtime, 12, 3),
+                                          cursurv = 1 - pnorm(q = curtime, 8, 2),
+                                          luck = rnd_stream_b$random_n, condq = FALSE)
+        modify_event(c(death = max(curtime, qnorm(rnd_stream_b$random_n, mean = 8, sd = 2))))
+      }
+    }) |>
+    add_reactevt(name_evt = "death", input = {
+      q_default <- 0
+      c_default <- 0
+      curtime <- Inf
+    })
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = n_patients, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "noint"),
+    common_all_inputs = ca, common_pt_inputs = cp, unique_pt_inputs = up,
+    init_event_list = init, evt_react_list = react, util_ongoing_list = "q_default",
+    cost_ongoing_list = "c_default", ipd = 1)), type = "message")
+  res[[1]][[1]]
+}
+stream <- pex_example("warden_ssd_stream")
+stream_source <- paste0("WARDEN's article example_ssd_stream, its own code, ",
+                        format(stream$settings$patients, big.mark = ","), " patients")
+stream_n <- stream$settings$patients
+stream_base <- pex_run(stream)$summary
+stream_rows <- ssd_rows("example_ssd_stream, base case", stream_base$strategy, stream_base,
+                        stream_vignette(stream_n), ssd_all, stream_source)
+stream_dsa <- pex_run_dsa(stream)$runs
+for (r in split(stream_dsa, list(stream_dsa$parameter, stream_dsa$bound), drop = TRUE)) {
+  stream_rows <- rbind(stream_rows, ssd_rows(
+    paste0("example_ssd_stream, one-way: ", r$parameter[1], " ", r$bound[1], " (",
+           format(r$value[1], digits = 6), ")"),
+    r$strategy, r, stream_vignette(stream_n, stats::setNames(list(r$value[1]), r$parameter[1])),
+    ssd_two, stream_source))
+}
+stream_sc <- pex_run_scenarios(stream)$runs
+for (s in setdiff(unique(stream_sc$scenario), "Base case")) {
+  r <- stream_sc[stream_sc$scenario == s, ]
+  ch <- stream$scenarios[stream$scenarios$scenario == s, ]
+  values <- stats::setNames(as.list(as.numeric(ch$value)), ch$input)
+  stream_rows <- rbind(stream_rows, ssd_rows(paste0("example_ssd_stream, ", s), r$strategy, r,
+                                             stream_vignette(stream_n, values), ssd_two,
+                                             stream_source))
+}
+checks$warden_ssd_stream <- stream_rows
 
 # Closed forms. Simulated means agree with expected values within three
 # Monte Carlo standard errors (from the patients' own totals). One strategy;

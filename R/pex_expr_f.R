@@ -74,7 +74,8 @@
   "is.na", "is.finite", "as.numeric", "as.integer",
   "c", "rep", "seq", "seq_len", "length", "sum", "mean", "cumsum", "cumprod", "prod", "rev",
   "which.min", "which.max", "findInterval", "any", "all",
-  "matrix", "nrow", "ncol", "t", "diag", "%*%", "sample", "sample.int", .pex_des_sim_funs
+  "matrix", "nrow", "ncol", "t", "diag", "%*%", "sample", "sample.int", "draw_n",
+  "random_n", .pex_des_sim_funs
 )
 
 # The time spent in the current state. A state whose formulas use these is
