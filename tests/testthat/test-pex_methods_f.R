@@ -43,6 +43,16 @@ test_that("the correction, the discounting, one-off values and tunnels choose th
   expect_match(pex_methods(m), "up to 10 cycles", fixed = TRUE)
 })
 
+test_that("the time spent in a state and the times of a partitioned survival model are defined", {
+  sst <- pex_methods(pex_example("sick_sicker_time"))
+  expect_match(sst, "people who left and came back started again from 1", fixed = TRUE)
+  expect_match(sst, "m_{t-1,s'}\\, p_{t,s's}", fixed = TRUE)
+  expect_match(sst, "the sum runs over its parts by $\\tau$, each with its own probabilities)",
+               fixed = TRUE)
+  psm <- pex_methods(pex_example("cancer_psm"))
+  expect_match(psm, "as in a Markov model, `cycle` is $t$ and `time` is", fixed = TRUE)
+})
+
 test_that("the methods of a partitioned survival model follow its curves", {
   md <- pex_methods(pex_example("cancer_psm"))
   for (x in c("A partitioned survival model with 3 health states", "\\tilde S_k",
@@ -60,6 +70,23 @@ test_that("a model with one strategy has no comparison", {
   expect_match(md, "followed 1 strategy: Base.", fixed = TRUE)
   expect_false(grepl("\\mathrm{INMB}", md, fixed = TRUE))
   expect_false(grepl("\\mathrm{ICER}", md, fixed = TRUE))
+})
+
+test_that("a probabilistic analysis of one strategy compares nothing", {
+  m <- pex_model(
+    name = "One strategy",
+    states = data.frame(name = c("Alive", "Dead"), initial = c(1, 0), dead = c(FALSE, TRUE)),
+    strategies = "Base",
+    parameters = data.frame(name = "p_die", value = 0.1, dist = "beta", se = 0.02),
+    transitions = data.frame(strategy = NA, from = c("Alive", "Alive", "Dead"),
+                             to = c("Alive", "Dead", "Dead"), expression = c("C", "p_die", "1")),
+    state_values = data.frame(strategy = NA, state = "Alive", value = c("utility", "cost"),
+                              expression = c("0.8", "100")))
+  md <- pex_methods(m, psa = pex_run_psa(m, n_sim = 20, seed = 1))
+  expect_match(md, "With one strategy, there was nothing to compare.", fixed = TRUE)
+  for (x in c("Cost-effectiveness planes", "\\mathrm{EVPI}", "Strong M", "Alarid-Escudero F")) {
+    expect_false(grepl(x, md, fixed = TRUE))
+  }
 })
 
 test_that("pex_methods describes each sensitivity analysis it is given", {
@@ -89,6 +116,26 @@ test_that("pex_methods describes each sensitivity analysis it is given", {
   expect_identical(heads[heads %in% paste("###", analyses)], paste("###", analyses))
 })
 
+test_that("the comparison and the PSA give their rules for signs, ties and few values", {
+  m <- pex_example("hiv")
+  md <- pex_methods(m, psa = pex_run_psa(m, n_sim = 50, seed = 1))
+  for (x in c("had the same sign (both negative: a saving per QALY lost)",
+              "(incremental net monetary benefit", "\\left[j = \\arg\\max_k",
+              "the first listed if several tie", "A single parameter with fewer than 10")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+})
+
+test_that("the scenarios note rounded horizons and calculations that use their own name", {
+  m <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = c("Longer", "Faster"), input = c("time_horizon", "p_HS"),
+    value = c("15.4", "p_HS * 1.2")))
+  md <- pex_methods(m, scenarios = pex_run_scenarios(m))
+  expect_match(md, "the calculation's own name stood for its base-case formula", fixed = TRUE)
+  expect_match(md, "In Longer, the time horizon of 15.4 years was rounded to 15 cycles (15 years).",
+               fixed = TRUE)
+})
+
 test_that("the PSA's paragraph follows its seed, correlations and groups", {
   thr <- pex_example("thr")
   md <- pex_methods(thr, psa = pex_run_psa(thr, n_sim = 20, seed = NULL))
@@ -102,6 +149,15 @@ test_that("the PSA's paragraph follows its seed, correlations and groups", {
   md <- pex_methods(m, psa = pex_run_psa(pex_test_three_state(), n_sim = 100, seed = 1))
   expect_match(md, "for the group of parameters Utilities", fixed = TRUE)
   expect_match(md, "The group Rates (3 parameters) was left out", fixed = TRUE)
+})
+
+test_that("the groups table lists the parameters the EVPPI uses", {
+  m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
+    group = "Mixed", parameter = c("c_new", "u_H", "u_S")))
+  md <- pex_methods(m)
+  expect_match(md, "| Mixed | `u_S` |", fixed = TRUE)
+  expect_false(grepl("| Mixed | `c_new` |", md, fixed = TRUE))
+  expect_match(md, "Rows of the groups that the EVPPI cannot use were left out", fixed = TRUE)
 })
 
 test_that("the model's text is escaped in both formats", {

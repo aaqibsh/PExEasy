@@ -303,12 +303,12 @@
 
 **`R/pex_methods_f.R`** — Methods file in fixed sentences and equations (D84)
 - `pex_methods()` [L59–94] *(exported)*: The methods of a model and of the analyses given, as Markdown with LaTeX equations or a web page (format from the file name or `format`); the report's checks; nothing written freely, only the date line changes between runs
-- `.pex_doc_code()` / `.pex_doc_math()` / `.pex_doc_url()` / `.pex_doc_text()` [L104–112]: Pieces of text (formulas; symbols with their TeX and HTML; addresses); lists spliced in, NULLs left out
-- `.pex_doc_h()` / `.pex_doc_p()` / `.pex_doc_note()` / `.pex_doc_eq()` / `.pex_doc_ul()` / `.pex_doc_table()` / `.pex_doc_where()` [L114–131]: Blocks of a document
-- `.pex_md_text()` [L138–147] / `.pex_md_code()` [L152–158] / `.pex_md_inline()` [L160–175] / `.pex_md_table()` [L179–196] / `.pex_doc_md()` [L198–210]: Markdown (markup characters escaped, no line starts a block, code spans with a longer fence, pipe tables with `|` escaped)
-- `.pex_html_inline()` [L212–224] / `.pex_methods_css` / `.pex_doc_html()` [L232–251]: The web page (CSP, no scripts, the report's style)
-- `.pex_and()` [L254–258] / `.pex_methods_cycles()` [L279–284] / `.pex_methods_rate()` [L286]: "a, b and c"; cycles and horizon; a rate in percent
-- `.pex_methods_head()` [L262–276] / `.pex_methods_key_points()` [L288–351] / `.pex_methods_structure()` [L353–392] / `.pex_methods_calculations()` [L395–634] / `.pex_methods_inputs()` [L636–670] / `.pex_methods_formulas()` [L673–702] / `.pex_methods_analyses()` [L705–780] / `.pex_methods_psa()` [L782–953] / `.pex_methods_budget()` [L955–995] / `.pex_methods_results()` [L997–1002] / `.pex_methods_references()` [L1004–1046]: Sections (equations chosen by the model type, correction, discount timing, one-off values and tunnels; analyses from their own settings; references only for the methods used)
+- `.pex_doc_code()` / `.pex_doc_math()` / `.pex_doc_url()` / `.pex_doc_text()` [L104–120]: Pieces of text (formulas; symbols with their TeX and HTML; addresses); lists spliced in at any depth, NULLs left out
+- `.pex_doc_h()` / `.pex_doc_p()` / `.pex_doc_note()` / `.pex_doc_eq()` / `.pex_doc_ul()` / `.pex_doc_table()` / `.pex_doc_where()` [L122–139]: Blocks of a document
+- `.pex_md_text()` [L146–155] / `.pex_md_code()` [L160–166] / `.pex_md_inline()` [L168–183] / `.pex_md_table()` [L188–205] / `.pex_doc_md()` [L207–219]: Markdown (markup characters escaped, no line starts a block, code spans with a longer fence, pipe tables with `|` escaped)
+- `.pex_html_inline()` [L221–233] / `.pex_methods_css` / `.pex_doc_html()` [L252–271]: The web page (CSP, no scripts, the report's style)
+- `.pex_and()` [L274–278] / `.pex_methods_cycles()` [L299–304] / `.pex_methods_rate()` [L306]: "a, b and c"; cycles and horizon; a rate in percent
+- `.pex_methods_head()` [L282–296] / `.pex_methods_key_points()` [L308–371] / `.pex_methods_structure()` [L373–420] / `.pex_methods_calculations()` [L423–686] / `.pex_methods_inputs()` [L688–732] / `.pex_methods_formulas()` [L735–764] / `.pex_methods_analyses()` [L767–859] / `.pex_methods_psa()` [L861–1041] / `.pex_methods_budget()` [L1043–1083] / `.pex_methods_results()` [L1085–1090] / `.pex_methods_references()` [L1092–1135]: Sections (equations chosen by the model type, correction, discount timing, one-off values and tunnels; analyses from their own settings, a PSA of one strategy up to its sampling; EVPPI groups as used; references only for the methods used)
 
 **`R/pex_app_fit_f.R`** — App step 6a, fitting survival curves (D77)
 - `.pex_read_pasted()` [L11–60]: Two pasted columns (points: time, survival; numbers at risk: time, n): tab, semicolon, comma or spaces, the first that splits every line in two; blank lines skipped; a first line with no number is a header; refusals name the line; attribute `lines`
@@ -318,7 +318,7 @@
 - `.pex_fit_message()` / `.pex_rebuild_message()` [L167–192]: The fit's and the rebuild's messages in the page's words (no function name, the file's or pasted line, the boxes' names)
 - `.pex_fit_note()` [L196–209]: A note under a button: what was done, then warnings or the error (`pex-check` styling)
 - `.pex_fit_ui()` [L211–342]: The nav panel: Data (file or published curves), Fit (name, groups, distributions, clock, table, plot with *Plot* `fit_plot_type`: survival, hazard or log cumulative hazard), Add to the model
-- `.pex_fit_server()` [L348–700]: The page's logic (file and line numbers, a bad file clears the last one, time or event columns of numbers with commas refused, groups that keep the user's ticks, rebuilds, fits, adding parameters or placing a formula in one undo step, selects kept in step with the model); returns `data`, `rebuilt`, `fits`
+- `.pex_fit_server()` [L348–701]: The page's logic (file and line numbers, a bad file clears the last one, time or event columns of numbers with commas refused, groups that keep the user's ticks, rebuilds, fits, adding parameters or placing a formula in one undo step, selects kept in step with the model); returns `data`, `rebuilt`, `fits`
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
 - `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L12–15]

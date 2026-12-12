@@ -5859,7 +5859,7 @@ files through the report's rules (`fresh()`: only analyses of the
 current version; `failed_download()`: a file that says why, with a
 notification). Fixed while testing: the R code had a raw `×`, which the
 C locale turned into `<U+00D7>` (and R CMD check flags); it is now
-`×`, as the plan said. Added in the browser check: in the web page,
+the escape `\u00d7`, as the plan said. Added in the browser check: in the web page,
 a symbol with both a subscript and a superscript has them one above the
 other (`.pex_html_stack()`), as in print.
 
@@ -5881,3 +5881,67 @@ downloads `HIV_combination_versus_monotherapy_methods.html` and `.md`,
 the DSA appears in them once run, and neither the app nor the page shows
 an error (the page's content security policy blocks nothing); the web
 version (webR) downloads both.
+
+Code review (an independent reviewer read `R/pex_methods_f.R` against the
+plan and the engine; I checked each finding in the code). Confirmed
+correct: discounting, corrections, values, Markov arrivals, partitioned
+survival shares, the limit on the time in a state, ICERs and the frontier,
+PSA sampling and the copula, intervals, expected loss, EVPI, EVPPI, DSA,
+threshold, two-way, scenarios, budget impact, and TeX matching HTML.
+Fixed:
+
+1. A PSA of one strategy described acceptability curves, expected loss,
+   EVPI, EVPPI and the population, none of which `pex_report()` computes
+   with one strategy: the paragraph now stops after the sampling ("With
+   one strategy, there was nothing to compare.") and the references of
+   the values of information are left out.
+2. States that track the time spent in them: `cycle_in_state` and
+   `time_in_state` are defined (1 in the first cycle; arrivals are in
+   their first cycle in the next cycle; the starting cohort is in its
+   first cycle; coming back starts again from 1), the trace is split by
+   the cycle of the stay, and arrivals from such a state sum over its
+   parts. The arrivals' index is now s′.
+3. Partitioned survival: the formulas of costs, utilities and one-off
+   values have `cycle` = t and `time` = (t − 1)h, as in a Markov model
+   (the curves have `time` = th).
+4. Acceptability curves: the equation shows that ties go to the strategy
+   listed first (arg max), with its symbols.
+5. The sentence of `summary()` called the incremental net monetary
+   benefit "net monetary benefit"; it now says "incremental net monetary
+   benefit" (also in the report and the app; no test or document quoted
+   it).
+6. Comparison: an ICER is given only when the incremental costs and QALYs
+   have the same sign.
+7. EVPPI regression: fewer than 10 distinct values give one knot per
+   value, fewer than 4 the mean at each value, and knots spread over many
+   orders of magnitude a spline on the ranks.
+8. The transitions caption names both complements, `C` and `#`.
+9. Scenarios: a rounded time horizon and a calculation whose scenario
+   formula uses its own name each get a sentence.
+10. The groups table shows the groups as the EVPPI uses them, with a note
+    when rows are left out.
+
+Found while checking the fixes: `.pex_doc_text()` spliced lists one level
+deep only, so a list inside a list item stayed nested and cut the item
+short (the arrivals item of a model that tracks the time in a state,
+with a warning); it now splices at any depth. New tests, added in code
+review as in 5.2: five tests in `test-pex_methods_f.R` (the time in a
+state and the times of a partitioned survival model, with the arrivals
+item in full; a PSA of one strategy; the rules for signs, ties and few
+values; the scenario sentences; the groups as used).
+
+R CMD check (without tests and the manual, vignettes ignored): 0 errors,
+1 warning (the container has no en_US.UTF-8 locale) and 4 notes (size,
+future timestamps, a compiler flag, and `data(x)` in the fit page). The
+last came from the fit page's reactive value named `data`, which looks
+like a call of `utils::data()`; it is now `file_data` (the page still
+returns it as `data`).
+
+Checks after the review: `test-pex_methods_f.R` 128 passed in C and in
+UTF-8, `test-pex_report_f.R` 107, `test-pex_app_fit_f.R` 106; the
+analysis and app tests fail only in items 1-4 and 9 of 5.1, and the full
+suite in C passes 4,416 with the same 11 failures and no errors. The methods
+of the five example models, with every analysis and without, and of the
+model with every character to escape, are written with warnings turned
+into errors, and pandoc turns all 11 Markdown files into HTML and Word
+without warnings (44 to 104 Word equations per file).

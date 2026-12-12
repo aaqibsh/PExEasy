@@ -346,7 +346,7 @@
 # shows the model again. Returns the page's state for tests: the file's data,
 # the rebuilt curves and the fits.
 .pex_fit_server <- function(input, output, session, model, set_model, show_model) {
-  data <- shiny::reactiveVal(NULL)
+  file_data <- shiny::reactiveVal(NULL)
   data_lines <- NULL
   rebuilt <- shiny::reactiveVal(list())
   fits <- shiny::reactiveVal(NULL)
@@ -361,7 +361,7 @@
       notes$file <- .pex_fit_note(error = conditionMessage(e))
       NULL
     })
-    data(x)
+    file_data(x)
     data_lines <<- NULL
     if (!is.null(x)) {
       data_lines <<- which(grepl("[^[:space:]]", .pex_file_lines(file$datapath)))[-1L]
@@ -385,8 +385,9 @@
   shiny::observe({
     groups <- if (identical(input$fit_source, "published")) {
       names(rebuilt())
-    } else if (!is.null(data()) && chosen(input$fit_group) && input$fit_group %in% names(data())) {
-      g <- data()[[input$fit_group]]
+    } else if (!is.null(file_data()) && chosen(input$fit_group) &&
+               input$fit_group %in% names(file_data())) {
+      g <- file_data()[[input$fit_group]]
       sort(unique(as.character(g[!is.na(g)])))
     } else {
       character(0)
@@ -490,7 +491,7 @@
       what <- paste0("the rebuilt ", if (length(curves) > 1L) "curves " else "curve ",
                      paste(.pex_q(names(curves)), collapse = ", "))
     } else {
-      d <- data()
+      d <- file_data()
       if (is.null(d)) return(fail("Choose a file with one row per person."))
       time <- input$fit_time
       event <- input$fit_event
@@ -696,5 +697,5 @@
                              selected = keep("fit_to", m$states$name))
   })
 
-  list(data = data, rebuilt = rebuilt, fits = fits)
+  list(data = file_data, rebuilt = rebuilt, fits = fits)
 }

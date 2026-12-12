@@ -2237,5 +2237,12 @@ later), **Open** (needs your input before going further).
     computed. Its output is unchanged: the reports of the five example
     models with every analysis are identical to those of the previous
     version but for the date.
+  - The text follows what was computed, not only what was asked for: a PSA
+    of one strategy is described up to its sampling (the report shows no
+    curves or values of information for it), the groups table lists the
+    groups as the EVPPI uses them, and the engine's own rules are stated
+    where they decide a number (ties go to the strategy listed first, an
+    ICER only for costs and QALYs of the same sign, the EVPPI regression's
+    rules for few distinct values, a rounded time horizon in a scenario).
 - **[discuss]:** whether the report should also carry the methods text;
   whether a later version should map the text to the CHEERS 2022 items.

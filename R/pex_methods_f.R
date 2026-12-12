@@ -105,10 +105,18 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
 .pex_doc_math <- function(tex, html) structure(tex, html = html, class = "pex_math")
 .pex_doc_url <- function(x) structure(x, class = "pex_url")
 
-# The pieces given, with lists of pieces spliced in and NULLs left out.
+# The pieces given, with lists of pieces spliced in, however deep, and NULLs
+# left out.
 .pex_doc_text <- function(...) {
-  pieces <- do.call(c, lapply(list(...), function(p) if (is.list(p)) p else list(p)))
-  Filter(Negate(is.null), pieces)
+  pieces <- list()
+  for (p in list(...)) {
+    if (is.list(p)) {
+      pieces <- c(pieces, do.call(.pex_doc_text, p))
+    } else if (!is.null(p)) {
+      pieces <- c(pieces, list(p))
+    }
+  }
+  pieces
 }
 
 .pex_doc_h <- function(level, ...) list(type = paste0("h", level), text = .pex_doc_text(...))
@@ -394,6 +402,14 @@ li { margin: 0.2em 0; }"
                  ", so that the formulas of its transitions and values could use the time ",
                  "spent in it (", code("cycle_in_state"), " and ", code("time_in_state"), ").")
     }),
+    if (any(tunnel > 1L)) {
+      list(.pex_doc_p(code("cycle_in_state"), " was 1 in a person's first cycle in the state and ",
+                      "rose by 1 with each cycle they stayed, and ", code("time_in_state"), " was ",
+                      code("cycle_in_state"), " minus 1, times the cycle length, in years. The ",
+                      "cohort at the start was in its first cycle, people who arrived were in ",
+                      "their first cycle in the next cycle, and people who left and came back ",
+                      "started again from 1."))
+    },
     list(.pex_doc_table(data.frame(Strategy = model$strategies$name,
                                    Description = model$strategies$description),
                         caption = "Strategies"),
@@ -415,7 +431,9 @@ li { margin: 0.2em 0; }"
   where <- .pex_doc_where
   t <- math("t", "<i>t</i>")
   s_ <- math("s", "<i>s</i>")
+  tau <- math("\\tau", "&tau;")
   dead <- st$name[st$dead]
+  tracked <- st$name[.pex_tracked_states(model) > 1L]
   h_text <- paste0(.pex_report_num(s$cycle_length), " year", if (s$cycle_length != 1) "s",
                    if (s$cycle_unit != "years") paste0(" (", .pex_cycle_text(s), ")"))
   horizon <- list(math("T", "<i>T</i>"), " = ", format(N, big.mark = ","), " cycles, the time horizon")
@@ -455,7 +473,11 @@ li { margin: 0.2em 0; }"
             horizon),
       list(.pex_doc_p("The formulas of the curves can change with the time: ", code("time"),
                       " is ", math("t h", "<i>t h</i>"), " years at the end of cycle ", t,
-                      " (", code("cycle"), " is ", t, ").")))
+                      " (", code("cycle"), " is ", t, "). In the formulas of costs, utilities ",
+                      "and one-off values, as in a Markov model, ", code("cycle"), " is ", t,
+                      " and ", code("time"), " is ",
+                      math("(t - 1) h", "(<i>t</i> &minus; 1)<i>h</i>"), ", the years from the ",
+                      "start of the model to the start of the cycle.")))
   } else {
     c(list(.pex_doc_h(3, "Cohort trace"),
            .pex_doc_p("The cohort moved between the health states once in each cycle:"),
@@ -473,7 +495,19 @@ li { margin: 0.2em 0; }"
                       " and ", code("time"), " is ",
                       math("(t - 1) h", "(<i>t</i> &minus; 1)<i>h</i>"), ", the years from ",
                       "the start of the model to the start of the cycle, where ",
-                      math("h", "<i>h</i>"), " = ", h_text, " is the length of a cycle.")))
+                      math("h", "<i>h</i>"), " = ", h_text, " is the length of a cycle.")),
+      if (length(tracked) > 0L) {
+        list(.pex_doc_p("In ", .pex_and(tracked), ", which ",
+                        if (length(tracked) == 1L) "tracks" else "track", " the time spent ",
+                        "there, the cohort was split by the cycle of the stay, ", tau, " (",
+                        code("cycle_in_state"), "), and the probabilities of moving out of the ",
+                        "state could change with ", tau, ": each part moved with its own ",
+                        "probabilities, those who stayed went on to ",
+                        math("\\tau + 1", "&tau; + 1"), " (or stayed at the limit under Model ",
+                        "structure) and those who arrived started at ",
+                        math("\\tau = 1", "&tau; = 1"), "; ", math("m_t", "<i>m</i><sub><i>t</i></sub>"),
+                        " holds the total of each state."))
+      })
   }
 
   m_bar <- math("\\bar m_t", "<i>m&#772;</i><sub><i>t</i></sub>")
@@ -502,7 +536,6 @@ li { margin: 0.2em 0; }"
 
   entry <- any(nzchar(model$entry_values$expression))
   cats <- model$cost_categories$name
-  tracked <- st$name[.pex_tracked_states(model) > 1L]
   a_ts <- math("a_{t,s}", "<i>a</i><sub><i>t</i>,<i>s</i></sub>")
   values <- c(
     list(.pex_doc_h(3, "Costs, QALYs and life years of a cycle"),
@@ -546,13 +579,17 @@ li { margin: 0.2em 0; }"
           } else if (entry) {
             list(a_ts, " = the share of the cohort entering state ", s_, " in cycle ", t,
                  " from another state, ",
-                 math("a_{t,s} = \\sum_{r \\neq s} m_{t-1,r}\\, p_{t,rs}",
-                      paste0("<i>a</i><sub><i>t</i>,<i>s</i></sub> = &sum;<sub><i>r</i> &ne; ",
-                             "<i>s</i></sub> <i>m</i><sub><i>t</i>&minus;1,<i>r</i></sub> ",
-                             "<i>p</i><sub><i>t</i>,<i>rs</i></sub>")),
-                 ", where ", math("p_{t,rs}", "<i>p</i><sub><i>t</i>,<i>rs</i></sub>"),
-                 " is the probability of moving from state ", math("r", "<i>r</i>"),
-                 " to state ", s_, " in cycle ", t)
+                 math("a_{t,s} = \\sum_{s' \\neq s} m_{t-1,s'}\\, p_{t,s's}",
+                      paste0("<i>a</i><sub><i>t</i>,<i>s</i></sub> = &sum;<sub><i>s</i>&prime; ",
+                             "&ne; <i>s</i></sub> <i>m</i><sub><i>t</i>&minus;1,<i>s</i>&prime;",
+                             "</sub> <i>p</i><sub><i>t</i>,<i>s</i>&prime;<i>s</i></sub>")),
+                 ", where ", math("p_{t,s's}", "<i>p</i><sub><i>t</i>,<i>s</i>&prime;<i>s</i></sub>"),
+                 " is the probability of moving from state ", math("s'", "<i>s</i>&prime;"),
+                 " to state ", s_, " in cycle ", t,
+                 if (length(tracked) > 0L) {
+                   list(" (from a state that tracks the time spent there, the sum runs over ",
+                        "its parts by ", tau, ", each with its own probabilities)")
+                 })
           },
           if (entry) {
             list(math("e^{C}_{t,s}", "<i>e</i><sup>C</sup><sub><i>t</i>,<i>s</i></sub>"), " and ",
@@ -562,9 +599,8 @@ li { margin: 0.2em 0; }"
           }),
     if (length(tracked) > 0L) {
       list(.pex_doc_p("In ", .pex_and(tracked), ", which ", if (length(tracked) == 1L) "tracks" else
-        "track", " the time spent there, each share and value was kept by the number of ",
-        "cycles spent in the state, ", math("\\tau", "&tau;"), " (", code("cycle_in_state"),
-        "), and each product of a share and a value, such as ",
+        "track", " the time spent there, each share and value was kept by the cycle of the ",
+        "stay, ", tau, " (", code("cycle_in_state"), "), and each product of a share and a value, such as ",
         math("\\bar m_{t,s}\\, u_{t,s}",
              "<i>m&#772;</i><sub><i>t</i>,<i>s</i></sub> <i>u</i><sub><i>t</i>,<i>s</i></sub>"),
         ", was the sum over them, ",
@@ -625,8 +661,12 @@ li { margin: 0.2em 0; }"
                  " = the comparator, ", .pex_comparator(model)),
             list(math("\\lambda", "&lambda;"), " = ", .pex_money(s$wtp, s$currency),
                  ", the willingness to pay per QALY")),
-      list(.pex_doc_p("A strategy with a positive INMB was cost-effective compared with the ",
-                      "comparator."),
+      list(.pex_doc_p("The ICER was given only when ",
+                      math("\\Delta C_j", "&Delta;<i>C</i><sub><i>j</i></sub>"), " and ",
+                      math("\\Delta Q_j", "&Delta;<i>Q</i><sub><i>j</i></sub>"), " had the same ",
+                      "sign (both negative: a saving per QALY lost); otherwise one of the two ",
+                      "strategies cost no more and gave at least as many QALYs. A strategy with ",
+                      "a positive INMB was cost-effective compared with the comparator."),
            .pex_doc_h(3, "Full incremental analysis"),
            .pex_doc_p("In the full incremental analysis, the strategies were sorted by cost. A ",
                       "strategy with the same costs and QALYs as one before it was set aside. A ",
@@ -669,8 +709,18 @@ li { margin: 0.2em 0; }"
                           code = 1:2))
     },
     if (nrow(pg) > 0L) {
-      list(.pex_doc_table(data.frame(Group = pg$group, Parameter = pg$parameter),
-                          caption = "Groups of parameters for the EVPPI", code = 2L))
+      groups <- .pex_parameter_groups(model)$groups
+      used <- data.frame(Group = rep(names(groups), lengths(groups)),
+                         Parameter = as.character(unlist(groups, use.names = FALSE)))
+      dropped <- !all(paste(pg$group, pg$parameter, sep = "\r") %in%
+                        paste(used$Group, used$Parameter, sep = "\r"))
+      list(.pex_doc_table(used, caption = "Groups of parameters for the EVPPI", code = 2L),
+           if (dropped) {
+             .pex_doc_p("Rows of the groups that the EVPPI cannot use were left out: a group ",
+                        "counts only parameters with a distribution, needs 2 to 4 of them and ",
+                        "a name that is not a parameter's (the checks of the model list each ",
+                        "row left out).")
+           })
     },
     list(.pex_doc_table(data.frame(Name = calcs$name, Description = calcs$description,
                                    Formula = calcs$expression),
@@ -697,8 +747,8 @@ li { margin: 0.2em 0; }"
     } else {
       c(list(.pex_doc_h(2, "Transitions"),
              .pex_doc_p("Each row gives the probabilities of moving from a state to each state ",
-                        "in one cycle. C is one minus the other probabilities of its row; an ",
-                        "empty cell is 0.")),
+                        "in one cycle. ", .pex_doc_code("C"), " or ", .pex_doc_code("#"),
+                        " is one minus the other probabilities of its row; an empty cell is 0.")),
         lapply(strategies, function(k) table_of("transitions", k, k)))
     },
     list(.pex_doc_h(2, "Costs and utilities"),
@@ -784,6 +834,23 @@ li { margin: 0.2em 0; }"
       .pex_doc_table(data.frame(Scenario = rows$scenario, Change = rows$input,
                                 Value = rows$value),
                      caption = "Scenarios", code = 3L)))
+    ch <- .pex_scenario_changes(sm)[sm$scenarios$scenario %in% rows$scenario, , drop = FALSE]
+    own <- vapply(seq_len(nrow(ch)), function(k) {
+      ch$kind[k] == "calculation" &&
+        tryCatch(ch$input[k] %in% all.names(str2lang(ch$text[k])), error = \(e) FALSE)
+    }, logical(1))
+    rounded <- which(!is.na(ch$note))
+    if (any(own)) {
+      out <- c(out, list(.pex_doc_p("In a scenario's formula for a calculation, the ",
+                                    "calculation's own name stood for its base-case formula.")))
+    }
+    if (length(rounded) > 0L) {
+      out <- c(out, list(.pex_doc_p(paste0(
+        "In ", ch$scenario[rounded], ", the time horizon of ", ch$text[rounded],
+        " years was rounded to ", ch$n_cycles[rounded], " cycles (",
+        .pex_report_num(ch$n_cycles[rounded] * sm$settings$cycle_length), " years).",
+        collapse = " "))))
+    }
   }
   if (!is.null(analyses$psa)) {
     out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population))
@@ -869,6 +936,10 @@ li { margin: 0.2em 0; }"
                              "lognormal ones between their logarithms, and the others between ",
                              "their normal scores.")))
   }
+  if (!several) {
+    return(c(out, list(.pex_doc_p("Intervals were the 2.5th and 97.5th percentiles of the ",
+                                  "samples. With one strategy, there was nothing to compare."))))
+  }
   targets <- .pex_evppi_targets(model, psa$n_sim)
   groups <- setdiff(names(targets$targets), "")
   left_out <- targets$left_out
@@ -876,11 +947,9 @@ li { margin: 0.2em 0; }"
   sum_i <- "\\frac{1}{n} \\sum_{i=1}^{n}"
   sum_i_html <- "(1/<i>n</i>) &sum;<sub><i>i</i>=1</sub><sup><i>n</i></sup>"
   c(out,
-    list(.pex_doc_p("Intervals were the 2.5th and 97.5th percentiles of the samples.",
-                    if (several) {
-                      paste0(" Cost-effectiveness planes showed the incremental costs and QALYs ",
-                             "of each strategy against ", comparator, " in each sample.")
-                    }),
+    list(.pex_doc_p("Intervals were the 2.5th and 97.5th percentiles of the samples. ",
+                    "Cost-effectiveness planes showed the incremental costs and QALYs of each ",
+                    "strategy against ", comparator, " in each sample."),
          .pex_doc_p("Acceptability curves gave the share of the samples in which each strategy ",
                     "had the highest net monetary benefit (ties went to the strategy listed ",
                     "first), at ", length(wtp), " thresholds ", math("\\lambda", "&lambda;"),
@@ -889,14 +958,18 @@ li { margin: 0.2em 0; }"
             paste0("NMB<sup>(<i>i</i>)</sup><sub><i>j</i></sub>(&lambda;) = &lambda; <i>Q</i><sup>",
                    "(<i>i</i>)</sup><sub><i>j</i></sub> &minus; <i>C</i><sup>(<i>i</i>)</sup><sub>",
                    "<i>j</i></sub>")),
-         eq(paste0("P_j(\\lambda) = ", sum_i, " \\mathbf{1}\\left[", nmb_i,
-                   " = \\max_k \\mathrm{NMB}^{(i)}_k(\\lambda)\\right]"),
-            paste0("<i>P</i><sub><i>j</i></sub>(&lambda;) = ", sum_i_html, " <b>1</b>[NMB<sup>",
-                   "(<i>i</i>)</sup><sub><i>j</i></sub>(&lambda;) = max<sub><i>k</i></sub> NMB",
-                   "<sup>(<i>i</i>)</sup><sub><i>k</i></sub>(&lambda;)]"))),
+         eq(paste0("P_j(\\lambda) = ", sum_i, " \\mathbf{1}\\left[j = \\arg\\max_k ",
+                   "\\mathrm{NMB}^{(i)}_k(\\lambda)\\right]"),
+            paste0("<i>P</i><sub><i>j</i></sub>(&lambda;) = ", sum_i_html, " <b>1</b>[<i>j</i> ",
+                   "= arg max<sub><i>k</i></sub> NMB<sup>(<i>i</i>)</sup><sub><i>k</i></sub>",
+                   "(&lambda;)]"))),
     where(list(nmb, " = the net monetary benefit of strategy ", j, " in sample ", i, ", from ",
                "its QALYs ", math("Q^{(i)}_j", "<i>Q</i><sup>(<i>i</i>)</sup><sub><i>j</i></sub>"),
                " and costs ", math("C^{(i)}_j", "<i>C</i><sup>(<i>i</i>)</sup><sub><i>j</i></sub>")),
+          list(math("\\arg\\max_k", "arg max<sub><i>k</i></sub>"), " = the strategy with the ",
+               "highest net monetary benefit in the sample, the first listed if several tie, ",
+               "and ", math("\\mathbf{1}[\\cdot]", "<b>1</b>[&middot;]"), " = 1 when its ",
+               "condition holds and 0 otherwise"),
           list(math("n", "<i>n</i>"), " = ", n_sim, ", the number of samples")),
     list(.pex_doc_p("The expected loss of each strategy (Alarid-Escudero et al., 2019) was the ",
                     "net monetary benefit given up, on average over the samples, by choosing it ",
@@ -945,7 +1018,12 @@ li { margin: 0.2em 0; }"
                       paste0("; a group was regressed on the tensor product of its parameters' ",
                              "splines, with 5 knots each (4 with four parameters)")
                     },
-                    ". The estimates vary with the samples."),
+                    ". A single parameter with fewer than 10 distinct values in the samples ",
+                    "had one knot per value, and one with fewer than 4 was fitted by the mean ",
+                    "at each value. A parameter whose knots were more than a million times ",
+                    "further apart in one place than in another (spread over many orders of ",
+                    "magnitude) had its spline built on the ranks of its values. The estimates ",
+                    "vary with the samples."),
          if (nrow(left_out) > 0L) {
            .pex_doc_p(paste0("The group ", left_out$group, " (", left_out$parameters,
                              " parameters) was left out: it needs at least ",
@@ -956,12 +1034,10 @@ li { margin: 0.2em 0; }"
            paste0("The values of information were for a population of ",
                   .pex_fmt(population, 0), " people: the values per person times the ",
                   "population (Rothery et al., 2020).")),
-         if (several) {
-           .pex_doc_p("Convergence was shown by the mean incremental net monetary benefit of ",
-                      "each strategy against ", comparator, " at ", money(s$wtp), " per QALY as ",
-                      "samples were added, with its 95% Monte Carlo interval (the mean plus or ",
-                      "minus 1.96 standard errors).")
-         }))
+         .pex_doc_p("Convergence was shown by the mean incremental net monetary benefit of ",
+                    "each strategy against ", comparator, " at ", money(s$wtp), " per QALY as ",
+                    "samples were added, with its 95% Monte Carlo interval (the mean plus or ",
+                    "minus 1.96 standard errors).")))
 }
 
 .pex_methods_budget <- function(model) {
@@ -1047,9 +1123,10 @@ li { margin: 0.2em 0; }"
                           "Budget Impact Analysis Good Practice II Task Force. Value Health.",
                           "2014;17(1):5-14. "),
                     url("https://doi.org/10.1016/j.jval.2013.08.2291")))
-  psa <- !is.null(analyses$psa)
-  used <- c(alarid = psa, elbasha = model$settings$correction == "trapezoid", husereau = TRUE,
-            rothery = psa && population != 1, strong = psa,
+  # The values of information need two or more strategies.
+  voi <- !is.null(analyses$psa) && nrow(model$strategies) > 1L
+  used <- c(alarid = voi, elbasha = model$settings$correction == "trapezoid", husereau = TRUE,
+            rothery = voi && population != 1, strong = voi,
             sullivan = nrow(b) > 0L && is.null(.pex_budget_problem(model, b)))
   list(.pex_doc_h(2, "Software and references"),
        .pex_doc_p("The model was built and run with PEx Easy ", .pex_version(),

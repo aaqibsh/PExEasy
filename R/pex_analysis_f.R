@@ -692,7 +692,7 @@ pex_compare_observed <- function(results) {
     verdict <- paste0(" At ", money(wtp), " per ", effect, " it is ",
                       if (p$inmb > 0) "cost-effective" else if (p$inmb < 0)
                         "not cost-effective" else "borderline",
-                      " (net monetary benefit ", if (p$inmb < 0) "-",
+                      " (incremental net monetary benefit ", if (p$inmb < 0) "-",
                       money(p$inmb), ").")
     lines <- c(lines, paste0(head, detail, verdict))
   }
