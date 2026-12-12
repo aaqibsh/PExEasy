@@ -1,4 +1,5 @@
-// PEx Easy web version: file downloads and links to the website.
+// PEx Easy web version: file downloads, links to the website and links that
+// hold a model.
 //
 // In the web version (tools/build_pexeasy_web.R) R runs inside the page, and
 // Shinylive's service worker passes the app's requests to it. Chromium sends
@@ -71,4 +72,81 @@
   } else {
     siteLinks();
   }
+
+  // Links that hold a model (D73) carry it after "#model=", a part of the
+  // address that browsers do not send to the web host. The address is that
+  // of the page that holds the app's frame (app/), or, if the browser does
+  // not reveal it, the folder above the frame.
+  function hostLocation() {
+    try {
+      return window.parent.location;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function notify(message) {
+    window.Shiny.notifications.show({ html: message, type: "message", duration: 4000 });
+  }
+
+  // Send the model in the address to R, then take it out of the address, so
+  // that the address never holds an older model than the one on the screen.
+  jQuery(document).on("shiny:connected", function () {
+    var page = hostLocation();
+    if (!page || page.hash.indexOf("#model=") !== 0) return;
+    var payload = page.hash.slice(7);
+    try {
+      payload = decodeURIComponent(payload);
+    } catch (e) {
+      // R says that the link was changed.
+    }
+    window.Shiny.setInputValue("shared_model", payload);
+    window.parent.history.replaceState(null, "", page.pathname + page.search);
+  });
+
+  // R sends the part of a new link after "#model=", or "" when the model
+  // has changed since the link was made.
+  window.Shiny.addCustomMessageHandler("pex-share-link", function (payload) {
+    var box = document.querySelector(".pex-share");
+    if (!box) return;
+    var page = hostLocation();
+    var address = page ? page.origin + page.pathname + page.search
+                       : new URL("..", window.location.href).href;
+    box.querySelector(".pex-share-url").value = payload ? address + "#model=" + payload : "";
+    box.hidden = !payload;
+  });
+
+  // Clicking the link selects all of it.
+  document.addEventListener("focusin", function (event) {
+    var target = event.target;
+    if (target.classList && target.classList.contains("pex-share-url")) target.select();
+  });
+
+  // Copy the link. Shinylive's frame may not allow the Clipboard API, so try
+  // the older copy command first; the link stays selected either way.
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest(".pex-share-copy")) return;
+    var input = document.querySelector(".pex-share-url");
+    if (!input || !input.value) return;
+    input.focus();
+    input.select();
+    var copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (e) {
+      copied = false;
+    }
+    var byHand = "Press Ctrl+C (Cmd+C on a Mac) to copy the selected link.";
+    if (copied) {
+      notify("Link copied.");
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(input.value).then(function () {
+        notify("Link copied.");
+      }, function () {
+        notify(byHand);
+      });
+    } else {
+      notify(byHand);
+    }
+  });
 })();

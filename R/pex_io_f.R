@@ -103,7 +103,12 @@ pex_from_json <- function(json) {
   if (!is.character(json) || length(json) == 0L) {
     stop("pex_from_json(): 'json' must be text.", call. = FALSE)
   }
-  json <- paste(json, collapse = "\n")
+  .pex_model_from_json(paste(json, collapse = "\n"), "pex_from_json")
+}
+
+# JSON text to a model. `fn` is the function the user called, which the
+# warning about names that are not part of a model names.
+.pex_model_from_json <- function(json, fn) {
   # parse_json() only parses text; jsonlite::fromJSON() would also treat a
   # string as a file path or URL.
   x <- tryCatch(
@@ -114,12 +119,12 @@ pex_from_json <- function(json) {
   )
   if (!is.list(x) || is.null(names(x)) || is.null(x[["spec_version"]]) ||
       is.null(x[["type"]])) {
-    stop("This is not a PEx Easy model file (it has no 'spec_version' and ",
-         "'type').", call. = FALSE)
+    stop("This is not a PEx Easy model (it has no 'spec_version' and 'type').",
+         call. = FALSE)
   }
   for (sec in .pex_sections) x[[sec]] <- .pex_json_df(x[[sec]], sec)
   x[["format"]] <- NULL # the label of the file, not part of the model
-  .pex_warn_unknown(x, "pex_from_json")
+  .pex_warn_unknown(x, fn)
   .pex_as_model(x)
 }
 
@@ -135,6 +140,147 @@ pex_write_json <- function(model, path) {
 #' @export
 pex_read_json <- function(path) {
   pex_from_json(readLines(path, warn = FALSE, encoding = "UTF-8"))
+}
+
+# Links -----------------------------------------------------------------------------
+
+# A link holds at most this many characters of model (D73); the app notes
+# that some email and chat programs cut links longer than .pex_link_long.
+.pex_link_max <- 50000L
+.pex_link_long <- 8000L
+
+# Text to the part of a link after "#model=": a gzip file (RFC 1952) of the
+# text, written in the URL-safe base64 alphabet (RFC 4648, section 5) without
+# the line breaks and padding of base64_enc(). Links are written and read
+# through a temporary file because memDecompress() never returns from
+# compressed data that is cut short (R 4.0 and later, unless R uses
+# libdeflate), while gzfile() reads at most what the file holds (D73).
+.pex_link_encode <- function(text) {
+  path <- tempfile(fileext = ".gz")
+  on.exit(unlink(path))
+  con <- gzfile(path, "wb", compression = 9)
+  tryCatch(writeBin(charToRaw(enc2utf8(text)), con), finally = close(con))
+  b64 <- jsonlite::base64_enc(readBin(path, "raw", file.size(path)))
+  sub("=+$", "", chartr("+/", "-_", gsub("[\r\n]", "", b64)))
+}
+
+# The part of a link after "#model=" back to text; NULL if it is not a whole,
+# unchanged gzip file. base64_dec() skips characters outside the alphabet,
+# so the caller checks them first.
+.pex_link_decode <- function(payload) {
+  n <- nchar(payload)
+  if (n %% 4L == 1L) return(NULL)
+  bytes <- jsonlite::base64_dec(paste0(chartr("-_", "+/", payload),
+                                       strrep("=", (4L - n %% 4L) %% 4L)))
+  # gzfile() would read anything but gzip data as plain text
+  n_bytes <- length(bytes)
+  if (n_bytes < 18L || !identical(bytes[1:3], as.raw(c(0x1f, 0x8b, 0x08)))) {
+    return(NULL)
+  }
+  path <- tempfile(fileext = ".gz")
+  on.exit(unlink(path))
+  writeBin(bytes, path)
+  con <- gzfile(path, "rb")
+  on.exit(close(con), add = TRUE, after = FALSE)
+  # gzfile() warns when the data are damaged or the CRC does not match.
+  unpacked <- tryCatch({
+    chunks <- list()
+    repeat {
+      chunk <- readBin(con, "raw", 65536L)
+      if (length(chunk) == 0L) break
+      chunks[[length(chunks) + 1L]] <- chunk
+    }
+    unlist(chunks)
+  }, warning = \(w) NULL, error = \(e) NULL)
+  # It checks the CRC only when the compressed data end where they should, so
+  # the length stored in the last four bytes must match too.
+  stored_length <- sum(as.numeric(bytes[n_bytes - 3:0]) * 256^(0:3))
+  if (is.null(unpacked) || length(unpacked) != stored_length ||
+      any(unpacked == as.raw(0L))) {
+    return(NULL)
+  }
+  text <- rawToChar(unpacked)
+  Encoding(text) <- "UTF-8"
+  text
+}
+
+# The part of a link to the model after "#model=".
+.pex_link_payload <- function(model) .pex_link_encode(pex_to_json(model, pretty = FALSE))
+
+#' Share PEx Easy models as links
+#'
+#' `pex_to_link()` writes a link that opens a model in the web version of PEx
+#' Easy, and `pex_from_link()` reads the model back from such a link. The
+#' link holds the whole model after `#model=`: its JSON, as [pex_to_json()]
+#' writes it, compressed and written with letters, digits, `-` and `_`.
+#' Browsers do not send the part of a link after `#` to the web server, so
+#' the model is stored only in the link, and anyone who has the link can open
+#' the model. Opening a link checks the model as opening a file does. The
+#' Save and export page of the web version creates links from its own
+#' address.
+#'
+#' @param model A `pex_model`.
+#' @param url The address of a PEx Easy web app, such as the `app/` page of
+#'   the package website. Anything from a `#` on is dropped.
+#' @param link A link from `pex_to_link()` or the web version, the part of it
+#'   from `#model=`, or the text after `#model=`. Spaces and line breaks, as
+#'   in links wrapped in emails, are ignored, also when written as `%20` or
+#'   `%0A`.
+#'
+#' @return `pex_to_link()` returns the link, `pex_from_link()` a
+#'   `pex_model`.
+#' @export
+#'
+#' @examples
+#' m <- pex_example("hiv")
+#' link <- pex_to_link(m, "https://example.org/pexeasy/app/")
+#' nchar(link)
+#' identical(pex_from_link(link), m)
+pex_to_link <- function(model, url) {
+  model <- .pex_read_model(model, "pex_to_link")
+  .pex_need("jsonlite", "pex_to_link")
+  if (missing(url) || !is.character(url) || length(url) != 1L || is.na(url) ||
+      !nzchar(url)) {
+    stop("pex_to_link(): give 'url', the address of a PEx Easy web app, as text.",
+         call. = FALSE)
+  }
+  payload <- .pex_link_payload(model)
+  if (nchar(payload) > .pex_link_max) {
+    stop("pex_to_link(): the model is too large for a link (",
+         format(nchar(payload), big.mark = ","), " characters; a link holds at most ",
+         format(.pex_link_max, big.mark = ","), "). Save it as a file with ",
+         "pex_write_json() instead.", call. = FALSE)
+  }
+  paste0(sub("#.*$", "", url), "#model=", payload)
+}
+
+#' @rdname pex_to_link
+#' @export
+pex_from_link <- function(link) {
+  .pex_need("jsonlite", "pex_from_link")
+  if (!is.character(link) || length(link) != 1L || is.na(link)) {
+    stop("pex_from_link(): 'link' must be one piece of text.", call. = FALSE)
+  }
+  link <- gsub("[[:space:]]|%(20|0[9AaDd])", "", link)
+  at <- regexpr("#model=", link, fixed = TRUE)
+  payload <- if (at > 0L) {
+    substring(link, at + 7L)
+  } else if (grepl("[#/:]", link)) {
+    stop("pex_from_link(): this link has no '#model=' part, so it holds no model.",
+         call. = FALSE)
+  } else {
+    sub("^model=", "", link)
+  }
+  if (nchar(payload) > .pex_link_max) {
+    stop("pex_from_link(): the link is longer than a PEx Easy link can be (",
+         format(.pex_link_max, big.mark = ","), " characters of model).", call. = FALSE)
+  }
+  json <- if (grepl("^[A-Za-z0-9_-]+$", payload)) .pex_link_decode(payload)
+  if (is.null(json) || !isTRUE(tryCatch(jsonlite::validate(json), error = \(e) FALSE))) {
+    stop("pex_from_link(): the link is incomplete or was changed, so its model cannot be ",
+         "read. Copy the whole link again.", call. = FALSE)
+  }
+  .pex_model_from_json(json, "pex_from_link")
 }
 
 # R script --------------------------------------------------------------------------

@@ -983,11 +983,29 @@ pexeasy_app <- function(model = NULL) {
                     shiny::uiOutput("psa_conv_note"),
                     .pex_plot_output("psa_conv", 400)))))
 
+  # Only the web version can make links that open the model (D73).
+  share <- if (isTRUE(getOption("pexeasy.web"))) list(
+    bslib::card(bslib::card_header("Share as a link"),
+                shiny::p("A link that opens this model in PEx Easy on the web. The model",
+                         "is stored in the link itself, not on a server, so anyone with",
+                         "the link can open it. Make a new link after changing the model."),
+                shiny::actionButton("share_create", "Create link", class = "btn-primary"),
+                # pex-web.js shows the link here; these have no id, so they are
+                # not Shiny inputs.
+                shiny::div(class = "pex-share", hidden = NA,
+                           shiny::tags$input(type = "text", readonly = NA,
+                                             class = "form-control pex-share-url",
+                                             `aria-label` = "Link to this model"),
+                           shiny::tags$button(type = "button",
+                                              class = "btn btn-outline-secondary pex-share-copy",
+                                              "Copy link")),
+                shiny::uiOutput("share_note")))
   export <- bslib::layout_columns(
-    col_widths = c(6, 6, 6, 6),
+    col_widths = 6,
     bslib::card(bslib::card_header("Save the model"),
                 shiny::p("A JSON file you can open again in PEx Easy (Build > Start)."),
                 shiny::downloadButton("dl_json", "Save model (.json)")),
+    !!!share,
     bslib::card(bslib::card_header("R script"),
                 shiny::p("R code that rebuilds and runs this model with the WARDEN package,",
                          "for review, version control or further work in R."),
@@ -2178,5 +2196,62 @@ pexeasy_app <- function(model = NULL) {
                          paste0("<pre>", .pex_xml(conditionMessage(e)), "</pre>")), file)
           })
       })
+
+    # Links (web version, D73). The page adds the payload to its own address.
+    # A link shows only the model it was made from: any change removes it.
+    share_payload <- shiny::reactiveVal(NULL)
+    show_link <- function(payload) {
+      share_payload(payload)
+      session$sendCustomMessage("pex-share-link", if (is.null(payload)) "" else payload)
+    }
+    shiny::observeEvent(input$share_create, {
+      payload <- tryCatch(.pex_link_payload(model()), error = function(e) {
+        shiny::showNotification(paste("The link could not be made:", conditionMessage(e)),
+                                type = "error", duration = 10)
+        NULL
+      })
+      if (!is.null(payload) && nchar(payload) > .pex_link_max) {
+        shiny::showNotification(
+          paste0("This model is too large for a link (", format(nchar(payload), big.mark = ","),
+                 " characters; a link holds at most ", format(.pex_link_max, big.mark = ","),
+                 "). Share the model file instead (Save model)."),
+          type = "error", duration = 15)
+        payload <- NULL
+      }
+      show_link(payload)
+    })
+    shiny::observeEvent(model(), if (!is.null(share_payload())) show_link(NULL),
+                        ignoreInit = TRUE)
+    output$share_note <- shiny::renderUI({
+      payload <- share_payload()
+      if (is.null(payload) || nchar(payload) <= .pex_link_long) return(NULL)
+      shiny::p(class = "text-muted",
+               paste0("This link is long (", format(nchar(payload), big.mark = ","),
+                      " characters). Some email and chat programs cut long links; if it ",
+                      "does not open, share the model file instead."))
+    })
+    # pex-web.js sends the part of the page's address after "#model=" once,
+    # when the app starts.
+    shiny::observeEvent(input$shared_model, once = TRUE, {
+      read_link <- function(link) {
+        withCallingHandlers(pex_from_link(link), pex_unknown_names = function(w) {
+          shiny::showNotification(paste0("This link has names that PEx Easy does not use, ",
+                                         "so they were left out: ",
+                                         paste(w$names, collapse = "; "), "."),
+                                  type = "warning", duration = 15)
+          invokeRestart("muffleWarning")
+        })
+      }
+      m <- tryCatch(read_link(input$shared_model), error = function(e) {
+        shiny::showNotification(paste("The model in this link could not be opened:",
+                                      sub("^pex_from_link\\(\\): ", "", conditionMessage(e))),
+                                type = "error", duration = 15)
+        NULL
+      })
+      if (is.null(m)) return()
+      replace_model(m)
+      shiny::showNotification(paste0("Opened the model in the link: ", m$name, "."),
+                              type = "message", duration = 8)
+    })
   }
 }

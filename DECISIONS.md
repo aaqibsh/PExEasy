@@ -1647,3 +1647,46 @@ later), **Open** (needs your input before going further).
   people treated or alive and the health outcomes of each year are not
   reported, and the analysis is deterministic (no PSA of the budget
   impact).
+
+### D73. Models shared as links — Adopted **[discuss]**
+
+- **What:** `pex_to_link(model, url)` writes a link that opens a model in
+  the web version of PEx Easy, and `pex_from_link()` reads one. The web
+  version opens such a link when it starts, and its Save and export page has
+  a *Share as a link* card.
+- **Why:** on the web, people share by link. The web version is a static
+  site with no server to store models, so the model travels in the link
+  itself.
+- **How:** after `#model=` comes the model's JSON (as `pex_to_json()` writes
+  it, so numbers stay exact) as a gzip file (RFC 1952), written in the
+  URL-safe base64 alphabet without padding (RFC 4648, section 5). Browsers
+  do not send the part after `#` to the web server, so the model is stored
+  only in the link. Opening a link checks the model as opening a file does.
+  Links hold up to 50,000 characters of model; the examples need 2,200 to
+  3,200, and the app warns above 8,000, which some email and chat programs
+  cut. A link made in the app disappears when the model changes, so that no
+  one copies a link to an older version, and the app takes the model out of
+  its address once it has read it, so that the address bar never holds an
+  older model than the one on the screen.
+- **Why a gzip file, read through a temporary file:** `memDecompress()`
+  never returns from compressed data that is cut short. Since R 4.0 it
+  doubles its buffer whenever zlib asks for more input, so a link missing
+  its last characters filled 13.5 GB of memory here (R 4.3.3; R's
+  development version still does this unless R is built with libdeflate).
+  `gzfile()` reads at most what the file holds, warns when the data are
+  damaged or the CRC-32 does not match, and deflate unpacks to at most about
+  1,000 times its size, so a link of 50,000 characters gives at most about
+  39 MB. `gzfile()` checks the CRC only when the compressed data end where
+  they should, so the length in the file's last four bytes must also match
+  what was read. Whatever is cut or changed, a link opens the model it was
+  made from or nothing (a test cuts and changes links; 3,000 random changes
+  gave no other model).
+- **[discuss]** Anyone who has a link can open its model, and links stay in
+  browser histories and messages; there is no password or expiry. A future
+  format would use another key (such as `#model2=`), so that old links keep
+  working. The local app has no card, because its address (localhost) is
+  not one others can open, and `pex_to_link()` needs the address of a web
+  version, because the package does not know where one is hosted.
+  Reloading a page opened from a link starts the app afresh, because the
+  app takes the model out of the address; keeping the address in step with
+  every change instead would fill the browser's history with versions.

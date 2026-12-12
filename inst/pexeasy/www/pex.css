@@ -33,6 +33,18 @@
   margin: 0.5rem 0 1.5rem;
 }
 
+.pex-share {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.pex-share-copy {
+  flex: none;
+  white-space: nowrap;
+}
+
 .pex-or {
   margin: 0;
   text-align: center;

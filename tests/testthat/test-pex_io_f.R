@@ -38,6 +38,82 @@ test_that("pex_from_json warns about names that are not part of a model", {
   expect_no_warning(pex_from_json(pex_to_json(m)))
 })
 
+test_that("a model survives a link, which holds only URL-safe characters", {
+  skip_if_not_installed("jsonlite")
+  for (ex in c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm")) {
+    m <- pex_example(ex)
+    link <- pex_to_link(m, "https://example.org/app/")
+    expect_match(link, "^https://example\\.org/app/#model=[A-Za-z0-9_-]+$", info = ex)
+    expect_identical(pex_from_link(link), m, info = ex)
+  }
+  expect_identical(pex_to_link(m, "https://example.org/app/#model=older"), link)
+  payload <- sub("^.*#model=", "", link)
+  expect_identical(pex_from_link(payload), m)
+  expect_identical(pex_from_link(paste0("#model=", payload)), m)
+  wrapped <- paste0(" ", substr(link, 1, 60), "\n", substring(link, 61), " ")
+  expect_identical(pex_from_link(wrapped), m)
+})
+
+test_that("pex_from_link explains the links it cannot open", {
+  skip_if_not_installed("jsonlite")
+  link <- pex_to_link(pex_example("hiv"), "https://example.org/app/")
+  expect_error(pex_from_link("https://example.org/app/"), "has no '#model=' part", fixed = TRUE)
+  expect_error(pex_from_link("https://example.org/app/#page=2"), "has no '#model=' part",
+               fixed = TRUE)
+  expect_error(pex_from_link(paste0(link, "*")), "incomplete or was changed", fixed = TRUE)
+  expect_error(pex_from_link(substr(link, 1, nchar(link) - 10)), "incomplete or was changed",
+               fixed = TRUE)
+  expect_error(pex_from_link(.pex_link_encode("not json")), "incomplete or was changed",
+               fixed = TRUE)
+  expect_error(pex_from_link(.pex_link_encode('{"a": 1}')), "not a PEx Easy model", fixed = TRUE)
+  expect_error(pex_from_link(strrep("A", 50001)), "longer than a PEx Easy link can be",
+               fixed = TRUE)
+  expect_error(pex_from_link(c(link, link)), "'link' must be one piece of text", fixed = TRUE)
+  expect_error(pex_to_link(pex_example("hiv")), "'url'", fixed = TRUE)
+})
+
+test_that("pex_from_link ignores spaces written as %20 and pex_to_link needs an address", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("sick_sicker")
+  link <- pex_to_link(m, "https://example.org/app/")
+  expect_identical(pex_from_link(sub("(.{80})", "\\1%20%0A", link)), m)
+  expect_error(pex_to_link(m, ""), "'url'", fixed = TRUE)
+})
+
+test_that("a link cut short or changed opens the same model or none", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("cancer_psm")
+  link <- pex_to_link(m, "https://example.org/app/")
+  opened <- function(x) tryCatch(pex_from_link(x), error = \(e) NULL)
+  for (k in 1:40) expect_null(opened(substr(link, 1, nchar(link) - k)))
+  for (i in nchar(link) - c(0:12, 100, 1000)) {
+    changed <- link
+    substr(changed, i, i) <- if (substr(link, i, i) == "A") "B" else "A"
+    r <- opened(changed)
+    expect_true(is.null(r) || identical(r, m))
+  }
+  plain <- jsonlite::base64_enc(charToRaw(pex_to_json(m, pretty = FALSE)))
+  expect_null(opened(chartr("+/", "-_", gsub("[\n=]", "", plain))))
+})
+
+test_that("pex_from_link warns about names that are not part of a model", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  json <- sub('"spec_version"', '"notes": "draft", "spec_version"', pex_to_json(m), fixed = TRUE)
+  expect_warning(read <- pex_from_link(.pex_link_encode(json)),
+                 "pex_from_link\\(\\): .*element 'notes'")
+  expect_identical(read, m)
+})
+
+test_that("pex_to_link refuses a model too large for a link", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  set.seed(1)
+  m$description <- paste(sample(c(letters, LETTERS, 0:9), 1e5, replace = TRUE), collapse = "")
+  expect_error(pex_to_link(m, "https://example.org/app/"),
+               "too large for a link", fixed = TRUE)
+})
+
 test_that("R script export rebuilds the same model", {
   for (ex in c("hiv", "thr", "sick_sicker")) {
     m <- pex_example(ex)

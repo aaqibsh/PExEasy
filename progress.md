@@ -3872,3 +3872,152 @@ Checks:
   error while downloading a package from repo.r-wasm.org; the retry
   worked.
 - `check_pkgdown()`: no problems; function index: 0 mismatches.
+
+### 7.33 Models shared as links (D73)
+
+Design: the web version runs without a server, so a model built there
+leaves the browser only as a file that someone saves, sends and opens. On
+the web, people share by link. A static site cannot store models, so the
+model itself goes in the link, after the `#`. Browsers do not send that part
+to the web server, so the model is stored only in the link. The link is the
+address of the app followed by `#model=` and the model's JSON (as
+`pex_to_json()` writes it, so numbers stay exact), compressed as a gzip
+file and written in the URL-safe base64 alphabet (letters, digits, `-` and
+`_`; RFC 4648, without padding). The examples give links of
+2,200 to 3,200 characters. Opening such a link opens the model as opening
+its file would, with the same checks: the JSON is read as data and every
+formula is checked again. In R, `pex_to_link(model, url)` writes a link and
+`pex_from_link(link)` reads one, so a model built in R can be sent to
+someone who uses the web version, and a link received can be opened in R.
+In the web version, a card on the Save and export page creates the link
+from the page's own address and copies it.
+
+Specification:
+
+1. `pex_to_link(model, url)`: `url` is the address of a PEx Easy web app
+   (required; anything from a `#` on is dropped). Returns
+   `<url>#model=<payload>`. The same model always gives the same link. A
+   model whose payload would exceed 50,000 characters is refused in plain
+   words, with the advice to save it as a file.
+2. `pex_from_link(link)`: takes a whole link, the part from `#model=` or the
+   payload alone; spaces and line breaks (from links wrapped in emails) are
+   ignored. Returns the model as `pex_from_json()` does, warning (class
+   `pex_unknown_names`, naming `pex_from_link()`) about names it leaves out.
+   Plain errors for a link without a `#model=` part; for characters outside
+   the alphabet, a payload that does not unpack or text that is not JSON
+   ("the link is incomplete or was changed"); for more than 50,000
+   characters; and for JSON that is not a PEx Easy model.
+3. Web version: opening the app with `#model=...` opens that model when the
+   app starts, with a notification naming it, or an error notification
+   saying why it could not be opened (the starting model stays). A card
+   "Share as a link" on the Save and export page creates the link of the
+   current model from the page's address, shows it with a *Copy link*
+   button, and warns when the model takes more than 8,000 characters (some
+   email and chat programs cut long links). The link disappears when the
+   model changes, so that no one copies a link to an older version.
+4. The local app (`run_pexeasy()`) has no card: its address (localhost) is
+   not one others can open.
+
+Plan:
+
+1. `R/pex_io_f.R`: `.pex_link_max` (50,000); `.pex_link_encode(text)` and
+   `.pex_link_decode(payload)` (gzip and URL-safe base64, both directions,
+   with the plain errors); `pex_to_link()` and `pex_from_link()` (new help
+   topic, in `_pkgdown.yml` under Save and export). `pex_from_json()`'s body
+   moves to `.pex_model_from_json(json, fn)` so that the warning about
+   unknown names names the function the user called.
+2. `R/pex_app_f.R`: the card (web only); in the server, `share_payload()`
+   (set by the button, cleared when the model changes) sent to the page with
+   a custom message, a note for long links, and an observer of
+   `input$shared_model` that opens the model once through
+   `replace_model()`.
+3. `inst/pexeasy/www/pex-web.js`: on `shiny:connected`, send the hash of the
+   app page (the frame's parent) when it starts with `#model=`; build the
+   link from the app page's address and the payload; copy it with the
+   clipboard API, or `execCommand("copy")` where a frame may not use the
+   clipboard API.
+4. Tests first. `test-pex_io_f.R`: round trips of every example, the forms
+   of a link `pex_from_link()` accepts, each error, unknown names, a model
+   too large. `test-pex_app_f.R`: the card only in the web version; the
+   button's payload opens as the current model; a shared model replaces the
+   starting one and clears the old link; a bad link leaves the model.
+5. The guide's "Saving and sharing", NEWS, D73, function index, CLAUDE.md;
+   a Playwright check of the web build (create, copy, open a link).
+
+Plan review against the specification: spec 1 and 2 are plan step 1;
+spec 3 steps 2 and 3; spec 4 step 2 (the card is in the web UI only); every
+item has tests in step 4, except the JavaScript, which the web check in
+step 5 covers. Risks: Shinylive's page might use or drop the hash, and
+webR must have zlib; both are checked in the web build before the batch is
+committed.
+
+Implementation notes:
+
+- The first version used `memCompress()` and `memDecompress()`. The test of
+  a link cut short by 10 characters filled 13.5 GB of memory before the
+  system stopped R: since R 4.0, `memDecompress()` doubles its buffer
+  whenever zlib asks for more input, without end (R's
+  `src/main/connections.c` and `gzio.h`, 4.3.3; the development version
+  still does unless R is built with libdeflate). Every cut I tried, from 1
+  byte to 30, did the same. So a link is now a gzip file (RFC 1952), written
+  and read through a temporary file with `gzfile()`, which reads at most
+  what the file holds and warns about damaged data or a CRC that does not
+  match. It checks the CRC only when the compressed data end where they
+  should, so the decoder also compares the length in the file's last four
+  bytes with what it read. Under a 3 GB memory cap, all 300 cuts of the HIV
+  link were refused, and 3,000 random changes of one to three characters
+  were refused or (when they touched only unused bits) gave the same model,
+  never another one. A gzip file adds 8 to 19 characters to a link; bzip2
+  would save 1 to 3% but unpacks without a size bound, so a crafted link
+  could fill memory. Making a link takes 9 ms, opening one 6 ms.
+- `pex_from_json()`'s error "not a PEx Easy model file" now says "not a
+  PEx Easy model", which is true of links too.
+- A NULL child of `bslib::layout_columns()` leaves an empty cell, so the
+  card is spliced in (`!!!share`) only in the web version.
+- New test (the property that matters, not a fixed outcome): a link cut by
+  1 to 40 characters opens nothing, a link with one character changed near
+  its end or in its body opens the same model or nothing, and base64 of the
+  plain JSON is refused.
+- Shinylive reads the address's hash only for `#code=` in its editor;
+  exported apps ignore it, so `#model=` is free.
+
+Code review against the plan:
+
+- Plan 1: as planned, with the gzip file instead of zlib (above). Found:
+  `pex_to_link()` took an empty `url` (spec 1 asks for one; now refused);
+  the web version decodes `%20` but `pex_from_link()` did not, so a link
+  that opens in the app failed in R (it now drops `%20`, `%0A`, `%0D` and
+  `%09` with the spaces; `utils::URLdecode()` turns a stray `%` into NUL
+  bytes and warnings, so it is not used); the 8,000 of the note is now
+  `.pex_link_long`. The gzip header has no time stamp (`00000000`), so a
+  model always gives the same link on a given system. New tests: a link
+  with `%20%0A` inside opens; an empty `url` is refused.
+- Plan 2: as planned. The card is the second on the Save and export page.
+  The observer that removes the link reads `share_payload()` inside the
+  handler, which `observeEvent()` isolates. Opening a link runs through
+  `replace_model()`, so it asks first if the model was edited (impossible
+  in practice: the page sends the link as Shiny connects). New test: a long
+  model shows the note, and a model too large for a link gives no link.
+- Plan 3: as planned, and the page also takes the model out of its address
+  once R has it (D73). "Copy link" wrapped onto two lines in the web check;
+  the button no longer wraps.
+- Plan 4 and 5: done. Spec 4: the local app has no card (test).
+
+Checks:
+
+- `test-pex_io_f.R` 142 passed, `test-pex_app_f.R` 219 passed. Full
+  suite after the review fixes: 3,391 passed, only the six known failures,
+  0 errors, 1 skip (shiny is installed).
+- Help examples: 39 pages, no warnings or errors. `check_pkgdown()`: no
+  problems. Guide renders without warnings (link of 2,965 characters, round
+  trip `TRUE`).
+- Web build (Shinylive), Playwright: link of 3,029 characters for THR, the
+  app page followed by `#model=`; *Copy link* put it on the clipboard
+  ("Link copied."); loading another example removed it. In a new browser
+  context, the link opened THR ("Opened the model in the link: Total hip
+  replacement: NP1 versus standard prosthesis."), and the address lost its
+  `#model=` part; a link cut by 10 characters gave "The model in this link
+  could not be opened: the link is incomplete or was changed, ..." and kept
+  the new model; a link with an encoded space opened THR. Console: only
+  webR's usual PostMessage notice. So webR has zlib, `gzfile()` and
+  temporary files. Rerun on a rebuild after the review fixes: the same.

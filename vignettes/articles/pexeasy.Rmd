@@ -629,6 +629,20 @@ pex_write_json(m, path)
 identical(pex_read_json(path), m)
 ```
 
+The web version also shares models as links: *Share as a link* on its *Save
+and export* page creates a link that holds the whole model, compressed, after
+`#model=`. Browsers do not send that part of a link to the web host, so the
+model is stored only in the link, and anyone with the link can open it.
+Opening the link opens the model in the app, checked as a model file is.
+`pex_to_link()` writes such a link in R, given the address of the web app,
+and `pex_from_link()` reads the model back.
+
+```{r}
+link <- pex_to_link(m, "https://example.org/pexeasy/app/")
+nchar(link)
+identical(pex_from_link(link), m)
+```
+
 `pex_to_r_script()` writes R code that rebuilds and runs the model, for
 review, version control or further work in R.
 

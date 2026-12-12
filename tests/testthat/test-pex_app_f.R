@@ -456,6 +456,54 @@ test_that("server opens a file with names it ignores and keeps the warning in th
   })
 })
 
+test_that("the web version shares the model as a link and opens the model in a link", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_false(grepl("share_create", as.character(.pex_ui()), fixed = TRUE))
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "share_create", fixed = TRUE)
+  expect_match(ui, "pex-share-url", fixed = TRUE)
+  thr <- pex_example("thr")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(share_create = 1)
+    expect_identical(pex_from_link(share_payload()), model())
+    session$setInputs(shared_model = sub("^.*#model=", "",
+                                         pex_to_link(thr, "https://example.org/app/")))
+    expect_identical(model(), thr)
+    expect_null(share_payload())
+  })
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(shared_model = "not*a*link")
+    expect_identical(model(), pex_example("hiv"))
+  })
+})
+
+test_that("the web version notes long links and refuses models too large for one", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  long <- pex_example("hiv")
+  set.seed(1)
+  long$description <- paste(sample(c(letters, " "), 12000, TRUE), collapse = "")
+  shiny::testServer(.pex_server(long), {
+    session$flushReact()
+    session$setInputs(share_create = 1)
+    expect_gt(nchar(share_payload()), .pex_link_long)
+    expect_match(output$share_note$html, "This link is long", fixed = TRUE)
+  })
+  long$description <- paste(sample(c(letters, " "), 1e5, TRUE), collapse = "")
+  shiny::testServer(.pex_server(long), {
+    session$flushReact()
+    session$setInputs(share_create = 1)
+    expect_null(share_payload())
+  })
+})
+
 test_that("undo and redo step through the changes of a model", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
