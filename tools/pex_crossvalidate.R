@@ -1187,6 +1187,107 @@ if (has("heemod", "hesim", "data.table")) {
   )
 }
 
+# flexsurv: curves from fitted models --------------------------------------------------
+
+if (has("flexsurv", "survival")) {
+  # Curves fitted with flexsurv to its bc data (recurrence-free survival of 686
+  # women with breast cancer) with the prognostic group (Good, Medium, Poor) as
+  # a covariate: the eight distributions of flexsurvreg() and flexsurvspline()
+  # on its three scales. pex_survival_fit() writes each group's curve,
+  # pex_add_survival_fit() adds the parameters to a partitioned survival model
+  # with a strategy per group, and the model's survival at the ends of years
+  # 1, 2, 5 and 10 is compared with flexsurv's summary().
+  fs_groups <- c("Good", "Medium", "Poor")
+  fs_times <- c(1, 2, 5, 10)
+  fs_fit <- function(dist, ...) {
+    f <- survival::Surv(recyrs, censrec) ~ group
+    if (dist == "spline") {
+      flexsurv::flexsurvspline(f, data = flexsurv::bc, ...)
+    } else {
+      flexsurv::flexsurvreg(f, data = flexsurv::bc, dist = dist, ...)
+    }
+  }
+  fs_fits <- list(
+    "exponential" = fs_fit("exp"), "Weibull" = fs_fit("weibull"),
+    "Weibull (proportional hazards)" = fs_fit("weibullPH"), "Gompertz" = fs_fit("gompertz"),
+    "log-logistic" = fs_fit("llogis"), "lognormal" = fs_fit("lnorm"), "gamma" = fs_fit("gamma"),
+    "generalized gamma" = fs_fit("gengamma"),
+    "spline, hazard scale, 1 internal knot" = fs_fit("spline", k = 1),
+    "spline, odds scale, 2 internal knots" = fs_fit("spline", k = 2, scale = "odds"),
+    "spline, normal scale, 1 internal knot" = fs_fit("spline", k = 1, scale = "normal"))
+  # A partitioned survival model with a strategy per curve of x.
+  fs_model <- function(x) {
+    m <- pex_model(
+      name = "Fitted curves", type = "psm",
+      settings = pex_settings(cycle_length = 1, n_cycles = max(fs_times)),
+      states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+      strategies = x$formulas$group,
+      curves = data.frame(strategy = x$formulas$group, state = "Alive",
+                          expression = x$formulas$survival),
+      state_values = data.frame(state = "Alive", value = "utility", expression = "1"))
+    pex_add_survival_fit(m, x)
+  }
+  fs_label <- "Curves fitted to flexsurv's bc data by prognostic group"
+  fs_rows <- lapply(names(fs_fits), function(curve) {
+    fit <- fs_fits[[curve]]
+    curves <- .pex_survival_curves(pex_run(fs_model(pex_survival_fit(fit, "rfs"))), "check")
+    ours <- unlist(lapply(curves, \(cv) cv[match(fs_times, cv$time), "Alive (overall survival)"]))
+    reference <- summary(fit, newdata = data.frame(group = fs_groups), t = fs_times,
+                         type = "survival", ci = FALSE, tidy = TRUE)$est
+    compare("flexsurv", version_of("flexsurv"), fs_label,
+            rep(paste0(curve, ": survival at ", fs_times, ifelse(fs_times == 1, " year", " years")),
+                length(fs_groups)),
+            rep(fs_groups, each = length(fs_times)), ours, reference, exact(reference))
+  })
+
+  # The PSA: 10,000 draws of a fit's parameters by pex_sample_parameters() and
+  # by flexsurv's normboot.flexsurvreg(), each from the multivariate normal
+  # distribution of the estimates on the scale flexsurv estimated them on. The
+  # mean and SD of each group's survival at 1, 3 and 5 years agree within three
+  # standard errors of the difference.
+  fs_psa_times <- c(1, 3, 5)
+  fs_n <- 10000
+  mean_se <- function(x) c(mean(x), stats::sd(x) / sqrt(length(x)))
+  sd_se <- function(x) {
+    s <- stats::sd(x)
+    c(s, sqrt((mean((x - mean(x))^4) - s^4) / length(x)) / (2 * s))
+  }
+  # A formula at `time` for each row of sampled parameter values, evaluated as
+  # the engine evaluates formulas.
+  formula_values <- function(formula, values, time) {
+    env <- new.env(parent = .pex_sandbox())
+    for (nm in colnames(values)) assign(nm, values[, nm], envir = env)
+    env$time <- time
+    .pex_eval(.pex_parse(formula, "check"), env, nrow(values), "check")
+  }
+  fs_psa_fits <- list(
+    "Weibull with the group on the shape too" = fs_fit("weibull", anc = list(shape = ~ group)),
+    "generalized gamma" = fs_fits[["generalized gamma"]])
+  fs_psa_rows <- lapply(names(fs_psa_fits), function(curve) {
+    fit <- fs_psa_fits[[curve]]
+    x <- pex_survival_fit(fit, "rfs")
+    draws <- pex_sample_parameters(fs_model(x), n_sim = fs_n, seed = 1)
+    set.seed(1)
+    boot <- flexsurv::normboot.flexsurvreg(fit, B = fs_n, newdata = data.frame(group = fs_groups))
+    rows <- lapply(seq_along(fs_groups), function(g) {
+      do.call(rbind, lapply(fs_psa_times, function(t) {
+        a <- formula_values(x$formulas$survival[g], draws, t)
+        b <- do.call(fit$dfns$p, c(list(q = t, lower.tail = FALSE),
+                                   as.list(as.data.frame(boot[[g]]))))
+        sa <- rbind(mean_se(a), sd_se(a))
+        sb <- rbind(mean_se(b), sd_se(b))
+        compare("flexsurv PSA", version_of("flexsurv"),
+                paste0(fs_label, ", PSA (", format(fs_n, big.mark = ","), " samples each)"),
+                paste0(curve, ": ", c("mean", "SD"), " of the survival at ", t,
+                       if (t == 1) " year" else " years"),
+                fs_groups[g], sa[, 1], sb[, 1], 3 * sqrt(sa[, 2]^2 + sb[, 2]^2))
+      }))
+    })
+    do.call(rbind, rows)
+  })
+  checks$flexsurv <- do.call(rbind, c(fs_rows, fs_psa_rows))
+}
+
 # PSA samples from other models, in the form pex_ceac() and pex_evpi() read.
 as_pex_psa <- function(cost, effect, strategies) {
   structure(list(strategies = strategies, cost = as.matrix(cost),

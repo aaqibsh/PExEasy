@@ -28,6 +28,15 @@
 .pex_spline_funs <- c("tp_spline", "tp_spline_odds", "tp_spline_normal",
                       "surv_spline", "surv_spline_odds", "surv_spline_normal")
 
+# Arguments of the survival helpers that can be negative (see
+# .pex_signed_parameters()).
+.pex_signed_args <- c(
+  stats::setNames(rep(list("gamma"), length(.pex_spline_funs)), .pex_spline_funs),
+  list(tp_gompertz = "shape", surv_gompertz = "shape",
+       tp_lognormal = "meanlog", surv_lognormal = "meanlog",
+       tp_gengamma = c("mu", "Q"), surv_gengamma = c("mu", "Q"))
+)
+
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
                   "apply_or", "lookup", .pex_survival_funs, .pex_curve_funs)

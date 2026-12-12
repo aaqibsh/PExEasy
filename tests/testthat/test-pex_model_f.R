@@ -490,6 +490,27 @@ test_that("pex_validate does not warn about normal coefficients of spline curves
   expect_equal(chk$item[grepl("below 0", chk$message)], "u")
 })
 
+test_that("pex_validate does not warn about normal parameters in arguments that can be negative", {
+  m <- pex_model(
+    name = "Signed", type = "psm", settings = pex_settings(n_cycles = 5),
+    states = data.frame(name = c("PF", "PD", "Dead"), dead = c(FALSE, FALSE, TRUE)),
+    strategies = c("A", "B"),
+    parameters = data.frame(
+      name = c("g_shape", "g_rate", "b", "m_log", "s_log", "mu", "q", "c_pd"),
+      value = c(0.1, 0.2, 0.2, 1.5, 0.8, 1.2, 0.3, 500),
+      dist = c("normal", "lognormal", "normal", "normal", "lognormal", "normal", "normal", "normal"),
+      se = c(0.2, 0.1, 0.3, 1, 0.1, 1, 0.5, 400)),
+    calculations = data.frame(name = "hr", expression = "exp(b)"),
+    curves = data.frame(strategy = rep(c("A", "B"), each = 2), state = c("PF", "PD", "PF", "PD"),
+                        expression = c("surv_gompertz(time, g_shape, g_rate)",
+                                       "surv_lognormal(time, m_log, s_log)",
+                                       "surv_gompertz(time, g_shape, g_rate)^hr",
+                                       "surv_gengamma(time, mu, 0.5, q)")),
+    state_values = data.frame(state = "PD", value = "cost", expression = "c_pd"))
+  chk <- pex_validate(m)
+  expect_equal(chk$item[grepl("below 0", chk$message)], "c_pd")
+})
+
 test_that("the examples have none of the warnings about common mistakes", {
   pattern <- paste("change the results", "marked as dead but has", "utility of 0",
                    "No one is ever in", "same costs", "below 0", sep = "|")

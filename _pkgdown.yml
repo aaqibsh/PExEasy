@@ -188,6 +188,8 @@ reference:
       - pex_se_from_ci
       - pex_set_covariance
       - pex_survival
+      - pex_survival_fit
+      - pex_add_survival_fit
   - subtitle: Run and analyse
     contents:
       - pex_run

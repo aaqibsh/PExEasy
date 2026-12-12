@@ -388,6 +388,93 @@ shows the comparison under them; the plots of the card and of the
 *Survival curves* step draw them. Rows that cannot be used, such as a
 survival of 85 for 85%, are warnings in *Check* and are left out.
 
+## Curves from fitted models
+
+Entering a fitted curve by hand, as above, means copying each estimate,
+taking some back from the log scale, writing the effect of each covariate
+into the right parameter and copying the covariance matrix.
+`pex_survival_fit()` reads all of it from a curve fitted with flexsurv's
+`flexsurvreg()` (exponential, Weibull, Gompertz, log-logistic, lognormal,
+gamma or generalized gamma) or `flexsurvspline()`. It gives a parameter for
+each estimate, on the scale flexsurv estimated it on, with the standard
+errors and correlations of the fit, and the formulas of the curve for each
+covariate pattern: a survival for partitioned survival models and a
+probability per cycle for Markov models. In the Veterans' Administration
+lung cancer trial, the `veteran` data of the survival package, 137 people
+were randomized to a standard or a test chemotherapy. A Weibull curve with
+the arm as a covariate gives the curves of both:
+
+```{r}
+vet <- data.frame(years = survival::veteran$time / 365.25,
+                  died = survival::veteran$status == 1,
+                  arm = factor(survival::veteran$trt, 1:2, c("Standard", "Test")))
+vet_fit <- flexsurv::flexsurvreg(survival::Surv(years, died) ~ arm, data = vet,
+                                 dist = "weibull")
+vet_curves <- pex_survival_fit(vet_fit, "os")
+vet_curves
+```
+
+As in flexsurv, the test arm multiplies the scale by `exp(os_armTest)`, so
+each formula gives flexsurv's curve for its arm exactly.
+`pex_add_survival_fit()` adds the parameters and their correlations to a
+model whose curves take the formulas, here with the Kaplan-Meier estimates
+of each arm as observed survival:
+
+```{r}
+km <- summary(survival::survfit(survival::Surv(years, died) ~ arm, data = vet),
+              times = seq(0, 2, by = 0.25))
+vet_model <- pex_model(
+  name = "Veterans' Administration lung cancer trial", type = "psm",
+  settings = pex_settings(cycle_length = 1 / 12, n_cycles = 60),
+  states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+  strategies = levels(vet$arm),
+  curves = data.frame(strategy = vet_curves$formulas$arm, state = "Alive",
+                      expression = vet_curves$formulas$survival),
+  state_values = data.frame(state = "Alive", value = "utility", expression = "1"),
+  observed = data.frame(strategy = sub("arm=", "", km$strata), time = km$time,
+                        survival = km$surv))
+vet_model <- pex_add_survival_fit(vet_model, vet_curves)
+vet_compare <- pex_compare_observed(pex_run(vet_model))
+vet_compare
+```
+
+Both curves are `r sprintf("%.0f", 100 * min(abs(vet_compare$largest_difference)))`
+to `r sprintf("%.0f", 100 * max(abs(vet_compare$largest_difference)))`
+percentage points from the data at three months: the Kaplan-Meier curves of
+the two arms cross, which an effect on the scale alone cannot follow. A
+Weibull curve whose shape also depends on the arm can. A refitted curve
+replaces the model's parameters of the same names in their place, so a
+curve fitted to updated data needs no other change; here the formula of the
+test arm changes too:
+
+```{r}
+shape_fit <- flexsurv::flexsurvreg(survival::Surv(years, died) ~ arm,
+                                   anc = list(shape = ~ arm), data = vet,
+                                   dist = "weibull")
+shape_curves <- pex_survival_fit(shape_fit, "os")
+shape_curves$formulas$survival
+vet_model <- pex_add_survival_fit(vet_model, shape_curves)
+vet_model$curves$expression <- shape_curves$formulas$survival
+shape_compare <- pex_compare_observed(pex_run(vet_model))
+shape_compare
+```
+
+The fit has a fourth parameter and a lower AIC
+(`r sprintf("%.1f", AIC(shape_fit))` against `r sprintf("%.1f", AIC(vet_fit))`),
+and its curves come within
+`r sprintf("%.0f", 100 * max(abs(shape_compare$largest_difference)))`
+percentage points of the data. The probabilistic analysis draws the four parameters together from the
+fit's multivariate normal distribution, as flexsurv's
+`normboot.flexsurvreg()` does. For a fit in days, weeks or months, `unit`
+converts the model's years; with `clock = "time_in_state"`, a probability
+counts the time since entering the state, as for the risk of death after
+progression in a Markov model. A fit with a numeric covariate such as age
+needs its values in `newdata`, one row per curve, with any other columns,
+such as the strategy, kept next to the formulas. The curve at the mean age
+is not the mean of the curves of people of different ages, so for a varied
+population the mean of the curves of a few subgroups, weighted by their
+sizes, comes closer (Latimer 2011, NICE DSU Technical Support Document 14).
+
 # Sensitivity analysis
 
 The one-way analysis sets each parameter with DSA low and high values to each

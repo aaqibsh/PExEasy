@@ -4021,3 +4021,207 @@ Checks:
   the new model; a link with an encoded space opened THR. Console: only
   webR's usual PostMessage notice. So webR has zlib, `gzfile()` and
   temporary files. Rerun on a rebuild after the review fixes: the same.
+
+### 7.34 Survival curves from fitted models (D74)
+
+Design: most models of cancer and other chronic diseases rest on parametric
+survival curves fitted to trial data, usually with flexsurv. PEx Easy's
+survival helpers take flexsurv's parameters, but entering a fit by hand
+means copying estimates, transforming some back from the log scale, writing
+the covariate effects into the right parameter, copying the covariance
+matrix, and writing the formula, each a chance for the error that the
+comparison with observed survival (D68) can only catch afterwards. A helper
+reads all of it from the fit. `pex_survival_fit(fit, name)` turns a
+`flexsurvreg()` or `flexsurvspline()` fit into PEx Easy inputs: a
+parameter per estimate, on the scale on which flexsurv estimated it
+(lognormal, with the median at the estimate, for parameters flexsurv
+estimates on the log scale, such as a Weibull's shape and scale; normal for
+those it estimates as they are, such as a Gompertz shape, a spline
+coefficient or a covariate's coefficient), with the standard errors and the
+correlations of the fit's covariance matrix; and the formulas of the curve
+for each covariate pattern, such as each arm, as a survival (`surv_*()`,
+for partitioned survival models) and as a probability per cycle (`tp_*()`,
+for Markov models). The PSA then draws the parameters from the fit's
+multivariate normal distribution on its own scale, as flexsurv's
+`normboot.flexsurvreg()` does. `pex_add_survival_fit(model, x)` adds the
+parameters and correlations to a model, replacing those of the same names,
+so a refitted curve updates a model without touching its formulas.
+
+The warning about normal distributions below 0 (D67) assumed that only
+spline coefficients may be negative. A covariate's coefficient inside
+`exp()`, a Gompertz shape, the `meanlog` of a lognormal and the `mu` and `Q`
+of a generalized gamma may be negative too, so the warning skips every
+parameter used in such an argument, directly or through calculations.
+
+Specification:
+
+1. `pex_survival_fit(fit, name, unit = "years", clock = "time", newdata =
+   NULL)`:
+   - `fit`: a `flexsurvreg` object with distribution `"exp"`, `"weibull"`,
+     `"weibullPH"`, `"gompertz"`, `"llogis"`, `"lnorm"`, `"gamma"`,
+     `"gengamma"`, or a `flexsurvspline()` fit (Royston-Parmar basis, log
+     time, scale `"hazard"`, `"odds"` or `"normal"`). Anything else is
+     refused in plain words, naming what is supported.
+   - `name`: the prefix of the parameter names (a valid name). Parameters
+     are `<name>_<parameter>` (`os_shape`, `os_gamma0`) and
+     `<name>_<coefficient>` with the coefficient's name made a valid name
+     (`os_groupMedium`; an ancillary coefficient `shape(groupMedium)` gives
+     `os_shape_groupMedium`).
+   - Each base parameter estimated on the log scale is lognormal with value
+     exp(estimate) and the standard error of the estimate; every other
+     estimate is normal with the estimate and its standard error.
+     Parameters fixed in the fit (`fixedpars`) are fixed. Correlations are
+     those of `fit$cov`, between the estimated parameters (pairs with a
+     correlation of exactly 0 left out).
+   - `unit`: the unit of time of the fit, `"years"`, `"months"`, `"weeks"`
+     or `"days"` (12, 365.25 / 7 and 365.25 per year); the formulas then use
+     `time * 12` and so on. `clock`: `"time"` (since the start of the model)
+     or `"time_in_state"`.
+   - `newdata`: one row per covariate pattern. By default, no row is needed
+     without covariates, and every combination of levels is used when every
+     covariate is a factor of the data; otherwise (numeric covariates, or a
+     term such as `factor(arm)`) `newdata` is required. Each pattern's
+     covariates are evaluated as flexsurv evaluates new data (the fit's
+     terms with their `predvars`, levels and contrasts), so factors,
+     interactions and transformations such as `ns(age, 2)` with the fitted
+     knots all work. Missing values and unknown levels are refused. Extra
+     columns of `newdata` are kept as labels.
+   - The formula of each pattern writes each base parameter with its
+     covariates' effects: `os_scale * exp(os_groupMedium)` on the log scale,
+     `os_mu + os_groupMedium` on its own scale, a covariate's value written
+     as a factor when it is not 1. Spline knots are written as exact
+     numbers.
+   - Returns a `pex_survival_fit` object: `parameters` and `correlations`
+     (rows in the format of `pex_model()`), `formulas` (the pattern columns,
+     `survival` and `probability`) and `curve` (name, distribution, unit,
+     clock), with a print method.
+   - The formulas reproduce flexsurv's `summary(fit, newdata, t, type =
+     "survival")` within floating-point error at any time, also beyond the
+     data.
+2. `pex_add_survival_fit(model, x)`: adds `x`'s parameters to the model,
+   replacing the rows of parameters with the same names in place; removes
+   the model's correlations between two of `x`'s parameters and adds `x`'s.
+   A name already used by a calculation or a table is refused.
+3. `pex_validate()`: the warning about a normal distribution below 0 skips
+   parameters used, directly or through calculations, inside `exp()`, in the
+   coefficients of a spline curve, as a Gompertz shape, as the `meanlog` of
+   a lognormal or as the `mu` or `Q` of a generalized gamma.
+4. Documentation: help pages with examples on flexsurv's `bc` data; the
+   guide; a validation section comparing the formulas with flexsurv's
+   survival for every distribution and the PSA with `normboot.flexsurvreg()`.
+
+Plan:
+
+1. `R/pex_survival_fit_f.R` (new file): `pex_survival_fit()`,
+   `pex_add_survival_fit()`, `print.pex_survival_fit()`, and internal
+   helpers for the design rows of the covariate patterns and the formula of
+   a parameter. No flexsurv function is called: the fit's elements are read
+   (`dlist`, `res.t`, `cov`, `mx`, `covdata`, `all.formulae`,
+   `all.contrasts`, `fixedpars`, `knots`, `scale`, `aux`), so the web
+   build, which sources `R/pex_*.R`, does not need flexsurv.
+2. `R/pex_model_f.R`: `.pex_spline_coefficients()` becomes
+   `.pex_signed_parameters()`, with a table of the arguments that can be
+   negative and `exp()`.
+3. Tests first: `test-pex_survival_fit_f.R` (new): for each distribution,
+   the formulas reproduce flexsurv's survival for each pattern of `bc`'s
+   groups, and the probabilities 1 - S(t + h) / S(t); a fit in days with
+   `unit = "days"`; ancillary covariates; numeric covariates with
+   `newdata`; extra columns kept; fixed parameters; the parameters' values,
+   distributions, standard errors and correlations; the PSA's draws on the
+   estimation scale have the fit's means and covariance (Monte Carlo
+   bounds); `pex_add_survival_fit()` adds, replaces and refuses clashes; the
+   refusals (distribution, spline basis or time scale, missing `newdata`,
+   unknown factor level, missing value, invalid or too long name); a
+   transformed covariate (`ns(age, 2)`) reproduces flexsurv.
+   `test-pex_model_f.R`: the warning skips parameters in `exp()` and the
+   other signed arguments, and still warns for a cost.
+4. `tools/pex_crossvalidate.R`: a flexsurv block (every distribution and
+   three spline scales on `bc` by group: survival at 0.5 to 15 years,
+   exact; PSA means and standard deviations of the survival at 1, 3 and 5
+   years against `normboot.flexsurvreg()`, within three standard errors of
+   the difference); the validation article's new section.
+5. NEWS, `_pkgdown.yml`, the guide, D74, the function index, CLAUDE.md.
+
+Plan review against the specification: spec 1 is plan step 1, with tests
+in step 3 for every bullet; the tests also need `clock = "time_in_state"`,
+the text of one formula (so the formulas stay readable) and the print
+method. Spec 2 and 3 are steps 1 and 2 with their tests; spec 4 is steps
+4 and 5. Risks: flexsurv's internal elements could change in later
+versions, so the helper checks each element it reads and refuses a fit it
+does not recognize rather than guessing; `exp(a) * exp(b)` differs from
+flexsurv's `exp(a + b)` by rounding only (relative 1e-15), so the tests
+allow 1e-12.
+
+Implementation notes:
+
+- Whether flexsurv estimates a parameter on the log scale is read from the
+  fit's own transforms (`dlist$transforms` and `inv.transforms`), probed at
+  three values with `identical()` against `log()`/`exp()` and the identity;
+  any other transform is refused. A fitted curve's parameters are matched
+  by name to the arguments of the `surv_*()` helper, so a flexsurv version
+  that renamed or reordered them is refused rather than misread.
+- flexsurv's `summary(type = "survival")` computes 1 - F(t). Where S(t) is
+  tiny it loses relative precision: for the Weibull curve of the Poor group
+  at 40 years, S = 9.27e-14 and flexsurv's value is 3e-4 (relative) away
+  from `pweibull(lower.tail = FALSE)`, which the `surv_*()` helpers match
+  exactly. The tests compare up to 15 years (ten times from 0 to 15), where
+  the largest relative difference is 9.1e-13 for the Gompertz and at most
+  7.4e-14 for the other curves, against an allowed 1e-12. The margin of the
+  Gompertz is thin; comparing with exp(-H) from `summary(type = "cumhaz")`
+  would widen it, but that changes a test (D74 [discuss]).
+- Default patterns: every combination of the factor levels, the first
+  covariate varying slowest, as a table sorted by its first column.
+- A missing covariate value in `newdata` is caught before
+  `model.frame()`: a column `age = NA` is logical, and `.checkMFClasses()`
+  then reported a type error instead of the missing value.
+- `paste0()` recycles a zero-length vector into one string, so the
+  descriptions of coefficients are built only when the fit has any.
+- The covariance matrix is in the order of `optpars`, which is used as it
+  is; sorting it is only for checking that `optpars` and `fixedpars` cover
+  every estimate once.
+- The first example of `pex_add_survival_fit()` put curves fitted to
+  `bc` into `cancer_psm`: the recurrence-free survival of `bc` lies far
+  above the model's overall survival, so the progression-free curve was
+  lowered to it. The example now refits the model's PFS to 300 simulated
+  times.
+- The guide's example uses `survival::veteran` (Veterans' Administration
+  lung cancer trial): a Weibull fit by arm misses the Kaplan-Meier curves
+  by 8 to 10 points at 3 months, and a refit with the arm on the shape too
+  comes within 7 points (AIC -9.7 against -8.4), updating the model's
+  parameters and curve formulas in two lines.
+
+Code review against the plan:
+
+- Plan 1: as planned. Found: `dlist$pars` was read before checking that
+  `dlist` is a list (an atomic `dlist` would have given R's error instead
+  of the plain refusal; reordered); `pex_add_survival_fit()` replaced rows
+  by column position, now by column name, so a change of the parameters'
+  columns cannot shift values; its help said "The curve's formulas go into
+  the model's curves", which reads as if it added them (reworded: it adds
+  no formulas).
+- Plan 2: as planned. The table of arguments that can be negative
+  (`.pex_signed_args`) is in `pex_expr_f.R` next to the names of the
+  spline helpers, as it lists formula functions.
+- Plan 3: as planned; every bullet has a test.
+- Plan 4: the cross-check compares the model's survival at the ends of
+  years 1, 2, 5 and 10 rather than 0.5 to 15 years: a partitioned survival
+  model with annual cycles evaluates its curves at the cycle boundaries,
+  and the tests already cover 0 to 15 years with the formulas themselves.
+  The PSA rows are for two fits: a Weibull with the group on the shape too
+  (six parameters) and the generalized gamma.
+- Plan 5: done.
+
+
+Checks:
+
+- New tests failed first (8 errors in `test-pex_survival_fit_f.R`, 1
+  failure in `test-pex_model_f.R`). After the implementation and the
+  review fixes: `test-pex_survival_fit_f.R` 157 passed,
+  `test-pex_model_f.R` 307 passed. Full suite: 3,549 passed, only the six
+  known failures, 0 errors, 1 skip.
+- Cross-check: 794 numbers compared, all agree; the 626 earlier rows are
+  unchanged. flexsurv: 132 survival values of 11 fits exact (largest
+  difference 2.8e-16); 36 PSA means and SDs within three standard errors
+  (largest difference 65% of what is allowed).
+- Help examples: 41 pages, no warnings or errors. `check_pkgdown()`: no
+  problems. Guide and validation article render without warnings.

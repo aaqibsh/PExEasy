@@ -1690,3 +1690,47 @@ later), **Open** (needs your input before going further).
   Reloading a page opened from a link starts the app afresh, because the
   app takes the model out of the address; keeping the address in step with
   every change instead would fill the browser's history with versions.
+
+### D74. Survival curves from fitted models — Adopted **[discuss]**
+
+- **What:** `pex_survival_fit(fit, name)` turns a flexsurv fit into PEx
+  Easy parameters (with standard errors and correlations) and the formulas
+  of its curve for each covariate pattern; `pex_add_survival_fit()` adds
+  them to a model. The warning about normal distributions below 0 skips
+  arguments that can be negative.
+- **Why:** entering a fitted curve by hand (estimates, back-transforms,
+  covariate effects, covariance, formula) invites errors that change the
+  results silently; reading them from the fit removes the copying.
+- **How:** each estimate becomes a parameter on the scale flexsurv
+  estimated it on: lognormal with the median at exp(estimate) for
+  log-scale parameters, since PEx Easy's lognormal takes the median and a
+  standard error on the log scale, and normal otherwise. With the fit's
+  correlations, the PSA draws exactly flexsurv's multivariate normal on that
+  scale. Covariates enter the formula as flexsurv applies them: a factor
+  exp(coefficient) on a log-scale parameter, an added coefficient on the
+  others. The helper reads the fit's elements and calls no flexsurv
+  function: the covariates of each pattern are evaluated as flexsurv's
+  `form.model.matrix()` evaluates new data (the fit's terms with their
+  `predvars`, levels and contrasts), so factors, interactions and terms
+  such as `ns(age, 2)` give flexsurv's design rows, and the coefficient
+  names and `mx` of the fit are checked against them. Without `newdata`,
+  a fit whose covariates are all factors of the data gets every
+  combination of levels; any other covariate needs `newdata`, so no curve
+  silently sits at the mean of the data, which is flexsurv's default.
+- **Precision:** flexsurv's `summary(type = "survival")` computes 1 − F(t),
+  which loses relative precision where S(t) is small (at 40 years, a
+  Weibull curve with S = 9.27e-14 is off by 3e-4 relative); the `surv_*()`
+  helpers compute S(t) directly and agree with `pweibull(lower.tail =
+  FALSE)`. The tests therefore compare up to 15 years, where the gap is at
+  most 9e-13 relative (Gompertz, S = 2.8e-5), within their 1e-12.
+- **[discuss]** Only flexsurv fits for now; fits from other software
+  (survreg, Stata, SAS) use other parametrizations, which an app form could
+  convert. Numeric covariates enter at the values given, so a curve for a
+  population is the curve at those values, not the average of individual
+  curves (NICE DSU TSD 14 prefers the latter for heterogeneous groups).
+  One-way sensitivity analysis of correlated curve parameters is of little
+  use, so the helper leaves their DSA ranges empty. The Gompertz case of the
+  tests sits within 10% of its tolerance because of flexsurv's 1 − F(t);
+  comparing with exp(−H(t)) from `summary(type = "cumhaz")`, which flexsurv
+  computes without that loss, would widen the margin (a change to a test,
+  so it waits for your permission).
