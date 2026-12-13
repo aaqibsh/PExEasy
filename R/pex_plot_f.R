@@ -1269,7 +1269,10 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #'   the same diagram, as do those of a simulation when no reaction is for
 #'   one strategy.
 #'
-#' @return A string with an SVG image.
+#' @return A string with an SVG image, whose `width` and `height` give its
+#'   natural size in pixels (that of its `viewBox`). Arrowheads are drawn
+#'   with each arrow rather than as markers, so the image defines no ids and
+#'   several images can share a page.
 #' @seealso [pex_event_effects()] lists what each event of a simulation
 #'   changes.
 #' @export
@@ -1324,7 +1327,8 @@ pex_diagram_svg <- function(model, strategy = NULL) {
 
 # A grey line of text in place of a diagram.
 .pex_svg_note <- function(text) {
-  paste0("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 60\">",
+  paste0("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 60\" width=\"300\" ",
+         "height=\"60\">",
          "<text x=\"10\" y=\"35\" font-family=\"sans-serif\" font-size=\"14\" ",
          "fill=\"#666666\">", .pex_xml(text), "</text></svg>")
 }
@@ -1336,7 +1340,7 @@ pex_diagram_svg <- function(model, strategy = NULL) {
   cols <- (seq_along(idx) - 1L) %% 5L
   n_in_row <- tabulate(rows + 1L)[rows + 1L]
   cbind(i = idx, row = first_row + rows, col = cols,
-        x = (cols - (n_in_row - 1) / 2) * 260, y = (first_row + rows) * 160)
+        x = (cols - (n_in_row - 1) / 2) * 296, y = (first_row + rows) * 160)
 }
 
 # Boxes joined by arrows, as an SVG image: the state and event diagrams.
@@ -1347,8 +1351,8 @@ pex_diagram_svg <- function(model, strategy = NULL) {
 # its label ("" for none), class ("e", or "ec" for a dashed arrow) and hover
 # text ("" for none).
 .pex_svg_diagram <- function(boxes, arrows, aria) {
-  bw <- 140
-  bh <- 44
+  bw <- 152
+  bh <- 50
   pos <- cbind(boxes$x, boxes$y)
   row_of <- boxes$row
   col_of <- boxes$col
@@ -1370,8 +1374,27 @@ pex_diagram_svg <- function(model, strategy = NULL) {
   label <- function(x, y, text) {
     if (!nzchar(text)) return("")
     paste0("<text x=\"", round(x, 1), "\" y=\"", round(y, 1), "\" class=\"el\">",
-           "<title>", .pex_xml(text), "</title>", .pex_svg_text(text, 20L),
+           "<title>", .pex_xml(text), "</title>", .pex_svg_text(text, 18L),
            "</text>")
+  }
+  # A triangle 10 long and 10 wide whose tip is `tip`, pointing along `dir`;
+  # the arrow itself ends 8 short of the tip, under it (D96).
+  arrowhead <- function(tip, dir) {
+    u <- dir / sqrt(sum(dir^2))
+    base <- tip - 10 * u
+    side <- 5 * c(-u[2L], u[1L])
+    sprintf("<path d=\"M %.1f %.1f L %.1f %.1f L %.1f %.1f Z\" class=\"ah\"/>", tip[1L], tip[2L],
+            base[1L] + side[1L], base[2L] + side[2L], base[1L] - side[1L], base[2L] - side[2L])
+  }
+  short_of <- function(tip, dir) tip - 8 * dir / sqrt(sum(dir^2))
+  # A generous width in pixels of a text as drawn, cut to n characters, at px
+  # pixels: East Asian wide characters take 1 em and the others 0.7 (most
+  # capitals; lower-case letters take about 0.55).
+  text_px <- function(text, n, px) {
+    shown <- ifelse(nchar(text) > n, paste0(substr(text, 1L, n - 1L), "\u2026"), text)
+    chars <- nchar(shown)
+    wide <- pmax(0, nchar(shown, type = "width") - chars)
+    px * (0.7 * (chars - wide) + wide)
   }
   edges <- character(nrow(arrows))
   for (k in seq_len(nrow(arrows))) {
@@ -1383,22 +1406,30 @@ pex_diagram_svg <- function(model, strategy = NULL) {
       # Loops sit above boxes, or below those that ask for it.
       sgn <- if (boxes$below[i]) 1 else -1
       y <- pos[i, 2L] + sgn * bh / 2
+      tip <- c(x + 16, y)
+      dir <- tip - c(x + 30, y + sgn * 40)
+      end <- short_of(tip, dir)
       d <- sprintf("M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f", x - 16, y, x - 30,
-                   y + sgn * 40, x + 30, y + sgn * 40, x + 16, y)
-      edges[k] <- paste0("<path d=\"", d, "\" class=\"", cls, "\"/>",
+                   y + sgn * 40, x + 30, y + sgn * 40, end[1L], end[2L])
+      edges[k] <- paste0("<path d=\"", d, "\" class=\"", cls, "\"/>", arrowhead(tip, dir),
                          label(x, y + sgn * 40 + if (sgn < 0) -4 else 14, arrows$label[k]))
     } else if (row_of[i] == row_of[j] && abs(col_of[i] - col_of[j]) > 1L) {
       # Arcs over (forwards) or under (backwards) the boxes in between.
       sgn <- if (j > i) -1 else 1
       x2 <- pos[j, 1L]
       y <- pos[i, 2L] + sgn * bh / 2
-      peak <- 62 + 26 * (abs(col_of[i] - col_of[j]) - 2)
+      # The widest arc in a row of five, and its label, stay clear of the
+      # boxes of the rows above and below.
+      peak <- 62 + 14 * (abs(col_of[i] - col_of[j]) - 2)
       if (sgn < 0) top <- min(top, y - peak - 20) else bottom <- max(bottom, y + peak + 20)
       # Ends offset from the box centers, clear of the self-loops.
       off <- 40 * sign(x2 - x)
+      tip <- c(x2 - off, y)
+      dir <- tip - c((x + x2) / 2, y + sgn * 2 * peak)
+      end <- short_of(tip, dir)
       d <- sprintf("M %.1f %.1f Q %.1f %.1f %.1f %.1f", x + off, y, (x + x2) / 2,
-                   y + sgn * 2 * peak, x2 - off, y)
-      edges[k] <- paste0("<path d=\"", d, "\" class=\"", cls, "\"/>",
+                   y + sgn * 2 * peak, end[1L], end[2L])
+      edges[k] <- paste0("<path d=\"", d, "\" class=\"", cls, "\"/>", arrowhead(tip, dir),
                          label((x + x2) / 2, y + sgn * peak + if (sgn < 0) -4 else 12,
                                arrows$label[k]))
     } else {
@@ -1416,9 +1447,10 @@ pex_diagram_svg <- function(model, strategy = NULL) {
         side <- 1
       }
       mid <- (p1 + p2) / 2 + side * 11 * nrm
+      end <- short_of(p2, p2 - p1)
       edges[k] <- paste0(sprintf("<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" class=\"%s\"/>",
-                                 p1[1L], p1[2L], p2[1L], p2[2L], cls),
-                         label(mid[1L], mid[2L] + 4, arrows$label[k]))
+                                 p1[1L], p1[2L], end[1L], end[2L], cls),
+                         arrowhead(p2, p2 - p1), label(mid[1L], mid[2L] + 4, arrows$label[k]))
     }
     if (nzchar(arrows$hover[k])) {
       edges[k] <- paste0("<g><title>", .pex_xml(arrows$hover[k]), "</title>", edges[k], "</g>")
@@ -1431,37 +1463,41 @@ pex_diagram_svg <- function(model, strategy = NULL) {
     paste0("<g><title>", .pex_xml(boxes$title[i]),
            "</title><rect x=\"", x, "\" y=\"", y, "\" width=\"", bw, "\" height=\"",
            bh, "\" rx=\"", boxes$rx[i], "\" class=\"", boxes$class[i], "\"/><text x=\"",
-           pos[i, 1L], "\" y=\"", pos[i, 2L] + if (two) -2 else 5, "\" class=\"sl\">",
+           pos[i, 1L], "\" y=\"", pos[i, 2L] + if (two) -3 else 5, "\" class=\"sl\">",
            .pex_svg_text(boxes$text[i], 17L), "</text>",
-           if (two) paste0("<text x=\"", pos[i, 1L], "\" y=\"", pos[i, 2L] + 13,
+           if (two) paste0("<text x=\"", pos[i, 1L], "\" y=\"", pos[i, 2L] + 15,
                            "\" class=\"st\">", .pex_xml(boxes$second[i]), "</text>"),
            "</g>")
   }, character(1))
-  pad <- 90
-  xr <- range(pos[, 1L]) + c(-bw / 2 - pad, bw / 2 + pad)
-  yr <- range(pos[, 2L]) + c(-bh / 2 - pad, bh / 2 + pad)
+  # Labels are centered on their arrows and loops, so only names and the
+  # labels of loops wider than a box reach beyond the boxes at the sides,
+  # and loops and their labels above and below them.
+  half <- pmax(bw / 2, text_px(boxes$text, 17L, 15) / 2)
+  for (k in which(fi == ti & nzchar(arrows$label))) {
+    half[fi[k]] <- max(half[fi[k]], text_px(arrows$label[k], 18L, 13) / 2)
+  }
+  xr <- range(pos[, 1L] - half, pos[, 1L] + half) + c(-24, 24)
+  yr <- range(pos[, 2L]) + c(-bh / 2 - 64, bh / 2 + 64)
   yr <- c(min(yr[1L], top), max(yr[2L], bottom))
-  line <- paste0("fill:none;stroke:", ink[["secondary"]], ";stroke-width:1.5;")
+  line <- paste0("fill:none;stroke:", ink[["secondary"]], ";stroke-width:1.5")
   style <- paste0(
     "<style>",
-    ".e{", line, "marker-end:url(#pexarrow)}",
-    ".ec{", line, "stroke-dasharray:5 4;marker-end:url(#pexarrow)}",
-    ".el{font:11px system-ui,sans-serif;fill:", ink[["primary"]],
+    ".e{", line, "}",
+    ".ec{", line, ";stroke-dasharray:5 4}",
+    ".ah{fill:", ink[["secondary"]], "}",
+    ".el{font:13px system-ui,sans-serif;fill:", ink[["primary"]],
     ";text-anchor:middle;paint-order:stroke;stroke:#ffffff;stroke-width:4px}",
     ".sa{fill:#eaf2fc;stroke:", .pex_pal[1L], ";stroke-width:2}",
     ".sd{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
-    ".sl{font:13px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
-    ".st{font:10px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
+    ".sl{font:15px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
+    ".st{font:12px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
     "</style>")
   paste0(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",
     paste(round(c(xr[1L], yr[1L], diff(xr), diff(yr)), 1), collapse = " "),
+    "\" width=\"", round(diff(xr)), "\" height=\"", round(diff(yr)),
     "\" role=\"img\" aria-label=\"", .pex_xml(aria), "\">",
-    style,
-    "<defs><marker id=\"pexarrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" ",
-    "markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">",
-    "<path d=\"M 0 0 L 10 5 L 0 10 z\" fill=\"", ink[["secondary"]], "\"/></marker></defs>",
-    paste(edges, collapse = ""), paste(shapes, collapse = ""), "</svg>")
+    style, paste(edges, collapse = ""), paste(shapes, collapse = ""), "</svg>")
 }
 
 # The events of a simulation and what the reactions of a strategy change:
@@ -1526,7 +1562,7 @@ pex_diagram_svg <- function(model, strategy = NULL) {
     text = c("At the start", events, if (has_end) "End"),
     title = c(title, if (has_end) "End of the patient's simulation"),
     class = c("sd", rep("sa", E), if (has_end) "sd"), second = rep("", n),
-    rx = c(22, rep(8, E), if (has_end) 22))
+    rx = c(25, rep(8, E), if (has_end) 25))
   .pex_svg_diagram(boxes, arrows, paste0("Event diagram", if (any(nzchar(all_rows$strategy))) {
     paste(" for strategy", strategy)
   }))

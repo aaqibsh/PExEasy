@@ -15,7 +15,10 @@ the same diagram, as do those of a simulation when no reaction is for
 one strategy.}
 }
 \value{
-A string with an SVG image.
+A string with an SVG image, whose \code{width} and \code{height} give its
+natural size in pixels (that of its \code{viewBox}). Arrowheads are drawn
+with each arrow rather than as markers, so the image defines no ids and
+several images can share a page.
 }
 \description{
 Draws the states of a model and the transitions of one strategy: alive

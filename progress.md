@@ -423,6 +423,16 @@ a value in a way `testServer()` cannot show it:
    `psa()` inside `testServer()` (the value of information for a
    population). Fix: name the test's PSA `psa_ref` (three places); with it
    the whole test passes (9 expectations, checked on a copy).
+26. (10.5, a new test) `test-pex_plot_f.R`, "an arrowhead's tip is where
+   its arrow was aimed, and the margins are tight", reads the numbers of
+   each arrow with `gregexpr("-?[0-9.]+", h)`, which also takes the digits
+   of the attribute names `x1`, `y1`, `x2` and `y2`, so its points are the
+   wrong numbers (23 of 28 expectations fail). Read with only the numbers
+   in quotes or after a space, every arrowhead's tip is 8 beyond its arrow
+   (7.97 to 8.07, from the rounding to one decimal), on its line (at most
+   0.03 off) and ahead of it, in all eight arrows of `thr`; the margins
+   pass as they are. Fix: in that test, read the numbers with
+   `gregexpr("(?<=[\" ])-?[0-9.]+(?=[\" ])", h, perl = TRUE)`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9056,8 +9066,8 @@ and CLAUDE.md) puts probabilistic scenarios in the app first; the other
 items (EVPPI of more than four parameters, a two-way PSA, a PSA of the
 budget impact, a larger font in the diagrams) follow, and the items that
 wait for the user (Sobol points, 9.12b, code statements, the web engine)
-stay where they are. 10.1 to 10.4 are done; next is a larger font in the
-diagrams (10.5). The two-way PSA waits for the user (D52 [discuss]).
+stay where they are. 10.1 to 10.5 are done. The two-way PSA waits for the
+user (D52 [discuss]).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -9717,3 +9727,117 @@ Code review (high, five findings, all fixed): those stale warnings; the
 widened axis, recorded here and in D95; the methods say so when no
 scenario could be computed; the app's plot grows with the runs, as the
 report's does; two one-line anonymous functions now use `\()`.
+
+### 10.5 A larger font in the diagrams (D96)
+
+Design: the state and event diagrams scale to the width of their card (app)
+or column (report), so their text shrinks as they widen. In the app, at a
+window 1,400 pixels wide, a row of four states or events (the hip
+replacement model, WARDEN's sick-sicker events) is drawn at 76% of its
+size: state names at about 10 pixels, arrow labels at about 8; a row of
+five at 62% (8 and 7 pixels). Small diagrams are enlarged up to the 32rem
+height limit. Measuring also showed a bug: the event diagram loses its
+arrowheads once a state diagram has been shown in the session, as both
+SVGs define the arrow marker `pexarrow` and the page uses the first, in
+the hidden step (the report repeats the id too, harmlessly, as all its
+diagrams are visible).
+
+- Larger text relative to the layout: names 15 px (from 13), arrow labels
+  13 (from 11), "time in state" 12 (from 10). Boxes 152 x 50 (from 140 x
+  44) hold 17 characters at 15 px (126 to 130 px measured); labels are cut
+  at 18 characters (from 20; the hover text keeps the whole formula), at
+  most 135 px at 13 px, so neighbors in a row are 296 apart (from 260),
+  leaving 144 between them. The margin around the boxes is what can reach
+  beyond them: 24 at the sides, as labels are centered on their arrows
+  and loops and never wider than a box, and 64 above and below, for loops
+  and their labels (from 90 all around). A row of four is then 1,088 wide
+  (from 1,100), with text 15% to 18% larger at the same scale.
+- The SVG states its natural size (`width` and `height`), so the report
+  draws a diagram at most at that size, smaller in a narrower column; it
+  filled the column before.
+- The app shows a diagram between 80% and 125% of its natural size: a
+  narrower card scrolls sideways rather than shrink names below 12 pixels
+  and labels below 10.4; a wider card enlarges it by at most a quarter,
+  centered. The height limit goes.
+- Arrowheads are small filled triangles drawn at the end of each arrow,
+  along its direction there (that of a straight arrow, the tangent of an
+  arc or loop at its end), so no diagram needs an id another can take.
+
+Specification (10.5):
+
+1. `.pex_svg_diagram()`: the styles `.sl` 15px, `.el` 13px and `.st` 12px;
+   boxes 152 x 50, the corners of the start and end boxes of an event
+   diagram 25 (round ends); labels cut at 18 characters, names at 17 (as
+   now); the layout of `.pex_diagram_rows()` 296 x 160; the view box the
+   boxes plus 24 at the sides and 64 above and below, widened for arcs as
+   now; `width` and `height` attributes equal to the view box's size.
+2. Each arrow ends 8 units short of its end point, under a triangle
+   `<path class="ah" .../>` 10 long and 10 wide whose tip is the end point,
+   along the arrow's direction at its end. No `<defs>` or `<marker>`; `.e`
+   and `.ec` lose `marker-end`; `.ah` is filled with the secondary ink.
+3. With a second line, the name's baseline is 3 above the center and the
+   second line's 15 below it; alone, the name's is 5 below the center.
+4. `.pex_svg_note()` states its size (300 x 60).
+5. The boxes, arrows, labels, hover texts and aria labels are the same as
+   now (the existing tests count and read them).
+6. App: `.pex_diagram_html(svg)` puts the SVG in a box `min-width` 80% and
+   `max-width` 125% of the SVG's `width` (an SVG without one is shown as
+   it is); the state and event diagram outputs use it. CSS: `.pex-diagram`
+   scrolls sideways, the box is centered, the SVG fills the box
+   (`width: 100%; height: auto; display: block`); the 32rem limit goes.
+7. Documentation: `?pex_diagram_svg` (the size and the arrowheads), NEWS,
+   D96, CLAUDE.md, the function index.
+
+Plan (10.5): new test blocks in `test-pex_plot_f.R` after the event diagram
+test: (a) a state diagram states its size, equal to its view box, uses the
+new fonts, has one arrowhead per arrow and no marker, and cuts labels at
+18 characters; (b) the tip of each straight arrow's head is the end point
+the arrow was aimed at, 8 units beyond the end of its line, and the view
+box reaches 24 beyond the outer boxes at the sides; (c) an event diagram
+has one arrowhead per arrow and round-ended start and end boxes. In
+`test-pex_app_f.R`: (d) `.pex_diagram_html()` sets the box from the SVG's
+width, passes an SVG without one through, and the server's diagram output
+holds the box. Then `R/pex_plot_f.R` and `R/pex_app_f.R`, the CSS, the
+documentation; a browser check of the app (the hip replacement and
+WARDEN's sick-sicker diagrams at 1,400 and 1,920 pixels, the arrowheads
+after both steps were shown) and of a report.
+
+Plan review: the existing tests count `<rect` (no rectangle is added),
+the classes `e` and `ec` (arrowheads take `ah`), texts ending in `</text>`
+(unchanged) and aria labels (unchanged), and compare two diagrams of the
+same model (still identical); the report tests read `<svg` and headings.
+No test reads coordinates, sizes, fonts or the marker, and no test label
+is longer than 17 characters, so none changes. The guided view and the
+web version use the same outputs and CSS.
+
+Status (10.5): done. Tests: blocks (a), (c) and (d) pass (22
+expectations); block (b) fails only in its own reading of the numbers
+(5.1 item 26): read correctly, every arrowhead's tip is 8 beyond its
+arrow (7.97 to 8.07), on its line and ahead of it, and its margin checks
+pass. The six affected files (plot, app, report, simulations, methods,
+model) fail only in their known 5.1 items and item 26, and the full suite
+gives 43 failures and 12 errors (6,098 expectations pass): the 10.4 list
+and item 26's 23. After the review's fixes, the plot, app and report files
+again fail only in those items. Browser (Chromium,
+desktop app): at a window 1,400 pixels wide, the hip replacement and
+WARDEN's sick-sicker diagrams (rows of four) fit at 80%, names at 12 px
+and labels at 10.4 (from 9.9 and 8.4), and the HIV and Sick-Sicker
+diagrams (rows of three) are at 110% (names at 16.5 px); at 1,920, 117%
+and 125%; at 1,366 and 1,280 the diagram, and only the diagram, scrolls
+sideways (by 28 and 99 pixels). Each diagram has as many arrowheads as
+arrows and no marker, and the event diagram keeps its arrowheads after
+the state diagram has been shown (before, it lost them). The report keeps
+a diagram at most at its natural size: rows of four at 88% in its
+960-pixel column, with the image's proportions. No console errors.
+Changes from the plan: Shiny 1.16 passes an output with children through
+(`display: contents`), which cannot scroll, so the whole card scrolled;
+`.pex-diagram` is now a block, and it spans the card's padding (the image
+has margins of its own), which makes rows of four fit at 1,400 pixels
+(D96). Code review (high, three findings, all fixed): the side margin
+grows for names and loop labels estimated wider than their boxes, such
+as names in Chinese or Japanese (East Asian wide characters at 1 em,
+others at 0.7), and stays 24 for the examples; arcs rise 62, 76 and 90
+units over two, three and four columns (from 62, 88 and 114), so the
+widest arc in a row of five and its label stay clear of the rows above
+and below (a pre-existing fault the taller boxes made worse);
+`?pex_diagram_svg` says that the arrowheads need no ids.

@@ -1547,6 +1547,23 @@ test_that("server draws what each event changes in the strategy chosen", {
   })
 })
 
+test_that("the app shows a diagram between 80% and 125% of its size", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  svg <- pex_diagram_svg(pex_example("thr"))
+  w <- as.numeric(sub("^<svg[^>]* width=\"([0-9.]+)\".*$", "\\1", svg))
+  html <- as.character(.pex_diagram_html(svg))
+  expect_match(html, paste0("class=\"pex-diagram-box\" style=\"min-width:", round(0.8 * w),
+                            "px;max-width:", round(1.25 * w), "px\""), fixed = TRUE)
+  expect_match(html, svg, fixed = TRUE)
+  plain <- "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"></svg>"
+  expect_identical(as.character(.pex_diagram_html(plain)), plain)
+  shiny::testServer(.pex_server(pex_example("thr")), {
+    session$flushReact()
+    expect_match(output$diagram$html, "class=\"pex-diagram-box\"", fixed = TRUE)
+  })
+})
+
 test_that("the desktop app lists the resources, the constrained setting and the example", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

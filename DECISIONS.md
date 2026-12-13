@@ -2997,3 +2997,40 @@ later), **Open** (needs your input before going further).
   plots now widen the axis for every note, including those of rows
   without a value, drawn from 0: before, a note at 0 could be cut off when
   every bar was negative.
+
+### D96. Larger text in the diagrams, and arrowheads without ids — Adopted **[discuss]**
+- **What:** the state and event diagrams have larger text relative to
+  their layout (names 15 px, arrow labels 13, from 13 and 11) with boxes
+  and gaps sized to hold them and tighter margins, state their natural
+  size, and in the app are shown between 80% and 125% of it, scrolling
+  sideways in a narrower card. Arrowheads are drawn as triangles rather
+  than an SVG marker.
+- **Why:** scaled to their card, wide diagrams showed names at about 10
+  pixels and labels at about 8 at a window 1,400 pixels wide (8 and 7 for
+  a row of five). The marker's id was the same in every diagram, so the
+  event diagram took the marker of the state diagram in its hidden step
+  and lost its arrowheads.
+- **How:** sizes measured in the browser: 17 characters at 15 px take at
+  most 130 px, and 18 at 13 px at most 135, so boxes are 152 wide and 296
+  apart; labels are cut at 18 characters (the hover text keeps them
+  whole). The side margins are 24, or wider where a name or the label of a
+  loop, at 1 em per East Asian wide character and 0.7 per other character,
+  is wider than its box (names in Chinese or Japanese). Arcs rise 62, 76
+  and 90 over two, three and four columns (from 62, 88 and 114), so the
+  widest arc in a row of five and its label stay clear of the rows above
+  and below. The SVG's `width` and `height` let the report keep a diagram at
+  most at its size (rows of four at 88% in its 960-pixel column); the app's
+  box sets the 80% to 125% range. Shiny passes an output with children
+  through (`display: contents`), which cannot scroll, so the diagram's
+  output is made a block that scrolls by itself, not its whole card, and
+  spans the card's padding, as the image has margins of its own. Measured
+  in the app at a window 1,400 pixels wide: rows of four fit at 80%, names
+  at 12 px and labels at 10.4 (from 9.9 and 8.4), and rows of three are at
+  110%; at 1,920, rows of four are at 117% and rows of three at 125%.
+- **[discuss]:** scrolling sideways keeps the text readable but hides part
+  of a wide diagram until scrolled: measured, rows of four scroll by 28
+  pixels at a window 1,366 pixels wide (the image's margin and the edge of
+  the last box) and by 99 at 1,280. A floor of 70% would fit rows of four
+  at 1,280 (names at 10.6 px) but needs the app test's 80% changed, with
+  your permission; rows of four states rather than five are the other
+  alternative.

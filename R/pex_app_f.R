@@ -880,6 +880,16 @@ pexeasy_app <- function(model = NULL) {
 
 .pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))
 
+# A diagram between 80% and 125% of its natural size, the `width` of its SVG
+# (D96): a narrower card scrolls sideways rather than shrink its text more.
+.pex_diagram_html <- function(svg) {
+  w <- suppressWarnings(as.numeric(sub("^<svg[^>]* width=\"([0-9.]+)\".*$", "\\1", svg)))
+  if (is.na(w)) return(shiny::HTML(svg))
+  shiny::div(class = "pex-diagram-box",
+             style = sprintf("min-width:%dpx;max-width:%dpx", round(0.8 * w), round(1.25 * w)),
+             shiny::HTML(svg))
+}
+
 # The box for the number of cores of a simulation's PSA or repeated runs, up
 # to the cores available; none in the web version, which runs on one core.
 .pex_cores_input <- function(id) {
@@ -2845,10 +2855,10 @@ pexeasy_app <- function(model = NULL) {
     })
 
     output$diagram <- shiny::renderUI({
-      shiny::HTML(pex_diagram_svg(model(), input$tr_strategy))
+      .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy))
     })
     output$event_diagram <- shiny::renderUI({
-      shiny::HTML(pex_diagram_svg(model(), input$rx_strategy))
+      .pex_diagram_html(pex_diagram_svg(model(), input$rx_strategy))
     })
     output$event_table <- shiny::renderTable({
       m <- model()

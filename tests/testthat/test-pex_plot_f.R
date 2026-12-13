@@ -328,6 +328,55 @@ test_that("event diagram draws the start, the events and the end of a strategy",
   expect_match(pex_diagram_svg(none), "Add events to see the diagram.", fixed = TRUE)
 })
 
+test_that("a state diagram states its size, with larger text and an arrowhead per arrow", {
+  m <- pex_test_three_state()
+  long <- "p_HS * 1 + 0 * u_H * u_S"
+  m$transitions$expression[m$transitions$expression == "p_HS"] <- long
+  svg <- pex_diagram_svg(m, strategy = "Old")
+  attr_of <- function(name) as.numeric(sub(paste0("^<svg[^>]* ", name, "=\"([0-9.]+)\".*$"), "\\1", svg))
+  box <- as.numeric(strsplit(sub("^<svg[^>]* viewBox=\"([^\"]+)\".*$", "\\1", svg), " ")[[1]])
+  expect_equal(c(attr_of("width"), attr_of("height")), round(box[3:4]))
+  for (x in c(".sl{font:15px", ".el{font:13px", ".st{font:12px")) expect_match(svg, x, fixed = TRUE)
+  count <- function(pattern) lengths(regmatches(svg, gregexpr(pattern, svg)))
+  expect_identical(count("class=\"ah\""), count("class=\"ec?\""))
+  expect_identical(count("class=\"e\""), 6L)
+  expect_false(grepl("marker", svg, fixed = TRUE))
+  expect_match(svg, paste0(">", substr(long, 1, 17), "&#8230;</text>"), fixed = TRUE)
+  expect_match(svg, paste0("<title>", long, "</title>"), fixed = TRUE)
+})
+
+test_that("an arrowhead's tip is where its arrow was aimed, and the margins are tight", {
+  svg <- pex_diagram_svg(pex_example("thr"))
+  hits <- regmatches(svg, gregexpr(paste0("<line x1=\"[-0-9.]+\" y1=\"[-0-9.]+\" x2=\"[-0-9.]+\" ",
+                                          "y2=\"[-0-9.]+\" class=\"ec?\"/><path d=\"M [-0-9.]+ ",
+                                          "[-0-9.]+ "), svg))[[1]]
+  expect_gt(length(hits), 3L)
+  for (h in hits) {
+    v <- as.numeric(regmatches(h, gregexpr("-?[0-9.]+", h))[[1]])
+    aim <- v[3:4] - v[1:2]
+    beyond <- v[5:6] - v[3:4]
+    expect_equal(sqrt(sum(beyond^2)), 8, tolerance = 0.2, scale = 1)
+    expect_lt(abs(beyond[1] * aim[2] - beyond[2] * aim[1]) / sqrt(sum(aim^2)), 0.2)
+    expect_gt(sum(beyond * aim), 0)
+  }
+  x <- as.numeric(sub("^<rect x=\"([-0-9.]+)\".*$", "\\1",
+                      regmatches(svg, gregexpr("<rect x=\"[-0-9.]+\"", svg))[[1]]))
+  expect_match(svg, "<rect x=\"[-0-9.]+\" y=\"[-0-9.]+\" width=\"152\" height=\"50\"")
+  box <- as.numeric(strsplit(sub("^<svg[^>]* viewBox=\"([^\"]+)\".*$", "\\1", svg), " ")[[1]])
+  expect_equal(box[1], min(x) - 24)
+  expect_equal(box[1] + box[3], max(x) + 152 + 24)
+})
+
+test_that("an event diagram has an arrowhead per arrow and round-ended start and end boxes", {
+  count <- function(svg, pattern) lengths(regmatches(svg, gregexpr(pattern, svg)))
+  a <- pex_diagram_svg(pex_test_des(), "A")
+  expect_identical(count(a, "class=\"ah\""), count(a, "class=\"ec?\""))
+  expect_identical(count(a, "rx=\"25\""), 2L)
+  expect_false(grepl("marker", a, fixed = TRUE))
+  note <- pex_diagram_svg(pex_model(name = "Empty"))
+  expect_match(note, "width=\"300\" height=\"60\"", fixed = TRUE)
+})
+
 test_that("pex_plot_replicate draws each run of each number of patients", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

@@ -216,10 +216,24 @@
 
 /* Diagram and tables */
 
+/* Shiny passes an output with children through (display: contents), and such
+   a box cannot scroll: only the diagram should, not its whole card. It also
+   spans the card's padding, as the image has margins of its own (D96). */
+.pex-diagram {
+  display: block;
+  overflow-x: auto;
+  margin-left: -1rem;
+  margin-right: -1rem;
+}
+
+.pex-diagram-box {
+  margin: 0 auto;
+}
+
 .pex-diagram svg {
+  display: block;
   width: 100%;
   height: auto;
-  max-height: 32rem;
 }
 
 .pex-scroll {
