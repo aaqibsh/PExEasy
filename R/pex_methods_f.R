@@ -725,6 +725,19 @@ li { margin: 0.2em 0; }"
                   "of the probabilistic analysis, 1 otherwise), ", code("patient"), " (the ",
                   "patient's number) and ", code("strategy"), " (the strategy's name)."),
        .pex_doc_table(tb$items, caption = "Items", code = c(1L, 4L)),
+       if (nrow(model$patient_data) > 0L) {
+         pd <- model$patient_data
+         vars <- unique(pd$variable)
+         names_list <- unlist(lapply(seq_along(vars), function(j) {
+           list(if (j > 1L) ", ", code(vars[j]))
+         }), recursive = FALSE)
+         do.call(.pex_doc_p, c(
+           list("The ", format(sum(pd$variable == vars[1L]), big.mark = ","),
+                " patients of the patient data had values of "),
+           names_list,
+           list(", which formulas read as ", code("patient_value(\"name\")"), ": the ",
+                "simulated patient number i had the values of patient i.")))
+       },
        .pex_doc_h(2, "Reactions"),
        .pex_doc_p("At the start of each patient's simulation in each strategy, and at each ",
                   "event, the rows below were applied in order; a row with a condition applied ",

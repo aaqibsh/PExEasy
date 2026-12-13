@@ -28,7 +28,8 @@ pex_model(
   items = NULL,
   events = NULL,
   reactions = NULL,
-  outcomes = NULL
+  outcomes = NULL,
+  patient_data = NULL
 )
 }
 \arguments{
@@ -185,6 +186,15 @@ from time 0 and no limit when there is no such item) and
   = \log(1 + r)}{rho = log(1 + r)}, instant values as \eqn{v (1 +
   r)^{-t}}{v (1 + r)^(-t)}; QALYs and life years use the discount rate of
 effects, \code{"other"} outcomes too.}
+
+\item{patient_data}{For a simulation, a data frame of values for each
+simulated patient, such as the baseline characteristics of a trial's
+patients: \code{patient} (1, 2, ...), \code{variable} (a name) and \code{value} (a
+number). Every variable has one value for each patient from 1 to the
+last, and there are at least as many patients as the simulation
+simulates. A formula of an item at the patient or patient-and-strategy
+level, or of a reaction, reads the value of the patient being simulated
+with \code{patient_value("variable")}. Other types of model keep it unused.}
 }
 \value{
 An object of class \code{pex_model}.
@@ -267,7 +277,11 @@ distribution but \code{"exp"}) are formulas in which \code{at} is the time, and
 \code{adj_val(from, to, by, value, discount)} the average of the formula
 \code{value} of the time \code{at}, evaluated every \code{by} years from \code{from} to \code{to}
 and weighted by the discounting at the rate \code{discount}, such as the
-built-in \code{discount_effects} (or \code{discount_costs}).
+built-in \code{discount_effects} (or \code{discount_costs}). \code{patient_value("name")}
+is the patient's value in \code{patient_data}, \code{paste0()} joins values as text
+(as in WARDEN's seeds made from the patient and the run) and \code{NA} is a
+missing value, such as the time of an event that has not happened yet; an
+outcome or a time of an event that is missing stops the simulation.
 Calculations are evaluated once per run and cannot use the built-in
 names. A simulation does not use states, transitions, curves, state values
 or entry values, which a model keeps when its type changes.

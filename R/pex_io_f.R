@@ -3,7 +3,8 @@
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
                    "correlations", "calculations", "tables", "transitions", "curves",
                    "state_values", "entry_values", "scenarios", "observed",
-                   "parameter_groups", "budget", "items", "events", "reactions", "outcomes")
+                   "parameter_groups", "budget", "items", "events", "reactions", "outcomes",
+                   "patient_data")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -596,6 +597,15 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   yearly event that updates them, or without it, using `qtimecov()`,
 #'   `adj_val()` and a cost counted per cycle. The tests reproduce the
 #'   results of both versions exactly with the article's code.
+#' * `"warden_ipd"`: WARDEN's article "Example with IPD trial data": the 500
+#'   patients of a trial, whose sex and age the formulas read from the
+#'   patient data with `patient_value()`, times to progression and death from
+#'   Weibull curves fitted to the trial (the article's flexsurv coefficients),
+#'   drawn with seeds made from the patient and the run with `paste0()`, so
+#'   that an adverse event redraws the same patient's time to progression.
+#'   The sex and age are drawn once with a fixed seed, as the article draws
+#'   them without one. The tests reproduce its results exactly with its own
+#'   code.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
@@ -642,7 +652,7 @@ pex_to_r_script <- function(model, path = NULL) {
 pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time",
                                  "cancer_psm", "warden_ssd", "warden_markov",
                                  "warden_inputs", "warden_ssd_stream", "warden_ebc",
-                                 "warden_cycles", "warden_no_cycles")) {
+                                 "warden_cycles", "warden_no_cycles", "warden_ipd")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
@@ -656,7 +666,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                   warden_ssd_stream = .pex_example_warden_ssd_stream(),
                   warden_ebc = .pex_example_warden_ebc(),
                   warden_cycles = .pex_example_warden_avoiding_cycles(TRUE),
-                  warden_no_cycles = .pex_example_warden_avoiding_cycles(FALSE))
+                  warden_no_cycles = .pex_example_warden_avoiding_cycles(FALSE),
+                  warden_ipd = .pex_example_warden_ipd())
   pex_dsa_fill_ranges(model)
 }
 

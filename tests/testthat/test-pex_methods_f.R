@@ -246,3 +246,11 @@ test_that("pex_methods refuses analyses of another model and models with errors"
   bad$transitions$expression[1] <- "1 +"
   expect_error(pex_methods(bad), "The model has 1 error")
 })
+
+test_that("the methods say which values come from the patient data", {
+  m <- pex_example("warden_ipd")
+  m$settings$patients <- 20L
+  expect_match(pex_methods(m), paste0("The 500 patients of the patient data had values of ",
+                                      "`SEX`, `AGE`"), fixed = TRUE)
+  expect_false(grepl("patient data had", pex_methods(pex_example("warden_ssd")), fixed = TRUE))
+})

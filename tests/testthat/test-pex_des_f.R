@@ -687,3 +687,126 @@ test_that("WARDEN's article on avoiding cycles is reproduced exactly, with and w
   expect_identical(m$outcomes$accrual[m$outcomes$variable == "cost_trt"], "cycle")
   expect_identical(m$items$expression[m$items$name == "cost_trt_max_cycles"], "5")
 })
+
+test_that("patient data are checked, saved and read for each simulated patient", {
+  m <- pex_test_des()
+  m$settings$patients <- 2L
+  m$patient_data <- data.frame(patient = c(1, 2, 1, 2), variable = c("w", "w", "z", "z"),
+                               value = c(10, 20, 1, 0))
+  m <- pex_model(type = "des", settings = m$settings, strategies = m$strategies,
+                 parameters = m$parameters, items = m$items, events = m$events,
+                 reactions = m$reactions, outcomes = m$outcomes,
+                 patient_data = m$patient_data)
+  expect_named(m$patient_data, c("patient", "variable", "value"))
+  it <- m$items
+  it[4, ] <- it[3, ]
+  it$name[4] <- "c_pd"
+  it$level[4] <- "patient"
+  it$expression[4] <- "patient_value(\"w\")"
+  oc <- m$outcomes
+  oc[4, ] <- oc[1, ]
+  oc$variable[4] <- "c_pd"
+  rownames(it) <- rownames(oc) <- NULL
+  m$items <- it
+  m$outcomes <- oc
+  expect_identical(nrow(des_checks(m)), 0L)
+  base <- pex_test_des()
+  base$settings$patients <- 2L
+  expect_equal(pex_run(m)$summary$cost_undisc - pex_run(base)$summary$cost_undisc,
+               c(60, 45))
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  expect_match(pex_to_r_script(m), "patient_data <- list(w = c(10, 20), z = c(1, 0))",
+               fixed = TRUE)
+  expect_identical(deparse1(.pex_des_rename(quote(patient_value("w") + 1))),
+                   "patient_data[[\"w\"]][i] + 1")
+  late <- m
+  late$reactions$expression[3] <- "5 + patient_value(\"z\")"
+  expect_identical(nrow(des_checks(late)), 0L)
+  expect_equal(pex_run(late)$summary$ly_undisc, c(4.5, 3))
+  bad <- m
+  bad$items$expression[4] <- "patient_value(\"v\")"
+  expect_des_check(bad, "Items", "'v' is not a variable of the patient data")
+  bad$items$expression[4] <- "patient_value(w)"
+  expect_des_check(bad, "Items", "in quotes")
+  bad <- m
+  bad$items$level[4] <- "run"
+  expect_des_check(bad, "Items", "patient_value\\(\\) cannot be used")
+  bad <- m
+  bad$patient_data <- m$patient_data[-2, ]
+  expect_des_check(bad, "Patient data", "'w'")
+  bad <- m
+  bad$patient_data$patient[2] <- 1
+  expect_des_check(bad, "Patient data", "'w'")
+  bad <- m
+  bad$patient_data$patient[1:2] <- c(1.5, 2)
+  expect_des_check(bad, "Patient data", "whole number")
+  bad <- m
+  bad$patient_data$value[3] <- NA
+  expect_des_check(bad, "Patient data", "number")
+  bad <- m
+  bad$settings$patients <- 3L
+  expect_des_check(bad, "Patient data", "3 patients")
+  bad <- m
+  bad$items$name[4] <- "patient_data"
+  expect_des_check(bad, "Items", "reserved name")
+  markov <- pex_example("hiv")
+  markov$patient_data <- m$patient_data
+  expect_identical(nrow(des_checks(markov)), 0L)
+})
+
+test_that("paste0() and NA can be used in simulation formulas", {
+  m <- pex_test_des()
+  it <- m$items
+  it[4, ] <- it[3, ]
+  it$name[4] <- "seen"
+  it$expression[4] <- "NA"
+  it$output[4] <- TRUE
+  rownames(it) <- NULL
+  m$items <- it
+  r <- m$reactions
+  r[12, ] <- r[10, ]
+  r$target[12] <- "seen"
+  r$expression[12] <- "as.numeric(paste0(1, patient, run)) + time"
+  m$reactions <- r[c(1:10, 12, 11), ]
+  rownames(m$reactions) <- NULL
+  expect_identical(nrow(des_checks(m)), 0L)
+  res <- pex_run(m)
+  expect_setequal(res$patients$seen, c(116, 115))
+  bad <- m
+  bad$reactions$expression[10] <- "NA"
+  expect_error(pex_run(bad), "outcome is missing")
+  bad <- m
+  bad$reactions$expression[2] <- "NA"
+  expect_error(pex_run(bad), "NA")
+})
+
+test_that("WARDEN's article on individual patient data is reproduced exactly", {
+  m <- pex_example("warden_ipd")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(m$settings$patients, 500L)
+  expect_identical(nrow(m$patient_data), 1000L)
+  expect_identical(m$events$name, c("Start", "TxDisc", "Progression", "PAE", "Death"))
+  pd <- m$patient_data
+  sex <- pd$value[pd$variable == "SEX"]
+  age <- pd$value[pd$variable == "AGE"]
+  expect_true(all(sex %in% 0:1))
+  p <- stats::setNames(m$parameters$value, m$parameters$name)
+  m$settings$patients <- 300L
+  res <- pex_run(m)
+  ref <- pex_ipd_vignette(sex[1:300], age[1:300],
+                          p[c("OS.shape", "OS.scale", "OS.coef.int")],
+                          p[c("TTP.shape", "TTP.scale", "TTP.coef.int")])
+  s <- res$summary
+  expect_identical(s$strategy, c("int", "ref"))
+  expect_identical(s$cost, unname(ref$total_costs[s$strategy]))
+  expect_identical(s$qaly, unname(ref$total_qalys[s$strategy]))
+  expect_identical(s$ly, unname(ref$total_lys[s$strategy]))
+  expect_identical(s$cost_undisc, unname(ref$total_costs_undisc[s$strategy]))
+  expect_identical(s$qaly_undisc, unname(ref$total_qalys_undisc[s$strategy]))
+  expect_true(all(c("pfs.time", "nat.death") %in% names(res$patients)))
+  set.seed(3)
+  seed <- .Random.seed
+  pex_example("warden_ipd")
+  expect_identical(.Random.seed, seed)
+})

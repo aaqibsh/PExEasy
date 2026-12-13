@@ -140,7 +140,10 @@
                   .pex_col("accrual", "Counted", "select", .pex_des_accruals,
                            labels = c("Over time (per year)", "At events (one-off)",
                                       "Per cycle")),
-                  .pex_col("description", "Description"))
+                  .pex_col("description", "Description")),
+  patient_data = list(.pex_col("patient", "Patient", "number"),
+                      .pex_col("variable", "Variable"),
+                      .pex_col("value", "Value", "number"))
 )
 
 .pex_grid_values <- function(model, section) {
@@ -223,7 +226,7 @@
 # only a warning: such edits are refused. Other number cells keep the text
 # as a missing value, which the checks report as an error.
 .pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high", "max_cycle_in_state",
-                           "time", "survival", "year", "current", "new")
+                           "time", "survival", "year", "current", "new", "patient")
 
 .pex_grid_bad_number <- function(section, rows) {
   for (col in .pex_grid_columns(section)) {
@@ -250,7 +253,7 @@
     } else if (section %in% .pex_named_sections) {
       .pex_grid_set_named(model, section, rows, ids)
     } else if (section %in% c("scenarios", "correlations", "observed", "parameter_groups",
-                              "budget", "reactions", "outcomes")) {
+                              "budget", "reactions", "outcomes", "patient_data")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)

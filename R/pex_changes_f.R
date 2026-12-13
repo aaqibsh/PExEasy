@@ -11,7 +11,8 @@
   entry_values = c("strategy", "state", "value"), scenarios = c("scenario", "input"),
   observed = c("strategy", "curve", "time"), parameter_groups = c("group", "parameter"),
   budget = c("year", "strategy"), items = "name", events = "name",
-  reactions = c("event", "strategy", "action", "target"), outcomes = "variable")
+  reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
+  patient_data = c("patient", "variable"))
 
 .pex_change_sections <- c(
   states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
@@ -20,7 +21,8 @@
   state_values = "Values in each state", entry_values = "One-off values on entry",
   scenarios = "Scenarios", observed = "Observed survival",
   parameter_groups = "Parameter groups", budget = "Budget", items = "Items",
-  events = "Events", reactions = "Reactions", outcomes = "Outcomes")
+  events = "Events", reactions = "Reactions", outcomes = "Outcomes",
+  patient_data = "Patient data")
 
 # The app's names of the columns that are not keys (a scenario's value is
 # named apart, see pex_changes()), and of the settings.
@@ -209,6 +211,7 @@ pex_changes <- function(old, new) {
                                 ifelse(nzchar(df$strategy), paste0(" (", df$strategy, ")"),
                                        "")),
              outcomes = df$variable,
+             patient_data = paste0("Patient ", num(df$patient), ", ", df$variable),
              df$name)
     }
     # The fields of whole rows, as "Label: value; ...", blank fields left out.

@@ -120,3 +120,17 @@ test_that("pex_changes writes numbers in full and flags as yes or no", {
   expect_equal(unname(unlist(ch[ch$item == "Sick", c("section", "field", "old", "new")])),
                c("Health states", "Dead", "no", "yes"))
 })
+
+test_that("pex_changes names the rows of patient data by patient and variable", {
+  old <- pex_test_des()
+  old$patient_data <- data.frame(patient = c(1, 2), variable = "w", value = c(10, 20))
+  old <- pex_model(type = "des", items = old$items, events = old$events,
+                   reactions = old$reactions, outcomes = old$outcomes,
+                   strategies = old$strategies, patient_data = old$patient_data)
+  new <- old
+  new$patient_data$value[2] <- 25
+  ch <- pex_changes(old, new)
+  expect_identical(ch$section, "Patient data")
+  expect_identical(ch$item, "Patient 2, w")
+  expect_identical(c(ch$old, ch$new), c("20", "25"))
+})

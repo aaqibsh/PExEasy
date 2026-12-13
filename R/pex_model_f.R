@@ -51,7 +51,8 @@
   events = list(name = "", description = ""),
   reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
                    condition = ""),
-  outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = "")
+  outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = ""),
+  patient_data = list(patient = NA_real_, variable = "", value = NA_real_)
 )
 
 # Settings a scenario can change (the time horizon is in years), and the name
@@ -369,7 +370,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `adj_val(from, to, by, value, discount)` the average of the formula
 #' `value` of the time `at`, evaluated every `by` years from `from` to `to`
 #' and weighted by the discounting at the rate `discount`, such as the
-#' built-in `discount_effects` (or `discount_costs`).
+#' built-in `discount_effects` (or `discount_costs`). `patient_value("name")`
+#' is the patient's value in `patient_data`, `paste0()` joins values as text
+#' (as in WARDEN's seeds made from the patient and the run) and `NA` is a
+#' missing value, such as the time of an event that has not happened yet; an
+#' outcome or a time of an event that is missing stops the simulation.
 #' Calculations are evaluated once per run and cannot use the built-in
 #' names. A simulation does not use states, transitions, curves, state values
 #' or entry values, which a model keeps when its type changes.
@@ -505,6 +510,14 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   = \log(1 + r)}{rho = log(1 + r)}, instant values as \eqn{v (1 +
 #'   r)^{-t}}{v (1 + r)^(-t)}; QALYs and life years use the discount rate of
 #'   effects, `"other"` outcomes too.
+#' @param patient_data For a simulation, a data frame of values for each
+#'   simulated patient, such as the baseline characteristics of a trial's
+#'   patients: `patient` (1, 2, ...), `variable` (a name) and `value` (a
+#'   number). Every variable has one value for each patient from 1 to the
+#'   last, and there are at least as many patients as the simulation
+#'   simulates. A formula of an item at the patient or patient-and-strategy
+#'   level, or of a reaction, reads the value of the patient being simulated
+#'   with `patient_value("variable")`. Other types of model keep it unused.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
@@ -591,7 +604,8 @@ pex_model <- function(name = "Untitled model", description = "",
                       correlations = NULL, type = c("markov", "psm", "des"),
                       curves = NULL, observed = NULL, parameter_groups = NULL,
                       budget = NULL, analysis_settings = pex_analysis_settings(),
-                      items = NULL, events = NULL, reactions = NULL, outcomes = NULL) {
+                      items = NULL, events = NULL, reactions = NULL, outcomes = NULL,
+                      patient_data = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -602,7 +616,7 @@ pex_model <- function(name = "Untitled model", description = "",
     curves = curves, state_values = state_values, entry_values = entry_values,
     scenarios = scenarios, observed = observed, parameter_groups = parameter_groups,
     budget = budget, items = items, events = events, reactions = reactions,
-    outcomes = outcomes
+    outcomes = outcomes, patient_data = patient_data
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -866,6 +880,11 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
               !is.na(out$new))
 }
 
+.pex_norm_patient_data <- function(x) {
+  out <- .pex_df(x, "patient_data")
+  .pex_rows(out, !is.na(out$patient) | nzchar(out$variable) | !is.na(out$value))
+}
+
 # Rows with an empty strategy apply to every strategy without its own row.
 .pex_expand <- function(x, section, keys, strategies, order_keys) {
   df <- .pex_df(x, section)
@@ -959,7 +978,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     items = .pex_norm_items(x[["items"]]),
     events = .pex_norm_events(x[["events"]]),
     reactions = .pex_norm_reactions(x[["reactions"]]),
-    outcomes = .pex_norm_outcomes(x[["outcomes"]])
+    outcomes = .pex_norm_outcomes(x[["outcomes"]]),
+    patient_data = .pex_norm_patient_data(x[["patient_data"]])
   )
   if (is.na(model$name)) model$name <- ""
   structure(model, class = "pex_model")

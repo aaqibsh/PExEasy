@@ -615,6 +615,29 @@ discounted QALYs, which is the article's point, but not on undiscounted
 QALYs: `adj_val()` weights the utilities by the discounting of effects, so
 its average is right for discounted QALYs only.
 
+"Example with IPD trial data" (example_ipd) simulates the 500 patients of
+a trial: each patient's sex and age are read from the data, the times to
+progression and death come from Weibull curves fitted to the trial with
+flexsurv, and the times are drawn with seeds made from the patient and the
+run, so that an adverse event, meant to bring progression forward, redraws
+the same patient's time. In `pex_example("warden_ipd")`, the sex and age are
+the model's patient data, read with `patient_value("SEX")` and
+`patient_value("AGE")`, the seeds are written with `paste0()` as in the
+article, the time of progression starts as `NA`, and the coefficients of
+the fits are parameters, to 17 digits. The article draws the sex and age
+without a seed, so PEx Easy draws them once with a fixed one and gives the
+same values to the article's code. The model keeps the article's choices,
+which its description notes: the rate of adverse events is about 1.05 or
+1.18 a year where the comment describes probabilities of 0.05 and 0.15
+(`draw_tte()` takes the logarithm of the rate), and the factor of 1.2 on
+the scale of the redrawn time to progression makes it longer, so the
+adverse event delays progression. With the 500 patients, every number
+agrees exactly:
+
+```{r, echo = FALSE}
+show(sim_rows[startsWith(sim_rows$model, "example_ipd"), ], "WARDEN")
+```
+
 ## Closed forms
 
 When the time to death follows a known distribution, the expected life

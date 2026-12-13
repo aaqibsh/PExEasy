@@ -7100,3 +7100,86 @@ exactly with 300 patients (tests) and its 5,000 (cross-check, 24
 numbers). The two versions agree with each other on costs, life years and
 discounted QALYs but not undiscounted QALYs (adj_val() weights by the
 discounting), noted in the validation article.
+
+
+### 9.9 Phase 2e: patient data (D86)
+
+WARDEN's article "Example for a model using individual patient data"
+(example_ipd) simulates the 500 patients of a trial data set (WARDEN's
+`tte.df`, with an added sex and age for each): `common_pt_inputs` read
+`IPD[i, "SEX"]` and `IPD[i, "AGE"]`, the times to progression and death
+come from Weibull curves fitted with flexsurv, drawn with WARDEN's
+`draw_tte(..., seed = as.numeric(paste0(1, i, simulation)))` so that a
+redrawn time is the same patient's, `pfs.time` starts as `NA` and is kept
+for each patient, and a progression-accelerating event redraws the time to
+progression with the same seed.
+
+Specification:
+
+1. A new model section `patient_data` (columns `patient`, `variable`,
+   `value`; numbers only): values for each simulated patient, such as the
+   baseline characteristics of a trial's patients. A simulation formula
+   reads them with `patient_value("variable")`, the value of the patient
+   being simulated (WARDEN's `i`); at the patient and patient-and-strategy
+   levels, at the start and in reactions. Checked: the variable exists;
+   every variable has a value for patients 1 to n with no gaps or repeats,
+   numbers only; the simulation's number of patients is at most n (each
+   simulated patient needs a row). Saved in model files, links and
+   scripts; the R script writes the vectors. Shown in the app as a grid on
+   the items page (folded, in both views: the
+   expert-only options are a fixed list), in the report and `pex_changes()`.
+   A Markov or partitioned survival model keeps but does not use it, as
+   it keeps the items of a simulation.
+2. Simulation formulas gain `paste0()` (text, e.g. for WARDEN's seeds) and
+   `NA` (a missing value, such as the time of an event that has not
+   happened); an outcome that is NA still stops the run (the existing
+   check), and a kept item may be NA for some patients.
+3. `pex_example("warden_ipd")`: the article's model as its code writes
+   it, the coefficients of the article's flexsurv fits as parameters (to
+   17 digits; `pex_fit_survival()` gives the same to 1e-5), the trial's
+   500 patients with sex and age drawn once with a fixed seed, the age
+   rounded to 0.1 years (the article draws them unseeded, so any draw is
+   the article's model; the session's random numbers are left as they
+   were), events Start,
+   TxDisc, Progression, PAE, Death in the article's order. Identical to
+   the article's code run by WARDEN with the same data and coefficients.
+4. Offered in the app's example menu, described in `?pex_example` and
+   `?pex_model`, in the formula reference, checked in the cross-check
+   script and shown in the validation article.
+
+Plan:
+
+- `R/pex_model_f.R`: `.pex_cols$patient_data` (patient, variable, value),
+  `.pex_norm_patient_data()` (blank rows dropped), argument `patient_data`
+  last in `pex_model()`, kept by `.pex_as_model()`; roxygen.
+- `R/pex_io_f.R`: `patient_data` last in `.pex_sections` (JSON, links and
+  the model script follow); example `warden_ipd`.
+- `R/pex_des_f.R`: `.pex_check_des_patient_data()` (section "Patient
+  data": numbers, whole patients from 1, no gaps or repeats, a value for
+  every patient and variable, at least as many patients as the setting);
+  `patient_value("v")` checked in `.pex_check_des_ast()` (in quotes, a
+  variable of the data, not in run items) and translated to
+  `patient_data[["v"]][i]`; `patient_data` a reserved name, its list put in
+  `common_all` after the rates; `NA` allowed (WARDEN stops on an event
+  time that is NA; outcomes are checked); `paste0` in `.pex_des_funs`;
+  `.pex_example_warden_ipd()`.
+- `R/pex_changes_f.R`: keys patient and variable, "Patient data".
+- `R/pex_report_f.R`: a table per variable (patients, mean, smallest,
+  largest), not the rows.
+- `R/pex_methods_f.R` (added in the code review): a sentence naming the
+  patient data's variables and how formulas read them.
+- `R/pex_app_f.R`, `R/pex_app_grid_f.R`: a folded grid on the items page, example menu entry, formula reference rows for `patient_value()`,
+  `paste0()` and `NA`.
+- Tests: `test-pex_des_f.R` (checks, translation, runs, JSON, link,
+  scripts, `paste0()`/`NA`, the article exactly), `test-pex_changes_f.R`,
+  `test-pex_report_f.R`; helper `pex_ipd_vignette()`.
+- Cross-check, validation article, NEWS, D86, index, CLAUDE.md.
+
+Plan review: every point of the specification has a step; the existing
+tests pin the first sections' names and the outcome columns, not the list
+of sections, so a section added last changes none; a Markov model's checks
+do not read the new section.
+
+Status (2026-12-13): done. The example gives the article's numbers
+exactly with 300 patients (tests) and its 500 (cross-check, 12 numbers);
+the app shows the 1,000 rows of the example's patient data and runs it.

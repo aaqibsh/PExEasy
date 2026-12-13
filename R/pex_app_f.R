@@ -560,8 +560,10 @@ pexeasy_app <- function(model = NULL) {
       "Random numbers from flexsurv's distributions", "rgompertz(1, shape, rate)"),
     c("draw_tte(n, dist, coef1, coef2, beta_tx = 1)",
       paste("WARDEN: a time to event from a fitted curve, with flexsurv's coefficients",
-            "(log shape and log scale for \"weibull\") and an effect such as a hazard",
-            "ratio in beta_tx"),
+            "(log shape and log scale for \"weibull\", log rate for \"exp\") and an",
+            "effect in beta_tx, which multiplies the rate (\"exp\", \"gompertz\",",
+            "\"weibullPH\": a hazard ratio) or the scale (\"weibull\", \"llogis\": a",
+            "factor on the times)"),
       "draw_tte(1, \"weibull\", log_shape, log_scale, beta_tx = hr)"),
     c("get_event(\"name\"), has_event(\"name\")",
       "WARDEN: the time an event of the patient is scheduled at, and whether it is scheduled",
@@ -590,6 +592,16 @@ pexeasy_app <- function(model = NULL) {
       "adj_val(time, next_event_time(), 1, u_age[floor(at + age)], discount_effects)"),
     c("next_event_time()", "WARDEN: the time of the patient's next scheduled event",
       "next_event_time() - time"),
+    c("patient_value(\"name\")",
+      paste("The value of the patient being simulated in the patient data (Build > 6.",
+            "Items), such as a trial patient's age; not in items computed once per run"),
+      "patient_value(\"age\")"),
+    c("paste0(...), NA",
+      paste("Values joined as text, such as a seed made from the patient and the run",
+            "(as.numeric() makes it a number); a missing value, such as the time of an",
+            "event that has not happened (an outcome or event time that is NA stops the",
+            "simulation)"),
+      "as.numeric(paste0(1, patient, run))"),
     c("rbeta_mse(), rgamma_mse(), rpoisgamma(), draw_categorical(), ...",
       "WARDEN: other random numbers (see the WARDEN documentation in R)",
       "rgamma_mse(1, c_mean, c_se)")
@@ -725,7 +737,8 @@ pexeasy_app <- function(model = NULL) {
                       "Early breast cancer (WARDEN's example)" = "warden_ebc",
                       "Avoiding cycles: with cycles (WARDEN's example)" = "warden_cycles",
                       "Avoiding cycles: without cycles (WARDEN's example)" =
-                        "warden_no_cycles")
+                        "warden_no_cycles",
+                      "Individual patient data (WARDEN's example)" = "warden_ipd")
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",
@@ -978,7 +991,19 @@ pexeasy_app <- function(model = NULL) {
         "Kept for each patient to see an item's last value in the patient data",
         "(Results > Simulated patients).")),
       .pex_guided("items"),
-      .pex_grid_div("grid_items")),
+      .pex_grid_div("grid_items"),
+      bslib::accordion(
+        open = FALSE,
+        bslib::accordion_panel(
+          "Patient data",
+          shiny::p(class = "text-muted",
+                   "Values for each simulated patient, such as the age and sex of each",
+                   "patient of a trial: one row per patient and variable, with patients",
+                   "numbered 1, 2, ... and a value for every patient. A formula reads the",
+                   "value of the patient being simulated with patient_value(\"age\"). The",
+                   "simulation cannot have more patients than the data. A block copied",
+                   "from a spreadsheet can be pasted from any column."),
+          .pex_grid_div("grid_patient_data")))),
     .pex_fit_ui(),
     bslib::nav_panel(
       "7. Costs and utilities", value = "values",
@@ -1487,7 +1512,8 @@ pexeasy_app <- function(model = NULL) {
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
                      "curves", "state_values", "entry_values", "scenarios", "observed",
-                     "parameter_groups", "budget", "events", "items", "reactions", "outcomes")
+                     "parameter_groups", "budget", "events", "items", "reactions", "outcomes",
+                     "patient_data")
   # Grids to show again after an edit: the scenarios grid offers the names of
   # the parameters and calculations, the correlations grid the parameters with
   # a distribution, the parameter groups grid the parameters, the observed

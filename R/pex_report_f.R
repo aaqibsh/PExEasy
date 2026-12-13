@@ -506,6 +506,7 @@ img, svg { max-width: 100%; height: auto; }
            "per patient (the same in every strategy) or once per patient in each strategy.",
            "</p>"),
     .pex_html_table(tb$items, caption = "Items", code = c(1L, 4L)),
+    .pex_report_patient_data(model),
     "<h2>Reactions</h2>",
     paste0("<p>", .pex_xml(.pex_des_reactions_note), "</p>"),
     .pex_html_table(tb$reactions, caption = "Reactions", code = 4:6),
@@ -513,6 +514,22 @@ img, svg { max-width: 100%; height: auto; }
     paste0("<p>Values counted over time are per year and are discounted continuously; ",
            "values counted at an event are discounted from the time of the event.</p>"),
     .pex_html_table(tb$outcomes, caption = "Outcomes", code = 1L))
+}
+
+# The patient data, summarized for each variable rather than row by row.
+.pex_report_patient_data <- function(model) {
+  pd <- model$patient_data
+  if (nrow(pd) == 0L) return(NULL)
+  vars <- unique(pd$variable)
+  values <- lapply(vars, \(v) pd$value[pd$variable == v])
+  stat <- function(f) vapply(values, f, numeric(1))
+  c(paste0("<p>Formulas read each simulated patient's values with ",
+           "patient_value(\"variable\").</p>"),
+    .pex_html_table(data.frame(Variable = vars, Patients = lengths(values),
+                               Mean = .pex_fmt(stat(mean), 2),
+                               Smallest = .pex_fmt(stat(min), 2),
+                               Largest = .pex_fmt(stat(max), 2)),
+                    align = "lrrrr", caption = "Patient data"))
 }
 
 .pex_report_des_results <- function(res) {

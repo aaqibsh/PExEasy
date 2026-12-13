@@ -288,3 +288,15 @@ test_that("the report shows the survival curves and their medians", {
   expect_match(html, "Alive (overall survival)", fixed = TRUE)
   expect_match(html, ">Not reached</td>", fixed = TRUE)
 })
+
+test_that("the report summarizes each variable of the patient data", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("warden_ipd")
+  m$settings$patients <- 20L
+  html <- pex_report(m)
+  expect_match(html, "<caption>Patient data", fixed = TRUE)
+  age <- m$patient_data$value[m$patient_data$variable == "AGE"]
+  expect_match(html, paste0("<tr><td>AGE</td><td class=\"num\">500</td><td class=\"num\">",
+                            .pex_fmt(mean(age), 2), "</td>"), fixed = TRUE)
+  expect_false(grepl("Patient data", pex_report(pex_test_des()), fixed = TRUE))
+})

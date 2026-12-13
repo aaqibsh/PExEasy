@@ -2433,6 +2433,30 @@ later), **Open** (needs your input before going further).
   identical to the article's code with its 5,000 patients (cross-check,
   tests). **[discuss]** (6): the name `at` for the time inside those two
   functions (WARDEN's is `.time`, which PEx Easy's names cannot start with).
+- **Phase 2e (2026-12-13):** WARDEN's article example_ipd is the example
+  `warden_ipd`. It needs a new model section, `patient_data` (patient,
+  variable, value; numbers only), added last so the sections' existing
+  order is unchanged: values for each simulated patient, read with
+  `patient_value("variable")` in patient-level items and reactions (not run
+  items), translated to `patient_data[["variable"]][i]` with the data as a
+  list in WARDEN's inputs of each run (`patient_data` is now reserved).
+  Checked: every variable has one value for each patient from 1 to the
+  last, the same patients for every variable, at least as many as the
+  simulation's. A cohort model keeps it unused, as it keeps items. Also
+  `paste0()` (for WARDEN's seeds from the patient and the run) and `NA`
+  (WARDEN stops on an event time that is NA, and the outcomes are checked
+  after each event). The article draws the sex and age without a seed, so
+  the example draws them once with a fixed seed (age to 0.1 years) and
+  leaves the session's random numbers as they were; the report shows a
+  summary per variable, not the rows. Identical to the article's code with
+  its 500 patients (cross-check, tests). The app's grid is folded on the
+  items page in both views, as the expert-only options are a fixed list.
+  The article's choices stay as written and are noted in the description
+  (flags read before they change; an adverse-event rate of about 1.05 a
+  year, as `draw_tte()` takes a log rate; `beta_tx = 1.2` lengthens the
+  redrawn Weibull time). The app's formula reference called `beta_tx` a
+  hazard ratio; for "weibull" and "llogis" it multiplies the scale, which
+  the reference now says.
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only

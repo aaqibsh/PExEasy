@@ -61,7 +61,7 @@
 
 .pex_des_reserved <- function() {
   unique(c(.pex_reserved_names(), names(.pex_des_builtins), .pex_warden_names,
-           .pex_des_sim_funs, "at"))
+           .pex_des_sim_funs, "at", "patient_data"))
 }
 
 # The largest seed that keeps WARDEN's seeds, up to
@@ -331,6 +331,48 @@
 }
 
 # Whether `x` is a valid length, start or number of cycles, and the rule.
+# Each variable of the patient data has one value for each patient from 1 to
+# the last, the same patients for every variable, and at least as many as the
+# simulation simulates.
+.pex_check_des_patient_data <- function(log, model) {
+  pd <- model$patient_data
+  if (nrow(pd) == 0L) return(invisible(NULL))
+  sec <- "Patient data"
+  if (any(!nzchar(pd$variable))) log$add("error", sec, "", "Every row needs a variable.")
+  bad <- is.na(pd$patient) | pd$patient < 1 | pd$patient != round(pd$patient)
+  if (any(bad)) {
+    log$add("error", sec, "", "Patients are numbered 1, 2, ...: each must be a whole ",
+            "number of at least 1 (row ", which(bad)[1L], ").")
+  }
+  for (v in unique(pd$variable[is.na(pd$value) & nzchar(pd$variable)])) {
+    log$add("error", sec, v, "Variable ", .pex_q(v), ": every value must be a number.")
+  }
+  if (any(bad) || any(!nzchar(pd$variable))) return(invisible(NULL))
+  counts <- integer()
+  for (v in unique(pd$variable)) {
+    p <- sort(pd$patient[pd$variable == v])
+    if (!identical(p, as.numeric(seq_along(p)))) {
+      log$add("error", sec, v, "Variable ", .pex_q(v), " must have one value for each ",
+              "patient from 1 to the last, with no gaps or repeats.")
+      return(invisible(NULL))
+    }
+    counts[v] <- length(p)
+  }
+  if (length(unique(counts)) > 1L) {
+    log$add("error", sec, "", "Every variable must have values for the same patients: ",
+            paste0(.pex_q(names(counts)), " for ", counts, collapse = ", "), ".")
+    return(invisible(NULL))
+  }
+  n <- model$settings$patients
+  if (is.numeric(n) && length(n) == 1L && !is.na(n) && n > counts[[1L]]) {
+    log$add("error", sec, "", "The simulation has ", format(n, big.mark = ","),
+            " patients but the patient data has values for ",
+            format(counts[[1L]], big.mark = ","), ": simulate at most ",
+            format(counts[[1L]], big.mark = ","), " patients or add the others.")
+  }
+  invisible(NULL)
+}
+
 .pex_cycle_ok <- function(part, x) {
   is.numeric(x) && length(x) == 1L && !is.na(x) && switch(part,
     length = is.finite(x) && x > 0,
@@ -359,8 +401,10 @@
 # `symbols` are the names it may use, `events` the events get_event() and
 # has_event() may name, `in_reaction` whether those two may be used, and
 # `streams` the random streams, used only through draw_n() and random_n().
+# `patient_vars` are the variables of the patient data, or NULL where a
+# formula is for a whole run and cannot read them.
 .pex_check_des_ast <- function(expr, symbols, events, where, in_reaction,
-                               streams = character()) {
+                               streams = character(), patient_vars = NULL) {
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)
   is_missing <- function(a) is.symbol(a) && !nzchar(as.character(a))
   walk <- function(e) {
@@ -368,7 +412,9 @@
       # Inf is WARDEN's time of an event that does not happen.
       if (length(e) != 1L || is.na(e)) fail("numbers must be finite, or Inf.")
     } else if (is.logical(e)) {
-      if (length(e) != 1L || is.na(e)) fail("NA is not allowed.")
+      # NA is a missing value; WARDEN stops on an event time that is NA, and
+      # the outcomes are checked after each event.
+      if (length(e) != 1L) fail("this kind of value is not allowed.")
     } else if (is.character(e)) {
       if (length(e) != 1L || is.na(e)) fail("text must be one value in quotes.")
     } else if (is.symbol(e)) {
@@ -407,6 +453,26 @@
         if (length(e) != 1L) fail("next_event_time() takes no arguments.")
         return(invisible(NULL))
       }
+      if (fname == "patient_value") {
+        if (is.null(patient_vars)) {
+          fail("patient_value() cannot be used in items computed once per run, which are ",
+               "the same for every patient.")
+        }
+        a <- as.list(e)[-1L]
+        if (length(a) != 1L || !is.null(names(a)) || !is.character(a[[1L]]) ||
+            length(a[[1L]]) != 1L || is.na(a[[1L]])) {
+          fail("patient_value() takes the name of a variable of the patient data in quotes, ",
+               "such as patient_value(\"", if (length(patient_vars)) patient_vars[1L] else "age",
+               "\").")
+        }
+        if (!a[[1L]] %in% patient_vars) {
+          fail(.pex_q(a[[1L]]), " is not a variable of the patient data",
+               if (length(patient_vars)) {
+                 paste0(" (", paste(.pex_q(patient_vars), collapse = ", "), ")")
+               }, ".")
+        }
+        return(invisible(NULL))
+      }
       if (fname %in% names(.pex_des_timed)) {
         m <- tryCatch(match.call(.pex_des_timed[[fname]], e),
                       error = \(err) fail(fname, "(): ", conditionMessage(err)))
@@ -432,7 +498,8 @@
         if (any(vapply(a, is_missing, logical(1)))) fail("a function argument is missing.")
         for (nm in names(a)) {
           if (nm %in% .pex_des_time_args[[fname]]) {
-            .pex_check_des_ast(a[[nm]], c(symbols, "at"), events, where, in_reaction, streams)
+            .pex_check_des_ast(a[[nm]], c(symbols, "at"), events, where, in_reaction, streams,
+                               patient_vars)
           } else {
             walk(a[[nm]])
           }
@@ -554,6 +621,7 @@
   })
   it <- model$items
   streams <- .pex_des_streams(it)
+  patient_vars <- unique(model$patient_data$variable)
   item_expr <- vector("list", nrow(it))
   builtins <- list(run = c("patients", "run"), patient = c("patients", "run", "patient"),
                    patient_strategy = c("patients", "run", "patient", "strategy"))
@@ -565,14 +633,15 @@
       item_expr[k] <- list(attempt("Items", it$name[k], {
         e <- .pex_parse(it$expression[k], where)
         seen <- c(visible, above, builtins[[lv]])
+        pv <- if (lv != "run") patient_vars
         if (it$name[k] %in% streams) {
           if (length(e) != 2L || !is.null(names(e))) {
             stop(where, ": write random_stream(n), with n the number of random numbers ",
                  "to make for each patient.", call. = FALSE)
           }
-          .pex_check_des_ast(e[[2L]], seen, ev, where, FALSE, streams)
+          .pex_check_des_ast(e[[2L]], seen, ev, where, FALSE, streams, pv)
         } else {
-          .pex_check_des_ast(e, seen, ev, where, FALSE, streams)
+          .pex_check_des_ast(e, seen, ev, where, FALSE, streams, pv)
         }
         check_strategies(e, where)
         e
@@ -604,7 +673,7 @@
       attempt("Reactions", paste("row", k), {
         w <- paste0(where, ", ", part)
         e <- .pex_parse(text, w)
-        .pex_check_des_ast(e, symbols, ev, w, !at_start, streams)
+        .pex_check_des_ast(e, symbols, ev, w, !at_start, streams, patient_vars)
         check_strategies(e, w)
         e
       })
@@ -641,6 +710,7 @@
   .pex_check_des_items(log, model)
   .pex_check_des_reactions(log, model)
   .pex_check_des_outcomes(log, model)
+  .pex_check_des_patient_data(log, model)
   comp <- .pex_des_compile(model, log)
   deps <- lapply(comp$calc_expr, \(e) if (is.null(e)) character() else all.vars(e))
   ord <- .pex_calc_order(calc, deps)
@@ -669,6 +739,10 @@
   if (!is.call(expr)) return(expr)
   fn <- expr[[1L]]
   if (identical(fn, as.name("next_event_time"))) return(quote(next_event()$time))
+  # The patient's value (checked: the name of a variable, in quotes).
+  if (identical(fn, as.name("patient_value"))) {
+    return(call("[", call("[[", as.name("patient_data"), expr[[2L]]), as.name("i")))
+  }
   if (is.symbol(fn) && as.character(fn) %in% names(.pex_des_timed)) {
     return(.pex_des_rename_timed(expr))
   }
@@ -838,6 +912,11 @@
     part <- names(.pex_cycle_endings)[endsWith(nm, .pex_cycle_endings)][1L]
     assign_to(nm, .pex_cycle_defaults[[part]])
   })
+  # The patient data as a list of vectors, each in the order of the patients.
+  pd <- model$patient_data
+  patient_data <- lapply(split(pd[c("patient", "value")], factor(pd$variable,
+                                                                 unique(pd$variable))),
+                         \(d) d$value[order(d$patient)])
   tables <- list()
   for (nm in unique(model$tables$name)) {
     rows <- model$tables$name == nm
@@ -851,7 +930,7 @@
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
     sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
     common_pt = item_block("patient"), unique_pt = item_block("patient_strategy"),
-    init = init, react = react, lists = lists, outcomes = oc,
+    init = init, react = react, lists = lists, outcomes = oc, patient_data = patient_data,
     cost_outcomes = oc$variable[oc$kind == "cost"],
     output_items = it$name[it$output], patients = as.integer(s$patients),
     seed = as.integer(s$simulation_seed), backward = s$accumulate == "backward",
@@ -880,8 +959,12 @@
     call("<-", as.name(nm), value)
   })
   rates <- list(call("<-", as.name("drc"), prep$r_c), call("<-", as.name("drq"), prep$r_e))
+  patient_data <- if (length(prep$patient_data) > 0L) {
+    list(call("<-", as.name("patient_data"), prep$patient_data))
+  }
   run_items <- if (is.null(prep$run_items)) list() else as.list(prep$run_items)[-1L]
-  common_all <- as.call(c(list(as.name("{")), constants, rates, prep$cycle_items, run_items))
+  common_all <- as.call(c(list(as.name("{")), constants, rates, patient_data, prep$cycle_items,
+                          run_items))
   c(list(arm_list = prep$strategies, common_all_inputs = common_all,
          common_pt_inputs = prep$common_pt, unique_pt_inputs = prep$unique_pt,
          init_event_list = prep$init, evt_react_list = prep$react),
@@ -1177,6 +1260,18 @@
   if (is.call(e) && identical(e[[1L]], as.name("<-")) && is.numeric(e[[3L]]) &&
       length(e[[3L]]) == 1L) {
     return(paste(as.character(e[[2L]]), "<-", .pex_num_text(e[[3L]])))
+  }
+  # The patient data, a list of vectors, with numbers that read back exactly:
+  # on one line when it is short.
+  if (is.call(e) && identical(e[[2L]], as.name("patient_data")) && is.list(e[[3L]])) {
+    v <- e[[3L]]
+    nm <- ifelse(make.names(names(v)) == names(v), names(v), .pex_r_str(names(v)))
+    short <- paste0("patient_data <- list(", paste0(nm, " = ", vapply(v, .pex_r_vector, "", ""),
+                                                    collapse = ", "), ")")
+    if (nchar(short) <= 70L && !grepl("\n", short, fixed = TRUE)) return(short)
+    parts <- paste0("  ", nm, " = ", vapply(v, .pex_r_vector, "", "    "))
+    return(strsplit(paste0("patient_data <- list(\n", paste(parts, collapse = ",\n"), "\n)"),
+                    "\n", fixed = TRUE)[[1L]])
   }
   text <- deparse(e, width.cutoff = 70L)
   if (!identical(str2lang(paste(text, collapse = "\n")), e)) {
@@ -1786,5 +1881,141 @@
     outcomes = data.frame(variable = c("q_default", "cost_trt"), kind = c("qaly", "cost"),
                           accrual = c("ongoing", accrual),
                           description = c("QALYs", "Treatment costs"))
+  )
+}
+
+# WARDEN's article on a model of individual patient data (example_ipd), as
+# its code writes it: the coefficients of the article's Weibull fits with
+# flexsurv (log scale, shape on the log scale as flexsurv's res.t, the
+# effect of arm B on the log scale) and the trial's 500 patients, with a sex
+# and age drawn once with a fixed seed (the article draws them unseeded).
+# The session's random numbers are left as they were.
+.pex_example_warden_ipd <- function() {
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (had_seed) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit({
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      rm(".Random.seed", envir = globalenv())
+    }
+  })
+  set.seed(20240101L, kind = "Mersenne-Twister", normal.kind = "Inversion",
+           sample.kind = "Rejection")
+  n <- 500L
+  sex <- stats::rbinom(n, 1, 0.5)
+  age <- round(stats::rnorm(n, 60, 8), 1)
+  c_formula <- paste(
+    "ifelse(fl.prog == 0, cost.dm.PFS, cost.dm.PPS) + if (strategy == \"int\")",
+    "(cost.drug.int + cost.admin.SC * 12 + cost.ae.int) * fl.ontx else",
+    "cost.drug.ref + cost.ae.ref")
+  q_formula <- "ifelse(fl.prog == 0, util.PFS, util.PPS)"
+  row <- function(event, action, target, expression = "", strategy = "", condition = "") {
+    data.frame(event = event, strategy = strategy, action = action, target = target,
+               expression = expression, condition = condition)
+  }
+  values <- function(event) {
+    rbind(row(event, "set", "q_default", q_formula), row(event, "set", "c_default", c_formula))
+  }
+  seed <- function(first) paste0("seed = as.numeric(paste0(", first, ", patient, run))")
+  reactions <- rbind(
+    row("", "schedule", "Start", "0"),
+    row("", "schedule", "Progression", paste0(
+      "draw_tte(1, \"weibull\", coef1 = TTP.shape, coef2 = TTP.scale + ",
+      "ifelse(strategy == \"int\", TTP.coef.int, 0), ", seed(1), ")")),
+    row("", "schedule", "TxDisc", "Inf"),
+    row("", "schedule", "Death", paste0(
+      "min(draw_tte(1, \"weibull\", coef1 = OS.shape, coef2 = OS.scale + ",
+      "ifelse(strategy == \"int\", OS.coef.int, 0), ", seed(42), "), nat.death)")),
+    row("", "schedule", "PAE",
+        "draw_tte(1, \"exp\", coef1 = -log(1 - ifelse(strategy == \"int\", 0.05, 0.15)))"),
+    row("Start", "set", "fl.int", "ifelse(strategy == \"int\", 1, 0)"),
+    values("Start"),
+    row("Start", "set", "c_default_inst", "cost.admin.oral"),
+    values("TxDisc"),
+    row("TxDisc", "set", "fl.ontx", "0"),
+    values("Progression"),
+    row("Progression", "set", "pfs.time", "time"),
+    row("Progression", "set", "fl.prog", "1"),
+    row("Progression", "change_time", "TxDisc", "time", strategy = "int"),
+    values("Death"),
+    row("Death", "end", ""),
+    row("PAE", "set", "fl.PAE", "1"),
+    values("PAE")[1L, ],
+    row("PAE", "set", "q_default_inst", "disutil.PAE"),
+    values("PAE")[2L, ],
+    row("PAE", "change_time", "Progression", paste0(
+      "max(draw_tte(1, \"weibull\", coef1 = TTP.shape, coef2 = TTP.scale + ",
+      "TTP.coef.int * fl.int, beta_tx = 1.2, ", seed(1), "), time)"),
+      condition = "fl.prog == 0"))
+  rownames(reactions) <- NULL
+  pex_model(
+    type = "des",
+    name = "Individual patient data (WARDEN's example)",
+    description = paste(
+      "WARDEN's example of a model that simulates the patients of a trial: each patient's",
+      "sex and age come from the patient data, the times to progression and death from",
+      "Weibull curves fitted to the trial with flexsurv, and an adverse event redraws",
+      "the time to progression. The times are drawn with seeds made from the patient and the",
+      "run, so a redrawn time to progression is the same patient's. The trial's 500",
+      "patients have a sex and age drawn once with a fixed seed (the article draws them",
+      "without one). As in the article's code, values are computed from flags before the",
+      "flags change, the rate of adverse events is exp(-log(1 - p)), about 1.05 or 1.18",
+      "a year, rather than the probability p of 0.05 or 0.15 that its comment describes,",
+      "and the factor of 1.2 on the scale of the redrawn time to progression makes it",
+      "longer, so the adverse event delays progression rather than bringing it forward."),
+    settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
+                            comparator = "ref", patients = n),
+    strategies = data.frame(name = c("int", "ref"),
+                            description = c("Intervention (arm B)", "Reference (arm A)")),
+    parameters = data.frame(
+      name = c("OS.scale", "OS.shape", "OS.coef.int", "TTP.scale", "TTP.shape",
+               "TTP.coef.int", "util.PFS", "util.PPS", "disutil.PAE", "cost.drug.int",
+               "cost.drug.ref", "cost.admin.SC", "cost.admin.oral", "cost.dm.PFS",
+               "cost.dm.PPS", "cost.ae.int", "cost.ae.ref"),
+      description = c(
+        "Overall survival: log scale of the Weibull curve (flexsurv)",
+        "Overall survival: log shape of the Weibull curve (flexsurv)",
+        "Overall survival: effect of the intervention on the log scale",
+        "Time to progression: log scale of the Weibull curve (flexsurv)",
+        "Time to progression: log shape of the Weibull curve (flexsurv)",
+        "Time to progression: effect of the intervention on the log scale",
+        "Utility before progression", "Utility after progression",
+        "Utility lost at an adverse event", "Yearly drug cost of the intervention",
+        "Yearly drug cost of the reference", "Cost of a subcutaneous administration",
+        "Cost of oral administration, at the start", "Yearly cost before progression",
+        "Yearly cost after progression", "Yearly cost of adverse events, intervention",
+        "Yearly cost of adverse events, reference"),
+      value = c(1.1481176232097361, 0.12629279044966113, 0.30662035616347083,
+                -0.53358395013208437, 0.31898465343024485, 1.0991594952629826,
+                0.6, 0.4, -0.02, 85000, 29000, 150, 300, 3000, 5000, 2200, 1400)),
+    items = data.frame(
+      name = c("Sex", "BLAge", "nat.death", "fl.int", "fl.prog", "fl.ontx", "fl.PAE",
+               "pfs.time", "q_default", "q_default_inst", "c_default", "c_default_inst"),
+      description = c("Sex (1 = male, 0 = female)", "Age at the start",
+                      "Time to death from other causes", "On the intervention",
+                      "Progressed", "On treatment", "Had an adverse event",
+                      "Time of progression", "Utility", "Utility lost at an event",
+                      "Yearly cost", "Cost at an event"),
+      level = c(rep("patient", 3L), rep("patient_strategy", 9L)),
+      expression = c(
+        "patient_value(\"SEX\")", "patient_value(\"AGE\")",
+        paste("rcond_gompertz(1, shape = if (Sex == 1) 0.102 else 0.115,",
+              "rate = if (Sex == 1) 0.000016 else 0.0000041, lower_bound = BLAge)"),
+        "0", "0", "1", "0", "NA", q_formula, "0", c_formula, "0"),
+      output = c(TRUE, TRUE, TRUE, rep(FALSE, 4L), TRUE, rep(FALSE, 4L))),
+    events = data.frame(
+      name = c("Start", "TxDisc", "Progression", "PAE", "Death"),
+      description = c("Start of treatment", "Treatment stopped", "Progression",
+                      "Progression-accelerating adverse event", "Death")),
+    reactions = reactions,
+    outcomes = data.frame(
+      variable = c("q_default", "q_default_inst", "c_default", "c_default_inst"),
+      kind = c("qaly", "qaly", "cost", "cost"),
+      accrual = c("ongoing", "instant", "ongoing", "instant"),
+      description = c("QALYs", "QALYs lost at events", "Costs", "Costs at events")),
+    patient_data = data.frame(patient = rep(seq_len(n), 2L),
+                              variable = rep(c("SEX", "AGE"), each = n),
+                              value = c(sex, age))
   )
 }

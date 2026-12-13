@@ -7,7 +7,7 @@
 pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
     "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc", "warden_cycles",
-    "warden_no_cycles")
+    "warden_no_cycles", "warden_ipd")
 )
 }
 \arguments{
@@ -92,6 +92,15 @@ year, a utility that falls with age and a yearly treatment cost, with a
 yearly event that updates them, or without it, using \code{qtimecov()},
 \code{adj_val()} and a cost counted per cycle. The tests reproduce the
 results of both versions exactly with the article's code.
+\item \code{"warden_ipd"}: WARDEN's article "Example with IPD trial data": the 500
+patients of a trial, whose sex and age the formulas read from the
+patient data with \code{patient_value()}, times to progression and death from
+Weibull curves fitted to the trial (the article's flexsurv coefficients),
+drawn with seeds made from the patient and the run with \code{paste0()}, so
+that an adverse event redraws the same patient's time to progression.
+The sex and age are drawn once with a fixed seed, as the article draws
+them without one. The tests reproduce its results exactly with its own
+code.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are

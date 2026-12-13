@@ -802,3 +802,95 @@ pex_cycles_vignette <- function(n_patients = 5000L, cycles = TRUE) {
     ipd = 2, input_out = c("luck", "time_cov"))), type = "message")
   res[[1]][[1]]
 }
+
+
+# WARDEN's article "Example for a model using individual patient data"
+# (example_ipd) as its code writes it, run by WARDEN, with the patients' sex
+# and age and the coefficients of the fitted curves given (the article draws
+# the former unseeded and fits the latter with flexsurv). IPD[i, "SEX"] and
+# IPD[i, "AGE"] are the same values written into the code, as run_sim()
+# evaluates its inputs where it cannot see this function's variables.
+pex_ipd_vignette <- function(sex, age, coef_os, coef_ttp) {
+  common_all_inputs <- eval(bquote(add_item(
+    OS.scale = .(coef_os[[2]]), OS.shape = .(coef_os[[1]]), OS.coef.int = .(coef_os[[3]]),
+    TTP.scale = .(coef_ttp[[2]]), TTP.shape = .(coef_ttp[[1]]),
+    TTP.coef.int = .(coef_ttp[[3]]),
+    util.PFS = 0.6, util.PPS = 0.4, disutil.PAE = -0.02,
+    cost.drug.int = 85000, cost.drug.ref = 29000, cost.admin.SC = 150, cost.admin.oral = 300,
+    cost.dm.PFS = 3000, cost.dm.PPS = 5000, cost.ae.int = 2200, cost.ae.ref = 1400)))
+  common_pt_inputs <- eval(bquote(add_item(
+    Sex = as.numeric(.(sex)[i]),
+    BLAge = as.numeric(.(age)[i]),
+    nat.death = rcond_gompertz(1, shape = if (Sex == 1) {0.102} else {0.115},
+                               rate = if (Sex == 1) {0.000016} else {0.0000041},
+                               lower_bound = BLAge))))
+  unique_pt_inputs <- add_item(
+    fl.int = 0, fl.prog = 0, fl.ontx = 1, fl.PAE = 0, pfs.time = NA,
+    q_default = ifelse(fl.prog == 0, util.PFS, util.PPS),
+    q_default_inst = 0,
+    c_default = ifelse(fl.prog == 0, cost.dm.PFS, cost.dm.PPS) +
+      if (arm == "int") {(cost.drug.int + cost.admin.SC * 12 + cost.ae.int) * fl.ontx} else
+      {cost.drug.ref + cost.ae.ref},
+    c_default_inst = 0)
+  init_event_list <- add_tte(arm = c("int", "ref"),
+                             evts = c("Start", "TxDisc", "Progression", "PAE", "Death"),
+                             input = {
+    Start <- 0
+    Progression <- draw_tte(1, 'weibull', coef1 = TTP.shape,
+                            coef2 = TTP.scale + ifelse(arm == "int", TTP.coef.int, 0),
+                            seed = as.numeric(paste0(1, i, simulation)))
+    TxDisc <- Inf
+    Death <- min(draw_tte(1, 'weibull', coef1 = OS.shape,
+                          coef2 = OS.scale + ifelse(arm == "int", OS.coef.int, 0),
+                          seed = as.numeric(paste0(42, i, simulation))), nat.death)
+    PAE <- draw_tte(1, 'exp', coef1 = -log(1 - ifelse(arm == "int", 0.05, 0.15)))
+  })
+  c_formula <- quote(ifelse(fl.prog == 0, cost.dm.PFS, cost.dm.PPS) +
+    if (arm == "int") {(cost.drug.int + cost.admin.SC * 12 + cost.ae.int) * fl.ontx} else
+    {cost.drug.ref + cost.ae.ref})
+  evt_react_list <- eval(bquote(
+    add_reactevt(name_evt = "Start", input = {
+      fl.int = ifelse(arm == "int", 1, 0)
+      q_default = ifelse(fl.prog == 0, util.PFS, util.PPS)
+      c_default = .(c_formula)
+      c_default_inst = cost.admin.oral
+    }) |>
+      add_reactevt(name_evt = "TxDisc", input = {
+        q_default = ifelse(fl.prog == 0, util.PFS, util.PPS)
+        c_default = .(c_formula)
+        fl.ontx = 0
+      }) |>
+      add_reactevt(name_evt = "Progression", input = {
+        q_default = ifelse(fl.prog == 0, util.PFS, util.PPS)
+        c_default = .(c_formula)
+        pfs.time = curtime
+        fl.prog = 1
+        if (arm == "int") {modify_event(c("TxDisc" = curtime))}
+      }) |>
+      add_reactevt(name_evt = "Death", input = {
+        q_default = ifelse(fl.prog == 0, util.PFS, util.PPS)
+        c_default = .(c_formula)
+        curtime = Inf
+      }) |>
+      add_reactevt(name_evt = "PAE", input = {
+        fl.PAE = 1
+        q_default = ifelse(fl.prog == 0, util.PFS, util.PPS)
+        q_default_inst = disutil.PAE
+        c_default = .(c_formula)
+        if (fl.prog == 0) {
+          modify_event(c("Progression" = max(draw_tte(1, 'weibull', coef1 = TTP.shape,
+            coef2 = TTP.scale + TTP.coef.int * fl.int, beta_tx = 1.2,
+            seed = as.numeric(paste0(1, i, simulation))), curtime)))
+        }
+      })))
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = length(sex), n_sim = 1, psa_bool = FALSE, arm_list = c("int", "ref"),
+    common_all_inputs = common_all_inputs, common_pt_inputs = common_pt_inputs,
+    unique_pt_inputs = unique_pt_inputs, init_event_list = init_event_list,
+    evt_react_list = evt_react_list, util_ongoing_list = "q_default",
+    util_instant_list = "q_default_inst", cost_ongoing_list = "c_default",
+    cost_instant_list = "c_default_inst",
+    input_out = c("BLAge", "Sex", "nat.death", "pfs.time"))), type = "message")
+  res[[1]][[1]]
+}

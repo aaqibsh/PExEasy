@@ -62,7 +62,8 @@
   "qcond_weibullPH", "qcond_llogis", "qcond_gompertz", "qcond_lnorm", "qcond_norm",
   "qcond_gamma", "pcond_gompertz", "rcond_gompertz", "rcond_gompertz_lu", "rgamma_mse",
   "qgamma_mse", "rbeta_mse", "qbeta_mse", "rdirichlet", "rdirichlet_prob", "rpoisgamma",
-  "draw_categorical", "qcategorical", "qtimecov", "adj_val", "next_event_time"
+  "draw_categorical", "qcategorical", "qtimecov", "adj_val", "next_event_time",
+  "patient_value", "paste0"
 )
 
 # The functions of patient-level simulations' formulas (D86), which WARDEN
