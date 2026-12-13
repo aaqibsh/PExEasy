@@ -1452,15 +1452,129 @@
 "heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","life years","mono",8.58584314564078,8.58584314564078,1.77635683940025e-15,0.00000000858584314564078,TRUE
 "heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","life years","comb",17.2569371670248,17.2569371670248,0,0.0000000172569371670248,TRUE
 "heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","ICER","comb vs mono",5100.02021107921,5100.02021107921,0.00000000000545696821063757,0.00000510002021107921,TRUE
-"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at  1000","comb vs mono",-35551.6607398425,-35551.6607398424,-0.0000000000291038304567337,0.0000355516607398425,TRUE
-"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at  5000","comb vs mono",-867.284654306539,-867.284654306495,-0.0000000000436557456851006,0.000000867284654306539,TRUE
-"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at  6000","comb vs mono",7803.80936707745,7803.80936707748,-0.0000000000363797880709171,0.00000780380936707745,TRUE
-"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at 10000","comb vs mono",42488.1854526134,42488.1854526134,-0.0000000000582076609134674,0.0000424881854526134,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at 1,000","comb vs mono",-35551.6607398425,-35551.6607398424,-0.0000000000291038304567337,0.0000355516607398425,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at 5,000","comb vs mono",-867.284654306539,-867.284654306495,-0.0000000000436557456851006,0.000000867284654306539,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at 6,000","comb vs mono",7803.80936707745,7803.80936707748,-0.0000000000363797880709171,0.00000780380936707745,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at 10,000","comb vs mono",42488.1854526134,42488.1854526134,-0.0000000000582076609134674,0.0000424881854526134,TRUE
 "heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","cost","Standard",535.002235992206,535.002235992206,0.000000000000113686837721616,0.000000535002235992206,TRUE
 "heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","cost","NP1",616.348538007347,616.348538007346,0.000000000000113686837721616,0.000000616348538007347,TRUE
 "heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","QALYs","Standard",16.9495662323951,16.9495662323951,0,0.0000000169495662323951,TRUE
 "heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","QALYs","NP1",17.0091006829331,17.0091006829331,-3.5527136788005e-15,0.0000000170091006829331,TRUE
 "heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","ICER","NP1 vs Standard",1366.3736085582,1366.37360855814,0.000000000060708771343343,0.0000013663736085582,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette","cost","mono",48762.0930463617,48762.0930463617,-0.0000000000291038304567337,0.0000487620930463617,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette","cost","comb",92984.8478075881,92984.8478075881,0,0.0000929848478075881,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette","life years","mono",8.58584314564078,8.58584314564078,1.77635683940025e-15,0.00000000858584314564078,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette","life years","comb",17.2569371670248,17.2569371670248,0,0.0000000172569371670248,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette","ICER","comb vs mono",5100.02021107921,5100.02021107921,0.00000000000545696821063757,0.00000510002021107921,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean cost","mono",50378.8725436835,50424.6066307127,-45.7340870291446,601.025229253062,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean cost","comb",95054.1788816624,95006.9704124541,47.208469208359,912.238738027611,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean life years","mono",8.95731903194598,8.96922101058175,-0.0119019786357661,0.118529163737538,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean life years","comb",18.2805987358765,18.2531337855326,0.0274649503438837,0.306648040218881,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","SD of the incremental cost","comb vs mono",7427.69272641659,7423.96696916326,3.72575725333445,403.174359148076,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","SD of the incremental life years","comb vs mono",3.16281629677019,3.14088158299233,0.0219347137778665,0.180874675150715,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean incremental net monetary benefit at 1,000","comb vs mono",-35352.0266340484,-35298.4510067905,-53.5756272578656,350.475843963441,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean incremental net monetary benefit at 5,000","comb vs mono",1941.09218167377,1837.20009301304,103.892088660732,687.639424014996,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean incremental net monetary benefit at 6,000","comb vs mono",11264.3718856043,11121.1128679639,143.259017640383,933.995658465133,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean incremental net monetary benefit at 10,000","comb vs mono",48557.4907013264,48256.7639677675,300.726733558979,1928.29783237711,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","probability cost-effective at 5,000","comb vs mono",0.5134,0.5175,-0.00409999999999999,0.0396648290932912,TRUE
+"heemod PSA","heemod 1.1.1","HIV, heemod's probabilistic analysis vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","probability cost-effective at 6,000","comb vs mono",0.8348,0.833,0.00180000000000002,0.0295674758476269,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, base case","standard",304.266728553885,304.266728553885,0,0.000000304266728553885,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, base case","new",80.9601804294806,80.9601804294806,0,0.0000000809601804294806,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, base case","standard",14.6415082592144,14.6415082592144,1.77635683940025e-15,0.0000000146415082592144,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, base case","new",14.6857738918843,14.6857738918843,-5.32907051820075e-15,0.0000000146857738918843,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","ICER, base case","new vs standard",-5044.69347111584,-5044.69347111515,-0.000000000691215973347425,0.00000504469347111585,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, lngamma = 0.2791966","standard",201.310421347924,201.310421347924,-0.000000000000028421709430404,0.000000201310421347924,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, lngamma = 0.2791966","new",53.1548844158978,53.1548844158978,0.000000000000014210854715202,0.0000000531548844158978,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, lngamma = 0.2791966","standard",14.6609541824107,14.6609541824107,-1.77635683940025e-15,0.0000000146609541824107,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, lngamma = 0.2791966","new",14.6909896261492,14.6909896261493,-1.77635683940025e-15,0.0000000146909896261493,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, lngamma = 0.468997","standard",476.137490891469,476.13749089147,-0.000000000000056843418860808,0.00000047613749089147,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, lngamma = 0.468997","new",128.455148725844,128.455148725844,-0.000000000000056843418860808,0.000000128455148725844,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, lngamma = 0.468997","standard",14.6096273445741,14.6096273445741,0,0.0000000146096273445741,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, lngamma = 0.468997","new",14.6770663412313,14.6770663412313,-7.105427357601e-15,0.0000000146770663412313,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, constant = -5.906719","standard",202.659642582119,202.65964258212,-0.000000000000085265128291212,0.000000202659642582119,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, constant = -5.906719","new",53.5521455044089,53.5521455044089,-7.105427357601e-15,0.0000000535521455044089,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, constant = -5.906719","standard",14.6616983876603,14.6616983876603,3.5527136788005e-15,0.0000000146616983876603,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, constant = -5.906719","new",14.6911800913896,14.6911800913896,-3.5527136788005e-15,0.0000000146911800913896,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, constant = -5.075151","standard",454.660886633181,454.660886633181,0,0.000000454660886633181,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, constant = -5.075151","new",122.240150161797,122.240150161797,0.000000000000014210854715202,0.000000122240150161797,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, constant = -5.075151","standard",14.6114708237104,14.6114708237105,-3.5527136788005e-15,0.0000000146114708237105,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, constant = -5.075151","new",14.6776205183888,14.6776205183888,-5.32907051820075e-15,0.0000000146776205183888,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, agecoef = -0.0471246","standard",164.915564613046,164.915564613046,0.000000000000028421709430404,0.000000164915564613046,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, agecoef = -0.0471246","new",43.467228688769,43.467228688769,7.105427357601e-15,0.000000043467228688769,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, agecoef = -0.0471246","standard",14.6691775906537,14.6691775906537,5.32907051820075e-15,0.0000000146691775906537,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, agecoef = -0.0471246","new",14.6931678746243,14.6931678746244,-3.5527136788005e-15,0.0000000146931678746243,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, agecoef = -0.0262798","standard",555.2986040837,555.2986040837,0.000000000000113686837721616,0.0000005552986040837,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, agecoef = -0.0262798","new",150.352224135753,150.352224135753,0,0.000000150352224135753,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, agecoef = -0.0262798","standard",14.591266741914,14.591266741914,3.5527136788005e-15,0.000000014591266741914,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, agecoef = -0.0262798","new",14.672060409073,14.672060409073,3.5527136788005e-15,0.000000014672060409073,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, malecoef = 0.550404","standard",304.266728553885,304.266728553885,0,0.000000304266728553885,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, malecoef = 0.550404","new",80.9601804294806,80.9601804294806,0,0.0000000809601804294806,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, malecoef = 0.550404","standard",14.6415082592144,14.6415082592144,1.77635683940025e-15,0.0000000146415082592144,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, malecoef = 0.550404","new",14.6857738918843,14.6857738918843,-5.32907051820075e-15,0.0000000146857738918843,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, malecoef = 0.986668","standard",304.266728553885,304.266728553885,0,0.000000304266728553885,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, malecoef = 0.986668","new",80.9601804294806,80.9601804294806,0,0.0000000809601804294806,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, malecoef = 0.986668","standard",14.6415082592144,14.6415082592144,1.77635683940025e-15,0.0000000146415082592144,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, malecoef = 0.986668","new",14.6857738918843,14.6857738918843,-5.32907051820075e-15,0.0000000146857738918843,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, np1 = -2.109637","standard",304.266728553885,304.266728553885,0,0.000000304266728553885,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, np1 = -2.109637","new",37.8147285571631,37.8147285571631,-0.000000000000014210854715202,0.0000000378147285571631,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, np1 = -2.109637","standard",14.6415082592144,14.6415082592144,1.77635683940025e-15,0.0000000146415082592144,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, np1 = -2.109637","new",14.6942816671771,14.6942816671771,-0.0000000000000106581410364015,0.0000000146942816671771,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, np1 = -0.579311","standard",304.266728553885,304.266728553885,0,0.000000304266728553885,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, np1 = -0.579311","new",172.563557731093,172.563557731093,-0.000000000000028421709430404,0.000000172563557731093,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, np1 = -0.579311","standard",14.6415082592144,14.6415082592144,1.77635683940025e-15,0.0000000146415082592144,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, np1 = -0.579311","new",14.6676630021669,14.6676630021669,-5.32907051820075e-15,0.0000000146676630021669,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, rr = 0.121282","standard",304.266728553885,304.266728553885,0,0.000000304266728553885,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, rr = 0.121282","new",37.8147335898082,37.8147335898082,0,0.0000000378147335898083,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, rr = 0.121282","standard",14.6415082592144,14.6415082592144,1.77635683940025e-15,0.0000000146415082592144,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, rr = 0.121282","new",14.6942816661855,14.6942816661855,1.77635683940025e-15,0.0000000146942816661855,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, rr = 0.5602843","standard",304.266728553885,304.266728553885,0,0.000000304266728553885,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, rr = 0.5602843","new",172.563566988173,172.563566988173,0.000000000000028421709430404,0.000000172563566988173,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, rr = 0.5602843","standard",14.6415082592144,14.6415082592144,1.77635683940025e-15,0.0000000146415082592144,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, rr = 0.5602843","new",14.6676630003334,14.6676630003334,5.32907051820075e-15,0.0000000146676630003334,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profiles weighted","standard",708.580113704136,708.580113704136,-0.000000000000113686837721616,0.000000708580113704136,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profiles weighted","new",200.497188396862,200.497188396862,0,0.000000200497188396862,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profiles weighted","standard",10.0487220612331,10.0487220612331,-3.5527136788005e-15,0.0000000100487220612331,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profiles weighted","new",10.1504405928703,10.1504405928703,1.77635683940025e-15,0.0000000101504405928703,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","incremental cost, profiles weighted","new",-508.082925307274,-508.082925307274,0.000000000000056843418860808,0.000000508082925307274,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","incremental QALYs, profiles weighted","new",0.101718531637216,0.101718531637211,5.38458166943201e-15,0.000000001,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 1 (age 82, sex 1)","standard",46.8099720133678,46.8099720133678,-0.000000000000014210854715202,0.0000000468099720133678,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 2 (age 83, sex 1)","standard",40.3661318483602,40.3661318483602,-0.000000000000014210854715202,0.0000000403661318483602,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 3 (age 84, sex 1)","standard",38.9262042907899,38.9262042907899,7.105427357601e-15,0.0000000389262042907899,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 4 (age 60, sex 2)","standard",1284.15878556161,1284.15878556161,0.000000000000227373675443232,0.00000128415878556161,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 5 (age 61, sex 2)","standard",1172.76541064829,1172.76541064829,0,0.00000117276541064829,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 6 (age 62, sex 2)","standard",1068.14735429772,1068.14735429772,0.000000000000227373675443232,0.00000106814735429772,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 7 (age 63, sex 2)","standard",970.139430540794,970.139430540795,-0.00000000000056843418860808,0.000000970139430540794,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 8 (age 64, sex 2)","standard",889.77687217995,889.77687217995,0.000000000000227373675443232,0.00000088977687217995,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 1 (age 82, sex 1)","new",12.3018718730552,12.3018718730552,0,0.0000000123018718730552,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 2 (age 83, sex 1)","new",10.605037086023,10.605037086023,-7.105427357601e-15,0.000000010605037086023,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 3 (age 84, sex 1)","new",10.2238856687535,10.2238856687535,-3.5527136788005e-15,0.0000000102238856687535,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 4 (age 60, sex 2)","new",366.742977347168,366.742977347168,0.000000000000113686837721616,0.000000366742977347168,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 5 (age 61, sex 2)","new",332.97310367325,332.97310367325,-0.000000000000056843418860808,0.00000033297310367325,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 6 (age 62, sex 2)","new",301.598444029314,301.598444029314,0.000000000000056843418860808,0.000000301598444029314,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 7 (age 63, sex 2)","new",272.503102681595,272.503102681595,-0.000000000000056843418860808,0.000000272503102681595,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","cost, profile 8 (age 64, sex 2)","new",248.705711299565,248.705711299565,-0.000000000000028421709430404,0.000000248705711299565,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 1 (age 82, sex 1)","standard",4.53394548745143,4.53394548745144,-1.77635683940025e-15,0.00000000453394548745143,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 2 (age 83, sex 1)","standard",4.09894724819823,4.09894724819823,-2.66453525910038e-15,0.00000000409894724819823,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 3 (age 84, sex 1)","standard",4.09917754045909,4.09917754045909,0,0.00000000409917754045909,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 4 (age 60, sex 2)","standard",14.4422789753472,14.4422789753472,5.32907051820075e-15,0.0000000144422789753472,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 5 (age 61, sex 2)","standard",13.951653553545,13.951653553545,0,0.000000013951653553545,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 6 (age 62, sex 2)","standard",13.4477171404543,13.4477171404543,-5.32907051820075e-15,0.0000000134477171404543,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 7 (age 63, sex 2)","standard",12.9303405014103,12.9303405014103,0,0.0000000129303405014103,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 8 (age 64, sex 2)","standard",12.5587276653388,12.5587276653388,0,0.0000000125587276653388,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 1 (age 82, sex 1)","new",4.53945457674911,4.5394545767491,8.88178419700125e-16,0.00000000453945457674911,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 2 (age 83, sex 1)","new",4.10370374236273,4.10370374236273,0,0.00000000410370374236273,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 3 (age 84, sex 1)","new",4.10376461394636,4.10376461394636,-8.88178419700125e-16,0.00000000410376461394636,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 4 (age 60, sex 2)","new",14.6290525994186,14.6290525994186,-1.77635683940025e-15,0.0000000146290525994186,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 5 (age 61, sex 2)","new",14.1211205047612,14.1211205047612,5.32907051820075e-15,0.0000000141211205047612,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 6 (age 62, sex 2)","new",13.6010335329362,13.6010335329362,3.5527136788005e-15,0.0000000136010335329362,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 7 (age 63, sex 2)","new",13.0686220781206,13.0686220781206,-1.77635683940025e-15,0.0000000130686220781206,TRUE
+"heemod","heemod 1.1.1","THR, heemod's tabular input vignette","QALYs, profile 8 (age 64, sex 2)","new",12.6846181336886,12.6846181336886,-1.77635683940025e-15,0.0000000126846181336886,TRUE
+"heemod PSA","heemod 1.1.1","THR, heemod's tabular input vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean cost","standard",159.783671584633,159.904246909129,-0.120575324496343,0.749971025844686,TRUE
+"heemod PSA","heemod 1.1.1","THR, heemod's tabular input vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean cost","new",19.3644092528542,19.4555323542243,-0.0911231013700444,0.206482473355923,TRUE
+"heemod PSA","heemod 1.1.1","THR, heemod's tabular input vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean QALYs","standard",14.6693129288652,14.6692885246372,0.0000244042279540224,0.000152531788831461,TRUE
+"heemod PSA","heemod 1.1.1","THR, heemod's tabular input vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","mean QALYs","new",14.6978081613252,14.6977897360839,0.0000184252413824026,0.0000417928868249126,TRUE
+"heemod PSA","heemod 1.1.1","THR, heemod's tabular input vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","SD of the incremental cost","new vs standard",8.58196807004931,8.64672487012249,-0.064756800073182,0.49572553736946,TRUE
+"heemod PSA","heemod 1.1.1","THR, heemod's tabular input vignette, PSA (PEx Easy 5,000 samples, heemod 2,000)","SD of the incremental QALYs","new vs standard",0.00174614309974522,0.00175906916423891,-0.0000129260644936939,0.000100885636928421,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","old",13375.3624150086,13375.3624150086,-0.00000000000181898940354586,0.0000133753624150086,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","new",22427.3901004972,22427.3901004972,0.00000000000727595761418343,0.0000224273901004972,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","QALYs","old",11.7605706431294,11.7605706431294,-1.77635683940025e-15,0.0000000117605706431294,TRUE

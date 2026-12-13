@@ -3101,3 +3101,41 @@ later), **Open** (needs your input before going further).
   entering it later as well: in PEx Easy those are the one-off values on
   entry, which count the people entering in each cycle with that cycle's
   discount factor.
+
+### D99. heemod's probabilistic analysis and tabular input, with no new distribution or file reader — Adopted **[discuss]**
+- **What:** the cross-check runs heemod's vignettes "Probabilistic
+  Uncertainty Analysis" and "Tabular Input" unchanged, and their PSAs again
+  with 2,000 samples, and compares PEx Easy's models of them: the base
+  cases, every one-way run and the demographic profiles (as subgroups)
+  exactly, the PSAs within three standard errors. The package does not
+  change; the guide says how heemod's distributions are written in PEx
+  Easy.
+- **Why:** the vignettes' distributions map onto PEx Easy's. heemod's
+  lognormal is given by its mean, PEx Easy's by its median (D17):
+  mean × exp(-sdlog^2 / 2). heemod draws a multinomial group as a gamma
+  for each count divided by their total, as PEx Easy's gamma counts do
+  (D17). heemod's binomial(prob, size), the share of successes in `size`
+  trials, is discrete and seldom the distribution of a probability, for
+  which a beta with the same mean and standard error is the usual choice;
+  the cross-check draws it exactly, by the inverse of its distribution
+  function, with a uniform parameter looked up in a table of the binomial
+  distribution function. heemod's tabular files are a model's tables,
+  which PEx Easy's sections already are (`pex_model()` takes data frames,
+  the app pasted tables and model files); a reader of the files would
+  have to translate heemod's formulas, which are R code, and the
+  vignette's own files use text values (sex as "Males" or "Females") and
+  a look-up over two columns, which PEx Easy's formulas do not take.
+- **How:** heemod's one-way analysis also varies `rr`, a formula
+  (`exp(np1)`); PEx Easy varies parameters, so two scenarios replace the
+  formula with its bounds. The PSA of the tabular model has means away
+  from its base case (lngamma 0.27 against 0.374, agecoef -0.04 against
+  -0.0367, `rr` binomial around 0.12 against 0.261); PEx Easy centers a
+  distribution on its parameter's value, so its PSA is that of a copy of
+  the model with these means.
+- **[discuss]:** (1) a binomial distribution type, for heemod's users;
+  (2) a reader of heemod's tabular files, for the formulas PEx Easy can
+  take; (3) the vignettes' quirks, kept as they are: the probabilistic
+  vignette draws the costs of the living states, which its states do not
+  use; the tabular vignette's profiles code women as 2, which its mortality
+  look-up reads as women and its revision hazard as twice a man; its PSA's
+  means differ from its base case.

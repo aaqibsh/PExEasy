@@ -51,6 +51,8 @@ het_rows <- grepl("heterogeneity vignette", results$model)
 profile_rows <- het_rows & grepl("^(cost|QALYs), profile ", results$quantity)
 start_rows <- grepl("starting shares of its own", results$model)
 first_rows <- grepl("(introduction|homogeneous model|time-varying model) vignette", results$model)
+eh_rows <- grepl("(probabilistic analysis|tabular input) vignette", results$model)
+eh_runs <- eh_rows & grepl("^(cost|QALYs), (.+ = |profile )", results$quantity)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -86,7 +88,7 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
     "Agreement" = if (g$check[1] == "published") "to the published digits"
                   else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
                   else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
-                                             "hesim PSA", "flexsurv PSA",
+                                             "hesim PSA", "heemod PSA", "flexsurv PSA",
                                              "WARDEN simulation, closed forms",
                                              "WARDEN simulation, other packages"))
                     "within 3 standard errors"
@@ -337,7 +339,7 @@ discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
 show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows &
-               !dsa_rows & !het_rows & !start_rows & !first_rows, ], "heemod")
+               !dsa_rows & !het_rows & !start_rows & !first_rows & !eh_rows, ], "heemod")
 ```
 
 heemod's vignette "Deterministic Sensitivity Analysis" runs a simpler
@@ -404,6 +406,63 @@ spent in a state* (`state_time`).
 
 ```{r, echo = FALSE}
 show(results[first_rows, ], "heemod")
+```
+
+heemod's vignettes "Probabilistic Uncertainty Analysis" and "Tabular Input"
+were run unchanged as well, and their probabilistic analyses again with 2,000
+samples, for smaller standard errors than their 100 and 10. The first draws the parameters of the homogeneous HIV
+model: the relative risk is lognormal, the probabilities from the first state
+are a multinomial group of counts (a Dirichlet distribution) and the
+probability of death from AIDS is the share of 40 trials, binomial. In PEx
+Easy the multinomial group is a gamma parameter for each count, divided by
+their total, which is how heemod draws it. heemod's lognormal is given by its
+mean, PEx Easy's by its median, so the relative risk's median is
+0.509 exp(-0.173^2^/2). PEx Easy has no binomial distribution (a beta
+distribution is the usual one for a probability), so its model draws the
+share as heemod does, by the inverse of its distribution function: a uniform
+parameter looked up in a table of the binomial distribution function, whose
+base case is the median, 0.25. The vignette also draws the costs of the
+three living states, which its states do not use (they hold the numbers), so
+they change nothing.
+
+The second reads a hip replacement model from heemod's files: states,
+transition probabilities, parameters with their one-way ranges and PSA
+distributions, options, a table of eight weighted profiles and an Excel
+table of mortality rates by age group and sex. These are the sections of a
+PEx Easy model, with calculations for the parameters that are formulas, two
+lookup tables for the mortality rates (`lookup()` takes the rate of the
+largest age at or below the age, as heemod's `look_up(bin = TRUE)` does) and
+a subgroup for each profile. Two things are written differently. heemod's
+one-way analysis varies `rr`, a formula (`exp(np1)`); PEx Easy varies
+parameters, so two scenarios replace the formula with the vignette's bounds.
+The PSA's distributions are centered away from the base case (lngamma 0.27
+against 0.374, agecoef -0.04 against -0.0367, and `rr` binomial with 0.12
+and 500 trials against exp(np1) = 0.261), whereas PEx Easy centers each
+distribution on its parameter's value, so the PSA is that of a copy of the
+model with the PSA's means. The profiles code women as 2, which heemod's
+mortality look-up reads as women and the revision hazard, whose coefficient
+is a man's, as twice a man; PEx Easy keeps this as it is. The base cases,
+every one-way run, the weighted profiles and every profile agree exactly:
+
+```{r, echo = FALSE}
+show(results[eh_rows & results$check == "heemod" & !eh_runs, ], "heemod")
+```
+
+<details><summary>Every one-way run and profile</summary>
+
+```{r, echo = FALSE}
+show(results[eh_runs, ], "heemod")
+```
+
+</details>
+
+The means of the probabilistic analyses, the standard deviations of the
+differences, the mean incremental net monetary benefits and the
+probabilities of being cost-effective agree within three standard errors of
+their difference:
+
+```{r, echo = FALSE}
+show(results[eh_rows & results$check == "heemod PSA", ], "heemod", allowed = "Allowed (3 SE)")
 ```
 
 # Time spent in a state

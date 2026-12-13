@@ -338,6 +338,20 @@ their published covariance matrix this way. In the app, *Paste a matrix*
 under *Correlations between parameters* does the same with a matrix copied
 from a spreadsheet, a CSV file or R.
 
+Other packages may give a distribution differently. heemod's
+`lognormal(mean, sdlog)` is given by its mean, whereas the value of a
+lognormal parameter in PEx Easy is its median, mean × exp(-sdlog^2^/2), with
+sdlog as its standard error. heemod's `multinomial()` of the counts of a row
+of transitions (a Dirichlet distribution) is a gamma parameter for each
+count, with the count as its value and its square root as its standard
+error, and calculations that divide each count by their total, as in the HIV
+example. PEx Easy has no binomial distribution: for heemod's
+`binomial(prob, size)`, the share of successes in `size` trials, a beta
+distribution with the same mean and standard error,
+√(prob (1 - prob) / size), is the usual choice. The validation article
+reproduces two of heemod's probabilistic analyses this way, except that it
+draws heemod's binomial shares exactly, through a lookup table.
+
 ## Partitioned survival models
 
 In a partitioned survival model, common in oncology, survival curves give

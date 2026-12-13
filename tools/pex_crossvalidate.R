@@ -2005,6 +2005,37 @@ if (has("heemod")) {
   suppressMessages(library(heemod))
   heemod_source <- version_of("heemod")
 
+  # A heemod vignette's code runs without its plots (plot() calls, alone or
+  # followed by "+" and ggplot2 layers) and without printing. Plots drawn on
+  # the way (BCEA's) go to a null device, which cannot draw a bullet; that
+  # warning alone is dropped. knitr's chunk options, which the set-up of a
+  # vignette's code can change, are restored.
+  is_plot <- function(e) {
+    is.call(e) && (identical(e[[1L]], as.name("plot")) ||
+                     (identical(e[[1L]], as.name("+")) && is_plot(e[[2L]])))
+  }
+  run_code <- function(path) {
+    env <- new.env()
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    if (requireNamespace("knitr", quietly = TRUE)) {
+      chunk_options <- knitr::opts_chunk$get()
+      on.exit(knitr::opts_chunk$restore(chunk_options), add = TRUE)
+    }
+    no_bullet <- function(w) {
+      if (grepl("conversion failure", conditionMessage(w), fixed = TRUE)) {
+        invokeRestart("muffleWarning")
+      }
+    }
+    utils::capture.output(withCallingHandlers({
+      for (e in parse(path)) {
+        if (!is_plot(e)) suppressMessages(eval(e, env))
+      }
+    }, warning = no_bullet))
+    env
+  }
+  run_vignette <- function(file) run_code(system.file("doc", file, package = "heemod"))
+
   # heemod's own reproduction of the HIV and THR models (its vignette
   # "Reproducing published models"), run unchanged.
   vignette_runs <- local({
@@ -2042,10 +2073,7 @@ if (has("heemod")) {
   # with one-way ranges for the relative risk, the two drug costs and the
   # discount rate. The same model in PEx Easy, whose discount rate is a
   # setting: its two values are scenarios.
-  dsa_env <- new.env()
-  for (e in parse(system.file("doc", "f_sensitivity.R", package = "heemod"))) {
-    if (!(is.call(e) && identical(e[[1L]], as.name("plot")))) suppressMessages(eval(e, dsa_env))
-  }
+  dsa_env <- run_vignette("f_sensitivity.R")
   hiv_dsa_states <- c("A", "B", "C", "D")
   hiv_dsa_transitions <- function(strategy) {
     rr <- if (strategy == "mono") "" else " * rr"
@@ -2122,11 +2150,8 @@ if (has("heemod")) {
   # stays the same over the 60 years, whereas the revision hazard keeps the
   # base case's age at the start. In PEx Easy each profile is a subgroup that
   # changes the calculation age to a number and the parameter sex.
-  het_env <- new.env()
   set.seed(2026)
-  for (e in parse(system.file("doc", "g_heterogeneity.R", package = "heemod"))) {
-    if (!(is.call(e) && identical(e[[1L]], as.name("plot")))) suppressMessages(eval(e, het_env))
-  }
+  het_env <- run_vignette("g_heterogeneity.R")
   het_thr <- pex_example("thr")
   het_thr$parameters$value[match(c("cons", "ageC"), het_thr$parameters$name)] <-
     c(-5.49094, -.0367)
@@ -2201,19 +2226,6 @@ if (has("heemod")) {
   # vignette with the life-table method and the cost of the operation as each
   # strategy's starting value, counted once for everyone at the start: in
   # PEx Easy, a value at the start of the state where everyone starts (D98).
-  # Each vignette runs without its plots: plot() calls, alone or followed by
-  # "+" and ggplot2 layers.
-  is_plot <- function(e) {
-    is.call(e) && (identical(e[[1L]], as.name("plot")) ||
-                     (identical(e[[1L]], as.name("+")) && is_plot(e[[2L]])))
-  }
-  run_vignette <- function(file) {
-    env <- new.env()
-    for (e in parse(system.file("doc", file, package = "heemod"))) {
-      if (!is_plot(e)) suppressMessages(eval(e, env))
-    }
-    env
-  }
   intro_env <- run_vignette("a_introduction.R")
   intro <- pex_model(
     name = "Two states, heemod's introduction vignette",
@@ -2276,7 +2288,8 @@ if (has("heemod")) {
     compare("heemod", heemod_source, homog_label, "ICER", "comb vs mono", homog_icer,
             summary(homog_env$res_mod)$res_comp$.icer[2], exact(homog_icer)),
     compare("heemod", heemod_source, homog_label,
-            paste("incremental net monetary benefit at", format(homog_thresholds)),
+            paste("incremental net monetary benefit at",
+                  format(homog_thresholds, big.mark = ",", trim = TRUE)),
             "comb vs mono", homog_inmb, unname(homog_nmb_of("comb") - homog_nmb_of("mono")),
             exact(homog_inmb)))
 
@@ -2302,6 +2315,277 @@ if (has("heemod")) {
             exact(nonhom_res$qaly)),
     compare("heemod", heemod_source, nonhom_label, "ICER", "NP1 vs Standard", nonhom_icer,
             summary(nonhom_env$res_mod)$res_comp$.icer[2], exact(nonhom_icer)))
+
+  # heemod's vignettes on the PSA and on models read from files. The helpers:
+  # a table that draws heemod's binomial share from a uniform parameter
+  # (D99), and the statistics of two PSAs with their standard errors.
+  binomial_table <- function(name, prob, size) {
+    key <- stats::pbinom(seq(-1, size - 1), size, prob)
+    data.frame(name = name, x = key[key < 1], y = (0:size)[key < 1] / size)
+  }
+  # Each statistic of two PSAs with its standard error: the strategies' mean
+  # costs and effects, the standard deviations of the differences (by the
+  # delta method, from the fourth central moment), the mean incremental net
+  # monetary benefit at each threshold and the probability that the second
+  # strategy is cost-effective at each threshold of `ce_at`.
+  psa_stats <- function(cost, effect, thresholds, ce_at) {
+    mean_se <- function(x) c(mean(x), stats::sd(x) / sqrt(length(x)))
+    sd_se <- function(x) {
+      s <- stats::sd(x)
+      c(s, sqrt((mean((x - mean(x))^4) - s^4) / length(x)) / (2 * s))
+    }
+    prob_se <- function(p) c(p, sqrt(p * (1 - p) / nrow(cost)))
+    ic <- cost[, 2] - cost[, 1]
+    ie <- effect[, 2] - effect[, 1]
+    rbind(mean_se(cost[, 1]), mean_se(cost[, 2]), mean_se(effect[, 1]),
+          mean_se(effect[, 2]), sd_se(ic), sd_se(ie),
+          t(vapply(thresholds, \(w) mean_se(w * ie - ic), numeric(2))),
+          t(vapply(ce_at, \(w) prob_se(mean(w * ie - ic > 0)), numeric(2))))
+  }
+  psa_quantities <- function(effect, thresholds, ce_at) {
+    c("mean cost", "mean cost", paste("mean", effect), paste("mean", effect),
+      "SD of the incremental cost", paste("SD of the incremental", effect),
+      paste("mean incremental net monetary benefit at",
+            format(thresholds, big.mark = ",", trim = TRUE), recycle0 = TRUE),
+      paste("probability cost-effective at", format(ce_at, big.mark = ",", trim = TRUE),
+            recycle0 = TRUE))
+  }
+  # heemod's PSA results per person, a column per strategy.
+  heemod_draws <- function(psa, value, strategies) {
+    d <- as.data.frame(psa$psa)
+    vapply(strategies, function(s) {
+      r <- d[d$.strategy_names == s, ]
+      r[[value]][order(r$.index)] / r$.n_indiv[order(r$.index)]
+    }, numeric(psa$N))
+  }
+
+  # heemod's vignette "Probabilistic Uncertainty Analysis" (e_probabilistic),
+  # whose code knitr::purl() takes from the vignette (the installed copy of
+  # its code holds only the set-up), run unchanged after set.seed(2026) with
+  # its 100 samples, and its PSA again with 2,000 samples for smaller
+  # standard errors. The model is that of (c), with the probabilities from A
+  # as a multinomial group, the relative risk lognormal and the probability
+  # from C to D binomial. In PEx Easy the multinomial group is four gamma
+  # counts divided by their total, which is how heemod draws it (D17).
+  # heemod's lognormal is given by its mean and the standard deviation of its
+  # log, PEx Easy's by its median (D17), so the PSA's relative risk has the
+  # median 0.509 exp(-0.173^2 / 2). PEx Easy has no binomial distribution
+  # (D99), so the binomial share is drawn as heemod draws it, by the inverse
+  # of its distribution function: a uniform parameter looked up in a table
+  # whose key for k successes is the probability of fewer than k (keys that
+  # round to 1 are never reached by a uniform draw below 1). The vignette
+  # also resamples cost_A, cost_B and cost_C, which its states do not use
+  # (they hold the numbers 2756, 3052 and 9007), so they change nothing and
+  # stay fixed in PEx Easy.
+  if (has("knitr", "BCEA")) {
+    prob_file <- knitr::purl(system.file("doc", "e_probabilistic.Rmd", package = "heemod"),
+                             output = tempfile(fileext = ".R"), documentation = 0, quiet = TRUE)
+    set.seed(2026)
+    prob_env <- run_code(prob_file)
+    set.seed(2026)
+    prob_theirs <- suppressMessages(heemod::run_psa(prob_env$res_mod, prob_env$rsp, N = 2000))
+    prob_counts <- c(n_AA = 721, n_AB = 202, n_AC = 67, n_AD = 10)
+    prob <- homog
+    prob$name <- "HIV, heemod's probabilistic analysis vignette"
+    prob$parameters <- rbind(
+      prob$parameters[!prob$parameters$name %in% c("p_AB", "p_AC", "p_AD", "p_CD"), ],
+      data.frame(name = c(names(prob_counts), "u_CD"), description = "",
+                 value = c(prob_counts, 0.5), dist = c(rep("gamma", 4), "uniform"),
+                 se = c(sqrt(prob_counts), NA), min = c(rep(NA, 4), 0),
+                 max = c(rep(NA, 4), 1), dsa_low = NA, dsa_high = NA))
+    prob_total <- " / (n_AA + n_AB + n_AC + n_AD)"
+    prob$calculations <- data.frame(
+      name = c("p_AB", "p_AC", "p_AD", "p_CD"), description = "",
+      expression = c(paste0(c("n_AB", "n_AC", "n_AD"), prob_total), "lookup(binom_CD, u_CD)"))
+    prob$tables <- binomial_table("binom_CD", 0.25, 40)
+    prob_res <- pex_run(prob)$summary
+    prob_base <- as.data.frame(prob_env$res_mod$run_model)
+    prob_base <- prob_base[match(prob_res$strategy, prob_base$.strategy_names), ]
+    prob_psa <- prob
+    prob_psa$parameters[prob_psa$parameters$name == "rr", c("value", "dist", "se")] <-
+      list(0.509 * exp(-0.173^2 / 2), "lognormal", 0.173)
+    prob_ours <- pex_run_psa(prob_psa, n_sim = 5000, seed = 12345)
+    prob_strategies <- c("mono", "comb")
+    prob_thresholds <- c(1000, 5000, 6000, 1e4)
+    prob_a <- psa_stats(prob_ours$cost, prob_ours$qaly, prob_thresholds, c(5000, 6000))
+    prob_b <- psa_stats(heemod_draws(prob_theirs, ".cost", prob_strategies),
+                        heemod_draws(prob_theirs, ".effect", prob_strategies),
+                        prob_thresholds, c(5000, 6000))
+    prob_icer <- icer_of(prob_res, "qaly")
+    checks$heemod_probabilistic <- rbind(
+      compare("heemod", heemod_source, prob$name, "cost", prob_res$strategy, prob_res$cost,
+              prob_base$.cost / prob_base$.n_indiv, exact(prob_res$cost)),
+      compare("heemod", heemod_source, prob$name, "life years", prob_res$strategy,
+              prob_res$qaly, prob_base$.effect / prob_base$.n_indiv, exact(prob_res$qaly)),
+      compare("heemod", heemod_source, prob$name, "ICER", "comb vs mono", prob_icer,
+              summary(prob_env$res_mod)$res_comp$.icer[2], exact(prob_icer)),
+      compare("heemod PSA", heemod_source,
+              paste0(prob$name, ", PSA (PEx Easy 5,000 samples, heemod 2,000)"),
+              psa_quantities("life years", prob_thresholds, c(5000, 6000)),
+              c("mono", "comb", "mono", "comb", rep("comb vs mono", 8)),
+              prob_a[, 1], prob_b[, 1], 3 * sqrt(prob_a[, 2]^2 + prob_b[, 2]^2)))
+  }
+
+  # heemod's vignette "Tabular Input" (h_tabular), run unchanged after
+  # set.seed(2026): the hip replacement model read from heemod's files
+  # (states, transition probabilities, parameters, options, a demographic
+  # table and an Excel table of mortality rates by age group and sex), with
+  # its one-way analysis, its PSA of 10 samples and its demographic analysis
+  # of eight weighted profiles; and its PSA again, from a copy of the files
+  # with 2,000 samples. In PEx Easy the files are the model's sections: the
+  # states, the transitions of each strategy, the parameters with their
+  # one-way ranges, calculations for the parameters that are formulas, the
+  # mortality rates as two tables for lookup(), which takes the rate of the
+  # largest age at or below the age as heemod's look_up(bin = TRUE) does, and
+  # a subgroup for each profile. The options count people at the start of
+  # each cycle (method "beginning"); QALYs are discounted at 1.5% from the
+  # start of the model and costs are not. Every parameter of heemod is a
+  # formula that its one-way analysis and PSA can replace by a number; PEx
+  # Easy varies parameters, so the one-way analysis of rr, a formula, is two
+  # scenarios that replace it, and the PSA, whose means differ from the base
+  # case (lngamma 0.27, agecoef -0.04 and rr binomial with 0.12 and 500), is
+  # that of a copy of the model with these values, rr drawn as in (e). The
+  # profiles code women as 2, which the mortality look-up reads as women and
+  # the revision hazard as twice a man; PEx Easy keeps it.
+  if (has("readxl", "dplyr", "knitr")) {
+    set.seed(2026)
+    tab_env <- run_vignette("h_tabular.R")
+    tab_dir <- system.file("tabular/thr", package = "heemod")
+    tab_mr <- as.data.frame(readxl::read_excel(file.path(tab_dir, "input_dataframes",
+                                                         "mr_table.xlsx")))
+    tab_states <- c("PrimaryTHR", "SuccessfulPrimary", "RevisionTHR", "SuccessfulRevision",
+                    "Death")
+    tab <- pex_model(
+      name = "THR, heemod's tabular input vignette",
+      settings = pex_settings(cycle_length = 1, n_cycles = 50, discount_costs = 0,
+                              discount_effects = 0.015, discount_timing = "start",
+                              correction = "start", comparator = "standard"),
+      states = data.frame(name = tab_states, initial = c(1, 0, 0, 0, 0),
+                          dead = c(FALSE, FALSE, FALSE, FALSE, TRUE)),
+      strategies = c("standard", "new"),
+      parameters = data.frame(
+        name = c("lngamma", "constant", "agecoef", "malecoef", "np1", "age_init", "sex"),
+        value = c(0.3740968, -5.490935, -0.0367022, 0.768536, -1.344474, 60, 0),
+        dsa_low = c(0.2791966, -5.906719, -0.0471246, 0.550404, -2.109637, NA, NA),
+        dsa_high = c(0.468997, -5.075151, -0.0262798, 0.986668, -0.579311, NA, NA)),
+      calculations = data.frame(
+        name = c("gamma", "rr", "age", "mr", "lambdaStandard", "lambdaNew", "pHRFailStandard",
+                 "pHRFailNew"),
+        expression = c("exp(lngamma)", "exp(np1)", "age_init + cycle",
+                       "ifelse(sex == 1, lookup(mr_males, age), lookup(mr_females, age))",
+                       "exp(constant + agecoef * age_init + malecoef * sex)",
+                       "exp(constant + agecoef * age_init + malecoef * sex) * rr",
+                       "1 - exp(lambdaStandard * ((cycle - 1)^gamma - cycle^gamma))",
+                       "1 - exp(lambdaNew * ((cycle - 1)^gamma - cycle^gamma))")),
+      tables = data.frame(name = ifelse(tab_mr$sex == "Males", "mr_males", "mr_females"),
+                          x = tab_mr$age, y = tab_mr$value),
+      transitions = data.frame(
+        strategy = c(rep("standard", 11), rep("new", 11)),
+        from = rep(c("PrimaryTHR", "PrimaryTHR", "SuccessfulPrimary", "SuccessfulPrimary",
+                     "SuccessfulPrimary", "RevisionTHR", "RevisionTHR", "SuccessfulRevision",
+                     "SuccessfulRevision", "SuccessfulRevision", "Death"), 2),
+        to = rep(c("SuccessfulPrimary", "Death", "SuccessfulPrimary", "RevisionTHR", "Death",
+                   "SuccessfulRevision", "Death", "SuccessfulRevision", "RevisionTHR", "Death",
+                   "Death"), 2),
+        expression = c("C", "0.02", "C", "pHRFailStandard", "mr", "C", "0.02 + mr", "C",
+                       "0.04", "mr", "1",
+                       "C", "0.02", "C", "pHRFailNew", "mr", "C", "0.02 + mr", "C",
+                       "0.04", "mr", "1")),
+      state_values = data.frame(state = c("RevisionTHR", "SuccessfulPrimary", "RevisionTHR",
+                                          "SuccessfulRevision"),
+                                value = c("cost", "utility", "utility", "utility"),
+                                expression = c("5294", "0.85", "0.3", "0.75")),
+      scenarios = data.frame(scenario = c("rr = 0.121282", "rr = 0.5602843"), input = "rr",
+                             value = c("0.121282", "0.5602843")))
+    tab_names <- c("standard", "new")
+    # heemod's rows in the order of PEx Easy's strategies, and the cost and
+    # QALYs of rows in the same order.
+    tab_match <- function(theirs, ours) theirs[match(ours$strategy, theirs$.strategy_names), ]
+    tab_rows <- function(quantity, ours, theirs) {
+      rbind(compare("heemod", heemod_source, tab$name, paste0("cost, ", quantity), ours$strategy,
+                    ours$cost, theirs$.cost / theirs$.n_indiv, exact(ours$cost)),
+            compare("heemod", heemod_source, tab$name, paste0("QALYs, ", quantity),
+                    ours$strategy, ours$qaly, theirs$.effect / theirs$.n_indiv,
+                    exact(ours$qaly)))
+    }
+    tab_res <- pex_run(tab)$summary
+    tab_icer <- icer_of(tab_res, "qaly")
+    # The one-way analysis: PEx Easy's parameters, then the scenarios of rr.
+    tab_dsa_theirs <- as.data.frame(tab_env$result$dsa$dsa)
+    tab_dsa <- pex_run_dsa(tab)$runs
+    tab_dsa_rows <- lapply(split(tab_dsa, factor(paste(tab_dsa$parameter, tab_dsa$bound),
+                                                 unique(paste(tab_dsa$parameter, tab_dsa$bound)))),
+                           function(r) {
+      theirs <- tab_dsa_theirs[tab_dsa_theirs$.par_names == r$parameter[1] &
+                                 abs(tab_dsa_theirs$.par_value_eval - r$value[1]) < 1e-12, ]
+      tab_rows(paste(r$parameter[1], "=", format(r$value[1])), r, tab_match(theirs, r))
+    })
+    tab_scen <- pex_run_scenarios(tab)$runs
+    tab_scen_rows <- lapply(c(0.121282, 0.5602843), function(v) {
+      ours <- tab_scen[tab_scen$scenario == paste("rr =", format(v)), ]
+      theirs <- tab_dsa_theirs[tab_dsa_theirs$.par_names == "rr" &
+                                 abs(tab_dsa_theirs$.par_value_eval - v) < 1e-12, ]
+      tab_rows(paste("rr =", format(v)), ours, tab_match(theirs, ours))
+    })
+    # The demographic analysis: each profile and the weighted combination.
+    tab_demo <- utils::read.csv(file.path(tab_dir, "THR_demographic_table.csv"))
+    tab_sub <- pex_run_subgroups(pex_set_subgroups(tab, tab_demo[c("age_init", "sex")],
+                                                   weights = tab_demo$.weights))
+    tab_pop <- tab_sub$runs[tab_sub$runs$subgroup == "Population", ]
+    tab_combined <- as.data.frame(tab_env$result$demographics$combined_model$run_model)
+    tab_diffs <- summary(tab_env$result$demographics$combined_model)$res_comp
+    tab_inc <- pex_compare_subgroups(tab_sub)
+    tab_inc <- tab_inc[tab_inc$subgroup == "Population", ]
+    tab_profiles <- as.data.frame(tab_env$result$demographics$updated_model)
+    tab_profile_runs <- tab_sub$runs[match(paste(tab_profiles$.index, tab_profiles$.strategy_names),
+                                           paste(tab_sub$runs$subgroup, tab_sub$runs$strategy)), ]
+    # The PSA: heemod's again with 2,000 samples, from a copy of its files.
+    tab_copy <- file.path(tempfile("thr"), "thr")
+    dir.create(dirname(tab_copy))
+    stopifnot(file.copy(tab_dir, dirname(tab_copy), recursive = TRUE))
+    tab_options <- readLines(file.path(tab_copy, "THR_options.csv"))
+    stopifnot(sum(tab_options == "n,10") == 1L)
+    writeLines(sub("^n,10$", "n,2000", tab_options), file.path(tab_copy, "THR_options.csv"))
+    set.seed(2026)
+    tab_theirs_psa <- suppressMessages(run_model_tabular(tab_copy, run_dsa = FALSE,
+                                                         run_demo = FALSE))$psa
+    tab_psa <- tab
+    tab_psa$parameters <- rbind(
+      tab_psa$parameters,
+      data.frame(name = "u_rr", description = "", value = 0.5, dist = "uniform", se = NA,
+                 min = 0, max = 1, dsa_low = NA, dsa_high = NA))
+    tab_psa$parameters[match(c("lngamma", "agecoef"), tab_psa$parameters$name),
+                       c("value", "dist", "se")] <- list(c(0.27, -0.04), "normal", 0.001)
+    tab_psa$calculations$expression[tab_psa$calculations$name == "rr"] <- "lookup(binom_rr, u_rr)"
+    tab_psa$tables <- rbind(tab_psa$tables, binomial_table("binom_rr", 0.12, 500))
+    tab_ours_psa <- pex_run_psa(tab_psa, n_sim = 5000, seed = 12345)
+    tab_a <- psa_stats(tab_ours_psa$cost, tab_ours_psa$qaly, numeric(0), numeric(0))
+    tab_b <- psa_stats(heemod_draws(tab_theirs_psa, ".cost", tab_names),
+                       heemod_draws(tab_theirs_psa, ".effect", tab_names), numeric(0), numeric(0))
+    checks$heemod_tabular <- do.call(rbind, c(
+      list(tab_rows("base case", tab_res,
+                    tab_match(as.data.frame(tab_env$result$model_runs$run_model), tab_res)),
+           compare("heemod", heemod_source, tab$name, "ICER, base case", "new vs standard",
+                   tab_icer, summary(tab_env$result$model_runs)$res_comp$.icer[2],
+                   exact(tab_icer))),
+      tab_dsa_rows, tab_scen_rows,
+      list(tab_rows("profiles weighted", tab_pop, tab_match(tab_combined, tab_pop)),
+           compare("heemod", heemod_source, tab$name, "incremental cost, profiles weighted",
+                   tab_inc$strategy, tab_inc$inc_cost,
+                   tab_diffs$.dcost[tab_diffs$.strategy_names == "new"], exact(tab_inc$inc_cost)),
+           compare("heemod", heemod_source, tab$name, "incremental QALYs, profiles weighted",
+                   tab_inc$strategy, tab_inc$inc_qaly,
+                   tab_diffs$.deffect[tab_diffs$.strategy_names == "new"],
+                   exact(tab_inc$inc_qaly)),
+           tab_rows(paste0("profile ", tab_profiles$.index, " (age ", tab_profiles$age_init,
+                           ", sex ", tab_profiles$sex, ")"), tab_profile_runs, tab_profiles),
+           compare("heemod PSA", heemod_source,
+                   paste0(tab$name, ", PSA (PEx Easy 5,000 samples, heemod 2,000)"),
+                   psa_quantities("QALYs", numeric(0), numeric(0)),
+                   c("standard", "new", "standard", "new", "new vs standard",
+                     "new vs standard"),
+                   tab_a[, 1], tab_b[, 1], 3 * sqrt(tab_a[, 2]^2 + tab_b[, 2]^2)))))
+  }
 
   # A three-state model with age-dependent mortality, a hazard ratio on
   # progression and strategy-specific costs, with annual or monthly cycles.

@@ -10159,3 +10159,109 @@ nothing of vignette (b); a function of several lines written with `\()`;
 `?pex_run` did not say that cycle 1 of the cycle tables holds the values
 at the start; the cross-check ran the vignettes' `plot(...) + ...` chains
 and now skips them.
+
+### 10.8 heemod's probabilistic analysis and tabular input (D99)
+
+Design. heemod's vignette "Probabilistic Uncertainty Analysis"
+(`e_probabilistic`) turns the homogeneous HIV model of (c) into a
+probabilistic one: the relative risk is lognormal with mean 0.509 and a
+standard deviation of its log of 0.173, the probabilities from A are a
+multinomial group of counts 721, 202, 67 and 10, the probability from C to
+D is the share of 40 trials (binomial, 0.25), and the costs of the three
+living states are gamma, although the states use the numbers rather than
+these parameters. Its code is not in its installed `.R` file (only the
+set-up is), so `knitr::purl()` takes it from the vignette. "Tabular Input"
+(`h_tabular`) reads a hip replacement model from heemod's files and runs
+its one-way analysis, its PSA (lngamma and agecoef normal, rr binomial
+with 0.12 and 500, means away from the base case) and its demographic
+analysis of eight weighted profiles, with mortality rates by age group and
+sex from an Excel table. PEx Easy can build both with what it has: heemod
+draws a multinomial group as gamma counts divided by their total, as PEx
+Easy does (D17); heemod's lognormal is given by its mean, PEx Easy's by its
+median, exp(-sdlog^2 / 2) times the mean; the profiles are subgroups; the
+mortality tables are two lookup tables, since `lookup()` takes the value of
+the largest key at or below the age, as heemod's `look_up(bin = TRUE)`
+does. Three things differ. PEx Easy has no binomial distribution: a beta
+with the same mean and standard error is the usual distribution of a
+probability, and the cross-check draws heemod's binomial exactly by the
+inverse of its distribution function, a uniform parameter looked up in a
+table of the binomial distribution function. heemod's one-way analysis
+varies rr, a formula (`exp(np1)`); PEx Easy varies parameters, so two
+scenarios replace the formula. PEx Easy's distributions are centered on
+the base case, so the PSA of (h) is that of a copy of the model with the
+PSA's means. Options for the package: (1) a binomial distribution type and
+a reader of heemod's tabular files; (2) no change. Chosen: (2) (D99): the
+binomial is discrete and seldom the distribution of a probability, and a
+reader would have to translate heemod's formulas, which are R code (the
+vignette's own files use text values and a look-up over two columns, which
+PEx Easy's formulas do not take); PEx Easy's sections are tables already.
+The guide says how heemod's distributions are written in PEx Easy.
+Validation and documentation only: no change to the package code.
+
+Specification:
+
+1. (e): the cross-check runs the vignette's code unchanged (plots left out;
+   BCEA's drawing goes to a null device) after `set.seed(2026)`, and
+   heemod's PSA again from the same definitions with 2,000 samples. PEx
+   Easy's model is (c)'s with gamma counts for the probabilities from A,
+   the binomial share through a lookup table, and the relative risk
+   lognormal with its median. The base case (costs, life years, ICER) is
+   exact; the PSA of 5,000 samples gives each strategy's mean cost and life
+   years, the standard deviations of the incremental cost and life years,
+   the mean incremental net monetary benefit at the vignette's four
+   thresholds and the probability that combination therapy is
+   cost-effective at 5,000 and 6,000, each within three standard errors of
+   the difference.
+2. (h): the cross-check runs the vignette's code unchanged after
+   `set.seed(2026)`, and its PSA again from a copy of the files with 2,000
+   samples. PEx Easy's model has the same states, transitions, parameters
+   (calculations for those that are formulas), the mortality rates of the
+   Excel table, the profiles as subgroups and two scenarios for rr. Exact:
+   the base case (costs, QALYs, ICER), each one-way run, the weighted
+   profiles (costs, QALYs and the differences) and each profile. Within
+   three standard errors: the PSA's mean costs and QALYs and the standard
+   deviations of the differences.
+3. The validation article has a section on both, with what differs and the
+   vignettes' quirks: (e)'s costs resampled but unused, (h)'s profiles with
+   women coded 2 (read as women by the mortality look-up and as twice a man
+   by the revision hazard) and its PSA means away from the base case.
+4. The guide: how heemod's lognormal, multinomial and binomial are written
+   in PEx Easy.
+
+Plan (10.8): the block in `tools/pex_crossvalidate.R` after the block of
+(a), (c) and (d), with `run_code()` (a vignette's code without plots or
+printing), `binomial_table()`, `psa_stats()`, `psa_quantities()` and
+`heemod_draws()`, first run in scratch; the article's section and the
+filter of its rows from the general heemod table; the guide's paragraph
+after the correlations; D99; CLAUDE.md's count and validation list;
+progress status.
+
+Plan review: every point of the specification has a step. No package code
+changes, so no tests change and the full suite is not rerun; the
+cross-check is rerun in full, so that no other number moves, and the guide
+and the article are knitted. The PSA comparisons use different random
+numbers in the two packages, so they agree within three standard errors
+rather than exactly, as the hesim PSAs do. readxl reads the Excel table,
+as heemod does; it is in the scratch library used by the cross-check, not
+a dependency of PExEasy.
+
+Status (10.8): done. No package code changed, so no tests were run. The
+cross-check, rerun in full, compares 2,836 numbers, all agreeing; the 2,722
+of before are unchanged except that the four threshold labels of (c) now
+read "at 1,000" and so on. The 114 new numbers: (e), the base case exactly
+(costs, life years and ICER, 5 numbers) and its PSA within three standard
+errors (12: mean costs and life years, the standard deviations of the
+incremental cost and life years, the mean incremental net monetary benefit
+at four thresholds and the probability that combination therapy is
+cost-effective at 5,000 and 6,000); (h), the base case, the 40 one-way
+runs, the 8 numbers of the two scenarios of `rr`, the weighted profiles
+and the 32 numbers of the profiles exactly (91), and its PSA within three
+standard errors (6). The article's section and the guide's paragraph on
+heemod's distributions knit; `pkgdown::check_pkgdown()` finds no problems.
+Code review (high, five findings, all fixed): CLAUDE.md's count and this
+status waited for the cross-check; one-line functions written with
+`function(w)`; `format()` padded the threshold labels with spaces (now
+`trim = TRUE` with thousands separators, in (c) too); the guard of (h) did
+not name knitr, which it uses; the set-up of a vignette's code could change
+knitr's chunk options for later vignettes (`run_code()` restores them, and
+the vignettes of (f) and (g) now run through it too).
