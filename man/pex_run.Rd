@@ -42,6 +42,17 @@ cycle's start \code{time} in years.
 \item \code{checks}: warnings from \code{\link[=pex_validate]{pex_validate()}}.
 }
 
+For a patient-level simulation (\code{type = "des"}), \code{by_state} and \code{trace}
+are \code{NULL}, and the list also holds \code{outcomes} (the total of each
+outcome), \code{mc_se} (Monte Carlo standard errors), \code{events} (how often
+each event happens), \code{patients} (the results of each patient) and
+\code{survival} (the share of patients whose simulation has not ended, at
+time 0 and at each time a simulation ends). Its \code{cycles} and
+\code{cycles_by_category} hold the mean results of each year, without the
+discount factors: year \code{k} runs from time \code{k - 1} up to \code{k}, so a value
+counted at an event at exactly time \code{k} falls in year \code{k + 1}. The years
+add up to \code{summary}.
+
 Use \code{\link[=summary]{summary()}} for incremental results.
 }
 \description{

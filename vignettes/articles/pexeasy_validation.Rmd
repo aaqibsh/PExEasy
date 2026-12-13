@@ -713,6 +713,36 @@ cannot rebuild. In the example without cycles, the `qtimecov()` call that
 schedules death at the start takes the rate as `function(.time)`, so that
 statement is left out of both lists.
 
+WARDEN can also give running totals at regular times
+(`run_sim(timed_freq = 1)` for each whole year). It adds the patients'
+values up by time point in the order in which the time points first appear
+in its patient data, and fills the totals in by position. When no patient
+has an event at time 0, every running total therefore moves one time point
+earlier, and when only some patients start late, the totals before the end
+are wrong; only the final total is always right. PEx Easy instead shares
+each patient's values between the years itself, from WARDEN's patient data:
+a value counted over time by its time in each year (discounted as WARDEN
+discounts it), a value counted per cycle by its cycles that start in each
+year, and a value counted at an event in the year of the event. Year k runs
+from time k − 1 up to k, so a value counted at an event at exactly time k
+falls in year k + 1, while WARDEN counts it by time k. In WARDEN's examples,
+every patient has an event at time 0, so WARDEN's running totals are right.
+PEx Easy's, plus the values counted at events at exactly time k, agree with
+them at every whole year, in total (costs, QALYs and life years, discounted
+and undiscounted) and for each cost outcome. Each running total compared is
+the one at the year where the two differ most:
+
+```{r, echo = FALSE}
+tim <- results[results$check == "WARDEN timed outputs", ]
+tim_article <- sub(":.*", "", tim$quantity)
+knitr::kable(do.call(rbind, lapply(split(tim, factor(tim_article, unique(tim_article))), function(g) {
+  data.frame(Article = sub(":.*", "", g$quantity[1]),
+             "Whole years" = sub(".* to ([0-9]+) .*", "\\1", g$quantity[1]),
+             "Running totals compared" = nrow(g),
+             "Largest relative difference" = sci(max(g$relative)), check.names = FALSE)
+})), row.names = FALSE, align = "lrrr")
+```
+
 ## Closed forms
 
 When the time to death follows a known distribution, the expected life
@@ -723,7 +753,12 @@ is worth 10,000 × 0.08/(0.08 + ρ). With a Weibull time to death (shape 1.4,
 scale 14), the life expectancy is 14 Γ(1 + 1/1.4), and the discounted values
 are integrals of the survival curve times exp(−ρt), computed numerically.
 With 20,000 simulated patients, each mean is within three Monte Carlo
-standard errors (from the patients' own totals) of its exact value:
+standard errors (from the patients' own totals) of its exact value. So are
+the results of each year of the exponential model (year k runs from time
+k − 1 up to k), whose standard errors come from the distribution of the time
+to death T: in year k, a patient lives min(max(T − (k − 1), 0), 1) years,
+the cost at death falls in the year of death, and the share of patients
+alive at time t is exp(−0.08t):
 
 ```{r, echo = FALSE}
 show(results[results$check == "WARDEN simulation, closed forms", ], "Exact",

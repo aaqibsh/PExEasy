@@ -319,6 +319,28 @@ a value in a way `testServer()` cannot show it:
    showed). Fix: expect `"<td> TxDisc </td>"`, switch to `ref`, and expect
    two "changes time" labels for `int` and one for `ref`.
 
+16. (Proposed, not failing: 9.12) `test-pex_des_f.R`, "analyses that need
+   cycles refuse simulations", expects nine analyses to refuse a
+   simulation. Phase 2 of D86 makes seven of them available: results by
+   time horizon, survival and the comparison with observed survival, and
+   the budget impact (9.12, from the results of each year), and the
+   threshold and two-way analyses (later in phase 2). Until the test
+   changes, 9.12 computes and checks each year's results and the survival
+   of the simulated patients, but these functions keep refusing
+   simulations. Fix: keep only `pex_by_state()` and `pex_plot_trace()` in
+   its list (a simulation has no health states and no cohort trace), so
+   that the test checks those two still refuse.
+17. (9.12a, a new test) `test-pex_des_f.R`, "the years of a simulation add up
+   to its totals and agree with WARDEN's timed outputs", stops with an
+   error in the test's own helper `at_k()`: it builds the names of the
+   instant outcomes of a kind with `paste0(variables, suffix)`, and
+   `paste0()` turns no names into the name `""` (or `"_undisc"`), so
+   `warden_ebc`, which has an instant cost but no instant QALYs, selects a
+   column that does not exist ("undefined columns selected"). The models
+   after it are therefore not compared. A scratch copy of the test with
+   `paste0(..., recycle0 = TRUE)` passes all 42 expectations for the three
+   examples. Fix: add `recycle0 = TRUE` to that `paste0()`.
+
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
 value inside `ifelse()`, negative coefficients included ("NaNs produced"),
@@ -7543,3 +7565,134 @@ problems. Code review: `?pex_diagram_svg` now says which reactions are
 left out (those naming an event or action the model does not have); a
 name the model does not know warns once, from `pex_diagram_svg()`, as the
 functions it calls get the normalized model.
+
+### 9.12 Phase 2h: a simulation's results over time (D86)
+
+Results by time horizon, survival curves, the comparison with observed
+survival and the budget impact need the results of each period of time,
+which a cohort model has by cycle. WARDEN offers them as timed outputs
+(`run_sim(timed_freq = )`): the running totals of costs, QALYs and life
+years at every multiple of a time step. Tried on the nine WARDEN examples,
+they agree with the patient-level data. They are wrong, though, when a
+patient's first event is after time 0: `compute_outputs_timseq()` sums each
+time step's pieces in the order in which the steps first appear in the
+data, and fills a vector by position. When no patient has an event at time
+0, every running total moves one step earlier (a test model with fixed
+times shows 1 life year by time 1 when it has none). When only the first
+patient starts late, the steps are summed out of order and the totals at
+intermediate times are wrong: in a test with three patients, 0.83 life
+years by time 0. Only the last total is always right. PEx Easy therefore
+works out each year's results itself, from WARDEN's patient-level data
+(`ipd = 1`, which a base case keeps already) and with WARDEN's discounting
+formulas, and the cross-check compares them with WARDEN's timed outputs on
+the examples, where every patient has an event at time 0.
+
+The existing test "analyses that need cycles refuse simulations" expects
+`pex_horizon()`, `pex_survival_summary()`, `pex_plot_survival()`,
+`pex_compare_observed()` and `pex_budget_impact()` to refuse a simulation,
+so making them work needs the user's permission (5.1 item 16). The batch
+is split: 9.12a computes and checks the data; 9.12b, after the
+permission, opens the analyses, the app's cards, the report and the methods
+to simulations.
+
+Specification of 9.12a:
+
+1. Each year's results. `pex_run()` of a simulation fills `cycles` (one
+   data frame per strategy) and `cycles_by_category` with the results of
+   each year, as a cohort model has them for each cycle: year k is the
+   time from k - 1 to k, and the years run from 1 to the first year that
+   holds the last time of the simulation. Per patient (means over the
+   patients): undiscounted and discounted costs, QALYs and life years
+   (`cost`, `qaly`, `ly`, `cost_disc`, `qaly_disc`, `ly_disc`), and the
+   cost of each cost outcome (`cost`, `cost_disc`). `cycle` is the year
+   and `time` its start; there are no discount factors, as discounting is
+   continuous. A year counts what happens from its start up to, but not
+   including, its end: values counted over time for the part of each time
+   between events that falls in the year, values counted at an event when
+   the event is in the year, and values counted per cycle for the cycles
+   that start in the year. An event at exactly time k therefore counts in
+   year k + 1, as a cycle starting then does, so that a value charged at
+   the start of every year counts once in each year.
+2. Each piece keeps WARDEN's own value of the time between two events: a
+   value counted over time is shared between the years in proportion to
+   the discounted time in each (the time itself without discounting);
+   values per cycle are shared by the cycles in each year, each discounted
+   as WARDEN discounts it; a time between two events of the same instant
+   counts in the year of that instant. The years therefore add up to the
+   totals of the results (to rounding).
+3. Survival. `survival` holds, for each strategy, the share of patients
+   whose simulation has not ended (life years are counted until then) at
+   time 0 and just after each time at which a simulation ends: `strategy`,
+   `time`, `alive`. Its area is the mean time to the end of the
+   simulation, which is the undiscounted life years when every patient's
+   first event is at time 0 (or values accumulate backward).
+4. `?pex_run` describes the three for simulations. The analyses keep
+   refusing simulations until 5.1 item 16 is settled.
+
+Specification of 9.12b (after the permission):
+
+5. `pex_horizon()` and `pex_plot_horizon()`: horizons of whole years.
+   `pex_survival_summary()`: the curve "Alive (overall survival)" (the
+   share of patients whose simulation has not ended), the median as the
+   first time the share is 50% or less (exact for the step curve) and the
+   mean as its area. `pex_plot_survival()` draws the step curves, and
+   `pex_compare_observed()` compares them with the observed points.
+   `pex_budget_impact()`: each year's undiscounted costs by cost outcome;
+   a budget longer than the simulations has zero costs after them.
+6. The app shows the cards *Survival*, *Results by time horizon* and
+   *Budget impact* for simulations; the report and the methods file add
+   their sections and sentences.
+
+Validation (9.12a): the model with fixed times by hand, for each
+accumulation, with and without discounting; the years of every example
+add up to its totals; WARDEN's timed outputs of the nine examples at each
+whole year (values counted at an event at exactly that time are WARDEN's
+in the earlier year: the comparison adds them); an exponential time to
+death against the closed forms of each year's life years and of survival
+(within three standard errors).
+
+Plan (9.12a):
+
+- `R/pex_des_f.R`: `.pex_des_by_year(prep, md)` (the pieces of each time
+  between events in each year, the instants' years, the cycles' shares,
+  sums by strategy and year) and `.pex_des_survival(prep, md)`, called by
+  `.pex_des_patients()`; `.pex_des_results()` keeps them.
+- `R/pex_engine_f.R`: `?pex_run`.
+- Tests first (`test-pex_des_f.R`): the model with fixed times by hand
+  (forward, backward, discounted), the years adding up to the totals for
+  the examples (one with an instant outcome, one counted per cycle),
+  WARDEN's timed outputs, the exponential closed forms, the survival
+  table.
+- `tools/pex_crossvalidate.R` and the validation article: the timed
+  outputs of the nine examples (each year's running totals), the closed
+  forms, and WARDEN's misaligned totals described.
+- NEWS (in the `pex_run()` bullet), D86, function index, status.
+
+Plan review: every point has a step. `.pex_des_patients()` runs only for
+the base case (`keep_patients`), so the one-way analysis, scenarios, PSA
+and repeated runs are unchanged. The existing test "a simulation with fixed
+times gives the totals worked out by hand" expects `trace` to be NULL,
+which it stays (a simulation has no trace). The analyses read `cycles`
+only after `.pex_assert_cohort()`, so filling it changes no analysis until
+9.12b. The app's tables of results by cycle are for cohort models only.
+
+Status (9.12a, 2026-12-13): done. `.pex_des_by_year()` and
+`.pex_des_survival()` in `R/pex_des_f.R`, called by `.pex_des_patients()`
+(the base case only); `pex_run()` of a simulation holds `cycles`,
+`cycles_by_category` and `survival`, documented in `?pex_run`. Review
+changes: the piece that ends a time between events holds the rest of its
+cycles (a time ending just after a cycle's start, by rounding, would
+otherwise lose that cycle); year 1 also holds any time before 0; the
+discounted share is measured from the row's start (no underflow at large
+times); the app's table of results by cycle checks for a trace, which a
+simulation still does not have (it checked `cycles`, which a simulation
+now has). Tests: the model with fixed times by hand (19 expectations) and
+the exponential closed forms (8) pass; the third new test stops in its own
+helper (5.1 item 17), and a scratch copy with the fix passes its 42
+expectations. Cross-check: 1,883 numbers, all agree (172 new: 156 running
+totals of WARDEN's timed outputs for the nine examples, each at the year
+where the two differ most, largest relative difference 1e-14, and 16
+closed forms of the exponential model's years and survival, within three
+standard errors); the validation article renders with the new table.
+Full suite: 16 failures and 8 errors, the known ones and item 17 (5,103
+expectations pass, 32 more than after 9.11). Next: 9.12b after item 16.

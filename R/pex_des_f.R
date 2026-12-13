@@ -1173,8 +1173,173 @@
       tabulate(match(arm[first][md[["evttime"]][first] > 0], strategies), K)
     } else {
       integer(K)
-    }
+    },
+    years = .pex_des_by_year(prep, md),
+    survival = .pex_des_survival(strategies, arm[last], md[["evttime"]][last])
   )
+}
+
+# Each year's results of a run, from WARDEN's patient-level data `md`. Year
+# k is the time from k - 1 up to k. Each time between two events keeps
+# WARDEN's value for it, shared between the years it covers: a value counted
+# over time by its discounted time in each year (its time, undiscounted),
+# and a value counted per cycle by its cycles that start in each year, each
+# discounted as WARDEN discounts it. A value counted at an event goes to the
+# year of the event, as does a time between two events at the same instant.
+# The years therefore add up to the run's totals. Returns the results of
+# each year of each strategy, as a cohort model has them for each cycle, and
+# the costs of each year by cost outcome.
+.pex_des_by_year <- function(prep, md) {
+  strategies <- prep$strategies
+  S <- length(strategies)
+  arm <- match(md[["arm"]], strategies)
+  at <- md[["evttime"]]
+  from <- if (prep$backward) md[["prevtime"]] else at
+  to <- if (prep$backward) at else md[["nexttime"]]
+  n_year <- floor(max(to, at, 0)) + 1
+  year_of <- function(t) pmin(pmax(floor(t) + 1, 1), n_year)
+  # The pieces of the times between events: piece p is the part of row
+  # rows[p] that falls in year y[p], from t0 to t1. Year 1 also holds any
+  # time before 0.
+  first <- year_of(from)
+  n_piece <- pmax(first, pmin(ceiling(to), n_year)) - first + 1
+  rows <- rep.int(seq_along(from), n_piece)
+  y <- first[rows] + sequence(n_piece) - 1
+  t0 <- pmax(from[rows], ifelse(y == 1, -Inf, y - 1))
+  t1 <- pmin(to[rows], y)
+  point <- to[rows] <= from[rows]
+  ends <- t1 >= to[rows]
+  time_share <- (t1 - t0) / (to - from)[rows]
+  time_share[point] <- 1
+  discounted_share <- function(rate) {
+    if (rate == 0) return(time_share)
+    # The discounted time of the piece over that of its row, both measured
+    # from the row's start.
+    rho <- log1p(rate)
+    share <- exp(-rho * (t0 - from[rows])) * expm1(-rho * (t1 - t0)) /
+      expm1(-rho * (to - from)[rows])
+    share[point] <- 1
+    share
+  }
+  share_costs <- discounted_share(prep$r_c)
+  share_effects <- if (prep$r_e == prep$r_c) share_costs else discounted_share(prep$r_e)
+  # WARDEN counts the cycles of a time between events that start from its
+  # beginning up to its end, at most the cycles left, and discounts the j-th
+  # as at its beginning plus j - 1 cycles. A cycle that starts at a year's
+  # end goes to the next year, despite rounding; the piece that ends a time
+  # between events holds the rest of its cycles.
+  cycle_share <- function(v, rate) {
+    column <- function(ending, default) {
+      x <- md[[paste0(v, ending)]]
+      rep_len(if (is.null(x)) default else x, length(from))
+    }
+    len <- column("_cycle_l", 1)
+    start <- column("_cycle_starttime", 0)
+    most <- column("_max_cycles", NA_real_)
+    before <- pmax(0, ceiling((from - start) / len))
+    n <- pmax(0, ceiling((to - start) / len)) - before
+    capped <- !is.na(most)
+    n[capped] <- pmin(n[capped], pmax(0, most[capped] - before[capped]))
+    started <- function(t) {
+      pmin(n[rows], pmax(0, pmax(0, ceiling((t - start[rows]) / len[rows] - 1e-9)) - before[rows]))
+    }
+    m0 <- started(t0)
+    m1 <- started(t1)
+    m1[ends] <- n[rows][ends]
+    none <- n[rows] == 0
+    undisc <- (m1 - m0) / n[rows]
+    disc <- if (rate == 0) undisc else {
+      q <- (1 + rate)^-len[rows]
+      (q^m0 - q^m1) / (1 - q^n[rows])
+    }
+    undisc[none] <- 0
+    disc[none] <- 0
+    undisc[point] <- 1
+    disc[point] <- 1
+    list(undisc = undisc, disc = disc)
+  }
+  N <- n_year * S
+  piece_cell <- as.integer((y - 1) * S + arm[rows])
+  event_cell <- as.integer((year_of(at) - 1) * S + arm)
+  per_patient <- function(x, cell) {
+    out <- numeric(N)
+    sums <- rowsum(x, cell)
+    out[as.integer(rownames(sums))] <- sums[, 1L]
+    out / prep$patients
+  }
+  oc <- prep$outcomes
+  totals <- list(cost = numeric(N), qaly = numeric(N), cost_disc = numeric(N),
+                 qaly_disc = numeric(N))
+  by_outcome <- list()
+  for (k in which(oc$kind != "other")) {
+    v <- oc$variable[k]
+    cost <- oc$kind[k] == "cost"
+    disc <- md[[v]]
+    undisc <- md[[paste0(v, "_undisc")]]
+    if (oc$accrual[k] == "instant") {
+      d <- per_patient(disc, event_cell)
+      u <- per_patient(undisc, event_cell)
+    } else {
+      share <- if (oc$accrual[k] == "cycle") {
+        cycle_share(v, if (cost) prep$r_c else prep$r_e)
+      } else {
+        list(undisc = time_share, disc = if (cost) share_costs else share_effects)
+      }
+      d <- per_patient(disc[rows] * share$disc, piece_cell)
+      u <- per_patient(undisc[rows] * share$undisc, piece_cell)
+    }
+    if (cost) {
+      totals$cost <- totals$cost + u
+      totals$cost_disc <- totals$cost_disc + d
+      by_outcome[[v]] <- list(cost = u, cost_disc = d)
+    } else {
+      totals$qaly <- totals$qaly + u
+      totals$qaly_disc <- totals$qaly_disc + d
+    }
+  }
+  totals$ly <- per_patient(md[["lys_undisc"]][rows] * time_share, piece_cell)
+  totals$ly_disc <- per_patient(md[["lys"]][rows] * share_effects, piece_cell)
+  # Cell (y - 1) * S + s is year y of strategy s.
+  of_strategy <- function(x, s) x[seq(s, N, by = S)]
+  year <- seq_len(n_year)
+  cycles <- lapply(seq_len(S), function(s) {
+    data.frame(cycle = year, time = year - 1, cost = of_strategy(totals$cost, s),
+               qaly = of_strategy(totals$qaly, s), ly = of_strategy(totals$ly, s),
+               cost_disc = of_strategy(totals$cost_disc, s),
+               qaly_disc = of_strategy(totals$qaly_disc, s),
+               ly_disc = of_strategy(totals$ly_disc, s))
+  })
+  names(cycles) <- strategies
+  cats <- as.character(names(by_outcome))
+  column <- function(name) {
+    unlist(lapply(seq_len(S), function(s) {
+      lapply(cats, \(v) of_strategy(by_outcome[[v]][[name]], s))
+    }), use.names = FALSE)
+  }
+  C <- length(cats)
+  list(cycles = cycles,
+       by_category = data.frame(strategy = rep(strategies, each = C * n_year),
+                                category = rep(rep(cats, each = n_year), S),
+                                cycle = rep(year, C * S), time = rep(year - 1, C * S),
+                                cost = as.numeric(column("cost")),
+                                cost_disc = as.numeric(column("cost_disc")),
+                                stringsAsFactors = FALSE))
+}
+
+# The share of patients whose simulation has not ended (life years are
+# counted until then), at time 0 and at each time a simulation ends, for
+# each strategy, from the time of each patient's last event.
+.pex_des_survival <- function(strategies, arm, end) {
+  end <- pmax(end, 0)
+  out <- do.call(rbind, lapply(strategies, function(s) {
+    e <- end[arm == s]
+    time <- sort(unique(c(0, e)))
+    data.frame(strategy = s, time = time,
+               alive = 1 - cumsum(tabulate(match(e, time), length(time))) / length(e),
+               stringsAsFactors = FALSE)
+  }))
+  rownames(out) <- NULL
+  out
 }
 
 # Warnings from a run of a simulation: WARDEN's own, and patients whose
@@ -1210,7 +1375,8 @@
   structure(list(model = model, summary = summary, costs_by_category = costs_by_category,
                  outcomes = out$outcomes, mc_se = .pex_des_mc_se(model, out$patients),
                  events = out$events, patients = out$patients, by_state = NULL,
-                 trace = NULL, cycles = NULL, cycles_by_category = NULL,
+                 trace = NULL, cycles = out$years$cycles,
+                 cycles_by_category = out$years$by_category, survival = out$survival,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),
             class = "pex_results")
 }

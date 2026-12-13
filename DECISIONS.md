@@ -2513,6 +2513,25 @@ later), **Open** (needs your input before going further).
   an event may be named Start (warden_ipd). Arcs that reach above or below
   the rows now widen the image instead of being cut off. One diagram
   serves every strategy unless a reaction is for one strategy.
+- **Phase 2h, a simulation's results over time (2026-12-13):** WARDEN's
+  timed outputs (`run_sim(timed_freq = )`) are not used. They agree with
+  the patient-level data on the nine examples, where every patient has an
+  event at time 0, but `compute_outputs_timseq()` adds each time step's
+  pieces in the order in which the steps first appear in the data and
+  fills its vector by position: when no patient has an event at time 0,
+  every running total moves one step earlier, and when only the first
+  patient starts later, the intermediate totals are wrong. PEx Easy works
+  out each year's results from WARDEN's patient-level data instead,
+  sharing WARDEN's value of each time between events among the years it
+  covers (by discounted time, or by WARDEN's discounted cycles), so the
+  years add up to the totals. A year counts what happens from its start up
+  to its end: an event at exactly time k counts in year k + 1, so a value
+  charged at the start of every year counts once in each year; WARDEN's
+  timed outputs count such an event by time k, and the cross-check allows
+  for it. Survival is the share of patients whose simulation has not
+  ended, as life years are counted until then. Opening the analyses to
+  simulations waits for the user's permission to change an existing test
+  (`progress.md` 5.1 item 16).
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only
@@ -2531,4 +2550,5 @@ later), **Open** (needs your input before going further).
   numbers (they come from values drawn at the patient level); PEx Easy
   keeps WARDEN's behavior and documents it, rather than giving each
   strategy a copy of the patient's streams, which would change the
-  articles' results.
+  articles' results. (6) WARDEN's timed outputs (above): report their
+  misalignment to WARDEN's author?

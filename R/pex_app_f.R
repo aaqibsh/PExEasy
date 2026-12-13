@@ -2668,7 +2668,7 @@ pexeasy_app <- function(model = NULL) {
     output$res_cycles <- shiny::renderTable({
       res <- need_results()
       st <- input$res_cycles_strategy
-      shiny::validate(shiny::need(!is.null(st) && st %in% names(res$cycles), "Choose a strategy."))
+      shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
       d <- res$cycles[[st]]
       tr <- res$trace[[st]][-1L, , drop = FALSE]
       out <- data.frame(Cycle = d$cycle, `Start (years)` = signif(d$time, 6),

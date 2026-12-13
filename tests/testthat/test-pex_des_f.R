@@ -232,6 +232,38 @@ test_that("a simulation with fixed times gives the totals worked out by hand", {
   expect_equal(d$summary$cost_undisc, c(450, 650))
 })
 
+test_that("each year of a simulation with fixed times holds what happens in it", {
+  res <- pex_run(pex_test_des())
+  a <- res$cycles$A
+  expect_identical(names(a), c("cycle", "time", "cost", "qaly", "ly", "cost_disc",
+                               "qaly_disc", "ly_disc"))
+  expect_equal(a$cycle, 1:6)
+  expect_equal(a$time, 0:5)
+  expect_equal(a$cost, c(0, 150, 100, 100, 100, 0))
+  expect_equal(a$ly, c(0, 1, 1, 1, 1, 0))
+  expect_equal(res$cycles$B$cost, c(0, 250, 200, 200, 0, 0))
+  expect_equal(res$cycles$B$qaly, c(0, 1, 1, 1, 0, 0))
+  cc <- res$cycles_by_category
+  expect_identical(names(cc), c("strategy", "category", "cycle", "time", "cost", "cost_disc"))
+  expect_equal(cc$cost[cc$strategy == "B" & cc$category == "c_inst"], c(0, 50, 0, 0, 0, 0))
+  expect_equal(cc$cost[cc$strategy == "B" & cc$category == "c_on"], c(0, 200, 200, 200, 0, 0))
+  back <- pex_run(pex_test_des(accumulate = "backward"))
+  expect_equal(back$cycles$A$cost, c(100, 150, 100, 100, 100, 0))
+  expect_equal(back$cycles$B$ly, c(1, 1, 1, 1, 0, 0))
+  d <- pex_run(pex_test_des(discount = 0.035))
+  rho <- log(1.035)
+  ong <- \(v, t1, t2) v * (exp(-rho * t1) - exp(-rho * t2)) / rho
+  expect_equal(d$cycles$A$cost_disc, c(0, ong(100, 1, 2) + 50 / 1.035, ong(100, 2, 3),
+                                       ong(100, 3, 4), ong(100, 4, 5), 0))
+  expect_equal(d$cycles$B$qaly_disc, c(0, ong(1, 1, 2), ong(1, 2, 3), ong(1, 3, 4), 0, 0))
+  expect_equal(d$cycles$A$cost, a$cost)
+  sv <- res$survival
+  expect_identical(names(sv), c("strategy", "time", "alive"))
+  expect_identical(sv$strategy, c("A", "A", "B", "B"))
+  expect_equal(sv$time, c(0, 5, 0, 4))
+  expect_equal(sv$alive, c(1, 0, 1, 0))
+})
+
 test_that("a run works when its caller holds WARDEN's reserved names", {
   f <- function() {
     i <- 1
@@ -331,6 +363,75 @@ test_that("simulated times to death agree with an exponential curve", {
             3 * sd(res$patients$ly_undisc) / sqrt(4000))
   expect_lt(abs(res$summary$qaly - 1 / (0.2 + log(1.035))),
             3 * se$se[se$measure == "qaly"])
+})
+
+test_that("a simulation's yearly life years and survival follow an exponential time to death", {
+  m <- pex_model(
+    type = "des",
+    settings = pex_settings(discount_costs = 0, discount_effects = 0.035, patients = 4000L),
+    strategies = "All",
+    parameters = data.frame(name = "rate", value = 0.2),
+    items = data.frame(name = c("q", "c"), level = "patient_strategy",
+                       expression = c("1", "0")),
+    events = data.frame(name = c("start", "death")),
+    reactions = data.frame(event = c("", "", "death"),
+                           action = c("schedule", "schedule", "end"),
+                           target = c("start", "death", ""),
+                           expression = c("0", "rexp(1, rate)", "")),
+    outcomes = data.frame(variable = c("q", "c"), kind = c("qaly", "cost")))
+  res <- pex_run(m)
+  y <- res$cycles$All
+  k <- 1:10
+  expected <- (exp(-0.2 * (k - 1)) - exp(-0.2 * k)) / 0.2
+  expect_true(all(abs(y$ly[k] - expected) < 3 * 0.5 / sqrt(4000)))
+  expect_equal(sum(y$ly_disc), res$summary$ly)
+  sv <- res$survival
+  at <- function(t) sv$alive[findInterval(t, sv$time)]
+  for (t in c(1, 3, 10)) {
+    p <- exp(-0.2 * t)
+    expect_lt(abs(at(t) - p), 3 * sqrt(p * (1 - p) / 4000))
+  }
+  expect_equal(sum(sv$alive[-nrow(sv)] * diff(sv$time)), res$summary$ly_undisc)
+  expect_equal(sv$alive[nrow(sv)], 0)
+  expect_true(all(diff(sv$alive) < 0))
+})
+
+test_that("the years of a simulation add up to its totals and agree with WARDEN's timed outputs", {
+  for (ex in c("warden_ebc", "warden_cycles", "warden_no_cycles")) {
+    m <- pex_example(ex)
+    m$settings$patients <- 300L
+    res <- pex_run(m)
+    prep <- .pex_prepare(m)
+    args <- .pex_des_args(prep, rbind(.pex_base_values(m)), ipd = 1L)
+    args$timed_freq <- 1
+    sim <- .pex_des_call(args)$result[[1]][[1]]
+    md <- as.data.frame(sim$merged_df)
+    timed <- sim$timed_outputs
+    tp <- timed$timepoints
+    whole <- tp[tp >= 1 & tp == round(tp)]
+    oc <- m$outcomes
+    for (s in m$strategies$name) {
+      y <- res$cycles[[s]]
+      total <- res$summary[res$summary$strategy == s, ]
+      expect_equal(sum(y$cost_disc), total$cost, tolerance = 1e-12)
+      expect_equal(sum(y$qaly), total$qaly_undisc, tolerance = 1e-12)
+      expect_equal(sum(y$ly_disc), total$ly, tolerance = 1e-12)
+      # WARDEN counts a value at an event at exactly time k by time k; PEx
+      # Easy counts it in year k + 1.
+      at_k <- function(kind, suffix) {
+        cols <- paste0(oc$variable[oc$kind == kind & oc$accrual == "instant"], suffix)
+        vapply(whole, \(k) sum(md[md$arm == s & md$evttime == k, cols, drop = FALSE]), 0) / 300
+      }
+      theirs <- function(name) timed[[name]][[s]][match(whole, tp)]
+      expect_equal(cumsum(y$cost)[whole] + at_k("cost", "_undisc"), theirs("total_costs_undisc"),
+                   tolerance = 1e-12)
+      expect_equal(cumsum(y$cost_disc)[whole] + at_k("cost", ""), theirs("total_costs"),
+                   tolerance = 1e-12)
+      expect_equal(cumsum(y$qaly_disc)[whole] + at_k("qaly", ""), theirs("total_qalys"),
+                   tolerance = 1e-12)
+      expect_equal(cumsum(y$ly)[whole], theirs("total_lys_undisc"), tolerance = 1e-12)
+    }
+  }
 })
 
 test_that("analyses that need cycles refuse simulations", {

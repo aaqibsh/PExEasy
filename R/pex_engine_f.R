@@ -757,6 +757,17 @@
 #'     cycle's start `time` in years.
 #'   * `checks`: warnings from [pex_validate()].
 #'
+#'   For a patient-level simulation (`type = "des"`), `by_state` and `trace`
+#'   are `NULL`, and the list also holds `outcomes` (the total of each
+#'   outcome), `mc_se` (Monte Carlo standard errors), `events` (how often
+#'   each event happens), `patients` (the results of each patient) and
+#'   `survival` (the share of patients whose simulation has not ended, at
+#'   time 0 and at each time a simulation ends). Its `cycles` and
+#'   `cycles_by_category` hold the mean results of each year, without the
+#'   discount factors: year `k` runs from time `k - 1` up to `k`, so a value
+#'   counted at an event at exactly time `k` falls in year `k + 1`. The years
+#'   add up to `summary`.
+#'
 #'   Use [summary()] for incremental results.
 #' @seealso [pex_run_dsa()], [pex_run_psa()], [pex_icer()]
 #' @export

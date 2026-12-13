@@ -1450,6 +1450,40 @@ checks$des_closed <- rbind(
           1500 * w_disc + 10000 * w_death)
 )
 
+# Each year of the exponential model. In year k (from time k - 1 up to k), a
+# patient who dies at T lives min(max(T - (k - 1), 0), 1) years, discounted
+# (exp(-rho (k - 1)) - exp(-rho min(max(T, k - 1), k))) / rho, and the cost
+# at death is 10,000 exp(-rho T) if k - 1 <= T < k; the share alive at time
+# t is exp(-lambda t). The expected values, and the standard errors of the
+# means, come from the distribution of T by numerical integration.
+expo_n <- nrow(expo$patients)
+expo_source <- paste0("Expected value of the model's distribution, ",
+                      format(expo_n, big.mark = ","), " patients")
+expo_year <- function(quantity, pex, h, k) {
+  moment <- function(p) {
+    stats::integrate(\(t) h(t)^p * lambda * exp(-lambda * t), k - 1, k,
+                     rel.tol = 1e-12)$value + h(k)^p * exp(-lambda * k)
+  }
+  m1 <- moment(1)
+  compare("WARDEN simulation, closed forms", expo_source, "Exponential death (rate 0.08)",
+          quantity, "All", pex, m1, 3 * sqrt((moment(2) - m1^2) / expo_n))
+}
+expo_death <- expo$cycles_by_category[expo$cycles_by_category$category == "c_death", ]
+expo_alive <- function(t) expo$survival$alive[findInterval(t, expo$survival$time)]
+checks$des_closed_years <- do.call(rbind, lapply(c(1, 5, 10, 20), function(k) {
+  rbind(
+    expo_year(paste0("life years in year ", k, ", undiscounted"), expo$cycles$All$ly[k],
+              \(t) pmin(pmax(t - (k - 1), 0), 1), k),
+    expo_year(paste0("life years in year ", k, ", discounted"), expo$cycles$All$ly_disc[k],
+              \(t) (exp(-rho * (k - 1)) - exp(-rho * pmin(pmax(t, k - 1), k))) / rho, k),
+    expo_year(paste0("cost at death in year ", k, ", discounted"), expo_death$cost_disc[k],
+              \(t) ifelse(t >= k - 1 & t < k, 10000 * exp(-rho * t), 0), k),
+    compare("WARDEN simulation, closed forms", expo_source, "Exponential death (rate 0.08)",
+            paste0("share alive at time ", k), "All", expo_alive(k), exp(-lambda * k),
+            3 * sqrt(exp(-lambda * k) * (1 - exp(-lambda * k)) / expo_n))
+  )
+}))
+
 # An illness-death model in continuous time: from Healthy to Sick and to Dead,
 # and from Sick to Dead, with Weibull hazards in the time since the start
 # (clock forward; R's shape and scale), the competing times drawn at the
@@ -1637,6 +1671,73 @@ effects_rows <- lapply(names(effects_examples), function(article) {
           }), "All", both, nrow(ours) + nrow(theirs) - both, 0)
 })
 checks$warden_effects <- do.call(rbind, effects_rows)
+
+# WARDEN's timed outputs (run_sim(timed_freq = 1)) give running totals by
+# each whole year. WARDEN adds the patients' values up by time point in the
+# order the time points first appear in its patient data and fills them in by
+# position: when no patient has an event at time 0, every running total moves
+# one time point earlier, and when only some patients start late, the totals
+# before the end are wrong; only the final total is right. PEx Easy therefore
+# shares each patient's values between the years itself, from WARDEN's
+# patient data. In WARDEN's examples every patient has an event at time 0, so
+# the two can be compared: PEx Easy's running total by time k, plus the values
+# counted at events at exactly time k (which WARDEN counts by time k and PEx
+# Easy in year k + 1), is WARDEN's at every whole time point, in total and
+# for each cost outcome. Each row is the time point where the two differ
+# most.
+timed_totals <- list(
+  total_costs_undisc = c("costs, undiscounted", "cost", "cost", "_undisc"),
+  total_costs = c("costs, discounted", "cost_disc", "cost", ""),
+  total_qalys_undisc = c("QALYs, undiscounted", "qaly", "qaly", "_undisc"),
+  total_qalys = c("QALYs, discounted", "qaly_disc", "qaly", ""),
+  total_lys_undisc = c("life years, undiscounted", "ly", "", ""),
+  total_lys = c("life years, discounted", "ly_disc", "", ""))
+timed_rows <- lapply(names(effects_examples), function(article) {
+  m <- pex_example(effects_examples[[article]])
+  m$settings$patients <- 500L
+  res <- pex_run(m)
+  args <- .pex_des_args(.pex_prepare(m), rbind(.pex_base_values(m)), ipd = 1L)
+  args$timed_freq <- 1
+  sim <- .pex_des_call(args)$result[[1L]][[1L]]
+  md <- as.data.frame(sim$merged_df)
+  timed <- sim$timed_outputs
+  whole <- timed$timepoints[timed$timepoints >= 1 & timed$timepoints == round(timed$timepoints)]
+  oc <- m$outcomes
+  instant <- oc$variable[oc$accrual == "instant"]
+  rows <- list()
+  for (s in m$strategies$name) {
+    here <- md[md$arm == s, ]
+    one <- function(quantity, ours, columns, theirs) {
+      at_k <- vapply(whole, \(k) sum(as.matrix(here[here$evttime == k, columns, drop = FALSE])),
+                     0) / m$settings$patients
+      pex <- cumsum(ours)[whole] + at_k
+      ref <- theirs[match(whole, timed$timepoints)]
+      worst <- which.max(abs(pex - ref))
+      compare("WARDEN timed outputs", "WARDEN 2.0.6 run_sim(timed_freq = 1)",
+              "Running totals by each whole year",
+              paste0(article, ": ", quantity, ", by time k = 1 to ", max(whole),
+                     " (largest difference at k = ", whole[worst], ")"),
+              s, pex[worst], ref[worst], exact(ref[worst]))
+    }
+    for (nm in names(timed_totals)) {
+      q <- timed_totals[[nm]]
+      columns <- paste0(intersect(instant, oc$variable[oc$kind == q[3]]), q[4], recycle0 = TRUE)
+      rows[[length(rows) + 1L]] <- one(q[1], res$cycles[[s]][[q[2]]], columns, timed[[nm]][[s]])
+    }
+    by_cat <- res$cycles_by_category[res$cycles_by_category$strategy == s, ]
+    for (v in oc$variable[oc$kind == "cost"]) {
+      for (undisc in c(TRUE, FALSE)) {
+        suffix <- if (undisc) "_undisc" else ""
+        rows[[length(rows) + 1L]] <- one(
+          paste0("cost ", v, if (undisc) ", undiscounted" else ", discounted"),
+          by_cat[by_cat$category == v, if (undisc) "cost" else "cost_disc"],
+          if (v %in% instant) paste0(v, suffix) else character(), timed[[paste0(v, suffix)]][[s]])
+      }
+    }
+  }
+  do.call(rbind, rows)
+})
+checks$warden_timed <- do.call(rbind, timed_rows)
 
 # heemod -----------------------------------------------------------------------
 
