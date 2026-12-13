@@ -1010,6 +1010,54 @@ test_that("pex_replicate runs the base case again with other patients", {
   expect_error(pex_replicate(big, n = 10), "seed")
 })
 
+test_that("a simulation leaves the session's options and future plan as they were", {
+  m <- pex_test_des()
+  before <- options()
+  plan_before <- class(future::plan())
+  pex_run(m)
+  pex_run(m)
+  expect_identical(options(), before)
+  expect_identical(class(future::plan()), plan_before)
+})
+
+test_that("cores must be a whole number up to the cores available, and one in the web version", {
+  m <- pex_test_des()
+  most <- future::nbrOfWorkers(future::multisession)
+  expect_error(pex_run_psa(m, 10, cores = 0), "'cores'")
+  expect_error(pex_run_psa(m, 10, cores = 1.5), "'cores'")
+  expect_error(pex_run_psa(m, 10, cores = NA), "'cores'")
+  expect_error(pex_replicate(m, n = 2, cores = most + 1), paste0("from 1 to ", most))
+  hiv <- pex_example("hiv")
+  expect_identical(pex_run_psa(hiv, 20, seed = 1, cores = most)$cost,
+                   pex_run_psa(hiv, 20, seed = 1)$cost)
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_error(pex_replicate(m, n = 2, cores = 2), "web version")
+})
+
+test_that("several cores give a simulation's PSA and repeated runs the results of one core", {
+  skip_on_cran()
+  skip_if(length(find.package("PExEasy", lib.loc = .libPaths(), quiet = TRUE)) == 0L,
+          "PExEasy is not installed in a library")
+  skip_if(future::nbrOfWorkers(future::multisession) < 2L, "fewer than two cores")
+  m <- pex_example("warden_uncertainty")
+  m$settings$patients <- 50L
+  one <- pex_run_psa(m, n_sim = 4, seed = 1)
+  before <- options()
+  plan_before <- class(future::plan())
+  two <- pex_run_psa(m, n_sim = 4, seed = 1, cores = 2)
+  expect_identical(options(), before)
+  expect_identical(class(future::plan()), plan_before)
+  for (f in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
+    expect_identical(two[[f]], one[[f]])
+  }
+  expect_identical(pex_replicate(m, n = 3, patients = 20, cores = 2)$runs,
+                   pex_replicate(m, n = 3, patients = 20)$runs)
+  bad <- pex_test_des()
+  bad$reactions$expression[10] <- "NA"
+  expect_error(pex_replicate(bad, n = 2, cores = 2), "Run it on one core")
+})
+
 test_that("WARDEN's article on uncertainty is reproduced exactly, PSA, CEAC and EVPI included", {
   m <- pex_example("warden_uncertainty")
   expect_identical(nrow(des_checks(m)), 0L)

@@ -727,6 +727,14 @@ pexeasy_app <- function(model = NULL) {
 
 .pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))
 
+# The box for the number of cores of a simulation's PSA or repeated runs, up
+# to the cores available; none in the web version, which runs on one core.
+.pex_cores_input <- function(id) {
+  if (isTRUE(getOption("pexeasy.web"))) return(NULL)
+  shiny::numericInput(id, "Cores", 1, min = 1, max = future::nbrOfWorkers(future::multisession),
+                      step = 1, width = "7rem", updateOn = "blur")
+}
+
 # The numbers of patients typed for repeated runs, separated by spaces,
 # semicolons or a comma and a space; blank text gives `default`. A comma, a
 # point or an apostrophe between digits is refused rather than read as a
@@ -1142,6 +1150,7 @@ pexeasy_app <- function(model = NULL) {
                                      width = "8rem", updateOn = "blur"),
                  shiny::textInput("rep_patients", "Numbers of patients", "", width = "16rem",
                                   placeholder = "100 500 1000", updateOn = "blur"),
+                 .pex_cores_input("rep_cores"),
                  shiny::actionButton("run_rep", "Run repeated runs",
                                      class = "btn-primary pex-btn-inline")),
       shiny::p(class = "text-muted small",
@@ -1337,6 +1346,7 @@ pexeasy_app <- function(model = NULL) {
                                      updateOn = "blur"),
                  shiny::numericInput("psa_seed", "Random seed", 12345, min = 1, step = 1,
                                      width = "10rem", updateOn = "blur"),
+                 if (!web) des_only(.pex_cores_input("psa_cores")),
                  shiny::numericInput("psa_wtp_max", "Highest threshold for the curves", 100000,
                                      min = 0, step = 10000, width = "16rem",
                                      updateOn = "blur"),
@@ -2691,10 +2701,10 @@ pexeasy_app <- function(model = NULL) {
     # other than the base case, which is kept) would take longer than
     # .pex_long_run_seconds; `size` is their mean number of patients over the
     # base case's. `run` runs the analysis.
-    start_analysis <- function(runs, run, size = 1) {
+    start_analysis <- function(runs, run, size = 1, cores = 1L) {
       if (!is_des()) return(run())
       if (!simulate()) return(cannot_simulate())
-      seconds <- runs * size * shiny::isolate(sim_res())$seconds
+      seconds <- runs * size * shiny::isolate(sim_res())$seconds / cores
       if (seconds <= .pex_long_run_seconds) return(run())
       pending_analysis(run)
       patients <- if (size != 1) {
@@ -2705,7 +2715,8 @@ pexeasy_app <- function(model = NULL) {
         title = "This analysis may take a while",
         paste0("It runs the simulation ", format(runs, big.mark = ","), " times", patients,
                ", which would take about ", .pex_duration(seconds), " at the speed of the base ",
-               "case. The app waits until it ends. Fewer patients or samples take less time."),
+               "case", if (cores > 1L) paste0(" on ", cores, " cores"),
+               ". The app waits until it ends. Fewer patients or samples take less time."),
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
           shiny::actionButton("confirm_analysis", "Run it", class = "btn-primary"))))
@@ -2719,6 +2730,19 @@ pexeasy_app <- function(model = NULL) {
     analysis_error <- function(e) {
       shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
       NULL
+    }
+    # The Cores box of a simulation's PSA or repeated runs: 1 when there is
+    # none (the web version), NULL after saying what is wrong with it.
+    chosen_cores <- function(value) {
+      if (is.null(value)) return(1L)
+      most <- future::nbrOfWorkers(future::multisession)
+      if (!is.numeric(value) || !is.finite(value) || value < 1 || value > most ||
+          value != round(value)) {
+        shiny::showNotification(paste0("Choose a whole number of cores from 1 to ", most, "."),
+                                type = "error")
+        return(NULL)
+      }
+      as.integer(value)
     }
     shiny::observeEvent(input$run_dsa, {
       m <- model()
@@ -2892,17 +2916,20 @@ pexeasy_app <- function(model = NULL) {
         shiny::showNotification("Choose between 10 and 20,000 samples.", type = "error")
         return()
       }
+      cores <- if (m$type == "des") chosen_cores(input$psa_cores) else 1L
+      if (is.null(cores)) return()
       seed <- input$psa_seed
       start_analysis(round(n), function() {
         out <- tryCatch(
           shiny::withProgress(message = "Running the PSA", value = 0, {
             pex_run_psa(m, n_sim = round(n), seed = if (isTRUE(is.finite(seed))) seed else NULL,
                         chunk_size = max(100L, ceiling(n / 20)),
-                        progress = function(done, total) shiny::setProgress(done / total))
+                        progress = function(done, total) shiny::setProgress(done / total),
+                        cores = cores)
           }),
           error = analysis_error)
         if (!is.null(out)) psa_res(list(res = out, version = results_version()))
-      })
+      }, cores = cores)
     })
     psa <- shiny::reactive({
       r <- psa_res()
@@ -2923,12 +2950,14 @@ pexeasy_app <- function(model = NULL) {
       patients <- tryCatch(.pex_parse_patients(input$rep_patients, m$settings$patients),
                            error = analysis_error)
       if (is.null(patients)) return()
+      cores <- chosen_cores(input$rep_cores)
+      if (is.null(cores)) return()
       start_analysis(n * length(patients), function() {
-        out <- tryCatch(shiny::withProgress(pex_replicate(m, n, patients),
+        out <- tryCatch(shiny::withProgress(pex_replicate(m, n, patients, cores = cores),
                                             message = "Running the repeated runs"),
                         error = analysis_error)
         if (!is.null(out)) rep_res(list(res = out, version = results_version()))
-      }, size = mean(patients) / m$settings$patients)
+      }, size = mean(patients) / m$settings$patients, cores = cores)
     })
     replicate_run <- shiny::reactive({
       r <- rep_res()

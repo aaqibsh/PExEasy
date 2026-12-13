@@ -10,7 +10,8 @@ pex_run_psa(
   n_sim = 1000L,
   seed = 12345L,
   chunk_size = 5000L,
-  progress = NULL
+  progress = NULL,
+  cores = 1L
 )
 
 \method{summary}{pex_psa}(object, comparator = NULL, wtp = NULL, ...)
@@ -26,6 +27,16 @@ pex_run_psa(
 
 \item{progress}{Optional function called as \code{progress(done, total)} after
 each chunk.}
+
+\item{cores}{Number of the computer's cores to run a patient-level
+simulation's samples on, from 1 to the cores available. With more than
+one, WARDEN's \code{\link[=run_sim_parallel]{run_sim_parallel()}} runs the samples in that many R
+sessions, which take a few seconds to start; the results are the same,
+as WARDEN seeds each sample by its number. Each of those sessions loads
+the installed PExEasy, so more than one core needs PExEasy loaded with
+\code{library(PExEasy)} (not \code{devtools::load_all()}). A cohort model's
+samples are evaluated together as vectors, so it does not use them. Not
+available in the web version.}
 
 \item{object}{A \code{pex_psa} object.}
 

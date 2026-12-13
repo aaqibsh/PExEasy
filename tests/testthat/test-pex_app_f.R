@@ -1219,6 +1219,31 @@ test_that("server makes repeated runs of a simulation and puts them in the repor
   })
 })
 
+test_that("the desktop app's simulation cards offer several cores, and the web version's do not", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "id=\"psa_cores\"", fixed = TRUE)
+  expect_match(ui, "id=\"rep_cores\"", fixed = TRUE)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(psa_cores = 1000, psa_n = 20, psa_seed = 1, run_psa = 1)
+    expect_s3_class(psa_res()$res, "pex_psa")
+  })
+  shiny::testServer(.pex_server(app_ssd(20L)), {
+    session$flushReact()
+    session$setInputs(rep_cores = 1, rep_n = 2, rep_patients = "10", run_rep = 1)
+    expect_s3_class(rep_res()$res, "pex_replicate")
+    session$setInputs(rep_cores = 0, rep_patients = "20", run_rep = 2)
+    expect_identical(rep_res()$res$patients, 10L)
+  })
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  ui <- as.character(.pex_ui())
+  expect_false(grepl("psa_cores", ui, fixed = TRUE))
+  expect_false(grepl("rep_cores", ui, fixed = TRUE))
+})
+
 test_that("server draws what each event changes in the strategy chosen", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

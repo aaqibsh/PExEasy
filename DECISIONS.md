@@ -2532,6 +2532,24 @@ later), **Open** (needs your input before going further).
   ended, as life years are counted until then. Opening the analyses to
   simulations waits for the user's permission to change an existing test
   (`progress.md` 5.1 item 16).
+- **Phase 2i, several cores on the desktop (2026-12-13):** `cores` runs a
+  simulation's PSA samples or repeated runs with WARDEN's
+  `run_sim_parallel()`, which seeds each run by its number exactly as
+  `run_sim()` does, so the results do not depend on the number of cores.
+  One-way analyses and scenarios stay on one core (WARDEN runs its
+  sensitivities one after another). The cores available come from
+  `future::nbrOfWorkers(future::multisession)` rather than the deprecated
+  `future::availableCores()` or a new dependency on parallelly. PEx Easy
+  restores the future plan and every option a WARDEN call changes (also
+  `run_sim()`'s progress-bar handler, which every simulation left in the
+  session until now). A failing parallel run loses WARDEN's messages on
+  where it stopped, so the error suggests one core. The number of cores
+  belongs to the computer, not to the model, so it is not saved with the
+  model or its analysis settings; the web version has one. Each core's R
+  session loads the installed PExEasy, so several cores need the session to
+  run that copy too (`library(PExEasy)`): under `devtools::load_all()` the
+  cores would run the installed code, not the source, and lose the internal
+  functions that `load_all()` attaches (found in testing).
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only

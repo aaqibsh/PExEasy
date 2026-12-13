@@ -940,6 +940,15 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #' @param chunk_size Maximum number of samples evaluated at once.
 #' @param progress Optional function called as `progress(done, total)` after
 #'   each chunk.
+#' @param cores Number of the computer's cores to run a patient-level
+#'   simulation's samples on, from 1 to the cores available. With more than
+#'   one, WARDEN's [run_sim_parallel()] runs the samples in that many R
+#'   sessions, which take a few seconds to start; the results are the same,
+#'   as WARDEN seeds each sample by its number. Each of those sessions loads
+#'   the installed PExEasy, so more than one core needs PExEasy loaded with
+#'   `library(PExEasy)` (not `devtools::load_all()`). A cohort model's
+#'   samples are evaluated together as vectors, so it does not use them. Not
+#'   available in the web version.
 #'
 #' @return An object of class `pex_psa`: a list with the `model`, `n_sim`,
 #'   `seed`, the sampled parameters `params` (samples x parameters) and
@@ -952,9 +961,10 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 #' summary(psa)
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
-                        progress = NULL) {
+                        progress = NULL, cores = 1L) {
   model <- .pex_read_model(model, "pex_run_psa")
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
+  cores <- .pex_check_cores(cores, "pex_run_psa", simulation = model$type == "des")
   .pex_stop_on_errors(.pex_check_and_run(model)$checks)
   pm <- pex_sample_parameters(model, n_sim, seed)
   n_sim <- nrow(pm)
@@ -962,7 +972,8 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   if (model$type == "des") {
     # A simulation's samples are one run_sim(), which seeds each sample by
     # its number, so they cannot be split into chunks.
-    parts <- list(.pex_des_engine(prep, pm, \(i) paste("PSA sample", i), psa = TRUE))
+    parts <- list(.pex_des_engine(prep, pm, \(i) paste("PSA sample", i), psa = TRUE,
+                                  cores = cores))
     if (is.function(progress)) progress(n_sim, n_sim)
   } else {
     chunks <- split(seq_len(n_sim), ceiling(seq_len(n_sim) / chunk_size))

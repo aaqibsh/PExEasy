@@ -996,13 +996,22 @@
   asNamespace("PExEasy")
 }
 
-# Calls run_sim() quietly. It is called from an empty environment, as it
-# refuses to run when its caller holds one of its reserved names; its
-# messages and progress bar are kept from the console, its warnings are
-# returned, and an error names the run, strategy, patient and event where it
-# happened. The random numbers of the session are left as they were.
-.pex_des_call <- function(args, run_labels = NULL, index = "sens") {
-  run_sim <- .pex_warden()$run_sim
+# Calls run_sim() quietly, or run_sim_parallel() on more than one core. It
+# is called from an empty environment, as it refuses to run when its caller
+# holds one of its reserved names; its messages and progress bar are kept
+# from the console, its warnings are returned, and an error names the run,
+# strategy, patient and event where it happened. The random numbers, options
+# and future plan of the session are left as they were.
+.pex_des_call <- function(args, run_labels = NULL, index = "sens", cores = 1L) {
+  run_sim <- if (cores > 1L) .pex_warden()$run_sim_parallel else .pex_warden()$run_sim
+  if (cores > 1L) {
+    args$ncores <- cores
+    old_plan <- future::plan("list")
+    on.exit(future::plan(old_plan), add = TRUE)
+  }
+  old_options <- options()
+  old_namespaces <- loadedNamespaces()
+  on.exit(.pex_restore_options(old_options, old_namespaces), add = TRUE)
   had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old_seed <- if (had_seed) get(".Random.seed", envir = globalenv(), inherits = FALSE)
   on.exit({
@@ -1011,7 +1020,7 @@
     } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
       rm(".Random.seed", envir = globalenv())
     }
-  })
+  }, add = TRUE)
   messages <- character()
   warnings <- character()
   result <- NULL
@@ -1031,16 +1040,65 @@
     NULL
   }, error = identity)
   if (!is.null(err)) {
-    stop(.pex_des_error(conditionMessage(err), messages, run_labels, index), call. = FALSE)
+    stop(.pex_des_error(conditionMessage(err), messages, run_labels, index, cores),
+         call. = FALSE)
   }
   list(result = result, warnings = unique(warnings))
+}
+
+# Sets back each option that has changed since `old` (from options()) and
+# removes those set since, unless a package was loaded meanwhile (not in
+# `namespaces`, from loadedNamespaces()), as its own options would go too.
+.pex_restore_options <- function(old, namespaces) {
+  now <- options()
+  keys <- names(old)
+  if (all(loadedNamespaces() %in% namespaces)) keys <- union(keys, names(now))
+  changed <- keys[!vapply(keys, \(k) identical(old[[k]], now[[k]]), logical(1))]
+  if (length(changed) > 0L) options(stats::setNames(lapply(changed, \(k) old[[k]]), changed))
+  invisible(NULL)
+}
+
+# The number of cores of a simulation's PSA or repeated runs: a whole number
+# from 1 to the cores available (as many as future's multisession plan would
+# use, which follows the mc.cores option). More than one starts that many R
+# sessions, each of which loads the installed PExEasy, which the web version
+# cannot do. A cohort model's PSA does not use them (`simulation = FALSE`).
+.pex_check_cores <- function(cores, fn, simulation = TRUE) {
+  if (!is.numeric(cores) || length(cores) != 1L || !is.finite(cores) || cores < 1 ||
+      cores != round(cores)) {
+    stop(fn, "(): 'cores' must be a whole number of at least 1.", call. = FALSE)
+  }
+  if (cores == 1) return(1L)
+  if (isTRUE(getOption("pexeasy.web"))) {
+    stop(fn, "(): the web version runs on one core, so 'cores' must be 1.", call. = FALSE)
+  }
+  available <- future::nbrOfWorkers(future::multisession)
+  if (cores > available) {
+    stop(fn, "(): 'cores' must be a whole number from 1 to ", available,
+         ", the cores available on this computer.", call. = FALSE)
+  }
+  # Each core's R session loads the copy installed first in .libPaths(), so
+  # this session must run that copy too (not the source, as with
+  # devtools::load_all()).
+  if (simulation) {
+    installed <- find.package("PExEasy", lib.loc = .libPaths(), quiet = TRUE)
+    same_copy <- length(installed) > 0L &&
+      normalizePath(installed[1L], "/", mustWork = FALSE) ==
+        normalizePath(getNamespaceInfo("PExEasy", "path"), "/", mustWork = FALSE)
+    if (!same_copy) {
+      stop(fn, "(): more than one core needs PExEasy installed and loaded with ",
+           "library(PExEasy), as the R session of each core loads the installed copy.",
+           call. = FALSE)
+    }
+  }
+  as.integer(cores)
 }
 
 # WARDEN's error in plain words, with where it happened from WARDEN's last
 # message before its note that an error occurred, such as "Error in
 # engine:event reaction; Analysis 2; Simulation 1; Arm int; Patient 3; Event
 # sicker; Time 2.31; ".
-.pex_des_error <- function(message, messages, run_labels, index) {
+.pex_des_error <- function(message, messages, run_labels, index, cores = 1L) {
   note <- grep("^An error occurred", messages)
   ctx <- if (length(note) > 0L && note[1L] > 1L) messages[note[1L] - 1L] else ""
   parts <- strsplit(ctx, "; ", fixed = TRUE)[[1L]]
@@ -1057,8 +1115,12 @@
     if (!is.na(part("Time"))) paste0("time ", part("Time")),
     if (grepl("initiate_evt", parts[1L], fixed = TRUE)) "at the start"
   )
+  # On several cores, WARDEN's messages on where it stopped are lost with
+  # the R session that failed.
   paste0("The simulation stopped", if (length(where)) paste0(" (", paste(where, collapse = ", "),
-                                                             ")"), ": ", message)
+                                                             ")"), ": ", message,
+         if (cores > 1L) paste0(if (!grepl("[.!?]$", message)) ".",
+                                " Run it on one core to see where it stopped."))
 }
 
 # Runs a simulation for the parameter values of `pm`: one run_sim() whose
@@ -1069,8 +1131,10 @@
 # QALYs and life years per patient, and runs x cost outcomes x strategies
 # arrays; with `keep_patients` (a single run) also the patients' totals, the
 # events, the outcomes and how many patients have a first event after time 0.
+# A PSA's samples and repeated runs run on `cores` cores (checked by
+# .pex_check_cores()).
 .pex_des_engine <- function(prep, pm, run_labels = NULL, psa = FALSE,
-                            keep_patients = FALSE, replicate = FALSE) {
+                            keep_patients = FALSE, replicate = FALSE, cores = 1L) {
   R <- nrow(pm)
   if (keep_patients && R != 1L) stop("keep_patients needs a single run.", call. = FALSE)
   index <- if (psa || replicate) "simulation" else "sens"
@@ -1082,7 +1146,7 @@
   }
   args <- .pex_des_args(prep, pm, run_labels, index, ipd = if (keep_patients) 1L else 0L,
                         psa_bool = psa)
-  called <- .pex_des_call(args, run_labels, index)
+  called <- .pex_des_call(args, run_labels, index, if (index == "simulation") cores else 1L)
   sims <- if (index == "simulation") called$result[[1L]] else lapply(called$result, `[[`, 1L)
   strategies <- prep$strategies
   K <- length(strategies)
@@ -1440,6 +1504,13 @@
 #'   (the default 20 is the number WARDEN's article on uncertainty uses).
 #' @param patients Numbers of patients of a run, such as
 #'   `c(100, 500, 1000)`; the default is the model's number of patients.
+#' @param cores Number of the computer's cores to run on, from 1 to the
+#'   cores available. With more than one, WARDEN's [run_sim_parallel()] runs
+#'   the runs in that many R sessions, which take a few seconds to start; the
+#'   results are the same, as WARDEN seeds each run by its number. Each of
+#'   those sessions loads the installed PExEasy, so more than one core needs
+#'   PExEasy loaded with `library(PExEasy)` (not `devtools::load_all()`). Not
+#'   available in the web version.
 #'
 #' @return An object of class `pex_replicate`: a list with the `model`, `n`,
 #'   the numbers of `patients` (sorted) and `runs`, a data frame with one row
@@ -1460,7 +1531,7 @@
 #' rep <- pex_replicate(pex_example("warden_ssd"), n = 5, patients = c(50, 200))
 #' rep
 #' summary(rep)
-pex_replicate <- function(model, n = 20L, patients = NULL) {
+pex_replicate <- function(model, n = 20L, patients = NULL, cores = 1L) {
   model <- .pex_read_model(model, "pex_replicate")
   if (model$type != "des") {
     stop("pex_replicate() repeats patient-level simulations: a cohort model gives the same ",
@@ -1471,6 +1542,7 @@ pex_replicate <- function(model, n = 20L, patients = NULL) {
     stop("pex_replicate(): 'n' must be a whole number of runs from 2 to 10,000.", call. = FALSE)
   }
   n <- as.integer(n)
+  cores <- .pex_check_cores(cores, "pex_replicate")
   patients <- patients %||% model$settings$patients
   limit <- .pex_des_max_patients
   if (!is.numeric(patients) || length(patients) == 0L || anyNA(patients) ||
@@ -1501,7 +1573,7 @@ pex_replicate <- function(model, n = 20L, patients = NULL) {
   runs <- lapply(patients, function(N) {
     prep$patients <- N
     label <- function(i) paste0("run ", i, " of ", format(N, big.mark = ","), " patients")
-    out <- .pex_des_engine(prep, pm, label, replicate = TRUE)
+    out <- .pex_des_engine(prep, pm, label, replicate = TRUE, cores = cores)
     data.frame(patients = N, run = rep(seq_len(n), each = K), strategy = rep(strategies, n),
                cost = as.vector(t(out$cost)), qaly = as.vector(t(out$qaly)),
                ly = as.vector(t(out$ly)), stringsAsFactors = FALSE)

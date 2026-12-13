@@ -340,6 +340,15 @@ a value in a way `testServer()` cannot show it:
    after it are therefore not compared. A scratch copy of the test with
    `paste0(..., recycle0 = TRUE)` passes all 42 expectations for the three
    examples. Fix: add `recycle0 = TRUE` to that `paste0()`.
+18. (9.13, a new test) `test-pex_des_f.R`, "several cores give a
+   simulation's PSA and repeated runs the results of one core", skips when
+   PExEasy is not installed, but `devtools::test()` loads it from source,
+   and several cores then need the installed copy loaded (9.13), so with an
+   installed copy the test stops at the refusal. Run with
+   `library(PExEasy)` (`testthat::test_file(load_package = "installed")`,
+   as `R CMD check` does), it passes all 10 expectations. Fix: skip unless
+   `getNamespaceInfo("PExEasy", "path")` is the copy installed first, as
+   `.pex_check_cores()` tests.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -7696,3 +7705,217 @@ closed forms of the exponential model's years and survival, within three
 standard errors); the validation article renders with the new table.
 Full suite: 16 failures and 8 errors, the known ones and item 17 (5,103
 expectations pass, 32 more than after 9.11). Next: 9.12b after item 16.
+
+### 9.13 Phase 2i: several cores on the desktop (D86)
+
+Design: WARDEN's `run_sim_parallel()` takes `run_sim()`'s arguments and
+`ncores`, and runs a call's simulations (WARDEN's `n_sim`: a PSA's
+samples, or the repeated runs of `pex_replicate()`) in that many R
+sessions, started with `future::plan(multisession)`, each of which loads
+the installed PExEasy. One-way analyses and scenarios are WARDEN's
+sensitivities, which it runs one after another in the calling session, so
+several cores help only the PSA and the repeated runs. Both engines seed
+each simulation by its number (`set.seed(simulation * 1007 * seed)`) with
+L'Ecuyer-CMRG, so the results do not depend on the number of cores
+(checked in a scratch installation: the four PSA samples of
+`warden_uncertainty`, run on one core and on two, are identical). Starting
+the sessions takes a few seconds (about 5 for two in the container), so
+several cores pay off for long analyses only.
+
+What `run_sim_parallel()` leaves behind: the plan `multisession` and the
+options `future.rng.onMisuse`, `progressr.handlers` and
+`progressr.interrupts`. `run_sim()` also sets `progressr.handlers` at
+every run, so every simulation PEx Easy runs has changed the session's
+options until now. PEx Easy restores the plan and every option a WARDEN
+call changes, for one core as for several. When a parallel run fails,
+WARDEN's messages that name the run, strategy, patient and event are
+written in the R session that fails and are lost with it; the error says
+so and suggests running on one core to see where. The number of cores is
+a property of the computer, not of the model: it is not saved in model
+files, links or the analysis settings (and item 13's test pins their
+names). The web version cannot start R sessions.
+
+Specification:
+
+1. `pex_run_psa()` and `pex_replicate()` gain `cores = 1L`: a whole
+   number from 1 to the cores available
+   (`future::nbrOfWorkers(future::multisession)`, which follows the
+   `mc.cores` option and the computer's limits; `future::availableCores()`
+   is deprecated and `parallelly` is not a dependency). With more than one,
+   a simulation's samples or runs run on that many cores, with the same
+   results. A cohort model's PSA is evaluated as vectors and ignores
+   `cores` (it is still checked). More than one core is an error in the
+   web version, and unless the session loaded PExEasy from the copy
+   installed first in its libraries (`library(PExEasy)`, not
+   `devtools::load_all()`), since each core's R session loads that copy.
+2. A simulation leaves the session's options and future plan as they
+   were, with one core or several.
+3. An error in a run on several cores ends with "Run it on one core to see
+   where it stopped."
+4. The app (desktop; simulations only): a *Cores* box on the PSA card and
+   on the repeated runs card (1 by default, at most the cores available),
+   checked before the run; the estimate of an analysis's duration, which
+   asks before one longer than two minutes, divides the time by the number
+   of cores and says how many. Not shown in the web version.
+5. Validation: the cross-check runs the PSA of `warden_uncertainty` on two
+   cores and on one (identical), when PExEasy is installed in a library
+   (skipped otherwise, with a note); the validation article says so.
+
+Plan (9.13):
+
+- Tests first: `test-pex_des_f.R`: a simulation leaves the options and the
+  plan as they were (one core, no installation needed); several cores give
+  the PSA and the repeated runs of `warden_uncertainty` the results of one
+  core, leave the options and plan as they were, and a failing run names
+  one core (skipped on CRAN, without an installed PExEasy, or with fewer
+  than two cores); `cores` must be a whole number of available cores, and
+  is refused in the web version. `test-pex_app_f.R`: the two *Cores* boxes
+  are in the desktop app's simulation cards and not in the web version's.
+- `R/pex_des_f.R`: `.pex_check_cores(cores, fn)`; `.pex_des_engine()` and
+  `.pex_des_call()` take `cores` (`run_sim_parallel()` with `ncores` when
+  above 1; the plan restored); `.pex_restore_options()`, used by
+  `.pex_des_call()` for every call; `.pex_des_error()` adds the hint.
+  `pex_replicate()` and `R/pex_analysis_f.R`'s `pex_run_psa()` take and
+  pass `cores`.
+- `R/pex_app_f.R`: `.pex_cores_input(id)` (NULL in the web version), the
+  two boxes, their checks, `start_analysis(..., cores)`.
+- Docs: `?pex_run_psa`, `?pex_replicate`, NEWS (the `pex_run_psa()`,
+  `pex_replicate()` and simulation app bullets), D86, function index,
+  CLAUDE.md, status; the cross-check block and a sentence in the
+  validation article.
+
+Plan review: every point has a step. The one-core path changes only in
+restoring the options, which no result depends on (the progress bar is
+captured). Results are identical by WARDEN's seeding, which the new test
+checks. `.pex_des_call()` keeps restoring the session's random numbers;
+the new restorations are added to its exit handler. The analysis settings
+and their names do not change (item 13). The app's existing long-analysis
+message keeps its text with one core (the test of item 12 reads it).
+Tests that run several cores need the installed package, so the full
+suite here runs them with `R_LIBS` pointing to a scratch installation.
+
+Found in testing: under `devtools::load_all()` the parallel test stopped
+with "could not find function \".set_last_ctx\"". `load_all()` attaches
+every internal function, the future package then leaves the functions it
+finds attached out of what it sends to each core, and the installed copy
+attached there does not export WARDEN's `.set_last_ctx()`. Each core would
+also run the installed code, which may differ from the source being
+edited. So `.pex_check_cores()` requires the session's PExEasy to be the
+copy installed first in `.libPaths()` (the folders compared), and the
+test, run with `library(PExEasy)` from a scratch installation of this
+tree (`testthat::test_file(load_package = "installed")`), passes all 10
+expectations. Its skips do not cover `load_all()` (item 18).
+
+Code review (against the plan): `future::plan()` gives only the top level
+of a nested plan, so the session's whole plan stack is saved with
+`future::plan("list")` and set back. Removing the options a call added
+would also remove those of a package loaded during the call (its
+`.onLoad()` sets them), so they are removed only when no package was
+loaded meanwhile; with PExEasy's imports none is (checked: a call adds
+only WARDEN's `progressr.handlers` and `future.rng.onMisuse` and changes
+`progressr.interrupts`).
+
+Status (2026-12-13): done. The new tests pass (options 2, `cores` checks 6,
+app 7; several cores 10 with the installed copy, item 18 under
+`load_all()`); the cross-check compares the 20-sample PSA of
+`warden_uncertainty` on two cores (a new R session with the installed
+copy) with the one-core PSA from the source, 21 numbers, all identical
+(1,904 numbers in all agree); the validation article says so. Full suite
+(`load_all()`, a scratch installation in `R_LIBS`, `NOT_CRAN=true`): 16
+failed, 9 errors, 1 skipped, 5,118 passed: the known failures, item 17 and
+item 18 (5.1).
+
+### 9.14 Phase 2j: patients drawn from the patient data (D86)
+
+Design: WARDEN's `replicate_profiles(profiles, replications, probabilities,
+replacement, seed_used)` draws `replications` rows of a table of patient
+profiles (`sample.int()` with the probabilities as weights, which need not
+add up to 1), so that a simulation can follow more patients than a data set
+has, each data patient standing for a weighted share of a population, or a
+random subset of them. No WARDEN article uses it. In PEx Easy the patient
+data (9.9) are the profiles, and a setting says how the simulated patients
+take their rows. The draw is made in the run's common inputs, with
+WARDEN's own function, after the run's items: WARDEN seeds them with
+`set.seed(simulation * 1007 * seed)`, so one-way analyses and scenarios
+draw the base case's patients and each PSA sample and repeated run draws
+its own, as each already simulates its own patients; the run's items draw
+the numbers they drew before; and the draws are the same on one core or
+several. A script that draws once with `replicate_profiles()` before
+`run_sim()` would keep the same patients in every PSA sample instead.
+
+Specification:
+
+1. `pex_settings()` gains `patient_rows`: `"in_order"` (simulated patient
+   i has the values of the data's patient i; the default, as before),
+   `"with_replacement"` or `"without_replacement"` (the patients are drawn
+   from the data's patients with WARDEN's `replicate_profiles()`), and
+   `patient_weight`: `NA` (equal weights) or the name of a variable of the
+   patient data with each patient's weight in the draw (used only when
+   patients are drawn). Saved in model files, links and scripts (written
+   only when not the defaults), compared by `pex_changes()`.
+2. The draw: at the end of the run's common inputs,
+   `patient_data <- local({ rows <- replicate_profiles(data.frame(row =
+   seq_len(n)), N, probabilities = patient_data[["w"]] or NULL, replacement
+   = TRUE or FALSE)$row; lapply(patient_data, function(v) v[rows]) })`,
+   with `n` the data's patients and `N` the run's; the R script writes the
+   same statement.
+3. Checks: drawing needs patient data; the weight variable must be a
+   variable of the patient data, its weights at least 0 with one above 0
+   and, without replacement, at least as many above 0 as patients; in order
+   or without replacement, a run cannot simulate more patients than the
+   data has (the existing check and `pex_replicate()`'s, now only for these
+   two); with replacement, any number.
+4. The app (simulations, both views): on the items page's *Patient data*
+   panel, a choice of how the simulated patients take the rows (in order,
+   drawn with replacement, drawn without replacement) and of the weights
+   (equal, or a variable of the patient data), set from the model when it
+   opens and offered again when the variables change; the panel's text
+   says the simulation can have more patients than the data when they are
+   drawn with replacement.
+5. The report and the methods file say how the patients were drawn (the
+   methods sentence for patients in order stays as it is).
+6. Validation: the cross-check draws the rows as WARDEN's run does
+   (L'Ecuyer-CMRG, `set.seed(1007 * seed)`, `replicate_profiles()`), gives
+   them to the article example_ipd's own code, run by WARDEN with 1,000
+   patients from the trial's 500, weighted by a variable, and compares its
+   totals with PEx Easy's `warden_ipd` set to draw them (exact); the
+   validation article says so.
+
+Plan (9.14):
+
+- Tests first, `test-pex_des_f.R`: the settings' defaults and refusals;
+  the checks (no patient data, unknown weight variable, negative or all-zero
+  weights, too few positive weights without replacement, more patients than
+  data in order or without replacement, any number with replacement, and
+  `pex_replicate()` likewise); the drawn patients equal
+  `replicate_profiles()`'s rows under WARDEN's seeding, for one-way runs as
+  the base case, and differ between PSA samples; weights of 0 are never
+  drawn; a model that draws in order gives the results it gave; the
+  settings survive JSON, links and the model script, and the R script
+  writes the draw and gives the same base case; `pex_changes()` names
+  them. `test-pex_app_f.R`: the two inputs on the items page and their
+  `testServer()` flow (choice stored in the settings, the weights offered
+  from the patient data). `test-pex_report_f.R`/`test-pex_methods_f.R`:
+  the sentences.
+- `R/pex_model_f.R`: `.pex_choices$patient_rows`, `pex_settings()`
+  arguments, validation of `patient_weight` (NA or one name), roxygen.
+- `R/pex_io_f.R`: `patient_weight` restored from JSON null; the model
+  script's list of simulation settings.
+- `R/pex_des_f.R`: checks in `.pex_check_des_patient_data()` (and
+  `.pex_check_des_settings()` for drawing without data); `prep$patient_rows`,
+  `prep$patient_weight`, `prep$n_data`; the draw statement at the end of the
+  common inputs in `.pex_des_args()`; `pex_replicate()`'s check;
+  `?pex_model`/`?pex_settings` text.
+- `R/pex_changes_f.R`: labels. `R/pex_report_f.R`, `R/pex_methods_f.R`:
+  the sentences. `R/pex_app_f.R`: the inputs, their observers and updates.
+- Cross-check block, validation article, NEWS (the `pex_model()` simulation
+  bullet and `pex_settings()`), D86, function index, CLAUDE.md, status.
+
+Plan review: every point of the specification has a step. A model that
+takes the rows in order gets no new statement, so the existing results,
+scripts and tests do not change. The draw follows the run's items, so the
+run's items draw the numbers they drew before, and patient-level draws are
+seeded by WARDEN for each patient, so only the patients' rows change. The
+expert-only options of the guided view are a fixed list that a test pins,
+so the two inputs are in both views. The app's existing texts that tests
+read are kept.

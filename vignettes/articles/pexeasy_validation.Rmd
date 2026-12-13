@@ -687,6 +687,26 @@ positive, the acceptability curves agree exactly, and the EVPI of
 show(unc_psa[unc_curves, ], "WARDEN")
 ```
 
+On a computer with several cores, `pex_run_psa(cores = 2)` and
+`pex_replicate(cores = 2)` run a simulation's samples or runs in two R
+sessions with WARDEN's `run_sim_parallel()`, which seeds each one by its
+number, as `run_sim()` does, so the number of cores does not change the
+results. Each of those sessions loads the installed package, so the script
+runs the article's PSA on two cores in a new R session with
+`library(PExEasy)` and compares it with the PSA above, run on one core from
+the package's source. The means agree exactly, as do the standard
+deviations and coefficients of variation:
+
+```{r, echo = FALSE}
+cores_rows <- results[results$check == "several cores", ]
+cores_means <- cores_rows[endsWith(cores_rows$quantity, "mean"), ]
+knitr::kable(data.frame(Quantity = cores_means$quantity, Strategy = cores_means$strategy,
+                        "Two cores" = num(cores_means$pex),
+                        "One core" = num(cores_means$reference),
+                        Difference = dif(cores_means$difference), check.names = FALSE),
+             row.names = FALSE, align = "llrrr")
+```
+
 WARDEN's `extract_from_reactions()` lists what the reactions to each event
 change by reading their code: each item or event that a statement assigns,
 schedules or moves, and whether the statement is inside a condition. The

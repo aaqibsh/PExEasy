@@ -6,7 +6,7 @@
 \alias{print.pex_replicate}
 \title{Repeat a simulation's base case with other patients}
 \usage{
-pex_replicate(model, n = 20L, patients = NULL)
+pex_replicate(model, n = 20L, patients = NULL, cores = 1L)
 
 \method{summary}{pex_replicate}(object, comparator = NULL, wtp = NULL, ...)
 
@@ -20,6 +20,14 @@ pex_replicate(model, n = 20L, patients = NULL)
 
 \item{patients}{Numbers of patients of a run, such as
 \code{c(100, 500, 1000)}; the default is the model's number of patients.}
+
+\item{cores}{Number of the computer's cores to run on, from 1 to the
+cores available. With more than one, WARDEN's \code{\link[=run_sim_parallel]{run_sim_parallel()}} runs
+the runs in that many R sessions, which take a few seconds to start; the
+results are the same, as WARDEN seeds each run by its number. Each of
+those sessions loads the installed PExEasy, so more than one core needs
+PExEasy loaded with \code{library(PExEasy)} (not \code{devtools::load_all()}). Not
+available in the web version.}
 
 \item{object}{A \code{pex_replicate} object.}
 

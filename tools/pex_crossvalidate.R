@@ -1183,6 +1183,40 @@ checks$warden_uncertainty <- rbind(
           unc_evpi_pex$evpi, unc_evpi$evpi[match(unc_evpi_pex$wtp, unc_evpi$wtp)],
           exact(unc_evpi_pex$evpi)))
 
+# The same PSA on two cores: pex_run_psa(cores = 2) runs the samples with
+# WARDEN's run_sim_parallel() in two R sessions, each of which loads the
+# installed PExEasy, so it runs in a new R session that loads the installed
+# copy with library() (this script loads the source, on which several cores
+# are refused). Its summaries are compared with those of the PSA above, run on
+# one core from the source, so an installed copy whose results differ from the
+# source's would disagree too. Skipped when PExEasy is not installed or the
+# computer has a single core.
+if (length(find.package("PExEasy", lib.loc = .libPaths(), quiet = TRUE)) > 0L &&
+    future::nbrOfWorkers(future::multisession) >= 2L) {
+  cores_script <- tempfile(fileext = ".R")
+  cores_out <- tempfile(fileext = ".rds")
+  writeLines(c(paste0(".libPaths(", paste(deparse(.libPaths()), collapse = ""), ")"),
+               "suppressMessages(library(PExEasy))",
+               "m <- pex_example(\"warden_uncertainty\")",
+               sprintf("saveRDS(pex_run_psa(m, n_sim = %dL, cores = 2), %s)",
+                       unc_psa$n_sim, deparse(cores_out))),
+             cores_script)
+  cores_status <- system2(file.path(R.home("bin"), "Rscript"), shQuote(cores_script),
+                          stdout = FALSE, stderr = FALSE)
+  if (cores_status != 0L || !file.exists(cores_out)) {
+    stop("The PSA of example_uncertainty on two cores did not finish.")
+  }
+  unc_psa_cores <- readRDS(cores_out)
+  checks$several_cores <- unc_rows(
+    paste0(psa_label, ", on two cores"),
+    unc_describe(\(s, m) unc_psa_cores[[m]][, unc_psa_cores$strategies == s]),
+    unc_psa_pex, source = "PEx Easy on one core")
+  checks$several_cores$check <- "several cores"
+} else {
+  message("The PSA on two cores is skipped: PExEasy is not installed in a library, ",
+          "or the computer has a single core.")
+}
+
 # WARDEN's article "How to Avoid Using Cycles to Speed Up Model"
 # (example_avoiding_cycles) as its code writes it, with and without cycles,
 # run by WARDEN.
