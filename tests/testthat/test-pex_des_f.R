@@ -810,3 +810,143 @@ test_that("WARDEN's article on individual patient data is reproduced exactly", {
   pex_example("warden_ipd")
   expect_identical(.Random.seed, seed)
 })
+
+test_that("psa is TRUE only in a PSA's runs, and psa and mvrnorm are reserved", {
+  m <- pex_test_des()
+  m$items <- rbind(data.frame(name = "extra", description = "", level = "run",
+                              expression = "if (psa) 10 else 0", output = FALSE), m$items)
+  m$items$expression[m$items$name == "c_on"] <- "cost_on + extra"
+  m$reactions$expression[1] <- "1 + 0 * psa"
+  m$reactions$expression[4] <- "cost_check + extra + 0 * psa"
+  m$parameters$dsa_low <- c(80, NA)
+  m$parameters$dsa_high <- c(120, NA)
+  expect_identical(nrow(des_checks(m)), 0L)
+  fixed <- function(extra, cost_on = 100) {
+    x <- m
+    x$items$expression[x$items$name == "extra"] <- extra
+    x$parameters$value[1] <- cost_on
+    pex_run(x)$summary$cost
+  }
+  expect_identical(pex_run(m)$summary$cost, fixed("0"))
+  expect_false(identical(fixed("0"), fixed("10")))
+  psa <- pex_run_psa(m, n_sim = 2, seed = 1)
+  expect_identical(unname(psa$cost[1, ]), fixed("10"))
+  expect_identical(unname(psa$cost[2, ]), fixed("10"))
+  d <- pex_run_dsa(m)$runs
+  expect_identical(d$cost[d$bound == "low"], fixed("0", 80))
+  for (nm in c("psa", "mvrnorm")) {
+    x <- pex_test_des()
+    x$items$name[2] <- nm
+    expect_des_check(x, "Items", "reserved")
+  }
+})
+
+test_that("mvrnorm() is MASS's in a simulation and in its WARDEN script", {
+  expect_identical(.pex_des_rename(quote(mvrnorm(1, c(1, 2), diag(2)))),
+                   quote(MASS::mvrnorm(1, c(1, 2), diag(2))))
+  m <- pex_test_des()
+  m$items <- rbind(data.frame(name = "u", description = "", level = "run",
+                              expression = "mvrnorm(1, c(100, 50), diag(c(4, 1)))",
+                              output = FALSE), m$items)
+  m$items$expression[m$items$name == "c_on"] <- "u[1]"
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_match(pex_to_r_script(m), "MASS::mvrnorm(1, c(100, 50), diag(c(4, 1)))", fixed = TRUE)
+  kinds <- RNGkind("L'Ecuyer-CMRG")
+  set.seed(1007)
+  u <- MASS::mvrnorm(1, c(100, 50), diag(c(4, 1)))
+  do.call(RNGkind, as.list(kinds))
+  x <- pex_test_des()
+  x$items$expression[x$items$name == "c_on"] <- sprintf("%.17g", u[1])
+  expect_identical(pex_run(m)$summary$cost, pex_run(x)$summary$cost)
+})
+
+test_that("pex_replicate runs the base case again with other patients", {
+  m <- ssd_patients(30L)
+  r <- pex_replicate(m, n = 3)
+  expect_s3_class(r, "pex_replicate")
+  expect_identical(r$n, 3L)
+  expect_identical(r$patients, 30L)
+  expect_named(r$runs, c("patients", "run", "strategy", "cost", "qaly", "ly"))
+  expect_identical(nrow(r$runs), 6L)
+  base <- pex_run(m)$summary
+  one <- r$runs[r$runs$run == 1L, ]
+  expect_identical(one$strategy, base$strategy)
+  expect_identical(one$cost, base$cost)
+  expect_identical(one$qaly, base$qaly)
+  expect_identical(one$ly, base$ly)
+  expect_false(identical(r$runs$cost[r$runs$run == 2L], base$cost))
+  r2 <- pex_replicate(m, n = 4, patients = c(10, 20))
+  expect_identical(r2$patients, c(10L, 20L))
+  expect_identical(nrow(r2$runs), 16L)
+  ten <- r2$runs[r2$runs$patients == 10L & r2$runs$run == 1L, ]
+  expect_identical(ten$cost, pex_run(ssd_patients(10L))$summary$cost)
+  s <- summary(r2)
+  expect_named(s, c("patients", "strategy", "measure", "mean", "sd", "cv"))
+  x <- r2$runs[r2$runs$patients == 20L, ]
+  ci <- x$cost[x$strategy == "int"]
+  cn <- x$cost[x$strategy == "noint"]
+  qi <- x$qaly[x$strategy == "int"]
+  qn <- x$qaly[x$strategy == "noint"]
+  pick <- function(st, ms) s[s$patients == 20L & s$strategy == st & s$measure == ms, ]
+  expect_equal(pick("int", "cost")$mean, mean(ci))
+  expect_equal(pick("int", "cost")$sd, sd(ci))
+  expect_equal(pick("int", "cost")$cv, 100 * sd(ci) / mean(ci))
+  expect_equal(pick("noint", "qaly")$mean, mean(qn))
+  expect_equal(pick("int", "inc_qaly")$sd, sd(qi - qn))
+  icer <- (ci - cn) / (qi - qn)
+  expect_equal(pick("int", "icer")$mean, mean(icer))
+  expect_equal(pick("int", "icer")$sd, sd(icer))
+  expect_equal(pick("int", "inmb")$mean, mean(m$settings$wtp * (qi - qn) - (ci - cn)))
+  expect_false(any(s$strategy == "noint" & s$measure %in% c("inc_cost", "icer", "inmb")))
+  expect_output(print(r2), "4 runs")
+  expect_error(pex_replicate(pex_example("hiv")), "patient-level")
+  expect_error(pex_replicate(m, n = 1), "'n'")
+  expect_error(pex_replicate(m, patients = c(10, 0)), "patients")
+  expect_error(pex_replicate(m, patients = 2.5), "patients")
+  big <- m
+  big$settings$simulation_seed <- 150000L
+  expect_identical(nrow(des_checks(big)), 0L)
+  expect_error(pex_replicate(big, n = 10), "seed")
+})
+
+test_that("WARDEN's article on uncertainty is reproduced exactly, PSA, CEAC and EVPI included", {
+  m <- pex_example("warden_uncertainty")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(m$settings$patients, 1000L)
+  expect_identical(nrow(m$parameters), 0L)
+  expect_identical(m$analysis_settings$psa_samples, 20L)
+  expect_identical(m$analysis_settings$wtp_max, 150000)
+  m$settings$patients <- 40L
+  base <- pex_run(m)$summary
+  ref <- pex_uncertainty_vignette(40L)[[1]][[1]]
+  expect_identical(base$cost, unname(ref$total_costs[base$strategy]))
+  expect_identical(base$qaly, unname(ref$total_qalys[base$strategy]))
+  expect_identical(base$ly_undisc, unname(ref$total_lys_undisc[base$strategy]))
+  r <- pex_replicate(m, n = 3, patients = c(20L, 40L))
+  for (n in c(20L, 40L)) {
+    sims <- pex_uncertainty_vignette(n, 3L)[[1]]
+    for (k in 1:3) {
+      x <- r$runs[r$runs$patients == n & r$runs$run == k, ]
+      expect_identical(x$cost, unname(sims[[k]]$total_costs[x$strategy]))
+      expect_identical(x$qaly, unname(sims[[k]]$total_qalys[x$strategy]))
+      expect_identical(x$ly, unname(sims[[k]]$total_lys[x$strategy]))
+    }
+  }
+  psa <- pex_run_psa(m, n_sim = 3)
+  ref <- pex_uncertainty_vignette(40L, 3L, TRUE)
+  for (k in 1:3) {
+    expect_identical(unname(psa$cost[k, ]), unname(ref[[1]][[k]]$total_costs[psa$strategies]))
+    expect_identical(unname(psa$qaly[k, ]), unname(ref[[1]][[k]]$total_qalys[psa$strategies]))
+  }
+  expect_false(identical(unname(psa$cost[1, ]), base$cost))
+  wtp <- seq(0, 150000, by = 1000)
+  both <- merge(pex_ceac(psa, wtp), as.data.frame(ceac_des(wtp, ref)),
+                by.x = c("wtp", "strategy"), by.y = c("wtp", "comparator"))
+  positive <- vapply(wtp, \(w) all(apply(w * psa$qaly - psa$cost, 1L, max) > 0), logical(1))
+  on <- both$wtp %in% wtp[positive]
+  expect_true(any(on) && any(!on))
+  expect_identical(both$prob[on], both$prob_best[on])
+  expect_true(all(both$prob_best[!on] == 0))
+  ref_evpi <- unique(as.data.frame(evpi_des(wtp, ref)))
+  expect_equal(pex_evpi(psa, wtp)$evpi, ref_evpi$evpi[match(wtp, ref_evpi$wtp)])
+})

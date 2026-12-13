@@ -2457,6 +2457,30 @@ later), **Open** (needs your input before going further).
   redrawn Weibull time). The app's formula reference called `beta_tx` a
   hazard ratio; for "weibull" and "llogis" it multiplies the scale, which
   the reference now says.
+- **Phase 2f (2026-12-13):** WARDEN's article example_uncertainty is the
+  example `warden_uncertainty`: the early breast cancer model, whose
+  utilities, costs and coefficients are run items that draw their own
+  values when the new built-in name `psa` is `TRUE` (WARDEN's `psa_bool`:
+  `TRUE` in a PSA's runs only), with `mvrnorm()` (MASS's, now allowed in
+  simulation formulas and reserved), `rgamma_mse()` and `rnorm()`, in the
+  article's order, so the PSA draws the article's numbers; the model has no
+  parameters. `coef16_psa` is drawn but used nowhere, as in the article.
+  `pex_replicate()` repeats the base case `n` times for each number of
+  patients (WARDEN's `n_sim` with `psa_bool = FALSE`): runs are seeded as
+  PSA samples are, so run 1 is the base case. Terminology: the article
+  calls the spread between these runs structural uncertainty; according to
+  PubMed, Briggs et al. 2012 (ISPOR-SMDM Task Force-6,
+  https://doi.org/10.1016/j.jval.2012.04.014) call it stochastic
+  (first-order) uncertainty, apart from parameter uncertainty, heterogeneity
+  and structural uncertainty (about the model's structure); PEx Easy calls
+  it the Monte Carlo error. WARDEN's `ceac_des()` gives every strategy a
+  probability of 0 at a threshold where any sample's largest net benefit is
+  not positive (its `sum(best == strategy)` is `NA` there, then set to 0);
+  `pex_ceac()` counts the samples in which each strategy is best at every
+  threshold, so the two agree only where every sample's largest net
+  benefit is positive (cross-check, tests). Identical to the article's code
+  with its 1,000 patients: base case, 20 runs of 50 to 1,000 patients, the
+  PSA, acceptability curves and EVPI.
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only

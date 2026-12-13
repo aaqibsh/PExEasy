@@ -14,10 +14,12 @@
 .pex_des_accruals <- c("ongoing", "instant", "cycle")
 .pex_des_max_patients <- 1e6
 
-# PEx Easy's built-in names and WARDEN's names for them.
+# PEx Easy's built-in names and WARDEN's names for them. `psa` is TRUE in
+# the runs of a probabilistic analysis, where an item can draw its own
+# values, as WARDEN's articles do with `psa_bool`.
 .pex_des_builtins <- c(strategy = "arm", time = "curtime", previous_time = "prevtime",
                        patient = "i", patients = "npats", run = "simulation",
-                       discount_costs = "drc", discount_effects = "drq")
+                       discount_costs = "drc", discount_effects = "drq", psa = "psa_bool")
 
 # Functions whose arguments include formulas of time: in `a` and `b` of
 # qtimecov() and `value` of adj_val(), the name `at` is the time at which
@@ -623,8 +625,9 @@
   streams <- .pex_des_streams(it)
   patient_vars <- unique(model$patient_data$variable)
   item_expr <- vector("list", nrow(it))
-  builtins <- list(run = c("patients", "run"), patient = c("patients", "run", "patient"),
-                   patient_strategy = c("patients", "run", "patient", "strategy"))
+  builtins <- list(run = c("patients", "run", "psa"),
+                   patient = c("patients", "run", "psa", "patient"),
+                   patient_strategy = c("patients", "run", "psa", "patient", "strategy"))
   visible <- base
   for (lv in .pex_des_levels) {
     above <- character()
@@ -663,7 +666,7 @@
   for (k in seq_len(nrow(rx))) {
     at_start <- !nzchar(rx$event[k])
     symbols <- c(base, it$name, if (at_start) {
-      c("strategy", "patient", "patients", "run", "discount_costs", "discount_effects",
+      c("strategy", "patient", "patients", "run", "psa", "discount_costs", "discount_effects",
         scheduled_by(rx$strategy[k]))
     } else {
       names(.pex_des_builtins)
@@ -730,7 +733,7 @@
 # Translation ---------------------------------------------------------------------
 
 # Renames PEx Easy's built-in names to WARDEN's and calls the functions of
-# stats as stats::f, in a checked formula.
+# stats as stats::f, and mvrnorm() as MASS's, in a checked formula.
 .pex_des_rename <- function(expr) {
   if (is.symbol(expr)) {
     nm <- as.character(expr)
@@ -752,6 +755,7 @@
   if (is.symbol(fn) && as.character(fn) %in% .pex_des_stats_funs) {
     fn <- call("::", as.name("stats"), fn)
   }
+  if (identical(fn, as.name("mvrnorm"))) fn <- quote(MASS::mvrnorm)
   as.call(c(list(fn), lapply(as.list(expr)[-1L], .pex_des_rename)))
 }
 
@@ -941,8 +945,10 @@
 # WARDEN's run_sim() arguments for runs with the parameter values of `pm`
 # (runs x parameters). The values that differ between runs are chosen by
 # `index`: WARDEN's `sens` (one-way and scenario runs, which simulate the
-# same patients) or `simulation` (PSA samples, each with its own patients).
-.pex_des_args <- function(prep, pm, run_labels = NULL, index = "sens", ipd = 0L) {
+# same patients) or `simulation` (PSA samples and repeated runs, each with
+# its own patients). `psa_bool` is TRUE in a PSA's runs only.
+.pex_des_args <- function(prep, pm, run_labels = NULL, index = "sens", ipd = 0L,
+                          psa_bool = index == "simulation") {
   R <- nrow(pm)
   label <- .pex_label_fun(run_labels)
   env <- new.env(parent = prep$sandbox)
@@ -972,7 +978,7 @@
     list(npats = prep$patients,
          n_sim = if (index == "simulation") R else 1L,
          n_sensitivity = if (index == "sens") R else 1L,
-         psa_bool = index == "simulation", input_out = prep$output_items, ipd = ipd,
+         psa_bool = psa_bool, input_out = prep$output_items, ipd = ipd,
          accum_backwards = prep$backward, seed = prep$seed))
 }
 
@@ -1056,26 +1062,28 @@
 }
 
 # Runs a simulation for the parameter values of `pm`: one run_sim() whose
-# runs are one-way or scenario runs (`psa = FALSE`, the same patients in
-# each) or PSA samples (`psa = TRUE`). Returns, like the cohort engine,
+# runs are one-way or scenario runs (the same patients in each), PSA
+# samples (`psa = TRUE`) or repeated runs of the base case (`replicate =
+# TRUE`), each with its own patients. Returns, like the cohort engine,
 # runs x strategies matrices of mean discounted and undiscounted costs,
 # QALYs and life years per patient, and runs x cost outcomes x strategies
 # arrays; with `keep_patients` (a single run) also the patients' totals, the
 # events, the outcomes and how many patients have a first event after time 0.
 .pex_des_engine <- function(prep, pm, run_labels = NULL, psa = FALSE,
-                            keep_patients = FALSE) {
+                            keep_patients = FALSE, replicate = FALSE) {
   R <- nrow(pm)
   if (keep_patients && R != 1L) stop("keep_patients needs a single run.", call. = FALSE)
-  index <- if (psa) "simulation" else "sens"
-  if (psa && prep$seed > .pex_des_seed_max(R, prep$patients)) {
-    stop("The simulation seed is too large for ", format(R, big.mark = ","), " PSA samples ",
-         "of ", format(prep$patients, big.mark = ","), " patients: WARDEN's seeds would pass ",
-         "R's largest integer. Use a seed of at most ",
+  index <- if (psa || replicate) "simulation" else "sens"
+  if (index == "simulation" && prep$seed > .pex_des_seed_max(R, prep$patients)) {
+    stop("The simulation seed is too large for ", format(R, big.mark = ","),
+         if (psa) " PSA samples" else " runs", " of ", format(prep$patients, big.mark = ","),
+         " patients: WARDEN's seeds would pass R's largest integer. Use a seed of at most ",
          format(.pex_des_seed_max(R, prep$patients), big.mark = ","), ".", call. = FALSE)
   }
-  args <- .pex_des_args(prep, pm, run_labels, index, ipd = if (keep_patients) 1L else 0L)
+  args <- .pex_des_args(prep, pm, run_labels, index, ipd = if (keep_patients) 1L else 0L,
+                        psa_bool = psa)
   called <- .pex_des_call(args, run_labels, index)
-  sims <- if (psa) called$result[[1L]] else lapply(called$result, `[[`, 1L)
+  sims <- if (index == "simulation") called$result[[1L]] else lapply(called$result, `[[`, 1L)
   strategies <- prep$strategies
   K <- length(strategies)
   n_cat <- length(prep$cost_outcomes)
@@ -1240,6 +1248,182 @@
     })
   })
   do.call(rbind, unlist(rows, recursive = FALSE))
+}
+
+# Repeated runs --------------------------------------------------------------------
+
+#' Repeat a simulation's base case with other patients
+#'
+#' Runs the base case of a patient-level simulation `n` times for each
+#' number of patients, each run with other simulated patients, as WARDEN's
+#' simulations with `psa_bool = FALSE` do. The spread of a result between
+#' the runs is its Monte Carlo error: the part of it that comes from
+#' simulating a finite number of patients, which more patients reduce.
+#' Parameters keep their base values and the name `psa` is `FALSE`, so
+#' nothing else changes between runs; a probabilistic analysis
+#' ([pex_run_psa()]) adds the uncertainty of the parameters.
+#'
+#' WARDEN seeds each run by its number and the model's seed: run 1 has the
+#' patients of the base case ([pex_run()]), and run k those of the PSA's
+#' sample k. A result whose coefficient of variation stays large with the
+#' largest number of patients needs more patients; the ICER varies most, as
+#' a ratio of two small differences.
+#'
+#' @param model A patient-level simulation (`type = "des"`).
+#' @param n Number of runs for each number of patients, from 2 to 10,000
+#'   (the default 20 is the number WARDEN's article on uncertainty uses).
+#' @param patients Numbers of patients of a run, such as
+#'   `c(100, 500, 1000)`; the default is the model's number of patients.
+#'
+#' @return An object of class `pex_replicate`: a list with the `model`, `n`,
+#'   the numbers of `patients` (sorted) and `runs`, a data frame with one row
+#'   per number of patients, run and strategy and the run's discounted mean
+#'   `cost`, `qaly` and `ly` per patient. `summary()` gives, for each number
+#'   of patients, the mean, standard deviation (`sd`) and coefficient of
+#'   variation (`cv`, 100 x SD / |mean|, missing when the mean is 0) over the
+#'   runs of each strategy's cost, QALYs and life years and, against the
+#'   comparator, of the incremental cost and QALYs, the ICER and the
+#'   incremental net monetary benefit at the threshold (`measure` is
+#'   `"cost"`, `"qaly"`, `"ly"`, `"inc_cost"`, `"inc_qaly"`, `"icer"` or
+#'   `"inmb"`).
+#' @seealso [pex_run()], whose summary gives the Monte Carlo standard errors
+#'   of a single run, and [pex_run_psa()].
+#' @export
+#'
+#' @examples
+#' rep <- pex_replicate(pex_example("warden_ssd"), n = 5, patients = c(50, 200))
+#' rep
+#' summary(rep)
+pex_replicate <- function(model, n = 20L, patients = NULL) {
+  model <- .pex_read_model(model, "pex_replicate")
+  if (model$type != "des") {
+    stop("pex_replicate() repeats patient-level simulations: a cohort model gives the same ",
+         "results in every run.", call. = FALSE)
+  }
+  if (!is.numeric(n) || length(n) != 1L || !is.finite(n) || n < 2 || n > 1e4 ||
+      n != round(n)) {
+    stop("pex_replicate(): 'n' must be a whole number of runs from 2 to 10,000.", call. = FALSE)
+  }
+  n <- as.integer(n)
+  patients <- patients %||% model$settings$patients
+  limit <- .pex_des_max_patients
+  if (!is.numeric(patients) || length(patients) == 0L || anyNA(patients) ||
+      any(patients < 1 | patients > limit | patients != round(patients))) {
+    stop("pex_replicate(): 'patients' must be whole numbers of patients from 1 to ",
+         format(limit, big.mark = ",", scientific = FALSE), ".", call. = FALSE)
+  }
+  patients <- sort(unique(as.integer(patients)))
+  .pex_stop_on_errors(.pex_check_structure(model))
+  # Each simulated patient reads the values of the patient with its number.
+  n_data <- length(unique(model$patient_data$patient))
+  if (n_data > 0L && max(patients) > n_data) {
+    stop("pex_replicate(): the patient data has values for ", format(n_data, big.mark = ","),
+         " patients, so a run can simulate at most ", format(n_data, big.mark = ","), ".",
+         call. = FALSE)
+  }
+  seed <- model$settings$simulation_seed
+  if (seed > .pex_des_seed_max(n, max(patients))) {
+    stop("pex_replicate(): the simulation seed is too large for ", n, " runs of ",
+         format(max(patients), big.mark = ","), " patients: WARDEN's seeds would pass R's ",
+         "largest integer. Use a seed of at most ",
+         format(.pex_des_seed_max(n, max(patients)), big.mark = ","), ".", call. = FALSE)
+  }
+  prep <- .pex_prepare(model)
+  pm <- rbind(.pex_base_values(model))[rep(1L, n), , drop = FALSE]
+  strategies <- prep$strategies
+  K <- length(strategies)
+  runs <- lapply(patients, function(N) {
+    prep$patients <- N
+    label <- function(i) paste0("run ", i, " of ", format(N, big.mark = ","), " patients")
+    out <- .pex_des_engine(prep, pm, label, replicate = TRUE)
+    data.frame(patients = N, run = rep(seq_len(n), each = K), strategy = rep(strategies, n),
+               cost = as.vector(t(out$cost)), qaly = as.vector(t(out$qaly)),
+               ly = as.vector(t(out$ly)), stringsAsFactors = FALSE)
+  })
+  runs <- do.call(rbind, runs)
+  rownames(runs) <- NULL
+  structure(list(model = model, n = n, patients = patients, runs = runs),
+            class = "pex_replicate")
+}
+
+#' @rdname pex_replicate
+#' @param object A `pex_replicate` object.
+#' @param comparator Comparator strategy; defaults to the model setting.
+#' @param wtp Willingness-to-pay threshold of the incremental net monetary
+#'   benefit; defaults to the model setting.
+#' @param ... Not used.
+#' @export
+summary.pex_replicate <- function(object, comparator = NULL, wtp = NULL, ...) {
+  model <- object$model
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, "summary", "comparator")
+  wtp <- wtp %||% model$settings$wtp
+  one <- function(N, strategy, measure, x) {
+    m <- mean(x)
+    s <- stats::sd(x)
+    data.frame(patients = N, strategy = strategy, measure = measure, mean = m, sd = s,
+               cv = if (is.finite(m) && m != 0) 100 * s / abs(m) else NA_real_,
+               stringsAsFactors = FALSE)
+  }
+  out <- lapply(object$patients, function(N) {
+    r <- object$runs[object$runs$patients == N, , drop = FALSE]
+    of <- function(s, m) r[[m]][r$strategy == s]
+    own <- lapply(strategies, function(s) {
+      do.call(rbind, lapply(c("cost", "qaly", "ly"), \(m) one(N, s, m, of(s, m))))
+    })
+    versus <- lapply(setdiff(strategies, comparator), function(s) {
+      dc <- of(s, "cost") - of(comparator, "cost")
+      dq <- of(s, "qaly") - of(comparator, "qaly")
+      rbind(one(N, s, "inc_cost", dc), one(N, s, "inc_qaly", dq),
+            one(N, s, "icer", ifelse(dq != 0, dc / dq, NA_real_)),
+            one(N, s, "inmb", wtp * dq - dc))
+    })
+    do.call(rbind, c(own, versus))
+  })
+  out <- do.call(rbind, out)
+  rownames(out) <- NULL
+  attr(out, "comparator") <- comparator
+  attr(out, "wtp") <- wtp
+  out
+}
+
+# The measures of repeated runs: their labels and digits.
+.pex_replicate_measures <- c(cost = "Cost", qaly = "QALYs", ly = "Life years",
+                             inc_cost = "Incremental cost", inc_qaly = "Incremental QALYs",
+                             icer = "ICER", inmb = "INMB")
+.pex_replicate_digits <- c(cost = 0, qaly = 3, ly = 3, inc_cost = 0, inc_qaly = 3, icer = 0,
+                           inmb = 0)
+
+# The summary of repeated runs as a table to show, its numbers formatted.
+.pex_replicate_table <- function(s) {
+  d <- .pex_replicate_digits[s$measure]
+  fmt <- function(x, extra = 0) {
+    vapply(seq_along(x), \(k) .pex_fmt(x[k], d[[k]] + extra), "")
+  }
+  data.frame(Patients = format(s$patients, big.mark = ",", trim = TRUE),
+             Strategy = s$strategy, Result = unname(.pex_replicate_measures[s$measure]),
+             Mean = fmt(s$mean), SD = fmt(s$sd, 1), `CV (%)` = .pex_fmt(s$cv, 1),
+             check.names = FALSE)
+}
+
+#' @rdname pex_replicate
+#' @param x A `pex_replicate` object.
+#' @export
+print.pex_replicate <- function(x, ...) {
+  s <- summary(x)
+  st <- x$model$settings
+  cat("Repeated runs of the base case, each with other patients: ", x$n, " runs for each ",
+      "number of patients (seed ", st$simulation_seed, ")\n", sep = "")
+  cat("Mean, standard deviation (SD) and coefficient of variation (CV) over the runs; ",
+      "incremental results against ", attr(s, "comparator"), ", INMB at ",
+      .pex_money(attr(s, "wtp"), st$currency), " per QALY\n", sep = "")
+  tab <- .pex_replicate_table(s)
+  for (N in unique(tab$Patients)) {
+    cat("\n", N, " patients\n", sep = "")
+    print(tab[tab$Patients == N, -1L], row.names = FALSE, right = FALSE)
+  }
+  invisible(x)
 }
 
 # Stops the analyses that need the cohort's results by cycle, which a
@@ -1614,16 +1798,32 @@
 # before any use, starts at 0. The event 2ndline_mbc is second_line_mbc, as
 # a name starts with a letter. The utility's last else if has no else in
 # the article; here the last case is the else, the same with flags of 0 or 1.
-.pex_example_warden_ebc <- function() {
+# With `uncertainty`, WARDEN's article "Structural and Parametric
+# Uncertainty" (example_uncertainty): the same model, whose values are run
+# items that a PSA draws in the article's order (utilities, costs, then the
+# coefficients of the times to events), so that they use the same random
+# numbers; the article draws coef16_psa but uses none of it.
+.pex_example_warden_ebc <- function(uncertainty = FALSE) {
   util <- c(util.idfs.ontx = 0.75, util.idfs.offtx = 0.8, util.remission = 0.9,
             util.recurrence = 0.7, util.mbc.progression.mbc = 0.6, util.mbc.pps = 0.5)
   cost <- c(cost.idfs.tx = 40000, cost.recurrence = 5000, cost.mbc.tx = 3000,
             cost.tx.beva = 10000, cost.idfs.txnoint = 30000, cost.idfs = 10000,
             cost.mbc.progression.mbc = 20000, cost.mbc.pps = 30000, cost.2ndline = 20000,
             cost.ae = 1000)
-  tte <- function(coef1, hr = "") {
-    paste0("draw_tte(1, \"lnorm\", coef1 = ", coef1, ", coef2 = log(0.2)",
-           if (nzchar(hr)) paste0(", beta_tx = ", hr), ")")
+  # The log-normal times' first coefficient (meanlog) for each time, their
+  # second (log sdlog) and the factor that divides the times without the
+  # intervention (beta_tx).
+  coef1 <- if (uncertainty) {
+    c(idfs = "coef11_psa", os = "coef12_psa", os_mbc = "coef13_psa", progression = "coef14_psa",
+      early = "coef15_psa")
+  } else {
+    c(idfs = "2", os = "3", os_mbc = "0.8", progression = "0.5", early = "2.3")
+  }
+  coef2 <- if (uncertainty) "coef2_psa" else "log(0.2)"
+  hr <- if (uncertainty) "hr_psa" else "1.2"
+  tte <- function(time, noint = FALSE) {
+    paste0("draw_tte(1, \"lnorm\", coef1 = ", coef1[[time]], ", coef2 = ", coef2,
+           if (noint) paste0(", beta_tx = ", hr), ")")
   }
   q <- paste("if (fl.idfs == 1) util.idfs.ontx * fl.idfs.ontx + (1 - fl.idfs.ontx) *",
              "(1 - fl.idfs.ontx) else if (fl.idfs == 0 & fl.mbcs == 0) util.remission *",
@@ -1656,26 +1856,28 @@
   }
   start <- rbind(
     row("", "", "schedule", "start", "0"),
-    row("", "int", "schedule", "idfs", tte(2)),
-    row("", "noint", "schedule", "idfs", tte(2, "1.2")),
-    row("", "int", "schedule", "ttot.early", paste0("min(", tte(2), ", idfs)")),
-    row("", "noint", "schedule", "ttot.early", paste0("min(", tte(2, "1.2"), ", idfs)")),
-    row("", "int", "schedule", "ttot.beva", tte(2)),
-    row("", "int", "set", "os.early", tte(3)),
-    row("", "noint", "set", "os.early", tte(3, "1.2")),
-    row("", "", "schedule", "recurrence", paste("idfs +", tte(2)), remission),
+    row("", "int", "schedule", "idfs", tte("idfs")),
+    row("", "noint", "schedule", "idfs", tte("idfs", TRUE)),
+    row("", "int", "schedule", "ttot.early", paste0("min(", tte("idfs"), ", idfs)")),
+    row("", "noint", "schedule", "ttot.early", paste0("min(", tte("idfs", TRUE), ", idfs)")),
+    row("", "int", "schedule", "ttot.beva", tte("idfs")),
+    row("", "int", "set", "os.early", tte("os")),
+    row("", "noint", "set", "os.early", tte("os", TRUE)),
+    row("", "", "schedule", "recurrence", paste("idfs +", tte("idfs")), remission),
     row("", "", "schedule", "remission", "idfs", remission),
-    row("", "", "set", "os.mbc", paste(tte(0.8), "+ idfs + recurrence"), late),
-    row("", "", "schedule", "progression.mbc", paste(tte(0.5), "+ idfs + recurrence"), late),
-    row("", "", "schedule", "ttot", paste(tte(0.5), "+ idfs + recurrence"), late),
-    row("", "", "schedule", "start.early.mbc", tte(2.3), early),
+    row("", "", "set", "os.mbc", paste(tte("os_mbc"), "+ idfs + recurrence"), late),
+    row("", "", "schedule", "progression.mbc", paste(tte("progression"), "+ idfs + recurrence"),
+        late),
+    row("", "", "schedule", "ttot", paste(tte("progression"), "+ idfs + recurrence"), late),
+    row("", "", "schedule", "start.early.mbc", tte("early"), early),
     row("", "", "schedule", "idfs", "ifelse(start.early.mbc < idfs, start.early.mbc, idfs)",
         early),
     row("", "", "schedule", "ttot.early",
         "min(ifelse(start.early.mbc < idfs, start.early.mbc, idfs), ttot.early)", early),
-    row("", "", "set", "os.mbc", paste(tte(0.8), "+ start.early.mbc"), early),
-    row("", "", "schedule", "progression.mbc", paste(tte(0.5), "+ start.early.mbc"), early),
-    row("", "", "schedule", "ttot", paste(tte(0.5), "+ start.early.mbc"), early),
+    row("", "", "set", "os.mbc", paste(tte("os_mbc"), "+ start.early.mbc"), early),
+    row("", "", "schedule", "progression.mbc", paste(tte("progression"), "+ start.early.mbc"),
+        early),
+    row("", "", "schedule", "ttot", paste(tte("progression"), "+ start.early.mbc"), early),
     row("", "", "schedule", "os", "min(os.mbc, os.early, nat.os.s)"))
   reactions <- rbind(
     start,
@@ -1703,59 +1905,118 @@
     set_qc("os", c_mbc),
     flags("os", c("fl.tx.beva", "fl.mbcs.ontx", "fl.idfs", "fl.mbcs"), "0"),
     row("os", "", "end", ""))
+  values <- data.frame(
+    name = c(names(util), names(cost)),
+    description = c(
+      "Utility, disease-free on treatment", "Utility, disease-free off treatment",
+      "Utility in remission", "Utility after a recurrence",
+      "Utility, metastatic before progression", "Utility, metastatic after progression",
+      "Cost per year of treatment, disease-free", "Cost per year after a recurrence",
+      "Cost per year of treatment, metastatic", "Cost per year of the added treatment",
+      "Cost per year of treatment without the intervention",
+      "Cost per year, disease-free", "Cost per year, metastatic before progression",
+      "Cost per year, metastatic after progression", "Cost per year, second line",
+      "Cost of an adverse event"),
+    value = unname(c(util, cost)))
+  items <- data.frame(
+    name = c("sex_pt", "nat.os.s", "fl.remission", "fl.idfs.ontx", "fl.idfs", "fl.mbcs.ontx",
+               "fl.mbcs.progression.mbc", "fl.tx.beva", "fl.mbcs", "fl.mbcs_2ndline",
+             "fl.recurrence", "q_default", "c_default", "c_ae", "rnd_stream_ae",
+             "rnd_stream_mbc", "os.early", "os.mbc", "n_ae"),
+    description = c("Sex", "Time to death from other causes, from age 50",
+                    "In remission (1) or with an early metastasis (0)",
+                    "On treatment, disease-free", "Disease-free",
+                    "On treatment, metastatic", "Metastatic before progression",
+                    "On the added treatment", "Metastatic", "On the second line",
+                    "After a recurrence", "Utility", "Cost per year",
+                    "Cost of an adverse event, once",
+                    "Random numbers of the adverse events",
+                    "Random numbers of the second line",
+                    "Time to death, early disease", "Time to death, metastatic disease",
+                    "Adverse events still to happen"),
+    level = rep(c("patient", "patient_strategy"), c(3L, 16L)),
+    expression = c(
+      "ifelse(rbinom(1, 1, p = 0.01), \"male\", \"female\")",
+      paste("rcond_gompertz(1, shape = if (sex_pt == \"male\") 0.102 else 0.115,",
+            "rate = if (sex_pt == \"male\") 0.000016 else 0.0000041, lower_bound = 50)"),
+      "rbinom(1, 1, 0.8)", "1", "1", "1", "1", "1", "0", "0", "0", q, c_idfs, "0",
+      "random_stream(100)", "random_stream(100)", "Inf", "Inf", "0"),
+    output = c(FALSE, TRUE, rep(FALSE, 14L), TRUE, TRUE, FALSE))
+  if (uncertainty) {
+    numbers <- function(x) paste0("c(", paste(x, collapse = ", "), ")")
+    # The article's meanlog of each time, drawn from a normal in a PSA.
+    meanlog <- c(coef11_psa = "2, 0.1", coef12_psa = "3, 0.1", coef13_psa = "0.8, 0.05",
+                 coef14_psa = "0.5, 0.05", coef15_psa = "2.3, 0.1")
+    draws <- data.frame(
+      name = c("util_mean", "util_values", "cost_mean", "cost_values", values$name,
+               names(meanlog), "coef16_psa", "coef2_psa", "hr_psa"),
+      description = c(
+        "Means of the six utilities below", paste(
+          "The run's utilities: their means, or drawn together in a PSA (multivariate",
+          "normal, standard error 0.02)"),
+        "Means of the ten costs below", paste(
+          "The run's costs: their means, or drawn in a PSA (gamma, standard error a fifth",
+          "of the mean)"),
+        values$description,
+        "Meanlog of the disease-free time, of the treatment and of the time to a recurrence",
+        "Meanlog of the time to death, early disease",
+        "Meanlog of the time to death, metastatic disease",
+        "Meanlog of the times to progression and to the end of treatment, metastatic",
+        "Meanlog of the time to an early metastasis",
+        "Log of the rate of the second line, drawn but not used (as in the article)",
+        "Log sdlog of every time", "Factor that divides the times without the intervention"),
+      level = "run",
+      expression = c(
+        numbers(util), "if (psa) mvrnorm(1, util_mean, diag(rep(0.02, 6)^2)) else util_mean",
+        numbers(cost), "if (psa) rgamma_mse(1, cost_mean, cost_mean / 5) else cost_mean",
+        paste0("util_values[", seq_along(util), "]"),
+        paste0("cost_values[", seq_along(cost), "]"),
+        paste0("ifelse(psa, rnorm(1, ", meanlog, "), ", sub(",.*", "", meanlog), ")"),
+        "ifelse(psa, log(rnorm(1, 0.08, 0.005)), log(0.08))",
+        "ifelse(psa, log(rnorm(1, 0.2, 0.01)), log(0.2))",
+        "ifelse(psa, exp(rnorm(1, log(1.2), 0.05)), 1.2)"),
+      output = FALSE)
+    items <- rbind(draws, items)
+  }
   pex_model(
     type = "des",
-    name = "Early breast cancer simulation (WARDEN's example_eBC)",
-    description = paste(
-      "WARDEN's example in early breast cancer: patients start disease-free on treatment",
-      "and go into remission, followed by a possible recurrence, or have an early",
-      "metastasis; metastatic disease progresses to a second line of treatment, and each",
-      "adverse event brings death forward by 1.5 months. As in the article's code, values",
-      "are computed from flags before the flags change, the utility off treatment",
-      "evaluates to 1, and the times after a recurrence count the disease-free time twice."),
+    name = if (uncertainty) {
+      "Uncertainty in the early breast cancer simulation (WARDEN's example_uncertainty)"
+    } else {
+      "Early breast cancer simulation (WARDEN's example_eBC)"
+    },
+    description = if (uncertainty) {
+      paste(
+        "WARDEN's article on uncertainty: the early breast cancer simulation of the example",
+        "warden_ebc, oddities included, whose utilities, costs and coefficients of the times",
+        "to events are items that draw their own values in a PSA, as the article's code does:",
+        "the six utilities together from a multivariate normal (standard error 0.02), the ten",
+        "costs from gammas (standard error a fifth of the mean) and the coefficients from",
+        "normals. Repeated runs of the base case show the Monte Carlo error of 50 to 1,000",
+        "patients, which the article calls structural uncertainty; its PSA has 20 samples.")
+    } else {
+      paste(
+        "WARDEN's example in early breast cancer: patients start disease-free on treatment",
+        "and go into remission, followed by a possible recurrence, or have an early",
+        "metastasis; metastatic disease progresses to a second line of treatment, and each",
+        "adverse event brings death forward by 1.5 months. As in the article's code, values",
+        "are computed from flags before the flags change, the utility off treatment",
+        "evaluates to 1, and the times after a recurrence count the disease-free time twice.")
+    },
     settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
-                            comparator = "noint", patients = 2000L),
+                            comparator = "noint", patients = if (uncertainty) 1000L else 2000L),
+    analysis_settings = if (uncertainty) {
+      pex_analysis_settings(psa_samples = 20, wtp_max = 150000)
+    } else {
+      pex_analysis_settings()
+    },
     strategies = data.frame(name = c("int", "noint"),
                             description = c("Intervention", "No intervention")),
-    parameters = data.frame(
-      name = c(names(util), names(cost)),
-      description = c(
-        "Utility, disease-free on treatment", "Utility, disease-free off treatment",
-        "Utility in remission", "Utility after a recurrence",
-        "Utility, metastatic before progression", "Utility, metastatic after progression",
-        "Cost per year of treatment, disease-free", "Cost per year after a recurrence",
-        "Cost per year of treatment, metastatic", "Cost per year of the added treatment",
-        "Cost per year of treatment without the intervention",
-        "Cost per year, disease-free", "Cost per year, metastatic before progression",
-        "Cost per year, metastatic after progression", "Cost per year, second line",
-        "Cost of an adverse event"),
-      value = unname(c(util, cost)),
-      dist = rep(c("normal", "gamma"), c(length(util), length(cost))),
-      se = unname(c(rep(0.02, length(util)), cost / 5))),
-    items = data.frame(
-      name = c("sex_pt", "nat.os.s", "fl.remission", "fl.idfs.ontx", "fl.idfs", "fl.mbcs.ontx",
-               "fl.mbcs.progression.mbc", "fl.tx.beva", "fl.mbcs", "fl.mbcs_2ndline",
-               "fl.recurrence", "q_default", "c_default", "c_ae", "rnd_stream_ae",
-               "rnd_stream_mbc", "os.early", "os.mbc", "n_ae"),
-      description = c("Sex", "Time to death from other causes, from age 50",
-                      "In remission (1) or with an early metastasis (0)",
-                      "On treatment, disease-free", "Disease-free",
-                      "On treatment, metastatic", "Metastatic before progression",
-                      "On the added treatment", "Metastatic", "On the second line",
-                      "After a recurrence", "Utility", "Cost per year",
-                      "Cost of an adverse event, once",
-                      "Random numbers of the adverse events",
-                      "Random numbers of the second line",
-                      "Time to death, early disease", "Time to death, metastatic disease",
-                      "Adverse events still to happen"),
-      level = rep(c("patient", "patient_strategy"), c(3L, 16L)),
-      expression = c(
-        "ifelse(rbinom(1, 1, p = 0.01), \"male\", \"female\")",
-        paste("rcond_gompertz(1, shape = if (sex_pt == \"male\") 0.102 else 0.115,",
-              "rate = if (sex_pt == \"male\") 0.000016 else 0.0000041, lower_bound = 50)"),
-        "rbinom(1, 1, 0.8)", "1", "1", "1", "1", "1", "0", "0", "0", q, c_idfs, "0",
-        "random_stream(100)", "random_stream(100)", "Inf", "Inf", "0"),
-      output = c(FALSE, TRUE, rep(FALSE, 14L), TRUE, TRUE, FALSE)),
+    parameters = if (!uncertainty) {
+      cbind(values, dist = rep(c("normal", "gamma"), c(length(util), length(cost))),
+            se = unname(c(rep(0.02, length(util)), cost / 5)))
+    },
+    items = items,
     events = data.frame(
       name = c("start", "ttot", "ttot.beva", "progression.mbc", "os", "idfs", "ttot.early",
                "remission", "recurrence", "start.early.mbc", "ae", "second_line_mbc"),

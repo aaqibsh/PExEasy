@@ -6,8 +6,8 @@
 \usage{
 pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
-    "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc", "warden_cycles",
-    "warden_no_cycles", "warden_ipd")
+    "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc",
+    "warden_uncertainty", "warden_cycles", "warden_no_cycles", "warden_ipd")
 )
 }
 \arguments{
@@ -86,6 +86,16 @@ metastasis), adverse events counted from a random stream, each bringing
 death forward, and an instant cost. As in the article's code, values are
 computed from flags before the flags change. The tests reproduce its
 results exactly with its own code.
+\item \code{"warden_uncertainty"}: WARDEN's article "Structural and Parametric
+Uncertainty": the early breast cancer model, whose utilities, costs and
+coefficients of the times to events are items that draw their own values
+in a PSA (\code{if (psa) ...}, with \code{mvrnorm()}, \code{rgamma_mse()} and
+\code{rnorm()}), as the article's code does. \code{\link[=pex_replicate]{pex_replicate()}} runs its base
+case again with other patients, as the article does 20 times for 50,
+100, 500 and 1,000 patients, to show the Monte Carlo error (which the
+article calls structural uncertainty); its analysis settings run the
+article's 20 PSA samples. The tests reproduce the article's runs, PSA,
+acceptability curves and EVPI exactly with its own code.
 \item \code{"warden_cycles"} and \code{"warden_no_cycles"}: WARDEN's article "How to
 Avoid Using Cycles to Speed Up Model": a risk of death that grows each
 year, a utility that falls with age and a yearly treatment cost, with a

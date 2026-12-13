@@ -7183,3 +7183,119 @@ do not read the new section.
 Status (2026-12-13): done. The example gives the article's numbers
 exactly with 300 patients (tests) and its 500 (cross-check, 12 numbers);
 the app shows the 1,000 rows of the example's patient data and runs it.
+
+### 9.10 Phase 2f: uncertainty (D86)
+
+WARDEN's article "Structural and Parametric Uncertainty"
+(example_uncertainty) is the early breast cancer model of example_eBC
+whose inputs of each run are drawn when `psa_bool` is TRUE: the six
+utilities together from a multivariate normal (`MASS::mvrnorm()`, diagonal
+covariance, SE 0.02) and the ten costs from gammas (`rgamma_mse()`, SE a
+fifth of the value), both through `input_block()`, and the coefficients of
+the times to events from normals (`ifelse(psa_bool, rnorm(...), mean)`).
+It runs 20 simulations without drawing the inputs (`psa_bool = FALSE`: the
+spread is Monte Carlo error, from the finite number of patients) for 50,
+100, 500 and 1,000 patients, then 20 PSA samples of 1,000 patients, and
+WARDEN's `ceac_des()` and `evpi_des()` on the PSA. The article calls the
+spread between runs with the same inputs "structural uncertainty"; in the
+ISPOR-SMDM task force's terms (Briggs et al. 2012, Value Health
+15:835-842) it is stochastic (first-order) uncertainty, and structural
+uncertainty is uncertainty about the model itself. PEx Easy calls it Monte
+Carlo error.
+
+Specification:
+
+1. A built-in name `psa` for simulation formulas (WARDEN's `psa_bool`), in
+   items of every level, at the start and in reactions: TRUE in the runs
+   of a probabilistic analysis, FALSE in the base case and in one-way,
+   scenario and repeated runs. An item can then draw its own values in a
+   PSA, as WARDEN's articles do, besides the parameters' distributions,
+   which remain PEx Easy's way (and the only one the EVPPI sees).
+2. `mvrnorm(n, mu, Sigma)` (MASS's, which WARDEN's articles use) in
+   simulation formulas, called as `MASS::mvrnorm`; both names reserved in
+   simulations, as WARDEN's other functions are.
+3. `pex_replicate(model, n = 20, patients = NULL)`: the base case of a
+   simulation run `n` times for each number of patients in `patients`
+   (default the model's), each run with other patients: WARDEN's
+   simulations 1 to `n` with `psa_bool = FALSE`, so run 1 has the base
+   case's patients. Returns a `pex_replicate` object with each run's
+   discounted cost, QALYs and life years per strategy; `summary()` gives,
+   for each number of patients, the mean, standard deviation and
+   coefficient of variation (100 x SD / |mean|, missing when the mean is 0)
+   of each strategy's cost, QALYs and life years and, against the
+   comparator, of the incremental cost, incremental QALYs, ICER and
+   incremental net monetary benefit at the threshold; `print()` shows it.
+   It stops for a cohort model (its results are the same in every run),
+   for `n` below 2, for numbers of patients that are not whole numbers
+   from 1 to the simulation limit, and for a seed too large for WARDEN's
+   seeds.
+4. `pex_example("warden_uncertainty")`: the article's model as its code
+   writes it, from the same function as `"warden_ebc"`: no parameters; run
+   items hold the six utilities' and ten costs' means, draw them in a PSA
+   (`if (psa) mvrnorm(...) else means`, `if (psa) rgamma_mse(...) else
+   means`) and the eight coefficients (`ifelse(psa, rnorm(...), mean)`),
+   in the article's order, so that the PSA uses the same random numbers;
+   1,000 patients; the analysis settings run 20 PSA samples with curves to
+   150,000 (the article's). Identical to the article's code in the base
+   case, in the 20 runs of each number of patients and in the 20 PSA
+   samples; PEx Easy's CEAC equals `ceac_des()` at the thresholds where
+   every sample's best net benefit is positive (below, `ceac_des()` gives
+   0 to every strategy), and its EVPI equals `evpi_des()`.
+5. Offered in the app's example menu, described in `?pex_example`, in the
+   formula reference (`psa`, `mvrnorm()`), checked in the cross-check
+   script and shown in the validation article.
+6. (9.10b) The repeated runs in the app (a card with the simulation's
+   results: runs, numbers of patients, table and plot), a plot function,
+   the choices saved with the analysis settings, and sections of the
+   report and the methods file when given.
+
+Plan (9.10a, points 1-5):
+
+- `R/pex_des_f.R`: `psa = "psa_bool"` in `.pex_des_builtins`; "psa" among
+  the built-ins of each item level and of the start rows in
+  `.pex_des_compile()` (reactions take them all); `.pex_des_rename()`:
+  `mvrnorm` to `MASS::mvrnorm`; `.pex_des_args(..., psa_bool)`;
+  `.pex_des_engine(..., replicate = FALSE)`: WARDEN's simulations as runs
+  for a PSA or repeated runs, `psa_bool` only for a PSA, the seed check
+  for both; `pex_replicate()`, `summary.pex_replicate()`,
+  `print.pex_replicate()`; `.pex_example_warden_ebc(uncertainty = FALSE)`.
+- `R/pex_expr_f.R`: "mvrnorm" in `.pex_des_sim_funs`.
+- `R/pex_io_f.R`: example `"warden_uncertainty"`.
+- `R/pex_app_f.R`: example menu entry; formula reference rows for `psa`
+  and `mvrnorm()`.
+- NAMESPACE (roxygen), `_pkgdown.yml`.
+- Tests (`test-pex_des_f.R`): `psa` in a PSA, the base case and one-way
+  runs; `mvrnorm()` translated and run; `pex_replicate()` (run 1 is the
+  base case, runs differ, summary statistics by hand, errors); the
+  example against the article's code (helper
+  `pex_uncertainty_vignette()`): base case, repeated runs and PSA samples
+  identical, CEAC and EVPI equal to `ceac_des()` and `evpi_des()`.
+- Cross-check: the base case, the mean and SD of each number of patients'
+  20 runs and of the 20 PSA samples (the article's tables), the CEAC and
+  the EVPI; validation article; NEWS, D86, index, CLAUDE.md.
+
+Plan review: every point of the specification has a step. The PSA's
+random numbers match only if nothing before the run items draws: the
+constants, rates and patient data assigned before them in
+`common_all_inputs` draw none, and `pick_val_v()`/`ifelse()` evaluate the
+article's draws only when `psa_bool` is TRUE, as `if (psa)` and
+`ifelse(psa, ...)` do. `.pex_des_engine()`'s callers pass `psa` by name or
+not at all, so a new argument after it changes none; `pex_run_psa()` keeps
+`psa = TRUE`. A model without parameters samples a matrix with no columns,
+which `.pex_des_args()` handles (the existing des examples all have
+parameters: tested by the new example). Existing tests do not list the
+built-ins or the reserved names, so adding `psa` and `mvrnorm` changes
+none of them.
+
+Status (9.10a, 2026-12-13): done. The four new tests pass (397 in
+`test-pex_des_f.R`); the full suite has only the known failures of 5.1
+(14 failures and 6 errors in 17 tests; 4,955 passed). The cross-check adds
+134 numbers, all exact: the base case (12), the mean, standard deviation
+and coefficient of variation of each strategy's cost, QALYs and life years
+and of the ICER over the 20 runs of 50, 100, 500 and 1,000 patients (84),
+the same for the 20 PSA samples (21), the acceptability curves at the five
+thresholds from 50,000 where every sample's best net benefit is positive
+(10) and the EVPI at seven thresholds (7): 1,702 numbers, all agree. The
+validation article shows them, with the terminology note (Briggs et al.
+2012). The article's 20 runs of 1,000 patients give the ICER a coefficient
+of variation of 4.3% (41% with 50 patients), and its PSA 65%.

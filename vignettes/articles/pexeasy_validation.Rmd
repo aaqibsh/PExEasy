@@ -638,6 +638,55 @@ agrees exactly:
 show(sim_rows[startsWith(sim_rows$model, "example_ipd"), ], "WARDEN")
 ```
 
+"Structural and Parametric Uncertainty" (example_uncertainty) is the early
+breast cancer model with utilities, costs and coefficients of the times to
+events that each run of a PSA draws: the six utilities together from a
+multivariate normal, the ten costs from gammas and the coefficients from
+normals. In `pex_example("warden_uncertainty")` these are items of the run
+whose formulas draw only when the name `psa` is `TRUE`, as the article's
+code does with `psa_bool`, such as
+`if (psa) mvrnorm(1, util_mean, diag(rep(0.02, 6)^2)) else util_mean`, in
+the article's order, so that a PSA draws the article's numbers. The article
+first runs the base case 20 times with 50, 100, 500 and 1,000 patients, each
+run with other patients, to show how much the results vary only because a
+finite number of patients is simulated. It calls this spread structural
+uncertainty; it is the Monte Carlo error of the simulation, which Briggs et
+al. (2012) call stochastic or first-order uncertainty, while structural
+uncertainty is about the model's structure. `pex_replicate()` makes these
+runs, and the means, standard deviations and coefficients of variation over
+the runs agree exactly with those the article computes from its own runs.
+The ICER, a ratio of two small differences, varies most:
+
+```{r, echo = FALSE}
+unc_rows <- sim_rows[startsWith(sim_rows$model, "example_uncertainty"), ]
+unc_runs <- unc_rows[grepl("runs of", unc_rows$model), ]
+show(unc_runs[startsWith(unc_runs$quantity, "ICER"), ], "WARDEN")
+```
+
+The other `r nrow(unc_runs[!startsWith(unc_runs$quantity, "ICER"), ])`
+numbers of the repeated runs, for each strategy's cost, QALYs and life
+years, also agree exactly (the largest difference is
+`r sci(max(abs(unc_runs$difference)))`), as does the base case with the
+article's 1,000 patients. So do the article's 20 PSA samples of 1,000
+patients:
+
+```{r, echo = FALSE}
+unc_psa <- unc_rows[grepl("PSA", unc_rows$model), ]
+unc_curves <- grepl("^probability|^EVPI", unc_psa$quantity)
+show(unc_psa[!unc_curves, ], "WARDEN")
+```
+
+WARDEN's `ceac_des()` gives every strategy a probability of 0 at a
+threshold where a sample's largest net benefit is not positive, while
+`pex_ceac()` counts the samples in which each strategy has the largest net
+benefit at every threshold. Where every sample's largest net benefit is
+positive, the acceptability curves agree exactly, and the EVPI of
+`evpi_des()` agrees at every threshold:
+
+```{r, echo = FALSE}
+show(unc_psa[unc_curves, ], "WARDEN")
+```
+
 ## Closed forms
 
 When the time to death follows a known distribution, the expected life
@@ -1491,6 +1540,11 @@ Medicine*. 2006;354(6):567-578. <https://doi.org/10.1056/NEJMoa053422>
 
 Briggs A, Claxton K, Sculpher M. *Decision Modelling for Health Economic
 Evaluation*. Oxford University Press; 2006.
+
+Briggs AH, Weinstein MC, Fenwick EAL, Karnon J, Sculpher MJ, Paltiel AD.
+Model parameter estimation and uncertainty: a report of the ISPOR-SMDM
+Modeling Good Research Practices Task Force-6. *Value in Health*.
+2012;15(6):835-842. <https://doi.org/10.1016/j.jval.2012.04.014>
 
 Chancellor JV, Hill AM, Sabin CA, Simpson KN, Youle M. Modelling the cost
 effectiveness of lamivudine/zidovudine combination therapy in HIV infection.

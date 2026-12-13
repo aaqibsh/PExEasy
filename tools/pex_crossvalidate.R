@@ -851,6 +851,338 @@ ebc_base <- pex_run(ebc)$summary
 checks$warden_ebc <- ssd_rows("example_eBC, base case", ebc_base$strategy, ebc_base,
                               ebc_vignette(ebc$settings$patients), ssd_all, ebc_source)
 
+# WARDEN's article "Structural and Parametric Uncertainty"
+# (example_uncertainty) as its code writes it, run by WARDEN: the early breast
+# cancer model above, whose utilities, costs and coefficients of the times to
+# events are drawn in each run when `draw_inputs` (the article's psa_bool).
+# `n_runs` runs of `n_patients` patients; returns run_sim()'s results.
+uncertainty_vignette <- function(n_patients = 1000L, n_runs = 1L, draw_inputs = FALSE) {
+  df_util <- data.frame(name = c("util.idfs.ontx", "util.idfs.offtx", "util.remission",
+                                 "util.recurrence", "util.mbc.progression.mbc", "util.mbc.pps"),
+                        value = c(0.75, 0.8, 0.9, 0.7, 0.6, 0.5), se = rep(0.02, 6))
+  df_cost <- data.frame(name = c("cost.idfs.tx", "cost.recurrence", "cost.mbc.tx",
+                                 "cost.tx.beva", "cost.idfs.txnoint", "cost.idfs",
+                                 "cost.mbc.progression.mbc", "cost.mbc.pps", "cost.2ndline",
+                                 "cost.ae"),
+                        value = c(40000, 5000, 3000, 10000, 30000, 10000, 20000, 30000, 20000,
+                                  1000))
+  df_cost$se <- df_cost$value / 5
+  # input_block() keeps its arguments as expressions, which run_sim()
+  # evaluates where it cannot see this function's variables.
+  common_all_inputs <- eval(bquote(
+    input_block(base = .(df_util$value),
+                psa = MASS::mvrnorm(1, .(df_util$value), diag(.(df_util$se)^2)),
+                sens = NULL, names_out = .(df_util$name),
+                sens_indicators = rep(0L, .(nrow(df_util))), indicator_sens_binary = TRUE) |>
+      input_block(base = .(df_cost$value), psa = rgamma_mse(1, .(df_cost$value), .(df_cost$se)),
+                  sens = NULL, names_out = .(df_cost$name),
+                  sens_indicators = rep(0L, .(nrow(df_cost))), indicator_sens_binary = TRUE) |>
+      add_item(
+        coef11_psa = ifelse(psa_bool, rnorm(1, 2, 0.1), 2),
+        coef12_psa = ifelse(psa_bool, rnorm(1, 3, 0.1), 3),
+        coef13_psa = ifelse(psa_bool, rnorm(1, 0.8, 0.05), 0.8),
+        coef14_psa = ifelse(psa_bool, rnorm(1, 0.5, 0.05), 0.5),
+        coef15_psa = ifelse(psa_bool, rnorm(1, 2.3, 0.1), 2.3),
+        coef16_psa = ifelse(psa_bool, log(rnorm(1, 0.08, 0.005)), log(0.08)),
+        coef2_psa = ifelse(psa_bool, log(rnorm(1, 0.2, 0.01)), log(0.2)),
+        hr_psa = ifelse(psa_bool, exp(rnorm(1, log(1.2), 0.05)), 1.2))))
+  common_pt_inputs <- add_item(input = {
+    sex_pt <- ifelse(rbinom(1, 1, p = 0.01), "male", "female")
+    nat.os.s <- rcond_gompertz(1, shape = if (sex_pt == "male") {0.102} else {0.115},
+                               rate = if (sex_pt == "male") {0.000016} else {0.0000041},
+                               lower_bound = 50)
+    fl.remission <- rbinom(1, 1, 0.8)
+  })
+  unique_pt_inputs <- add_item(input = {
+    fl.idfs.ontx <- 1
+    fl.idfs <- 1
+    fl.mbcs.ontx <- 1
+    fl.mbcs.progression.mbc <- 1
+    fl.tx.beva <- 1
+    fl.mbcs <- 0
+    fl.mbcs_2ndline <- 0
+    fl.recurrence <- 0
+    q_default <- if (fl.idfs == 1) {
+      util.idfs.ontx * fl.idfs.ontx + (1 - fl.idfs.ontx) * (1 - fl.idfs.ontx)
+    } else if (fl.idfs == 0 & fl.mbcs == 0) {
+      util.remission * fl.remission + fl.recurrence * util.recurrence
+    } else if (fl.mbcs == 1) {
+      util.mbc.progression.mbc * fl.mbcs.progression.mbc +
+        (1 - fl.mbcs.progression.mbc) * util.mbc.pps
+    }
+    c_default <- if (arm == "noint") {
+      cost.idfs.txnoint * fl.idfs.ontx + cost.idfs
+    } else {
+      (cost.idfs.tx) * fl.idfs.ontx + cost.tx.beva * fl.tx.beva + cost.idfs
+    }
+    c_ae <- 0
+    rnd_stream_ae <- random_stream(100)
+    rnd_stream_mbc <- random_stream(100)
+  })
+  init_event_list <- add_tte(
+    arm = "int", evts = c("start", "ttot", "ttot.beva", "progression.mbc", "os", "idfs",
+                          "ttot.early", "remission", "recurrence", "start.early.mbc", "ae",
+                          "2ndline_mbc"),
+    other_inp = c("os.early", "os.mbc"), input = {
+      start <- 0
+      idfs <- draw_tte(1, 'lnorm', coef1 = coef11_psa, coef2 = coef2_psa)
+      ttot.early <- min(draw_tte(1, 'lnorm', coef1 = coef11_psa, coef2 = coef2_psa), idfs)
+      ttot.beva <- draw_tte(1, 'lnorm', coef1 = coef11_psa, coef2 = coef2_psa)
+      os.early <- draw_tte(1, 'lnorm', coef1 = coef12_psa, coef2 = coef2_psa)
+      if (fl.remission) {
+        recurrence <- idfs + draw_tte(1, 'lnorm', coef1 = coef11_psa, coef2 = coef2_psa)
+        remission <- idfs
+        if (min(os.early, nat.os.s) > recurrence) {
+          os.mbc <- draw_tte(1, 'lnorm', coef1 = coef13_psa, coef2 = coef2_psa) + idfs + recurrence
+          progression.mbc <- draw_tte(1, 'lnorm', coef1 = coef14_psa, coef2 = coef2_psa) + idfs +
+            recurrence
+          ttot <- draw_tte(1, 'lnorm', coef1 = coef14_psa, coef2 = coef2_psa) + idfs + recurrence
+        }
+      } else {
+        start.early.mbc <- draw_tte(1, 'lnorm', coef1 = coef15_psa, coef2 = coef2_psa)
+        idfs <- ifelse(start.early.mbc < idfs, start.early.mbc, idfs)
+        ttot.early <- min(ifelse(start.early.mbc < idfs, start.early.mbc, idfs), ttot.early)
+        os.mbc <- draw_tte(1, 'lnorm', coef1 = coef13_psa, coef2 = coef2_psa) + start.early.mbc
+        progression.mbc <- draw_tte(1, 'lnorm', coef1 = coef14_psa, coef2 = coef2_psa) +
+          start.early.mbc
+        ttot <- draw_tte(1, 'lnorm', coef1 = coef14_psa, coef2 = coef2_psa) + start.early.mbc
+      }
+      os <- min(os.mbc, os.early, nat.os.s)
+    }) |>
+    add_tte(arm = "noint", evts = c("start", "ttot", "ttot.beva", "progression.mbc", "os",
+                                    "idfs", "ttot.early", "remission", "recurrence",
+                                    "start.early.mbc"),
+            other_inp = c("os.early", "os.mbc"), input = {
+      start <- 0
+      idfs <- draw_tte(1, 'lnorm', coef1 = coef11_psa, coef2 = coef2_psa, beta_tx = hr_psa)
+      ttot.early <- min(draw_tte(1, 'lnorm', coef1 = coef11_psa, coef2 = coef2_psa,
+                                 beta_tx = hr_psa), idfs)
+      os.early <- draw_tte(1, 'lnorm', coef1 = coef12_psa, coef2 = coef2_psa, beta_tx = hr_psa)
+      if (fl.remission) {
+        recurrence <- idfs + draw_tte(1, 'lnorm', coef1 = coef11_psa, coef2 = coef2_psa)
+        remission <- idfs
+        if (min(os.early, nat.os.s) > recurrence) {
+          os.mbc <- draw_tte(1, 'lnorm', coef1 = coef13_psa, coef2 = coef2_psa) + idfs + recurrence
+          progression.mbc <- draw_tte(1, 'lnorm', coef1 = coef14_psa, coef2 = coef2_psa) + idfs +
+            recurrence
+          ttot <- draw_tte(1, 'lnorm', coef1 = coef14_psa, coef2 = coef2_psa) + idfs + recurrence
+        }
+      } else {
+        start.early.mbc <- draw_tte(1, 'lnorm', coef1 = coef15_psa, coef2 = coef2_psa)
+        idfs <- ifelse(start.early.mbc < idfs, start.early.mbc, idfs)
+        ttot.early <- min(ifelse(start.early.mbc < idfs, start.early.mbc, idfs), ttot.early)
+        os.mbc <- draw_tte(1, 'lnorm', coef1 = coef13_psa, coef2 = coef2_psa) + start.early.mbc
+        progression.mbc <- draw_tte(1, 'lnorm', coef1 = coef14_psa, coef2 = coef2_psa) +
+          start.early.mbc
+        ttot <- draw_tte(1, 'lnorm', coef1 = coef14_psa, coef2 = coef2_psa) + start.early.mbc
+      }
+      os <- min(os.mbc, os.early, nat.os.s)
+    })
+  q_formula <- quote(if (fl.idfs == 1) {
+    util.idfs.ontx * fl.idfs.ontx + (1 - fl.idfs.ontx) * (1 - fl.idfs.ontx)
+  } else if (fl.idfs == 0 & fl.mbcs == 0) {
+    util.remission * fl.remission + fl.recurrence * util.recurrence
+  } else if (fl.mbcs == 1) {
+    util.mbc.progression.mbc * fl.mbcs.progression.mbc +
+      (1 - fl.mbcs.progression.mbc) * util.mbc.pps
+  })
+  c_mbc <- quote(cost.mbc.tx * fl.mbcs.ontx + cost.mbc.progression.mbc * fl.mbcs.progression.mbc +
+                   cost.mbc.pps * (1 - fl.mbcs.progression.mbc) + cost.2ndline * fl.mbcs_2ndline)
+  c_idfs <- quote(if (arm == "noint") {
+    cost.idfs.txnoint * fl.idfs.ontx + cost.idfs
+  } else {
+    (cost.idfs.tx) * fl.idfs.ontx + cost.tx.beva * fl.tx.beva + cost.idfs
+  })
+  # The reactions as the article writes them, with its repeated formulas
+  # written into each reaction.
+  evt_react_list <- eval(bquote(
+    add_reactevt(name_evt = "start", input = {}) |>
+      add_reactevt(name_evt = "ttot", input = {
+        q_default <- .(q_formula)
+        c_default <- .(c_mbc)
+        fl.mbcs.ontx <- 0
+      }) |>
+      add_reactevt(name_evt = "ttot.beva", input = {
+        q_default <- .(q_formula)
+        c_default <- .(c_mbc)
+        fl.tx.beva <- 0
+      }) |>
+      add_reactevt(name_evt = "progression.mbc", input = {
+        q_default <- .(q_formula)
+        c_default <- .(c_mbc)
+        fl.mbcs.progression.mbc <- 0
+        fl.mbcs_2ndline <- 1
+        new_event(c("2ndline_mbc" = curtime + qexp(rnd_stream_mbc$draw_n(), 0.08) / 12))
+      }) |>
+      add_reactevt(name_evt = "idfs", input = {
+        q_default = .(q_formula)
+        c_default <- .(c_idfs)
+        fl.idfs <- 0
+      }) |>
+      add_reactevt(name_evt = "ttot.early", input = {
+        q_default <- .(q_formula)
+        c_default <- .(c_idfs)
+        fl.idfs.ontx <- 0
+        fl.tx.beva <- 0
+        n_ae <- qpois(rnd_stream_ae$draw_n(), lambda = 0.25 * (curtime - prevtime))
+        if (n_ae > 0) {
+          new_event(c("ae" = curtime + 0.0001))
+          n_ae <- n_ae - 1
+        }
+      }) |>
+      add_reactevt(name_evt = "remission", input = {
+        q_default <- .(q_formula)
+        c_default <- cost.recurrence * fl.recurrence
+        fl.remission <- 1
+      }) |>
+      add_reactevt(name_evt = "recurrence", input = {
+        q_default <- .(q_formula)
+        c_default <- cost.recurrence * fl.recurrence
+        fl.recurrence <- 1
+        fl.remission <- 0
+        fl.mbcs <- 1
+        fl.mbcs.progression.mbc <- 1
+      }) |>
+      add_reactevt(name_evt = "start.early.mbc", input = {
+        q_default <- .(q_formula)
+        c_default <- cost.recurrence * fl.recurrence
+        fl.mbcs <- 1
+        fl.mbcs.progression.mbc <- 1
+      }) |>
+      add_reactevt(name_evt = "2ndline_mbc", input = {
+        q_default <- .(q_formula)
+        c_default <- .(c_mbc)
+        fl.mbcs_2ndline <- 0
+        n_ae <- qpois(rnd_stream_ae$draw_n(), lambda = 0.25 * (curtime - prevtime))
+        if (n_ae > 0) {
+          new_event(c("ae" = curtime + 0.0001))
+          n_ae <- n_ae - 1
+        }
+      }) |>
+      add_reactevt(name_evt = "ae", input = {
+        if (n_ae > 0) {
+          new_event(c("ae" = curtime))
+          n_ae <- n_ae - 1
+        }
+        q_default = .(q_formula)
+        c_default <- .(c_mbc)
+        c_ae <- cost.ae
+        modify_event(c("os" = max(get_event("os") - 0.125, curtime + 0.0001)))
+      }) |>
+      add_reactevt(name_evt = "os", input = {
+        q_default <- .(q_formula)
+        c_default <- .(c_mbc)
+        fl.tx.beva <- 0
+        fl.mbcs.ontx <- 0
+        fl.idfs <- 0
+        fl.mbcs <- 0
+        curtime <- Inf
+      })))
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = n_patients, n_sim = n_runs, psa_bool = draw_inputs, arm_list = c("int", "noint"),
+    common_all_inputs = common_all_inputs, common_pt_inputs = common_pt_inputs,
+    unique_pt_inputs = unique_pt_inputs, init_event_list = init_event_list,
+    evt_react_list = evt_react_list, util_ongoing_list = "q_default",
+    cost_ongoing_list = "c_default", cost_instant_list = "c_ae", ipd = FALSE)),
+    type = "message")
+  res
+}
+unc <- pex_example("warden_uncertainty")
+unc_n <- unc$settings$patients
+unc_source <- "WARDEN's article example_uncertainty, its own code"
+unc_label <- function(what) paste0("example_uncertainty, ", what)
+# The article's summary of a set of runs: the mean, standard deviation and
+# coefficient of variation of each strategy's cost, QALYs and life years and
+# of the ICER of int against noint (its ICUR), given `of(strategy, measure)`,
+# a result's values over the runs. A matrix of results x statistics whose row
+# names are "strategy measure".
+unc_describe <- function(of) {
+  values <- c(unlist(lapply(c("int", "noint"), function(s) {
+    lapply(stats::setNames(c("cost", "qaly", "ly"), paste(s, c("cost", "qaly", "ly"))),
+           \(m) of(s, m))
+  }), recursive = FALSE),
+  list("int icer" = (of("int", "cost") - of("noint", "cost")) /
+         (of("int", "qaly") - of("noint", "qaly"))))
+  t(vapply(values, function(v) {
+    c(mean = mean(v), sd = stats::sd(v), cv = 100 * stats::sd(v) / abs(mean(v)))
+  }, numeric(3)))
+}
+# The article's runs, read with extract_psa_result() as the article does.
+unc_summary <- function(sims) {
+  totals <- lapply(c(cost = "total_costs", qaly = "total_qalys", ly = "total_lys"),
+                   \(e) extract_psa_result(sims, e))
+  unc_describe(\(s, m) totals[[m]][[s]])
+}
+unc_measures <- c(cost = "cost", qaly = "QALYs", ly = "life years", icer = "ICER")
+unc_stats <- c(mean = "mean", sd = "standard deviation", cv = "coefficient of variation (%)")
+# Rows comparing two such summaries.
+unc_rows <- function(label, pex, ref, source = unc_source) {
+  do.call(rbind, lapply(rownames(ref), function(r) {
+    key <- strsplit(r, " ", fixed = TRUE)[[1]]
+    do.call(rbind, lapply(names(unc_stats), function(st) {
+      compare("WARDEN simulation", source, label,
+              paste0(unc_measures[[key[2]]], ", ", unc_stats[[st]]), key[1],
+              pex[r, st], ref[r, st], exact(pex[r, st]))
+    }))
+  }))
+}
+# The base case, then the article's 20 runs of the base case with 50, 100, 500
+# and 1,000 patients, each run with other patients (pex_replicate()).
+unc_base <- pex_run(unc)$summary
+unc_sizes <- c(50L, 100L, 500L, unc_n)
+unc_rep <- summary(pex_replicate(unc, n = 20L, patients = unc_sizes))
+unc_pex_summary <- function(s) {
+  s <- s[s$measure %in% names(unc_measures), ]
+  out <- as.matrix(s[, c("mean", "sd", "cv")])
+  rownames(out) <- paste(s$strategy, s$measure)
+  out
+}
+unc_rep_rows <- lapply(unc_sizes, function(N) {
+  sims <- uncertainty_vignette(N, 20L)[[1]]
+  rows <- unc_rows(unc_label(paste0("20 runs of ", format(N, big.mark = ","), " patients")),
+                   unc_pex_summary(unc_rep[unc_rep$patients == N, ]), unc_summary(sims))
+  if (N == unc_n) {
+    rows <- rbind(ssd_rows(unc_label("base case"), unc_base$strategy, unc_base, sims[[1]],
+                           ssd_all, paste0(unc_source, ", ", format(unc_n, big.mark = ","),
+                                           " patients")), rows)
+  }
+  rows
+})
+# The article's PSA: 20 samples of 1,000 patients, each drawing the inputs,
+# summarized alike, and its acceptability curves and EVPI by WARDEN's
+# ceac_des() and evpi_des(). ceac_des() gives every strategy a probability of
+# 0 at a threshold where a sample's largest net benefit is not positive, so
+# the curves are compared where every sample's is.
+unc_psa <- pex_run_psa(unc, n_sim = unc$analysis_settings$psa_samples)
+unc_psa_ref <- uncertainty_vignette(unc_n, unc_psa$n_sim, TRUE)
+unc_psa_pex <- unc_describe(\(s, m) unc_psa[[m]][, unc_psa$strategies == s])
+unc_wtp <- seq(0, 150000, by = 25000)
+unc_ceac <- merge(pex_ceac(unc_psa, unc_wtp), as.data.frame(ceac_des(unc_wtp, unc_psa_ref)),
+                  by.x = c("wtp", "strategy"), by.y = c("wtp", "comparator"))
+unc_positive <- vapply(unc_ceac$wtp, function(w) {
+  all(apply(w * unc_psa$qaly - unc_psa$cost, 1L, max) > 0)
+}, logical(1))
+unc_ceac <- unc_ceac[unc_positive, ]
+unc_ceac <- unc_ceac[order(unc_ceac$wtp, unc_ceac$strategy), ]
+unc_evpi <- unique(as.data.frame(evpi_des(unc_wtp, unc_psa_ref))[, c("wtp", "evpi")])
+unc_evpi_pex <- pex_evpi(unc_psa, unc_wtp)
+psa_label <- unc_label(paste0("PSA, ", unc_psa$n_sim, " samples of ",
+                              format(unc_n, big.mark = ","), " patients"))
+unc_rep_rows <- do.call(rbind, unc_rep_rows)
+checks$warden_uncertainty <- rbind(
+  unc_rep_rows[order(unc_rep_rows$model != unc_label("base case")), ],
+  unc_rows(psa_label, unc_psa_pex, unc_summary(unc_psa_ref[[1]])),
+  compare("WARDEN simulation", unc_source, psa_label,
+          paste0("probability of being cost-effective at ",
+                 format(unc_ceac$wtp, big.mark = ",", scientific = FALSE, trim = TRUE)),
+          unc_ceac$strategy, unc_ceac$prob, unc_ceac$prob_best, 1e-12),
+  compare("WARDEN simulation", unc_source, psa_label,
+          paste0("EVPI at ", format(unc_evpi_pex$wtp, big.mark = ",", scientific = FALSE,
+                                    trim = TRUE)), "",
+          unc_evpi_pex$evpi, unc_evpi$evpi[match(unc_evpi_pex$wtp, unc_evpi$wtp)],
+          exact(unc_evpi_pex$evpi)))
+
 # WARDEN's article "How to Avoid Using Cycles to Speed Up Model"
 # (example_avoiding_cycles) as its code writes it, with and without cycles,
 # run by WARDEN.
