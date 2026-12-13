@@ -2550,6 +2550,21 @@ later), **Open** (needs your input before going further).
   run that copy too (`library(PExEasy)`): under `devtools::load_all()` the
   cores would run the installed code, not the source, and lose the internal
   functions that `load_all()` attaches (found in testing).
+- **Phase 2j, patients drawn from the patient data (2026-12-13):** the
+  settings `patient_rows` (in order, the default; with or without
+  replacement) and `patient_weight` (equal weights or a variable of the
+  patient data) draw the simulated patients from the patient data with
+  WARDEN's `replicate_profiles()`, so that a simulation can follow more
+  patients than a trial had, each standing for a weighted share of a
+  population. The draw is the last statement of the run's common inputs,
+  where WARDEN has seeded the run by its number, rather than once before
+  `run_sim()`: one-way analyses and scenarios then draw the base case's
+  patients and each PSA sample and repeated run its own, as each already
+  simulates its own patients, the run's items keep the numbers they draw,
+  and the draws do not depend on the number of cores. A model that takes
+  the rows in order gets no new statement, so its results and script do not
+  change. The two inputs are on the items page's patient data panel in both
+  views.
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only

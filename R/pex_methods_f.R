@@ -741,12 +741,25 @@ li { margin: 0.2em 0; }"
          names_list <- unlist(lapply(seq_along(vars), function(j) {
            list(if (j > 1L) ", ", code(vars[j]))
          }), recursive = FALSE)
+         s <- model$settings
+         rows <- if (s$patient_rows == "in_order") {
+           list("the simulated patient number i had the values of patient i.")
+         } else {
+           list("the simulated patients were drawn from them ",
+                if (s$patient_rows == "with_replacement") "with" else "without",
+                " replacement, ",
+                if (is.na(s$patient_weight)) "with equal weights" else
+                  list("weighted by ", code(s$patient_weight)),
+                ", at the start of each run with WARDEN's ", code("replicate_profiles()"),
+                ": one-way analyses and scenarios drew the base case's patients, and each ",
+                "sample of the probabilistic analysis and each repeated run drew its own.")
+         }
          do.call(.pex_doc_p, c(
            list("The ", format(sum(pd$variable == vars[1L]), big.mark = ","),
                 " patients of the patient data had values of "),
            names_list,
-           list(", which formulas read as ", code("patient_value(\"name\")"), ": the ",
-                "simulated patient number i had the values of patient i.")))
+           list(", which formulas read as ", code("patient_value(\"name\")"), ": "),
+           rows))
        },
        .pex_doc_h(2, "Reactions"),
        .pex_doc_p("At the start of each patient's simulation in each strategy, and at each ",

@@ -145,7 +145,8 @@ pex_from_json <- function(json) {
   }
   s <- pex_settings()
   x[["settings"]] <- missing_back(x[["settings"]], s,
-                                  c(names(s)[vapply(s, is.numeric, logical(1))], "comparator"))
+                                  c(names(s)[vapply(s, is.numeric, logical(1))], "comparator",
+                                    "patient_weight"))
   a <- pex_analysis_settings()
   x[["analysis_settings"]] <- missing_back(x[["analysis_settings"]], a,
                                            setdiff(names(a), "budget_categories"))
@@ -406,7 +407,8 @@ pex_to_r_script <- function(model, path = NULL) {
   # The settings of simulations are written only if they are not the
   # defaults.
   s <- model$settings
-  sim_settings <- c("patients", "simulation_seed", "accumulate")
+  sim_settings <- c("patients", "simulation_seed", "accumulate", "patient_rows",
+                    "patient_weight")
   s <- s[!(names(s) %in% sim_settings & mapply(identical, s, pex_settings()[names(s)]))]
   settings <- paste0("    ", names(s), " = ", vapply(s, value, character(1)))
   # Only the analysis settings that differ from the defaults.

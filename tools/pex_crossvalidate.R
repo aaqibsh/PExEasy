@@ -1416,6 +1416,42 @@ checks$warden_ipd <- ssd_rows(
                ipd_par[c("TTP.shape", "TTP.scale", "TTP.coef.int")]),
   ssd_all, paste0("WARDEN's article example_ipd, its own code, ",
                   format(ipd$settings$patients, big.mark = ","), " patients"))
+# The same model with 1,000 simulated patients drawn from the trial's 500
+# with WARDEN's replicate_profiles(), with replacement, each woman weighted
+# twice. The article's code is given the rows that WARDEN's run draws: the
+# run is seeded with set.seed(simulation * 1007 * seed) under L'Ecuyer-CMRG,
+# and the model draws no other number before them.
+ipd_sex <- ipd_pd$value[ipd_pd$variable == "SEX"]
+ipd_age <- ipd_pd$value[ipd_pd$variable == "AGE"]
+ipd_weight <- ifelse(ipd_sex == 0, 2, 1)
+ipd_drawn <- ipd
+ipd_drawn$patient_data <- rbind(ipd_pd, data.frame(patient = seq_along(ipd_sex),
+                                                   variable = "weight", value = ipd_weight))
+ipd_drawn$settings[c("patients", "patient_rows", "patient_weight")] <-
+  list(1000L, "with_replacement", "weight")
+ipd_rows <- local({
+  kind <- RNGkind()
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (had_seed) get(".Random.seed", envir = globalenv())
+  on.exit({
+    do.call(RNGkind, as.list(kind))
+    if (had_seed) assign(".Random.seed", old_seed, envir = globalenv())
+    else rm(".Random.seed", envir = globalenv())
+  })
+  RNGkind("L'Ecuyer-CMRG")
+  set.seed(1 * 1007 * ipd$settings$simulation_seed)
+  replicate_profiles(data.frame(row = seq_along(ipd_sex)), 1000L,
+                     probabilities = ipd_weight, replacement = TRUE)
+})
+ipd_drawn_base <- pex_run(ipd_drawn)$summary
+checks$warden_ipd_drawn <- ssd_rows(
+  "example_ipd, 1,000 patients drawn from the trial's 500 (women weighted twice)",
+  ipd_drawn_base$strategy, ipd_drawn_base,
+  ipd_vignette(ipd_sex[ipd_rows], ipd_age[ipd_rows],
+               ipd_par[c("OS.shape", "OS.scale", "OS.coef.int")],
+               ipd_par[c("TTP.shape", "TTP.scale", "TTP.coef.int")]),
+  ssd_all, paste0("WARDEN's article example_ipd, its own code, on the patients ",
+                  "replicate_profiles() draws in WARDEN's run"))
 
 # Closed forms. Simulated means agree with expected values within three
 # Monte Carlo standard errors (from the patients' own totals). One strategy;

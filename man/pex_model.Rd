@@ -191,10 +191,13 @@ effects, \code{"other"} outcomes too.}
 simulated patient, such as the baseline characteristics of a trial's
 patients: \code{patient} (1, 2, ...), \code{variable} (a name) and \code{value} (a
 number). Every variable has one value for each patient from 1 to the
-last, and there are at least as many patients as the simulation
-simulates. A formula of an item at the patient or patient-and-strategy
-level, or of a reaction, reads the value of the patient being simulated
-with \code{patient_value("variable")}. Other types of model keep it unused.}
+last. A formula of an item at the patient or patient-and-strategy level,
+or of a reaction, reads the value of the patient being simulated with
+\code{patient_value("variable")}. Simulated patient i has the values of
+patient i, so there must be at least as many patients as the simulation
+simulates, unless the setting \code{patient_rows} of \code{\link[=pex_settings]{pex_settings()}} draws
+the simulated patients from them, with or without replacement and
+weights. Other types of model keep it unused.}
 }
 \value{
 An object of class \code{pex_model}.

@@ -735,6 +735,16 @@ pexeasy_app <- function(model = NULL) {
                       step = 1, width = "7rem", updateOn = "blur")
 }
 
+# The choices of the weight of each patient in a draw from the patient data:
+# equal weights or one of its variables (a row still without a variable
+# offers none). A weight the settings name that is not one of them stays a
+# choice, so the box shows the model as it is and the check reports it.
+.pex_weight_choices <- function(patient_data, weight = NA_character_) {
+  vars <- unique(c(patient_data$variable, if (!is.na(weight)) weight))
+  vars <- vars[!is.na(vars) & nzchar(vars)]
+  c("Equal weights" = "", stats::setNames(vars, vars))
+}
+
 # The numbers of patients typed for repeated runs, separated by spaces,
 # semicolons or a comma and a space; blank text gives `default`. A comma, a
 # point or an apostrophe between digits is refused rather than read as a
@@ -1045,9 +1055,25 @@ pexeasy_app <- function(model = NULL) {
                    "Values for each simulated patient, such as the age and sex of each",
                    "patient of a trial: one row per patient and variable, with patients",
                    "numbered 1, 2, ... and a value for every patient. A formula reads the",
-                   "value of the patient being simulated with patient_value(\"age\"). The",
-                   "simulation cannot have more patients than the data. A block copied",
-                   "from a spreadsheet can be pasted from any column."),
+                   "value of the patient being simulated with patient_value(\"age\"). In",
+                   "order, simulated patient i has the values of patient i, so the",
+                   "simulation cannot have more patients than the data; drawn with",
+                   "replacement, it can. A block copied from a spreadsheet can be pasted",
+                   "from any column."),
+          shiny::selectInput(
+            "set_patient_rows", "Simulated patients",
+            c("In order: simulated patient i has the values of patient i" = "in_order",
+              "Drawn from the patients of the data, with replacement" = "with_replacement",
+              "Drawn from the patients of the data, without replacement" =
+                "without_replacement"), width = "100%"),
+          shiny::conditionalPanel(
+            "input.set_patient_rows != 'in_order'",
+            # Equal weights stay a choice after another, and the empty box
+            # that the server's updates leave reads the same.
+            shiny::selectizeInput("set_patient_weight", "Weight of each patient in the draw",
+                                  c("Equal weights" = ""), width = "100%",
+                                  options = list(allowEmptyOption = TRUE,
+                                                 placeholder = "Equal weights"))),
           .pex_grid_div("grid_patient_data")))),
     .pex_fit_ui(),
     bslib::nav_panel(
@@ -1851,6 +1877,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateNumericInput(session, "set_patients", value = s$patients)
       shiny::updateNumericInput(session, "set_simulation_seed", value = s$simulation_seed)
       shiny::updateSelectInput(session, "set_accumulate", selected = s$accumulate)
+      shiny::updateSelectInput(session, "set_patient_rows", selected = s$patient_rows)
     }
 
     show_model <- function(opening = FALSE) {
@@ -2059,6 +2086,28 @@ pexeasy_app <- function(model = NULL) {
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_accumulate, change_settings(accumulate = input$set_accumulate),
                         ignoreInit = TRUE)
+    shiny::observeEvent(input$set_patient_rows,
+                        change_settings(patient_rows = input$set_patient_rows), ignoreInit = TRUE)
+    shiny::observeEvent(input$set_patient_weight, {
+      w <- input$set_patient_weight
+      change_settings(patient_weight = if (nzchar(w)) w else NA_character_)
+    }, ignoreInit = TRUE)
+    # The weight box offers the variables of the patient data. It is sent
+    # again when they change or when it does not show the model's weight (after
+    # undo or another model), never to echo a choice it shows: an echo could
+    # undo a later choice still on its way.
+    weight_choices <- NULL
+    shiny::observe({
+      m <- model()
+      w <- m$settings$patient_weight
+      choices <- .pex_weight_choices(m$patient_data, w)
+      selected <- if (is.na(w)) "" else w
+      if (identical(choices, weight_choices) &&
+          identical(shiny::isolate(input$set_patient_weight), selected)) return()
+      weight_choices <<- choices
+      shiny::updateSelectizeInput(session, "set_patient_weight", choices = choices,
+                                  selected = selected)
+    })
     shiny::observeEvent(input$set_comparator, {
       comp <- input$set_comparator
       if (nzchar(comp) && !identical(comp, .pex_comparator(model()))) {

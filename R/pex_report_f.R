@@ -552,8 +552,20 @@ img, svg { max-width: 100%; height: auto; }
   vars <- unique(pd$variable)
   values <- lapply(vars, \(v) pd$value[pd$variable == v])
   stat <- function(f) vapply(values, f, numeric(1))
+  s <- model$settings
+  drawn <- if (s$patient_rows != "in_order") {
+    paste0("<p>The simulated patients are drawn from the ",
+           format(length(unique(pd$patient)), big.mark = ","), " patients of the patient data ",
+           if (s$patient_rows == "with_replacement") "with" else "without", " replacement, ",
+           if (is.na(s$patient_weight)) "with equal weights" else
+             paste0("weighted by ", .pex_xml(s$patient_weight)),
+           ", at the start of each run with WARDEN's replicate_profiles(): one-way analyses ",
+           "and scenarios draw the base case's patients, and each PSA sample and repeated run ",
+           "draws its own.</p>")
+  }
   c(paste0("<p>Formulas read each simulated patient's values with ",
            "patient_value(\"variable\").</p>"),
+    drawn,
     .pex_html_table(data.frame(Variable = vars, Patients = lengths(values),
                                Mean = .pex_fmt(stat(mean), 2),
                                Smallest = .pex_fmt(stat(min), 2),

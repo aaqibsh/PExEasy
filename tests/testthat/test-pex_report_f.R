@@ -301,6 +301,17 @@ test_that("the report summarizes each variable of the patient data", {
   expect_false(grepl("Patient data", pex_report(pex_test_des()), fixed = TRUE))
 })
 
+test_that("the report says how the simulated patients were drawn from the patient data", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("warden_ipd")
+  m$settings$patients <- 20L
+  expect_false(grepl("drawn from the", pex_report(m), fixed = TRUE))
+  m$settings$patient_rows <- "with_replacement"
+  expect_match(pex_report(m), paste0("The simulated patients are drawn from the 500 patients ",
+                                     "of the patient data with replacement, with equal weights"),
+               fixed = TRUE)
+})
+
 test_that("a simulation's report draws its event diagram, for each strategy when they differ", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("warden_ssd")

@@ -129,6 +129,19 @@
             "pass R's largest integer. Use a seed of at most ",
             format(.pex_des_seed_max(1, s$patients), big.mark = ","), ".")
   }
+  # Patients drawn from the patient data (WARDEN's replicate_profiles()); the
+  # weights themselves are checked with the patient data.
+  if (!identical(s$patient_rows, "in_order")) {
+    if (nrow(model$patient_data) == 0L) {
+      log$add("error", "Settings", "patient_rows", "The simulated patients are drawn from ",
+              "the patient data, but the model has none: add patient data on the items ",
+              "page, or give the patients its rows in order.")
+    } else if (!is.na(s$patient_weight) &&
+               !s$patient_weight %in% model$patient_data$variable) {
+      log$add("error", "Settings", "patient_weight", .pex_q(s$patient_weight), " is not a ",
+              "variable of the patient data, so it cannot give the weights of the draw.")
+    }
+  }
 }
 
 # Names of items and events: like other names, not reserved, different from
@@ -332,10 +345,11 @@
   }
 }
 
-# Whether `x` is a valid length, start or number of cycles, and the rule.
 # Each variable of the patient data has one value for each patient from 1 to
-# the last, the same patients for every variable, and at least as many as the
-# simulation simulates.
+# the last and the same patients for every variable. Taken in order or drawn
+# without replacement, there are at least as many as the simulation
+# simulates; a variable that gives the weights of a draw has finite values of
+# at least 0, enough of them above 0.
 .pex_check_des_patient_data <- function(log, model) {
   pd <- model$patient_data
   if (nrow(pd) == 0L) return(invisible(NULL))
@@ -365,16 +379,40 @@
             paste0(.pex_q(names(counts)), " for ", counts, collapse = ", "), ".")
     return(invisible(NULL))
   }
-  n <- model$settings$patients
-  if (is.numeric(n) && length(n) == 1L && !is.na(n) && n > counts[[1L]]) {
+  s <- model$settings
+  n <- s$patients
+  n_ok <- is.numeric(n) && length(n) == 1L && !is.na(n)
+  available <- format(counts[[1L]], big.mark = ",")
+  if (n_ok && n > counts[[1L]] && s$patient_rows == "in_order") {
     log$add("error", sec, "", "The simulation has ", format(n, big.mark = ","),
-            " patients but the patient data has values for ",
-            format(counts[[1L]], big.mark = ","), ": simulate at most ",
-            format(counts[[1L]], big.mark = ","), " patients or add the others.")
+            " patients but the patient data has values for ", available,
+            ": simulate at most ", available, " patients, add the others or draw the ",
+            "patients with replacement.")
+  }
+  if (n_ok && n > counts[[1L]] && s$patient_rows == "without_replacement") {
+    log$add("error", sec, "", "The simulation draws ", format(n, big.mark = ","),
+            " patients without replacement but the patient data has values for ", available,
+            ": draw at most ", available, " patients, or draw them with replacement.")
+  }
+  # The weights of patients drawn from the patient data (a missing value is
+  # reported above).
+  w_name <- s$patient_weight
+  w <- if (!is.na(w_name)) pd$value[pd$variable == w_name]
+  if (s$patient_rows != "in_order" && length(w) > 0L && !anyNA(w)) {
+    if (any(!is.finite(w) | w < 0) || !any(w > 0)) {
+      log$add("error", sec, w_name, "Variable ", .pex_q(w_name), " gives the weights of the ",
+              "draw, so each value must be a finite number of at least 0, and one above 0.")
+    } else if (n_ok && s$patient_rows == "without_replacement" && n <= counts[[1L]] &&
+               sum(w > 0) < n) {
+      log$add("error", sec, w_name, "Variable ", .pex_q(w_name), " gives ", sum(w > 0),
+              " patients a weight above 0, but drawing ", format(n, big.mark = ","),
+              " patients without replacement needs at least as many.")
+    }
   }
   invisible(NULL)
 }
 
+# Whether `x` is a valid length, start or number of cycles, and the rule.
 .pex_cycle_ok <- function(part, x) {
   is.numeric(x) && length(x) == 1L && !is.na(x) && switch(part,
     length = is.finite(x) && x > 0,
@@ -938,8 +976,29 @@
     cost_outcomes = oc$variable[oc$kind == "cost"],
     output_items = it$name[it$output], patients = as.integer(s$patients),
     seed = as.integer(s$simulation_seed), backward = s$accumulate == "backward",
-    r_c = s$discount_costs, r_e = s$discount_effects
+    r_c = s$discount_costs, r_e = s$discount_effects,
+    patient_rows = s$patient_rows, patient_weight = s$patient_weight
   )
+}
+
+# The statement that draws the run's patients from the patient data with
+# WARDEN's replicate_profiles(), last in the run's inputs, where WARDEN has
+# seeded the run with set.seed(simulation * 1007 * seed): one-way and
+# scenario runs draw the base case's patients and each PSA sample and
+# repeated run its own, and the run's items keep the numbers they draw.
+# replicate_profiles() returns the rows drawn from a one-column data frame as
+# a vector. NULL when the patients take the rows in order.
+.pex_des_draw <- function(prep) {
+  if (prep$patient_rows == "in_order" || length(prep$patient_data) == 0L) return(NULL)
+  weights <- if (!is.na(prep$patient_weight)) {
+    call("[[", as.name("patient_data"), prep$patient_weight)
+  }
+  list(bquote(patient_data <- local({
+    rows <- replicate_profiles(data.frame(row = seq_len(.(length(prep$patient_data[[1L]])))),
+                               .(prep$patients), probabilities = .(weights),
+                               replacement = .(prep$patient_rows == "with_replacement"))
+    lapply(patient_data, \(v) v[rows])
+  })))
 }
 
 # WARDEN's run_sim() arguments for runs with the parameter values of `pm`
@@ -970,7 +1029,7 @@
   }
   run_items <- if (is.null(prep$run_items)) list() else as.list(prep$run_items)[-1L]
   common_all <- as.call(c(list(as.name("{")), constants, rates, patient_data, prep$cycle_items,
-                          run_items))
+                          run_items, .pex_des_draw(prep)))
   c(list(arm_list = prep$strategies, common_all_inputs = common_all,
          common_pt_inputs = prep$common_pt, unique_pt_inputs = prep$unique_pt,
          init_event_list = prep$init, evt_react_list = prep$react),
@@ -1552,12 +1611,23 @@ pex_replicate <- function(model, n = 20L, patients = NULL, cores = 1L) {
   }
   patients <- sort(unique(as.integer(patients)))
   .pex_stop_on_errors(.pex_check_structure(model))
-  # Each simulated patient reads the values of the patient with its number.
-  n_data <- length(unique(model$patient_data$patient))
-  if (n_data > 0L && max(patients) > n_data) {
-    stop("pex_replicate(): the patient data has values for ", format(n_data, big.mark = ","),
-         " patients, so a run can simulate at most ", format(n_data, big.mark = ","), ".",
-         call. = FALSE)
+  # In order, each simulated patient reads the values of the patient with its
+  # number; drawn without replacement, each patient of the data with a weight
+  # above 0 is drawn at most once. The checks above used the settings' number
+  # of patients.
+  s <- model$settings
+  pd <- model$patient_data
+  n_data <- length(unique(pd$patient))
+  if (n_data > 0L && s$patient_rows != "with_replacement") {
+    weighted <- s$patient_rows == "without_replacement" && !is.na(s$patient_weight)
+    n_max <- if (weighted) sum(pd$value[pd$variable == s$patient_weight] > 0) else n_data
+    if (max(patients) > n_max) {
+      stop("pex_replicate(): the patient data has values for ", format(n_data, big.mark = ","),
+           " patients", if (weighted) paste0(", ", format(n_max, big.mark = ","),
+                                             " of them with a weight above 0"),
+           ", so a run can simulate at most ", format(n_max, big.mark = ","), ".",
+           call. = FALSE)
+    }
   }
   seed <- model$settings$simulation_seed
   if (seed > .pex_des_seed_max(n, max(patients))) {

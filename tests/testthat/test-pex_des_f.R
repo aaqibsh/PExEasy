@@ -856,6 +856,137 @@ test_that("patient data are checked, saved and read for each simulated patient",
   expect_identical(nrow(des_checks(markov)), 0L)
 })
 
+# The rows that replicate_profiles() draws from data on `n` patients at the
+# start of run `sim`, seeded as WARDEN seeds the run; the session's random
+# numbers are left as they were.
+warden_rows <- function(sim, n, N, w = NULL, replace = TRUE, seed = 1L) {
+  kind <- RNGkind()
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit({
+    do.call(RNGkind, as.list(kind))
+    if (had) assign(".Random.seed", old, envir = globalenv()) else rm(".Random.seed", envir = globalenv())
+  })
+  RNGkind("L'Ecuyer-CMRG")
+  set.seed(sim * 1007 * seed)
+  as.numeric(replicate_profiles(data.frame(row = seq_len(n)), N, w, replace)$row)
+}
+
+# pex_test_des() with six patients drawn from the three of the patient data,
+# whose `id` is kept for each patient and added to the ongoing cost.
+drawn_des <- function(rows = "with_replacement", weight = "w") {
+  m <- pex_test_des()
+  m$settings$patients <- 6L
+  m$settings$patient_rows <- rows
+  m$settings$patient_weight <- weight
+  m$patient_data <- data.frame(patient = rep(1:3, 2), variable = rep(c("id", "w"), each = 3),
+                               value = c(1, 2, 3, 0, 1, 3))
+  m$items <- rbind(m$items, data.frame(name = "pid", description = "", level = "patient",
+                                       expression = "patient_value(\"id\")", output = TRUE))
+  m$items$expression[m$items$name == "c_on"] <- "cost_on + patient_value(\"id\")"
+  .pex_as_model(m)
+}
+
+test_that("simulated patients can be drawn from the patient data as WARDEN's replicate_profiles() draws them, in each run", {
+  m <- drawn_des()
+  expect_identical(nrow(des_checks(m)), 0L)
+  res <- pex_run(m)
+  p <- res$patients
+  expect_identical(p$pid[p$strategy == "A"], warden_rows(1, 3, 6L, c(0, 1, 3)))
+  expect_identical(p$pid[p$strategy == "B"], p$pid[p$strategy == "A"])
+  expect_false(any(p$pid == 1))
+  m$scenarios <- data.frame(scenario = "same", input = "cost_check", value = "50")
+  sc <- pex_run_scenarios(m)$runs
+  expect_identical(sc$cost[sc$scenario == "same"], res$summary$cost)
+  psa <- pex_run_psa(m, n_sim = 3, seed = 1)
+  for (k in 1:3) {
+    ids <- warden_rows(k, 3, 6L, c(0, 1, 3))
+    fixed <- m
+    fixed$settings$patient_rows <- "in_order"
+    fixed$patient_data <- data.frame(patient = rep(1:6, 2), variable = rep(c("id", "w"), each = 6),
+                                     value = c(ids, c(0, 1, 3)[ids]))
+    expect_identical(unname(psa$cost[k, ]), pex_run(fixed)$summary$cost, info = k)
+  }
+  set.seed(5)
+  seed <- .Random.seed
+  perm <- drawn_des("without_replacement", NA_character_)
+  perm$settings$patients <- 3L
+  p <- pex_run(perm)$patients
+  expect_identical(p$pid[p$strategy == "A"], warden_rows(1, 3, 3L, NULL, FALSE))
+  expect_identical(sort(p$pid[p$strategy == "A"]), c(1, 2, 3))
+  expect_identical(.Random.seed, seed)
+})
+
+test_that("drawing the simulated patients from the patient data is checked", {
+  expect_identical(pex_settings()$patient_rows, "in_order")
+  expect_identical(pex_settings()$patient_weight, NA_character_)
+  expect_error(pex_settings(patient_rows = "shuffled"), "patient_rows")
+  expect_error(pex_settings(patient_weight = 1), "patient_weight")
+  expect_error(pex_settings(patient_weight = c("a", "b")), "patient_weight")
+  expect_des_check(drawn_des("in_order", NA_character_), "Patient data", "6 patients")
+  m <- drawn_des()
+  m$settings$patients <- 1000L
+  expect_identical(nrow(des_checks(m)), 0L)
+  bad <- drawn_des()
+  bad$settings$patient_weight <- "v"
+  expect_des_check(bad, "Settings", "'v' is not a variable of the patient data")
+  bad <- drawn_des()
+  bad$patient_data$value[4:6] <- c(-1, 1, 3)
+  expect_des_check(bad, "Patient data", "at least 0")
+  bad$patient_data$value[4:6] <- 0
+  expect_des_check(bad, "Patient data", "at least 0")
+  bad <- drawn_des("without_replacement")
+  expect_des_check(bad, "Patient data", "6 patients")
+  bad$settings$patients <- 3L
+  expect_des_check(bad, "Patient data", "above 0")
+  bad <- pex_test_des()
+  bad$settings$patient_rows <- "with_replacement"
+  expect_des_check(bad, "Settings", "patient data")
+  expect_identical(nrow(pex_replicate(drawn_des(), n = 2, patients = 9)$runs), 4L)
+  expect_error(pex_replicate(drawn_des("in_order", NA_character_), n = 2, patients = 9),
+               "at most 3")
+  expect_error(pex_replicate(drawn_des("without_replacement", NA_character_), n = 2,
+                             patients = 9), "at most 3")
+})
+
+test_that("a weight that is missing or infinite is reported before WARDEN draws the patients", {
+  m <- drawn_des()
+  m$patient_data$value[m$patient_data$variable == "w"] <- c(NA, 1, 3)
+  chk <- des_checks(m)
+  expect_identical(nrow(chk), 1L)
+  expect_match(chk$message, "every value must be a number", fixed = TRUE)
+  m$patient_data$value[m$patient_data$variable == "w"] <- c(Inf, 1, 3)
+  expect_match(des_checks(m)$message, "finite number of at least 0", fixed = TRUE)
+})
+
+test_that("repeated runs draw without replacement at most the patients with a weight above 0", {
+  m <- drawn_des("without_replacement", "w")
+  m$settings$patients <- 2L
+  expect_error(pex_replicate(m, 2, patients = 3),
+               "3 patients, 2 of them with a weight above 0, so a run can simulate at most 2",
+               fixed = TRUE)
+  expect_identical(nrow(pex_replicate(m, 2, patients = 2)$runs), 4L)
+})
+
+test_that("the draw of the simulated patients is saved and written in the WARDEN script", {
+  m <- drawn_des()
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  plain <- drawn_des("in_order", NA_character_)
+  expect_identical(pex_from_json(pex_to_json(plain)), plain)
+  plain$settings$patients <- 3L
+  expect_false(grepl("replicate_profiles", pex_to_r_script(plain), fixed = TRUE))
+  expect_false(grepl("patient_rows", pex_to_r_script(pex_example("hiv")), fixed = TRUE))
+  script <- pex_to_r_script(m)
+  expect_match(script, "replicate_profiles(", fixed = TRUE)
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  env <- new.env(parent = globalenv())
+  utils::capture.output(suppressMessages(
+    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    type = "message")
+  expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
+})
+
 test_that("paste0() and NA can be used in simulation formulas", {
   m <- pex_test_des()
   it <- m$items

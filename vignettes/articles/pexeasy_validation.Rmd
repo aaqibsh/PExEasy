@@ -631,8 +631,14 @@ which its description notes: the rate of adverse events is about 1.05 or
 1.18 a year where the comment describes probabilities of 0.05 and 0.15
 (`draw_tte()` takes the logarithm of the rate), and the factor of 1.2 on
 the scale of the redrawn time to progression makes it longer, so the
-adverse event delays progression. With the 500 patients, every number
-agrees exactly:
+adverse event delays progression. A model can also draw its simulated
+patients from the patient data with WARDEN's `replicate_profiles()` (the
+settings `patient_rows` and `patient_weight` of `pex_settings()`), at the
+start of each run, which WARDEN seeds with
+`set.seed(simulation * 1007 * seed)`. Drawing 1,000 patients from the
+trial's 500 with replacement, each woman weighted twice, the article's code
+is given the rows that `replicate_profiles()` draws after that seed. With
+the 500 patients, and with the 1,000 drawn, every number agrees exactly:
 
 ```{r, echo = FALSE}
 show(sim_rows[startsWith(sim_rows$model, "example_ipd"), ], "WARDEN")

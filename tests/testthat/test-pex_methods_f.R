@@ -255,6 +255,16 @@ test_that("the methods say which values come from the patient data", {
   expect_false(grepl("patient data had", pex_methods(pex_example("warden_ssd")), fixed = TRUE))
 })
 
+test_that("the methods say how the simulated patients were drawn from the patient data", {
+  m <- pex_example("warden_ipd")
+  m$settings$patients <- 20L
+  m$patient_data <- rbind(m$patient_data, data.frame(patient = 1:500, variable = "wt", value = 1))
+  m$settings$patient_rows <- "without_replacement"
+  m$settings$patient_weight <- "wt"
+  expect_match(pex_methods(m), paste0("the simulated patients were drawn from them without ",
+                                      "replacement, weighted by `wt`"), fixed = TRUE)
+})
+
 test_that("the methods describe the repeated runs of a simulation", {
   m <- pex_example("warden_ssd")
   m$settings$patients <- 20L

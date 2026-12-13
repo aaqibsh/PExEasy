@@ -134,3 +134,14 @@ test_that("pex_changes names the rows of patient data by patient and variable", 
   expect_identical(ch$item, "Patient 2, w")
   expect_identical(c(ch$old, ch$new), c("20", "25"))
 })
+
+test_that("pex_changes names the settings that draw patients from the patient data", {
+  old <- pex_test_des()
+  new <- old
+  new$settings$patient_rows <- "with_replacement"
+  new$settings$patient_weight <- "w"
+  ch <- pex_changes(old, new)
+  expect_identical(ch$item, c("Patients from the patient data",
+                              "Weight of each patient in the draw"))
+  expect_identical(ch$new, c("with_replacement", "w"))
+})

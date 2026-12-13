@@ -9,7 +9,8 @@
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
            "triangular"),
-  accumulate = c("forward", "backward")
+  accumulate = c("forward", "backward"),
+  patient_rows = c("in_order", "with_replacement", "without_replacement")
 )
 
 .pex_unit_per_year <- c(years = 1, months = 12, weeks = 365.25 / 7,
@@ -102,6 +103,17 @@
 #'   `accum_backwards = TRUE`) counts the value an item has at an event where
 #'   a reaction sets it, and at the patient's last event, back to the previous
 #'   such event or to time 0.
+#' @param patient_rows How a simulation's patients take the values of the
+#'   patient data (see [pex_model()]): `"in_order"` (simulated patient i has
+#'   the values of patient i), `"with_replacement"` or
+#'   `"without_replacement"` (the patients are drawn from those of the
+#'   patient data with WARDEN's [replicate_profiles()], at the start of each
+#'   run: one-way analyses and scenarios draw the base case's patients, and
+#'   each PSA sample and repeated run draws its own). With replacement, a
+#'   simulation can have more patients than the patient data.
+#' @param patient_weight `NA` (equal weights) or the name of a variable of
+#'   the patient data holding each patient's weight in the draw (at least 0;
+#'   the weights need not add up to 1). Used only when patients are drawn.
 #'
 #' @return A list of settings.
 #' @seealso [pex_model()]
@@ -116,11 +128,20 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          wtp = 20000, currency = "GBP", comparator = NA,
                          cycle_unit = c("years", "months", "weeks", "days"),
                          patients = 1000L, simulation_seed = 1L,
-                         accumulate = c("forward", "backward")) {
+                         accumulate = c("forward", "backward"),
+                         patient_rows = c("in_order", "with_replacement",
+                                          "without_replacement"),
+                         patient_weight = NA) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   correction <- .pex_match_arg(correction, "correction")
   cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
   accumulate <- .pex_match_arg(accumulate, "accumulate")
+  patient_rows <- .pex_match_arg(patient_rows, "patient_rows")
+  if (length(patient_weight) != 1L || !(is.na(patient_weight) || is.character(patient_weight))) {
+    stop("pex_settings(): 'patient_weight' must be NA or the name of a variable of the ",
+         "patient data.", call. = FALSE)
+  }
+  if (is.na(patient_weight) || !nzchar(patient_weight)) patient_weight <- NA_character_
   num_args <- list(cycle_length = cycle_length, n_cycles = n_cycles,
                    discount_costs = discount_costs,
                    discount_effects = discount_effects, wtp = wtp,
@@ -151,7 +172,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     comparator = if (is.na(comparator)) NA_character_ else as.character(comparator),
     patients = .pex_as_count(patients),
     simulation_seed = .pex_as_count(simulation_seed),
-    accumulate = accumulate
+    accumulate = accumulate,
+    patient_rows = patient_rows,
+    patient_weight = patient_weight
   )
 }
 
@@ -514,10 +537,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   simulated patient, such as the baseline characteristics of a trial's
 #'   patients: `patient` (1, 2, ...), `variable` (a name) and `value` (a
 #'   number). Every variable has one value for each patient from 1 to the
-#'   last, and there are at least as many patients as the simulation
-#'   simulates. A formula of an item at the patient or patient-and-strategy
-#'   level, or of a reaction, reads the value of the patient being simulated
-#'   with `patient_value("variable")`. Other types of model keep it unused.
+#'   last. A formula of an item at the patient or patient-and-strategy level,
+#'   or of a reaction, reads the value of the patient being simulated with
+#'   `patient_value("variable")`. Simulated patient i has the values of
+#'   patient i, so there must be at least as many patients as the simulation
+#'   simulates, unless the setting `patient_rows` of [pex_settings()] draws
+#'   the simulated patients from them, with or without replacement and
+#'   weights. Other types of model keep it unused.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that

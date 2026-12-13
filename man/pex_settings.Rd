@@ -17,7 +17,9 @@ pex_settings(
   cycle_unit = c("years", "months", "weeks", "days"),
   patients = 1000L,
   simulation_seed = 1L,
-  accumulate = c("forward", "backward")
+  accumulate = c("forward", "backward"),
+  patient_rows = c("in_order", "with_replacement", "without_replacement"),
+  patient_weight = NA
 )
 }
 \arguments{
@@ -62,6 +64,19 @@ event, and nothing before the first event; \code{"backward"} (WARDEN's
 \code{accum_backwards = TRUE}) counts the value an item has at an event where
 a reaction sets it, and at the patient's last event, back to the previous
 such event or to time 0.}
+
+\item{patient_rows}{How a simulation's patients take the values of the
+patient data (see \code{\link[=pex_model]{pex_model()}}): \code{"in_order"} (simulated patient i has
+the values of patient i), \code{"with_replacement"} or
+\code{"without_replacement"} (the patients are drawn from those of the
+patient data with WARDEN's \code{\link[=replicate_profiles]{replicate_profiles()}}, at the start of each
+run: one-way analyses and scenarios draw the base case's patients, and
+each PSA sample and repeated run draws its own). With replacement, a
+simulation can have more patients than the patient data.}
+
+\item{patient_weight}{\code{NA} (equal weights) or the name of a variable of
+the patient data holding each patient's weight in the draw (at least 0;
+the weights need not add up to 1). Used only when patients are drawn.}
 }
 \value{
 A list of settings.

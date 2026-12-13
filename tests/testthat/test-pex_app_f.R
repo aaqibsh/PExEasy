@@ -1244,6 +1244,34 @@ test_that("the desktop app's simulation cards offer several cores, and the web v
   expect_false(grepl("rep_cores", ui, fixed = TRUE))
 })
 
+test_that("the patient data panel sets how the simulated patients take its rows", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "id=\"set_patient_rows\"", fixed = TRUE)
+  expect_match(ui, "id=\"set_patient_weight\"", fixed = TRUE)
+  m <- pex_example("warden_ipd")
+  m$patient_data <- rbind(m$patient_data, data.frame(patient = 1:500, variable = "wt", value = 1))
+  expect_identical(.pex_weight_choices(m$patient_data),
+                   c("Equal weights" = "", SEX = "SEX", AGE = "AGE", wt = "wt"))
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(set_patient_rows = "with_replacement")
+    expect_identical(model()$settings$patient_rows, "with_replacement")
+    session$setInputs(set_patient_weight = "wt")
+    expect_identical(model()$settings$patient_weight, "wt")
+    session$setInputs(set_patient_weight = "")
+    expect_identical(model()$settings$patient_weight, NA_character_)
+  })
+})
+
+test_that("the weights of a draw leave out rows without a variable and keep a weight that is not one", {
+  pd <- data.frame(patient = c(1, 2, 1), variable = c("age", "age", ""), value = c(50, 60, 1))
+  expect_identical(.pex_weight_choices(pd), c("Equal weights" = "", age = "age"))
+  expect_identical(.pex_weight_choices(pd, "gone"),
+                   c("Equal weights" = "", age = "age", gone = "gone"))
+})
+
 test_that("server draws what each event changes in the strategy chosen", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

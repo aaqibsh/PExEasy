@@ -42,7 +42,9 @@
   discount_effects = "Discount rate for QALYs and life years",
   discount_timing = "Discounting of each cycle", wtp = "Willingness to pay per QALY",
   currency = "Currency", comparator = "Comparator", patients = "Number of patients",
-  simulation_seed = "Simulation seed", accumulate = "Values accumulate")
+  simulation_seed = "Simulation seed", accumulate = "Values accumulate",
+  patient_rows = "Patients from the patient data",
+  patient_weight = "Weight of each patient in the draw")
 .pex_change_analysis <- c(
   psa_samples = "PSA: number of samples", psa_seed = "PSA: random seed",
   wtp_max = "PSA: highest threshold for the curves",

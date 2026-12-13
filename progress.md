@@ -349,6 +349,14 @@ a value in a way `testServer()` cannot show it:
    as `R CMD check` does), it passes all 10 expectations. Fix: skip unless
    `getNamespaceInfo("PExEasy", "path")` is the copy installed first, as
    `.pex_check_cores()` tests.
+19. (9.14, a new test) `test-pex_des_f.R`, helper `warden_rows()` of
+   "simulated patients can be drawn from the patient data as WARDEN's
+   replicate_profiles() draws them, in each run" takes `$row` of what
+   `replicate_profiles(data.frame(row = ...), ...)` returns, but WARDEN's
+   function returns `profiles[rows, ]`, which for a one-column data frame is
+   the vector of rows, so `$` stops ("$ operator is invalid for atomic
+   vectors"). With `$row` removed, a copy of the test passes all 11
+   expectations. Fix: drop `$row`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -7856,8 +7864,10 @@ Specification:
 2. The draw: at the end of the run's common inputs,
    `patient_data <- local({ rows <- replicate_profiles(data.frame(row =
    seq_len(n)), N, probabilities = patient_data[["w"]] or NULL, replacement
-   = TRUE or FALSE)$row; lapply(patient_data, function(v) v[rows]) })`,
-   with `n` the data's patients and `N` the run's; the R script writes the
+   = TRUE or FALSE); lapply(patient_data, function(v) v[rows]) })`, with
+   `n` the data's patients and `N` the run's (`replicate_profiles()`
+   returns `profiles[rows, ]`, the vector of rows for a one-column data
+   frame; found in testing, the plan had `$row`); the R script writes the
    same statement.
 3. Checks: drawing needs patient data; the weight variable must be a
    variable of the patient data, its weights at least 0 with one above 0
@@ -7919,3 +7929,38 @@ seeded by WARDEN for each patient, so only the patients' rows change. The
 expert-only options of the guided view are a fixed list that a test pins,
 so the two inputs are in both views. The app's existing texts that tests
 read are kept.
+
+Found in testing: WARDEN's `replicate_profiles()` returns `profiles[rows, ]`,
+which for the one-column data frame of row numbers is the vector of rows,
+so the statement uses it as it is (spec 2); the new test's helper takes
+`$row` of it and stops (item 19). In the app, a selectize box treats a
+choice whose value is "" as empty: after the server sets *Equal weights*
+(a model opened, undo) the box was blank, so it allows the empty choice and
+shows "Equal weights" as its placeholder (checked with Playwright: choosing
+equal weights again, undo and redo, the choices after opening other models,
+a weight that is not a variable kept and reported at step 8). The box is
+sent again only when the choices change or it does not show the model's
+weight, never to echo a choice it shows.
+
+Code review (against the plan): a weight variable with a missing value
+stopped the checks with R's "missing value where TRUE/FALSE needed" (its
+own error is reported above), and an infinite weight passed them and
+stopped WARDEN's draw, so the weights must be finite and are checked only
+when every value is a number; `pex_replicate()` checked its own numbers of
+patients only against the size of the data, so drawing without replacement
+with weights it now also stops at the patients with a weight above 0; the
+weight choices leave out a row still without a variable; the cross-check
+removes the seed it set when the session had none. New tests cover the
+first three (`test-pex_des_f.R`, `test-pex_app_f.R`).
+
+Status (2026-12-13): done. The new tests pass (checks 16, script 7, missing
+or infinite weights 3, repeated runs 2, app 8, changes 2, report 2, methods
+1), except the first, whose helper stops at `$row` (item 19; without it, a
+scratch copy passes its 11 expectations). The cross-check compares
+WARDEN's patient data article with 1,000 patients drawn from its 500 with
+replacement, women weighted twice, 12 numbers, all exact (1,916 numbers in
+all agree); the validation article says so. Playwright walkthroughs of both
+views checked the inputs, the checks at step 8, undo and redo, and opening
+models, with no page errors. Full suite (`load_all()`, a scratch
+installation in `R_LIBS`, `NOT_CRAN=true`): 16 failed, 10 errors, 1
+skipped, 5,160 passed: the known failures, items 17, 18 and 19 (5.1).
