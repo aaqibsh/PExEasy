@@ -43,6 +43,11 @@
 #'   the calibrated values and the shares at the targets. The comparison
 #'   of the base case with the model's calibration targets is in the results
 #'   whenever the model has targets.
+#' @param evsi Optional result of [pex_evsi()] estimated from `psa`, or a
+#'   list of them: the value of each study, for `population`, after the
+#'   EVPPI. A result is refused when it was estimated from another PSA (its
+#'   EVPI at its threshold differs from that of `psa`) or for a population
+#'   of 0. With one strategy, the values of information are left out.
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -56,12 +61,13 @@
 #' # utils::browseURL(path)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
-                       replicate = NULL, subgroups = NULL, calibration = NULL) {
+                       replicate = NULL, subgroups = NULL, calibration = NULL,
+                       evsi = NULL) {
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite")
   .pex_check_population(population, "pex_report")
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
-                                  replicate, subgroups)
+                                  replicate, subgroups, evsi)
   .pex_check_calibration_result(calibration, model, "pex_report")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
@@ -99,7 +105,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
     if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others, model),
-    if (!is.null(psa)) .pex_report_psa(psa, model, others, wtp, population),
+    if (!is.null(psa)) .pex_report_psa(psa, model, others, wtp, population, analyses$evsi),
     if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
   html <- paste(c(
     "<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
@@ -117,9 +123,10 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
 # The analyses given to pex_report() or pex_methods() (`fn`, named in the
 # messages), each checked to be the result of its function for this version of
 # the model. A threshold or two-way analysis may be one result or a list of
-# them; both come back as lists.
+# them; both come back as lists, as do the values of studies (`evsi`), checked
+# to be of the PSA.
 .pex_check_analyses <- function(model, fn, dsa, scenarios, psa, threshold, twoway,
-                                replicate = NULL, subgroups = NULL) {
+                                replicate = NULL, subgroups = NULL, evsi = NULL) {
   single <- list(dsa = dsa, scenarios = scenarios, psa = psa, replicate = replicate,
                  subgroups = subgroups)
   for (arg in names(single)) {
@@ -150,7 +157,56 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     }
     lists[[arg]] <- x
   }
-  c(single, lists)
+  c(single, lists, list(evsi = .pex_check_evsi(evsi, psa, fn)))
+}
+
+# Whether `x` is a result of pex_evsi(): its design with as many parameters
+# as it informs (two for a trial) and, for a measurement, its standard
+# deviation.
+.pex_is_evsi <- function(x) {
+  one <- \(a) is.numeric(a) && length(a) == 1L && is.finite(a)
+  design <- attr(x, "design")
+  if (!is.data.frame(x) || !all(c("n", "evsi") %in% names(x)) ||
+      !isTRUE(design %in% c("binary", "trial_binary", "normal_known"))) {
+    return(FALSE)
+  }
+  k <- if (design == "trial_binary") 2L else 1L
+  is.character(attr(x, "parameters")) && length(attr(x, "parameters")) == k &&
+    (design != "normal_known" || (one(attr(x, "sd")) && attr(x, "sd") > 0)) &&
+    one(attr(x, "wtp")) && one(attr(x, "evpi")) && one(attr(x, "evppi")) &&
+    one(attr(x, "population")) && attr(x, "population") >= 0
+}
+
+# The values of studies given to pex_report() or pex_methods() (`fn`): one
+# result of pex_evsi() or a list of them, each estimated from `psa`, returned
+# as a list (NULL when none is given). A result does not hold its PSA, but it
+# holds the EVPI at its threshold, a function of all the PSA's costs and
+# QALYs: another PSA has another EVPI, unless both are 0, when no study can
+# change the decision.
+.pex_check_evsi <- function(evsi, psa, fn) {
+  if (is.null(evsi)) return(NULL)
+  if (.pex_is_evsi(evsi)) evsi <- list(evsi)
+  if (!is.list(evsi) || is.data.frame(evsi) || !all(vapply(evsi, .pex_is_evsi, logical(1)))) {
+    stop(fn, "(): 'evsi' must be the result of pex_evsi() or a list of them.", call. = FALSE)
+  }
+  if (length(evsi) == 0L) return(evsi)
+  if (is.null(psa)) {
+    stop(fn, "(): 'evsi' needs the PSA it was estimated from, given as 'psa'.", call. = FALSE)
+  }
+  for (e in evsi) {
+    population <- attr(e, "population")
+    if (population == 0) {
+      stop(fn, "(): 'evsi' was estimated for a population of 0, which keeps no values per ",
+           "person; estimate it again with population = 1.", call. = FALSE)
+    }
+    evpi <- pex_evpi(psa, attr(e, "wtp"))$evpi
+    if (!all(attr(e, "parameters") %in% colnames(psa$params)) ||
+        abs(attr(e, "evpi") / population - evpi) > 1e-9 * max(1, abs(evpi))) {
+      stop(fn, "(): 'evsi' was estimated from another PSA; estimate it again from this one.",
+           call. = FALSE)
+    }
+  }
+  evsi
 }
 
 # A calibration given to pex_report() or pex_methods() (`fn`), checked to have
@@ -1209,8 +1265,9 @@ img, svg { max-width: 100%; height: auto; }
 }
 
 # `model` is the report's: the PSA's model may differ from it only in what
-# changes no result, such as the groups of parameters for the EVPPI.
-.pex_report_psa <- function(psa, model, others, wtp, population) {
+# changes no result, such as the groups of parameters for the EVPPI. `evsi`
+# lists the values of studies estimated from the PSA.
+.pex_report_psa <- function(psa, model, others, wtp, population, evsi = NULL) {
   cur <- model$settings$currency
   sm <- summary(psa)
   r <- sm$results
@@ -1218,7 +1275,8 @@ img, svg { max-width: 100%; height: auto; }
   rng <- function(m, lo, hi, d) {
     paste0(.pex_fmt(m, d), " (", .pex_fmt(lo, d), " to ", .pex_fmt(hi, d), ")")
   }
-  seed <- if (is.null(psa$seed)) "without a seed" else paste("with seed", psa$seed)
+  seed <- if (is.null(psa$seed)) "without a seed" else
+    paste("with seed", format(psa$seed, scientific = FALSE))
   out <- c(paste0("<h2>Probabilistic sensitivity analysis",
                   if (!is.null(psa$scenario)) " of a scenario", "</h2>"),
            if (!is.null(psa$scenario)) .pex_report_psa_scenario(psa),
@@ -1302,7 +1360,44 @@ img, svg { max-width: 100%; height: auto; }
                    "Expected value of partial perfect information by parameter",
                    height = 1.8 + 0.3 * min(nrow(ev), 15L)),
     .pex_html_table(evppi_table, "llr"),
+    .pex_report_evsi(evsi, population, cur),
     .pex_report_convergence(psa, sm, cur))
+}
+
+# The value of each study from pex_evsi() (D106), for the report's population.
+.pex_report_evsi <- function(evsi, population, cur) {
+  if (length(evsi) == 0L) return(NULL)
+  per_person <- population == 1
+  who <- if (per_person) " per person" else
+    paste0(" for a population of ", .pex_fmt(population, 0), " people")
+  several <- length(evsi) > 1L
+  out <- c(paste0("<h3>Value of ", if (several) "studies" else "a study", "</h3>"),
+           paste0("<p>The expected value of sample information (EVSI)", who, ": what a study ",
+                  "of some of the model's parameters would be worth, for each number of people ",
+                  "in it. A study learns less than perfect information, so its EVSI lies below ",
+                  "the EVPPI of the parameters it informs (the dashed line) and rises towards ",
+                  "it as the study grows. The values are estimated from the PSA samples by ",
+                  "regression (Strong, Oakley, Brennan and Breeze, 2015) and vary with the ",
+                  "samples.</p>"))
+  for (k in seq_along(evsi)) {
+    e <- evsi[[k]]
+    # The values per person, times the report's population.
+    e <- .pex_voi_population(e, "evsi", population / attr(e, "population"))
+    attr(e, "population") <- population
+    note <- .pex_evsi_note(e)
+    out <- c(out,
+             if (several) paste0("<h4>Study ", k, "</h4>"),
+             paste0("<p>The study: ", .pex_xml(.pex_evsi_study(e)), ", at ",
+                    .pex_xml(.pex_money(attr(e, "wtp"), cur)), " per QALY. The EVPPI of its ",
+                    if (length(attr(e, "parameters")) == 1L) "parameter" else "parameters",
+                    " is ", .pex_fmt(attr(e, "evppi"), if (per_person) 2 else 0), who,
+                    ".</p>"),
+             if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
+             .pex_html_plot(\() pex_plot_evsi(e, currency = cur),
+                            paste0("Expected value of sample information", who)),
+             .pex_html_table(.pex_evsi_table(e), "rrr"))
+  }
+  out
 }
 
 # The scenario of a PSA (D92): its changes and the warnings of its model.
@@ -1371,6 +1466,77 @@ img, svg { max-width: 100%; height: auto; }
     }
   }
   if (length(notes) == 0L) NULL else paste(notes, collapse = " ")
+}
+
+# The study of a result of pex_evsi(), in words.
+.pex_evsi_study <- function(evsi) {
+  p <- .pex_q(attr(evsi, "parameters"))
+  switch(attr(evsi, "design"),
+         binary = paste("the number of people with an event of probability", p),
+         trial_binary = paste0("the numbers of people with an event in two groups of the same ",
+                               "size, of probability ", p[1L], " in the first group and ", p[2L],
+                               " in the second"),
+         normal_known = paste0("the mean of measurements of ", p, ", each with a standard ",
+                               "deviation of ", .pex_num_label(attr(evsi, "sd"), 6)))
+}
+
+# Notes under the EVSI of a study (from pex_evsi()): estimates that true values
+# could not have, above the EVPPI of the study's parameters or below the
+# estimate of a smaller study, and an EVPPI of 0. NULL when there is nothing
+# to say, as for a population of 0, whose values are all 0 whatever the
+# decision.
+.pex_evsi_note <- function(evsi) {
+  evppi <- attr(evsi, "evppi")
+  if (attr(evsi, "population") == 0) return(NULL)
+  if (evppi == 0) {
+    return(paste("The EVPPI of the study's parameters is 0: at this threshold no study of",
+                 "them can change the decision, so its EVSI is 0, and estimates above 0",
+                 "come from the noise of the samples."))
+  }
+  people <- if (attr(evsi, "design") == "trial_binary") "people per group" else "people"
+  sizes <- \(i) paste(.pex_and(.pex_report_num(evsi$n[i])), people)
+  # As for the EVPPI, only differences of more than 1% and 0.005 per person.
+  slack <- 0.005 * attr(evsi, "population")
+  notes <- character()
+  over <- which(evsi$evsi > 1.01 * evppi + slack)
+  if (length(over) == 1L) {
+    notes <- paste("The estimate for", sizes(over), "is above the EVPPI, the most a study of",
+                   "these parameters can be worth, so it is imprecise, usually because few",
+                   "samples change the best strategy: more samples give a more precise",
+                   "estimate.")
+  } else if (length(over) > 1L) {
+    notes <- paste("The estimates for", sizes(over), "are above the EVPPI, the most a study",
+                   "of these parameters can be worth, so they are imprecise, usually because",
+                   "few samples change the best strategy: more samples give more precise",
+                   "estimates.")
+  }
+  # A larger study holds the information of a smaller one, so it is worth at
+  # least as much: each estimate is compared with the highest of the smaller
+  # studies.
+  smaller <- cummax(c(-Inf, evsi$evsi[-nrow(evsi)]))
+  falls <- which(evsi$evsi < 0.99 * smaller - slack)
+  if (length(falls) > 0L) {
+    one <- length(falls) == 1L
+    notes <- c(notes, paste(if (one) "The estimate for" else "The estimates for", sizes(falls),
+                            if (one) "is" else "are", "below that of a smaller study, but a",
+                            "larger study is worth at least as much as a smaller one: the",
+                            "estimates are imprecise, usually because few samples change the",
+                            "best strategy, and more samples give more precise ones."))
+  }
+  if (length(notes) == 0L) NULL else paste(notes, collapse = " ")
+}
+
+# The EVSI of each number of people in a study (from pex_evsi()), as text, with
+# its share of the EVPPI of the study's parameters.
+.pex_evsi_table <- function(evsi) {
+  per_person <- attr(evsi, "population") == 1
+  evppi <- attr(evsi, "evppi")
+  out <- data.frame(.pex_report_num(evsi$n), .pex_fmt(evsi$evsi, if (per_person) 2 else 0),
+                    if (evppi > 0) paste0(.pex_fmt(100 * evsi$evsi / evppi, 0), "%") else "-")
+  names(out) <- c(if (attr(evsi, "design") == "trial_binary") "People per group" else "People",
+                  if (per_person) "EVSI per person" else "Population EVSI",
+                  "Share of the EVPPI")
+  out
 }
 
 .pex_report_convergence <- function(psa, sm, cur) {

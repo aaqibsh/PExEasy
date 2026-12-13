@@ -16,7 +16,8 @@ pex_report(
   population = 1,
   replicate = NULL,
   subgroups = NULL,
-  calibration = NULL
+  calibration = NULL,
+  evsi = NULL
 )
 }
 \arguments{
@@ -60,6 +61,12 @@ calibration targets or parameters to calibrate): the method, the fit,
 the calibrated values and the shares at the targets. The comparison
 of the base case with the model's calibration targets is in the results
 whenever the model has targets.}
+
+\item{evsi}{Optional result of \code{\link[=pex_evsi]{pex_evsi()}} estimated from \code{psa}, or a
+list of them: the value of each study, for \code{population}, after the
+EVPPI. A result is refused when it was estimated from another PSA (its
+EVPI at its threshold differs from that of \code{psa}) or for a population
+of 0. With one strategy, the values of information are left out.}
 }
 \value{
 The HTML text, invisibly.

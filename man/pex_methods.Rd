@@ -17,7 +17,8 @@ pex_methods(
   format = NULL,
   replicate = NULL,
   subgroups = NULL,
-  calibration = NULL
+  calibration = NULL,
+  evsi = NULL
 )
 }
 \arguments{
@@ -58,6 +59,11 @@ whose base case may or may not use the calibrated values (refused, as by
 \code{\link[=pex_report]{pex_report()}}, when the model differs otherwise): the targets, the
 measure of fit, the search and its result, and whether the base case uses
 the calibrated values, in a section before the sensitivity analyses.}
+
+\item{evsi}{Optional result of \code{\link[=pex_evsi]{pex_evsi()}} estimated from \code{psa}, or a
+list of them (refused, as by \code{\link[=pex_report]{pex_report()}}, when estimated from another
+PSA): how the value of each study was estimated, with a table of the
+studies, in the section on the PSA.}
 }
 \value{
 The text, invisibly when it is written to a file.

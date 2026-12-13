@@ -929,15 +929,17 @@ pexeasy_app <- function(model = NULL) {
   paste0(stub, "_psa_samples", if (!is.null(part)) paste0("_", part), ".csv")
 }
 
-# The numbers of patients typed for repeated runs, separated by spaces,
+# The numbers of patients typed for repeated runs (or of people in a study,
+# with `what` and `limit`, the largest number), separated by spaces,
 # semicolons or a comma and a space; blank text gives `default`. A comma, a
 # point or an apostrophe between digits is refused rather than read as a
 # separator of thousands, of two numbers or of decimals (1.000 would be 1).
-.pex_parse_patients <- function(text, default) {
+.pex_parse_patients <- function(text, default, what = "patients",
+                                limit = .pex_des_max_patients) {
   text <- trimws(text %||% "")
   if (!nzchar(text)) return(default)
   if (grepl("[0-9][.,'][0-9]", text)) {
-    stop("Numbers of patients: write whole numbers without separators (1000, not 1,000 or ",
+    stop("Numbers of ", what, ": write whole numbers without separators (1000, not 1,000 or ",
          "1.000), and separate them with spaces, semicolons or a comma and a space.",
          call. = FALSE)
   }
@@ -945,14 +947,24 @@ pexeasy_app <- function(model = NULL) {
   parts <- parts[nzchar(parts)]
   x <- suppressWarnings(as.numeric(parts))
   if (anyNA(x)) {
-    stop("Numbers of patients: \"", parts[is.na(x)][1L], "\" is not a number.", call. = FALSE)
-  }
-  limit <- format(.pex_des_max_patients, big.mark = ",", scientific = FALSE)
-  if (any(x < 1 | x > .pex_des_max_patients | x != round(x))) {
-    stop("Numbers of patients: each must be a whole number from 1 to ", limit, ".",
+    stop("Numbers of ", what, ": \"", parts[is.na(x)][1L], "\" is not a number.",
          call. = FALSE)
   }
+  if (any(x < 1 | x > limit | x != round(x))) {
+    stop("Numbers of ", what, ": each must be a whole number from 1 to ",
+         format(limit, big.mark = ",", scientific = FALSE), ".", call. = FALSE)
+  }
   x
+}
+
+# The parameters a study of the value of a study card can inform (D106): those
+# whose samples vary in the PSA, and for a count only those whose samples are
+# all between 0 and 1, in the PSA's order.
+.pex_evsi_choices <- function(psa, design) {
+  x <- psa$params
+  varies <- apply(x, 2L, \(v) any(v != v[1L]))
+  if (design != "normal_known") varies <- varies & apply(x, 2L, \(v) all(v >= 0 & v <= 1))
+  colnames(x)[varies]
 }
 
 .pex_ui <- function() {
@@ -1695,7 +1707,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::div(class = "mb-3",
                  shiny::downloadButton("dl_psa_samples", "Download samples (.csv)")),
       bslib::layout_columns(
-        col_widths = c(6, 6, 6, 6, 6, 6),
+        col_widths = c(6, 6, 6, 6, 6, 6, 6),
         bslib::card(bslib::card_header("Cost-effectiveness plane"),
                     shiny::selectInput("psa_intervention", "Strategy", character(0)),
                     .pex_plot_output("psa_ce", 400)),
@@ -1753,6 +1765,47 @@ pexeasy_app <- function(model = NULL) {
                                  "and 512 for four. The groups are saved with the model and",
                                  "change no result."),
                         .pex_grid_div("grid_parameter_groups")))), "value_of_information"),
+        .pex_expert(bslib::card(bslib::card_header("Value of a study"),
+                    shiny::p(class = "text-muted",
+                             "What a study of one or two parameters would be worth (EVSI),",
+                             "for each number of people in it, at the model's",
+                             "willingness-to-pay threshold: per person or for the population",
+                             "under Value of information. A study learns less than perfect",
+                             "information, so its EVSI lies below the EVPPI of its parameters",
+                             "and approaches it as the study grows. A count of the people with",
+                             "an event informs a probability (a parameter whose samples are",
+                             "between 0 and 1); the mean of a measurement informs any",
+                             "parameter, given the standard deviation of one measurement.",
+                             "These are estimates from the PSA samples: they vary with the",
+                             "samples and are often too high when few samples change the best",
+                             "strategy."),
+                    shiny::div(class = "pex-inline",
+                               shiny::selectInput("evsi_design", "Study", c(
+                                 "People with an event" = "binary",
+                                 "People with an event in two groups" = "trial_binary",
+                                 "Mean of a measurement" = "normal_known"), width = "18rem"),
+                               shiny::selectInput("evsi_parameter", "Parameter", character(0),
+                                                  width = "14rem"),
+                               shiny::conditionalPanel(
+                                 "input.evsi_design == 'trial_binary'",
+                                 shiny::selectInput("evsi_parameter2",
+                                                    "Parameter of the second group",
+                                                    character(0), width = "14rem")),
+                               shiny::conditionalPanel(
+                                 "input.evsi_design == 'normal_known'",
+                                 shiny::numericInput("evsi_sd",
+                                                     "Standard deviation of one measurement",
+                                                     NULL, min = 0, width = "16rem",
+                                                     updateOn = "blur")),
+                               shiny::textInput("evsi_n",
+                                                "Numbers of people (per group for two groups)",
+                                                "10, 25, 50, 100, 250, 500, 1000",
+                                                width = "20rem", updateOn = "blur"),
+                               shiny::actionButton("run_evsi", "Estimate",
+                                                   class = "btn-primary pex-btn-inline")),
+                    shiny::uiOutput("evsi_note"),
+                    .pex_plot_output("psa_evsi", 400),
+                    .pex_table_div("evsi_table")), "value_of_information"),
         bslib::card(bslib::card_header("Convergence"),
                     shiny::p(class = "text-muted",
                              "The mean incremental net monetary benefit (INMB) against the",
@@ -2035,6 +2088,8 @@ pexeasy_app <- function(model = NULL) {
     sg_res <- shiny::reactiveVal(NULL)
     th_res <- shiny::reactiveVal(NULL)
     tw_res <- shiny::reactiveVal(NULL)
+    # The value of a study, with the PSA it was estimated from (D106).
+    evsi_res <- shiny::reactiveVal(NULL)
     # The last run of a simulation (see base_run()), and an analysis of a
     # simulation that waits for the user's go-ahead.
     sim_res <- shiny::reactiveVal(NULL)
@@ -2259,6 +2314,7 @@ pexeasy_app <- function(model = NULL) {
       sg_res(NULL)
       th_res(NULL)
       tw_res(NULL)
+      evsi_res(NULL)
       sim_res(NULL)
       rep_res(NULL)
       cal_res(NULL)
@@ -3798,6 +3854,93 @@ pexeasy_app <- function(model = NULL) {
     output$psa_evppi <- shiny::renderPlot({
       pex_plot_evppi(voi_evppi(), currency = psa()$model$settings$currency)
     }, res = 96)
+    # The value of a study (D106). The parameters offered follow the PSA and
+    # the design; a choice still offered is kept.
+    shown_evsi_choices <- NULL
+    shiny::observe({
+      r <- psa_res()
+      design <- input$evsi_design %||% "binary"
+      choices <- if (is.null(r)) character(0) else .pex_evsi_choices(r$res, design)
+      if (identical(choices, shown_evsi_choices)) return()
+      shown_evsi_choices <<- choices
+      first <- shiny::isolate(input$evsi_parameter)
+      if (!isTRUE(first %in% choices)) first <- utils::head(choices, 1L)
+      second <- shiny::isolate(input$evsi_parameter2)
+      if (!isTRUE(second %in% choices) || identical(second, first)) {
+        second <- utils::head(c(setdiff(choices, first), choices), 1L)
+      }
+      shiny::updateSelectInput(session, "evsi_parameter", choices = choices,
+                               selected = if (length(first) > 0L) first else character(0))
+      shiny::updateSelectInput(session, "evsi_parameter2", choices = choices,
+                               selected = if (length(second) > 0L) second else character(0))
+    })
+    # The EVSI per person of the PSA shown, estimated on request: a study
+    # needs all its choices first.
+    shiny::observeEvent(input$run_evsi, {
+      r <- psa_res()
+      if (is.null(r)) {
+        shiny::showNotification("Run the PSA first.", type = "error", duration = 10)
+        return()
+      }
+      design <- input$evsi_design %||% "binary"
+      one <- \(v) length(v) == 1L && !is.na(v) && nzchar(v)
+      pars <- c(input$evsi_parameter, if (design == "trial_binary") input$evsi_parameter2)
+      n <- tryCatch(.pex_parse_patients(input$evsi_n, eval(formals(pex_evsi)$n), "people", 1e6),
+                    error = \(e) conditionMessage(e))
+      sd <- if (design == "normal_known") input$evsi_sd
+      problem <- if (!all(vapply(pars, one, logical(1))) ||
+                     length(pars) != if (design == "trial_binary") 2L else 1L) {
+        "Choose the parameters of the study."
+      } else if (design == "normal_known" && !isTRUE(sd > 0)) {
+        "Give the standard deviation of one measurement, a number above 0."
+      } else if (is.character(n)) {
+        n
+      } else if (length(n) > 20L) {
+        "Give at most 20 numbers of people."
+      }
+      if (!is.null(problem)) {
+        shiny::showNotification(problem, type = "error", duration = 10)
+        return()
+      }
+      out <- tryCatch(
+        shiny::withProgress(pex_evsi(r$res, pars, design, n, sd = sd),
+                            message = "Estimating the value of the study"),
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+          NULL
+        })
+      if (!is.null(out)) evsi_res(list(res = out, psa = r))
+    })
+    # Shown while the PSA it was estimated from is the one shown.
+    evsi_current <- shiny::reactive({
+      e <- evsi_res()
+      if (!is.null(e) && identical(e$psa, psa_res())) e$res
+    })
+    voi_evsi <- shiny::reactive({
+      psa()
+      e <- evsi_current()
+      shiny::validate(shiny::need(!is.null(e), "Press Estimate."))
+      .pex_voi_population(e, "evsi", voi_population())
+    })
+    output$evsi_note <- shiny::renderUI({
+      e <- evsi_current()
+      if (is.null(e)) return(NULL)
+      e <- voi_evsi()
+      population <- attr(e, "population")
+      note <- .pex_evsi_note(e)
+      cur <- psa()$model$settings$currency
+      shiny::tagList(
+        shiny::p(paste0("EVSI at ", .pex_money(attr(e, "wtp"), cur), " per QALY of a study of ",
+                        .pex_evsi_study(e), ". The EVPPI of its ",
+                        if (length(attr(e, "parameters")) == 1L) "parameter" else "parameters",
+                        ": ", .pex_money(attr(e, "evppi"), cur, if (population == 1) 2 else 0),
+                        if (population == 1) " per person" else " for the population", ".")),
+        if (!is.null(note)) shiny::p(class = "text-muted", note))
+    })
+    output$psa_evsi <- shiny::renderPlot({
+      pex_plot_evsi(voi_evsi(), currency = psa()$model$settings$currency)
+    }, res = 96)
+    output$evsi_table <- shiny::renderTable(.pex_evsi_table(voi_evsi()), align = "rrr")
     psa_conv <- shiny::reactive(pex_convergence(psa()))
     output$psa_conv <- shiny::renderPlot({
       pex_plot_convergence(psa_conv(), currency = psa()$model$settings$currency)
@@ -3875,6 +4018,8 @@ pexeasy_app <- function(model = NULL) {
     # Only analyses of the current version of the model go in the report and
     # the methods.
     fresh <- function(r) if (!is.null(r) && r$version == results_version()) r$res
+    # The value of a study goes with its PSA, while that is current.
+    current_evsi <- \() if (!is.null(fresh(psa_res()))) evsi_current()
     # A calibration goes in while it is current (cal_current()).
     current_calibration <- function() if (isTRUE(cal_current())) cal_res()$res
     # When a report or the methods cannot be written, the file says why, as
@@ -3900,7 +4045,7 @@ pexeasy_app <- function(model = NULL) {
                        psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
                        twoway = fresh(tw_res()), population = voi_population(),
                        replicate = fresh(rep_res()), subgroups = fresh(sg_res()),
-                       calibration = current_calibration()),
+                       calibration = current_calibration(), evsi = current_evsi()),
             message = "Writing the report"),
           error = function(e) failed_download(file, "report", e))
       })
@@ -3915,7 +4060,8 @@ pexeasy_app <- function(model = NULL) {
                           wtp = wtp_grid(), threshold = fresh(th_res()),
                           twoway = fresh(tw_res()), population = voi_population(),
                           format = format, replicate = fresh(rep_res()),
-                          subgroups = fresh(sg_res()), calibration = current_calibration()),
+                          subgroups = fresh(sg_res()), calibration = current_calibration(),
+                          evsi = current_evsi()),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, html = format == "html"))
         })

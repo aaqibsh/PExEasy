@@ -1406,6 +1406,59 @@ test_that("the population of a scenario's PSA is discounted at the scenario's ra
   })
 })
 
+test_that(".pex_evsi_choices lists the parameters each study can inform", {
+  psa <- list(params = cbind(p = c(0.1, 0.2), c = c(500, 500), u = c(0.5, 1), r = c(-1, 2)))
+  expect_identical(.pex_evsi_choices(psa, "binary"), c("p", "u"))
+  expect_identical(.pex_evsi_choices(psa, "trial_binary"), c("p", "u"))
+  expect_identical(.pex_evsi_choices(psa, "normal_known"), c("p", "u", "r"))
+  expect_identical(.pex_evsi_choices(list(params = cbind(c = c(1, 1))), "normal_known"),
+                   character(0))
+})
+
+test_that("server estimates the value of a study from the PSA shown", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("evsi_design", "evsi_parameter", "evsi_parameter2", "evsi_sd", "evsi_n",
+                    "run_evsi", "evsi_note", "psa_evsi", "evsi_table") %in% unlist(.pex_ui())))
+  m <- pex_example("thr")
+  m$settings$wtp <- 2200
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(evsi_design = "normal_known", evsi_sd = 0.2, evsi_n = "10, 100",
+                      run_evsi = 1)
+    expect_null(evsi_res())
+    session$setInputs(psa_n = 200, psa_seed = 1, run_psa = 1)
+    expect_match(sent$evsi_parameter$options, "c_revisionTHR", fixed = TRUE)
+    expect_identical(sent$evsi_parameter$value, "omrPTHR")
+    expect_identical(sent$evsi_parameter2$value, "omrRTHR")
+    session$setInputs(evsi_parameter = "u_successP", run_evsi = 2)
+    ref <- pex_evsi(psa(), "u_successP", "normal_known", n = c(10, 100), sd = 0.2)
+    expect_identical(evsi_current(), ref)
+    expect_match(output$evsi_note$html,
+                 paste("EVSI at GBP 2,200 per QALY of a study of the mean of measurements of",
+                       "&#39;u_successP&#39;"), fixed = TRUE)
+    expect_match(output$evsi_table, .pex_fmt(ref$evsi[2], 2), fixed = TRUE)
+    session$setInputs(voi_people = 1000, voi_years = 10, voi_discount = NA)
+    expect_match(output$evsi_table, "Population EVSI", fixed = TRUE)
+    expect_match(output$evsi_table, .pex_fmt(ref$evsi[2] * voi_population(), 0), fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "<h3>Value of a study</h3>", fixed = TRUE)
+    session$setInputs(evsi_n = "1,000", run_evsi = 3)
+    expect_identical(evsi_current(), ref)
+    session$setInputs(evsi_design = "binary")
+    expect_false(grepl("c_revisionTHR", sent$evsi_parameter$options, fixed = TRUE))
+    expect_identical(sent$evsi_parameter$value, "u_successP")
+    session$setInputs(psa_seed = 2, run_psa = 2)
+    expect_null(evsi_current())
+    expect_error(output$psa_evsi, "Press Estimate.", fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_false(grepl("Value of a study", html, fixed = TRUE))
+  })
+})
+
 test_that("server shows the convergence of the PSA", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -1540,6 +1593,17 @@ test_that(".pex_parse_patients reads numbers of patients and refuses thousands s
   expect_identical(.pex_parse_patients(" 100, 500;1000  2000 ", 500L), c(100, 500, 1000, 2000))
   expect_error(.pex_parse_patients("1,000", 500L), "1000, not 1,000", fixed = TRUE)
   expect_error(.pex_parse_patients("100 many", 500L), "\"many\" is not a number", fixed = TRUE)
+})
+
+test_that(".pex_parse_patients reads the numbers of people of a study", {
+  expect_identical(.pex_parse_patients("", c(10, 25), "people", 1e6), c(10, 25))
+  expect_identical(.pex_parse_patients("10 100, 1000000", 1, "people", 1e6), c(10, 100, 1e6))
+  expect_error(.pex_parse_patients("1,000", 1, "people", 1e6),
+               "Numbers of people: write whole numbers without separators", fixed = TRUE)
+  expect_error(.pex_parse_patients("2000000", 1, "people", 1e6),
+               "Numbers of people: each must be a whole number from 1 to 1,000,000.",
+               fixed = TRUE)
+  expect_error(.pex_parse_patients("0", 1, "people", 1e6), "from 1 to 1,000,000", fixed = TRUE)
 })
 
 test_that("server makes repeated runs of a simulation and puts them in the report", {

@@ -51,6 +51,10 @@
 #'   [pex_report()], when the model differs otherwise): the targets, the
 #'   measure of fit, the search and its result, and whether the base case uses
 #'   the calibrated values, in a section before the sensitivity analyses.
+#' @param evsi Optional result of [pex_evsi()] estimated from `psa`, or a
+#'   list of them (refused, as by [pex_report()], when estimated from another
+#'   PSA): how the value of each study was estimated, with a table of the
+#'   studies, in the section on the PSA.
 #'
 #' @return The text, invisibly when it is written to a file.
 #' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
@@ -71,7 +75,7 @@
 pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                         wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                         format = NULL, replicate = NULL, subgroups = NULL,
-                        calibration = NULL) {
+                        calibration = NULL, evsi = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (is.null(format)) {
@@ -82,7 +86,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
     stop("pex_methods(): 'format' must be \"markdown\" or \"html\".", call. = FALSE)
   }
   analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
-                                  replicate, subgroups)
+                                  replicate, subgroups, evsi)
   .pex_check_calibration_result(calibration, model, "pex_methods")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
@@ -1259,7 +1263,7 @@ li { margin: 0.2em 0; }"
     }
   }
   if (!is.null(analyses$psa)) {
-    out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population))
+    out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population, analyses$evsi))
   }
   if (model$type == "des") {
     n <- format(s$patients, big.mark = ",")
@@ -1402,7 +1406,8 @@ li { margin: 0.2em 0; }"
                     "two differences, varies the most.")))
 }
 
-.pex_methods_psa <- function(model, psa, wtp, population) {
+# `evsi` lists the values of studies estimated from the PSA (pex_evsi()).
+.pex_methods_psa <- function(model, psa, wtp, population, evsi = NULL) {
   s <- model$settings
   money <- function(x) .pex_money(x, s$currency)
   math <- .pex_doc_math
@@ -1442,7 +1447,8 @@ li { margin: 0.2em 0; }"
                     if (k == 1L) "the one parameter" else paste("the", k, "parameters"),
                     " with a distribution (Distribution and Uncertainty under Inputs), ",
                     if (is.null(psa$seed)) "without a seed" else
-                      list("with seed ", format(psa$seed), " (", code("set.seed()"), " in R)"),
+                      list("with seed ", format(psa$seed, scientific = FALSE), " (",
+                           code("set.seed()"), " in R)"),
                     ", and ran the model once with each sample. Each value was drawn by inverse ",
                     "transform sampling, from a uniform random number:"),
          eq("x^{(i)}_p = F_p^{-1}\\left(u^{(i)}_p\\right), \\qquad u^{(i)}_p \\sim \\mathrm{U}(0, 1)",
@@ -1574,8 +1580,9 @@ li { margin: 0.2em 0; }"
                              " parameters) was left out: it needs at least ",
                              format(left_out$samples, big.mark = ","), " samples, and the ",
                              "analysis had ", n_sim, ".", collapse = " "))
-         },
-         .pex_doc_p(if (population == 1) "The values of information were per person." else
+         }),
+    .pex_methods_evsi(evsi, comparator, money),
+    list(.pex_doc_p(if (population == 1) "The values of information were per person." else
            paste0("The values of information were for a population of ",
                   .pex_fmt(population, 0), " people: the values per person times the ",
                   "population (Rothery et al., 2020).")),
@@ -1583,6 +1590,107 @@ li { margin: 0.2em 0; }"
                     "each strategy against ", comparator, " at ", money(s$wtp), " per QALY as ",
                     "samples were added, with its 95% Monte Carlo interval (the mean plus or ",
                     "minus 1.96 standard errors).")))
+}
+
+# The value of each study estimated from the PSA by pex_evsi() (D106): the
+# regression, how the statistic of each design used was simulated, the random
+# numbers and a table of the studies. NULL without studies.
+.pex_methods_evsi <- function(evsi, comparator, money) {
+  if (length(evsi) == 0L) return(NULL)
+  math <- .pex_doc_math
+  code <- .pex_doc_code
+  i <- math("i", "<i>i</i>")
+  j <- math("j", "<i>j</i>")
+  m <- math("m", "<i>m</i>")
+  u <- math("u^{(i)}", "<i>u</i><sup>(<i>i</i>)</sup>")
+  designs <- vapply(evsi, attr, "", "design")
+  counts <- any(designs != "normal_known")
+  means <- any(designs == "normal_known")
+  trial <- any(designs == "trial_binary")
+  seeds <- lapply(evsi, attr, "seed")
+  sum_i <- "\\frac{1}{n} \\sum_{i=1}^{n}"
+  sum_i_html <- "(1/<i>n</i>) &sum;<sub><i>i</i>=1</sub><sup><i>n</i></sup>"
+  g_t <- "\\hat g_j\\left(T^{(i)}\\right)"
+  g_t_html <- "<i>g&#770;</i><sub><i>j</i></sub>(<i>T</i><sup>(<i>i</i>)</sup>)"
+  study <- c(binary = "People with an event", trial_binary = "People with an event in two groups",
+             normal_known = "Mean of a measurement")
+  studies <- data.frame(
+    Study = unname(study[designs]),
+    Parameters = vapply(evsi, \(e) paste(attr(e, "parameters"), collapse = ", "), ""),
+    # Without thousands separators, which would read as separators of sizes.
+    People = vapply(evsi, function(e) {
+      paste0(paste(format(e$n, scientific = FALSE, trim = TRUE), collapse = ", "),
+             if (attr(e, "design") == "trial_binary") " per group")
+    }, ""),
+    `Standard deviation` = vapply(evsi, function(e) {
+      if (is.null(attr(e, "sd"))) "-" else .pex_num_label(attr(e, "sd"), 6)
+    }, ""),
+    Threshold = vapply(evsi, \(e) money(attr(e, "wtp")), ""),
+    Seed = vapply(seeds, \(x) if (is.null(x)) "none" else format(x, scientific = FALSE), ""),
+    check.names = FALSE)
+  k <- length(evsi)
+  c(list(.pex_doc_p("The expected value of sample information (EVSI) of ",
+                    if (k == 1L) "the study" else paste("the", k, "studies"), " below was ",
+                    "estimated from the samples by regression (Strong, Oakley, Brennan and ",
+                    "Breeze, 2015): for each sample, the study's data were simulated from the ",
+                    "sample's values of the parameters it informs and summed up in a statistic ",
+                    "that holds all their information, and the incremental net monetary benefit ",
+                    "of each strategy against ", comparator, " was regressed on the statistic as ",
+                    "for the EVPPI",
+                    if (trial) {
+                      paste(" (on the counts of the two groups of a trial as on a group of two",
+                            "parameters)")
+                    },
+                    ":"),
+         .pex_doc_eq(paste0("\\mathrm{EVSI} = ", sum_i, " \\max_j ", g_t, " - \\max_j ", sum_i,
+                            " ", g_t),
+                     paste0("EVSI = ", sum_i_html, " max<sub><i>j</i></sub> ", g_t_html,
+                            " &minus; max<sub><i>j</i></sub> ", sum_i_html, " ", g_t_html))),
+    .pex_doc_where(
+      list(math("T^{(i)}", "<i>T</i><sup>(<i>i</i>)</sup>"), " = the study's statistic in ",
+           "sample ", i, ", drawn by inverse transform sampling from a uniform random number ",
+           u, " (one for each group of a trial): ",
+           if (counts) {
+             list("for a count, the number of people with an event among ", m, ", ",
+                  math("F^{-1}_{m,\\,p^{(i)}}\\left(u^{(i)}\\right)",
+                       paste0("<i>F</i><sup>&minus;1</sup><sub><i>m</i>, <i>p</i><sup>(<i>i</i>)",
+                              "</sup></sub>(<i>u</i><sup>(<i>i</i>)</sup>)")),
+                  ", the quantile function of the binomial distribution with ", m, " people and ",
+                  "the probability's value ", math("p^{(i)}", "<i>p</i><sup>(<i>i</i>)</sup>"),
+                  " in sample ", i)
+           },
+           if (counts && means) "; ",
+           if (means) {
+             list("for a measurement, the mean of ", m, " measurements with standard deviation ",
+                  math("\\sigma", "&sigma;"), ", ",
+                  math(paste("\\theta^{(i)} + \\frac{\\sigma}{\\sqrt{m}}\\,",
+                             "\\Phi^{-1}\\left(u^{(i)}\\right)"),
+                       paste0("&theta;<sup>(<i>i</i>)</sup> + (&sigma;/&radic;<i>m</i>) ",
+                              "&Phi;<sup>&minus;1</sup>(<i>u</i><sup>(<i>i</i>)</sup>)")),
+                  ", with ", math("\\theta^{(i)}", "&theta;<sup>(<i>i</i>)</sup>"), " the ",
+                  "parameter's value in sample ", i, " and ", math("\\Phi", "&Phi;"), " the ",
+                  "standard normal distribution function")
+           }),
+      list(math("\\hat g_j", "<i>g&#770;</i><sub><i>j</i></sub>"), " = the fitted incremental ",
+           "net monetary benefit of strategy ", j, " given the statistic, with ",
+           math("\\hat g_0 = 0", "<i>g&#770;</i><sub>0</sub> = 0"), " for the comparator"),
+      list(m, " = the number of people in the study (in each group of a trial)")),
+    list(.pex_doc_p("The uniform numbers were the same for every number of people, so that the ",
+                    "sizes were compared on the same data, and followed those of the PSA: after ",
+                    code("set.seed()"), " with the study's seed (in the table), as many were ",
+                    "skipped as the PSA had samples times parameters, so that the study's data ",
+                    "were independent of the parameters' values.",
+                    if (any(vapply(seeds, is.null, logical(1)))) {
+                      " A study without a seed continued the session's random numbers instead."
+                    }),
+         if (trial) {
+           .pex_doc_p("When the count of one group of a trial took fewer than five distinct ",
+                      "values in the samples, the net benefit was regressed on the other count ",
+                      "separately for each of its values.")
+         },
+         .pex_doc_table(studies, "llllrl",
+                        caption = "Studies of the expected value of sample information",
+                        code = 2L)))
 }
 
 # The scenario of a PSA (D92): its changes and, for its changes of uniform
@@ -1731,6 +1839,11 @@ li { margin: 0.2em 0; }"
                         "analysis sample: a nonparametric regression approach. Med Decis",
                         "Making. 2014;34(3):311-326. "),
                   url("https://doi.org/10.1177/0272989X13505910")),
+    strong_evsi = list(paste("Strong M, Oakley JE, Brennan A, Breeze P. Estimating the",
+                             "expected value of sample information using the probabilistic",
+                             "sensitivity analysis sample: a fast, nonparametric",
+                             "regression-based method. Med Decis Making. 2015;35(5):570-583. "),
+                       url("https://doi.org/10.1177/0272989X15575286")),
     sanchez = list(paste("Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for",
                          "Health Technology Assessments in R using Discrete EveNts. R package",
                          "version 2.0.6; 2026. "),
@@ -1755,6 +1868,7 @@ li { margin: 0.2em 0; }"
             briggs = !is.null(analyses$replicate),
             elbasha = !des && model$settings$correction == "trapezoid",
             husereau = TRUE, rothery = voi && population != 1, sanchez = des, strong = voi,
+            strong_evsi = voi && length(analyses$evsi) > 0L,
             sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
             vanni = !is.null(calibration), zaric = !is.null(analyses$subgroups))
   list(.pex_doc_h(2, "Software and references"),

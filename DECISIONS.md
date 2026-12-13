@@ -3413,7 +3413,10 @@ later), **Open** (needs your input before going further).
   carries the EVPI and the EVPPI of the study's parameters, and
   `pex_plot_evsi()` draws the EVSI against the number of people, on a log
   axis, under the EVPPI. 44 numbers in the cross-check: 35 against mgcv,
-  9 against closed forms.
+  9 against closed forms. `pex_report()` and `pex_methods()` take the
+  results with their PSA (`evsi`), and the app's PSA tab has a card
+  *Value of a study* (expert view), which flags estimates that fall as
+  the study grows or exceed the EVPPI (10.15b).
 - **Why:** the EVPPI is the value of perfect information; a study of a
   given size learns less, and its EVSI times the population is the most
   that study could be worth, the first step towards choosing its size.
@@ -3433,19 +3436,23 @@ later), **Open** (needs your input before going further).
   search can stop at a local minimum of the GCV score (the straight line,
   for a strategy whose net benefit does not depend on the parameter: an
   EVSI of 174.29 instead of 159.87), so the reference is mgcv's fit with
-  the lowest score over a grid of penalties.
+  the lowest score over a grid of penalties. A result does not hold its
+  PSA; the report and the methods accept it with a PSA whose EVPI at its
+  threshold is the same (to 1e-9), a function of all the PSA's costs and
+  QALYs, rather than estimate it again, which would cost the regressions
+  and fail for a PSA without a seed.
 - **[discuss]:** (1) the estimates are imprecise where few samples
   change the decision and for small studies of rare events: with 5,000
   samples of the hip replacement model at 2,200 per QALY, a study of 25
   people of `omrPTHR` gives 1.12 per person, three PSAs of 50,000 give
   0.03 to 0.21, and voi's default gives 0.03 to 0.96 on the same 5,000
-  samples (seeds 1 to 3). The app and the report (10.15b) should flag an
-  EVSI that falls as the study grows or exceeds the EVPPI; standard
-  errors of the estimates (Strong et al. 2014; voi's `se = TRUE` for the
-  EVPPI) would show the imprecision directly. (2) GCV's lowest score can
+  samples (seeds 1 to 3). The app and the report flag an EVSI that falls
+  as the study grows or exceeds the EVPPI (10.15b); standard errors of
+  the estimates (Strong et al. 2014; voi's `se = TRUE` for the EVPPI)
+  would show the imprecision directly. (2) GCV's lowest score can
   follow noise (strategy B above); REML has one minimum but departs from
   voi's GCV. (3) The expected net benefit of sampling and the best sample
   size need the study's costs. (4) Designs for times to event, costs or
-  several outcomes (voi's `datagen_fn`). (5) The app, the report, the
-  methods and the R script (10.15b) need the analysis settings test to
-  allow new names (5.1 item 13).
+  several outcomes (voi's `datagen_fn`). (5) The card's choices are kept
+  for the session only, and the R script has no EVSI: saving them needs
+  the analysis settings test to allow new names (5.1 item 13).

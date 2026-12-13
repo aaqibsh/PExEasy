@@ -428,6 +428,112 @@ test_that(".pex_evppi_note flags a group estimated below one of its parameters",
   expect_null(.pex_evppi_note(none, 100, ev))
 })
 
+test_that("the report shows the value of each study from pex_evsi()", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  e <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200)
+  html <- pex_report(m, psa = psa, evsi = e)
+  expect_match(html, "<h3>Value of a study</h3>", fixed = TRUE)
+  expect_match(html, paste0("The study: the mean of measurements of &#39;u_successP&#39;, each ",
+                            "with a standard deviation of 0.2, at GBP 2,200 per QALY. The EVPPI ",
+                            "of its parameter is ", .pex_fmt(attr(e, "evppi"), 2),
+                            " per person."), fixed = TRUE)
+  expect_match(html, "<th class=\"num\">EVSI per person</th>", fixed = TRUE)
+  expect_match(html, paste0("<tr><td class=\"num\">100</td><td class=\"num\">",
+                            .pex_fmt(e$evsi[2], 2), "</td>"), fixed = TRUE)
+  expect_match(html, "alt=\"Expected value of sample information per person", fixed = TRUE)
+  pop <- pex_population(1000, 10)
+  html <- pex_report(m, psa = psa, evsi = e, population = pop)
+  expect_match(html, "<th class=\"num\">Population EVSI</th>", fixed = TRUE)
+  expect_match(html, paste0(">", .pex_fmt(e$evsi[2] * pop, 0), "</td>"), fixed = TRUE)
+  per_500 <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200,
+                      population = 500)
+  expect_match(pex_report(m, psa = psa, evsi = per_500, population = pop),
+               paste0(">", .pex_fmt(e$evsi[2] * pop, 0), "</td>"), fixed = TRUE)
+  trial <- pex_evsi(psa, c("omrPTHR", "omrRTHR"), "trial_binary", n = c(5, 50), wtp = 2200)
+  both <- pex_report(m, psa = psa, evsi = list(e, trial))
+  expect_match(both, "<h3>Value of studies</h3>", fixed = TRUE)
+  expect_match(both, "<h4>Study 2</h4>", fixed = TRUE)
+  expect_match(both, paste0("the numbers of people with an event in two groups of the same size, ",
+                            "of probability &#39;omrPTHR&#39; in the first group and ",
+                            "&#39;omrRTHR&#39; in the second"), fixed = TRUE)
+  expect_match(both, "<th class=\"num\">People per group</th>", fixed = TRUE)
+  expect_false(grepl("Value of a study", pex_report(m, psa = psa), fixed = TRUE))
+  expect_false(grepl("Value of a study", pex_report(m, psa = psa, evsi = list()), fixed = TRUE))
+})
+
+test_that("the report refuses an EVSI that was not estimated from its PSA", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  e <- pex_evsi(psa, "omrPTHR", "binary", n = 10, wtp = 2200)
+  expect_error(pex_report(m, evsi = e),
+               "pex_report(): 'evsi' needs the PSA it was estimated from, given as 'psa'.",
+               fixed = TRUE)
+  expect_error(pex_report(m, psa = pex_run_psa(m, n_sim = 200, seed = 2), evsi = e),
+               paste("pex_report(): 'evsi' was estimated from another PSA; estimate it",
+                     "again from this one."), fixed = TRUE)
+  moved <- e
+  attr(moved, "parameters") <- "omrRTHR_old"
+  expect_error(pex_report(m, psa = psa, evsi = moved), "another PSA", fixed = TRUE)
+  expect_error(pex_report(m, psa = psa, evsi = data.frame(n = 10, evsi = 1)),
+               "pex_report(): 'evsi' must be the result of pex_evsi() or a list of them.",
+               fixed = TRUE)
+  expect_error(pex_report(m, psa = psa, evsi = list(e, pex_evpi(psa, 2200))),
+               "'evsi' must be the result of pex_evsi()", fixed = TRUE)
+  expect_error(pex_report(m, psa = psa, evsi = pex_evsi(psa, "omrPTHR", "binary", n = 10,
+                                                         wtp = 2200, population = 0)),
+               paste("pex_report(): 'evsi' was estimated for a population of 0, which keeps",
+                     "no values per person; estimate it again with population = 1."),
+               fixed = TRUE)
+})
+
+test_that(".pex_evsi_note flags estimates above the EVPPI or below that of a smaller study", {
+  ev <- function(x, evppi = 1, design = "binary", population = 1) {
+    structure(data.frame(n = c(10, 100, 1000), evsi = x), wtp = 100, evpi = 2, evppi = evppi,
+              population = population, design = design, parameters = "p", sd = NULL, seed = 1)
+  }
+  expect_null(.pex_evsi_note(ev(c(0.2, 0.6, 1.014))))
+  expect_equal(.pex_evsi_note(ev(c(0.2, 0.6, 1.2))),
+               paste("The estimate for 1,000 people is above the EVPPI, the most a study of",
+                     "these parameters can be worth, so it is imprecise, usually because few",
+                     "samples change the best strategy: more samples give a more precise",
+                     "estimate."))
+  expect_match(.pex_evsi_note(ev(c(0.2, 1.1, 1.2))),
+               "^The estimates for 100 and 1,000 people are above the EVPPI, the most a study")
+  expect_equal(.pex_evsi_note(ev(c(0.6, 0.4, 0.7))),
+               paste("The estimate for 100 people is below that of a smaller study, but a",
+                     "larger study is worth at least as much as a smaller one: the estimates",
+                     "are imprecise, usually because few samples change the best strategy, and",
+                     "more samples give more precise ones."))
+  expect_match(.pex_evsi_note(ev(c(0.6, 0.4, 0.5), design = "trial_binary")),
+               "^The estimates for 100 and 1,000 people per group are below that of a smaller")
+  expect_null(.pex_evsi_note(ev(c(0.6, 0.59, 0.7))))
+  expect_null(.pex_evsi_note(ev(c(20, 60, 105), evppi = 100, population = 1000)))
+  expect_match(.pex_evsi_note(ev(c(20, 60, 107), evppi = 100, population = 1000)),
+               "^The estimate for 1,000 people is above the EVPPI")
+  expect_equal(.pex_evsi_note(ev(c(0, 0.01, 0), evppi = 0)),
+               paste("The EVPPI of the study's parameters is 0: at this threshold no study of",
+                     "them can change the decision, so its EVSI is 0, and estimates above 0",
+                     "come from the noise of the samples."))
+})
+
+test_that(".pex_evsi_table gives the EVSI of each size and its share of the EVPPI", {
+  ev <- structure(data.frame(n = c(10, 1000), evsi = c(0.3, 1.5)), wtp = 100, evpi = 3,
+                  evppi = 2, population = 1, design = "trial_binary", parameters = c("a", "b"),
+                  sd = NULL, seed = 1)
+  expect_identical(.pex_evsi_table(ev), data.frame(
+    `People per group` = c("10", "1,000"), `EVSI per person` = c("0.30", "1.50"),
+    `Share of the EVPPI` = c("15%", "75%"), check.names = FALSE))
+  pop <- .pex_voi_population(ev, "evsi", 1000)
+  attr(pop, "design") <- "binary"
+  attr(pop, "evppi") <- 0
+  expect_identical(.pex_evsi_table(pop), data.frame(
+    People = c("10", "1,000"), `Population EVSI` = c("300", "1,500"),
+    `Share of the EVPPI` = c("-", "-"), check.names = FALSE))
+})
+
 test_that("the report shows the survival curves and their medians", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_psm()

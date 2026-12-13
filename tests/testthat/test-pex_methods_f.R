@@ -293,6 +293,42 @@ test_that("the groups table lists the parameters the EVPPI uses", {
   expect_match(md, "Rows of the groups that the EVPPI cannot use were left out", fixed = TRUE)
 })
 
+test_that("the methods describe the EVSI of each study", {
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  normal <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200)
+  md <- pex_methods(m, psa = psa, evsi = normal)
+  for (x in c("The expected value of sample information (EVSI) of the study below",
+              "\\mathrm{EVSI} = ", "\\hat g_j\\left(T^{(i)}\\right)",
+              "the mean of $m$ measurements",
+              "Table: Studies of the expected value of sample information",
+              "| Mean of a measurement | `u_successP` | 10, 100 | 0.2 | GBP 2,200 | 1 |",
+              "Strong M, Oakley JE, Brennan A, Breeze P.")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  for (x in c("fewer than five distinct values", "continued the session's random numbers",
+              "people with an event among $m$")) {
+    expect_false(grepl(x, md, fixed = TRUE), label = x)
+  }
+  trial <- pex_evsi(psa, c("omrPTHR", "omrRTHR"), "trial_binary", n = c(5, 50), wtp = 2200,
+                    seed = NULL)
+  md <- pex_methods(m, psa = psa, evsi = list(normal, trial))
+  for (x in c("of the 2 studies below", "fewer than five distinct values",
+              "continued the session's random numbers", "people with an event among $m$",
+              paste("| People with an event in two groups | `omrPTHR, omrRTHR` |",
+                    "5, 50 per group | - | GBP 2,200 | none |"))) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  html <- pex_methods(m, psa = psa, evsi = trial, format = "html")
+  expect_match(html, "EVSI = (1/<i>n</i>) &sum;", fixed = TRUE)
+  expect_false(grepl("\\mathrm", html, fixed = TRUE))
+  expect_false(grepl("Breeze P", pex_methods(m, psa = psa), fixed = TRUE))
+  expect_error(pex_methods(m, psa = pex_run_psa(m, n_sim = 200, seed = 2), evsi = normal),
+               "pex_methods(): 'evsi' was estimated from another PSA", fixed = TRUE)
+  expect_error(pex_methods(m, evsi = normal), "pex_methods(): 'evsi' needs the PSA",
+               fixed = TRUE)
+})
+
 test_that("the model's text is escaped in both formats", {
   m <- pex_test_three_state()
   m$name <- "A *bold* | <b>name</b> $5"

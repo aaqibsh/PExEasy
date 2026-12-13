@@ -1878,7 +1878,8 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
 #'   sensitivity analysis sample: a fast, nonparametric regression-based
 #'   method. Med Decis Making. 2015;35(5):570-583.
 #'   \doi{10.1177/0272989X15575286}
-#' @seealso [pex_evppi()], [pex_plot_evsi()]
+#' @seealso [pex_evppi()], [pex_plot_evsi()]; [pex_report()] and
+#'   [pex_methods()] take the result with the PSA it was estimated from.
 #' @export
 #'
 #' @examples

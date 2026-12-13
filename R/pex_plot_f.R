@@ -642,7 +642,12 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
     graphics::mtext(paste("EVPI", .pex_tick_labels(signif(evpi, 4))), side = 3, at = evpi,
                     line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
   } else {
-    graphics::text(0.5, (max(k, 1) + 1) / 2, "The EVPI is 0: no decision uncertainty.",
+    graphics::text(0.5, (max(k, 1) + 1) / 2,
+                   if (isTRUE(attr(evppi, "population") == 0)) {
+                     "The population is 0, so every value is 0."
+                   } else {
+                     "The EVPI is 0: no decision uncertainty."
+                   },
                    cex = 0.85, col = .pex_ink[["secondary"]])
   }
   if (any(group)) .pex_legend(legend = keys, fill = .pex_pal[1:2], border = NA, ncol = lg$ncol)
@@ -676,9 +681,14 @@ pex_plot_evsi <- function(evsi, currency = NULL) {
                    adj = c(-0.05, -0.5), cex = 0.75, col = .pex_ink[["secondary"]])
   } else {
     # Also when estimates of the EVSI are above 0, which true values cannot
-    # be; near the top, above the highest point.
+    # be; near the top, above the highest point. A population of 0 makes
+    # every value 0 whatever the decision.
     graphics::text(10^mean(usr[1:2]), usr[4L] - 0.05 * (usr[4L] - usr[3L]),
-                   "The EVPPI is 0: a study cannot change the decision.",
+                   if (isTRUE(attr(evsi, "population") == 0)) {
+                     "The population is 0, so every value is 0."
+                   } else {
+                     "The EVPPI is 0: a study cannot change the decision."
+                   },
                    cex = 0.85, col = .pex_ink[["secondary"]])
   }
   graphics::lines(d$n, d$evsi, col = .pex_pal[1L], lwd = 2)

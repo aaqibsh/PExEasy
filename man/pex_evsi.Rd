@@ -116,5 +116,6 @@ method. Med Decis Making. 2015;35(5):570-583.
 \doi{10.1177/0272989X15575286}
 }
 \seealso{
-\code{\link[=pex_evppi]{pex_evppi()}}, \code{\link[=pex_plot_evsi]{pex_plot_evsi()}}
+\code{\link[=pex_evppi]{pex_evppi()}}, \code{\link[=pex_plot_evsi]{pex_plot_evsi()}}; \code{\link[=pex_report]{pex_report()}} and
+\code{\link[=pex_methods]{pex_methods()}} take the result with the PSA it was estimated from.
 }

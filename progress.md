@@ -466,6 +466,13 @@ a value in a way `testServer()` cannot show it:
    expectations then pass. (Item 8: the new test of `pex_plot_evsi()`
    reads its plot with `pex_drawn_text()`, so it errors in a UTF-8 locale
    and passes in the C locale, 9 expectations; that fix covers it.)
+31. (10.15b, a new test) `test-pex_app_f.R`, "server estimates the value
+   of a study from the PSA shown": it expects the card's note to read
+   `&#39;u_successP&#39;`, but shiny escapes only `&`, `<` and `>` in
+   text, so the note has `'u_successP'` (the report escapes the quote;
+   the app's other notes do not). Fix: expect
+   `"... of the mean of measurements of 'u_successP'"`; checked: its
+   other 16 expectations pass.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -11230,3 +11237,214 @@ estimated before the study's fits, with an error under `pex_evsi()`'s
 name; the spec gives the axis's 10% of room; one-line anonymous functions
 in the cross-check use `\()`. The two changed test files then fail only
 in the known items, in both locales.
+
+### 10.15b The EVSI in the app, the report and the methods (D106)
+
+Design (10.15b). `pex_evsi()` and `pex_plot_evsi()` (10.15a) are in R
+only: the app, the report and the methods show the EVPPI but not the
+value of a study.
+
+- The app: a card *Value of a study* on the PSA tab, after *Value of
+  information by parameter*, expert view only (D85's value of
+  information option, like the other cards of the values of
+  information). Its choices: the study (in words: people with an event,
+  people with an event in two groups, the mean of a measurement), its
+  parameter (and the second group's for a trial), the standard deviation
+  of one measurement (the mean only), the numbers of people as text
+  (blank: `pex_evsi()`'s default) and a button *Estimate*: the EVSI
+  takes a regression per size and strategy, and a study needs all its
+  choices before it means anything. The parameters offered are those
+  that vary in the PSA, and for a count only those whose samples are all
+  between 0 and 1. The result shows the study, its EVPPI, notes, the
+  plot and a table (people, EVSI, share of the EVPPI), per person or for
+  the population of the *Value of information* card. It is shown while
+  the PSA it was estimated from is the one shown: a new PSA hides it
+  until *Estimate* is pressed again. The choices are kept for the
+  session, not saved with the model (5.1 item 13, as for the PSA's
+  scenario in 10.1).
+- Notes: an estimate above the EVPPI, the most a study of its parameters
+  can be worth, or below that of a smaller study, as a larger study is
+  worth at least as much (the information of the smaller one is part of
+  it), is imprecise; both are flagged beyond 1% and 0.005 per person, as
+  for the EVPPI. An EVPPI of 0 means no study can change the decision.
+- The report and the methods take the EVSI of one study or a list of
+  studies (`evsi`), with the PSA they were estimated from (`psa`). The
+  result of `pex_evsi()` does not hold its PSA, but it holds the EVPI at
+  its threshold, which is a function of all the PSA's costs and QALYs:
+  the PSA given must have the same EVPI per person (to 1e-9) and the
+  study's parameters, or the EVSI is refused as estimated from another
+  PSA. Two different PSAs could share an EVPI only if both are 0, when
+  no study changes the decision. Re-estimating the EVSI instead would
+  cost the regressions again and fail for a PSA without a seed, whose
+  study data continue the session's random numbers. The values are
+  shown for the report's `population`, as the EVPI and the EVPPI are.
+- The report: after the EVPPI, a section *Value of a study* (*Value of
+  studies* for several): what the EVSI is, then for each study its
+  description, threshold and EVPPI, the notes, the plot and the table.
+- The methods: in the PSA section, after the EVPPI's regression, the
+  method (Strong, Oakley, Brennan and Breeze, 2015), its equation, how
+  each design's statistic is simulated, the uniforms and the seed, the
+  rule for a trial's counts with few values, and a table of the studies;
+  the reference is added.
+- With one strategy there is no decision to inform: the values of
+  information are left out of the report and the methods, the EVSI
+  included.
+- The R script writes the analyses from the saved analysis settings; the
+  EVSI's choices are not saved, so the script stays as it is until 5.1
+  item 13 allows their names.
+
+Specification (10.15b).
+
+1. App, UI: card "Value of a study" (`.pex_expert(..., 
+   "value_of_information")`) after "Value of information by parameter",
+   with a muted paragraph; inputs `evsi_design` ("Study": "People with
+   an event" = "binary", "People with an event in two groups" =
+   "trial_binary", "Mean of a measurement" = "normal_known"),
+   `evsi_parameter` ("Parameter"), `evsi_parameter2` ("Parameter of the
+   second group", shown for the trial), `evsi_sd` ("Standard deviation
+   of one measurement", blank, shown for the mean), `evsi_n` ("Numbers of
+   people (per group for two groups)", "10, 25, 50, 100, 250, 500,
+   1000"), `run_evsi` ("Estimate"); outputs `evsi_note`, `psa_evsi` (plot)
+   and `evsi_table`.
+2. `.pex_evsi_choices(psa, design)` (R/pex_app_f.R): the names of the
+   PSA's parameters whose samples vary, in the PSA's order; for
+   "binary" and "trial_binary" only those whose samples are all between
+   0 and 1. The parameter boxes are sent again when the choices change
+   (a new PSA or design), keeping a choice still offered; otherwise the
+   first box takes the first choice and the second the first other one.
+3. `.pex_parse_patients(text, default, what = "patients", limit =
+   .pex_des_max_patients)`: the same rules, with `what` in the messages
+   ("Numbers of people: ...") and `limit` as the largest number. The card
+   reads `evsi_n` with `what = "people"`, `limit = 1e6` and
+   `pex_evsi()`'s default sizes for blank text.
+4. Server: *Estimate* without a PSA notifies "Run the PSA first."; a
+   missing parameter, an unreadable or too long list of sizes (more than
+   20: "Give at most 20 numbers of people.") or an error of `pex_evsi()`
+   notifies its message and keeps the earlier result. Otherwise the EVSI
+   per person (`pex_evsi(psa, parameters, design, n, sd)`, the model's
+   threshold and the PSA's seed) is kept with the PSA it came from, and
+   shown while `psa_res()` is that PSA (`identical()`); the plot says
+   "Press Estimate." otherwise. Plot and table show it times the
+   population of the value of information card. The report and the
+   methods get it while the PSA is current, with that population.
+5. `.pex_evsi_study(evsi)`, `.pex_evsi_note(evsi)` and
+   `.pex_evsi_table(evsi)` (R/pex_report_f.R, after `.pex_evppi_note()`):
+   - study: "the number of people with an event of probability 'p'";
+     "the numbers of people with an event in two groups of the same size,
+     of probability 'p1' in the first group and 'p2' in the second"; "the
+     mean of measurements of 'theta', each with a standard deviation of
+     sd".
+   - note (NULL when nothing to say), with slack 0.005 times the
+     population: an EVPPI of 0: "The EVPPI of the study's parameters is
+     0: at this threshold no study of them can change the decision, so
+     its EVSI is 0, and estimates above 0 come from the noise of the
+     samples." (and nothing else); estimates above 1.01 times the EVPPI
+     plus slack: "The estimate for 500 people is above the EVPPI, the
+     most a study of these parameters can be worth, so it is imprecise,
+     usually because few samples change the best strategy: more samples
+     give a more precise estimate." (plural: "The estimates for 500 and
+     1,000 people are ... so they are imprecise ... more precise
+     estimates."); estimates below 0.99 times the highest estimate of a
+     smaller study minus slack: "The estimate for 100 people is below
+     that of a smaller study, but a larger study is worth at least as
+     much as a smaller one: the estimates are imprecise, usually because
+     few samples change the best strategy, and more samples give more
+     precise ones." (plural "The estimates for 100 and 250 people are");
+     "people per group" for the trial.
+   - table: "People" ("People per group"), "EVSI per person" (2
+     decimals) or "Population EVSI" (0 decimals), "Share of the EVPPI"
+     (percent, 0 decimals; "-" when the EVPPI is 0).
+6. `pex_report(..., evsi = NULL)` and `pex_methods(..., evsi = NULL)`,
+   the last argument: one result of `pex_evsi()` or a list of them.
+   `.pex_check_analyses(..., evsi = NULL)` returns them as a list (NULL
+   when not given). Errors: not a result of `pex_evsi()` (a data frame
+   with `n` and `evsi` and the attributes `design`, `parameters`, `wtp`,
+   `evpi`, `evppi` and `population`): "'evsi' must be the result of
+   pex_evsi() or a list of them."; no `psa`: "'evsi' needs the PSA it was
+   estimated from, given as 'psa'."; a population of 0: "'evsi' was
+   estimated for a population of 0, which keeps no values per person;
+   estimate it again with population = 1."; parameters missing from the
+   PSA or an EVPI per person (at its threshold) that differs from the
+   PSA's by more than 1e-9 times max(1, EVPI): "'evsi' was estimated from
+   another PSA; estimate it again from this one." An empty list is no
+   EVSI.
+7. Report: after the EVPPI's table, "<h3>Value of a study</h3>" ("Value
+   of studies"), a paragraph on the EVSI (per person or for the
+   population, the dashed line, Strong et al. 2015, varies with the
+   samples), then for each study ("<h4>Study k</h4>" when several): "The
+   study: <study>, at <wtp> per QALY. The EVPPI of its parameter(s) is
+   <value><who>.", the note, the plot and the table, for the report's
+   population. Left out with one strategy.
+8. Methods: after the EVPPI's regression paragraph (and the left-out
+   groups), when there are studies and two or more strategies: the
+   method paragraph, the equation EVSI = mean of max_j g_j(T) - max_j of
+   the mean of g_j(T), the symbols (the statistic of each design used,
+   the fitted values), the uniforms and the seed (a study without a seed
+   continued the session's random numbers), the trial's rule when a
+   trial is present, and the table "Studies of the expected value of
+   sample information" (Study, Parameters as code, People, Standard
+   deviation, Threshold, Seed). Reference: Strong, Oakley, Brennan and
+   Breeze 2015.
+9. Documentation: `?pex_report`, `?pex_methods` (the argument),
+   `?pex_evsi` (see also), the guide (the card and the report), NEWS,
+   D106, CLAUDE.md, the function index.
+
+Plan (10.15b).
+
+1. Tests, new blocks only: `test-pex_report_f.R` (the section with one
+   study, a population and two studies; the errors; the notes of
+   hand-made results); `test-pex_methods_f.R` (the paragraph, equation,
+   table, trial rule and reference, in Markdown and HTML; refused from
+   another PSA); `test-pex_app_f.R` (`.pex_evsi_choices()`, the parser's
+   people, the server: estimate, population, a new PSA hides it, the
+   report gets it, bad choices keep the earlier result);
+   `test-pex_app_guided_f.R` (the card is expert-only and holds its
+   inputs).
+2. R/pex_report_f.R: the checks, the helpers and the section; then
+   R/pex_methods_f.R; then R/pex_app_f.R (card, parser, choices,
+   server, downloads).
+3. Documentation; full suite (both locales for the plot tests), the
+   examples, `pkgdown::check_pkgdown()`, the function index, a browser
+   walkthrough of the card (expert and guided views), code review,
+   commit.
+
+Plan review (10.15b). Each design point has a spec item and a test: the
+card and its expert-only marking (spec 1, guided test), the choices
+(spec 2, choices test), the sizes (spec 3, parser test), the server's
+estimate, population, currency and hiding (spec 4, server test), the
+notes and table (spec 5, report tests of hand-made results), the checks
+(spec 6, report and methods error tests), the sections (spec 7 and 8).
+The EVSI itself is `pex_evsi()`, validated in 10.15a; nothing here
+changes it. `.pex_parse_patients()` keeps its messages for patients, so
+its test still holds. The EVPI check is exact for the same PSA: the
+attribute is `pex_evpi()`'s value for that PSA (through `pex_evppi()`),
+times the population and divided by it again, so it differs only by
+rounding. No setting, input of the analysis settings or saved field
+is added, so the tests of the analysis settings and files do not change.
+Existing tests are unchanged.
+
+Status (10.15b): done. Tests: the new blocks pass but for one expectation
+of the server test (5.1 item 31: Shiny writes a quote in text as it is,
+not as `&#39;`). The full suite gives the failures of 10.15a and that one
+(49 failures and 13 errors; 6,733 expectations pass, 77 more). The
+examples run, `pkgdown::check_pkgdown()` finds no problems, the function
+index matches the code and the guide knits with its new chunk (the EVSI of
+a study of `c_trtA`: 12.74 to 197.19 per person). In the browser, the
+expert view's card offers the parameters each design can inform, refuses a
+missing standard deviation, sizes that are not whole numbers from 1 to
+1,000,000 and more than 20 sizes with a notification and the earlier
+result kept, gives the guide's EVSI for the Sick-Sicker model, switches to
+the population, says "Press Estimate." after a new PSA, and its result
+reaches the report and the methods; the guided view hides the card. Code
+review (high): six findings, one important (with a population of 0, the
+note said that no study could change the decision, because every value is
+0); all fixed: no note then, and the plot says "The population is 0, so
+every value is 0." (so does the EVPPI plot, which said there was no
+decision uncertainty); a trial's second parameter is reset when it would
+equal the first; seeds are written in full (also the PSA's, in the methods
+and the report); the methods write the sizes without thousands separators,
+which read as separators of sizes; a result must have the parameters of
+its design and, for a measurement, its standard deviation; new one-line
+functions use `\()`. The changed test files then fail only in the known
+items, in both locales, and a browser check shows the trial's parameters
+reset.
