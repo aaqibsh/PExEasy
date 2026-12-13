@@ -746,6 +746,92 @@ and it refuses numbers written with a decimal comma rather than guess what
 they mean. The data and the fits are not saved with the model; the
 parameters are.
 
+## Kaplan-Meier curves and combined curves
+
+A Kaplan-Meier curve can go into a model as it is, as a lookup table: the
+key 0 with the value 1, then each time of the data with the survival after
+it, as survival's `survfit()` gives them. `lookup()` takes the value at the
+largest key at or below the time, so the curve keeps its steps and drops at
+each event. The curve of overall survival in the `ovarian` data of the
+survival package, in days:
+
+```{r}
+ovarian_km <- survival::survfit(survival::Surv(futime, fustat) ~ 1,
+                                data = survival::ovarian)
+km_os <- data.frame(name = "km_os", x = c(0, ovarian_km$time),
+                    y = c(1, ovarian_km$surv))
+head(km_os)
+```
+
+If a time in the data is 0, `survfit()`'s first time is already 0: leave
+out the added key 0 and its value 1, since the keys of a table must
+increase.
+
+Beyond the last time of the data, `lookup()` keeps the last value, so the
+curve stays flat, as if nobody died after the follow-up: a curve fitted to
+the data has to take over before then. Joined at a time, the fitted curve
+carries on from the Kaplan-Meier curve, conditional on survival to that
+time: here the Kaplan-Meier curve up to 730 days, and after it the
+Kaplan-Meier survival at 730 days times S(t) / S(730) of the Weibull curve
+fitted to the same data.
+
+```{r}
+os_fit <- pex_survival_fit(
+  flexsurv::flexsurvreg(survival::Surv(futime, fustat) ~ 1,
+                        data = survival::ovarian, dist = "weibull"),
+  "os", unit = "days")
+os_joined <- paste(
+  "ifelse(time * 365.25 < 730, lookup(km_os, time * 365.25),",
+  "lookup(km_os, 730) * surv_weibull(time * 365.25, os_shape, os_scale) /",
+  "surv_weibull(730, os_shape, os_scale))")
+km_psm <- pex_add_survival_fit(pex_model(
+  name = "Kaplan-Meier curve with a Weibull tail", type = "psm",
+  settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120,
+                          comparator = "Standard"),
+  states = data.frame(name = c("Progression-free", "Progressed", "Death"),
+                      initial = c(1, 0, 0), dead = c(FALSE, FALSE, TRUE)),
+  strategies = "Standard", tables = km_os,
+  curves = data.frame(strategy = "Standard",
+                      state = c("Progression-free", "Progressed"),
+                      expression = c("surv_exponential(time, 0.5)", os_joined)),
+  state_values = data.frame(strategy = NA,
+                            state = c("Progression-free", "Progressed"),
+                            value = "utility", expression = c("0.8", "0.6"))),
+  os_fit)
+pex_plot_survival(pex_run(km_psm))
+```
+
+The table is fixed: the probabilistic analysis draws the parameters of the
+Weibull curve, not the Kaplan-Meier curve. In the app, the table can be
+pasted from a spreadsheet into the lookup tables of step 5, and the formula
+written as the curve of step 6; the fit page does not make either yet.
+heemod's other operations on curves are formulas too, with S(t) any curve,
+such as `surv_weibull(t, shape, scale)` or `lookup(km_os, t)`:
+
+| heemod | PEx Easy formula |
+|:---|:---|
+| `apply_hr(S, hr)`: a hazard ratio | `S(t)^hr` |
+| `apply_af(S, af)`: an acceleration factor | `S(t / af)` |
+| `apply_or(S, or)`: an odds ratio | `1 / (1 + (1 - S(t)) / S(t) * or)` |
+| `join(S1, S2, at = a)` | `ifelse(t < a, S1(t), S1(a) * S2(t) / S2(a))` |
+| `mix(S1, S2, weights = c(w, 1 - w))` | `w * S1(t) + (1 - w) * S2(t)` |
+| `add_hazards(S1, S2)`: independent risks | `S1(t) * S2(t)` |
+
+PEx Easy's own `apply_hr()` and `apply_or()` act on the probability of
+an event, not on survival: S(t)^hr is `1 - apply_hr(1 - S(t), hr)` and
+heemod's odds ratio `1 - apply_or(1 - S(t), or)`, so a survival curve
+passed to them as it is gives a wrong curve. A partitioned survival model
+takes these formulas as its curves. A Markov model takes the probability of
+the event in a cycle, 1 - S(t + h) / S(t) for a cycle from t to t + h, as
+heemod's `compute_surv()` gives it: two calculations of the curve, such as
+`os_start` with the time `time * 365.25` and `os_end` with
+`(time + cycle_length) * 365.25` (the brackets matter), and the transition
+`1 - os_end / os_start`.
+heemod's own example models count 365 days in a year (`cycle_length =
+365`), where the unit "days" of `pex_survival_fit()` counts 365.25; built
+this way with 365, every curve, probability and model of heemod's survival
+vignette agrees exactly with heemod's (see the validation article).
+
 # Patient-level simulations
 
 A patient-level simulation follows simulated patients one at a time, each

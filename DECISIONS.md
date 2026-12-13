@@ -3139,3 +3139,42 @@ later), **Open** (needs your input before going further).
   use; the tabular vignette's profiles code women as 2, which its mortality
   look-up reads as women and its revision hazard as twice a man; its PSA's
   means differ from its base case.
+
+### D100. heemod's survival models as formulas and lookup tables, with no new function — Adopted **[discuss]**
+- **What:** the cross-check runs heemod's vignette "Survival models"
+  unchanged and compares PEx Easy's versions of every curve it defines (at
+  10 times each), of its two printed sets of probabilities and of its two
+  models (cost and QALYs, in total and in each cycle), all exactly. The
+  package does not change; the guide shows how a Kaplan-Meier curve and
+  heemod's operations on curves are written in a model.
+- **Why:** each piece maps onto what PEx Easy has. A Kaplan-Meier curve is
+  a lookup table: the key 0 with the value 1, then each time with the
+  survival after it; `lookup()` takes the value of the largest key at or
+  below the time, the step that survival's `survfit()` and heemod
+  (`stepfun()`) use. The fits are `pex_survival_fit()`'s parameters and
+  formulas (D74), one per group, where heemod's `set_covariates()` picks a
+  group. The operations are formulas: `apply_hr()` is S^hr, `apply_af()`
+  S(t / af), `apply_or()` 1 / (1 + (1 - S) / S × or), `join()`
+  ifelse(t < at, S1(t), S1(at) × S2(t) / S2(at)), `mix()` the weighted mean
+  of the curves and `add_hazards()` their product; `compute_surv()`'s
+  probability is 1 - S(t + h) / S(t), which a Markov model takes as two
+  calculations and a transition.
+- **How:** heemod's `cycle_length = 365` counts 365 days in a year, so the
+  cross-check's formulas take `time * 365` (PEx Easy's unit "days" counts
+  365.25). The second survival vignette ("Survival Models Part 2 - PSA")
+  refits curves to draws from them or to bootstrap samples of the data
+  (`resample_surv()`); PEx Easy draws a fit's coefficients from their
+  multivariate normal distribution instead, as flexsurv's
+  `normboot.flexsurvreg()` does (D74). That vignette shows the spread in
+  plots only, so the article explains the difference and compares nothing.
+- **[discuss]:** (1) a function and a button of the fit page that add a
+  Kaplan-Meier curve as a table, joined to the fitted curve at a chosen
+  time (a Kaplan-Meier curve with a parametric tail, NICE DSU TSD 14),
+  which also means choosing where to join and whether the tail is fitted
+  to all the data or to the later data only; (2) a guard against reading a
+  Kaplan-Meier table beyond the follow-up, where `lookup()` keeps the last
+  value (a flat curve, as if nobody died) and heemod's curve is missing,
+  which stops its model; (3) a Kaplan-Meier table is fixed in the
+  probabilistic analysis: a bootstrap of the data, as `resample_surv()`
+  does, would vary it, but needs the patient data and a refit in each
+  sample.

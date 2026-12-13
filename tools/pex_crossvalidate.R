@@ -2587,6 +2587,229 @@ if (has("heemod")) {
                    tab_a[, 1], tab_b[, 1], 3 * sqrt(tab_a[, 2]^2 + tab_b[, 2]^2)))))
   }
 
+  # heemod's vignette "Survival models" (j_survival), run unchanged. It
+  # defines curves in three ways (define_surv_dist() and
+  # define_surv_spline(); flexsurv fits, one with a covariate whose groups
+  # set_covariates() picks; Kaplan-Meier curves from survfit()), combines
+  # them (apply_hr(), apply_af(), join(), mix(), add_hazards()), prints the
+  # probabilities of two curves over five days, and runs a transition matrix
+  # and a partitioned survival model of one strategy. PEx Easy writes a
+  # Kaplan-Meier curve as a lookup table, the key 0 (value 1) and each time
+  # of survfit() with its survival, since lookup() takes the value of the
+  # largest key at or below the time, as heemod's stepfun() does; the fits
+  # are pex_survival_fit()'s parameters and formulas, whose unit "days"
+  # counts 365.25 days in a year, so the formulas take their time in days
+  # here; and the operations are formulas: S^hr, S(t / af), ifelse(t < at,
+  # S1(t), S1(at) * S2(t) / S2(at)), a weighted mean and a product of
+  # curves. heemod's vignette "Survival Models Part 2 - PSA" refits curves
+  # to draws or to bootstrap samples, which PEx Easy does not do, and shows
+  # plots only, so it is not compared.
+  if (has("flexsurv", "survival")) {
+    checks$heemod_survival_vignette <- local({
+      surv_env <- run_vignette("j_survival.R")
+      # heemod looks the curves up by name, so they are computed where the
+      # vignette's code ran. Its printed numbers are its two compute_surv()
+      # calls; the second's first argument is its chain of operations.
+      in_vignette <- \(e) suppressMessages(eval(e, surv_env))
+      printed_calls <- Filter(\(e) is.call(e) && identical(e[[1L]], as.name("compute_surv")),
+                              as.list(parse(system.file("doc", "j_survival.R",
+                                                        package = "heemod"))))
+      stopifnot(length(printed_calls) == 2L)
+      surv_printed <- lapply(printed_calls, in_vignette)
+      chain_call <- printed_calls[[2L]][[2L]]
+
+      km_table <- function(name, time, event) {
+        km <- survival::survfit(survival::Surv(time, event) ~ 1)
+        data.frame(name = name, x = c(0, km$time), y = c(1, km$surv))
+      }
+      ovarian <- survival::ovarian
+      bc <- flexsurv::bc
+      stopifnot(identical(levels(bc$group), c("Good", "Medium", "Poor")))
+      surv_tables <- rbind(
+        km_table("km_ovarian", ovarian$futime, ovarian$fustat),
+        do.call(rbind, lapply(levels(bc$group), function(g) {
+          km_table(paste0("km_", tolower(g)), bc$rectime[bc$group == g],
+                   bc$censrec[bc$group == g])
+        })))
+      fit_w <- pex_survival_fit(
+        flexsurv::flexsurvreg(survival::Surv(futime, fustat) ~ 1, data = ovarian,
+                              dist = "weibull"), "w", unit = "days")
+      fit_spl <- pex_survival_fit(
+        flexsurv::flexsurvspline(survival::Surv(futime, fustat) ~ 1, data = ovarian,
+                                 scale = "odds", k = 1), "spl", unit = "days")
+      fit_cov <- pex_survival_fit(
+        flexsurv::flexsurvreg(survival::Surv(rectime, censrec) ~ group, dist = "weibull",
+                              data = bc), "cov", unit = "days")
+      stopifnot(identical(fit_cov$formulas$group, levels(bc$group)))
+
+      # A curve is a function of the text of the time in days; the operations
+      # build their formulas from those of their curves.
+      paren <- function(x) paste0("(", x, ")")
+      from_fit <- function(x, row = 1L) {
+        \(t) sub("time * 365.25", t, x$formulas$survival[row], fixed = TRUE)
+      }
+      from_table <- function(name) \(t) paste0("lookup(", name, ", ", t, ")")
+      hazard_ratio <- function(s, hr) \(t) paste0(paren(s(t)), "^", hr)
+      acceleration <- function(s, af) \(t) s(paste0(paren(t), " / ", af))
+      joined <- function(s1, s2, at) {
+        function(t) {
+          paste0("ifelse(", t, " < ", at, ", ", s1(t), ", ", paren(s1(at)), " * ",
+                 paren(s2(t)), " / ", paren(s2(at)), ")")
+        }
+      }
+      mixed <- function(curves, weights) {
+        function(t) {
+          terms <- paste0(weights / sum(weights), " * ", vapply(curves, \(s) paren(s(t)), ""))
+          paren(paste(terms, collapse = " + "))
+        }
+      }
+      both_risks <- function(curves) {
+        \(t) paste(vapply(curves, \(s) paren(s(t)), ""), collapse = " * ")
+      }
+      curve <- list(
+        surv_dist_1 = \(t) paste0("surv_exponential(", t, ", 0.5)"),
+        surv_dist_2 = function(t) {
+          paste0("surv_spline_odds(", t, ", c(-11.643, 1.843, 0.208), ",
+                 "c(4.077537, 5.883183, 6.458338))")
+        },
+        fit_w = from_fit(fit_w), fit_spl = from_fit(fit_spl),
+        fitcov_good = from_fit(fit_cov, 1L), fitcov_medium = from_fit(fit_cov, 2L),
+        fitcov_poor = from_fit(fit_cov, 3L),
+        km_1 = from_table("km_ovarian"), km_good = from_table("km_good"),
+        km_medium = from_table("km_medium"), km_poor = from_table("km_poor"))
+      curve <- c(curve, list(
+        km_poor_ph = hazard_ratio(curve$km_poor, 0.5),
+        km_medium_af = acceleration(curve$km_medium, 1.2),
+        km_poor_join = joined(curve$km_poor, curve$fitcov_poor, 365),
+        models_all = mixed(curve[c("fitcov_good", "fitcov_medium", "fitcov_poor")],
+                           c(0.25, 0.25, 0.5)),
+        combined_risks = both_risks(curve[c("fit_w", "fitcov_good")])))
+      curve$chain <- both_risks(list(
+        mixed(list(joined(hazard_ratio(curve$fitcov_good, 2), curve$fitcov_poor, 3),
+                   curve$fitcov_medium), c(0.25, 0.75)),
+        curve$fit_w))
+      surv_parameters <- rbind(fit_w$parameters, fit_spl$parameters, fit_cov$parameters)
+
+      # Each curve as the only curve of a partitioned survival model, at 10
+      # times: every year for surv_dist_1, whose rate is per year, every 120
+      # days for the others.
+      step <- ifelse(names(curve) == "surv_dist_1", 1, 120)
+      names(step) <- names(curve)
+      time_text <- function(nm) if (step[[nm]] == 1) "time" else paste("time *", step[[nm]])
+      each_curve <- pex_model(
+        name = "Survival models, heemod's survival vignette, each curve",
+        type = "psm",
+        settings = pex_settings(cycle_length = 1, n_cycles = 10, discount_costs = 0,
+                                discount_effects = 0, comparator = "surv_dist_1"),
+        states = data.frame(name = c("Alive", "Dead"), initial = c(1, 0),
+                            dead = c(FALSE, TRUE)),
+        strategies = names(curve), parameters = surv_parameters, tables = surv_tables,
+        curves = data.frame(strategy = names(curve), state = "Alive",
+                            expression = vapply(names(curve),
+                                                \(nm) curve[[nm]](time_text(nm)), "")),
+        state_values = data.frame(strategy = NA, state = "Alive", value = "utility",
+                                  expression = "1"))
+      each_res <- pex_run(each_curve)
+      curve_rows <- do.call(rbind, lapply(names(curve), function(nm) {
+        ours <- each_res$trace[[nm]][-1L, "Alive"]
+        obj <- if (nm == "chain") chain_call else as.name(nm)
+        theirs <- in_vignette(bquote(compute_surv(.(obj), time = seq_len(.(length(ours))),
+                                                  cycle_length = .(step[[nm]]),
+                                                  type = "survival")))
+        when <- if (step[[nm]] == 1) "year" else "day"
+        compare("heemod", heemod_source, each_curve$name,
+                paste("survival at", when, seq_along(ours) * step[[nm]]), nm, ours, theirs,
+                exact(ours))
+      }))
+
+      # The printed probabilities of the first five days, in a Markov model of
+      # daily cycles (the formulas take the time as days): surv_dist_2
+      # through tp_spline_odds(), the chain through the survival at the start
+      # and at the end of each cycle.
+      printed <- pex_run(pex_model(
+        name = "Survival models, heemod's survival vignette, printed probabilities",
+        settings = pex_settings(cycle_length = 1, n_cycles = 5, discount_costs = 0,
+                                discount_effects = 0, comparator = "surv_dist_2"),
+        states = data.frame(name = c("Alive", "Dead"), initial = c(1, 0),
+                            dead = c(FALSE, TRUE)),
+        strategies = c("surv_dist_2", "chain"), parameters = surv_parameters,
+        calculations = data.frame(name = c("chain_start", "chain_end"),
+                                  expression = c(curve$chain("time"),
+                                                 curve$chain("(time + cycle_length)"))),
+        transitions = data.frame(
+          strategy = c("surv_dist_2", "chain", NA, NA),
+          from = c("Alive", "Alive", "Alive", "Dead"), to = c("Dead", "Dead", "Alive", "Dead"),
+          expression = c(paste0("tp_spline_odds(time, cycle_length, c(-11.643, 1.843, ",
+                                "0.208), c(4.077537, 5.883183, 6.458338))"),
+                         "1 - chain_end / chain_start", "C", "1")),
+        state_values = data.frame(strategy = NA, state = "Alive", value = "utility",
+                                  expression = "1")))
+      daily <- function(strategy) {
+        alive <- printed$trace[[strategy]][, "Alive"]
+        1 - alive[-1L] / alive[-length(alive)]
+      }
+      printed_rows <- do.call(rbind, Map(function(strategy, theirs) {
+        ours <- daily(strategy)
+        compare("heemod", heemod_source, printed$model$name,
+                paste("probability on day", seq_along(ours)), strategy, ours, theirs,
+                exact(ours))
+      }, c("surv_dist_2", "chain"), surv_printed))
+
+      # The two models: progression from surv_dist_1, death from the
+      # Kaplan-Meier curve of the ovarian data joined at 730 days to the
+      # Weibull curve fitted to the same data, with heemod's cycle_length =
+      # 365 (365 days in a year).
+      os <- joined(curve$km_1, curve$fit_w, 730)
+      surv_states <- data.frame(name = c("A", "B", "C"), initial = c(1, 0, 0),
+                                dead = c(FALSE, FALSE, TRUE))
+      surv_values <- data.frame(strategy = NA, state = c("A", "A", "B", "B"),
+                                value = c("utility", "cost", "utility", "cost"),
+                                expression = c("1", "10", "0.5", "20"))
+      surv_settings <- function(strategy) {
+        pex_settings(cycle_length = 1, n_cycles = 15, discount_costs = 0,
+                     discount_effects = 0, correction = "trapezoid", comparator = strategy)
+      }
+      km_ovarian <- surv_tables[surv_tables$name == "km_ovarian", ]
+      surv_tm <- pex_add_survival_fit(pex_model(
+        name = "Survival models, heemod's survival vignette, transition matrix",
+        settings = surv_settings("stratTM"), states = surv_states, strategies = "stratTM",
+        cost_categories = "cost", tables = km_ovarian,
+        calculations = data.frame(
+          name = c("p1", "os_start", "os_end", "p2"),
+          expression = c("tp_exponential(time, cycle_length, 0.5)", os("time * 365"),
+                         os("(time + cycle_length) * 365"), "1 - os_end / os_start")),
+        transitions = data.frame(strategy = NA, from = c("A", "A", "A", "B", "B", "C"),
+                                 to = c("A", "B", "C", "B", "C", "C"),
+                                 expression = c("C", "p1 - p2", "p2", "C", "p2", "1")),
+        state_values = surv_values), fit_w)
+      surv_ps <- pex_add_survival_fit(pex_model(
+        name = "Survival models, heemod's survival vignette, partitioned survival",
+        type = "psm", settings = surv_settings("stratPS"), states = surv_states,
+        strategies = "stratPS", cost_categories = "cost", tables = km_ovarian,
+        curves = data.frame(strategy = "stratPS", state = c("A", "B"),
+                            expression = c(curve$surv_dist_1("time"), os("time * 365"))),
+        state_values = surv_values), fit_w)
+      model_rows <- function(m, theirs) {
+        res <- pex_run(m)
+        s <- res$summary
+        cyc <- res$cycles[[s$strategy]]
+        v <- theirs$eval_strategy_list[[1L]]$values
+        n <- theirs$run_model$.n_indiv
+        rbind(
+          compare("heemod", heemod_source, m$name, "cost", s$strategy, s$cost,
+                  per_person(theirs, ".cost"), exact(s$cost)),
+          compare("heemod", heemod_source, m$name, "QALYs", s$strategy, s$qaly,
+                  per_person(theirs, ".effect"), exact(s$qaly)),
+          compare("heemod", heemod_source, m$name, paste("cost in cycle", cyc$cycle),
+                  s$strategy, cyc$cost, v$cost / n, exact(cyc$cost)),
+          compare("heemod", heemod_source, m$name, paste("QALYs in cycle", cyc$cycle),
+                  s$strategy, cyc$qaly, v$ut / n, exact(cyc$qaly)))
+      }
+      rbind(curve_rows, printed_rows, model_rows(surv_tm, surv_env$resTM),
+            model_rows(surv_ps, surv_env$resPS))
+    })
+  }
+
   # A three-state model with age-dependent mortality, a hazard ratio on
   # progression and strategy-specific costs, with annual or monthly cycles.
   three_state_pex <- function(cycle_length, n_cycles) {

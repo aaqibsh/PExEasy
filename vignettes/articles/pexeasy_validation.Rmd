@@ -45,7 +45,8 @@ show <- function(rows, reference, allowed = NULL) {
 time_rows <- grepl("time spent Sick", results$model)
 surv_rows <- grepl("^Survival curves", results$model)
 spline_rows <- grepl("^Spline curves", results$model)
-psm_rows <- grepl("partitioned survival", results$model) & !spline_rows
+j_rows <- grepl("heemod's survival vignette", results$model)
+psm_rows <- grepl("partitioned survival", results$model) & !spline_rows & !j_rows
 dsa_rows <- grepl("one-way analysis vignette", results$model)
 het_rows <- grepl("heterogeneity vignette", results$model)
 profile_rows <- het_rows & grepl("^(cost|QALYs), profile ", results$quantity)
@@ -339,7 +340,8 @@ discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
 show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows &
-               !dsa_rows & !het_rows & !start_rows & !first_rows & !eh_rows, ], "heemod")
+               !dsa_rows & !het_rows & !start_rows & !first_rows & !eh_rows &
+               !j_rows, ], "heemod")
 ```
 
 heemod's vignette "Deterministic Sensitivity Analysis" runs a simpler
@@ -464,6 +466,133 @@ their difference:
 ```{r, echo = FALSE}
 show(results[eh_rows & results$check == "heemod PSA", ], "heemod", allowed = "Allowed (3 SE)")
 ```
+
+heemod's vignette "Survival models" was run unchanged too. It defines
+survival curves in three ways: parametric curves given by their parameters
+(an exponential curve and a spline curve on the odds scale), curves fitted
+with flexsurv to the `ovarian` data and to the `bc` data with its prognostic
+group as a covariate (`set_covariates()` picks a group), and Kaplan-Meier
+curves of the same data. It combines them with a hazard ratio, an
+acceleration factor, a join (one curve up to a time, the other after it,
+conditional on survival to that time), a mixture and independent risks.
+Each curve is written in PEx Easy with what it has: the fits are
+`pex_survival_fit()`'s parameters and formulas, one per group; a
+Kaplan-Meier curve is a lookup table, the key 0 with the value 1 and then
+each time of `survfit()` with the survival after it, since `lookup()` takes
+the value of the largest key at or below the time, which is the step that
+`survfit()` and heemod use; and the operations are formulas of the curves'
+formulas. Each curve, the only curve of a partitioned survival model,
+agrees exactly with heemod's at ten times (with t the time in days, and
+S_good, S_medium, S_poor and S_w the curves fitted to the groups of `bc`
+and to `ovarian`):
+
+```{r, echo = FALSE}
+j_curve_rows <- grepl("survival vignette, each curve", results$model)
+j_curves <- data.frame(
+  curve = c("surv_dist_1", "surv_dist_2", "fit_w", "fit_spl", "fitcov_good",
+            "fitcov_medium", "fitcov_poor", "km_1", "km_good", "km_medium", "km_poor",
+            "km_poor_ph", "km_medium_af", "km_poor_join", "models_all",
+            "combined_risks", "chain"),
+  heemod = c("`define_surv_dist(\"exp\", rate = .5)`",
+             "`define_surv_spline(scale = \"odds\", gamma, knots)`",
+             "`flexsurvreg(dist = \"weibull\")` of `ovarian`",
+             "`flexsurvspline(scale = \"odds\", k = 1)` of `ovarian`",
+             "`set_covariates(fit_cov, group = \"Good\")`",
+             "`set_covariates(fit_cov, group = \"Medium\")`",
+             "`set_covariates(fit_cov, group = \"Poor\")`",
+             "`survfit()` of `ovarian`",
+             "`set_covariates(km_cov, group = \"Good\")`",
+             "`set_covariates(km_cov, group = \"Medium\")`",
+             "`set_covariates(km_cov, group = \"Poor\")`",
+             "`apply_hr(km_poor, hr = 0.5)`", "`apply_af(km_medium, af = 1.2)`",
+             "`join(km_poor, fitcov_poor, at = 365)`",
+             "`mix(fitcov_good, fitcov_medium, fitcov_poor, weights = c(0.25, 0.25, 0.5))`",
+             "`add_hazards(fit_w, fitcov_good)`",
+             "the chain of the printed example below"),
+  pex = c("`surv_exponential(t, 0.5)`, t in years",
+          "`surv_spline_odds(t, c(-11.643, 1.843, 0.208), c(4.077537, 5.883183, 6.458338))`",
+          "`surv_weibull(t, w_shape, w_scale)`",
+          "`surv_spline_odds(t, c(spl_gamma0, spl_gamma1, spl_gamma2), c(4.08, 5.88, 6.46))`",
+          "`surv_weibull(t, cov_shape, cov_scale)`",
+          "`surv_weibull(t, cov_shape, cov_scale * exp(cov_groupMedium))`",
+          "`surv_weibull(t, cov_shape, cov_scale * exp(cov_groupPoor))`",
+          "`lookup(km_ovarian, t)`", "`lookup(km_good, t)`", "`lookup(km_medium, t)`",
+          "`lookup(km_poor, t)`", "`lookup(km_poor, t)^0.5`", "`lookup(km_medium, t / 1.2)`",
+          "`ifelse(t < 365, lookup(km_poor, t), lookup(km_poor, 365) * S_poor(t) / S_poor(365))`",
+          "`0.25 * S_good(t) + 0.25 * S_medium(t) + 0.5 * S_poor(t)`",
+          "`S_w(t) * S_good(t)`",
+          "`(0.25 * ifelse(t < 3, S_good(t)^2, S_good(3)^2 * S_poor(t) / S_poor(3)) + 0.75 * S_medium(t)) * S_w(t)`"))
+j_largest <- tapply(abs(results$difference[j_curve_rows]),
+                    results$strategy[j_curve_rows], max)
+j_times <- tapply(results$quantity[j_curve_rows], results$strategy[j_curve_rows],
+                  \(q) paste(sub("survival at (day|year) ", "", q[c(1, length(q))]),
+                             collapse = " to "))
+j_curves$times <- paste(j_times[j_curves$curve],
+                        ifelse(j_curves$curve == "surv_dist_1", "years", "days"))
+j_curves$largest <- dif(j_largest[j_curves$curve])
+names(j_curves) <- c("Curve", "heemod", "PEx Easy", "Times", "Largest difference")
+knitr::kable(j_curves, row.names = FALSE)
+```
+
+<details><summary>Every value of the curves</summary>
+
+```{r, echo = FALSE}
+show(results[j_curve_rows, ], "heemod")
+```
+
+</details>
+
+The vignette prints the probabilities of the first five days of the spline
+curve and of a chain of five operations: the curve of the good prognostic
+group with a hazard ratio of 2, joined at day 3 to that of the poor group,
+mixed with that of the medium group (weights 0.25 and 0.75) and combined
+with the Weibull curve of `ovarian` as an independent risk. In a Markov
+model of daily cycles, the spline curve's probabilities come from
+`tp_spline_odds()`, the chain's from two calculations, its survival at the
+start and at the end of each cycle (1 - S(t + 1) / S(t)):
+
+```{r, echo = FALSE}
+show(results[grepl("survival vignette, printed probabilities", results$model), ], "heemod")
+```
+
+Its two models follow 1,000 people over 15 years with one strategy:
+progression comes from the exponential curve and death from the
+Kaplan-Meier curve of `ovarian` joined at 730 days to the Weibull curve,
+once as transition probabilities and once as the curves of a partitioned
+survival model. Their results are the same, since the transitions keep the
+shares that the curves give. heemod's `cycle_length = 365` counts 365 days
+in a year, so the formulas take the time as `time * 365`, where
+`pex_survival_fit()`'s unit "days" counts 365.25. The costs and QALYs agree
+exactly, in total and in each cycle:
+
+```{r, echo = FALSE}
+j_model_rows <- grepl("survival vignette, (transition matrix|partitioned survival)",
+                      results$model)
+j_cycle_rows <- j_model_rows & grepl(" in cycle ", results$quantity)
+show(results[j_model_rows & !j_cycle_rows, ], "heemod")
+```
+
+<details><summary>Each cycle</summary>
+
+```{r, echo = FALSE}
+show(results[j_cycle_rows, ], "heemod")
+```
+
+</details>
+
+Beyond the last time of the data, heemod's Kaplan-Meier curve is missing,
+which stops the model, while `lookup()` keeps the last value, a flat curve,
+as if nobody died after the follow-up; the models above leave the
+Kaplan-Meier curve at 730 days, within the follow-up of 1,227 days. The
+second survival vignette, "Survival Models Part 2 - PSA", draws curves for
+a probabilistic analysis with `resample_surv()`, which refits a curve by
+least squares to the empirical distribution function of draws from it, or
+refits a fit to bootstrap samples of its data. PEx Easy draws a fit's
+coefficients from their multivariate normal distribution, as flexsurv's
+`normboot.flexsurvreg()` does (see *Survival curves from fitted models*),
+and a Kaplan-Meier table does not vary. The methods differ, and the
+vignette shows the spread of the curves in plots only, so it is not
+compared.
 
 # Time spent in a state
 

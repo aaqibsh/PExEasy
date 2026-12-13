@@ -10265,3 +10265,118 @@ status waited for the cross-check; one-line functions written with
 not name knitr, which it uses; the set-up of a vignette's code could change
 knitr's chunk options for later vignettes (`run_code()` restores them, and
 the vignettes of (f) and (g) now run through it too).
+
+### 10.9 heemod's survival models (D100)
+
+Design. heemod's vignette "Survival models" (`j_survival`) defines curves
+in three ways: parametric curves with `define_surv_dist()` and
+`define_surv_spline()`; flexsurv fits, one with the prognostic group of the
+`bc` data as a covariate, whose groups `set_covariates()` picks; and
+Kaplan-Meier curves from `survfit()`, of the `ovarian` data and of each
+group of `bc`. It combines them with `apply_hr()`, `apply_af()`, `join()`,
+`mix()` and `add_hazards()` (`apply_or()` is named but not used), prints
+the probabilities of the first five days of a spline curve and of a chain
+of five operations (`compute_surv()`), and runs two models of one strategy
+over 15 years: a transition matrix whose probability of progression comes
+from an exponential curve and whose probability of death comes from the
+Kaplan-Meier curve of `ovarian` joined at 730 days to a Weibull curve
+fitted to the same data (`cycle_length = 365`, so a year has 365 days),
+and a partitioned survival model of the same curves. The two give the same
+results, since the transition matrix keeps the shares of the partitioned
+model. Its installed `.R` file holds its code. "Survival Models Part 2 - PSA"
+(`j_survival_2_psa`) resamples curves with `resample_surv()`: a parametric
+curve is refitted by least squares to the empirical distribution of n
+draws from it, a fit is refitted to bootstrap samples of its data; it
+shows the spread in plots only.
+
+PEx Easy writes each piece with what it has. The parametric curves are its
+`surv_` and `tp_` helpers, with flexsurv's parameters; the fits are
+`pex_survival_fit()`'s parameters and formulas (D74), one formula per
+group; a Kaplan-Meier curve is a lookup table with the key 0 (value 1) and
+each time of `survfit()` with its survival, since `lookup()` takes the
+value of the largest key at or below the time, the step that `survfit()`
+and heemod (`stepfun()`) use; and the operations are formulas: a hazard
+ratio is S^hr, an acceleration factor S(t / af), an odds ratio
+1 / (1 + (1 - S) / S × or), `join()` ifelse(t < at, S1(t),
+S1(at) × S2(t) / S2(at)), `mix()` a weighted mean of the curves,
+`add_hazards()` their product, and `compute_surv()`'s probability
+1 - S(t + h) / S(t). Beyond the last time of the data, heemod's
+Kaplan-Meier curve is missing (NA), which stops its model, while
+`lookup()` keeps the last value, a flat curve as if nobody died: the
+guide says to join a fitted curve before the end of the follow-up. The
+resampling of `j_survival_2_psa` has no counterpart: PEx Easy draws a
+fit's coefficients from their multivariate normal distribution, as
+flexsurv's `normboot.flexsurvreg()` does (checked against it, D74), and a
+Kaplan-Meier table stays fixed; a bootstrap would need the patient data
+and a refit in each sample. The methods differ and the vignette has no
+numbers, so it is explained, not compared.
+
+Options for the package: (1) a function and a button of the fit page that
+add a Kaplan-Meier curve as a table, joined to the fitted curve at a
+chosen time (a Kaplan-Meier curve with a parametric tail, NICE DSU TSD
+14); (2) no change: the guide shows how to make the table and the
+formulas. Chosen: (2) (D100): the table takes three lines of R and the
+formulas follow heemod's definitions, while where to join the curves,
+whether the tail is fitted to all the data or to the later data only, and
+a guard against reading the table beyond the follow-up are modelling
+choices to discuss with the user first. Validation and documentation only:
+no change to the package code.
+
+Specification:
+
+1. The cross-check runs the vignette's code unchanged (plots left out)
+   and takes its two printed `compute_surv()` calls from that code. PEx
+   Easy's numbers, each exact:
+   a. every curve the vignette defines and the chain of its printed
+      example (17 curves), each the only curve of a partitioned survival
+      model, at 10 times (every 120 days; every year for the exponential
+      curve, whose rate is per year), against heemod's
+      `compute_surv(type = "survival")`;
+   b. the two printed calls, as the probabilities of the first five days
+      of a Markov model of daily cycles (the spline curve through
+      `tp_spline_odds()`, the chain through the survival at the start and
+      at the end of each cycle, two calculations);
+   c. the two models: cost and QALYs, in total and in each of the 15
+      cycles, against heemod's results and its values of each cycle.
+2. The validation article has a section on the vignette: the curves and
+   how each is written in PEx Easy, the operations, the two models, the
+   365-day year, the flat end of `lookup()`, and why the PSA vignette is
+   not compared.
+3. The guide has a section on Kaplan-Meier curves and combined curves: the
+   table from `survfit()`, the flat end and a joined curve in a model, and
+   heemod's operations as formulas.
+4. D100; CLAUDE.md (validation list, count); progress status.
+
+Plan (10.9): the block in `tools/pex_crossvalidate.R` after the block of
+(e) and (h), inside `local()` so that its names stay there, using
+`run_vignette()` and `per_person()` of the heemod section, first run in
+scratch (244 numbers, all agree); the article's section after that of (e)
+and (h), with its filters; the guide's section after "Fitting curves in
+the app"; D100; CLAUDE.md; progress status.
+
+Plan review: every point of the specification has a step. No package code
+changes, so no tests, NEWS or function index change and the full suite is
+not rerun; the cross-check is rerun in full, so that no other number
+moves, and the guide and the article are knitted. heemod finds a curve
+that an operation names by looking up its name, so its numbers are
+computed in the environment where the vignette's code ran. The times are
+whole days (the formulas multiply the model's whole number of cycles by
+120 or 365), so that no rounding of the time moves a lookup across a step
+of a Kaplan-Meier curve.
+
+Status (10.9): done. No package code changed, so no tests were run. The
+full cross-check compared 3,080 numbers, all agreeing: the 2,836 of 10.8
+unchanged, to the last digit, and 244 new ones, each exact (170 values of
+the 17 curves, the 10 printed probabilities and 64 totals and cycles of
+the two models); the largest difference is 4e-16. The guide and the
+validation article were knitted. Code review (high): nine findings, two
+important (the guide's section came before the fit page and implied that
+the page makes Kaplan-Meier tables, so it moved after "Fitting curves in
+the app" and says that the page makes neither the table nor the joined
+curve; heemod's `apply_hr()` and `apply_or()` act on survival, PEx Easy's
+on probabilities, and the guide now says so with the identities between
+them) and seven small ones (the brackets of the Markov recipe, a note on
+a time of 0 in the data, the vignette's own `.R` file run with
+`run_vignette()`, the printed chain read from the vignette's code, the
+step of each curve by name, one-line functions with `\()`, and the count
+and status written once the run had finished), all fixed.
