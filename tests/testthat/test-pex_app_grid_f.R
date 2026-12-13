@@ -541,6 +541,64 @@ test_that("budget grid takes numbers and follows strategy renames and deletions"
   expect_equal(.pex_copy_strategy(m, "A", "C")$budget, m$budget)
 })
 
+test_that("calibration grids offer the model's names, check numbers and follow renames", {
+  m <- pex_add_calibration(
+    pex_test_three_state(),
+    targets = data.frame(strategy = c("Old", "New"), state = c("Dead", "Sick"), time = 5,
+                         share = 0.3),
+    parameters = data.frame(parameter = c("hr_new", "u_S"), lower = c(0.1, NA),
+                            upper = c(1, NA), start = c("0.5 0.8", "")))
+  g <- .pex_grid_get(m, "calibration_targets")
+  expect_equal(vapply(g$columns, `[[`, "", "key"),
+               c("strategy", "state", "time", "share", "weight"))
+  expect_equal(g$columns[[1]]$options, m$strategies$name)
+  expect_equal(g$columns[[2]]$options, m$states$name)
+  rows <- g$rows
+  rows$share[1] <- "0.25"
+  rows$weight[2] <- "4"
+  out <- .pex_grid_set(m, "calibration_targets", rows)$model
+  expect_equal(out$calibration_targets$share, c(0.25, 0.3))
+  expect_equal(out$calibration_targets$weight, c(NA, 4))
+  rows$share[1] <- "25%"
+  expect_match(.pex_grid_set(m, "calibration_targets", rows)$error,
+               "Share (0 to 1) in row 1", fixed = TRUE)
+
+  gp <- .pex_grid_get(m, "calibration_parameters")
+  expect_equal(vapply(gp$columns, `[[`, "", "key"), c("parameter", "lower", "upper", "start"))
+  expect_equal(gp$columns[[1]]$options, m$parameters$name)
+  rows <- gp$rows
+  rows$start[2] <- "0.5; 0.7"
+  expect_equal(.pex_grid_set(m, "calibration_parameters", rows)$model$calibration_parameters$start,
+               c("0.5 0.8", "0.5; 0.7"))
+  rows$start[2] <- "0,5"
+  expect_match(.pex_grid_set(m, "calibration_parameters", rows)$error,
+               "Starting values in row 2", fixed = TRUE)
+  rows$start[2] <- ""
+  rows$upper[1] <- "high"
+  expect_match(.pex_grid_set(m, "calibration_parameters", rows)$error,
+               "Upper bound in row 1", fixed = TRUE)
+
+  gs <- .pex_grid_get(m, "states")
+  rows <- gs$rows
+  rows$name[rows$name == "Sick"] <- "Ill"
+  expect_equal(.pex_grid_set(m, "states", rows, ids = grid_ids(gs))$model$calibration_targets$state,
+               c("Dead", "Ill"))
+  m2 <- .pex_grid_set(m, "states", gs$rows[gs$rows$name != "Dead", ], ids = grid_ids(gs))$model
+  expect_equal(m2$calibration_targets$state, "Sick")
+  gk <- .pex_grid_get(m, "strategies")
+  rows <- gk$rows
+  rows$name[rows$name == "New"] <- "Newer"
+  m3 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(gk))$model
+  expect_equal(m3$calibration_targets$strategy, c("Old", "Newer"))
+  expect_equal(.pex_copy_strategy(m, "New", "New B")$calibration_targets, m$calibration_targets)
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "hr_new"] <- "hazard_ratio"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+  expect_equal(out$model$calibration_parameters$parameter, c("hazard_ratio", "u_S"))
+  expect_true("calibration_parameters" %in% out$changed)
+})
+
 test_that("analysis settings follow renamed parameters, strategies and cost categories", {
   m <- pex_test_budget()
   m$parameters <- rbind(m$parameters, transform(m$parameters[1, ], name = "p_C"))

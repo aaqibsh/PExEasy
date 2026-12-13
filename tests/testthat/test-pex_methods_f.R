@@ -439,3 +439,21 @@ test_that("the methods describe the repeated runs of a simulation", {
                fixed = TRUE)
   expect_error(pex_methods(m, replicate = list()), "pex_replicate()", fixed = TRUE)
 })
+
+test_that("the methods describe a calibration", {
+  m <- pex_example("thr")
+  cal <- pex_calibrate(m)
+  md <- pex_methods(cal$model, calibration = cal)
+  expect_match(md, "## Calibration", fixed = TRUE)
+  expect_match(md, "Nelder-Mead", fixed = TRUE)
+  expect_match(md, "`lngamma`", fixed = TRUE)
+  expect_match(md, "RevisionTHR", fixed = TRUE)
+  expect_match(md, "The base case uses the calibrated values.", fixed = TRUE)
+  expect_match(md, "Vanni T", fixed = TRUE)
+  expect_match(pex_methods(m, calibration = cal),
+               "The base case does not use the calibrated values", fixed = TRUE)
+  expect_false(grepl("## Calibration", pex_methods(m), fixed = TRUE))
+  expect_match(pex_methods(cal$model, calibration = cal, format = "html"),
+               "<h2>Calibration</h2>", fixed = TRUE)
+  expect_error(pex_methods(m, calibration = list()), "pex_calibrate()", fixed = TRUE)
+})

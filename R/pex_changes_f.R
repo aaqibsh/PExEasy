@@ -13,7 +13,8 @@
   start_values = c("strategy", "state", "value"), scenarios = c("scenario", "input"),
   subgroups = "name", subgroup_values = c("subgroup", "input"),
   observed = c("strategy", "curve", "time"), parameter_groups = c("group", "parameter"),
-  budget = c("year", "strategy"), items = "name", events = "name", resources = "name",
+  budget = c("year", "strategy"), calibration_targets = c("strategy", "state", "time"),
+  calibration_parameters = "parameter", items = "name", events = "name", resources = "name",
   reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
   patient_data = c("patient", "variable"))
 
@@ -25,7 +26,9 @@
   entry_values = "One-off values on entry", start_values = "Values at the start",
   scenarios = "Scenarios", subgroups = "Subgroups", subgroup_values = "Subgroup values",
   observed = "Observed survival",
-  parameter_groups = "Parameter groups", budget = "Budget", items = "Items",
+  parameter_groups = "Parameter groups", budget = "Budget",
+  calibration_targets = "Calibration targets",
+  calibration_parameters = "Parameters to calibrate", items = "Items",
   events = "Events", resources = "Resources", reactions = "Reactions", outcomes = "Outcomes",
   patient_data = "Patient data")
 
@@ -193,6 +196,9 @@ pex_changes <- function(old, new) {
     fields <- setdiff(names(.pex_cols[[sec]]), keys)
     labels <- switch(sec, scenarios = c(value = "Value in the scenario"),
                      subgroup_values = c(value = "Value in the subgroup"),
+                     calibration_targets = c(share = "Share (0 to 1)", weight = "Weight"),
+                     calibration_parameters = c(lower = "Lower bound", upper = "Upper bound",
+                                                start = "Starting values"),
                      .pex_change_fields[fields])
     # Each row's key, exact for numbers, and its occurrence among rows with
     # the same key.
@@ -219,6 +225,8 @@ pex_changes <- function(old, new) {
              observed = paste0(df$strategy, ", ", df$curve, ", ", num(df$time)),
              parameter_groups = paste0(df$group, ": ", df$parameter),
              budget = paste0("Year ", num(df$year), ", ", df$strategy),
+             calibration_targets = paste0(df$strategy, ", ", df$state, ", ", num(df$time)),
+             calibration_parameters = df$parameter,
              reactions = paste0(ifelse(nzchar(df$event), df$event, "start"), ": ", df$action,
                                 ifelse(nzchar(df$target), paste0(" ", df$target), ""),
                                 ifelse(nzchar(df$strategy), paste0(" (", df$strategy, ")"),

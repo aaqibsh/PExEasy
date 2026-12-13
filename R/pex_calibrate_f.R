@@ -40,18 +40,23 @@
 #' PSA does not include the uncertainty of the calibration.
 #'
 #' @param model A Markov or partitioned survival `pex_model`.
-#' @param parameters Names of the parameters to calibrate.
+#' @param parameters Names of the parameters to calibrate; by default those of
+#'   the model's `calibration_parameters` (see [pex_model()]), whose bounds
+#'   and starts are then the defaults of `lower`, `upper` and `start`.
 #' @param targets A data frame with a row per target: `strategy`, `state`,
 #'   `time` (years, within the time horizon), `share` (from 0 to 1) and
-#'   optionally `weight` (at least 0; 1 when missing).
-#' @param start Where each search starts: by default the base-case values; a
-#'   numeric vector named by the parameters or in their order; or a data
-#'   frame or matrix with a row per start and a column per parameter. Brent's
-#'   method searches the whole range between the bounds, so it takes one
-#'   start at most, which only gives the shares at the start.
+#'   optionally `weight` (at least 0; 1 when missing); by default the model's
+#'   `calibration_targets`.
+#' @param start Where each search starts: by default the base-case values (or
+#'   the starts of the model's parameters to calibrate); a numeric vector
+#'   named by the parameters or in their order; or a data frame or matrix
+#'   with a row per start and a column per parameter. Brent's method searches
+#'   the whole range between the bounds, so it takes one start at most, which
+#'   only gives the shares at the start.
 #' @param lower,upper Bounds of the parameters, named by the parameters or in
-#'   their order. By default there are none, and for Brent's method they are
-#'   the lower and the higher of the parameter's DSA low and high values.
+#'   their order. By default there are none (or those of the model's
+#'   parameters to calibrate), and for Brent's method they are the lower and
+#'   the higher of the parameter's DSA low and high values.
 #' @param method `"Nelder-Mead"`, `"BFGS"`, `"L-BFGS-B"` or `"Brent"`; by
 #'   default Brent for one parameter and Nelder-Mead for more. BFGS takes no
 #'   bounds.
@@ -60,7 +65,7 @@
 #'
 #' @return An object of class `pex_calibration`: a list with
 #'   * `model`: the model with the calibrated values as base-case values;
-#'   * `method`;
+#'   * `method` and `control`;
 #'   * `parameters`: a data frame with `name`, `lower`, `upper`, `start` and
 #'     `calibrated`;
 #'   * `targets`: the targets with their `weight` and the model's shares at
@@ -73,7 +78,12 @@
 #'     `message`, `evaluations` (the sets of values tried) and `infeasible`
 #'     (the infeasible ones);
 #'   * `best`: the search with the lowest sum, whose start and values
-#'     `parameters`, `targets` and `model` show.
+#'     `parameters`, `targets` and `model` show;
+#'   * `warnings`: the warnings given, without the function's name;
+#'   * `traces`: `start` and `calibrated`, each a list with, for each
+#'     strategy with targets, the share of its cohort in each state (columns)
+#'     at each cycle boundary (rows) at the start and at the calibrated values
+#'     of the best search, as `pex_run()` gives them.
 #' @references Vanni T, Karnon J, Madan J, et al. Calibrating models in
 #'   economic evaluation: a seven-step approach. Pharmacoeconomics.
 #'   2011;29(1):35-49.
@@ -81,25 +91,51 @@
 #'   Alarid-Escudero F, MacLehose RF, Peralta Y, Kuntz KM, Enns EA.
 #'   Nonidentifiability in model calibration and implications for medical
 #'   decision making. Med Decis Making. 2018;38(7):810-821.
-#' @seealso [pex_threshold()] for the value of one parameter at which the
-#'   decision changes.
+#' @seealso [pex_compare_targets()] and [pex_plot_calibration()];
+#'   [pex_threshold()] for the value of one parameter at which the decision
+#'   changes.
 #' @export
 #'
 #' @examples
 #' # The hip replacement model with 2.5 and 0.8 of every 1,000 people in
-#' # revision surgery after 19 years: the log Weibull shape of the revision
-#' # hazard and the log relative risk of revision with the new prosthesis
+#' # revision surgery after 19 years, the example's illustrative targets: the
+#' # log Weibull shape of the revision hazard and the log relative risk of
+#' # revision with the new prosthesis, the example's parameters to calibrate
+#' m <- pex_example("thr")
+#' m$calibration_targets
+#' cal <- pex_calibrate(m)
+#' cal
+#' pex_plot_calibration(cal)
+#' # The same calibration with the parameters and the targets given
 #' targets <- data.frame(strategy = c("Standard", "NP1"), state = "RevisionTHR",
 #'                       time = 19, share = c(2.5, 0.8) / 1000)
-#' cal <- pex_calibrate(pex_example("thr"), c("lngamma", "lnrrNP1"), targets)
-#' cal
-pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL,
-                          upper = NULL, method = NULL, control = list()) {
+#' pex_calibrate(m, c("lngamma", "lnrrNP1"), targets)$parameters
+pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL,
+                          lower = NULL, upper = NULL, method = NULL, control = list()) {
   model <- .pex_read_model(model, "pex_calibrate")
   .pex_assert_cohort(model, "pex_calibrate",
                      "it runs the model many times, which is slow for a simulation")
   fn <- "pex_calibrate(): "
   p <- model$parameters
+  # Without 'parameters', the model's parameters to calibrate, whose bounds
+  # and starts are the defaults of those arguments.
+  section <- NULL
+  if (is.null(parameters)) {
+    section <- .pex_calibration_parameters(model)
+    if (nrow(section$rows) == 0L) {
+      stop(fn, "the model has no parameters to calibrate: give 'parameters', or list them ",
+           "in the model's calibration_parameters.", call. = FALSE)
+    }
+    # A bound or start given as an argument replaces the section's, and with
+    # it the section's problems; the arguments are checked below.
+    kinds <- c("parameter", if (is.null(lower) && is.null(upper)) "bounds",
+               if (is.null(start)) c("starts", "count"),
+               if (is.null(start) && is.null(lower) && is.null(upper)) "outside")
+    problem <- .pex_join_problems(section$problems[, kinds, drop = FALSE])
+    .pex_stop_on_problems(.pex_row_problems(problem),
+                          paste0(fn, "the parameters to calibrate cannot be used"))
+    parameters <- section$rows$parameter
+  }
   if (!is.character(parameters) || length(parameters) == 0L || anyNA(parameters) ||
       !all(nzchar(parameters))) {
     stop(fn, "'parameters' must name at least one parameter.", call. = FALSE)
@@ -129,10 +165,16 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
     stop(fn, "Brent's method is for one parameter; use Nelder-Mead, BFGS or L-BFGS-B.",
          call. = FALSE)
   }
-  lower <- .pex_by_parameter(lower, parameters,
-                             if (brent) pmin(p$dsa_low[j], p$dsa_high[j]) else -Inf, "lower")
-  upper <- .pex_by_parameter(upper, parameters,
-                             if (brent) pmax(p$dsa_low[j], p$dsa_high[j]) else Inf, "upper")
+  default_lower <- if (brent) pmin(p$dsa_low[j], p$dsa_high[j]) else rep(-Inf, n_par)
+  default_upper <- if (brent) pmax(p$dsa_low[j], p$dsa_high[j]) else rep(Inf, n_par)
+  if (!is.null(section)) {
+    given <- !is.na(section$rows$lower)
+    default_lower[given] <- section$rows$lower[given]
+    given <- !is.na(section$rows$upper)
+    default_upper[given] <- section$rows$upper[given]
+  }
+  lower <- .pex_by_parameter(lower, parameters, default_lower, "lower")
+  upper <- .pex_by_parameter(upper, parameters, default_upper, "upper")
   if (brent && !all(is.finite(c(lower, upper)))) {
     stop(fn, "Brent's method needs a lower and an upper bound: give 'lower' and 'upper', ",
          "or the DSA low and high values of ", .pex_q(parameters), ".", call. = FALSE)
@@ -145,20 +187,24 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
     stop(fn, "the lower bound of ", .pex_q(parameters[crossed[1L]]),
          " must be below its upper bound.", call. = FALSE)
   }
-  tg <- .pex_calibration_targets(targets, model)
+  tg <- if (is.null(targets)) .pex_model_targets(model) else .pex_calibration_targets(targets, model)
+  start_given <- !is.null(start)
+  if (!start_given && !is.null(section)) start <- .pex_section_starts(section, model)
   starts <- .pex_start_values(start, parameters, .pex_base_values(model)[parameters])
   if (brent && nrow(starts) > 1L) {
-    stop(fn, "Brent's method searches between the bounds and takes one start at most.",
-         call. = FALSE)
+    stop(fn, "Brent's method searches between the bounds and takes one start at most; for ",
+         "several starts, use L-BFGS-B.", call. = FALSE)
   }
   num <- function(x) .pex_num_label(x, 6)
+  hint <- if (start_given) "" else if (is.null(section)) ": give a 'start' within them" else
+    ": give it a start within them, or other bounds, in the parameters to calibrate"
   for (s in seq_len(nrow(starts))) {
     out <- which(starts[s, ] < lower | starts[s, ] > upper)
     if (length(out) > 0L) {
       k <- out[1L]
       stop(fn, "start ", s, ": ", .pex_q(parameters[k]), " = ", num(starts[s, k]),
-           " is outside its bounds (", num(lower[k]), " to ", num(upper[k]), ")",
-           if (is.null(start)) ": give a 'start' within them", ".", call. = FALSE)
+           " is outside its bounds (", num(lower[k]), " to ", num(upper[k]), ")", hint, ".",
+           call. = FALSE)
     }
   }
   .pex_stop_on_errors(.pex_check_and_run(model)$checks)
@@ -171,27 +217,32 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
   prep$strat <- prep$strat[run]
   prep$K <- sum(run)
   base <- .pex_base_values(model)
-  # Each target's share joins the shares at two cycle boundaries, k0 and k1
-  # (counted from 0), with the weight w1 on the later one; a time at a
-  # boundary takes the share there.
-  pos <- tg$time / prep$h
-  k0 <- pmin(floor(pos + 1e-9), prep$N)
-  w1 <- pos - k0
-  w1[w1 < 1e-9] <- 0
-  k1 <- pmin(k0 + 1, prep$N)
+  cells <- .pex_target_cells(tg$time, prep$h, prep$N)
   si <- match(tg$strategy, prep$strategies)
   xi <- match(tg$state, prep$states)
   values_text <- function(x) paste0(parameters, " = ", num(x), collapse = ", ")
   fits <- function(x) .pex_value_fits(p[j, ], x)
-  shares_at <- function(x) {
+  # The traces of the strategies with targets (runs x cycle boundaries x
+  # states, for one run) and the shares at the targets.
+  traces_at <- function(x) {
     pm <- matrix(base, 1L, length(base), dimnames = list(NULL, names(base)))
     pm[1L, parameters] <- x
-    traces <- .pex_engine(prep, pm, run_labels = paste("calibration run with", values_text(x)),
-                          keep_trace = TRUE)$traces
+    .pex_engine(prep, pm, run_labels = paste("calibration run with", values_text(x)),
+                keep_trace = TRUE)$traces
+  }
+  target_shares <- function(traces) {
     vapply(seq_along(si), function(i) {
       tr <- traces[[si[i]]]
-      (1 - w1[i]) * tr[1L, k0[i] + 1L, xi[i]] + w1[i] * tr[1L, k1[i] + 1L, xi[i]]
+      (1 - cells$w1[i]) * tr[1L, cells$k0[i] + 1L, xi[i]] +
+        cells$w1[i] * tr[1L, cells$k1[i] + 1L, xi[i]]
     }, numeric(1))
+  }
+  shares_at <- function(x) target_shares(traces_at(x))
+  # Each strategy's trace as pex_run() gives it: cycle boundaries x states.
+  trace_matrices <- function(traces) {
+    stats::setNames(lapply(traces, function(a) {
+      matrix(a[1L, , ], nrow = dim(a)[2L], dimnames = list(NULL, prep$states))
+    }), prep$strategies)
   }
   # The shares at feasible values: within the bounds, allowed by the
   # parameters' distributions and with a model that runs; otherwise NULL,
@@ -263,6 +314,14 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
   }
   found <- lapply(seq_len(nrow(starts)), search)
 
+  # Each warning is also kept in the result, for the app, the report and the
+  # methods.
+  warnings_given <- character(0)
+  warn <- function(...) {
+    msg <- paste0(...)
+    warnings_given <<- c(warnings_given, msg)
+    warning(fn, msg, call. = FALSE)
+  }
   sums <- vapply(found, `[[`, numeric(1), "sum")
   convergence <- vapply(found, `[[`, integer(1), "convergence")
   messages <- vapply(found, `[[`, character(1), "message")
@@ -276,16 +335,16 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
          ".", call. = FALSE)
   }
   for (s in which(!is.finite(sums))) {
-    warning(fn, label(s), " could not finish: ", messages[s], call. = FALSE)
+    warn(label(s), " could not finish: ", messages[s])
   }
   for (s in which(!is.na(convergence) & convergence != 0L)) {
-    warning(fn, label(s), " did not converge: ",
-            .pex_convergence_text(convergence[s], messages[s]), ".", call. = FALSE)
+    warn(label(s), " did not converge: ", .pex_convergence_text(convergence[s], messages[s]),
+         ".")
   }
   if (brent && found[[1L]]$infeasible > 0L) {
-    warning(fn, "Brent's method met infeasible values in ", found[[1L]]$infeasible, " of ",
-            found[[1L]]$evaluations, " evaluations and may have missed the best fit",
-            brent_note, ".", call. = FALSE)
+    warn("Brent's method met infeasible values in ", found[[1L]]$infeasible, " of ",
+         found[[1L]]$evaluations, " evaluations and may have missed the best fit", brent_note,
+         ".")
   }
   best <- which.min(sums)
   values <- do.call(rbind, lapply(found, `[[`, "values"))
@@ -295,9 +354,9 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
   for (k in which(near(lower) | near(upper))) {
     side <- if (near(lower)[k]) "lower" else "upper"
     bound <- if (side == "lower") lower[k] else upper[k]
-    warning(fn, "the calibrated value of ", .pex_q(parameters[k]), " (", num(v[k]),
-            ") is at or near its ", side, " bound (", num(bound),
-            "): the best fit may lie beyond it.", call. = FALSE)
+    warn("the calibrated value of ", .pex_q(parameters[k]), " (", num(v[k]),
+         ") is at or near its ", side, " bound (", num(bound),
+         "): the best fit may lie beyond it.")
   }
   # The same for the edge of the feasible values, such as a beta value close
   # to 0 or a probability close to 1.
@@ -307,22 +366,25 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
     below[k] <- v[k] - step[k]
     above[k] <- v[k] + step[k]
     if (is.null(feasible_shares(below)) || is.null(feasible_shares(above))) {
-      warning(fn, "the calibrated value of ", .pex_q(parameters[k]), " (", num(v[k]),
-              ") is at or near the edge of the feasible values (those allowed by the ",
-              "parameter's distribution, with a model that runs): the best fit may lie ",
-              "beyond them.", call. = FALSE)
+      warn("the calibrated value of ", .pex_q(parameters[k]), " (", num(v[k]),
+           ") is at or near the edge of the feasible values (those allowed by the ",
+           "parameter's distribution, with a model that runs): the best fit may lie ",
+           "beyond them.")
     }
   }
 
   calibrated <- model
   calibrated$parameters$value[j] <- unname(v)
+  traces <- list(start = traces_at(starts[best, ]), calibrated = traces_at(v))
   structure(list(
     model = calibrated,
     method = method,
+    control = control,
     parameters = data.frame(name = parameters, lower = lower, upper = upper,
                             start = unname(starts[best, ]), calibrated = unname(v),
                             stringsAsFactors = FALSE),
-    targets = data.frame(tg, start = found[[best]]$at_start, calibrated = shares_at(v),
+    targets = data.frame(tg, start = found[[best]]$at_start,
+                         calibrated = target_shares(traces$calibrated),
                          stringsAsFactors = FALSE),
     start_values = starts,
     values = values,
@@ -331,7 +393,9 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
                           evaluations = vapply(found, `[[`, integer(1), "evaluations"),
                           infeasible = vapply(found, `[[`, integer(1), "infeasible"),
                           stringsAsFactors = FALSE),
-    best = best
+    best = best,
+    warnings = warnings_given,
+    traces = lapply(traces, trace_matrices)
   ), class = "pex_calibration")
 }
 
@@ -386,8 +450,8 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
   start
 }
 
-# The targets with a weight for each, or an error that names the rows that
-# cannot be used.
+# The targets given to pex_calibrate(), with a weight for each (1 when
+# missing), or an error that names the rows that cannot be used.
 .pex_calibration_targets <- function(targets, model) {
   fn <- "pex_calibrate(): "
   cols <- c("strategy", "state", "time", "share")
@@ -399,21 +463,59 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
     if (is.numeric(x) || all(is.na(x))) return(as.numeric(x))
     stop(fn, "the column ", name, " of 'targets' must hold numbers.", call. = FALSE)
   }
-  strategy <- as.character(targets$strategy)
-  state <- as.character(targets$state)
-  time <- number(targets$time, "time")
-  share <- number(targets$share, "share")
-  weight <- if (is.null(targets$weight)) rep(1, nrow(targets)) else number(targets$weight, "weight")
+  tg <- data.frame(strategy = as.character(targets$strategy),
+                   state = as.character(targets$state), time = number(targets$time, "time"),
+                   share = number(targets$share, "share"),
+                   weight = if (is.null(targets$weight)) rep(1, nrow(targets)) else
+                     number(targets$weight, "weight"),
+                   stringsAsFactors = FALSE)
+  .pex_usable_targets(tg, model)
+}
+
+# The model's calibration targets, for pex_calibrate().
+.pex_model_targets <- function(model) {
+  tg <- model$calibration_targets
+  if (nrow(tg) == 0L) {
+    stop("pex_calibrate(): the model has no calibration targets: give 'targets', or list ",
+         "them in the model's calibration_targets.", call. = FALSE)
+  }
+  .pex_usable_targets(tg, model)
+}
+
+# Targets whose rows can all be used, with a weight of 1 where it is missing;
+# otherwise an error that names the rows.
+.pex_usable_targets <- function(tg, model) {
+  .pex_stop_on_problems(.pex_row_problems(.pex_target_problems(tg, model)),
+                        "pex_calibrate(): the targets cannot be used")
+  tg$weight[is.na(tg$weight)] <- 1
+  if (!any(tg$weight > 0)) {
+    stop("pex_calibrate(): at least one target must have a weight above 0.", call. = FALSE)
+  }
+  tg
+}
+
+# "row 2: ..." for each group of rows with the same problem (NA: none).
+.pex_row_problems <- function(problem) {
+  vapply(.pex_row_groups(problem), \(g) paste0(g$item, ": ", g$problem), "")
+}
+
+# Why each target cannot be used (NA when it can): it needs a strategy and a
+# state of the model, a time within the time horizon, a share from 0 to 1 and
+# a weight of at least 0 (a missing weight counts as 1).
+.pex_target_problems <- function(tg, model) {
   s <- model$settings
   horizon <- s$n_cycles * s$cycle_length
   missing_text <- function(x) is.na(x) | !nzchar(x)
+  time <- tg$time
+  share <- tg$share
+  weight <- tg$weight
   problems <- cbind(
-    ifelse(missing_text(strategy), "the strategy is missing",
-           ifelse(strategy %in% model$strategies$name, NA_character_,
-                  paste0(.pex_q(strategy), " is not a strategy of the model"))),
-    ifelse(missing_text(state), "the state is missing",
-           ifelse(state %in% model$states$name, NA_character_,
-                  paste0(.pex_q(state), " is not a state of the model"))),
+    ifelse(missing_text(tg$strategy), "the strategy is missing",
+           ifelse(tg$strategy %in% model$strategies$name, NA_character_,
+                  paste0(.pex_q(tg$strategy), " is not a strategy of the model"))),
+    ifelse(missing_text(tg$state), "the state is missing",
+           ifelse(tg$state %in% model$states$name, NA_character_,
+                  paste0(.pex_q(tg$state), " is not a state of the model"))),
     ifelse(is.na(time), "the time is missing",
            ifelse(time < 0, "the time cannot be negative",
                   ifelse(time > horizon * (1 + 1e-12),
@@ -424,19 +526,125 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
            ifelse(share >= 0 & share <= 1, NA_character_,
                   paste0("the share must be between 0 and 1",
                          ifelse(share > 1 & share <= 100, " (0.85 for 85%)", "")))),
-    ifelse(is.finite(weight) & weight >= 0, NA_character_,
+    ifelse(is.na(weight) | (is.finite(weight) & weight >= 0), NA_character_,
            "the weight must be a number of at least 0"))
-  problem <- apply(problems, 1L, function(x) {
+  .pex_join_problems(problems)
+}
+
+# The problems of each row, a column per kind (NA: none), joined by "; " (NA
+# when the row has none).
+.pex_join_problems <- function(problems) {
+  vapply(seq_len(nrow(problems)), function(k) {
+    x <- problems[k, ]
     if (all(is.na(x))) NA_character_ else paste(x[!is.na(x)], collapse = "; ")
-  })
-  groups <- .pex_row_groups(problem)
-  .pex_stop_on_problems(vapply(groups, \(g) paste0(g$item, ": ", g$problem), ""),
-                        paste0(fn, "the targets cannot be used"))
-  if (!any(weight > 0)) {
-    stop(fn, "at least one target must have a weight above 0.", call. = FALSE)
+  }, "")
+}
+
+# The starts of a parameter to calibrate: numeric(0) for a blank text (the
+# base-case value), the numbers, or NULL when the text is not finite numbers
+# separated by spaces or semicolons (a comma, as in 0,5, is refused).
+.pex_parse_starts <- function(text) {
+  text <- trimws(text)
+  if (!nzchar(text)) return(numeric(0))
+  if (grepl(",", text, fixed = TRUE)) return(NULL)
+  parts <- strsplit(text, "[;[:space:]]+")[[1L]]
+  x <- suppressWarnings(as.numeric(parts[nzchar(parts)]))
+  if (length(x) == 0L || !all(is.finite(x))) NULL else x
+}
+
+# The model's parameters to calibrate (`rows`), why each row cannot be used
+# (`problem`, NA when it can; `problems`, a column per kind: parameter, bounds,
+# starts, outside and count) and the starts of each (`starts`, as
+# .pex_parse_starts() gives them).
+.pex_calibration_parameters <- function(model) {
+  cp <- model$calibration_parameters
+  num <- function(x) .pex_num_label(x, 6)
+  starts <- lapply(cp$start, .pex_parse_starts)
+  bad <- vapply(starts, is.null, logical(1))
+  counts <- vapply(starts, \(x) max(1L, length(x)), integer(1))
+  most <- max(c(1L, counts[!bad]))
+  lo <- ifelse(is.na(cp$lower), -Inf, cp$lower)
+  hi <- ifelse(is.na(cp$upper), Inf, cp$upper)
+  outside <- vapply(seq_len(nrow(cp)), function(k) {
+    x <- starts[[k]]
+    x <- x[x < lo[k] | x > hi[k]]
+    if (length(x) == 0L) return(NA_character_)
+    where <- if (is.finite(lo[k]) && is.finite(hi[k])) {
+      paste0("outside the bounds (", num(lo[k]), " to ", num(hi[k]), ")")
+    } else if (x[1L] > hi[k]) {
+      paste0("above the upper bound (", num(hi[k]), ")")
+    } else {
+      paste0("below the lower bound (", num(lo[k]), ")")
+    }
+    paste0("the start ", num(x[1L]), " is ", where)
+  }, "")
+  name <- cp$parameter
+  problems <- cbind(
+    parameter = ifelse(
+      !nzchar(name), "the parameter is missing",
+      ifelse(!name %in% model$parameters$name,
+             ifelse(name %in% model$calculations$name,
+                    paste0(.pex_q(name), " is a calculation: calibrate the parameters it uses"),
+                    paste0(.pex_q(name), " is not a parameter of the model")),
+             ifelse(duplicated(name), paste0(.pex_q(name), " is named in an earlier row"),
+                    NA_character_))),
+    bounds = ifelse(!is.na(cp$lower) & !is.na(cp$upper) & !(cp$lower < cp$upper),
+                    "the lower bound must be below the upper bound", NA_character_),
+    starts = ifelse(bad, paste("the starts must be numbers separated by spaces or semicolons,",
+                               "with a point for decimals"), NA_character_),
+    outside = outside,
+    count = ifelse(!bad & counts != 1L & counts != most,
+                   paste0("it has ", counts, " starts where another row has ", most,
+                          ": give it 1 start or ", most),
+                   NA_character_))
+  list(rows = cp, problem = .pex_join_problems(problems), problems = problems, starts = starts)
+}
+
+# The starts of the model's parameters to calibrate as a matrix with a row per
+# search: a blank start is the base-case value, and a single start is kept in
+# every search.
+.pex_section_starts <- function(section, model) {
+  base <- .pex_base_values(model)[section$rows$parameter]
+  starts <- Map(\(x, b) if (length(x) == 0L) unname(b) else x, section$starts, base)
+  n <- max(lengths(starts))
+  matrix(vapply(starts, \(x) rep_len(x, n), numeric(n)), nrow = n,
+         dimnames = list(NULL, section$rows$parameter))
+}
+
+# The sections of the warnings of .pex_check_calibration(). A calibration runs
+# on the base case alone, so the runs of scenarios and subgroups leave them out.
+.pex_calibration_sections <- c("Calibration targets", "Parameters to calibrate")
+
+# The model checks of the calibration targets and the parameters to calibrate,
+# which change no result: a warning per problem, naming its rows.
+.pex_check_calibration <- function(log, model) {
+  tg <- model$calibration_targets
+  .pex_warn_rows(log, "Calibration targets", .pex_target_problems(tg, model),
+                 ending = c(paste("the row is left out of the comparison with the targets, and",
+                                  "the calibration cannot run until it is fixed."),
+                            paste("these rows are left out of the comparison with the targets,",
+                                  "and the calibration cannot run until they are fixed.")))
+  # A blank weight counts as 1.
+  w <- tg$weight
+  if (nrow(tg) > 0L && !any(is.na(w) | (is.finite(w) & w > 0))) {
+    log$add("warning", "Calibration targets", "Weights",
+            "Calibration targets: no target has a weight above 0, so the calibration cannot ",
+            "run; give at least one a weight above 0 (blank: 1).")
   }
-  data.frame(strategy = strategy, state = state, time = time, share = share,
-             weight = weight, stringsAsFactors = FALSE)
+  .pex_warn_rows(log, "Parameters to calibrate", .pex_calibration_parameters(model)$problem,
+                 ending = c("the calibration cannot run until the row is fixed.",
+                            "the calibration cannot run until these rows are fixed."))
+}
+
+# Where each target's time falls: the cycle boundaries k0 and k1 (counted from
+# 0) whose shares it joins, with the weight w1 on the later one; a time at a
+# boundary takes the share there.
+.pex_target_cells <- function(time, h, N) {
+  pos <- time / h
+  k0 <- pmin(floor(pos + 1e-9), N)
+  w1 <- pos - k0
+  w1[w1 < 1e-9] <- 0
+  list(k0 = k0, k1 = pmin(k0 + 1, N), w1 = w1)
 }
 
 # TRUE where a value can be its parameter's base value: the checks of
@@ -467,30 +675,46 @@ pex_calibrate <- function(model, parameters, targets, start = NULL, lower = NULL
 
 #' @export
 print.pex_calibration <- function(x, ...) {
-  num <- function(v) .pex_num_label(v, 6)
   plural <- function(n, word) paste0(n, " ", word, if (n != 1L) "s")
   cat("Calibration of ", plural(nrow(x$parameters), "parameter"), " to ",
       plural(nrow(x$targets), "target"), " (", x$method, ")\n\n", sep = "")
-  p <- x$parameters
-  pars <- data.frame(Parameter = p$name, Start = num(p$start), Calibrated = num(p$calibrated))
-  if (any(is.finite(c(p$lower, p$upper)))) {
-    pars$Lower <- num(p$lower)
-    pars$Upper <- num(p$upper)
+  tables <- .pex_calibration_tables(x)
+  print(tables$parameters, row.names = FALSE, right = FALSE)
+  cat("\n")
+  print(tables$targets, row.names = FALSE, right = FALSE)
+  sr <- x$searches[x$best, ]
+  status <- if (is.na(sr$convergence) || sr$convergence != 0L) "did not converge" else "converged"
+  cat("\nSum of squared differences: ", format(signif(sr$sum_of_squares, 3)), "; ", status,
+      " after ", plural(sr$evaluations, "evaluation"),
+      if (sr$infeasible > 0L) paste0(" (", sr$infeasible, " infeasible)"), "\n", sep = "")
+  if (!is.null(tables$searches)) {
+    cat("\n")
+    print(tables$searches, row.names = FALSE, right = FALSE)
   }
-  print(pars, row.names = FALSE, right = FALSE)
+  invisible(x)
+}
+
+# The tables of a calibration as the print method, the app and the report show
+# them: the parameters (with their bounds when one is finite), the targets
+# (with their weights when one is not 1) and, after several searches, each
+# search. An infinite bound is "none".
+.pex_calibration_tables <- function(x) {
+  num <- function(v) .pex_num_label(v, 6)
+  bound <- function(v) ifelse(is.finite(v), num(v), "none")
+  p <- x$parameters
+  parameters <- data.frame(Parameter = p$name, Start = num(p$start),
+                           Calibrated = num(p$calibrated))
+  if (any(is.finite(c(p$lower, p$upper)))) {
+    parameters$Lower <- bound(p$lower)
+    parameters$Upper <- bound(p$upper)
+  }
   tg <- x$targets
   years <- ifelse(tg$time == 1, " year", " years")
   targets <- data.frame(Target = paste0(tg$strategy, ", ", tg$state, " at ", num(tg$time), years),
                         Share = num(tg$share), Start = num(tg$start),
                         Calibrated = num(tg$calibrated))
   if (any(tg$weight != 1)) targets$Weight <- num(tg$weight)
-  cat("\n")
-  print(targets, row.names = FALSE, right = FALSE)
-  sr <- x$searches[x$best, ]
-  status <- if (is.na(sr$convergence) || sr$convergence != 0L) "did not converge" else "converged"
-  cat("\nSum of squared differences: ", format(signif(sr$sum_of_squares, 3)), "; ", status,
-      " after ", plural(sr$evaluations, "evaluation"),
-      if (sr$infeasible > 0L) paste0(" (", sr$infeasible, " infeasible)"), "\n", sep = "")
+  searches <- NULL
   if (nrow(x$searches) > 1L) {
     searches <- data.frame(Search = seq_len(nrow(x$searches)), check.names = FALSE)
     for (k in seq_len(ncol(x$values))) searches[[colnames(x$values)[k]]] <- num(x$values[, k])
@@ -498,8 +722,219 @@ print.pex_calibration <- function(x, ...) {
     searches$Converged <- ifelse(!is.na(x$searches$convergence) & x$searches$convergence == 0L,
                                  "yes", "no")
     searches$Search <- paste0(searches$Search, ifelse(searches$Search == x$best, " (best)", ""))
-    cat("\n")
-    print(searches, row.names = FALSE, right = FALSE)
   }
-  invisible(x)
+  list(parameters = parameters, targets = targets, searches = searches)
+}
+
+# Alignments of those tables for the app and the report: text on the left,
+# numbers on the right.
+.pex_calibration_align <- function(df, table) {
+  n <- ncol(df)
+  if (table == "searches") paste0("l", strrep("r", n - 2L), "l") else paste0("l", strrep("r", n - 1L))
+}
+
+# What a calibration did, in a sentence for the app, the report and the
+# methods file.
+.pex_calibration_sentence <- function(x) {
+  plural <- function(n, word) paste0(n, " ", word, if (n != 1L) "s")
+  fit <- function(v) format(signif(v, 3))
+  method <- c("Nelder-Mead" = "the Nelder-Mead method", BFGS = "the BFGS method",
+              "L-BFGS-B" = "the L-BFGS-B method", Brent = "Brent's method")[[x$method]]
+  n <- nrow(x$searches)
+  sr <- x$searches[x$best, ]
+  tg <- x$targets
+  status <- if (is.na(sr$convergence) || sr$convergence != 0L) "did not converge" else "converged"
+  paste0("The calibration fitted ", plural(nrow(x$parameters), "parameter"), " to ",
+         plural(nrow(tg), "target"), " with ", method,
+         if (n > 1L) paste0(", from ", n, " starts"), ". ",
+         if (n > 1L) paste0("The best search (", x$best, ") ") else "The search ", status,
+         " after ", plural(sr$evaluations, "evaluation"),
+         if (sr$infeasible > 0L) paste0(" (", sr$infeasible, " infeasible)"),
+         ": the ", if (any(tg$weight != 1)) "weighted ", "sum of squared differences from the ",
+         "targets was ", fit(sum(tg$weight * (tg$start - tg$share)^2)), " at the start and ",
+         fit(sr$sum_of_squares), " at the calibrated values.")
+}
+
+# Whether a calibration ran on this version of the model, whose calibrated
+# parameters may have other values: the base case need not use them. The
+# targets and the parameters to calibrate, which change no result, must be as
+# they were (D101).
+.pex_calibration_matches <- function(cal, model) {
+  p <- model$parameters
+  j <- match(cal$parameters$name, p$name)
+  if (anyNA(j)) return(FALSE)
+  p$value[j] <- cal$model$parameters$value[match(cal$parameters$name, cal$model$parameters$name)]
+  model$parameters <- p
+  .pex_same_results(model, cal$model) &&
+    identical(model$calibration_targets, cal$model$calibration_targets) &&
+    identical(model$calibration_parameters, cal$model$calibration_parameters)
+}
+
+# Whether the base case uses the calibrated values, exactly.
+.pex_uses_calibration <- function(cal, model) {
+  p <- model$parameters
+  isTRUE(all(p$value[match(cal$parameters$name, p$name)] == cal$parameters$calibrated))
+}
+
+.pex_calibration_use_sentence <- function(cal, model) {
+  if (.pex_uses_calibration(cal, model)) {
+    "The base case uses the calibrated values."
+  } else {
+    paste("The base case does not use the calibrated values: the results are those of the",
+          "base-case values of the parameters.")
+  }
+}
+
+# The comparison with the calibration targets as the app and the report show
+# it (pex_compare_targets()), and its sum of squared differences.
+.pex_targets_table <- function(cmp) {
+  num <- function(v) .pex_num_label(v, 4)
+  out <- data.frame(Strategy = cmp$strategy, State = cmp$state,
+                    `Time (years)` = .pex_report_num(cmp$time), Target = num(cmp$share),
+                    Model = num(cmp$model), Difference = num(cmp$difference),
+                    check.names = FALSE)
+  if (any(cmp$weight != 1)) out$Weight <- .pex_report_num(cmp$weight)
+  out
+}
+
+.pex_targets_sum <- function(cmp) {
+  paste0("Sum of squared differences", if (any(cmp$weight != 1)) " (weighted)", ": ",
+         format(signif(sum(cmp$weight * cmp$difference^2), 3)), ".")
+}
+
+.pex_targets_note <- paste(
+  "The model's share of each strategy's cohort in the state at the time of each target, from",
+  "the base case's trace, joined by straight lines between the cycle boundaries; the",
+  "difference is the model's share minus the target.")
+
+#' Compare the model with its calibration targets
+#'
+#' The share of each strategy's cohort in a state at a time, as the model gives
+#' it, next to the model's calibration targets (see [pex_model()]). Between
+#' two cycle boundaries the share is joined by a straight line, as
+#' [pex_calibrate()] does. Targets that cannot be used, which [pex_validate()]
+#' reports, are left out.
+#'
+#' @param results The result of [pex_run()] for a Markov or partitioned
+#'   survival model.
+#'
+#' @return A data frame with a row per target: `strategy`, `state`, `time`,
+#'   `share` (the target), `weight` (1 when blank), `model` (the model's
+#'   share) and `difference` (the model's share minus the target). The
+#'   weighted sum of squared differences that [pex_calibrate()] minimizes is
+#'   `sum(weight * difference^2)`.
+#' @seealso [pex_calibrate()], [pex_plot_calibration()]
+#' @export
+#'
+#' @examples
+#' cmp <- pex_compare_targets(pex_run(pex_example("thr")))
+#' cmp
+#' sum(cmp$weight * cmp$difference^2)
+pex_compare_targets <- function(results) {
+  if (!inherits(results, "pex_results")) {
+    stop("pex_compare_targets(): 'results' must be the result of pex_run().", call. = FALSE)
+  }
+  model <- results$model
+  .pex_assert_cohort(model, "pex_compare_targets",
+                     "a simulation has no cohort whose shares the targets are")
+  tg <- model$calibration_targets
+  tg <- .pex_rows(tg, is.na(.pex_target_problems(tg, model)))
+  weight <- tg$weight
+  weight[is.na(weight)] <- 1
+  s <- model$settings
+  cells <- .pex_target_cells(tg$time, s$cycle_length, s$n_cycles)
+  share <- vapply(seq_len(nrow(tg)), function(i) {
+    tr <- results$trace[[tg$strategy[i]]]
+    (1 - cells$w1[i]) * tr[cells$k0[i] + 1L, tg$state[i]] +
+      cells$w1[i] * tr[cells$k1[i] + 1L, tg$state[i]]
+  }, numeric(1))
+  data.frame(strategy = tg$strategy, state = tg$state, time = tg$time, share = tg$share,
+             weight = weight, model = share, difference = share - tg$share,
+             stringsAsFactors = FALSE)
+}
+
+#' Plot the calibration targets over the model's shares
+#'
+#' Draws a panel for each state with targets: the share of each strategy's
+#' cohort in the state over time, and its targets as points. For the results
+#' of [pex_run()], the base case and the model's calibration targets that can
+#' be used; for a calibration, the shares at the calibrated values (solid
+#' lines) and at the start of the best search (dashed), and its targets.
+#'
+#' @param x The result of [pex_run()] for a model with calibration targets,
+#'   or of [pex_calibrate()].
+#'
+#' @return The targets drawn, invisibly, with the model's shares (`model`, or
+#'   `start` and `calibrated` for a calibration).
+#' @seealso [pex_compare_targets()], [pex_calibrate()]
+#' @export
+#'
+#' @examples
+#' pex_plot_calibration(pex_run(pex_example("thr")))
+pex_plot_calibration <- function(x) {
+  fn <- "pex_plot_calibration(): "
+  if (inherits(x, "pex_calibration")) {
+    targets <- x$targets
+    traces <- x$traces$calibrated
+    start <- x$traces$start
+  } else if (inherits(x, "pex_results")) {
+    targets <- pex_compare_targets(x)
+    traces <- x$trace
+    start <- NULL
+  } else {
+    stop(fn, "'x' must be the result of pex_run() or pex_calibrate().", call. = FALSE)
+  }
+  if (nrow(targets) == 0L) {
+    stop(fn, "the model has no calibration targets that can be used.", call. = FALSE)
+  }
+  model <- x$model
+  s <- model$settings
+  time <- (seq_len(s$n_cycles + 1L) - 1L) * s$cycle_length
+  all_strategies <- model$strategies$name
+  shown <- intersect(all_strategies, targets$strategy)
+  k <- match(shown, all_strategies)
+  states <- intersect(model$states$name, targets$state)
+  n_panels <- length(states)
+  nc <- if (n_panels <= 3L) n_panels else 2L
+  keys <- c(shown, if (!is.null(start)) "At the start", "Target")
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par()
+  on.exit(graphics::par(op))
+  op2 <- graphics::par(mfrow = c(ceiling(n_panels / nc), nc),
+                       oma = c(1.8 + 1.2 * lg$nrow, 0, 0, 0))
+  on.exit(graphics::par(op2), add = TRUE, after = FALSE)
+  # Panels in one row are tall enough for text at full size.
+  if (n_panels <= nc) graphics::par(cex = 1)
+  for (st in states) {
+    here <- targets$state == st
+    lines_here <- shown[shown %in% targets$strategy[here]]
+    curves <- c(lapply(lines_here, \(g) traces[[g]][, st]),
+                if (!is.null(start)) lapply(lines_here, \(g) start[[g]][, st]))
+    top <- max(c(targets$share[here], unlist(curves)))
+    .pex_frame(range(time), c(0, if (top > 0) top * 1.08 else 1), st, "Years",
+               "Share of the cohort", ypct = top >= 0.05)
+    for (g in lines_here) {
+      col <- .pex_series_col(match(g, all_strategies))
+      if (!is.null(start)) graphics::lines(time, start[[g]][, st], col = col, lty = 2, lwd = 1.5)
+      graphics::lines(time, traces[[g]][, st], col = col, lwd = 2)
+    }
+    # Points on top of every line, with a ring of the background.
+    for (g in lines_here) {
+      at <- here & targets$strategy == g
+      graphics::points(targets$time[at], targets$share[at], pch = 21, cex = 1.4, lwd = 1.5,
+                       col = "white", bg = .pex_series_col(match(g, all_strategies)))
+    }
+  }
+  graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+  graphics::plot.new()
+  ink <- .pex_ink[["secondary"]]
+  n <- length(shown)
+  .pex_legend(legend = keys,
+              col = c(.pex_series_col(k), if (!is.null(start)) ink, "white"),
+              lty = c(rep(1, n), if (!is.null(start)) 2, NA),
+              lwd = c(rep(2, n), if (!is.null(start)) 1.5, 1.5),
+              pch = c(rep(NA, n), if (!is.null(start)) NA, 21),
+              pt.bg = c(rep(NA, n), if (!is.null(start)) NA, ink), pt.cex = 1.4,
+              merge = FALSE, ncol = lg$ncol)
+  invisible(targets)
 }

@@ -295,6 +295,41 @@ test_that("observed survival survives JSON and the R script, and older files ope
   expect_equal(pex_from_json(old), pex_test_psm())
 })
 
+test_that("calibration targets and parameters survive JSON, links and the R script", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_calibration(
+    pex_test_three_state(),
+    targets = data.frame(strategy = c("Old", "New"), state = "Dead", time = c(1 / 3, 5),
+                         share = c(0.1, 0.4), weight = c(NA, 2)),
+    parameters = data.frame(parameter = c("base_rate", "hr_new"), lower = c(0.1, NA),
+                            upper = c(0.4, NA), start = c("0.15; 0.3", "")))
+  back <- pex_from_json(pex_to_json(m))
+  expect_identical(back$calibration_targets, m$calibration_targets)
+  expect_identical(back$calibration_parameters, m$calibration_parameters)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl("calibration_targets = data.frame(", lines, fixed = TRUE)))
+  expect_true(all(c("# calibration <- pex_calibrate(model)", "# print(calibration)",
+                    "# pex_plot_calibration(calibration)") %in% lines))
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_identical(env$model$calibration_targets, m$calibration_targets)
+  expect_identical(env$model$calibration_parameters, m$calibration_parameters)
+  expect_false(grepl("calibrat", pex_to_r_script(pex_test_three_state()), fixed = TRUE))
+  only_targets <- pex_add_calibration(pex_test_three_state(), targets = m$calibration_targets)
+  expect_false(grepl("pex_calibrate", pex_to_r_script(only_targets), fixed = TRUE))
+
+  old <- pex_to_json(pex_test_three_state(), pretty = FALSE)
+  old <- sub(",\"calibration_targets\":\\{[^}]*\\}", "", old)
+  old <- sub(",\"calibration_parameters\":\\{[^}]*\\}", "", old)
+  expect_false(grepl("calibration", old, fixed = TRUE))
+  expect_equal(pex_from_json(old), pex_test_three_state())
+  thr <- pex_example("thr")
+  expect_identical(pex_from_json(pex_to_json(thr)), thr)
+  expect_equal(thr$calibration_targets$share, c(2.5, 0.8) / 1000)
+  expect_equal(thr$calibration_parameters$parameter, c("lngamma", "lnrrNP1"))
+})
+
 test_that("a budget table survives JSON and the R script, and older files open", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_budget()

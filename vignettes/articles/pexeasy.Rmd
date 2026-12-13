@@ -907,6 +907,28 @@ calibrated this way: their results are noisy and slow to compute. The
 validation article compares `pex_calibrate()` with heemod's
 `calibrate_model()`: from the same start, both reach the same values.
 
+The targets and the parameters to calibrate can be saved with the model,
+in `calibration_targets` and `calibration_parameters`, as the hip
+replacement example has them. They change no result. `pex_calibrate(model)`
+then uses them, with each parameter's bounds and starts (several numbers
+separated by spaces run a search from each), and `pex_compare_targets()`
+and `pex_plot_calibration()` show how far the base case is from the
+targets:
+
+```{r}
+thr <- pex_example("thr")
+thr$calibration_parameters
+pex_compare_targets(pex_run(thr))
+pex_plot_calibration(pex_calibrate(thr))
+```
+
+In the app, the card *Calibration* on the Results page holds both tables,
+the comparison with the base case and the plot. *Calibrate* runs the
+calibration and *Use the calibrated values* makes them the base case, in
+one step that *Undo* takes back. `pex_report()` and `pex_methods()` take a
+calibration with `calibration =` and say whether the base case uses the
+calibrated values.
+
 # Patient-level simulations
 
 A patient-level simulation follows simulated patients one at a time, each

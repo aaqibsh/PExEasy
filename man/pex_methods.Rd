@@ -16,7 +16,8 @@ pex_methods(
   population = 1,
   format = NULL,
   replicate = NULL,
-  subgroups = NULL
+  subgroups = NULL,
+  calibration = NULL
 )
 }
 \arguments{
@@ -51,6 +52,12 @@ whose repeated runs are described in a section on Monte Carlo error
 (refused, as for \code{dsa}, when run on another version of the model): how
 the subgroups and the population were computed, in a section of its own,
 as a subgroup analysis describes heterogeneity rather than uncertainty.}
+
+\item{calibration}{Optional result of \code{\link[=pex_calibrate]{pex_calibrate()}} for this model,
+whose base case may or may not use the calibrated values (refused, as by
+\code{\link[=pex_report]{pex_report()}}, when the model differs otherwise): the targets, the
+measure of fit, the search and its result, and whether the base case uses
+the calibrated values, in a section before the sensitivity analyses.}
 }
 \value{
 The text, invisibly when it is written to a file.

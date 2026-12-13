@@ -51,6 +51,10 @@
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
   parameter_groups = list(group = "", parameter = ""),
   budget = list(year = NA_real_, strategy = "", current = NA_real_, new = NA_real_),
+  calibration_targets = list(strategy = "", state = "", time = NA_real_, share = NA_real_,
+                             weight = NA_real_),
+  calibration_parameters = list(parameter = "", lower = NA_real_, upper = NA_real_,
+                                start = ""),
   items = list(name = "", description = "", level = "patient_strategy", expression = "",
                output = FALSE),
   events = list(name = "", description = ""),
@@ -536,6 +540,21 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `strategy`, `current` (the number of people who start it that year
 #'   without the new technology) and `new` (with it). It changes no result;
 #'   [pex_validate()] reports rows that cannot be used.
+#' @param calibration_targets Data frame of the targets of a calibration, one
+#'   row per target: `strategy`, `state`, `time` (years since the start),
+#'   `share` (the share of the strategy's cohort in the state at that time,
+#'   from 0 to 1) and `weight` (at least 0; 1 when blank). The targets change
+#'   no result: [pex_compare_targets()] compares the model with them,
+#'   [pex_plot_calibration()] draws them and [pex_calibrate()] uses them by
+#'   default. [pex_validate()] reports rows that cannot be used.
+#' @param calibration_parameters Data frame of the parameters that
+#'   [pex_calibrate()] calibrates by default, one row per parameter:
+#'   `parameter`, `lower` and `upper` (its bounds; none when blank) and
+#'   `start` (text: blank for the base-case value, or one or more numbers
+#'   separated by spaces or semicolons, a search from each; a parameter with
+#'   one start keeps it in every search, and the others have the same
+#'   number). They change no result; [pex_validate()] reports rows that
+#'   cannot be used.
 #' @param analysis_settings A list from [pex_analysis_settings()]: the
 #'   choices of the app's analysis pages, saved with the model. They change
 #'   no result.
@@ -723,7 +742,8 @@ pex_model <- function(name = "Untitled model", description = "",
                       budget = NULL, analysis_settings = pex_analysis_settings(),
                       items = NULL, events = NULL, reactions = NULL, outcomes = NULL,
                       patient_data = NULL, subgroups = NULL, subgroup_values = NULL,
-                      resources = NULL, initial_shares = NULL, start_values = NULL) {
+                      resources = NULL, initial_shares = NULL, start_values = NULL,
+                      calibration_targets = NULL, calibration_parameters = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -736,7 +756,9 @@ pex_model <- function(name = "Untitled model", description = "",
     observed = observed, parameter_groups = parameter_groups, budget = budget, items = items,
     events = events,
     reactions = reactions, outcomes = outcomes, patient_data = patient_data,
-    subgroups = subgroups, subgroup_values = subgroup_values, resources = resources
+    subgroups = subgroups, subgroup_values = subgroup_values, resources = resources,
+    calibration_targets = calibration_targets,
+    calibration_parameters = calibration_parameters
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -1027,6 +1049,20 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
               !is.na(out$new))
 }
 
+# Blank rows are dropped; a blank weight counts as 1 where the targets are
+# used (D101).
+.pex_norm_calibration_targets <- function(x) {
+  out <- .pex_df(x, "calibration_targets")
+  .pex_rows(out, nzchar(out$strategy) | nzchar(out$state) | !is.na(out$time) |
+              !is.na(out$share) | !is.na(out$weight))
+}
+
+.pex_norm_calibration_parameters <- function(x) {
+  out <- .pex_df(x, "calibration_parameters")
+  .pex_rows(out, nzchar(out$parameter) | !is.na(out$lower) | !is.na(out$upper) |
+              nzchar(trimws(out$start)))
+}
+
 .pex_norm_patient_data <- function(x) {
   out <- .pex_df(x, "patient_data")
   .pex_rows(out, !is.na(out$patient) | nzchar(out$variable) | !is.na(out$value))
@@ -1129,6 +1165,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     observed = .pex_norm_observed(x[["observed"]]),
     parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]]),
     budget = .pex_norm_budget(x[["budget"]]),
+    calibration_targets = .pex_norm_calibration_targets(x[["calibration_targets"]]),
+    calibration_parameters = .pex_norm_calibration_parameters(x[["calibration_parameters"]]),
     items = .pex_norm_items(x[["items"]]),
     events = .pex_norm_events(x[["events"]]),
     resources = .pex_norm_resources(x[["resources"]]),
@@ -1936,6 +1974,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   .pex_check_observed(log, model)
   .pex_check_parameter_groups(log, model)
   .pex_check_budget(log, model)
+  .pex_check_calibration(log, model)
   .pex_log_df(log)
 }
 
@@ -2790,10 +2829,12 @@ pex_checklist <- function(model, checks = NULL) {
 }
 
 # Two models give the same results when they differ at most in their observed
-# survival, groups of parameters, budget table and analysis settings, which
-# no result of the model uses.
+# survival, groups of parameters, budget table, calibration targets and
+# parameters to calibrate, and analysis settings, which no result of the
+# model uses.
 .pex_same_results <- function(a, b) {
-  neutral <- c("observed", "parameter_groups", "budget", "analysis_settings")
+  neutral <- c("observed", "parameter_groups", "budget", "calibration_targets",
+               "calibration_parameters", "analysis_settings")
   identical(a[!names(a) %in% neutral], b[!names(b) %in% neutral])
 }
 
@@ -2886,6 +2927,13 @@ print.pex_model <- function(x, ...) {
   if (n_years > 0L) {
     cat("  Budget table: ", n_years, if (n_years == 1L) " year" else " years",
         " of people starting the strategies\n", sep = "")
+  }
+  n_targets <- nrow(m$calibration_targets)
+  n_calibrated <- nrow(m$calibration_parameters)
+  if (n_targets + n_calibrated > 0L) {
+    cat("  Calibration: ", n_targets, if (n_targets == 1L) " target, " else " targets, ",
+        n_calibrated, if (n_calibrated == 1L) " parameter" else " parameters",
+        " to calibrate\n", sep = "")
   }
   invisible(x)
 }

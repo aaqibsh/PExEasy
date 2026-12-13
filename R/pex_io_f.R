@@ -4,7 +4,8 @@
                    "correlations", "calculations", "tables", "transitions", "curves",
                    "initial_shares", "state_values", "entry_values", "start_values",
                    "scenarios", "subgroups", "subgroup_values", "observed",
-                   "parameter_groups", "budget", "items", "events", "resources", "reactions",
+                   "parameter_groups", "budget", "calibration_targets",
+                   "calibration_parameters", "items", "events", "resources", "reactions",
                    "outcomes", "patient_data")
 
 .pex_need <- function(pkg, fn) {
@@ -513,6 +514,10 @@ pex_to_r_script <- function(model, path = NULL) {
   if (nrow(model$subgroups) > 0L) {
     lines <- c(lines, "# subgroups <- pex_run_subgroups(model)", "# print(subgroups)")
   }
+  if (nrow(model$calibration_targets) > 0L && nrow(model$calibration_parameters) > 0L) {
+    lines <- c(lines, "# calibration <- pex_calibrate(model)", "# print(calibration)",
+               "# pex_plot_calibration(calibration)")
+  }
   if (nrow(model$budget) > 0L) {
     all_categories <- model$cost_categories$name
     chosen <- .pex_budget_choice(a$budget_categories, all_categories)
@@ -545,7 +550,9 @@ pex_to_r_script <- function(model, path = NULL) {
 #' * `"thr"`: total hip replacement, standard versus NP1 prosthesis (Briggs,
 #'   Claxton and Sculpher 2006). Five states, 60 annual cycles, age-dependent
 #'   mortality from a lookup table and a time-dependent (Weibull) revision
-#'   risk.
+#'   risk. Its calibration targets, the share in revision surgery after 19
+#'   years with each prosthesis, are illustrative (those of heemod's
+#'   calibration vignette).
 #' * `"sick_sicker"`: the Sick-Sicker model with four strategies (Alarid-
 #'   Escudero et al. 2023), time-independent version. The published analysis
 #'   weights the cohort at each cycle boundary as in its code (a version of
@@ -867,7 +874,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
       "distributions are those of hesim's version of the model: the five",
       "regression coefficients are drawn together from a multivariate",
       "normal distribution with their published covariance matrix (see",
-      "the correlations between parameters)."),
+      "the correlations between parameters). The calibration targets are",
+      "illustrative: those of heemod's calibration vignette."),
     settings = pex_settings(cycle_length = 1, n_cycles = 60,
                             discount_costs = 0.06, discount_effects = 0.015,
                             discount_timing = "start", correction = "start",
@@ -949,7 +957,12 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
       scenario = c("Men", "Time horizon 20 years", "Discount rates 3.5%",
                    "Discount rates 3.5%"),
       input = c("sex", "time_horizon", "discount_costs", "discount_effects"),
-      value = c("1", "20", "0.035", "0.035"))
+      value = c("1", "20", "0.035", "0.035")),
+    # Illustrative targets, those of heemod's calibration vignette: 2.5 and 0.8
+    # of every 1,000 people in revision surgery after 19 years (D101).
+    calibration_targets = data.frame(strategy = c("Standard", "NP1"), state = "RevisionTHR",
+                                     time = 19, share = c(2.5, 0.8) / 1000),
+    calibration_parameters = data.frame(parameter = c("lngamma", "lnrrNP1"))
   )
   pex_set_covariance(model, vcov)
 }

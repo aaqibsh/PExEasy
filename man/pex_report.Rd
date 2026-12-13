@@ -15,7 +15,8 @@ pex_report(
   twoway = NULL,
   population = 1,
   replicate = NULL,
-  subgroups = NULL
+  subgroups = NULL,
+  calibration = NULL
 )
 }
 \arguments{
@@ -51,6 +52,14 @@ strategy against the comparator (for the cost with one strategy).}
 (refused, as for \code{dsa}, when run on another version of the model): the
 subgroups, their shares and changes, and the comparison of each strategy
 with the comparator in every subgroup and in the population.}
+
+\item{calibration}{Optional result of \code{\link[=pex_calibrate]{pex_calibrate()}} for this model,
+whose base case may or may not use the calibrated values (refused when
+the model differs otherwise in what changes results, or in its
+calibration targets or parameters to calibrate): the method, the fit,
+the calibrated values and the shares at the targets. The comparison
+of the base case with the model's calibration targets is in the results
+whenever the model has targets.}
 }
 \value{
 The HTML text, invisibly.

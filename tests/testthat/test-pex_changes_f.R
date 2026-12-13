@@ -92,6 +92,21 @@ test_that("pex_changes names the rows of curves, values and observed survival", 
   expect_equal(ch$new[3], "Survival (0 to 1): 0.8")
 })
 
+test_that("pex_changes names calibration targets and the parameters to calibrate", {
+  old <- pex_add_calibration(
+    pex_test_three_state(),
+    targets = data.frame(strategy = "Old", state = "Dead", time = 5, share = 0.3),
+    parameters = data.frame(parameter = "hr_new", lower = NA, upper = NA, start = ""))
+  new <- pex_add_calibration(
+    old, targets = transform(old$calibration_targets, share = 0.35),
+    parameters = transform(old$calibration_parameters, lower = 0.1, start = "0.5 0.7"))
+  ch <- pex_changes(old, new)
+  expect_equal(ch$section, c("Calibration targets", rep("Parameters to calibrate", 2)))
+  expect_equal(ch$item, c("Old, Dead, 5", "hr_new", "hr_new"))
+  expect_equal(ch$field, c("Share (0 to 1)", "Lower bound", "Starting values"))
+  expect_equal(ch$new, c("0.35", "0.1", "0.5 0.7"))
+})
+
 test_that("pex_changes names starting shares by state and strategy, after the curves", {
   old <- pex_test_three_state()
   new <- pex_add_initial_shares(old, data.frame(strategy = "New", state = c("Healthy", "Sick"),

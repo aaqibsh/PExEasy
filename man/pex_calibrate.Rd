@@ -6,8 +6,8 @@
 \usage{
 pex_calibrate(
   model,
-  parameters,
-  targets,
+  parameters = NULL,
+  targets = NULL,
   start = NULL,
   lower = NULL,
   upper = NULL,
@@ -18,21 +18,26 @@ pex_calibrate(
 \arguments{
 \item{model}{A Markov or partitioned survival \code{pex_model}.}
 
-\item{parameters}{Names of the parameters to calibrate.}
+\item{parameters}{Names of the parameters to calibrate; by default those of
+the model's \code{calibration_parameters} (see \code{\link[=pex_model]{pex_model()}}), whose bounds
+and starts are then the defaults of \code{lower}, \code{upper} and \code{start}.}
 
 \item{targets}{A data frame with a row per target: \code{strategy}, \code{state},
 \code{time} (years, within the time horizon), \code{share} (from 0 to 1) and
-optionally \code{weight} (at least 0; 1 when missing).}
+optionally \code{weight} (at least 0; 1 when missing); by default the model's
+\code{calibration_targets}.}
 
-\item{start}{Where each search starts: by default the base-case values; a
-numeric vector named by the parameters or in their order; or a data
-frame or matrix with a row per start and a column per parameter. Brent's
-method searches the whole range between the bounds, so it takes one
-start at most, which only gives the shares at the start.}
+\item{start}{Where each search starts: by default the base-case values (or
+the starts of the model's parameters to calibrate); a numeric vector
+named by the parameters or in their order; or a data frame or matrix
+with a row per start and a column per parameter. Brent's method searches
+the whole range between the bounds, so it takes one start at most, which
+only gives the shares at the start.}
 
 \item{lower, upper}{Bounds of the parameters, named by the parameters or in
-their order. By default there are none, and for Brent's method they are
-the lower and the higher of the parameter's DSA low and high values.}
+their order. By default there are none (or those of the model's
+parameters to calibrate), and for Brent's method they are the lower and
+the higher of the parameter's DSA low and high values.}
 
 \item{method}{\code{"Nelder-Mead"}, \code{"BFGS"}, \code{"L-BFGS-B"} or \code{"Brent"}; by
 default Brent for one parameter and Nelder-Mead for more. BFGS takes no
@@ -45,7 +50,7 @@ bounds.}
 An object of class \code{pex_calibration}: a list with
 \itemize{
 \item \code{model}: the model with the calibrated values as base-case values;
-\item \code{method};
+\item \code{method} and \code{control};
 \item \code{parameters}: a data frame with \code{name}, \code{lower}, \code{upper}, \code{start} and
 \code{calibrated};
 \item \code{targets}: the targets with their \code{weight} and the model's shares at
@@ -58,7 +63,12 @@ reached;
 \code{message}, \code{evaluations} (the sets of values tried) and \code{infeasible}
 (the infeasible ones);
 \item \code{best}: the search with the lowest sum, whose start and values
-\code{parameters}, \code{targets} and \code{model} show.
+\code{parameters}, \code{targets} and \code{model} show;
+\item \code{warnings}: the warnings given, without the function's name;
+\item \code{traces}: \code{start} and \code{calibrated}, each a list with, for each
+strategy with targets, the share of its cohort in each state (columns)
+at each cycle boundary (rows) at the start and at the calibrated values
+of the best search, as \code{pex_run()} gives them.
 }
 }
 \description{
@@ -102,12 +112,18 @@ PSA does not include the uncertainty of the calibration.
 }
 \examples{
 # The hip replacement model with 2.5 and 0.8 of every 1,000 people in
-# revision surgery after 19 years: the log Weibull shape of the revision
-# hazard and the log relative risk of revision with the new prosthesis
+# revision surgery after 19 years, the example's illustrative targets: the
+# log Weibull shape of the revision hazard and the log relative risk of
+# revision with the new prosthesis, the example's parameters to calibrate
+m <- pex_example("thr")
+m$calibration_targets
+cal <- pex_calibrate(m)
+cal
+pex_plot_calibration(cal)
+# The same calibration with the parameters and the targets given
 targets <- data.frame(strategy = c("Standard", "NP1"), state = "RevisionTHR",
                       time = 19, share = c(2.5, 0.8) / 1000)
-cal <- pex_calibrate(pex_example("thr"), c("lngamma", "lnrrNP1"), targets)
-cal
+pex_calibrate(m, c("lngamma", "lnrrNP1"), targets)$parameters
 }
 \references{
 Vanni T, Karnon J, Madan J, et al. Calibrating models in
@@ -119,6 +135,7 @@ Nonidentifiability in model calibration and implications for medical
 decision making. Med Decis Making. 2018;38(7):810-821.
 }
 \seealso{
-\code{\link[=pex_threshold]{pex_threshold()}} for the value of one parameter at which the
-decision changes.
+\code{\link[=pex_compare_targets]{pex_compare_targets()}} and \code{\link[=pex_plot_calibration]{pex_plot_calibration()}};
+\code{\link[=pex_threshold]{pex_threshold()}} for the value of one parameter at which the decision
+changes.
 }

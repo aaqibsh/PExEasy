@@ -17,7 +17,7 @@ population; NA for the base case and 1 for the population), \code{strategy}
 and the discounted \code{cost}, \code{qaly} and \code{ly} per person, and \code{checks}, the
 warnings of each subgroup's run that the base case does not have (with
 the \code{subgroup}, \code{section}, \code{item} and \code{message}; warnings about parameter
-distributions and DSA ranges are left out). Use
+distributions, DSA ranges and the calibration are left out). Use
 \code{\link[=pex_compare_subgroups]{pex_compare_subgroups()}} for incremental results.
 }
 \description{

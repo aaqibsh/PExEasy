@@ -31,7 +31,9 @@ effect, costs discounted at 6\%, life years undiscounted.
 \item \code{"thr"}: total hip replacement, standard versus NP1 prosthesis (Briggs,
 Claxton and Sculpher 2006). Five states, 60 annual cycles, age-dependent
 mortality from a lookup table and a time-dependent (Weibull) revision
-risk.
+risk. Its calibration targets, the share in revision surgery after 19
+years with each prosthesis, are illustrative (those of heemod's
+calibration vignette).
 \item \code{"sick_sicker"}: the Sick-Sicker model with four strategies (Alarid-
 Escudero et al. 2023), time-independent version. The published analysis
 weights the cohort at each cycle boundary as in its code (a version of

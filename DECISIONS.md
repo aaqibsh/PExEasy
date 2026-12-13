@@ -3211,9 +3211,32 @@ later), **Open** (needs your input before going further).
   tolerance of 1.5e-8): from the vignette's start, PEx Easy follows the
   same search and reaches the same values to the last digit. A search
   that does not converge, and a calibrated value at or near a bound, are
-  warnings. Simulations are refused: their sums are noisy and slow. A
-  section of the model for the targets, the app, the report and the
-  methods file follow in 10.10b.
+  warnings. Simulations are refused: their sums are noisy and slow.
+- **In the model, the app, the report and the methods (10.10b):** the
+  targets and the parameters to calibrate (bounds and starts, a start
+  being one or more numbers, one search each) are two sections of the
+  model that change no result, as observed survival (D68): they travel
+  with the model in files, links and the R script, `pex_changes()` lists
+  them, renames follow into them, `pex_validate()` warns about rows that
+  cannot be used, and `pex_calibrate(model)` uses them by default. A
+  missing weight counts as 1, also when given (in 10.10a an explicit
+  missing weight was an error). A bound or start given to
+  `pex_calibrate()` replaces the section's, problems included. The
+  calibration runs on the base case alone, so the runs of scenarios and
+  subgroups leave out the warnings about these sections, such as a target
+  after a scenario's shorter time horizon. `pex_compare_targets()`
+  compares the base case with the targets and `pex_plot_calibration()`
+  draws the shares over time with the targets, a panel per state (targets
+  of different states can differ by orders of magnitude). The app's card
+  *Calibration* (Results) holds both sections, the comparison, the plot,
+  the method (for the session), *Calibrate* and *Use the calibrated
+  values*, one undoable step; Brent's method, the automatic choice for one
+  parameter, takes one start, so several starts of one parameter need
+  L-BFGS-B. A calibration stays current while the model differs at most
+  in the calibrated values and in what changes no result, and its two
+  sections are unchanged; the report and the methods take it with
+  `calibration =`, refuse one of another version or with other sections,
+  and say whether the base case uses the calibrated values.
 - **[discuss]:** (1) Bayesian calibration (Menzies et al. 2017): prior
   distributions, a likelihood of the targets' data and a sample of the
   posterior that feeds the PSA, instead of a single best fit whose
@@ -3224,7 +3247,10 @@ later), **Open** (needs your input before going further).
   (`optim()`'s `parscale`), which helps when parameters differ by orders
   of magnitude but no longer follows heemod's search; (4) checks of
   identifiability (Alarid-Escudero et al. 2018), such as several starts by
-  default or a profile of the sum around the best values.
+  default or a profile of the sum around the best values; (5) the app's
+  method as an analysis setting saved with the model, which waits for the
+  test of the settings' names (progress.md 5.1 item 13); (6) random starts
+  within the bounds, left out because the starts would hide in a seed.
 - References: Vanni T, Karnon J, Madan J, et al. Calibrating models in
   economic evaluation: a seven-step approach. Pharmacoeconomics.
   2011;29(1):35-49. doi:10.2165/11584600-000000000-00000.

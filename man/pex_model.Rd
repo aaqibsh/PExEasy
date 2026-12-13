@@ -34,7 +34,9 @@ pex_model(
   subgroup_values = NULL,
   resources = NULL,
   initial_shares = NULL,
-  start_values = NULL
+  start_values = NULL,
+  calibration_targets = NULL,
+  calibration_parameters = NULL
 )
 }
 \arguments{
@@ -251,6 +253,23 @@ a strategy that does not start as \code{states} says (see Details).}
 \code{expression}: one-off values counted once at the start for the people
 who start in a state (see Details). \code{value} is \code{"qaly"} or a cost
 category.}
+
+\item{calibration_targets}{Data frame of the targets of a calibration, one
+row per target: \code{strategy}, \code{state}, \code{time} (years since the start),
+\code{share} (the share of the strategy's cohort in the state at that time,
+from 0 to 1) and \code{weight} (at least 0; 1 when blank). The targets change
+no result: \code{\link[=pex_compare_targets]{pex_compare_targets()}} compares the model with them,
+\code{\link[=pex_plot_calibration]{pex_plot_calibration()}} draws them and \code{\link[=pex_calibrate]{pex_calibrate()}} uses them by
+default. \code{\link[=pex_validate]{pex_validate()}} reports rows that cannot be used.}
+
+\item{calibration_parameters}{Data frame of the parameters that
+\code{\link[=pex_calibrate]{pex_calibrate()}} calibrates by default, one row per parameter:
+\code{parameter}, \code{lower} and \code{upper} (its bounds; none when blank) and
+\code{start} (text: blank for the base-case value, or one or more numbers
+separated by spaces or semicolons, a search from each; a parameter with
+one start keeps it in every search, and the others have the same
+number). They change no result; \code{\link[=pex_validate]{pex_validate()}} reports rows that
+cannot be used.}
 }
 \value{
 An object of class \code{pex_model}.

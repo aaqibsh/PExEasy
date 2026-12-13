@@ -1450,6 +1450,44 @@ pexeasy_app <- function(model = NULL) {
           .pex_table_div("res_observed"),
           shiny::p(class = "text-muted small", .pex_observed_note))))),
     cohort_only(bslib::card(
+      bslib::card_header("Calibration"),
+      shiny::p(class = "text-muted",
+               "Calibration finds the values of parameters that make the model reproduce",
+               "known results, the targets: the share of a strategy's cohort in a state at a",
+               "time, such as the share of people who have died by 5 years in a registry.",
+               "Time is in years since the start and the share is from 0 to 1 (0.05 for 5%).",
+               "A weight (blank: 1) gives a target more or less say; 1 divided by the squared",
+               "standard error of the share makes the sum of squared differences a",
+               "chi-squared measure of fit. A block copied from a spreadsheet can be pasted",
+               "from any column. The targets and the parameters to calibrate are saved with",
+               "the model and change no result."),
+      .pex_grid_div("grid_calibration_targets"),
+      .pex_table_div("res_targets"),
+      shiny::uiOutput("res_targets_sum"),
+      .pex_plot_output("res_cal_plot", 380),
+      shiny::h5(class = "mt-4", "Parameters to calibrate"),
+      shiny::p(class = "text-muted",
+               "The parameters whose values the calibration searches for, with optional",
+               "bounds and starting values. A blank start is the base-case value. Several",
+               "numbers separated by spaces (0.5 0.8) run a search from each, which shows",
+               "whether the targets pin the values down; a parameter with one start keeps it",
+               "in every search. Brent's method, for one parameter, searches between the",
+               "bounds (blank: the DSA low and high values) and takes one start at most."),
+      .pex_grid_div("grid_calibration_parameters"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("cal_method", "Method", .pex_calibration_methods,
+                                    width = "26rem"),
+                 shiny::actionButton("run_cal", "Calibrate",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("cal_text"),
+      shiny::conditionalPanel(
+        "output.cal_can_use",
+        shiny::actionButton("cal_use", "Use the calibrated values",
+                            class = "btn-outline-primary mb-3")),
+      .pex_table_div("res_cal_parameters"),
+      .pex_table_div("res_cal_targets"),
+      .pex_table_div("res_cal_searches"))),
+    cohort_only(bslib::card(
       bslib::card_header("Results by time horizon"),
       shiny::p(class = "text-muted",
                "The results the model gives when it stops after each cycle, compared with",
@@ -1882,6 +1920,13 @@ pexeasy_app <- function(model = NULL) {
 # An analysis of a simulation estimated to take longer asks before it starts.
 .pex_long_run_seconds <- 120
 
+# The methods of the Calibration card; "auto" leaves the choice to
+# pex_calibrate().
+.pex_calibration_methods <- c(
+  "Automatic (Brent's method for one parameter, Nelder-Mead for more)" = "auto",
+  "Nelder-Mead" = "Nelder-Mead", "BFGS (no bounds)" = "BFGS", "L-BFGS-B" = "L-BFGS-B",
+  "Brent's method (one parameter)" = "Brent")
+
 # A duration of minutes or hours in words.
 .pex_duration <- function(seconds) {
   minutes <- seconds / 60
@@ -1917,22 +1962,24 @@ pexeasy_app <- function(model = NULL) {
                      "curves", "initial_shares", "state_values", "entry_values",
                      "start_values", "scenarios",
                      "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",
+                     "calibration_targets", "calibration_parameters",
                      "events", "resources", "items", "reactions", "outcomes", "patient_data")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the
-  # parameter groups grid the parameters, the observed survival grid the
-  # strategies and curves, the budget grid the strategies, the reactions grid
-  # the strategies, events, items and resources of units, and the outcomes
-  # grid the items.
+  # parameter groups grid and the grid of the parameters to calibrate the
+  # parameters, the observed survival grid the strategies and curves, the
+  # budget grid the strategies, the calibration targets grid the strategies
+  # and states, the reactions grid the strategies, events, items and resources
+  # of units, and the outcomes grid the items.
   # Renaming a strategy also renames it in the formulas of items and
   # reactions.
-  dependents <- list(states = c(.pex_matrix_sections, "observed"),
-                     strategies = c(.pex_matrix_sections, "observed", "budget", "items",
-                                    "reactions"),
+  dependents <- list(states = c(.pex_matrix_sections, "observed", "calibration_targets"),
+                     strategies = c(.pex_matrix_sections, "observed", "budget",
+                                    "calibration_targets", "items", "reactions"),
                      cost_categories = c("state_values", "entry_values", "start_values"),
                      parameters = c("scenarios", "subgroup_values", "correlations",
-                                    "parameter_groups"),
+                                    "parameter_groups", "calibration_parameters"),
                      calculations = c("scenarios", "subgroup_values"),
                      subgroups = "subgroup_values", events = "reactions",
                      resources = "reactions", items = c("reactions", "outcomes"))
@@ -1993,6 +2040,9 @@ pexeasy_app <- function(model = NULL) {
     sim_res <- shiny::reactiveVal(NULL)
     rep_res <- shiny::reactiveVal(NULL)
     pending_analysis <- shiny::reactiveVal(NULL)
+    # The last calibration, with the model's targets and parameters to
+    # calibrate as they were when it ran (see cal_current()).
+    cal_res <- shiny::reactiveVal(NULL)
     ids <- new.env(parent = emptyenv())
     shown_strategies <- NULL
     shown_parameters <- NULL
@@ -2211,6 +2261,7 @@ pexeasy_app <- function(model = NULL) {
       tw_res(NULL)
       sim_res(NULL)
       rep_res(NULL)
+      cal_res(NULL)
       show_model(opening = TRUE)
     }
 
@@ -2688,6 +2739,7 @@ pexeasy_app <- function(model = NULL) {
       push_grid("strategies")
       push_grid("observed")
       push_grid("budget")
+      push_grid("calibration_targets")
       update_strategy_inputs()
       shiny::updateTextInput(session, "copy_name", value = "")
     })
@@ -2934,6 +2986,113 @@ pexeasy_app <- function(model = NULL) {
       cmp <- pex_compare_observed(need_results())
       if (nrow(cmp) > 0L) .pex_observed_table(cmp)
     }, align = "llrrrr")
+
+    # Calibration (D101). The base case is compared with the targets that can
+    # be used. A calibration stays current while the model differs from the
+    # one it ran on at most in the calibrated values and in what changes no
+    # result, and while its targets and parameters to calibrate are as they
+    # were.
+    targets_cmp <- shiny::reactive({
+      if (is_des()) return(NULL)
+      cmp <- pex_compare_targets(need_results())
+      if (nrow(cmp) > 0L) cmp
+    })
+    targets_table <- shiny::reactive({
+      cmp <- targets_cmp()
+      if (!is.null(cmp)) .pex_targets_table(cmp)
+    })
+    output$res_targets <- shiny::renderTable(targets_table(), align = function() {
+      tab <- tryCatch(targets_table(), error = \(e) NULL)
+      if (is.null(tab)) "l" else paste0("ll", strrep("r", ncol(tab) - 2L))
+    })
+    output$res_targets_sum <- shiny::renderUI({
+      cmp <- targets_cmp()
+      if (!is.null(cmp)) shiny::p(.pex_targets_sum(cmp))
+    })
+    # Whether the calibration ran on this version of the model (D101).
+    cal_current <- shiny::reactive({
+      r <- cal_res()
+      !is.null(r) && .pex_calibration_matches(r$res, model())
+    })
+    output$cal_can_use <- function(...) {
+      isTRUE(cal_current()) && !.pex_uses_calibration(cal_res()$res, model())
+    }
+    shiny::outputOptions(output, "cal_can_use", suspendWhenHidden = FALSE)
+    output$res_cal_plot <- shiny::renderPlot({
+      r <- cal_res()
+      if (isTRUE(cal_current())) return(pex_plot_calibration(r$res))
+      shiny::validate(shiny::need(!is.null(targets_cmp()), paste(
+        "Enter calibration targets that the model can be compared with to see its shares",
+        "over time.")))
+      pex_plot_calibration(need_results())
+    }, res = 96)
+    shiny::observeEvent(input$run_cal, {
+      m <- model()
+      method <- input$cal_method
+      if (length(method) != 1L || identical(method, "auto")) method <- NULL
+      # The warnings of pex_calibrate() come back in its result.
+      out <- tryCatch(
+        withCallingHandlers(
+          shiny::withProgress(pex_calibrate(m, method = method), message = "Calibrating"),
+          warning = function(w) {
+            if (startsWith(conditionMessage(w), "pex_calibrate(): ")) {
+              invokeRestart("muffleWarning")
+            }
+          }),
+        error = function(e) {
+          msg <- sub("^pex_calibrate\\(\\): ", "", conditionMessage(e))
+          shiny::showNotification(paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L)),
+                                  type = "error", duration = 15)
+          NULL
+        })
+      if (!is.null(out)) cal_res(list(res = out))
+    })
+    output$cal_text <- shiny::renderUI({
+      r <- cal_res()
+      if (is.null(r)) return(NULL)
+      current <- isTRUE(cal_current())
+      warnings <- r$res$warnings
+      shiny::tagList(
+        if (!current) {
+          shiny::div(class = "alert alert-warning py-2", paste(
+            "The model has changed since this calibration was run. Run it again to update",
+            "it."))
+        },
+        shiny::p(.pex_calibration_sentence(r$res)),
+        if (length(warnings) > 0L) {
+          shiny::div(class = "alert alert-warning py-2", shiny::tags$ul(
+            class = "mb-0", lapply(warnings, function(w) {
+              shiny::tags$li(paste0(toupper(substr(w, 1L, 1L)), substring(w, 2L)))
+            })))
+        },
+        if (current && .pex_uses_calibration(r$res, model())) {
+          shiny::p("The base case uses the calibrated values.")
+        })
+    })
+    cal_tables <- shiny::reactive({
+      r <- cal_res()
+      if (!is.null(r)) .pex_calibration_tables(r$res)
+    })
+    cal_table_output <- function(table) {
+      shiny::renderTable(cal_tables()[[table]], align = function() {
+        tab <- cal_tables()[[table]]
+        if (is.null(tab)) "l" else .pex_calibration_align(tab, table)
+      })
+    }
+    output$res_cal_parameters <- cal_table_output("parameters")
+    output$res_cal_targets <- cal_table_output("targets")
+    output$res_cal_searches <- cal_table_output("searches")
+    # The calibrated values become the base case in one step; the calibration
+    # stays current.
+    shiny::observeEvent(input$cal_use, {
+      if (!isTRUE(cal_current())) return()
+      cal <- cal_res()$res
+      m <- model()
+      j <- match(cal$parameters$name, m$parameters$name)
+      m$parameters$value[j] <- cal$parameters$calibrated
+      set_model(m)
+      push_grid("parameters")
+    })
     res_horizon <- shiny::reactive(pex_horizon(need_results()))
     output$res_horizon <- shiny::renderPlot({
       pex_plot_horizon(res_horizon(), input$res_horizon_outcome %||% "inmb",
@@ -3716,6 +3875,8 @@ pexeasy_app <- function(model = NULL) {
     # Only analyses of the current version of the model go in the report and
     # the methods.
     fresh <- function(r) if (!is.null(r) && r$version == results_version()) r$res
+    # A calibration goes in while it is current (cal_current()).
+    current_calibration <- function() if (isTRUE(cal_current())) cal_res()$res
     # When a report or the methods cannot be written, the file says why, as
     # the notification does.
     failed_download <- function(file, what, e, html = TRUE) {
@@ -3738,7 +3899,8 @@ pexeasy_app <- function(model = NULL) {
             pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
                        psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
                        twoway = fresh(tw_res()), population = voi_population(),
-                       replicate = fresh(rep_res()), subgroups = fresh(sg_res())),
+                       replicate = fresh(rep_res()), subgroups = fresh(sg_res()),
+                       calibration = current_calibration()),
             message = "Writing the report"),
           error = function(e) failed_download(file, "report", e))
       })
@@ -3753,7 +3915,7 @@ pexeasy_app <- function(model = NULL) {
                           wtp = wtp_grid(), threshold = fresh(th_res()),
                           twoway = fresh(tw_res()), population = voi_population(),
                           format = format, replicate = fresh(rep_res()),
-                          subgroups = fresh(sg_res())),
+                          subgroups = fresh(sg_res()), calibration = current_calibration()),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, html = format == "html"))
         })

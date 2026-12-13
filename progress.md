@@ -10581,3 +10581,155 @@ still be within the bounds, as the specification and its test require,
 and the message now says to give a start within them. The hip example's
 calibrated values and the 16 numbers of the cross-check are the same after
 the fixes.
+
+Design (10.10b). The app, the report and the methods need the targets and
+the parameters of a calibration to be part of the model, so that they are
+saved, shared and changed with it, as observed survival (D68) and groups of
+parameters (D69) are. The choices of the app's analyses are analysis
+settings, whose names a test lists (5.1 item 13), and a calibration's
+parameters are a table, with a row per parameter, as the groups of
+parameters are: so two sections that change no result, the targets and the
+parameters with their bounds and starts. Several starts show whether the
+targets identify the parameters (Alarid-Escudero et al., 2018), so a start
+holds one or more numbers, as the numbers of patients of the repeated runs
+do, one search per number. The method stays a choice of the card for the
+session (its setting waits for item 13). A calibration result is current
+while the model differs from the one it ran on at most in the calibrated
+values and in what changes no result, and while the two sections are as
+they were: making the calibrated values the base case keeps it current, so
+the report and the methods can say that the base case uses them. Before a
+calibration, the model's shares at the targets, from the base case's
+trace, show how far it is from them, as the comparison with observed
+survival does; afterwards, a plot draws the shares over time with the
+targets, a panel per state, since targets of different states can differ
+by orders of magnitude (one axis per panel). Options left out: random
+starts within the bounds (the starts would hide in a seed); the method as a
+column of the parameters (it is one choice for the whole calibration).
+
+Specification (10.10b):
+
+1. Two sections that change no result, kept by JSON, links, the R script
+   and `pex_changes()`, with arguments of `pex_model()`:
+   a. `calibration_targets`: `strategy`, `state`, `time` (years), `share`
+      (0 to 1) and `weight` (blank: 1). Blank rows are dropped.
+   b. `calibration_parameters`: `parameter`, `lower` and `upper` (blank:
+      none, and for Brent's method the DSA range) and `start` (text: blank
+      for the base-case value, or one or more numbers separated by spaces
+      or semicolons, a search for each; a parameter with one start keeps it
+      in every search, the others have the same number). Blank rows are
+      dropped.
+   c. `pex_validate()` of a cohort model warns about each problem with its
+      rows: for the targets, the problems `pex_calibrate()` stops on (D101),
+      ending "the row is left out of the comparison with the targets, and
+      the calibration cannot run until it is fixed"; for the parameters, a
+      parameter missing, unknown (a calculation: calibrate the parameters
+      it uses) or named in an earlier row, a lower bound not below the
+      upper one, a start that is not numbers, a start outside the bounds,
+      or a number of starts other than 1 or the most of any row, ending
+      "the calibration cannot run until the row is fixed". A simulation
+      keeps the sections without checking them.
+   d. In the app, a renamed state or strategy is renamed in the targets and
+      a deleted one deletes its targets; a renamed parameter is renamed in
+      the parameters to calibrate.
+2. `pex_calibrate(model, parameters = NULL, targets = NULL, ...)`:
+   a. Without `parameters`, the model's parameters to calibrate, whose
+      bounds and starts are the defaults of `lower`, `upper` and `start`
+      (an argument given replaces them); with none, or with a row that
+      cannot be used, it stops, naming the rows.
+   b. Without `targets`, the model's targets; with none, or with a row that
+      cannot be used, it stops, naming the rows.
+   c. The value gains `warnings` (those it gave) and `traces` (`start` and
+      `calibrated`: for each strategy with targets, a matrix with a row per
+      cycle boundary and a column per state).
+3. `pex_compare_targets(results)`: the model's usable targets with
+   `model`, its share as `pex_calibrate()` computes it (joined by straight
+   lines between cycle boundaries), and `difference` (model minus target);
+   no rows without targets; a simulation is refused.
+4. `pex_plot_calibration(x)`: of a `pex_results`, the base case's shares
+   and the model's usable targets; of a `pex_calibration`, the shares at
+   the calibrated values (solid) and at the start of the best search
+   (dashed), and its targets. A panel per state with targets, a line per
+   strategy with targets in it, the targets as points; nothing to draw is
+   an error.
+5. The app, for cohort models: a card Calibration on the Results page,
+   after Survival: the targets grid (pasted blocks too), the comparison
+   with the base case and its sum of squares, the plot, the parameters
+   grid, the method (Automatic, Nelder-Mead, BFGS, L-BFGS-B or Brent; for
+   the session), the button Calibrate, the result (a note when it is no
+   longer current, the search, its warnings, the parameters, the targets
+   and each search) and the button "Use the calibrated values" (one undo
+   step), which shows only while the model does not use them.
+6. `pex_report(calibration = NULL)`: the two sections under Inputs (cohort
+   models), the comparison with the targets in the results (a table, the
+   sum and the plot) when the model has usable targets, and a section for
+   a calibration result run on this version of the model (its calibrated
+   values may differ from the base case).
+7. `pex_methods(calibration = NULL)`: a section Calibration before the
+   sensitivity analyses (the parameters, bounds and starts, the targets,
+   the measure of fit, the search, the result, whether the base case uses
+   the calibrated values, and the uncertainty left out of the PSA), with
+   Vanni et al. among the references.
+8. The R script: commented `pex_calibrate(model)` lines when both sections
+   have rows. The hip replacement example (`thr`) gets heemod's
+   illustrative targets and its two parameters to calibrate.
+9. Roxygen, `_pkgdown.yml`, NEWS, guide, D101, function index, CLAUDE.md,
+   progress status.
+
+Plan (10.10b): tests first: the sections (normalization, checks, JSON and
+link round trips, R script, changes) in `test-pex_model_f.R` and
+`test-pex_io_f.R`; `pex_calibrate()` from the sections, the new elements,
+`pex_compare_targets()` and `pex_plot_calibration()` in
+`test-pex_calibrate_f.R`; the grids and renames in `test-pex_app_grid_f.R`;
+the card, the run and the button in `test-pex_app_f.R` (`testServer()`);
+the report and methods sections in their test files. Then the model
+(template, `pex_model()`, normalization, checks, neutral sections, renames,
+simulation inputs), `pex_calibrate()`, the comparison and the plot, io and
+changes, the grids, the card and its server code, the report and methods
+sections, the example, and the documentation; then the full suite, the
+guide, pkgdown, a browser walkthrough and the code review.
+
+Plan review: each point of the specification has a step and a test. No
+existing test changes: the sections are new names (no test lists the
+sections, and the model's fifth and sixth elements stay the settings), the
+analysis settings, the guided notes and the expert options keep their
+names, and the example's new rows change no result. The comparison and the
+calibration share one interpolation, so a calibrated model's comparison
+gives the calibration's shares. A calibration's model is the calibrated
+one, so the report recognizes a result whether or not the base case uses
+the calibrated values.
+
+Status (10.10b): done. Tests: the new blocks pass (model, io, changes,
+calibration, grids, app, report and methods), the full suite giving the
+failures of 10.10a and no other (46 failures and 12 errors; 6,609
+expectations pass, 142 more): the 10.7 list and item 29. The guide
+(section "Calibration": the hip model's targets and parameters to
+calibrate, the comparison with the base case and the calibration from the
+sections) was knitted, `pkgdown::check_pkgdown()` finds no problems, and
+the function index matches the code. Browser walkthrough (the hip model,
+expert and guided views): the targets grid and the comparison (sum
+1.4e-07), Calibrate (Nelder-Mead, 59 evaluations, 1.55e-15), *Use the
+calibrated values* (then hidden, the comparison within 4e-08 of the
+targets), the note once a start changes, a start "0,5" refused by the
+grid, Brent's method refused for two parameters with the result kept, no
+JavaScript errors. It found that the grid dropped a row of the parameters
+to calibrate with only its parameter chosen, its select column not
+counting: the second parameter vanished and the automatic method became
+Brent's, which refused the three starts of the first. The column now
+counts and a new row starts blank, as a simulation's outcomes do; three
+starts then gave three searches and their table. Code review (high):
+eight findings, three important (a bound or start given to
+`pex_calibrate()` did not replace the section's problems, so a bad start
+in the model stopped a call that gave valid ones: problems are now kept by
+kind and an argument drops its kinds; the runs of scenarios, a scenario's
+PSA and subgroups repeated the calibration's warnings, such as targets
+after a scenario's shorter horizon, which do not apply to a calibration of
+the base case: they are left out; `pex_validate()` said nothing when no
+target weighed above 0, which stops `pex_calibrate()`: a warning) and
+five small ones (the report and the methods took a calibration whose
+targets or parameters to calibrate had changed since: the two sections
+must be unchanged, as in the app, which now uses the same test; one
+parameter with several starts failed under the automatic method with no
+hint: the message and the card say to use L-BFGS-B; the message about a
+start outside Brent's bounds named the argument 'start' when the start
+came from the section; a comment above the wrong function; two
+`function(...)` that should be `\()`), all fixed.

@@ -791,6 +791,82 @@ test_that("pex_model keeps observed survival and drops blank rows", {
   expect_false(any(grepl("Observed", capture.output(print(none)))))
 })
 
+test_that("pex_model keeps calibration targets and parameters and drops blank rows", {
+  m <- pex_add_calibration(
+    pex_test_three_state(),
+    targets = data.frame(strategy = c("Old", "", "New"), state = c("Dead", NA, "Sick"),
+                         time = c(5, NA, 2.5), share = c(0.3, NA, 0.2), weight = c(NA, NA, 2)),
+    parameters = data.frame(parameter = c("hr_new", "", "p_SD"), lower = c(0.1, NA, NA),
+                            upper = c(1, NA, NA), start = c("0.5 0.8", "", "")))
+  expect_equal(m$calibration_targets,
+               data.frame(strategy = c("Old", "New"), state = c("Dead", "Sick"),
+                          time = c(5, 2.5), share = c(0.3, 0.2), weight = c(NA, 2)))
+  expect_equal(m$calibration_parameters,
+               data.frame(parameter = c("hr_new", "p_SD"), lower = c(0.1, NA),
+                          upper = c(1, NA), start = c("0.5 0.8", "")))
+  expect_false(any(pex_validate(m)$section %in% c("Calibration targets",
+                                                  "Parameters to calibrate")))
+  expect_output(print(m), "Calibration: 2 targets, 2 parameters to calibrate")
+  expect_true(.pex_same_results(m, pex_test_three_state()))
+  expect_equal(pex_run(m)$summary, pex_run(pex_test_three_state())$summary)
+  direct <- pex_model(calibration_targets = m$calibration_targets,
+                      calibration_parameters = m$calibration_parameters)
+  expect_identical(direct$calibration_targets, m$calibration_targets)
+  expect_identical(direct$calibration_parameters, m$calibration_parameters)
+  none <- pex_test_three_state()
+  expect_named(none$calibration_targets, c("strategy", "state", "time", "share", "weight"))
+  expect_named(none$calibration_parameters, c("parameter", "lower", "upper", "start"))
+  expect_equal(nrow(none$calibration_targets), 0)
+  expect_equal(nrow(none$calibration_parameters), 0)
+  expect_false(any(grepl("Calibration", capture.output(print(none)))))
+})
+
+test_that("pex_validate flags calibration rows that cannot be used", {
+  m <- pex_add_calibration(
+    pex_test_three_state(),
+    targets = data.frame(strategy = c("Old", "Gone", "New", "New", ""),
+                         state = c("Dead", "Dead", "Nowhere", "Sick", "Dead"),
+                         time = c(5, 5, 5, 16, -1), share = c(0.3, 0.3, 0.3, 30, 0.1),
+                         weight = c(1, 1, NA, -1, 1)),
+    parameters = data.frame(
+      parameter = c("hr_new", "hr_new", "p_HS", "gone", "", "base_rate", "p_SD", "u_S", "u_H"),
+      lower = c(NA, NA, NA, NA, 0, 1, NA, 0, NA),
+      upper = c(NA, NA, NA, NA, 1, 0.5, NA, 0.5, NA),
+      start = c("0.5 0.7 0.9", "", "", "", "", "", "0.1,0.2", "0.6", "0.8 0.9")))
+  chk <- pex_validate(m)
+  tg <- chk[chk$section == "Calibration targets", ]
+  expect_equal(tg$severity, rep("warning", 4))
+  expect_equal(tg$item, paste("row", 2:5))
+  expect_match(tg$message[1], paste0(
+    "Calibration targets row 2: 'Gone' is not a strategy of the model; the row is left out ",
+    "of the comparison with the targets, and the calibration cannot run until it is fixed."),
+    fixed = TRUE)
+  expect_match(tg$message[2], "'Nowhere' is not a state of the model", fixed = TRUE)
+  expect_match(tg$message[3], paste(
+    "the time is after the time horizon (15 years); the share must be between 0 and 1",
+    "(0.85 for 85%); the weight must be a number of at least 0"), fixed = TRUE)
+  expect_match(tg$message[4], "the strategy is missing; the time cannot be negative",
+               fixed = TRUE)
+  pr <- chk[chk$section == "Parameters to calibrate", ]
+  expect_equal(pr$severity, rep("warning", 8))
+  expect_equal(pr$item, paste("row", 2:9))
+  expect_match(pr$message[1], paste0("Parameters to calibrate row 2: 'hr_new' is named in an ",
+                                     "earlier row; the calibration cannot run until the row ",
+                                     "is fixed."), fixed = TRUE)
+  expect_match(pr$message[2], "'p_HS' is a calculation: calibrate the parameters it uses",
+               fixed = TRUE)
+  expect_match(pr$message[3], "'gone' is not a parameter of the model", fixed = TRUE)
+  expect_match(pr$message[4], "the parameter is missing", fixed = TRUE)
+  expect_match(pr$message[5], "the lower bound must be below the upper bound", fixed = TRUE)
+  expect_match(pr$message[6], "the starts must be numbers separated by spaces or semicolons",
+               fixed = TRUE)
+  expect_match(pr$message[7], "the start 0.6 is outside the bounds (0 to 0.5)", fixed = TRUE)
+  expect_match(pr$message[8], "it has 2 starts where another row has 3", fixed = TRUE)
+  d <- pex_add_calibration(pex_test_des(), targets = data.frame(strategy = "X", state = "Y",
+                                                                  time = 1, share = 2))
+  expect_false(any(pex_validate(d)$section == "Calibration targets"))
+})
+
 test_that("pex_validate flags correlations that cannot be used", {
   correlation_errors <- function(p1, p2, r) {
     m <- pex_add_correlations(pex_test_three_state(), data.frame(

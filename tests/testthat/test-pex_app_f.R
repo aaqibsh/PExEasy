@@ -59,6 +59,45 @@ test_that("server applies edits of observed survival and keeps the analyses", {
   })
 })
 
+test_that("server compares the model with its targets, calibrates and uses the values", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("grid_calibration_targets", "grid_calibration_parameters", "res_targets",
+                    "res_cal_plot", "cal_method", "run_cal", "cal_text", "cal_use") %in%
+                    unlist(.pex_ui())))
+  thr <- pex_example("thr")
+  ref <- pex_calibrate(thr)
+  shiny::testServer(.pex_server(thr), {
+    session$flushReact()
+    expect_match(output$res_targets, "RevisionTHR", fixed = TRUE)
+    session$setInputs(cal_method = "auto", run_cal = 1)
+    expect_equal(cal_res()$res$parameters$calibrated, ref$parameters$calibrated)
+    expect_match(output$cal_text$html, "Nelder-Mead", fixed = TRUE)
+    session$setInputs(cal_use = 1)
+    p <- model()$parameters
+    expect_equal(p$value[match(ref$parameters$name, p$name)], ref$parameters$calibrated)
+    expect_true(cal_current())
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "<h2>Calibration</h2>", fixed = TRUE)
+    expect_match(html, "The base case uses the calibrated values.", fixed = TRUE)
+    session$setInputs(undo = 1)
+    expect_identical(model(), thr)
+    expect_true(cal_current())
+    g <- .pex_grid_get(model(), "calibration_targets")
+    rows <- g$rows
+    rows$share[1] <- "0.003"
+    session$setInputs(grid_calibration_targets = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$calibration_targets$share[1], 0.003)
+    expect_false(cal_current())
+    expect_match(output$cal_text$html, "The model has changed since this calibration was run",
+                 fixed = TRUE)
+    session$setInputs(cal_method = "Brent", run_cal = 2)
+    expect_identical(cal_res()$res$parameters$calibrated, ref$parameters$calibrated)
+  })
+})
+
 test_that("server shows the budget impact and applies edits of the budget table", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

@@ -518,3 +518,27 @@ test_that("the report shows the repeated runs of a simulation", {
   expect_error(pex_report(other, replicate = r), "another version", fixed = TRUE)
   expect_error(pex_report(m, replicate = pex_run(m)), "pex_replicate()", fixed = TRUE)
 })
+
+test_that("the report shows the calibration targets, the comparison with them and a calibration", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  html <- pex_report(m)
+  expect_match(html, "<caption>Calibration targets (they change no result)", fixed = TRUE)
+  expect_match(html, "<caption>Parameters to calibrate (they change no result)", fixed = TRUE)
+  expect_match(html, "<caption>The model compared with the calibration targets", fixed = TRUE)
+  expect_match(html, "Sum of squared differences:", fixed = TRUE)
+  expect_false(grepl("<h2>Calibration</h2>", html, fixed = TRUE))
+  expect_false(grepl("calibration targets", pex_report(pex_example("hiv")), fixed = TRUE))
+  cal <- pex_calibrate(m)
+  before <- pex_report(m, calibration = cal)
+  expect_match(before, "<h2>Calibration</h2>", fixed = TRUE)
+  expect_match(before, "The base case does not use the calibrated values", fixed = TRUE)
+  expect_match(before, "alt=\"Calibration targets", fixed = TRUE)
+  after <- pex_report(cal$model, calibration = cal)
+  expect_match(after, "The base case uses the calibrated values.", fixed = TRUE)
+  other <- m
+  other$parameters$value[other$parameters$name == "c_revisionTHR"] <- 6000
+  expect_error(pex_report(other, calibration = cal), "'calibration' was run on another version",
+               fixed = TRUE)
+  expect_error(pex_report(m, calibration = pex_run(m)), "pex_calibrate()", fixed = TRUE)
+})

@@ -1230,17 +1230,17 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   given, with its scenarios), the `scenario` (its name, or `NULL`),
 #'   `checks` (the warnings of the scenario's model that the base case does
 #'   not have, with the parameter warnings about distributions but not those
-#'   about DSA ranges; the rounding of its time horizon to whole cycles; and
-#'   its changes of uniform parameters, which the PSA does not use: a data
-#'   frame with `section`, `item` and `message`, without rows for the base
-#'   case), `n_sim`, `seed`, the sampled parameters `params` (samples x
-#'   parameters), matrices (samples x strategies) `cost`, `qaly`, `ly` and
-#'   their undiscounted versions, and `costs_by_year`: for a cohort model
-#'   whose budget impact can be computed, each sample's undiscounted cost per
-#'   person of each strategy, by cost category, in each year after starting
-#'   it up to the last year of the budget table (an array of samples x years
-#'   x strategies x cost categories, for [pex_budget_impact()]), and `NULL`
-#'   otherwise. Use [summary()], [pex_ceac()], [pex_evpi()],
+#'   about DSA ranges or the calibration; the rounding of its time horizon to
+#'   whole cycles; and its changes of uniform parameters, which the PSA does
+#'   not use: a data frame with `section`, `item` and `message`, without rows
+#'   for the base case), `n_sim`, `seed`, the sampled parameters `params`
+#'   (samples x parameters), matrices (samples x strategies) `cost`, `qaly`,
+#'   `ly` and their undiscounted versions, and `costs_by_year`: for a cohort
+#'   model whose budget impact can be computed, each sample's undiscounted
+#'   cost per person of each strategy, by cost category, in each year after
+#'   starting it up to the last year of the budget table (an array of samples
+#'   x years x strategies x cost categories, for [pex_budget_impact()]), and
+#'   `NULL` otherwise. Use [summary()], [pex_ceac()], [pex_evpi()],
 #'   [pex_plot_ce_plane()] and [pex_budget_impact()]. `as.data.frame()` gives
 #'   a data frame with one row per sample: `sample` (its number; `Sample
 #'   number` when a parameter
@@ -2736,11 +2736,13 @@ pex_apply_scenario <- function(model, scenario) {
 # message. Parameter warnings concern the PSA and the DSA: the scenario
 # analysis leaves them out (`parameters = FALSE`), and the PSA of a scenario
 # keeps those about distributions, leaving out the two about DSA ranges
-# (from .pex_check_parameters()).
+# (from .pex_check_parameters()). Those about the calibration, which runs on
+# the base case alone, are left out.
 .pex_scenario_warnings <- function(checks, base_keys, rows, parameters) {
   in_parameters <- checks$section == "Parameters"
   dsa <- "DSA needs both a low and a high value|the base value is outside the DSA range"
   left_out <- if (parameters) in_parameters & grepl(dsa, checks$message) else in_parameters
+  left_out <- left_out | checks$section %in% .pex_calibration_sections
   w <- checks[checks$severity == "warning" & !left_out &
                 !.pex_warning_key(checks$message) %in% base_keys, , drop = FALSE]
   notes <- rows$note[!is.na(rows$note)]
@@ -2776,11 +2778,11 @@ pex_apply_scenario <- function(model, scenario) {
 #'   warnings of each scenario that the base case does not have (with the
 #'   `scenario`, `section`, `item` and `message`), and time horizons that were
 #'   rounded to whole cycles. A warning the base case has with other numbers
-#'   counts as the same warning, and warnings about parameter distributions
-#'   and DSA ranges are left out: they do not affect these results. Use
-#'   [pex_compare_scenarios()] for incremental results. For a cohort model,
-#'   `costs_by_cycle` holds each run's undiscounted cost of each cycle, with
-#'   the half-cycle correction and one-off costs (the `cost` of
+#'   counts as the same warning, and warnings about parameter distributions,
+#'   DSA ranges and the calibration are left out: they do not affect these
+#'   results. Use [pex_compare_scenarios()] for incremental results. For a
+#'   cohort model, `costs_by_cycle` holds each run's undiscounted cost of each
+#'   cycle, with the half-cycle correction and one-off costs (the `cost` of
 #'   [pex_run()]'s `cycles_by_category`): a list with an array cycles x
 #'   strategies x cost categories for each run, named as in `runs`, from
 #'   which [pex_budget_impact()] gives the budget impact of each scenario.

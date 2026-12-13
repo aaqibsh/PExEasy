@@ -110,7 +110,7 @@ pex_set_subgroups <- function(model, data, names = NULL, weights = NULL,
 #'   and the discounted `cost`, `qaly` and `ly` per person, and `checks`, the
 #'   warnings of each subgroup's run that the base case does not have (with
 #'   the `subgroup`, `section`, `item` and `message`; warnings about parameter
-#'   distributions and DSA ranges are left out). Use
+#'   distributions, DSA ranges and the calibration are left out). Use
 #'   [pex_compare_subgroups()] for incremental results.
 #' @references Zaric GS (2003). The impact of ignoring population
 #'   heterogeneity when Markov models are used in cost-effectiveness
@@ -164,6 +164,7 @@ pex_run_subgroups <- function(model) {
     .pex_stop_on_problems(res$checks$message[res$checks$severity == "error"],
                           paste0("Subgroup ", .pex_q(subgroups[j]), " cannot be run"))
     w <- res$checks[res$checks$severity == "warning" & res$checks$section != "Parameters" &
+                      !res$checks$section %in% .pex_calibration_sections &
                       !.pex_warning_key(res$checks$message) %in% base_warnings, , drop = FALSE]
     warned[[j]] <- data.frame(subgroup = rep(subgroups[j], nrow(w)), section = w$section,
                               item = w$item, message = w$message, stringsAsFactors = FALSE)

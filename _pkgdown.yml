@@ -94,6 +94,7 @@ reference:
       - pex_threshold
       - pex_twoway
       - pex_calibrate
+      - pex_compare_targets
       - pex_run_scenarios
       - pex_apply_scenario
       - pex_compare_scenarios
@@ -113,6 +114,7 @@ reference:
   - subtitle: Plots and diagrams
     contents:
       - pex_plots
+      - pex_plot_calibration
       - pex_diagram_svg
   - subtitle: Save and export
     contents:

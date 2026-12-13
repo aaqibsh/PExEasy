@@ -192,3 +192,97 @@ test_that("pex_calibrate explains what it cannot do", {
   broken$transitions$expression[1] <- "p_unknown"
   expect_error(pex_calibrate(.pex_as_model(broken), "p_a", t1), "The model has 1 error")
 })
+
+test_that("pex_calibrate takes the parameters, bounds, starts and targets from the model", {
+  m <- pex_add_calibration(
+    pex_test_calibration(), targets = pex_two_targets,
+    parameters = data.frame(parameter = c("p_a", "p_b"), lower = c(NA, 0), upper = NA,
+                            start = c("0.05 0.3", "0.1")))
+  cal <- pex_calibrate(m, control = list(reltol = 1e-12))
+  same <- pex_calibrate(m, c("p_a", "p_b"), pex_two_targets,
+                        start = cbind(p_a = c(0.05, 0.3), p_b = 0.1), lower = c(p_b = 0),
+                        control = list(reltol = 1e-12))
+  expect_equal(cal$parameters, same$parameters)
+  expect_equal(cal$targets, same$targets)
+  expect_equal(cal$values, same$values)
+  expect_equal(cal$parameters$lower, c(-Inf, 0))
+  expect_equal(unname(cal$start_values), cbind(c(0.05, 0.3), c(0.1, 0.1)))
+  expect_equal(cal$parameters$calibrated, unname(pex_two_solution), tolerance = 1e-6)
+  expect_equal(cal$targets$weight, c(1, 1))
+  given <- pex_calibrate(m, start = c(0.2, 0.3), control = list(reltol = 1e-12))
+  expect_equal(unname(given$start_values), cbind(0.2, 0.3))
+  expect_equal(given$parameters$lower, c(-Inf, 0))
+  blank <- pex_add_calibration(m, parameters = transform(m$calibration_parameters, start = ""))
+  expect_equal(unname(pex_calibrate(blank)$start_values), cbind(0.1, 0.2))
+  own <- pex_calibrate(m, "p_a", pex_two_targets[1, ])
+  expect_equal(own$method, "Brent")
+  expect_equal(own$parameters$lower, 0.01)
+  weighted <- pex_add_calibration(m, targets = transform(pex_two_targets, weight = c(NA, 2)))
+  expect_equal(pex_calibrate(weighted)$targets$weight, c(1, 2))
+})
+
+test_that("pex_calibrate explains what is missing or wrong in the model's sections", {
+  m <- pex_test_calibration()
+  expect_error(pex_calibrate(m), "the model has no parameters to calibrate")
+  expect_error(pex_calibrate(m, "p_a"), "the model has no calibration targets")
+  bad_targets <- pex_add_calibration(m, targets = data.frame(
+    strategy = c("A", "X"), state = "Dead", time = 5, share = 0.5))
+  expect_error(pex_calibrate(bad_targets, "p_a"),
+               "the targets cannot be used:.*row 2: 'X' is not a strategy of the model")
+  bad_parameters <- pex_add_calibration(
+    bad_targets, targets = pex_two_targets,
+    parameters = data.frame(parameter = c("p_a", "p_a"), lower = NA, upper = NA, start = ""))
+  expect_error(pex_calibrate(bad_parameters),
+               "the parameters to calibrate cannot be used:.*row 2: 'p_a' is named in an earlier row")
+  expect_error(pex_calibrate(m, "p_a", data.frame(strategy = "A", state = "Dead", time = 5,
+                                                  share = 0.5, weight = Inf)),
+               "the weight must be a number of at least 0")
+})
+
+test_that("pex_calibrate keeps its warnings and the traces at the start and the calibrated values", {
+  m <- pex_test_calibration()
+  t1 <- data.frame(strategy = "A", state = "Dead", time = 5, share = 0.5)
+  cal <- pex_calibrate(m, "p_a", t1)
+  expect_identical(cal$warnings, character(0))
+  expect_named(cal$traces, c("start", "calibrated"))
+  expect_named(cal$traces$calibrated, "A")
+  expect_equal(cal$traces$calibrated$A, pex_run(cal$model)$trace$A)
+  expect_equal(cal$traces$start$A, pex_run(m)$trace$A)
+  expect_warning(slow <- pex_calibrate(m, c("p_a", "p_b"), pex_two_targets,
+                                       control = list(maxit = 3)), "did not converge")
+  expect_length(slow$warnings, 1)
+  expect_match(slow$warnings, "the search did not converge", fixed = TRUE)
+  expect_named(slow$traces$calibrated, c("A", "B"))
+})
+
+test_that("pex_compare_targets compares the base case with the model's targets", {
+  m <- pex_add_calibration(pex_test_calibration(), targets = data.frame(
+    strategy = c("A", "B", "X"), state = "Dead", time = c(5, 4.5, 1), share = c(0.5, 0.6, 0.1),
+    weight = c(NA, 2, 1)))
+  cmp <- pex_compare_targets(pex_run(m))
+  expect_named(cmp, c("strategy", "state", "time", "share", "weight", "model", "difference"))
+  expect_equal(cmp$strategy, c("A", "B"))
+  expect_equal(cmp$weight, c(1, 2))
+  expect_equal(cmp$model, c(1 - 0.9^5, 1 - (0.8^4 + 0.8^5) / 2))
+  expect_equal(cmp$difference, cmp$model - cmp$share)
+  usable <- pex_add_calibration(m, targets = m$calibration_targets[1:2, ])
+  cal <- pex_calibrate(usable, c("p_a", "p_b"), control = list(reltol = 1e-12))
+  expect_equal(pex_compare_targets(pex_run(cal$model))$model, cal$targets$calibrated)
+  none <- pex_compare_targets(pex_run(pex_test_calibration()))
+  expect_equal(nrow(none), 0)
+  expect_named(none, names(cmp))
+  expect_error(pex_compare_targets(pex_run(pex_test_des())), "patient-level")
+  expect_error(pex_compare_targets(m), "pex_run()", fixed = TRUE)
+})
+
+test_that("pex_plot_calibration draws the targets over the model's shares", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  m <- pex_add_calibration(pex_test_calibration(), targets = rbind(
+    pex_two_targets, data.frame(strategy = "A", state = "Alive", time = 2, share = 0.8)))
+  expect_invisible(pex_plot_calibration(pex_run(m)))
+  cal <- pex_calibrate(m, c("p_a", "p_b"))
+  expect_invisible(pex_plot_calibration(cal))
+  expect_error(pex_plot_calibration(pex_run(pex_test_calibration())), "no calibration targets")
+  expect_error(pex_plot_calibration(m), "pex_run() or pex_calibrate()", fixed = TRUE)
+})

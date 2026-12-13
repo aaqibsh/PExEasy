@@ -5,9 +5,10 @@
 # edited grid back to the model. Edits of states, strategies and cost
 # categories carry row ids, so a rename is applied to every table that uses
 # the name, and a deletion removes the rows that refer to it (observed
-# survival included). Parameters, calculations and tables carry row ids too,
-# so a rename rewrites the formulas, scenarios, correlations, parameter
-# groups and analysis settings that use the name; so do the items, events
+# survival and calibration targets included). Parameters, calculations and
+# tables carry row ids too, so a rename rewrites the formulas, scenarios,
+# correlations, parameter groups, parameters to calibrate and analysis
+# settings that use the name; so do the items, events
 # and resources of a simulation, whose renames reach its items, reactions and
 # outcomes. Subgroups carry row ids too, so that their value rows follow a
 # rename or a deletion.
@@ -119,6 +120,18 @@
                 .pex_col("strategy", "Strategy", "select", model$strategies$name),
                 .pex_col("current", "People, current mix", "number"),
                 .pex_col("new", "People, new mix", "number")),
+  # Calibration (D101): the targets and the parameters to calibrate.
+  calibration_targets = list(.pex_col("strategy", "Strategy", "select", model$strategies$name),
+                             .pex_col("state", "State", "select", model$states$name),
+                             .pex_col("time", "Time (years)", "number"),
+                             .pex_col("share", "Share (0 to 1)", "number"),
+                             .pex_col("weight", "Weight", "number")),
+  calibration_parameters = list(.pex_col("parameter", "Parameter", "select",
+                                         model$parameters$name, counts = TRUE,
+                                         initial = ""),
+                                .pex_col("lower", "Lower bound", "number"),
+                                .pex_col("upper", "Upper bound", "number"),
+                                .pex_col("start", "Starting values")),
   # Patient-level simulations (D86). Reactions and outcomes name the items a
   # reaction can set: those of a patient, not of the whole run.
   events = list(.pex_col("name", "Event"),
@@ -250,13 +263,16 @@
 
 # A blank SE, min, max, DSA low, DSA high or limit on the time in a state
 # means "not given", so text that is not a number there would silently
-# switch it off, and text in a time or survival of observed survival or in
-# the budget table would leave its row out (or stop the budget impact) with
-# only a warning: such edits are refused, as is text in a subgroup's weight,
-# where a blank means equal weights. Other number cells keep the text as a
-# missing value, which the checks report as an error.
+# switch it off, and text in a time or survival of observed survival, in the
+# budget table or in a calibration target would leave its row out (or stop
+# the budget impact or the calibration) with only a warning: such edits are
+# refused, as is text in a subgroup's or a target's weight, where a blank
+# means equal weights, and in the bounds of a parameter to calibrate, where a
+# blank means none. Other number cells keep the text as a missing value,
+# which the checks report as an error.
 .pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high", "max_cycle_in_state",
-                           "time", "survival", "year", "current", "new", "patient", "weight")
+                           "time", "survival", "year", "current", "new", "patient", "weight",
+                           "share", "lower", "upper")
 
 .pex_grid_bad_number <- function(section, rows) {
   for (col in .pex_grid_columns(section)) {
@@ -273,9 +289,24 @@
   NULL
 }
 
+# The starts of a parameter to calibrate must be numbers, or the calibration
+# would stop on them.
+.pex_grid_bad_starts <- function(rows) {
+  txt <- .pex_text(rows$start)
+  bad <- which(vapply(txt, \(x) is.null(.pex_parse_starts(x)), logical(1)))
+  if (length(bad) == 0L) return(NULL)
+  k <- bad[1L]
+  paste0("Starting values in row ", k, ": ", .pex_q(txt[k]), " is not one or more numbers. ",
+         "Separate the numbers with spaces or semicolons and use a point for decimals, for ",
+         "example 0.5 0.8.")
+}
+
 .pex_grid_set <- function(model, section, rows, ids = NULL, context = NULL) {
   rows <- .pex_grid_rows(rows)
   bad <- .pex_grid_bad_number(section, rows)
+  if (is.null(bad) && section == "calibration_parameters" && !is.null(rows$start)) {
+    bad <- .pex_grid_bad_starts(rows)
+  }
   if (!is.null(bad)) return(.pex_grid_fail(model, ids, bad))
   out <- tryCatch({
     if (section %in% .pex_matrix_sections) {
@@ -285,7 +316,8 @@
     } else if (section == "subgroups") {
       .pex_grid_set_subgroups(model, rows, ids)
     } else if (section %in% c("scenarios", "subgroup_values", "correlations", "observed",
-                              "parameter_groups", "budget", "reactions", "outcomes",
+                              "parameter_groups", "budget", "calibration_targets",
+                              "calibration_parameters", "reactions", "outcomes",
                               "patient_data")) {
       x <- unclass(model)
       x[[section]] <- rows
@@ -375,6 +407,7 @@
       x[[sec]] <- df
     }
     x$observed <- follow(x$observed, "curve")
+    x$calibration_targets <- follow(x$calibration_targets, "state")
   } else if (section == "strategies") {
     source <- if (any(kept)) new_names[kept][1L] else NA_character_
     added <- new_names[!kept]
@@ -395,6 +428,7 @@
     }
     x$observed <- follow(x$observed, "strategy")
     x$budget <- follow(x$budget, "strategy")
+    x$calibration_targets <- follow(x$calibration_targets, "strategy")
     # A simulation's reactions go with a deleted strategy, and its formulas
     # follow a renamed one where they compare `strategy` with its name.
     x$reactions <- follow(x$reactions, "strategy")
@@ -531,6 +565,12 @@
       hit <- pg$parameter %in% names(map)
       x$parameter_groups$parameter[hit] <- unname(map[pg$parameter[hit]])
       changed <- c(changed, "parameter_groups")
+    }
+    cp <- x$calibration_parameters
+    if (section == "parameters" && any(cp$parameter %in% names(map))) {
+      hit <- cp$parameter %in% names(map)
+      x$calibration_parameters$parameter[hit] <- unname(map[cp$parameter[hit]])
+      changed <- c(changed, "calibration_parameters")
     }
     if (section == "parameters") {
       for (field in c("threshold_parameter", "twoway_x", "twoway_y")) {

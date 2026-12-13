@@ -46,6 +46,11 @@
 #'   (refused, as for `dsa`, when run on another version of the model): how
 #'   the subgroups and the population were computed, in a section of its own,
 #'   as a subgroup analysis describes heterogeneity rather than uncertainty.
+#' @param calibration Optional result of [pex_calibrate()] for this model,
+#'   whose base case may or may not use the calibrated values (refused, as by
+#'   [pex_report()], when the model differs otherwise): the targets, the
+#'   measure of fit, the search and its result, and whether the base case uses
+#'   the calibrated values, in a section before the sensitivity analyses.
 #'
 #' @return The text, invisibly when it is written to a file.
 #' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
@@ -65,7 +70,8 @@
 #' # utils::browseURL(path)
 pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                         wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
-                        format = NULL, replicate = NULL, subgroups = NULL) {
+                        format = NULL, replicate = NULL, subgroups = NULL,
+                        calibration = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (is.null(format)) {
@@ -77,6 +83,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
   }
   analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
                                   replicate, subgroups)
+  .pex_check_calibration_result(calibration, model, "pex_methods")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
   blocks <- c(.pex_methods_head(model),
@@ -85,12 +92,13 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_calculations(model),
               .pex_methods_inputs(model),
               .pex_methods_formulas(model),
+              .pex_methods_calibration(calibration, model),
               .pex_methods_analyses(model, analyses, wtp, population),
               .pex_methods_replicate(analyses$replicate),
               .pex_methods_subgroups(analyses$subgroups),
               .pex_methods_budget(model, analyses$psa, analyses$scenarios),
               .pex_methods_results(res),
-              .pex_methods_references(model, analyses, population))
+              .pex_methods_references(model, analyses, population, calibration))
   # Sections leave out what does not apply as NULL.
   blocks <- Filter(Negate(is.null), blocks)
   text <- if (format == "html") {
@@ -1069,6 +1077,101 @@ li { margin: 0.2em 0; }"
     })))
 }
 
+# The calibration given to pex_methods(), run on this version of the model.
+.pex_methods_calibration <- function(cal, model) {
+  if (is.null(cal)) return(NULL)
+  code <- .pex_doc_code
+  math <- .pex_doc_math
+  i <- math("i", "<i>i</i>")
+  p <- cal$parameters
+  tg <- cal$targets
+  n_par <- nrow(p)
+  n_tg <- nrow(tg)
+  n_search <- nrow(cal$searches)
+  weighted <- any(tg$weight != 1)
+  brent <- cal$method == "Brent"
+  names_code <- lapply(seq_len(n_par), function(k) {
+    list(if (k > 1L) if (k == n_par) " and " else ", ", code(p$name[k]))
+  })
+  method <- c("Nelder-Mead" = "the Nelder-Mead method", BFGS = "the BFGS method",
+              "L-BFGS-B" = "the L-BFGS-B method, which keeps within the bounds",
+              Brent = "Brent's method, which searches between the bounds")[[cal$method]]
+  control <- cal$control
+  settings <- if (length(control) == 0L) {
+    "its default settings"
+  } else {
+    paste("the settings", paste(names(control),
+                                vapply(control, \(v) paste(format(v), collapse = " "), ""),
+                                sep = " = ", collapse = ", "))
+  }
+  tables <- .pex_calibration_tables(cal)
+  warnings <- cal$warnings
+  c(list(
+    .pex_doc_h(2, "Calibration"),
+    .pex_doc_p(if (n_par == 1L) "The value of the parameter " else
+                 paste0("The values of the ", n_par, " parameters "), names_code,
+               if (n_par == 1L) " was" else " were", " calibrated to ", n_tg, " target",
+               if (n_tg != 1L) "s", ", each the share of one strategy's cohort in one health ",
+               "state at a time (Vanni et al., 2011): the values that minimized the ",
+               if (weighted) "weighted ", "sum of squared differences between the model's shares ",
+               "and the targets, every other input at its base-case value:"),
+    .pex_doc_eq(paste0("\\mathrm{SS}(\\theta) = \\sum_{i=1}^{n} ", if (weighted) "w_i\\, ",
+                       "\\left(m_i(\\theta) - t_i\\right)^2"),
+                paste0("SS(<i>&theta;</i>) = &sum;<sub><i>i</i>=1</sub><sup><i>n</i></sup> ",
+                       if (weighted) "<i>w</i><sub><i>i</i></sub> ",
+                       "(<i>m</i><sub><i>i</i></sub>(<i>&theta;</i>) &minus; ",
+                       "<i>t</i><sub><i>i</i></sub>)<sup>2</sup>"))),
+    .pex_doc_where(
+      list(math("\\theta", "<i>&theta;</i>"), " = the values of the calibrated parameters"),
+      list(math("m_i(\\theta)", "<i>m</i><sub><i>i</i></sub>(<i>&theta;</i>)"),
+           " = the model's share of target ", i, " at those values, from the cohort trace, ",
+           "joined by a straight line between the cycle boundaries"),
+      list(math("t_i", "<i>t</i><sub><i>i</i></sub>"), " = the share of target ", i),
+      if (weighted) {
+        list(math("w_i", "<i>w</i><sub><i>i</i></sub>"), " = the weight of target ", i)
+      },
+      list(math("n", "<i>n</i>"), " = the number of targets (", n_tg, ")")),
+    list(
+      .pex_doc_p("The search used ", method, ", of R's ", code("optim()"), " function, with ",
+                 settings, ". ",
+                 if (brent) {
+                   "It needs every value between the bounds to be feasible. "
+                 } else {
+                   paste0("Values outside the bounds, values that a parameter's distribution ",
+                          "does not allow and values at which the model could not run were ",
+                          "infeasible, with an infinite sum. ")
+                 },
+                 if (n_search > 1L) {
+                   paste0("Searches from ", n_search, " starts showed whether the targets ",
+                          "identify the parameters: searches that reach different values with ",
+                          "about the same sum show that they do not (Alarid-Escudero et al., ",
+                          "2018).")
+                 } else if (brent) {
+                   paste0("The start in the table is where the shares at the start were ",
+                          "computed; Brent's method does not use it.")
+                 } else {
+                   "The search started at the values in the table (Start)."
+                 }),
+      .pex_doc_table(tables$parameters, .pex_calibration_align(tables$parameters, "parameters"),
+                     caption = "Calibrated parameters", code = 1L),
+      .pex_doc_table(tables$targets, .pex_calibration_align(tables$targets, "targets"),
+                     caption = "The targets and the model's shares at the start and at the calibrated values")),
+    if (!is.null(tables$searches)) {
+      list(.pex_doc_table(tables$searches, .pex_calibration_align(tables$searches, "searches"),
+                          caption = "Each search"))
+    },
+    list(.pex_doc_p(.pex_calibration_sentence(cal), " ",
+                    .pex_calibration_use_sentence(cal, model))),
+    if (length(warnings) > 0L) {
+      list(.pex_doc_p("The calibration warned:"),
+           do.call(.pex_doc_ul, as.list(paste0(toupper(substr(warnings, 1L, 1L)),
+                                               substring(warnings, 2L)))))
+    },
+    list(.pex_doc_p("The calibrated parameters kept their distributions and DSA ranges, so the ",
+                    "sensitivity analyses do not include the uncertainty of the calibration ",
+                    "itself.")))
+}
+
 # How each sensitivity analysis was run, from its own settings.
 .pex_methods_analyses <- function(model, analyses, wtp, population) {
   out <- list(.pex_doc_h(2, "Sensitivity analyses"))
@@ -1590,10 +1693,14 @@ li { margin: 0.2em 0; }"
     lapply(.pex_summary_tables(sm), function(t) .pex_doc_table(t$df, t$align, t$caption)))
 }
 
-.pex_methods_references <- function(model, analyses, population) {
+.pex_methods_references <- function(model, analyses, population, calibration = NULL) {
   url <- .pex_doc_url
   b <- .pex_budget(model)
   refs <- list(
+    alarid_nonid = list(paste("Alarid-Escudero F, MacLehose RF, Peralta Y, Kuntz KM, Enns EA.",
+                              "Nonidentifiability in model calibration and implications for",
+                              "medical decision making. Med Decis Making. 2018;38(7):810-821. "),
+                        url("https://doi.org/10.1177/0272989X18792283")),
     alarid = list(paste("Alarid-Escudero F, Enns EA, Kuntz KM, Michaud TL, Jalal H. \"Time",
                         "traveling is just too dangerous\" but some methods are worth",
                         "revisiting: the advantages of expected loss curves over",
@@ -1633,6 +1740,9 @@ li { margin: 0.2em 0; }"
                           "Budget Impact Analysis Good Practice II Task Force. Value Health.",
                           "2014;17(1):5-14. "),
                     url("https://doi.org/10.1016/j.jval.2013.08.2291")),
+    vanni = list(paste("Vanni T, Karnon J, Madan J, et al. Calibrating models in economic",
+                       "evaluation: a seven-step approach. Pharmacoeconomics. 2011;29(1):35-49. "),
+                 url("https://doi.org/10.2165/11584600-000000000-00000")),
     zaric = list(paste("Zaric GS. The impact of ignoring population heterogeneity when Markov",
                        "models are used in cost-effectiveness analysis. Med Decis Making.",
                        "2003;23(5):379-396. "),
@@ -1640,11 +1750,13 @@ li { margin: 0.2em 0; }"
   # The values of information need two or more strategies.
   voi <- !is.null(analyses$psa) && nrow(model$strategies) > 1L
   des <- model$type == "des"
-  used <- c(alarid = voi, briggs = !is.null(analyses$replicate),
+  used <- c(alarid = voi,
+            alarid_nonid = !is.null(calibration) && nrow(calibration$searches) > 1L,
+            briggs = !is.null(analyses$replicate),
             elbasha = !des && model$settings$correction == "trapezoid",
             husereau = TRUE, rothery = voi && population != 1, sanchez = des, strong = voi,
             sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
-            zaric = !is.null(analyses$subgroups))
+            vanni = !is.null(calibration), zaric = !is.null(analyses$subgroups))
   list(.pex_doc_h(2, "Software and references"),
        .pex_doc_p("The model was built and run with PEx Easy ", .pex_version(),
                   " (the PExEasy package) in ", R.version.string, "."),

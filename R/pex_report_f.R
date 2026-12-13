@@ -36,6 +36,13 @@
 #'   (refused, as for `dsa`, when run on another version of the model): the
 #'   subgroups, their shares and changes, and the comparison of each strategy
 #'   with the comparator in every subgroup and in the population.
+#' @param calibration Optional result of [pex_calibrate()] for this model,
+#'   whose base case may or may not use the calibrated values (refused when
+#'   the model differs otherwise in what changes results, or in its
+#'   calibration targets or parameters to calibrate): the method, the fit,
+#'   the calibrated values and the shares at the targets. The comparison
+#'   of the base case with the model's calibration targets is in the results
+#'   whenever the model has targets.
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -49,12 +56,13 @@
 #' # utils::browseURL(path)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
-                       replicate = NULL, subgroups = NULL) {
+                       replicate = NULL, subgroups = NULL, calibration = NULL) {
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite")
   .pex_check_population(population, "pex_report")
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
                                   replicate, subgroups)
+  .pex_check_calibration_result(calibration, model, "pex_report")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
   others <- setdiff(model$strategies$name, .pex_comparator(model))
@@ -85,6 +93,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       Task = checklist$item, Found = checklist$message, `In the app` = checklist$step,
       check.names = FALSE)),
     .pex_report_results(res),
+    if (!is.null(calibration)) .pex_report_calibration(calibration, model),
     if (!is.null(replicate)) .pex_report_replicate(replicate),
     if (!is.null(dsa)) .pex_report_dsa(dsa, others),
     if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
@@ -142,6 +151,21 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     lists[[arg]] <- x
   }
   c(single, lists)
+}
+
+# A calibration given to pex_report() or pex_methods() (`fn`), checked to have
+# run on this version of the model, whose base case may use the calibrated
+# values or not.
+.pex_check_calibration_result <- function(calibration, model, fn) {
+  if (is.null(calibration)) return(invisible())
+  if (!inherits(calibration, "pex_calibration")) {
+    stop(fn, "(): 'calibration' must be the result of pex_calibrate().", call. = FALSE)
+  }
+  if (!.pex_calibration_matches(calibration, model)) {
+    stop(fn, "(): 'calibration' was run on another version of the model; run it again.",
+         call. = FALSE)
+  }
+  invisible()
 }
 
 # The thresholds of the PSA's acceptability and expected loss curves and EVPI,
@@ -466,6 +490,22 @@ img, svg { max-width: 100%; height: auto; }
                                  check.names = FALSE),
                       "rlrr", caption = paste("People starting each strategy each year, for the",
                                               "budget impact (it changes no result)"))
+    },
+    if (nrow(model$calibration_targets) > 0L && !des) {
+      ct <- model$calibration_targets
+      .pex_html_table(data.frame(Strategy = ct$strategy, State = ct$state,
+                                 `Time (years)` = .pex_report_num(ct$time),
+                                 `Share (0 to 1)` = .pex_report_num(ct$share),
+                                 Weight = .pex_report_num(ct$weight), check.names = FALSE),
+                      "llrrr", caption = "Calibration targets (they change no result)")
+    },
+    if (nrow(model$calibration_parameters) > 0L && !des) {
+      cp <- model$calibration_parameters
+      .pex_html_table(data.frame(Parameter = cp$parameter,
+                                 `Lower bound` = .pex_report_num(cp$lower),
+                                 `Upper bound` = .pex_report_num(cp$upper),
+                                 `Starting values` = cp$start, check.names = FALSE),
+                      "lrrl", caption = "Parameters to calibrate (they change no result)")
     })
 }
 
@@ -707,6 +747,7 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_plot(function() pex_plot_trace(res), "Share of the cohort in each state over time",
                    height = if (nrow(s) <= 3L) 4.5 else 7.5),
     .pex_report_survival(res),
+    .pex_report_targets(res),
     if (nrow(s) > 1L) .pex_report_horizon(res),
     .pex_report_budget(res))
 }
@@ -768,6 +809,55 @@ img, svg { max-width: 100%; height: auto; }
         .pex_html_table(.pex_observed_table(cmp), "llrrrr",
                         caption = "The model compared with observed survival"))
     })
+}
+
+# The comparison of the base case with the calibration targets that can be
+# used, when there are any.
+.pex_report_targets <- function(res) {
+  cmp <- pex_compare_targets(res)
+  if (nrow(cmp) == 0L) return(NULL)
+  tab <- .pex_targets_table(cmp)
+  c("<h3>Calibration targets</h3>",
+    paste0("<p>", .pex_xml(.pex_targets_note), "</p>"),
+    .pex_html_table(tab, paste0("ll", strrep("r", ncol(tab) - 2L)),
+                    caption = "The model compared with the calibration targets"),
+    paste0("<p>", .pex_xml(.pex_targets_sum(cmp)), "</p>"),
+    .pex_html_plot(function() pex_plot_calibration(res),
+                   "Calibration targets and the share of each strategy's cohort in their states",
+                   height = .pex_calibration_plot_height(cmp)))
+}
+
+# Plots of the calibration have one row of panels for up to three states,
+# then two panels a row.
+.pex_calibration_plot_height <- function(targets) {
+  n <- length(unique(targets$state))
+  if (n <= 3L) 4.5 else 1.5 + 3 * ceiling(n / 2)
+}
+
+.pex_report_calibration <- function(cal, model) {
+  tables <- .pex_calibration_tables(cal)
+  table <- function(name, caption) {
+    if (is.null(tables[[name]])) return(NULL)
+    .pex_html_table(tables[[name]], .pex_calibration_align(tables[[name]], name),
+                    caption = caption)
+  }
+  warnings <- cal$warnings
+  c("<h2>Calibration</h2>",
+    paste0("<p>", .pex_xml(.pex_calibration_sentence(cal)), " ",
+           .pex_xml(.pex_calibration_use_sentence(cal, model)), "</p>"),
+    if (length(warnings) > 0L) {
+      c("<p>The calibration warned:</p>", "<ul>",
+        paste0("<li>", .pex_xml(paste0(toupper(substr(warnings, 1L, 1L)),
+                                       substring(warnings, 2L))), "</li>"),
+        "</ul>")
+    },
+    table("parameters", "Calibrated parameters"),
+    table("targets", "The targets at the start and at the calibrated values"),
+    table("searches", "Each search"),
+    .pex_html_plot(function() pex_plot_calibration(cal),
+                   paste("Calibration targets and the share of each strategy's cohort in their",
+                         "states at the calibrated values (solid) and at the start (dashed)"),
+                   height = .pex_calibration_plot_height(cal$targets)))
 }
 
 # The budget impact by year, by strategy and by cost category, as shown in
