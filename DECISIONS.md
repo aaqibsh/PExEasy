@@ -3378,3 +3378,25 @@ later), **Open** (needs your input before going further).
   reads (`hr_S1`, `hr_S2`, `u_TrtA`) and uses a truncated normal
   distribution, which PEx Easy does not have; a check of it would need
   that distribution, a change to the package.
+
+### D105. dampack's basic cost-effectiveness and PSA analysis vignettes, with no new function — Adopted
+- **What:** the cross-check runs `calculate_icers()` as dampack's
+  vignettes "Basic Cost Effectiveness Analysis" and "Probabilistic
+  Sensitivity Analysis: Analysis" do (five HIV screening strategies read
+  from the vignette's code, and the mean costs and effects of the PSAs
+  `psa_cdiff` and `example_psa`) and compares `pex_icer()` exactly: each
+  strategy's status, and the incremental cost, incremental effect and
+  ICER of each strategy on the frontier. 30 numbers; the package does not
+  change.
+- **Why:** with dampack's 100 strategies (D45), these complete the
+  vignettes' incremental analyses: a dominated strategy on its own, an
+  extendedly dominated one among three, and a frontier of six of 11.
+  The vignettes' acceptability and expected loss curves are already
+  compared on the same samples (D45, D66).
+- **How:** only the vignette's assignments of `v_hiv_*` are evaluated, so
+  that its `library()` calls (kableExtra, dplyr) are not needed. The
+  vignettes' other parts are not in PEx Easy: standard deviations of a
+  PSA's costs and effects (PEx Easy gives 95% intervals), one-way and
+  two-way analyses from a PSA by regression (`owsa()`, `twsa()`,
+  `metamodel()`), and, in the vignette "Value of Information",
+  `calc_evppi()` with dampack's own regression and `calc_evsi()`.

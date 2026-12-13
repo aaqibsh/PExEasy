@@ -4632,6 +4632,46 @@ if (has("dampack")) {
             theirs$ICER[with_icer], exact(theirs$ICER[with_icer]))
   )
 
+  # dampack's vignette "Basic Cost Effectiveness Analysis" runs
+  # calculate_icers() on an example of HIV screening strategies, whose
+  # numbers are read from the vignette's code, and on the mean costs and
+  # effects of a PSA of C. difficile strategies (psa_cdiff); the vignette
+  # "Probabilistic Sensitivity Analysis: Analysis" does the same with the
+  # means of example_psa.
+  cea_env <- new.env(parent = asNamespace("dampack"))
+  for (e in parse(system.file("doc", "basic_cea.R", package = "dampack"))) {
+    if (is.call(e) && identical(e[[1L]], as.name("<-")) &&
+        startsWith(deparse(e[[2L]]), "v_hiv_")) eval(e, cea_env)
+  }
+  utils::data("psa_cdiff", package = "dampack", envir = env)
+  icer_rows <- function(model, cost, effect, strategies) {
+    theirs <- dampack::calculate_icers(cost, effect, strategies)
+    ours <- pex_icer(cost, effect, strategies)
+    ours <- ours[match(as.character(theirs$Strategy), ours$strategy), ]
+    on <- !is.na(theirs$ICER)
+    rbind(
+      compare("incremental analysis", dampack_source, model,
+              "strategies with the same status", "all",
+              sum(as_dampack[ours$status] == theirs$Status), nrow(theirs), 0),
+      compare("incremental analysis", dampack_source, model, "incremental cost",
+              ours$strategy[on], ours$inc_cost[on], theirs$Inc_Cost[on],
+              exact(theirs$Inc_Cost[on])),
+      compare("incremental analysis", dampack_source, model, "incremental effect",
+              ours$strategy[on], ours$inc_effect[on], theirs$Inc_Effect[on],
+              exact(theirs$Inc_Effect[on])),
+      compare("incremental analysis", dampack_source, model, "ICER", ours$strategy[on],
+              ours$icer[on], theirs$ICER[on], exact(theirs$ICER[on])))
+  }
+  cdiff <- summary(env$psa_cdiff)
+  psa_means <- summary(env$example_psa_obj)
+  checks$dampack_basic_cea <- rbind(
+    icer_rows("HIV screening, dampack's basic cost-effectiveness analysis vignette",
+              cea_env$v_hiv_costs, cea_env$v_hiv_qalys, cea_env$v_hiv_strat_names),
+    icer_rows("psa_cdiff means, dampack's basic cost-effectiveness analysis vignette",
+              cdiff$meanCost, cdiff$meanEffect, cdiff$Strategy),
+    icer_rows("example_psa means, dampack's PSA analysis vignette",
+              psa_means$meanCost, psa_means$meanEffect, psa_means$Strategy))
+
   # dampack's ceac() and calc_evpi() pick each sample's best strategy with
   # max.col(), which treats net benefits within 1e-5 of the largest absolute
   # one as tied and breaks such ties at random. PEx Easy (and BCEA) take the

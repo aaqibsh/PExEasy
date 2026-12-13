@@ -56,7 +56,7 @@ first_rows <- grepl("(introduction|homogeneous model|time-varying model) vignett
 eh_rows <- grepl("(probabilistic analysis|tabular input) vignette", results$model)
 eh_runs <- eh_rows & grepl("^(cost|QALYs), (.+ = |profile )", results$quantity)
 mlogit_rows <- grepl("multinomial logistic regression vignette", results$model)
-cea_rows <- grepl("cost-effectiveness analysis vignette", results$model)
+cea_rows <- grepl("hesim's cost-effectiveness analysis vignette", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -1964,6 +1964,41 @@ knitr::kable(bs_tab, row.names = FALSE, align = c("l", rep("r", ncol(bs_tab) - 1
 (Alarid-Escudero et al. 2024) on dampack's example of 100 strategies, many of
 them strongly or extendedly dominated: all 100 strategies have the same
 status, and the five ICERs on the efficiency frontier are the same.
+
+The same comparison was made on the examples of dampack's vignettes "Basic
+Cost Effectiveness Analysis" (five HIV screening strategies, whose costs and
+QALYs are typed in its code, and the mean costs and effects of a PSA of 11
+strategies against *C. difficile* infection) and "Probabilistic Sensitivity
+Analysis: Analysis" (the means of its example PSA of three strategies). Each
+strategy has the same status, and the incremental costs, incremental effects
+and ICERs on the efficiency frontier are the same:
+
+```{r, echo = FALSE}
+basic_rows <- results[grepl("dampack's (basic cost-effectiveness|PSA) analysis vignette",
+                            results$model), ]
+basic_status <- basic_rows$quantity == "strategies with the same status"
+knitr::kable(do.call(rbind, lapply(split(seq_len(nrow(basic_rows)),
+                                         factor(basic_rows$model, unique(basic_rows$model))),
+                                   function(i) {
+  g <- basic_rows[i, ]
+  s <- basic_status[i]
+  data.frame(
+    Example = sub(", dampack's.*$", "", g$model[1]),
+    Vignette = sub("^.*, dampack's (.*) vignette$", "\\1", g$model[1]),
+    "Same status" = paste(g$pex[s], "of", g$reference[s]),
+    "On the frontier" = sum(g$quantity == "ICER") + 1,
+    "Largest relative difference" = sci(max(g$relative[!s])),
+    check.names = FALSE)
+})), row.names = FALSE, align = "llrrr")
+```
+
+<details><summary>Every incremental cost, effect and ICER</summary>
+
+```{r, echo = FALSE}
+show(basic_rows[!basic_status, ], "dampack")
+```
+
+</details>
 
 `pex_ceac()` and `pex_evpi()` were compared with dampack's `ceac()` and
 `calc_evpi()` and with BCEA's `multi.ce()` (Baio et al. 2017): the

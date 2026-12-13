@@ -9090,7 +9090,8 @@ the cross-check, with what they need: values at the start (10.7), the
 probabilistic analysis and models from tables (10.8), survival models
 (10.9) and calibration (10.10). 10.11 and 10.12 do the same for hesim's
 remaining vignettes; 10.12 waits for the user (D103: WARDEN's seeds).
-10.13 adds dampack's vignette on deterministic sensitivity analysis.
+10.13 adds dampack's vignette on deterministic sensitivity analysis,
+10.14 its vignettes on cost-effectiveness and PSA analysis.
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -10985,3 +10986,53 @@ strategy changes and 64 for the two-way analysis) and the 3,990 earlier
 ones, whose rows in the CSV are unchanged. The article knits with the
 new section, and its summary labels the 4 rows of the changes "between
 the same two of dampack's 100 values".
+
+### 10.14 dampack's basic cost-effectiveness and PSA analysis vignettes (D105)
+
+Design (10.14): dampack's vignette "Basic Cost Effectiveness Analysis"
+runs `calculate_icers()` on two examples: five HIV screening strategies
+(costs and QALYs typed in its code, one strategy dominated) and the mean
+costs and effects of a PSA of 11 C. difficile strategies (`psa_cdiff`:
+six on the frontier, one extendedly dominated, four dominated). Its
+vignette "Probabilistic Sensitivity Analysis: Analysis" does the same
+with the means of `example_psa` (three strategies, one extendedly
+dominated), and draws its acceptability and expected loss curves, which
+the cross-check already compares on the same samples (D45, D66). PEx
+Easy's counterpart is `pex_icer()`, already compared on dampack's 100
+strategies. The rest of the two vignettes is not in PEx Easy: standard
+deviations of a PSA's costs and effects (PEx Easy gives 95% intervals),
+one-way and two-way analyses from a PSA by regression (`owsa()`,
+`twsa()`, `metamodel()`), and the tornado and plots built on them; the
+vignette "Value of Information" adds `calc_evppi()` with dampack's own
+regression and `calc_evsi()`, the expected value of sample information,
+which PEx Easy does not have either.
+
+Specification (10.14):
+
+1. A block in the dampack part of the cross-check, after the 100
+   strategies: the HIV numbers read from the vignette's code (only its
+   assignments of `v_hiv_*`, evaluated in a child of dampack's namespace),
+   `psa_cdiff` and `example_psa_obj` from dampack's data.
+2. Rows of check "incremental analysis", exact, for each example: the
+   strategies (of all) with the same status, and the incremental cost,
+   incremental effect and ICER of each strategy on the frontier past the
+   first (HIV 1 + 9, C. difficile 1 + 15, example_psa 1 + 3: 30).
+3. The validation article: a paragraph and a table after the 100
+   strategies; D105; no NEWS bullet; CLAUDE.md and progress.
+
+Plan (10.14): the block after `checks$dampack_icers`; the full
+cross-check; the article; D105; the documentation; commit.
+
+Plan review: each point of the specification has a step. The means are
+dampack's (`summary()` of its PSA objects), as in the vignettes, so the
+rows compare `pex_icer()` with `calculate_icers()` on the same numbers;
+PEx Easy's means of the same samples are `colMeans()`, which needs no
+check. No package code changes, so no test changes.
+
+Status (10.14): done. No package code changed, so no tests were run. The
+full cross-check compares 4,208 numbers, all agree: the 30 new ones (10
+for the HIV screening strategies, 16 for the means of `psa_cdiff` and 4
+for those of the example PSA) and the 4,178 earlier ones, whose rows in
+the CSV are unchanged. The article knits with the new table; the filter
+of hesim's cost-effectiveness rows now names hesim, so the section on it
+is unchanged.

@@ -3656,6 +3656,36 @@
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","93",69120.9066527013,69120.9066527013,0,0.0000691209066527013,TRUE
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","70",75504.9602859473,75504.9602859473,0,0.0000755049602859473,TRUE
 "incremental analysis","dampack 1.0.2.1000","hund_strat, 100 strategies","ICER","52",206582.463184394,206582.463184394,0,0.000206582463184394,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","strategies with the same status","all",5,5,0,0,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","incremental cost","one time",1000,1000,0,0.000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","incremental cost","5yr",1020,1020,0,0.00000102,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","incremental cost","3yr",420,420,0,0.00000042,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","incremental effect","one time",0.0266666666666637,0.0266666666666637,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","incremental effect","5yr",0.0174999999999983,0.0174999999999983,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","incremental effect","3yr",0.00416666666666998,0.00416666666666998,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","ICER","one time",37500.0000000041,37500.0000000041,0,0.0000375000000000041,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","ICER","5yr",58285.71428572,58285.71428572,0,0.00005828571428572,TRUE
+"incremental analysis","dampack 1.0.2.1000","HIV screening, dampack's basic cost-effectiveness analysis vignette","ICER","3yr",100799.99999992,100799.99999992,0,0.00010079999999992,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","strategies with the same status","all",11,11,0,0,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental cost","s27",205.246647727639,205.246647727639,0,0.000000205246647727639,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental cost","s33",101.006113402713,101.006113402713,0,0.000000101006113402713,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental cost","s31",291.815590339931,291.815590339931,0,0.000000291815590339931,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental cost","s43",138.039379725262,138.039379725262,0,0.000000138039379725262,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental cost","s44",593.668583615326,593.668583615326,0,0.000000593668583615327,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental effect","s27",0.0741001493866911,0.0741001493866911,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental effect","s33",0.0248475625643216,0.0248475625643216,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental effect","s31",0.0577141610298533,0.0577141610298533,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental effect","s43",0.0162318758983169,0.0162318758983169,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","incremental effect","s44",0.0154751705825014,0.0154751705825014,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","ICER","s27",2769.85470915263,2769.85470915263,0,0.00000276985470915263,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","ICER","s33",4065.03105249231,4065.03105249231,0,0.00000406503105249231,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","ICER","s31",5056.2216470406,5056.2216470406,0,0.0000050562216470406,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","ICER","s43",8504.2160616553,8504.2160616553,0,0.0000085042160616553,TRUE
+"incremental analysis","dampack 1.0.2.1000","psa_cdiff means, dampack's basic cost-effectiveness analysis vignette","ICER","s44",38362.6519947134,38362.6519947134,0,0.0000383626519947134,TRUE
+"incremental analysis","dampack 1.0.2.1000","example_psa means, dampack's PSA analysis vignette","strategies with the same status","all",3,3,0,0,TRUE
+"incremental analysis","dampack 1.0.2.1000","example_psa means, dampack's PSA analysis vignette","incremental cost","Chemo",14771.9207259691,14771.9207259691,0,0.0000147719207259691,TRUE
+"incremental analysis","dampack 1.0.2.1000","example_psa means, dampack's PSA analysis vignette","incremental effect","Chemo",0.383766887048401,0.383766887048401,0,0.000000001,TRUE
+"incremental analysis","dampack 1.0.2.1000","example_psa means, dampack's PSA analysis vignette","ICER","Chemo",38491.9106481067,38491.9106481067,0,0.0000384919106481067,TRUE
 "CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP   1,000","Chemo",0.0073,0.0073,0,0.000000000001,TRUE
 "CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP   1,000","Radio",0.7799,0.7799,0,0.000000000001,TRUE
 "CEAC and EVPI","dampack 1.0.2.1000","example_psa_obj, 3 strategies","probability most cost-effective, WTP   1,000","Surgery",0.2128,0.2128,0,0.000000000001,TRUE
