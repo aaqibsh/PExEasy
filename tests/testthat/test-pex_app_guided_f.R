@@ -97,3 +97,9 @@ test_that(".pex_expert_options_used lists the expert options a model uses", {
   expect_identical(.pex_expert_options_used(m),
                    "values that accrue over time counted backward (Build > 2. Settings)")
 })
+
+test_that("the guided note on events says when a simulation needs resources", {
+  note <- .pex_guided_text$events
+  expect_true(any(grepl("seize()", note, fixed = TRUE) &
+                    grepl("Patients share the resources", note, fixed = TRUE)))
+})

@@ -65,7 +65,12 @@
           "event happens only when a reaction schedules it, at the time the reaction",
           "gives."),
     paste("Events that fall at the same time happen in the order of this list, so put",
-          "death last unless it should come first.")),
+          "death last unless it should come first."),
+    paste("Most simulations need no resources. Add one when the patients compete for",
+          "something in short supply, such as beds: give its number of units, take a unit",
+          "in a reaction with seize(), give it back with the action Release a resource,",
+          "and tick Patients share the resources in 2. Settings, so that a patient who",
+          "finds no unit free waits in its queue.")),
   items = c(
     paste("Items are the values each patient has: their characteristics, such as an age,",
           "the times drawn for their events, and their current utility and cost. Give",

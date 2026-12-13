@@ -1767,3 +1767,17 @@ test_that("a constrained model without resources warns about draws in reactions 
   expect_des_check(m, "Reactions", "random numbers", "warning")
   expect_output(print(m), "Resources:  none; constrained", fixed = TRUE)
 })
+
+test_that("a simulation's run stays current when only a description changes", {
+  m <- pex_example("warden_ssd_constrained")
+  inputs <- .pex_des_run_inputs(m)
+  m2 <- m
+  m2$resources$description[1] <- "Hospital beds"
+  m2$items$description[1] <- "Seeds"
+  m2$events$description[2] <- "Gets sicker"
+  m2$strategies$description[1] <- "New treatment"
+  m2$outcomes$description[1] <- "Quality-adjusted life years"
+  expect_identical(.pex_des_run_inputs(m2), inputs)
+  m2$resources$expression[1] <- "600"
+  expect_false(identical(.pex_des_run_inputs(m2), inputs))
+})

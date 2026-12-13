@@ -647,8 +647,14 @@ pexeasy_app <- function(model = NULL) {
     "their current utility."),
   "Reaction" = paste(
     "What happens at the start of a patient's simulation or at an event: an item",
-    "is set, an event is scheduled, moved or removed, or the patient's simulation",
-    "ends.")
+    "is set, an event is scheduled, moved or removed, a unit of a resource is",
+    "given back, or the patient's simulation ends."),
+  "Resource" = paste(
+    "Something the patients of a strategy share, such as beds: a patient takes a",
+    "unit and gives it back later, and joins a queue when none is free; or a",
+    "value they share, such as a count of patients. The patients share them in a",
+    "constrained simulation, which processes the events of all the patients of a",
+    "strategy in time order.")
 )
 
 # What the formulas of a simulation's items and reactions can use (D86).
@@ -724,6 +730,23 @@ pexeasy_app <- function(model = NULL) {
       "adj_val(time, next_event_time(), 1, u_age[floor(at + age)], discount_effects)"),
     c("next_event_time()", "WARDEN: the time of the patient's next scheduled event",
       "next_event_time() - time"),
+    c("seize(r)",
+      paste("WARDEN: a unit of the resource r (Build > 3. Events) for the patient: TRUE",
+            "if the patient gets it, FALSE if the patient joins its queue; the action",
+            "Release a resource gives it back (reactions to events)"),
+      "seize(beds)"),
+    c("n_free(r), n_using(r), utilization(r), queue_size(r)",
+      paste("WARDEN: the free units of a resource, the units in use, the share of its",
+            "units in use and the number of patients in its queue"),
+      "n_free(beds)"),
+    c("had_to_queue(r), queue_time(r)",
+      paste("WARDEN: 1 if the patient has queued for a resource (0 if not), and the",
+            "time the patient has queued, missing if never (reactions to events)"),
+      "queue_time(beds)"),
+    c("shared_value(s), shared_add(s, x)",
+      paste("WARDEN: a value the patients share, and adding x to it, which gives the",
+            "new value (shared_add() in reactions to events)"),
+      "shared_add(sick_count, 1)"),
     c("patient_value(\"name\")",
       paste("The value of the patient being simulated in the patient data (Build > 6.",
             "Items), such as a trial patient's age; not in items computed once per run"),
@@ -743,9 +766,10 @@ pexeasy_app <- function(model = NULL) {
 
 .pex_formula_help <- function() {
   rows <- list(
-    c("Numbers and names", "0.25, p_sick, c_treatment", "Parameters and calculations by name"),
-    c("Arithmetic", "+  -  *  /  ^", "c_drug * 12, (1 - p_death) * p_sick"),
-    c("Comparisons and logic", "==  !=  <  >  <=  >=  &  |  !", "cycle <= 2"),
+    c("0.25, p_sick, c_treatment", "Numbers, and parameters and calculations by name",
+      "c_treatment * 12"),
+    c("+  -  *  /  ^", "Arithmetic", "c_drug * 12 + (1 - p_death) * c_care"),
+    c("==  !=  <  >  <=  >=  &  |  !", "Comparisons and logic", "cycle <= 2"),
     c("ifelse(test, yes, no)", "Choose a value", "ifelse(cycle <= 2, 2086.5, 0)"),
     c("min(), max()", "Smallest or largest value", "min(p_death * 3, 1)"),
     c("exp(), log(), sqrt(), abs(), round()", "Mathematical functions", "exp(-rate * cycle_length)"),
@@ -824,15 +848,18 @@ pexeasy_app <- function(model = NULL) {
   .pex_help_table(rows)
 }
 
+# Rows of what you can write, its meaning and an example. The example goes
+# under the meaning: a third column would leave the table too wide for its
+# card.
 .pex_help_table <- function(rows) {
   shiny::tags$table(
     class = "table table-sm pex-help-table",
     shiny::tags$thead(shiny::tags$tr(shiny::tags$th("You can write"),
-                                     shiny::tags$th("Meaning"),
-                                     shiny::tags$th("Example"))),
+                                     shiny::tags$th("Meaning and example"))),
     shiny::tags$tbody(lapply(rows, function(r) {
-      shiny::tags$tr(shiny::tags$td(shiny::tags$code(r[1L])), shiny::tags$td(r[2L]),
-                     shiny::tags$td(shiny::tags$code(r[3L])))
+      shiny::tags$tr(shiny::tags$td(shiny::tags$code(r[1L])),
+                     shiny::tags$td(r[2L], shiny::div(class = "pex-help-example",
+                                                      shiny::tags$code(r[3L]))))
     }))
   )
 }
@@ -920,7 +947,9 @@ pexeasy_app <- function(model = NULL) {
                       "Colon cancer: one to one conversion (WARDEN's example)" =
                         "warden_colon",
                       "Colon cancer: costs per cycle and PSA (WARDEN's example)" =
-                        "warden_colon_cycles")
+                        "warden_colon_cycles",
+                      "Shared beds: a resource constrained simulation (WARDEN's example)" =
+                        "warden_ssd_constrained")
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",
@@ -1008,6 +1037,13 @@ pexeasy_app <- function(model = NULL) {
                                 updateOn = "blur"),
             shiny::numericInput("set_simulation_seed", "Random seed", 1, min = 1, step = 1,
                                 updateOn = "blur"),
+            shiny::checkboxInput("set_constrained", "Patients share the resources (constrained)",
+                                 FALSE),
+            shiny::p(class = "text-muted small",
+                     "Ticked, the events of all the patients of a strategy are processed in",
+                     "time order, so that they share the resources of 3. Events (WARDEN's",
+                     "constrained engine); otherwise the patients are simulated one after",
+                     "another."),
             .pex_expert(shiny::selectInput(
               "set_accumulate", "Count values that accrue over time, such as a cost per year",
               c("Forward: from the event that sets them to the next event" = "forward",
@@ -1052,7 +1088,17 @@ pexeasy_app <- function(model = NULL) {
         "are used in formulas, so they start with a letter and have no spaces.",
         "Renaming an event updates every reaction that uses it.")),
       .pex_guided("events"),
-      .pex_grid_div("grid_events")),
+      .pex_grid_div("grid_events"),
+      shiny::h5(class = "mt-4", "Resources the patients share"),
+      shiny::p(class = "text-muted",
+               "What the patients of each strategy share, such as beds, with the number of",
+               "units, or a shared value, such as a count of patients, with its starting",
+               "value; each strategy has its own copy. A reaction takes a unit for the",
+               "patient with seize(beds), which is TRUE when the patient gets it and FALSE",
+               "when the patient joins the queue, and gives it back with the action",
+               "Release a resource; shared_add(count, 1) adds to a shared value (see Help).",
+               "The patients share them when the simulation is constrained (2. Settings)."),
+      .pex_grid_div("grid_resources")),
     bslib::nav_panel(
       "4. Strategies",
       .pex_intro(shiny::p(
@@ -1230,9 +1276,11 @@ pexeasy_app <- function(model = NULL) {
         "Reactions say what happens, in order: at the start of each patient's",
         "simulation, which schedules the first events, and at each event. A reaction",
         "sets an item to a formula, schedules an event at a time (or moves it if it is",
-        "scheduled), changes the time of a scheduled event, removes one, or ends the",
-        "patient's simulation (after the event's other reactions), or sets the last",
-        "number drawn from a random stream, for a luck adjustment. A reaction can be",
+        "scheduled), changes the time of a scheduled event, removes one, ends the",
+        "patient's simulation (after the event's other reactions), sets the last",
+        "number drawn from a random stream (for a luck adjustment) or gives back a",
+        "unit of a resource (Release a resource, whose formula can name the event",
+        "that the next patient in the resource's queue then has). A reaction can be",
         "for one strategy only, and its condition, a formula that is TRUE or FALSE,",
         "decides whether it happens. Times are in years since the start; time is the",
         "time of the event and get_event(\"death\") the time scheduled for an event.")),
@@ -1782,13 +1830,14 @@ pexeasy_app <- function(model = NULL) {
                      "correlations", "calculations", "tables", "transitions",
                      "curves", "state_values", "entry_values", "scenarios", "subgroups",
                      "subgroup_values", "observed", "parameter_groups", "budget", "events",
-                     "items", "reactions", "outcomes", "patient_data")
+                     "resources", "items", "reactions", "outcomes", "patient_data")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the
   # parameter groups grid the parameters, the observed survival grid the
   # strategies and curves, the budget grid the strategies, the reactions grid
-  # the strategies, events and items, and the outcomes grid the items.
+  # the strategies, events, items and resources of units, and the outcomes
+  # grid the items.
   # Renaming a strategy also renames it in the formulas of items and
   # reactions.
   dependents <- list(states = c(.pex_matrix_sections, "observed"),
@@ -1799,7 +1848,7 @@ pexeasy_app <- function(model = NULL) {
                                     "parameter_groups"),
                      calculations = c("scenarios", "subgroup_values"),
                      subgroups = "subgroup_values", events = "reactions",
-                     items = c("reactions", "outcomes"))
+                     resources = "reactions", items = c("reactions", "outcomes"))
   # The build steps of each type of model, in matching places: when a change
   # of type hides the step on screen, the step in its place is opened.
   type_pages <- list(markov = c("states", "transitions", "fit", "values"),
@@ -2037,6 +2086,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateNumericInput(session, "set_patients", value = s$patients)
       shiny::updateNumericInput(session, "set_simulation_seed", value = s$simulation_seed)
       shiny::updateSelectInput(session, "set_accumulate", selected = s$accumulate)
+      shiny::updateCheckboxInput(session, "set_constrained", value = isTRUE(s$constrained))
       shiny::updateSelectInput(session, "set_patient_rows", selected = s$patient_rows)
     }
 
@@ -2246,6 +2296,9 @@ pexeasy_app <- function(model = NULL) {
       change_settings(simulation_seed = input$set_simulation_seed)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_accumulate, change_settings(accumulate = input$set_accumulate),
+                        ignoreInit = TRUE)
+    shiny::observeEvent(input$set_constrained,
+                        change_settings(constrained = isTRUE(input$set_constrained)),
                         ignoreInit = TRUE)
     shiny::observeEvent(input$set_patient_rows,
                         change_settings(patient_rows = input$set_patient_rows), ignoreInit = TRUE)

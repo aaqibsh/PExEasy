@@ -7,13 +7,14 @@
 # the name, and a deletion removes the rows that refer to it (observed
 # survival included). Parameters, calculations and tables carry row ids too,
 # so a rename rewrites the formulas, scenarios, correlations, parameter
-# groups and analysis settings that use the name; so do the items and events
-# of a simulation, whose renames reach its reactions and outcomes. Subgroups
-# carry row ids too, so that their value rows follow a rename or a deletion.
+# groups and analysis settings that use the name; so do the items, events
+# and resources of a simulation, whose renames reach its items, reactions and
+# outcomes. Subgroups carry row ids too, so that their value rows follow a
+# rename or a deletion.
 
 .pex_named_sections <- c("states", "strategies", "cost_categories")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
-.pex_des_name_sections <- c("items", "events")
+.pex_des_name_sections <- c("items", "events", "resources")
 .pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections, .pex_des_name_sections,
                       "subgroups")
 .pex_matrix_sections <- c("transitions", "state_values", "entry_values", "curves")
@@ -120,6 +121,12 @@
   # reaction can set: those of a patient, not of the whole run.
   events = list(.pex_col("name", "Event"),
                 .pex_col("description", "Description")),
+  # Resources the patients of a strategy share (D90).
+  resources = list(.pex_col("name", "Resource"),
+                   .pex_col("description", "Description"),
+                   .pex_col("kind", "Kind", "select", .pex_des_resource_kinds,
+                            labels = c("Units", "Shared value")),
+                   .pex_col("expression", "Number of units, or starting value", "formula")),
   items = list(.pex_col("name", "Item"),
                .pex_col("description", "Description"),
                .pex_col("level", "Computed", "select", .pex_des_levels,
@@ -564,13 +571,15 @@
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids), error = NULL)
 }
 
-# A simulation's items and events, with the clean renames of parameters: an
-# item is renamed in the formulas of items and reactions, in the reactions'
-# targets and in the outcomes; an event in the reactions' events and targets
-# and in their formulas, where start formulas use the times of the events
-# scheduled above them and get_event() and has_event() name events in
-# quotes. Rows that use a deleted item or event stay, and the checks list
-# them.
+# A simulation's items, events and resources, with the clean renames of
+# parameters: an item is renamed in the formulas of items and reactions, in
+# the reactions' targets and in the outcomes; an event in the reactions'
+# events and targets and in their formulas, where start formulas use the
+# times of the events scheduled above them, get_event() and has_event() name
+# events in quotes and a release names the event the next patient in the
+# queue has; a resource in the formulas of items and reactions and in the
+# reactions' targets (a release). Rows that use a deleted item, event or
+# resource stay, and the checks list them.
 .pex_grid_set_des_names <- function(model, section, rows, ids) {
   old <- model[[section]]$name
   if (is.null(ids)) ids <- stats::setNames(old, sprintf("r%d", seq_along(old)))
@@ -581,7 +590,7 @@
   }
   events <- section == "events"
   others <- c(model$parameters$name, model$calculations$name, unique(model$tables$name),
-              model[[if (events) "items" else "events"]]$name, model$resources$name)
+              unlist(lapply(setdiff(.pex_des_name_sections, section), \(s) model[[s]]$name)))
   map <- .pex_grid_renames(old, new_names, unname(ids[row_ids]), others,
                            c(.pex_des_reserved(), others, old))
   x <- unclass(model)
@@ -612,7 +621,7 @@
       changed <- c(changed, "reactions")
     }
     v <- rename(x$outcomes$variable)
-    if (!events && !identical(v, x$outcomes$variable)) {
+    if (section == "items" && !identical(v, x$outcomes$variable)) {
       x$outcomes$variable <- v
       changed <- c(changed, "outcomes")
     }

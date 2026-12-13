@@ -8753,3 +8753,105 @@ row, a key point and a line now say it); the resources paragraph of a
 model not constrained began by saying the patients shared them; the help
 of `pex_event_effects()` did not list the type `"resource"`; one-line
 templates were written with `function()`.
+
+Specification (9.18b, the app):
+
+1. *3. Events* gets, under the events, a heading *Resources the patients
+   share*, a short text and a grid of the resources: *Resource* (the
+   name), *Description*, *Kind* (shown as "Units" or "Shared value", which
+   the text above the grid explains with beds and a count of patients:
+   longer labels were cut off in the column; a new row is a resource of
+   units) and *Number of units, or starting value* (a formula). They are in
+   both views, and the guided note on events says when a model needs
+   resources.
+2. The grid carries row ids, as the items and events grids do: a clean
+   rename of a resource (the rules of `.pex_grid_renames()`: a valid name
+   that is not a parameter, calculation, table, item, event, other
+   resource or reserved name) rewrites it in the formulas of the items, in
+   the formulas and conditions of the reactions and in the reactions'
+   targets (a release); a deleted resource leaves the rows that use it,
+   which the checks list. Renaming a parameter, calculation or table
+   rewrites the resources' formulas (`.pex_formula_columns`, 9.18a) and
+   the app shows the grid again; renaming an event rewrites the event a
+   release names.
+3. The reactions grid offers the resources of units as targets of the
+   action *Release a resource* (9.18a), and is shown again after an edit
+   of the resources.
+4. The *Simulation* card of *2. Settings* has a box *Patients share the
+   resources (constrained)*, with a sentence on what it means; it follows
+   the model shown (an example, a file, undo). It is in both views.
+5. *Help*: the formulas of a simulation list the functions of resources;
+   the glossary gains *Resource*, and its *Reaction* says that a reaction
+   can give back a unit of a resource; the text of *7. Reactions and
+   outcomes* names the action.
+6. *Start* offers the example `"warden_ssd_constrained"` in the desktop
+   app only.
+7. A simulation's results go out of date when the resources or the
+   setting change (`.pex_des_run_inputs()` keeps both: checked).
+
+Plan (9.18b): tests first, as new blocks. `test-pex_app_grid_f.R`: the
+resources grid's columns and rows and a round trip that changes nothing,
+the reactions grid's targets and label with and without resources of
+units; renaming resources (the formulas of items and reactions, the
+release's target; results unchanged; a taken, reserved or invalid name not
+passed on); renaming an event a release names and a parameter a resource's
+formula uses; a deleted resource leaves its reactions, which the checks
+list. `test-pex_app_f.R`: the grid, the box, the help's functions and the
+example on Start in the desktop app, not in the web version; a
+`testServer()` flow with the example and few patients: the box changes the
+setting and the run goes out of date, undo brings both back, and a rename
+in the grid reaches the reactions. Then `R/pex_app_grid_f.R` (the
+section among the simulation's named sections, its columns, the rename
+generalized to three sections) and `R/pex_app_f.R` (the page, the box and
+its observer, `update_setting_inputs()`, `grid_sections`, `dependents`,
+the help, the glossary, Start). A browser check of the desktop app; the
+guide (the table of the app and R, the bullet that said "planned",
+*Simulations in the app*), NEWS, D90, the function index, CLAUDE.md.
+
+Plan review: every point has a step. The grid follows the items and events
+grids (row ids stored by `push_grid()`, `.pex_grid_set_des_names()`), so a
+rename needs only the sections it reaches. Names are unique across
+parameters, calculations, tables, items, events and resources (the checks
+of 9.18a), so a target or a symbol equal to a renamed resource's old name
+is that resource. A resource is a symbol in formulas (`seize(beds)`),
+which `.pex_rename_symbols()` renames, and so is the event a release names
+(checked: renaming `sicker` rewrites the release's formula). The box needs
+no guard against echoes: `set_model()` ignores a model that has not
+changed, so the box's update after undo or another model writes nothing,
+as with the other settings. The keys of the guided notes and the expert
+options do not change (their tests list them), so the resources are in
+both views; the events note gains a paragraph on them. The
+web version offers no simulation, so the example joins the desktop list
+only, and the grid and the box are on pages it never shows. Existing tests
+do not change.
+
+Status (9.18b): done. Tests: `test-pex_app_grid_f.R` gains blocks for the
+resources grid (columns, a round trip that changes nothing, the reactions'
+targets and label), renaming resources (formulas, the release's target,
+the same results; names that are taken, reserved or invalid not passed
+on), and renaming an event a release names and a parameter a resource's
+formula uses, with a deleted resource that leaves its reactions;
+`test-pex_app_f.R` blocks for the grid, the box, the help and the example
+in the desktop app only, and a `testServer()` flow (the box, a run that
+goes out of date and comes back with undo, a rename in the grid); from the
+review, `test-pex_des_f.R` and `test-pex_app_guided_f.R` one block each.
+The browser check (Playwright, desktop app) loaded the example, ran it
+(1,000 patients, 2 seconds), unticked the box (the results go out of
+date), undid it (they come back), renamed `beds` (the reactions follow,
+and the release offers the new name) and found the grid and the box in
+both views. It also found that the help's tables of formulas were wider
+than their cards (1,458 pixels in a card of 512 for simulations, 1,139 for
+cohort models, since code did not wrap): the example now goes under the
+meaning, in two columns that wrap long code, so both fit at every width
+tried (1,000 to 1,920 pixels); the first three rows of the cohort table
+now give what you write first, as the others do. Full suite: the known
+failures of 5.1 items 1 to 22 only.
+
+Code review (high): four findings, all fixed. The text of *7. Reactions
+and outcomes* did not name the action *Release a resource* (it does now);
+the labels of *Kind* and the guided note differed from the specification
+and the plan review (both now say what the app does, and why: longer
+labels were cut off); and, from before this batch, editing only a
+description, of a resource, item, event, strategy or outcome, made a
+simulation's results out of date (`.pex_des_run_inputs()` now leaves out
+the descriptions of the rows, as it left out the model's own).

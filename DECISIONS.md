@@ -2785,4 +2785,9 @@ later), **Open** (needs your input before going further).
   it; (2) `shared_add()` with a negative amount takes away, so
   `shared_decr()` is not added; (3) the article's probabilistic one-way
   analysis (`psa_bool` with `sensitivity_bool`) has no counterpart in PEx
-  Easy; (4) the app's resources follow in 9.18b.
+  Easy; (4) in the desktop app (9.18b), *3. Events* lists the resources,
+  renaming one follows into the formulas and reactions that use it, and
+  *Patients share the resources (constrained)* in *2. Settings* sets the
+  engine; both are in the guided view as well as the expert view, because
+  hiding them would hide a part of the model that the guided view runs
+  (D85).

@@ -246,9 +246,28 @@
   margin-bottom: 1rem;
 }
 
-.pex-help-table code,
 .pex-checks code {
   white-space: nowrap;
+}
+
+/* The help tables keep to their card: long entries, such as WARDEN's
+   functions, wrap at their spaces (or, for a name too long for the column,
+   anywhere). */
+.pex-help-table {
+  table-layout: fixed;
+}
+
+.pex-help-table th:first-child {
+  width: 40%;
+}
+
+.pex-help-table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pex-help-example {
+  margin-top: 0.15rem;
 }
 
 /* Status sidebar */

@@ -630,3 +630,93 @@ test_that("renaming a strategy follows it into reactions and formulas, and delet
   expect_equal(nrow(out2$model$reactions), nrow(m$reactions) - 2L)
   expect_true(any(grepl("'New drug', which is not a strategy", pex_validate(out2$model)$message)))
 })
+
+grid_beds <- function() {
+  m <- pex_example("warden_ssd_constrained")
+  m$settings$patients <- 40L
+  m
+}
+
+test_that("the resources grid has its columns, and the reactions grid offers the resources of units", {
+  m <- grid_beds()
+  g <- .pex_grid_get(m, "resources")
+  expect_equal(vapply(g$columns, `[[`, "", "key"), c("name", "description", "kind", "expression"))
+  expect_equal(grid_col(g, "kind")$options, .pex_des_resource_kinds)
+  expect_length(grid_col(g, "kind")$labels, 2L)
+  expect_equal(grid_col(g, "expression")$type, "formula")
+  expect_equal(g$rows$.id, c("r1", "r2"))
+  expect_equal(g$rows[-1], m$resources)
+  out <- .pex_grid_set(m, "resources", g$rows, ids = grid_ids(g))
+  expect_null(out$error)
+  expect_identical(out$model, m)
+  gr <- .pex_grid_get(m, "reactions")
+  expect_true("beds" %in% grid_col(gr, "target")$options)
+  expect_false("shared_accumulator" %in% grid_col(gr, "target")$options)
+  expect_equal(grid_col(gr, "target")$label, "Item, event or resource")
+  expect_equal(grid_col(.pex_grid_get(grid_ssd(), "reactions"), "target")$label, "Item or event")
+})
+
+test_that("renaming a resource follows it through the simulation", {
+  m <- grid_beds()
+  g <- .pex_grid_get(m, "resources")
+  rows <- g$rows
+  rows$name <- c("wards", "n_sick")
+  out <- .pex_grid_set(m, "resources", rows, ids = grid_ids(g))
+  expect_null(out$error)
+  expect_equal(out$model$items$expression[c(8, 11)], c("n_free(wards)", "shared_value(n_sick)"))
+  r <- out$model$reactions
+  expect_equal(r$expression[c(4, 8, 13, 17)], c("shared_add(n_sick, 1)", "seize(wards)",
+                                               "had_to_queue(wards)", "queue_time(wards)"))
+  expect_equal(r$expression[c(5, 9, 19)], rep("n_free(wards)", 3L))
+  expect_equal(r$target[18], "wards")
+  expect_equal(r$expression[18], "sicker")
+  expect_setequal(out$changed, c("items", "reactions"))
+  expect_false(any(pex_validate(out$model)$severity == "error"))
+  expect_equal(pex_run(out$model)$summary, pex_run(m)$summary)
+
+  # A name that is taken, reserved or invalid is not passed on.
+  for (bad in c("death", "util.sick", "fl.sick", "seize", "2nd", "shared_accumulator")) {
+    rows <- g$rows
+    rows$name[1] <- bad
+    res <- .pex_grid_set(m, "resources", rows, ids = grid_ids(g))
+    expect_equal(res$model$reactions$target[18], "beds", info = bad)
+    expect_length(res$changed, 0L)
+  }
+})
+
+test_that("renaming an event or a parameter reaches the resources, and a deleted resource leaves its reactions", {
+  m <- grid_beds()
+  g <- .pex_grid_get(m, "events")
+  rows <- g$rows
+  rows$name[rows$name == "sicker"] <- "worse"
+  out <- .pex_grid_set(m, "events", rows, ids = grid_ids(g))
+  expect_equal(out$model$reactions$expression[18], "worse")
+
+  x <- unclass(m)
+  p <- x$parameters[1, ]
+  p$name <- "n_beds"
+  p$value <- 650
+  p$dist <- "fixed"
+  p$se <- p$dsa_low <- p$dsa_high <- NA
+  x$parameters <- rbind(x$parameters, p)
+  x$resources$expression[1] <- "n_beds"
+  m2 <- .pex_as_model(x)
+  g <- .pex_grid_get(m2, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "n_beds"] <- "beds_total"
+  out <- .pex_grid_set(m2, "parameters", rows, ids = grid_ids(g))
+  expect_equal(out$model$resources$expression[1], "beds_total")
+  expect_true("resources" %in% out$changed)
+
+  g <- .pex_grid_get(m, "resources")
+  out <- .pex_grid_set(m, "resources", g$rows[2, ], ids = grid_ids(g))
+  expect_null(out$error)
+  expect_equal(out$model$resources$name, "shared_accumulator")
+  expect_equal(out$model$reactions$target[18], "beds")
+  expect_equal(out$model$reactions$expression[8], "seize(beds)")
+  msg <- pex_validate(out$model)$message
+  expect_true(any(grepl("'release' needs a resource of units as its target; 'beds' is not one",
+                        msg, fixed = TRUE)))
+  expect_true(any(grepl("seize() takes the name of a resource of units, and 'beds' is not a resource",
+                        msg, fixed = TRUE)))
+})

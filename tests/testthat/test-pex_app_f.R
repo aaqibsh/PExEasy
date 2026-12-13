@@ -1417,3 +1417,45 @@ test_that("server draws what each event changes in the strategy chosen", {
     expect_false(grepl("changes time</text>", output$event_diagram$html, fixed = TRUE))
   })
 })
+
+test_that("the desktop app lists the resources, the constrained setting and the example", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_true(all(c("grid_resources", "set_constrained") %in% unlist(.pex_ui())))
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "value=\"warden_ssd_constrained\"", fixed = TRUE)
+  for (f in c("seize(r)", "n_free(r)", "queue_time(r)", "shared_add(s, x)")) {
+    expect_match(ui, f, fixed = TRUE)
+  }
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_false(grepl("warden_ssd_constrained", as.character(.pex_ui()), fixed = TRUE))
+})
+
+test_that("server sets whether the patients share the resources and renames a resource", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("warden_ssd_constrained")
+  m$settings$patients <- 30L
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(run_sim = 1)
+    expect_true(base_run()$ran)
+    session$setInputs(set_constrained = FALSE)
+    expect_false(model()$settings$constrained)
+    expect_true(base_run()$stale)
+    session$setInputs(undo = 1)
+    expect_true(model()$settings$constrained)
+    expect_true(base_run()$ran)
+    g <- .pex_grid_get(model(), "resources")
+    rows <- g$rows
+    rows$name[1] <- "wards"
+    session$setInputs(grid_resources = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$resources$name, c("wards", "shared_accumulator"))
+    expect_equal(model()$reactions$target[18], "wards")
+    expect_equal(model()$reactions$expression[8], "seize(wards)")
+    expect_true(base_run()$stale)
+  })
+})

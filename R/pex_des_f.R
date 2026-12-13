@@ -1752,15 +1752,16 @@
 }
 
 # What a simulation's run depends on: the model without its name and
-# description, the sections that change no result (D80), what only the
-# analyses use (scenarios, correlations, and the parameters' distributions
-# and ranges), and the threshold, currency and comparator, from which the
-# results are made again without a new run. Equal inputs give the same
-# simulated patients.
+# descriptions (its own and its rows'), the sections that change no result
+# (D80), what only the analyses use (scenarios, correlations, and the
+# parameters' distributions and ranges), and the threshold, currency and
+# comparator, from which the results are made again without a new run.
+# Equal inputs give the same simulated patients.
 .pex_des_run_inputs <- function(model) {
   x <- unclass(model)
   x <- x[!names(x) %in% c("name", "description", "observed", "parameter_groups", "budget",
                           "analysis_settings", "scenarios", "correlations")]
+  x <- lapply(x, \(s) if (is.data.frame(s)) s[names(s) != "description"] else s)
   x$parameters <- x$parameters[c("name", "value")]
   x$settings[c("wtp", "currency", "comparator")] <- NULL
   x

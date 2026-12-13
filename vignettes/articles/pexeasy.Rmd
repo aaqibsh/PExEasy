@@ -834,7 +834,9 @@ words, such as *At the start* and *Schedule an event*, and renaming an event,
 an item or a strategy updates the reactions and the formulas that use it.
 Under the reactions, *What each event changes* draws the event diagram of
 the strategy you choose, with a table of what the start and each event
-schedule, move, remove and set.
+schedule, move, remove and set. *3. Events* also lists the resources the
+patients share, and *Patients share the resources* in *2. Settings* chooses
+WARDEN's constrained engine.
 
 A simulation takes seconds or minutes, so it runs when you press *Run
 simulation* in the Status panel, not after every edit; the checks still
@@ -1240,6 +1242,7 @@ functions do it in R:
 | DSA ranges from the distributions | 5. Parameters | `pex_dsa_fill_ranges()` |
 | Survival curves | 6a. Fit survival curves | `pex_fit_survival()`, `pex_reconstruct_ipd()`, `pex_add_survival_fit()` |
 | What each event of a simulation changes | 7. Reactions and outcomes | `pex_event_effects()` |
+| Resources the patients of a simulation share | 3. Events; *Patients share the resources* in 2. Settings | `pex_model(resources = )`, `pex_settings(constrained = TRUE)` |
 | Checks | *Status*, *Next steps*, *Changes* | `pex_validate()`, `pex_checklist()`, `pex_changes()` |
 | Base-case results | *Results* | `pex_run()`, `summary()`, `pex_compare()`, `pex_icer()`, `pex_by_state()`, `pex_horizon()`, `pex_survival_summary()`, `pex_compare_observed()` |
 | Budget impact | *Results* | `pex_budget_impact()` |
@@ -1263,9 +1266,6 @@ R). A few things need R, for these reasons:
 - **Patient-level simulations in the web version**: for now they run in the
   desktop version; the web version would first download WARDEN, about 80 MB,
   into the browser.
-- **Resources the patients share** (a simulation's `resources`, and
-  `pex_settings(constrained = TRUE)` for WARDEN's constrained engine):
-  planned for the app's simulations; until then, add them in R.
 - **WARDEN's code statements and functions, and Sobol points**
   (simulations written partly in R code, quasi-random numbers): the first
   are planned for the app's simulations, and Sobol points need a package
