@@ -1453,6 +1453,45 @@ checks$warden_ipd_drawn <- ssd_rows(
   ssd_all, paste0("WARDEN's article example_ipd, its own code, on the patients ",
                   "replicate_profiles() draws in WARDEN's run"))
 
+# WARDEN's article on the colon cancer model of Degeling et al. (2025)
+# (example_colon_degeling) as its code writes it, run by WARDEN: the "one to
+# one conversion", the reworked model with costs counted per cycle, and the
+# reworked model's probabilistic case with the article's 1,000 patients and 5
+# samples. The article's code is the tests' helper pex_colon_vignette(), read
+# from tests/testthat/helper-pex.R so that both check the same code.
+for (e in parse(file.path("tests", "testthat", "helper-pex.R"), keep.source = FALSE)) {
+  if (is.call(e) && identical(e[[1L]], as.name("<-")) &&
+      identical(e[[2L]], as.name("pex_colon_vignette"))) {
+    eval(e)
+  }
+}
+colon_source <- function(n) {
+  paste0("WARDEN's article example_colon_degeling, its own code, ",
+         format(n, big.mark = ","), " patients")
+}
+colon <- pex_example("warden_colon")
+colon_cycles <- pex_example("warden_colon_cycles")
+colon_n <- colon$settings$patients
+colon_base <- pex_run(colon)$summary
+colon_cycles_base <- pex_run(colon_cycles)$summary
+colon_psa_model <- colon_cycles
+colon_psa_model$settings$patients <- 1000L
+colon_psa <- pex_run_psa(colon_psa_model, n_sim = colon_cycles$analysis_settings$psa_samples)
+colon_psa_ref <- pex_colon_vignette(1000L, TRUE, colon_psa$n_sim, TRUE)[[1]]
+checks$warden_colon <- rbind(
+  ssd_rows("example_colon_degeling, one to one conversion, base case", colon_base$strategy,
+           colon_base, pex_colon_vignette(colon_n)[[1]][[1]], ssd_all, colon_source(colon_n)),
+  ssd_rows("example_colon_degeling, costs per cycle, base case", colon_cycles_base$strategy,
+           colon_cycles_base, pex_colon_vignette(colon_n, TRUE)[[1]][[1]], ssd_all,
+           colon_source(colon_n)),
+  do.call(rbind, lapply(seq_len(colon_psa$n_sim), function(k) {
+    ssd_rows(paste0("example_colon_degeling, costs per cycle, PSA sample ", k, " of ",
+                    colon_psa$n_sim),
+             colon_psa$strategies,
+             list(cost = unname(colon_psa$cost[k, ]), qaly = unname(colon_psa$qaly[k, ])),
+             colon_psa_ref[[k]], ssd_two, colon_source(1000L))
+  })))
+
 # Closed forms. Simulated means agree with expected values within three
 # Monte Carlo standard errors (from the patients' own totals). One strategy;
 # costs and effects discounted continuously at the same rate, rho = log(1.035).
@@ -1715,7 +1754,9 @@ effects_examples <- c(example_ssd = "warden_ssd", example_markov = "warden_marko
                       example_uncertainty = "warden_uncertainty",
                       `example_avoiding_cycles, with cycles` = "warden_cycles",
                       `example_avoiding_cycles, without cycles` = "warden_no_cycles",
-                      example_ipd = "warden_ipd")
+                      example_ipd = "warden_ipd",
+                      `example_colon_degeling, one to one conversion` = "warden_colon",
+                      `example_colon_degeling, costs per cycle` = "warden_colon_cycles")
 effects_rows <- lapply(names(effects_examples), function(article) {
   m <- pex_example(effects_examples[[article]])
   fx <- pex_event_effects(m)
@@ -1755,6 +1796,19 @@ checks$warden_effects <- do.call(rbind, effects_rows)
 # Easy in year k + 1), is WARDEN's at every whole time point, in total and
 # for each cost outcome. Each row is the time point where the two differ
 # most.
+#
+# To give running totals, WARDEN cuts each time between events at the time
+# points and discounts the cycles of each piece as if they started at the
+# piece's start. A cycle that starts between two time points is therefore
+# discounted from the time point before it, and the running totals of a value
+# counted per cycle, even the last one, differ from WARDEN's own results.
+# Among WARDEN's examples only the reworked colon cancer model has such
+# cycles: its yearly monitoring cycles start at 0.63 years (11 treatment
+# cycles of 3 weeks). Its discounted costs, the monitoring costs and their
+# total, are left out; its undiscounted costs, which count the same cycles,
+# are compared.
+timed_skip <- list(`example_colon_degeling, costs per cycle` =
+                     c("costs, discounted", "cost cost_monitor, discounted"))
 timed_totals <- list(
   total_costs_undisc = c("costs, undiscounted", "cost", "cost", "_undisc"),
   total_costs = c("costs, discounted", "cost_disc", "cost", ""),
@@ -1791,6 +1845,7 @@ timed_rows <- lapply(names(effects_examples), function(article) {
     }
     for (nm in names(timed_totals)) {
       q <- timed_totals[[nm]]
+      if (q[1] %in% timed_skip[[article]]) next
       columns <- paste0(intersect(instant, oc$variable[oc$kind == q[3]]), q[4], recycle0 = TRUE)
       rows[[length(rows) + 1L]] <- one(q[1], res$cycles[[s]][[q[2]]], columns, timed[[nm]][[s]])
     }
@@ -1798,9 +1853,10 @@ timed_rows <- lapply(names(effects_examples), function(article) {
     for (v in oc$variable[oc$kind == "cost"]) {
       for (undisc in c(TRUE, FALSE)) {
         suffix <- if (undisc) "_undisc" else ""
+        quantity <- paste0("cost ", v, if (undisc) ", undiscounted" else ", discounted")
+        if (quantity %in% timed_skip[[article]]) next
         rows[[length(rows) + 1L]] <- one(
-          paste0("cost ", v, if (undisc) ", undiscounted" else ", discounted"),
-          by_cat[by_cat$category == v, if (undisc) "cost" else "cost_disc"],
+          quantity, by_cat[by_cat$category == v, if (undisc) "cost" else "cost_disc"],
           if (v %in% instant) paste0(v, suffix) else character(), timed[[paste0(v, suffix)]][[s]])
       }
     }

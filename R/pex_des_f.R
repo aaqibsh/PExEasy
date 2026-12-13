@@ -793,6 +793,8 @@
   if (identical(fn, as.name("random_n"))) return(call("$", expr[[2L]], fn))
   if (is.symbol(fn) && as.character(fn) %in% .pex_des_stats_funs) {
     fn <- call("::", as.name("stats"), fn)
+  } else if (is.symbol(fn) && as.character(fn) %in% .pex_des_flexsurv_funs) {
+    fn <- call("::", as.name("flexsurv"), fn)
   }
   if (identical(fn, as.name("mvrnorm"))) fn <- quote(MASS::mvrnorm)
   as.call(c(list(fn), lapply(as.list(expr)[-1L], .pex_des_rename)))
@@ -1929,6 +1931,8 @@ pex_event_effects <- function(model) {
     lists,
     if (length(prep$output_items)) paste0("  input_out = ", vec(prep$output_items), ","),
     paste0("  npats = ", prep$patients, ","),
+    # The base case: formulas that use `psa` read WARDEN's psa_bool.
+    "  psa_bool = FALSE,",
     paste0("  accum_backwards = ", prep$backward, ","),
     paste0("  seed = ", prep$seed, ","),
     "  ipd = 1",
@@ -2680,4 +2684,345 @@ pex_event_effects <- function(model) {
                               variable = rep(c("SEX", "AGE"), each = n),
                               value = c(sex, age))
   )
+}
+
+# WARDEN's article on the colon cancer model of Degeling et al. (2025)
+# (example_colon_degeling), as its code writes it: the "one to one
+# conversion" (`reworked = FALSE`), with an event for each treatment cycle
+# and monitoring visit, or the reworked model, whose treatment, toxicity and
+# monitoring costs are counted per cycle and whose run items draw the
+# article's probabilistic case in a PSA. The article's qllogiscure() and
+# thetaToProb() are written out where they are used, and the coefficients'
+# names lose the characters a name cannot hold (rxLev+5FU is rx_lev5fu).
+.pex_example_warden_colon <- function(reworked) {
+  row <- function(event, action, target, expression = "", condition = "", strategy = "") {
+    data.frame(event = event, strategy = strategy, action = action, target = target,
+               expression = expression, condition = condition)
+  }
+  # The time to recurrence of strategy `s` from the cure model of the
+  # patient's risk group: Inf for a cured patient.
+  recurrence <- function(s) {
+    cure <- function(risk) {
+      v <- \(what) paste0("d_TTR_", what, "_", s, "_", risk)
+      paste0("ifelse(random_cure1 < ", v("cure"), ", Inf, qllogis(random_cure2, shape = ",
+             v("shape"), ", scale = ", v("scale"), "))")
+    }
+    paste("if (HighRisk == 0)", cure("low"), "else", cure("high"))
+  }
+  ttd <- function(s) {
+    paste0("qllogis(random_adv, shape = d_TTD_shape_", s, ", scale = d_TTD_scale_", s, ")")
+  }
+  # The values the article's probabilistic case draws, with their base values.
+  ttr_coef <- c(theta = -0.0472608287028634, shape = 0.576484788040251,
+                scale = 0.324136683094238, rx_lev5fu = 0.694601105199585,
+                node4 = -1.24890939590147, scale_rx_lev5fu = 0.136581185984944,
+                scale_node4 = -0.560501256173105)
+  ttd_coef <- c(shape = 0.395445104521237, scale = 0.00930823299238263,
+                rx_lev5fu = -0.218814899889124, shape_rx_lev5fu = -0.0250598251068813)
+  ttr <- data.frame(
+    name = paste0("d_TTR_", rep(c("cure", "shape", "scale"), each = 4L), "_",
+                  rep(c("1_low", "1_high", "2_low", "2_high"), 3L)),
+    description = paste0("Time to recurrence, arm ", rep(c("one", "one", "two", "two"), 3L),
+                         ", ", rep(c("low", "high"), 6L), " risk: ",
+                         rep(c("cure fraction", "log-logistic shape",
+                               "log-logistic scale, years"), each = 4L)),
+    value = c(0.488186991523229, 0.214810267441731, 0.65641085001312, 0.353984786085761,
+              rep(1.77977114896326, 4L), 1.38283630454774, 0.789492793640768,
+              1.58521155099032, 0.905033438728147),
+    # The article's probabilistic case: from the coefficients drawn together.
+    psa = c(paste0("theta", c("", " + node4", " + rx_lev5fu", " + rx_lev5fu + node4")),
+            rep("shape", 4L),
+            paste0("scale", c("", " + scale_node4", " + scale_rx_lev5fu",
+                              " + scale_rx_lev5fu + scale_node4"))))
+  ttd_values <- data.frame(
+    name = c("d_TTD_shape_1", "d_TTD_shape_2", "d_TTD_scale_1", "d_TTD_scale_2"),
+    description = paste0("Time to death after a recurrence, arm ", c("one", "two"),
+                         ": log-logistic ", rep(c("shape", "scale, years"), each = 2L)),
+    value = c(1.485045044099, 1.44829250447263, 1.00935168932233, 0.810984232666931),
+    psa = c("shape", "shape + shape_rx_lev5fu", "scale", "scale + rx_lev5fu"))
+  others <- data.frame(
+    name = c("u_adjuvant", "p_tox_1", "p_tox_2", "c_tox", "u_dis_tox", "u_diseasefree",
+             "c_advanced", "u_advanced"),
+    description = c("Utility during adjuvant treatment",
+                    "Probability of a toxicity in a treatment cycle, arm one",
+                    "Probability of a toxicity in a treatment cycle, arm two",
+                    "Cost of a toxicity", "Utility lost with a toxicity",
+                    "Utility while free of recurrence", "Cost of advanced disease",
+                    "Utility with advanced disease"),
+    value = c(0.7, 0.2, 0.4, 2000, 0.1, 0.8, 40000, 0.6),
+    psa = c("rlnorm(1, -0.35738872, 0.03778296)", "rbeta(1, 0.1 * 500, (1 - 0.1) * 500)",
+            "rbeta(1, 0.2 * 500, (1 - 0.2) * 500)", "rgamma(1, 10000, 5)",
+            "rlnorm(1, -2.30756026, 0.09975135)", "rlnorm(1, -0.2237682, 0.0353443)",
+            "rgamma(1, 200000, 5)", "rlnorm(1, -0.51165826, 0.04080783)"))
+  fixed <- data.frame(
+    name = c("p_highrisk", "d_BS_shape", "d_BS_rate", "c_adjuvant_cycle_1",
+             "c_adjuvant_cycle_2", "t_adjuvant_cycle", "n_max_adjuvant_cycles", "c_monitor",
+             "t_monitor_cycle", "n_max_monitor_cycles"),
+    description = c("Probability of a high risk (more than 4 positive lymph nodes)",
+                    "Death from other causes: Gompertz shape",
+                    "Death from other causes: Gompertz rate",
+                    "Cost of a treatment cycle, arm one", "Cost of a treatment cycle, arm two",
+                    "Length of a treatment cycle, years (3 weeks)", "Number of treatment cycles",
+                    "Cost of a monitoring visit", "Time between monitoring visits, years",
+                    "Number of monitoring visits"),
+    value = c(0.6, 0.100559042221505, 0.00665743407339234, 5000, 15000, 3 / 52, 10, 1000, 1,
+              5))
+  drawn <- rbind(ttr[1:3], ttd_values[1:3], others[1:3])
+  # The article's order of the common inputs.
+  order_one <- c("p_highrisk", "d_BS_shape", "d_BS_rate", ttr$name, "c_adjuvant_cycle_1",
+                 "c_adjuvant_cycle_2", "u_adjuvant", "t_adjuvant_cycle",
+                 "n_max_adjuvant_cycles", "p_tox_1", "p_tox_2", "c_tox", "u_dis_tox",
+                 "c_monitor", "u_diseasefree", "t_monitor_cycle", "n_max_monitor_cycles",
+                 ttd_values$name, "c_advanced", "u_advanced")
+  parameters <- if (reworked) fixed else {
+    all <- rbind(fixed, drawn)
+    all[match(order_one, all$name), ]
+  }
+  rownames(parameters) <- NULL
+  item <- function(name, description, level, expression, output = FALSE) {
+    data.frame(name = name, description = description, level = level,
+               expression = expression, output = output)
+  }
+  run_items <- NULL
+  if (reworked) {
+    # The article's numbers have at most 15 significant digits, which "%.15g"
+    # writes back exactly.
+    number <- \(x) sprintf("%.15g", x)
+    draw_coef <- function(nm, what, coef, covariance) {
+      item(c(paste0(nm, "_mean"), paste0(nm, "_cov"), nm),
+           c(paste("Coefficients of the", what, "(flexsurv's fit)"),
+             paste("Covariance matrix of the coefficients of the", what),
+             paste("Coefficients of the", what, "in the run: drawn together in a PSA")),
+           "run",
+           c(paste0("c(", paste0(names(coef), " = ", number(coef), collapse = ", "), ")"),
+             paste0("matrix(c(", paste(number(covariance), collapse = ", "), "), ",
+                    nrow(covariance), ")"),
+             paste0("if (psa) mvrnorm(1, ", nm, "_mean, ", nm, "_cov) else ", nm, "_mean")))
+    }
+    coef_value <- function(nm, formula, inverse_logit) {
+      x <- paste0(nm, "[\"", strsplit(formula, " + ", fixed = TRUE)[[1L]], "\"]",
+                  collapse = " + ")
+      if (inverse_logit) paste0("exp(", x, ") / (1 + exp(", x, "))") else paste0("exp(", x, ")")
+    }
+    psa_or_value <- \(psa, value) paste0("if (psa) ", psa, " else ", number(value))
+    run_items <- rbind(
+      draw_coef("m_TTR", "time to recurrence (cure fraction, shape and scale)", ttr_coef,
+                .pex_colon_covariance("m_ttr")),
+      item(others$name[1:6], paste0(others$description[1:6], ": drawn in a PSA"), "run",
+           psa_or_value(others$psa[1:6], others$value[1:6])),
+      draw_coef("m_TTD", "time to death after a recurrence (shape and scale)", ttd_coef,
+                .pex_colon_covariance("m_ttd")),
+      item(others$name[7:8], paste0(others$description[7:8], ": drawn in a PSA"), "run",
+           psa_or_value(others$psa[7:8], others$value[7:8])),
+      item(ttr$name, paste0(ttr$description, ": from the drawn coefficients in a PSA"), "run",
+           psa_or_value(vapply(seq_len(nrow(ttr)), function(k) {
+             coef_value("m_TTR", ttr$psa[k], startsWith(ttr$name[k], "d_TTR_cure"))
+           }, ""), ttr$value)),
+      item(ttd_values$name, paste0(ttd_values$description,
+                                   ": from the drawn coefficients in a PSA"), "run",
+           psa_or_value(vapply(ttd_values$psa, \(f) coef_value("m_TTD", f, FALSE), "",
+                               USE.NAMES = FALSE), ttd_values$value)))
+  }
+  # The article draws runif(10) for its 10 treatment cycles. The one to one
+  # model draws one number for each cycle, the same numbers, so that more
+  # cycles do not stop it; the reworked model counts 10 cycles whatever their
+  # number.
+  patient_items <- item(
+    c("HighRisk", "random_adv", "random_tox", "random_cure1", "random_cure2"),
+    c("High risk (1) or low risk (0)", "Random number of the time to death after a recurrence",
+      if (reworked) "Random numbers of the toxicities of the 10 treatment cycles counted" else
+        "Random numbers of the toxicities, one for each treatment cycle",
+      "Random number that decides whether the patient is cured",
+      "Random number of the time to recurrence"),
+    "patient",
+    c("as.integer(runif(1) < p_highrisk)", "runif(1)",
+      if (reworked) "runif(10)" else "runif(n_max_adjuvant_cycles)", "runif(1)", "runif(1)"))
+  per_arm <- function(what) paste0("if (strategy == \"one\") ", what, "_1 else ", what, "_2")
+  if (!reworked) {
+    strategy_items <- item(
+      c("AdjuvantCycles", "MonitorCycles", "Toxicities", "n_tox", "q_total", "p_toxicity",
+        "c_adjuvant_cycle", "cost_adj", "cost_monitor", "cost_advanced", "TTD", "final_TTD"),
+      c("Treatment cycles so far", "Monitoring visits so far",
+        "A toxicity in this treatment cycle (1) or not (0)", "Number of toxicities", "Utility",
+        "Probability of a toxicity in a treatment cycle", "Cost of a treatment cycle",
+        "Cost of a treatment cycle, with its toxicity", "Cost of a monitoring visit",
+        "Cost of advanced disease", "Time to death after the recurrence",
+        "Time of death after the recurrence"),
+      "patient_strategy",
+      c("0", "0", "0", "0", "u_adjuvant", per_arm("p_tox"), per_arm("c_adjuvant_cycle"),
+        "0", "0", "0", "0", "0"),
+      c(FALSE, FALSE, FALSE, TRUE, rep(FALSE, 8L)))
+    events <- data.frame(
+      name = c("trt_cycle", "monitor_cycle", "advanced", "death"),
+      description = c("Cycle of adjuvant treatment", "Monitoring visit",
+                      "Recurrence (advanced disease)", "Death"))
+    reactions <- rbind(
+      row("", "schedule", "trt_cycle", "0"),
+      row("", "schedule", "monitor_cycle", "t_monitor_cycle"),
+      row("", "schedule", "death", "rgompertz(1, shape = d_BS_shape, rate = d_BS_rate)"),
+      row("", "schedule", "advanced", recurrence("1"), strategy = "one"),
+      row("", "schedule", "advanced", recurrence("2"), strategy = "two"),
+      row("trt_cycle", "set", "AdjuvantCycles", "AdjuvantCycles + 1"),
+      row("trt_cycle", "set", "Toxicities",
+          "if (random_tox[AdjuvantCycles] < p_toxicity) 1 else 0"),
+      row("trt_cycle", "set", "n_tox", "n_tox + Toxicities"),
+      row("trt_cycle", "set", "cost_adj", "c_adjuvant_cycle + Toxicities * c_tox"),
+      row("trt_cycle", "set", "q_total", "u_adjuvant - Toxicities * u_dis_tox"),
+      row("trt_cycle", "schedule", "trt_cycle", "t_adjuvant_cycle + time",
+          "AdjuvantCycles < n_max_adjuvant_cycles"),
+      row("trt_cycle", "change_time", "monitor_cycle", "t_adjuvant_cycle + time",
+          "AdjuvantCycles >= n_max_adjuvant_cycles"),
+      row("monitor_cycle", "set", "MonitorCycles", "MonitorCycles + 1"),
+      row("monitor_cycle", "set", "cost_monitor", "c_monitor"),
+      row("monitor_cycle", "set", "q_total", "u_diseasefree"),
+      row("monitor_cycle", "schedule", "monitor_cycle", "time + t_monitor_cycle",
+          "MonitorCycles < n_max_monitor_cycles"),
+      row("advanced", "remove", "trt_cycle"),
+      row("advanced", "remove", "monitor_cycle"),
+      row("advanced", "set", "TTD", ttd("1"), strategy = "one"),
+      row("advanced", "set", "TTD", ttd("2"), strategy = "two"),
+      row("advanced", "set", "final_TTD", "TTD + time"),
+      row("advanced", "change_time", "death", "final_TTD", "get_event(\"death\") > final_TTD"),
+      row("advanced", "set", "q_total", "u_advanced"),
+      row("advanced", "set", "cost_advanced", "c_advanced"),
+      row("death", "end", ""))
+    outcomes <- data.frame(
+      variable = c("q_total", "cost_adj", "cost_monitor", "cost_advanced"),
+      kind = c("qaly", "cost", "cost", "cost"), accrual = c("ongoing", rep("instant", 3L)),
+      description = c("QALYs", "Costs of treatment cycles and their toxicities",
+                      "Costs of monitoring visits", "Costs of advanced disease"))
+  } else {
+    cycles <- function(v, what, start, most) {
+      item(paste0(v, .pex_cycle_endings),
+           paste(what, c("cycle length, years", "first cycle at, years", "number of cycles")),
+           "patient_strategy", c(if (v == "cost_monitor") "t_monitor_cycle" else
+             "t_adjuvant_cycle", start, most))
+    }
+    strategy_items <- rbind(
+      item(c("n_tox", "q_total", "p_toxicity", "cost_tox", "cost_monitor", "cost_adj"),
+           c("Number of toxicities in the 10 treatment cycles", "Utility",
+             "Probability of a toxicity in a treatment cycle",
+             "Cost of toxicities per treatment cycle", "Cost of a monitoring cycle",
+             "Cost of a treatment cycle"),
+           "patient_strategy",
+           c("0", "u_adjuvant", per_arm("p_tox"), "0", "0", "0"), c(TRUE, rep(FALSE, 5L))),
+      cycles("cost_tox", "Toxicity costs:", "0", "n_max_adjuvant_cycles"),
+      cycles("cost_adj", "Treatment costs:", "0", "n_max_adjuvant_cycles"),
+      cycles("cost_monitor", "Monitoring costs:", "t_monitor_cycle", "n_max_monitor_cycles"),
+      item(c("c_adjuvant_cycle", "n_cycles_tobedone", "prop_tox", "TTD", "final_TTD",
+             "cost_advanced"),
+           c("Cost of a treatment cycle of the strategy",
+             paste("Treatment cycles counted for the toxicities: always 10, as in the",
+                   "article, whose min(10, next_event()$event_time %/% t_adjuvant_cycle)",
+                   "reads an element that next_event() does not have"),
+             "Share of the treatment cycles with a toxicity", "Time to death after the recurrence",
+             "Time of death after the recurrence", "Cost of advanced disease"),
+           "patient_strategy", c(per_arm("c_adjuvant_cycle"), "0", "0", "0", "0", "0")))
+    events <- data.frame(
+      name = c("start", "monitoring", "advanced", "death"),
+      description = c("Start of adjuvant treatment", "Start of monitoring",
+                      "Recurrence (advanced disease)", "Death"))
+    end_of_treatment <- "t_adjuvant_cycle * (n_max_adjuvant_cycles + 1)"
+    reactions <- rbind(
+      row("", "schedule", "start", "0"),
+      row("", "schedule", "death", "rgompertz(1, shape = d_BS_shape, rate = d_BS_rate)"),
+      row("", "schedule", "advanced", recurrence("1"), strategy = "one"),
+      row("", "schedule", "advanced", recurrence("2"), strategy = "two"),
+      row("", "schedule", "monitoring", paste0("if (", end_of_treatment,
+                                               " > min(death, advanced)) Inf else ",
+                                               end_of_treatment)),
+      row("start", "set", "n_cycles_tobedone", "10"),
+      row("start", "set", "n_tox", paste("ifelse(n_cycles_tobedone == 0, 0,",
+                                         "sum(random_tox[1:n_cycles_tobedone] < p_toxicity))")),
+      row("start", "set", "prop_tox", "n_tox / n_cycles_tobedone"),
+      row("start", "set", "prop_tox", "if (is.na(prop_tox)) 0 else prop_tox"),
+      row("start", "set", "cost_tox", "prop_tox * c_tox"),
+      row("start", "set", "cost_adj", "c_adjuvant_cycle"),
+      row("start", "set", "q_total", "u_adjuvant - prop_tox * u_dis_tox"),
+      row("monitoring", "set", c("cost_adj", "cost_tox", "cost_monitor",
+                                 "cost_monitor_cycle_starttime", "q_total"),
+          c("0", "0", "c_monitor", "time", "u_diseasefree")),
+      row("advanced", "set", c("cost_adj", "cost_tox", "cost_monitor"), "0"),
+      row("advanced", "set", "TTD", ttd("1"), strategy = "one"),
+      row("advanced", "set", "TTD", ttd("2"), strategy = "two"),
+      row("advanced", "set", "final_TTD", "TTD + time"),
+      row("advanced", "change_time", "death", "final_TTD", "get_event(\"death\") > final_TTD"),
+      row("advanced", "set", "cost_advanced", "c_advanced"),
+      row("advanced", "set", "q_total", "u_advanced"),
+      row("death", "end", ""))
+    outcomes <- data.frame(
+      variable = c("q_total", "cost_advanced", "cost_tox", "cost_adj", "cost_monitor"),
+      kind = c("qaly", rep("cost", 4L)), accrual = c("ongoing", "instant", rep("cycle", 3L)),
+      description = c("QALYs", "Costs of advanced disease", "Costs of toxicities",
+                      "Costs of treatment cycles", "Costs of monitoring"))
+  }
+  pex_model(
+    type = "des",
+    name = if (reworked) {
+      "Colon cancer with costs per cycle and its PSA (WARDEN's example after Degeling et al.)"
+    } else {
+      "Colon cancer, one to one conversion (WARDEN's example after Degeling et al.)"
+    },
+    description = if (reworked) {
+      paste(
+        "The colon cancer model of the example warden_colon, reworked as in WARDEN's article:",
+        "the treatment, toxicity and monitoring costs are counted per cycle (10 cycles of 3",
+        "weeks from the start, 5 yearly cycles from the start of monitoring), and the toxicity",
+        "cost and disutility follow the share of the 10 cycles with a toxicity. Its run items",
+        "draw the article's probabilistic case in a PSA: the coefficients of the two survival",
+        "models from multivariate normals with the fits' covariance matrices, the utilities",
+        "from log-normals, the probabilities of a toxicity from betas and two costs from",
+        "gammas. As in the article's code, the number of treatment cycles counted is always",
+        "10, and the PSA's probabilities of a toxicity have means of 0.1 and 0.2, half the base",
+        "values; the article runs its PSA with 1,000 patients and 5 samples.")
+    } else {
+      paste(
+        "WARDEN's article rebuilding the colon cancer model of Degeling et al. (2025), written",
+        "with simmer: after surgery, up to 10 cycles of adjuvant treatment of 3 weeks, each with",
+        "a chance of a toxicity that adds a cost and lowers the utility for that cycle, then up",
+        "to 5 yearly monitoring visits. A recurrence, from a log-logistic cure model of the arm",
+        "and the risk group, stops treatment and monitoring and can bring death forward. This",
+        "is the article's one to one conversion, with an event for each cycle and visit; each",
+        "patient's random numbers are the same in both arms.")
+    },
+    settings = pex_settings(discount_costs = 0.04, discount_effects = 0.015,
+                            comparator = "one", patients = 5000L),
+    analysis_settings = if (reworked) pex_analysis_settings(psa_samples = 5) else
+      pex_analysis_settings(),
+    strategies = data.frame(name = c("one", "two"),
+                            description = c("Arm one of the article (the fits' reference)",
+                                            "Arm two of the article (rxLev+5FU in the fits)")),
+    parameters = parameters,
+    items = rbind(run_items, patient_items, strategy_items),
+    events = events,
+    reactions = reactions,
+    outcomes = outcomes
+  )
+}
+
+# The covariance matrices of the coefficients of WARDEN's colon cancer article
+# (flexsurv's fits): "m_ttr" for the time to recurrence, "m_ttd" for the time
+# to death after a recurrence, in the order of the coefficients above.
+.pex_colon_covariance <- function(which) {
+  if (which == "m_ttr") {
+    return(matrix(c(
+      0.0196583147504792, 0.00156218752250396, -0.00257474768797604, -0.016302156542927,
+      -0.0100195566305646, 0.00134971798565362, 0.00170701620954217, 0.00156218752250396,
+      0.00365083117648361, -0.00128500487043069, -0.000244113496363589, 2.02965101911069e-05,
+      -0.000143663350415706, 0.000680998903126475, -0.00257474768797604, -0.00128500487043069,
+      0.0092867442776243, 0.00151695259640943, 0.00133526552969664, -0.00625680296067579,
+      -0.00661478811857714, -0.016302156542927, -0.000244113496363589, 0.00151695259640943,
+      0.0338463064763289, -0.0025154671522777, -0.00322763710020272, -9.12647224737586e-05,
+      -0.0100195566305646, 2.02965101911069e-05, 0.00133526552969664, -0.0025154671522777,
+      0.0454732545912484, 0.00012107663391756, -0.00307943086438432, 0.00134971798565362,
+      -0.000143663350415706, -0.00625680296067579, -0.00322763710020272, 0.00012107663391756,
+      0.0148872736561986, 0.000478467611046574, 0.00170701620954217, 0.000680998903126475,
+      -0.00661478811857714, -9.12647224737586e-05, -0.00307943086438432, 0.000478467611046574,
+      0.0149353581264385), 7L))
+  }
+  matrix(c(
+    0.00464605840970939, -0.000117142438483793, 0.000117142438483891, -0.00464605840970939,
+    -0.000117142438483793, 0.00796369089713632, -0.00796369089713637, 0.000117142438483782,
+    0.000117142438483891, -0.00796369089713637, 0.0198528324519912, 0.000147891836828856,
+    -0.00464605840970939, 0.000117142438483782, 0.000147891836828856, 0.0112399289334457), 4L)
 }

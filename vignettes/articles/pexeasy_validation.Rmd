@@ -762,6 +762,37 @@ knitr::kable(data.frame(Quantity = cores_means$quantity, Strategy = cores_means$
              row.names = FALSE, align = "llrrr")
 ```
 
+"Degeling et al. (2025) using WARDEN instead of simmer"
+(example_colon_degeling) writes for WARDEN the colon cancer model that
+Degeling et al. (2025) built with simmer: after surgery, up to 10 cycles of
+adjuvant treatment, each with a chance of a toxicity, then up to 5 yearly
+monitoring visits, until a recurrence, drawn from a log-logistic cure model
+of the arm and the patient's risk group, stops them and can bring death
+forward. The article first converts the simmer code one to one, with an
+event for each cycle and visit, then reworks it with fewer events and the
+costs counted per cycle, and runs a PSA of the reworked model in which its
+items draw the inputs, including the coefficients of the two fitted
+survival models from multivariate normals. They are
+`pex_example("warden_colon")` and `pex_example("warden_colon_cycles")`. The
+article's own functions, the quantile of a cure model and a coefficient
+turned into a probability, are written as formulas, which can call
+flexsurv's `qllogis()`, and the PSA's draws are items of the run, in the
+article's order, as in the article on uncertainty. The models keep the
+article's choices, which their descriptions note: the reworked model always
+counts 10 treatment cycles, and its PSA draws probabilities of a toxicity
+with means of half their base values. With the article's 5,000 patients,
+every number agrees exactly:
+
+```{r, echo = FALSE}
+colon_rows <- sim_rows[startsWith(sim_rows$model, "example_colon_degeling"), ]
+show(colon_rows[!grepl("PSA", colon_rows$model), ], "WARDEN")
+```
+
+So do the costs and QALYs of the article's 5 PSA samples of 1,000 patients
+(`r nrow(colon_rows[grepl("PSA", colon_rows$model), ])` numbers; the
+largest difference is
+`r sci(max(abs(colon_rows$difference[grepl("PSA", colon_rows$model)])))`).
+
 WARDEN's `extract_from_reactions()` lists what the reactions to each event
 change by reading their code: each item or event that a statement assigns,
 schedules or moves, and whether the statement is inside a condition. The
@@ -817,6 +848,17 @@ knitr::kable(do.call(rbind, lapply(split(tim, factor(tim_article, unique(tim_art
              "Largest relative difference" = sci(max(g$relative)), check.names = FALSE)
 })), row.names = FALSE, align = "lrrr")
 ```
+
+To give its running totals, WARDEN cuts each time between events at the
+whole years and discounts the cycles of each piece as if they started at
+the piece's start. Where the cycles start between two whole years, as the
+yearly monitoring visits of the reworked colon cancer model do, from 0.63
+years (after 11 treatment cycles of 3 weeks), WARDEN discounts a visit at
+1.63 years as if it were at 1 year, and so on. Its discounted running
+totals of these costs, even the last one, are then higher than its own
+results, to which PEx Easy's years add up. The discounted costs of that
+model are therefore left out of this comparison, while their undiscounted
+running totals, which count the same visits, agree.
 
 ## Closed forms
 
@@ -1685,6 +1727,12 @@ Modeling Good Research Practices Task Force-6. *Value in Health*.
 Chancellor JV, Hill AM, Sabin CA, Simpson KN, Youle M. Modelling the cost
 effectiveness of lamivudine/zidovudine combination therapy in HIV infection.
 *PharmacoEconomics*. 1997;12(1):54-66.
+
+Degeling K, Karnon J, van de Ven M, Brennan A, Koffijberg H. Discrete event
+simulation in R using the 'simmer' package for health economic modelling: a
+tutorial and illustration in colon cancer. *Applied Health Economics and
+Health Policy*. 2025;23(6):961-975.
+<https://doi.org/10.1007/s40258-025-00983-8>
 
 Filipović-Pierucci A, Zarca K, Durand-Zaleski I. Markov models for health
 economic evaluation: the R package heemod. arXiv:1702.03252; 2017.

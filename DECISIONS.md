@@ -2681,3 +2681,51 @@ later), **Open** (needs your input before going further).
   each subgroup with a lifetime horizon; (3) the population's results by
   cycle, and probabilistic and one-way analyses of the population, are left
   for later.
+
+### D89. WARDEN's colon cancer article in the tables, with flexsurv's quantiles — Adopted **[discuss]**
+
+- **Decision:** WARDEN's article on the colon cancer model of Degeling et
+  al. (2025) becomes two examples: `warden_colon`, its "one to one
+  conversion" (an event for each treatment cycle and monitoring visit,
+  counters, a toxicity drawn per cycle, a cure model for the recurrence),
+  and `warden_colon_cycles`, its reworked model with the treatment,
+  toxicity and monitoring costs counted per cycle, whose run items draw the
+  article's probabilistic case in a PSA. Simulation formulas gain
+  flexsurv's quantiles (`qgompertz()`, `qllogis()`, `qweibullPH()`,
+  `qgengamma()`) and `pgengamma()`, called as `flexsurv::` because WARDEN
+  does not import them. The article's user functions are written as
+  formulas: the cure model's quantile is
+  `if (q1 < cure) Inf else qllogis(q2, shape = ..., scale = ...)`, and
+  `thetaToProb(x)` is `exp(x) / (1 + exp(x))`. Both examples reproduce the
+  article's runs exactly, its PSA included; its oddities are kept and
+  described (the number of treatment cycles is always 10; the PSA's
+  probabilities of a toxicity have half the base values as means). The
+  one to one model draws a random number for each treatment cycle
+  (`runif(n_max_adjuvant_cycles)`, the article's `runif(10)` with its 10
+  cycles), so that more cycles do not stop it. The WARDEN script of a
+  simulation passes `psa_bool = FALSE` to `run_sim()`, whose default
+  (NULL) stopped the script of any model whose formulas use `psa`, such as
+  this one and `warden_uncertainty` (found in the code review). The check
+  of each year's results against WARDEN's timed outputs (9.12a) leaves out
+  the reworked model's discounted costs: WARDEN's timed outputs discount
+  the cycles of each yearly piece as if they started at the piece's start,
+  so its running totals of the monitoring visits, which start at 0.63
+  years, are too high, the last one included, whereas PEx Easy's years add
+  up to WARDEN's own results.
+- **Why:** D86 put this article in phase 3 for its user functions and
+  counters, and planned code statements and functions in the expert view
+  for it. Rebuilt row by row, it needs neither: counters are items, the
+  choice between two actions is a row's condition, and each function is
+  one formula. Only `qllogis()` was missing, and a cure model needs a
+  quantile function to use the patient's own random numbers in every
+  strategy, as the article does.
+- **[discuss]:** (1) code statements and functions in the expert view are
+  not added: every WARDEN article so far fits the tables, and a function
+  written in a model would be a second way of writing a formula; a
+  `functions` section (a name, arguments and a formula, checked as
+  formulas are) remains possible if users repeat long formulas; (2) the
+  examples keep the article's names (`HighRisk`, `AdjuvantCycles`,
+  `d_TTR_cure_1_low`, ...) so that they can be read against its code; (3)
+  the reworked model's base values are written in the run items' formulas
+  (`if (psa) <draw> else <value>`), as in the uncertainty article, rather
+  than as parameters.

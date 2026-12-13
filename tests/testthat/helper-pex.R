@@ -1131,3 +1131,285 @@ pex_uncertainty_vignette <- function(n_patients = 1000L, n_runs = 1L, draw_input
     type = "message")
   res
 }
+
+
+# WARDEN's article on the colon cancer model of Degeling et al. (2025)
+# (example_colon_degeling) as its code writes it, run by WARDEN: the "one to
+# one conversion" (`reworked = FALSE`) or the model rethought with costs
+# counted per cycle (`reworked = TRUE`), whose inputs are drawn in each of
+# `n_runs` simulations when `draw_inputs` (the article's probabilistic case,
+# which runs the reworked model). The survival models' values and the
+# article's functions are written into the code, as run_sim() evaluates its
+# inputs where it cannot see this function's variables. Returns run_sim()'s
+# results.
+pex_colon_vignette <- function(n_patients = 5000L, reworked = FALSE, n_runs = 1L,
+                               draw_inputs = FALSE) {
+  qllogiscure <- function(q1 = 0.5, q2 = 0.5, cure, shape, scale) {
+    ifelse(q1 < cure, Inf, flexsurv::qllogis(q2, shape = shape, scale = scale))
+  }
+  thetaToProb <- function(x) unname(exp(x) / (1 + exp(x)))
+  fit_ttr <- c(theta = -0.0472608287028634, shape = 0.576484788040251,
+               scale = 0.324136683094238, `rxLev+5FU` = 0.694601105199585,
+               node4 = -1.24890939590147, `scale(rxLev+5FU)` = 0.136581185984944,
+               `scale(node4)` = -0.560501256173105)
+  cov_ttr <- matrix(c(
+    0.0196583147504792, 0.00156218752250396, -0.00257474768797604, -0.016302156542927,
+    -0.0100195566305646, 0.00134971798565362, 0.00170701620954217, 0.00156218752250396,
+    0.00365083117648361, -0.00128500487043069, -0.000244113496363589, 2.02965101911069e-05,
+    -0.000143663350415706, 0.000680998903126475, -0.00257474768797604, -0.00128500487043069,
+    0.0092867442776243, 0.00151695259640943, 0.00133526552969664, -0.00625680296067579,
+    -0.00661478811857714, -0.016302156542927, -0.000244113496363589, 0.00151695259640943,
+    0.0338463064763289, -0.0025154671522777, -0.00322763710020272, -9.12647224737586e-05,
+    -0.0100195566305646, 2.02965101911069e-05, 0.00133526552969664, -0.0025154671522777,
+    0.0454732545912484, 0.00012107663391756, -0.00307943086438432, 0.00134971798565362,
+    -0.000143663350415706, -0.00625680296067579, -0.00322763710020272, 0.00012107663391756,
+    0.0148872736561986, 0.000478467611046574, 0.00170701620954217, 0.000680998903126475,
+    -0.00661478811857714, -9.12647224737586e-05, -0.00307943086438432, 0.000478467611046574,
+    0.0149353581264385), 7L, dimnames = list(names(fit_ttr), names(fit_ttr)))
+  fit_ttd <- c(shape = 0.395445104521237, scale = 0.00930823299238263,
+               `rxLev+5FU` = -0.218814899889124, `shape(rxLev+5FU)` = -0.0250598251068813)
+  cov_ttd <- matrix(c(
+    0.00464605840970939, -0.000117142438483793, 0.000117142438483891, -0.00464605840970939,
+    -0.000117142438483793, 0.00796369089713632, -0.00796369089713637, 0.000117142438483782,
+    0.000117142438483891, -0.00796369089713637, 0.0198528324519912, 0.000147891836828856,
+    -0.00464605840970939, 0.000117142438483782, 0.000147891836828856, 0.0112399289334457),
+    4L, dimnames = list(names(fit_ttd), names(fit_ttd)))
+  fixed <- quote({
+    drc <- 0.04
+    drq <- 0.015
+    p_highrisk <- 0.6
+    d_BS_shape <- 0.100559042221505
+    d_BS_rate <- 0.00665743407339234
+    c_adjuvant_cycle_1 <- 5000
+    c_adjuvant_cycle_2 <- 15000
+    t_adjuvant_cycle <- 3/52
+    n_max_adjuvant_cycles <- 10
+    c_monitor <- 1000
+    t_monitor_cycle <- 1
+    n_max_monitor_cycles <- 5
+  })
+  if (draw_inputs) {
+    common_all_inputs <- eval(bquote(
+      add_item(input = .(fixed)) |>
+        input_block(
+          base = .(list(fit_ttr, 0.7, 0.2, 0.4, 2000, 0.1, 0.8, fit_ttd, 40000, 0.6)),
+          psa = pick_psa(
+            .(list("mvrnorm", "rlnorm", "rbeta", "rbeta", "rgamma", "rlnorm", "rlnorm",
+                   "mvrnorm", "rgamma", "rlnorm")),
+            .(as.list(rep(1, 10))),
+            .(list(fit_ttr, -0.35738872, 0.1 * 500, 0.2 * 500, 10000, -2.30756026,
+                   -0.2237682, fit_ttd, 200000, -0.51165826)),
+            .(list(cov_ttr, 0.03778296, (1 - 0.1) * 500, (1 - 0.2) * 500, 5, 0.09975135,
+                   0.0353443, cov_ttd, 5, 0.04080783))),
+          sens = NULL,
+          names_out = .(list("m_TTR", "u_adjuvant", "p_tox_1", "p_tox_2", "c_tox", "u_dis_tox",
+                             "u_diseasefree", "m_TTD", "c_advanced", "u_advanced")),
+          sens_indicators = rep(1, 10), psa_indicators = .(as.list(rep(1, 10))),
+          indicator_sens_binary = TRUE) |>
+        add_item(input = {
+          d_TTR_cure_1_low <- .(thetaToProb)(m_TTR["theta"])
+          d_TTR_cure_1_high <- .(thetaToProb)(m_TTR["theta"] + m_TTR["node4"])
+          d_TTR_cure_2_low <- .(thetaToProb)(m_TTR["theta"] + m_TTR["rxLev+5FU"])
+          d_TTR_cure_2_high <- .(thetaToProb)(m_TTR["theta"] + m_TTR["rxLev+5FU"] +
+                                                m_TTR["node4"])
+          d_TTR_shape_1_low <- exp(m_TTR["shape"])
+          d_TTR_shape_1_high <- exp(m_TTR["shape"])
+          d_TTR_shape_2_low <- exp(m_TTR["shape"])
+          d_TTR_shape_2_high <- exp(m_TTR["shape"])
+          d_TTR_scale_1_low <- exp(m_TTR["scale"])
+          d_TTR_scale_1_high <- exp(m_TTR["scale"] + m_TTR["scale(node4)"])
+          d_TTR_scale_2_low <- exp(m_TTR["scale"] + m_TTR["scale(rxLev+5FU)"])
+          d_TTR_scale_2_high <- exp(m_TTR["scale"] + m_TTR["scale(rxLev+5FU)"] +
+                                      m_TTR["scale(node4)"])
+          d_TTD_shape_1 <- exp(m_TTD["shape"])
+          d_TTD_shape_2 <- exp(m_TTD["shape"] + m_TTD["shape(rxLev+5FU)"])
+          d_TTD_scale_1 <- exp(m_TTD["scale"])
+          d_TTD_scale_2 <- exp(m_TTD["scale"] + m_TTD["rxLev+5FU"])
+        })))
+  } else {
+    common_all_inputs <- eval(bquote(add_item(input = .(fixed)) |> add_item(input = {
+      d_TTR_cure_1_low <- 0.488186991523229
+      d_TTR_cure_1_high <- 0.214810267441731
+      d_TTR_cure_2_low <- 0.65641085001312
+      d_TTR_cure_2_high <- 0.353984786085761
+      d_TTR_shape_1_low <- 1.77977114896326
+      d_TTR_shape_1_high <- 1.77977114896326
+      d_TTR_shape_2_low <- 1.77977114896326
+      d_TTR_shape_2_high <- 1.77977114896326
+      d_TTR_scale_1_low <- 1.38283630454774
+      d_TTR_scale_1_high <- 0.789492793640768
+      d_TTR_scale_2_low <- 1.58521155099032
+      d_TTR_scale_2_high <- 0.905033438728147
+      u_adjuvant <- 0.70
+      p_tox_1 <- 0.20
+      p_tox_2 <- 0.40
+      c_tox <- 2000
+      u_dis_tox <- 0.10
+      u_diseasefree <- 0.80
+      d_TTD_shape_1 <- 1.485045044099
+      d_TTD_shape_2 <- 1.44829250447263
+      d_TTD_scale_1 <- 1.00935168932233
+      d_TTD_scale_2 <- 0.810984232666931
+      c_advanced <- 40000
+      u_advanced <- 0.60
+    })))
+  }
+  common_pt_inputs <- add_item(input = {
+    HighRisk <- as.integer(runif(1) < p_highrisk)
+    random_adv <- runif(1)
+    random_tox <- runif(10)
+    random_cure1 <- runif(1)
+    random_cure2 <- runif(1)
+  })
+  ttr <- bquote(
+    if (arm == "one" & HighRisk == 0) {
+      advanced <- .(qllogiscure)(q1 = random_cure1, q2 = random_cure2,
+                                 cure = d_TTR_cure_1_low, shape = d_TTR_shape_1_low,
+                                 scale = d_TTR_scale_1_low)
+    } else if (arm == "one" & HighRisk == 1) {
+      advanced <- .(qllogiscure)(q1 = random_cure1, q2 = random_cure2,
+                                 cure = d_TTR_cure_1_high, shape = d_TTR_shape_1_high,
+                                 scale = d_TTR_scale_1_high)
+    } else if (arm == "two" & HighRisk == 0) {
+      advanced <- .(qllogiscure)(q1 = random_cure1, q2 = random_cure2,
+                                 cure = d_TTR_cure_2_low, shape = d_TTR_shape_2_low,
+                                 scale = d_TTR_scale_2_low)
+    } else if (arm == "two" & HighRisk == 1) {
+      advanced <- .(qllogiscure)(q1 = random_cure1, q2 = random_cure2,
+                                 cure = d_TTR_cure_2_high, shape = d_TTR_shape_2_high,
+                                 scale = d_TTR_scale_2_high)
+    })
+  ttd <- quote({
+    if (arm == "one") {
+      TTD <- flexsurv::qllogis(random_adv, shape = d_TTD_shape_1, scale = d_TTD_scale_1)
+    } else if (arm == "two") {
+      TTD <- flexsurv::qllogis(random_adv, shape = d_TTD_shape_2, scale = d_TTD_scale_2)
+    }
+    final_TTD <- TTD + curtime
+    if (get_event("death") > final_TTD) {
+      modify_event(c(death = final_TTD))
+    }
+  })
+  if (!reworked) {
+    unique_pt_inputs <- add_item(input = {
+      AdjuvantCycles <- 0
+      MonitorCycles <- 0
+      Toxicities <- 0
+      n_tox <- 0
+      q_total <- u_adjuvant
+      p_toxicity <- if (arm == "one") {p_tox_1} else {p_tox_2}
+      c_adjuvant_cycle <- if (arm == "one") {c_adjuvant_cycle_1} else {c_adjuvant_cycle_2}
+    })
+    init_event_list <- eval(bquote(
+      add_tte(arm = c("one", "two"), evts = c("trt_cycle", "monitor_cycle", "advanced", "death"),
+              other_inp = "fl_adv", input = {
+        trt_cycle <- 0
+        monitor_cycle <- t_monitor_cycle
+        death <- rgompertz(n = 1, shape = d_BS_shape, rate = d_BS_rate)
+        .(ttr)
+      })))
+    evt_react_list <- eval(bquote(
+      add_reactevt(name_evt = "trt_cycle", input = {
+        AdjuvantCycles <- AdjuvantCycles + 1
+        Toxicities <- if (random_tox[AdjuvantCycles] < p_toxicity) {1} else {0}
+        n_tox <- n_tox + Toxicities
+        cost_adj <- c_adjuvant_cycle + Toxicities * c_tox
+        q_total <- u_adjuvant - Toxicities * u_dis_tox
+        if (AdjuvantCycles < n_max_adjuvant_cycles) {
+          new_event(c(trt_cycle = t_adjuvant_cycle + curtime))
+        } else {
+          modify_event(c(monitor_cycle = t_adjuvant_cycle + curtime))
+        }
+      }) |>
+        add_reactevt(name_evt = "monitor_cycle", input = {
+          MonitorCycles <- MonitorCycles + 1
+          cost_monitor <- c_monitor
+          q_total <- u_diseasefree
+          if (MonitorCycles < n_max_monitor_cycles) {
+            new_event(c(monitor_cycle = curtime + t_monitor_cycle))
+          }
+        }) |>
+        add_reactevt(name_evt = "advanced", input = {
+          modify_event(c(trt_cycle = Inf, monitor_cycle = Inf))
+          .(ttd)
+          q_total <- u_advanced
+          cost_advanced <- c_advanced
+        }) |>
+        add_reactevt(name_evt = "death", input = {
+          curtime <- Inf
+        })))
+    cost_instant <- c("cost_adj", "cost_monitor", "cost_advanced")
+    cost_cycle <- NULL
+  } else {
+    unique_pt_inputs <- add_item(input = {
+      n_tox <- 0
+      q_total <- u_adjuvant
+      p_toxicity <- if (arm == "one") {p_tox_1} else {p_tox_2}
+      cost_tox <- 0
+      cost_monitor <- 0
+      cost_adj <- 0
+      cost_tox_cycle_l <- t_adjuvant_cycle
+      cost_tox_cycle_starttime <- 0
+      cost_tox_max_cycles <- n_max_adjuvant_cycles
+      cost_adj_cycle_l <- t_adjuvant_cycle
+      cost_adj_cycle_starttime <- 0
+      cost_adj_max_cycles <- n_max_adjuvant_cycles
+      cost_monitor_cycle_l <- t_monitor_cycle
+      cost_monitor_cycle_starttime <- t_monitor_cycle
+      cost_monitor_max_cycles <- n_max_monitor_cycles
+      c_adjuvant_cycle <- if (arm == "one") {c_adjuvant_cycle_1} else {c_adjuvant_cycle_2}
+    })
+    init_event_list <- eval(bquote(
+      add_tte(arm = c("one", "two"), evts = c("start", "monitoring", "advanced", "death"),
+              input = {
+        start <- 0
+        death <- rgompertz(n = 1, shape = d_BS_shape, rate = d_BS_rate)
+        .(ttr)
+        monitoring <- if (t_adjuvant_cycle * (n_max_adjuvant_cycles + 1) > min(death, advanced)) {
+          Inf
+        } else {
+          t_adjuvant_cycle * (n_max_adjuvant_cycles + 1)
+        }
+      })))
+    evt_react_list <- eval(bquote(
+      add_reactevt(name_evt = "start", input = {
+        n_cycles_tobedone <- min(10, next_event()$event_time %/% t_adjuvant_cycle)
+        n_tox <- ifelse(n_cycles_tobedone == 0, 0,
+                        sum(random_tox[1:n_cycles_tobedone] < p_toxicity))
+        prop_tox <- n_tox / (n_cycles_tobedone)
+        prop_tox <- if (is.na(prop_tox)) {0} else {prop_tox}
+        cost_tox <- prop_tox * c_tox
+        cost_adj <- c_adjuvant_cycle
+        q_total <- u_adjuvant - prop_tox * u_dis_tox
+      }) |>
+        add_reactevt(name_evt = "monitoring", input = {
+          cost_adj <- 0
+          cost_tox <- 0
+          cost_monitor <- c_monitor
+          cost_monitor_cycle_starttime <- curtime
+          q_total <- u_diseasefree
+        }) |>
+        add_reactevt(name_evt = "advanced", input = {
+          cost_adj <- 0
+          cost_tox <- 0
+          cost_monitor <- 0
+          .(ttd)
+          cost_advanced <- c_advanced
+          q_total <- u_advanced
+        }) |>
+        add_reactevt(name_evt = "death", input = {
+          curtime <- Inf
+        })))
+    cost_instant <- "cost_advanced"
+    cost_cycle <- c("cost_tox", "cost_adj", "cost_monitor")
+  }
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = n_patients, n_sim = n_runs, psa_bool = draw_inputs, arm_list = c("one", "two"),
+    common_all_inputs = common_all_inputs, common_pt_inputs = common_pt_inputs,
+    unique_pt_inputs = unique_pt_inputs, init_event_list = init_event_list,
+    evt_react_list = evt_react_list, util_ongoing_list = "q_total",
+    cost_instant_list = cost_instant, cost_cycle_list = cost_cycle, ipd = 2,
+    input_out = "n_tox")), type = "message")
+  res
+}

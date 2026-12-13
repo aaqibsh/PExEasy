@@ -8383,3 +8383,154 @@ profiles), and the README lists subgroups among the analyses. Full suite:
 16 failures and 9 errors, all in the tests that await permission (5.1), 2
 skipped (5.1 item 18), 5,405 pass (88 more than after 9.16a).
 `pkgdown::check_pkgdown()` finds no problems.
+
+### 9.17 Phase 3a: WARDEN's colon cancer article (D89)
+
+Design: WARDEN's article example_colon_degeling rebuilds in WARDEN the
+colon cancer model that Degeling et al. (2025) wrote with simmer, in three
+runs: a "one to one conversion" (events for each treatment cycle and each
+monitoring visit, counters, toxicities drawn per cycle, a cure model for
+the time to recurrence), a reworked model whose treatment and monitoring
+costs are counted per cycle (WARDEN's cycle outcomes, 9.8), and a
+probabilistic case of the reworked model (`input_block()` with
+`pick_psa()`: two coefficient vectors from multivariate normals, utilities,
+costs and probabilities of toxicity). D86 placed it in phase 3 because of
+its user functions (`qllogiscure()`, `thetaToProb()`) and counters.
+Rebuilding it row by row shows that the tables already express it:
+
+- counters and per-cycle toxicities are items that reactions set, and a
+  row's condition chooses between scheduling the next cycle and moving the
+  monitoring visit;
+- the cure model's quantile, `ifelse(q1 < cure, Inf, qllogis(q2, ...))`,
+  is one formula of an event's time, and `thetaToProb(x)` is
+  `exp(x) / (1 + exp(x))`;
+- the probabilistic case's draws are run items that draw in a PSA
+  (`if (psa) mvrnorm(...) else ...`), as in the uncertainty article (9.10).
+
+What the formulas lack is flexsurv's quantile function of the
+log-logistic distribution, `qllogis()`: the formula list has flexsurv's
+random numbers and distribution functions that WARDEN imports, not its
+quantiles. So this batch adds flexsurv's quantiles and the two models as
+examples, and leaves out code statements and functions in the expert view
+(D86's phase 3 plan): every WARDEN article so far is expressed by the
+tables, and a function written in a model would add a second way of
+writing what a formula already writes ([discuss] in D89).
+
+Specification (9.17):
+
+1. Simulation formulas can use flexsurv's `qgompertz()`, `qllogis()`,
+   `qweibullPH()`, `qgengamma()` and `pgengamma()`, so that each of
+   flexsurv's four distributions on the list has its random numbers,
+   quantiles and distribution function. WARDEN does not import them, so
+   the translation calls them as `flexsurv::f` (flexsurv is imported by
+   PExEasy and WARDEN, so the R script runs wherever WARDEN does). Their
+   names are reserved in simulations, as the list's other functions. The
+   formula reference names them.
+2. `pex_example("warden_colon")`: the one to one conversion, as its code
+   writes it. Two strategies, `one` and `two` (the article's arms; the fits'
+   `rxLev+5FU` is arm two); discounting 4% for costs and 1.5% for effects;
+   5,000 patients; the article's values as parameters (survival models,
+   costs, utilities, probabilities, cycle lengths and numbers of cycles).
+   Patient items: the risk group and the random numbers of the patient
+   (recurrence, toxicities of up to 10 cycles, the two numbers of the cure
+   model), drawn in the article's order; strategy items: the counters, the
+   utility, the probability of a toxicity and the cost of a cycle of the
+   strategy, and the working values the reactions set. Events `trt_cycle`,
+   `monitor_cycle`, `advanced` and `death`. At the start: the first
+   treatment cycle at 0, the monitoring visit after a year, death from a
+   Gompertz curve and the recurrence from the cure model of the patient's
+   risk group, one row per strategy. Reactions as the article's:
+   a treatment cycle counts itself, draws its toxicity from the patient's
+   number for that cycle, sets the cycle's cost and utility, then schedules
+   the next cycle or, after the tenth, moves the monitoring visit to the end
+   of the cycle; a monitoring visit counts itself, sets its cost and the
+   utility, and schedules the next visit up to five; a recurrence removes
+   the treatment cycle and the monitoring visit, brings death forward to
+   the end of a log-logistic time after the recurrence when that is
+   earlier, and sets the utility and the cost of advanced disease; death
+   ends the simulation. Outcomes: the utility (ongoing), the three costs
+   (instant); the number of toxicities is kept for each patient.
+3. `pex_example("warden_colon_cycles")`: the reworked model, as its code
+   writes it, with the probabilistic case. Events `start`, `monitoring`,
+   `advanced` and `death`; the treatment, toxicity and monitoring costs are
+   counted per cycle (10 cycles of 3 weeks from the start; 5 yearly
+   monitoring cycles from the monitoring event, which moves their start
+   there); the toxicity cost and disutility are the share of the 10 cycles
+   with a toxicity. The values the probabilistic case draws are run items:
+   in the base case, the article's values; in a PSA, drawn in the article's
+   order with its distributions (the two coefficient vectors from
+   multivariate normals with the fits' covariance matrices, through
+   `exp()` and `exp(x) / (1 + exp(x))`; utilities from log-normals; the
+   probabilities of a toxicity from betas; the costs of a toxicity and of
+   advanced disease from gammas). The coefficients' names lose the
+   characters a name cannot hold (`rxLev+5FU` becomes `rx_lev5fu`).
+   Analysis settings: the article's 5 PSA samples. As written in the
+   article, and said in the description: the number of treatment cycles is
+   always 10 (the article's `next_event()$event_time` is NULL, so
+   `min(10, ...)` is 10); the PSA's probabilities of a toxicity have means
+   0.1 and 0.2, half the base values; the article's PSA runs 1,000 patients
+   (the model's 5,000 are those of its base case).
+4. Exact reproduction, in the tests and in the cross-check script (5,000
+   patients; the PSA with 1,000 patients and 5 samples, as the article):
+   costs, QALYs and life years, discounted and not, of both strategies, and
+   of each PSA sample, identical to those of the article's code run by
+   WARDEN with the same seeds. The validation article reports them; its
+   check of what each event changes (9.11) includes both examples.
+5. The app's Start lists the two examples (desktop, as the other
+   simulations); `?pex_example` describes them.
+
+Plan (9.17): tests first, new blocks only: `helper-pex.R` gains
+`pex_colon_vignette()` (the article's code, its values written in);
+`test-pex_des_f.R`: flexsurv's quantiles are checked, translated with
+`flexsurv::` and give flexsurv's values; both examples pass the checks and
+give the article's results exactly (300 patients); the reworked model's PSA
+gives the article's probabilistic case exactly (100 patients, 2 samples);
+`test-pex_app_f.R`: the two examples are on Start's list. Then
+`R/pex_expr_f.R` (the list), `R/pex_des_f.R` (the translation and the two
+examples), `R/pex_io_f.R` (`pex_example()` and its help), `R/pex_app_f.R`
+(Start's list and the formula reference); `tools/pex_crossvalidate.R` and
+the validation article; NEWS, D89, the function index, CLAUDE.md.
+
+Plan review: every point has a step. The quantiles join the reserved list
+in one place (`.pex_des_sim_funs`), so the checks, the reserved names and
+the formula reference follow it; the translation's renaming is the one
+`stats::` uses. The examples are built by one function with a switch for
+the reworked model, as the avoiding cycles article's, sharing the
+parameters, the patient items and the cure model. The PSA's order of draws
+is the article's `pick_psa()` order, and the run items hold nothing else
+that draws, so WARDEN's seeds give the same values. Existing tests do not
+change.
+
+Status (9.17): done. Tests: `helper-pex.R` gains `pex_colon_vignette()`
+(the article's code, its values written in); `test-pex_des_f.R` gains five
+blocks (flexsurv's quantiles; both examples reproduced exactly; the
+reworked model's PSA; and, from the code review, the WARDEN script of a
+model whose formulas use `psa`, and the one to one model with 12 treatment
+cycles) and `test-pex_app_f.R` one (Start's list). The cross-check runs
+the article's code and both examples with 5,000 patients, and the PSA with
+1,000 patients and 5 samples: the 44 numbers are identical, and the check
+of what each event changes agrees for both examples. Its check of WARDEN's
+timed outputs (9.12a) leaves out the reworked model's discounted costs and
+its discounted monitoring cost: WARDEN's `expand_evts_fwd()` cuts a time
+between events at each whole year and `disc_cycle_v()` discounts each
+piece's cycles from the piece's start, so cycles that start between whole
+years (the monitoring cycles start when the treatment ends) are discounted
+too little, and WARDEN's yearly outputs do not add up to its own totals
+(with 3 patients, strategy one's timed total is 2,505.90 and its total
+2,468.27); PEx Easy's years add up to WARDEN's totals. The cross-check now
+compares 2,471 numbers, all agree (the 2,377 of before unchanged).
+
+Code review (high): three findings, all fixed. The WARDEN script of a
+model whose formulas use `psa` stopped with "argument is of length zero"
+(`run_sim()`'s `psa_bool` defaults to NULL; the script now passes
+`psa_bool = FALSE`; there since 9.10a, new test). The one to one model
+stopped with more than 10 treatment cycles (its toxicity numbers are now
+one per cycle, `runif(n_max_adjuvant_cycles)`, the same numbers with 10;
+new test). A multi-line anonymous function was written with `\()`.
+
+Checks: in the desktop app (Playwright), both examples are on Start, load
+with "No problems found" and run with 5,000 patients (16 and 9 seconds;
+ICERs GBP 48,288 and 48,323); full suite 16 failed, 9 errors, 2 skipped,
+5,465 passed (the failures and errors of 5.1, as after 8.5; 39 more
+passes); `pkgdown::check_pkgdown()` finds no problems; the function index
+matches.

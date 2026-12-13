@@ -681,7 +681,10 @@ pexeasy_app <- function(model = NULL) {
             "rnbinom), with their quantiles (qweibull, ...) and probabilities (pexp, ...)"),
       "rweibull(1, shape, scale)"),
     c("rgompertz(), rllogis(), rweibullPH(), rgengamma()",
-      "Random numbers from flexsurv's distributions", "rgompertz(1, shape, rate)"),
+      paste("Random numbers from flexsurv's distributions, with their quantiles (qgompertz,",
+            "qllogis, qweibullPH, qgengamma) and probabilities (pgompertz, pllogis,",
+            "pweibullPH, pgengamma)"),
+      "qllogis(luck, shape, scale)"),
     c("mvrnorm(n, mu, Sigma)",
       paste("MASS: values drawn together from a multivariate normal distribution with",
             "means mu and covariance matrix Sigma, such as correlated utilities"),
@@ -913,7 +916,11 @@ pexeasy_app <- function(model = NULL) {
                       "Avoiding cycles: with cycles (WARDEN's example)" = "warden_cycles",
                       "Avoiding cycles: without cycles (WARDEN's example)" =
                         "warden_no_cycles",
-                      "Individual patient data (WARDEN's example)" = "warden_ipd")
+                      "Individual patient data (WARDEN's example)" = "warden_ipd",
+                      "Colon cancer: one to one conversion (WARDEN's example)" =
+                        "warden_colon",
+                      "Colon cancer: costs per cycle and PSA (WARDEN's example)" =
+                        "warden_colon_cycles")
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",

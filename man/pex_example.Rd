@@ -7,7 +7,8 @@
 pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
     "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc",
-    "warden_uncertainty", "warden_cycles", "warden_no_cycles", "warden_ipd")
+    "warden_uncertainty", "warden_cycles", "warden_no_cycles", "warden_ipd",
+    "warden_colon", "warden_colon_cycles")
 )
 }
 \arguments{
@@ -111,6 +112,19 @@ that an adverse event redraws the same patient's time to progression.
 The sex and age are drawn once with a fixed seed, as the article draws
 them without one. The tests reproduce its results exactly with its own
 code.
+\item \code{"warden_colon"} and \code{"warden_colon_cycles"}: WARDEN's article on the
+colon cancer model of Degeling et al. (2025): up to 10 cycles of adjuvant
+treatment, each with a chance of a toxicity, then up to 5 yearly
+monitoring visits, until a recurrence from a log-logistic cure model
+(\code{qllogis()}), by arm and risk group. \code{"warden_colon"} is the article's
+"one to one conversion", with an event for each cycle and visit;
+\code{"warden_colon_cycles"} is its reworked model, whose costs are counted
+per cycle, with the article's probabilistic case drawn by its items in a
+PSA (the coefficients of the survival models from multivariate normals).
+As in the article's code, the reworked model always counts 10 treatment
+cycles for the toxicities and its PSA's probabilities of a toxicity have
+half the base values as means. The tests reproduce both models and the
+PSA exactly with the article's code.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are
@@ -151,4 +165,10 @@ Markov cohort models".
 Sanchez Alvarez J, Lemyre G, Aponte Ribero V. WARDEN: Workflows for Health
 Technology Assessments in R using Discrete EveNts. R package version 2.0.6;
 2026. Vignette "Example for a Sick-Sicker-Dead model".
+
+Degeling K, Karnon J, van de Ven M, Brennan A, Koffijberg H. Discrete
+event simulation in R using the 'simmer' package for health economic
+modelling: a tutorial and illustration in colon cancer. \emph{Applied Health
+Economics and Health Policy}. 2025;23(6):961-975.
+\doi{10.1007/s40258-025-00983-8}
 }

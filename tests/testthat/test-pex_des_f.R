@@ -1099,6 +1099,38 @@ test_that("mvrnorm() is MASS's in a simulation and in its WARDEN script", {
   expect_identical(pex_run(m)$summary$cost, pex_run(x)$summary$cost)
 })
 
+test_that("the WARDEN script of a simulation whose formulas use psa runs its base case", {
+  m <- pex_test_des()
+  m$items$expression[m$items$name == "c_on"] <- "if (psa) 2 * cost_on else cost_on"
+  script <- pex_to_r_script(m)
+  expect_match(script, "psa_bool = FALSE,", fixed = TRUE)
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  env <- new.env(parent = globalenv())
+  utils::capture.output(suppressMessages(
+    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    type = "message")
+  expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
+})
+
+test_that("flexsurv's quantiles can be used in simulation formulas and are flexsurv's", {
+  funs <- c("qgompertz", "qllogis", "qweibullPH", "qgengamma", "pgengamma")
+  expect_true(all(funs %in% .pex_des_reserved()))
+  expect_identical(.pex_des_rename(quote(qllogis(0.3, shape = 2, scale = 3))),
+                   quote(flexsurv::qllogis(0.3, shape = 2, scale = 3)))
+  m <- pex_test_des()
+  m$items$expression[m$items$name == "c_on"] <- paste(
+    "qllogis(0.3, shape = 2, scale = 3) + qgompertz(0.4, shape = 0.1, rate = 0.2) +",
+    "qweibullPH(0.5, 2, 3) + qgengamma(0.6, 1, 0.5, 0.2) + pgengamma(2, 1, 0.5, 0.2)")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_match(pex_to_r_script(m), "flexsurv::qllogis(0.3, shape = 2, scale = 3)", fixed = TRUE)
+  v <- flexsurv::qllogis(0.3, shape = 2, scale = 3) +
+    flexsurv::qgompertz(0.4, shape = 0.1, rate = 0.2) + flexsurv::qweibullPH(0.5, 2, 3) +
+    flexsurv::qgengamma(0.6, 1, 0.5, 0.2) + flexsurv::pgengamma(2, 1, 0.5, 0.2)
+  x <- pex_test_des()
+  x$items$expression[x$items$name == "c_on"] <- sprintf("%.17g", v)
+  expect_identical(pex_run(m)$summary$cost, pex_run(x)$summary$cost)
+})
+
 test_that("pex_replicate runs the base case again with other patients", {
   m <- ssd_patients(30L)
   r <- pex_replicate(m, n = 3)
@@ -1236,6 +1268,51 @@ test_that("WARDEN's article on uncertainty is reproduced exactly, PSA, CEAC and 
   expect_true(all(both$prob_best[!on] == 0))
   ref_evpi <- unique(as.data.frame(evpi_des(wtp, ref)))
   expect_equal(pex_evpi(psa, wtp)$evpi, ref_evpi$evpi[match(wtp, ref_evpi$wtp)])
+})
+
+test_that("WARDEN's colon cancer article is reproduced exactly, one to one and reworked", {
+  for (reworked in c(FALSE, TRUE)) {
+    m <- pex_example(if (reworked) "warden_colon_cycles" else "warden_colon")
+    expect_identical(nrow(des_checks(m)), 0L)
+    expect_identical(m$settings$patients, 5000L)
+    m$settings$patients <- 300L
+    res <- pex_run(m)
+    ref <- pex_colon_vignette(300L, reworked)[[1]][[1]]
+    s <- res$summary
+    expect_identical(s$strategy, c("one", "two"))
+    expect_identical(s$cost, unname(ref$total_costs[s$strategy]))
+    expect_identical(s$qaly, unname(ref$total_qalys[s$strategy]))
+    expect_identical(s$ly, unname(ref$total_lys[s$strategy]))
+    expect_identical(s$cost_undisc, unname(ref$total_costs_undisc[s$strategy]))
+    expect_identical(s$qaly_undisc, unname(ref$total_qalys_undisc[s$strategy]))
+    expect_true("n_tox" %in% names(res$patients))
+  }
+  expect_identical(pex_example("warden_colon")$events$name,
+                   c("trt_cycle", "monitor_cycle", "advanced", "death"))
+  m <- pex_example("warden_colon_cycles")
+  expect_identical(m$events$name, c("start", "monitoring", "advanced", "death"))
+  expect_identical(m$outcomes$accrual[m$outcomes$variable == "cost_monitor"], "cycle")
+  expect_identical(m$analysis_settings$psa_samples, 5L)
+})
+
+test_that("the one to one colon cancer model runs with more treatment cycles than the article's", {
+  m <- pex_example("warden_colon")
+  m$settings$patients <- 50L
+  m$parameters$value[m$parameters$name == "n_max_adjuvant_cycles"] <- 12
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_true(all(is.finite(pex_run(m)$summary$cost)))
+})
+
+test_that("the PSA of the reworked colon cancer model is the article's probabilistic case exactly", {
+  m <- pex_example("warden_colon_cycles")
+  m$settings$patients <- 100L
+  psa <- pex_run_psa(m, n_sim = 2)
+  ref <- pex_colon_vignette(100L, TRUE, 2L, TRUE)
+  for (k in 1:2) {
+    expect_identical(unname(psa$cost[k, ]), unname(ref[[1]][[k]]$total_costs[psa$strategies]))
+    expect_identical(unname(psa$qaly[k, ]), unname(ref[[1]][[k]]$total_qalys[psa$strategies]))
+  }
+  expect_false(identical(unname(psa$cost[1, ]), pex_run(m)$summary$cost))
 })
 
 test_that("pex_event_effects orders the reactions by event and names what each changes", {

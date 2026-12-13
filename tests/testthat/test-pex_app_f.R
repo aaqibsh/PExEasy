@@ -1363,6 +1363,17 @@ test_that("the desktop app's simulation cards offer several cores, and the web v
   expect_false(grepl("rep_cores", ui, fixed = TRUE))
 })
 
+test_that("Start lists the colon cancer examples in the desktop app only", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "value=\"warden_colon\"", fixed = TRUE)
+  expect_match(ui, "value=\"warden_colon_cycles\"", fixed = TRUE)
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_false(grepl("warden_colon", as.character(.pex_ui()), fixed = TRUE))
+})
+
 test_that("the patient data panel sets how the simulated patients take its rows", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
