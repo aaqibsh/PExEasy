@@ -35,7 +35,8 @@ the name of a state, strategy, cost category, parameter or calculation;
 the name and key (x) of a table row; the strategy, from and to of a
 transition; the strategy and state of a survival curve; the strategy,
 state and value of a value in a state or on entry; the scenario and input
-of a scenario row; the pair of parameters of a correlation, in either
+of a scenario row; the name of a subgroup, and the subgroup and input of
+its values; the pair of parameters of a correlation, in either
 order; the strategy, curve and time of an observed point; the group and
 parameter of a parameter group; the year and strategy of a budget row;
 the name of an item or an event; the event, strategy, action and target of

@@ -121,6 +121,19 @@ test_that("pex_changes writes numbers in full and flags as yes or no", {
                c("Health states", "Dead", "no", "yes"))
 })
 
+test_that("pex_changes names subgroups and their values by subgroup and input", {
+  old <- pex_set_subgroups(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.8)),
+                           names = c("Frail", "Fit"), weights = c(1, 3))
+  new <- old
+  new$subgroups$weight[2] <- 4
+  new$subgroup_values$value[1] <- "0.4"
+  ch <- pex_changes(old, new)
+  expect_identical(ch$section, c("Subgroups", "Subgroup values"))
+  expect_identical(ch$item, c("Fit", "Frail: hr_new"))
+  expect_identical(ch$field, c("Weight (share of the population)", "Value in the subgroup"))
+  expect_identical(c(ch$old, ch$new), c("3", "0.5", "4", "0.4"))
+})
+
 test_that("pex_changes names the rows of patient data by patient and variable", {
   old <- pex_test_des()
   old$patient_data <- data.frame(patient = c(1, 2), variable = "w", value = c(10, 20))

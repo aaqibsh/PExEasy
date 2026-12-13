@@ -151,6 +151,36 @@ test_that("pex_plot_scenarios draws one strategy and refuses several", {
   expect_error(pex_plot_scenarios(pex_compare_scenarios(sc)), "one strategy")
 })
 
+test_that("pex_plot_subgroups draws a bar per subgroup, or their spread above 30", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  m <- pex_set_subgroups(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.8)),
+                         names = c("Frail", "Fit"), weights = c(1, 3))
+  cmp <- pex_compare_subgroups(pex_run_subgroups(m))
+  expect_invisible(pex_plot_subgroups(cmp))
+  expect_gt(graphics::par("usr")[4], 2.5)
+  expect_invisible(pex_plot_subgroups(cmp, outcome = "icer", currency = "USD"))
+  many <- pex_set_subgroups(pex_test_three_state(),
+                            data.frame(hr_new = seq(0.3, 1.2, length.out = 31)))
+  cmp_many <- pex_compare_subgroups(pex_run_subgroups(many))
+  expect_invisible(pex_plot_subgroups(cmp_many))
+  expect_lt(graphics::par("usr")[4], 1.5)
+  expect_invisible(pex_plot_subgroups(cmp_many, outcome = "inc_qaly"))
+  two <- rbind(cmp, transform(cmp, strategy = "Other"))
+  expect_error(pex_plot_subgroups(two), "one strategy")
+  expect_error(pex_plot_subgroups(cmp[, 1:4]), "pex_compare_subgroups")
+})
+
+test_that("pex_plot_subgroups draws the spread of many subgroups without the population row", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  many <- pex_set_subgroups(pex_test_three_state(),
+                            data.frame(hr_new = seq(0.3, 1.2, length.out = 31)))
+  cmp <- pex_compare_subgroups(pex_run_subgroups(many))
+  expect_invisible(pex_plot_subgroups(cmp[cmp$subgroup != "Population", ], outcome = "icer"))
+  expect_invisible(pex_plot_subgroups(cmp[cmp$subgroup != "Population", ]))
+})
+
 test_that("pex_plot_threshold draws the net benefit curve", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

@@ -9,6 +9,7 @@
   tables = c("name", "x"), transitions = c("strategy", "from", "to"),
   curves = c("strategy", "state"), state_values = c("strategy", "state", "value"),
   entry_values = c("strategy", "state", "value"), scenarios = c("scenario", "input"),
+  subgroups = "name", subgroup_values = c("subgroup", "input"),
   observed = c("strategy", "curve", "time"), parameter_groups = c("group", "parameter"),
   budget = c("year", "strategy"), items = "name", events = "name",
   reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
@@ -19,13 +20,14 @@
   parameters = "Parameters", correlations = "Correlations", calculations = "Calculations",
   tables = "Tables", transitions = "Transitions", curves = "Survival curves",
   state_values = "Values in each state", entry_values = "One-off values on entry",
-  scenarios = "Scenarios", observed = "Observed survival",
+  scenarios = "Scenarios", subgroups = "Subgroups", subgroup_values = "Subgroup values",
+  observed = "Observed survival",
   parameter_groups = "Parameter groups", budget = "Budget", items = "Items",
   events = "Events", reactions = "Reactions", outcomes = "Outcomes",
   patient_data = "Patient data")
 
-# The app's names of the columns that are not keys (a scenario's value is
-# named apart, see pex_changes()), and of the settings.
+# The app's names of the columns that are not keys (the value of a scenario
+# or subgroup is named apart, see pex_changes()), and of the settings.
 .pex_change_fields <- c(
   description = "Description", initial = "Share at start", dead = "Dead",
   max_cycle_in_state = "Track time in state up to (cycles)", value = "Value",
@@ -34,7 +36,7 @@
   correlation = "Correlation", survival = "Survival (0 to 1)",
   current = "People, current mix", new = "People, new mix", level = "Level",
   output = "Kept for each patient", condition = "Condition", kind = "Kind",
-  accrual = "Counted")
+  accrual = "Counted", weight = "Weight (share of the population)")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   n_cycles = "Number of cycles", correction = "Within-cycle correction",
@@ -94,7 +96,8 @@
 #' the name and key (x) of a table row; the strategy, from and to of a
 #' transition; the strategy and state of a survival curve; the strategy,
 #' state and value of a value in a state or on entry; the scenario and input
-#' of a scenario row; the pair of parameters of a correlation, in either
+#' of a scenario row; the name of a subgroup, and the subgroup and input of
+#' its values; the pair of parameters of a correlation, in either
 #' order; the strategy, curve and time of an observed point; the group and
 #' parameter of a parameter group; the year and strategy of a budget row;
 #' the name of an item or an event; the event, strategy, action and target of
@@ -184,8 +187,9 @@ pex_changes <- function(old, new) {
     b <- new[[sec]]
     keys <- .pex_change_keys[[sec]]
     fields <- setdiff(names(.pex_cols[[sec]]), keys)
-    labels <- if (sec == "scenarios") c(value = "Value in the scenario") else
-      .pex_change_fields[fields]
+    labels <- switch(sec, scenarios = c(value = "Value in the scenario"),
+                     subgroup_values = c(value = "Value in the subgroup"),
+                     .pex_change_fields[fields])
     # Each row's key, exact for numbers, and its occurrence among rows with
     # the same key.
     row_key <- function(df) {
@@ -204,6 +208,7 @@ pex_changes <- function(old, new) {
              state_values = ,
              entry_values = paste0(df$state, ": ", df$value, " (", df$strategy, ")"),
              scenarios = paste0(df$scenario, ": ", df$input),
+             subgroup_values = paste0(df$subgroup, ": ", df$input),
              correlations = paste(df$parameter_1, "and", df$parameter_2),
              observed = paste0(df$strategy, ", ", df$curve, ", ", num(df$time)),
              parameter_groups = paste0(df$group, ": ", df$parameter),

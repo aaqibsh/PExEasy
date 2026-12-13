@@ -2,7 +2,8 @@
 
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
                    "correlations", "calculations", "tables", "transitions", "curves",
-                   "state_values", "entry_values", "scenarios", "observed",
+                   "state_values", "entry_values", "scenarios", "subgroups",
+                   "subgroup_values", "observed",
                    "parameter_groups", "budget", "items", "events", "reactions", "outcomes",
                    "patient_data")
 
@@ -508,6 +509,9 @@ pex_to_r_script <- function(model, path = NULL) {
   }
   if (nrow(model$scenarios) > 0L) {
     lines <- c(lines, "# scenarios <- pex_run_scenarios(model)", "# print(scenarios)")
+  }
+  if (nrow(model$subgroups) > 0L) {
+    lines <- c(lines, "# subgroups <- pex_run_subgroups(model)", "# print(subgroups)")
   }
   if (nrow(model$budget) > 0L) {
     all_categories <- model$cost_categories$name

@@ -15,6 +15,7 @@
 \alias{pex_plot_replicate}
 \alias{pex_plot_horizon}
 \alias{pex_plot_scenarios}
+\alias{pex_plot_subgroups}
 \alias{pex_plot_threshold}
 \alias{pex_plot_twoway}
 \alias{pex_plot_budget_impact}
@@ -55,6 +56,12 @@ pex_plot_horizon(
 )
 
 pex_plot_scenarios(
+  comparison,
+  outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
+  currency = NULL
+)
+
+pex_plot_subgroups(
   comparison,
   outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
   currency = NULL
@@ -104,14 +111,14 @@ the model setting.}
 \item{replicate}{A \code{pex_replicate} object from \code{\link[=pex_replicate]{pex_replicate()}}.}
 
 \item{outcome}{\code{"inmb"} (incremental net monetary benefit, the default),
-\code{"icer"} (scenarios only), \code{"inc_cost"} or \code{"inc_qaly"}. For
+\code{"icer"} (scenarios and subgroups only), \code{"inc_cost"} or \code{"inc_qaly"}. For
 \code{pex_plot_replicate()}, the same against the comparator, with \code{"icer"}
 the default, or \code{"cost"}, \code{"qaly"} or \code{"ly"} of any strategy.}
 
 \item{horizon}{A data frame from \code{\link[=pex_horizon]{pex_horizon()}}.}
 
-\item{comparison}{A data frame from \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} with one
-strategy.}
+\item{comparison}{A data frame from \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} or
+\code{\link[=pex_compare_subgroups]{pex_compare_subgroups()}} with one strategy.}
 
 \item{threshold}{A \code{pex_threshold} object from \code{\link[=pex_threshold]{pex_threshold()}}.}
 
@@ -181,6 +188,14 @@ base case in gray and marked by a dashed line. An ICER that is not
 defined has no bar and names the quadrant instead (for example dominant);
 the ICER of a strategy that is less costly and less effective is marked
 as a saving per QALY lost.
+\item \code{pex_plot_subgroups()}: one bar per subgroup from
+\code{\link[=pex_compare_subgroups]{pex_compare_subgroups()}} (for one strategy), as for scenarios, with the
+population in gray and marked by a dashed line. Above 30 subgroups, whose
+bars could not be labeled, it draws the share of the population in each
+range of the outcome (a histogram weighted by the subgroups' shares) and
+the population's value as a dashed line; subgroups whose ICER is not a
+cost per QALY gained are left out of an ICER histogram and counted below
+it.
 \item \code{pex_plot_threshold()}: the incremental net monetary benefit over the
 range searched by \code{\link[=pex_threshold]{pex_threshold()}}, with the thresholds as dashed lines
 and the base case as a point.

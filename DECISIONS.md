@@ -2592,3 +2592,51 @@ later), **Open** (needs your input before going further).
   strategy a copy of the patient's streams, which would change the
   articles' results. (6) WARDEN's timed outputs (above): report their
   misalignment to WARDEN's author?
+
+### D87. Subgroups, each run as its own cohort and pooled by weights — Adopted **[discuss]**
+
+- **Decision:** two model sections, `subgroups` (name, description, weight)
+  and `subgroup_values` (subgroup, input, value), and
+  `pex_run_subgroups()`, which runs the base case and each subgroup as a
+  model of its own and gives the population's results as the subgroups'
+  weighted means per person. `pex_set_subgroups()` writes both sections
+  from a table with a row per subgroup, as heemod's `update(model,
+  newdata)` takes one.
+- **Why:** results for subgroups and for the population they make up are
+  common in HTA, and a cohort model run at the population's average
+  characteristics does not give the population's results when the outcomes
+  are not linear in them (Zaric 2003,
+  [doi:10.1177/0272989X03256883](https://doi.org/10.1177/0272989X03256883);
+  Groot Koerkamp et al. 2010,
+  [doi:10.1177/0272989X09342277](https://doi.org/10.1177/0272989X09342277)).
+  heemod's vignette "Heterogeneity & demographic analysis" is the phase 4
+  item of D86, and the cross-check compares it.
+- **Rules:** a subgroup changes parameters (a number) and calculations (a
+  formula, in which the calculation's own name stands for its base-case
+  formula), as a scenario does, but not settings, which the subgroups share
+  so that their results can be pooled. Weights are any numbers of at least
+  0, scaled to add up to 1, or all blank for equal weights. The
+  population's ICER comes from its mean costs and QALYs, as in heemod, not
+  from the subgroups' ICERs. Rows that cannot be used are warnings of the
+  model's checks (they do not change its results) and stop the analysis;
+  a weight given as text that is not a number, such as "25%", is one of
+  them, not a blank weight. A simulation runs each subgroup with the
+  model's seed.
+- **Plot:** one bar per subgroup with the population as the reference, as
+  for scenarios; above 30 subgroups, whose bars could not be labeled, the
+  share of the population in each range of the outcome (a histogram
+  weighted by the shares).
+- **Checks:** heemod's vignette, run unchanged after `set.seed(2026)`, gives
+  exactly PEx Easy's base case, the cost and QALYs of each of its 100
+  profiles in both strategies and its combined results with equal and with
+  random weights (416 numbers, largest relative difference 2e-14). The
+  vignette's profiles replace the parameter `age` (the age at each cycle),
+  so a profile's age does not grow over the 60 years; the subgroups do the
+  same. heemod gives a dominant strategy a negative ICER, where PEx Easy
+  names the quadrant.
+- **[discuss]:** (1) the base case stays in the results, next to the
+  population, to show what averaging the characteristics misses; (2) a
+  subgroup cannot change the time horizon, which could follow the age of
+  each subgroup with a lifetime horizon; (3) the population's results by
+  cycle, and probabilistic and one-way analyses of the population, are left
+  for later.

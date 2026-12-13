@@ -29,7 +29,9 @@ pex_model(
   events = NULL,
   reactions = NULL,
   outcomes = NULL,
-  patient_data = NULL
+  patient_data = NULL,
+  subgroups = NULL,
+  subgroup_values = NULL
 )
 }
 \arguments{
@@ -198,6 +200,20 @@ patient i, so there must be at least as many patients as the simulation
 simulates, unless the setting \code{patient_rows} of \code{\link[=pex_settings]{pex_settings()}} draws
 the simulated patients from them, with or without replacement and
 weights. Other types of model keep it unused.}
+
+\item{subgroups}{Data frame of the subgroups of patients that
+\code{\link[=pex_run_subgroups]{pex_run_subgroups()}} runs one by one and pools: \code{name}, \code{description}
+and \code{weight}, the subgroup's share of the population (numbers of at
+least 0, scaled to add up to 1; every weight blank for equal weights).
+\code{\link[=pex_set_subgroups]{pex_set_subgroups()}} writes this section and the next from a table with
+a row per subgroup.}
+
+\item{subgroup_values}{Data frame of what each subgroup changes:
+\code{subgroup}, \code{input} and \code{value}, as text, as in \code{scenarios}: a number
+for a parameter, a formula for a calculation, in which the
+calculation's own name stands for its base-case formula. The subgroups
+share the settings. The subgroups change no result of the model;
+\code{\link[=pex_validate]{pex_validate()}} reports rows that cannot be used.}
 }
 \value{
 An object of class \code{pex_model}.

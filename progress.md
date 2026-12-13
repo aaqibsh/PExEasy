@@ -8003,3 +8003,143 @@ numbers in all agree, and none of the others changed). Each run's name is
 part of the quantity ("cost, rr = 0.4") rather than of the model's, so the
 article's summary counts the 45 in one row; the heemod section shows them
 in a table of their own. No package code changed, so no tests ran.
+
+### 9.16 Phase 4b: subgroups, each run as its own cohort and pooled by weights (D87)
+
+Design: HTA submissions report results for subgroups of patients (by age,
+sex or risk) and for the population they make up, and a cohort model run at
+the population's average characteristics does not give the population's
+results, because the outcomes are not linear in them (mortality rises
+steeply with age). Cohort models therefore run once for each subgroup, or
+for each patient profile of a trial, and average the results with each
+one's share of the population: heemod's vignette "Heterogeneity &
+demographic analysis" runs its hip replacement model for 100 patient
+profiles with `update(model, newdata)`, with and without weights. This is
+D86's phase 4 item "heemod's subgroups".
+
+- Two sections. `subgroups` (`name`, `description`, `weight`): one row per
+  subgroup, its weight being its share of the population (numbers of at
+  least 0, scaled to add up to 1; all blank for equal weights).
+  `subgroup_values` (`subgroup`, `input`, `value`): the parameters and
+  calculations a subgroup changes, as a scenario's rows do (a number for a
+  parameter; a formula for a calculation, in which its own name stands for
+  its base-case formula). A subgroup cannot change a setting: the subgroups
+  share the cycles, the time horizon and the discounting, so that the
+  population's results are the weighted means of theirs.
+- `pex_set_subgroups(model, data, names, weights, descriptions)` writes
+  both sections from a table with a row per subgroup and a column per input,
+  such as heemod's `newdata` or a spreadsheet, and replaces those the model
+  had.
+- `pex_run_subgroups(model)` runs the base case and each subgroup as a model
+  of its own (exactly `pex_run()` of the changed model) and adds the
+  population: the weighted means of the subgroups' costs, QALYs and life
+  years per person. The population's ICER comes from these means, as in
+  heemod, not from the subgroups' ICERs. `pex_compare_subgroups()` gives the
+  incremental results of the base case, each subgroup and the population;
+  `print()` shows them. `pex_plot_subgroups()` draws a bar for each subgroup
+  and one for the population, with a dashed line at its value; above 30
+  subgroups, whose bars could not be labelled, it draws the share of the
+  population in each range of the outcome (a histogram weighted by the
+  shares) and the population's value.
+- Subgroup rows that cannot be used are warnings of the model's checks
+  (they do not change its results) and stop `pex_run_subgroups()`, as for
+  scenarios. A subgroup's name is not blank, is unique, is neither "Base
+  case" nor "Population" and has at most 60 characters; the weights are all
+  blank or each a number of at least 0, one above 0; a value row names a
+  listed subgroup and a parameter or calculation, once per subgroup, with a
+  number or a formula checked as a scenario's. A subgroup that changes
+  nothing is a warning (it repeats the base case).
+- Every model type: a simulation runs each subgroup with the model's seed,
+  so the subgroups' patients draw the same random numbers.
+- A parameter used only in a subgroup's formula for a calculation is used
+  (`.pex_check_unused()`). JSON files, links and R scripts keep both
+  sections (older files read with none); `pex_changes()` lists them; the
+  sections are not results-neutral (as scenarios).
+- The app (9.16b): a *Subgroups* tab after *Scenarios* with both grids, a
+  dialog to paste a table with a row per subgroup (`pex_set_subgroups()`),
+  the run button, the plot and the table; renames follow into
+  `subgroup_values`; the report and the methods file; guided notes.
+
+Specification (9.16a, R):
+
+1. `pex_model(subgroups = , subgroup_values = )`: columns `name`,
+   `description`, `weight` and `subgroup`, `input`, `value` (text, kept
+   exactly as in scenarios); blank rows dropped; `.pex_sections` (JSON,
+   links); the R script writes both sections and, when there are subgroups,
+   `# subgroups <- pex_run_subgroups(model)`; `pex_changes()` keys
+   (`name`; `subgroup` and `input`) and labels.
+2. Checks, logged as warnings in the section "Subgroups" (item: the
+   subgroup's name or row): the problems above, with the messages of the
+   scenario checks for the value of a row (one helper serves both).
+3. `.pex_check_unused()` counts a subgroup's formula as part of its
+   calculation.
+4. `pex_set_subgroups()`: `data` a data frame whose columns are parameters
+   or calculations of the model, with numbers (or formulas, as text, for a
+   calculation) and no missing values; `names` (default "1", "2", ...),
+   `weights` (default equal), `descriptions` (default blank) of the same
+   length as its rows; the names unique. Errors name the column or row.
+5. `pex_run_subgroups(model)`: a `pex_subgroups` object with `model`,
+   `runs` (`subgroup`, `weight`, `strategy`, `cost`, `qaly`, `ly`: "Base
+   case" first with weight NA, the subgroups with their scaled weights,
+   "Population" last with weight 1) and `checks` (each subgroup's warnings
+   that the base case does not have, as `pex_run_scenarios()`). No
+   subgroups, or rows that cannot be used, stop it.
+6. `pex_compare_subgroups(x, intervention, comparator, wtp)`: `subgroup`,
+   `weight`, `strategy`, `comparator`, `inc_cost`, `inc_qaly`, `icer`,
+   `inmb`, `quadrant`, `cost_effective`, for each intervention in the order
+   of the runs.
+7. `print.pex_subgroups()`: the number of subgroups and their weights, the
+   comparison of each intervention (with each subgroup's share), warnings.
+8. `pex_plot_subgroups(comparison, outcome = c("inmb", "icer", "inc_cost",
+   "inc_qaly"), currency = NULL)`, documented with the other plots.
+9. The cross-check and the validation article: heemod's vignette run
+   unchanged after `set.seed(2026)`, its base case, the 100 profiles' costs
+   and QALYs of both strategies (400 numbers) and the combined results with
+   and without weights (each strategy's cost and QALYs and the differences
+   heemod prints: 12 numbers; heemod gives a dominant strategy a negative
+   ICER, which PEx Easy does not), exact.
+10. Documentation: roxygen, `_pkgdown.yml`, NEWS, D87, function index,
+    CLAUDE.md.
+
+Plan (9.16a): tests first (`test-pex_subgroups_f.R` for the new file;
+model checks in `test-pex_model_f.R`, round trips in `test-pex_io_f.R`,
+`test-pex_changes_f.R`, `test-pex_plot_f.R`); `R/pex_model_f.R`: columns,
+arguments, normalization, checks (a helper that checks the value of an
+input, shared with `.pex_scenario_changes()`), unused; `R/pex_io_f.R`:
+sections, R script; `R/pex_changes_f.R`; a new `R/pex_subgroups_f.R`
+(`pex_set_subgroups()`, `pex_run_subgroups()`, `pex_compare_subgroups()`,
+`print()`); `R/pex_plot_f.R`: `pex_plot_subgroups()`; the web build sources
+the new file with the others; cross-check block, article, documentation.
+
+Plan review: every point of the specification has a step. The scenario
+messages stay as they are: the shared helper checks the value of a
+parameter or calculation and returns the same text as now, and the scenario
+checks of settings keep their own code. `pex_apply_scenario()` keeps the
+model's subgroups, so a scenario's model can run its subgroups; each subgroup
+runs on the model without subgroups, so that 100 subgroups do not check
+each other's rows 100 times. A subgroup that changes nothing (the base case
+is often one of the subgroups) is a warning that does not stop the run. The
+population is the subgroups' weighted means per person, and the trace of a
+subgroup is not kept. Tests that exist do not change; the expert-only
+options of the guided view are a fixed list a test pins, and the subgroups
+are in both views (9.16b).
+
+Status (2026-12-13, 9.16a): done. 62 new tests in `test-pex_subgroups_f.R`
+(each subgroup's results equal `pex_run()` on the model with the
+subgroup's values written by hand, in a Markov model, a partitioned
+survival model and a simulation; the population's means, weights given or
+equal, text weights such as "25%" refused, a subgroup that changes nothing,
+one strategy, the printed warnings), and new blocks in
+`test-pex_model_f.R` (checks), `test-pex_io_f.R` (JSON and R script round
+trips), `test-pex_changes_f.R` and `test-pex_plot_f.R` (bars, and the
+spread of more than 30 subgroups). The cross-check runs heemod's
+heterogeneity vignette and compares 416 numbers, all exact (largest
+relative difference 2e-14; 2,377 numbers in all agree, and none of the
+others changed); the article has a paragraph, a table of the combined
+results and every profile under a fold. The code review's fixes: a model
+with one strategy, weights given as text, a histogram without a
+population row, duplicate checks in linear time, the function index and
+CLAUDE.md. Full suite: 16 failures and 9 errors, all in the tests that
+await permission (5.1), 2 skipped (the several-cores test skips under
+`load_all()`, 5.1 item 18), 5,317 pass. `pkgdown::check_pkgdown()` finds no
+problems.

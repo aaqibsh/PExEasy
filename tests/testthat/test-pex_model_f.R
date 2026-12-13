@@ -758,6 +758,86 @@ test_that("pex_validate reports scenario rows that cannot be used as warnings", 
   expect_match(chk$message[chk$section == "Scenarios"], "cycle length", all = FALSE)
 })
 
+test_that("pex_model keeps subgroups and their values as exact text and drops blank rows", {
+  m <- pex_model(
+    subgroups = data.frame(name = c("Young", "", "Old"), description = c("Under 60", "", ""),
+                           weight = c(0.25, NA, 0.75)),
+    subgroup_values = data.frame(subgroup = c("Young", "", "Old"), input = c("u_H", "", "p"),
+                                 value = c("0.5", NA, "p * 2")))
+  expect_equal(m$subgroups, data.frame(name = c("Young", "Old"),
+                                       description = c("Under 60", ""), weight = c(0.25, 0.75)))
+  expect_equal(m$subgroup_values, data.frame(subgroup = c("Young", "Old"),
+                                             input = c("u_H", "p"), value = c("0.5", "p * 2")))
+  exact <- pex_model(subgroup_values = data.frame(subgroup = "Young", input = "u_H",
+                                                  value = 0.1 + 0.2))
+  expect_equal(exact$subgroup_values$value, "0.30000000000000004")
+  expect_equal(nrow(pex_test_three_state()$subgroups), 0)
+  expect_equal(nrow(pex_test_three_state()$subgroup_values), 0)
+  expect_output(print(m), "Subgroups: +2 \\(weighted\\)")
+  m$subgroups$weight <- NA
+  expect_output(print(m), "Subgroups: +2 \\(equal weights\\)")
+})
+
+test_that("pex_validate reports subgroup rows that cannot be used as warnings", {
+  subgroup_warnings <- function(subgroups, values) {
+    x <- unclass(pex_test_three_state())
+    x$subgroups <- subgroups
+    x$subgroup_values <- values
+    chk <- pex_validate(.pex_as_model(x))
+    expect_false(any(chk$severity == "error"))
+    chk$message[chk$section == "Subgroups" & chk$severity == "warning"]
+  }
+  sub <- function(name = "S", weight = NA) data.frame(name = name, description = "d",
+                                                     weight = weight)
+  val <- function(input = "hr_new", value = "0.5", subgroup = "S") {
+    data.frame(subgroup = subgroup, input = input, value = value)
+  }
+  expect_length(subgroup_warnings(sub(), val()), 0)
+  expect_length(subgroup_warnings(sub(c("S", "T"), c(0, 2)),
+                                  val(c("hr_new", "p_HS"), c("0.5", "p_HS * 2"),
+                                      c("S", "T"))), 0)
+  bad <- list(list(sub(""), val(), "Subgroups row 1: give the subgroup a name"),
+              list(sub("Population"), val(subgroup = "Population"), "'Population' names"),
+              list(sub("base case"), val(subgroup = "base case"), "'Base case' names"),
+              list(sub(strrep("a", 61)), val(subgroup = strrep("a", 61)), "60 characters"),
+              list(sub(c("S", "S")), val(), "Subgroup 'S' is listed more than once"),
+              list(sub(c("S", "T"), c(1, NA)), val(c("hr_new", "p_SD"), "0.5", c("S", "T")),
+                   "give every subgroup a weight, or none"),
+              list(sub(weight = -1), val(), "Subgroup 'S': the weight must be a number of at least 0"),
+              list(sub(weight = Inf), val(), "at least 0"),
+              list(sub(c("S", "T"), c(0, 0)), val(c("hr_new", "p_SD"), "0.5", c("S", "T")),
+                   "at least one weight above 0"),
+              list(sub(c("S", "T")), val(), "Subgroup 'T' changes no input"),
+              list(sub(), val(subgroup = c("S", "")), "Subgroup values row 2: choose the subgroup"),
+              list(sub(), val(subgroup = c("S", "X")), "'X' is not one of the subgroups"),
+              list(sub(), val(""), "Subgroup 'S': choose what the subgroup changes"),
+              list(sub(), val("discount_costs", "0"), "'discount_costs' is a setting"),
+              list(sub(), val("nothing"), "'nothing' is not a parameter or calculation"),
+              list(sub(), val(c("hr_new", "hr_new")), "it changes 'hr_new' more than once"),
+              list(sub(), val(value = ""), "give the value of 'hr_new'"),
+              list(sub(), val(value = "half"), "'half'\\) is not a number"),
+              list(sub(), val("p_HS", "rate_to_prob(base_ratee)"), "base_ratee"),
+              list(sub(), val("p_HS", "system('ls')"), "system"))
+  for (b in bad) {
+    expect_match(subgroup_warnings(b[[1]], b[[2]]), b[[3]], all = FALSE, info = b[[3]])
+  }
+})
+
+test_that("a subgroup's formula for a calculation uses what it names", {
+  x <- unclass(pex_test_three_state())
+  spare <- x$parameters[x$parameters$name == "c_new", ]
+  spare$name <- "frailty"
+  x$parameters <- rbind(x$parameters, spare)
+  chk <- pex_validate(.pex_as_model(x))
+  expect_true(any(grepl("Parameter 'frailty' does not change the results", chk$message,
+                        fixed = TRUE)))
+  x$subgroups <- data.frame(name = "Frail")
+  x$subgroup_values <- data.frame(subgroup = "Frail", input = "p_HD",
+                                  value = "p_HD * (1 + frailty / 1000)")
+  chk <- pex_validate(.pex_as_model(x))
+  expect_false(any(grepl("frailty", chk$message)))
+})
+
 test_that("pex_validate reports observed survival it cannot use as warnings", {
   observed_warnings <- function(model, observed) {
     chk <- pex_validate(pex_add_observed(model, observed))

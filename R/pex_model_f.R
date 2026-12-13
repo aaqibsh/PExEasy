@@ -43,6 +43,8 @@
   state_values = list(strategy = "", state = "", value = "", expression = ""),
   entry_values = list(strategy = "", state = "", value = "", expression = ""),
   scenarios = list(scenario = "", input = "", value = ""),
+  subgroups = list(name = "", description = "", weight = NA_real_),
+  subgroup_values = list(subgroup = "", input = "", value = ""),
   correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_),
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
   parameter_groups = list(group = "", parameter = ""),
@@ -61,6 +63,8 @@
 .pex_scenario_settings <- c("discount_costs", "discount_effects", "time_horizon",
                             "correction", "discount_timing")
 .pex_base_label <- "Base case"
+# The name of the subgroups' results together (D87).
+.pex_population_label <- "Population"
 
 # The curve of observed survival that is overall survival in every model.
 .pex_os_curve <- "Overall survival"
@@ -544,6 +548,18 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   simulates, unless the setting `patient_rows` of [pex_settings()] draws
 #'   the simulated patients from them, with or without replacement and
 #'   weights. Other types of model keep it unused.
+#' @param subgroups Data frame of the subgroups of patients that
+#'   [pex_run_subgroups()] runs one by one and pools: `name`, `description`
+#'   and `weight`, the subgroup's share of the population (numbers of at
+#'   least 0, scaled to add up to 1; every weight blank for equal weights).
+#'   [pex_set_subgroups()] writes this section and the next from a table with
+#'   a row per subgroup.
+#' @param subgroup_values Data frame of what each subgroup changes:
+#'   `subgroup`, `input` and `value`, as text, as in `scenarios`: a number
+#'   for a parameter, a formula for a calculation, in which the
+#'   calculation's own name stands for its base-case formula. The subgroups
+#'   share the settings. The subgroups change no result of the model;
+#'   [pex_validate()] reports rows that cannot be used.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
@@ -631,7 +647,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       curves = NULL, observed = NULL, parameter_groups = NULL,
                       budget = NULL, analysis_settings = pex_analysis_settings(),
                       items = NULL, events = NULL, reactions = NULL, outcomes = NULL,
-                      patient_data = NULL) {
+                      patient_data = NULL, subgroups = NULL, subgroup_values = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -642,7 +658,8 @@ pex_model <- function(name = "Untitled model", description = "",
     curves = curves, state_values = state_values, entry_values = entry_values,
     scenarios = scenarios, observed = observed, parameter_groups = parameter_groups,
     budget = budget, items = items, events = events, reactions = reactions,
-    outcomes = outcomes, patient_data = patient_data
+    outcomes = outcomes, patient_data = patient_data, subgroups = subgroups,
+    subgroup_values = subgroup_values
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -881,6 +898,33 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   .pex_rows(out, nzchar(out$scenario) | nzchar(out$input) | nzchar(out$value))
 }
 
+.pex_norm_subgroups <- function(x) {
+  out <- .pex_df(x, "subgroups")
+  # A weight given as text that is not a number (such as "25%") becomes NaN,
+  # which the checks report, rather than a blank weight (equal weights).
+  w <- if (is.list(x)) x[["weight"]]
+  if ((is.character(w) || is.factor(w)) && length(w) == nrow(out)) {
+    w <- trimws(as.character(w))
+    out$weight[is.na(out$weight) & !is.na(w) & nzchar(w) & toupper(w) != "NA"] <- NaN
+  }
+  .pex_rows(out, nzchar(out$name) | nzchar(out$description) | !is.na(out$weight) |
+              is.nan(out$weight))
+}
+
+# Weights left blank (NA); NaN marks a weight that is not a number.
+.pex_blank_weight <- function(w) is.na(w) & !is.nan(w)
+
+# Values are kept as text, as a scenario's.
+.pex_norm_subgroup_values <- function(x) {
+  if (is.list(x) && is.numeric(x[["value"]])) {
+    v <- .pex_num_text(x[["value"]])
+    v[is.na(x[["value"]])] <- ""
+    x[["value"]] <- v
+  }
+  out <- .pex_df(x, "subgroup_values")
+  .pex_rows(out, nzchar(out$subgroup) | nzchar(out$input) | nzchar(out$value))
+}
+
 .pex_norm_correlations <- function(x) {
   out <- .pex_df(x, "correlations")
   .pex_rows(out, nzchar(out$parameter_1) | nzchar(out$parameter_2) | !is.na(out$correlation))
@@ -998,6 +1042,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
                                c("state", "value"), strategies$name,
                                list(state = states$name, value = value_order)),
     scenarios = .pex_norm_scenarios(x[["scenarios"]]),
+    subgroups = .pex_norm_subgroups(x[["subgroups"]]),
+    subgroup_values = .pex_norm_subgroup_values(x[["subgroup_values"]]),
     observed = .pex_norm_observed(x[["observed"]]),
     parameter_groups = .pex_norm_parameter_groups(x[["parameter_groups"]]),
     budget = .pex_norm_budget(x[["budget"]]),
@@ -1704,6 +1750,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
                                     comp$sv_expr, comp$ev_expr), deps)
   }
   .pex_check_scenarios(log, model)
+  .pex_check_subgroups(log, model)
   .pex_check_observed(log, model)
   .pex_check_parameter_groups(log, model)
   .pex_check_budget(log, model)
@@ -1712,13 +1759,15 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 
 # Parameters, calculations and tables that none of the model's `formulas`
 # uses, directly or through calculations (`deps`, what each uses; D67). A
-# scenario's formula for a calculation counts as part of that calculation.
+# scenario's or subgroup's formula for a calculation counts as part of that
+# calculation.
 .pex_check_unused <- function(log, model, formulas, deps) {
   calc <- model$calculations$name
-  sc <- model$scenarios
-  for (k in which(sc$input %in% calc)) {
-    e <- tryCatch(.pex_parse(sc$value[k], "Scenario"), error = function(err) NULL)
-    j <- match(sc$input[k], calc)
+  changes <- rbind(model$scenarios[c("input", "value")],
+                   model$subgroup_values[c("input", "value")])
+  for (k in which(changes$input %in% calc)) {
+    e <- tryCatch(.pex_parse(changes$value[k], "Scenario"), error = function(err) NULL)
+    j <- match(changes$input[k], calc)
     if (!is.null(e)) deps[[j]] <- union(deps[[j]], all.vars(e))
   }
   used <- unique(unlist(lapply(formulas, all.vars)))
@@ -1791,14 +1840,12 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     if (pair[k] %in% pair[seq_len(k - 1L)]) {
       return(paste0(lab, "it changes ", .pex_q(input), " more than once."))
     }
-    if (!nzchar(value)) return(paste0(lab, "give the value of ", .pex_q(input), "."))
-    if (kind[k] == "calculation") {
-      where <- paste0("Scenario ", .pex_q(name), ", formula of ", .pex_q(input))
-      return(tryCatch({
-        .pex_check_ast(.pex_parse(value, where), symbols, tables, where)
-        NA_character_
-      }, error = conditionMessage))
+    if (kind[k] != "setting") {
+      return(.pex_input_value_problem(lab, paste0("Scenario ", .pex_q(name), ", formula of ",
+                                                  .pex_q(input)),
+                                      input, kind[k], value, number[k], symbols, tables))
     }
+    if (!nzchar(value)) return(paste0(lab, "give the value of ", .pex_q(input), "."))
     if (input %in% c("correction", "discount_timing")) {
       choices <- .pex_choices[[input]]
       if (value %in% choices) return(NA_character_)
@@ -1844,6 +1891,136 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   ch <- .pex_scenario_changes(model)
   for (k in which(!is.na(ch$problem))) {
     log$add("warning", "Scenarios", ch$scenario[k], ch$problem[k])
+  }
+}
+
+# Why the value of a row that changes the parameter or calculation `input`
+# (`kind`) cannot be used, or NA: a parameter takes a number (`number` is
+# the value read as one), a calculation a formula that may use `symbols`
+# and `tables`. `lab` starts the messages and `where` names the formula in
+# the errors of its checks.
+.pex_input_value_problem <- function(lab, where, input, kind, value, number, symbols,
+                                     tables) {
+  if (!nzchar(value)) return(paste0(lab, "give the value of ", .pex_q(input), "."))
+  if (kind == "calculation") {
+    return(tryCatch({
+      .pex_check_ast(.pex_parse(value, where), symbols, tables, where)
+      NA_character_
+    }, error = conditionMessage))
+  }
+  if (!is.finite(number)) {
+    return(paste0(lab, "the value of ", .pex_q(input), " (", .pex_q(value),
+                  ") is not a number."))
+  }
+  NA_character_
+}
+
+# Reads the subgroups once (D87). `problems` holds why a subgroup, or the
+# weights, cannot be used (`item`, `problem`, NA when nothing is wrong);
+# `values` has one row per row of subgroup_values with what it changes
+# (`kind`, its value as a number and as text, as .pex_scenario_changes()
+# gives for .pex_apply_changes()) and its `problem`; `unchanged` names the
+# subgroups that change nothing; `weights` are the subgroups' shares of the
+# population (equal when every weight is blank).
+.pex_subgroup_changes <- function(model) {
+  sg <- model$subgroups
+  sv <- model$subgroup_values
+  par <- model$parameters$name
+  calc <- model$calculations$name
+  # A simulation's calculations are evaluated once per run, and it has no
+  # cycles.
+  symbols <- c(par, calc, if (model$type != "des") .pex_time_vars)
+  tables <- unique(model$tables$name)
+  lab <- function(name) paste0("Subgroup ", .pex_q(name), ": ")
+  reserved <- c(.pex_base_label, .pex_population_label)
+  meaning <- c("the results without changes", "the results of all the subgroups together")
+  subgroup_problem <- function(k) {
+    name <- sg$name[k]
+    if (!nzchar(name)) return(paste0("Subgroups row ", k, ": give the subgroup a name."))
+    hit <- match(tolower(name), tolower(reserved))
+    if (!is.na(hit)) {
+      return(paste0(lab(name), .pex_q(reserved[hit]), " names ", meaning[hit],
+                    "; choose another name."))
+    }
+    if (nchar(name) > .pex_max_name_chars) {
+      return(paste0(lab(name), "the name is longer than ", .pex_max_name_chars,
+                    " characters."))
+    }
+    if (dup_name[k]) return(paste0("Subgroup ", .pex_q(name), " is listed more than once."))
+    w <- sg$weight[k]
+    if (is.nan(w)) return(paste0(lab(name), "the weight must be a number of at least 0."))
+    if (!is.na(w) && !(is.finite(w) && w >= 0)) {
+      return(paste0(lab(name), "the weight must be a number of at least 0 (not ",
+                    format(w), ")."))
+    }
+    NA_character_
+  }
+  dup_name <- duplicated(sg$name)
+  w <- sg$weight
+  blank <- .pex_blank_weight(w)
+  weight_problem <- if (any(blank) && !all(blank)) {
+    named <- sg$name[blank & nzchar(sg$name)]
+    paste0("Subgroups: give every subgroup a weight, or none for equal weights",
+           if (length(named) > 0L) paste0(" (", paste(.pex_q(named), collapse = ", "),
+                                          if (length(named) == 1L) " has" else " have",
+                                          " none)"), ".")
+  } else if (!any(blank) && length(w) > 0L && all(is.finite(w) & w >= 0) && !any(w > 0)) {
+    "Subgroups: give at least one weight above 0."
+  } else {
+    NA_character_
+  }
+  problems <- data.frame(
+    item = c(ifelse(nzchar(sg$name), sg$name, paste("Row", seq_len(nrow(sg)))), "Weights"),
+    problem = c(vapply(seq_len(nrow(sg)), subgroup_problem, character(1)), weight_problem),
+    stringsAsFactors = FALSE)
+  kind <- ifelse(sv$input %in% par, "parameter", ifelse(sv$input %in% calc, "calculation", ""))
+  number <- .pex_number(sv$value)
+  dup_pair <- duplicated(paste(sv$subgroup, sv$input, sep = "\r"))
+  value_problem <- function(k) {
+    name <- sv$subgroup[k]
+    input <- sv$input[k]
+    if (!nzchar(name)) return(paste0("Subgroup values row ", k, ": choose the subgroup."))
+    if (!name %in% sg$name) {
+      return(paste0("Subgroup values row ", k, ": ", .pex_q(name), " is not one of the ",
+                    "subgroups; add it to the subgroups."))
+    }
+    if (!nzchar(input)) return(paste0(lab(name), "choose what the subgroup changes."))
+    if (!nzchar(kind[k])) {
+      if (input %in% .pex_scenario_settings) {
+        return(paste0(lab(name), .pex_q(input), " is a setting, which every subgroup ",
+                      "shares; a subgroup changes parameters and calculations."))
+      }
+      return(paste0(lab(name), .pex_q(input), " is not a parameter or calculation."))
+    }
+    if (dup_pair[k]) return(paste0(lab(name), "it changes ", .pex_q(input), " more than once."))
+    .pex_input_value_problem(lab(name), paste0("Subgroup ", .pex_q(name), ", formula of ",
+                                               .pex_q(input)),
+                             input, kind[k], sv$value[k], number[k], symbols, tables)
+  }
+  values <- data.frame(subgroup = sv$subgroup, input = sv$input, kind = kind,
+                       number = number, text = sv$value, n_cycles = rep(NA_real_, nrow(sv)),
+                       problem = vapply(seq_len(nrow(sv)), value_problem, character(1)),
+                       stringsAsFactors = FALSE)
+  named <- unique(sg$name[nzchar(sg$name)])
+  weights <- if (all(blank)) rep(1 / length(w), length(w)) else w / sum(w)
+  list(problems = problems, values = values,
+       unchanged = setdiff(named, sv$subgroup), weights = weights)
+}
+
+# Subgroup rows that cannot be used do not affect the base case, so they are
+# warnings here; pex_run_subgroups() refuses to run them.
+.pex_check_subgroups <- function(log, model) {
+  ch <- .pex_subgroup_changes(model)
+  p <- ch$problems
+  for (k in which(!is.na(p$problem))) log$add("warning", "Subgroups", p$item[k], p$problem[k])
+  v <- ch$values
+  for (k in which(!is.na(v$problem))) {
+    log$add("warning", "Subgroups", if (nzchar(v$subgroup[k])) v$subgroup[k] else paste("Row", k),
+            v$problem[k])
+  }
+  for (s in ch$unchanged) {
+    log$add("warning", "Subgroups", s, "Subgroup ", .pex_q(s), " changes no input, so its ",
+            "results are the base case's.")
   }
 }
 
@@ -2499,6 +2676,11 @@ print.pex_model <- function(x, ...) {
   }
   if (nrow(m$scenarios) > 0L) {
     cat("  Scenarios:  ", paste(unique(m$scenarios$scenario), collapse = ", "), "\n")
+  }
+  n_sub <- nrow(m$subgroups)
+  if (n_sub > 0L) {
+    cat("  Subgroups:  ", n_sub,
+        if (all(.pex_blank_weight(m$subgroups$weight))) "(equal weights)" else "(weighted)", "\n")
   }
   n_obs <- nrow(m$observed)
   if (n_obs > 0L) {

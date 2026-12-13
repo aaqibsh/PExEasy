@@ -764,6 +764,7 @@
     .pex_check_unused(log, model, c(comp$item_expr, comp$react_expr, comp$cond_expr), deps)
   }
   .pex_check_scenarios(log, model)
+  .pex_check_subgroups(log, model)
   .pex_check_parameter_groups(log, model)
   .pex_log_df(log)
 }

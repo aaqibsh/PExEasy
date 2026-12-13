@@ -161,6 +161,14 @@
 #'   defined has no bar and names the quadrant instead (for example dominant);
 #'   the ICER of a strategy that is less costly and less effective is marked
 #'   as a saving per QALY lost.
+#' * `pex_plot_subgroups()`: one bar per subgroup from
+#'   [pex_compare_subgroups()] (for one strategy), as for scenarios, with the
+#'   population in gray and marked by a dashed line. Above 30 subgroups, whose
+#'   bars could not be labeled, it draws the share of the population in each
+#'   range of the outcome (a histogram weighted by the subgroups' shares) and
+#'   the population's value as a dashed line; subgroups whose ICER is not a
+#'   cost per QALY gained are left out of an ICER histogram and counted below
+#'   it.
 #' * `pex_plot_threshold()`: the incremental net monetary benefit over the
 #'   range searched by [pex_threshold()], with the thresholds as dashed lines
 #'   and the base case as a point.
@@ -193,10 +201,10 @@
 #' @param conv A data frame from [pex_convergence()].
 #' @param replicate A `pex_replicate` object from [pex_replicate()].
 #' @param horizon A data frame from [pex_horizon()].
-#' @param comparison A data frame from [pex_compare_scenarios()] with one
-#'   strategy.
+#' @param comparison A data frame from [pex_compare_scenarios()] or
+#'   [pex_compare_subgroups()] with one strategy.
 #' @param outcome `"inmb"` (incremental net monetary benefit, the default),
-#'   `"icer"` (scenarios only), `"inc_cost"` or `"inc_qaly"`. For
+#'   `"icer"` (scenarios and subgroups only), `"inc_cost"` or `"inc_qaly"`. For
 #'   `pex_plot_replicate()`, the same against the comparator, with `"icer"`
 #'   the default, or `"cost"`, `"qaly"` or `"ly"` of any strategy.
 #' @param threshold A `pex_threshold` object from [pex_threshold()].
@@ -808,6 +816,64 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
   invisible(horizon)
 }
 
+# The axis title of an incremental outcome.
+.pex_outcome_label <- function(outcome, currency) {
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  switch(outcome,
+         inmb = paste0("Incremental net monetary benefit", cur),
+         icer = paste0("ICER", cur, " per QALY"),
+         inc_cost = paste0("Incremental cost", cur),
+         inc_qaly = "Incremental QALYs")
+}
+
+# One horizontal bar per row of a comparison of one strategy, drawn from
+# zero and labeled with `labels`; the reference row (the base case of
+# scenarios, the population of subgroups) is gray and marked by a dashed line
+# named `reference`.
+.pex_outcome_bars <- function(d, labels, is_ref, reference, outcome, currency) {
+  k <- nrow(d)
+  v <- d[[outcome]]
+  ok <- is.finite(v)
+  # A row without a bar names its quadrant, and an ICER of a strategy that is
+  # less costly and less effective is a saving per QALY lost, not a cost per
+  # QALY gained.
+  note <- ifelse(ok, "", sub(" \\(.*", "", d$quadrant))
+  if (outcome == "icer") {
+    note[ok & d$quadrant == "less costly, less effective"] <- "saving per QALY lost"
+  }
+  main <- paste0(d$strategy[1L], " versus ", d$comparator[1L])
+  lab_w <- max(graphics::strwidth(labels, units = "inches", cex = 0.85))
+  op <- .pex_par(c(4.3, lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
+  on.exit(graphics::par(op))
+  xlim <- range(0, v[ok])
+  after_bar <- ok & note != ""
+  if (any(after_bar)) {
+    # Widen the axis so the notes after the bars stay inside the plot.
+    f <- max(graphics::strwidth(note[after_bar], units = "inches", cex = 0.75)) /
+      graphics::par("pin")[1L] + 0.02
+    xlim[2L] <- max(xlim[2L], xlim[1L] + (max(v[after_bar]) - xlim[1L]) / (1 - min(f, 0.5)))
+  }
+  .pex_frame(xlim, c(0.5, k + 0.5), main, .pex_outcome_label(outcome, currency), "",
+             horizontal = TRUE)
+  y <- rev(seq_len(k))
+  graphics::abline(v = 0, col = .pex_ink[["axis"]], lwd = 1)
+  graphics::rect(0, y[ok] - 0.32, v[ok], y[ok] + 0.32, border = NA,
+                 col = ifelse(is_ref[ok], .pex_ink[["secondary"]], .pex_pal[1L]))
+  noted <- note != ""
+  if (any(noted)) {
+    graphics::text(ifelse(ok, v, 0)[noted], y[noted], note[noted], pos = 4, cex = 0.75,
+                   col = .pex_ink[["secondary"]])
+  }
+  graphics::mtext(labels, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
+                  col = .pex_ink[["primary"]])
+  ref <- v[is_ref]
+  if (length(ref) == 1L && is.finite(ref)) {
+    graphics::abline(v = ref, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+    graphics::mtext(paste(reference, .pex_tick_labels(signif(ref, 4))), side = 3,
+                    at = ref, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
+  }
+}
+
 #' @rdname pex_plots
 #' @export
 pex_plot_scenarios <- function(comparison, outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
@@ -822,53 +888,74 @@ pex_plot_scenarios <- function(comparison, outcome = c("inmb", "icer", "inc_cost
     stop("pex_plot_scenarios() shows one strategy: choose it with the 'intervention' ",
          "argument of pex_compare_scenarios().", call. = FALSE)
   }
-  d <- comparison
-  k <- nrow(d)
+  .pex_outcome_bars(comparison, comparison$scenario, comparison$scenario == .pex_base_label,
+                    "Base case", outcome, currency)
+  invisible(comparison)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_subgroups <- function(comparison, outcome = c("inmb", "icer", "inc_cost", "inc_qaly"),
+                               currency = NULL) {
+  outcome <- match.arg(outcome)
+  if (!is.data.frame(comparison) ||
+      !all(c("subgroup", "weight", "strategy", "comparator", "quadrant", outcome) %in%
+           names(comparison))) {
+    stop("'comparison' must be a data frame from pex_compare_subgroups().", call. = FALSE)
+  }
+  if (length(unique(comparison$strategy)) != 1L) {
+    stop("pex_plot_subgroups() shows one strategy: choose it with the 'intervention' ",
+         "argument of pex_compare_subgroups().", call. = FALSE)
+  }
+  # The population is the reference; the base case stays in the table.
+  d <- comparison[comparison$subgroup != .pex_base_label, , drop = FALSE]
+  is_pop <- d$subgroup == .pex_population_label
+  if (sum(!is_pop) <= 30L) {
+    .pex_outcome_bars(d, d$subgroup, is_pop, "Population", outcome, currency)
+    return(invisible(comparison))
+  }
+  # Above 30 subgroups the bars could not be labeled: the share of the
+  # population in each range of the outcome, and the population's value. An
+  # ICER is shown only where it is a cost per QALY gained.
   v <- d[[outcome]]
-  ok <- is.finite(v)
-  is_base <- d$scenario == .pex_base_label
-  # A row without a bar names its quadrant, and an ICER of a strategy that is
-  # less costly and less effective is a saving per QALY lost, not a cost per
-  # QALY gained.
-  note <- ifelse(ok, "", sub(" \\(.*", "", d$quadrant))
-  if (outcome == "icer") {
-    note[ok & d$quadrant == "less costly, less effective"] <- "saving per QALY lost"
-  }
-  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
-  xlab <- switch(outcome,
-                 inmb = paste0("Incremental net monetary benefit", cur),
-                 icer = paste0("ICER", cur, " per QALY"),
-                 inc_cost = paste0("Incremental cost", cur),
-                 inc_qaly = "Incremental QALYs")
-  main <- paste0(d$strategy[1L], " versus ", d$comparator[1L])
-  lab_w <- max(graphics::strwidth(d$scenario, units = "inches", cex = 0.85))
-  op <- .pex_par(c(4.3, lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
+  gained <- if (outcome == "icer") d$quadrant == "more costly, more effective" else TRUE
+  shown <- is.finite(v) & gained
+  pop <- v[is_pop]
+  has_pop <- length(pop) == 1L
+  pop_shown <- has_pop && shown[is_pop]
+  shown <- shown & !is_pop
+  vals <- c(v[shown], if (pop_shown) pop)
+  breaks <- pretty(.pex_widen(range(if (length(vals) > 0L) vals else 0)), n = 12)
+  bin <- findInterval(v[shown], breaks, rightmost.closed = TRUE, all.inside = TRUE)
+  share <- vapply(seq_len(length(breaks) - 1L), \(b) sum(d$weight[shown][bin == b]),
+                  numeric(1))
+  left_out <- !shown & !is_pop
+  op <- .pex_par(c(4.3 + if (any(left_out)) 1.2 else 0, 4.5, 3.5, 1.5))
   on.exit(graphics::par(op))
-  xlim <- range(0, v[ok])
-  after_bar <- ok & note != ""
-  if (any(after_bar)) {
-    # Widen the axis so the notes after the bars stay inside the plot.
-    f <- max(graphics::strwidth(note[after_bar], units = "inches", cex = 0.75)) /
-      graphics::par("pin")[1L] + 0.02
-    xlim[2L] <- max(xlim[2L], xlim[1L] + (max(v[after_bar]) - xlim[1L]) / (1 - min(f, 0.5)))
+  .pex_frame(range(breaks), c(0, max(share, 0.01)), "", .pex_outcome_label(outcome, currency),
+             "Share of the population", ypct = TRUE)
+  graphics::title(main = paste0(d$strategy[1L], " versus ", d$comparator[1L]), adj = 0,
+                  line = 1.5)
+  # White borders leave a gap between neighboring bars.
+  graphics::rect(breaks[-length(breaks)], 0, breaks[-1L], share, border = "white", lwd = 2,
+                 col = .pex_pal[1L])
+  if (pop_shown) {
+    graphics::abline(v = pop, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+    graphics::mtext(paste("Population", .pex_tick_labels(signif(pop, 4))), side = 3, at = pop,
+                    line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
+  } else if (has_pop) {
+    pop_note <- if (is.finite(pop) && d$quadrant[is_pop] == "less costly, less effective")
+      paste(.pex_tick_labels(signif(pop, 4)), "saving per QALY lost") else
+        sub(" \\(.*", "", d$quadrant[is_pop])
+    graphics::mtext(paste0("Population: ", pop_note), side = 3, line = 0.1, adj = 0,
+                    cex = 0.75, col = .pex_ink[["secondary"]])
   }
-  .pex_frame(xlim, c(0.5, k + 0.5), main, xlab, "", horizontal = TRUE)
-  y <- rev(seq_len(k))
-  graphics::abline(v = 0, col = .pex_ink[["axis"]], lwd = 1)
-  graphics::rect(0, y[ok] - 0.32, v[ok], y[ok] + 0.32, border = NA,
-                 col = ifelse(is_base[ok], .pex_ink[["secondary"]], .pex_pal[1L]))
-  noted <- note != ""
-  if (any(noted)) {
-    graphics::text(ifelse(ok, v, 0)[noted], y[noted], note[noted], pos = 4, cex = 0.75,
-                   col = .pex_ink[["secondary"]])
-  }
-  graphics::mtext(d$scenario, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
-                  col = .pex_ink[["primary"]])
-  base <- v[is_base]
-  if (length(base) == 1L && is.finite(base)) {
-    graphics::abline(v = base, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
-    graphics::mtext(paste("Base case", .pex_tick_labels(signif(base, 4))), side = 3,
-                    at = base, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
+  if (any(left_out)) {
+    graphics::mtext(paste0("Not shown: ", sum(left_out), " subgroup",
+                           if (sum(left_out) != 1L) "s", " whose ICER is not a cost per ",
+                           "QALY gained (", .pex_share(sum(d$weight[left_out])),
+                           " of the population)"),
+                    side = 1, line = 4.2, adj = 0, cex = 0.75, col = .pex_ink[["secondary"]])
   }
   invisible(comparison)
 }

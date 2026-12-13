@@ -1923,6 +1923,83 @@ if (has("heemod")) {
       hiv_dsa_rows(paste("dr =", rate, "(a scenario)"), r, theirs)
     })))
 
+  # heemod's vignette "Heterogeneity and Demographic Analysis"
+  # (g_heterogeneity), run unchanged after set.seed(2026): the hip
+  # replacement model with WHO mortality rates by age group and sex (heemod's
+  # cached copy) is run for the 100 profiles the vignette draws, each with
+  # its own age and sex, and combined with equal and with random weights.
+  # The vignette's profiles replace the parameter age, so a profile's age
+  # stays the same over the 60 years, whereas the revision hazard keeps the
+  # base case's age at the start. In PEx Easy each profile is a subgroup that
+  # changes the calculation age to a number and the parameter sex.
+  het_env <- new.env()
+  set.seed(2026)
+  for (e in parse(system.file("doc", "g_heterogeneity.R", package = "heemod"))) {
+    if (!(is.call(e) && identical(e[[1L]], as.name("plot")))) suppressMessages(eval(e, het_env))
+  }
+  het_thr <- pex_example("thr")
+  het_thr$parameters$value[match(c("cons", "ageC"), het_thr$parameters$name)] <-
+    c(-5.49094, -.0367)
+  het_thr$calculations$expression[match(c("gamma_shape", "rrNP1"),
+                                        het_thr$calculations$name)] <- c("1.45367786", ".260677")
+  who_age <- c(0, 1, seq(5, 85, 5))
+  who_mr <- function(sex) {
+    suppressMessages(heemod:::get_who_mr(who_age, rep(sex, length(who_age))))
+  }
+  het_thr$tables <- data.frame(name = rep(c("mr_female", "mr_male"), each = length(who_age)),
+                               x = who_age, y = c(who_mr("FMLE"), who_mr("MLE")))
+  het_label <- "THR, heemod's heterogeneity vignette"
+  het_names <- c(standard = "Standard", np1 = "NP1")
+  het_base <- pex_run(het_thr)$summary
+  het_rows <- function(quantity, ours, theirs) {
+    rbind(compare("heemod", heemod_source, het_label, paste0("cost, ", quantity), ours$strategy,
+                  ours$cost, theirs$.cost / theirs$.n_indiv, exact(ours$cost)),
+          compare("heemod", heemod_source, het_label, paste0("QALYs, ", quantity),
+                  ours$strategy, ours$qaly, theirs$.effect / theirs$.n_indiv, exact(ours$qaly)))
+  }
+  # The combined results: each strategy's cost and QALYs, and the differences
+  # heemod's summary prints.
+  het_combined <- function(quantity, newdata, weights) {
+    run <- pex_run_subgroups(pex_set_subgroups(het_thr, data.frame(age = newdata$age,
+                                                                   sex = newdata$sex),
+                                               weights = weights))
+    ours <- run$runs[run$runs$subgroup == "Population", ]
+    theirs <- if (is.null(weights)) het_env$res_h else het_env$res_w
+    combined <- as.data.frame(theirs$combined_model$run_model)
+    diffs <- summary(theirs$combined_model)$res_comp
+    inc <- pex_compare_subgroups(run)
+    inc <- inc[inc$subgroup == "Population", ]
+    list(run = run, rows = rbind(
+      het_rows(quantity, ours, combined[match(names(het_names), combined$.strategy_names), ]),
+      compare("heemod", heemod_source, het_label, paste0("incremental cost, ", quantity),
+              inc$strategy, inc$inc_cost, diffs$.dcost[diffs$.strategy_names == "np1"],
+              exact(inc$inc_cost)),
+      compare("heemod", heemod_source, het_label, paste0("incremental QALYs, ", quantity),
+              inc$strategy, inc$inc_qaly, diffs$.deffect[diffs$.strategy_names == "np1"],
+              exact(inc$inc_qaly))))
+  }
+  het_all <- het_combined("all profiles", het_env$tab_indiv, NULL)
+  het_weighted <- het_combined("profiles weighted", het_env$tab_indiv_w,
+                               het_env$tab_indiv_w$.weights)
+  # Each profile of the unweighted run: its cost and QALYs in both strategies.
+  het_profiles <- as.data.frame(het_env$res_h$updated_model)
+  het_runs <- het_all$run$runs
+  het_ours <- het_runs[match(paste(het_profiles$.index, het_names[het_profiles$.strategy_names]),
+                             paste(het_runs$subgroup, het_runs$strategy)), ]
+  het_quantity <- paste0("profile ", het_profiles$.index, " (age ", het_profiles$age, ", sex ",
+                         het_profiles$sex, ")")
+  checks$heemod_heterogeneity <- rbind(
+    het_rows("base case", het_base,
+             as.data.frame(het_env$res_mod$run_model)[match(names(het_names),
+                                                            het_env$res_mod$run_model$.strategy_names), ]),
+    het_all$rows, het_weighted$rows,
+    compare("heemod", heemod_source, het_label, paste0("cost, ", het_quantity),
+            het_ours$strategy, het_ours$cost, het_profiles$.cost / het_profiles$.n_indiv,
+            exact(het_ours$cost)),
+    compare("heemod", heemod_source, het_label, paste0("QALYs, ", het_quantity),
+            het_ours$strategy, het_ours$qaly, het_profiles$.effect / het_profiles$.n_indiv,
+            exact(het_ours$qaly)))
+
   # A three-state model with age-dependent mortality, a hazard ratio on
   # progression and strategy-specific costs, with annual or monthly cycles.
   three_state_pex <- function(cycle_length, n_cycles) {

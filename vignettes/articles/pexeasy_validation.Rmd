@@ -47,6 +47,8 @@ surv_rows <- grepl("^Survival curves", results$model)
 spline_rows <- grepl("^Spline curves", results$model)
 psm_rows <- grepl("partitioned survival", results$model) & !spline_rows
 dsa_rows <- grepl("one-way analysis vignette", results$model)
+het_rows <- grepl("heterogeneity vignette", results$model)
+profile_rows <- het_rows & grepl("^(cost|QALYs), profile ", results$quantity)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -331,7 +333,7 @@ discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
 show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows &
-               !dsa_rows, ], "heemod")
+               !dsa_rows & !het_rows, ], "heemod")
 ```
 
 heemod's vignette "Deterministic Sensitivity Analysis" runs a simpler
@@ -348,6 +350,37 @@ agrees exactly:
 ```{r, echo = FALSE}
 show(results[dsa_rows, ], "heemod")
 ```
+
+heemod's vignette "Heterogeneity and Demographic Analysis" runs the hip
+replacement model with the World Health Organization's mortality rates by
+age group and sex (heemod's cached copy) for 100 profiles of patients, whose
+age and sex it draws at random, and combines the profiles' results with
+equal and with random weights. Its code was run unchanged after
+`set.seed(2026)` and the same model built in PEx Easy, with each profile as
+a subgroup (`pex_set_subgroups()`) and the combined results as the
+population of `pex_run_subgroups()`. The vignette's profiles replace the
+parameter `age`, which the model otherwise increases with each cycle, so a
+profile's age stays the same over the 60 years; the subgroups do the same.
+The base case and both combinations agree exactly:
+
+```{r, echo = FALSE}
+show(results[het_rows & !profile_rows, ], "heemod")
+```
+
+NP1 is less costly and more effective in both combinations: heemod gives
+its ICER as a negative number, where PEx Easy names the quadrant
+(dominant). The costs and QALYs of every profile in both strategies agree
+too: `r sum(results$agree[profile_rows])` of `r sum(profile_rows)`, with a
+largest relative difference of
+`r dif(max(abs(results$difference[profile_rows]) / abs(results$reference[profile_rows])))`.
+
+<details><summary>Every profile</summary>
+
+```{r, echo = FALSE}
+show(results[profile_rows, ], "heemod")
+```
+
+</details>
 
 # Time spent in a state
 
