@@ -2,6 +2,7 @@
 % Please edit documentation in R/pex_analysis_f.R
 \name{pex_run_psa}
 \alias{pex_run_psa}
+\alias{as.data.frame.pex_psa}
 \alias{summary.pex_psa}
 \title{Run a probabilistic sensitivity analysis}
 \usage{
@@ -13,6 +14,8 @@ pex_run_psa(
   progress = NULL,
   cores = 1L
 )
+
+\method{as.data.frame}{pex_psa}(x, row.names = NULL, optional = FALSE, ...)
 
 \method{summary}{pex_psa}(object, comparator = NULL, wtp = NULL, ...)
 }
@@ -38,20 +41,29 @@ the installed PExEasy, so more than one core needs PExEasy loaded with
 samples are evaluated together as vectors, so it does not use them. Not
 available in the web version.}
 
+\item{x}{A \code{pex_psa} object from \code{pex_run_psa()}.}
+
+\item{row.names, optional}{Not used; for compatibility with the generic.}
+
+\item{...}{Not used.}
+
 \item{object}{A \code{pex_psa} object.}
 
 \item{comparator}{Comparator strategy; defaults to the model setting.}
 
 \item{wtp}{Willingness-to-pay threshold; defaults to the model setting.}
-
-\item{...}{Not used.}
 }
 \value{
 An object of class \code{pex_psa}: a list with the \code{model}, \code{n_sim},
 \code{seed}, the sampled parameters \code{params} (samples x parameters) and
 matrices (samples x strategies) \code{cost}, \code{qaly}, \code{ly} and their
 undiscounted versions. Use \code{\link[=summary]{summary()}}, \code{\link[=pex_ceac]{pex_ceac()}}, \code{\link[=pex_evpi]{pex_evpi()}} and
-\code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}}.
+\code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}}. \code{as.data.frame()} gives a data frame with one row
+per sample: \code{sample} (its number; \verb{Sample number} when a parameter is
+called \code{sample}), the value of each parameter in the sample (a parameter
+without a distribution keeps its value), then each strategy's
+discounted costs, QALYs and life years, in columns named
+\verb{Cost (<strategy>)}, \verb{QALYs (<strategy>)} and \verb{Life years (<strategy>)}.
 }
 \description{
 Samples all uncertain parameters with \code{\link[=pex_sample_parameters]{pex_sample_parameters()}} and runs
@@ -61,4 +73,5 @@ in chunks of \code{chunk_size} samples to bound memory.
 \examples{
 psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 summary(psa)
+head(as.data.frame(psa))
 }

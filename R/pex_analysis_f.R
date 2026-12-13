@@ -950,16 +950,25 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   samples are evaluated together as vectors, so it does not use them. Not
 #'   available in the web version.
 #'
+#' @param x A `pex_psa` object from `pex_run_psa()`.
+#' @param row.names,optional Not used; for compatibility with the generic.
+#'
 #' @return An object of class `pex_psa`: a list with the `model`, `n_sim`,
 #'   `seed`, the sampled parameters `params` (samples x parameters) and
 #'   matrices (samples x strategies) `cost`, `qaly`, `ly` and their
 #'   undiscounted versions. Use [summary()], [pex_ceac()], [pex_evpi()] and
-#'   [pex_plot_ce_plane()].
+#'   [pex_plot_ce_plane()]. `as.data.frame()` gives a data frame with one row
+#'   per sample: `sample` (its number; `Sample number` when a parameter is
+#'   called `sample`), the value of each parameter in the sample (a parameter
+#'   without a distribution keeps its value), then each strategy's
+#'   discounted costs, QALYs and life years, in columns named
+#'   `Cost (<strategy>)`, `QALYs (<strategy>)` and `Life years (<strategy>)`.
 #' @export
 #'
 #' @examples
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 #' summary(psa)
+#' head(as.data.frame(psa))
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                         progress = NULL, cores = 1L) {
   model <- .pex_read_model(model, "pex_run_psa")
@@ -995,6 +1004,19 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                  qaly_undisc = stack("qaly_undisc"),
                  ly_undisc = stack("ly_undisc")),
             class = "pex_psa")
+}
+
+#' @rdname pex_run_psa
+#' @export
+as.data.frame.pex_psa <- function(x, row.names = NULL, optional = FALSE, ...) {
+  label <- \(what) paste0(what, " (", x$strategies, ")")
+  pars <- colnames(x$params)
+  # A parameter may be called "sample", but no parameter's name has a space.
+  id <- if ("sample" %in% pars) "Sample number" else "sample"
+  out <- data.frame(seq_len(nrow(x$params)), x$params, x$cost, x$qaly, x$ly,
+                    check.names = FALSE)
+  names(out) <- c(id, pars, label("Cost"), label("QALYs"), label("Life years"))
+  out
 }
 
 .pex_nmb_best <- function(nmb) max.col(nmb, ties.method = "first")

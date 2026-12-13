@@ -18,6 +18,23 @@ test_that("plot functions draw without errors", {
                                           log_y = FALSE))
 })
 
+test_that("acceptability, expected loss and EVPI plots refuse other objects", {
+  psa <- pex_run_psa(pex_test_three_state(), n_sim = 20, seed = 1)
+  expect_error(pex_plot_ceac(psa), "'ceac' must be a data frame from pex_ceac().",
+               fixed = TRUE)
+  expect_error(pex_plot_expected_loss(pex_ceac(psa, 0)),
+               "'loss' must be a data frame from pex_expected_loss().", fixed = TRUE)
+  expect_error(pex_plot_evpi(psa), "'evpi' must be a data frame from pex_evpi().",
+               fixed = TRUE)
+})
+
+test_that("acceptability, expected loss and EVPI plots refuse empty results", {
+  expect_error(pex_plot_evpi(data.frame(wtp = numeric(0), evpi = numeric(0))),
+               "'evpi' must be a data frame from pex_evpi().", fixed = TRUE)
+  expect_error(pex_plot_ceac(data.frame(wtp = 1, strategy = "A", prob = 1, optimal = TRUE)[0, ]),
+               "'ceac' must be a data frame from pex_ceac().", fixed = TRUE)
+})
+
 test_that("value of information plots say whether values are per person", {
   drawn_text <- pex_drawn_text
   psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1)

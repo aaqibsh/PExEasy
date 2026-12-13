@@ -1022,6 +1022,23 @@ test_that("server pastes subgroups, runs them and says when the model has change
   })
 })
 
+test_that("server downloads the samples of the PSA of this version of the model", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true("dl_psa_samples" %in% unlist(.pex_ui()))
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    expect_match(readLines(output$dl_psa_samples), "Run the PSA", fixed = TRUE)
+    session$setInputs(psa_n = 20, psa_seed = 4, psa_wtp_max = 50000, run_psa = 1)
+    d <- utils::read.csv(output$dl_psa_samples, check.names = FALSE)
+    expect_equal(nrow(d), 20)
+    expect_equal(d[["Cost (New)"]], unname(psa_res()$res$cost[, 2]))
+    session$setInputs(set_horizon = 10)
+    expect_match(readLines(output$dl_psa_samples), "has changed", fixed = TRUE)
+  })
+})
+
 test_that("server shows the results per person of the subgroups of one strategy", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

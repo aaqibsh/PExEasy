@@ -468,6 +468,30 @@ test_that("PSA summary reports means and intervals", {
   expect_output(print(sm), "New")
 })
 
+test_that("as.data.frame of a PSA gives each sample's parameters and outcomes", {
+  psa <- pex_run_psa(pex_test_three_state(), n_sim = 5, seed = 2)
+  d <- as.data.frame(psa)
+  expect_s3_class(d, "data.frame")
+  expect_equal(names(d), c("sample", colnames(psa$params), "Cost (Old)", "Cost (New)",
+                           "QALYs (Old)", "QALYs (New)", "Life years (Old)",
+                           "Life years (New)"))
+  expect_equal(d$sample, 1:5)
+  expect_equal(unname(as.matrix(d[colnames(psa$params)])), unname(psa$params))
+  expect_equal(d[["Cost (New)"]], unname(psa$cost[, 2]))
+  expect_equal(d[["QALYs (Old)"]], unname(psa$qaly[, 1]))
+  expect_equal(d[["Life years (New)"]], unname(psa$ly[, 2]))
+})
+
+test_that("as.data.frame of a PSA keeps a parameter called sample apart from the sample number", {
+  m <- pex_test_three_state()
+  m$parameters$name[m$parameters$name == "c_new"] <- "sample"
+  m$state_values$expression <- gsub("\\bc_new\\b", "sample", m$state_values$expression)
+  psa <- pex_run_psa(m, n_sim = 3, seed = 1)
+  d <- as.data.frame(psa)
+  expect_equal(d[["Sample number"]], 1:3)
+  expect_equal(d$sample, unname(psa$params[, "sample"]))
+})
+
 test_that("CEAC probabilities sum to one and EVPI is non-negative", {
   psa <- pex_run_psa(pex_test_three_state(), n_sim = 200, seed = 11)
   wtp <- c(0, 5000, 20000, 50000)

@@ -1526,6 +1526,8 @@ pexeasy_app <- function(model = NULL) {
                  shiny::actionButton("run_psa", "Run PSA", class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("psa_note"),
       .pex_table_div("psa_summary"),
+      shiny::div(class = "mb-3",
+                 shiny::downloadButton("dl_psa_samples", "Download samples (.csv)")),
       bslib::layout_columns(
         col_widths = c(6, 6, 6, 6, 6, 6),
         bslib::card(bslib::card_header("Cost-effectiveness plane"),
@@ -3434,6 +3436,21 @@ pexeasy_app <- function(model = NULL) {
           writeLines("The model has errors; fix them to export results.", file)
         } else {
           utils::write.csv(res$summary, file, row.names = FALSE)
+        }
+      })
+    # Each sample's parameters and results, for the PSA of this version of
+    # the model only.
+    output$dl_psa_samples <- shiny::downloadHandler(
+      filename = \() paste0(file_stub(), "_psa_samples.csv"),
+      content = function(file) {
+        r <- psa_res()
+        if (is.null(r)) {
+          writeLines("Run the PSA first to download its samples.", file)
+        } else if (r$version != results_version()) {
+          writeLines(paste("The model has changed since the PSA was run. Run it again to",
+                           "download its samples."), file)
+        } else {
+          utils::write.csv(as.data.frame(r$res), file, row.names = FALSE)
         }
       })
     output$dl_patients <- shiny::downloadHandler(

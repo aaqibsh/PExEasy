@@ -2289,6 +2289,31 @@ later), **Open** (needs your input before going further).
 
 ---
 
+### D88. The app's coverage of the package — Adopted **[discuss]**
+
+- **Decision:** the app covers every task of PEx Easy's R functions except
+  these, each with its reason in the guide's section *The app and R*:
+  fitted flexsurv models (R objects, which a web page cannot receive; step
+  6a fits the same distributions), the model of one scenario for its PSA
+  (probabilistic scenarios are planned), simulations in the web version
+  (deferred, D86), WARDEN's constrained engine, code statements and Sobol
+  points (D86, phase 3), WARDEN's lower-level functions (for programmers;
+  the R script of a simulation can use them) and the `print()` and
+  `summary()` methods. The one task without any route in the app, taking
+  out the PSA's samples, is now *Download samples (.csv)* on the PSA tab:
+  the table of `as.data.frame()` of a PSA, a row per sample with the
+  parameters and each strategy's discounted costs, QALYs and life years.
+- **Why:** the user asked for most or all of the package's features in the
+  app, with a reason for each one left out (third request, 8.5). The
+  reasons sit in the guide, where users look for what the app does; the
+  samples are what analysts take into other software to check or plot a
+  PSA.
+- **[discuss]:** (1) the samples table holds discounted results only (the
+  undiscounted ones stay in the R object); (2) results by cycle and the
+  tables of the one-way, scenario and subgroup analyses are not
+  downloaded separately: they are in the report and can be copied from the
+  page; (3) a probabilistic scenario stays on the roadmap.
+
 ## M. Patient-level simulations
 
 ### D86. WARDEN's simulations in the app, as a third model type — Adopted **[discuss]**

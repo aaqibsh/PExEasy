@@ -328,6 +328,13 @@ test_that("one-way runs and scenarios simulate the vignette's patients", {
   expect_identical(r1$qaly, unname(ref1$total_qalys))
 })
 
+test_that("as.data.frame of a simulation's PSA has a row per sample", {
+  psa <- pex_run_psa(ssd_patients(50L), n_sim = 2, seed = 3)
+  d <- as.data.frame(psa)
+  expect_identical(nrow(d), 2L)
+  expect_identical(d[[paste0("QALYs (", psa$strategies[2], ")")]], unname(psa$qaly[, 2]))
+})
+
 test_that("a simulation's PSA gives each sample its own patients", {
   m <- ssd_patients(50L)
   psa <- pex_run_psa(m, n_sim = 3, seed = 7)

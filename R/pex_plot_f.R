@@ -497,6 +497,10 @@ pex_plot_frontier <- function(results) {
 #' @rdname pex_plots
 #' @export
 pex_plot_ceac <- function(ceac, currency = NULL) {
+  if (!is.data.frame(ceac) || nrow(ceac) == 0L ||
+      !all(c("wtp", "strategy", "prob", "optimal") %in% names(ceac))) {
+    stop("'ceac' must be a data frame from pex_ceac().", call. = FALSE)
+  }
   strategies <- unique(ceac$strategy)
   wtp <- sort(unique(ceac$wtp))
   K <- length(strategies)
@@ -527,6 +531,10 @@ pex_plot_ceac <- function(ceac, currency = NULL) {
 #' @rdname pex_plots
 #' @export
 pex_plot_expected_loss <- function(loss, currency = NULL, log_y = TRUE) {
+  if (!is.data.frame(loss) || nrow(loss) == 0L ||
+      !all(c("wtp", "strategy", "loss", "optimal") %in% names(loss))) {
+    stop("'loss' must be a data frame from pex_expected_loss().", call. = FALSE)
+  }
   strategies <- unique(loss$strategy)
   wtp <- sort(unique(loss$wtp))
   K <- length(strategies)
@@ -564,6 +572,9 @@ pex_plot_expected_loss <- function(loss, currency = NULL, log_y = TRUE) {
 #' @rdname pex_plots
 #' @export
 pex_plot_evpi <- function(evpi, currency = NULL) {
+  if (!is.data.frame(evpi) || nrow(evpi) == 0L || !all(c("wtp", "evpi") %in% names(evpi))) {
+    stop("'evpi' must be a data frame from pex_evpi().", call. = FALSE)
+  }
   op <- .pex_par()
   on.exit(graphics::par(op))
   cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")

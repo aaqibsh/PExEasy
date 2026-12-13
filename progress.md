@@ -6351,10 +6351,11 @@ the other plot functions check.
 Specification (8.5):
 
 1. `as.data.frame()` of a PSA result (`pex_run_psa()`): one row per
-   sample, with `sample` (its number), the value of each parameter in the
-   sample (named as in the model; a parameter without a distribution keeps
-   its value), then each strategy's discounted costs, then QALYs, then life
-   years, in columns named `Cost (<strategy>)`, `QALYs (<strategy>)` and
+   sample, with `sample` (its number; `Sample number` when a parameter is
+   called `sample`), the value of each parameter in the sample (named as in
+   the model; a parameter without a distribution keeps its value), then
+   each strategy's discounted costs, then QALYs, then life years, in columns
+   named `Cost (<strategy>)`, `QALYs (<strategy>)` and
    `Life years (<strategy>)` (a parameter's name cannot hold a space or a
    parenthesis, so the names cannot clash). An exported S3 method,
    documented with `pex_run_psa()`.
@@ -6387,6 +6388,36 @@ keeps (`psa_res()`) and its version, as the report does through
 `fresh()`. The checks of point 3 are those of `pex_plot_evppi()` and
 `pex_plot_convergence()`, with the same wording. No existing test
 changes.
+
+Status (2026-12-13): done. Tests first, new blocks only:
+`test-pex_analysis_f.R` (the table's columns in order and its values
+against the PSA's matrices; a parameter called `sample`),
+`test-pex_des_f.R` (a simulation's PSA, a row per sample),
+`test-pex_plot_f.R` (the three plots refuse other objects and empty
+results) and `test-pex_app_f.R` (the download before a PSA, after one and
+after the model changes). `as.data.frame.pex_psa()` (documented with
+`pex_run_psa()`), the checks of the three plots, *Download samples (.csv)*
+on the PSA tab, the guide's section *The app and R* (the audit as a table
+of tasks, then what needs R and why), NEWS, D88. A browser check of the
+guided view (THR, Playwright, not in the repository): the button is shown;
+before a PSA the file says to run it; after a PSA of 50 samples the file is
+`<model>_psa_samples.csv` with 50 rows and the expected header; no page
+errors.
+
+Code review (high effort), five findings, all fixed: a parameter called
+`sample` gave two columns of that name (the sample's number is now
+`Sample number` in that case, a new test); empty results passed the plot
+checks (they now stop with the same message, a new test); the guide's
+section left out the diagram, what each event changes, *Paste a table*,
+the reasons for WARDEN's constrained engine, code statements and Sobol
+points, and the `print()` and `summary()` methods (added); it did not say
+that the expected loss and value of information cards are in the expert
+view only (added); two one-line anonymous functions were written with
+`function()` (now `\()`).
+
+Checks: full suite 16 failed, 9 errors, 2 skipped, 5,426 passed (the
+failures and errors are those of 5.1, as before; 21 new passes);
+`pkgdown::check_pkgdown()` finds no problems; the function index matches.
 
 ## 9. Fourth request: WARDEN's simulations in the app, validated against other packages
 

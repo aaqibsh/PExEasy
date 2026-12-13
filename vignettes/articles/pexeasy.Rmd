@@ -872,6 +872,11 @@ pex_plot_ceac(pex_ceac(psa, wtp), currency = "GBP")
 pex_plot_evpi(pex_evpi(psa, wtp), currency = "GBP")
 ```
 
+`as.data.frame(psa)` gives a table with a row per sample: the value of each
+parameter in the sample and each strategy's discounted costs, QALYs and life
+years. The app's PSA tab downloads the same table as a CSV file
+(*Download samples*), for checks or plots in other software.
+
 The acceptability curves say how often each strategy has the highest net
 benefit, not how much is lost when it does not. The expected loss curves of
 `pex_expected_loss()` (Alarid-Escudero et al. 2019) give the net monetary
@@ -1183,6 +1188,55 @@ start <- match("## Key points", lines)
 cat(lines[start:(start + 8)], sep = "\n")
 pex_methods(m, tempfile(fileext = ".html"), dsa = dsa, psa = psa)
 ```
+
+# The app and R
+
+Everything the app does, R can do, and nearly everything the R functions do
+is in the app. This table shows where each task is in the app and which
+functions do it in R:
+
+| Task | In the app | In R |
+|---|---|---|
+| Build a model | *Build*, steps 1 to 8, with diagrams of the states or events | `pex_model()`, `pex_settings()`, `pex_example()`, `pex_diagram_svg()` |
+| Standard errors from a confidence interval | 5. Parameters | `pex_se_from_ci()` |
+| Correlations between parameters | 5. Parameters, *Paste a matrix* (expert view) | `pex_set_covariance()` |
+| DSA ranges from the distributions | 5. Parameters | `pex_dsa_fill_ranges()` |
+| Survival curves | 6a. Fit survival curves | `pex_fit_survival()`, `pex_reconstruct_ipd()`, `pex_add_survival_fit()` |
+| What each event of a simulation changes | 7. Reactions and outcomes | `pex_event_effects()` |
+| Checks | *Status*, *Next steps*, *Changes* | `pex_validate()`, `pex_checklist()`, `pex_changes()` |
+| Base-case results | *Results* | `pex_run()`, `summary()`, `pex_compare()`, `pex_icer()`, `pex_by_state()`, `pex_horizon()`, `pex_survival_summary()`, `pex_compare_observed()` |
+| Budget impact | *Results* | `pex_budget_impact()` |
+| Monte Carlo error of a simulation | *Results*, *Repeated runs* | `pex_replicate()` |
+| One-way, threshold and two-way analyses | *Sensitivity* | `pex_run_dsa()`, `pex_tornado()`, `pex_threshold()`, `pex_twoway()` |
+| Scenarios and subgroups | *Sensitivity*; subgroups also with *Paste a table* | `pex_run_scenarios()`, `pex_set_subgroups()`, `pex_run_subgroups()` and their `pex_compare_*()` |
+| PSA | *Sensitivity*, *Probabilistic* | `pex_run_psa()`, `pex_sample_parameters()`, `as.data.frame()`, `pex_ceac()`, `pex_convergence()` |
+| Expected loss and the value of information | *Sensitivity*, *Probabilistic* (expert view) | `pex_expected_loss()`, `pex_evpi()`, `pex_evppi()`, `pex_population()` |
+| Files | *Save and export*; *Share as a link* in the web version | `pex_write_json()`, `pex_read_json()`, `pex_to_json()`, `pex_from_json()`, `pex_analysis_settings()`, `pex_to_link()`, `pex_from_link()`, `pex_to_r_script()`, `pex_report()`, `pex_methods()` |
+
+Each analysis has its plot in the app and in the report (`pex_plot_*()` in
+R). A few things need R, for these reasons:
+
+- **Fitted flexsurv models** (`pex_survival_fit()`): a fitted model is an R
+  object, which a web page cannot receive. Step 6a fits the same
+  distributions to patient data or to published curves, and a model built
+  in R with `pex_add_survival_fit()` opens in the app.
+- **The model of one scenario** (`pex_apply_scenario()`), for example to run
+  its PSA: probabilistic scenarios are planned for the app; until then, make
+  the scenario's values the base case and run the PSA.
+- **Patient-level simulations in the web version**: for now they run in the
+  desktop version; the web version would first download WARDEN, about 80 MB,
+  into the browser.
+- **WARDEN's constrained engine, code statements and functions, and Sobol
+  points** (shared resources such as beds, simulations written partly in R
+  code, quasi-random numbers): the first two are planned for the app's
+  simulations, and Sobol points need a package that PEx Easy does not use.
+  WARDEN's articles show all three in R.
+- **WARDEN's own functions**: those a formula can use are on the app's list
+  of functions, and WARDEN runs the app's simulations. Its other functions,
+  such as the event queues and the debug mode, are for programmers; the R
+  script of a simulation is WARDEN code that can use them.
+- **`print()` and `summary()`**: the R console's view of what the app shows
+  on its pages.
 
 # How the results are calculated
 
