@@ -18,7 +18,8 @@ pex_methods(
   replicate = NULL,
   subgroups = NULL,
   calibration = NULL,
-  evsi = NULL
+  evsi = NULL,
+  enbs = NULL
 )
 }
 \arguments{
@@ -64,6 +65,12 @@ the calibrated values, in a section before the sensitivity analyses.}
 list of them (refused, as by \code{\link[=pex_report]{pex_report()}}, when estimated from another
 PSA): how the value of each study was estimated, with a table of the
 studies, in the section on the PSA.}
+
+\item{enbs}{Optional result of \code{\link[=pex_enbs]{pex_enbs()}}, or a list of them (refused,
+as by \code{\link[=pex_report]{pex_report()}}, when its EVSI was estimated from another PSA or
+when it is for another population or per person): how the net benefit of
+each study was worked out, with a table of the studies' costs, after the
+EVSI; the study of each is described with those of \code{evsi}.}
 }
 \value{
 The text, invisibly when it is written to a file.

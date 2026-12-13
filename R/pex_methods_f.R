@@ -55,6 +55,11 @@
 #'   list of them (refused, as by [pex_report()], when estimated from another
 #'   PSA): how the value of each study was estimated, with a table of the
 #'   studies, in the section on the PSA.
+#' @param enbs Optional result of [pex_enbs()], or a list of them (refused,
+#'   as by [pex_report()], when its EVSI was estimated from another PSA or
+#'   when it is for another population or per person): how the net benefit of
+#'   each study was worked out, with a table of the studies' costs, after the
+#'   EVSI; the study of each is described with those of `evsi`.
 #'
 #' @return The text, invisibly when it is written to a file.
 #' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
@@ -75,7 +80,7 @@
 pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                         wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                         format = NULL, replicate = NULL, subgroups = NULL,
-                        calibration = NULL, evsi = NULL) {
+                        calibration = NULL, evsi = NULL, enbs = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (is.null(format)) {
@@ -86,7 +91,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
     stop("pex_methods(): 'format' must be \"markdown\" or \"html\".", call. = FALSE)
   }
   analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
-                                  replicate, subgroups, evsi)
+                                  replicate, subgroups, evsi, enbs, population)
   .pex_check_calibration_result(calibration, model, "pex_methods")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
@@ -1263,7 +1268,8 @@ li { margin: 0.2em 0; }"
     }
   }
   if (!is.null(analyses$psa)) {
-    out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population, analyses$evsi))
+    out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population, analyses$evsi,
+                                   analyses$enbs))
   }
   if (model$type == "des") {
     n <- format(s$patients, big.mark = ",")
@@ -1406,8 +1412,9 @@ li { margin: 0.2em 0; }"
                     "two differences, varies the most.")))
 }
 
-# `evsi` lists the values of studies estimated from the PSA (pex_evsi()).
-.pex_methods_psa <- function(model, psa, wtp, population, evsi = NULL) {
+# `evsi` lists the values of studies estimated from the PSA (pex_evsi()), and
+# `enbs` their net benefits (pex_enbs()).
+.pex_methods_psa <- function(model, psa, wtp, population, evsi = NULL, enbs = NULL) {
   s <- model$settings
   money <- function(x) .pex_money(x, s$currency)
   math <- .pex_doc_math
@@ -1581,12 +1588,13 @@ li { margin: 0.2em 0; }"
                              format(left_out$samples, big.mark = ","), " samples, and the ",
                              "analysis had ", n_sim, ".", collapse = " "))
          }),
-    .pex_methods_evsi(evsi, comparator, money),
+    .pex_methods_evsi(c(evsi, enbs), comparator, money),
     list(.pex_doc_p(if (population == 1) "The values of information were per person." else
            paste0("The values of information were for a population of ",
                   .pex_fmt(population, 0), " people: the values per person times the ",
-                  "population (Rothery et al., 2020).")),
-         .pex_doc_p("Convergence was shown by the mean incremental net monetary benefit of ",
+                  "population (Rothery et al., 2020)."))),
+    .pex_methods_enbs(enbs, population, s$currency),
+    list(.pex_doc_p("Convergence was shown by the mean incremental net monetary benefit of ",
                     "each strategy against ", comparator, " at ", money(s$wtp), " per QALY as ",
                     "samples were added, with its 95% Monte Carlo interval (the mean plus or ",
                     "minus 1.96 standard errors).")))
@@ -1594,9 +1602,14 @@ li { margin: 0.2em 0; }"
 
 # The value of each study estimated from the PSA by pex_evsi() (D106): the
 # regression, how the statistic of each design used was simulated, the random
-# numbers and a table of the studies. NULL without studies.
+# numbers and a table of the studies. `evsi` may also hold results of
+# pex_enbs() (D107), whose studies are described in the same way; a study
+# given twice is described once. NULL without studies.
 .pex_methods_evsi <- function(evsi, comparator, money) {
   if (length(evsi) == 0L) return(NULL)
+  same <- lapply(evsi, \(e) c(list(e$n), attributes(e)[c("design", "parameters", "sd", "wtp",
+                                                          "seed")]))
+  evsi <- evsi[!duplicated(same)]
   math <- .pex_doc_math
   code <- .pex_doc_code
   i <- math("i", "<i>i</i>")
@@ -1628,7 +1641,7 @@ li { margin: 0.2em 0; }"
     Threshold = vapply(evsi, \(e) money(attr(e, "wtp")), ""),
     Seed = vapply(seeds, \(x) if (is.null(x)) "none" else format(x, scientific = FALSE), ""),
     check.names = FALSE)
-  k <- length(evsi)
+  k <- nrow(studies)
   c(list(.pex_doc_p("The expected value of sample information (EVSI) of ",
                     if (k == 1L) "the study" else paste("the", k, "studies"), " below was ",
                     "estimated from the samples by regression (Strong, Oakley, Brennan and ",
@@ -1691,6 +1704,47 @@ li { margin: 0.2em 0; }"
          .pex_doc_table(studies, "llllrl",
                         caption = "Studies of the expected value of sample information",
                         code = 2L)))
+}
+
+# The net benefit of each study from pex_enbs() (D107), for the `population`
+# of the values of information: the equation, how the best size was chosen
+# and a table of the studies' costs. NULL without one.
+.pex_methods_enbs <- function(enbs, population, currency) {
+  if (length(enbs) == 0L) return(NULL)
+  math <- .pex_doc_math
+  trial <- any(vapply(enbs, \(e) attr(e, "design") == "trial_binary", logical(1)))
+  study <- c(binary = "People with an event", trial_binary = "People with an event in two groups",
+             normal_known = "Mean of a measurement")
+  cost <- \(e, a) .pex_cost_text(attr(e, a), currency)
+  costs <- data.frame(
+    Study = unname(study[vapply(enbs, attr, "", "design")]),
+    Parameters = vapply(enbs, \(e) paste(attr(e, "parameters"), collapse = ", "), ""),
+    `Cost to set up` = vapply(enbs, cost, "", "setup_cost"),
+    `Cost per person` = vapply(enbs, cost, "", "cost_per_person"),
+    check.names = FALSE)
+  c(list(.pex_doc_p("The expected net benefit of sampling (ENBS) of each number of people in ",
+                    if (length(enbs) == 1L) "the study" else "each study", " was its EVSI for ",
+                    "the population less its cost (Ades, Lu and Claxton, 2004):"),
+         .pex_doc_eq(paste0("\\mathrm{ENBS}(m) = N \\, \\mathrm{EVSI}(m) - (C + c",
+                            if (trial) " \\, k", " \\, m)"),
+                     paste0("ENBS(<i>m</i>) = <i>N</i> EVSI(<i>m</i>) &minus; (<i>C</i> + ",
+                            "<i>c</i>", if (trial) " <i>k</i>", " <i>m</i>)"))),
+    .pex_doc_where(
+      list(math("N", "<i>N</i>"), " = the population of the values of information, ",
+           .pex_fmt(population, 0), " people"),
+      list(math("\\mathrm{EVSI}(m)", "EVSI(<i>m</i>)"), " = the EVSI per person of a study ",
+           "of ", math("m", "<i>m</i>"), " people", if (trial) " (in each group of a trial)"),
+      list(math("C", "<i>C</i>"), " = the cost of setting up the study"),
+      list(math("c", "<i>c</i>"), " = the cost of each person in the study"),
+      if (trial) {
+        list(math("k", "<i>k</i>"), " = the number of groups: 2 for a trial and 1 otherwise")
+      }),
+    list(.pex_doc_p("The best size was the size estimated with the highest ENBS (the smallest ",
+                    "of tied sizes), and the sizes whose ENBS was within 5% of the highest ",
+                    "were reported as nearly as good, as the estimates vary with the samples. ",
+                    "A study was worth its cost only when its ENBS was above 0. The costs were ",
+                    "taken as known."),
+         .pex_doc_table(costs, "llrr", caption = "Costs of the studies", code = 2L)))
 }
 
 # The scenario of a PSA (D92): its changes and, for its changes of uniform
@@ -1805,6 +1859,10 @@ li { margin: 0.2em 0; }"
   url <- .pex_doc_url
   b <- .pex_budget(model)
   refs <- list(
+    ades = list(paste("Ades AE, Lu G, Claxton K. Expected value of sample information",
+                      "calculations in medical decision modeling. Med Decis Making.",
+                      "2004;24(2):207-227. "),
+                url("https://doi.org/10.1177/0272989X04263162")),
     alarid_nonid = list(paste("Alarid-Escudero F, MacLehose RF, Peralta Y, Kuntz KM, Enns EA.",
                               "Nonidentifiability in model calibration and implications for",
                               "medical decision making. Med Decis Making. 2018;38(7):810-821. "),
@@ -1863,12 +1921,12 @@ li { margin: 0.2em 0; }"
   # The values of information need two or more strategies.
   voi <- !is.null(analyses$psa) && nrow(model$strategies) > 1L
   des <- model$type == "des"
-  used <- c(alarid = voi,
+  used <- c(ades = voi && length(analyses$enbs) > 0L, alarid = voi,
             alarid_nonid = !is.null(calibration) && nrow(calibration$searches) > 1L,
             briggs = !is.null(analyses$replicate),
             elbasha = !des && model$settings$correction == "trapezoid",
             husereau = TRUE, rothery = voi && population != 1, sanchez = des, strong = voi,
-            strong_evsi = voi && length(analyses$evsi) > 0L,
+            strong_evsi = voi && length(c(analyses$evsi, analyses$enbs)) > 0L,
             sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
             vanni = !is.null(calibration), zaric = !is.null(analyses$subgroups))
   list(.pex_doc_h(2, "Software and references"),

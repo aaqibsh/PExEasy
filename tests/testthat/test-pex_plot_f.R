@@ -315,6 +315,18 @@ test_that("pex_plot_enbs draws the population EVSI, the study's cost and the ENB
                "'enbs' must be a data frame from pex_enbs().", fixed = TRUE)
 })
 
+test_that("pex_plot_enbs refuses rows taken from a result and changed values", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5)), wtp = 2200, evpi = 5,
+                  evppi = 3, population = 1, design = "binary", parameters = "p", seed = 1)
+  en <- pex_enbs(ev, 10, 1, 100)
+  changed <- en
+  changed$evsi[1] <- Inf
+  for (bad in list(en[1:2, ], changed)) {
+    expect_error(pex_plot_enbs(bad), "'enbs' must be a data frame from pex_enbs().",
+                 fixed = TRUE)
+  }
+})
+
 test_that("state diagram SVG lists states and escapes text", {
   m <- pex_test_three_state()
   m$states$name[1] <- "Well <&> fine"

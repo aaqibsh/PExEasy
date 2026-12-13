@@ -3464,7 +3464,8 @@ later), **Open** (needs your input before going further).
   highest expected net benefit of sampling (ENBS) and the smallest and
   largest sizes within 5% of it, as voi's `enbs()` does without smoothing;
   `pex_plot_enbs()` draws the population EVSI, the cost and the ENBS
-  against the size (10.16a).
+  against the size (10.16a). The app's card *Net benefit of a study*
+  (expert view), `pex_report()` and `pex_methods()` take it (10.16b).
 - **Why:** a study is worth running when its value to the population
   exceeds its cost, and the best size balances the two; the EVSI alone
   (D106) cannot say which size, or whether any, is worth its cost.
@@ -3478,7 +3479,14 @@ later), **Open** (needs your input before going further).
   exact; with `dis = 0` voi takes `pop` whatever `time` is, not
   `pop * time`, the limit of its discounted formula. Rows or columns taken
   from the result are a plain data frame, so that its best size is always
-  among its rows.
+  among its rows. The report and the methods refuse a result for another
+  population than theirs, so that all their values of information are for
+  one population, for a population of 1 (a value per person, which cannot
+  be weighed against the cost of a whole study), or one whose EVSI came
+  from another PSA (its EVPI, kept with the result, as for the EVSI); the
+  app weighs the study against its costs once the population under *Value
+  of information* is given, and does not save the costs with the model
+  (5.1 item 13).
 - **[discuss]:** (1) the best size is the best of the sizes given; voi's
   smoothing (mgcv's thin plate splines over every whole size) would need a
   new smoother. (2) Uncertain costs: voi's ranges of costs, with the

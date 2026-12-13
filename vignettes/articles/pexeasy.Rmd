@@ -1302,7 +1302,11 @@ pex_plot_enbs(en_cost, currency = "USD")
 
 The sizes whose ENBS is within 5% of the highest are nearly as good, and
 another PSA could make one of them the best; more sizes (`n` in
-`pex_evsi()`) give a finer answer.
+`pex_evsi()`) give a finer answer. In the app, the card *Net benefit of a
+study* (expert view) weighs the study estimated under *Value of a study*
+against its costs, for the population under *Value of information*, and
+the report and the methods take the result (the argument `enbs` of
+`pex_report()` and `pex_methods()`).
 
 PSA results are averages over random samples, so they have a Monte Carlo
 error, which shrinks as samples are added. `pex_convergence()` gives the
@@ -1609,7 +1613,7 @@ functions do it in R:
 | One-way, threshold and two-way analyses | *Sensitivity* | `pex_run_dsa()`, `pex_tornado()`, `pex_threshold()`, `pex_twoway()` |
 | Scenarios and subgroups | *Sensitivity*; subgroups also with *Paste a table* | `pex_run_scenarios()`, `pex_set_subgroups()`, `pex_run_subgroups()` and their `pex_compare_*()` |
 | PSA, of the base case or a scenario | *Sensitivity*, *Probabilistic* | `pex_run_psa()`, `pex_sample_parameters()`, `as.data.frame()`, `pex_ceac()`, `pex_convergence()` |
-| Expected loss and the value of information | *Sensitivity*, *Probabilistic* (expert view) | `pex_expected_loss()`, `pex_evpi()`, `pex_evppi()`, `pex_evsi()`, `pex_population()` |
+| Expected loss and the value of information | *Sensitivity*, *Probabilistic* (expert view) | `pex_expected_loss()`, `pex_evpi()`, `pex_evppi()`, `pex_evsi()`, `pex_enbs()`, `pex_population()` |
 | Files | *Save and export*; *Share as a link* in the web version | `pex_write_json()`, `pex_read_json()`, `pex_to_json()`, `pex_from_json()`, `pex_analysis_settings()`, `pex_to_link()`, `pex_from_link()`, `pex_to_r_script()`, `pex_report()`, `pex_methods()` |
 
 Each analysis has its plot in the app and in the report (`pex_plot_*()` in
@@ -1633,8 +1637,6 @@ R). A few things need R, for these reasons:
   of functions, and WARDEN runs the app's simulations. Its other functions,
   such as the event queues and the debug mode, are for programmers; the R
   script of a simulation is WARDEN code that can use them.
-- **The expected net benefit of sampling** (`pex_enbs()`): planned for the
-  card *Value of a study*.
 - **`print()` and `summary()`**: the R console's view of what the app shows
   on its pages.
 

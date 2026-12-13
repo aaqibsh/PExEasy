@@ -17,7 +17,8 @@ pex_report(
   replicate = NULL,
   subgroups = NULL,
   calibration = NULL,
-  evsi = NULL
+  evsi = NULL,
+  enbs = NULL
 )
 }
 \arguments{
@@ -67,6 +68,13 @@ list of them: the value of each study, for \code{population}, after the
 EVPPI. A result is refused when it was estimated from another PSA (its
 EVPI at its threshold differs from that of \code{psa}) or for a population
 of 0. With one strategy, the values of information are left out.}
+
+\item{enbs}{Optional result of \code{\link[=pex_enbs]{pex_enbs()}}, or a list of them, each from
+an EVSI estimated from \code{psa} and for \code{population}: the net benefit of
+each size of each study, after the EVSI. A result is refused when its
+EVSI was estimated from another PSA, as for \code{evsi}, or when it is for
+another population or for a population of 1 (a value per person, which
+cannot be weighed against the cost of a study).}
 }
 \value{
 The HTML text, invisibly.

@@ -329,6 +329,52 @@ test_that("the methods describe the EVSI of each study", {
                fixed = TRUE)
 })
 
+test_that("the methods describe the net benefit of each study", {
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  normal <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200)
+  pop <- pex_population(1000, 10)
+  en <- pex_enbs(normal, setup_cost = 5000, cost_per_person = 12.5, population = pop)
+  md <- pex_methods(m, psa = psa, population = pop, enbs = en)
+  for (x in c("The expected value of sample information (EVSI) of the study below",
+              "| Mean of a measurement | `u_successP` | 10, 100 | 0.2 | GBP 2,200 | 1 |",
+              paste("The expected net benefit of sampling (ENBS) of each number of people in",
+                    "the study was its EVSI for the population less its cost (Ades, Lu and",
+                    "Claxton, 2004):"),
+              "\\mathrm{ENBS}(m) = N \\, \\mathrm{EVSI}(m) - (C + c \\, m)",
+              paste0("= the population of the values of information, ", .pex_fmt(pop, 0),
+                     " people"),
+              "= the cost of setting up the study",
+              "Table: Costs of the studies",
+              "| Mean of a measurement | `u_successP` | GBP 5,000 | GBP 12.50 |",
+              "The costs were taken as known.",
+              "Ades AE, Lu G, Claxton K. Expected value of sample information calculations",
+              "Strong M, Oakley JE, Brennan A, Breeze P.")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_false(grepl("number of groups", md, fixed = TRUE))
+  expect_lt(regexpr("The values of information were for a population", md, fixed = TRUE),
+            regexpr("The expected net benefit of sampling", md, fixed = TRUE))
+  trial <- pex_evsi(psa, c("omrPTHR", "omrRTHR"), "trial_binary", n = c(5, 50), wtp = 2200)
+  md <- pex_methods(m, psa = psa, population = pop, evsi = normal,
+                    enbs = list(en, pex_enbs(trial, 1000, 20, population = pop)))
+  for (x in c("of the 2 studies below", "in each study was its EVSI", "(C + c \\, k \\, m)",
+              "the number of groups",
+              paste("| People with an event in two groups | `omrPTHR, omrRTHR` | GBP 1,000 |",
+                    "GBP 20 |"))) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_length(gregexpr("| Mean of a measurement | `u_successP` | 10, 100 |", md,
+                         fixed = TRUE)[[1]], 1L)
+  html <- pex_methods(m, psa = psa, population = pop, enbs = en, format = "html")
+  expect_match(html, paste("ENBS(<i>m</i>) = <i>N</i> EVSI(<i>m</i>) &minus; (<i>C</i> +",
+                           "<i>c</i> <i>m</i>)"), fixed = TRUE)
+  expect_false(grepl("\\mathrm", html, fixed = TRUE))
+  expect_false(grepl("Ades AE", pex_methods(m, psa = psa, evsi = normal), fixed = TRUE))
+  expect_error(pex_methods(m, psa = psa, enbs = en),
+               "pex_methods(): 'enbs' is for a population of", fixed = TRUE)
+})
+
 test_that("the model's text is escaped in both formats", {
   m <- pex_test_three_state()
   m$name <- "A *bold* | <b>name</b> $5"

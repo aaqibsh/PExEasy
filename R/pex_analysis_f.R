@@ -2065,8 +2065,8 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'   `best_n` (the size with the highest ENBS, the smallest of tied sizes),
 #'   `best_enbs`, `near` (the smallest and largest sizes whose ENBS is within
 #'   5% of the highest), `population`, `setup_cost`, `cost_per_person`, and
-#'   the EVSI's `wtp`, `evppi` (for the population), `design`, `parameters`
-#'   and `sd`.
+#'   the EVSI's `wtp`, `evpi` and `evppi` (both for the population),
+#'   `design`, `parameters`, `sd` and `seed`.
 #' @references Ades AE, Lu G, Claxton K. Expected value of sample information
 #'   calculations in medical decision modeling. Med Decis Making.
 #'   2004;24(2):207-227. \doi{10.1177/0272989X04263162}
@@ -2119,8 +2119,10 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
   structure(out, class = c("pex_enbs", "data.frame"), best_n = best$n,
             best_enbs = best$enbs, near = best$near, population = population,
             setup_cost = setup_cost, cost_per_person = cost_per_person,
-            wtp = attr(evsi, "wtp"), evppi = attr(evsi, "evppi") * scale, design = design,
-            parameters = attr(evsi, "parameters"), sd = attr(evsi, "sd"))
+            wtp = attr(evsi, "wtp"), evpi = attr(evsi, "evpi") * scale,
+            evppi = attr(evsi, "evppi") * scale, design = design,
+            parameters = attr(evsi, "parameters"), sd = attr(evsi, "sd"),
+            seed = attr(evsi, "seed"))
 }
 
 # The size with the highest ENBS (the smallest of tied sizes), that ENBS, and
@@ -2133,17 +2135,25 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
 }
 
 # Whether `x` is a whole result of pex_enbs(): its columns with finite values,
-# sizes of at least 1 (for the plot's log axis) and the attributes that its
-# print and plot use. Changed values print as a data frame.
+# sizes of at least 1 (for the plot's log axis) and valid attributes for its
+# print and plot. Changed values print as a data frame.
 .pex_is_enbs <- function(x) {
   columns <- c("n", "evsi", "cost", "enbs")
+  one <- \(a) is.numeric(a) && length(a) == 1L && is.finite(a)
   design <- attr(x, "design")
-  inherits(x, "pex_enbs") && is.data.frame(x) && nrow(x) > 0L && all(columns %in% names(x)) &&
-    all(vapply(x[columns], \(v) is.numeric(v) && all(is.finite(v)), logical(1))) &&
-    all(x$n >= 1) && isTRUE(design %in% c("binary", "trial_binary", "normal_known")) &&
-    !any(vapply(c("wtp", "population", "setup_cost", "cost_per_person", "parameters"),
-                \(a) is.null(attr(x, a)), logical(1))) &&
-    (design != "normal_known" || !is.null(attr(x, "sd")))
+  parameters <- attr(x, "parameters")
+  if (!inherits(x, "pex_enbs") || !is.data.frame(x) || nrow(x) == 0L ||
+      !all(columns %in% names(x)) ||
+      !all(vapply(x[columns], \(v) is.numeric(v) && all(is.finite(v)), logical(1))) ||
+      !all(x$n >= 1) || !isTRUE(design %in% c("binary", "trial_binary", "normal_known"))) {
+    return(FALSE)
+  }
+  k <- if (design == "trial_binary") 2L else 1L
+  is.character(parameters) && length(parameters) == k &&
+    one(attr(x, "wtp")) && one(attr(x, "population")) && attr(x, "population") > 0 &&
+    one(attr(x, "setup_cost")) && attr(x, "setup_cost") >= 0 &&
+    one(attr(x, "cost_per_person")) && attr(x, "cost_per_person") >= 0 &&
+    (design != "normal_known" || (one(attr(x, "sd")) && attr(x, "sd") > 0))
 }
 
 #' @export
@@ -2151,34 +2161,15 @@ print.pex_enbs <- function(x, ...) {
   # The best size is worked out from the rows shown, which a change to the
   # values after pex_enbs() would leave out of step with the attributes.
   if (!.pex_is_enbs(x)) return(NextMethod())
-  trial <- identical(attr(x, "design"), "trial_binary")
-  people <- if (trial) "people per group" else "people"
-  money <- \(v) .pex_fmt(v, 0)
   cat("Expected net benefit of sampling (ENBS) at ", .pex_num_label(attr(x, "wtp"), 6),
       " per QALY\nStudy: ", .pex_evsi_study(x), "\nPopulation ",
       .pex_report_num(attr(x, "population")), "; the study costs ",
       .pex_report_num(attr(x, "setup_cost")), " to set up and ",
       .pex_report_num(attr(x, "cost_per_person")), " per person",
-      if (trial) " (two groups of each size)", "\n\n", sep = "")
-  table <- data.frame(.pex_report_num(x$n), money(x$evsi), money(x$cost), money(x$enbs))
-  names(table) <- c(if (trial) "People per group" else "People", "Population EVSI",
-                    "Study cost", "ENBS")
-  print(table, row.names = FALSE, right = TRUE)
-  best <- .pex_enbs_best(x$n, x$enbs)
-  size <- paste(.pex_report_num(best$n), people)
-  if (best$enbs > 0) {
-    cat("\nThe best of these sizes is ", size, " (ENBS ", money(best$enbs), ").\n",
-        if (best$near[1L] == best$near[2L]) {
-          "No other size has an ENBS within 5% of it."
-        } else {
-          paste0("The smallest and largest sizes with an ENBS within 5% of it are ",
-                 .pex_report_num(best$near[1L]), " and ", .pex_report_num(best$near[2L]),
-                 " ", people, ".")
-        }, "\n", sep = "")
-  } else {
-    cat("\nNo size is worth its cost: the highest ENBS, at ", size, ", is ", money(best$enbs),
-        ".\n", sep = "")
-  }
+      if (identical(attr(x, "design"), "trial_binary")) " (two groups of each size)", "\n\n",
+      sep = "")
+  print(.pex_enbs_table(x), row.names = FALSE, right = TRUE)
+  cat("\n", paste(.pex_enbs_best_text(x, \(v) .pex_fmt(v, 0)), collapse = "\n"), "\n", sep = "")
   invisible(x)
 }
 

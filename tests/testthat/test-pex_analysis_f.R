@@ -1459,6 +1459,25 @@ test_that("pex_enbs explains what it needs", {
                      "values per person; estimate it again with population = 1."), fixed = TRUE)
 })
 
+test_that("pex_enbs keeps the EVSI's EVPI and seed, and parts of it are plain data", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5)), wtp = 2200, evpi = 5,
+                  evppi = 3, population = 1, design = "binary", parameters = "p", seed = 7)
+  en <- pex_enbs(ev, setup_cost = 10, cost_per_person = 1, population = 100)
+  expect_equal(attr(en, "evpi"), 500)
+  expect_identical(attr(en, "seed"), 7)
+  attr(ev, "seed") <- NULL
+  expect_null(attr(pex_enbs(ev, 10, 1, 100), "seed"))
+  for (part in list(en[1:2, ], en[, c("n", "enbs")], en["enbs"], head(en, 2))) {
+    expect_identical(class(part), "data.frame")
+    expect_null(attr(part, "best_n"))
+    expect_null(attr(part, "evpi"))
+  }
+  expect_identical(en[, "enbs"], c(80, 170, 200))
+  changed <- en
+  changed$enbs[2] <- NA
+  expect_false(any(grepl("Expected net benefit", capture.output(print(changed)), fixed = TRUE)))
+})
+
 test_that("DSA runs equal manual runs at each bound", {
   m <- pex_test_three_state()
   dsa <- pex_run_dsa(m)

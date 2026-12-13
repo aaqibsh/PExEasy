@@ -11601,3 +11601,185 @@ recorded in spec 1 and tested in 10.16b. In this container's PNG device
 (cairo), the legend's "Population EVSI" touches the "Study cost" key, as
 other legends with long labels do; ragg, the app's device, does not.
 
+
+### 10.16b The ENBS in the app, the report and the methods (D107)
+
+Design (10.16b). 10.16a gave `pex_enbs()` in R; this batch puts it where
+the EVSI already is: the app's card, the report and the methods file.
+
+1. App: an expert-only card *Net benefit of a study* after *Value of a
+   study*, under the option `value_of_information` (no new option: the
+   guided view hides it with the other values of information). Inputs
+   `enbs_setup` ("Cost to set up the study") and `enbs_per_person` ("Cost
+   per person in the study"), blank at first, 0 or more, read when they
+   lose focus. No button: the ENBS is arithmetic on the EVSI already
+   estimated, so it follows the EVSI, the costs and the population at
+   once. Outputs: `enbs_note` (the study, its threshold, population and
+   costs, the best size and the EVSI's notes), `psa_enbs` (the plot) and
+   `enbs_table`.
+2. The population is the one under *Value of information*. Values per
+   person (no people treated a year: a population of 1) cannot be weighed
+   against a study's cost, so the card asks for the people treated a year;
+   with a population of 0 it says that no study is worth more than its
+   cost. Until all is given, the plot and the table say what is missing,
+   in this order: the PSA, the value of a study (Estimate in *Value of a
+   study*), the population, the costs, costs of 0 or more.
+3. The text after the print's table (the best size and the near-best
+   sizes, or that no size is worth its cost) and the table become helpers
+   shared by the print, the report and the app; the print's output does
+   not change. The report and the app write money with the model's
+   currency, and costs with their cents.
+4. `pex_report(..., enbs = NULL)`: a result of `pex_enbs()` or a list of
+   them, after the EVSI, in a section of their own: what the ENBS is
+   (Ades, Lu and Claxton, 2004) and how to read it, then for each study
+   its threshold and costs, the best size, the EVSI's notes (an estimate
+   above the EVPPI or below that of a smaller study makes the ENBS
+   imprecise too), the plot and the table. A result is refused when its
+   EVSI was estimated from another PSA, as an EVSI is, and when it is for
+   another population than the report's: all the report's values of
+   information are for one population. To check the PSA, `pex_enbs()`
+   keeps the EVSI's `evpi` (for the population), and its `seed` for the
+   methods.
+5. `pex_methods(..., enbs = NULL)`, refused as by the report: the study of
+   each ENBS is described with the EVSIs (a study given in both is
+   described once); after the population of the values of information come
+   the ENBS equation, how the best size and the near-best sizes were
+   chosen, and a table of each study's costs, with Ades, Lu and Claxton
+   (2004) in the references.
+6. The app's report and methods downloads add the ENBS shown. The costs
+   are not saved with the model: as for the EVSI card's choices, new names
+   in the analysis settings wait for permission to change their test (5.1
+   item 13).
+
+Specification (10.16b).
+
+1. `pex_enbs()` adds the attributes `evpi` (the EVSI's, times the
+   population over the EVSI's population) and `seed` (the EVSI's; NULL
+   without one).
+2. `.pex_enbs_best_text(x, money)` gives the sentences after the print's
+   table (10.16a spec 4), with `money()` for the ENBS, and
+   `.pex_enbs_table(x)` the print's table as text; `print.pex_enbs()` uses
+   both and prints as before. `.pex_enbs_costs_text(x, money)` gives "It
+   costs <setup> to set up and <cost> per person." (", in both groups"
+   before the period for a trial).
+3. `.pex_check_analyses()` gains `enbs = NULL` and `population = 1`, and
+   returns `enbs` checked by `.pex_check_enbs(enbs, psa, population, fn)`:
+   NULL gives NULL; one result becomes a list of one; anything but whole
+   results of `pex_enbs()` (`.pex_is_enbs()`) with a finite `evpi` gives
+   "<fn>(): 'enbs' must be the result of pex_enbs() or a list of them.";
+   an empty list is kept and adds nothing; without `psa`, "<fn>(): 'enbs'
+   needs the PSA its EVSI was estimated from, given as 'psa'."; a
+   population that differs from `population` by more than 1e-9 of it,
+   "<fn>(): 'enbs' is for a population of <a>, but 'population' is <b>;
+   give both the same." (both to 7 significant digits); parameters missing
+   from the PSA's samples, or an EVPI per person (`evpi` over the
+   population) that differs from the PSA's at the ENBS's threshold by more
+   than 1e-9 of it (of 1 below 1), "<fn>(): 'enbs' was estimated from
+   another PSA; estimate its EVSI again from this one."
+4. Report: `.pex_report_enbs(enbs, population, cur)` after
+   `.pex_report_evsi()`: "<h3>Net benefit of a study</h3>" ("of studies"
+   for several); "<p>The expected net benefit of sampling (ENBS) for a
+   population of <N> people: the EVSI of each number of people in a study,
+   for the population, less what the study costs (Ades, Lu and Claxton,
+   2004). A study is worth its cost only when its ENBS is above 0, and the
+   best of the sizes estimated has the highest ENBS. Sizes with an ENBS
+   within 5% of the highest are nearly as good: the EVSI estimates vary
+   with the samples, and another PSA could make one of them the
+   best.</p>"; for each study "<h4>Study <k></h4>" when several, "<p>The
+   study: <study>, at <wtp> per QALY. <costs text></p>", "<p><best
+   text></p>", the EVSI's note (`.pex_evsi_note()`) when there is one, the
+   plot (alt "Expected net benefit of sampling") and the table.
+5. Methods: `.pex_methods_evsi()` takes the EVSIs and the ENBS results,
+   drops repeated rows of its table of studies and counts the rows ("the
+   study", "the <k> studies").
+   `.pex_methods_enbs(enbs, population, money)` follows the paragraph on
+   the population: "The expected net benefit of sampling (ENBS) of each
+   number of people in the study (in each study) was its EVSI for the
+   population less its cost (Ades, Lu and Claxton, 2004):", the equation
+   ENBS(m) = N EVSI(m) - (C + c m), with k m for c's factor when a trial
+   is among them; where N is the population (in full), EVSI(m) the EVSI
+   per person of a study of m people (in each group of a trial), C the
+   cost of setting up the study, c the cost of each person in it and, with
+   a trial, k the number of groups (2 for a trial, 1 otherwise); then "The
+   best size was the size estimated with the highest ENBS (the smallest of
+   tied sizes), and the sizes whose ENBS was within 5% of the highest were
+   reported as nearly as good, as the estimates vary with the samples. A
+   study was worth its cost only when its ENBS was above 0. The costs were
+   taken as known."; and the table "Costs of the studies" (Study,
+   Parameters, Cost to set up, Cost per person). The references add Ades,
+   Lu and Claxton (2004), and Strong, Oakley, Brennan and Breeze (2015)
+   also for ENBS results alone.
+6. App: the card of design 1 and 2, with `enbs_state()` (the result, or
+   the reason it is missing), `enbs_shown()` (which shows the reason), the
+   outputs, and `enbs = current_enbs()` (the result while its PSA is
+   current) in the report and methods downloads.
+7. Documentation: `?pex_report`, `?pex_methods`, the guide (the card in
+   place of the line under "A few things need R"; the feature table), NEWS
+   (the `pex_enbs()` bullet), D107, CLAUDE.md and the function index.
+
+Plan (10.16b).
+
+1. Tests, new blocks only: test-pex_analysis_f.R after the ENBS's (the
+   EVPI and seed kept; rows or columns plain; changed values print as a
+   data frame); test-pex_plot_f.R after the ENBS plot's (rows of a result
+   refused); test-pex_report_f.R after the EVSI's (the section for one and
+   two studies and a trial; every refusal, and those of the stricter
+   `.pex_is_evsi()` of 10.16a); test-pex_methods_f.R after the EVSI's (the
+   equation, the table of costs, a study given in both lists once, HTML,
+   the references, a refusal); test-pex_app_f.R after the EVSI server test
+   (the messages in order, the result, the note, the table, the report and
+   methods downloads); test-pex_app_guided_f.R (the card's inputs and
+   outputs are expert-only).
+2. R/pex_analysis_f.R, R/pex_report_f.R, R/pex_methods_f.R and
+   R/pex_app_f.R as specified.
+3. Documentation; the full suite, the examples,
+   `pkgdown::check_pkgdown()`; a browser walkthrough of both views; the
+   function index; code review; commit.
+
+Plan review (10.16b). Each design point has a specification item and a
+test: the card and its messages (design 1 and 2; spec 6; the server and
+guided tests), the shared text (design 3; spec 2; the print tests of
+10.16a and the new report and app tests), the report (design 4; spec 3 and
+4; the report tests), the methods (design 5; spec 5; the methods test) and
+the downloads (design 6; spec 6; the server test). The new attributes
+(spec 1) have their test. Nothing new is saved with the model, so the
+tests of the analysis settings and files do not change. No new dependency.
+Existing tests are unchanged.
+
+
+Status (10.16b): done. Tests: the seven new blocks pass in both locales
+(87 expectations), and so do the ENBS blocks of 10.16a in the C locale
+(under UTF-8 the plot's block fails as before, 5.1 item 8). The full suite
+gives the failures of 10.16a (49 failures and 14 errors, in the same 20
+blocks; 6,876 expectations pass, 87 more), before and after the review's
+fixes. The examples of `pex_enbs()`, `pex_report()` and `pex_methods()`
+run, `pkgdown::check_pkgdown()` finds no problems, the function index
+matches the code, and the guide knits. In a browser (expert view; the hip
+replacement example at GBP 2,200 per QALY; a PSA of 1,000 samples; the
+mean of measurements of `u_successP` with a standard deviation of 0.2),
+the card's plot and table give each message in turn as its inputs are
+filled in, then the note, the plot and the table (best with 250 people, an
+ENBS of GBP 24,483; 250 to 500 people nearly as good; with a setup cost of
+GBP 2,000,000 no size is worth its cost); the report and the methods
+downloaded from the app have their sections; a new PSA empties the card;
+the guided view hides it; no errors in the browser's console. Code review
+(high): six findings, all fixed. (1) The card took a population of 1 for
+one not given, so a blank or invalid number of years or discount rate
+under *Value of information* asked for the people treated a year; it now
+names the problem (`voi()` returns its problems). (2) A result with
+damaged attributes (NA or text) stopped the report and the methods with
+R's own error; `.pex_is_enbs()` now checks that the attributes are valid
+(a changed result prints as a data frame and the plot refuses it), and the
+report and the methods also check the result as an EVSI, so that it is
+refused with the plain message. (3) The refusal of another population
+printed both to 7 digits, which can look alike; it now prints them in full
+then. (4) A result for a population of 1, a value per person, which design
+2 does not weigh against a study's cost, was written up as "a population
+of 1 people"; the report and the methods now refuse it. (5) The methods
+compared the studies given twice by their text, rounded; they now compare
+their values (sizes, design, parameters, standard deviation, threshold and
+seed). (6) NEWS has a bullet of its own for `pex_methods()` and
+`pex_report()`, as for the EVSI (10.15b), in place of the `pex_enbs()`
+bullet of spec 7: the bullets are ordered by function and say what each
+function does.
+

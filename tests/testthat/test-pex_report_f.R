@@ -534,6 +534,92 @@ test_that(".pex_evsi_table gives the EVSI of each size and its share of the EVPP
     `Share of the EVPPI` = c("-", "-"), check.names = FALSE))
 })
 
+test_that("the report shows the net benefit of each study from pex_enbs()", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  e <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200)
+  pop <- pex_population(1000, 10)
+  en <- pex_enbs(e, setup_cost = 5000, cost_per_person = 12.5, population = pop)
+  html <- pex_report(m, psa = psa, population = pop, evsi = e, enbs = en)
+  expect_match(html, "<h3>Net benefit of a study</h3>", fixed = TRUE)
+  expect_lt(regexpr("<h3>Value of a study</h3>", html, fixed = TRUE),
+            regexpr("<h3>Net benefit of a study</h3>", html, fixed = TRUE))
+  expect_match(html, paste0("<p>The expected net benefit of sampling (ENBS) for a population of ",
+                            .pex_fmt(pop, 0), " people: the EVSI of each number of people in a ",
+                            "study, for the population, less what the study costs (Ades, Lu and ",
+                            "Claxton, 2004)."), fixed = TRUE)
+  expect_match(html, paste("<p>The study: the mean of measurements of &#39;u_successP&#39;, each",
+                           "with a standard deviation of 0.2, at GBP 2,200 per QALY. It costs",
+                           "GBP 5,000 to set up and GBP 12.50 per person.</p>"), fixed = TRUE)
+  best <- which.max(en$enbs)
+  expect_match(html, paste0("<p>The best of these sizes is ", en$n[best], " people (ENBS GBP ",
+                            .pex_fmt(en$enbs[best], 0), ")."), fixed = TRUE)
+  expect_match(html, "<th class=\"num\">Study cost</th>", fixed = TRUE)
+  expect_match(html, paste0("<td class=\"num\">", .pex_fmt(en$enbs[2], 0), "</td></tr>"),
+               fixed = TRUE)
+  expect_match(html, "alt=\"Expected net benefit of sampling", fixed = TRUE)
+  ev <- structure(data.frame(n = c(10, 100), evsi = c(0.2, 5)), wtp = 2200,
+                  evpi = pex_evpi(psa, 2200)$evpi, evppi = 1, population = 1, design = "binary",
+                  parameters = "omrPTHR", seed = 1)
+  costly <- pex_enbs(ev, setup_cost = 1e6, cost_per_person = 0, population = pop)
+  html <- pex_report(m, psa = psa, population = pop, enbs = costly)
+  expect_match(html, paste0("<p>No size is worth its cost: the highest ENBS, at 100 people, is ",
+                            "GBP ", .pex_fmt(5 * pop - 1e6, 0), ".</p>"), fixed = TRUE)
+  expect_match(html, "<p>The estimate for 100 people is above the EVPPI", fixed = TRUE)
+  trial <- pex_evsi(psa, c("omrPTHR", "omrRTHR"), "trial_binary", n = c(5, 50), wtp = 2200)
+  both <- pex_report(m, psa = psa, population = pop,
+                     enbs = list(en, pex_enbs(trial, 1000, 20, population = pop)))
+  expect_match(both, "<h3>Net benefit of studies</h3>", fixed = TRUE)
+  expect_match(both, "<h4>Study 2</h4>", fixed = TRUE)
+  expect_match(both, "It costs GBP 1,000 to set up and GBP 20 per person, in both groups.</p>",
+               fixed = TRUE)
+  expect_match(both, "<th class=\"num\">People per group</th>", fixed = TRUE)
+  expect_false(grepl("Value of a study", both, fixed = TRUE))
+  expect_false(grepl("Net benefit of", pex_report(m, psa = psa, population = pop, enbs = list()),
+                     fixed = TRUE))
+})
+
+test_that("the report refuses an ENBS that is not of its PSA and population", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  e <- pex_evsi(psa, "omrPTHR", "binary", n = c(10, 20), wtp = 2200)
+  en <- pex_enbs(e, 100, 1, population = 1000)
+  expect_error(pex_report(m, population = 1000, enbs = en),
+               "pex_report(): 'enbs' needs the PSA its EVSI was estimated from, given as 'psa'.",
+               fixed = TRUE)
+  expect_error(pex_report(m, psa = psa, enbs = en),
+               paste("pex_report(): 'enbs' is for a population of 1,000, but 'population' is 1;",
+                     "give both the same."), fixed = TRUE)
+  expect_error(pex_report(m, psa = pex_run_psa(m, n_sim = 200, seed = 2), population = 1000,
+                          enbs = en),
+               paste("pex_report(): 'enbs' was estimated from another PSA; estimate its EVSI",
+                     "again from this one."), fixed = TRUE)
+  moved <- en
+  attr(moved, "parameters") <- "omrPTHR_old"
+  expect_error(pex_report(m, psa = psa, population = 1000, enbs = moved), "another PSA",
+               fixed = TRUE)
+  old <- en
+  attr(old, "evpi") <- NULL
+  for (bad in list(e, en[1:2, ], data.frame(n = 10, enbs = 1), list(en, e), old)) {
+    expect_error(pex_report(m, psa = psa, population = 1000, enbs = bad),
+                 "pex_report(): 'enbs' must be the result of pex_enbs() or a list of them.",
+                 fixed = TRUE)
+  }
+  expect_match(pex_report(m, psa = psa, population = 1000 * (1 + 1e-12), enbs = en),
+               "<h3>Net benefit of a study</h3>", fixed = TRUE)
+  zero <- e
+  zero$n[1] <- 0
+  missing <- e
+  missing$evsi[2] <- NA
+  for (bad in list(zero, missing, e[0, ])) {
+    expect_error(pex_report(m, psa = psa, evsi = bad),
+                 "pex_report(): 'evsi' must be the result of pex_evsi() or a list of them.",
+                 fixed = TRUE)
+  }
+})
+
 test_that("the report shows the survival curves and their medians", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_psm()

@@ -48,6 +48,12 @@
 #'   EVPPI. A result is refused when it was estimated from another PSA (its
 #'   EVPI at its threshold differs from that of `psa`) or for a population
 #'   of 0. With one strategy, the values of information are left out.
+#' @param enbs Optional result of [pex_enbs()], or a list of them, each from
+#'   an EVSI estimated from `psa` and for `population`: the net benefit of
+#'   each size of each study, after the EVSI. A result is refused when its
+#'   EVSI was estimated from another PSA, as for `evsi`, or when it is for
+#'   another population or for a population of 1 (a value per person, which
+#'   cannot be weighed against the cost of a study).
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -62,12 +68,12 @@
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                        replicate = NULL, subgroups = NULL, calibration = NULL,
-                       evsi = NULL) {
+                       evsi = NULL, enbs = NULL) {
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite")
   .pex_check_population(population, "pex_report")
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
-                                  replicate, subgroups, evsi)
+                                  replicate, subgroups, evsi, enbs, population)
   .pex_check_calibration_result(calibration, model, "pex_report")
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
@@ -105,7 +111,9 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
     if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others, model),
-    if (!is.null(psa)) .pex_report_psa(psa, model, others, wtp, population, analyses$evsi),
+    if (!is.null(psa)) {
+      .pex_report_psa(psa, model, others, wtp, population, analyses$evsi, analyses$enbs)
+    },
     if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
   html <- paste(c(
     "<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
@@ -124,9 +132,11 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
 # messages), each checked to be the result of its function for this version of
 # the model. A threshold or two-way analysis may be one result or a list of
 # them; both come back as lists, as do the values of studies (`evsi`), checked
-# to be of the PSA.
+# to be of the PSA, and their net benefits (`enbs`), checked to be of the PSA
+# and for the `population` of the values of information.
 .pex_check_analyses <- function(model, fn, dsa, scenarios, psa, threshold, twoway,
-                                replicate = NULL, subgroups = NULL, evsi = NULL) {
+                                replicate = NULL, subgroups = NULL, evsi = NULL, enbs = NULL,
+                                population = 1) {
   single <- list(dsa = dsa, scenarios = scenarios, psa = psa, replicate = replicate,
                  subgroups = subgroups)
   for (arg in names(single)) {
@@ -157,7 +167,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     }
     lists[[arg]] <- x
   }
-  c(single, lists, list(evsi = .pex_check_evsi(evsi, psa, fn)))
+  c(single, lists, list(evsi = .pex_check_evsi(evsi, psa, fn),
+                        enbs = .pex_check_enbs(enbs, psa, population, fn)))
 }
 
 # Whether `x` is a result of pex_evsi(): sizes of at least 1 with finite
@@ -209,6 +220,49 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     }
   }
   evsi
+}
+
+# The net benefits of studies given to pex_report() or pex_methods() (`fn`):
+# one result of pex_enbs() or a list of them, each for `population` (not 1, a
+# value per person) and from an EVSI estimated from `psa` (checked by its
+# EVPI, as an EVSI is), returned as a list (NULL when none is given).
+.pex_check_enbs <- function(enbs, psa, population, fn) {
+  if (is.null(enbs)) return(NULL)
+  # Also the EVSI's attributes that the text and the check use.
+  whole <- \(x) .pex_is_enbs(x) && .pex_is_evsi(x)
+  if (whole(enbs)) enbs <- list(enbs)
+  if (!is.list(enbs) || is.data.frame(enbs) || !all(vapply(enbs, whole, logical(1)))) {
+    stop(fn, "(): 'enbs' must be the result of pex_enbs() or a list of them.", call. = FALSE)
+  }
+  if (length(enbs) == 0L) return(enbs)
+  if (is.null(psa)) {
+    stop(fn, "(): 'enbs' needs the PSA its EVSI was estimated from, given as 'psa'.",
+         call. = FALSE)
+  }
+  for (e in enbs) {
+    own <- attr(e, "population")
+    if (abs(own - population) > 1e-9 * population) {
+      shown <- .pex_report_num(c(own, population))
+      if (shown[1L] == shown[2L]) {
+        shown <- vapply(c(own, population),
+                        \(v) format(v, digits = 15, big.mark = ",", scientific = FALSE), "")
+      }
+      stop(fn, "(): 'enbs' is for a population of ", shown[1L], ", but 'population' is ",
+           shown[2L], "; give both the same.", call. = FALSE)
+    }
+    if (own == 1) {
+      stop(fn, "(): 'enbs' is for a population of 1, a value per person; weigh a study's ",
+           "cost against its value for the population the decision affects, given to ",
+           "pex_enbs() and as 'population'.", call. = FALSE)
+    }
+    evpi <- pex_evpi(psa, attr(e, "wtp"))$evpi
+    if (!all(attr(e, "parameters") %in% colnames(psa$params)) ||
+        abs(attr(e, "evpi") / own - evpi) > 1e-9 * max(1, abs(evpi))) {
+      stop(fn, "(): 'enbs' was estimated from another PSA; estimate its EVSI again from ",
+           "this one.", call. = FALSE)
+    }
+  }
+  enbs
 }
 
 # A calibration given to pex_report() or pex_methods() (`fn`), checked to have
@@ -1268,8 +1322,9 @@ img, svg { max-width: 100%; height: auto; }
 
 # `model` is the report's: the PSA's model may differ from it only in what
 # changes no result, such as the groups of parameters for the EVPPI. `evsi`
-# lists the values of studies estimated from the PSA.
-.pex_report_psa <- function(psa, model, others, wtp, population, evsi = NULL) {
+# lists the values of studies estimated from the PSA, and `enbs` their net
+# benefits.
+.pex_report_psa <- function(psa, model, others, wtp, population, evsi = NULL, enbs = NULL) {
   cur <- model$settings$currency
   sm <- summary(psa)
   r <- sm$results
@@ -1363,6 +1418,7 @@ img, svg { max-width: 100%; height: auto; }
                    height = 1.8 + 0.3 * min(nrow(ev), 15L)),
     .pex_html_table(evppi_table, "llr"),
     .pex_report_evsi(evsi, population, cur),
+    .pex_report_enbs(enbs, population, cur),
     .pex_report_convergence(psa, sm, cur))
 }
 
@@ -1398,6 +1454,38 @@ img, svg { max-width: 100%; height: auto; }
              .pex_html_plot(\() pex_plot_evsi(e, currency = cur),
                             paste0("Expected value of sample information", who)),
              .pex_html_table(.pex_evsi_table(e), "rrr"))
+  }
+  out
+}
+
+# The net benefit of each study from pex_enbs() (D107), all for the report's
+# population (.pex_check_enbs()).
+.pex_report_enbs <- function(enbs, population, cur) {
+  if (length(enbs) == 0L) return(NULL)
+  several <- length(enbs) > 1L
+  money <- \(v) .pex_money(v, cur)
+  out <- c(paste0("<h3>Net benefit of ", if (several) "studies" else "a study", "</h3>"),
+           paste0("<p>The expected net benefit of sampling (ENBS) for a population of ",
+                  .pex_fmt(population, 0), " people: the EVSI of each number of people in a ",
+                  "study, for the population, less what the study costs (Ades, Lu and Claxton, ",
+                  "2004). A study is worth its cost only when its ENBS is above 0, and the ",
+                  "best of the sizes estimated has the highest ENBS. Sizes with an ENBS within ",
+                  "5% of the highest are nearly as good: the EVSI estimates vary with the ",
+                  "samples, and another PSA could make one of them the best.</p>"))
+  for (k in seq_along(enbs)) {
+    e <- enbs[[k]]
+    note <- .pex_evsi_note(e)
+    out <- c(out,
+             if (several) paste0("<h4>Study ", k, "</h4>"),
+             paste0("<p>The study: ", .pex_xml(.pex_evsi_study(e)), ", at ",
+                    .pex_xml(money(attr(e, "wtp"))), " per QALY. ",
+                    .pex_xml(.pex_enbs_costs_text(e, \(v) .pex_cost_text(v, cur))), "</p>"),
+             paste0("<p>", .pex_xml(paste(.pex_enbs_best_text(e, money), collapse = " ")),
+                    "</p>"),
+             if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
+             .pex_html_plot(\() pex_plot_enbs(e, currency = cur),
+                            "Expected net benefit of sampling"),
+             .pex_html_table(.pex_enbs_table(e), "rrrr"))
   }
   out
 }
@@ -1538,6 +1626,47 @@ img, svg { max-width: 100%; height: auto; }
   names(out) <- c(if (attr(evsi, "design") == "trial_binary") "People per group" else "People",
                   if (per_person) "EVSI per person" else "Population EVSI",
                   "Share of the EVPPI")
+  out
+}
+
+# A cost as text: in the currency, with its cents when it has any.
+.pex_cost_text <- function(x, currency) .pex_money(x, currency, if (x == round(x)) 0L else 2L)
+
+# The costs of the study of a result of pex_enbs(), as a sentence with
+# `money()` for each cost.
+.pex_enbs_costs_text <- function(enbs, money) {
+  paste0("It costs ", money(attr(enbs, "setup_cost")), " to set up and ",
+         money(attr(enbs, "cost_per_person")), " per person",
+         if (identical(attr(enbs, "design"), "trial_binary")) ", in both groups", ".")
+}
+
+# The best size of a result of pex_enbs(), worked out from its rows, and the
+# sizes near it, or that no size is worth its cost: sentences with `money()`
+# for the ENBS.
+.pex_enbs_best_text <- function(enbs, money) {
+  people <- if (identical(attr(enbs, "design"), "trial_binary")) "people per group" else "people"
+  best <- .pex_enbs_best(enbs$n, enbs$enbs)
+  size <- paste(.pex_report_num(best$n), people)
+  if (best$enbs <= 0) {
+    return(paste0("No size is worth its cost: the highest ENBS, at ", size, ", is ",
+                  money(best$enbs), "."))
+  }
+  c(paste0("The best of these sizes is ", size, " (ENBS ", money(best$enbs), ")."),
+    if (best$near[1L] == best$near[2L]) {
+      "No other size has an ENBS within 5% of it."
+    } else {
+      paste0("The smallest and largest sizes with an ENBS within 5% of it are ",
+             .pex_report_num(best$near[1L]), " and ", .pex_report_num(best$near[2L]), " ",
+             people, ".")
+    })
+}
+
+# The ENBS of each size of a study (from pex_enbs()), as text.
+.pex_enbs_table <- function(enbs) {
+  out <- data.frame(.pex_report_num(enbs$n), .pex_fmt(enbs$evsi, 0), .pex_fmt(enbs$cost, 0),
+                    .pex_fmt(enbs$enbs, 0))
+  names(out) <- c(if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
+                    "People", "Population EVSI", "Study cost", "ENBS")
   out
 }
 

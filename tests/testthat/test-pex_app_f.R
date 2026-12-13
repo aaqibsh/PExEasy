@@ -1459,6 +1459,54 @@ test_that("server estimates the value of a study from the PSA shown", {
   })
 })
 
+test_that("server weighs the value of a study against its costs", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("enbs_setup", "enbs_per_person", "enbs_note", "psa_enbs", "enbs_table") %in%
+                    unlist(.pex_ui())))
+  m <- pex_example("thr")
+  m$settings$wtp <- 2200
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    expect_error(output$psa_enbs, "Press Run PSA.", fixed = TRUE)
+    session$setInputs(psa_n = 200, psa_seed = 1, run_psa = 1)
+    expect_error(output$psa_enbs, "Estimate the value of a study first (Value of a study).",
+                 fixed = TRUE)
+    session$setInputs(evsi_design = "normal_known", evsi_parameter = "u_successP",
+                      evsi_sd = 0.2, evsi_n = "10, 100", run_evsi = 1)
+    expect_error(output$psa_enbs,
+                 paste("Give the people treated a year under Value of information: a study's",
+                       "cost is weighed against its value for everyone the decision affects."),
+                 fixed = TRUE)
+    session$setInputs(voi_people = 0, voi_years = 10, voi_discount = NA)
+    expect_error(output$psa_enbs,
+                 paste("With a population of 0 under Value of information, no study is worth",
+                       "more than its cost."), fixed = TRUE)
+    session$setInputs(voi_people = 1000)
+    expect_error(output$psa_enbs, "Give the study's costs: to set it up and per person.",
+                 fixed = TRUE)
+    session$setInputs(enbs_setup = 5000, enbs_per_person = -1)
+    expect_error(output$psa_enbs, "The costs must be 0 or more.", fixed = TRUE)
+    session$setInputs(enbs_per_person = 12.5)
+    ref <- pex_enbs(evsi_current(), 5000, 12.5, population = voi_population())
+    expect_identical(enbs_state()$res, ref)
+    expect_match(output$enbs_note$html, "It costs GBP 5,000 to set up and GBP 12.50 per person.",
+                 fixed = TRUE)
+    expect_match(output$enbs_table, "Study cost", fixed = TRUE)
+    expect_match(output$enbs_table, .pex_fmt(ref$enbs[2], 0), fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "<h3>Net benefit of a study</h3>", fixed = TRUE)
+    md <- paste(readLines(output$dl_methods_md, encoding = "UTF-8"), collapse = "\n")
+    expect_match(md, "Table: Costs of the studies", fixed = TRUE)
+    session$setInputs(psa_seed = 2, run_psa = 2)
+    expect_error(output$psa_enbs, "Estimate the value of a study first (Value of a study).",
+                 fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_false(grepl("Net benefit of", html, fixed = TRUE))
+  })
+})
+
 test_that("server shows the convergence of the PSA", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

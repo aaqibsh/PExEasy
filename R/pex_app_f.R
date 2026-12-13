@@ -1707,7 +1707,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::div(class = "mb-3",
                  shiny::downloadButton("dl_psa_samples", "Download samples (.csv)")),
       bslib::layout_columns(
-        col_widths = c(6, 6, 6, 6, 6, 6, 6),
+        col_widths = c(6, 6, 6, 6, 6, 6, 6, 6),
         bslib::card(bslib::card_header("Cost-effectiveness plane"),
                     shiny::selectInput("psa_intervention", "Strategy", character(0)),
                     .pex_plot_output("psa_ce", 400)),
@@ -1806,6 +1806,26 @@ pexeasy_app <- function(model = NULL) {
                     shiny::uiOutput("evsi_note"),
                     .pex_plot_output("psa_evsi", 400),
                     .pex_table_div("evsi_table")), "value_of_information"),
+        .pex_expert(bslib::card(bslib::card_header("Net benefit of a study"),
+                    shiny::p(class = "text-muted",
+                             "What the study estimated under Value of a study is worth for",
+                             "everyone the decision affects (the population under Value of",
+                             "information), less what it costs: the expected net benefit of",
+                             "sampling (ENBS) of each number of people. A study is worth",
+                             "doing only when its ENBS is above 0, and the best size has the",
+                             "highest ENBS; sizes within 5% of it are nearly as good, as the",
+                             "estimates vary with the samples."),
+                    shiny::div(class = "pex-inline",
+                               shiny::numericInput("enbs_setup", "Cost to set up the study",
+                                                   NULL, min = 0, step = 1000,
+                                                   width = "14rem", updateOn = "blur"),
+                               shiny::numericInput("enbs_per_person",
+                                                   "Cost per person in the study", NULL,
+                                                   min = 0, step = 10, width = "14rem",
+                                                   updateOn = "blur")),
+                    shiny::uiOutput("enbs_note"),
+                    .pex_plot_output("psa_enbs", 400),
+                    .pex_table_div("enbs_table")), "value_of_information"),
         bslib::card(bslib::card_header("Convergence"),
                     shiny::p(class = "text-muted",
                              "The mean incremental net monetary benefit (INMB) against the",
@@ -3798,7 +3818,7 @@ pexeasy_app <- function(model = NULL) {
         },
         if (!isTRUE(rate >= 0)) "the discount rate must be 0% or more")
       if (length(problems) > 0L) {
-        return(list(population = 1, note = paste0(
+        return(list(population = 1, problems = problems, note = paste0(
           "Values are per person: ", paste(problems, collapse = "; "), ".")))
       }
       pop <- pex_population(people, years, rate)
@@ -3941,6 +3961,54 @@ pexeasy_app <- function(model = NULL) {
       pex_plot_evsi(voi_evsi(), currency = psa()$model$settings$currency)
     }, res = 96)
     output$evsi_table <- shiny::renderTable(.pex_evsi_table(voi_evsi()), align = "rrr")
+    # The net benefit of the study shown (D107), for the population under Value
+    # of information: the result, or what it still needs.
+    enbs_state <- shiny::reactive({
+      e <- evsi_current()
+      population <- voi_population()
+      setup <- input$enbs_setup
+      per_person <- input$enbs_per_person
+      problem <- if (is.null(e)) {
+        "Estimate the value of a study first (Value of a study)."
+      } else if (length(voi()$problems) > 0L) {
+        paste0("Under Value of information, ", paste(voi()$problems, collapse = "; "), ".")
+      } else if (population == 1) {
+        paste("Give the people treated a year under Value of information: a study's cost is",
+              "weighed against its value for everyone the decision affects.")
+      } else if (population == 0) {
+        paste("With a population of 0 under Value of information, no study is worth more",
+              "than its cost.")
+      } else if (!isTRUE(is.finite(setup)) || !isTRUE(is.finite(per_person))) {
+        "Give the study's costs: to set it up and per person."
+      } else if (setup < 0 || per_person < 0) {
+        "The costs must be 0 or more."
+      }
+      if (!is.null(problem)) return(list(problem = problem))
+      list(res = pex_enbs(e, setup, per_person, population))
+    })
+    enbs_shown <- shiny::reactive({
+      psa()
+      s <- enbs_state()
+      shiny::validate(shiny::need(is.null(s$problem), s$problem))
+      s$res
+    })
+    output$enbs_note <- shiny::renderUI({
+      en <- enbs_state()$res
+      if (is.null(en)) return(NULL)
+      cur <- psa()$model$settings$currency
+      note <- .pex_evsi_note(en)
+      shiny::tagList(
+        shiny::p(paste0("ENBS at ", .pex_money(attr(en, "wtp"), cur), " per QALY of a study of ",
+                        .pex_evsi_study(en), ", for a population of ",
+                        .pex_fmt(attr(en, "population"), 0), " people. ",
+                        .pex_enbs_costs_text(en, \(v) .pex_cost_text(v, cur)))),
+        shiny::p(paste(.pex_enbs_best_text(en, \(v) .pex_money(v, cur)), collapse = " ")),
+        if (!is.null(note)) shiny::p(class = "text-muted", note))
+    })
+    output$psa_enbs <- shiny::renderPlot({
+      pex_plot_enbs(enbs_shown(), currency = psa()$model$settings$currency)
+    }, res = 96)
+    output$enbs_table <- shiny::renderTable(.pex_enbs_table(enbs_shown()), align = "rrrr")
     psa_conv <- shiny::reactive(pex_convergence(psa()))
     output$psa_conv <- shiny::renderPlot({
       pex_plot_convergence(psa_conv(), currency = psa()$model$settings$currency)
@@ -4018,8 +4086,10 @@ pexeasy_app <- function(model = NULL) {
     # Only analyses of the current version of the model go in the report and
     # the methods.
     fresh <- function(r) if (!is.null(r) && r$version == results_version()) r$res
-    # The value of a study goes with its PSA, while that is current.
+    # The value of a study and its net benefit go with their PSA, while that
+    # is current.
     current_evsi <- \() if (!is.null(fresh(psa_res()))) evsi_current()
+    current_enbs <- \() if (!is.null(fresh(psa_res()))) enbs_state()$res
     # A calibration goes in while it is current (cal_current()).
     current_calibration <- function() if (isTRUE(cal_current())) cal_res()$res
     # When a report or the methods cannot be written, the file says why, as
@@ -4045,7 +4115,8 @@ pexeasy_app <- function(model = NULL) {
                        psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
                        twoway = fresh(tw_res()), population = voi_population(),
                        replicate = fresh(rep_res()), subgroups = fresh(sg_res()),
-                       calibration = current_calibration(), evsi = current_evsi()),
+                       calibration = current_calibration(), evsi = current_evsi(),
+                       enbs = current_enbs()),
             message = "Writing the report"),
           error = function(e) failed_download(file, "report", e))
       })
@@ -4061,7 +4132,7 @@ pexeasy_app <- function(model = NULL) {
                           twoway = fresh(tw_res()), population = voi_population(),
                           format = format, replicate = fresh(rep_res()),
                           subgroups = fresh(sg_res()), calibration = current_calibration(),
-                          evsi = current_evsi()),
+                          evsi = current_evsi(), enbs = current_enbs()),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, html = format == "html"))
         })

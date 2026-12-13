@@ -27,8 +27,8 @@ trial), \code{evsi} (for the population), \code{cost} and \code{enbs}, with attr
 \code{best_n} (the size with the highest ENBS, the smallest of tied sizes),
 \code{best_enbs}, \code{near} (the smallest and largest sizes whose ENBS is within
 5\% of the highest), \code{population}, \code{setup_cost}, \code{cost_per_person}, and
-the EVSI's \code{wtp}, \code{evppi} (for the population), \code{design}, \code{parameters}
-and \code{sd}.
+the EVSI's \code{wtp}, \code{evpi} and \code{evppi} (both for the population),
+\code{design}, \code{parameters}, \code{sd} and \code{seed}.
 }
 \description{
 Weighs the value of a study against its cost for each number of people in
