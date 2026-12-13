@@ -12,7 +12,8 @@ pex_run_psa(
   seed = 12345L,
   chunk_size = 5000L,
   progress = NULL,
-  cores = 1L
+  cores = 1L,
+  scenario = NULL
 )
 
 \method{as.data.frame}{pex_psa}(x, row.names = NULL, optional = FALSE, ...)
@@ -41,6 +42,17 @@ the installed PExEasy, so more than one core needs PExEasy loaded with
 samples are evaluated together as vectors, so it does not use them. Not
 available in the web version.}
 
+\item{scenario}{\code{NULL} for the PSA of the base case, or the name of one of
+the model's scenarios (see the \code{scenarios} argument of \code{\link[=pex_model]{pex_model()}}) for
+the PSA of that scenario: exactly the PSA of
+\code{pex_apply_scenario(model, scenario)}. A parameter whose value the
+scenario changes keeps its distribution and standard error, centered on
+the new value (its mean; its median for lognormal and its mode for
+triangular distributions); a uniform distribution is drawn from its
+minimum to its maximum whatever the value. With the same seed, the other
+parameters take the same values in every sample as in the base case's
+PSA, so the two analyses differ by the scenario, not by the samples.}
+
 \item{x}{A \code{pex_psa} object from \code{pex_run_psa()}.}
 
 \item{row.names, optional}{Not used; for compatibility with the generic.}
@@ -54,14 +66,20 @@ available in the web version.}
 \item{wtp}{Willingness-to-pay threshold; defaults to the model setting.}
 }
 \value{
-An object of class \code{pex_psa}: a list with the \code{model}, \code{n_sim},
-\code{seed}, the sampled parameters \code{params} (samples x parameters) and
-matrices (samples x strategies) \code{cost}, \code{qaly}, \code{ly} and their
-undiscounted versions. Use \code{\link[=summary]{summary()}}, \code{\link[=pex_ceac]{pex_ceac()}}, \code{\link[=pex_evpi]{pex_evpi()}} and
-\code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}}. \code{as.data.frame()} gives a data frame with one row
-per sample: \code{sample} (its number; \verb{Sample number} when a parameter is
-called \code{sample}), the value of each parameter in the sample (a parameter
-without a distribution keeps its value), then each strategy's
+An object of class \code{pex_psa}: a list with the \code{model} (the model
+given, with its scenarios), the \code{scenario} (its name, or \code{NULL}),
+\code{checks} (the warnings of the scenario's model that the base case does
+not have, with the parameter warnings about distributions but not those
+about DSA ranges; the rounding of its time horizon to whole cycles; and
+its changes of uniform parameters, which the PSA does not use: a data
+frame with \code{section}, \code{item} and \code{message}, without rows for the base
+case), \code{n_sim}, \code{seed}, the sampled parameters \code{params} (samples x
+parameters) and matrices (samples x strategies) \code{cost}, \code{qaly}, \code{ly} and
+their undiscounted versions. Use \code{\link[=summary]{summary()}}, \code{\link[=pex_ceac]{pex_ceac()}}, \code{\link[=pex_evpi]{pex_evpi()}}
+and \code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}}. \code{as.data.frame()} gives a data frame with one
+row per sample: \code{sample} (its number; \verb{Sample number} when a parameter
+is called \code{sample}), the value of each parameter in the sample (a
+parameter without a distribution keeps its value), then each strategy's
 discounted costs, QALYs and life years, in columns named
 \verb{Cost (<strategy>)}, \verb{QALYs (<strategy>)} and \verb{Life years (<strategy>)}.
 }
@@ -74,4 +92,8 @@ in chunks of \code{chunk_size} samples to bound memory.
 psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 summary(psa)
 head(as.data.frame(psa))
+# The PSA of a scenario
+short <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1,
+                     scenario = "Time horizon 10 years")
+summary(short)
 }

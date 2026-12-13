@@ -1040,10 +1040,29 @@ pex_plot_scenarios(cmp, currency = "GBP")
 ```
 
 The plot shows the incremental net monetary benefit at the model's threshold;
-`outcome = "icer"` shows ICERs instead. `pex_apply_scenario()` returns the
-model with the changes of one scenario, for example to run a PSA of it. In
-the app, scenarios are edited and run under *Sensitivity*, *Scenarios*, and
-renaming a parameter or calculation updates the scenarios that use it.
+`outcome = "icer"` shows ICERs instead. In the app, scenarios are edited and
+run under *Sensitivity*, *Scenarios*, and renaming a parameter or calculation
+updates the scenarios that use it.
+
+A scenario's results come from one run. How uncertain the decision is under
+the scenario's assumptions is the question of its PSA, which `pex_run_psa()`
+runs with `scenario` (in the app, choose the scenario in the PSA tab). It is
+the PSA of the scenario's model, drawn with the same random numbers as the
+PSA of the base case, so the two differ only by the scenario's changes. A
+parameter whose value the scenario changes keeps its distribution and
+standard error, centered on the new value. Only a uniform distribution,
+drawn from its minimum to its maximum, ignores the value, and the checks of
+the PSA say so; they also list the other warnings of the scenario's model
+that the base case does not have.
+
+```{r}
+psa_lami <- pex_run_psa(m, n_sim = 1000, seed = 1,
+                        scenario = "Lamivudine for 3 years")
+summary(psa_lami)
+```
+
+`pex_apply_scenario()` returns the model with the changes of one scenario,
+for its other analyses.
 
 ## Subgroup analysis
 
@@ -1249,7 +1268,7 @@ functions do it in R:
 | Monte Carlo error of a simulation | *Results*, *Repeated runs* | `pex_replicate()` |
 | One-way, threshold and two-way analyses | *Sensitivity* | `pex_run_dsa()`, `pex_tornado()`, `pex_threshold()`, `pex_twoway()` |
 | Scenarios and subgroups | *Sensitivity*; subgroups also with *Paste a table* | `pex_run_scenarios()`, `pex_set_subgroups()`, `pex_run_subgroups()` and their `pex_compare_*()` |
-| PSA | *Sensitivity*, *Probabilistic* | `pex_run_psa()`, `pex_sample_parameters()`, `as.data.frame()`, `pex_ceac()`, `pex_convergence()` |
+| PSA, of the base case or a scenario | *Sensitivity*, *Probabilistic* | `pex_run_psa()`, `pex_sample_parameters()`, `as.data.frame()`, `pex_ceac()`, `pex_convergence()` |
 | Expected loss and the value of information | *Sensitivity*, *Probabilistic* (expert view) | `pex_expected_loss()`, `pex_evpi()`, `pex_evppi()`, `pex_population()` |
 | Files | *Save and export*; *Share as a link* in the web version | `pex_write_json()`, `pex_read_json()`, `pex_to_json()`, `pex_from_json()`, `pex_analysis_settings()`, `pex_to_link()`, `pex_from_link()`, `pex_to_r_script()`, `pex_report()`, `pex_methods()` |
 
@@ -1260,9 +1279,9 @@ R). A few things need R, for these reasons:
   object, which a web page cannot receive. Step 6a fits the same
   distributions to patient data or to published curves, and a model built
   in R with `pex_add_survival_fit()` opens in the app.
-- **The model of one scenario** (`pex_apply_scenario()`), for example to run
-  its PSA: probabilistic scenarios are planned for the app; until then, make
-  the scenario's values the base case and run the PSA.
+- **The model of one scenario** (`pex_apply_scenario()`), for its one-way,
+  threshold or two-way analyses: the app runs each scenario and the PSA of
+  one; for the other analyses, make the scenario's values the base case.
 - **Patient-level simulations in the web version**: for now they run in the
   desktop version; the web version would first download WARDEN, about 80 MB,
   into the browser.

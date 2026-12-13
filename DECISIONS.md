@@ -2838,3 +2838,39 @@ later), **Open** (needs your input before going further).
   the original model does; WARDEN's article suggests an event for each,
   which a PEx Easy model can also have, but the example keeps the
   article's structure so that its results can be checked.
+
+## N. After the fourth request
+
+### D92. The PSA of a scenario, in R and in the app — Adopted **[discuss]**
+
+- **Decision:** `pex_run_psa()` takes `scenario`, the name of one of the
+  model's scenarios: the PSA is then exactly that of
+  `pex_apply_scenario(model, scenario)`, and the result keeps the model
+  given, with the scenario's name and the warnings of its model that the
+  base case does not have (with the parameter warnings about distributions,
+  not those about DSA ranges). A parameter whose
+  value the scenario changes keeps its distribution and standard error,
+  centered on the new value (its mean; its median for lognormal and its
+  mode for triangular distributions); a uniform parameter is drawn from its
+  minimum to its maximum whatever its value, and the result has a warning
+  for it. The report and the methods accept the PSA of a scenario for the
+  model it was run on, and name the scenario and its changes. The app's PSA
+  tab has a *Scenario* box (the base case by default), whose choice is
+  kept for the session.
+- **Why:** the decision maker often wants to know how uncertain the
+  decision is under the main alternative assumptions (D47's *Next*, D88's
+  item 3). Running the scenario's model through the PSA's own code gives
+  the same results as the R route by construction, and drawing the same
+  uniform numbers for the same parameters (the seed and the parameters are
+  the same) makes the base case's PSA and the scenario's differ by the
+  scenario, not by the samples. Keeping the model given lets the report
+  check that the PSA belongs to this version of the model, scenarios
+  included. The parameter warnings about distributions, which the
+  scenario analysis leaves out as they concern the PSA and the DSA, are
+  kept because this is a PSA; those about DSA ranges are not.
+- **[discuss]:** (1) a scenario cannot change a distribution, its standard
+  error or a uniform or triangular range, so "the same input with less
+  uncertainty" needs a copy of the model; (2) one scenario per run: the
+  PSA of every scenario at once, with acceptability curves side by side,
+  is possible next; (3) the app keeps the choice for the session until the
+  analysis settings can hold it (5.1 item 13).

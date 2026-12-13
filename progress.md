@@ -292,7 +292,9 @@ a value in a way `testServer()` cannot show it:
    choices are saved) adds two names, `replicate_runs` (default 20) and
    `replicate_patients` (default `NULL`, the model's number). Fix: add the
    two names to the end of that list. Until then the app's card keeps its
-   choices for the session only.
+   choices for the session only. The PSA tab's scenario (10.1) would be a
+   third name, `psa_scenario` (default `NA`, the base case), kept for the
+   session until then as well.
 14. (9.11, a new test) `test-pex_des_f.R`, "pex_event_effects gives the rows
    WARDEN's extract_from_reactions() reads in the translated code", stops
    with an error in WARDEN's own function: `extract_elements_from_list()`
@@ -388,6 +390,15 @@ a value in a way `testServer()` cannot show it:
    dimensions. The new test "the constrained article's share of patients
    who queued is WARDEN's" compares them as vectors and passes. Fix: wrap
    the `tapply()` result in `c()` and compare with `expect_equal()`.
+23. (10.1, a new test) `test-pex_analysis_f.R`, "a scenario's PSA keeps the
+   warnings of its model that the base case does not have", gives the
+   normal parameter `base_rate` (standard error 0.04) the value 0.05 in its
+   scenario "Rare", so about one sample in ten is below 0: one of the 20
+   samples of seed 1 is (-0.0067), and the PSA stops on the invalid rate,
+   as it should. Fix: give "Rare" the value 0.12, which still gives the
+   warning (0.13% of samples below 0, above the 0.1% limit) while the 20
+   samples stay above 0 (their lowest is 0.12 - 1.54 x 0.04); with it the
+   whole test passes (11 expectations, checked on a copy).
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9013,3 +9024,183 @@ running totals by year. The validation article has a section on the
 article, after the constrained one. Code review: five findings, all
 addressed (the CSV regenerated, the logical discount, the run-time
 wording, the script's note, the formula reference's missing values).
+
+## 10. Roadmap after the fourth request
+
+The user asked to keep working ahead per the plan. The roadmap (D47, D88
+and CLAUDE.md) puts probabilistic scenarios in the app first; the other
+items (EVPPI of more than four parameters, a two-way PSA, a PSA of the
+budget impact, a larger font in the diagrams) follow, and the items that
+wait for the user (Sobol points, 9.12b, code statements, the web engine)
+stay where they are.
+
+### 10.1 A PSA of a scenario (D92)
+
+Design: a scenario (D47) changes some inputs and runs the model again,
+once. Its PSA answers how uncertain the decision is under that scenario's
+assumptions, such as other discount rates, a shorter time horizon or
+another extrapolation of survival. In R this is
+`pex_run_psa(pex_apply_scenario(model, s))`, but the result belongs to
+another model, without scenarios: `pex_report()` and `pex_methods()`
+refuse it for the model, and the app has no way to run it (item 2 of the
+coverage list in 8.5, D88). `pex_run_psa()` gains `scenario`: the PSA of
+the scenario's model, recorded as the PSA of that scenario of the model
+given.
+
+- Sampling: the scenario's model keeps every parameter's distribution and
+  standard error, so a new value moves the distribution (its mean; its
+  median for lognormal and its mode for triangular distributions), as
+  `?pex_apply_scenario` says. With the same seed the same uniform numbers
+  are drawn in the same order, so a parameter the scenario does not change
+  takes the same value in every sample as in the base case's PSA: the
+  difference between the two analyses comes from the scenario, not from
+  other samples (common random numbers). A uniform distribution runs from
+  its minimum to its maximum whatever the value, so a scenario's value of
+  a uniform parameter cannot reach the PSA; rather than leave that unsaid,
+  the result has a warning for each such parameter.
+- Checks: the scenario analysis leaves out parameter warnings, which
+  concern the PSA and the DSA (D47); the PSA of a scenario keeps those
+  about the distributions, as a moved distribution can give values the
+  base case's does not (a normal cost moved toward 0 gives negative
+  samples), and leaves out those about DSA ranges (a value outside its DSA
+  range says nothing about the PSA). Warnings that the base case already
+  has, with other numbers or not, are left out, as in the scenario
+  analysis.
+- The result keeps `model`, the model given with its scenarios, so the
+  report and the methods accept it for that version of the model and
+  refuse it once anything that can change results changes, the scenario's
+  rows included.
+- The app: a *Scenario* box on the PSA tab. Its choice is kept for the
+  session: saving it with the analysis settings would add a name to the
+  list that a test fixes (5.1 item 13, proposed).
+
+Specification (10.1):
+
+1. `pex_run_psa(model, n_sim, seed, chunk_size, progress, cores,
+   scenario = NULL)`: `scenario` is `NULL` (the base case) or the name of
+   one of the model's scenarios; anything else stops with
+   "pex_run_psa(): 'x' is not one of the scenarios of the model." A
+   scenario with problems stops as in `pex_apply_scenario()` ("Scenario 'x'
+   cannot be applied: ..."). The model given must run without errors, as
+   now; the scenario's model is checked and run once, and its errors stop
+   the PSA ("Scenario 'x' cannot be run: ..."). The PSA is then exactly
+   that of `pex_apply_scenario(model, scenario)` with the same arguments:
+   the same samples and the same costs, QALYs and life years, discounted
+   and not, in every model type. A value that is not one name (a number,
+   `NA`, several names) stops with "pex_run_psa(): 'scenario' must be the
+   name of one of the model's scenarios." (added in implementation).
+2. The result keeps `model` (the model given) and adds `scenario` (its
+   name, or `NULL`) and `checks`, a data frame (`section`, `item`,
+   `message`) of the warnings of the scenario's model that the model given
+   does not have (by the scenario analysis's rule, but with the parameter
+   warnings kept, except those about DSA ranges, whose messages name the
+   DSA), the rounding of the scenario's time horizon to whole cycles, and
+   for each parameter with a uniform distribution whose value the scenario
+   changes: "Parameter 'p': its uniform distribution is drawn from its
+   minimum to its maximum (a to b) whatever its value, so the PSA does not
+   use the scenario's value (v)." It has no rows for the PSA of the base
+   case. `summary()` keeps `scenario` and `checks`; its print starts
+   "PSA results of scenario 'x', ..." and ends with the warnings.
+3. `pex_report()` and `pex_methods()` accept the PSA of a scenario of the
+   model they are given (run on that version of the model, as now). The
+   report's PSA section is headed "Probabilistic sensitivity analysis of a
+   scenario" and starts with a sentence naming the scenario, its changes
+   (Change, Value) and its warnings. The methods: the key points read
+   "probabilistic (of the scenario <name>)", and the PSA section says that
+   the analysis was of that scenario, the base case with the changes listed
+   (Change, Value), that a parameter whose value the scenario changed kept
+   its distribution and standard error, centered on its value in the
+   scenario (its mean; its median for lognormal and its mode for triangular
+   distributions), and, when the scenario changes a uniform parameter, that
+   its uniform distribution did not use the scenario's value.
+4. The app: the PSA tab has a box *Scenario*, "Base case" (the default)
+   and the model's scenarios, sent again when the scenarios' names change
+   (a choice that is gone goes back to the base case). *Run PSA* runs the
+   PSA of the choice. A note above the results names the scenario and
+   lists its warnings. *Download samples* adds the scenario's name to the
+   file's. The choice is kept for the session, not saved with the model
+   (5.1 item 13). The report and the methods take the PSA as now, when it
+   is current.
+5. Documentation: `?pex_run_psa` (the argument and the result),
+   `?pex_apply_scenario`, the guide (the PSA in R, the PSA page, *The app
+   and R*: the model of one scenario stays in R for its other analyses),
+   the guided note of the PSA page, NEWS, D92.
+
+Plan (10.1): tests first, new blocks only. `test-pex_analysis_f.R`: the PSA
+of a scenario is that of its model (HIV, a time horizon and two
+calculations; the three-state model, a parameter), with `model`,
+`scenario` and `checks`, and a base case's PSA has `scenario` `NULL` and no
+checks; common random numbers (every parameter but the changed one
+identical to the base case's PSA, the changed one's mean moved); the
+errors (an unknown name, a scenario with problems, a scenario whose model
+has errors); the checks (a uniform parameter, a normal one moved toward 0
+without the DSA range's warning, a rounded time horizon, a base-case
+warning left out); the summary's print. `test-pex_des_f.R`: a simulation's PSA of a scenario equals the PSA
+of its model. `test-pex_report_f.R` and `test-pex_methods_f.R`: accepted
+for the model, refused after a change of the scenario, the scenario named
+with its changes and warnings. `test-pex_app_f.R`: the box's choices
+(`.pex_psa_scenario_choices()`), a PSA of a scenario run from the tab with
+its note, a deleted scenario back to the base case. Then
+`R/pex_analysis_f.R` (`.pex_scenario_rows()` shared by
+`pex_apply_scenario()` and `pex_run_psa()`; the checks of a scenario's
+model shared with `pex_run_scenarios()`; the result; the summary), the
+report and the methods, the app; documentation.
+
+Plan review: every point has a step. The PSA runs the scenario's model
+through the code that runs any model, so point 1 holds by construction and
+the test compares the two routes exactly. `pex_sample_parameters()` draws
+one uniform number per sample and uncertain parameter, in the order of the
+parameters, and a scenario changes values only (never a distribution, a
+standard error or the order), so the common random numbers follow; the
+correlations (D53) are the model's in both. The base case is checked as
+now, and the scenario's model once more, as `pex_run_scenarios()` does
+for each scenario; for a simulation that is one more run of the base case
+before the samples. `model` is unchanged, so the consumers of
+`psa$model` (the summary, the plane, the EVPPI and its groups,
+convergence, the methods' list of distributions and correlations) read
+the willingness to pay, comparator, currency, strategies, parameters'
+distributions and correlations, which no scenario changes. Existing tests
+do not change.
+
+Status (10.1): done.
+
+- `pex_run_psa(scenario = )` with the helpers `.pex_scenario_rows()`
+  (shared with `pex_apply_scenario()`), `.pex_scenario_warnings()` (shared
+  with `pex_run_scenarios()`) and `.pex_uniform_changes()`. After the
+  refactor `pex_run_scenarios()` gives identical runs and checks for the
+  HIV, THR, Sick-Sicker and cancer PSM examples and a three-state model
+  with a rounded horizon (compared with the previous code by
+  `identical()`).
+- The report's and the methods' sections, the app's *Scenario* box, note
+  and samples file name, and the guided note of the PSA page. The app's
+  population values (value of information card) take the scenario's
+  discount rate for costs by default when the PSA is of a scenario, and
+  the card and the note say so.
+- Tests: eight new blocks. All pass except 5.1 item 23, whose own scenario
+  value makes one of its 20 samples a negative rate, so the PSA stops, as
+  it should; the first run also found an empty table of uniform changes
+  that stopped every PSA of a scenario, fixed before the second run.
+- Code review (high), six findings: the DSA warnings are left out by their
+  own text, not by "DSA" anywhere in the message, which also matched a
+  parameter named `cost_DSA` (fixed, new test); the population's default
+  rate (fixed, new test); the uniform warning's numbers written in full
+  with `.pex_num_label()` (fixed, in the first new test); a roxygen line
+  over 80 characters and a one-line `function()` (fixed); the run of the
+  scenario's model before the samples is kept: its checks stop a scenario
+  that cannot run with a clear message before any sample, and it costs one
+  run against `n_sim`.
+- Browser (expert view, HIV): the box lists "Base case" and the three
+  scenarios; a PSA of "Discount rates 3.5%" shows the note, the population
+  discounted at 3.5% ("the scenario's rate for costs") and downloads
+  `HIV_combination_versus_monotherapy_psa_samples_Discount_rates_3_5.csv`;
+  no console errors.
+- Full suite before the review's fixes: 20 failed, 10 errors (the 9 known
+  and 5.1 item 23), 2 skipped, 5,811 passed; the failing tests are the
+  known ones and item 23. After the fixes, the test files of the four
+  changed files (analysis, methods, report, app): 12 failed and 1 error,
+  all known or item 23, and 1,305 passed.
+- Documentation: `?pex_run_psa`, `?pex_apply_scenario`,
+  `?pex_analysis_settings`, the guide (a PSA of "Lamivudine for 3 years"
+  in *Scenario analysis*, the table of tasks, *The app and R*), NEWS, D92,
+  CLAUDE.md, the function index.
+

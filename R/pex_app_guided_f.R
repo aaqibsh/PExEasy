@@ -155,7 +155,8 @@
   psa = c(
     paste("The probabilistic analysis draws each parameter with a distribution at random,",
           "many times, and runs the model each time. Use at least 1,000 samples, and check",
-          "under Convergence that the results have settled."),
+          "under Convergence that the results have settled. Choose a scenario to see how",
+          "uncertain the decision is under its assumptions."),
     paste("On the cost-effectiveness plane, each point is one sample, and points below the",
           "dashed line of the willingness to pay are cost-effective. The acceptability",
           "curves give the share of samples in which each strategy has the highest net",

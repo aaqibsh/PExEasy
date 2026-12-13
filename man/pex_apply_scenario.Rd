@@ -18,8 +18,9 @@ its median for lognormal and its mode for triangular distributions).
 }
 \description{
 Returns the model with the changes of one of its scenarios (see the
-\code{scenarios} argument of \code{\link[=pex_model]{pex_model()}}), for example to run a DSA or PSA
-of that scenario.
+\code{scenarios} argument of \code{\link[=pex_model]{pex_model()}}), for example to run a DSA or a
+threshold analysis of that scenario. \code{\link[=pex_run_psa]{pex_run_psa()}} runs the PSA of a
+scenario itself, with the warnings of the scenario's model.
 }
 \examples{
 m <- pex_example("hiv")
@@ -28,5 +29,5 @@ short <- pex_apply_scenario(m, "Time horizon 10 years")
 short$settings$n_cycles
 }
 \seealso{
-\code{\link[=pex_run_scenarios]{pex_run_scenarios()}}
+\code{\link[=pex_run_scenarios]{pex_run_scenarios()}}, \code{\link[=pex_run_psa]{pex_run_psa()}}
 }

@@ -1059,3 +1059,111 @@ test_that("a scenario can remove the time dependence of a state", {
   expect_equal(run$cost, pex_run(x)$summary$cost)
   expect_equal(run$qaly, pex_run(x)$summary$qaly)
 })
+
+test_that("the PSA of a scenario is the PSA of the scenario's model", {
+  m <- pex_example("hiv")
+  base <- pex_run_psa(m, n_sim = 30, seed = 4)
+  expect_null(base$scenario)
+  expect_named(base$checks, c("section", "item", "message"))
+  expect_identical(nrow(base$checks), 0L)
+  for (s in c("Time horizon 10 years", "Lamivudine for 3 years")) {
+    psa <- pex_run_psa(m, n_sim = 30, seed = 4, scenario = s)
+    ref <- pex_run_psa(pex_apply_scenario(m, s), n_sim = 30, seed = 4)
+    for (f in c("params", "cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
+      expect_identical(psa[[f]], ref[[f]])
+    }
+    expect_identical(psa$model, base$model)
+    expect_identical(psa$scenario, s)
+    expect_identical(as.list(psa$checks),
+                     as.list(pex_run_scenarios(m, s)$checks[c("section", "item", "message")]))
+    expect_identical(psa$params, base$params)
+  }
+  expect_false(identical(psa$cost, base$cost))
+})
+
+test_that("a scenario's PSA draws the same numbers, so only its changes differ", {
+  m <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = "Faster", input = c("base_rate", "c_new"), value = c("0.3", "800")))
+  base <- pex_run_psa(m, n_sim = 2000, seed = 9)
+  psa <- pex_run_psa(m, n_sim = 2000, seed = 9, scenario = "Faster")
+  same <- setdiff(colnames(base$params), c("base_rate", "c_new"))
+  expect_identical(psa$params[, same], base$params[, same])
+  expect_identical(unname(psa$params[, "c_new"]), rep(800, 2000))
+  expect_identical(rank(psa$params[, "base_rate"]), rank(base$params[, "base_rate"]))
+  expect_lt(abs(mean(psa$params[, "base_rate"]) - 0.3), 3 * 0.04 / sqrt(2000))
+  expect_lt(abs(stats::sd(psa$params[, "base_rate"]) - 0.04), 0.004)
+})
+
+test_that("a scenario's PSA stops on an unknown scenario and on one that cannot run", {
+  m <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = c("Broken", "Too likely"), input = c("nothing", "p_HS"), value = c("1", "1.5")))
+  expect_error(pex_run_psa(m, n_sim = 5, scenario = "Other"),
+               "pex_run_psa(): 'Other' is not one of the scenarios of the model.", fixed = TRUE)
+  for (bad in list(c("Broken", "Too likely"), NA_character_, 1)) {
+    expect_error(pex_run_psa(m, n_sim = 5, scenario = bad),
+                 "pex_run_psa(): 'scenario' must be the name of one of the model's scenarios.",
+                 fixed = TRUE)
+  }
+  expect_error(pex_run_psa(m, n_sim = 5, scenario = "Broken"),
+               "Scenario 'Broken' cannot be applied", fixed = TRUE)
+  expect_error(pex_run_psa(m, n_sim = 5, scenario = "Too likely"),
+               "Scenario 'Too likely' cannot be run", fixed = TRUE)
+  expect_error(pex_apply_scenario(m, 1),
+               "pex_apply_scenario(): 'scenario' must be the name of one of the model's scenarios.",
+               fixed = TRUE)
+})
+
+test_that("a scenario's PSA keeps the warnings of its model that the base case does not have", {
+  m <- pex_test_three_state()
+  p <- m$parameters
+  p$dist[p$name == "base_rate"] <- "normal"
+  p$dist[p$name == "c_new"] <- "uniform"
+  p$min[p$name == "c_new"] <- 300
+  p$max[p$name == "c_new"] <- 700
+  p$dsa_high[p$name == "u_S"] <- NA
+  m$parameters <- p
+  m <- pex_add_scenarios(m, data.frame(
+    scenario = c("Rare", "Price", "Short"), input = c("base_rate", "c_new", "time_horizon"),
+    value = c("0.05", "600", "7.4")))
+  base <- pex_run_psa(m, n_sim = 20, seed = 1)
+  rare <- pex_run_psa(m, n_sim = 20, seed = 1, scenario = "Rare")
+  expect_identical(rare$checks$section, "Parameters")
+  expect_identical(rare$checks$item, "base_rate")
+  expect_match(rare$checks$message, "Parameter 'base_rate': its normal distribution gives values below 0",
+               fixed = TRUE)
+  price <- pex_run_psa(m, n_sim = 20, seed = 1, scenario = "Price")
+  expect_identical(as.list(price$checks), list(
+    section = "Parameters", item = "c_new",
+    message = paste0("Parameter 'c_new': its uniform distribution is drawn from its minimum to its ",
+                     "maximum (300 to 700) whatever its value, so the PSA does not use the ",
+                     "scenario's value (600).")))
+  expect_identical(price$params, base$params)
+  short <- pex_run_psa(m, n_sim = 20, seed = 1, scenario = "Short")
+  expect_identical(as.list(short$checks), list(
+    section = "Settings", item = "time_horizon",
+    message = "A time horizon of 7.4 years is 7.4 cycles, rounded to 7 cycles (7 years)."))
+  expect_output(print(summary(price)), "PSA results of scenario 'Price', mean (95% interval) over 20",
+                fixed = TRUE)
+  expect_output(print(summary(price)), "maximum (300 to 700) whatever its value", fixed = TRUE)
+  expect_output(print(summary(base)), "PSA results, mean (95% interval) over 20 samples",
+                fixed = TRUE)
+  expect_identical(summary(short)$scenario, "Short")
+  expect_null(summary(base)$scenario)
+})
+
+test_that("a scenario's PSA leaves out only the DSA warnings and writes its numbers in full", {
+  m <- pex_test_three_state()
+  m$parameters <- rbind(m$parameters, data.frame(
+    name = c("cost_DSA", "c_big"), description = "", value = c(500, 70000),
+    dist = c("normal", "uniform"), se = c(100, NA), min = c(NA, 50000), max = c(NA, 100000),
+    dsa_low = c(400, NA), dsa_high = c(600, NA)))
+  m <- pex_add_scenarios(m, data.frame(scenario = "Cheap", input = c("cost_DSA", "c_big"),
+                                       value = c("100", "60000")))
+  checks <- pex_run_psa(m, n_sim = 20, seed = 1, scenario = "Cheap")$checks
+  expect_identical(checks$item, c("cost_DSA", "c_big"))
+  expect_match(checks$message[1], "Parameter 'cost_DSA': its normal distribution gives values below 0",
+               fixed = TRUE)
+  expect_identical(checks$message[2], paste0(
+    "Parameter 'c_big': its uniform distribution is drawn from its minimum to its maximum ",
+    "(50,000 to 100,000) whatever its value, so the PSA does not use the scenario's value (60,000)."))
+})

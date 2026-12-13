@@ -59,7 +59,8 @@ values per person.}
 \item{population_years}{Years over which the decision applies.}
 
 \item{population_discount}{Annual discount rate of the population, e.g.
-\code{0.035} for 3.5\%; \code{NA} uses the model's discount rate for costs.}
+\code{0.035} for 3.5\%; \code{NA} uses the model's discount rate for costs (the
+scenario's, for the PSA of a scenario in the app).}
 
 \item{budget_categories}{Names of the cost categories of the budget
 impact (\code{\link[=pex_budget_impact]{pex_budget_impact()}}); \code{NULL} includes them all.}

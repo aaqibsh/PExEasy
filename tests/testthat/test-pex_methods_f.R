@@ -136,6 +136,36 @@ test_that("the scenarios note rounded horizons and calculations that use their o
                fixed = TRUE)
 })
 
+test_that("the methods name the scenario of a PSA and its changes", {
+  m <- pex_test_three_state()
+  m$parameters$dist[m$parameters$name == "c_new"] <- "uniform"
+  m$parameters$min[m$parameters$name == "c_new"] <- 300
+  m$parameters$max[m$parameters$name == "c_new"] <- 700
+  m <- pex_add_scenarios(m, data.frame(scenario = "Dear", input = c("c_new", "p_HD"),
+                                       value = c("600", "p_HD * 2")))
+  psa <- pex_run_psa(m, n_sim = 20, seed = 1, scenario = "Dear")
+  md <- pex_methods(m, psa = psa)
+  for (x in c("Sensitivity analyses: probabilistic (of the scenario Dear).",
+              paste0("The probabilistic sensitivity analysis was of a scenario, Dear: the base ",
+                     "case with the changes below. A parameter whose value the scenario ",
+                     "changed kept its distribution and standard error, centered on its value ",
+                     "in the scenario (its mean; its median for lognormal and its mode for ",
+                     "triangular distributions)."),
+              "Table: Changes of the scenario", "| c\\_new | `600` |", "| p\\_HD | `p_HD * 2` |",
+              paste0("The scenario's value of `c_new` (600) was not used: its uniform ",
+                     "distribution was drawn from 300 to 700 whatever its value."))) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  html <- pex_methods(m, psa = psa, format = "html")
+  expect_match(html, "of a scenario, Dear: the base case", fixed = TRUE)
+  plain <- pex_methods(m, psa = pex_run_psa(m, n_sim = 20, seed = 1))
+  expect_match(plain, "Sensitivity analyses: probabilistic.", fixed = TRUE)
+  expect_false(grepl("of a scenario", plain, fixed = TRUE))
+  other <- m
+  other$scenarios$value[1] <- "650"
+  expect_error(pex_methods(other, psa = psa), "another version", fixed = TRUE)
+})
+
 test_that("pex_methods describes how the subgroups and the population were computed", {
   m <- pex_set_subgroups(pex_test_three_state(),
                          data.frame(hr_new = c(0.5, 0.8), p_HS = c("p_HS * 2", "p_HS")),

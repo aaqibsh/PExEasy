@@ -949,18 +949,34 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   `library(PExEasy)` (not `devtools::load_all()`). A cohort model's
 #'   samples are evaluated together as vectors, so it does not use them. Not
 #'   available in the web version.
+#' @param scenario `NULL` for the PSA of the base case, or the name of one of
+#'   the model's scenarios (see the `scenarios` argument of [pex_model()]) for
+#'   the PSA of that scenario: exactly the PSA of
+#'   `pex_apply_scenario(model, scenario)`. A parameter whose value the
+#'   scenario changes keeps its distribution and standard error, centered on
+#'   the new value (its mean; its median for lognormal and its mode for
+#'   triangular distributions); a uniform distribution is drawn from its
+#'   minimum to its maximum whatever the value. With the same seed, the other
+#'   parameters take the same values in every sample as in the base case's
+#'   PSA, so the two analyses differ by the scenario, not by the samples.
 #'
 #' @param x A `pex_psa` object from `pex_run_psa()`.
 #' @param row.names,optional Not used; for compatibility with the generic.
 #'
-#' @return An object of class `pex_psa`: a list with the `model`, `n_sim`,
-#'   `seed`, the sampled parameters `params` (samples x parameters) and
-#'   matrices (samples x strategies) `cost`, `qaly`, `ly` and their
-#'   undiscounted versions. Use [summary()], [pex_ceac()], [pex_evpi()] and
-#'   [pex_plot_ce_plane()]. `as.data.frame()` gives a data frame with one row
-#'   per sample: `sample` (its number; `Sample number` when a parameter is
-#'   called `sample`), the value of each parameter in the sample (a parameter
-#'   without a distribution keeps its value), then each strategy's
+#' @return An object of class `pex_psa`: a list with the `model` (the model
+#'   given, with its scenarios), the `scenario` (its name, or `NULL`),
+#'   `checks` (the warnings of the scenario's model that the base case does
+#'   not have, with the parameter warnings about distributions but not those
+#'   about DSA ranges; the rounding of its time horizon to whole cycles; and
+#'   its changes of uniform parameters, which the PSA does not use: a data
+#'   frame with `section`, `item` and `message`, without rows for the base
+#'   case), `n_sim`, `seed`, the sampled parameters `params` (samples x
+#'   parameters) and matrices (samples x strategies) `cost`, `qaly`, `ly` and
+#'   their undiscounted versions. Use [summary()], [pex_ceac()], [pex_evpi()]
+#'   and [pex_plot_ce_plane()]. `as.data.frame()` gives a data frame with one
+#'   row per sample: `sample` (its number; `Sample number` when a parameter
+#'   is called `sample`), the value of each parameter in the sample (a
+#'   parameter without a distribution keeps its value), then each strategy's
 #'   discounted costs, QALYs and life years, in columns named
 #'   `Cost (<strategy>)`, `QALYs (<strategy>)` and `Life years (<strategy>)`.
 #' @export
@@ -969,15 +985,46 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
 #' summary(psa)
 #' head(as.data.frame(psa))
+#' # The PSA of a scenario
+#' short <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1,
+#'                      scenario = "Time horizon 10 years")
+#' summary(short)
 pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
-                        progress = NULL, cores = 1L) {
+                        progress = NULL, cores = 1L, scenario = NULL) {
   model <- .pex_read_model(model, "pex_run_psa")
+  .pex_check_n(n_sim, "n_sim", max = 1e6)
   chunk_size <- .pex_check_n(chunk_size, "chunk_size")
   cores <- .pex_check_cores(cores, "pex_run_psa", simulation = model$type == "des")
-  .pex_stop_on_errors(.pex_check_and_run(model)$checks)
-  pm <- pex_sample_parameters(model, n_sim, seed)
+  rows <- if (!is.null(scenario)) .pex_scenario_rows(model, scenario, "pex_run_psa")
+  base <- .pex_check_and_run(model)
+  .pex_stop_on_errors(base$checks)
+  run_model <- model
+  checks <- data.frame(section = character(), item = character(), message = character(),
+                       stringsAsFactors = FALSE)
+  if (!is.null(scenario)) {
+    # The scenario's model is checked and run once, as in pex_run_scenarios().
+    run_model <- .pex_apply_changes(model, rows)
+    res <- .pex_check_and_run(run_model)
+    .pex_stop_on_problems(res$checks$message[res$checks$severity == "error"],
+                          paste0("Scenario ", .pex_q(scenario), " cannot be run"))
+    base_keys <- .pex_warning_key(base$checks$message[base$checks$severity == "warning"])
+    checks <- .pex_scenario_warnings(res$checks, base_keys, rows, parameters = TRUE)
+    uniform <- .pex_uniform_changes(model, rows)
+    if (nrow(uniform) > 0L) {
+      checks <- rbind(checks, data.frame(
+        section = "Parameters", item = uniform$parameter,
+        message = paste0("Parameter ", .pex_q(uniform$parameter), ": its uniform ",
+                         "distribution is drawn from its minimum to its maximum (",
+                         .pex_num_label(uniform$min, 6), " to ",
+                         .pex_num_label(uniform$max, 6), ") whatever its value, ",
+                         "so the PSA does not use the scenario's value (",
+                         .pex_num_label(uniform$value, 6), ")."),
+        stringsAsFactors = FALSE))
+    }
+  }
+  pm <- pex_sample_parameters(run_model, n_sim, seed)
   n_sim <- nrow(pm)
-  prep <- .pex_prepare(model)
+  prep <- .pex_prepare(run_model)
   if (model$type == "des") {
     # A simulation's samples are one run_sim(), which seeds each sample by
     # its number, so they cannot be split into chunks.
@@ -997,8 +1044,8 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
     }
   }
   stack <- function(field) do.call(rbind, lapply(parts, `[[`, field))
-  structure(list(model = model, n_sim = n_sim, seed = seed,
-                 strategies = model$strategies$name, params = pm,
+  structure(list(model = model, scenario = scenario, checks = checks, n_sim = n_sim,
+                 seed = seed, strategies = model$strategies$name, params = pm,
                  cost = stack("cost"), qaly = stack("qaly"), ly = stack("ly"),
                  cost_undisc = stack("cost_undisc"),
                  qaly_undisc = stack("qaly_undisc"),
@@ -1065,7 +1112,8 @@ summary.pex_psa <- function(object, comparator = NULL, wtp = NULL, ...) {
                      stringsAsFactors = FALSE)
   structure(list(results = results, pairwise = pairwise, prob_cost_effective = prob,
                  comparator = comparator, wtp = wtp, n_sim = object$n_sim,
-                 currency = model$settings$currency),
+                 currency = model$settings$currency, scenario = object$scenario,
+                 checks = object$checks),
             class = "pex_psa_summary")
 }
 
@@ -1074,7 +1122,9 @@ print.pex_psa_summary <- function(x, ...) {
   r <- x$results
   rng <- function(m, lo, hi, d) paste0(.pex_fmt(m, d), " (", .pex_fmt(lo, d), " to ",
                                        .pex_fmt(hi, d), ")")
-  cat("PSA results, mean (95% interval) over", x$n_sim, "samples\n")
+  cat(if (is.null(x$scenario)) "PSA results" else paste0("PSA results of scenario ",
+                                                          .pex_q(x$scenario)),
+      ", mean (95% interval) over ", x$n_sim, " samples\n", sep = "")
   print(data.frame(Strategy = r$strategy,
                    Cost = rng(r$cost_mean, r$cost_lower, r$cost_upper, 0),
                    QALYs = rng(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3),
@@ -1093,6 +1143,10 @@ print.pex_psa_summary <- function(x, ...) {
       " per QALY:\n", sep = "")
   pr <- x$prob_cost_effective
   cat(paste0("  ", pr$strategy, ": ", .pex_fmt(pr$prob, 3), collapse = "\n"), "\n")
+  if (!is.null(x$checks) && nrow(x$checks) > 0L) {
+    cat("\nWarnings of the scenario's model\n")
+    cat(paste0("  - ", x$checks$message), sep = "\n")
+  }
   invisible(x)
 }
 
@@ -2219,8 +2273,9 @@ print.pex_twoway <- function(x, ...) {
 #' Apply a scenario to a PEx Easy model
 #'
 #' Returns the model with the changes of one of its scenarios (see the
-#' `scenarios` argument of [pex_model()]), for example to run a DSA or PSA
-#' of that scenario.
+#' `scenarios` argument of [pex_model()]), for example to run a DSA or a
+#' threshold analysis of that scenario. [pex_run_psa()] runs the PSA of a
+#' scenario itself, with the warnings of the scenario's model.
 #'
 #' @param model A `pex_model` with scenarios.
 #' @param scenario Name of the scenario.
@@ -2228,7 +2283,7 @@ print.pex_twoway <- function(x, ...) {
 #' @return The changed `pex_model`, without scenarios. Parameters keep their
 #'   distribution and DSA range: a new value moves the distribution (its mean;
 #'   its median for lognormal and its mode for triangular distributions).
-#' @seealso [pex_run_scenarios()]
+#' @seealso [pex_run_scenarios()], [pex_run_psa()]
 #' @export
 #'
 #' @examples
@@ -2238,16 +2293,56 @@ print.pex_twoway <- function(x, ...) {
 #' short$settings$n_cycles
 pex_apply_scenario <- function(model, scenario) {
   model <- .pex_read_model(model, "pex_apply_scenario")
-  if (!is.character(scenario) || length(scenario) != 1L || is.na(scenario) ||
-      !scenario %in% model$scenarios$scenario || !nzchar(scenario)) {
-    stop("pex_apply_scenario(): ", .pex_q(as.character(scenario)[1L]),
-         " is not one of the scenarios of the model.", call. = FALSE)
+  .pex_apply_changes(model, .pex_scenario_rows(model, scenario, "pex_apply_scenario"))
+}
+
+# The changes of one scenario of the model (rows of .pex_scenario_changes()),
+# for `fn`, named in the messages: stops when `scenario` is not the name of
+# one of the model's scenarios or the scenario has problems.
+.pex_scenario_rows <- function(model, scenario, fn) {
+  if (!is.character(scenario) || length(scenario) != 1L || is.na(scenario)) {
+    stop(fn, "(): 'scenario' must be the name of one of the model's scenarios.",
+         call. = FALSE)
+  }
+  if (!nzchar(scenario) || !scenario %in% model$scenarios$scenario) {
+    stop(fn, "(): ", .pex_q(scenario), " is not one of the scenarios of the model.",
+         call. = FALSE)
   }
   ch <- .pex_scenario_changes(model)
   ch <- ch[ch$scenario == scenario, , drop = FALSE]
   .pex_stop_on_problems(ch$problem[!is.na(ch$problem)],
                         paste0("Scenario ", .pex_q(scenario), " cannot be applied"))
-  .pex_apply_changes(model, ch)
+  ch
+}
+
+# The warnings of a scenario's run (`checks`, from .pex_check_and_run()) that
+# the base case's do not include (`base_keys`, from .pex_warning_key()), then
+# the rounding of its time horizon (`rows`, its changes), as section, item and
+# message. Parameter warnings concern the PSA and the DSA: the scenario
+# analysis leaves them out (`parameters = FALSE`), and the PSA of a scenario
+# keeps those about distributions, leaving out the two about DSA ranges
+# (from .pex_check_parameters()).
+.pex_scenario_warnings <- function(checks, base_keys, rows, parameters) {
+  in_parameters <- checks$section == "Parameters"
+  dsa <- "DSA needs both a low and a high value|the base value is outside the DSA range"
+  left_out <- if (parameters) in_parameters & grepl(dsa, checks$message) else in_parameters
+  w <- checks[checks$severity == "warning" & !left_out &
+                !.pex_warning_key(checks$message) %in% base_keys, , drop = FALSE]
+  notes <- rows$note[!is.na(rows$note)]
+  data.frame(section = c(w$section, rep("Settings", length(notes))),
+             item = c(w$item, rep("time_horizon", length(notes))),
+             message = c(w$message, notes), stringsAsFactors = FALSE)
+}
+
+# The changes of a scenario (`rows`) to parameters with a uniform
+# distribution, which a PSA draws from their minimum to their maximum
+# whatever their value.
+.pex_uniform_changes <- function(model, rows) {
+  rows <- rows[rows$kind == "parameter", , drop = FALSE]
+  p <- model$parameters[match(rows$input, model$parameters$name), , drop = FALSE]
+  uniform <- p$dist == "uniform"
+  data.frame(parameter = rows$input[uniform], value = rows$number[uniform],
+             min = p$min[uniform], max = p$max[uniform], stringsAsFactors = FALSE)
 }
 
 #' Run a scenario analysis
@@ -2313,14 +2408,9 @@ pex_run_scenarios <- function(model, scenarios = NULL) {
     res <- .pex_check_and_run(.pex_apply_changes(model, rows))
     .pex_stop_on_problems(res$checks$message[res$checks$severity == "error"],
                           paste0("Scenario ", .pex_q(s), " cannot be run"))
-    w <- res$checks[res$checks$severity == "warning" & res$checks$section != "Parameters" &
-                      !.pex_warning_key(res$checks$message) %in% base_warnings, , drop = FALSE]
-    notes <- rows$note[!is.na(rows$note)]
-    checks <- rbind(checks, data.frame(
-      scenario = rep(s, nrow(w) + length(notes)),
-      section = c(w$section, rep("Settings", length(notes))),
-      item = c(w$item, rep("time_horizon", length(notes))),
-      message = c(w$message, notes), stringsAsFactors = FALSE))
+    w <- .pex_scenario_warnings(res$checks, base_warnings, rows, parameters = FALSE)
+    checks <- rbind(checks, data.frame(scenario = rep(s, nrow(w)), w,
+                                       stringsAsFactors = FALSE))
     outs[[length(outs) + 1L]] <- res$out
   }
   strategies <- model$strategies$name

@@ -253,7 +253,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   values per person.
 #' @param population_years Years over which the decision applies.
 #' @param population_discount Annual discount rate of the population, e.g.
-#'   `0.035` for 3.5%; `NA` uses the model's discount rate for costs.
+#'   `0.035` for 3.5%; `NA` uses the model's discount rate for costs (the
+#'   scenario's, for the PSA of a scenario in the app).
 #' @param budget_categories Names of the cost categories of the budget
 #'   impact ([pex_budget_impact()]); `NULL` includes them all.
 #'

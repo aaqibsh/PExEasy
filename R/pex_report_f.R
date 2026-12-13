@@ -989,7 +989,9 @@ img, svg { max-width: 100%; height: auto; }
     paste0(.pex_fmt(m, d), " (", .pex_fmt(lo, d), " to ", .pex_fmt(hi, d), ")")
   }
   seed <- if (is.null(psa$seed)) "without a seed" else paste("with seed", psa$seed)
-  out <- c("<h2>Probabilistic sensitivity analysis</h2>",
+  out <- c(paste0("<h2>Probabilistic sensitivity analysis",
+                  if (!is.null(psa$scenario)) " of a scenario", "</h2>"),
+           if (!is.null(psa$scenario)) .pex_report_psa_scenario(psa),
            paste0("<p>", format(psa$n_sim, big.mark = ","), " samples of the parameters ",
                   "with a distribution, drawn ", seed, ". Intervals are the 2.5th and ",
                   "97.5th percentiles of the samples.</p>"),
@@ -1069,6 +1071,26 @@ img, svg { max-width: 100%; height: auto; }
                    height = 1.8 + 0.3 * min(nrow(ev), 15L)),
     .pex_html_table(evppi_table, "llr"),
     .pex_report_convergence(psa, sm, cur))
+}
+
+# The scenario of a PSA (D92): its changes and the warnings of its model.
+.pex_report_psa_scenario <- function(psa) {
+  sc <- psa$model$scenarios
+  rows <- sc[sc$scenario == psa$scenario, , drop = FALSE]
+  chk <- psa$checks
+  c(paste0("<p>This analysis is of a scenario, ", .pex_xml(psa$scenario), ": the base case ",
+           "with the changes listed here. A parameter whose value the scenario changes keeps ",
+           "its distribution and standard error, centered on the new value (its mean; its ",
+           "median for lognormal and its mode for triangular distributions).",
+           if (nrow(chk) > 0L) {
+             " The warnings are those of the scenario's model that the base case does not have."
+           }, "</p>"),
+    .pex_html_table(data.frame(Change = rows$input, Value = rows$value),
+                    caption = "Changes of the scenario", code = 2L),
+    if (nrow(chk) > 0L) {
+      .pex_html_table(data.frame(Section = chk$section, Warning = chk$message),
+                      caption = "Warnings of the scenario's model")
+    })
 }
 
 # Notes under the EVPPI: the groups of parameters missing from it (`left_out`

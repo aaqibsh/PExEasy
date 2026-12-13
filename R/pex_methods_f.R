@@ -315,6 +315,13 @@ li { margin: 0.2em 0; }"
 
 .pex_methods_rate <- function(r) paste0(format(signif(100 * r, 6)), "%")
 
+# The probabilistic analysis in the key points, with its scenario (D92).
+.pex_methods_psa_label <- function(psa) {
+  paste0("probabilistic", if (!is.null(psa$scenario)) {
+    paste0(" (of the scenario ", psa$scenario, ")")
+  })
+}
+
 .pex_methods_key_points <- function(model, analyses) {
   if (model$type == "des") return(.pex_methods_des_key_points(model, analyses))
   s <- model$settings
@@ -328,7 +335,7 @@ li { margin: 0.2em 0; }"
   timing <- c(start = "each cycle from its start (the first cycle was not discounted)",
               end = "each cycle from its end")[[s$discount_timing]]
   names_ran <- c(dsa = "one-way", threshold = "threshold", twoway = "two-way",
-                 scenarios = "scenario", psa = "probabilistic")
+                 scenarios = "scenario", psa = .pex_methods_psa_label(analyses$psa))
   ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
   b <- .pex_budget(model)
   budget <- nrow(b) > 0L && is.null(.pex_budget_problem(model, b))
@@ -672,7 +679,8 @@ li { margin: 0.2em 0; }"
   rc <- s$discount_costs
   re <- s$discount_effects
   rate <- .pex_methods_rate
-  names_ran <- c(dsa = "one-way", scenarios = "scenario", psa = "probabilistic")
+  names_ran <- c(dsa = "one-way", scenarios = "scenario",
+                 psa = .pex_methods_psa_label(analyses$psa))
   ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
   costs <- oc$variable[oc$kind == "cost"]
   qalys <- oc$variable[oc$kind == "qaly"]
@@ -1267,8 +1275,9 @@ li { margin: 0.2em 0; }"
     triangular = list("Triangular: from the minimum to the maximum, with its mode at ", mu, "."))
   used <- names(dists)[names(dists) %in% p$dist]
   out <- c(
-    list(.pex_doc_h(3, "Probabilistic sensitivity analysis"),
-         .pex_doc_p("The probabilistic sensitivity analysis drew ", n_sim, " samples of ",
+    list(.pex_doc_h(3, "Probabilistic sensitivity analysis")),
+    .pex_methods_psa_scenario(psa),
+    list(.pex_doc_p("The probabilistic sensitivity analysis drew ", n_sim, " samples of ",
                     if (k == 1L) "the one parameter" else paste("the", k, "parameters"),
                     " with a distribution (Distribution and Uncertainty under Inputs), ",
                     if (is.null(psa$seed)) "without a seed" else
@@ -1413,6 +1422,32 @@ li { margin: 0.2em 0; }"
                     "each strategy against ", comparator, " at ", money(s$wtp), " per QALY as ",
                     "samples were added, with its 95% Monte Carlo interval (the mean plus or ",
                     "minus 1.96 standard errors).")))
+}
+
+# The scenario of a PSA (D92): its changes and, for its changes of uniform
+# parameters, that the samples did not use them. NULL for the base case.
+.pex_methods_psa_scenario <- function(psa) {
+  if (is.null(psa$scenario)) return(NULL)
+  code <- .pex_doc_code
+  num <- \(v) .pex_num_label(v, 6)
+  sc <- psa$model$scenarios
+  rows <- sc[sc$scenario == psa$scenario, , drop = FALSE]
+  ch <- .pex_scenario_changes(psa$model)
+  uniform <- .pex_uniform_changes(psa$model, ch[ch$scenario == psa$scenario, , drop = FALSE])
+  c(list(.pex_doc_p("The probabilistic sensitivity analysis was of a scenario, ", psa$scenario,
+                    ": the base case with the changes below. A parameter whose value the ",
+                    "scenario changed kept its distribution and standard error, centered on ",
+                    "its value in the scenario (its mean; its median for lognormal and its ",
+                    "mode for triangular distributions)."),
+         .pex_doc_table(data.frame(Change = rows$input, Value = rows$value),
+                        caption = "Changes of the scenario", code = 2L)),
+    if (nrow(uniform) > 0L) {
+      list(.pex_doc_p(lapply(seq_len(nrow(uniform)), function(i) {
+        list(if (i > 1L) " ", "The scenario's value of ", code(uniform$parameter[i]), " (",
+             num(uniform$value[i]), ") was not used: its uniform distribution was drawn from ",
+             num(uniform$min[i]), " to ", num(uniform$max[i]), " whatever its value.")
+      })))
+    })
 }
 
 .pex_methods_budget <- function(model) {

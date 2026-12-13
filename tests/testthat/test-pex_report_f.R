@@ -163,6 +163,31 @@ test_that("the report shows the convergence of the PSA", {
   expect_match(html, paste0(">", .pex_fmt(conv$inmb[100], 0), "</td>"), fixed = TRUE)
 })
 
+test_that("the report names the scenario of a PSA, with its changes and warnings", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  m$parameters$dist[m$parameters$name == "c_new"] <- "uniform"
+  m$parameters$min[m$parameters$name == "c_new"] <- 300
+  m$parameters$max[m$parameters$name == "c_new"] <- 700
+  m <- pex_add_scenarios(m, data.frame(scenario = "Price & deaths", input = c("c_new", "p_HD"),
+                                       value = c("600", "p_HD * 2")))
+  psa <- pex_run_psa(m, n_sim = 50, seed = 1, scenario = "Price & deaths")
+  html <- pex_report(m, psa = psa, wtp = c(0, 20000))
+  expect_match(html, ">Probabilistic sensitivity analysis of a scenario</h2>", fixed = TRUE)
+  expect_match(html, paste0("<p>This analysis is of a scenario, Price &amp; deaths: the base ",
+                            "case with the changes listed here."), fixed = TRUE)
+  expect_match(html, "<caption>Changes of the scenario</caption>", fixed = TRUE)
+  expect_match(html, "<tr><td>p_HD</td><td class=\"code\">p_HD * 2</td></tr>", fixed = TRUE)
+  expect_match(html, "<caption>Warnings of the scenario&#39;s model</caption>", fixed = TRUE)
+  expect_match(html, "so the PSA does not use the scenario&#39;s value (600).", fixed = TRUE)
+  expect_false(grepl("of a scenario</h2>", pex_report(m, psa = pex_run_psa(m, n_sim = 50,
+                                                                             seed = 1)),
+                     fixed = TRUE))
+  other <- m
+  other$scenarios$value[1] <- "650"
+  expect_error(pex_report(other, psa = psa), "'psa' was run on another version", fixed = TRUE)
+})
+
 test_that("the report shows the results by time horizon", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_three_state()

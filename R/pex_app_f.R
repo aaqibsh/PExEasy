@@ -898,6 +898,27 @@ pexeasy_app <- function(model = NULL) {
   c("Equal weights" = "", stats::setNames(vars, vars))
 }
 
+# The choices of the PSA's scenario box (D92): the base case ("") and the
+# names of the model's scenarios, in their order. A row without a name, or
+# with the base case's, is a problem of the scenarios, not a choice.
+.pex_psa_scenario_choices <- function(model) {
+  s <- unique(model$scenarios$scenario)
+  s <- s[!is.na(s) & nzchar(s) & tolower(s) != tolower(.pex_base_label)]
+  c("Base case" = "", stats::setNames(s, s))
+}
+
+# The file name of the PSA's samples: the model's, then the scenario's when
+# the PSA is of one (letters, digits, - and _ only; "scenario" when nothing
+# is left of it).
+.pex_psa_samples_file <- function(stub, scenario = NULL) {
+  part <- NULL
+  if (!is.null(scenario)) {
+    part <- gsub("^_+|_+$", "", gsub("[^A-Za-z0-9_-]+", "_", scenario))
+    if (!nzchar(part)) part <- "scenario"
+  }
+  paste0(stub, "_psa_samples", if (!is.null(part)) paste0("_", part), ".csv")
+}
+
 # The numbers of patients typed for repeated runs, separated by spaces,
 # semicolons or a comma and a space; blank text gives `default`. A comma, a
 # point or an apostrophe between digits is refused rather than read as a
@@ -1574,6 +1595,12 @@ pexeasy_app <- function(model = NULL) {
                         "minutes asks before it starts.")),
       .pex_guided("psa", "How to read this"),
       shiny::div(class = "pex-inline",
+                 # The base case stays a choice after a scenario, and the empty box
+                 # that the server's updates leave reads the same.
+                 shiny::selectizeInput("psa_scenario", "Scenario", c("Base case" = ""),
+                                       width = "16rem",
+                                       options = list(allowEmptyOption = TRUE,
+                                                      placeholder = "Base case")),
                  shiny::numericInput("psa_n", "Number of samples", 1000, min = 10,
                                      max = 20000, step = 500, width = "10rem",
                                      updateOn = "blur"),
@@ -1610,7 +1637,8 @@ pexeasy_app <- function(model = NULL) {
                              "What removing all uncertainty would be worth (EVPI), per",
                              "person or, with the people treated each year, for everyone",
                              "the decision affects (also used for the EVPPI). A blank",
-                             "discount rate uses the model's rate for costs."),
+                             "discount rate uses the model's rate for costs (the",
+                             "scenario's, for the PSA of a scenario)."),
                     shiny::div(class = "pex-inline",
                                shiny::numericInput("voi_people", "People treated a year",
                                                    NULL, min = 0, step = 100, width = "10.5rem",
@@ -3287,13 +3315,16 @@ pexeasy_app <- function(model = NULL) {
       cores <- if (m$type == "des") chosen_cores(input$psa_cores) else 1L
       if (is.null(cores)) return()
       seed <- input$psa_seed
+      # The base case is the empty choice (D92).
+      scenario <- input$psa_scenario
+      if (!(length(scenario) == 1L && !is.na(scenario) && nzchar(scenario))) scenario <- NULL
       start_analysis(round(n), function() {
         out <- tryCatch(
           shiny::withProgress(message = "Running the PSA", value = 0, {
             pex_run_psa(m, n_sim = round(n), seed = if (isTRUE(is.finite(seed))) seed else NULL,
                         chunk_size = max(100L, ceiling(n / 20)),
                         progress = function(done, total) shiny::setProgress(done / total),
-                        cores = cores)
+                        cores = cores, scenario = scenario)
           }),
           error = analysis_error)
         if (!is.null(out)) psa_res(list(res = out, version = results_version()))
@@ -3303,6 +3334,18 @@ pexeasy_app <- function(model = NULL) {
       r <- psa_res()
       shiny::validate(shiny::need(!is.null(r), "Press Run PSA."))
       r$res
+    })
+    # The scenario box offers the base case and the model's scenarios (D92).
+    # It is sent again when their names change, and a choice that is gone
+    # goes back to the base case. The choice is kept for the session.
+    psa_scenario_choices <- NULL
+    shiny::observe({
+      choices <- .pex_psa_scenario_choices(model())
+      if (identical(choices, psa_scenario_choices)) return()
+      psa_scenario_choices <<- choices
+      current <- shiny::isolate(input$psa_scenario)
+      shiny::updateSelectizeInput(session, "psa_scenario", choices = choices,
+                                  selected = if (isTRUE(current %in% choices)) current else "")
     })
 
     # Repeated runs of a simulation (Results > Repeated runs)
@@ -3354,7 +3397,21 @@ pexeasy_app <- function(model = NULL) {
       if (!is.numeric(hi) || !is.finite(hi) || hi <= 0) hi <- 100000
       seq(0, hi, length.out = 101)
     })
-    output$psa_note <- shiny::renderUI(stale_note(psa_res()))
+    output$psa_note <- shiny::renderUI({
+      r <- psa_res()
+      p <- if (!is.null(r)) r$res
+      shiny::tagList(
+        stale_note(r),
+        if (!is.null(p$scenario)) {
+          shiny::div(class = "alert alert-light py-2",
+                     paste0("This PSA is of the scenario ", p$scenario, ": the base case with ",
+                            "its changes (Sensitivity > Scenarios)."),
+                     if (nrow(p$checks) > 0L) {
+                       shiny::tagList("Warnings of the scenario's model:",
+                                      shiny::tags$ul(lapply(p$checks$message, shiny::tags$li)))
+                     })
+        })
+    })
     output$psa_summary <- shiny::renderTable({
       sm <- summary(psa())
       r <- sm$results
@@ -3391,7 +3448,16 @@ pexeasy_app <- function(model = NULL) {
       years <- input$voi_years
       rate <- input$voi_discount
       own_rate <- isTRUE(is.finite(rate))
-      rate <- if (own_rate) rate / 100 else model()$settings$discount_costs
+      # The default is the rate for costs of the model the PSA ran: a
+      # scenario's when the PSA is of a scenario (D92).
+      scenario <- psa_res()$res$scenario
+      rate <- if (own_rate) {
+        rate / 100
+      } else if (is.null(scenario)) {
+        model()$settings$discount_costs
+      } else {
+        pex_apply_scenario(psa_res()$res$model, scenario)$settings$discount_costs
+      }
       problems <- c(
         if (people < 0) "the people treated each year must be 0 or more",
         if (!isTRUE(is.finite(years) && years >= 1 && years <= 1000 &&
@@ -3408,7 +3474,9 @@ pexeasy_app <- function(model = NULL) {
         "Population: ", .pex_fmt(pop, 0), " people (", .pex_num_label(people, 6),
         " a year for ", years, if (years == 1) " year" else " years", ", discounted at ",
         .pex_num_label(100 * rate, 4), "% a year",
-        if (!own_rate) ", the model's rate for costs", ")."))
+        if (!own_rate) {
+          paste0(", the ", if (is.null(scenario)) "model" else "scenario", "'s rate for costs")
+        }, ")."))
     })
     voi_population <- shiny::reactive(voi()$population)
     output$voi_note <- shiny::renderUI({
@@ -3506,7 +3574,7 @@ pexeasy_app <- function(model = NULL) {
     # Each sample's parameters and results, for the PSA of this version of
     # the model only.
     output$dl_psa_samples <- shiny::downloadHandler(
-      filename = \() paste0(file_stub(), "_psa_samples.csv"),
+      filename = \() .pex_psa_samples_file(file_stub(), psa_res()$res$scenario),
       content = function(file) {
         r <- psa_res()
         if (is.null(r)) {

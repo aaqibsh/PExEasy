@@ -1039,6 +1039,48 @@ test_that("server downloads the samples of the PSA of this version of the model"
   })
 })
 
+test_that("the PSA tab runs the PSA of the scenario chosen", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  expect_identical(.pex_psa_scenario_choices(m), c(
+    "Base case" = "", "Time horizon 10 years" = "Time horizon 10 years",
+    "Lamivudine for 3 years" = "Lamivudine for 3 years",
+    "Discount rates 3.5%" = "Discount rates 3.5%"))
+  expect_identical(.pex_psa_scenario_choices(pex_test_three_state()), c("Base case" = ""))
+  expect_identical(.pex_psa_samples_file("HIV", NULL), "HIV_psa_samples.csv")
+  expect_identical(.pex_psa_samples_file("HIV", "Discount rates 3.5%"),
+                   "HIV_psa_samples_Discount_rates_3_5.csv")
+  expect_identical(.pex_psa_samples_file("HIV", "%%"), "HIV_psa_samples_scenario.csv")
+  expect_true("psa_scenario" %in% unlist(.pex_ui()))
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(psa_n = 20, psa_seed = 2, psa_scenario = "Time horizon 10 years",
+                      run_psa = 1)
+    expect_identical(psa_res()$res$scenario, "Time horizon 10 years")
+    expect_identical(psa_res()$res$cost, pex_run_psa(m, n_sim = 20, seed = 2,
+                                                     scenario = "Time horizon 10 years")$cost)
+    expect_match(output$psa_note$html, "This PSA is of the scenario Time horizon 10 years",
+                 fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, ">Probabilistic sensitivity analysis of a scenario</h2>", fixed = TRUE)
+    g <- .pex_grid_get(model(), "scenarios")
+    rows <- g$rows[g$rows$scenario != "Time horizon 10 years", ]
+    rownames(rows) <- NULL
+    session$setInputs(grid_scenarios = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_false("Time horizon 10 years" %in% model()$scenarios$scenario)
+    expect_identical(sent$psa_scenario$value, "")
+    expect_match(output$psa_note$html, "has changed", fixed = TRUE)
+    session$setInputs(psa_scenario = "", run_psa = 2)
+    expect_null(psa_res()$res$scenario)
+    expect_false(any(grepl("This PSA is of the scenario", unlist(output$psa_note), fixed = TRUE)))
+  })
+})
+
 test_that("server shows the results per person of the subgroups of one strategy", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -1176,6 +1218,27 @@ test_that("server shows the value of information for a population", {
     expect_equal(voi_evppi()$evppi, psa_evppi()$evppi * voi_population())
     html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
     expect_match(html, "for a population of 8,608 people", fixed = TRUE)
+  })
+})
+
+test_that("the population of a scenario's PSA is discounted at the scenario's rate for costs", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(voi_people = 1000, voi_years = 10, voi_discount = NA)
+    expect_equal(voi_population(), pex_population(1000, 10, 0.06))
+    session$setInputs(psa_n = 20, psa_seed = 1, psa_scenario = "Discount rates 3.5%", run_psa = 1)
+    expect_equal(voi_population(), pex_population(1000, 10, 0.035))
+    expect_match(output$voi_note$html, "discounted at 3.5% a year, the scenario's rate for costs",
+                 fixed = TRUE)
+    session$setInputs(voi_discount = 5)
+    expect_equal(voi_population(), pex_population(1000, 10, 0.05))
+    session$setInputs(voi_discount = NA, psa_scenario = "", run_psa = 2)
+    expect_equal(voi_population(), pex_population(1000, 10, 0.06))
+    expect_match(output$voi_note$html, "discounted at 6% a year, the model's rate for costs",
+                 fixed = TRUE)
   })
 })
 

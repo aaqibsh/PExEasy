@@ -350,6 +350,17 @@ test_that("a simulation's PSA gives each sample its own patients", {
   expect_false(identical(unname(psa$cost[2, ]), one(2)))
 })
 
+test_that("the PSA of a simulation's scenario is the PSA of the scenario's model", {
+  m <- ssd_patients(40L)
+  psa <- pex_run_psa(m, n_sim = 3, seed = 5, scenario = "scenario_1")
+  ref <- pex_run_psa(pex_apply_scenario(m, "scenario_1"), n_sim = 3, seed = 5)
+  for (f in c("params", "cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
+    expect_identical(psa[[f]], ref[[f]])
+  }
+  expect_identical(psa$scenario, "scenario_1")
+  expect_false(identical(psa$cost, pex_run_psa(m, n_sim = 3, seed = 5)$cost))
+})
+
 test_that("simulated times to death agree with an exponential curve", {
   m <- pex_model(
     type = "des",
