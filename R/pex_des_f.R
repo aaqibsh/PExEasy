@@ -418,8 +418,9 @@
 # * patient-and-strategy items: also every patient item, the items of their
 #   level above them and `strategy`;
 # * the start: every item, the events scheduled at the start in the rows
-#   above for every strategy the row is for (their times; Inf when such a
-#   row's condition was FALSE), `strategy`, `patient`, `patients` and `run`;
+#   above for every strategy the row is for, in rows for all strategies or
+#   for that strategy (their times; Inf when such a row's condition was
+#   FALSE), `strategy`, `patient`, `patients` and `run`;
 # * reactions: every item and every built-in name.
 .pex_des_compile <- function(model, log = NULL) {
   failed <- FALSE
@@ -484,11 +485,17 @@
   rx <- model$reactions
   react_expr <- cond_expr <- vector("list", nrow(rx))
   scheduled <- scheduled_for <- character()
+  # The events a start row for `strategy` (empty: all) can use: those each
+  # of its strategies has scheduled in the rows above.
+  scheduled_by <- function(strategy) {
+    for_one <- function(s) scheduled[scheduled_for %in% c("", s)]
+    if (nzchar(strategy)) return(for_one(strategy))
+    Reduce(intersect, lapply(model$strategies$name, for_one))
+  }
   for (k in seq_len(nrow(rx))) {
     at_start <- !nzchar(rx$event[k])
     symbols <- c(base, it$name, if (at_start) {
-      c("strategy", "patient", "patients", "run",
-        scheduled[scheduled_for %in% c("", rx$strategy[k])])
+      c("strategy", "patient", "patients", "run", scheduled_by(rx$strategy[k]))
     } else {
       names(.pex_des_builtins)
     })
@@ -1348,5 +1355,168 @@
                           description = c("QALYs", "Costs")),
     scenarios = data.frame(scenario = rep(c("scenario_1", "scenario_2"), each = 7L),
                            input = rep(names(pv), 2L), value = c(low, high))
+  )
+}
+
+# WARDEN's article "Example in Early Breast Cancer" (example_eBC) as its code
+# writes it. Its other_inp os.early and os.mbc are items that start at Inf,
+# the value WARDEN gives one never assigned, and n_ae, assigned in reactions
+# before any use, starts at 0. The event 2ndline_mbc is second_line_mbc, as
+# a name starts with a letter. The utility's last else if has no else in
+# the article; here the last case is the else, the same with flags of 0 or 1.
+.pex_example_warden_ebc <- function() {
+  util <- c(util.idfs.ontx = 0.75, util.idfs.offtx = 0.8, util.remission = 0.9,
+            util.recurrence = 0.7, util.mbc.progression.mbc = 0.6, util.mbc.pps = 0.5)
+  cost <- c(cost.idfs.tx = 40000, cost.recurrence = 5000, cost.mbc.tx = 3000,
+            cost.tx.beva = 10000, cost.idfs.txnoint = 30000, cost.idfs = 10000,
+            cost.mbc.progression.mbc = 20000, cost.mbc.pps = 30000, cost.2ndline = 20000,
+            cost.ae = 1000)
+  tte <- function(coef1, hr = "") {
+    paste0("draw_tte(1, \"lnorm\", coef1 = ", coef1, ", coef2 = log(0.2)",
+           if (nzchar(hr)) paste0(", beta_tx = ", hr), ")")
+  }
+  q <- paste("if (fl.idfs == 1) util.idfs.ontx * fl.idfs.ontx + (1 - fl.idfs.ontx) *",
+             "(1 - fl.idfs.ontx) else if (fl.idfs == 0 & fl.mbcs == 0) util.remission *",
+             "fl.remission + fl.recurrence * util.recurrence else util.mbc.progression.mbc *",
+             "fl.mbcs.progression.mbc + (1 - fl.mbcs.progression.mbc) * util.mbc.pps")
+  c_mbc <- paste("cost.mbc.tx * fl.mbcs.ontx + cost.mbc.progression.mbc *",
+                 "fl.mbcs.progression.mbc + cost.mbc.pps * (1 - fl.mbcs.progression.mbc) +",
+                 "cost.2ndline * fl.mbcs_2ndline")
+  c_idfs <- paste("if (strategy == \"noint\") cost.idfs.txnoint * fl.idfs.ontx + cost.idfs",
+                  "else (cost.idfs.tx) * fl.idfs.ontx + cost.tx.beva * fl.tx.beva + cost.idfs")
+  c_rec <- "cost.recurrence * fl.recurrence"
+  n_ae <- "qpois(draw_n(rnd_stream_ae), lambda = 0.25 * (time - previous_time))"
+  remission <- "fl.remission == 1"
+  late <- "fl.remission == 1 && min(os.early, nat.os.s) > recurrence"
+  early <- "fl.remission == 0"
+  # One row of the reactions: event, strategy, action, target, formula,
+  # condition.
+  row <- function(event, strategy, action, target, expression = "", condition = "") {
+    data.frame(event = event, strategy = strategy, action = action, target = target,
+               expression = expression, condition = condition)
+  }
+  set_qc <- function(event, c_formula) {
+    rbind(row(event, "", "set", "q_default", q), row(event, "", "set", "c_default", c_formula))
+  }
+  flags <- function(event, names, values) row(event, "", "set", names, values)
+  ae_count <- function(event) {
+    rbind(row(event, "", "set", "n_ae", n_ae),
+          row(event, "", "schedule", "ae", "time + 0.0001", "n_ae > 0"),
+          row(event, "", "set", "n_ae", "n_ae - 1", "n_ae > 0"))
+  }
+  start <- rbind(
+    row("", "", "schedule", "start", "0"),
+    row("", "int", "schedule", "idfs", tte(2)),
+    row("", "noint", "schedule", "idfs", tte(2, "1.2")),
+    row("", "int", "schedule", "ttot.early", paste0("min(", tte(2), ", idfs)")),
+    row("", "noint", "schedule", "ttot.early", paste0("min(", tte(2, "1.2"), ", idfs)")),
+    row("", "int", "schedule", "ttot.beva", tte(2)),
+    row("", "int", "set", "os.early", tte(3)),
+    row("", "noint", "set", "os.early", tte(3, "1.2")),
+    row("", "", "schedule", "recurrence", paste("idfs +", tte(2)), remission),
+    row("", "", "schedule", "remission", "idfs", remission),
+    row("", "", "set", "os.mbc", paste(tte(0.8), "+ idfs + recurrence"), late),
+    row("", "", "schedule", "progression.mbc", paste(tte(0.5), "+ idfs + recurrence"), late),
+    row("", "", "schedule", "ttot", paste(tte(0.5), "+ idfs + recurrence"), late),
+    row("", "", "schedule", "start.early.mbc", tte(2.3), early),
+    row("", "", "schedule", "idfs", "ifelse(start.early.mbc < idfs, start.early.mbc, idfs)",
+        early),
+    row("", "", "schedule", "ttot.early",
+        "min(ifelse(start.early.mbc < idfs, start.early.mbc, idfs), ttot.early)", early),
+    row("", "", "set", "os.mbc", paste(tte(0.8), "+ start.early.mbc"), early),
+    row("", "", "schedule", "progression.mbc", paste(tte(0.5), "+ start.early.mbc"), early),
+    row("", "", "schedule", "ttot", paste(tte(0.5), "+ start.early.mbc"), early),
+    row("", "", "schedule", "os", "min(os.mbc, os.early, nat.os.s)"))
+  reactions <- rbind(
+    start,
+    set_qc("ttot", c_mbc), flags("ttot", "fl.mbcs.ontx", "0"),
+    set_qc("ttot.beva", c_mbc), flags("ttot.beva", "fl.tx.beva", "0"),
+    set_qc("progression.mbc", c_mbc),
+    flags("progression.mbc", c("fl.mbcs.progression.mbc", "fl.mbcs_2ndline"), c("0", "1")),
+    row("progression.mbc", "", "schedule", "second_line_mbc",
+        "time + qexp(draw_n(rnd_stream_mbc), 0.08) / 12"),
+    set_qc("idfs", c_idfs), flags("idfs", "fl.idfs", "0"),
+    set_qc("ttot.early", c_idfs), flags("ttot.early", c("fl.idfs.ontx", "fl.tx.beva"), "0"),
+    ae_count("ttot.early"),
+    set_qc("remission", c_rec), flags("remission", "fl.remission", "1"),
+    set_qc("recurrence", c_rec),
+    flags("recurrence", c("fl.recurrence", "fl.remission", "fl.mbcs", "fl.mbcs.progression.mbc"),
+          c("1", "0", "1", "1")),
+    set_qc("start.early.mbc", c_rec),
+    flags("start.early.mbc", c("fl.mbcs", "fl.mbcs.progression.mbc"), "1"),
+    set_qc("second_line_mbc", c_mbc), flags("second_line_mbc", "fl.mbcs_2ndline", "0"),
+    ae_count("second_line_mbc"),
+    row("ae", "", "schedule", "ae", "time", "n_ae > 0"),
+    row("ae", "", "set", "n_ae", "n_ae - 1", "n_ae > 0"),
+    set_qc("ae", c_mbc), flags("ae", "c_ae", "cost.ae"),
+    row("ae", "", "change_time", "os", "max(get_event(\"os\") - 0.125, time + 0.0001)"),
+    set_qc("os", c_mbc),
+    flags("os", c("fl.tx.beva", "fl.mbcs.ontx", "fl.idfs", "fl.mbcs"), "0"),
+    row("os", "", "end", ""))
+  pex_model(
+    type = "des",
+    name = "Early breast cancer simulation (WARDEN's example_eBC)",
+    description = paste(
+      "WARDEN's example in early breast cancer: patients start disease-free on treatment",
+      "and go into remission, followed by a possible recurrence, or have an early",
+      "metastasis; metastatic disease progresses to a second line of treatment, and each",
+      "adverse event brings death forward by 1.5 months. As in the article's code, values",
+      "are computed from flags before the flags change, the utility off treatment",
+      "evaluates to 1, and the times after a recurrence count the disease-free time twice."),
+    settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
+                            comparator = "noint", patients = 2000L),
+    strategies = data.frame(name = c("int", "noint"),
+                            description = c("Intervention", "No intervention")),
+    parameters = data.frame(
+      name = c(names(util), names(cost)),
+      description = c(
+        "Utility, disease-free on treatment", "Utility, disease-free off treatment",
+        "Utility in remission", "Utility after a recurrence",
+        "Utility, metastatic before progression", "Utility, metastatic after progression",
+        "Cost per year of treatment, disease-free", "Cost per year after a recurrence",
+        "Cost per year of treatment, metastatic", "Cost per year of the added treatment",
+        "Cost per year of treatment without the intervention",
+        "Cost per year, disease-free", "Cost per year, metastatic before progression",
+        "Cost per year, metastatic after progression", "Cost per year, second line",
+        "Cost of an adverse event"),
+      value = unname(c(util, cost)),
+      dist = rep(c("normal", "gamma"), c(length(util), length(cost))),
+      se = unname(c(rep(0.02, length(util)), cost / 5))),
+    items = data.frame(
+      name = c("sex_pt", "nat.os.s", "fl.remission", "fl.idfs.ontx", "fl.idfs", "fl.mbcs.ontx",
+               "fl.mbcs.progression.mbc", "fl.tx.beva", "fl.mbcs", "fl.mbcs_2ndline",
+               "fl.recurrence", "q_default", "c_default", "c_ae", "rnd_stream_ae",
+               "rnd_stream_mbc", "os.early", "os.mbc", "n_ae"),
+      description = c("Sex", "Time to death from other causes, from age 50",
+                      "In remission (1) or with an early metastasis (0)",
+                      "On treatment, disease-free", "Disease-free",
+                      "On treatment, metastatic", "Metastatic before progression",
+                      "On the added treatment", "Metastatic", "On the second line",
+                      "After a recurrence", "Utility", "Cost per year",
+                      "Cost of an adverse event, once",
+                      "Random numbers of the adverse events",
+                      "Random numbers of the second line",
+                      "Time to death, early disease", "Time to death, metastatic disease",
+                      "Adverse events still to happen"),
+      level = rep(c("patient", "patient_strategy"), c(3L, 16L)),
+      expression = c(
+        "ifelse(rbinom(1, 1, p = 0.01), \"male\", \"female\")",
+        paste("rcond_gompertz(1, shape = if (sex_pt == \"male\") 0.102 else 0.115,",
+              "rate = if (sex_pt == \"male\") 0.000016 else 0.0000041, lower_bound = 50)"),
+        "rbinom(1, 1, 0.8)", "1", "1", "1", "1", "1", "0", "0", "0", q, c_idfs, "0",
+        "random_stream(100)", "random_stream(100)", "Inf", "Inf", "0"),
+      output = c(FALSE, TRUE, rep(FALSE, 14L), TRUE, TRUE, FALSE)),
+    events = data.frame(
+      name = c("start", "ttot", "ttot.beva", "progression.mbc", "os", "idfs", "ttot.early",
+               "remission", "recurrence", "start.early.mbc", "ae", "second_line_mbc"),
+      description = c("Start", "End of treatment, metastatic", "End of the added treatment",
+                      "Progression, metastatic", "Death", "End of the disease-free time",
+                      "End of treatment, disease-free", "Remission", "Recurrence",
+                      "Early metastasis", "Adverse event", "Start of the second line")),
+    reactions = reactions,
+    outcomes = data.frame(variable = c("q_default", "c_default", "c_ae"),
+                          kind = c("qaly", "cost", "cost"),
+                          accrual = c("ongoing", "ongoing", "instant"),
+                          description = c("QALYs", "Costs per year", "Costs of adverse events"))
   )
 }

@@ -6958,3 +6958,63 @@ column, checked in the browser, where the example runs: int 54,126 and
 case, 14 one-way runs, 2 scenarios). Review against the plan: points 1-6
 are covered; streams keep WARDEN's sharing between strategies (D86
 `[discuss]` 5).
+
+### 9.7 Phase 2c: early breast cancer (D86)
+
+WARDEN's article "Example in Early Breast Cancer" (example_eBC) needs no
+new kind of statement now that streams exist: twelve events, conditional
+first events, adverse events counted with `qpois()` from a stream, an
+instant cost, and a change of the time of death at each adverse event. One
+rule of the checks is narrower than its documentation: a start row for
+every strategy sees only the events scheduled above it in rows for every
+strategy, while the article schedules `idfs` in a row per strategy (the
+comparator's with a hazard ratio) and then uses it in rows for both.
+
+Specification:
+
+1. A start row sees each event scheduled above it for every strategy the
+   row is for: in a row for one strategy, the events scheduled in rows for
+   that strategy or for all; in a row for all strategies, the events that
+   every strategy has scheduled above it (in rows for all strategies or
+   for that strategy). An event scheduled above for some strategies only
+   stays an unknown name in a row for all of them.
+2. `pex_example("warden_ebc")`: the article's model as its code writes it:
+   2,000 patients, discount rates 3% (WARDEN's default; the article sets
+   none), 16 parameters (utilities normal with SE 0.02, as the article's
+   `MASS::mvrnorm()` with a diagonal covariance; costs gamma with SE a
+   fifth of the value), the items of each patient and of each patient in
+   each strategy, 12 events in the article's order (which breaks ties) and
+   the reactions in the article's order. The article's `other_inp`
+   (`os.early`, `os.mbc`) are items that start at Inf, the value WARDEN
+   gives one that is never assigned, and `n_ae`, assigned in reactions
+   before any use, an item that starts at 0. The event `2ndline_mbc` is
+   named `second_line_mbc` (a name starts with a letter). The text item
+   `sex_pt` is not kept for each patient (kept items are numbers); the
+   article's other kept values are. Base case identical to the article's
+   code run by WARDEN.
+3. The article's oddities stay as written and are noted in the
+   description: values are computed from flags before the flags change,
+   and the utility off treatment evaluates to 1. Its utility formula's
+   last `else if` has no `else`; PEx Easy's formulas need one, so the last
+   case is the `else`, which gives the same values because the flags are 0
+   or 1.
+4. Offered in the desktop app's example menu, described in
+   `?pex_example`, checked in `tools/pex_crossvalidate.R` and shown in the
+   validation article.
+
+Plan: `R/pex_des_f.R` (the start-row rule in `.pex_des_compile()`, the
+example `.pex_example_warden_ebc()`), `R/pex_io_f.R`, `R/pex_app_f.R`;
+tests first in `test-pex_des_f.R` (the rule; the example against the
+article's code in `helper-pex.R`, `pex_ebc_vignette()`), NEWS, article,
+cross-check, index.
+
+Plan review: point 1 widens what the checks accept to what WARDEN runs
+(every event is defined, Inf until scheduled, before a strategy's start
+code), so no model that passed before fails now; points 2 to 4 are data
+and documentation, tested against the article's code.
+
+Status (2026-12-12): done. The example gives the article's numbers exactly
+with 300 patients (tests) and its 2,000 (cross-check, 12 numbers). A third
+oddity found while writing it is kept and noted in the description, D86
+and the article: the times after a recurrence add the disease-free time
+to the recurrence's time, which already includes it.

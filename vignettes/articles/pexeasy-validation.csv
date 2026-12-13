@@ -281,6 +281,18 @@
 "WARDEN simulation","WARDEN's article example_ssd_stream, its own code, 1,000 patients","example_ssd_stream, scenario_2","cost, discounted","noint",68432.1295057386,68432.1295057386,0,0.0000684321295057386,TRUE
 "WARDEN simulation","WARDEN's article example_ssd_stream, its own code, 1,000 patients","example_ssd_stream, scenario_2","QALYs, discounted","int",6.70235668307279,6.70235668307279,0,0.00000000670235668307279,TRUE
 "WARDEN simulation","WARDEN's article example_ssd_stream, its own code, 1,000 patients","example_ssd_stream, scenario_2","QALYs, discounted","noint",6.47749661717829,6.47749661717829,0,0.00000000647749661717829,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","cost, discounted","int",425039.188293757,425039.188293757,0,0.000425039188293757,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","cost, discounted","noint",239900.743355345,239900.743355345,0,0.000239900743355345,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","QALYs, discounted","int",10.8735520860299,10.8735520860299,0,0.0000000108735520860299,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","QALYs, discounted","noint",9.72070839406389,9.72070839406389,0,0.00000000972070839406389,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","life years, discounted","int",13.5963442490983,13.5963442490983,0,0.0000000135963442490983,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","life years, discounted","noint",12.1777382295338,12.1777382295338,0,0.0000000121777382295338,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","cost, undiscounted","int",486746.963482431,486746.963482431,0,0.000486746963482431,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","cost, undiscounted","noint",267302.143508722,267302.143508722,0,0.000267302143508722,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","QALYs, undiscounted","int",14.3127684382612,14.3127684382612,0,0.0000000143127684382612,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","QALYs, undiscounted","noint",12.3058410666296,12.3058410666296,0,0.0000000123058410666296,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","life years, undiscounted","int",17.7102405574046,17.7102405574046,0,0.0000000177102405574046,TRUE
+"WARDEN simulation","WARDEN's article example_eBC, its own code, 2,000 patients","example_eBC, base case","life years, undiscounted","noint",15.2966908810592,15.2966908810592,0,0.0000000152966908810592,TRUE
 "WARDEN simulation, closed forms","Expected value of the model's distribution, 20,000 patients","Exponential death (rate 0.08)","life years, undiscounted","All",12.4992510331643,12.5,-0.000748966835661946,0.264514386046387,TRUE
 "WARDEN simulation, closed forms","Expected value of the model's distribution, 20,000 patients","Exponential death (rate 0.08)","life years, discounted","All",8.74591771903945,8.74114972771136,0.00476799132809091,0.135940218215587,TRUE
 "WARDEN simulation, closed forms","Expected value of the model's distribution, 20,000 patients","Exponential death (rate 0.08)","QALYs, discounted (utility 0.8)","All",6.99673417523156,6.99291978216908,0.00381439306247344,0.108752174572469,TRUE

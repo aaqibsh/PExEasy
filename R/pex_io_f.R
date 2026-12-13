@@ -584,6 +584,12 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   sicker. The parameters hold the one-way ranges, PSA distributions and
 #'   scenarios of the article's sensitivity analysis. The tests reproduce its
 #'   results exactly with its own code.
+#' * `"warden_ebc"`: WARDEN's article "Example in Early Breast Cancer": twelve
+#'   events, first events that depend on the patient (remission or an early
+#'   metastasis), adverse events counted from a random stream, each bringing
+#'   death forward, and an instant cost. As in the article's code, values are
+#'   computed from flags before the flags change. The tests reproduce its
+#'   results exactly with its own code.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
@@ -629,7 +635,7 @@ pex_to_r_script <- function(model, path = NULL) {
 #' summary(pex_run(m))
 pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time",
                                  "cancer_psm", "warden_ssd", "warden_markov",
-                                 "warden_inputs", "warden_ssd_stream")) {
+                                 "warden_inputs", "warden_ssd_stream", "warden_ebc")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
@@ -640,7 +646,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                   warden_ssd = .pex_example_warden_ssd(),
                   warden_markov = .pex_example_warden_markov(),
                   warden_inputs = .pex_example_warden_inputs(),
-                  warden_ssd_stream = .pex_example_warden_ssd_stream())
+                  warden_ssd_stream = .pex_example_warden_ssd_stream(),
+                  warden_ebc = .pex_example_warden_ebc())
   pex_dsa_fill_ranges(model)
 }
 

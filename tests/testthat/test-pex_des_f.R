@@ -535,3 +535,42 @@ test_that("a model with random streams survives JSON, reports its actions and gi
     type = "message")
   expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
 })
+
+test_that("a start row sees the events every strategy it is for has scheduled above it", {
+  m <- pex_test_des()
+  r <- m$reactions
+  r <- rbind(r[1:2, ], r[2:nrow(r), ])
+  r$strategy[2:3] <- c("A", "B")
+  r$expression[4] <- "check2 + 2"
+  rownames(r) <- NULL
+  m$reactions <- r
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_equal(pex_run(m)$summary$cost_undisc, c(450, 650))
+  one <- m
+  one$reactions <- one$reactions[-3, ]
+  expect_des_check(one, "Reactions", "unknown name 'check2'")
+  b_only <- m
+  b_only$reactions$strategy[4] <- "B"
+  expect_identical(nrow(des_checks(b_only)), 0L)
+})
+
+test_that("WARDEN's early breast cancer article is reproduced exactly", {
+  m <- pex_example("warden_ebc")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(m$settings$patients, 2000L)
+  expect_identical(m$events$name[c(1, 12)], c("start", "second_line_mbc"))
+  m$settings$patients <- 300L
+  res <- pex_run(m)
+  ref <- pex_ebc_vignette(300L)
+  s <- res$summary
+  expect_identical(s$strategy, c("int", "noint"))
+  expect_identical(s$cost, unname(ref$total_costs[s$strategy]))
+  expect_identical(s$qaly, unname(ref$total_qalys[s$strategy]))
+  expect_identical(s$ly, unname(ref$total_lys[s$strategy]))
+  expect_identical(s$cost_undisc, unname(ref$total_costs_undisc[s$strategy]))
+  expect_identical(s$qaly_undisc, unname(ref$total_qalys_undisc[s$strategy]))
+  expect_true(all(c("os.early", "os.mbc", "nat.os.s") %in% names(res$patients)))
+  p <- m$parameters
+  expect_identical(p$se[p$name == "cost.idfs.tx"], 8000)
+  expect_identical(p$dist[p$name == "util.mbc.pps"], "normal")
+})

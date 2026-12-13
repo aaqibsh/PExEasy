@@ -246,8 +246,9 @@ strategy) and the built-in names \code{patients} (the number of patients),
 \code{run} (the PSA sample, 1 otherwise), \code{patient} (1, 2, ...), \code{strategy}
 (its name, as text), and in reactions to events \code{time} (years since the
 start) and \code{previous_time} (the time of the patient's previous event). At
-the start, a formula can use the time of an event scheduled in a row
-above. Besides the functions of other formulas, simulation formulas can
+the start, a formula can use the time of an event that rows above it
+schedule for every strategy its row is for (\code{Inf} when none of those rows
+applied). Besides the functions of other formulas, simulation formulas can
 use text in quotes, \code{if (...) a else b}, \code{&&}, \code{||}, \code{x[k]}, \code{c()},
 \code{rep()}, \code{seq()}, \code{sum()}, \code{length()}, random numbers such as \code{rexp()}
 and \code{runif()}, quantile and distribution functions such as \code{qexp()},

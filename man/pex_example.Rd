@@ -6,7 +6,7 @@
 \usage{
 pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
-    "warden_markov", "warden_inputs", "warden_ssd_stream")
+    "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc")
 )
 }
 \arguments{
@@ -78,6 +78,12 @@ streams (\code{random_stream()}, \code{draw_n()}) and a luck adjustment
 (\code{set_random_n}) moves the time of death of some patients who become
 sicker. The parameters hold the one-way ranges, PSA distributions and
 scenarios of the article's sensitivity analysis. The tests reproduce its
+results exactly with its own code.
+\item \code{"warden_ebc"}: WARDEN's article "Example in Early Breast Cancer": twelve
+events, first events that depend on the patient (remission or an early
+metastasis), adverse events counted from a random stream, each bringing
+death forward, and an instant cost. As in the article's code, values are
+computed from flags before the flags change. The tests reproduce its
 results exactly with its own code.
 }
 

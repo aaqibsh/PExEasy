@@ -572,6 +572,25 @@ The `r nrow(str_rows[grepl("one-way", str_rows$model), ])` costs and QALYs
 of its one-way runs also agree exactly (the largest difference is
 `r sci(max(abs(str_rows$difference)))`).
 
+"Example in Early Breast Cancer" (example_eBC) follows patients through
+twelve events: the end of the disease-free time on treatment, remission
+and a possible recurrence or an early metastasis, progression to a second
+line, and adverse events, each of which brings death forward by 1.5 months.
+Its first events depend on the patient: a patient in remission has the
+times of metastatic disease only if alive at the recurrence. In PEx Easy,
+`pex_example("warden_ebc")`, these are rows at the start with conditions,
+in the article's order; the number of adverse events is drawn from a
+stream at the end of treatment and at the start of the second line, and
+their cost counts once, at each event. The model keeps the choices of the
+article's code: each reaction computes the utility and the cost from the
+flags before it changes them, and the times after a recurrence add the
+disease-free time to the time of the recurrence, which already includes
+it. With the article's 2,000 patients, every number agrees exactly:
+
+```{r, echo = FALSE}
+show(sim_rows[startsWith(sim_rows$model, "example_eBC"), ], "WARDEN")
+```
+
 ## Closed forms
 
 When the time to death follows a known distribution, the expected life

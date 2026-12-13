@@ -707,7 +707,8 @@ pexeasy_app <- function(model = NULL) {
                       "Selecting inputs: ranges and scenarios (WARDEN's example)" =
                         "warden_inputs",
                       "Sick-Sicker-Dead with random streams (WARDEN's example)" =
-                        "warden_ssd_stream")
+                        "warden_ssd_stream",
+                      "Early breast cancer (WARDEN's example)" = "warden_ebc")
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",

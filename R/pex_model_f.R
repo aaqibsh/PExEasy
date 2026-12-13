@@ -353,8 +353,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `run` (the PSA sample, 1 otherwise), `patient` (1, 2, ...), `strategy`
 #' (its name, as text), and in reactions to events `time` (years since the
 #' start) and `previous_time` (the time of the patient's previous event). At
-#' the start, a formula can use the time of an event scheduled in a row
-#' above. Besides the functions of other formulas, simulation formulas can
+#' the start, a formula can use the time of an event that rows above it
+#' schedule for every strategy its row is for (`Inf` when none of those rows
+#' applied). Besides the functions of other formulas, simulation formulas can
 #' use text in quotes, `if (...) a else b`, `&&`, `||`, `x[k]`, `c()`,
 #' `rep()`, `seq()`, `sum()`, `length()`, random numbers such as `rexp()`
 #' and `runif()`, quantile and distribution functions such as `qexp()`,

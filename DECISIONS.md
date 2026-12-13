@@ -2394,6 +2394,24 @@ later), **Open** (needs your input before going further).
   nowhere else, so a formula cannot replace it or count it. Example
   `warden_ssd_stream`. All three are identical to the articles' code,
   one-way runs and scenarios included (cross-check, tests).
+- **Phase 2c (2026-12-12):** WARDEN's article example_eBC is the example
+  `warden_ebc`. Its first events differ by strategy (the comparator's
+  times have a hazard ratio, only the intervention has the added
+  treatment), and its later start rows, for both strategies, use the times
+  each strategy's rows scheduled (`idfs`, `ttot.early`): a start row for
+  every strategy may now use an event that the rows above schedule for each
+  strategy (before, only events scheduled in rows for every strategy). The
+  article's `if` blocks are rows with conditions, in its order; its
+  other_inp `os.early` and `os.mbc` are items that start at Inf, the value
+  WARDEN gives one never assigned; its event `2ndline_mbc` is
+  `second_line_mbc`, as names start with a letter; its utility's last
+  `else if` is an `else` (the same with flags of 0 or 1). Kept, so the
+  numbers are the article's: each reaction computes the utility and cost
+  from the flags before it changes them, the utility off treatment
+  evaluates to 1 (`util.idfs.offtx` is unused, which `pex_validate()`
+  warns about), and the times after a recurrence add the disease-free time
+  to the time of the recurrence, which already includes it. Identical to
+  the article's code with its 2,000 patients (cross-check, tests).
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only
