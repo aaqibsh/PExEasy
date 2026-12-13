@@ -372,11 +372,22 @@ img, svg { max-width: 100%; height: auto; }
                "the dead state has the rest.</p>"),
         unlist(lapply(strategies, function(k) formulas("curves", k, k))))
     } else {
+      own <- intersect(strategies, model$initial_shares$strategy)
       c("<h2>Transitions</h2>",
         paste0("<p>Each row gives the probability of moving from a state to each state ",
                "in one cycle. C is one minus the other probabilities of the row; an ",
                "empty cell is 0.</p>"),
-        unlist(lapply(strategies, function(k) formulas("transitions", k, k))))
+        if (length(own) > 0L) {
+          paste0("<p>Strategies with starting shares of their own start with them: an empty ",
+                 "cell is 0 and C is one minus the other shares.",
+                 if (length(own) < length(strategies)) {
+                   " The other strategies start with the shares of the health states."
+                 }, "</p>")
+        },
+        unlist(lapply(strategies, function(k) {
+          c(formulas("transitions", k, k),
+            if (k %in% own) formulas("initial_shares", k, paste0(k, ": starting shares")))
+        })))
     },
     "<h2>Costs and utilities</h2>",
     paste0("<p>Utilities are values per year, counted for the length of each cycle; costs ",

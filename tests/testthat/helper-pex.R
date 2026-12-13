@@ -81,6 +81,12 @@ pex_add_parameter_groups <- function(model, groups) {
   .pex_as_model(x)
 }
 
+pex_add_initial_shares <- function(model, shares) {
+  x <- unclass(model)
+  x$initial_shares <- shares
+  .pex_as_model(x)
+}
+
 pex_add_budget <- function(model, budget) {
   x <- unclass(model)
   x$budget <- budget

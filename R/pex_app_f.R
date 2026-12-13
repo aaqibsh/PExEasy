@@ -1220,6 +1220,15 @@ pexeasy_app <- function(model = NULL) {
       shiny::selectInput("tr_strategy", "Strategy", character(0)),
       .pex_grid_div("grid_transitions"),
       bslib::card(
+        bslib::card_header("Starting shares in this strategy"),
+        shiny::p(class = "text-muted",
+                 "Leave the cells empty to start with the shares of 3. Health states. To",
+                 "start this strategy otherwise, such as with the outcomes of a test or of",
+                 "surgery before the model starts, give the share of the cohort that starts",
+                 "in each state, as a number or a formula: an empty cell is 0 and C is",
+                 "everyone else."),
+        .pex_grid_div("grid_initial_shares")),
+      bslib::card(
         bslib::card_header("State diagram"),
         shiny::uiOutput("diagram", class = "pex-diagram"))),
     bslib::nav_panel(
@@ -1896,9 +1905,9 @@ pexeasy_app <- function(model = NULL) {
   web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
-                     "curves", "state_values", "entry_values", "scenarios", "subgroups",
-                     "subgroup_values", "observed", "parameter_groups", "budget", "events",
-                     "resources", "items", "reactions", "outcomes", "patient_data")
+                     "curves", "initial_shares", "state_values", "entry_values", "scenarios",
+                     "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",
+                     "events", "resources", "items", "reactions", "outcomes", "patient_data")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the
@@ -1922,8 +1931,9 @@ pexeasy_app <- function(model = NULL) {
   type_pages <- list(markov = c("states", "transitions", "fit", "values"),
                      psm = c("states", "curves", "fit", "values"),
                      des = c("events", "items", "items", "reactions"))
-  strategy_input <- c(transitions = "tr_strategy", curves = "cv_strategy",
-                      state_values = "sv_strategy", entry_values = "ev_strategy")
+  strategy_input <- c(transitions = "tr_strategy", initial_shares = "tr_strategy",
+                      curves = "cv_strategy", state_values = "sv_strategy",
+                      entry_values = "ev_strategy")
   # The inputs of the analysis settings (D83). The discount rate of the
   # population is shown in percent.
   analysis_numbers <- c(psa_n = "psa_samples", psa_seed = "psa_seed",

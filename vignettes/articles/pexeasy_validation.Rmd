@@ -49,6 +49,7 @@ psm_rows <- grepl("partitioned survival", results$model) & !spline_rows
 dsa_rows <- grepl("one-way analysis vignette", results$model)
 het_rows <- grepl("heterogeneity vignette", results$model)
 profile_rows <- het_rows & grepl("^(cost|QALYs), profile ", results$quantity)
+start_rows <- grepl("starting shares of its own", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -335,7 +336,7 @@ discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
 show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows &
-               !dsa_rows & !het_rows, ], "heemod")
+               !dsa_rows & !het_rows & !start_rows, ], "heemod")
 ```
 
 heemod's vignette "Deterministic Sensitivity Analysis" runs a simpler
@@ -528,6 +529,25 @@ standard errors, but up to 64% with 1.96.
 
 ```{r, echo = FALSE}
 show(sst_rows, "WARDEN", allowed = "Allowed (3 SE)")
+```
+
+# Starting shares that differ by strategy
+
+A strategy can start with shares of its own (`initial_shares`), such as the
+outcomes of a test or of surgery before the model starts; the other
+strategies start with the shares of the health states. heemod's
+`run_model()` starts every strategy with the same `init`, so heemod was run
+a second time from the shares of the strategy that has its own, and that
+strategy is compared with the second run and the others with the first. In
+the HIV model (heemod's reproduction, run unchanged up to its `run_model()`
+call), combination therapy starts with 60% of the cohort in CD4 200-500,
+25% in CD4 below 200 and 15% with AIDS. In the Sick-Sicker model with the
+time spent Sick and no one-off values (see above), AB starts with 30% Sick,
+whose first cycle in Sick is the model's first, as for heemod's
+`state_time`:
+
+```{r, echo = FALSE}
+show(results[start_rows, ], "heemod")
 ```
 
 # Patient-level simulations

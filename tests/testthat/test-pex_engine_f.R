@@ -207,6 +207,64 @@ test_that("three-state model matches a manual matrix calculation", {
   expect_true(res$summary$qaly[2] > res$summary$qaly[1])
 })
 
+test_that("a strategy with starting shares of its own starts with them", {
+  m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "p_SD * 2.5")))
+  res <- pex_run(m)
+  r2p <- function(r) 1 - exp(-r)
+  P <- function(p_hs) {
+    lapply(1:15, function(t) {
+      p_hd <- 0.01 + 0.001 * t
+      matrix(c(1 - p_hs - p_hd, p_hs, p_hd, 0, 0.9, 0.1, 0, 0, 1), 3, byrow = TRUE)
+    })
+  }
+  expect_equal(unname(res$trace$Old), pex_manual_trace(c(0.9, 0.1, 0), P(r2p(0.2))))
+  tr <- pex_manual_trace(c(0.75, 0.25, 0), P(r2p(0.2 * 0.6)))
+  expect_equal(unname(res$trace$New), tr)
+  occ <- (tr[1:15, ] + tr[2:16, ]) / 2
+  expect_equal(res$summary$cost[2], sum((occ %*% c(600, 1500, 0)) * 1.03^-(0:14)))
+  expect_equal(res$summary$qaly[2], sum((occ %*% c(0.9, 0.6, 0)) * 1.015^-(0:14)))
+  sick <- pex_add_initial_shares(m, data.frame(strategy = "New", state = "Sick", expression = "1"))
+  expect_equal(unname(pex_run(sick)$trace$New[1, ]), c(0, 1, 0))
+})
+
+test_that("starting shares of a strategy give the results of a model that starts there", {
+  m <- pex_example("sick_sicker_time")
+  own <- pex_run(pex_add_initial_shares(m, data.frame(
+    strategy = "AB", state = c("Healthy", "Sick"), expression = c("C", "0.3"))))
+  ref_m <- m
+  ref_m$states$initial <- c(0.7, 0.3, 0, 0)
+  ref <- pex_run(ref_m)
+  plain <- pex_run(m)
+  cols <- c("strategy", "cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")
+  ab <- own$summary$strategy == "AB"
+  expect_equal(own$summary[ab, cols], ref$summary[ab, cols])
+  expect_equal(own$summary[!ab, cols], plain$summary[!ab, cols])
+  expect_equal(own$trace$AB, ref$trace$AB)
+  expect_equal(own$trace$AB[1, ], c(Healthy = 0.7, Sick = 0.3, Sicker = 0, Dead = 0))
+})
+
+test_that("the PSA of a starting share is linear in it, with the same samples", {
+  x <- unclass(pex_test_three_state())
+  x$parameters <- rbind(x$parameters, data.frame(
+    name = "p_start", description = "", value = 0.3, dist = "beta", se = 0.1, min = NA,
+    max = NA, dsa_low = 0.1, dsa_high = 0.5))
+  shares <- function(sick) {
+    pex_add_initial_shares(.pex_as_model(x), data.frame(
+      strategy = "New", state = c("Healthy", "Sick"), expression = c("C", sick)))
+  }
+  psa <- pex_run_psa(shares("p_start"), n_sim = 40, seed = 7)
+  healthy <- pex_run_psa(shares("0"), n_sim = 40, seed = 7)
+  sick <- pex_run_psa(shares("1"), n_sim = 40, seed = 7)
+  expect_identical(healthy$params, psa$params)
+  p <- psa$params[, "p_start"]
+  expect_gt(sd(p), 0.05)
+  for (out in c("cost", "qaly", "ly")) {
+    expect_equal(psa[[out]][, "New"], (1 - p) * healthy[[out]][, "New"] + p * sick[[out]][, "New"])
+    expect_identical(psa[[out]][, "Old"], healthy[[out]][, "Old"])
+  }
+})
+
 test_that("costs by category add up to the total", {
   res <- pex_run(pex_example("hiv"))
   bycat <- res$costs_by_category
@@ -368,6 +426,20 @@ test_that("engine errors name the strategy, state, cycle and run", {
   pm[2, "p_SD"] <- 1.5
   expect_error(.pex_engine(prep, pm, run_labels = c("base", "PSA sample 2")),
                "Sick.*PSA sample 2")
+})
+
+test_that("starting shares that cannot be used stop the run with the strategy, state and run", {
+  m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "p_SD * 2.5")))
+  prep <- .pex_prepare(m)
+  pm <- rbind(.pex_base_values(m), .pex_base_values(m))
+  pm[2, "p_SD"] <- 0.5
+  expect_error(.pex_engine(prep, pm, run_labels = c("base", "PSA sample 2")), paste0(
+    "Strategy 'New', starting shares: the share starting in 'Sick' is 1.25, which is not ",
+    "between 0 and 1 (PSA sample 2)."), fixed = TRUE)
+  timed <- pex_add_initial_shares(m, data.frame(strategy = "New", state = c("Healthy", "Sick"),
+                                                expression = c("C", "p_HD")))
+  expect_error(.pex_prepare(timed), "pex_validate()", fixed = TRUE)
 })
 
 test_that("pex_run refuses models with validation errors", {

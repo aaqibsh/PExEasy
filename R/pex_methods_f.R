@@ -507,7 +507,8 @@ li { margin: 0.2em 0; }"
                      "<i>P</i><sub><i>t</i></sub>, &emsp; <i>t</i> = 1, &hellip;, <i>T</i>"))),
       where(list(math("m_t", "<i>m</i><sub><i>t</i></sub>"), " = the shares of the cohort in ",
                  "the health states at the end of cycle ", t, ", a row vector, with ",
-                 math("m_0", "<i>m</i><sub>0</sub>"), " the shares at the start"),
+                 math("m_0", "<i>m</i><sub>0</sub>"), " the shares at the start",
+                 .pex_methods_start(model)),
             list(math("P_t", "<i>P</i><sub><i>t</i></sub>"), " = the probabilities of moving ",
                  "from each state (rows) to each state (columns) in cycle ", t, ", from the ",
                  "formulas under Transitions"),
@@ -978,6 +979,18 @@ li { margin: 0.2em 0; }"
                         "lr", caption = "Lookup tables", code = 1L)))
 }
 
+# Where the shares at the start came from, when a strategy has its own (D97).
+.pex_methods_start <- function(model) {
+  strategies <- model$strategies$name
+  own <- intersect(strategies, model$initial_shares$strategy)
+  if (length(own) == 0L) return(NULL)
+  if (length(own) == length(strategies)) {
+    return(", from the starting shares of each strategy under Transitions")
+  }
+  paste0(", from the health states under Model structure or, for ", .pex_and(own), ", from ",
+         if (length(own) == 1L) "its" else "their", " starting shares under Transitions")
+}
+
 # The formulas of each strategy, as in the report.
 .pex_methods_formulas <- function(model) {
   if (model$type == "des") return(.pex_methods_des_formulas(model))
@@ -993,11 +1006,23 @@ li { margin: 0.2em 0; }"
                         "at each cycle boundary; time is in years from the start.")),
         lapply(strategies, function(k) table_of("curves", k, k)))
     } else {
+      own <- intersect(strategies, model$initial_shares$strategy)
       c(list(.pex_doc_h(2, "Transitions"),
              .pex_doc_p("Each row gives the probabilities of moving from a state to each state ",
                         "in one cycle. ", .pex_doc_code("C"), " or ", .pex_doc_code("#"),
                         " is one minus the other probabilities of its row; an empty cell is 0.")),
-        lapply(strategies, function(k) table_of("transitions", k, k)))
+        if (length(own) > 0L) {
+          list(.pex_doc_p("Strategies with starting shares of their own start with them: an ",
+                          "empty cell is 0 and ", .pex_doc_code("C"), " or ",
+                          .pex_doc_code("#"), " is one minus the other shares.",
+                          if (length(own) < length(strategies)) {
+                            " The other strategies start with the shares of the health states."
+                          }))
+        },
+        do.call(c, lapply(strategies, function(k) {
+          c(list(table_of("transitions", k, k)),
+            if (k %in% own) list(table_of("initial_shares", k, paste0(k, ": starting shares"))))
+        })))
     },
     list(.pex_doc_h(2, "Costs and utilities"),
          .pex_doc_p("Utilities are values per year, counted for the length of each cycle; costs ",

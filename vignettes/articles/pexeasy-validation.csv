@@ -1454,6 +1454,18 @@
 "heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","QALYs","A",23.5627800437539,23.5627800437539,-3.5527136788005e-15,0.0000000235627800437539,TRUE
 "heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","QALYs","B",23.8868953793834,23.8868953793834,-7.105427357601e-15,0.0000000238868953793834,TRUE
 "heemod","heemod 1.1.1","Sick-Sicker, progression by time spent Sick (no one-off values)","QALYs","AB",24.9754606788345,24.9754606788345,-7.105427357601e-15,0.0000000249754606788345,TRUE
+"heemod","heemod 1.1.1","HIV, Combination with starting shares of its own","cost","Monotherapy",44663.4535636967,44663.4535636967,0.0000000000145519152283669,0.0000446634535636967,TRUE
+"heemod","heemod 1.1.1","HIV, Combination with starting shares of its own","cost","Combination",47696.4009519445,47696.4009519445,-0.0000000000145519152283669,0.0000476964009519445,TRUE
+"heemod","heemod 1.1.1","HIV, Combination with starting shares of its own","life years","Monotherapy",7.99120664584088,7.99120664584088,2.66453525910038e-15,0.00000000799120664584088,TRUE
+"heemod","heemod 1.1.1","HIV, Combination with starting shares of its own","life years","Combination",7.50462119953955,7.50462119953956,-1.77635683940025e-15,0.00000000750462119953955,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)","cost","SoC",135408.856575117,135408.856575117,0.0000000000873114913702011,0.000135408856575117,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)","cost","A",259258.072156418,259258.072156418,0.0000000000291038304567337,0.000259258072156418,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)","cost","B",237265.895739043,237265.895739043,0.0000000000291038304567337,0.000237265895739043,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)","cost","AB",367770.269389132,367770.269389132,0.000000000116415321826935,0.000367770269389132,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)","QALYs","SoC",22.6181169341084,22.6181169341084,-7.105427357601e-15,0.0000000226181169341084,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)","QALYs","A",23.5627800437539,23.5627800437539,-3.5527136788005e-15,0.0000000235627800437539,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)","QALYs","B",23.8868953793834,23.8868953793834,-7.105427357601e-15,0.0000000238868953793834,TRUE
+"heemod","heemod 1.1.1","Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)","QALYs","AB",24.605437211974,24.605437211974,-3.5527136788005e-15,0.000000024605437211974,TRUE
 "heemod","heemod 1.1.1","Survival curves, annual cycles, 40 years","life years, Exponential (rate = 0.15)","Reference",6.66260599437603,6.66260599437603,8.88178419700125e-16,0.00000000666260599437603,TRUE
 "heemod","heemod 1.1.1","Survival curves, annual cycles, 40 years","life years, Exponential (rate = 0.15)","Hazard ratio 0.7",9.38961171188764,9.38961171188765,-5.32907051820075e-15,0.00000000938961171188764,TRUE
 "heemod","heemod 1.1.1","Survival curves, annual cycles, 40 years","life years, Weibull (shape = 1.4, scale = 12)","Reference",10.9150809307446,10.9150809307446,1.77635683940025e-15,0.0000000109150809307446,TRUE

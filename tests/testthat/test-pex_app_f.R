@@ -369,6 +369,36 @@ test_that("server edits the curves and switches the model type", {
   })
 })
 
+test_that("the transitions page has a grid of the starting shares of the strategy chosen", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- .pex_ui()
+  expect_true("grid_initial_shares" %in% unlist(ui))
+  expect_match(as.character(ui), "Starting shares in this strategy", fixed = TRUE)
+})
+
+test_that("server edits the starting shares of the strategy chosen for the transitions", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    qaly_before <- base_run()$results$summary$qaly
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(tr_strategy = "New")
+    expect_equal(sent$grid_initial_shares$context$strategy, "New")
+    g <- .pex_grid_get(model(), "initial_shares", "New")
+    rows <- g$rows
+    rows[[g$context$keys[1]]] <- c("C", "0.5", "")
+    session$setInputs(grid_initial_shares = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$initial_shares$expression, c("C", "0.5"))
+    expect_equal(base_run()$results$summary$qaly[1], qaly_before[1])
+    expect_lt(base_run()$results$summary$qaly[2], qaly_before[2])
+  })
+})
+
 test_that("server opens the curves page when undo hides the transitions page", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

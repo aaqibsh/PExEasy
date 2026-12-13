@@ -433,6 +433,11 @@ a value in a way `testServer()` cannot show it:
    0.03 off) and ahead of it, in all eight arrows of `thr`; the margins
    pass as they are. Fix: in that test, read the numbers with
    `gregexpr("(?<=[\" ])-?[0-9.]+(?=[\" ])", h, perl = TRUE)`.
+27. (10.6, a new test) `test-pex_report_f.R`, "the report shows the
+   starting shares of the strategies that have their own", expects the
+   formula as `<code>p_SD * 2.5</code>`, but the report writes every
+   formula cell as `<td class="code">...</td>` (its other four expectations
+   pass). Fix: expect `<td class="code">p_SD * 2.5</td>`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9841,3 +9846,131 @@ units over two, three and four columns (from 62, 88 and 114), so the
 widest arc in a row of five and its label stay clear of the rows above
 and below (a pre-existing fault the taller boxes made worse);
 `?pex_diagram_svg` says that the arrowheads need no ids.
+
+### 10.6 Starting shares by strategy (D97)
+
+Design. The roadmap's item 4 (section 6) and D14 ("revisit when strategies
+need different starting states"): every strategy of a Markov model starts
+with the shares of the States table's column *Share at start*. Strategies
+that act before the model starts need their own: a test that sends some
+people to treatment at once, surgery that some people do not survive, a
+screening programme that finds some cases early. These are the outcomes of
+the decision tree that often comes before a Markov model, and they depend
+on parameters (the test's sensitivity, the surgery's mortality), so the DSA
+and PSA must vary them. Options: (a) a column of numbers per strategy in
+the States table: no parameters, so no uncertainty; (b) formulas per
+strategy and state, like the curves of a partitioned survival model, with
+`C` for everyone else, as in a row of transitions. (b) is chosen; a
+strategy without formulas keeps the States table's shares, so models stay
+as they are.
+
+Specification (10.6):
+
+1. A model section `initial_shares` with columns `strategy`, `state` and
+   `expression`, normalized like the curves: a row without a strategy
+   applies to every strategy without a row of its own for the state; rows
+   without a formula are left out. Files list it after `curves`.
+2. In a Markov model, a strategy with rows starts with their shares, a
+   state without a row with none; `C` (or `#`) in one row gives its state 1
+   minus the others. A strategy without rows starts as the States table
+   says. Partitioned survival models and simulations do not use the
+   section.
+3. The formulas use parameters, calculations and tables, like the other
+   formulas, and are evaluated once for each run before the first cycle;
+   they cannot use `cycle`, `time`, `cycle_in_state` or `time_in_state`,
+   directly or through a calculation. The DSA, PSA, scenarios, thresholds,
+   two-way analyses, subgroups and budget impact use them through the
+   engine; so do the results by state, the survival from the trace and the
+   results by time horizon.
+4. Each run's shares are checked as a row of transition probabilities, with
+   the same tolerances: between 0 and 1, summing to 1 (with `C`, the others
+   at most 1). The error names the strategy, the state and the run, such as
+   "Strategy 'Test', starting shares: the share starting in 'Sick' is 1.2,
+   which is not between 0 and 1 (base case)."
+5. `pex_validate()` (section "Starting shares"): errors for an unknown
+   strategy or state, a second row for a strategy and state, a second `C`
+   in a strategy, a formula that cannot be read or uses unknown names and
+   a formula that uses the time; a warning when a partitioned survival
+   model or a simulation has rows ("not used"). Base-case shares that fail
+   item 4 are reported by the base-case run (section "Run"), as for the
+   transitions.
+6. Files: JSON and links keep the section; the R script writes it; the
+   changes between two versions list it ("Starting shares", by strategy and
+   state).
+7. App: on *6. Transitions*, below the transitions grid, a card "Starting
+   shares in this strategy" for the strategy chosen there: every state with
+   a formula column *Share at start*; a short text says that a strategy
+   with no formula starts as the States table says, that an empty cell is 0
+   and that `C` is everyone else. Renaming or deleting a state or a
+   strategy, renaming a parameter and *Add a copy* of a strategy carry the
+   rows along, as for the transitions. Both views show the card (the list of
+   expert-only options is fixed by a test).
+8. Report: under Transitions, each strategy with starting shares of its
+   own has their table after its transitions, and the text says that the
+   other strategies start as in Health states. Methods: the definition of
+   m_0 says the same, and the tables follow the transitions'.
+9. Documentation: `?pex_model`, NEWS, D97, the guide, CLAUDE.md, the
+   function index.
+
+Plan (10.6): tests first. `test-pex_model_f.R`: normalization (a row
+without a strategy fills strategies without their own row; empty formulas
+dropped; order), every check of item 5 and the warning. `test-pex_engine_f.R`:
+a three-state model by hand (two cycles, two strategies, one with its own
+shares and `C`); a strategy's results equal those of a one-strategy model
+whose States table holds the shares; a tunnel starts with the shares; a PSA
+of a share drawn from a beta parameter is linear in it (each run's costs
+and QALYs equal p times those of starting all in one state plus 1 - p times
+the other, with the same samples); the wording and run of the errors.
+`test-pex_io_f.R`: JSON, link and R script round trips; `pex_changes()`.
+`test-pex_app_grid_f.R`: the grid of one strategy, its edits, renames and
+deletions of states and strategies, a parameter rename and a copy.
+`test-pex_app_f.R`: the card's grid in the UI and an edit through the
+server. `test-pex_report_f.R` and `test-pex_methods_f.R`: the tables and
+sentences. Then `R/pex_model_f.R` (columns, normalization, checks, compile,
+help), `R/pex_engine_f.R` (preparation, start of the trace and tunnels,
+error wording), `R/pex_io_f.R`, `R/pex_changes_f.R`, `R/pex_app_grid_f.R`
+(a matrix section with one column), `R/pex_app_f.R` (card, grid list,
+strategy input), `R/pex_report_f.R`, `R/pex_methods_f.R`; a cross-check
+against heemod (the HIV model with each strategy run with its own `init`)
+and its row in the validation article; the guide.
+
+Plan review: models without the section give the same results, files,
+reports and methods (no test model has rows), so existing tests keep their
+values; the JSON of every model gains an empty section, and no test
+compares JSON text except item 9 of 5.1. Making the section a matrix
+section adds it to the grids that follow state and strategy edits, which
+the grid tests check per section, and to the formula tables of the report;
+the strategy-rename code loops over the matrix sections, the state-rename
+code lists its sections and gains this one. The expert-only list and the
+guided notes do not change. The web version sources the same files.
+
+Status (10.6): done. Tests: the new blocks pass (model 6 and 22
+expectations, engine 5, 4, 8 and 2, files 8, changes 4, grids 13, app 2
+and 4, methods 5) except the report's, whose other four expectations pass
+and whose `<code>` expectation does not match how the report writes every
+formula cell, `<td class="code">` (5.1 item 27). The full suite gives 44
+failures and 12 errors (6,185 expectations pass): the 10.5 list and
+item 27. Cross-check: heemod's reproduction of the HIV model, run unchanged up
+to its `run_model()` call and again from the shares of combination therapy
+(60%, 25% and 15% in the three living states), and the Sick-Sicker model
+with the time spent Sick, run again from the shares of AB (70% Healthy,
+30% Sick), give the same costs, QALYs and life years as PEx Easy with
+these strategies' own shares and the States table's for the others (12
+numbers, exact). The validation article has a section on them. Browser
+(Chromium, desktop app): on *6. Transitions*, the card shows the four
+states of the HIV example with empty cells for Monotherapy; C, 0.25 and
+0.15 for Combination leave Monotherapy's cells empty and give Combination
+47,696 and 7.505 life years, as heemod does, with Monotherapy unchanged; a
+share of 1.25 is an error under *8. Check* ("Run: Strategy 'Combination',
+starting shares: the share starting in 'CD4 below 200' is 1.25, which is
+not between 0 and 1 (base case)."), and undo brings back the model; the
+guided view shows the card; no console errors. The guide shows a strategy
+whose cohort starts with 1% dead after an operation. Code review (high,
+five findings): the validation CSV is regenerated (fixed); a strategy
+added as a row of the Strategies grid took the first strategy's starting
+shares with its other formulas, and now starts as the health states say
+(fixed, with a new grid test, 3 expectations); a one-line function written
+with `\()` and a roxygen line re-wrapped (fixed); the States table's
+shares must add up to 1 even when every strategy has shares of its own
+(skipped: they remain the start of a strategy added later). After the
+fixes, the grid and engine files fail only in item 2.

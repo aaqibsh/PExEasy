@@ -53,6 +53,18 @@ test_that("the time spent in a state and the times of a partitioned survival mod
   expect_match(psm, "as in a Markov model, `cycle` is $t$ and `time` is", fixed = TRUE)
 })
 
+test_that("the methods give the starting shares of the strategies that have their own", {
+  m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "p_SD * 2.5")))
+  md <- pex_methods(m)
+  expect_match(md, paste("the shares at the start, from the health states under Model structure",
+                         "or, for New, from its starting shares under Transitions"), fixed = TRUE)
+  expect_match(md, "New: starting shares", fixed = TRUE)
+  expect_match(md, "`p_SD * 2.5`", fixed = TRUE)
+  expect_false(grepl("Old: starting shares", md, fixed = TRUE))
+  expect_false(grepl("starting shares", pex_methods(pex_test_three_state()), fixed = TRUE))
+})
+
 test_that("the methods of a partitioned survival model follow its curves", {
   md <- pex_methods(pex_example("cancer_psm"))
   for (x in c("A partitioned survival model with 3 health states", "\\tilde S_k",

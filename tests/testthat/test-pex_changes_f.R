@@ -92,6 +92,18 @@ test_that("pex_changes names the rows of curves, values and observed survival", 
   expect_equal(ch$new[3], "Survival (0 to 1): 0.8")
 })
 
+test_that("pex_changes names starting shares by state and strategy, after the curves", {
+  old <- pex_test_three_state()
+  new <- pex_add_initial_shares(old, data.frame(strategy = "New", state = c("Healthy", "Sick"),
+                                                expression = c("C", "0.25")))
+  new$curves <- data.frame(strategy = "Old", state = "Sick", expression = "0.5")
+  ch <- pex_changes(old, .pex_as_model(new))
+  expect_equal(ch$section, c("Survival curves", "Starting shares", "Starting shares"))
+  expect_equal(ch$item, c("Sick (Old)", "Healthy (New)", "Sick (New)"))
+  expect_equal(ch$change, rep("added", 3))
+  expect_equal(ch$new[2:3], c("Formula: C", "Formula: 0.25"))
+})
+
 test_that("pex_changes matches correlations in either order and repeated rows in turn", {
   old <- pex_add_correlations(pex_test_three_state(),
                               data.frame(parameter_1 = "u_H", parameter_2 = "u_S",

@@ -322,6 +322,80 @@ test_that("pex_validate flags transition structure errors", {
   expect_true(has_check(m, "duplicate"))
 })
 
+test_that("pex_model keeps starting shares by strategy, filling strategies without their own", {
+  m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = c(NA, "New", "New", NA, "Old"),
+    state = c("Healthy", "Sick", "Healthy", "Sick", "Dead"),
+    expression = c("0.7", "0.4", "C", "0.3", "")))
+  expect_equal(m$initial_shares$strategy, c("Old", "Old", "New", "New"))
+  expect_equal(m$initial_shares$state, c("Healthy", "Sick", "Healthy", "Sick"))
+  expect_equal(m$initial_shares$expression, c("0.7", "0.3", "C", "0.4"))
+  plain <- pex_test_three_state()
+  expect_equal(names(plain$initial_shares), c("strategy", "state", "expression"))
+  expect_equal(nrow(plain$initial_shares), 0L)
+  m2 <- pex_model(states = c("A", "B"), strategies = c("x", "y"),
+                  initial_shares = data.frame(strategy = "y", state = "B", expression = "1"))
+  expect_equal(m2$initial_shares$strategy, "y")
+})
+
+test_that("pex_validate flags starting shares it cannot use", {
+  add <- function(strategy, state, expression) {
+    pex_add_initial_shares(pex_test_three_state(), data.frame(strategy = strategy, state = state,
+                                                              expression = expression))
+  }
+  found <- function(model, text, severity = "error", section = NULL) {
+    chk <- pex_validate(model)
+    any(chk$severity == severity & grepl(text, chk$message, fixed = TRUE) &
+          (is.null(section) | chk$section %in% section))
+  }
+  expect_false(any(pex_validate(add("New", c("Healthy", "Sick"),
+                                    c("C", "p_SD * 2.5")))$severity == "error"))
+  x <- unclass(pex_test_three_state())
+  x$parameters <- rbind(x$parameters, data.frame(
+    name = "p_start", description = "", value = 0.25, dist = "fixed", se = NA, min = NA,
+    max = NA, dsa_low = NA, dsa_high = NA))
+  only <- pex_add_initial_shares(.pex_as_model(x), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "p_start")))
+  chk <- pex_validate(only)
+  expect_false(any(chk$severity == "error"))
+  expect_false(any(grepl("p_start", chk$message, fixed = TRUE)))
+  expect_true(found(add("Newer", "Sick", "1"), "Starting shares row 1: unknown strategy 'Newer'."))
+  expect_true(found(add("New", "Ill", "1"), "Starting shares row 1: unknown state 'Ill'."))
+  expect_true(found(add("New", c("Sick", "Sick"), c("0.5", "0.5")),
+                    "State 'Sick' has more than one starting share in strategy 'New'."))
+  expect_true(found(add("New", c("Healthy", "Sick"), c("C", "#")),
+                    "Strategy 'New' has more than one complement ('C') among its starting shares"))
+  expect_true(found(add("New", "Sick", "1 +"), "Starting share of 'Sick' (strategy 'New')",
+                    section = "Starting shares"))
+  expect_true(found(add("New", "Sick", "q_unknown"), "q_unknown", section = "Starting shares"))
+  for (f in c("0.1 * cycle", "time", "1 - exp(-cycle_in_state)", "p_HD * 20",
+              "0 * time_in_state")) {
+    expect_true(found(add("New", c("Healthy", "Sick"), c("C", f)),
+                      "cannot use cycle, time, cycle_in_state or time_in_state",
+                      section = "Starting shares"), info = f)
+  }
+  expect_false(any(pex_validate(add("New", c("Healthy", "Sick"),
+                                    c("C", "cycle_length / 10")))$severity == "error"))
+  expect_true(found(add("New", c("Healthy", "Sick"), c("C", "p_SD * 12")), paste0(
+    "Strategy 'New', starting shares: the share starting in 'Sick' is 1.2, which is not between ",
+    "0 and 1 (base case).")))
+  expect_true(found(add("New", c("Healthy", "Sick"), c("0.5", "0.4")), paste0(
+    "Strategy 'New', starting shares: the shares must sum to 1 but sum to 0.9; correct them or ",
+    "use C for one of them (base case).")))
+  expect_true(found(add("New", c("Healthy", "Sick", "Dead"), c("C", "0.6", "0.5")), paste0(
+    "Strategy 'New', starting shares: the shares sum to 1.1, which is more than 1, so the ",
+    "complement (C) would be negative (base case).")))
+  psm <- pex_add_initial_shares(pex_test_psm(), data.frame(strategy = "A", state = "Nowhere",
+                                                           expression = "x"))
+  expect_false(any(pex_validate(psm)$severity == "error"))
+  expect_true(found(psm, "not used", "warning", "Starting shares"))
+  des <- pex_example("warden_ssd")
+  des$settings$patients <- 20L
+  des <- pex_add_initial_shares(des, data.frame(strategy = "", state = "S", expression = "1"))
+  expect_false(any(pex_validate(des)$severity == "error"))
+  expect_true(found(des, "not used", "warning", "Starting shares"))
+})
+
 test_that("a partitioned survival model keeps its type and both kinds of formulas", {
   m <- pex_test_psm()
   expect_equal(m$type, "psm")

@@ -2273,7 +2273,7 @@ if (has("heemod")) {
   # The Sick-Sicker model whose progression depends on the time spent Sick:
   # heemod's state_time counts the cycles in a state as cycle_in_state does.
   # heemod has no values on entering a state, so they are left out.
-  sst_heemod <- local({
+  sst_heemod_from <- function(init) {
     v <- sst_v
     params <- define_parameters(
       p_HD = 1 - exp(-v[["r_HD"]]), p_S1D = 1 - exp(-v[["r_HD"]] * v[["hr_S1"]]),
@@ -2301,8 +2301,9 @@ if (has("heemod")) {
     suppressMessages(run_model(SoC = strategy(), A = strategy(), B = strategy(),
                                AB = strategy(), parameters = params, cycles = 75,
                                cost = cost, effect = qaly, method = "life-table",
-                               init = c(1, 0, 0, 0)))
-  })
+                               init = init))
+  }
+  sst_heemod <- sst_heemod_from(c(1, 0, 0, 0))
   sst_trapezoid <- pex_example("sick_sicker_time")
   sst_trapezoid$entry_values <- sst_trapezoid$entry_values[0, ]
   ours <- pex_run(sst_trapezoid)$summary
@@ -2312,6 +2313,52 @@ if (has("heemod")) {
             per_person(sst_heemod, ".cost"), exact(ours$cost)),
     compare("heemod", heemod_source, label, "QALYs", ours$strategy, ours$qaly,
             per_person(sst_heemod, ".effect"), exact(ours$qaly))
+  )
+
+  # Starting shares that differ by strategy (D97). heemod's run_model() starts
+  # every strategy from the same init, so heemod is run again from the shares
+  # of the strategy that has its own, and that strategy is compared with this
+  # second run and the others with the first. In the HIV model (heemod's
+  # reproduction, run unchanged up to its run_model() call) combination
+  # therapy starts in the three living states; in the Sick-Sicker model above,
+  # AB starts with 30% Sick, whose first cycle there is the model's first.
+  hiv_heemod_from <- function(init) {
+    env <- new.env()
+    for (e in parse(system.file("doc", "i_reproduction.R", package = "heemod"))) {
+      if (is.call(e) && identical(e[[1L]], as.name("<-")) &&
+          identical(e[[2L]], as.name("res_mod"))) break
+      suppressMessages(eval(e, env))
+    }
+    suppressMessages(eval(bquote(run_model(
+      mono = mod_mono, comb = mod_comb, parameters = par_mod, cycles = 20,
+      cost = cost_total, effect = life_year, method = "end", init = .(init))), env))
+  }
+  from_runs <- function(first, second, column, own) {
+    ifelse(first$run_model$.strategy_names %in% own, per_person(second, column),
+           per_person(first, column))
+  }
+  hiv_shares <- pex_example("hiv")
+  hiv_shares$initial_shares <- data.frame(strategy = "Combination",
+                                          state = hiv_shares$states$name[1:3],
+                                          expression = c("C", "0.25", "0.15"))
+  hiv_own <- hiv_heemod_from(c(0.6, 0.25, 0.15, 0))
+  ours <- pex_run(hiv_shares)$summary
+  label <- "HIV, Combination with starting shares of its own"
+  sst_shares <- sst_trapezoid
+  sst_shares$initial_shares <- data.frame(strategy = "AB", state = c("Healthy", "Sick"),
+                                          expression = c("C", "0.3"))
+  sst_own <- sst_heemod_from(c(0.7, 0.3, 0, 0))
+  ours_sst <- pex_run(sst_shares)$summary
+  label_sst <- "Sick-Sicker with time in Sick, AB with starting shares of its own (no one-off values)"
+  checks$heemod_initial_shares <- rbind(
+    compare("heemod", heemod_source, label, "cost", ours$strategy, ours$cost,
+            from_runs(vignette_runs$hiv, hiv_own, ".cost", "comb"), exact(ours$cost)),
+    compare("heemod", heemod_source, label, "life years", ours$strategy, ours$ly,
+            from_runs(vignette_runs$hiv, hiv_own, ".effect", "comb"), exact(ours$ly)),
+    compare("heemod", heemod_source, label_sst, "cost", ours_sst$strategy, ours_sst$cost,
+            from_runs(sst_heemod, sst_own, ".cost", "AB"), exact(ours_sst$cost)),
+    compare("heemod", heemod_source, label_sst, "QALYs", ours_sst$strategy, ours_sst$qaly,
+            from_runs(sst_heemod, sst_own, ".effect", "AB"), exact(ours_sst$qaly))
   )
 
   # Survival curves: a two-state model whose risk of death comes from a

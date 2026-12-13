@@ -233,6 +233,19 @@ test_that("the report shows which states track the time in them", {
   expect_false(grepl("Time in state", pex_report(pex_test_three_state()), fixed = TRUE))
 })
 
+test_that("the report shows the starting shares of the strategies that have their own", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "p_SD * 2.5")))
+  html <- pex_report(m)
+  expect_match(html, "<caption>New: starting shares</caption>", fixed = TRUE)
+  expect_match(html, "<code>p_SD * 2.5</code>", fixed = TRUE)
+  expect_match(html, "The other strategies start with the shares of the health states.",
+               fixed = TRUE)
+  expect_false(grepl("Old: starting shares", html, fixed = TRUE))
+  expect_false(grepl("starting shares", pex_report(pex_test_three_state()), fixed = TRUE))
+})
+
 test_that("the report of a partitioned survival model shows its curves", {
   skip_if_not_installed("jsonlite")
   html <- pex_report(pex_test_psm())

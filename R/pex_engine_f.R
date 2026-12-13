@@ -91,6 +91,25 @@
     for (cl in unlist(sv, recursive = FALSE)) if (cl$td) state_td[cl$j] <- TRUE
     any_td <- any(row_td) ||
       any(vapply(c(sv, ev), function(l) any(vapply(l, `[[`, logical(1), "td")), logical(1)))
+    # The strategy's own starting shares (D97), NULL when it starts as the
+    # states table says: the cells of its formulas and the column of its
+    # complement (NA without one). The checks refuse what is guarded here.
+    ini <- model$initial_shares
+    own <- if (psm) integer(0) else which(ini$strategy == s)
+    start <- NULL
+    if (length(own) > 0L) {
+      own_comp <- own[comp$is_comp[own]]
+      start_j <- match(ini$state[own], states)
+      start_cells <- lapply(setdiff(own, own_comp), function(k) {
+        cell(comp$is_expr[[k]], comp$is_where[k], j = match(ini$state[k], states))
+      })
+      if (length(own_comp) > 1L || anyNA(start_j) || anyDuplicated(start_j) > 0L ||
+          any(vapply(start_cells, \(cl) is.null(cl$expr) || cl$td || cl$sd, TRUE))) {
+        stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+      }
+      comp_j <- if (length(own_comp) == 1L) match(ini$state[own_comp], states) else NA_integer_
+      start <- list(cells = start_cells, comp = comp_j)
+    }
     # The curves of a partitioned survival model, in the order of the alive
     # states.
     curves <- if (psm) {
@@ -103,7 +122,7 @@
     list(name = s, cells = cells, comp_col = comp_col, row_td = row_td,
          targets = targets, var_cols = var_cols, state_td = state_td,
          sv = sv, ev = ev, has_entry = any(lengths(ev) > 0L), any_td = any_td,
-         curves = curves)
+         start = start, curves = curves)
   })
   tables <- list()
   for (nm in unique(model$tables$name)) {
@@ -126,17 +145,26 @@
   )
 }
 
+# A row that is not a set of probabilities: the transitions from a state, or
+# a strategy's starting shares when `ctx$start` is TRUE (D97).
 .pex_row_error <- function(kind, ctx, r, j, value) {
-  head <- paste0("Strategy ", .pex_q(ctx$strategy), ", transitions from ",
-                 .pex_q(ctx$from), if (nzchar(ctx$when)) " ", ctx$when, ": ")
+  start <- isTRUE(ctx$start)
+  head <- if (start) {
+    paste0("Strategy ", .pex_q(ctx$strategy), ", starting shares: ")
+  } else {
+    paste0("Strategy ", .pex_q(ctx$strategy), ", transitions from ",
+           .pex_q(ctx$from), if (nzchar(ctx$when)) " ", ctx$when, ": ")
+  }
+  what <- if (start) "shares" else "probabilities"
   body <- switch(
     kind,
-    prob = paste0("the probability to ", .pex_q(ctx$states[j]), " is ",
-                  format(value, digits = 6), ", which is not between 0 and 1"),
-    complement = paste0("the probabilities sum to ", format(value, digits = 6),
+    prob = paste0(if (start) "the share starting in " else "the probability to ",
+                  .pex_q(ctx$states[j]), " is ", format(value, digits = 6),
+                  ", which is not between 0 and 1"),
+    complement = paste0("the ", what, " sum to ", format(value, digits = 6),
                         ", which is more than 1, so the complement (C) would ",
                         "be negative"),
-    sum = paste0("the probabilities must sum to 1 but sum to ",
+    sum = paste0("the ", what, " must sum to 1 but sum to ",
                  format(value, digits = 6), "; correct them or use C for one ",
                  "of them")
   )
@@ -462,15 +490,21 @@
       m_prev <- sh$m
       C_prev <- sh$C
       limited <- track_limits(matrix(c(0, NA, NA), J, 3L, byrow = TRUE), sh, 0)
-    } else {
+    } else if (is.null(st$start)) {
       m_prev <- matrix(prep$init, R, S, byrow = TRUE)
+    } else {
+      m_prev <- matrix(0, R, S)
+      for (cl in st$start$cells) m_prev[, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
+      m_prev <- .pex_finalize_row(m_prev, st$start$comp, list(strategy = st$name, start = TRUE,
+                                                              states = prep$states,
+                                                              label = label))
     }
     # Tunnel occupancy: runs x cycles in the state; everyone starts in the
     # first cycle in their state.
     tun <- list()
     for (X in tunnels) {
       tun[[X]] <- matrix(0, R, L[X])
-      tun[[X]][, 1L] <- prep$init[X]
+      tun[[X]][, 1L] <- m_prev[, X]
     }
     if (keep_cycles) {
       trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))

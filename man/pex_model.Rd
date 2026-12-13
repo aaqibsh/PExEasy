@@ -32,7 +32,8 @@ pex_model(
   patient_data = NULL,
   subgroups = NULL,
   subgroup_values = NULL,
-  resources = NULL
+  resources = NULL,
+  initial_shares = NULL
 )
 }
 \arguments{
@@ -240,6 +241,10 @@ use), \code{queue_size(r)} and \code{shared_value(s)}. The patients share the
 resources only in a model with the setting \code{constrained} of
 \code{\link[=pex_settings]{pex_settings()}}, whose events of all the patients of a strategy are
 processed in time order.}
+
+\item{initial_shares}{Data frame with \code{strategy}, \code{state}, \code{expression}:
+for a Markov model, the share of the cohort that starts in each state in
+a strategy that does not start as \code{states} says (see Details).}
 }
 \value{
 An object of class \code{pex_model}.
@@ -252,12 +257,13 @@ the PEx Easy app edits and saves as JSON. The function only normalizes the
 inputs; use \code{\link[=pex_validate]{pex_validate()}} to check the model and \code{\link[=pex_run]{pex_run()}} to run it.
 }
 \details{
-Formulas (in \code{calculations}, \code{transitions}, \code{curves}, \code{state_values} and
-\code{entry_values}) use R syntax restricted to arithmetic, comparisons,
-\code{exp()}, \code{log()}, \code{sqrt()}, \code{abs()}, \code{min()}, \code{max()}, \code{round()},
-\code{ifelse()}, the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and \code{lookup(table, x)}. They can
-refer to parameters, calculations and the time variables \code{cycle} (1, 2,
-...), \code{time} (years at the start of the cycle) and \code{cycle_length} (years).
+Formulas (in \code{calculations}, \code{transitions}, \code{curves}, \code{initial_shares},
+\code{state_values} and \code{entry_values}) use R syntax restricted to arithmetic,
+comparisons, \code{exp()}, \code{log()}, \code{sqrt()}, \code{abs()}, \code{min()}, \code{max()},
+\code{round()}, \code{ifelse()}, the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and
+\code{lookup(table, x)}. They can refer to parameters, calculations and the
+time variables \code{cycle} (1, 2, ...), \code{time} (years at the start of the
+cycle) and \code{cycle_length} (years).
 
 The transitions from a state and its state values can also depend on the
 time spent in the state: \code{cycle_in_state} is 1 in the first cycle in the
@@ -269,6 +275,18 @@ again. A state whose formulas use either variable, directly or through
 calculations, in any strategy, is split into tunnel states, one per cycle
 spent in it (up to its \code{max_cycle_in_state}); results are reported for the
 state as a whole. Entry values cannot use these variables.
+
+A strategy can start with shares of its own in \code{initial_shares}, such as
+the outcomes of a test or of surgery before the cohort enters the Markov
+model: a formula for each state, with \code{C} (or \verb{#}) in one row for 1 minus
+the others; a state without a row starts with none. A strategy without
+rows starts with the \code{initial} column of \code{states}. The formulas are
+evaluated once for each run before the first cycle, so the sensitivity
+analyses vary them, and cannot use \code{cycle}, \code{time}, \code{cycle_in_state} or
+\code{time_in_state}, directly or through calculations. The starting cohort
+does not count as entering its states, so it has no values on entry, as
+with \code{states}. Partitioned survival models and simulations do not use
+\code{initial_shares}.
 
 With \code{type = "psm"}, a partitioned survival model, the share of the cohort
 in each state comes from survival curves instead of transitions. For each
@@ -333,10 +351,10 @@ Calculations are evaluated once per run and cannot use the built-in
 names. A simulation does not use states, transitions, curves, state values
 or entry values, which a model keeps when its type changes.
 
-In \code{transitions}, \code{curves}, \code{state_values} and \code{entry_values}, a
-row with \code{strategy} set to \code{NA} (or \code{""}) is copied to every strategy that
-does not have its own row for the same item. The stored model always lists
-every strategy explicitly.
+In \code{transitions}, \code{curves}, \code{initial_shares}, \code{state_values} and
+\code{entry_values}, a row with \code{strategy} set to \code{NA} (or \code{""}) is copied to
+every strategy that does not have its own row for the same item. The
+stored model always lists every strategy explicitly.
 
 A model is a list of these tables and can be edited in R, for example
 \code{m$parameters$value[1] <- 0.2} or \code{m$settings$n_cycles <- 40}. Every

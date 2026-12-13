@@ -91,6 +91,17 @@ test_that("strategies grid renames, copies new strategies and updates comparator
                sum(m2$state_values$strategy == "Usual care"))
 })
 
+test_that("a strategy added in the strategies grid starts with the shares of the health states", {
+  m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = "Old", state = c("Healthy", "Sick"), expression = c("C", "0.3")))
+  g <- .pex_grid_get(m, "strategies")
+  rows <- rbind(g$rows, data.frame(.id = "n1", name = "Newer", description = ""))
+  m2 <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(g))$model
+  expect_equal(m2$strategies$name, c("Old", "New", "Newer"))
+  expect_equal(m2$initial_shares$strategy, c("Old", "Old"))
+  expect_equal(sum(m2$transitions$strategy == "Newer"), sum(m2$transitions$strategy == "Old"))
+})
+
 test_that("a copied strategy has the formulas and results of the original", {
   m <- pex_example("hiv")
   m$entry_values <- data.frame(strategy = c("Monotherapy", "Combination"), state = "Death",
@@ -347,6 +358,49 @@ test_that("curves grid round trips one strategy and follows renames and copies",
   m4 <- .pex_copy_strategy(m, "B", "C")
   expect_equal(m4$curves$expression[m4$curves$strategy == "C"],
                m$curves$expression[m$curves$strategy == "B"])
+})
+
+test_that("starting shares grid round trips one strategy and follows edits of names", {
+  m <- pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "p_SD * 2.5")))
+  g <- .pex_grid_get(m, "initial_shares", strategy = "New")
+  key <- g$context$keys
+  expect_length(key, 1L)
+  expect_equal(g$rows$state, c("Healthy", "Sick", "Dead"))
+  expect_equal(g$rows[[key]], c("C", "p_SD * 2.5", ""))
+  expect_equal(g$columns[[2]][c("label", "type")], list(label = "Share at start", type = "formula"))
+  expect_equal(.pex_grid_get(m, "initial_shares", strategy = "Old")$rows[[key]], rep("", 3))
+  rows <- g$rows
+  rows[[key]] <- c("", "1", "")
+  m2 <- .pex_grid_set(m, "initial_shares", rows, context = g$context)$model
+  expect_equal(m2$initial_shares, data.frame(strategy = "New", state = "Sick", expression = "1"),
+               ignore_attr = TRUE)
+  rows[[key]] <- rep("", 3)
+  emptied <- .pex_grid_set(m, "initial_shares", rows, context = g$context)$model
+  expect_equal(nrow(emptied$initial_shares), 0L)
+
+  gs <- .pex_grid_get(m, "states")
+  rows <- gs$rows
+  rows$name[2] <- "Ill"
+  m3 <- .pex_grid_set(m, "states", rows[rows$name != "Healthy", ], ids = grid_ids(gs))$model
+  expect_equal(m3$initial_shares[c("state", "expression")],
+               data.frame(state = "Ill", expression = "p_SD * 2.5"), ignore_attr = TRUE)
+  gt <- .pex_grid_get(m, "strategies")
+  rows <- gt$rows
+  rows$name[2] <- "Newer"
+  renamed <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(gt))$model
+  expect_equal(renamed$initial_shares$strategy, c("Newer", "Newer"))
+  expect_equal(nrow(.pex_grid_set(m, "strategies", gt$rows[1, ],
+                                  ids = grid_ids(gt))$model$initial_shares), 0L)
+  gp <- .pex_grid_get(m, "parameters")
+  rows <- gp$rows
+  rows$name[rows$name == "p_SD"] <- "p_sick_dead"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(gp))
+  expect_equal(out$model$initial_shares$expression, c("C", "p_sick_dead * 2.5"))
+  expect_true("initial_shares" %in% out$changed)
+  m4 <- .pex_copy_strategy(m, "New", "New B")
+  expect_equal(m4$initial_shares$expression[m4$initial_shares$strategy == "New B"],
+               c("C", "p_SD * 2.5"))
 })
 
 test_that("parameter groups grid offers the parameters and follows renames", {

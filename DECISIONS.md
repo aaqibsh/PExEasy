@@ -3034,3 +3034,31 @@ later), **Open** (needs your input before going further).
   at 1,280 (names at 10.6 px) but needs the app test's 80% changed, with
   your permission; rows of four states rather than five are the other
   alternative.
+
+### D97. Starting shares that differ by strategy — Adopted **[discuss]**
+- **What:** a Markov model can give a strategy its own starting shares
+  (section `initial_shares`: strategy, state, formula; `C` for everyone
+  else); other strategies start as the States table says (D14). The
+  shares are formulas of the parameters, so the DSA, PSA and the other
+  analyses vary them; the app enters them under *6. Transitions*.
+- **Why:** strategies that act before the model starts (a test, surgery,
+  screening) send people to different states at once: the outcomes of the
+  decision tree that often comes before a Markov model. A shared start
+  cannot show them, and numbers per strategy would leave their uncertainty
+  out.
+- **How:** each run's shares are evaluated once, before the first cycle,
+  and checked like a row of transition probabilities; time-dependent
+  formulas are refused, as the start has no cycle. Those who start in a
+  state that uses the time spent in it have their first cycle there in the
+  model's first (`cycle_in_state` = 1), as with heemod's `state_time`;
+  heemod, run from the shares of each strategy, gives the same costs,
+  QALYs and life years in the HIV and Sick-Sicker models (12 numbers,
+  exact).
+- **[discuss]:** (1) a state without a row starts empty in a strategy that
+  has rows, rather than taking the States table's share, so each
+  strategy's shares are given in one place; (2) the people who start in a
+  state do not count as entering it, so its one-off values are not
+  counted for them (as for the shared start): a decision tree's own costs
+  belong in the model's values or a calculation; (3) files with the section
+  keep `spec_version` 1, as every section added during development has: an
+  older PExEasy would drop the section with a warning.

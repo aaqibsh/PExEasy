@@ -249,6 +249,27 @@ A few conventions to keep in mind:
   With `time_in_state` instead of `time`, the curve starts when people
   enter the state; `apply_hr()` of the probability applies a hazard ratio.
 
+Every strategy starts with the shares in the states table's `initial`
+column unless it has starting shares of its own in `initial_shares`: a row
+per state with a number or a formula, where a state without a row starts
+with no one and `C` is everyone else. This suits a strategy whose cohort a
+test or an operation changes before the model starts. If the new drug above
+were given after an operation that 1% of patients do not survive, its
+cohort would start with 1% dead:
+
+```{r}
+m_op <- m2
+m_op$initial_shares <- data.frame(strategy = "New drug", state = c("Alive", "Dead"),
+                                  expression = c("C", "0.01"))
+summary(pex_run(m_op))
+```
+
+The shares are worked out once for each run, before the first cycle, so
+they cannot use `cycle`, `time` or the time spent in a state. Those who
+start in a state have not entered it, so its one-off values on entry do not
+apply to them. In the app, the strategy chosen on *6. Transitions* has a
+grid *Starting shares in this strategy* below its transitions.
+
 A parameter with a normal, beta, gamma or lognormal distribution needs a
 standard error. When a study reports a confidence interval instead,
 `pex_se_from_ci()` gives the standard error that matches it. The relative
