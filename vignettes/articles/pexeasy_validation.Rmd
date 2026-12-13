@@ -687,6 +687,32 @@ positive, the acceptability curves agree exactly, and the EVPI of
 show(unc_psa[unc_curves, ], "WARDEN")
 ```
 
+WARDEN's `extract_from_reactions()` lists what the reactions to each event
+change by reading their code: each item or event that a statement assigns,
+schedules or moves, and whether the statement is inside a condition. The
+article example_ssd suggests drawing from it how events affect each other
+and which events change each item. PEx Easy's reactions are rows rather
+than code, so `pex_event_effects()` reads the rows, and `pex_diagram_svg()`
+draws the events of a strategy, with an arrow for each event that another
+schedules, moves or removes. Read by WARDEN's function, the code PEx Easy
+writes for the reactions of each example, and for the start of each
+strategy, has the rows `pex_event_effects()` gives, with WARDEN's names for
+an end (`curtime <- Inf`) and for a random number set
+(`stream$random_n`), and without removals, which WARDEN's function does not
+read. Every row is in both lists:
+
+```{r, echo = FALSE}
+eff <- results[results$check == "WARDEN function", ]
+knitr::kable(data.frame(Article = eff$quantity, "Rows in both lists" = num(eff$pex),
+                        "Rows in either list" = num(eff$reference), check.names = FALSE),
+             row.names = FALSE, align = "lrr")
+```
+
+WARDEN's function stops on a statement that defines a function, which it
+cannot rebuild. In the example without cycles, the `qtimecov()` call that
+schedules death at the start takes the rate as `function(.time)`, so that
+statement is left out of both lists.
+
 ## Closed forms
 
 When the time to death follows a known distribution, the expected life

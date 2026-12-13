@@ -491,6 +491,13 @@ img, svg { max-width: 100%; height: auto; }
                           Counted = unname(accrual[oc$accrual]), Description = oc$description))
 }
 
+# How to read the event diagram, in the app and the report.
+.pex_event_diagram_note <- paste(
+  "In the event diagram, arrows go from the start of each patient's simulation, or from",
+  "an event, to the events its reactions schedule, change the time of or remove, and to",
+  "End when a reaction ends the patient's simulation. A dashed arrow stands for reactions",
+  "that each have a condition.")
+
 # The paragraph on reactions, shared by the report and the methods file.
 .pex_des_reactions_note <- paste(
   "At the start of each patient's simulation in each strategy, and at each event, the rows",
@@ -521,6 +528,17 @@ img, svg { max-width: 100%; height: auto; }
     "<h2>Reactions</h2>",
     paste0("<p>", .pex_xml(.pex_des_reactions_note), "</p>"),
     .pex_html_table(tb$reactions, caption = "Reactions", code = 4:6),
+    paste0("<p>", .pex_xml(.pex_event_diagram_note), "</p>"),
+    # One diagram serves every strategy unless a reaction is for one of them.
+    if (any(nzchar(model$reactions$strategy))) {
+      unlist(lapply(model$strategies$name, function(k) {
+        c(paste0("<h3>Event diagram: ", .pex_xml(k), "</h3>"),
+          paste0("<div class=\"diagram\">", pex_diagram_svg(model, strategy = k), "</div>"))
+      }))
+    } else {
+      c("<h3>Event diagram</h3>",
+        paste0("<div class=\"diagram\">", pex_diagram_svg(model), "</div>"))
+    },
     "<h2>Outcomes</h2>",
     paste0("<p>Values counted over time are per year and are discounted continuously; ",
            "values counted at an event are discounted from the time of the event.</p>"),

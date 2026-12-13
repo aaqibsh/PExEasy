@@ -1218,3 +1218,19 @@ test_that("server makes repeated runs of a simulation and puts them in the repor
     expect_match(html, "<h2>Monte Carlo error</h2>", fixed = TRUE)
   })
 })
+
+test_that("server draws what each event changes in the strategy chosen", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("rx_strategy", "event_diagram", "event_table") %in% unlist(.pex_ui())))
+  shiny::testServer(.pex_server(pex_example("warden_ipd")), {
+    session$flushReact()
+    session$setInputs(rx_strategy = "int")
+    expect_match(output$event_diagram$html, "changes time</text>", fixed = TRUE)
+    expect_match(output$event_table, "Changes the time of", fixed = TRUE)
+    expect_match(output$event_table, "<td>TxDisc</td>", fixed = TRUE)
+    session$setInputs(rx_strategy = "noint")
+    expect_false(grepl("changes time</text>", output$event_diagram$html, fixed = TRUE))
+  })
+})

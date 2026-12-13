@@ -1074,7 +1074,7 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
   out
 }
 
-#' State-transition diagram as SVG
+#' State-transition or event diagram as SVG
 #'
 #' Draws the states of a model and the transitions of one strategy: alive
 #' states in rows, dead states below, an arrow for every transition that is
@@ -1084,48 +1084,44 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' partitioned survival model the arrows, without formulas, join each alive
 #' state to the next one and to death.
 #'
+#' For a patient-level simulation it draws the events instead, with what the
+#' reactions of one strategy change: a box for the start of each patient's
+#' simulation, one for each event in the order of the events table and one
+#' for the end when a reaction ends the simulation. An arrow joins the start
+#' or an event to each event its reactions schedule, change the time of
+#' (labeled "changes time") or remove (labeled "removes"), and to the end;
+#' it is dashed when each reaction it stands for has a condition. Hover over
+#' an arrow to see its reactions, and over an event to see its description
+#' and the items it sets. Reactions that name an event or an action the model
+#' does not have are left out.
+#'
 #' @param model A `pex_model`.
-#' @param strategy Strategy whose transitions are drawn; the first by
-#'   default. All strategies of a partitioned survival model have the same
-#'   diagram.
+#' @param strategy Strategy whose transitions or reactions are drawn; the
+#'   first by default. All strategies of a partitioned survival model have
+#'   the same diagram, as do those of a simulation when no reaction is for
+#'   one strategy.
 #'
 #' @return A string with an SVG image.
+#' @seealso [pex_event_effects()] lists what each event of a simulation
+#'   changes.
 #' @export
 #'
 #' @examples
 #' svg <- pex_diagram_svg(pex_example("sick_sicker"), strategy = "B")
 #' substr(svg, 1, 60)
+#' events <- pex_diagram_svg(pex_example("warden_ipd"), strategy = "int")
 pex_diagram_svg <- function(model, strategy = NULL) {
   model <- .pex_read_model(model, "pex_diagram_svg")
+  if (is.null(strategy)) strategy <- model$strategies$name[1L]
+  if (model$type == "des") return(.pex_event_diagram_svg(model, strategy))
   st <- model$states
   S <- nrow(st)
-  if (S == 0L) {
-    return(paste0("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 60\">",
-                  "<text x=\"10\" y=\"35\" font-family=\"sans-serif\" font-size=\"14\" ",
-                  "fill=\"#666666\">Add health states to see the diagram.</text></svg>"))
-  }
-  if (is.null(strategy)) strategy <- model$strategies$name[1L]
-  bw <- 140
-  bh <- 44
-  gx <- 260
-  gy <- 160
-  per_row <- 5L
+  if (S == 0L) return(.pex_svg_note("Add health states to see the diagram."))
   alive <- which(!st$dead)
   dead <- which(st$dead)
-  rows_layout <- function(idx, first_row) {
-    rows <- (seq_along(idx) - 1L) %/% per_row
-    cols <- (seq_along(idx) - 1L) %% per_row
-    n_in_row <- tabulate(rows + 1L)[rows + 1L]
-    cbind(i = idx, row = first_row + rows, col = cols,
-          x = (cols - (n_in_row - 1) / 2) * gx, y = (first_row + rows) * gy)
-  }
-  n_alive_rows <- if (length(alive)) (length(alive) - 1L) %/% per_row + 1L else 0L
-  lay <- rbind(rows_layout(alive, 0L), rows_layout(dead, n_alive_rows))
+  n_alive_rows <- if (length(alive)) (length(alive) - 1L) %/% 5L + 1L else 0L
+  lay <- rbind(.pex_diagram_rows(alive, 0L), .pex_diagram_rows(dead, n_alive_rows))
   lay <- lay[order(lay[, "i"]), , drop = FALSE]
-  pos <- lay[, c("x", "y"), drop = FALSE]
-  row_of <- lay[, "row"]
-  col_of <- lay[, "col"]
-
   if (model$type == "psm") {
     # A partitioned survival model has curves, not transitions: the cohort
     # moves forwards through the alive states, and from each of them to death.
@@ -1139,10 +1135,62 @@ pex_diagram_svg <- function(model, strategy = NULL) {
     tr <- tr[tr$strategy == strategy & tr$from %in% st$name & tr$to %in% st$name &
                trimws(tr$expression) != "0", , drop = FALSE]
   }
-  fi <- match(tr$from, st$name)
-  ti <- match(tr$to, st$name)
+  # States that track the time spent in them get a second line.
+  tunnel <- .pex_tracked_states(model)
+  tracked <- vapply(seq_len(S), \(i) isTRUE(tunnel[i] > 1L), logical(1))
+  boxes <- data.frame(
+    x = lay[, "x"], y = lay[, "y"], row = lay[, "row"], col = lay[, "col"], below = st$dead,
+    text = st$name,
+    title = paste0(st$name, ifelse(nzchar(st$description), paste0(": ", st$description), ""),
+                   ifelse(tracked, paste0("\nTracks the time spent in the state (", tunnel,
+                                          " cycles)."), "")),
+    class = ifelse(st$dead, "sd", "sa"), second = ifelse(tracked, "time in state", ""),
+    rx = 8)
+  arrows <- data.frame(from = match(tr$from, st$name), to = match(tr$to, st$name),
+                       label = tr$expression, class = rep("e", nrow(tr)),
+                       hover = rep("", nrow(tr)))
+  .pex_svg_diagram(boxes, arrows, paste0("State diagram", if (model$type != "psm") {
+    paste(" for strategy", strategy)
+  }))
+}
+
+# A grey line of text in place of a diagram.
+.pex_svg_note <- function(text) {
+  paste0("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 60\">",
+         "<text x=\"10\" y=\"35\" font-family=\"sans-serif\" font-size=\"14\" ",
+         "fill=\"#666666\">", .pex_xml(text), "</text></svg>")
+}
+
+# Places boxes `idx` of a diagram in rows of five from `first_row`, each row
+# centered: their row, column and center.
+.pex_diagram_rows <- function(idx, first_row) {
+  rows <- (seq_along(idx) - 1L) %/% 5L
+  cols <- (seq_along(idx) - 1L) %% 5L
+  n_in_row <- tabulate(rows + 1L)[rows + 1L]
+  cbind(i = idx, row = first_row + rows, col = cols,
+        x = (cols - (n_in_row - 1) / 2) * 260, y = (first_row + rows) * 160)
+}
+
+# Boxes joined by arrows, as an SVG image: the state and event diagrams.
+# `boxes` has a row per box: its center (x, y), its row and column in the
+# layout, `below` (TRUE: an arrow from the box to itself loops under it),
+# its text, hover text, class, second line ("" for none) and corner radius.
+# `arrows` has a row per arrow: the boxes it joins (row numbers of `boxes`),
+# its label ("" for none), class ("e", or "ec" for a dashed arrow) and hover
+# text ("" for none).
+.pex_svg_diagram <- function(boxes, arrows, aria) {
+  bw <- 140
+  bh <- 44
+  pos <- cbind(boxes$x, boxes$y)
+  row_of <- boxes$row
+  col_of <- boxes$col
+  fi <- arrows$from
+  ti <- arrows$to
   pair <- paste(fi, ti)
   ink <- .pex_ink
+  # How far arcs over and under the rows reach, so that the image holds them.
+  top <- Inf
+  bottom <- -Inf
   # Point where the segment from the center of box i towards (x, y) leaves it.
   border_pt <- function(i, x, y) {
     c0 <- pos[i, ]
@@ -1157,79 +1205,79 @@ pex_diagram_svg <- function(model, strategy = NULL) {
            "<title>", .pex_xml(text), "</title>", .pex_svg_text(text, 20L),
            "</text>")
   }
-  edges <- character(nrow(tr))
-  for (k in seq_len(nrow(tr))) {
+  edges <- character(nrow(arrows))
+  for (k in seq_len(nrow(arrows))) {
     i <- fi[k]
     j <- ti[k]
     x <- pos[i, 1L]
+    cls <- arrows$class[k]
     if (i == j) {
-      # Loops sit above alive states and below dead states.
-      sgn <- if (st$dead[i]) 1 else -1
+      # Loops sit above boxes, or below those that ask for it.
+      sgn <- if (boxes$below[i]) 1 else -1
       y <- pos[i, 2L] + sgn * bh / 2
       d <- sprintf("M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f", x - 16, y, x - 30,
                    y + sgn * 40, x + 30, y + sgn * 40, x + 16, y)
-      edges[k] <- paste0("<path d=\"", d, "\" class=\"e\"/>",
-                         label(x, y + sgn * 40 + if (sgn < 0) -4 else 14, tr$expression[k]))
-      next
-    }
-    if (row_of[i] == row_of[j] && abs(col_of[i] - col_of[j]) > 1L) {
+      edges[k] <- paste0("<path d=\"", d, "\" class=\"", cls, "\"/>",
+                         label(x, y + sgn * 40 + if (sgn < 0) -4 else 14, arrows$label[k]))
+    } else if (row_of[i] == row_of[j] && abs(col_of[i] - col_of[j]) > 1L) {
       # Arcs over (forwards) or under (backwards) the boxes in between.
       sgn <- if (j > i) -1 else 1
       x2 <- pos[j, 1L]
       y <- pos[i, 2L] + sgn * bh / 2
       peak <- 62 + 26 * (abs(col_of[i] - col_of[j]) - 2)
+      if (sgn < 0) top <- min(top, y - peak - 20) else bottom <- max(bottom, y + peak + 20)
       # Ends offset from the box centers, clear of the self-loops.
       off <- 40 * sign(x2 - x)
       d <- sprintf("M %.1f %.1f Q %.1f %.1f %.1f %.1f", x + off, y, (x + x2) / 2,
                    y + sgn * 2 * peak, x2 - off, y)
-      edges[k] <- paste0("<path d=\"", d, "\" class=\"e\"/>",
+      edges[k] <- paste0("<path d=\"", d, "\" class=\"", cls, "\"/>",
                          label((x + x2) / 2, y + sgn * peak + if (sgn < 0) -4 else 12,
-                               tr$expression[k]))
-      next
-    }
-    p1 <- border_pt(i, pos[j, 1L], pos[j, 2L])
-    p2 <- border_pt(j, pos[i, 1L], pos[i, 2L])
-    dir <- p2 - p1
-    nrm <- c(dir[2L], -dir[1L]) / sqrt(sum(dir^2))
-    if (nrm[2L] > 0 || (nrm[2L] == 0 && nrm[1L] < 0)) nrm <- -nrm
-    # Two-way pairs: each arrow on its own side; forwards arrows above.
-    if (paste(j, i) %in% pair) {
-      side <- if (j > i) 1 else -1
-      p1 <- p1 + side * 7 * nrm
-      p2 <- p2 + side * 7 * nrm
+                               arrows$label[k]))
     } else {
-      side <- 1
+      p1 <- border_pt(i, pos[j, 1L], pos[j, 2L])
+      p2 <- border_pt(j, pos[i, 1L], pos[i, 2L])
+      dir <- p2 - p1
+      nrm <- c(dir[2L], -dir[1L]) / sqrt(sum(dir^2))
+      if (nrm[2L] > 0 || (nrm[2L] == 0 && nrm[1L] < 0)) nrm <- -nrm
+      # Two-way pairs: each arrow on its own side; forwards arrows above.
+      if (paste(j, i) %in% pair) {
+        side <- if (j > i) 1 else -1
+        p1 <- p1 + side * 7 * nrm
+        p2 <- p2 + side * 7 * nrm
+      } else {
+        side <- 1
+      }
+      mid <- (p1 + p2) / 2 + side * 11 * nrm
+      edges[k] <- paste0(sprintf("<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" class=\"%s\"/>",
+                                 p1[1L], p1[2L], p2[1L], p2[2L], cls),
+                         label(mid[1L], mid[2L] + 4, arrows$label[k]))
     }
-    mid <- (p1 + p2) / 2 + side * 11 * nrm
-    edges[k] <- paste0(sprintf("<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" class=\"e\"/>",
-                               p1[1L], p1[2L], p2[1L], p2[2L]),
-                       label(mid[1L], mid[2L] + 4, tr$expression[k]))
+    if (nzchar(arrows$hover[k])) {
+      edges[k] <- paste0("<g><title>", .pex_xml(arrows$hover[k]), "</title>", edges[k], "</g>")
+    }
   }
-  # States that track the time spent in them get a second line.
-  tunnel <- .pex_tracked_states(model)
-  boxes <- vapply(seq_len(S), function(i) {
+  shapes <- vapply(seq_len(nrow(boxes)), function(i) {
     x <- pos[i, 1L] - bw / 2
     y <- pos[i, 2L] - bh / 2
-    cls <- if (st$dead[i]) "sd" else "sa"
-    tracked <- isTRUE(tunnel[i] > 1L)
-    paste0("<g><title>", .pex_xml(st$name[i]),
-           if (nzchar(st$description[i])) paste0(": ", .pex_xml(st$description[i])),
-           if (tracked) paste0("\nTracks the time spent in the state (", tunnel[i],
-                               " cycles)."),
+    two <- nzchar(boxes$second[i])
+    paste0("<g><title>", .pex_xml(boxes$title[i]),
            "</title><rect x=\"", x, "\" y=\"", y, "\" width=\"", bw, "\" height=\"",
-           bh, "\" rx=\"8\" class=\"", cls, "\"/><text x=\"", pos[i, 1L], "\" y=\"",
-           pos[i, 2L] + if (tracked) -2 else 5, "\" class=\"sl\">",
-           .pex_svg_text(st$name[i], 17L), "</text>",
-           if (tracked) paste0("<text x=\"", pos[i, 1L], "\" y=\"", pos[i, 2L] + 13,
-                               "\" class=\"st\">time in state</text>"),
+           bh, "\" rx=\"", boxes$rx[i], "\" class=\"", boxes$class[i], "\"/><text x=\"",
+           pos[i, 1L], "\" y=\"", pos[i, 2L] + if (two) -2 else 5, "\" class=\"sl\">",
+           .pex_svg_text(boxes$text[i], 17L), "</text>",
+           if (two) paste0("<text x=\"", pos[i, 1L], "\" y=\"", pos[i, 2L] + 13,
+                           "\" class=\"st\">", .pex_xml(boxes$second[i]), "</text>"),
            "</g>")
   }, character(1))
   pad <- 90
   xr <- range(pos[, 1L]) + c(-bw / 2 - pad, bw / 2 + pad)
   yr <- range(pos[, 2L]) + c(-bh / 2 - pad, bh / 2 + pad)
+  yr <- c(min(yr[1L], top), max(yr[2L], bottom))
+  line <- paste0("fill:none;stroke:", ink[["secondary"]], ";stroke-width:1.5;")
   style <- paste0(
     "<style>",
-    ".e{fill:none;stroke:", ink[["secondary"]], ";stroke-width:1.5;marker-end:url(#pexarrow)}",
+    ".e{", line, "marker-end:url(#pexarrow)}",
+    ".ec{", line, "stroke-dasharray:5 4;marker-end:url(#pexarrow)}",
     ".el{font:11px system-ui,sans-serif;fill:", ink[["primary"]],
     ";text-anchor:middle;paint-order:stroke;stroke:#ffffff;stroke-width:4px}",
     ".sa{fill:#eaf2fc;stroke:", .pex_pal[1L], ";stroke-width:2}",
@@ -1240,11 +1288,72 @@ pex_diagram_svg <- function(model, strategy = NULL) {
   paste0(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",
     paste(round(c(xr[1L], yr[1L], diff(xr), diff(yr)), 1), collapse = " "),
-    "\" role=\"img\" aria-label=\"State diagram",
-    if (model$type != "psm") paste(" for strategy", .pex_xml(strategy)), "\">",
+    "\" role=\"img\" aria-label=\"", .pex_xml(aria), "\">",
     style,
     "<defs><marker id=\"pexarrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" ",
     "markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">",
     "<path d=\"M 0 0 L 10 5 L 0 10 z\" fill=\"", ink[["secondary"]], "\"/></marker></defs>",
-    paste(edges, collapse = ""), paste(boxes, collapse = ""), "</svg>")
+    paste(edges, collapse = ""), paste(shapes, collapse = ""), "</svg>")
+}
+
+# The events of a simulation and what the reactions of a strategy change:
+# boxes for the start, each event and the end, and an arrow for each pair of
+# them that rows join (pex_diagram_svg()).
+.pex_event_diagram_svg <- function(model, strategy) {
+  events <- model$events$name
+  E <- length(events)
+  if (E == 0L) return(.pex_svg_note("Add events to see the diagram."))
+  all_rows <- pex_event_effects(model)
+  fx <- all_rows[all_rows$strategy %in% c("", strategy), , drop = FALSE]
+  # Rows that join two boxes: schedules at the start, and at events the
+  # rows that schedule, move or remove an event or end the simulation.
+  at_start <- !nzchar(fx$event)
+  ar <- fx[(at_start & fx$action %in% "schedule" & fx$name %in% events) |
+             (fx$event %in% events & ((fx$type %in% "event" & fx$name %in% events) |
+                                        fx$type %in% "end")), , drop = FALSE]
+  has_end <- any(ar$type == "end")
+  from <- ifelse(nzchar(ar$event), match(ar$event, events) + 1L, 1L)
+  to <- ifelse(ar$type == "end", E + 2L, match(ar$name, events) + 1L)
+  says <- vapply(seq_len(nrow(ar)), function(k) {
+    what <- switch(ar$action[k],
+                   schedule = paste0("schedules ", ar$name[k], " at ", ar$definition[k]),
+                   change_time = paste0("changes the time of ", ar$name[k], " to ",
+                                        ar$definition[k]),
+                   remove = paste0("removes ", ar$name[k]),
+                   end = "ends the patient's simulation")
+    paste0(if (nzchar(ar$event[k])) ar$event[k] else "At the start", ": ", what,
+           if (nzchar(ar$condition[k])) paste0(" if ", ar$condition[k]))
+  }, character(1))
+  marks <- c(schedule = "", change_time = "changes time", remove = "removes", end = "")
+  key <- paste(from, to)
+  pairs <- unique(key)
+  arrows <- data.frame(
+    from = from[match(pairs, key)], to = to[match(pairs, key)],
+    label = vapply(pairs, function(p) {
+      m <- unique(marks[ar$action[key == p]])
+      paste(m[nzchar(m)], collapse = ", ")
+    }, character(1), USE.NAMES = FALSE),
+    class = vapply(pairs, \(p) if (all(nzchar(ar$condition[key == p]))) "ec" else "e",
+                   character(1), USE.NAMES = FALSE),
+    hover = vapply(pairs, \(p) paste(says[key == p], collapse = "\n"), character(1),
+                   USE.NAMES = FALSE))
+  lay <- .pex_diagram_rows(seq_len(E + 1L), 0L)
+  if (has_end) lay <- rbind(lay, c(E + 2L, max(lay[, "row"]) + 1L, 0, 0,
+                                   (max(lay[, "row"]) + 1L) * 160))
+  sets <- .pex_event_summary(model, strategy)$Sets
+  title <- c("At the start", paste0(events, ifelse(nzchar(model$events$description),
+                                                   paste0(": ", model$events$description),
+                                                   "")))
+  title <- paste0(title, ifelse(nzchar(sets), paste0("\nSets ", sets, "."), ""))
+  n <- nrow(lay)
+  boxes <- data.frame(
+    x = lay[, "x"], y = lay[, "y"], row = lay[, "row"], col = lay[, "col"],
+    below = rep(FALSE, n),
+    text = c("At the start", events, if (has_end) "End"),
+    title = c(title, if (has_end) "End of the patient's simulation"),
+    class = c("sd", rep("sa", E), if (has_end) "sd"), second = rep("", n),
+    rx = c(22, rep(8, E), if (has_end) 22))
+  .pex_svg_diagram(boxes, arrows, paste0("Event diagram", if (any(nzchar(all_rows$strategy))) {
+    paste(" for strategy", strategy)
+  }))
 }

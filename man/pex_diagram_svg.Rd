@@ -2,16 +2,17 @@
 % Please edit documentation in R/pex_plot_f.R
 \name{pex_diagram_svg}
 \alias{pex_diagram_svg}
-\title{State-transition diagram as SVG}
+\title{State-transition or event diagram as SVG}
 \usage{
 pex_diagram_svg(model, strategy = NULL)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
 
-\item{strategy}{Strategy whose transitions are drawn; the first by
-default. All strategies of a partitioned survival model have the same
-diagram.}
+\item{strategy}{Strategy whose transitions or reactions are drawn; the
+first by default. All strategies of a partitioned survival model have
+the same diagram, as do those of a simulation when no reaction is for
+one strategy.}
 }
 \value{
 A string with an SVG image.
@@ -25,7 +26,24 @@ States that track the time spent in them (their formulas use
 partitioned survival model the arrows, without formulas, join each alive
 state to the next one and to death.
 }
+\details{
+For a patient-level simulation it draws the events instead, with what the
+reactions of one strategy change: a box for the start of each patient's
+simulation, one for each event in the order of the events table and one
+for the end when a reaction ends the simulation. An arrow joins the start
+or an event to each event its reactions schedule, change the time of
+(labeled "changes time") or remove (labeled "removes"), and to the end;
+it is dashed when each reaction it stands for has a condition. Hover over
+an arrow to see its reactions, and over an event to see its description
+and the items it sets. Reactions that name an event or an action the model
+does not have are left out.
+}
 \examples{
 svg <- pex_diagram_svg(pex_example("sick_sicker"), strategy = "B")
 substr(svg, 1, 60)
+events <- pex_diagram_svg(pex_example("warden_ipd"), strategy = "int")
+}
+\seealso{
+\code{\link[=pex_event_effects]{pex_event_effects()}} lists what each event of a simulation
+changes.
 }

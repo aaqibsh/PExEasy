@@ -216,6 +216,44 @@ test_that("state diagram of a partitioned survival model joins the states in ord
   expect_false(grepl("surv_exponential", svg, fixed = TRUE))
 })
 
+test_that("event diagram draws the start, the events and the end of a strategy", {
+  count <- function(svg, pattern) lengths(regmatches(svg, gregexpr(pattern, svg, fixed = TRUE)))
+  m <- pex_test_des()
+  m$events$description[1] <- "Check <&> see"
+  a <- pex_diagram_svg(m, "A")
+  b <- pex_diagram_svg(m, "B")
+  expect_match(a, "^<svg")
+  expect_match(a, "aria-label=\"Event diagram for strategy A\"", fixed = TRUE)
+  expect_identical(count(a, "<rect"), 5L)
+  expect_match(a, ">At the start</text>", fixed = TRUE)
+  expect_match(a, ">End</text>", fixed = TRUE)
+  expect_identical(count(a, "class=\"e\""), 5L)
+  expect_identical(count(b, "class=\"e\""), 5L)
+  expect_match(a, "removes</text>", fixed = TRUE)
+  expect_false(grepl("removes</text>", b, fixed = TRUE))
+  expect_match(b, "changes time</text>", fixed = TRUE)
+  expect_false(grepl("changes time</text>", a, fixed = TRUE))
+  expect_match(b, "check: changes the time of death to 4", fixed = TRUE)
+  expect_match(a, "At the start: schedules check at 1", fixed = TRUE)
+  expect_match(a, "Check &lt;&amp;&gt; see", fixed = TRUE)
+  expect_false(grepl("<&>", a, fixed = TRUE))
+  m$reactions$condition[6] <- "time > 3"
+  b <- pex_diagram_svg(m, "B")
+  expect_identical(count(b, "class=\"ec\""), 1L)
+  expect_match(b, "to 4 if time &gt; 3", fixed = TRUE)
+  no_end <- m
+  no_end$reactions <- no_end$reactions[-11, ]
+  svg <- pex_diagram_svg(no_end, "A")
+  expect_identical(count(svg, "<rect"), 4L)
+  expect_false(grepl(">End</text>", svg, fixed = TRUE))
+  ssd <- pex_diagram_svg(pex_example("warden_ssd"))
+  expect_match(ssd, "aria-label=\"Event diagram\"", fixed = TRUE)
+  none <- m
+  none$events <- none$events[0, ]
+  none$reactions <- none$reactions[0, ]
+  expect_match(pex_diagram_svg(none), "Add events to see the diagram.", fixed = TRUE)
+})
+
 test_that("pex_plot_replicate draws each run of each number of patients", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

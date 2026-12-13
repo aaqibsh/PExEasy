@@ -301,6 +301,20 @@ test_that("the report summarizes each variable of the patient data", {
   expect_false(grepl("Patient data", pex_report(pex_test_des()), fixed = TRUE))
 })
 
+test_that("a simulation's report draws its event diagram, for each strategy when they differ", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- 20L
+  html <- pex_report(m)
+  expect_identical(lengths(regmatches(html, gregexpr("<h3>Event diagram", html))), 1L)
+  expect_match(html, "<h3>Event diagram</h3>", fixed = TRUE)
+  expect_match(html, "aria-label=\"Event diagram\"", fixed = TRUE)
+  html <- pex_report(pex_test_des())
+  expect_match(html, "<h3>Event diagram: A</h3>", fixed = TRUE)
+  expect_match(html, "<h3>Event diagram: B</h3>", fixed = TRUE)
+  expect_true(regexpr("<caption>Reactions", html) < regexpr("<h3>Event diagram: A", html))
+})
+
 test_that("the report shows the repeated runs of a simulation", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("warden_ssd")

@@ -1086,7 +1086,16 @@ pexeasy_app <- function(model = NULL) {
                "per cycle, with the cycles in items named after it, as in WARDEN:",
                "name_cycle_l (years; 1 without the item), name_cycle_starttime (0) and",
                "name_max_cycles (no limit). Life years are counted for every patient."),
-      .pex_grid_div("grid_outcomes")),
+      .pex_grid_div("grid_outcomes"),
+      bslib::card(
+        class = "mt-4",
+        bslib::card_header("What each event changes"),
+        shiny::p(class = "text-muted", .pex_event_diagram_note,
+                 "Hover over an arrow to see its reactions, and over an event to see the",
+                 "items it sets."),
+        shiny::selectInput("rx_strategy", "Strategy", character(0), width = "14rem"),
+        shiny::uiOutput("event_diagram", class = "pex-diagram"),
+        .pex_table_div("event_table"))),
     bslib::nav_panel(
       "8. Check",
       .pex_intro(shiny::p(
@@ -1732,7 +1741,7 @@ pexeasy_app <- function(model = NULL) {
       s <- m$strategies$name
       if (!force && identical(s, shown_strategies)) return(invisible())
       shown_strategies <<- s
-      for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy",
+      for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy", "rx_strategy",
                    "res_trace_strategy", "res_cycles_strategy", "copy_from")) {
         choose(id, s, s[1L], opening)
       }
@@ -2507,6 +2516,14 @@ pexeasy_app <- function(model = NULL) {
     output$diagram <- shiny::renderUI({
       shiny::HTML(pex_diagram_svg(model(), input$tr_strategy))
     })
+    output$event_diagram <- shiny::renderUI({
+      shiny::HTML(pex_diagram_svg(model(), input$rx_strategy))
+    })
+    output$event_table <- shiny::renderTable({
+      m <- model()
+      shiny::validate(shiny::need(m$type == "des", "Only simulations have events."))
+      .pex_event_summary(m, input$rx_strategy)
+    }, align = "l")
     output$cv_plot <- shiny::renderPlot(pex_plot_survival(need_results()), res = 96)
 
     # Results tab

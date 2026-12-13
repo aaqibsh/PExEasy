@@ -728,6 +728,17 @@ s$reactions[, c("event", "action", "target")]
 s$reactions$expression[c(2, 7)]
 ```
 
+`pex_event_effects()` lists the same rows by event, as WARDEN's
+`extract_from_reactions()` does, with the kind of change: an item, an event
+or the end of the simulation. It shows, for example, which events change an
+item and how, and `pex_diagram_svg()` draws the events of a strategy with an
+arrow for each event that the start or another event schedules or moves:
+
+```{r}
+fx <- pex_event_effects(s)
+fx[fx$name == "q_default", c("event", "definition")]
+```
+
 Formulas of items and reactions are computed for one patient at a time, by
 WARDEN, so they can use `if` and `else`, `strategy` (the strategy's name,
 `strategy == "int"`), `time` (the time of the event), random numbers from R's
@@ -784,6 +795,9 @@ health states, the transitions and the costs and utilities, and *2. Settings*
 asks for the number of patients and the random seed. Choices are shown in
 words, such as *At the start* and *Schedule an event*, and renaming an event,
 an item or a strategy updates the reactions and the formulas that use it.
+Under the reactions, *What each event changes* draws the event diagram of
+the strategy you choose, with a table of what the start and each event
+schedule, move, remove and set.
 
 A simulation takes seconds or minutes, so it runs when you press *Run
 simulation* in the Status panel, not after every edit; the checks still

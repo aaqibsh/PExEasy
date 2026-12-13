@@ -1445,6 +1445,88 @@ print.pex_replicate <- function(x, ...) {
   }
 }
 
+# What each event changes -----------------------------------------------------------
+
+#' What each event of a simulation changes
+#'
+#' Lists the reactions of a patient-level simulation by event, in the form of
+#' WARDEN's `extract_from_reactions()`: what the start of each patient's
+#' simulation and each event change, with the formula and the condition of
+#' each change. WARDEN's function reads the code of the reactions; this one
+#' reads the model's rows, so it also has the start, where WARDEN's code
+#' schedules the first events in `add_tte()`, and removals of events.
+#'
+#' @param model A patient-level simulation (a `pex_model` with
+#'   `type = "des"`).
+#'
+#' @return A data frame with a row per reaction: those at the start first,
+#'   then those of each event in the order of the events table, each group
+#'   in the order of the reactions (rows of an event that is not in the
+#'   table, which the checks report, come last). Columns:
+#'   \describe{
+#'     \item{event}{The event, or `""` for the start.}
+#'     \item{strategy}{The strategy the row is for, or `""` for all.}
+#'     \item{action}{The row's action.}
+#'     \item{type}{What it changes: `"item"` (`set`, `set_random_n`),
+#'       `"event"` (`schedule`, `change_time`, `remove`) or `"end"` (the
+#'       patient's simulation). Missing for an action that is none of
+#'       these.}
+#'     \item{name}{The item or event it changes (`""` for an end).}
+#'     \item{definition}{The formula: the new value or time.}
+#'     \item{condition}{The row's condition, or `""` for always.}
+#'   }
+#'   WARDEN's `conditional_flag` is TRUE for the rows with a condition and,
+#'   at events, for the rows of one strategy.
+#' @seealso [pex_diagram_svg()] draws the events of a strategy and what each
+#'   changes.
+#' @export
+#'
+#' @examples
+#' fx <- pex_event_effects(pex_example("warden_ssd"))
+#' fx[fx$type == "event", c("event", "action", "name", "definition")]
+#' # The events that change an item, and how:
+#' fx[fx$name == "q_default", c("event", "definition")]
+pex_event_effects <- function(model) {
+  model <- .pex_read_model(model, "pex_event_effects")
+  if (model$type != "des") {
+    stop("pex_event_effects() lists the reactions of a patient-level simulation ",
+         "(type = \"des\"); a cohort model has transitions instead.", call. = FALSE)
+  }
+  rx <- model$reactions
+  groups <- c("", model$events$name)
+  rx <- rx[order(match(rx$event, groups, nomatch = length(groups) + 1L)), , drop = FALSE]
+  type <- c(set = "item", set_random_n = "item", schedule = "event", change_time = "event",
+            remove = "event", end = "end")
+  data.frame(event = rx$event, strategy = rx$strategy, action = rx$action,
+             type = unname(type[rx$action]), name = rx$target, definition = rx$expression,
+             condition = rx$condition)
+}
+
+# The app's table of what the start and each event change in a strategy:
+# the events its rows schedule, move and remove, the items they set and
+# whether they end the simulation, each change followed by its condition.
+.pex_event_summary <- function(model, strategy) {
+  fx <- pex_event_effects(model)
+  fx <- fx[fx$strategy %in% c("", strategy), , drop = FALSE]
+  what <- ifelse(fx$action %in% "set_random_n",
+                 paste("the last number drawn from", fx$name), fx$name)
+  what <- paste0(what, ifelse(nzchar(fx$condition), paste0(" (if ", fx$condition, ")"), ""))
+  groups <- c("", model$events$name)
+  cell <- function(actions) {
+    vapply(groups, \(e) paste(what[fx$event == e & fx$action %in% actions], collapse = ", "),
+           character(1), USE.NAMES = FALSE)
+  }
+  ends <- vapply(groups, function(e) {
+    cond <- fx$condition[fx$event == e & fx$action %in% "end"]
+    if (length(cond) == 0L) "" else if (!all(nzchar(cond))) "Yes" else
+      paste("If", paste(cond, collapse = " or "))
+  }, character(1), USE.NAMES = FALSE)
+  data.frame(Event = c("At the start", model$events$name), Schedules = cell("schedule"),
+             `Changes the time of` = cell("change_time"), Removes = cell("remove"),
+             Sets = cell(c("set", "set_random_n")), `Ends the simulation` = ends,
+             check.names = FALSE)
+}
+
 # R script ----------------------------------------------------------------------
 
 # One statement of the script. A number is written so that it reads back

@@ -1559,6 +1559,85 @@ if (has("hesim", "data.table", "flexsurv", "survival")) {
     3 * sqrt(ms_se^2 + hesim_se^2))
 }
 
+# WARDEN: what each event changes ---------------------------------------------------
+
+# WARDEN's extract_from_reactions() reads the code PEx Easy writes for the
+# reactions to each event, and extract_elements_from_list() the code it
+# writes for the start of each strategy. A row is an item or event that a
+# statement changes, its type and whether the statement is inside a
+# condition. In WARDEN's terms, an end is `curtime <- Inf`, a random number
+# set is `stream$random_n`, a row for one strategy is inside a condition at
+# events, scheduling at the start is an assignment, and removals are not
+# read. WARDEN stops on a statement holding a function, such as the qtimecov()
+# call that schedules death at the start of warden_no_cycles: such statements
+# are read on their own and left out, with their rows. The two lists of each
+# example agree when every row is in both.
+effects_view <- function(fx, at_start) {
+  fx <- fx[fx$action != "remove", , drop = FALSE]
+  data.frame(event = fx$event,
+             name = ifelse(fx$action == "end", "curtime",
+                           ifelse(fx$action == "set_random_n", paste0(fx$name, "$random_n"),
+                                  fx$name)),
+             type = ifelse(fx$type == "event" & !at_start, "event", "item"),
+             conditional = nzchar(fx$condition) | (!at_start & nzchar(fx$strategy)))
+}
+warden_reading <- function(block, event) {
+  rows <- list(data.frame(event = character(), name = character(), type = character(),
+                          conditional = logical()))
+  unread <- character()
+  for (k in seq_along(block)[-1L]) {
+    r <- tryCatch(extract_elements_from_list(ast_as_list(block[[k]])),
+                  error = function(e) NULL)
+    if (is.null(r)) {
+      unread <- c(unread, deparse1(block[[k]][[2L]]))
+    } else if (nrow(r) > 0L) {
+      rows[[length(rows) + 1L]] <- data.frame(event = event, name = r$name, type = r$type,
+                                              conditional = r$conditional_flag)
+    }
+  }
+  rows <- do.call(rbind, rows)
+  # The flag of an end with a condition is the translation's own.
+  list(rows = rows[rows$name != ".pex_end", , drop = FALSE], unread = unread)
+}
+in_common <- function(a, b) {
+  ka <- do.call(paste, c(a, sep = "\r"))
+  kb <- do.call(paste, c(b, sep = "\r"))
+  keys <- union(ka, kb)
+  sum(pmin(table(factor(ka, keys)), table(factor(kb, keys))))
+}
+effects_examples <- c(example_ssd = "warden_ssd", example_markov = "warden_markov",
+                      inputs_selector = "warden_inputs",
+                      example_ssd_stream = "warden_ssd_stream", example_eBC = "warden_ebc",
+                      example_uncertainty = "warden_uncertainty",
+                      `example_avoiding_cycles, with cycles` = "warden_cycles",
+                      `example_avoiding_cycles, without cycles` = "warden_no_cycles",
+                      example_ipd = "warden_ipd")
+effects_rows <- lapply(names(effects_examples), function(article) {
+  m <- pex_example(effects_examples[[article]])
+  fx <- pex_event_effects(m)
+  prep <- .pex_des_prepare(m)
+  ours <- list(effects_view(fx[nzchar(fx$event), ], FALSE))
+  theirs <- lapply(names(prep$react), \(e) warden_reading(prep$react[[e]]$react, e)$rows)
+  unread <- character()
+  for (s in m$strategies$name) {
+    start <- warden_reading(prep$init[[s]]$expr, "")
+    unread <- c(unread, start$unread)
+    rows <- fx[!nzchar(fx$event) & fx$strategy %in% c("", s) & !fx$name %in% start$unread, ]
+    ours[[length(ours) + 1L]] <- effects_view(rows, TRUE)
+    theirs[[length(theirs) + 1L]] <- start$rows
+  }
+  ours <- do.call(rbind, ours)
+  theirs <- do.call(rbind, theirs)
+  both <- in_common(ours, theirs)
+  compare("WARDEN function", "WARDEN 2.0.6 extract_from_reactions()",
+          "What each event changes, in both lists and in either",
+          paste0(article, if (length(unread)) {
+            paste0(" (without the statement WARDEN cannot read: ",
+                   paste(unique(unread), collapse = ", "), " at the start)")
+          }), "All", both, nrow(ours) + nrow(theirs) - both, 0)
+})
+checks$warden_effects <- do.call(rbind, effects_rows)
+
 # heemod -----------------------------------------------------------------------
 
 if (has("heemod")) {

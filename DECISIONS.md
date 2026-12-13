@@ -2496,6 +2496,23 @@ later), **Open** (needs your input before going further).
   of the model; the report shows the table and each strategy's ICER plot
   (the cost with one strategy), the methods a section with the equation of
   the coefficient of variation and Briggs et al. (2012).
+- **Phase 2g, what each event changes (2026-12-13):** WARDEN's
+  `extract_from_reactions()` is not called: it reads code, so PEx Easy
+  would first translate its rows and then read back the translation's own
+  statements (`curtime <- Inf` for an end, the flag of a conditional end),
+  with rows for one strategy merged into conditional ones, without the
+  start (WARDEN keeps it in `add_tte()`) or removals (`remove_event()` is
+  not read), and it stops on a statement that defines a function, such as
+  the `function(.time)` the translation of `qtimecov()` writes.
+  `pex_event_effects()` reads the rows instead, in WARDEN's columns plus the
+  strategy, the action and the condition; the cross-check runs WARDEN's
+  function on the translation of its nine examples and finds the same
+  rows. The event diagram shares the state diagram's drawing (rows of
+  five, arcs over a row, loops, two-way pairs), whose output is unchanged;
+  the start's box reads *At the start*, as in the reactions grid, because
+  an event may be named Start (warden_ipd). Arcs that reach above or below
+  the rows now widen the image instead of being cut off. One diagram
+  serves every strategy unless a reaction is for one strategy.
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only

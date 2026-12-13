@@ -950,3 +950,92 @@ test_that("WARDEN's article on uncertainty is reproduced exactly, PSA, CEAC and 
   ref_evpi <- unique(as.data.frame(evpi_des(wtp, ref)))
   expect_equal(pex_evpi(psa, wtp)$evpi, ref_evpi$evpi[match(wtp, ref_evpi$wtp)])
 })
+
+test_that("pex_event_effects orders the reactions by event and names what each changes", {
+  m <- pex_test_des()
+  m$reactions <- m$reactions[c(10, 8, 4, 1, 11, 9, 2, 5, 3, 6, 7), ]
+  fx <- pex_event_effects(m)
+  expect_named(fx, c("event", "strategy", "action", "type", "name", "definition", "condition"))
+  expect_identical(fx$event, c("", "", "", rep("check", 5), "check2", "death", "death"))
+  expect_identical(fx$strategy, c("", "", "", "", "", "B", "B", "A", "", "", ""))
+  expect_identical(fx$action, c(rep("schedule", 3), "set", "set", "set", "change_time",
+                                "remove", "set", "set", "end"))
+  expect_identical(fx$type, c(rep("event", 3), rep("item", 3), "event", "event", "item",
+                              "item", "end"))
+  expect_identical(fx$name, c("check", "check2", "death", "q_on", "c_inst", "c_on", "death",
+                              "check2", "c_inst", "c_inst", ""))
+  expect_identical(fx$definition, c("1", "3", "5", "0.5", "cost_check", "2 * cost_on", "4",
+                                    "", "0", "0", ""))
+  expect_identical(fx$condition, c("", "", "", "time > 2", rep("", 7)))
+  expect_identical(rownames(fx), as.character(1:11))
+  odd <- pex_test_des()
+  odd$reactions$event[4] <- "nope"
+  odd$reactions$action[5] <- "jump"
+  fx <- pex_event_effects(odd)
+  expect_identical(fx$event[11], "nope")
+  expect_true(is.na(fx$type[fx$action == "jump"]))
+  expect_error(pex_event_effects(pex_test_three_state()), "simulation")
+})
+
+test_that("pex_event_effects gives the rows WARDEN's extract_from_reactions() reads in the translated code", {
+  # WARDEN's view of the rows: at events, a row for one strategy or with a
+  # condition is inside if(), an end is curtime <- Inf and a random number set
+  # is stream$random_n; it does not read removals. The start is a block of
+  # assignments for each strategy.
+  warden_view <- function(fx, at_start) {
+    fx <- fx[fx$action != "remove", ]
+    data.frame(event = fx$event,
+               name = ifelse(fx$action == "end", "curtime",
+                             ifelse(fx$action == "set_random_n",
+                                    paste0(fx$name, "$random_n"), fx$name)),
+               type = ifelse(fx$type == "event" & !at_start, "event", "item"),
+               conditional_flag = nzchar(fx$condition) | (!at_start & nzchar(fx$strategy)))
+  }
+  sorted <- function(d) {
+    d <- data.frame(event = d$event, name = d$name, type = d$type,
+                    conditional_flag = d$conditional_flag)
+    d <- d[d$name != ".pex_end", , drop = FALSE]
+    d <- d[do.call(order, d), , drop = FALSE]
+    rownames(d) <- NULL
+    d
+  }
+  end_if <- pex_test_des()
+  end_if$reactions$condition[11] <- "time > 4"
+  examples <- c("warden_ssd", "warden_markov", "warden_inputs", "warden_ssd_stream",
+                "warden_ebc", "warden_uncertainty", "warden_cycles", "warden_no_cycles",
+                "warden_ipd")
+  for (m in c(lapply(examples, pex_example), list(pex_test_des(), end_if))) {
+    fx <- pex_event_effects(m)
+    prep <- .pex_des_prepare(m)
+    expect_identical(sorted(extract_from_reactions(prep$react)),
+                     sorted(warden_view(fx[nzchar(fx$event), ], FALSE)), info = m$name)
+    for (s in m$strategies$name) {
+      start <- extract_elements_from_list(ast_as_list(prep$init[[s]]$expr))
+      start$event <- rep("", nrow(start))
+      ours <- fx[!nzchar(fx$event) & fx$strategy %in% c("", s), ]
+      expect_identical(sorted(start), sorted(warden_view(ours, TRUE)), info = m$name)
+    }
+  }
+})
+
+test_that("the app's table gives what the start and each event change in a strategy", {
+  m <- pex_test_des()
+  a <- .pex_event_summary(m, "A")
+  b <- .pex_event_summary(m, "B")
+  expect_named(a, c("Event", "Schedules", "Changes the time of", "Removes", "Sets",
+                    "Ends the simulation"))
+  expect_identical(a$Event, c("At the start", "check", "check2", "death"))
+  expect_identical(a$Schedules, c("check, check2, death", "", "", ""))
+  expect_identical(a$Removes, c("", "check2", "", ""))
+  expect_identical(b$Removes, c("", "", "", ""))
+  expect_identical(a$`Changes the time of`, c("", "", "", ""))
+  expect_identical(b$`Changes the time of`, c("", "death", "", ""))
+  expect_identical(a$Sets, c("", "c_inst, q_on (if time > 2)", "c_inst", "c_inst"))
+  expect_identical(b$Sets[2], "c_inst, c_on, q_on (if time > 2)")
+  expect_identical(a$`Ends the simulation`, c("", "", "", "Yes"))
+  m$reactions$condition[11] <- "time > 4"
+  expect_identical(.pex_event_summary(m, "A")$`Ends the simulation`[4], "If time > 4")
+  st <- .pex_event_summary(pex_example("warden_ssd_stream"), "int")
+  expect_match(st$Sets[st$Event == "sicker"],
+               "fl.sick, the last number drawn from rnd_stream_b (if ", fixed = TRUE)
+})

@@ -293,6 +293,31 @@ a value in a way `testServer()` cannot show it:
    `replicate_patients` (default `NULL`, the model's number). Fix: add the
    two names to the end of that list. Until then the app's card keeps its
    choices for the session only.
+14. (9.11, a new test) `test-pex_des_f.R`, "pex_event_effects gives the rows
+   WARDEN's extract_from_reactions() reads in the translated code", stops
+   with an error in WARDEN's own function: `extract_elements_from_list()`
+   cannot rebuild a statement that defines a function, and the start of
+   `warden_no_cycles` schedules death with
+   `qtimecov(luck = luck, a_fun = function(.time) ..., ...)`. WARDEN's
+   `expr_from_list()` passes the function's argument, which has no default,
+   on as a missing argument ("argument "head_expr" is missing"). The models
+   after it in the test's loop (`warden_ipd` and two test models) are
+   therefore not compared. A scratch run of the same comparison, which reads
+   the code one statement at a time and leaves out the statements WARDEN
+   cannot read (that one, in each strategy), finds every other row in both
+   lists for all eleven models (303 rows), and the cross-check script does
+   the same. Fix: read the start's code statement by statement, as the
+   cross-check does, and leave out the statements WARDEN cannot read and
+   their rows.
+15. (9.11, a new test) `test-pex_app_f.R`, "server draws what each event
+   changes in the strategy chosen", has two wrong expectations. Shiny's
+   `renderTable()` writes a cell as `<td> TxDisc </td>`, with spaces, not
+   `<td>TxDisc</td>`. The test also switches to a strategy `noint`, but the
+   strategies of `warden_ipd` are `int` and `ref`, and its adverse event
+   changes the time of progression in both strategies, so "changes time" is
+   in both diagrams (twice for `int`, once for `ref`, as the browser check
+   showed). Fix: expect `"<td> TxDisc </td>"`, switch to `ref`, and expect
+   two "changes time" labels for `int` and one for `ref`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -7402,3 +7427,119 @@ for 5.1 item 13. The article `pexeasy.Rmd` shows `pex_replicate()` and
 from 9.3: the simulation's results were named `res`, so the budget impact
 chunk later in the article ran on them and stopped; they are now `sim`, and
 the article renders.
+
+### 9.11 Phase 2g: what each event changes (D86)
+
+WARDEN's `extract_from_reactions()` reads a model's reactions, which are R
+code, and lists for each event the items and events its statements assign
+(`<-`, `=`, `modify_item()`, `modify_item_seq()`) or schedule and move
+(`new_event()`, `modify_event()`), with a flag for statements inside a
+condition. Its article example_ssd suggests building from it a network
+graph of how events affect each other and of which events change each
+item. In PEx Easy the reactions are already rows (event, strategy, action,
+target, formula, condition), so the table is those rows in WARDEN's form;
+what is new is the graph and a summary by event.
+
+PEx Easy reads its own rows rather than calling `extract_from_reactions()`:
+that function would need the translated code, would list the translation's
+internals (`curtime <- Inf` for an end, the flag of a conditional end, the
+stream's `random_n`), would merge rows for one strategy with conditional
+ones, and leaves out the start, whose rows WARDEN keeps in `add_tte()`, and
+removals (`remove_event()` is not one of the calls it reads). The tests and
+the cross-check compare PEx Easy's rows with WARDEN's function run on the
+translated reactions of every WARDEN example.
+
+Specification:
+
+1. `pex_event_effects(model)`, exported: for a simulation model, a data
+   frame with one row per reaction: the start's rows first, then those of
+   each event in the order of the events table, each group in the order of
+   the rows (rows of an event that is not in the table last, as the checks
+   report them). Columns `event` ("" for the start, as in the reactions
+   section), `strategy` ("" for all), `action`, `type` (`"item"` for set
+   and set_random_n, `"event"` for schedule, change_time and remove,
+   `"end"` for end; missing for an action that is none of these), `name`
+   (the target; "" for an end), `definition` (the formula) and `condition`.
+   WARDEN's `conditional_flag` is TRUE for the rows with a condition and,
+   at events, for those of one strategy. A cohort model is refused.
+2. `pex_diagram_svg(model, strategy)` of a simulation model draws the
+   events of a strategy (the first by default): a box *At the start*, one
+   per event in the order of the events table (rows of five, as states),
+   and a box *End* below when a reaction of the strategy ends a patient's
+   simulation. An arrow joins the start or an event to each event its rows
+   schedule, change the time of (labeled "changes time") or remove
+   (labeled "removes"), and to *End*; one arrow per pair, dashed when every
+   row it stands for has a condition. Hovering over an arrow shows its rows
+   (action, formula, condition); over a box, the event's description and
+   the items its rows set. Rows of other strategies and rows with errors
+   (unknown events or actions) are left out. The image is labeled "Event
+   diagram", with "for strategy X" when a reaction is for one strategy. A
+   model without events shows "Add events to see the diagram." The state
+   diagram is unchanged: both draw with one internal function.
+3. The app, step 7 *Reactions and outcomes*: a card *What each event
+   changes* after the outcomes, with a strategy to choose, the diagram and
+   a table with a row for the start and for each event: the events it
+   schedules, the events whose time it changes, those it removes, the items
+   it sets and whether it ends the simulation, each followed by "(if
+   condition)" when it has one.
+4. `pex_report()` of a simulation: the event diagram after the reactions,
+   once when no reaction is for one strategy, otherwise for each strategy.
+5. The cross-check script and the validation article: for each WARDEN
+   example, the number of rows of `extract_from_reactions()` on the
+   translated reactions (and of WARDEN's extraction on the start's code of
+   each strategy) that `pex_event_effects()` gives.
+
+Plan:
+
+- `R/pex_des_f.R`: `pex_event_effects()`; `.pex_event_summary(model,
+  strategy)` (the app's table).
+- `R/pex_plot_f.R`: `.pex_svg_diagram()` (boxes and arrows from the state
+  diagram's code: positions, loops, arcs over a row, two-way pairs, labels,
+  style with a dashed class), used by `pex_diagram_svg()` and by
+  `.pex_event_diagram_svg()`; `pex_diagram_svg()` calls the latter for
+  simulations.
+- `R/pex_app_f.R`: the card, `rx_strategy` among the strategy inputs, the
+  outputs `event_diagram` and `event_table`.
+- `R/pex_report_f.R`: the diagrams in `.pex_report_des_model()`.
+- Tests first: `pex_event_effects()` against WARDEN's extraction for the
+  nine WARDEN examples and a model with a removal, a conditional end, a
+  random number set and rows for one strategy; order, types and refusal;
+  `.pex_event_summary()`; the diagram (boxes, arrows, labels, dashes,
+  strategies, escaping, no events); the report's diagrams; the card's
+  inputs and a `testServer()` run.
+- The state diagrams of every cohort example and strategy and of the test
+  models, saved before the change, must be identical afterwards (apart
+  from the added style rule).
+- `tools/pex_crossvalidate.R`, the validation article, NEWS, `_pkgdown.yml`,
+  `?pex_diagram_svg`, D86, function index, CLAUDE.md, status.
+
+Plan review: every point has a step. Existing tests check the state
+diagram's content, not its exact text, and none draws a simulation model,
+so the des branch changes none of them; the saved diagrams check the
+refactor. The card adds no guided note and no expert-only option (both
+sets are fixed by existing tests), and the strategy chosen for the diagram
+is a view, not an analysis setting (the settings' names are fixed by an
+existing test). An event named like a box ("Start" in warden_ipd) is why
+the start's box reads *At the start*, as in the reactions grid.
+
+Status (9.11, 2026-12-13): done, except two new tests that wait for the
+user's permission (5.1 items 14 and 15). Of the six new tests, four pass
+(72 expectations). The comparison with WARDEN's function stops inside
+WARDEN on the `function(.time)` that the start of `warden_no_cycles`
+writes (item 14); read one statement at a time, as the cross-check does,
+all eleven models agree (303 rows). The app test has two wrong
+expectations (item 15); the app itself gives what the fix expects. Full
+suite: only the known failures of 5.1 and these two (16 failures and 7
+errors in 19 tests; 5,071 passed). The 20 state diagrams saved before the
+change (five cohort examples by strategy and three test models) are
+identical afterwards, apart from the added style rule. Browser check
+(Playwright, warden_ipd, both views): the card shows the diagram of `int`
+by default, the hover texts list the reactions, `ref` has one arrow
+labeled "changes time" where `int` has two, the table has six rows, and
+there are no script errors. The cross-check adds nine rows, one per
+WARDEN example (13 to 86 rows each), all in both lists: 1,711 numbers,
+all agree. Both articles render, and `pkgdown::check_pkgdown()` finds no
+problems. Code review: `?pex_diagram_svg` now says which reactions are
+left out (those naming an event or action the model does not have); a
+name the model does not know warns once, from `pex_diagram_svg()`, as the
+functions it calls get the normalized model.

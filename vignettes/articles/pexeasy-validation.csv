@@ -479,6 +479,15 @@
 "WARDEN simulation, other packages","hesim 0.5.8 IndivCtstm, 20,000 patients each","Illness-death, Weibull hazards (clock forward)","time Healthy, discounted","All",5.17010629536347,5.19488005886999,-0.0247737635065244,0.108686464345786,TRUE
 "WARDEN simulation, other packages","hesim 0.5.8 IndivCtstm, 20,000 patients each","Illness-death, Weibull hazards (clock forward)","time Sick, undiscounted","All",6.15725609807333,6.17019975079129,-0.0129436527179587,0.193119868939549,TRUE
 "WARDEN simulation, other packages","hesim 0.5.8 IndivCtstm, 20,000 patients each","Illness-death, Weibull hazards (clock forward)","time Sick, discounted","All",4.20112083121046,4.20556898886629,-0.00444815765582973,0.123066575865505,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","example_ssd","All",13,13,0,0,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","example_markov","All",11,11,0,0,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","inputs_selector","All",7,7,0,0,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","example_ssd_stream","All",14,14,0,0,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","example_eBC","All",86,86,0,0,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","example_uncertainty","All",86,86,0,0,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","example_avoiding_cycles, with cycles","All",20,20,0,0,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","example_avoiding_cycles, without cycles (without the statement WARDEN cannot read: death at the start)","All",6,6,0,0,TRUE
+"WARDEN function","WARDEN 2.0.6 extract_from_reactions()","What each event changes, in both lists and in either","example_ipd","All",30,30,0,0,TRUE
 "heemod","heemod 1.1.1","HIV","cost","Monotherapy",44663.4535636967,44663.4535636967,0.0000000000145519152283669,0.0000446634535636967,TRUE
 "heemod","heemod 1.1.1","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
 "heemod","heemod 1.1.1","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,2.66453525910038e-15,0.00000000799120664584088,TRUE
