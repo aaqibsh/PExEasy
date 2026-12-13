@@ -2565,6 +2565,13 @@ later), **Open** (needs your input before going further).
   the rows in order gets no new statement, so its results and script do not
   change. The two inputs are on the items page's patient data panel in both
   views.
+- **Phase 4a, heemod's one-way analysis vignette (2026-12-13):** a check
+  only, with no change to the package. heemod's vignette "Deterministic
+  Sensitivity Analysis", run unchanged, and the same model in PEx Easy
+  agree exactly in the base case, in each one-way run and with each
+  discount rate. The discount rate is one of the model's parameters in
+  heemod but a setting in PEx Easy, whose one-way analysis varies
+  parameters, so its two values are scenarios.
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only

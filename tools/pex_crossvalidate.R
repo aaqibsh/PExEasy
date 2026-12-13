@@ -1844,6 +1844,85 @@ if (has("heemod")) {
             per_person(vignette_runs$thr, ".effect"), exact(thr$qaly))
   )
 
+  # heemod's vignette "Deterministic Sensitivity Analysis" (f_sensitivity),
+  # run unchanged: a simpler HIV model than its reproduction of the
+  # published one (the probabilities given, the relative risk and
+  # lamivudine in every cycle, costs discounted at 6% by discount() from the
+  # start of the model, life years not discounted, method = "life-table"),
+  # with one-way ranges for the relative risk, the two drug costs and the
+  # discount rate. The same model in PEx Easy, whose discount rate is a
+  # setting: its two values are scenarios.
+  dsa_env <- new.env()
+  for (e in parse(system.file("doc", "f_sensitivity.R", package = "heemod"))) {
+    if (!(is.call(e) && identical(e[[1L]], as.name("plot")))) suppressMessages(eval(e, dsa_env))
+  }
+  hiv_dsa_states <- c("A", "B", "C", "D")
+  hiv_dsa_transitions <- function(strategy) {
+    rr <- if (strategy == "mono") "" else " * rr"
+    data.frame(strategy = strategy,
+               from = c("A", "A", "A", "A", "B", "B", "B", "C", "C", "D"),
+               to = c("A", "B", "C", "D", "B", "C", "D", "C", "D", "D"),
+               expression = c("C", paste0(c("p_AB", "p_AC", "p_AD"), rr), "C",
+                              paste0(c("p_BC", "p_BD"), rr), "C", paste0("p_CD", rr), "1"))
+  }
+  hiv_dsa_values <- function(strategy) {
+    drugs <- if (strategy == "mono") "cost_zido" else "cost_zido + cost_lami"
+    data.frame(strategy = strategy, state = rep(c("A", "B", "C"), each = 2),
+               value = rep(c("health", "drugs"), 3),
+               expression = c("cost_A", drugs, "cost_B", drugs, "cost_C", drugs))
+  }
+  hiv_dsa <- pex_model(
+    name = "HIV, heemod's one-way analysis vignette",
+    settings = pex_settings(cycle_length = 1, n_cycles = 20, discount_costs = 0.06,
+                            discount_effects = 0, discount_timing = "start",
+                            correction = "trapezoid", comparator = "mono"),
+    states = data.frame(name = hiv_dsa_states, initial = c(1, 0, 0, 0),
+                        dead = c(FALSE, FALSE, FALSE, TRUE)),
+    strategies = c("mono", "comb"),
+    cost_categories = c("health", "drugs"),
+    parameters = data.frame(
+      name = c("rr", "p_AB", "p_AC", "p_AD", "p_BC", "p_BD", "p_CD", "cost_zido",
+               "cost_lami", "cost_A", "cost_B", "cost_C"),
+      value = c(0.509, 0.202, 0.067, 0.010, 0.407, 0.012, 0.250, 2278, 2086, 2756, 3052, 9007),
+      dsa_low = c(0.4, rep(NA, 6), 1500, 1500, NA, NA, NA),
+      dsa_high = c(0.6, rep(NA, 6), 3000, 3000, NA, NA, NA)),
+    transitions = rbind(hiv_dsa_transitions("mono"), hiv_dsa_transitions("comb")),
+    state_values = rbind(hiv_dsa_values("mono"), hiv_dsa_values("comb")),
+    scenarios = data.frame(scenario = c("dr = 0.04", "dr = 0.08"), input = "discount_costs",
+                           value = c("0.04", "0.08")))
+  hiv_dsa_label <- "HIV, heemod's one-way analysis vignette"
+  hiv_dsa_rows <- function(run, ours, theirs) {
+    theirs <- theirs[match(ours$strategy, theirs$.strategy_names), ]
+    pex_icer <- icer_of(ours, "ly")
+    heemod_icer <- (theirs$.cost[2] - theirs$.cost[1]) / (theirs$.effect[2] - theirs$.effect[1])
+    rbind(
+      compare("heemod", heemod_source, hiv_dsa_label, paste0("cost, ", run), ours$strategy,
+              ours$cost, theirs$.cost / theirs$.n_indiv, exact(ours$cost)),
+      compare("heemod", heemod_source, hiv_dsa_label, paste0("life years, ", run),
+              ours$strategy, ours$ly, theirs$.effect / theirs$.n_indiv, exact(ours$ly)),
+      compare("heemod", heemod_source, hiv_dsa_label, paste0("ICER, ", run), "comb vs mono",
+              pex_icer, heemod_icer, exact(pex_icer)))
+  }
+  hiv_dsa_theirs <- as.data.frame(dsa_env$res_dsa$dsa)
+  hiv_dsa_runs <- pex_run_dsa(hiv_dsa)$runs
+  hiv_dsa_scen <- pex_run_scenarios(hiv_dsa)$runs
+  checks$heemod_dsa <- do.call(rbind, c(
+    list(hiv_dsa_rows("base case", pex_run(hiv_dsa)$summary,
+                      as.data.frame(dsa_env$res_mod$run_model))),
+    lapply(split(hiv_dsa_runs, factor(paste(hiv_dsa_runs$parameter, hiv_dsa_runs$bound),
+                                      unique(paste(hiv_dsa_runs$parameter, hiv_dsa_runs$bound)))),
+           function(r) {
+      theirs <- hiv_dsa_theirs[hiv_dsa_theirs$.par_names == r$parameter[1] &
+                                 hiv_dsa_theirs$.par_value == r$value[1], ]
+      hiv_dsa_rows(paste(r$parameter[1], "=", format(r$value[1])), r, theirs)
+    }),
+    lapply(c(0.04, 0.08), function(rate) {
+      r <- hiv_dsa_scen[hiv_dsa_scen$scenario == paste("dr =", rate), ]
+      theirs <- hiv_dsa_theirs[hiv_dsa_theirs$.par_names == "dr" &
+                                 hiv_dsa_theirs$.par_value == rate, ]
+      hiv_dsa_rows(paste("dr =", rate, "(a scenario)"), r, theirs)
+    })))
+
   # A three-state model with age-dependent mortality, a hazard ratio on
   # progression and strategy-specific costs, with annual or monthly cycles.
   three_state_pex <- function(cycle_length, n_cycles) {

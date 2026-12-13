@@ -701,6 +701,51 @@
 "heemod","heemod 1.1.1","THR","cost","NP1",610.311245514322,610.311245514322,-0.000000000000113686837721616,0.000000610311245514322,TRUE
 "heemod","heemod 1.1.1","THR","QALYs","Standard",14.6528301064783,14.6528301064783,3.5527136788005e-15,0.0000000146528301064783,TRUE
 "heemod","heemod 1.1.1","THR","QALYs","NP1",14.6973410606811,14.6973410606811,-3.5527136788005e-15,0.0000000146973410606811,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, base case","mono",48417.0311474035,48417.0311474035,0.0000000000145519152283669,0.0000484170311474035,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, base case","comb",85148.0601895648,85148.0601895648,0,0.0000851480601895648,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, base case","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, base case","comb",14.1986505878817,14.1986505878817,0,0.0000000141986505878817,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, base case","comb vs mono",6404.41894261423,6404.41894261423,0.00000000000181898940354586,0.00000640441894261423,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, rr = 0.4","mono",48417.0311474035,48417.0311474035,0.0000000000145519152283669,0.0000484170311474035,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, rr = 0.4","comb",89573.2748729453,89573.2748729453,0,0.0000895732748729453,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, rr = 0.4","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, rr = 0.4","comb",15.8521896753331,15.8521896753331,-3.5527136788005e-15,0.0000000158521896753331,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, rr = 0.4","comb vs mono",5570.0831421165,5570.0831421165,0.00000000000181898940354586,0.0000055700831421165,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, rr = 0.6","mono",48417.0311474035,48417.0311474035,0.0000000000145519152283669,0.0000484170311474035,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, rr = 0.6","comb",80800.6740633332,80800.6740633332,0.0000000000145519152283669,0.0000808006740633332,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, rr = 0.6","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, rr = 0.6","comb",12.8819701769347,12.8819701769347,-1.77635683940025e-15,0.0000000128819701769347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, rr = 0.6","comb vs mono",7328.96577671461,7328.96577671461,0.00000000000454747350886464,0.00000732896577671461,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, cost_zido = 1500","mono",43363.2080036597,43363.2080036597,0.00000000000727595761418343,0.0000433632080036597,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, cost_zido = 1500","comb",77772.9591304573,77772.9591304573,0,0.0000777729591304573,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, cost_zido = 1500","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, cost_zido = 1500","comb",14.1986505878817,14.1986505878817,0,0.0000000141986505878817,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, cost_zido = 1500","comb vs mono",5999.68113265078,5999.68113265078,0.00000000000181898940354586,0.00000599968113265078,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, cost_zido = 3000","mono",53107.0829594638,53107.0829594638,0.00000000000727595761418343,0.0000531070829594638,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, cost_zido = 3000","comb",91992.3056454461,91992.3056454461,0.0000000000145519152283669,0.0000919923056454461,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, cost_zido = 3000","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, cost_zido = 3000","comb",14.1986505878817,14.1986505878817,0,0.0000000141986505878817,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, cost_zido = 3000","comb vs mono",6780.02395391707,6780.02395391706,0.00000000000363797880709171,0.00000678002395391707,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, cost_lami = 1500","mono",48417.0311474035,48417.0311474035,0.0000000000145519152283669,0.0000484170311474035,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, cost_lami = 1500","comb",79593.0354843758,79593.0354843758,-0.0000000000145519152283669,0.0000795930354843758,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, cost_lami = 1500","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, cost_lami = 1500","comb",14.1986505878817,14.1986505878817,0,0.0000000141986505878817,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, cost_lami = 1500","comb vs mono",5435.84533124696,5435.84533124696,-0.00000000000181898940354586,0.00000543584533124696,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, cost_lami = 3000","mono",48417.0311474035,48417.0311474035,0.0000000000145519152283669,0.0000484170311474035,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, cost_lami = 3000","comb",93812.3819993646,93812.3819993646,0,0.0000938123819993647,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, cost_lami = 3000","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, cost_lami = 3000","comb",14.1986505878817,14.1986505878817,0,0.0000000141986505878817,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, cost_lami = 3000","comb vs mono",7915.12931938843,7915.12931938843,0.000000000000909494701772928,0.00000791512931938843,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, dr = 0.04 (a scenario)","mono",53238.4686793339,53238.468679334,-0.0000000000145519152283669,0.000053238468679334,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, dr = 0.04 (a scenario)","comb",97480.8456336704,97480.8456336704,0,0.0000974808456336705,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, dr = 0.04 (a scenario)","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, dr = 0.04 (a scenario)","comb",14.1986505878817,14.1986505878817,0,0.0000000141986505878817,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, dr = 0.04 (a scenario)","comb vs mono",7714.09689359357,7714.09689359356,0.0000000000063664629124105,0.00000771409689359357,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, dr = 0.08 (a scenario)","mono",44351.9212797361,44351.9212797361,-0.00000000000727595761418343,0.0000443519212797361,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","cost, dr = 0.08 (a scenario)","comb",75259.5275007421,75259.5275007421,-0.0000000000145519152283669,0.0000752595275007421,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, dr = 0.08 (a scenario)","mono",8.46338726871347,8.46338726871347,1.77635683940025e-15,0.00000000846338726871347,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","life years, dr = 0.08 (a scenario)","comb",14.1986505878817,14.1986505878817,0,0.0000000141986505878817,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's one-way analysis vignette","ICER, dr = 0.08 (a scenario)","comb vs mono",5389.04745972303,5389.04745972303,0.000000000000909494701772928,0.00000538904745972303,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","old",13375.3624150086,13375.3624150086,-0.00000000000181898940354586,0.0000133753624150086,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","new",22427.3901004972,22427.3901004972,0.00000000000727595761418343,0.0000224273901004972,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","QALYs","old",11.7605706431294,11.7605706431294,-1.77635683940025e-15,0.0000000117605706431294,TRUE

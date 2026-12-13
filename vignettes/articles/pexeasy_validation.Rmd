@@ -46,6 +46,7 @@ time_rows <- grepl("time spent Sick", results$model)
 surv_rows <- grepl("^Survival curves", results$model)
 spline_rows <- grepl("^Spline curves", results$model)
 psm_rows <- grepl("partitioned survival", results$model) & !spline_rows
+dsa_rows <- grepl("one-way analysis vignette", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -329,8 +330,23 @@ discount factor unless `discount()` is given `linear = TRUE`; with it, heemod
 discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
-show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows, ],
-     "heemod")
+show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows &
+               !dsa_rows, ], "heemod")
+```
+
+heemod's vignette "Deterministic Sensitivity Analysis" runs a simpler
+version of the HIV model: the probabilities are given, the relative risk
+and lamivudine apply in every cycle, costs are discounted at 6% from the
+start of the model and life years are not discounted. Its one-way analysis
+varies the relative risk, the costs of zidovudine and lamivudine and the
+discount rate, and its summary gives the ICER of each run. The vignette's
+code was run unchanged and the same model built in PEx Easy, whose one-way
+analysis varies the three parameters; the discount rate is a setting in PEx
+Easy, so its two values are scenarios. Every cost, life year and ICER
+agrees exactly:
+
+```{r, echo = FALSE}
+show(results[dsa_rows, ], "heemod")
 ```
 
 # Time spent in a state

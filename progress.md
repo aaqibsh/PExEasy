@@ -7964,3 +7964,42 @@ views checked the inputs, the checks at step 8, undo and redo, and opening
 models, with no page errors. Full suite (`load_all()`, a scratch
 installation in `R_LIBS`, `NOT_CRAN=true`): 16 failed, 10 errors, 1
 skipped, 5,160 passed: the known failures, items 17, 18 and 19 (5.1).
+
+### 9.15 Phase 4a: heemod's one-way analysis vignette (D86)
+
+Design: heemod's vignette "Deterministic Sensitivity Analysis"
+(`f_sensitivity`) runs a simpler HIV model than its reproduction of the
+published one: the probabilities are given, the relative risk and
+lamivudine apply in every cycle, costs are discounted at 6% by
+`discount()` from the start of the model, life years are not discounted
+and the cohort is counted with `method = "life-table"`. Its one-way
+analysis varies the relative risk, the two drug costs and the discount
+rate, and its summary gives an ICER for each of the eight runs. PEx Easy
+builds the same model (`discount_timing = "start"`, `correction =
+"trapezoid"`); the discount rate is a setting there, so its two values are
+scenarios (scenarios can change `discount_costs`). Validation only: no
+change to the package.
+
+Specification:
+
+1. The cross-check runs the vignette's code unchanged (its plots left out)
+   and compares, per person, the costs and life years of both strategies
+   and the ICER of the combination therapy, in the base case, the six
+   one-way runs of PEx Easy's `pex_run_dsa()` and the two scenarios of the
+   discount rate, with heemod's `run_dsa()` (45 numbers, exact).
+2. The validation article's heemod section says so, with a table of these
+   rows.
+
+Plan (9.15): the block in `tools/pex_crossvalidate.R` after the reproduced
+vignette; the article's filter of the rows and a paragraph with its table;
+CLAUDE.md's count; D86's phase list.
+
+Plan review: every point of the specification has a step; no package code
+changes, so no tests change.
+
+Status (2026-12-13): done. The cross-check runs the vignette's code and
+compares 45 numbers, all exact (largest relative difference 8e-16; 1,961
+numbers in all agree, and none of the others changed). Each run's name is
+part of the quantity ("cost, rr = 0.4") rather than of the model's, so the
+article's summary counts the 45 in one row; the heemod section shows them
+in a table of their own. No package code changed, so no tests ran.
