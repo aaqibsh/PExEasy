@@ -138,6 +138,10 @@
 #'   parameters in a second color, from [pex_evppi()], per person or for a
 #'   population, with the EVPI (the most any parameter can be worth) as a
 #'   dashed line.
+#' * `pex_plot_evsi()`: the EVSI from [pex_evsi()] against the number of
+#'   people in the study (in each group of a trial), on a log scale, per
+#'   person or for a population, with the EVPPI of the study's parameters
+#'   (its limit for a large study) as a dashed line.
 #' * `pex_plot_convergence()`: the mean incremental net monetary benefit of
 #'   each strategy against the number of PSA samples, from
 #'   [pex_convergence()], with its 95% Monte Carlo interval as a band. The
@@ -205,6 +209,7 @@
 #' @param log_y Draw the vertical axis on a log scale.
 #' @param evpi A data frame from [pex_evpi()].
 #' @param evppi A data frame from [pex_evppi()].
+#' @param evsi A data frame from [pex_evsi()].
 #' @param conv A data frame from [pex_convergence()].
 #' @param replicate A `pex_replicate` object from [pex_replicate()].
 #' @param horizon A data frame from [pex_horizon()].
@@ -642,6 +647,43 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
   }
   if (any(group)) .pex_legend(legend = keys, fill = .pex_pal[1:2], border = NA, ncol = lg$ncol)
   invisible(evppi)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_evsi <- function(evsi, currency = NULL) {
+  evppi <- attr(evsi, "evppi")
+  if (!is.data.frame(evsi) || is.null(evppi) || !all(c("n", "evsi") %in% names(evsi))) {
+    stop("'evsi' must be a data frame from pex_evsi().", call. = FALSE)
+  }
+  op <- .pex_par()
+  on.exit(graphics::par(op))
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  money <- if (is.null(currency)) .pex_num_label(attr(evsi, "wtp"), 6) else
+    .pex_money(attr(evsi, "wtp"), currency)
+  per_person <- is.null(attr(evsi, "population")) || attr(evsi, "population") == 1
+  d <- evsi[order(evsi$n), , drop = FALSE]
+  hi <- max(evppi, d$evsi)
+  # Room above the EVPPI for its label.
+  .pex_frame(range(d$n), c(0, if (hi > 0) 1.1 * hi else 1), paste("EVSI at", money, "per QALY"),
+             if (identical(attr(evsi, "design"), "trial_binary")) "People per group" else
+               "People in the study",
+             paste0(if (per_person) "EVSI per person" else "Population EVSI", cur), xlog = TRUE)
+  usr <- graphics::par("usr")
+  if (evppi > 0) {
+    graphics::abline(h = evppi, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
+    graphics::text(10^usr[1L], evppi, paste("EVPPI", .pex_tick_labels(signif(evppi, 4))),
+                   adj = c(-0.05, -0.5), cex = 0.75, col = .pex_ink[["secondary"]])
+  } else {
+    # Also when estimates of the EVSI are above 0, which true values cannot
+    # be; near the top, above the highest point.
+    graphics::text(10^mean(usr[1:2]), usr[4L] - 0.05 * (usr[4L] - usr[3L]),
+                   "The EVPPI is 0: a study cannot change the decision.",
+                   cex = 0.85, col = .pex_ink[["secondary"]])
+  }
+  graphics::lines(d$n, d$evsi, col = .pex_pal[1L], lwd = 2)
+  graphics::points(d$n, d$evsi, pch = 19, cex = 0.9, col = .pex_pal[1L])
+  invisible(evsi)
 }
 
 #' @rdname pex_plots

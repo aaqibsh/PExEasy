@@ -267,6 +267,32 @@ test_that("pex_plot_evppi shows groups of parameters in their own color", {
   expect_false(grepl("Group of parameters", single, fixed = TRUE))
 })
 
+test_that("pex_plot_evsi draws the EVSI by sample size under its EVPPI", {
+  m <- pex_test_three_state()
+  k <- m$parameters$name == "c_new"
+  m$parameters$value[k] <- pex_threshold(m, "c_new", "New", range = c(-1e4, 1e5))$thresholds
+  psa <- pex_run_psa(m, n_sim = 300, seed = 1)
+  ev <- pex_evsi(psa, "p_SD")
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_invisible(pex_plot_evsi(ev, currency = "GBP"))
+  drawn <- pex_drawn_text(function() pex_plot_evsi(ev))
+  expect_match(drawn, "(EVSI per person) Tj", fixed = TRUE)
+  expect_match(drawn, "(People in the study) Tj", fixed = TRUE)
+  expect_match(drawn, "(EVPPI ", fixed = TRUE)
+  trial <- pex_drawn_text(function() {
+    pex_plot_evsi(pex_evsi(psa, c("p_SD", "u_S"), "trial_binary", population = 1e4))
+  })
+  expect_match(trial, "(Population EVSI) Tj", fixed = TRUE)
+  expect_match(trial, "(People per group) Tj", fixed = TRUE)
+  none <- pex_evsi(pex_run_psa(pex_test_three_state(), n_sim = 300, seed = 1), "p_SD")
+  expect_equal(none$evsi, rep(0, 7))
+  expect_match(pex_drawn_text(function() pex_plot_evsi(none)), "cannot change the decision",
+               fixed = TRUE)
+  expect_error(pex_plot_evsi(data.frame(n = 1, evsi = 1)),
+               "'evsi' must be a data frame from pex_evsi().", fixed = TRUE)
+})
+
 test_that("state diagram SVG lists states and escapes text", {
   m <- pex_test_three_state()
   m$states$name[1] <- "Well <&> fine"

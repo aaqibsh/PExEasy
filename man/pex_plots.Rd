@@ -11,6 +11,7 @@
 \alias{pex_plot_expected_loss}
 \alias{pex_plot_evpi}
 \alias{pex_plot_evppi}
+\alias{pex_plot_evsi}
 \alias{pex_plot_convergence}
 \alias{pex_plot_replicate}
 \alias{pex_plot_horizon}
@@ -38,6 +39,8 @@ pex_plot_expected_loss(loss, currency = NULL, log_y = TRUE)
 pex_plot_evpi(evpi, currency = NULL)
 
 pex_plot_evppi(evppi, n = 15L, currency = NULL)
+
+pex_plot_evsi(evsi, currency = NULL)
 
 pex_plot_convergence(conv, currency = NULL)
 
@@ -106,6 +109,8 @@ the model setting.}
 
 \item{evppi}{A data frame from \code{\link[=pex_evppi]{pex_evppi()}}.}
 
+\item{evsi}{A data frame from \code{\link[=pex_evsi]{pex_evsi()}}.}
+
 \item{conv}{A data frame from \code{\link[=pex_convergence]{pex_convergence()}}.}
 
 \item{replicate}{A \code{pex_replicate} object from \code{\link[=pex_replicate]{pex_replicate()}}.}
@@ -166,6 +171,10 @@ population.
 parameters in a second color, from \code{\link[=pex_evppi]{pex_evppi()}}, per person or for a
 population, with the EVPI (the most any parameter can be worth) as a
 dashed line.
+\item \code{pex_plot_evsi()}: the EVSI from \code{\link[=pex_evsi]{pex_evsi()}} against the number of
+people in the study (in each group of a trial), on a log scale, per
+person or for a population, with the EVPPI of the study's parameters
+(its limit for a large study) as a dashed line.
 \item \code{pex_plot_convergence()}: the mean incremental net monetary benefit of
 each strategy against the number of PSA samples, from
 \code{\link[=pex_convergence]{pex_convergence()}}, with its 95\% Monte Carlo interval as a band. The

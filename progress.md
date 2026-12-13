@@ -451,6 +451,21 @@ a value in a way `testServer()` cannot show it:
    values are identical, but one cell of a matrix with column names only
    keeps the name "Dead", so `expect_equal()` fails on the names (the
    test's other 77 expectations pass). Fix: wrap it in `unname()`.
+30. (10.15, a new test) `test-pex_analysis_f.R`, "pex_evsi regresses on
+   the other count for each value of a count with few values": its trial
+   of 20 people per group (risks of 4% and 3%, 3,000 samples) gives 7
+   distinct values of each count, so `pex_evsi()` rightly fits the tensor
+   product and `expect_lt(min(distinct), 5)` fails. Its net benefit,
+   `20000 * (qaly_B - qaly_A) - (cost_B - cost_A)`, also differs from
+   that of `pex_evsi()` and `pex_evppi()`, `nmb_B - nmb_A`, by up to
+   5e-12, which moves the GCV search of the tensor product enough to
+   change the EVSI by 1.5e-10 of it, above the 1e-12 allowed. Fix: 5
+   people per group (4 values of each count) in `n = c(5, 400)` and
+   `counts(5)`, and `nmb <- 20000 * psa$qaly - psa$cost` with
+   `inb <- nmb[, 2, drop = FALSE] - nmb[, 1]`; checked: its 4
+   expectations then pass. (Item 8: the new test of `pex_plot_evsi()`
+   reads its plot with `pex_drawn_text()`, so it errors in a UTF-8 locale
+   and passes in the C locale, 9 expectations; that fix covers it.)
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9091,7 +9106,8 @@ probabilistic analysis and models from tables (10.8), survival models
 (10.9) and calibration (10.10). 10.11 and 10.12 do the same for hesim's
 remaining vignettes; 10.12 waits for the user (D103: WARDEN's seeds).
 10.13 adds dampack's vignette on deterministic sensitivity analysis,
-10.14 its vignettes on cost-effectiveness and PSA analysis.
+10.14 its vignettes on cost-effectiveness and PSA analysis. 10.15 adds
+the expected value of sample information.
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -11036,3 +11052,181 @@ for those of the example PSA) and the 4,178 earlier ones, whose rows in
 the CSV are unchanged. The article knits with the new table; the filter
 of hesim's cost-effectiveness rows now names hesim, so the section on it
 is unchanged.
+
+### 10.15 The expected value of sample information (D106)
+
+Design (10.15). The EVPPI is the value of knowing some parameters exactly;
+a study of a given size learns less. The expected value of sample
+information (EVSI) is the value of the study that would be run: its design
+and its number of people. With the population it gives the most such a
+study could be worth, the first step towards choosing its size. D50 left
+it out; the vignettes of voi ("voi") and dampack ("Value of Information")
+compute it.
+
+Method: the regression of Strong, Oakley, Brennan and Breeze (2015), the
+default of voi's `evsi()`. For each PSA sample, the study's data are
+simulated from the sample's parameter values and summed up in a statistic
+that holds all their information (a sufficient statistic); each
+strategy's incremental net benefit is regressed on the statistic, with
+the EVPPI's regressions (`.pex_smooth_fit()` for one statistic,
+`.pex_tensor_fit()` for two); and the EVSI is the mean of the largest
+fitted value (the comparator's being 0) minus the largest mean, as for
+the EVPPI. It needs no new runs of the model, so it is as fast as the
+EVPPI, and its regressions are the EVPPI's, which are checked against
+mgcv and voi. dampack's Gaussian approximation instead shrinks the
+parameters' samples towards their mean, which needs a prior "sample size"
+for each parameter that users seldom know; the moment matching and
+importance sampling of voi need new runs of the model or a likelihood.
+
+Designs: voi's three built-in studies, with its names and statistics
+(its `datagen_binary()`, `datagen_trial_binary()` and
+`datagen_normal_known()`):
+
+- `"binary"`: n people with an event of probability p (a parameter whose
+  PSA values are between 0 and 1); the statistic is the number with the
+  event, binomial (n, p).
+- `"trial_binary"`: two groups of n people, with probabilities p1 and p2
+  (two such parameters); the statistics are the numbers with the event in
+  each group, regressed together as a group of two parameters.
+- `"normal_known"`: n observations, normal with mean theta (a parameter)
+  and a known standard deviation `sd` per observation; the statistic is
+  their mean, normal (theta, sd / sqrt(n)).
+
+Two counts with few values: the tensor product needs five distinct values
+of each statistic, which a small trial of a rare event does not give (ten
+people per group and a risk of 2% give counts of 0 to 3). voi's default
+regression then stops with mgcv's error. When the count with fewer
+distinct values takes fewer than five, the net benefits are regressed on
+the other count with `.pex_smooth_fit()` separately for each of its
+values (so with fewer than four values of both, the mean of each pair of
+counts). This treats the rarer count as a category, which is exact for
+its few values; with more values it would follow noise (89 values of
+each count in 5,000 samples put the EVSI of the total hip replacement
+model 41% above its EVPPI), so the tensor product takes over at five,
+where the two agree to within the samples' noise (with 20,000 samples of
+the same model, 1.07 and 1.04 at 25 people per group, 0.58 and 0.61 at
+10).
+
+Random numbers: the statistics come from uniform random numbers by
+inverse CDF, as the PSA's samples do: `qbinom(u, n, p)` and
+`theta + sd / sqrt(n) * qnorm(u)`, with the same uniforms for every n, so
+that the EVSI changes smoothly with n and the sizes are compared on the
+same data. The uniforms follow the PSA's own in its seeded stream: after
+`set.seed(seed)`, n_sim times the number of parameters are skipped (the
+PSA draws n_sim times its number of uncertain parameters), in chunks of a
+million, so they are independent of the parameters' values; `seed` is
+the PSA's by default, and the session's random number state is restored
+afterwards. With `seed = NULL` (a PSA run without a seed) the uniforms
+continue the session's stream.
+
+Output: a data frame with `n` and `evsi` (per person, times
+`population`), and attributes `wtp`, `evpi`, `evppi` (that of the
+parameters the study informs, as one group: the EVSI's limit for a large
+study), `population`, `design`, `parameters`, `sd` and `seed`.
+`pex_plot_evsi()` draws the EVSI against the sample size on a log scale,
+with the EVPPI as a dashed reference line. The EVPI is left out of the
+plot: it is often many times the EVPPI and would flatten the curve.
+
+Left for later [discuss]: the expected net benefit of sampling (the
+population's EVSI minus the study's cost) and the best sample size, which
+need the study's costs; designs for time to event, costs or several
+outcomes (voi's `datagen_fn`); the app, the report, the methods and the R
+script (10.15b): the app's choices would be analysis settings, whose
+names a test lists (5.1 item 13).
+
+Specification (10.15a).
+
+- `pex_evsi(psa, parameters, design = c("binary", "trial_binary",
+  "normal_known"), n = c(10, 25, 50, 100, 250, 500, 1000), sd = NULL,
+  wtp = NULL, population = 1, seed = psa$seed)` in
+  `R/pex_analysis_f.R`, after `.pex_evppi_targets()`.
+- `parameters`: model parameter names, one for "binary" and
+  "normal_known", two for "trial_binary"; each must vary in the PSA.
+  Binary designs need every PSA value between 0 and 1.
+- `n`: positive whole numbers; the result has one row per distinct value,
+  in increasing order; for "trial_binary" the number per group.
+- `sd`: one positive number, needed by "normal_known" only; given with
+  another design it is an error.
+- `wtp`: one number of at least 0; the model's by default. `population`:
+  as for `pex_evppi()`. `seed`: `NULL` or one whole number.
+- "trial_binary" needs at least 50 PSA samples (the EVPPI of a group of
+  two does).
+- Result: `data.frame(n, evsi)`, attributes `wtp`, `evpi` and `evppi`
+  (times `population`), `population`, `design`, `parameters`, `sd`
+  (`NULL` but for "normal_known") and `seed`. The EVPPI is that of
+  `pex_evppi(psa, wtp, parameters = list(parameters))`.
+- `.pex_voi_population()` also scales an `evppi` attribute.
+- `pex_plot_evsi(evsi, currency = NULL)` in `R/pex_plot_f.R`, after
+  `pex_plot_evppi()`, documented with the other plots (`pex_plots`): the
+  EVSI against `n` on a log axis, a line with points; the EVPPI as a
+  dashed line labeled "EVPPI <value>"; the vertical axis from 0 to 1.1
+  times the larger of the EVPPI and the EVSI, which leaves room for the
+  label; with an EVPPI of 0 a note that a
+  study cannot change the decision. Title "EVSI at <wtp> per QALY";
+  horizontal axis "People in the study" ("People per group" for the
+  trial); vertical axis "EVSI per person" or "Population EVSI", with the
+  currency. Returns `evsi` invisibly; an object without `n`, `evsi` and
+  the `evppi` attribute is an error.
+
+Plan (10.15a).
+
+1. Tests, new blocks only: `test-pex_analysis_f.R` (closed forms of a
+   one-cycle model with a linear net benefit: beta-binomial,
+   normal-normal and two beta-binomials, within four standard deviations
+   between seeds; the documented random numbers reproduced by hand with
+   cell means for a trial of two people per group; reproducibility, the
+   random number state kept, `seed = NULL`; a large normal study reaching
+   the EVPPI; rare-event trial counts with few values; population
+   scaling; the attributes; each input error) and `test-pex_plot_f.R`
+   (draws, returns its input, zero EVPPI, wrong input).
+2. Implementation as specified.
+3. Cross-check block "EVSI" after the EVPPI blocks: mgcv with PEx Easy's
+   specification on statistics made by the documented rule (THR at
+   2,200: binary on omrPTHR, trial on omrPTHR and omrRTHR, normal on
+   u_successP with sd 0.2; Sick-Sicker: normal on c_trtA with sd 5,000
+   and on u_S1 with sd 0.2), allowed 1% plus `exact(evpi)` as for the
+   EVPPI; closed forms
+   of the one-cycle model, the mean of 12 PSAs of 20,000 samples within 3
+   standard errors (check "EVSI, closed forms", in the article's list of
+   3-SE checks).
+4. Article section "## Sample information" after "## Groups of five or
+   more parameters"; summary labels; NEWS; pkgdown (no new topic for the
+   plot); D106; function index; CLAUDE.md; full tests, cross-check, knit,
+   code review, commit.
+
+Plan review (10.15a). Every spec item has a plan step and a test: the
+designs and their statistics (closed forms, hand-made cell means), the
+uniforms (hand reproduction, reproducibility, restored state), the
+fallback for few values (rare trial, cell means by hand), the output
+(attributes, population), the plot and every error. The regressions are
+the validated EVPPI ones, unchanged; only `.pex_voi_population()` changes,
+and only for objects with an `evppi` attribute, which none has yet. The
+closed-form tests allow four standard deviations between seeds because
+the estimate is biased upwards when the study adds little information
+(Strong et al. 2015; up to 2.5 standard errors of the mean of 12 seeds in
+the prototype, 3% of the EVSI). No new dependency: mgcv and voi are used
+in the cross-check only.
+
+Status (10.15a): done. Tests: the new blocks pass but for the test of
+counts with few values (5.1 item 30), and the plot's in a UTF-8 locale
+(item 8; it passes in the C locale). The full suite gives the failures of
+10.10b and these (48 failures and 13 errors; 6,656 expectations pass, 47
+more). The examples run, `pkgdown::check_pkgdown()` finds no problems and
+the function index matches the code. The full cross-check compares 4,252
+numbers, all agree: the 44 new ones (35 against mgcv, the largest
+difference 1.5e-4 of the EVSI; 9 closed forms, at most 2.5 standard
+errors) and the 4,208 earlier ones, whose rows in the CSV are unchanged.
+The article knits with the new section. Writing it showed how imprecise
+the estimates can be: with 5,000 samples of the hip replacement model at
+2,200 per QALY, a binary study of 25 people of `omrPTHR` gives 1.12 per
+person, three PSAs of 50,000 give 0.03 to 0.21, and voi's default gives
+0.03 to 0.96 on the same 5,000 samples; the article, the help and D106
+[discuss] say so, and 10.15b plans notes for estimates that fall as the
+study grows or exceed the EVPPI. Code review (high): five findings, one
+important (the note for an EVPPI of 0 was missing when the noisy EVSI was
+above 0); all fixed: the note shows whenever the EVPPI is 0, near the
+top; a seed outside R's integer range has a plain error; the EVPPI is
+estimated before the study's fits, with an error under `pex_evsi()`'s
+name; the spec gives the axis's 10% of room; one-line anonymous functions
+in the cross-check use `\()`. The two changed test files then fail only
+in the known items, in both locales.

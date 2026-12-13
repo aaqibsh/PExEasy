@@ -3400,3 +3400,52 @@ later), **Open** (needs your input before going further).
   two-way analyses from a PSA by regression (`owsa()`, `twsa()`,
   `metamodel()`), and, in the vignette "Value of Information",
   `calc_evppi()` with dampack's own regression and `calc_evsi()`.
+
+### D106. The expected value of sample information by regression — Adopted **[discuss]**
+- **What:** `pex_evsi()` estimates the expected value of sample
+  information (EVSI) of a study of one or two of a model's parameters,
+  for several numbers of people, from the PSA alone, by the regression of
+  Strong, Oakley, Brennan and Breeze (2015), the default of voi's
+  `evsi()`: voi's three built-in designs ("binary", "trial_binary" and
+  "normal_known"), their statistics simulated for each PSA sample, and
+  the incremental net benefits regressed on them with the EVPPI's
+  regressions (`.pex_smooth_fit()`, `.pex_tensor_fit()`). The result
+  carries the EVPI and the EVPPI of the study's parameters, and
+  `pex_plot_evsi()` draws the EVSI against the number of people, on a log
+  axis, under the EVPPI. 44 numbers in the cross-check: 35 against mgcv,
+  9 against closed forms.
+- **Why:** the EVPPI is the value of perfect information; a study of a
+  given size learns less, and its EVSI times the population is the most
+  that study could be worth, the first step towards choosing its size.
+  D50 left it out. The regression needs no new runs of the model and its
+  fits are the EVPPI's, already checked; dampack's Gaussian approximation
+  needs a prior "sample size" for each parameter, which users seldom
+  know, and voi's moment matching and importance sampling need new runs
+  of the model or a likelihood.
+- **How:** the statistics come from uniforms by inverse CDF, the same for
+  every size, which follow the PSA's own in its seeded stream (after
+  `set.seed(seed)`, as many as the PSA's samples times parameters are
+  skipped); the session's random numbers are restored. For a trial, when
+  one count takes fewer than five values, the net benefit is regressed on
+  the other count for each of its values, where voi's default regression
+  stops with mgcv's error. The cross-check fits mgcv with PEx Easy's
+  specification to statistics made by the documented rule. mgcv's own
+  search can stop at a local minimum of the GCV score (the straight line,
+  for a strategy whose net benefit does not depend on the parameter: an
+  EVSI of 174.29 instead of 159.87), so the reference is mgcv's fit with
+  the lowest score over a grid of penalties.
+- **[discuss]:** (1) the estimates are imprecise where few samples
+  change the decision and for small studies of rare events: with 5,000
+  samples of the hip replacement model at 2,200 per QALY, a study of 25
+  people of `omrPTHR` gives 1.12 per person, three PSAs of 50,000 give
+  0.03 to 0.21, and voi's default gives 0.03 to 0.96 on the same 5,000
+  samples (seeds 1 to 3). The app and the report (10.15b) should flag an
+  EVSI that falls as the study grows or exceeds the EVPPI; standard
+  errors of the estimates (Strong et al. 2014; voi's `se = TRUE` for the
+  EVPPI) would show the imprecision directly. (2) GCV's lowest score can
+  follow noise (strategy B above); REML has one minimum but departs from
+  voi's GCV. (3) The expected net benefit of sampling and the best sample
+  size need the study's costs. (4) Designs for times to event, costs or
+  several outcomes (voi's `datagen_fn`). (5) The app, the report, the
+  methods and the R script (10.15b) need the analysis settings test to
+  allow new names (5.1 item 13).

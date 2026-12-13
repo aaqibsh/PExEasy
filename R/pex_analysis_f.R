@@ -1598,10 +1598,12 @@ pex_population <- function(per_year, years, discount = 0.035) {
 }
 
 # Multiplies the per-person values of information in `column` (and the EVPI
-# that an EVPPI result carries) by the population, and records it.
+# and EVPPI that an EVPPI or EVSI result carries) by the population, and
+# records it.
 .pex_voi_population <- function(x, column, population) {
   x[[column]] <- x[[column]] * population
   if (!is.null(attr(x, "evpi"))) attr(x, "evpi") <- attr(x, "evpi") * population
+  if (!is.null(attr(x, "evppi"))) attr(x, "evppi") <- attr(x, "evppi") * population
   attr(x, "population") <- population
   x
 }
@@ -1797,6 +1799,231 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
        left_out = data.frame(group = names(groups)[!enough],
                              parameters = unname(lengths(groups)[!enough]),
                              samples = need[!enough]))
+}
+
+#' Expected value of sample information
+#'
+#' Estimates the expected value of sample information (EVSI) per person: how
+#' much a study of a given design would be worth at one willingness-to-pay
+#' threshold, for each of several numbers of people in it. A study learns
+#' less about its parameters than perfect information would, so its EVSI
+#' lies between 0 and the EVPPI of those parameters, which it approaches as
+#' the study grows. Times the population, it is the most such a study could
+#' be worth: the first step towards choosing its size.
+#'
+#' The EVSI is estimated from the PSA alone, with no new runs of the model,
+#' by the regression of Strong et al. (2015), the default of the voi
+#' package's `evsi()`. For each PSA sample, the study's data are simulated
+#' from the sample's parameter values and summed up in a statistic that
+#' holds all their information; each strategy's incremental net benefit
+#' against the comparator is regressed on the statistic as in [pex_evppi()]
+#' (on two statistics as on a group of two parameters); and the EVSI is the
+#' mean of the largest fitted net benefit (the comparator's being 0) minus
+#' the largest mean net benefit. The designs are voi's built-in studies:
+#' * `"binary"`: `n` people, each with an event of probability `p` (one
+#'   parameter whose PSA values are between 0 and 1); the statistic is the
+#'   number with the event, binomial with size `n` and probability `p`.
+#' * `"trial_binary"`: two groups of `n` people, with probabilities `p1` and
+#'   `p2` (two such parameters); the statistics are the numbers with the
+#'   event in each group. The regression on both needs five distinct values
+#'   of each, which a small study of a rare event may not give: when the
+#'   count with fewer values (the first group's on a tie) takes fewer than
+#'   five, the net benefit is regressed on the other count separately for
+#'   each of its values.
+#' * `"normal_known"`: `n` observations, each normal with mean `theta` (one
+#'   parameter) and standard deviation `sd`; the statistic is their mean,
+#'   normal with mean `theta` and standard deviation `sd / sqrt(n)`.
+#'
+#' The statistics come from uniform random numbers by inverse CDF,
+#' `qbinom(u, n, p)` and `theta + sd / sqrt(n) * qnorm(u)`, with the same
+#' uniforms for every `n`, so that the EVSI changes smoothly with the size.
+#' The uniforms follow the PSA's own: after `set.seed(seed)`, as many are
+#' skipped as the PSA has samples times parameters, so the study's data are
+#' independent of the parameters' values, and the session's random number
+#' state is restored afterwards. With `seed = NULL` they continue the
+#' session's random numbers instead.
+#'
+#' As for the EVPPI, the estimates vary with the samples and tend to be too
+#' high, most when few samples change the best strategy or a small study of
+#' a rare event gives counts with few values: an estimate can then be far
+#' too high, fall as the study grows or exceed the EVPPI, which true values
+#' cannot. Use more samples until the EVSI rises with the size of the study
+#' and stays below the EVPPI. With 5,000 samples of `pex_example("thr")`
+#' (seed 12345) at 2,200 per QALY, a binary study of 25 people of `omrPTHR`,
+#' a risk of 2% on average, gives 1.12 per person; three PSAs of 50,000 give
+#' 0.03 to 0.21.
+#'
+#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param parameters Names of the parameters the study informs: one for
+#'   `"binary"` and `"normal_known"`, two for `"trial_binary"`.
+#' @param design The study: `"binary"`, `"trial_binary"` or
+#'   `"normal_known"`.
+#' @param n Numbers of people in the study (in each group for
+#'   `"trial_binary"`), whole numbers of at least 1.
+#' @param sd For `"normal_known"` only: the standard deviation of one
+#'   observation, a number above 0.
+#' @param wtp Willingness-to-pay threshold; defaults to the model setting.
+#' @param seed Random seed of the study's data; by default the PSA's. `NULL`
+#'   continues the session's random numbers.
+#' @inheritParams pex_evpi
+#'
+#' @return A data frame with `n` (the distinct numbers of people, in
+#'   increasing order) and `evsi` (per person times `population`), with
+#'   attributes `wtp`, `evpi` and `evppi` (the EVPI and the EVPPI of
+#'   `parameters` together, at the same threshold, times `population`),
+#'   `population`, `design`, `parameters`, `sd` (`NULL` but for
+#'   `"normal_known"`) and `seed`.
+#' @references Strong M, Oakley JE, Brennan A, Breeze P. Estimating the
+#'   expected value of sample information using the probabilistic
+#'   sensitivity analysis sample: a fast, nonparametric regression-based
+#'   method. Med Decis Making. 2015;35(5):570-583.
+#'   \doi{10.1177/0272989X15575286}
+#' @seealso [pex_evppi()], [pex_plot_evsi()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("thr"), n_sim = 2000, seed = 1)
+#' # A study of the utility after a successful operation, near the ICER,
+#' # where the decision is uncertain
+#' ev <- pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, wtp = 2200)
+#' ev
+#' pex_plot_evsi(ev, currency = "GBP")
+pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "normal_known"),
+                     n = c(10, 25, 50, 100, 250, 500, 1000), sd = NULL, wtp = NULL,
+                     population = 1, seed = psa$seed) {
+  .pex_assert_psa(psa)
+  design <- .pex_match_arg(design, "design", "pex_evsi")
+  .pex_check_population(population, "pex_evsi")
+  model <- psa$model
+  wtp <- wtp %||% model$settings$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    stop("pex_evsi(): 'wtp' must be a number of at least 0.", call. = FALSE)
+  }
+  if (!is.numeric(n) || length(n) == 0L || any(!is.finite(n)) || any(n < 1) ||
+      any(n != round(n))) {
+    stop("pex_evsi(): 'n' must be one or more whole numbers of at least 1.", call. = FALSE)
+  }
+  n <- sort(unique(as.numeric(n)))
+  if (design == "normal_known") {
+    if (!is.numeric(sd) || length(sd) != 1L || !is.finite(sd) || sd <= 0) {
+      stop("pex_evsi(): the design 'normal_known' needs 'sd', the standard deviation of ",
+           "one observation, a number above 0.", call. = FALSE)
+    }
+  } else if (!is.null(sd)) {
+    stop("pex_evsi(): 'sd' is only for the design 'normal_known'.", call. = FALSE)
+  }
+  if (!is.null(seed) &&
+      (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) || seed != round(seed) ||
+       abs(seed) > .Machine$integer.max)) {
+    stop("pex_evsi(): 'seed' must be NULL or a whole number between -2147483647 and ",
+         "2147483647.", call. = FALSE)
+  }
+  if (!is.character(parameters)) {
+    stop("pex_evsi(): 'parameters' must be parameter names.", call. = FALSE)
+  }
+  m <- if (design == "trial_binary") 2L else 1L
+  if (length(parameters) != m) {
+    stop("pex_evsi(): the design ", .pex_q(design), " informs ",
+         if (m == 1L) "one parameter" else "two parameters", "; 'parameters' has ",
+         length(parameters), ".", call. = FALSE)
+  }
+  unknown <- setdiff(parameters, model$parameters$name)
+  if (length(unknown) > 0L) {
+    stop("pex_evsi(): ", .pex_q(unknown[1L]), " is not a parameter of the model.",
+         call. = FALSE)
+  }
+  if (anyDuplicated(parameters)) {
+    stop("pex_evsi(): the two groups of the design 'trial_binary' need different ",
+         "parameters (for one parameter, use 'binary' with twice the people).", call. = FALSE)
+  }
+  n_sim <- nrow(psa$params)
+  if (m == 2L && n_sim < .pex_group_samples(2L)) {
+    stop("pex_evsi(): the design 'trial_binary' needs a PSA of at least ",
+         .pex_group_samples(2L), " samples; this one has ", n_sim, ".", call. = FALSE)
+  }
+  x <- psa$params[, parameters, drop = FALSE]
+  for (j in seq_len(m)) {
+    if (all(x[, j] == x[1L, j])) {
+      stop("pex_evsi(): ", .pex_q(parameters[j]), " does not vary in the PSA, so a study ",
+           "of it would change nothing.", call. = FALSE)
+    }
+    if (design != "normal_known" && any(x[, j] < 0 | x[, j] > 1)) {
+      stop("pex_evsi(): the design ", .pex_q(design), " needs a probability, but ",
+           .pex_q(parameters[j]), " takes values outside 0 to 1 in the PSA.", call. = FALSE)
+    }
+  }
+  # The EVPPI of the study's parameters, which the EVSI approaches as the
+  # study grows, comes first, so that a failure stops before the study's fits.
+  # Its regressions draw no random numbers.
+  ev <- tryCatch(pex_evppi(psa, wtp, parameters = list(parameters)), error = function(e) {
+    stop("pex_evsi(): the EVPPI of the study's parameters cannot be estimated (",
+         sub("^pex_evppi\\(\\): ", "", conditionMessage(e)), ").", call. = FALSE)
+  })
+  if (!is.null(seed)) {
+    had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+    old_seed <- if (had_seed) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+    on.exit({
+      if (had_seed) {
+        assign(".Random.seed", old_seed, envir = globalenv())
+      } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+        rm(".Random.seed", envir = globalenv())
+      }
+    }, add = TRUE)
+    set.seed(seed)
+    # The PSA drew one uniform per sample and uncertain parameter; skipping
+    # one per sample and parameter, a million at a time, leaves the study's
+    # uniforms independent of the parameters' values.
+    skip <- n_sim * ncol(psa$params)
+    while (skip > 0) {
+      k <- min(skip, 1e6)
+      stats::runif(k)
+      skip <- skip - k
+    }
+  }
+  u <- matrix(stats::runif(n_sim * m), n_sim, m)
+  nmb <- wtp * psa$qaly - psa$cost
+  ic <- match(.pex_comparator(model), psa$strategies)
+  inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
+  evsi <- vapply(n, function(size) {
+    fit <- switch(design,
+      binary = .pex_smooth_fit(stats::qbinom(u[, 1L], size, x[, 1L]), inb),
+      normal_known = .pex_smooth_fit(x[, 1L] + sd / sqrt(size) * stats::qnorm(u[, 1L]), inb),
+      trial_binary = {
+        counts <- cbind(stats::qbinom(u[, 1L], size, x[, 1L]),
+                        stats::qbinom(u[, 2L], size, x[, 2L]))
+        distinct <- apply(counts, 2L, \(v) length(unique(v)))
+        if (min(distinct) >= .pex_group_knots(2L)) {
+          tryCatch(.pex_tensor_fit(counts, inb), error = function(e) {
+            stop("pex_evsi(): the regression on the counts of two groups of ", size,
+                 " people failed (", conditionMessage(e), ").", call. = FALSE)
+          })
+        } else {
+          # The count with few values as a category: a regression on the
+          # other count for each of its values.
+          level <- which.min(distinct)
+          by_level <- inb
+          for (rows in split(seq_len(n_sim), counts[, level])) {
+            by_level[rows, ] <- .pex_smooth_fit(counts[rows, 3L - level],
+                                                inb[rows, , drop = FALSE])
+          }
+          by_level
+        }
+      })
+    # As for the EVPPI: the mean of the row maxima minus the largest column
+    # mean, never negative but for rounding.
+    g <- cbind(0, fit)
+    best <- g[cbind(seq_len(n_sim), max.col(g, ties.method = "first"))]
+    max(sum(best) / n_sim - max(colSums(g)) / n_sim, 0)
+  }, numeric(1))
+  out <- data.frame(n = n, evsi = evsi)
+  attr(out, "wtp") <- wtp
+  attr(out, "evpi") <- attr(ev, "evpi")
+  attr(out, "evppi") <- ev$evppi
+  attr(out, "design") <- design
+  attr(out, "parameters") <- parameters
+  attr(out, "sd") <- sd
+  attr(out, "seed") <- seed
+  .pex_voi_population(out, "evsi", population)
 }
 
 #' Convergence of a probabilistic sensitivity analysis

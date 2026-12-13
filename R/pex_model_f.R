@@ -10,7 +10,8 @@
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
            "triangular"),
   accumulate = c("forward", "backward"),
-  patient_rows = c("in_order", "with_replacement", "without_replacement")
+  patient_rows = c("in_order", "with_replacement", "without_replacement"),
+  design = c("binary", "trial_binary", "normal_known")
 )
 
 .pex_unit_per_year <- c(years = 1, months = 12, weeks = 365.25 / 7,

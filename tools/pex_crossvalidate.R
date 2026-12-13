@@ -5123,6 +5123,200 @@ if (has("voi")) {
   )
 }
 
+# mgcv and closed forms: EVSI -------------------------------------------------------
+
+# pex_evsi() simulates each study's statistic from the PSA's parameter values,
+# with uniforms that follow the PSA's own in its seeded stream, and fits the
+# EVPPI's regressions to it. Two checks: mgcv's regressions with PEx Easy's
+# specification, on statistics made by the documented rule (allowed 1%, as
+# for the EVPPI), check the fit; and the closed forms of a model whose net
+# benefit is linear in independent parameters check the method, the mean of
+# 12 PSAs within 3 standard errors.
+evsi_inb <- function(psa, wtp) {
+  nmb <- wtp * psa$qaly - psa$cost
+  ic <- match(.pex_comparator(psa$model), psa$strategies)
+  nmb[, -ic, drop = FALSE] - nmb[, ic]
+}
+evsi_of <- function(fit) {
+  g <- cbind(0, fit)
+  max(mean(apply(g, 1, max)) - max(colMeans(g)), 0)
+}
+if (has("mgcv")) {
+  # The statistics of pex_evsi()'s help: after set.seed(seed), as many
+  # uniforms are skipped as the PSA has samples times parameters.
+  evsi_statistics <- function(psa, pars, design, n, sd) {
+    set.seed(psa$seed)
+    stats::runif(psa$n_sim * ncol(psa$params))
+    u <- matrix(stats::runif(psa$n_sim * length(pars)), psa$n_sim, length(pars))
+    x <- psa$params[, pars, drop = FALSE]
+    if (design == "normal_known") {
+      return(cbind(x[, 1] + sd / sqrt(n) * stats::qnorm(u[, 1])))
+    }
+    vapply(seq_along(pars), \(j) stats::qbinom(u[, j], n, x[, j]), numeric(psa$n_sim))
+  }
+  # mgcv's cubic regression spline with PEx Easy's knots and GCV with
+  # gamma = 1.4, or the straight line when its score is lower; the mean at
+  # each value for fewer than four distinct values. The GCV score can have
+  # two minima, one near the straight line: mgcv's search can stop there
+  # above a lower one, which PEx Easy's search over all penalties finds. So
+  # mgcv's fits at fixed penalties over a grid from 1e-4 to 1e14 are scored
+  # too, the best refined by optimize(), and the lowest score is kept.
+  mgcv_lowest <- function(x, y, knots) {
+    smooth <- y ~ s(x, bs = "cr", k = length(knots))
+    score_at <- function(l) {
+      mgcv::gam(smooth, knots = list(x = knots), sp = 10^l, method = "GCV.Cp",
+                gamma = 1.4)$gcv.ubre
+    }
+    searched <- mgcv::gam(smooth, knots = list(x = knots), method = "GCV.Cp", gamma = 1.4)
+    grid <- seq(-4, 14, by = 0.25)
+    start <- grid[which.min(vapply(grid, score_at, numeric(1)))]
+    l <- stats::optimize(score_at, start + c(-0.25, 0.25))$minimum
+    refined <- mgcv::gam(smooth, knots = list(x = knots), sp = 10^l, method = "GCV.Cp",
+                         gamma = 1.4)
+    if (refined$gcv.ubre < searched$gcv.ubre) refined else searched
+  }
+  mgcv_smooth <- function(x, inb) {
+    n <- length(x)
+    ux <- sort(unique(x))
+    if (length(ux) < 4) return(apply(inb, 2, \(y) stats::ave(y, x)))
+    knots <- ux[unique(round(seq(1, length(ux), length.out = min(10, length(ux)))))]
+    vapply(seq_len(ncol(inb)), function(d) {
+      y <- inb[, d]
+      spline <- mgcv_lowest(x, y, knots)
+      line <- stats::lm.fit(cbind(1, x), y)
+      gcv_line <- n * sum(line$residuals^2) / (n - 1.4 * 2)^2
+      if (gcv_line <= spline$gcv.ubre) line$fitted.values else as.vector(stats::fitted(spline))
+    }, numeric(n))
+  }
+  # Two counts: mgcv's te(bs = "cr") with five knots each, or, when one
+  # count has fewer than five values, mgcv_smooth() on the other for each of
+  # its values.
+  mgcv_counts <- function(counts, inb) {
+    distinct <- apply(counts, 2, \(v) length(unique(v)))
+    if (min(distinct) < 5) {
+      level <- which.min(distinct)
+      fit <- inb
+      for (rows in split(seq_len(nrow(counts)), counts[, level])) {
+        fit[rows, ] <- mgcv_smooth(counts[rows, 3 - level], inb[rows, , drop = FALSE])
+      }
+      return(fit)
+    }
+    data <- data.frame(X1 = counts[, 1], X2 = counts[, 2])
+    knots <- lapply(data, function(x) {
+      ux <- sort(unique(x))
+      ux[unique(round(seq(1, length(ux), length.out = 5)))]
+    })
+    vapply(seq_len(ncol(inb)), function(d) {
+      data$y <- inb[, d]
+      as.vector(stats::fitted(mgcv::gam(y ~ te(X1, X2, bs = "cr", k = 5), data = data,
+                                        knots = knots, method = "GCV.Cp", gamma = 1.4)))
+    }, numeric(nrow(inb)))
+  }
+  evsi_rows <- function(psa, label, pars, design, wtp = NULL, sd = NULL) {
+    ours <- pex_evsi(psa, pars, design, sd = sd, wtp = wtp)
+    inb <- evsi_inb(psa, attr(ours, "wtp"))
+    reference <- vapply(ours$n, function(n) {
+      stat <- evsi_statistics(psa, pars, design, n, sd)
+      evsi_of(if (ncol(stat) == 1) mgcv_smooth(stat[, 1], inb) else mgcv_counts(stat, inb))
+    }, numeric(1))
+    compare("EVSI", mgcv_source, paste0(label, ", studies"),
+            paste0("EVSI per person, WTP ",
+                   format(attr(ours, "wtp"), big.mark = ",", scientific = FALSE), ": ",
+                   design, " (", paste(pars, collapse = ", "),
+                   if (!is.null(sd)) paste0("; sd ", sd), ")"),
+            format(ours$n, big.mark = ",", trim = TRUE), ours$evsi, reference,
+            0.01 * reference + exact(attr(ours, "evpi")))
+  }
+  thr_psa <- pex_run_psa(pex_example("thr"), n_sim = 5000, seed = 12345)
+  ss_psa <- pex_run_psa(pex_example("sick_sicker"), n_sim = 5000, seed = 12345)
+  checks$evsi <- rbind(
+    # Near its ICER of 2,199 per QALY, where the decision is uncertain.
+    evsi_rows(thr_psa, "Total hip replacement, PEx Easy PSA (5,000)", "omrPTHR", "binary",
+              wtp = 2200),
+    evsi_rows(thr_psa, "Total hip replacement, PEx Easy PSA (5,000)",
+              c("omrPTHR", "omrRTHR"), "trial_binary", wtp = 2200),
+    evsi_rows(thr_psa, "Total hip replacement, PEx Easy PSA (5,000)", "u_successP",
+              "normal_known", wtp = 2200, sd = 0.2),
+    # The cost of treatment A has the largest EVPPI of the Sick-Sicker model;
+    # that of the utility of Sick is small and rests on few samples.
+    evsi_rows(ss_psa, "Sick-Sicker, PEx Easy PSA (5,000)", "c_trtA", "normal_known",
+              sd = 5000),
+    evsi_rows(ss_psa, "Sick-Sicker, PEx Easy PSA (5,000)", "u_S1", "normal_known", sd = 0.2)
+  )
+}
+
+# The closed forms: one cycle in which B's incremental net benefit against A,
+# w u (p_A - p_B) - c_B (1 - p_B), is linear in each of three independent
+# parameters (p_A and p_B beta, u normal), so that its expectation given a
+# study's data depends on their posterior means only: beta-binomial for a
+# binary study of p_B and for a trial of p_A and p_B, normal for a study of
+# u. The mean of 12 PSAs of 20,000 samples (seeds 1 to 12) agrees with each
+# exact EVSI within 3 standard errors of the mean. The regression's estimate
+# is slightly too high when the study adds little information (Strong et al.
+# 2015), most for the study of 10 people with a normal outcome.
+linear_model <- pex_model(
+  name = "Linear",
+  settings = pex_settings(cycle_length = 1, n_cycles = 1, discount_costs = 0,
+                          discount_effects = 0, correction = "end", wtp = 20000,
+                          comparator = "A"),
+  states = data.frame(name = c("Alive", "Dead"), initial = c(1, 0), dead = c(FALSE, TRUE)),
+  strategies = c("A", "B"),
+  parameters = data.frame(name = c("p_A", "p_B", "u", "c_B"), value = c(0.3, 0.2, 0.7, 1300),
+                          dist = c("beta", "beta", "normal", "fixed"),
+                          se = c(0.05, 0.06, 0.3, NA)),
+  transitions = data.frame(strategy = rep(c("A", "B"), each = 3),
+                           from = rep(c("Alive", "Alive", "Dead"), 2),
+                           to = rep(c("Alive", "Dead", "Dead"), 2),
+                           expression = c("C", "p_A", "1", "C", "p_B", "1")),
+  state_values = data.frame(strategy = rep(c("A", "B"), each = 2), state = "Alive",
+                            value = rep(c("utility", "cost"), 2),
+                            expression = c("u", "0", "u", "c_B")))
+evsi_closed_rows <- function() {
+  w <- 20000
+  beta_ab <- function(mean, se) {
+    k <- mean * (1 - mean) / se^2 - 1
+    c(mean * k, (1 - mean) * k)
+  }
+  inb <- function(pa, pb, u = 0.7) w * u * (pa - pb) - 1300 * (1 - pb)
+  posterior <- function(x, n, ab) {
+    list(prob = exp(lchoose(n, x) + lbeta(x + ab[1], n - x + ab[2]) - lbeta(ab[1], ab[2])),
+         mean = (ab[1] + x) / (sum(ab) + n))
+  }
+  n <- c(10, 100, 1000)
+  exact_evsi <- rbind(
+    binary = vapply(n, function(k) {
+      post <- posterior(0:k, k, beta_ab(0.2, 0.06))
+      sum(post$prob * pmax(inb(0.3, post$mean), 0)) - inb(0.3, 0.2)
+    }, numeric(1)),
+    normal_known = vapply(n, function(k) {
+      m0 <- inb(0.3, 0.2)
+      v <- (w * 0.1)^2 * 0.3^4 / (0.3^2 + 1 / k)
+      m0 * stats::pnorm(m0 / sqrt(v)) + sqrt(v) * stats::dnorm(m0 / sqrt(v)) - m0
+    }, numeric(1)),
+    trial_binary = vapply(n, function(k) {
+      a <- posterior(0:k, k, beta_ab(0.3, 0.05))
+      b <- posterior(0:k, k, beta_ab(0.2, 0.06))
+      sum(outer(a$prob, b$prob) * pmax(outer(a$mean, b$mean, inb), 0)) - inb(0.3, 0.2)
+    }, numeric(1)))
+  runs <- simplify2array(lapply(1:12, function(seed) {
+    psa <- pex_run_psa(linear_model, n_sim = 20000, seed = seed)
+    rbind(binary = pex_evsi(psa, "p_B", "binary", n)$evsi,
+          normal_known = pex_evsi(psa, "u", "normal_known", n, sd = 1)$evsi,
+          trial_binary = pex_evsi(psa, c("p_A", "p_B"), "trial_binary", n)$evsi)
+  }))
+  studies <- c(binary = "binary (p_B)", normal_known = "normal_known (u; sd 1)",
+               trial_binary = "trial_binary (p_A, p_B)")
+  do.call(rbind, lapply(rownames(exact_evsi), function(d) {
+    values <- runs[d, , ]
+    compare("EVSI, closed forms", "Exact EVSI (closed form)",
+            "One cycle, net benefit linear in its parameters, 12 PSAs (20,000)",
+            paste0("EVSI per person, WTP 20,000: ", studies[[d]]),
+            format(n, big.mark = ",", trim = TRUE),
+            rowMeans(values), exact_evsi[d, ], 3 * apply(values, 1, stats::sd) / sqrt(12))
+  }))
+}
+checks$evsi_closed <- evsi_closed_rows()
+
 # Results ------------------------------------------------------------------------
 
 results <- do.call(rbind, checks)

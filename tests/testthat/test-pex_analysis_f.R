@@ -1204,6 +1204,173 @@ test_that("a group of five needs 512 samples and gives the EVPI when only it is 
                pex_evppi(psa, parameters = list(G = five$Big[-5]))$evppi)
 })
 
+# One cycle whose incremental net benefit of B, w u (p_A - p_B) - c_B (1 -
+# p_B), is linear in each of its independent parameters, so that the EVSI of
+# each design has a closed form.
+pex_test_linear <- function() {
+  pex_model(
+    name = "Linear",
+    settings = pex_settings(cycle_length = 1, n_cycles = 1, discount_costs = 0,
+                            discount_effects = 0, correction = "end", wtp = 20000,
+                            comparator = "A"),
+    states = data.frame(name = c("Alive", "Dead"), initial = c(1, 0), dead = c(FALSE, TRUE)),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = c("p_A", "p_B", "u", "c_B"), value = c(0.3, 0.2, 0.7, 1300),
+                            dist = c("beta", "beta", "normal", "fixed"),
+                            se = c(0.05, 0.06, 0.3, NA)),
+    transitions = data.frame(strategy = rep(c("A", "B"), each = 3),
+                             from = rep(c("Alive", "Alive", "Dead"), 2),
+                             to = rep(c("Alive", "Dead", "Dead"), 2),
+                             expression = c("C", "p_A", "1", "C", "p_B", "1")),
+    state_values = data.frame(strategy = rep(c("A", "B"), each = 2), state = "Alive",
+                              value = rep(c("utility", "cost"), 2),
+                              expression = c("u", "0", "u", "c_B")))
+}
+
+test_that("pex_evsi agrees with the closed forms of a model linear in its parameters", {
+  w <- 20000
+  beta_ab <- function(mean, se) {
+    k <- mean * (1 - mean) / se^2 - 1
+    c(mean * k, (1 - mean) * k)
+  }
+  inb <- function(pa, pb, u = 0.7) w * u * (pa - pb) - 1300 * (1 - pb)
+  posterior <- function(x, n, ab) {
+    list(prob = exp(lchoose(n, x) + lbeta(x + ab[1], n - x + ab[2]) - lbeta(ab[1], ab[2])),
+         mean = (ab[1] + x) / (sum(ab) + n))
+  }
+  n <- c(10, 100, 1000)
+  binary <- vapply(n, function(k) {
+    post <- posterior(0:k, k, beta_ab(0.2, 0.06))
+    sum(post$prob * pmax(inb(0.3, post$mean), 0)) - inb(0.3, 0.2)
+  }, numeric(1))
+  normal <- vapply(n, function(k) {
+    m0 <- inb(0.3, 0.2)
+    v <- (w * 0.1)^2 * 0.3^4 / (0.3^2 + 1 / k)
+    m0 * pnorm(m0 / sqrt(v)) + sqrt(v) * dnorm(m0 / sqrt(v)) - m0
+  }, numeric(1))
+  trial <- vapply(n, function(k) {
+    a <- posterior(0:k, k, beta_ab(0.3, 0.05))
+    b <- posterior(0:k, k, beta_ab(0.2, 0.06))
+    sum(outer(a$prob, b$prob) * pmax(outer(a$mean, b$mean, inb), 0)) - inb(0.3, 0.2)
+  }, numeric(1))
+  psa <- pex_run_psa(pex_test_linear(), n_sim = 20000, seed = 1)
+  # Within four standard deviations of the estimates of 12 PSAs (seeds 1-12)
+  expect_lt(max(abs(pex_evsi(psa, "p_B", "binary", n)$evsi - binary) / c(1.7, 3.1, 3.5)), 4)
+  expect_lt(max(abs(pex_evsi(psa, "u", "normal_known", n, sd = 1)$evsi - normal) /
+                  c(1.7, 2.1, 1.7)), 4)
+  expect_lt(max(abs(pex_evsi(psa, c("p_A", "p_B"), "trial_binary", n)$evsi - trial) /
+                  c(2.9, 4.3, 4.3)), 4)
+})
+
+test_that("pex_evsi draws the study after the PSA's uniforms, the same for every size", {
+  psa <- pex_run_psa(pex_test_linear(), n_sim = 2000, seed = 7)
+  set.seed(99)
+  before <- .Random.seed
+  ev <- pex_evsi(psa, c("p_A", "p_B"), "trial_binary", n = 2)
+  expect_identical(.Random.seed, before)
+  set.seed(7)
+  stats::runif(2000 * 4)
+  u <- matrix(stats::runif(2000 * 2), 2000, 2)
+  count_a <- stats::qbinom(u[, 1], 2, psa$params[, "p_A"])
+  count_b <- stats::qbinom(u[, 2], 2, psa$params[, "p_B"])
+  inb <- 20000 * (psa$qaly[, 2] - psa$qaly[, 1]) - (psa$cost[, 2] - psa$cost[, 1])
+  fit <- stats::ave(inb, count_a, count_b)
+  expect_equal(ev$evsi, mean(pmax(fit, 0)) - max(mean(inb), 0), tolerance = 1e-12)
+  sizes <- pex_evsi(psa, "u", "normal_known", n = c(100, 10, 100), sd = 1)
+  expect_equal(sizes$n, c(10, 100))
+  expect_identical(sizes$evsi, c(pex_evsi(psa, "u", "normal_known", n = 10, sd = 1)$evsi,
+                                 pex_evsi(psa, "u", "normal_known", n = 100, sd = 1)$evsi))
+  set.seed(3)
+  unseeded <- pex_evsi(psa, "u", "normal_known", n = 10, sd = 1, seed = NULL)
+  after <- .Random.seed
+  set.seed(3)
+  stats::runif(2000)
+  expect_identical(after, .Random.seed)
+  set.seed(3)
+  expect_identical(pex_evsi(psa, "u", "normal_known", n = 10, sd = 1, seed = NULL), unseeded)
+  rm(".Random.seed", envir = globalenv())
+  pex_evsi(psa, "p_B", "binary", n = 10)
+  expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+})
+
+test_that("pex_evsi regresses on the other count for each value of a count with few values", {
+  m <- pex_test_linear()
+  m$parameters$value <- c(0.04, 0.03, 0.7, 140)
+  m$parameters$se[1:2] <- 0.015
+  psa <- pex_run_psa(m, n_sim = 3000, seed = 5)
+  ev <- pex_evsi(psa, c("p_A", "p_B"), "trial_binary", n = c(20, 400))
+  set.seed(5)
+  stats::runif(3000 * 4)
+  u <- matrix(stats::runif(3000 * 2), 3000, 2)
+  counts <- function(n) {
+    cbind(stats::qbinom(u[, 1], n, psa$params[, "p_A"]),
+          stats::qbinom(u[, 2], n, psa$params[, "p_B"]))
+  }
+  inb <- cbind(20000 * (psa$qaly[, 2] - psa$qaly[, 1]) - (psa$cost[, 2] - psa$cost[, 1]))
+  evsi_of <- function(fit) mean(pmax(fit, 0)) - max(mean(inb), 0)
+  few <- counts(20)
+  distinct <- apply(few, 2, \(x) length(unique(x)))
+  expect_lt(min(distinct), 5)
+  level <- which.min(distinct)
+  fit <- inb
+  for (rows in split(seq_len(3000), few[, level])) {
+    fit[rows, ] <- .pex_smooth_fit(few[rows, 3 - level], inb[rows, , drop = FALSE])
+  }
+  many <- counts(400)
+  expect_gte(min(apply(many, 2, \(x) length(unique(x)))), 5)
+  expect_gt(ev$evsi[1], 0)
+  expect_equal(ev$evsi, c(evsi_of(fit), evsi_of(.pex_tensor_fit(many, inb))),
+               tolerance = 1e-12)
+})
+
+test_that("pex_evsi returns the EVSI by sample size with the EVPPI it approaches", {
+  psa <- pex_run_psa(pex_test_linear(), n_sim = 2000, seed = 2)
+  ev <- pex_evsi(psa, "u", "normal_known", n = c(10, 1e10), sd = 1, wtp = 25000,
+                 population = 1000)
+  expect_named(ev, c("n", "evsi"))
+  expect_equal(ev$n, c(10, 1e10))
+  expect_equal(attr(ev, "evppi"), 1000 * pex_evppi(psa, 25000, parameters = "u")$evppi)
+  expect_equal(attr(ev, "evpi"), 1000 * pex_evpi(psa, 25000)$evpi)
+  expect_equal(ev$evsi[2], attr(ev, "evppi"), tolerance = 1e-3)
+  expect_lt(ev$evsi[1], ev$evsi[2])
+  expect_equal(ev$evsi, 1000 * pex_evsi(psa, "u", "normal_known", n = c(10, 1e10), sd = 1,
+                                        wtp = 25000)$evsi)
+  expect_equal(attributes(ev)[c("wtp", "population", "design", "parameters", "sd", "seed")],
+               list(wtp = 25000, population = 1000, design = "normal_known",
+                    parameters = "u", sd = 1, seed = 2))
+  binary <- pex_evsi(psa, "p_B", n = 10)
+  expect_null(attr(binary, "sd"))
+  expect_equal(attr(binary, "design"), "binary")
+  expect_equal(attr(binary, "wtp"), 20000)
+})
+
+test_that("pex_evsi explains what it cannot do", {
+  m <- pex_test_linear()
+  psa <- pex_run_psa(m, n_sim = 40, seed = 1)
+  expect_error(pex_evsi(pex_run(m), "p_B"), "pex_psa")
+  expect_error(pex_evsi(psa, "nope"), "'nope' is not a parameter of the model.", fixed = TRUE)
+  expect_error(pex_evsi(psa, c("p_A", "p_B")),
+               "the design 'binary' informs one parameter; 'parameters' has 2.", fixed = TRUE)
+  expect_error(pex_evsi(psa, "p_A", "trial_binary"),
+               "the design 'trial_binary' informs two parameters; 'parameters' has 1.",
+               fixed = TRUE)
+  expect_error(pex_evsi(psa, c("p_A", "p_B"), "trial_binary"),
+               "needs a PSA of at least 50 samples; this one has 40.", fixed = TRUE)
+  expect_error(pex_evsi(psa, "c_B", "normal_known", sd = 1),
+               "'c_B' does not vary in the PSA", fixed = TRUE)
+  expect_error(pex_evsi(psa, "u"), "'u' takes values outside 0 to 1", fixed = TRUE)
+  expect_error(pex_evsi(psa, "u", "normal_known"), "'sd'")
+  expect_error(pex_evsi(psa, "u", "normal_known", sd = 0), "'sd'")
+  expect_error(pex_evsi(psa, "p_B", sd = 1), "'sd'")
+  for (bad in list(0, 2.5, NA, -1, "10", numeric(0), Inf)) {
+    expect_error(pex_evsi(psa, "p_B", n = bad), "'n' must be", fixed = TRUE)
+  }
+  expect_error(pex_evsi(psa, "p_B", design = "survival"), "'design' must be one of")
+  expect_error(pex_evsi(psa, "p_B", wtp = -1), "'wtp'")
+  expect_error(pex_evsi(psa, "p_B", population = -1), "'population'")
+  expect_error(pex_evsi(psa, "p_B", seed = "a"), "'seed'")
+})
+
 test_that("DSA runs equal manual runs at each bound", {
   m <- pex_test_three_state()
   dsa <- pex_run_dsa(m)
