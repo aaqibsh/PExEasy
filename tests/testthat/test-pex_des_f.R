@@ -774,6 +774,73 @@ test_that("qtimecov(), adj_val() and next_event_time() are checked and written f
   expect_des_check(named, "Items", "'at' is a reserved name")
 })
 
+test_that("adj_val()'s vectorized is checked and written for WARDEN with a check of its values", {
+  e <- .pex_des_rename(quote(adj_val(time, next_event_time(), 1/12, u[floor(at) + 1],
+                                     discount_effects, vectorized = TRUE)))
+  expect_identical(e$vectorized_f, TRUE)
+  expect_identical(e$discount, quote(drq))
+  expect_null(.pex_des_rename(quote(adj_val(time, 1, 1, at)))$vectorized_f)
+  expect_identical(.pex_des_rename(quote(adj_val(time, 1, 1, at, vectorized = FALSE)))$vectorized_f,
+                   FALSE)
+  u <- c(0.9, 0.8, 0.7, 0.6)
+  run <- function(f) eval(.pex_des_rename(f), list(u = u), asNamespace("PExEasy"))
+  expect_identical(run(quote(adj_val(0, 2.5, 1, u[floor(at) + 1], 0.03, vectorized = TRUE))),
+                   run(quote(adj_val(0, 2.5, 1, u[floor(at) + 1], 0.03))))
+  expect_identical(run(quote(adj_val(0, 2.5, 0.5, u[floor(at) + 1] * at, vectorized = TRUE))),
+                   run(quote(adj_val(0, 2.5, 0.5, u[floor(at) + 1] * at))))
+  expect_error(run(quote(adj_val(0, 2.5, 1, max(at), vectorized = TRUE))),
+               "one value for each time")
+  expect_error(run(quote(adj_val(0, 2.5, 1, max(at), 0.03, vectorized = TRUE))),
+               "one value for each time")
+  expect_error(run(quote(adj_val(0, 4.5, 1, u[floor(at) + 2], vectorized = TRUE))),
+               "missing value")
+  m <- pex_test_des()
+  it <- m$items
+  it[4, ] <- it[3, ]
+  it$name[4] <- "u"
+  it$expression[4] <- "1 - seq(0, 0.5, by = 0.01)"
+  rownames(it) <- NULL
+  m$items <- it
+  extra <- data.frame(event = "check", strategy = "", action = "set", target = "q_on",
+                      expression = paste("adj_val(time, next_event_time(), 0.25,",
+                                         "u[floor(10 * at) + 1], discount_effects)"),
+                      condition = "")
+  r <- m$reactions
+  m$reactions <- rbind(r[1:4, ], extra, r[5:nrow(r), ])
+  rownames(m$reactions) <- NULL
+  v <- m
+  v$reactions$expression[5] <- sub("\\)$", ", vectorized = TRUE)", m$reactions$expression[5])
+  expect_identical(nrow(des_checks(v)), 0L)
+  expect_identical(pex_run(v)$summary, pex_run(m)$summary)
+  expect_match(pex_to_r_script(v), "vectorized_f = TRUE", fixed = TRUE)
+  for (bad in c("NA", "\"yes\"", "psa", "c(TRUE, FALSE)", "1")) {
+    b <- m
+    b$reactions$expression[5] <- sub("\\)$", paste0(", vectorized = ", bad, ")"),
+                                     m$reactions$expression[5])
+    expect_des_check(b, "Reactions", "adj_val\\(\\): vectorized must be TRUE or FALSE")
+  }
+  long <- v
+  long$reactions$expression[5] <- paste("adj_val(time, next_event_time(), 0.25, max(at),",
+                                        "discount_effects, vectorized = TRUE)")
+  expect_error(pex_run(long), "one value for each time")
+  missing <- v
+  missing$reactions$expression[5] <- sub("floor(10 * at) + 1", "floor(10 * at) + 40",
+                                         v$reactions$expression[5], fixed = TRUE)
+  expect_error(pex_run(missing), "missing value")
+})
+
+test_that("adj_val()'s discount cannot be TRUE or FALSE", {
+  m <- pex_test_des()
+  m$reactions$expression[4] <- "adj_val(time, 1, 1, 50, TRUE)"
+  expect_des_check(m, "Reactions", "adj_val\\(\\): discount must be a discount rate")
+  m$reactions$expression[4] <- "adj_val(time, 1, 1, 50, discount = FALSE, vectorized = TRUE)"
+  expect_des_check(m, "Reactions", "adj_val\\(\\): discount must be a discount rate")
+  m$reactions$expression[4] <- "adj_val(time, 2, 1, 50, discount_costs, TRUE)"
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_match(pex_to_r_script(m), "vectorized_f = TRUE", fixed = TRUE)
+  expect_false(grepl(".pex_", pex_to_r_script(pex_test_des()), fixed = TRUE))
+})
+
 test_that("WARDEN's article on avoiding cycles is reproduced exactly, with and without cycles", {
   for (cycles in c(TRUE, FALSE)) {
     m <- pex_example(if (cycles) "warden_cycles" else "warden_no_cycles")
@@ -1780,4 +1847,39 @@ test_that("a simulation's run stays current when only a description changes", {
   expect_identical(.pex_des_run_inputs(m2), inputs)
   m2$resources$expression[1] <- "600"
   expect_false(identical(.pex_des_run_inputs(m2), inputs))
+})
+
+test_that("WARDEN's Scottish CVD article is reproduced exactly", {
+  m <- pex_example("warden_scotcvd")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(nrow(des_checks(m, "warning")), 0L)
+  expect_identical(m$settings$patients, 30000L)
+  expect_identical(c(m$settings$discount_costs, m$settings$discount_effects), c(0.035, 0.035))
+  expect_identical(m$settings$comparator, "comp")
+  expect_identical(m$events$name, c("start", "event_1", "event_2"))
+  m$settings$patients <- 300L
+  s <- pex_run(m)$summary
+  ref <- pex_scotcvd_vignette(300L)[[1]][[1]]
+  expect_identical(s$strategy, c("int", "comp"))
+  expect_identical(s$cost, unname(ref$total_costs[s$strategy]))
+  expect_identical(s$qaly, unname(ref$total_qalys[s$strategy]))
+  expect_identical(s$ly, unname(ref$total_lys[s$strategy]))
+  expect_identical(s$cost_undisc, unname(ref$total_costs_undisc[s$strategy]))
+  expect_identical(s$qaly_undisc, unname(ref$total_qalys_undisc[s$strategy]))
+  expect_identical(s$ly_undisc, unname(ref$total_lys_undisc[s$strategy]))
+})
+
+test_that("the WARDEN script of the Scottish CVD example gives its results", {
+  m <- pex_example("warden_scotcvd")
+  m$settings$patients <- 40L
+  script <- pex_to_r_script(m)
+  expect_match(script, "vectorized_f = TRUE", fixed = TRUE)
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  env <- new.env(parent = globalenv())
+  utils::capture.output(suppressMessages(
+    eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
+    type = "message")
+  s <- pex_run(m)$summary
+  expect_identical(unname(env$results[[1]][[1]]$total_costs), s$cost)
+  expect_identical(unname(env$results[[1]][[1]]$total_qalys), s$qaly)
 })

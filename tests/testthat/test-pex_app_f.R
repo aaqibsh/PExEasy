@@ -1432,6 +1432,17 @@ test_that("the desktop app lists the resources, the constrained setting and the 
   expect_false(grepl("warden_ssd_constrained", as.character(.pex_ui()), fixed = TRUE))
 })
 
+test_that("Start lists the Scottish CVD example in the desktop app only", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "value=\"warden_scotcvd\"", fixed = TRUE)
+  expect_match(ui, "vectorized", fixed = TRUE)
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_false(grepl("warden_scotcvd", as.character(.pex_ui()), fixed = TRUE))
+})
+
 test_that("server sets whether the patients share the resources and renames a resource", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

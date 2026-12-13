@@ -406,10 +406,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `qtimecov(luck, a, b, dist, dt, max_time, start_time)` gives the time to an
 #' event whose distribution's parameters `a` and `b` (`b` for every
 #' distribution but `"exp"`) are formulas in which `at` is the time, and
-#' `adj_val(from, to, by, value, discount)` the average of the formula
-#' `value` of the time `at`, evaluated every `by` years from `from` to `to`
-#' and weighted by the discounting at the rate `discount`, such as the
-#' built-in `discount_effects` (or `discount_costs`). `patient_value("name")`
+#' `adj_val(from, to, by, value, discount, vectorized)` the average of the
+#' formula `value` of the time `at`, evaluated every `by` years from `from` to
+#' `to` and weighted by the discounting at the rate `discount`, such as the
+#' built-in `discount_effects` (or `discount_costs`); with `vectorized =
+#' TRUE`, `value` is evaluated once for all the times, which is faster, and
+#' must give one value for each time (`ifelse()` rather than `if`, `pmin()`
+#' rather than `min()`), without missing values. `patient_value("name")`
 #' is the patient's value in `patient_data`, `paste0()` joins values as text
 #' (as in WARDEN's seeds made from the patient and the run) and `NA` is a
 #' missing value, such as the time of an event that has not happened yet; an

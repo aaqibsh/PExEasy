@@ -8,7 +8,7 @@ pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
     "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc",
     "warden_uncertainty", "warden_cycles", "warden_no_cycles", "warden_ipd",
-    "warden_colon", "warden_colon_cycles", "warden_ssd_constrained")
+    "warden_colon", "warden_colon_cycles", "warden_ssd_constrained", "warden_scotcvd")
 )
 }
 \arguments{
@@ -134,6 +134,17 @@ becomes sicker again, taking a bed, when one is freed. The article's
 item \code{had_to_queue} is named \code{queued}. The tests reproduce the article's
 results constrained and not, its one-way analysis and its repeated runs
 exactly with its own code.
+\item \code{"warden_scotcvd"}: WARDEN's article on the Scottish cardiovascular
+disease (CVD) model of Lin and Briggs (2026): 30,000 patients aged 60
+have a first event (a nonfatal coronary heart disease or
+cerebrovascular disease event, a CVD death or another death) from
+Gompertz curves of their risk factors, and die after a nonfatal one; the
+treatment lowers the LDL and raises the HDL cholesterol. Costs and
+utilities follow restricted cubic splines of the time and the age,
+averaged month by month by \code{adj_val()} with \code{vectorized = TRUE}, with the
+coefficients of the article's workbook and its calibration. The
+article's PSA is left out. The tests reproduce its results exactly with
+its own code.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are
@@ -180,4 +191,8 @@ event simulation in R using the 'simmer' package for health economic
 modelling: a tutorial and illustration in colon cancer. \emph{Applied Health
 Economics and Health Policy}. 2025;23(6):961-975.
 \doi{10.1007/s40258-025-00983-8}
+
+Lin Z, Briggs A. Beyond the states: developing a discrete event simulation
+model using R. \emph{PharmacoEconomics}. 2026;44(4):389-408.
+\doi{10.1007/s40273-025-01560-6}
 }

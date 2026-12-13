@@ -724,9 +724,12 @@ pexeasy_app <- function(model = NULL) {
             "dt years (also \"gamma\", \"lnorm\", \"norm\", \"weibull\", \"llogis\",",
             "\"gompertz\")"),
       "qtimecov(luck, rate + 0.01 * floor(at), dt = 1)"),
-    c("adj_val(from, to, by, value, discount)",
+    c("adj_val(from, to, by, value, discount, vectorized = FALSE)",
       paste("WARDEN: the average of a formula of the time, at, evaluated every by years",
-            "from from to to, weighted by the discounting at the rate discount"),
+            "from from to to, weighted by the discounting at the rate discount; with",
+            "vectorized = TRUE, the formula is evaluated once for all the times, which is",
+            "faster, and must give one value for each time (ifelse() rather than if) and no",
+            "missing value"),
       "adj_val(time, next_event_time(), 1, u_age[floor(at + age)], discount_effects)"),
     c("next_event_time()", "WARDEN: the time of the patient's next scheduled event",
       "next_event_time() - time"),
@@ -949,7 +952,9 @@ pexeasy_app <- function(model = NULL) {
                       "Colon cancer: costs per cycle and PSA (WARDEN's example)" =
                         "warden_colon_cycles",
                       "Shared beds: a resource constrained simulation (WARDEN's example)" =
-                        "warden_ssd_constrained")
+                        "warden_ssd_constrained",
+                      "Scottish CVD model of Lin and Briggs (WARDEN's example)" =
+                        "warden_scotcvd")
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",

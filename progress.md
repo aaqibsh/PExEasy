@@ -8855,3 +8855,161 @@ labels were cut off); and, from before this batch, editing only a
 description, of a resource, item, event, strategy or outcome, made a
 simulation's results out of date (`.pex_des_run_inputs()` now leaves out
 the descriptions of the rows, as it left out the model's own).
+
+### 9.19 Phase 3c: WARDEN's Scottish CVD article (D91)
+
+Design: WARDEN's article example_ScotCVD_LinBriggs writes in WARDEN the
+discrete event simulation that Lin and Briggs (2025) built from the
+Scottish cardiovascular disease policy model with plain vectorized R. Each
+patient has a first event among four competing ones (non-fatal coronary
+heart disease, non-fatal cerebrovascular disease, death from CVD and death
+from other causes), from Gompertz curves whose linear predictors use the
+patient's risk factors and calibration factors; after a non-fatal first
+event, a Gompertz time to death. Costs and utilities change with the time
+since the first event and with age: `adj_val()` averages them over the
+time to the next event in monthly steps, with the article's user
+functions for a restricted cubic spline (written as piecewise
+polynomials) and for the disutilities of five secondary events (probit
+models). The coefficients come from the workbook `data/CVDparameters.xlsx`,
+read with readxl, and the article runs 30,000 patients in one base case.
+
+Rebuilt row by row in a prototype, the tables express it, and give the
+article's results exactly (500 patients, every total identical):
+
+- the workbook's coefficient tables are run items written as `c()` and
+  `matrix()` (every value reads back exactly from 15 significant digits),
+  with the calibration in their formulas (the constants times `multi_m`
+  or `multi_f`, and the four coefficients the article sets to 0);
+- the tables of each sex are patient items (`if (sex == 1) x_m else x_f`),
+  and the article's NULL for an unused spline is `NA`;
+- the user functions become formulas of `at`: the spline's segment is
+  `findInterval(at - time, knots) + 1`, a row of a matrix whose first row
+  is zero, evaluated in the article's order of operations; `outer(t, b)`
+  is `t %*% t(b)` (one product per cell, as `outer()`); the weighted sum
+  over the secondary events is `%*%`, as in the article;
+- the article's `m[3:6, ]` becomes `m[3:6, 1:4]`, as formulas do not
+  allow an empty index.
+
+What the formulas lack is `adj_val()`'s `vectorized_f`: without it,
+WARDEN evaluates the formula of each month on its own, which for 30,000
+patients and a horizon of up to 100 years would take hours instead of
+a few minutes. The article's PSA (`pick_psa()` with `mvrnorm()` of the
+12 coefficient vectors and the workbook's covariance matrices) is defined
+but not run (`psa_bool = FALSE`), and its means of the women's
+post-event coefficients are the men's; the example leaves it out, as
+there is nothing to validate it against ([discuss] in D91). Statements
+whose values nothing uses are left out (`status`, the time-spline table
+`coef_c2` that the article's spline coefficients replace, and the second
+value of `status_2`).
+
+Specification (9.19):
+
+1. `adj_val()` in simulation formulas takes a sixth argument, `vectorized`,
+   `TRUE` or `FALSE` (`FALSE` when left out). With `vectorized = TRUE`,
+   WARDEN evaluates the formula of `at` once for all the times
+   (`vectorized_f = TRUE`), which is much faster; the formula must then
+   give one value for each time. As WARDEN would otherwise average a
+   value recycled over the times (without a discount rate) or stop with an
+   unclear message (with one), and would not stop on a missing value as
+   it does time by time, the translation wraps the formula in a check
+   that stops the run with a message naming `adj_val()` when it gives a
+   number of values other than the number of times, or a missing value;
+   the values are not changed. Anything but `TRUE` or `FALSE` is an error
+   of the checks: "adj_val(): vectorized must be TRUE or FALSE." The
+   formula reference, `?pex_model` and the WARDEN script (which carries
+   the check) follow.
+2. `pex_example("warden_scotcvd")`, as the article's code writes it.
+   Strategies `int` (the treatment: total cholesterol lowered by 26% of
+   the non-HDL cholesterol, HDL raised by 4%, GBP 13 a year and a utility
+   loss of 0.001 until the first event) and `comp` (the comparator);
+   discount rates 3.5%; 30,000 patients; seed 1. Parameters: the
+   population's means, standard deviations and shares (age 60, SIMD 60.8
+   with a standard deviation of 15, no diabetes or family history, 20
+   cigarettes a day, systolic blood pressure 160, total cholesterol 7, HDL
+   1, half men), the treatment's effects, cost and disutility, the
+   calibration factors (`f1` = 0.96, `multi_m` = 0.99, `multi_f` = 1.05)
+   and the time horizon (100 years). Run items: the patients' values drawn
+   for all the patients at once, in the article's order and with its
+   functions (`rnorm()`, `rbeta_mse()`, `rbinom()`, `rgamma_mse()`); the
+   workbook's coefficients (8 first-event vectors with the calibration, 4
+   post-event vectors, the cost and secondary-event matrices and the
+   utility decrements of each sex); the utility norms of each sex by age
+   band; the spline's knots and coefficient matrices (before the first
+   knot, the article's three polynomials); the rows of the secondary
+   events after each first event. Patient items: the patient's values, the
+   tables of the patient's sex, and the patient's random numbers
+   (`runif(4)`, `runif(2)`), drawn in the article's order. Strategy items:
+   the treatment, cholesterol, linear predictors and times of the four
+   first events, the first event (`status_1`, 5 when the time horizon
+   comes first) and its time, the secondary events' rows and coefficients,
+   the spline after the first event, and the values the reactions set.
+   Events `start`, `event_1` and `event_2` (death after a non-fatal first
+   event, or the horizon), the last at `Inf` until `event_1` moves it.
+   Reactions as the article's: the start sets the cost (linear predictor,
+   spline of the time, treatment cost) and the utility (the age norm,
+   minus the treatment's disutility) with `adj_val()` in monthly steps;
+   `event_1` ends a fatal first event or the horizon, and otherwise ages
+   the patient, draws the time to death from the patient's numbers,
+   moves `event_2`, and sets the cost after the event and the utility
+   (the age norm minus the secondary events' disutilities, then minus the
+   first event's); `event_2` ends the simulation. Outcomes: `cost` and
+   `q_total`, ongoing. The description says what is left out and that a
+   run of 30,000 patients takes a few minutes (the article reports 77
+   seconds for WARDEN; WARDEN took about three minutes here).
+3. Exact reproduction, in the tests (300 patients) and in the cross-check
+   script (the article's 30,000 patients): costs, QALYs and life years,
+   discounted and not, of both strategies, identical to those of the
+   article's code run by WARDEN with the same seed. When readxl is
+   installed, the cross-check also finds the tests' copy of the workbook's
+   values identical to the workbook. The validation article reports them;
+   its check of what each event changes (9.11) includes the example.
+4. The app's Start lists the example (desktop, as the other simulations);
+   `?pex_example` describes it, with the reference.
+
+Plan (9.19): tests first, new blocks only: `helper-pex.R` gains
+`pex_scotcvd_vignette()` (the article's code, the workbook's values and
+the article's functions written in); `test-pex_des_f.R`: `vectorized` is
+checked, written as `vectorized_f` with the check around the formula,
+gives the same values as without it, and stops with its message on a
+formula of the wrong length or a missing value; the example passes the
+checks and gives the article's results exactly (300 patients), and its
+WARDEN script gives the same results; `test-pex_app_f.R`: the example is
+on Start's list in the desktop app only. Then `R/pex_des_f.R` (the
+template, the check, the translation, the example), `R/pex_io_f.R`
+(`pex_example()` and its help), `R/pex_model_f.R` (`?pex_model`),
+`R/pex_app_f.R` (Start's list and the formula reference);
+`tools/pex_crossvalidate.R` and the validation article; NEWS, D91, the
+function index, CLAUDE.md.
+
+Plan review: every point has a step. `vectorized` is a logical constant,
+which the formula checks already accept, so the new check is in the
+`adj_val()` branch of `.pex_check_des_ast()`, before the arguments are
+walked; the translation's check uses only base R and names that start
+with a dot, which no item can take, and returns the formula's own values,
+so results do not change. The example is built from vectors in its
+function, written by one number format (`%.15g`, which reads back every
+value exactly), and its run items hold no draws but the article's, in its
+order, so WARDEN's seeds give the same patients. The reference helper
+writes the article's code with its own copy of the values; the
+cross-check ties that copy to the workbook. Existing tests do not change.
+
+Status (9.19): done. `adj_val()` takes `vectorized`, checked and written
+for WARDEN as `vectorized_f`, with the check of the values in
+`.pex_value`; from the code review, a discount of `TRUE` or `FALSE` (a
+`vectorized` written fifth without its name) is now an error of the
+checks, and the WARDEN script says that names starting with `.pex_` are
+its own. `pex_example("warden_scotcvd")` gives the article's totals
+exactly at 500 patients (scratch run against the article's code with
+readxl) and in the tests at 300; `?pex_example`, `?pex_model`, the app's
+Start list and formula reference, NEWS and D91 follow. The new test blocks
+pass (`vectorized` 19 expectations, the discount 5, the example, its
+script, Start's list); `test-pex_des_f.R` and `test-pex_app_f.R`
+otherwise fail only the known 5.1 items. The cross-check compares 2,653
+numbers, all agree: 30 new, the 12 totals of the article's 30,000
+patients, the tests' copy of the workbook identical to its 10 sheets,
+what each event changes (37 rows in both lists, once `.pex_value`, which
+WARDEN's reader takes for an item, is left out as `.pex_end` is) and 16
+running totals by year. The validation article has a section on the
+article, after the constrained one. Code review: five findings, all
+addressed (the CSV regenerated, the logical discount, the run-time
+wording, the script's note, the formula reference's missing values).

@@ -58,10 +58,11 @@
 
 # Functions whose arguments include formulas of time: in `a` and `b` of
 # qtimecov() and `value` of adj_val(), the name `at` is the time at which
-# WARDEN evaluates them (its `.time`). The templates match the arguments.
+# WARDEN evaluates them (its `.time`). The templates match the arguments;
+# adj_val()'s `vectorized` is WARDEN's `vectorized_f`.
 .pex_des_timed <- list(
   qtimecov = function(luck, a, b, dist, dt, max_time, start_time) NULL,
-  adj_val = function(from, to, by, value, discount) NULL
+  adj_val = function(from, to, by, value, discount, vectorized) NULL
 )
 .pex_des_time_args <- list(qtimecov = c("a", "b"), adj_val = "value")
 .pex_qtimecov_dists <- c("exp", "gamma", "lnorm", "norm", "weibull", "llogis", "gompertz")
@@ -634,6 +635,17 @@
           }
           a$dist <- NULL
         }
+        if (fname == "adj_val" && is.logical(a$discount)) {
+          fail("adj_val(): discount must be a discount rate, such as discount_effects, not ",
+               "TRUE or FALSE (write vectorized = TRUE with its name).")
+        }
+        if (fname == "adj_val" && !is.null(a$vectorized)) {
+          v <- a$vectorized
+          if (!is.logical(v) || length(v) != 1L || is.na(v)) {
+            fail("adj_val(): vectorized must be TRUE or FALSE.")
+          }
+          a$vectorized <- NULL
+        }
         if (any(vapply(a, is_missing, logical(1)))) fail("a function argument is missing.")
         for (nm in names(a)) {
           if (nm %in% .pex_des_time_args[[fname]]) {
@@ -1002,6 +1014,11 @@
 # qtimecov() and adj_val() as WARDEN takes them, from a checked formula: a
 # formula of time becomes a function of `.time` for qtimecov(), whose value
 # is the time to the event, and an expression of `.time` for adj_val().
+# With vectorized = TRUE, WARDEN evaluates adj_val()'s value once for all the
+# times, and would average a value of another length recycled (or stop with
+# an unclear message) and keep a missing value, which it stops on time by
+# time; so the expression checks its values first, and returns them as they
+# are.
 .pex_des_rename_timed <- function(expr) {
   fname <- as.character(expr[[1L]])
   a <- as.list(match.call(.pex_des_timed[[fname]], expr))[-1L]
@@ -1011,9 +1028,27 @@
   }
   of_time <- function(e) .pex_des_rename(at_time(e))
   if (fname == "adj_val") {
+    value <- of_time(a$value)
+    if (isTRUE(a$vectorized)) {
+      value <- bquote({
+        .pex_value <- .(value)
+        if (length(.pex_value) != length(.time)) {
+          stop("adj_val() with vectorized = TRUE: the formula of the value gives ",
+               length(.pex_value), " values for ", length(.time), " times; it must give ",
+               "one value for each time (ifelse() rather than if, pmin() rather than min()).",
+               call. = FALSE)
+        }
+        if (anyNA(.pex_value)) {
+          stop("adj_val() with vectorized = TRUE: the formula of the value gives a missing ",
+               "value.", call. = FALSE)
+        }
+        .pex_value
+      })
+    }
     out <- c(list(as.name("adj_val"), .pex_des_rename(a$from), .pex_des_rename(a$to),
-                  by = .pex_des_rename(a$by), of_time(a$value)),
-             if (!is.null(a$discount)) list(discount = .pex_des_rename(a$discount)))
+                  by = .pex_des_rename(a$by), value),
+             if (!is.null(a$discount)) list(discount = .pex_des_rename(a$discount)),
+             if (!is.null(a$vectorized)) list(vectorized_f = a$vectorized))
     return(as.call(out))
   }
   as_function <- function(e) call("function", as.pairlist(alist(.time = )), of_time(e))
@@ -2173,6 +2208,9 @@ pex_event_effects <- function(model) {
     paste(tte, collapse = " |>\n"),
     "",
     "# What happens at each event",
+    if (any(grepl(".pex_", react, fixed = TRUE))) {
+      "# Names that start with .pex_ are the script's own (flags and checks), not the model's."
+    },
     paste(react, collapse = " |>\n"),
     "",
     "results <- run_sim(",
@@ -3370,4 +3408,406 @@ pex_event_effects <- function(model) {
     -0.000117142438483793, 0.00796369089713632, -0.00796369089713637, 0.000117142438483782,
     0.000117142438483891, -0.00796369089713637, 0.0198528324519912, 0.000147891836828856,
     -0.00464605840970939, 0.000117142438483782, 0.000147891836828856, 0.0112399289334457), 4L)
+}
+
+# WARDEN's article on the Scottish cardiovascular disease (CVD) model of Lin
+# and Briggs (2026) (example_ScotCVD_LinBriggs), as its code writes it: the
+# coefficients of its workbook (data/CVDparameters.xlsx in WARDEN's sources),
+# with the article's calibration written in the formulas, and its restricted
+# cubic splines of time (nl_RCS and the article's functions rcs_cost_f() and
+# disu_sec_vec()) as matrices of their segments' coefficients, whose rows
+# findInterval() picks inside adj_val(). Left out: the article's PSA (only
+# its base values are used), its items `status` and `coef_c2`, which it never
+# uses, and its second value of `status_2`, which nothing reads.
+.pex_example_warden_scotcvd <- function() {
+  num <- function(x) sprintf("%.15g", x)
+  vec <- function(x) paste0("c(", paste(num(x), collapse = ", "), ")")
+  mat <- function(x) paste0("matrix(c(", paste(num(x), collapse = ", "), "), ", nrow(x), ")")
+  sexes <- c(m = "Men's", f = "Women's")
+  # The workbook, by sex. First events (columns: nonfatal coronary heart
+  # disease (CHD), nonfatal cerebrovascular disease (CBVD), CVD death and
+  # non-CVD death; rows: age, SIMD, diabetes, family history, cigarettes per
+  # day, systolic blood pressure, total and HDL cholesterol, constant and the
+  # Gompertz shape).
+  first <- list(
+    m = matrix(c(
+      0.044742, 0.00399, 0.653359, 0.408217, 0.017607, 0.007829, 0.255312, -0.760256, -9.53868,
+      0.056994, 0.065784, 0.009411, 1.16814, -0.020986, 0.023883, 0.011723, 0.082813, -0.124689,
+      -12.5053, 0.090781, 0.09289, 0.006496, 0.863361, 0.164557, 0.031373, 0.015237, 0.119761,
+      -0.142656, -14.1282, 0.079236, 0.093736, 0.009401, 0.335162, -0.014703, 0.030549, -0.001413,
+      -0.051293, 0.383977, -11.2172, 0.080958
+    ), 10L),
+    f = matrix(c(
+      0.057795, 0.008739, 0.725301, 0.516025, 0.020681, 0.006176, 0.188186, -0.746083, -10.5161,
+      0.082805, 0.079798, 0.013088, 1.10054, 0.355871, 0.026831, 0.013759, -0.051146, -0.346173,
+      -13.0099, 0.095782, 0.101529, 0.004272, 1.14408, 0.239017, 0.047972, 0.01752, 0.056701,
+      -0.173661, -15.4235, 0.098986, 0.090707, 0.007325, -0.037059, -0.017616, 0.038126, 0.002758,
+      -0.07641, -0.045429, -11.2565, 0.088635
+    ), 10L))
+  # Death after a nonfatal CHD or CBVD event (columns; rows: age, SIMD,
+  # family history, constant and the Gompertz shape).
+  post <- list(
+    m = matrix(c(
+      0.0772945, 0.0131197, -0.0354109, -8.597251, 0.0380706, 0.0674115, 0.008953, 0.0611215,
+      -7.447388, 0.0235963
+    ), 5L),
+    f = matrix(c(
+      0.074116, 0.0073312, -0.2847609, -8.359882, 0.040757, 0.0704732, 0.0001858, 0.1808279,
+      -7.667851, 0.0362838
+    ), 5L))
+  # Costs (columns: before a first CHD event, before a CBVD event, after a
+  # CHD event, after a CBVD event, before a CVD death and before a non-CVD
+  # death; rows: time, the spline of time, age, SIMD, family history and
+  # constant).
+  cost <- list(
+    m = matrix(c(
+      18.627406, 115.0468, 22.693796, 5.2320951, 93.835955, -1120.6956, 5.5068126, 156.61397,
+      17.32356, 6.5976234, -161.86878, -832.7672, -552.64119, 654.93561, 84.629444, 14.198271,
+      239.79585, -1024.1191, -679.96711, 787.70715, 112.58168, 6.7996035, -102.17473, -1835.7659,
+      26.116219, 114.64262, 27.693136, 3.8250675, 67.394143, -1345.1637, 42.113903, 237.23667,
+      24.739604, 4.7231943, 116.93254, -1029.3893
+    ), 6L),
+    f = matrix(c(
+      -7.3, 172.2, 0.5, 10.6, 337.8, -214.2, 14.2, 121.8, 26.3, 8.4, 22.7, -1462, -584.6, 745.4,
+      90.7, 13.6, -227.9, -1321, -542.3, 595.6, 97.1, 7.7, -93.9, -1251, 23.9, 144.7, 33.7, 5.5,
+      105.5, -1727, 59, 202.6, 16, 11.9, 47.7, -832
+    ), 6L))
+  # Secondary events after a first CHD (odd rows) or CBVD (even rows) event:
+  # CHD, CBVD, heart failure, peripheral arterial disease (PAD) and other
+  # heart disease (columns: time, the spline of time, age at the first event,
+  # SIMD, family history and constant of a probit model).
+  second <- list(
+    m = matrix(c(
+      -0.01928032, -0.06896297, -0.10121101, -0.03523927, -0.15234665, -0.12892097, -0.04916153,
+      0.01974419, -0.05955556, -0.0702725, 0.07121139, 0.06267396, 0.09812906, 0.046435, 0.1604879,
+      0.15918962, 0.03377859, -0.10779994, 0.05005847, 0.07740001, 0.01036036, -0.00336661,
+      0.00092959, 0.01009622, 0.01362383, 0.03939649, -0.00081472, 0.00143626, 0.00543584,
+      0.00401464, 0.0028496, -0.0023064, 0.00331921, 0.00300028, 0.00199, -0.0100198, 0.00182022,
+      0.00722266, 0.00330901, 0.00222534, 0.10600277, 0.14388551, -0.01146211, 0.01851453,
+      0.04431488, 0.35328144, -0.1362426, 0.02449751, 0.17390395, 0.05288455, -2.012422, -1.505564,
+      -2.08513, -2.109103, -2.626415, -4.696649, -2.137007, -2.744199, -2.186771, -1.923382
+    ), 10L),
+    f = matrix(c(
+      -0.00061147, 0.20200927, -0.20246241, -0.04295445, -0.31336599, -0.53918103, -0.21311319,
+      0.03323371, -0.1048957, -0.13495518, 0.10014915, -0.22786565, 0.07530524, 0.10490433,
+      0.35067831, 0.6511144, 0.28751846, -0.21160069, 0.05621586, 0.09522689, 0.01891882,
+      -0.00070906, 0.0193417, 0.04316034, 0.03958846, -0.00590291, 0.04475639, -0.0314409,
+      0.02759997, 0.01381237, 0.00287538, 0.00906864, 0.01278973, 0.00202461, 0.00989296,
+      0.00212588, 0.00396874, 8.204e-05, 0.00217964, -0.00175809, 0.11246264, 0.16456469,
+      -0.01972367, -0.07230394, -0.08957042, 0.10234901, -0.36714253, -0.89908341, -0.32366313,
+      0.65435277, -3.900909, -5.143716, -5.485114, -5.181857, -5.994555, -3.170096, -7.263003,
+      -2.861787, -4.674373, -4.169328
+    ), 10L))
+  # Utility lost to each secondary event, the same for men and women.
+  utility_lost <- c(0.0403, 0.0938, 0.0336, 0.0199, 0.0336)
+  # The article's splines (knots, then the coefficients of the constant, t,
+  # t^2 and t^3 between the first two knots and between the last two, then
+  # of the constant and t after the last knot), as matrices with a row per
+  # segment: 0 before the first knot. The utility's spline is also 0 after
+  # the last knot (row 1 again).
+  spline <- function(knots, a1, a2, a3) {
+    list(knots = vec(knots), coef = mat(rbind(0, a1, a2, c(a3, 0, 0))))
+  }
+  a1_post <- c(-0.00826453999999968, 0.0247935047619046, -0.0247934285714285, 0.00826446666666666)
+  a2_post <- c(1.61511016623365, -0.949231624530986, 0.170011662337658, -0.00472254343434329)
+  a3_post <- c(-6.54546038181818, 1.09090950909091)
+  splines <- list(
+    pre_m = spline(c(2, 7, 17),
+                   c(-0.0355554000000008, 0.0533331869047627, -0.0266666285714288,
+                     0.00444444166666668),
+                   c(2.25111027435915, -0.926666325718771, 0.113333293706297, -0.002222220901321),
+                   c(-8.66666405454546, 0.999999754545455)),
+    pre_f = spline(c(2, 8, 17),
+                   c(-0.0355553999999988, 0.0533331869047611, -0.0266666285714284,
+                     0.00444444166666666),
+                   c(3.75704726107239, -1.3688915683761, 0.151111334498837, -0.00296296891996898),
+                   c(-10.8, 1.2)),
+    postCHD_m = spline(c(1, 6, 14),
+                       c(-0.00591723333333363, 0.0177515847883601, -0.0177515103174604,
+                         0.00591716203703705),
+                       c(2.07101078181822, -1.02071181916788, 0.155325643795095,
+                         -0.00369823198653204),
+                       c(-8.07693209999999, 1.15384662727273)),
+    postCHD_f = spline(c(1, 5, 12), a1_post, a2_post, a3_post),
+    postCBVD_m = spline(c(1, 5, 12), a1_post, a2_post, a3_post),
+    postCBVD_f = spline(c(1, 5, 12), a1_post, a2_post, a3_post))
+  first_events <- c("first_event_nonfatal_CHD", "first_event_nonfatal_CBVD",
+                    "first_event_CVD_death", "first_event_nonCVD_death")
+  first_desc <- c("a nonfatal CHD event", "a nonfatal CBVD event", "a CVD death",
+                  "a non-CVD death")
+  # The article's calibration: the constants times multi_m or multi_f; no
+  # effect of the cholesterol on men's non-CVD deaths (TC and HDL), nor of TC
+  # on women's nonfatal CBVD events and non-CVD deaths.
+  first_formula <- function(sex, k) {
+    x <- num(first[[sex]][, k])
+    x[9L] <- paste0(x[9L], " * multi_", sex)
+    zero <- if (sex == "m" && k == 4L) 7:8 else if (sex == "f" && k %in% c(2L, 4L)) 7L
+    x[zero] <- "0"
+    paste0("c(", paste(x, collapse = ", "), ")")
+  }
+  item <- function(name, level, expression, description) {
+    data.frame(name = name, description = description, level = level, expression = expression,
+               output = FALSE)
+  }
+  covariates <- paste("age, SIMD, diabetes, family history, cigarettes per day, systolic blood",
+                      "pressure, total and HDL cholesterol, constant (calibrated), Gompertz shape")
+  run_items <- rbind(
+    item(c("age_v", "SIMD_v", "Diabetes_v", "FH_v", "CPD_v", "SBP_v", "TC_v", "HDL_v", "sex_v"),
+         "run",
+         c("rnorm(patients, age_mean, age_sd)",
+           "rbeta_mse(patients, simd_mean / 100, simd_sd / 100)",
+           "rbinom(patients, 1, p_diabetes)", "rbinom(patients, 1, p_fh)",
+           "rgamma_mse(patients, cpd_mean, cpd_sd)", "rnorm(patients, sbp_mean, sbp_sd)",
+           "rnorm(patients, tc_mean, tc_sd)", "rnorm(patients, hdl_mean, hdl_sd)",
+           "rbinom(patients, 1, p_male)"),
+         paste("Each patient's",
+               c("age at the start", "SIMD, as a share (0 to 1)", "diabetes (1 = yes)",
+                 "family history of CVD (1 = yes)", "cigarettes per day",
+                 "systolic blood pressure, mmHg", "total cholesterol, mmol/L",
+                 "HDL cholesterol, mmol/L", "sex (1 = man)"))),
+    do.call(rbind, lapply(names(sexes), function(sex) {
+      item(paste0(first_events, "_", sex), "run",
+           vapply(1:4, \(k) first_formula(sex, k), ""),
+           paste0(sexes[[sex]], " coefficients of the time to ", first_desc, ": ", covariates))
+    })),
+    do.call(rbind, lapply(names(sexes), function(sex) {
+      item(paste0(c("post_CHD_", "post_CBVD_"), sex), "run",
+           c(vec(post[[sex]][, 1]), vec(post[[sex]][, 2])),
+           paste0(sexes[[sex]], " coefficients of the time to death after a nonfatal ",
+                  c("CHD", "CBVD"), " event: age, SIMD, family history, constant, Gompertz shape"))
+    })),
+    item(c("coef_c1_m", "coef_c1_f"), "run", c(mat(cost$m), mat(cost$f)),
+         paste(sexes, "coefficients of the yearly cost (rows: time, spline of time, age, SIMD,",
+               "family history, constant; columns: before a first CHD, CBVD, after a CHD, CBVD,",
+               "before a CVD death, a non-CVD death)")),
+    item(c("second_event_coef_m", "second_event_coef_f"), "run",
+         c(mat(second$m), mat(second$f)),
+         paste(sexes, "coefficients of the chance of each secondary event (CHD, CBVD, heart",
+               "failure, PAD, other heart disease; odd rows after a first CHD, even rows after",
+               "a CBVD; columns: time, spline of time, age, SIMD, family history, constant)")),
+    item(c("coef_u_m", "coef_u_f"), "run", vec(utility_lost),
+         paste(sexes, "utility lost to each secondary event (CHD, CBVD, heart failure, PAD,",
+               "other heart disease)")),
+    item(c("u_norms_m", "u_norms_f", "u_norms_age_max"), "run",
+         c("c(0.831, 0.823, 0.820, 0.806, 0.801, 0.788, 0.774)",
+           "c(0.809, 0.811, 0.802, 0.785, 0.787, 0.777, 0.721)",
+           "c(25, 35, 45, 55, 65, 75, Inf)"),
+         c("Men's utility by age group (under 25, 25 to 34, ..., 75 and over)",
+           "Women's utility by age group", "Upper ages of the age groups")),
+    do.call(rbind, lapply(names(splines), function(nm) {
+      when <- c(pre = "before the first event (costs)",
+                postCHD = "after a nonfatal CHD event (costs and utility)",
+                postCBVD = "after a nonfatal CBVD event (costs and utility)")[[sub("_.$", "", nm)]]
+      sex <- sexes[[sub("^.*_", "", nm)]]
+      item(paste0(c("knots_", "rcs_"), nm), "run",
+           c(splines[[nm]]$knots, splines[[nm]]$coef),
+           paste0(sex, " spline of the time ", when, ": ",
+                  c("knots", paste("coefficients of 1, t, t^2 and t^3 in each segment (rows:",
+                                   "before the first knot, between knots, after the last)"))))
+    })),
+    item(c("odd_seq", "even_seq"), "run", c("seq(1, 10, 2)", "seq(2, 10, 2)"),
+         paste("Rows of the secondary events after a first", c("CHD", "CBVD"), "event")))
+  of_sex <- function(nm) paste0("if (sex == 1) ", nm, "_m else ", nm, "_f")
+  patient_items <- item(
+    c("sex", "bs_age", "age", "SIMD", "Diabetes", "FH", "CPD", "SBP", "u_norms", "v_du",
+      "second_event_du_coef", "coef_c1", "coef_c1_pre", "coef_c1_post", "post_CHD",
+      "post_CBVD", "knots_pre", "rcs_pre", "rnd_v_1", "rnd_v_2"), "patient",
+    c("sex_v[patient]", "age_v[patient]", "bs_age", "SIMD_v[patient] * 100",
+      "Diabetes_v[patient]", "FH_v[patient]", "CPD_v[patient]", "SBP_v[patient]",
+      of_sex("u_norms"), "c(if (sex == 1) coef_u_m else coef_u_f, 0)",
+      of_sex("second_event_coef"), of_sex("coef_c1"), "coef_c1[1:6, c(1, 2, 5, 6)]",
+      "coef_c1[1:6, c(3, 4)]", of_sex("post_CHD"), of_sex("post_CBVD"), of_sex("knots_pre"),
+      of_sex("rcs_pre"), "runif(4)", "runif(2)"),
+    c("Sex (1 = man)", "Age at the start", "Age, updated at the first event",
+      "SIMD (0 to 100)", "Diabetes (1 = yes)", "Family history of CVD (1 = yes)",
+      "Cigarettes per day", "Systolic blood pressure", "Utility by age group",
+      "Utility lost to each secondary event, then 0 (for the time horizon)",
+      "Coefficients of the secondary events", "Coefficients of the yearly cost",
+      "Coefficients of the cost before the first event, by first event",
+      "Coefficients of the cost after a nonfatal CHD or CBVD event",
+      "Coefficients of the time to death after a nonfatal CHD event",
+      "Coefficients of the time to death after a nonfatal CBVD event",
+      "Knots of the spline of the cost before the first event",
+      "Coefficients of the spline of the cost before the first event",
+      "Random numbers of the times to the four first events",
+      "Random numbers of the times to death after a nonfatal CHD or CBVD event"))
+  time_to <- function(k) {
+    ev <- first_events[k]
+    paste0("qgompertz(rnd_v_1[", k, "], rate = exp(lp_", ev, "), shape = ", ev,
+           "[10], lower.tail = FALSE)")
+  }
+  post_of_sex <- function(nm) {
+    paste0("if (status_1 == 1) (", of_sex(paste0(nm, "CHD")), ") else if (status_1 == 2) (",
+           of_sex(paste0(nm, "CBVD")), ") else NA")
+  }
+  working <- c("linpred_cost", "coef_cost_1", "coef_cost_2", "cost_2", "cost", "adj_factor",
+               "q_total", "m_pat_ch_2", "lp_post_CHD", "lp_post_CBVD", "t_postSurv_CHD",
+               "t_postSurv_CBVD", "t_second", "v_second_times", "status_2", "tte_second",
+               "lp_disusecond")
+  strategy_items <- rbind(
+    item(c("treatment", "TC", "HDL", "m_pat_ch"), "patient_strategy",
+         c("as.numeric(strategy == \"int\")",
+           "TC_v[patient] - (TC_v[patient] - HDL_v[patient]) * treatment * ldleffect",
+           "HDL_v[patient] * hdleffect ^ treatment",
+           "matrix(c(age, SIMD, Diabetes, FH, CPD, SBP, TC, HDL, 1), ncol = 9)"),
+         c("Treated (1) or not (0)", "Total cholesterol", "HDL cholesterol",
+           "Covariates of the first events, with 1 for the constant")),
+    item(c(rbind(first_events, paste0("lp_", first_events))), "patient_strategy",
+         c(rbind(vapply(first_events, of_sex, ""),
+                 paste0("m_pat_ch %*% ", first_events, "[1:9] * f1"))),
+         c(rbind(paste("Coefficients of the time to", first_desc),
+                 paste("Linear predictor of the time to", first_desc, "(calibrated)")))),
+    item(paste0("t_firstE_", sub("first_event_", "", first_events)), "patient_strategy",
+         vapply(1:4, time_to, ""), paste("Time to", first_desc, "(Gompertz)")),
+    item(c("v_first_times", "status_1", "tte_first", "seq_ch", "b5", "b6", "knots_post",
+           "rcs_post"), "patient_strategy",
+         c(paste("c(t_firstE_nonfatal_CHD, t_firstE_nonfatal_CBVD, t_firstE_CVD_death,",
+                 "t_firstE_nonCVD_death, time_horizon)"),
+           "which.min(v_first_times)", "v_first_times[status_1]",
+           "if (status_1 == 1) odd_seq else if (status_1 == 2) even_seq else NA",
+           "second_event_du_coef[seq_ch, 1]", "second_event_du_coef[seq_ch, 2]",
+           post_of_sex("knots_post"), post_of_sex("rcs_post")),
+         c("Times to the four first events and to the time horizon",
+           paste("First event: 1 nonfatal CHD, 2 nonfatal CBVD, 3 CVD death, 4 non-CVD death,",
+                 "5 the time horizon"),
+           "Time to the first event", "Rows of the patient's secondary events",
+           "Coefficients of time of the secondary events",
+           "Coefficients of the spline of time of the secondary events",
+           "Knots of the spline of the time after a nonfatal first event",
+           "Coefficients of the spline of the time after a nonfatal first event")),
+    item(working, "patient_strategy", "0",
+         c("Cost from the covariates", "Cost coefficient of time",
+           "Cost coefficient of the spline of time",
+           "Cost from time, averaged by month with the discounting's weights", "Yearly cost",
+           paste("Utility by age (less the chances of secondary events after a first event),",
+                 "averaged by month with the discounting's weights"), "Utility",
+           "Covariates after the first event, with 1 for the constant",
+           paste("Linear predictor of the time to death after a nonfatal", c("CHD", "CBVD"),
+                 "event"),
+           paste("Time to death after a nonfatal", c("CHD", "CBVD"), "event (Gompertz)"),
+           "Time to death after the first event", "Times to death and to the time horizon",
+           "Second event: 1 death, 2 the time horizon", "Time to the second event",
+           "Linear predictors of the patient's secondary events")))
+  # Formulas of the time since the last event, `at - time`. A spline's value
+  # in Horner's form, as rcs_cost_f() computes it.
+  segment <- function(k, which, utility = FALSE) {
+    s <- paste0("findInterval(at - time, knots_", which, ") + 1")
+    if (utility) s <- paste0("c(1, 2, 3, 1)[", s, "]")
+    paste0("rcs_", which, "[", s, ", ", k, "]")
+  }
+  spline_cost <- function(which) {
+    paste0(segment(1, which), " + (at - time) * (", segment(2, which), " + (at - time) * (",
+           segment(3, which), " + (at - time) * ", segment(4, which), "))")
+  }
+  cost_by_month <- function(which) {
+    paste0("adj_val(time, next_event_time(), 1/12, (at - time) * coef_cost_1 + coef_cost_2 * (",
+           spline_cost(which), "), discount_costs, vectorized = TRUE)")
+  }
+  spline_utility <- paste0(segment(4, "post", TRUE), " * (at - time)^3 + ",
+                           segment(3, "post", TRUE), " * (at - time)^2 + ",
+                           segment(2, "post", TRUE), " * (at - time) + ",
+                           segment(1, "post", TRUE))
+  utility_by_age <- "u_norms[findInterval(at + bs_age, u_norms_age_max) + 1]"
+  row <- function(event, action, target, expression = "", condition = "") {
+    data.frame(event = event, strategy = "", action = action, target = target,
+               expression = expression, condition = condition)
+  }
+  alive <- "status_1 <= 2"
+  reactions <- rbind(
+    row("", "schedule", c("start", "event_1", "event_2"), c("0", "tte_first", "Inf")),
+    row("start", "set",
+        c("linpred_cost", "linpred_cost", "coef_cost_1", "coef_cost_2", "cost_2", "cost",
+          "adj_factor", "q_total"),
+        c("c(age, SIMD, FH, 1) %*% coef_c1_pre[3:6, 1:4]",
+          "ifelse(status_1 > 4, 0, linpred_cost[status_1])",
+          "ifelse(status_1 > 4, 0, coef_c1_pre[1, status_1])",
+          "ifelse(status_1 > 4, 0, coef_c1_pre[2, status_1])",
+          cost_by_month("pre"), "linpred_cost + cost_2 + cost_tx * treatment",
+          paste0("adj_val(time, next_event_time(), 1/12, ", utility_by_age,
+                 ", discount_effects, vectorized = TRUE)"),
+          "adj_factor - disu * treatment")),
+    row("event_1", "end", "", "", "status_1 > 2"),
+    row("event_1", "set",
+        c("age", "m_pat_ch_2", "lp_post_CHD", "lp_post_CBVD", "t_postSurv_CHD",
+          "t_postSurv_CBVD", "t_second", "v_second_times", "status_2", "tte_second"),
+        c("age + time", "matrix(c(age, SIMD, FH, 1), ncol = 4)",
+          "m_pat_ch_2 %*% post_CHD[1:4]", "m_pat_ch_2 %*% post_CBVD[1:4]",
+          paste("qgompertz(rnd_v_2[1], rate = exp(lp_post_CHD), shape = post_CHD[5],",
+                "lower.tail = FALSE)"),
+          paste("qgompertz(rnd_v_2[2], rate = exp(lp_post_CBVD), shape = post_CBVD[5],",
+                "lower.tail = FALSE)"),
+          "ifelse(status_1 == 1, t_postSurv_CHD, t_postSurv_CBVD)",
+          "c(t_second, time_horizon - time)", "which.min(v_second_times)",
+          "v_second_times[status_2]"), alive),
+    row("event_1", "change_time", "event_2", "tte_second + time", alive),
+    row("event_1", "set",
+        c("linpred_cost", "linpred_cost", "coef_cost_1", "coef_cost_2", "cost_2", "cost",
+          "lp_disusecond", "lp_disusecond", "adj_factor", "q_total"),
+        c("c(age, SIMD, FH, 1) %*% coef_c1_post[3:6, 1:2]",
+          "ifelse(status_1 > 4, 0, linpred_cost[status_1])",
+          "ifelse(status_1 > 4, 0, coef_c1_post[1, status_1])",
+          "ifelse(status_1 > 4, 0, coef_c1_post[2, status_1])",
+          cost_by_month("post"), "linpred_cost + cost_2",
+          "matrix(c(age, SIMD, FH, 1), ncol = 4) %*% t(second_event_du_coef[1:10, 3:6])",
+          "lp_disusecond[seq_ch]",
+          paste0("adj_val(time, next_event_time(), 1/12, ", utility_by_age,
+                 " - pnorm((at - time) %*% t(b5) + (", spline_utility, ") %*% t(b6) + ",
+                 "matrix(lp_disusecond, length(at), length(lp_disusecond), byrow = TRUE)) %*% ",
+                 "v_du[-6], discount_effects, vectorized = TRUE)"),
+          "adj_factor - v_du[status_1]"), alive),
+    row("event_2", "end", ""))
+  pex_model(
+    type = "des",
+    name = "Scottish CVD model (Lin and Briggs, WARDEN's example)",
+    description = paste(
+      "WARDEN's article on the Scottish cardiovascular disease (CVD) model of Lin and Briggs:",
+      "patients aged 60, half of them men, have a first event, a nonfatal coronary heart",
+      "disease (CHD) or cerebrovascular disease (CBVD) event, a CVD death or a non-CVD death,",
+      "whose times follow Gompertz curves of their risk factors; after a nonfatal event they",
+      "die from a second Gompertz curve. The treatment lowers the LDL and raises the HDL",
+      "cholesterol at a small cost and loss of utility. Costs change with the time since the",
+      "last event and utilities with age and the chances of secondary events, through",
+      "restricted cubic splines, which adj_val(vectorized = TRUE) averages month by month",
+      "with the discounting's weights. The article's PSA, which it defines but does not run,",
+      "is left out. A run of the article's 30,000 patients takes a few minutes."),
+    settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
+                            comparator = "comp", patients = 30000L),
+    strategies = data.frame(name = c("int", "comp"),
+                            description = c("Treatment of the cholesterol", "No treatment")),
+    parameters = data.frame(
+      name = c("age_mean", "age_sd", "simd_mean", "simd_sd", "p_diabetes", "p_fh", "cpd_mean",
+               "cpd_sd", "sbp_mean", "sbp_sd", "tc_mean", "tc_sd", "hdl_mean", "hdl_sd",
+               "p_male", "ldleffect", "hdleffect", "cost_tx", "disu", "f1", "multi_m",
+               "multi_f", "time_horizon"),
+      description = c(
+        "Mean age at the start", "Standard deviation of the age",
+        "Mean Scottish Index of Multiple Deprivation (SIMD, 0 to 100)",
+        "Standard deviation of the SIMD", "Share of patients with diabetes",
+        "Share of patients with a family history of CVD", "Mean cigarettes per day",
+        "Standard deviation of the cigarettes per day", "Mean systolic blood pressure, mmHg",
+        "Standard deviation of the systolic blood pressure",
+        "Mean total cholesterol (TC), mmol/L", "Standard deviation of the TC",
+        "Mean HDL cholesterol, mmol/L", "Standard deviation of the HDL cholesterol",
+        "Share of men",
+        "Share of the LDL cholesterol (TC minus HDL) that the treatment removes",
+        "Multiplier of the HDL cholesterol with the treatment",
+        "Yearly cost of the treatment, until the first event",
+        "Yearly utility lost with the treatment, until the first event",
+        "Calibration: multiplier of the linear predictors of the first events",
+        "Calibration: multiplier of the men's constants of the first events",
+        "Calibration: multiplier of the women's constants of the first events",
+        "Time horizon, years"),
+      value = c(60, 0, 60.8, 15, 0, 0, 20, 0, 160, 0, 7, 0, 1, 0, 0.5, 0.26, 1.04, 13, 0.001,
+                0.96, 0.99, 1.05, 100)),
+    items = rbind(run_items, patient_items, strategy_items),
+    events = data.frame(
+      name = c("start", "event_1", "event_2"),
+      description = c("Start",
+                      paste("First event: a nonfatal CHD or CBVD event, a CVD or non-CVD",
+                            "death, or the end of the time horizon"),
+                      "Death after a nonfatal first event, or the end of the time horizon")),
+    reactions = reactions,
+    outcomes = data.frame(variable = c("cost", "q_total"), kind = c("cost", "qaly"),
+                          accrual = "ongoing", description = c("Costs", "QALYs"))
+  )
 }

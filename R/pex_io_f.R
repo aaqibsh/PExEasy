@@ -644,6 +644,17 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   item `had_to_queue` is named `queued`. The tests reproduce the article's
 #'   results constrained and not, its one-way analysis and its repeated runs
 #'   exactly with its own code.
+#' * `"warden_scotcvd"`: WARDEN's article on the Scottish cardiovascular
+#'   disease (CVD) model of Lin and Briggs (2026): 30,000 patients aged 60
+#'   have a first event (a nonfatal coronary heart disease or
+#'   cerebrovascular disease event, a CVD death or another death) from
+#'   Gompertz curves of their risk factors, and die after a nonfatal one; the
+#'   treatment lowers the LDL and raises the HDL cholesterol. Costs and
+#'   utilities follow restricted cubic splines of the time and the age,
+#'   averaged month by month by `adj_val()` with `vectorized = TRUE`, with the
+#'   coefficients of the article's workbook and its calibration. The
+#'   article's PSA is left out. The tests reproduce its results exactly with
+#'   its own code.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
@@ -687,6 +698,10 @@ pex_to_r_script <- function(model, path = NULL) {
 #' modelling: a tutorial and illustration in colon cancer. *Applied Health
 #' Economics and Health Policy*. 2025;23(6):961-975.
 #' \doi{10.1007/s40258-025-00983-8}
+#'
+#' Lin Z, Briggs A. Beyond the states: developing a discrete event simulation
+#' model using R. *PharmacoEconomics*. 2026;44(4):389-408.
+#' \doi{10.1007/s40273-025-01560-6}
 #' @export
 #'
 #' @examples
@@ -698,7 +713,7 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                                  "warden_inputs", "warden_ssd_stream", "warden_ebc",
                                  "warden_uncertainty", "warden_cycles", "warden_no_cycles",
                                  "warden_ipd", "warden_colon", "warden_colon_cycles",
-                                 "warden_ssd_constrained")) {
+                                 "warden_ssd_constrained", "warden_scotcvd")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
@@ -717,7 +732,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                   warden_ipd = .pex_example_warden_ipd(),
                   warden_colon = .pex_example_warden_colon(FALSE),
                   warden_colon_cycles = .pex_example_warden_colon(TRUE),
-                  warden_ssd_constrained = .pex_example_warden_ssd_constrained())
+                  warden_ssd_constrained = .pex_example_warden_ssd_constrained(),
+                  warden_scotcvd = .pex_example_warden_scotcvd())
   pex_dsa_fill_ranges(model)
 }
 

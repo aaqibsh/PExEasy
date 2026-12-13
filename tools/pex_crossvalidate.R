@@ -1582,6 +1582,46 @@ checks$warden_constrained <- rbind(
              r$strategy, r, cons_rep_ref[[k]], ssd_two, cons_source(100L))
   })))
 
+# WARDEN's article on the Scottish cardiovascular disease model of Lin and
+# Briggs (2026) (example_ScotCVD_LinBriggs) as its code writes it, run by
+# WARDEN with the article's 30,000 patients, and PEx Easy's example
+# warden_scotcvd (D91), whose costs and utilities use adj_val() with
+# vectorized = TRUE. The article reads its coefficients from the workbook
+# data/CVDparameters.xlsx of WARDEN's sources with readxl, which PExEasy does
+# not use; the tests' helper pex_scotcvd_vignette() holds the workbook's
+# values, which are compared with the workbook itself when readxl is
+# installed and the workbook is present.
+pex_scotcvd_vignette <- read_helper("pex_scotcvd_vignette")
+scot <- pex_example("warden_scotcvd")
+scot_n <- scot$settings$patients
+scot_base <- pex_run(scot)$summary
+scot_source <- paste0("WARDEN's article example_ScotCVD_LinBriggs, its own code, ",
+                      format(scot_n, big.mark = ","), " patients")
+scot_workbook <- file.path("data", "CVDparameters.xlsx")
+scot_sheets <- if (has("readxl") && file.exists(scot_workbook)) {
+  for (e in as.list(body(pex_scotcvd_vignette))) {
+    if (is.call(e) && identical(e[[1L]], as.name("<-")) &&
+        identical(e[[2L]], as.name("list_coef"))) {
+      copy <- eval(e[[3L]], baseenv())
+      break
+    }
+  }
+  vapply(names(copy), function(s) {
+    identical(copy[[s]], as.data.frame(readxl::read_excel(scot_workbook, sheet = s)))
+  }, logical(1))
+}
+checks$warden_scotcvd <- rbind(
+  ssd_rows("example_ScotCVD_LinBriggs, base case", scot_base$strategy, scot_base,
+           pex_scotcvd_vignette(scot_n)[[1]][[1]], ssd_all, scot_source),
+  if (length(scot_sheets)) {
+    compare("WARDEN simulation", paste0("the workbook ", scot_workbook, ", read by ",
+                                        version_of("readxl")),
+            "example_ScotCVD_LinBriggs, the tests' copy of the workbook",
+            paste0("sheets identical, of ", length(scot_sheets), " (",
+                   paste(names(scot_sheets), collapse = ", "), ")"),
+            "All", sum(scot_sheets), length(scot_sheets), 0)
+  })
+
 # Closed forms. Simulated means agree with expected values within three
 # Monte Carlo standard errors (from the patients' own totals). One strategy;
 # costs and effects discounted continuously at the same rate, rho = log(1.035).
@@ -1829,8 +1869,10 @@ warden_reading <- function(block, event) {
     }
   }
   rows <- do.call(rbind, rows)
-  # The flag of an end with a condition is the translation's own.
-  list(rows = rows[rows$name != ".pex_end", , drop = FALSE], unread = unread)
+  # The flag of an end with a condition, and the values of adj_val() with
+  # vectorized = TRUE, which the translation checks, are the translation's own.
+  list(rows = rows[!rows$name %in% c(".pex_end", ".pex_value"), , drop = FALSE],
+       unread = unread)
 }
 in_common <- function(a, b) {
   ka <- do.call(paste, c(a, sep = "\r"))
@@ -1847,7 +1889,8 @@ effects_examples <- c(example_ssd = "warden_ssd", example_markov = "warden_marko
                       example_ipd = "warden_ipd",
                       `example_colon_degeling, one to one conversion` = "warden_colon",
                       `example_colon_degeling, costs per cycle` = "warden_colon_cycles",
-                      example_ssd_constrained = "warden_ssd_constrained")
+                      example_ssd_constrained = "warden_ssd_constrained",
+                      example_ScotCVD_LinBriggs = "warden_scotcvd")
 effects_rows <- lapply(names(effects_examples), function(article) {
   m <- pex_example(effects_examples[[article]])
   fx <- pex_event_effects(m)

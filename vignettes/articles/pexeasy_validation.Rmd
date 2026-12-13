@@ -821,6 +821,40 @@ PSA", 10 runs of 100 patients with 65 beds and the inputs fixed, which
 `pex_replicate()` repeats (the largest difference is
 `r sci(max(abs(cons_more$difference)))`).
 
+```{r, include = FALSE}
+scot_sheets <- sim_rows[sim_rows$model ==
+                          "example_ScotCVD_LinBriggs, the tests' copy of the workbook", ]
+scot_sheet_text <- if (nrow(scot_sheets) == 1L && scot_sheets$agree) {
+  paste0(", identical to the workbook in all ", scot_sheets$reference, " sheets the model uses")
+} else {
+  ""
+}
+```
+
+Lin and Briggs (2026) turned the Scottish cardiovascular disease (CVD)
+model, a Markov model, into a discrete event simulation with their own R
+functions; WARDEN's article "Lin and Briggs (2025) Scottish CVD DES using
+WARDEN" (example_ScotCVD_LinBriggs) writes it for WARDEN. Patients aged 60,
+half of them men, have a first event, a nonfatal coronary heart disease or
+cerebrovascular disease event, a CVD death or another death, whose times
+follow Gompertz curves of their risk factors; after a nonfatal event they
+die, at a time from another Gompertz curve. Costs change with the time
+since the last event, and utilities with age and with the chances of
+secondary events, through restricted cubic splines, which the article's
+functions evaluate month by month in `adj_val()` with `vectorized_f =
+TRUE`. In `pex_example("warden_scotcvd")` a spline is a matrix of the
+coefficients of its segments, whose rows `findInterval()` picks in a
+formula of the time, and `adj_val()` takes `vectorized = TRUE`, which PEx
+Easy writes as `vectorized_f = TRUE` with a check that the formula gives one
+value for each time and no missing value. The article reads its
+coefficients from a workbook with readxl, which PExEasy does not use; the
+tests hold a copy of the workbook's values`r scot_sheet_text`. With the
+article's 30,000 patients, every number agrees exactly:
+
+```{r, echo = FALSE}
+show(sim_rows[startsWith(sim_rows$model, "example_ScotCVD_LinBriggs, base case"), ], "WARDEN")
+```
+
 WARDEN's `extract_from_reactions()` lists what the reactions to each event
 change by reading their code: each item or event that a statement assigns,
 schedules or moves, and whether the statement is inside a condition. The
@@ -833,7 +867,9 @@ writes for the reactions of each example, and for the start of each
 strategy, has the rows `pex_event_effects()` gives, with WARDEN's names for
 an end (`curtime <- Inf`) and for a random number set
 (`stream$random_n`), and without removals and the release of a resource,
-which WARDEN's function does not read. Every row is in both lists:
+which WARDEN's function does not read. WARDEN's reading also leaves out
+`.pex_value`, the variable in which the translation checks the values of
+`adj_val()` with `vectorized = TRUE`. Every row is in both lists:
 
 ```{r, echo = FALSE}
 eff <- results[results$check == "WARDEN function", ]
@@ -1783,6 +1819,10 @@ Jackson C, Heath A. *voi: Expected Value of Information*. R package version
 
 Kalbfleisch JD, Prentice RL. *The Statistical Analysis of Failure Time
 Data*. Wiley; 1980.
+
+Lin Z, Briggs A. Beyond the states: developing a discrete event simulation
+model using R. *PharmacoEconomics*. 2026;44(4):389-408.
+<https://doi.org/10.1007/s40273-025-01560-6>
 
 Liu N, Zhou Y, Lee JJ. IPDfromKM: reconstruct individual patient data from
 published Kaplan-Meier survival curves. *BMC Medical Research Methodology*.

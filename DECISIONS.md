@@ -2791,3 +2791,50 @@ later), **Open** (needs your input before going further).
   engine; both are in the guided view as well as the expert view, because
   hiding them would hide a part of the model that the guided view runs
   (D85).
+
+### D91. WARDEN's Scottish CVD article, with adj_val()'s vectorized — Adopted **[discuss]**
+
+- **Decision:** `adj_val()` in simulation formulas takes a sixth argument,
+  `vectorized` (`TRUE` or `FALSE`, `FALSE` when left out), written for
+  WARDEN as `vectorized_f`: WARDEN then evaluates the formula of `at` once
+  for all the times rather than time by time. The code PEx Easy writes
+  checks the formula's values first and stops, naming `adj_val()`, when
+  they are not one for each time or include a missing value; the values
+  themselves are not changed. Anything but `TRUE` or `FALSE` is an error of
+  the checks. WARDEN's article "Lin and Briggs (2025) Scottish CVD DES
+  using WARDEN" is the example `warden_scotcvd`: the workbook's
+  coefficients are run items written as `c()` and `matrix()` (15
+  significant digits, which read every value back exactly), with the
+  article's calibration in their formulas; the tables of each sex are
+  patient items; the article's spline functions become formulas of `at`,
+  in which `findInterval()` picks the row of a matrix of the segments'
+  coefficients (a zero row before the first knot), and `outer(t, b)` is
+  `t %*% t(b)`. With 300 patients in the tests and the article's 30,000
+  in the cross-check, every total is identical to the article's own code;
+  the cross-check also ties the tests' copy of the workbook to the
+  workbook, when readxl is installed.
+- **Why:** the article is WARDEN's largest example, a published model
+  (Lin and Briggs 2026) whose costs and utilities change continuously with
+  the time since an event and with age. Without `vectorized_f`, WARDEN
+  evaluates each month's formula on its own: hours instead of minutes for
+  30,000 patients over up to 100 years. WARDEN does not check the
+  vectorized values: without a discount rate it averages a value of
+  another length recycled, with one it stops with an unclear message, and
+  it keeps a missing value that it stops on time by time; the check makes
+  both mistakes stop with a message that names the formula. `outer()` is
+  not allowed in formulas, as it calls a function given by name (D21), and
+  `m[3:6, ]` is written `m[3:6, 1:4]`, as formulas do not allow an empty
+  index. WARDEN's `extract_from_reactions()` reads the variable of the
+  check (`.pex_value`) as an item, so the cross-check of what each event
+  changes leaves it out, as it does the flag of an end with a condition.
+- **[discuss]:** (1) the article's PSA (`pick_psa()` with `mvrnorm()` of
+  the 12 coefficient vectors and the workbook's covariance matrices) is
+  defined but not run, and its means of the women's post-event
+  coefficients are the men's; the example leaves it out, as there is no
+  result to check it against; (2) statements whose values nothing uses are
+  left out (`status`, the table `coef_c2` that the spline coefficients
+  replace, the second value of `status_2`); (3) the article merges the
+  four first events into `event_1` and the second ones into `event_2`, as
+  the original model does; WARDEN's article suggests an event for each,
+  which a PEx Easy model can also have, but the example keeps the
+  article's structure so that its results can be checked.

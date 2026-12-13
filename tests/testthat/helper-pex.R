@@ -1522,3 +1522,612 @@ pex_constrained_vignette <- function(n_patients = 1000L, beds = 650L, constraine
     ipd = 1, input_out = outputs)), type = "message")
   res
 }
+
+# WARDEN's article on the Scottish cardiovascular disease model of Lin and
+# Briggs (example_ScotCVD_LinBriggs) as its code writes it, run by WARDEN
+# with `n_patients` patients and the seed `seed` (the article sets none). The
+# sheets of the workbook data/CVDparameters.xlsx that the base case uses,
+# which the article reads with readxl, are written in as data frames; its
+# PSA's covariance matrices (the PSA is not run) and the time-spline table
+# coef_c2 (whose only use, a value nothing reads, is left out) are not. The
+# values and the article's functions are written into the code, as run_sim()
+# evaluates its inputs where it cannot see this function's variables, and
+# flexsurv's qgompertz() is called as flexsurv::qgompertz(), as the article
+# attaches flexsurv. Returns run_sim()'s results.
+pex_scotcvd_vignette <- function(n_patients = 300L, seed = 1L) {
+  list_age <- list(mean = 60, sd = 0, dist = "rnorm")
+  list_SIMD <- list(mean = 60.8, sd = 15, min = 0, max = 100, dist = "rbeta")
+  list_Diabetes <- list(prop = 0, label = c("yes", "no"))
+  list_FH <- list(prop = 0, label = c("yes", "no"))
+  list_CPD <- list(mean = 20, sd = 0, dist = "rgamma")
+  list_SBP <- list(mean = 160, sd = 0, dist = "rnorm")
+  list_TC <- list(mean = 7, sd = 0, dist = "rnorm")
+  list_HDL <- list(mean = 1, sd = 0, dist = "rnorm")
+  list_sex <- list(prop = 0.5, label = c("male", "female"))
+  tm <- 100
+  disc <- 0.035
+  list_coef <- list(
+    first_event_coef_m = data.frame(
+      covariate = c("age", "SIMD", "Diabetes", "FH", "CPD", "SBP", "TC", "HDL", "constant",
+        "gamma"),
+      first_event_nonfatal_CHD = c(0.044742, 0.00399, 0.653359, 0.408217, 0.017607, 0.007829,
+        0.255312, -0.760256, -9.53868, 0.056994),
+      first_event_nonfatal_CBVD = c(0.065784, 0.009411, 1.16814, -0.020986, 0.023883, 0.011723,
+        0.082813, -0.124689, -12.5053, 0.090781),
+      first_event_CVD_death = c(0.09289, 0.006496, 0.863361, 0.164557, 0.031373, 0.015237, 0.119761,
+        -0.142656, -14.1282, 0.079236),
+      first_event_nonCVD_death = c(0.093736, 0.009401, 0.335162, -0.014703, 0.030549, -0.001413,
+        -0.051293, 0.383977, -11.2172, 0.080958)
+    ),
+    first_event_coef_f = data.frame(
+      covariate = c("age", "SIMD", "Diabetes", "FH", "CPD", "SBP", "TC", "HDL", "constant",
+        "gamma"),
+      first_event_nonfatal_CHD = c(0.057795, 0.008739, 0.725301, 0.516025, 0.020681, 0.006176,
+        0.188186, -0.746083, -10.5161, 0.082805),
+      first_event_nonfatal_CBVD = c(0.079798, 0.013088, 1.10054, 0.355871, 0.026831, 0.013759,
+        -0.051146, -0.346173, -13.0099, 0.095782),
+      first_event_CVD_death = c(0.101529, 0.004272, 1.14408, 0.239017, 0.047972, 0.01752, 0.056701,
+        -0.173661, -15.4235, 0.098986),
+      first_event_nonCVD_death = c(0.090707, 0.007325, -0.037059, -0.017616, 0.038126, 0.002758,
+        -0.07641, -0.045429, -11.2565, 0.088635)
+    ),
+    post_event_coef_m = data.frame(
+      covariate = c("age", "SIMD", "FH", "constant", "gamma"),
+      post_CHD = c(0.0772945, 0.0131197, -0.0354109, -8.597251, 0.0380706),
+      post_CBVD = c(0.0674115, 0.008953, 0.0611215, -7.447388, 0.0235963)
+    ),
+    post_event_coef_f = data.frame(
+      covariate = c("age", "SIMD", "FH", "constant", "gamma"),
+      post_CHD = c(0.074116, 0.0073312, -0.2847609, -8.359882, 0.040757),
+      post_CBVD = c(0.0704732, 0.0001858, 0.1808279, -7.667851, 0.0362838)
+    ),
+    coef_c1_m = data.frame(
+      covariate = c("C_ti1", "C_ti2", "age", "SIMD", "FH", "constant"),
+      C_preCHD = c(18.627406, 115.0468, 22.693796, 5.2320951, 93.835955, -1120.6956),
+      C_preCBVD = c(5.5068126, 156.61397, 17.32356, 6.5976234, -161.86878, -832.7672),
+      C_postCHD = c(-552.64119, 654.93561, 84.629444, 14.198271, 239.79585, -1024.1191),
+      C_postCBVD = c(-679.96711, 787.70715, 112.58168, 6.7996035, -102.17473, -1835.7659),
+      C_fatalCVD = c(26.116219, 114.64262, 27.693136, 3.8250675, 67.394143, -1345.1637),
+      C_fatalnoncvd = c(42.113903, 237.23667, 24.739604, 4.7231943, 116.93254, -1029.3893)
+    ),
+    coef_c1_f = data.frame(
+      covariate = c("C_ti1", "C_ti2", "age", "SIMD", "FH", "constant"),
+      C_preCHD = c(-7.3, 172.2, 0.5, 10.6, 337.8, -214.2),
+      C_preCBVD = c(14.2, 121.8, 26.3, 8.4, 22.7, -1462),
+      C_postCHD = c(-584.6, 745.4, 90.7, 13.6, -227.9, -1321),
+      C_postCBVD = c(-542.3, 595.6, 97.1, 7.7, -93.9, -1251),
+      C_fatalCVD = c(23.9, 144.7, 33.7, 5.5, 105.5, -1727),
+      C_fatalnoncvd = c(59, 202.6, 16, 11.9, 47.7, -832)
+    ),
+    second_event_coef_m = data.frame(
+      eqn = c("SecondaryCHD_CHD", "SecondaryCHD_CBVD", "SecondaryCBVD_CHD", "SecondaryCBVD_CBVD",
+        "SecondaryHF_CHD", "SecondaryHF_CBVD", "SecondaryPAD_CHD", "SecondaryPAD_CBVD",
+        "Secondaryotherheart_CHD", "Secondaryotherheart_CBVD"),
+      dcat1 = c(-0.01928032, -0.06896297, -0.10121101, -0.03523927, -0.15234665, -0.12892097,
+        -0.04916153, 0.01974419, -0.05955556, -0.0702725),
+      dcat2 = c(0.07121139, 0.06267396, 0.09812906, 0.046435, 0.1604879, 0.15918962, 0.03377859,
+        -0.10779994, 0.05005847, 0.07740001),
+      age_firstev = c(0.01036036, -0.00336661, 0.00092959, 0.01009622, 0.01362383, 0.03939649,
+        -0.00081472, 0.00143626, 0.00543584, 0.00401464),
+      simd04 = c(0.0028496, -0.0023064, 0.00331921, 0.00300028, 0.00199, -0.0100198, 0.00182022,
+        0.00722266, 0.00330901, 0.00222534),
+      famhis = c(0.10600277, 0.14388551, -0.01146211, 0.01851453, 0.04431488, 0.35328144,
+        -0.1362426, 0.02449751, 0.17390395, 0.05288455),
+      X_cons = c(-2.012422, -1.505564, -2.08513, -2.109103, -2.626415, -4.696649, -2.137007,
+        -2.744199, -2.186771, -1.923382)
+    ),
+    second_event_coef_f = data.frame(
+      eqn = c("SecondaryCHD_CHD", "SecondaryCHD_CBVD", "SecondaryCBVD_CHD", "SecondaryCBVD_CBVD",
+        "SecondaryHF_CHD", "SecondaryHF_CBVD", "SecondaryPAD_CHD", "SecondaryPAD_CBVD",
+        "Secondaryotherheart_CHD", "Secondaryotherheart_CBVD"),
+      dcat1 = c(-0.00061147, 0.20200927, -0.20246241, -0.04295445, -0.31336599, -0.53918103,
+        -0.21311319, 0.03323371, -0.1048957, -0.13495518),
+      dcat2 = c(0.10014915, -0.22786565, 0.07530524, 0.10490433, 0.35067831, 0.6511144, 0.28751846,
+        -0.21160069, 0.05621586, 0.09522689),
+      age_firstev = c(0.01891882, -0.00070906, 0.0193417, 0.04316034, 0.03958846, -0.00590291,
+        0.04475639, -0.0314409, 0.02759997, 0.01381237),
+      simd04 = c(0.00287538, 0.00906864, 0.01278973, 0.00202461, 0.00989296, 0.00212588, 0.00396874,
+        8.204e-05, 0.00217964, -0.00175809),
+      famhis = c(0.11246264, 0.16456469, -0.01972367, -0.07230394, -0.08957042, 0.10234901,
+        -0.36714253, -0.89908341, -0.32366313, 0.65435277),
+      X_cons = c(-3.900909, -5.143716, -5.485114, -5.181857, -5.994555, -3.170096, -7.263003,
+        -2.861787, -4.674373, -4.169328)
+    ),
+    coef_u_m = data.frame(
+      covariate = c("CHD", "stroke", "other", "PAD", "other"),
+      Utility_decrement = c(0.0403, 0.0938, 0.0336, 0.0199, 0.0336)
+    ),
+    coef_u_f = data.frame(
+      covariate = c("CHD", "stroke", "other", "PAD", "other"),
+      Utility_decrement = c(0.0403, 0.0938, 0.0336, 0.0199, 0.0336)
+    )
+  )
+  calib <- list(f1 = 0.96, multi_m = 0.99, multi_f = 1.05)
+  j <- which(list_coef$first_event_coef_m$covariate == "constant")
+  list_coef$first_event_coef_m[j, -1] <- list_coef$first_event_coef_m[j, -1] * calib$multi_m
+  list_coef$first_event_coef_f[j, -1] <- list_coef$first_event_coef_f[j, -1] * calib$multi_f
+  j <- which(list_coef$first_event_coef_m$covariate %in% c("TC", "HDL"))
+  list_coef$first_event_coef_m[j, "first_event_nonCVD_death"] <- 0
+  j <- which(list_coef$first_event_coef_m$covariate %in% "TC")
+  list_coef$first_event_coef_f[j, c("first_event_nonfatal_CBVD", "first_event_nonCVD_death")] <- 0
+  list_coef <- lapply(list_coef, function(x) x |> purrr::keep(is.numeric) |> as.matrix())
+  list_u_norms <-
+    list(
+      u_norms_m = data.frame(
+        age = c("<25", "25-34", "35-44", "45-54", "55-64", "65-74", ">74"),
+        age_min = c(0, 25, 35, 45, 55, 65, 75),
+        age_max = c(25, 35, 45, 55, 65, 75, Inf),
+        Index = c(0, seq(
+          from = 25, to = 75, by = 10
+        )),
+        utility = c(0.831, 0.823, 0.820, 0.806, 0.801, 0.788, 0.774)
+      ),
+      u_norms_f = data.frame(
+        age = c("<25", "25-34", "35-44", "45-54", "55-64", "65-74", ">74"),
+        age_min = c(0, 25, 35, 45, 55, 65, 75),
+        age_max = c(25, 35, 45, 55, 65, 75, Inf),
+        Index = c(0, seq(
+          from = 25, to = 75, by = 10
+        )),
+        utility = c(0.809, 0.811, 0.802, 0.785, 0.787, 0.777, 0.721)
+      )
+    )
+  list_coef <- append(list_coef, list_u_norms)
+  nl_RCS <- list(
+    nl_RCS_pre = list(
+      male = list(
+        knots = c(2, 7, 17),
+        coef_a_1j = c(
+          `(Intercept)` = -0.0355554000000008,
+          C_ti1 = 0.0533331869047627,
+          x2 = -0.0266666285714288,
+          x3 = 0.00444444166666668
+        ),
+        coef_a_2j = c(
+          `(Intercept)` = 2.25111027435915,
+          C_ti1 = -0.926666325718771,
+          x2 = 0.113333293706297,
+          x3 = -0.002222220901321
+        ),
+        coef_a_3j = c(`(Intercept)` = -8.66666405454546,
+                      C_ti1 = 0.999999754545455),
+        r2_check = c(0.999999999999985, 0.999999999999987,
+                     0.999999999999926)
+      ),
+      female = list(
+        knots = c(2, 8, 17),
+        coef_a_1j = c(
+          `(Intercept)` = -0.0355553999999988,
+          C_ti1 = 0.0533331869047611,
+          x2 = -0.0266666285714284,
+          x3 = 0.00444444166666666
+        ),
+        coef_a_2j = c(
+          `(Intercept)` = 3.75704726107239,
+          C_ti1 = -1.3688915683761,
+          x2 = 0.151111334498837,
+          x3 = -0.00296296891996898
+        ),
+        coef_a_3j = c(`(Intercept)` = -10.8,
+                      C_ti1 = 1.2),
+        r2_check = c(0.999999999999995, 0.999999999999996,
+                     1)
+      )
+    ),
+    nl_RCS_postCHD = list(
+      male = list(
+        knots = c(1, 6, 14),
+        coef_a_1j = c(
+          `(Intercept)` = -0.00591723333333363,
+          C_ti1 = 0.0177515847883601,
+          x2 = -0.0177515103174604,
+          x3 = 0.00591716203703705
+        ),
+        coef_a_2j = c(
+          `(Intercept)` = 2.07101078181822,
+          C_ti1 = -1.02071181916788,
+          x2 = 0.155325643795095,
+          x3 = -0.00369823198653204
+        ),
+        coef_a_3j = c(`(Intercept)` = -8.07693209999999, C_ti1 = 1.15384662727273),
+        r2_check = c(0.999999999999999, 0.999999999999992, 0.999999999999465)
+      ),
+      female = list(
+        knots = c(1, 5, 12),
+        coef_a_1j = c(
+          `(Intercept)` = -0.00826453999999968,
+          C_ti1 = 0.0247935047619046,
+          x2 = -0.0247934285714285,
+          x3 = 0.00826446666666666
+        ),
+        coef_a_2j = c(
+          `(Intercept)` = 1.61511016623365,
+          C_ti1 = -0.949231624530986,
+          x2 = 0.170011662337658,
+          x3 = -0.00472254343434329
+        ),
+        coef_a_3j = c(`(Intercept)` = -6.54546038181818,
+                      C_ti1 = 1.09090950909091),
+        r2_check = c(0.999999999999997, 0.999999999999993,
+                     0.999999999999926)
+      )
+    ),
+    nl_RCS_postCBVD = list(
+      male = list(
+        knots = c(1,
+                  5, 12),
+        coef_a_1j = c(
+          `(Intercept)` = -0.00826453999999968,
+          C_ti1 = 0.0247935047619046,
+          x2 = -0.0247934285714285,
+          x3 = 0.00826446666666666
+        ),
+        coef_a_2j = c(
+          `(Intercept)` = 1.61511016623365,
+          C_ti1 = -0.949231624530986,
+          x2 = 0.170011662337658,
+          x3 = -0.00472254343434329
+        ),
+        coef_a_3j = c(`(Intercept)` = -6.54546038181818, C_ti1 = 1.09090950909091),
+        r2_check = c(0.999999999999997, 0.999999999999993, 0.999999999999926)
+      ),
+      female = list(
+        knots = c(1, 5, 12),
+        coef_a_1j = c(
+          `(Intercept)` = -0.00826453999999968,
+          C_ti1 = 0.0247935047619046,
+          x2 = -0.0247934285714285,
+          x3 = 0.00826446666666666
+        ),
+        coef_a_2j = c(
+          `(Intercept)` = 1.61511016623365,
+          C_ti1 = -0.949231624530986,
+          x2 = 0.170011662337658,
+          x3 = -0.00472254343434329
+        ),
+        coef_a_3j = c(`(Intercept)` = -6.54546038181818,
+                      C_ti1 = 1.09090950909091),
+        r2_check = c(0.999999999999997, 0.999999999999993,
+                     0.999999999999926)
+      )
+    )
+  )
+  rcs_du_v <-  function(du_all, du, t2, b5, b6, a0, a1, a2, a3){
+    l_t <- length(t2)
+    l_du <- length(du)
+
+    # Polynomial term per time (length T)
+    poly_t <- a3 * t2^3 + a2 * t2^2 + a1 * t2 + a0
+
+    # Linear predictor matrix T × M
+    # Each row t: du + b5*t + b6*poly(t)
+    lp <- outer(t2, b5, "*") +            # B5 term: T×M
+          outer(poly_t, b6, "*") +         # B6 * poly term: T×M
+          matrix(du, l_t, l_du, byrow = TRUE)   # add du
+
+    # Apply pnorm elementwise
+    p <- pnorm(lp)
+
+    # Weighted sum over DU_ALL (matrix multiply)
+    drop(p %*% du_all)
+  }
+
+  disu_sec_vec <- function(time, DU_ALL, DU, B5, B6, nl_RCS_ch) {
+
+    seg <- cut(
+      time,
+      breaks = c(-Inf, nl_RCS_ch$knots, Inf),
+      labels = FALSE,
+      right = FALSE
+    )
+
+    n <- length(time)
+    a0 <- numeric(n); a1 <- a0; a2 <- a0; a3 <- a0
+
+    s2 <- seg == 2
+    if (any(s2)) {
+      a0[s2] <- nl_RCS_ch[[2]][1]; a1[s2] <- nl_RCS_ch[[2]][2]
+      a2[s2] <- nl_RCS_ch[[2]][3]; a3[s2] <- nl_RCS_ch[[2]][4]
+    }
+
+    s3 <- seg == 3
+    if (any(s3)) {
+      a0[s3] <- nl_RCS_ch[[3]][1]; a1[s3] <- nl_RCS_ch[[3]][2]
+      a2[s3] <- nl_RCS_ch[[3]][3]; a3[s3] <- nl_RCS_ch[[3]][4]
+    }
+
+    rcs_du_v(
+      t2    = time,
+      du_all = DU_ALL,
+      du    = DU,
+      b5    = B5,
+      b6    = B6,
+      a0    = a0,
+      a1    = a1,
+      a2    = a2,
+      a3    = a3
+    )
+  }
+
+  rcs_cost_f <- function(time, nl_RCS_ch) {
+
+    out <- numeric(length(time))
+    knots <- nl_RCS_ch$knots
+
+    i2 <- time >= knots[1] & time < knots[2]
+    i3 <- time >= knots[2] & time < knots[3]
+    i4 <- time >= knots[3]
+
+    if (any(i2)) {
+      t <- time[i2]; a <- nl_RCS_ch[[2]]
+      out[i2] <- a[1] + t*(a[2] + t*(a[3] + t*a[4]))
+    }
+
+    if (any(i3)) {
+      t <- time[i3]; a <- nl_RCS_ch[[3]]
+      out[i3] <- a[1] + t*(a[2] + t*(a[3] + t*a[4]))
+    }
+
+    if (any(i4)) {
+      t <- time[i4]; a <- nl_RCS_ch[[4]]
+      out[i4] <- a[1] + a[2]*t
+    }
+    out
+  }
+  l_CVD_inputs <- list(parameter_name = list(
+                                        "first_event_nonfatal_CHD_m",
+                                        "first_event_nonfatal_CBVD_m",
+                                        "first_event_CVD_death_m", 
+                                        "first_event_nonCVD_death_m",
+                                        "post_CHD_m",
+                                        "post_CBVD_m",
+                                        "first_event_nonfatal_CHD_f",
+                                        "first_event_nonfatal_CBVD_f",
+                                        "first_event_CVD_death_f", 
+                                        "first_event_nonCVD_death_f",
+                                        "post_CHD_f",
+                                        "post_CBVD_f"
+                                        ),
+                   base_value = list(
+                      list_coef$first_event_coef_m[,1],
+                      list_coef$first_event_coef_m[,2],
+                      list_coef$first_event_coef_m[,3],
+                      list_coef$first_event_coef_m[,4],
+                      list_coef$post_event_coef_m[,1],
+                      list_coef$post_event_coef_m[,2],
+                      list_coef$first_event_coef_f[,1],
+                      list_coef$first_event_coef_f[,2],
+                      list_coef$first_event_coef_f[,3],
+                      list_coef$first_event_coef_f[,4],
+                      list_coef$post_event_coef_f[,1],
+                      list_coef$post_event_coef_f[,2]
+                     ),
+                   PSA_dist = list("mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm",
+                                   "mvrnorm"
+                                  ),
+                   a=list(
+                      list_coef$first_event_coef_m[,1],
+                      list_coef$first_event_coef_m[,2],
+                      list_coef$first_event_coef_m[,3],
+                      list_coef$first_event_coef_m[,4],
+                      list_coef$post_event_coef_m[,1],
+                      list_coef$post_event_coef_m[,2],
+                      list_coef$first_event_coef_f[,1],
+                      list_coef$first_event_coef_f[,2],
+                      list_coef$first_event_coef_f[,3],
+                      list_coef$first_event_coef_f[,4],
+                      list_coef$post_event_coef_m[,1],
+                      list_coef$post_event_coef_m[,2]
+                     ),
+                   b=list(
+                      list_coef$cov_firstE_CHD_m,
+                      list_coef$cov_firstE_CBVD_m,
+                      list_coef$cov_fatal_CVD_m,
+                      list_coef$cov_fatal_nonCVD_m,
+                      list_coef$cov_surv_postCHD_m,
+                      list_coef$cov_surv_postCBVD_m,
+                      list_coef$cov_firstE_CHD_f,
+                      list_coef$cov_firstE_CBVD_f,
+                      list_coef$cov_fatal_CVD_f,
+                      list_coef$cov_fatal_nonCVD_f,
+                      list_coef$cov_surv_postCHD_f,
+                      list_coef$cov_surv_postCBVD_f
+                     ),
+                   n=list(1,1,1,1,1,1,1,1,1,1,1,1),
+                   psa_indicators = list(1,1,1,1,1,1,1,1,1,1,1,1)
+                   )
+  common_all_inputs <- eval(bquote(
+    add_item(input = {
+      drc <- .(disc)
+      drq <- .(disc)
+      ldleffect <- 0.26
+      hdleffect <- 1.04
+      cost_tx <- 13
+      cost <- 0
+      disu <- 0.001
+      f1 <- 0.96
+      multi_m <- 0.99
+      multi_f <- 1.05
+      time_horizon <- .(tm)
+      age_v <- rnorm(npats, .(list_age$mean), .(list_age$sd))
+      SIMD_v <- rbeta_mse(npats, .(list_SIMD$mean) / 100, .(list_SIMD$sd) / 100)
+      Diabetes_v <- rbinom(npats, 1, .(list_Diabetes$prop))
+      FH_v <- rbinom(npats, 1, .(list_FH$prop))
+      CPD_v <- rgamma_mse(npats, .(list_CPD$mean), .(list_CPD$sd))
+      SBP_v <- rnorm(npats, .(list_SBP$mean), .(list_SBP$sd))
+      TC_v <- rnorm(npats, .(list_TC$mean), .(list_TC$sd))
+      HDL_v <- rnorm(npats, .(list_HDL$mean), .(list_HDL$sd))
+      sex_v <- rbinom(npats, 1, .(list_sex$prop))
+      status_v <- rep(0, npats)
+    }) |>
+      input_block(base = .(l_CVD_inputs[["base_value"]]),
+                  psa = pick_psa(.(l_CVD_inputs[["PSA_dist"]]), .(l_CVD_inputs[["n"]]),
+                                 .(l_CVD_inputs[["a"]]), .(l_CVD_inputs[["b"]])),
+                  sens = NULL,
+                  names_out = .(l_CVD_inputs[["parameter_name"]]),
+                  psa_indicators = .(l_CVD_inputs[["psa_indicators"]]),
+                  sens_indicators = rep(0L, 12),
+                  indicator_sens_binary = TRUE) |>
+      add_item(input = {
+        odd_seq <- seq(1, 10, 2)
+        even_seq <- seq(2, 10, 2)
+        q_total <- 0
+      })))
+  common_pt_inputs <- eval(bquote(add_item(input = {
+    sex <- sex_v[i]
+    bs_age <- age_v[i]
+    age <- bs_age
+    SIMD <- SIMD_v[i] * 100
+    Diabetes <- Diabetes_v[i]
+    FH <- FH_v[i]
+    CPD <- CPD_v[i]
+    SBP <- SBP_v[i]
+    status <- status_v[i]
+    u_norms <- if (sex == 1) .(list_coef$u_norms_m) else .(list_coef$u_norms_f)
+    v_du <- if (sex == 1) .(list_coef$coef_u_m) else .(list_coef$coef_u_f)
+    v_du <- c(v_du, 0)
+    second_event_du_coef <- if (sex == 1) .(list_coef$second_event_coef_m) else
+      .(list_coef$second_event_coef_f)
+    coef_c1 <- if (sex == 1) .(list_coef$coef_c1_m) else .(list_coef$coef_c1_f)
+    coef_c1_pre <- coef_c1[, c(1, 2, 5, 6)]
+    coef_c1_post <- coef_c1[, c(3, 4)]
+    post_CHD <- if (sex == 1) post_CHD_m else post_CHD_f
+    post_CBVD <- if (sex == 1) post_CBVD_m else post_CBVD_f
+    rnd_v_1 <- runif(4)
+    rnd_v_2 <- runif(2)
+  })))
+  unique_pt_inputs <- eval(bquote(add_item(input = {
+    treatment <- as.numeric(arm == "int")
+    TC <- TC_v[i] - (TC_v[i] - HDL_v[i]) * treatment * ldleffect
+    HDL <- HDL_v[i] * hdleffect^treatment
+    m_pat_ch <- matrix(c(age, SIMD, Diabetes, FH, CPD, SBP, TC, HDL, 1), ncol = 9)
+    first_event_nonfatal_CHD <- if (sex == 1) first_event_nonfatal_CHD_m else
+      first_event_nonfatal_CHD_f
+    lp_first_event_nonfatal_CHD <- m_pat_ch %*% first_event_nonfatal_CHD[1:9] * f1
+    first_event_nonfatal_CBVD <- if (sex == 1) first_event_nonfatal_CBVD_m else
+      first_event_nonfatal_CBVD_f
+    lp_first_event_nonfatal_CBVD <- m_pat_ch %*% first_event_nonfatal_CBVD[1:9] * f1
+    first_event_CVD_death <- if (sex == 1) first_event_CVD_death_m else first_event_CVD_death_f
+    lp_first_event_CVD_death <- m_pat_ch %*% first_event_CVD_death[1:9] * f1
+    first_event_nonCVD_death <- if (sex == 1) first_event_nonCVD_death_m else
+      first_event_nonCVD_death_f
+    lp_first_event_nonCVD_death <- m_pat_ch %*% first_event_nonCVD_death[1:9] * f1
+    t_firstE_nonfatal_CHD <- flexsurv::qgompertz(
+      rnd_v_1[1], rate = exp(lp_first_event_nonfatal_CHD),
+      shape = first_event_nonfatal_CHD[10], lower.tail = FALSE)
+    t_firstE_nonfatal_CBVD <- flexsurv::qgompertz(
+      rnd_v_1[2], rate = exp(lp_first_event_nonfatal_CBVD),
+      shape = first_event_nonfatal_CBVD[10], lower.tail = FALSE)
+    t_firstE_CVD_death <- flexsurv::qgompertz(
+      rnd_v_1[3], rate = exp(lp_first_event_CVD_death), shape = first_event_CVD_death[10],
+      lower.tail = FALSE)
+    t_firstE_nonCVD_death <- flexsurv::qgompertz(
+      rnd_v_1[4], rate = exp(lp_first_event_nonCVD_death),
+      shape = first_event_nonCVD_death[10], lower.tail = FALSE)
+    v_first_times <- c(t_firstE_nonfatal_CHD, t_firstE_nonfatal_CBVD, t_firstE_CVD_death,
+                       t_firstE_nonCVD_death, time_horizon)
+    status_1 <- which.min(v_first_times)
+    tte_first <- v_first_times[status_1]
+    seq_ch <- if (status_1 == 1) odd_seq else if (status_1 == 2) even_seq else NA
+    b5 <- second_event_du_coef[seq_ch, 1]
+    b6 <- second_event_du_coef[seq_ch, 2]
+    nl_RCS_pre_sex <- .(nl_RCS)[["nl_RCS_pre"]][[2 - sex]]
+    nl_RCS_post_sex <- if (status_1 <= 2) .(nl_RCS)[[status_1 + 1]][[2 - sex]] else NULL
+  })))
+  init_event_list <- add_tte(arm = c("int", "comp"), evts = c("start", "event_1", "event_2"),
+                             input = {
+                               start <- 0
+                               event_1 <- tte_first
+                               event_2 <- Inf
+                             })
+  evt_react_list <- eval(bquote(
+    add_reactevt(name_evt = "start", input = {
+      linpred_cost <- c(age, SIMD, FH, 1) %*% coef_c1_pre[3:6, ]
+      linpred_cost <- ifelse(status_1 > 4, 0, linpred_cost[status_1])
+      coef_cost_1 <- ifelse(status_1 > 4, 0, coef_c1_pre[1, status_1])
+      coef_cost_2 <- ifelse(status_1 > 4, 0, coef_c1_pre[2, status_1])
+      cost_2 <- adj_val(
+        curtime, next_event()$time, by = 1/12,
+        (.time - curtime) * coef_cost_1 +
+          coef_cost_2 * .(rcs_cost_f)((.time - curtime), nl_RCS_pre_sex),
+        discount = drc, vectorized_f = TRUE)
+      cost <- linpred_cost + cost_2 + cost_tx * treatment
+      adj_factor <- adj_val(
+        curtime, next_event()$time, by = 1/12,
+        {
+          cutoff <- .time + bs_age
+          pos <- findInterval(cutoff, u_norms$age_max) + 1
+          pos[pos > length(u_norms$utility)] <- NA
+          u_norms$utility[pos]
+        },
+        discount = drq, vectorized_f = TRUE)
+      q_total <- adj_factor - disu * treatment
+    }) |>
+      add_reactevt(name_evt = "event_1", input = {
+        if (status_1 > 2) {
+          curtime <- Inf
+        } else {
+          age <- age + curtime
+          m_pat_ch_2 <- matrix(c(age, SIMD, FH, 1), ncol = 4)
+          lp_post_CHD <- m_pat_ch_2 %*% post_CHD[1:4]
+          lp_post_CBVD <- m_pat_ch_2 %*% post_CBVD[1:4]
+          t_postSurv_CHD <- flexsurv::qgompertz(rnd_v_2[1], rate = exp(lp_post_CHD),
+                                                shape = post_CHD[5], lower.tail = FALSE)
+          t_postSurv_CBVD <- flexsurv::qgompertz(rnd_v_2[2], rate = exp(lp_post_CBVD),
+                                                 shape = post_CBVD[5], lower.tail = FALSE)
+          t_second <- ifelse(status_1 == 1, t_postSurv_CHD, t_postSurv_CBVD)
+          v_second_times <- c(t_second, time_horizon - curtime)
+          status_2 <- which.min(v_second_times)
+          tte_second <- v_second_times[status_2]
+          status_2 <- ifelse(is.infinite(tte_second), 0, status_2)
+          modify_event(c(event_2 = tte_second + curtime))
+          linpred_cost <- c(age, SIMD, FH, 1) %*% coef_c1_post[3:6, ]
+          linpred_cost <- ifelse(status_1 > 4, 0, linpred_cost[status_1])
+          coef_cost_1 <- ifelse(status_1 > 4, 0, coef_c1_post[1, status_1])
+          coef_cost_2 <- ifelse(status_1 > 4, 0, coef_c1_post[2, status_1])
+          cost_2 <- adj_val(
+            curtime, next_event()$time, by = 1/12,
+            (.time - curtime) * coef_cost_1 +
+              coef_cost_2 * .(rcs_cost_f)((.time - curtime), nl_RCS_post_sex),
+            discount = drc, vectorized_f = TRUE)
+          cost <- linpred_cost + cost_2
+          lp_disusecond <- matrix(c(age, SIMD, FH, 1), ncol = 4) %*%
+            t(second_event_du_coef[, 3:6])
+          lp_disusecond <- lp_disusecond[seq_ch]
+          adj_factor <- adj_val(
+            curtime, next_event()$time, by = 1/12,
+            {
+              cutoff <- .time + bs_age
+              pos <- findInterval(cutoff, u_norms$age_max) + 1
+              pos[pos > length(u_norms$utility)] <- NA
+              out <- u_norms$utility[pos] -
+                .(disu_sec_vec)(.time - curtime, v_du[-6], lp_disusecond, b5, b6,
+                                nl_RCS_post_sex)
+              out
+            },
+            discount = drq, vectorized_f = TRUE)
+          q_total <- adj_factor - v_du[status_1]
+        }
+      }) |>
+      add_reactevt(name_evt = "event_2", input = {
+        curtime <- Inf
+      })))
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = n_patients, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "comp"),
+    common_all_inputs = common_all_inputs, common_pt_inputs = common_pt_inputs,
+    unique_pt_inputs = unique_pt_inputs, init_event_list = init_event_list,
+    evt_react_list = evt_react_list, util_ongoing_list = "q_total",
+    cost_ongoing_list = "cost", ipd = 2, seed = seed)), type = "message")
+  res
+}
