@@ -284,6 +284,41 @@ test_that("the report says why a model without cost categories has no budget imp
                fixed = TRUE)
 })
 
+test_that("the report shows the budget impact of the PSA samples", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_budget_psa()
+  psa <- pex_run_psa(m, n_sim = 40, seed = 3)
+  bia <- pex_budget_impact(psa)
+  html <- pex_report(m, psa = psa, wtp = c(0, 20000))
+  psa_part <- sub(".*>Probabilistic sensitivity analysis</h2>", "", html)
+  expect_match(psa_part, "<h3>Budget impact</h3>", fixed = TRUE)
+  expect_match(psa_part, "<caption>Budget impact by year over the samples (GBP)</caption>",
+               fixed = TRUE)
+  y <- bia$years
+  expect_match(psa_part, paste0(.pex_fmt(y$cumulative_impact[3], 0), " (",
+                                .pex_fmt(y$cumulative_lower[3], 0), " to ",
+                                .pex_fmt(y$cumulative_upper[3], 0), ")"), fixed = TRUE)
+  expect_match(psa_part, "alt=\"Budget impact of each year, mean and 95% interval\"",
+               fixed = TRUE)
+  # The budget table changes no result, so it can change after the PSA.
+  longer <- pex_add_budget(m, rbind(m$budget, data.frame(year = 4, strategy = "A",
+                                                         current = 10, new = 10)))
+  html <- pex_report(longer, psa = psa, wtp = c(0, 20000))
+  psa_part <- sub(".*>Probabilistic sensitivity analysis</h2>", "", html)
+  expect_match(psa_part, paste0("The PSA kept the costs of the first 3 years after starting, ",
+                                "the years of the budget table when it ran, and this budget ",
+                                "runs for 4 years."), fixed = TRUE)
+  bad <- pex_add_budget(m, data.frame(year = 0, strategy = "A", current = 1, new = 1))
+  psa_part <- sub(".*>Probabilistic sensitivity analysis</h2>", "",
+                  pex_report(bad, psa = psa, wtp = c(0, 20000)))
+  expect_false(grepl("udget", psa_part, fixed = TRUE))
+  three <- pex_test_three_state()
+  psa_part <- sub(".*>Probabilistic sensitivity analysis</h2>", "",
+                  pex_report(three, psa = pex_run_psa(three, n_sim = 30, seed = 1),
+                             wtp = c(0, 20000)))
+  expect_false(grepl("udget", psa_part, fixed = TRUE))
+})
+
 test_that("the report shows parameter groups and their EVPPI", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(

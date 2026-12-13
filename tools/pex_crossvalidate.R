@@ -2473,15 +2473,16 @@ if (has("heemod")) {
       budget = budget_people)
   }
   # The drug and care costs of each budget year (rows) for the people who
-  # start `strategy` in each year.
-  budget_heemod <- function(cycle_length, strategy, people) {
+  # start `strategy` in each year, with the yearly probability of becoming
+  # sick `p_year` and the new strategy's hazard ratio `hr_new`.
+  budget_heemod <- function(cycle_length, strategy, people, p_year = 0.1, hr_new = 0.6) {
     per_year <- round(1 / cycle_length)
     joining <- numeric(length(people) * per_year)
     joining[(seq_along(people)[-1] - 1) * per_year + 1] <- people[-1]
     h <- cycle_length
-    hr <- if (strategy == "New") 0.6 else 1
+    hr <- if (strategy == "New") hr_new else 1
     drug_cost <- if (strategy == "New") 4000 else 1000
-    params <- define_parameters(p_hs = 1 - (1 - 0.1)^h, p_hs_hr = 1 - (1 - p_hs)^hr,
+    params <- define_parameters(p_hs = 1 - (1 - p_year)^h, p_hs_hr = 1 - (1 - p_hs)^hr,
                                 p_hd = 1 - (1 - 0.02)^h, p_sd = 1 - (1 - 0.15)^h)
     run <- suppressMessages(run_model(
       cohort = define_strategy(
@@ -2499,16 +2500,20 @@ if (has("heemod")) {
     year <- ceiling(v$model_time / per_year)
     cbind(drug = rowsum(v$drug, year)[, 1], care = rowsum(v$care, year)[, 1])
   }
-  budget_check <- function(label, cycle_length, n_cycles) {
-    ours <- pex_budget_impact(pex_run(budget_pex(cycle_length, n_cycles)))
-    # heemod needs someone in the initial cohort; no one starts the new
-    # strategy in the current mix, which costs nothing.
-    theirs <- lapply(c(current = "current", new = "new"), function(mix) {
+  # The costs of each budget year with each mix. heemod needs someone in the
+  # initial cohort; no one starts the new strategy in the current mix, which
+  # costs nothing.
+  budget_heemod_mixes <- function(cycle_length, p_year = 0.1, hr_new = 0.6) {
+    lapply(c(current = "current", new = "new"), function(mix) {
       Reduce(`+`, lapply(c("Standard", "New"), function(s) {
         people <- budget_people[[mix]][budget_people$strategy == s]
-        if (any(people > 0)) budget_heemod(cycle_length, s, people) else 0
+        if (any(people > 0)) budget_heemod(cycle_length, s, people, p_year, hr_new) else 0
       }))
     })
+  }
+  budget_check <- function(label, cycle_length, n_cycles) {
+    ours <- pex_budget_impact(pex_run(budget_pex(cycle_length, n_cycles)))
+    theirs <- budget_heemod_mixes(cycle_length)
     year <- ours$years$year
     rows <- function(what, mix, pex, reference) {
       compare("heemod", heemod_source, label, paste0(what, " in year ", year, mix),
@@ -2528,9 +2533,26 @@ if (has("heemod")) {
     }
     do.call(rbind, out)
   }
+  # The budget impact of each sample of a PSA (D94) is heemod's at the
+  # sample's values of the two parameters.
+  budget_psa_check <- function() {
+    m <- budget_pex(1, 10)
+    m$parameters$dist <- c("beta", "lognormal")
+    m$parameters$se <- c(0.02, 0.1)
+    psa <- pex_run_psa(m, n_sim = 3, seed = 12345)
+    ours <- pex_budget_impact(psa)
+    do.call(rbind, lapply(seq_len(psa$n_sim), function(k) {
+      theirs <- budget_heemod_mixes(1, psa$params[k, "p_hs"], psa$params[k, "hr_new"])
+      x <- ours$samples[ours$samples$sample == k, ]
+      compare("heemod", heemod_source, "Budget impact of PSA samples, annual cycles",
+              paste0("budget impact in year ", x$year, ", sample ", k), "all strategies",
+              x$impact, rowSums(theirs$new) - rowSums(theirs$current), exact(x$impact))
+    }))
+  }
   checks$heemod_budget <- rbind(
     budget_check("Budget impact, annual cycles", 1, 10),
-    budget_check("Budget impact, monthly cycles", 1 / 12, 120)
+    budget_check("Budget impact, monthly cycles", 1 / 12, 120),
+    budget_psa_check()
   )
 }
 

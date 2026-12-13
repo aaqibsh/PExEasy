@@ -180,6 +180,9 @@
 #' * `pex_plot_budget_impact()`: the cost of each year with the current and
 #'   with the new mix of treatments, from [pex_budget_impact()], with the
 #'   budget impact (new minus current) over each year when the labels fit.
+#'   For the budget impact of a PSA, each year's budget impact: a bar at its
+#'   mean over the samples and a whisker over its 95% interval, with the
+#'   means beside the whiskers when the labels fit.
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param strategy Strategies to plot; all by default. For
@@ -1120,6 +1123,11 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
   y <- impact$years
   n <- nrow(y)
   if (is.null(currency)) currency <- attr(impact, "currency")
+  years <- if (n <= 12L) y$year else {
+    p <- pretty(c(1, n))
+    p[p >= 1 & p <= n & p == round(p)]
+  }
+  if (!is.null(attr(impact, "n_sim"))) return(invisible(.pex_plot_budget_psa(y, years, currency)))
   keys <- c("Current mix", "New mix")
   cols <- c(.pex_ink[["secondary"]], .pex_pal[1L])
   lg <- .pex_legend_grid(keys)
@@ -1129,10 +1137,6 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
   hi <- max(0, y$cost_current, y$cost_new)
   # Room above the bars for the labels of the budget impact.
   ylim <- c(lo, hi + 0.08 * (hi - lo))
-  years <- if (n <= 12L) y$year else {
-    p <- pretty(c(1, n))
-    p[p >= 1 & p <= n & p == round(p)]
-  }
   .pex_frame(c(0.5, n + 0.5), ylim, "", "Year", paste0("Cost per year (", currency, ")"),
              xat = years)
   graphics::abline(h = 0, col = .pex_ink[["axis"]])
@@ -1152,6 +1156,42 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
     "Cost of each year with the current and the new mix", adj = 0, line = 1)
   .pex_legend(legend = keys, fill = cols, border = NA, ncol = lg$ncol)
   invisible(y)
+}
+
+# The budget impact of the samples of a PSA (D94): a bar per year at the mean
+# impact and a whisker over its 95% interval, with the mean beside the whisker
+# when the labels fit. `years` are the years with a tick.
+.pex_plot_budget_psa <- function(y, years, currency) {
+  n <- nrow(y)
+  op <- .pex_par(c(4.3, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  # A mean can lie outside its interval when the costs are skewed.
+  lo <- min(0, y$impact, y$impact_lower)
+  hi <- max(0, y$impact, y$impact_upper)
+  # Room beyond the whiskers for the labels of the means.
+  pad <- 0.08 * (hi - lo)
+  ylim <- c(lo - if (lo < 0) pad else 0, hi + if (hi > 0 || lo == 0) pad else 0)
+  .pex_frame(c(0.5, n + 0.5), ylim, "", "Year", paste0("Budget impact per year (", currency, ")"),
+             xat = years)
+  graphics::abline(h = 0, col = .pex_ink[["axis"]])
+  width <- 0.3
+  graphics::rect(y$year - width, 0, y$year + width, y$impact, col = .pex_pal[1L], border = NA)
+  # Whiskers as segments: arrows() warns about an interval of length 0.
+  cap <- 0.08
+  graphics::segments(c(y$year, y$year - cap, y$year - cap), c(y$impact_lower, y$impact_lower,
+                                                            y$impact_upper),
+                     c(y$year, y$year + cap, y$year + cap), c(y$impact_upper, y$impact_lower,
+                                                            y$impact_upper),
+                     lwd = 1.5, col = .pex_ink[["primary"]])
+  label <- paste0(ifelse(y$impact > 0, "+", ""), .pex_num_label(y$impact, 3))
+  if (max(graphics::strwidth(label, cex = 0.75)) < 0.95) {
+    up <- y$impact >= 0
+    at <- ifelse(up, pmax(y$impact, y$impact_upper), pmin(y$impact, y$impact_lower))
+    graphics::text(y$year, at, label, pos = ifelse(up, 3, 1), offset = 0.3, cex = 0.75,
+                   col = .pex_ink[["primary"]], xpd = NA)
+  }
+  graphics::title(main = "Budget impact of each year: mean and 95% interval", adj = 0, line = 1)
+  y
 }
 
 # State diagram -----------------------------------------------------------------------

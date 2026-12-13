@@ -782,6 +782,65 @@ img, svg { max-width: 100%; height: auto; }
   "and in the years before, with the current mix of treatments and with the new mix. Each",
   "year's people follow the model from its start.")
 
+# The budget impact of the samples of a PSA (D94), as shown in the app, the
+# report and the print method.
+.pex_budget_psa_table <- function(impact) {
+  y <- impact$years
+  rng <- function(m, lo, hi) {
+    paste0(.pex_fmt(m, 0), " (", .pex_fmt(lo, 0), " to ", .pex_fmt(hi, 0), ")")
+  }
+  data.frame(Year = y$year, `Current mix` = .pex_fmt(y$cost_current, 0),
+             `New mix` = .pex_fmt(y$cost_new, 0),
+             `Budget impact, mean (95% interval)` = rng(y$impact, y$impact_lower,
+                                                        y$impact_upper),
+             `Cumulative impact, mean (95% interval)` = rng(y$cumulative_impact,
+                                                            y$cumulative_lower,
+                                                            y$cumulative_upper),
+             `Probability the new mix costs more` = .pex_fmt(y$prob_increase, 3),
+             check.names = FALSE)
+}
+
+.pex_budget_psa_note <- paste(
+  "The budget impact of each sample of the probabilistic sensitivity analysis, with the",
+  "people of the budget table and the costs of the sample: the means over the samples, the",
+  "95% intervals (2.5th to 97.5th percentiles) and the share of samples in which the new mix",
+  "costs more.")
+
+# The budget impact of the samples of a PSA with the budget table of `model`,
+# the model as it is now: the table changes no result, so it may have
+# changed since the PSA ran (D94). A pex_budget_impact, the sentence that says
+# why it cannot be computed, or NULL for a simulation (now or when the PSA
+# ran) or a model without a budget table.
+.pex_psa_budget <- function(psa, model, categories = NULL) {
+  if (model$type == "des" || psa$model$type == "des" || nrow(model$budget) == 0L) return(NULL)
+  tryCatch(pex_budget_impact(psa, budget = model$budget, categories = categories),
+           error = function(e) {
+             msg <- sub("^pex_budget_impact\\(\\): ", "", conditionMessage(e))
+             paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L))
+           })
+}
+
+# The budget impact of the samples of a PSA in the report: nothing for a
+# simulation, a model without a budget table, or one whose budget impact the
+# results already say cannot be computed.
+.pex_report_psa_budget <- function(psa, model) {
+  b <- .pex_budget(model)
+  if (model$type == "des" || nrow(b) == 0L || !is.null(.pex_budget_problem(model, b))) {
+    return(NULL)
+  }
+  bia <- .pex_psa_budget(psa, model)
+  if (is.character(bia)) {
+    return(c("<h3>Budget impact</h3>", paste0("<p>", .pex_xml(bia), "</p>")))
+  }
+  c("<h3>Budget impact</h3>",
+    paste0("<p>", .pex_xml(.pex_budget_psa_note), "</p>"),
+    .pex_html_table(.pex_budget_psa_table(bia), "rrrrrr",
+                    caption = paste0("Budget impact by year over the samples (",
+                                     model$settings$currency, ")")),
+    .pex_html_plot(function() pex_plot_budget_impact(bia),
+                   "Budget impact of each year, mean and 95% interval"))
+}
+
 .pex_report_budget <- function(res) {
   model <- res$model
   b <- .pex_budget(model)
@@ -1002,7 +1061,8 @@ img, svg { max-width: 100%; height: auto; }
              `Probability most cost-effective` = .pex_fmt(sm$prob_cost_effective$prob, 3),
              check.names = FALSE),
              "lrrr", caption = paste0("At ", .pex_money(sm$wtp, cur), " per QALY")))
-  if (length(others) == 0L) return(out)
+  budget <- .pex_report_psa_budget(psa, model)
+  if (length(others) == 0L) return(c(out, budget))
   out <- c(out, .pex_html_table(data.frame(
     Strategy = pw$strategy,
     `Inc. cost, mean (95% interval)` = rng(pw$inc_cost_mean, pw$inc_cost_lower,
@@ -1012,7 +1072,8 @@ img, svg { max-width: 100%; height: auto; }
     `ICER of the means` = .pex_fmt(pw$icer, 0), `INMB, mean` = .pex_fmt(pw$inmb_mean, 0),
     `Probability cost-effective` = .pex_fmt(pw$prob_cost_effective, 3),
     check.names = FALSE),
-    "lrrrrr", caption = paste0("Compared with ", sm$comparator)))
+    "lrrrrr", caption = paste0("Compared with ", sm$comparator)),
+    budget)
   for (k in others) {
     out <- c(out,
              paste0("<h3>Cost-effectiveness plane: ", .pex_xml(k), " compared with ",

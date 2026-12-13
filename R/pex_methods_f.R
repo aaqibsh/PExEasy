@@ -88,7 +88,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_analyses(model, analyses, wtp, population),
               .pex_methods_replicate(analyses$replicate),
               .pex_methods_subgroups(analyses$subgroups),
-              .pex_methods_budget(model),
+              .pex_methods_budget(model, analyses$psa),
               .pex_methods_results(res),
               .pex_methods_references(model, analyses, population))
   # Sections leave out what does not apply as NULL.
@@ -1450,7 +1450,7 @@ li { margin: 0.2em 0; }"
     })
 }
 
-.pex_methods_budget <- function(model) {
+.pex_methods_budget <- function(model, psa = NULL) {
   b <- .pex_budget(model)
   if (nrow(b) == 0L || model$type == "des") return(NULL)
   out <- list(.pex_doc_h(2, "Budget impact"))
@@ -1489,7 +1489,17 @@ li { margin: 0.2em 0; }"
                                    `People, current mix` = .pex_report_num(raw$current),
                                    `People, new mix` = .pex_report_num(raw$new),
                                    check.names = FALSE),
-                        "rlrr", caption = "People starting each strategy each year")))
+                        "rlrr", caption = "People starting each strategy each year")),
+    # The PSA ran this version of the model (.pex_check_analyses()), so it
+    # gives the budget impact when it kept enough years (D94).
+    if (!is.null(psa) && is.null(.pex_psa_kept_problem(psa, max(b$year)))) {
+      of_scenario <- if (is.null(psa$scenario)) "" else paste0(" of the scenario ", psa$scenario)
+      list(.pex_doc_p("The budget impact was also computed for each sample of the ",
+                      "probabilistic sensitivity analysis", of_scenario, ", with that ",
+                      "sample's costs: the results give its mean over the samples, its 2.5th ",
+                      "and 97.5th percentiles, and the share of samples in which it was above ",
+                      "0 (the new mix cost more)."))
+    })
 }
 
 .pex_methods_results <- function(res) {

@@ -1508,7 +1508,7 @@ year 1, rising to 70% in year 5. The table shows PEx Easy's costs of each
 year and their largest relative difference from heemod's:
 
 ```{r, echo = FALSE}
-bi <- results[grepl("^Budget impact", results$model), ]
+bi <- results[grepl("^Budget impact, ", results$model), ]
 bi$what <- sub(" in year [0-9]+", "", bi$quantity)
 bi$year <- as.integer(sub(".* in year ([0-9]+).*", "\\1", bi$quantity))
 bi_key <- paste(bi$model, bi$what)
@@ -1535,6 +1535,30 @@ counts the cycles since the first people started, for every cohort, so a
 probability or cost that depends on it follows the calendar. In PEx Easy,
 `time` is the time since each cohort started. The model therefore has no
 values that change over time.
+
+The budget impact of a PSA is that of each of its samples. The same model,
+with annual cycles, was given a beta distribution for the yearly risk of
+getting sick (standard error 0.02) and a lognormal one for the hazard ratio
+(standard error 0.1), and three samples were drawn with
+`pex_run_psa(seed = 12345)`. heemod was run at each sample's two values. The
+table shows each sample's budget impact in PEx Easy and the largest relative
+difference from heemod's. Year 1 is the same in every sample, as its costs
+are counted at the start, when everyone is healthy.
+
+```{r, echo = FALSE}
+bp <- results[grepl("^Budget impact of PSA samples", results$model), ]
+bp$sample <- as.integer(sub(".*, sample ([0-9]+)$", "\\1", bp$quantity))
+bp$year <- as.integer(sub(".* in year ([0-9]+),.*", "\\1", bp$quantity))
+bp_tab <- data.frame(Sample = sort(unique(bp$sample)))
+for (y in sort(unique(bp$year))) {
+  at <- bp$year == y
+  impact <- round(bp$pex[at][match(bp_tab$Sample, bp$sample[at])])
+  bp_tab[[paste("Year", y)]] <- format(impact, big.mark = ",", scientific = FALSE, trim = TRUE)
+}
+bp_tab[["Largest relative difference from heemod"]] <-
+  sci(tapply(bp$relative, factor(bp$sample, bp_tab$Sample), max))
+knitr::kable(bp_tab, row.names = FALSE, align = c("l", rep("r", ncol(bp_tab) - 1)))
+```
 
 # dampack and BCEA
 

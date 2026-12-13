@@ -1681,7 +1681,19 @@ pexeasy_app <- function(model = NULL) {
                              "interval. If the line still drifts at the right, run more",
                              "samples."),
                     shiny::uiOutput("psa_conv_note"),
-                    .pex_plot_output("psa_conv", 400)))))
+                    .pex_plot_output("psa_conv", 400))),
+      # Only for a model with a budget table, once a PSA has run (D94).
+      shiny::conditionalPanel(
+        "output.psa_has_budget",
+        bslib::card(
+          bslib::card_header("Budget impact"),
+          shiny::p(class = "text-muted",
+                   "The budget impact of each sample: the people of the budget table",
+                   "(Results) with the sample's costs, for the cost categories ticked",
+                   "there. The table gives the means over the samples, their 95% intervals",
+                   "and the share of samples in which the new mix costs more."),
+          .pex_table_div("psa_budget"),
+          .pex_plot_output("psa_budget_plot", 360)))))
 
   # Only the web version can make links that open the model (D73).
   share <- if (isTRUE(getOption("pexeasy.web"))) list(
@@ -3436,6 +3448,29 @@ pexeasy_app <- function(model = NULL) {
       p <- psa()
       pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
     }, res = 96)
+    # The budget impact of the samples, with the budget table and the cost
+    # categories as they are now: they change no result, so they may have
+    # changed since the PSA ran (D94).
+    output$psa_has_budget <- function(...) {
+      r <- psa_res()
+      !is.null(r) && r$res$model$type != "des" && model()$type != "des" &&
+        nrow(model()$budget) > 0L
+    }
+    shiny::outputOptions(output, "psa_has_budget", suspendWhenHidden = FALSE)
+    psa_budget <- shiny::reactive({
+      p <- psa()
+      all_categories <- p$model$cost_categories$name
+      cats <- .pex_budget_choice(analysis()$budget_categories, all_categories)
+      shiny::validate(shiny::need(length(cats) > 0L || length(all_categories) == 0L,
+                                  "Tick at least one cost category."))
+      out <- .pex_psa_budget(p, model(), if (length(cats) > 0L) cats)
+      shiny::req(!is.null(out))
+      if (is.character(out)) shiny::validate(out)
+      out
+    })
+    output$psa_budget <- shiny::renderTable(.pex_budget_psa_table(psa_budget()),
+                                            align = "rrrrrr")
+    output$psa_budget_plot <- shiny::renderPlot(pex_plot_budget_impact(psa_budget()), res = 96)
     # Value of information for the people the decision affects (D56). A blank
     # number of people gives values per person.
     voi <- shiny::reactive({

@@ -1572,6 +1572,21 @@
 "heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 3, new mix","all strategies",1209090.62805639,1209090.62805639,-0.000000000465661287307739,0.00120909062805639,TRUE
 "heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 4, new mix","all strategies",1561927.21255131,1561927.21255132,-0.00000000116415321826935,0.00156192721255131,TRUE
 "heemod","heemod 1.1.1","Budget impact, monthly cycles","care cost in year 5, new mix","all strategies",1878662.41807365,1878662.41807365,-0.000000000931322574615479,0.00187866241807365,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 1, sample 1","all strategies",600000,600000,0,0.0006,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 2, sample 1","all strategies",755956.492780797,755956.492780797,-0.00000000023283064365387,0.000755956492780797,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 3, sample 1","all strategies",954301.505662309,954301.505662309,-0.000000000465661287307739,0.000954301505662309,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 4, sample 1","all strategies",1189783.99668519,1189783.99668519,0,0.00118978399668519,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 5, sample 1","all strategies",1458091.17519979,1458091.17519979,0.000000000931322574615479,0.00145809117519979,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 1, sample 2","all strategies",600000,600000,0,0.0006,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 2, sample 2","all strategies",746240.082519767,746240.082519767,0,0.000746240082519767,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 3, sample 2","all strategies",935424.699497933,935424.699497933,-0.000000000465661287307739,0.000935424699497933,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 4, sample 2","all strategies",1161817.95956536,1161817.95956536,-0.00000000139698386192322,0.00116181795956536,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 5, sample 2","all strategies",1420858.06570817,1420858.06570817,-0.000000000465661287307739,0.00142085806570817,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 1, sample 3","all strategies",600000,600000,0,0.0006,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 2, sample 3","all strategies",751861.93452688,751861.93452688,-0.00000000023283064365387,0.00075186193452688,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 3, sample 3","all strategies",947411.309134061,947411.309134061,0.000000000465661287307739,0.000947411309134062,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 4, sample 3","all strategies",1181306.98984127,1181306.98984127,-0.000000000465661287307739,0.00118130698984127,TRUE
+"heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 5, sample 3","all strategies",1449286.36151954,1449286.36151954,-0.000000000465661287307739,0.00144928636151954,TRUE
 "hesim","hesim 0.5.8","HIV","cost","Monotherapy",44663.4535636967,44663.4535636967,0,0.0000446634535636967,TRUE
 "hesim","hesim 0.5.8","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
 "hesim","hesim 0.5.8","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,8.88178419700125e-16,0.00000000799120664584088,TRUE

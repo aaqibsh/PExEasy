@@ -272,7 +272,9 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' Gives what adopting a new technology would cost a health care budget in
 #' each year: the costs of the people who start each strategy in each year,
 #' with the current mix of treatments (without the new technology) and with
-#' the new mix, and the difference between the two.
+#' the new mix, and the difference between the two. From a probabilistic
+#' sensitivity analysis, it gives the budget impact of each sample, with its
+#' mean and 95% interval.
 #'
 #' The people who start in a year follow the model from its start, so their
 #' cost in each later year is the model's cost per person in that year after
@@ -284,7 +286,18 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' people who started in each year times their cost per person in that year.
 #' Costs are not discounted, as a budget is the money spent in each year.
 #'
-#' @param results A `pex_results` object from [pex_run()].
+#' The PSA of a model with a budget table ([pex_run_psa()]) keeps each
+#' sample's costs per person in the years of the table, so that the budget
+#' impact of a PSA is that of each sample, with the people of the budget
+#' table. The table changes no result, so it may change after the PSA; a
+#' table with more years than the PSA kept needs the PSA to be run again.
+#' The budget impact of a scenario is that of the scenario's model:
+#' `pex_budget_impact(pex_run(pex_apply_scenario(model, scenario)))`, and the
+#' PSA of a scenario gives the budget impact of its samples.
+#'
+#' @param results A `pex_results` object from [pex_run()], or a `pex_psa`
+#'   object from [pex_run_psa()] for the budget impact of each of its
+#'   samples.
 #' @param budget A data frame with `year`, `strategy`, `current` and `new`:
 #'   the people who start each strategy in each year without and with the new
 #'   technology, as the `budget` argument of [pex_model()]. Defaults to the
@@ -302,6 +315,16 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #'     starting it (year 1 is the first).
 #'
 #'   Attributes `categories` (those included), `currency` and `strategies`.
+#'
+#'   For a PSA, the costs, the budget impact and the costs per person are
+#'   means over the samples; `years` adds `impact_lower` and `impact_upper`
+#'   (the 2.5th and 97.5th percentiles of the year's budget impact over the
+#'   samples), `cumulative_lower` and `cumulative_upper` (those of the
+#'   cumulative impact) and `prob_increase` (the share of samples in which
+#'   the year's budget impact is above 0: the new mix costs more); `samples`
+#'   gives each sample's `cost_current`, `cost_new`, `impact` and
+#'   `cumulative_impact` by `sample` and `year`; and attributes `n_sim` and
+#'   `scenario` (that of the PSA, or `NULL`) are added.
 #' @references Sullivan SD, Mauskopf JA, Augustovski F, et al. Budget impact
 #'   analysis - principles of good practice: report of the ISPOR 2012 Budget
 #'   Impact Analysis Good Practice II Task Force. Value Health.
@@ -313,12 +336,22 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' bia <- pex_budget_impact(pex_run(pex_example("hiv")))
 #' bia
 #' pex_plot_budget_impact(bia)
+#' # The budget impact of each PSA sample
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+#' psa_bia <- pex_budget_impact(psa)
+#' psa_bia
+#' pex_plot_budget_impact(psa_bia)
 pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
-  if (!inherits(results, "pex_results")) {
-    stop("pex_budget_impact(): 'results' must come from pex_run().", call. = FALSE)
+  psa <- inherits(results, "pex_psa")
+  if (!inherits(results, "pex_results") && !psa) {
+    stop("pex_budget_impact(): 'results' must come from pex_run() or pex_run_psa().",
+         call. = FALSE)
   }
   model <- results$model
   .pex_assert_cohort(model, "pex_budget_impact")
+  # The PSA of a scenario ran the scenario's model (D92).
+  scenario <- if (psa) results$scenario
+  if (!is.null(scenario)) model <- pex_apply_scenario(model, scenario)
   if (!is.null(budget)) {
     .pex_warn_unknown(list(budget = budget), "pex_budget_impact")
     model$budget <- .pex_norm_budget(budget)
@@ -336,8 +369,9 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
   }
   too_long <- .pex_budget_too_long(model, b)
   if (!is.null(too_long)) {
-    stop("pex_budget_impact(): the budget ", too_long, ". Lengthen the time horizon to ",
-         "compute it.", call. = FALSE)
+    stop("pex_budget_impact(): the budget ", too_long,
+         if (!is.null(scenario)) paste0(" in scenario ", .pex_q(scenario)),
+         ". Lengthen the time horizon to compute it.", call. = FALSE)
   }
   cats <- model$cost_categories$name
   if (length(cats) == 0L) {
@@ -361,34 +395,46 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
   C <- length(categories)
   years <- seq_len(max(b$year))
   Y <- length(years)
-  N <- model$settings$n_cycles
-  # The share of each cycle in each year after starting (years x cycles): 0 or
-  # 1 when the cycles divide a year, whose number of cycles is then made whole.
-  per_year <- 1 / model$settings$cycle_length
-  if (abs(per_year - round(per_year)) < 1e-9 * per_year) per_year <- round(per_year)
-  k <- seq_len(N)
-  share <- outer(years * per_year, k, pmin) - outer((years - 1) * per_year, k - 1, pmax)
-  share[share < 0] <- 0
+  # The cost per person of each strategy and category in each year after
+  # starting it (years x strategies x categories): for a PSA, the mean over
+  # its samples of the costs it kept (D94).
+  if (psa) {
+    problem <- .pex_psa_kept_problem(results, Y)
+    if (!is.null(problem)) {
+      stop("pex_budget_impact(): ", problem, ". Run the PSA again to see the budget impact ",
+           "of its samples.", call. = FALSE)
+    }
+    kept <- results$costs_by_year[, years, strategies, categories, drop = FALSE]
+    pp <- colMeans(kept)
+  } else {
+    N <- model$settings$n_cycles
+    # The share of each cycle in each year after starting (years x cycles).
+    share <- .pex_year_shares(N, model$settings$cycle_length, Y)
+    cc <- results$cycles_by_category
+    pp <- array(0, c(Y, K, C))
+    for (i in seq_len(K)) {
+      x <- cc[cc$strategy == strategies[i], , drop = FALSE]
+      per_cycle <- matrix(vapply(categories, \(ct) x$cost[x$category == ct], numeric(N)),
+                          nrow = N)
+      pp[, i, ] <- share %*% per_cycle
+    }
+  }
+  people <- list(current = matrix(0, Y, K), new = matrix(0, Y, K))
+  for (i in seq_len(K)) {
+    rows <- b$strategy == strategies[i]
+    for (w in c("current", "new")) people[[w]][b$year[rows], i] <- b[[w]][rows]
+  }
   # The cost in each budget year of the people who start in each year.
   budget_years <- function(people, per_person) {
     vapply(years, \(t) sum(people[seq_len(t)] * per_person[t:1]), numeric(1))
   }
-  cc <- results$cycles_by_category
-  per_person <- matrix(0, Y, K)
-  people <- list(current = matrix(0, Y, K), new = matrix(0, Y, K))
   cost <- list(current = array(0, c(Y, K, C)), new = array(0, c(Y, K, C)))
-  for (i in seq_len(K)) {
-    x <- cc[cc$strategy == strategies[i], , drop = FALSE]
-    per_cycle <- matrix(vapply(categories, \(ct) x$cost[x$category == ct], numeric(N)),
-                        nrow = N)
-    pp <- share %*% per_cycle
-    per_person[, i] <- rowSums(pp)
-    rows <- b$strategy == strategies[i]
-    for (w in c("current", "new")) {
-      people[[w]][b$year[rows], i] <- b[[w]][rows]
-      for (j in seq_len(C)) cost[[w]][, i, j] <- budget_years(people[[w]][, i], pp[, j])
+  for (w in c("current", "new")) {
+    for (i in seq_len(K)) {
+      for (j in seq_len(C)) cost[[w]][, i, j] <- budget_years(people[[w]][, i], pp[, i, j])
     }
   }
+  per_person <- rowSums(pp, dims = 2L)
   total <- lapply(cost, rowSums)
   by_strategy <- lapply(cost, rowSums, dims = 2L)
   by_category <- lapply(cost, \(a) apply(a, c(1L, 3L), sum))
@@ -408,16 +454,97 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
       impact = by_year(by_category$new - by_category$current), stringsAsFactors = FALSE),
     per_person = data.frame(strategy = rep(strategies, each = Y), year = rep(years, K),
                             cost = as.vector(per_person), stringsAsFactors = FALSE))
+  n_sim <- NULL
+  if (psa) {
+    n_sim <- dim(kept)[1L]
+    # Each sample's costs per person (samples x years x strategies), and its
+    # costs of each budget year with each mix (samples x years).
+    per_sample <- rowSums(kept, dims = 3L)
+    sample_cost <- lapply(people, function(p) {
+      m <- matrix(0, n_sim, Y)
+      for (i in seq_len(K)) {
+        for (x in which(p[, i] != 0)) {
+          later <- x:Y
+          m[, later] <- m[, later] + p[x, i] * per_sample[, seq_along(later), i]
+        }
+      }
+      m
+    })
+    impact <- sample_cost$new - sample_cost$current
+    cumulative <- impact
+    for (t in seq_len(Y)[-1L]) cumulative[, t] <- cumulative[, t - 1L] + impact[, t]
+    interval <- function(m) apply(m, 2L, stats::quantile, probs = c(0.025, 0.975), names = FALSE)
+    qi <- interval(impact)
+    qc <- interval(cumulative)
+    out$years$impact_lower <- qi[1L, ]
+    out$years$impact_upper <- qi[2L, ]
+    out$years$cumulative_lower <- qc[1L, ]
+    out$years$cumulative_upper <- qc[2L, ]
+    out$years$prob_increase <- colMeans(impact > 0)
+    out$samples <- data.frame(sample = rep(seq_len(n_sim), each = Y), year = rep(years, n_sim),
+                              cost_current = by_year(sample_cost$current),
+                              cost_new = by_year(sample_cost$new), impact = by_year(impact),
+                              cumulative_impact = by_year(cumulative))
+  }
   structure(out, class = "pex_budget_impact", categories = categories,
-            currency = model$settings$currency, strategies = strategies)
+            currency = model$settings$currency, strategies = strategies, n_sim = n_sim,
+            scenario = scenario)
 }
 
 #' @export
 print.pex_budget_impact <- function(x, ...) {
-  cat("Budget impact, undiscounted (", attr(x, "currency"), ")\n", sep = "")
-  print(.pex_budget_table(x), row.names = FALSE, right = TRUE)
+  n_sim <- attr(x, "n_sim")
+  scenario <- attr(x, "scenario")
+  cat("Budget impact", if (!is.null(scenario)) paste(" of scenario", .pex_q(scenario)),
+      ", undiscounted (", attr(x, "currency"), ")", sep = "")
+  if (is.null(n_sim)) {
+    cat("\n")
+    print(.pex_budget_table(x), row.names = FALSE, right = TRUE)
+  } else {
+    cat(": means over ", format(n_sim, big.mark = ","), " PSA samples, with 95% intervals\n",
+        sep = "")
+    print(.pex_budget_psa_table(x), row.names = FALSE, right = TRUE)
+  }
   cat("Cost categories: ", paste(attr(x, "categories"), collapse = ", "), "\n", sep = "")
   invisible(x)
+}
+
+# The share of each cycle in each of the first `years` years after starting
+# (years x cycles): 0 or 1 when the cycles divide a year, whose number of
+# cycles is then made whole (D72). pex_budget_impact() and the engine (D94)
+# share it.
+.pex_year_shares <- function(n_cycles, cycle_length, years) {
+  per_year <- 1 / cycle_length
+  if (abs(per_year - round(per_year)) < 1e-9 * per_year) per_year <- round(per_year)
+  y <- seq_len(years)
+  k <- seq_len(n_cycles)
+  share <- outer(y * per_year, k, pmin) - outer((y - 1) * per_year, k - 1, pmax)
+  share[share < 0] <- 0
+  share
+}
+
+# Why a PSA cannot give the budget impact of a budget of `years` years, or
+# NULL when it kept the yearly costs this needs (D94).
+.pex_psa_kept_problem <- function(psa, years) {
+  kept <- psa$costs_by_year
+  if (is.null(kept)) {
+    return(paste("the PSA kept no yearly costs, as the model had no budget table it could use",
+                 "when the PSA ran"))
+  }
+  n_kept <- dim(kept)[2L]
+  if (n_kept >= years) return(NULL)
+  first <- if (n_kept == 1L) "first year" else paste("first", n_kept, "years")
+  paste0("the PSA kept the costs of the ", first, " after starting, the years of the budget ",
+         "table when it ran, and this budget runs for ", years, " years")
+}
+
+# The years after starting whose costs the PSA of `model` keeps for the budget
+# impact of its samples: those of the budget table, or none (0) when the
+# budget impact cannot be computed (D94).
+.pex_psa_budget_years <- function(model) {
+  b <- .pex_budget(model)
+  if (nrow(b) == 0L || !is.null(.pex_budget_problem(model, b))) return(0L)
+  as.integer(max(b$year))
 }
 
 #' Results by health state
@@ -971,10 +1098,16 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   its changes of uniform parameters, which the PSA does not use: a data
 #'   frame with `section`, `item` and `message`, without rows for the base
 #'   case), `n_sim`, `seed`, the sampled parameters `params` (samples x
-#'   parameters) and matrices (samples x strategies) `cost`, `qaly`, `ly` and
-#'   their undiscounted versions. Use [summary()], [pex_ceac()], [pex_evpi()]
-#'   and [pex_plot_ce_plane()]. `as.data.frame()` gives a data frame with one
-#'   row per sample: `sample` (its number; `Sample number` when a parameter
+#'   parameters), matrices (samples x strategies) `cost`, `qaly`, `ly` and
+#'   their undiscounted versions, and `costs_by_year`: for a cohort model
+#'   whose budget impact can be computed, each sample's undiscounted cost per
+#'   person of each strategy, by cost category, in each year after starting
+#'   it up to the last year of the budget table (an array of samples x years
+#'   x strategies x cost categories, for [pex_budget_impact()]), and `NULL`
+#'   otherwise. Use [summary()], [pex_ceac()], [pex_evpi()],
+#'   [pex_plot_ce_plane()] and [pex_budget_impact()]. `as.data.frame()` gives
+#'   a data frame with one row per sample: `sample` (its number; `Sample
+#'   number` when a parameter
 #'   is called `sample`), the value of each parameter in the sample (a
 #'   parameter without a distribution keeps its value), then each strategy's
 #'   discounted costs, QALYs and life years, in columns named
@@ -1025,6 +1158,7 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
   pm <- pex_sample_parameters(run_model, n_sim, seed)
   n_sim <- nrow(pm)
   prep <- .pex_prepare(run_model)
+  costs_by_year <- NULL
   if (model$type == "des") {
     # A simulation's samples are one run_sim(), which seeds each sample by
     # its number, so they cannot be split into chunks.
@@ -1032,13 +1166,22 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                                   cores = cores))
     if (is.function(progress)) progress(n_sim, n_sim)
   } else {
+    # With a budget table, each sample's costs per person in its years, for
+    # the budget impact of the samples (D94).
+    years <- .pex_psa_budget_years(run_model)
+    if (years > 0L) {
+      costs_by_year <- array(0, c(n_sim, years, prep$K, length(prep$cats)),
+                             dimnames = list(NULL, NULL, prep$strategies, prep$cats))
+    }
     chunks <- split(seq_len(n_sim), ceiling(seq_len(n_sim) / chunk_size))
     parts <- vector("list", length(chunks))
     done <- 0L
     for (k in seq_along(chunks)) {
       idx <- chunks[[k]]
       parts[[k]] <- .pex_engine(prep, pm[idx, , drop = FALSE],
-                                run_labels = function(i) paste("PSA sample", idx[i]))
+                                run_labels = function(i) paste("PSA sample", idx[i]),
+                                budget_years = years)
+      if (years > 0L) costs_by_year[idx, , , ] <- parts[[k]]$cat_years
       done <- done + length(idx)
       if (is.function(progress)) progress(done, n_sim)
     }
@@ -1049,7 +1192,7 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                  cost = stack("cost"), qaly = stack("qaly"), ly = stack("ly"),
                  cost_undisc = stack("cost_undisc"),
                  qaly_undisc = stack("qaly_undisc"),
-                 ly_undisc = stack("ly_undisc")),
+                 ly_undisc = stack("ly_undisc"), costs_by_year = costs_by_year),
             class = "pex_psa")
 }
 

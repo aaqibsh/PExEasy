@@ -346,6 +346,18 @@ test_that("the R script runs its commented analyses with the saved choices", {
   }
 })
 
+test_that("the R script gives the budget impact of the PSA samples", {
+  script_lines <- function(m) strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  b <- pex_test_budget()
+  lines <- script_lines(b)
+  expect_true("# print(pex_budget_impact(psa))" %in% lines)
+  expect_gt(match("# print(pex_budget_impact(psa))", lines),
+            grep("^# psa <- pex_run_psa", lines)[1])
+  b$analysis_settings$budget_categories <- "drug"
+  expect_true("# print(pex_budget_impact(psa, categories = \"drug\"))" %in% script_lines(b))
+  expect_false(any(grepl("pex_budget_impact(psa", script_lines(pex_example("thr")), fixed = TRUE)))
+})
+
 test_that("unfinished models survive JSON and links unchanged", {
   skip_if_not_installed("jsonlite")
   bare <- pex_model(name = "Draft", states = c("Well", "Dead"), strategies = "Care")

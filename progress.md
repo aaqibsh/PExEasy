@@ -226,7 +226,10 @@ a value in a way `testServer()` cannot show it:
    information, budget impact, observed survival, EVPPI of groups) and two
    in `test-pex_fit_survival_f.R` (7.35, 7.38). They pass in the C locale,
    where they were run until 7.38. Fix: `readLines(f, warn = FALSE,
-   encoding = "latin1")`, checked in both locales.
+   encoding = "latin1")`, checked in both locales. (10.3) The new test
+   "pex_plot_budget_impact draws a PSA's budget impact with its interval"
+   uses the same helper, so it errors the same way in a UTF-8 locale and
+   passes in the C locale (5 expectations); the fix covers it too.
 9. `test-pex_app_f.R`, "the Changes card lists edits since opening and
    changes from a saved file" (7.40): the test sends its grid edit as
    `jsonlite::toJSON(..., digits = NA)`, which writes numbers with 15
@@ -410,6 +413,16 @@ a value in a way `testServer()` cannot show it:
    name the method). Fix: in that test, drop the expected message for
    'Big' and expect the usable groups to be `list(Utilities = c("u_H",
    "u_S"), Big = c("base_rate", "hr_new", "p_SD", "u_H", "u_S"))`.
+25. (10.3, a new test) `test-pex_app_f.R`, "the PSA tab shows the budget
+   impact of the samples", computes its reference PSA as `psa` and then
+   calls `pex_budget_impact(psa)` inside `shiny::testServer()`, where names
+   are looked up in the server first: `psa` is there the server's own
+   reactive of the PSA results, so `pex_budget_impact()` gets a function
+   and stops with "'results' must come from pex_run() or pex_run_psa()".
+   Renaming the server's reactive would break an earlier test, which calls
+   `psa()` inside `testServer()` (the value of information for a
+   population). Fix: name the test's PSA `psa_ref` (three places); with it
+   the whole test passes (9 expectations, checked on a copy).
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9043,7 +9056,8 @@ and CLAUDE.md) puts probabilistic scenarios in the app first; the other
 items (EVPPI of more than four parameters, a two-way PSA, a PSA of the
 budget impact, a larger font in the diagrams) follow, and the items that
 wait for the user (Sobol points, 9.12b, code statements, the web engine)
-stay where they are.
+stay where they are. 10.1 to 10.3 are done; next is the budget impact of
+each scenario in the app (D94 [discuss] 3).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -9337,3 +9351,188 @@ messages; the cross-check's CSV is regenerated; the 50 restarts stay, as
 the later runs are short. Full suite: 20 failed, 10 errors (the known
 5.1 items), 2 skipped, 5,831 passed.
 
+
+### 10.3 The uncertainty of the budget impact (D94)
+
+Design: the budget impact (D72) comes from the base case alone, so a
+budget holder sees one number a year with nothing on its uncertainty. A
+PSA runs the model once per sample, and its costs per cycle and category
+are what the budget impact needs, but it keeps only their totals. The
+ISPOR task force recommends that the sensitivity analysis of a budget
+impact be of alternative scenarios chosen from the decision maker's
+perspective (Sullivan et al. 2014); published analyses also report PSA
+intervals of the budget impact (Neppelenbroek et al. 2024) or the
+probability that it is a saving (Piemontese et al. 2022). PEx Easy gives
+both: the budget impact of a scenario is that of the scenario's model
+(`pex_budget_impact(pex_run(pex_apply_scenario(model, s)))` in R), and the
+PSA of a model with a budget table now keeps what the budget impact of
+each sample needs.
+
+- What a PSA keeps: each sample's undiscounted cost per person of each
+  strategy, by cost category, in each year after starting, up to the last
+  year of the budget table, when the budget impact can be computed. The
+  engine adds each cycle's costs into the years it spans, with the base
+  case's shares: at most two additions per cycle and category, for the
+  cycles in those years, and none for a model without a budget table; no
+  other result changes. Keeping the costs per cycle instead would take N/Y
+  times the memory (48 for monthly cycles over 20 years and a five-year
+  budget).
+- `pex_budget_impact()` of a PSA: the people of the budget table times
+  each sample's costs per person, as in the base case; the means over the
+  samples, the 2.5th and 97.5th percentiles of each year's budget impact
+  and of the cumulative impact, the share of samples in which a year's
+  impact is above 0 (the new mix costs more), and each sample's results.
+- The budget table changes no result (D72), so it can change after the
+  PSA: the app, the report and the methods use the current table, and a
+  table with more years than the PSA kept, or one added after it, asks for
+  the PSA to be run again.
+- Shown in the app's PSA tab (a *Budget impact* card when the model has a
+  budget table, with the cost categories of the budget card), in the
+  report's PSA section and in the methods file's budget section;
+  `pex_plot_budget_impact()` of a PSA draws each year's impact with its
+  interval.
+
+Specification (10.3):
+
+1. `.pex_year_shares(n_cycles, cycle_length, years)`: the share of each
+   cycle in each year after starting (years x cycles), the matrix that
+   `pex_budget_impact()` builds now (a whole number of cycles a year when
+   the cycles divide a year), shared by it and the engine. Base-case
+   results unchanged to the last bit.
+2. `.pex_engine(..., budget_years = 0L)`: with `budget_years` = Y > 0,
+   `out$cat_years`, an array runs x Y x strategies x categories: each
+   category's undiscounted cost in each year after starting, the sum over
+   cycles t of share[y, t] times the cycle's cost (with the correction and
+   the one-off values, as `cycles_by_category`). The chunks of a model
+   with tunnels fill it as they fill the other outputs.
+3. `pex_run_psa()`: for a cohort model (Markov or partitioned survival)
+   whose budget impact can be computed (a budget table without problems,
+   no longer than the time horizon of the model the PSA runs, a
+   scenario's for the PSA of a scenario, and cost categories),
+   `costs_by_year`: an array samples x years x strategies x cost
+   categories, with the strategies and categories as dimnames, for the
+   years 1 to the last year of the budget table; NULL otherwise. Its other
+   results are identical with and without a budget table.
+4. `pex_budget_impact(results)` also takes a `pex_psa` of a cohort model.
+   The checks are the base case's, against the model the PSA ran (a
+   scenario's time horizon: "... longer than the time horizon of 3 years
+   in scenario 'Short'"), then:
+   - without `costs_by_year`: "the PSA kept no yearly costs, as the model
+     had no budget table it could use when the PSA ran. Run the PSA again
+     to see the budget impact of its samples.";
+   - a budget with more years than kept: "the PSA kept the costs of the
+     first 3 years after starting, the years of the budget table when it
+     ran, and this budget runs for 5 years. Run the PSA again to see the
+     budget impact of its samples.";
+   - the result has the base case's data frames, with means over the
+     samples computed from the mean costs per person (so `by_strategy`
+     adds up to `years`); `years` adds `impact_lower` and `impact_upper`,
+     `cumulative_lower` and `cumulative_upper` (the 2.5th and 97.5th
+     percentiles, `quantile()` type 7 as in `summary.pex_psa()`) and
+     `prob_increase` (the share of samples with the year's impact above
+     0); `samples` has `sample`, `year`, `cost_current`, `cost_new`,
+     `impact` and `cumulative_impact`; attributes `n_sim` and `scenario`
+     (NULL for the base case).
+   - The message for other objects becomes "'results' must come from
+     pex_run() or pex_run_psa()." (an existing test expects its start).
+5. `print()` of a PSA's budget impact: "Budget impact, undiscounted
+   (GBP): means over 1,000 PSA samples, with 95% intervals" and a table of
+   the year, the mean costs with each mix, the budget impact and the
+   cumulative impact with their intervals, and the probability that the
+   new mix costs more (`.pex_budget_psa_table()`, shared with the app and
+   the report). The base case's print is unchanged.
+6. `pex_plot_budget_impact()` of a PSA's budget impact: a bar per year at
+   the mean impact, a whisker from the 2.5th to the 97.5th percentile, a
+   line at 0 and the means beside the whiskers when they fit; title
+   "Budget impact of each year: mean and 95% interval". The base case's
+   plot is unchanged.
+7. `.pex_psa_budget(psa, model, categories)`: the budget impact of the
+   samples with `model`'s budget table, the sentence saying why it cannot
+   be computed, or NULL for a simulation or a model without a budget table.
+8. App: a *Budget impact* card in the PSA tab, under the samples download,
+   shown once a PSA has run on a cohort model with a budget table: a note,
+   the table and the plot, with the cost categories ticked in the budget
+   card, or the reason it cannot be computed. Both views.
+9. Report: in the PSA section, after its summary tables, "Budget impact"
+   with a note, the table and the plot (all cost categories, as the
+   base-case section), or the reason; nothing when the base-case section
+   already says that the budget impact cannot be computed.
+10. Methods: the budget section adds a sentence when the PSA gives the
+    budget impact of its samples (its mean, its 2.5th and 97.5th
+    percentiles and the share of samples above 0).
+11. R script: `# print(pex_budget_impact(psa))`, with the chosen cost
+    categories, after the budget lines.
+12. Documentation: `?pex_budget_impact`, `?pex_run_psa` (`costs_by_year`),
+    `?pex_plots`, NEWS, D94, the guide (budget section), CLAUDE.md, the
+    function index. Validation: the cross-check compares the budget impact
+    of three samples with heemod's open cohort run with each sample's
+    values (D72's model with distributions).
+
+Plan (10.3): new test blocks in `test-pex_analysis_f.R` after the budget
+tests: (a) each sample's budget impact by hand for `pex_test_budget()`
+with beta distributions (costs per person 100 (1 - p_A)^(y - 1) and
+300 (1 - p_B)^(y - 1)), with the means, intervals, probabilities, samples,
+attributes and categories; (b) each sample's costs equal the base case run
+at the sample's values (the HIV example, and THR with a budget table, per
+category and year); (c) a PSA keeps the costs only when it can (no budget
+table, a longer budget, a scenario's shorter horizon, a simulation), its
+other results are identical with and without a budget table, and chunks
+keep the samples in order (`chunk_size`, and the engine's tunnel chunks
+through `max_cells`); (d) print. `test-pex_plot_f.R`: the PSA plot's
+title and labels. `test-pex_report_f.R`: the PSA section's budget part,
+and its reason when the table has more years than the PSA kept.
+`test-pex_methods_f.R`: the sentence. `test-pex_app_f.R`: the card in the
+UI and a `testServer()` flow (PSA, table, categories, a budget table made
+longer after the PSA). `test-pex_io_f.R`: the R script line. Then
+`R/pex_engine_f.R` (`budget_years`), `R/pex_analysis_f.R`
+(`.pex_year_shares()`, `.pex_psa_budget_years()`, `pex_run_psa()`,
+`pex_budget_impact()`, print), `R/pex_report_f.R`
+(`.pex_budget_psa_table()`, `.pex_psa_budget()`, the report part),
+`R/pex_plot_f.R`, `R/pex_methods_f.R`, `R/pex_io_f.R` and
+`R/pex_app_f.R`; documentation; cross-check; checks, with the time of a
+1,000-sample HIV PSA with and without its budget table.
+
+Plan review: point 2 must leave the other outputs as they are: test (c)
+compares them with and without a budget table, and the existing engine
+tests stay. Point 3's years come from the model the PSA runs; a scenario
+cannot change the budget table or the cycle length, only the time horizon
+and the correction, both covered (the horizon by test (c), the correction
+by the engine itself). Point 4's means and samples agree to rounding,
+which test (a) checks. Point 8 uses the current budget table because the
+table changes no result (`.pex_same_results()`); the app test changes it
+after the PSA. Memory: the app's largest PSA (20,000 samples) of a model
+with three strategies, three categories and a five-year budget keeps 7 MB.
+Existing tests: the error test for other objects matches the start of the
+new message; no test pins the names of a PSA's fields; the report test of
+the HIV PSA (from the app) gains a section; the web test compares only
+costs and QALYs. The web version gets the card as well, as it sources the
+same files.
+
+Status (10.3): done. Tests: seven of the nine new blocks pass (132
+expectations); the fixes of the other two await permission (5.1): the PSA
+plot's test reads the PDF with the helper of item 8, so it errors in a
+UTF-8 locale and passes in the C locale (5 expectations); the app test's
+PSA is shadowed by the server's reactive inside `testServer()` (item 25;
+a copy with the PSA renamed passes all 9 expectations). The seven affected
+files otherwise fail only in their known 5.1 items (1-4, 8, 9, 11, 12,
+14-15, 23), and the full suite gives 20 failures and 12 errors (5,971
+expectations pass), all of them 5.1 items: the two errors added are those
+of items 8 and 25. Each sample's yearly costs also
+equal the base case run at the sample's values for the Sick-Sicker model
+with time in a state and one-off costs (to 1e-15) and for the partitioned
+survival example with monthly cycles (1e-14). Cross-check: heemod's open
+cohort at each of three samples' values gives the same budget impact in
+each of five years (15 numbers, exact); 2,672 numbers agree in all. Time:
+a 1,000-sample HIV PSA takes 3 ms longer with its budget table (median of
+40 alternating runs; THR and the partitioned survival example 3 and 6 ms).
+One change from the plan: the app's card sits at the end of the PSA tab,
+after the plots, rather than under the samples download (point 8), so that
+the cost-effectiveness plane and the acceptability curves keep their place;
+the card shows only for a model with a budget table. Code review (high, six
+findings, all fixed): the PSA plot's axis now includes a mean outside its
+interval, with the label beyond the further of the two; the methods check
+what the PSA kept (`.pex_psa_kept_problem()`, shared with
+`pex_budget_impact()`) instead of computing the budget impact; the methods
+name the scenario of a scenario's PSA; the card stays hidden for a
+simulation's PSA kept after the model became a cohort model; the card's
+place is recorded here; a roxygen line is rewrapped.

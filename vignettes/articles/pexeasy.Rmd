@@ -1153,9 +1153,24 @@ lowers the costs of medical care:
 pex_budget_impact(res, categories = "medical")$years
 ```
 
+The PSA of a model with a budget table also keeps each sample's costs in the
+years of the table, so `pex_budget_impact()` of the PSA gives the budget
+impact of each sample: each year's mean over the samples with its 95%
+interval, the probability that the new mix costs more, and the interval of
+the cumulative impact. Each sample's results are in `psa_bi$samples`.
+
+```{r}
+psa_bi <- pex_budget_impact(psa)
+psa_bi
+pex_plot_budget_impact(psa_bi)
+```
+
 In the app, the *Budget impact* card of the Results page has the budget
 table, which can be pasted from a spreadsheet, and boxes to choose the cost
-categories. The table is saved with the model and changes no other result.
+categories. The table is saved with the model and changes no other result,
+so it can be edited after a PSA; a table with more years than the PSA kept
+needs the PSA to be run again. The PSA tab shows the budget impact of its
+samples.
 
 # Saving and sharing
 
@@ -1280,7 +1295,7 @@ functions do it in R:
 | Resources the patients of a simulation share | 3. Events; *Patients share the resources* in 2. Settings | `pex_model(resources = )`, `pex_settings(constrained = TRUE)` |
 | Checks | *Status*, *Next steps*, *Changes* | `pex_validate()`, `pex_checklist()`, `pex_changes()` |
 | Base-case results | *Results* | `pex_run()`, `summary()`, `pex_compare()`, `pex_icer()`, `pex_by_state()`, `pex_horizon()`, `pex_survival_summary()`, `pex_compare_observed()` |
-| Budget impact | *Results* | `pex_budget_impact()` |
+| Budget impact, of the base case or a PSA | *Results*; *Sensitivity*, *Probabilistic* | `pex_budget_impact()` |
 | Monte Carlo error of a simulation | *Results*, *Repeated runs* | `pex_replicate()` |
 | One-way, threshold and two-way analyses | *Sensitivity* | `pex_run_dsa()`, `pex_tornado()`, `pex_threshold()`, `pex_twoway()` |
 | Scenarios and subgroups | *Sensitivity*; subgroups also with *Paste a table* | `pex_run_scenarios()`, `pex_set_subgroups()`, `pex_run_subgroups()` and their `pex_compare_*()` |

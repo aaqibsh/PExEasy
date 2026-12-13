@@ -96,6 +96,36 @@ test_that("the budget card offers the cost categories only when there are severa
   })
 })
 
+test_that("the PSA tab shows the budget impact of the samples", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("psa_budget", "psa_budget_plot") %in% unlist(.pex_ui())))
+  expect_match(as.character(.pex_ui()), "data-display-if=\"output.psa_has_budget\"",
+               fixed = TRUE)
+  m <- pex_test_budget_psa()
+  psa <- pex_run_psa(m, n_sim = 50, seed = 3)
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    expect_false(output$psa_has_budget)
+    session$setInputs(psa_n = 50, psa_seed = 3, run_psa = 1)
+    expect_true(output$psa_has_budget)
+    y <- pex_budget_impact(psa)$years
+    expect_match(output$psa_budget, .pex_fmt(y$cumulative_impact[3], 0), fixed = TRUE)
+    session$setInputs(budget_categories = "drug")
+    y <- pex_budget_impact(psa, categories = "drug")$years
+    expect_match(output$psa_budget, .pex_fmt(y$cumulative_impact[3], 0), fixed = TRUE)
+    # The budget table changes no result, so it can change after the PSA.
+    g <- .pex_grid_get(model(), "budget")
+    rows <- rbind(m$budget, data.frame(year = 4, strategy = "A", current = 10, new = 10))
+    session$setInputs(grid_budget = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(nrow(model()$budget), 7)
+    expect_true(output$psa_has_budget)
+    expect_error(output$psa_budget, "The PSA kept the costs of the first 3 years", fixed = TRUE)
+  })
+})
+
 test_that("server applies edits of parameter groups and keeps the PSA", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

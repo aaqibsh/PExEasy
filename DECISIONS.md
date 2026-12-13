@@ -2904,3 +2904,54 @@ later), **Open** (needs your input before going further).
   of four (5.1 item 24) brings groups of five or more to the app, the
   report and the methods.
 
+
+### D94. The uncertainty of the budget impact — Adopted **[discuss]**
+
+- **What:** the PSA of a cohort model with a budget table keeps each
+  sample's undiscounted cost per person of each strategy and cost category
+  in each year after starting, up to the table's last year.
+  `pex_budget_impact()` of the PSA gives each year's budget impact and the
+  cumulative impact as means over the samples with 95% intervals (the
+  2.5th and 97.5th percentiles), the share of samples in which the new mix
+  costs more, and each sample's results; `pex_plot_budget_impact()` draws
+  each year's impact with its interval; the app's PSA tab, the report and
+  the methods file show it.
+- **Why:** D72 left the budget impact deterministic. According to PubMed,
+  the ISPOR task force recommends that the sensitivity analysis of a
+  budget impact be of alternative scenarios chosen from the decision
+  maker's perspective (Sullivan et al. 2014,
+  https://doi.org/10.1016/j.jval.2013.08.2291), and published analyses
+  also report probabilistic intervals of the budget impact (Neppelenbroek
+  et al. 2024, https://doi.org/10.1136/bmjoq-2023-002578) or the
+  probability that it is a saving (Piemontese et al. 2022,
+  https://doi.org/10.1371/journal.pone.0268708). The budget impact of a
+  scenario was already available in R
+  (`pex_budget_impact(pex_run(pex_apply_scenario(model, s)))`), and the
+  PSA of a scenario (D92) now gives its budget impact too; the intervals
+  add the parameter uncertainty that a single run hides.
+- **How:** the engine adds each cycle's undiscounted costs into the years
+  after starting that the cycle spans, with D72's shares (exact when the
+  cycles divide a year), into an array of samples x years x strategies x
+  categories: at most two additions per cycle and category, for the
+  cycles in the budget's years, and none for a model without a budget
+  table. Each sample's budget impact is the base case's sum over cohorts
+  with that sample's costs; the means come from the mean costs per
+  person, so the results by strategy and category add up to the totals.
+  Checked: each sample's budget impact equals heemod's open cohort
+  (`define_inflow()`) run at the sample's values (three samples, five
+  years, exact; the validation article), and each sample's yearly costs
+  equal the base case run at its values (the HIV, hip replacement and
+  partitioned survival examples in the tests, and the Sick-Sicker model
+  with time in a state and one-off costs, to 1e-15). A 1,000-sample PSA of
+  the HIV example takes 3 ms longer with its five-year budget table (0.095
+  s; median of 40 alternating runs), and keeps 0.2 MB more.
+- **[discuss]:** (1) the PSA keeps the years of the budget table as it is
+  when the PSA runs: as the table changes no result, a longer table, or
+  one added after the PSA, asks for the PSA to be run again; keeping
+  every year up to the time horizon would take more memory, in proportion.
+  (2) The intervals are those of each year's budget impact and of the
+  cumulative impact; the costs with each mix and the results by strategy
+  and category are means (each sample's totals are in `samples`). (3) The
+  app does not show the budget impact of each scenario, ISPOR's
+  recommended sensitivity analysis, which R gives; it is proposed as the
+  next roadmap item.

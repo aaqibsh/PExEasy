@@ -221,6 +221,164 @@ test_that("pex_budget_impact says when the model has no cost categories", {
                "the model has no cost categories, so all its costs are zero", fixed = TRUE)
 })
 
+test_that("pex_budget_impact of a PSA gives the budget impact of each sample", {
+  m <- pex_test_budget_psa()
+  psa <- pex_run_psa(m, n_sim = 40, seed = 3)
+  expect_identical(dim(psa$costs_by_year), c(40L, 3L, 2L, 2L))
+  expect_identical(dimnames(psa$costs_by_year)[3:4], list(c("A", "B"), c("drug", "care")))
+  bia <- pex_budget_impact(psa)
+  expect_s3_class(bia, "pex_budget_impact")
+  expect_identical(attr(bia, "n_sim"), 40L)
+  expect_null(attr(bia, "scenario"))
+  # Costs per person in year y: 100 (1 - p_A)^(y - 1) with A and
+  # (c_B + 50) (1 - p_B)^(y - 1) with B, counted at the start of each year.
+  p <- psa$params
+  alive_a <- outer(1 - p[, "p_A"], 0:2, `^`)
+  alive_b <- outer(1 - p[, "p_B"], 0:2, `^`)
+  a <- 100 * alive_a
+  b <- (p[, "c_B"] + 50) * alive_b
+  cost <- function(n_a, n_b, a, b) {
+    out <- matrix(0, 40, 3)
+    for (t in 1:3) for (x in seq_len(t)) {
+      out[, t] <- out[, t] + n_a[x] * a[, t - x + 1] + n_b[x] * b[, t - x + 1]
+    }
+    out
+  }
+  current <- cost(c(1000, 100, 100), c(0, 0, 0), a, b)
+  new <- cost(c(900, 50, 50), c(100, 50, 50), a, b)
+  impact <- new - current
+  cumulative <- t(apply(impact, 1, cumsum))
+  expect_true(any(impact < 0) && any(impact > 0))
+  s <- bia$samples
+  expect_named(s, c("sample", "year", "cost_current", "cost_new", "impact", "cumulative_impact"))
+  expect_equal(s$sample, rep(1:40, each = 3))
+  expect_equal(s$year, rep(1:3, 40))
+  expect_equal(s$cost_current, as.vector(t(current)))
+  expect_equal(s$cost_new, as.vector(t(new)))
+  expect_equal(s$impact, as.vector(t(impact)))
+  expect_equal(s$cumulative_impact, as.vector(t(cumulative)))
+  y <- bia$years
+  quantiles <- function(x, prob) apply(x, 2, stats::quantile, prob, names = FALSE)
+  expect_named(y, c("year", "cost_current", "cost_new", "impact", "cumulative_impact",
+                    "impact_lower", "impact_upper", "cumulative_lower", "cumulative_upper",
+                    "prob_increase"))
+  expect_equal(y$cost_current, colMeans(current))
+  expect_equal(y$cost_new, colMeans(new))
+  expect_equal(y$impact, colMeans(impact))
+  expect_equal(y$cumulative_impact, colMeans(cumulative))
+  expect_equal(y$impact_lower, quantiles(impact, 0.025))
+  expect_equal(y$impact_upper, quantiles(impact, 0.975))
+  expect_equal(y$cumulative_lower, quantiles(cumulative, 0.025))
+  expect_equal(y$cumulative_upper, quantiles(cumulative, 0.975))
+  expect_equal(y$prob_increase, colMeans(impact > 0))
+  expect_equal(bia$per_person$cost, c(colMeans(a), colMeans(b)))
+  st <- bia$by_strategy
+  expect_equal(st$cost_new[st$strategy == "B"], colMeans(cost(c(0, 0, 0), c(100, 50, 50), a, b)))
+  expect_equal(unname(rowsum(st$cost_new, st$year)[, 1]), y$cost_new)
+  k <- bia$by_category
+  drug_a <- 60 * alive_a
+  drug_b <- p[, "c_B"] * alive_b
+  expect_equal(k$cost_new[k$category == "drug"],
+               colMeans(cost(c(900, 50, 50), c(100, 50, 50), drug_a, drug_b)))
+  drug <- pex_budget_impact(psa, categories = "drug")
+  expect_equal(drug$per_person$cost, c(colMeans(drug_a), colMeans(drug_b)))
+  drug_impact <- cost(c(900, 50, 50), c(100, 50, 50), drug_a, drug_b) -
+    cost(c(1000, 100, 100), c(0, 0, 0), drug_a, drug_b)
+  expect_equal(drug$samples$impact, as.vector(t(drug_impact)))
+  expect_equal(drug$years$prob_increase, colMeans(drug_impact > 0))
+  expect_equal(attr(drug, "categories"), "drug")
+  expect_output(print(bia), "means over 40 PSA samples, with 95% intervals", fixed = TRUE)
+  expect_output(print(bia), "Probability the new mix costs more", fixed = TRUE)
+  expect_output(print(bia), paste0(.pex_fmt(y$impact[1], 0), " (",
+                                   .pex_fmt(y$impact_lower[1], 0), " to ",
+                                   .pex_fmt(y$impact_upper[1], 0), ")"), fixed = TRUE)
+})
+
+test_that("each PSA sample's yearly costs are those of the base case at its values", {
+  thr <- pex_add_budget(pex_example("thr"), data.frame(
+    year = rep(1:4, each = 2), strategy = c("Standard", "NP1"),
+    current = c(500, 0, 400, 0, 300, 0, 200, 0), new = c(300, 200, 200, 200, 100, 200, 0, 200)))
+  psm <- pex_add_budget(pex_example("cancer_psm"), data.frame(
+    year = c(1, 1, 2, 2), strategy = c("Standard care", "New drug"),
+    current = c(100, 0, 100, 0), new = c(60, 40, 40, 60)))
+  for (m in list(pex_example("hiv"), thr, psm)) {
+    psa <- pex_run_psa(m, n_sim = 12, seed = 5)
+    kept <- psa$costs_by_year
+    expect_identical(dim(kept)[2L], as.integer(max(m$budget$year)))
+    bia <- pex_budget_impact(psa)
+    for (i in c(1L, 7L, 12L)) {
+      x <- m
+      x$parameters$value <- unname(psa$params[i, x$parameters$name])
+      res <- suppressWarnings(pex_run(x))
+      for (k in x$strategies$name) {
+        for (ct in x$cost_categories$name) {
+          pp <- pex_budget_impact(res, categories = ct)$per_person
+          expect_equal(unname(kept[i, , k, ct]), pp$cost[pp$strategy == k], tolerance = 1e-12)
+        }
+      }
+      base <- pex_budget_impact(res)$years
+      s <- bia$samples[bia$samples$sample == i, ]
+      expect_equal(s$cost_current, base$cost_current, tolerance = 1e-12)
+      expect_equal(s$cost_new, base$cost_new, tolerance = 1e-12)
+      expect_equal(s$cumulative_impact, base$cumulative_impact, tolerance = 1e-12)
+    }
+  }
+})
+
+test_that("a PSA keeps the yearly costs of a budget only when it can compute them", {
+  m <- pex_test_budget_psa()
+  psa <- pex_run_psa(m, n_sim = 20, seed = 2)
+  none <- pex_run_psa(pex_add_budget(m, m$budget[0, ]), n_sim = 20, seed = 2)
+  expect_null(none$costs_by_year)
+  for (f in c("params", "cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
+    expect_identical(none[[f]], psa[[f]])
+  }
+  expect_error(pex_budget_impact(none), "the model has no budget table", fixed = TRUE)
+  expect_error(pex_budget_impact(none, budget = m$budget),
+               paste0("the PSA kept no yearly costs, as the model had no budget table it ",
+                      "could use when the PSA ran. Run the PSA again"), fixed = TRUE)
+  longer <- rbind(m$budget, data.frame(year = 4, strategy = "A", current = 10, new = 10))
+  expect_error(pex_budget_impact(psa, budget = longer),
+               paste0("the PSA kept the costs of the first 3 years after starting, the years ",
+                      "of the budget table when it ran, and this budget runs for 4 years. Run ",
+                      "the PSA again"), fixed = TRUE)
+  first <- m$budget[m$budget$year <= 2, ]
+  expect_equal(pex_budget_impact(psa, budget = first)$samples$impact,
+               pex_budget_impact(psa)$samples$impact[rep(c(TRUE, TRUE, FALSE), 20)])
+  expect_identical(pex_run_psa(m, n_sim = 20, seed = 2, chunk_size = 7)$costs_by_year,
+                   psa$costs_by_year)
+  short <- pex_add_scenarios(m, data.frame(scenario = c("Short", "Rate"),
+                                           input = c("time_horizon", "discount_costs"),
+                                           value = c("2", "0.1")))
+  short_psa <- pex_run_psa(short, n_sim = 20, seed = 2, scenario = "Short")
+  expect_null(short_psa$costs_by_year)
+  expect_error(pex_budget_impact(short_psa),
+               paste0("the budget runs for 3 years, longer than the time horizon of 2 years in ",
+                      "scenario 'Short'"), fixed = TRUE)
+  rate_psa <- pex_run_psa(short, n_sim = 20, seed = 2, scenario = "Rate")
+  expect_identical(rate_psa$costs_by_year, psa$costs_by_year)
+  expect_identical(attr(pex_budget_impact(rate_psa), "scenario"), "Rate")
+  des <- structure(list(model = pex_test_des()), class = "pex_psa")
+  expect_error(pex_budget_impact(des), "not available for patient-level simulations",
+               fixed = TRUE)
+  expect_error(pex_budget_impact(psa$cost), "'results' must come from pex_run() or pex_run_psa()",
+               fixed = TRUE)
+})
+
+test_that("the engine's chunks of runs keep each run's yearly costs", {
+  m <- pex_add_budget(pex_example("sick_sicker_time"), data.frame(
+    year = c(1, 1, 2, 2), strategy = c("SoC", "AB"), current = c(100, 0, 100, 0),
+    new = c(50, 50, 50, 50)))
+  prep <- .pex_prepare(m)
+  pm <- pex_sample_parameters(m, 5, seed = 1)
+  whole <- .pex_engine(prep, pm, budget_years = 2L)
+  parts <- .pex_engine(prep, pm, budget_years = 2L, max_cells = 1)
+  expect_identical(dim(whole$cat_years), c(5L, 2L, 4L, 1L))
+  expect_identical(parts$cat_years, whole$cat_years)
+  expect_identical(parts$cost_undisc, whole$cost_undisc)
+  expect_null(.pex_engine(prep, pm)$cat_years)
+})
+
 test_that("pex_by_state tabulates an outcome by health state", {
   res <- pex_run(pex_example("sick_sicker"))
   tab <- pex_by_state(res)

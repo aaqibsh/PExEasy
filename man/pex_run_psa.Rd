@@ -74,10 +74,15 @@ about DSA ranges; the rounding of its time horizon to whole cycles; and
 its changes of uniform parameters, which the PSA does not use: a data
 frame with \code{section}, \code{item} and \code{message}, without rows for the base
 case), \code{n_sim}, \code{seed}, the sampled parameters \code{params} (samples x
-parameters) and matrices (samples x strategies) \code{cost}, \code{qaly}, \code{ly} and
-their undiscounted versions. Use \code{\link[=summary]{summary()}}, \code{\link[=pex_ceac]{pex_ceac()}}, \code{\link[=pex_evpi]{pex_evpi()}}
-and \code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}}. \code{as.data.frame()} gives a data frame with one
-row per sample: \code{sample} (its number; \verb{Sample number} when a parameter
+parameters), matrices (samples x strategies) \code{cost}, \code{qaly}, \code{ly} and
+their undiscounted versions, and \code{costs_by_year}: for a cohort model
+whose budget impact can be computed, each sample's undiscounted cost per
+person of each strategy, by cost category, in each year after starting
+it up to the last year of the budget table (an array of samples x years
+x strategies x cost categories, for \code{\link[=pex_budget_impact]{pex_budget_impact()}}), and \code{NULL}
+otherwise. Use \code{\link[=summary]{summary()}}, \code{\link[=pex_ceac]{pex_ceac()}}, \code{\link[=pex_evpi]{pex_evpi()}},
+\code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}} and \code{\link[=pex_budget_impact]{pex_budget_impact()}}. \code{as.data.frame()} gives
+a data frame with one row per sample: \code{sample} (its number; \verb{Sample number} when a parameter
 is called \code{sample}), the value of each parameter in the sample (a
 parameter without a distribution keeps its value), then each strategy's
 discounted costs, QALYs and life years, in columns named

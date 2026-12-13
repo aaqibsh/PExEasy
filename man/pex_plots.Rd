@@ -207,6 +207,9 @@ bilinearly, for the drawing only.
 \item \code{pex_plot_budget_impact()}: the cost of each year with the current and
 with the new mix of treatments, from \code{\link[=pex_budget_impact]{pex_budget_impact()}}, with the
 budget impact (new minus current) over each year when the labels fit.
+For the budget impact of a PSA, each year's budget impact: a bar at its
+mean over the samples and a whisker over its 95\% interval, with the
+means beside the whiskers when the labels fit.
 }
 }
 \examples{

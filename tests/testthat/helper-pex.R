@@ -116,6 +116,34 @@ pex_test_budget <- function(cycle_length = 1, n_cycles = 10) {
                         new = c(900, 100, 50, 50, 50, 50)))
 }
 
+# pex_test_budget() with uncertain risks and an uncertain drug cost of B, for
+# the budget impact of PSA samples by hand: p_A ~ beta(0.2, SE 0.04), p_B ~
+# beta(0.1, SE 0.03) and B's drug cost a year c_B ~ gamma(100, SE 60), so that
+# B costs less than A (100) in some samples.
+pex_test_budget_psa <- function() {
+  pex_model(
+    name = "Budget test",
+    settings = pex_settings(cycle_length = 1, n_cycles = 10, correction = "start"),
+    states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+    strategies = c("A", "B"),
+    cost_categories = c("drug", "care"),
+    parameters = data.frame(name = c("p_A", "p_B", "c_B"), value = c(0.2, 0.1, 100),
+                            dist = c("beta", "beta", "gamma"), se = c(0.04, 0.03, 60)),
+    transitions = data.frame(
+      strategy = c("A", "B", NA, NA), from = c("Alive", "Alive", "Alive", "Dead"),
+      to = c("Dead", "Dead", "Alive", "Dead"),
+      expression = c("rescale_prob(p_A, 1, cycle_length)",
+                     "rescale_prob(p_B, 1, cycle_length)", "C", "1")),
+    state_values = data.frame(
+      strategy = c(NA, "A", "A", "B", "B"), state = "Alive",
+      value = c("utility", "drug", "care", "drug", "care"),
+      expression = c("0.8", "60 * cycle_length", "40 * cycle_length", "c_B * cycle_length",
+                     "50 * cycle_length")),
+    budget = data.frame(year = rep(1:3, each = 2), strategy = c("A", "B"),
+                        current = c(1000, 0, 100, 0, 100, 0),
+                        new = c(900, 100, 50, 50, 50, 50)))
+}
+
 # The text a plot writes, from an uncompressed PDF.
 pex_drawn_text <- function(draw) {
   f <- tempfile(fileext = ".pdf")

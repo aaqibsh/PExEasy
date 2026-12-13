@@ -99,6 +99,15 @@ test_that("pex_plot_budget_impact draws the costs of each year with both mixes",
   expect_error(pex_plot_budget_impact(data.frame(year = 1)), "pex_budget_impact", fixed = TRUE)
 })
 
+test_that("pex_plot_budget_impact draws a PSA's budget impact with its interval", {
+  bia <- pex_budget_impact(pex_run_psa(pex_test_budget_psa(), n_sim = 40, seed = 3))
+  txt <- pex_drawn_text(function() expect_invisible(pex_plot_budget_impact(bia)))
+  expect_match(txt, "(Budget impact of each year: mean and 95% interval) Tj", fixed = TRUE)
+  expect_match(txt, "(Budget impact per year \\(GBP\\)) Tj", fixed = TRUE)
+  expect_match(txt, paste0("(+", .pex_num_label(bia$years$impact[1], 3), ") Tj"), fixed = TRUE)
+  expect_false(grepl("(Current mix) Tj", txt, fixed = TRUE))
+})
+
 test_that("pex_plot_survival draws each curve and returns them", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

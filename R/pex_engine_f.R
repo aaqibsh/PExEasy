@@ -174,7 +174,7 @@
 }
 
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
-                        max_cells = .pex_max_cells) {
+                        max_cells = .pex_max_cells, budget_years = 0L) {
   # One-way and threshold-like runs of a simulation simulate the same patients.
   if (prep$type == "des") return(.pex_des_engine(prep, pm, run_labels))
   R <- nrow(pm)
@@ -193,6 +193,10 @@
               ly_undisc = res_mat(),
               cat_disc = array(0, c(R, n_cat, K)),
               cat_undisc = array(0, c(R, n_cat, K)))
+  # The undiscounted cost of each category in each of the first
+  # `budget_years` years after starting (runs x years x strategies x
+  # categories), for the budget impact of a PSA (D94).
+  if (budget_years > 0L) out$cat_years <- array(0, c(R, budget_years, K, n_cat))
 
   # A tunnel has a row of transitions per run and cycle in the state: run
   # large batches of runs in chunks.
@@ -201,14 +205,22 @@
     for (from in seq.int(1L, R, by = chunk)) {
       rows <- from:min(R, from + chunk - 1)
       part <- .pex_engine(prep, pm[rows, , drop = FALSE],
-                          run_labels = function(i) label(rows[i]), max_cells = max_cells)
+                          run_labels = function(i) label(rows[i]), max_cells = max_cells,
+                          budget_years = budget_years)
       for (nm in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
         out[[nm]][rows, ] <- part[[nm]]
       }
       out$cat_disc[rows, , ] <- part$cat_disc
       out$cat_undisc[rows, , ] <- part$cat_undisc
+      if (budget_years > 0L) out$cat_years[rows, , , ] <- part$cat_years
     }
     return(out)
+  }
+  # Each cycle's costs go to the years it spans, in proportion to its time in
+  # each, as in pex_budget_impact(): the years of cycle t are years_of[[t]].
+  if (budget_years > 0L) {
+    year_share <- .pex_year_shares(N, h, budget_years)
+    years_of <- lapply(seq_len(N), \(t) which(year_share[, t] > 0))
   }
 
   k_exp <- if (prep$timing == "start") 0:(N - 1L) else seq_len(N)
@@ -443,6 +455,7 @@
 
     cat_d <- matrix(0, R, n_cat)
     cat_u <- matrix(0, R, n_cat)
+    if (budget_years > 0L) cat_y <- array(0, c(R, budget_years, n_cat))
     qaly_d <- qaly_u <- ly_d <- ly_u <- numeric(R)
     if (psm) {
       sh <- psm_shares(do.call(cbind, curves_at(0L)), NULL, 0, st$curves)
@@ -614,6 +627,9 @@
           cat_d[, c] <- cat_d[, c] + c_t * dfc
           c_tot <- c_tot + c_t
           if (keep_cycles) cyc_cat[t, c] <- c_t[1L]
+          if (budget_years > 0L) {
+            for (y in years_of[[t]]) cat_y[, y, c] <- cat_y[, y, c] + year_share[y, t] * c_t
+          }
         }
         qaly_u <- qaly_u + q_t
         qaly_d <- qaly_d + q_t * dfe
@@ -663,6 +679,7 @@
     out$ly_undisc[, s] <- ly_u
     out$cat_disc[, , s] <- cat_d
     out$cat_undisc[, , s] <- cat_u
+    if (budget_years > 0L) out$cat_years[, , s, ] <- cat_y
     if (keep_cycles) {
       nm <- st$name
       out$trace[[nm]] <- trace

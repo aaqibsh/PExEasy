@@ -516,12 +516,13 @@ pex_to_r_script <- function(model, path = NULL) {
   if (nrow(model$budget) > 0L) {
     all_categories <- model$cost_categories$name
     chosen <- .pex_budget_choice(a$budget_categories, all_categories)
+    categories <- if (length(chosen) > 0L && length(chosen) < length(all_categories)) {
+      paste0(", categories = ", .pex_r_vector(chosen, "#   "))
+    }
     lines <- c(lines,
-               paste0("# budget <- pex_budget_impact(results",
-                      if (length(chosen) > 0L && length(chosen) < length(all_categories)) {
-                        paste0(", categories = ", .pex_r_vector(chosen, "#   "))
-                      }, ")"),
-               "# print(budget)")
+               paste0("# budget <- pex_budget_impact(results", categories, ")"),
+               "# print(budget)",
+               paste0("# print(pex_budget_impact(psa", categories, "))"))
   }
   lines
 }

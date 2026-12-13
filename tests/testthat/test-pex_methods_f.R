@@ -116,6 +116,21 @@ test_that("pex_methods describes each sensitivity analysis it is given", {
   expect_identical(heads[heads %in% paste("###", analyses)], paste("###", analyses))
 })
 
+test_that("pex_methods says when the PSA gives the budget impact of its samples", {
+  m <- pex_test_budget_psa()
+  psa <- pex_run_psa(m, n_sim = 30, seed = 1)
+  sentence <- paste("The budget impact was also computed for each sample of the probabilistic",
+                    "sensitivity analysis, with that sample's costs")
+  md <- pex_methods(m, psa = psa)
+  budget <- sub("^.*\n## Budget impact\n", "", md)
+  expect_match(budget, sentence, fixed = TRUE)
+  expect_match(budget, "its 2.5th and 97.5th percentiles", fixed = TRUE)
+  expect_false(grepl(sentence, pex_methods(m), fixed = TRUE))
+  longer <- pex_add_budget(m, rbind(m$budget, data.frame(year = 4, strategy = "A",
+                                                         current = 10, new = 10)))
+  expect_false(grepl(sentence, pex_methods(longer, psa = psa), fixed = TRUE))
+})
+
 test_that("the comparison and the PSA give their rules for signs, ties and few values", {
   m <- pex_example("hiv")
   md <- pex_methods(m, psa = pex_run_psa(m, n_sim = 50, seed = 1))

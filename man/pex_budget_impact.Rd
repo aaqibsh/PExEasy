@@ -7,7 +7,9 @@
 pex_budget_impact(results, budget = NULL, categories = NULL)
 }
 \arguments{
-\item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}.}
+\item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}, or a \code{pex_psa}
+object from \code{\link[=pex_run_psa]{pex_run_psa()}} for the budget impact of each of its
+samples.}
 
 \item{budget}{A data frame with \code{year}, \code{strategy}, \code{current} and \code{new}:
 the people who start each strategy in each year without and with the new
@@ -30,12 +32,24 @@ starting it (year 1 is the first).
 }
 
 Attributes \code{categories} (those included), \code{currency} and \code{strategies}.
+
+For a PSA, the costs, the budget impact and the costs per person are
+means over the samples; \code{years} adds \code{impact_lower} and \code{impact_upper}
+(the 2.5th and 97.5th percentiles of the year's budget impact over the
+samples), \code{cumulative_lower} and \code{cumulative_upper} (those of the
+cumulative impact) and \code{prob_increase} (the share of samples in which
+the year's budget impact is above 0: the new mix costs more); \code{samples}
+gives each sample's \code{cost_current}, \code{cost_new}, \code{impact} and
+\code{cumulative_impact} by \code{sample} and \code{year}; and attributes \code{n_sim} and
+\code{scenario} (that of the PSA, or \code{NULL}) are added.
 }
 \description{
 Gives what adopting a new technology would cost a health care budget in
 each year: the costs of the people who start each strategy in each year,
 with the current mix of treatments (without the new technology) and with
-the new mix, and the difference between the two.
+the new mix, and the difference between the two. From a probabilistic
+sensitivity analysis, it gives the budget impact of each sample, with its
+mean and 95\% interval.
 }
 \details{
 The people who start in a year follow the model from its start, so their
@@ -47,11 +61,25 @@ each, which is exact when the cycles divide a year. The cost of a budget
 year is the sum, over strategies and over the years up to it, of the
 people who started in each year times their cost per person in that year.
 Costs are not discounted, as a budget is the money spent in each year.
+
+The PSA of a model with a budget table (\code{\link[=pex_run_psa]{pex_run_psa()}}) keeps each
+sample's costs per person in the years of the table, so that the budget
+impact of a PSA is that of each sample, with the people of the budget
+table. The table changes no result, so it may change after the PSA; a
+table with more years than the PSA kept needs the PSA to be run again.
+The budget impact of a scenario is that of the scenario's model:
+\code{pex_budget_impact(pex_run(pex_apply_scenario(model, scenario)))}, and the
+PSA of a scenario gives the budget impact of its samples.
 }
 \examples{
 bia <- pex_budget_impact(pex_run(pex_example("hiv")))
 bia
 pex_plot_budget_impact(bia)
+# The budget impact of each PSA sample
+psa <- pex_run_psa(pex_example("hiv"), n_sim = 200, seed = 1)
+psa_bia <- pex_budget_impact(psa)
+psa_bia
+pex_plot_budget_impact(psa_bia)
 }
 \references{
 Sullivan SD, Mauskopf JA, Augustovski F, et al. Budget impact
