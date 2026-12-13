@@ -5,10 +5,11 @@
 #' Writes one web page that documents the model in full (settings, health
 #' states, strategies, parameters and every formula), its checks and its
 #' results, with the one-way, threshold, two-way, scenario and probabilistic
-#' sensitivity analyses it is given and, for a patient-level simulation, its
-#' repeated runs ([pex_replicate()]). The page has no scripts and loads nothing
-#' from the internet: plots are embedded images and state diagrams are SVG.
-#' Open it in a web browser to read it, or print it from the browser as a PDF.
+#' sensitivity analyses and the subgroup analysis it is given and, for a
+#' patient-level simulation, its repeated runs ([pex_replicate()]). The page
+#' has no scripts and loads nothing from the internet: plots are embedded
+#' images and state diagrams are SVG. Open it in a web browser to read it, or
+#' print it from the browser as a PDF.
 #'
 #' @param model A `pex_model` without errors.
 #' @param file Path of the HTML file to write, or `NULL` to only return the
@@ -31,6 +32,10 @@
 #'   Monte Carlo error is added after the results, with the table of
 #'   `summary()` and the plot of [pex_plot_replicate()] for the ICER of each
 #'   strategy against the comparator (for the cost with one strategy).
+#' @param subgroups Optional result of [pex_run_subgroups()] for this model
+#'   (refused, as for `dsa`, when run on another version of the model): the
+#'   subgroups, their shares and changes, and the comparison of each strategy
+#'   with the comparator in every subgroup and in the population.
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -44,12 +49,12 @@
 #' # utils::browseURL(path)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
-                       replicate = NULL) {
+                       replicate = NULL, subgroups = NULL) {
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite")
   .pex_check_population(population, "pex_report")
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
-                                  replicate)
+                                  replicate, subgroups)
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
   others <- setdiff(model$strategies$name, .pex_comparator(model))
@@ -85,7 +90,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
     if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others),
-    if (!is.null(psa)) .pex_report_psa(psa, model, others, wtp, population))
+    if (!is.null(psa)) .pex_report_psa(psa, model, others, wtp, population),
+    if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
   html <- paste(c(
     "<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
     # Nothing in the page may run code or load anything, whatever the model holds.
@@ -104,8 +110,9 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
 # the model. A threshold or two-way analysis may be one result or a list of
 # them; both come back as lists.
 .pex_check_analyses <- function(model, fn, dsa, scenarios, psa, threshold, twoway,
-                                replicate = NULL) {
-  single <- list(dsa = dsa, scenarios = scenarios, psa = psa, replicate = replicate)
+                                replicate = NULL, subgroups = NULL) {
+  single <- list(dsa = dsa, scenarios = scenarios, psa = psa, replicate = replicate,
+                 subgroups = subgroups)
   for (arg in names(single)) {
     x <- single[[arg]]
     if (is.null(x)) next
@@ -792,8 +799,8 @@ img, svg { max-width: 100%; height: auto; }
   out <- c("<h2>One-way sensitivity analysis</h2>",
            paste0("<p>Each parameter with a DSA range is set to its low and then its high ",
                   "value, with every other input at its base-case value. The results are ",
-                  "incremental net monetary benefits at ", .pex_money(model$settings$wtp, cur),
-                  " per QALY.</p>"))
+                  "incremental net monetary benefits at ",
+                  .pex_xml(.pex_money(model$settings$wtp, cur)), " per QALY.</p>"))
   if (length(others) == 0L) return(c(out, "<p>The model has one strategy.</p>"))
   for (k in others) {
     tor <- pex_tornado(dsa, k)
@@ -854,7 +861,7 @@ img, svg { max-width: 100%; height: auto; }
   out <- c("<h2>Scenario analysis</h2>",
            paste0("<p>Each scenario is the base case with the changes listed here, run as a ",
                   "model of its own. Results are compared with ", .pex_xml(.pex_comparator(model)),
-                  " at ", .pex_money(model$settings$wtp, cur), " per QALY.</p>"),
+                  " at ", .pex_xml(.pex_money(model$settings$wtp, cur)), " per QALY.</p>"),
            .pex_html_table(data.frame(Scenario = rows$scenario, Change = rows$input,
                                       Value = rows$value),
                            caption = "Scenarios", code = 3L))
@@ -881,6 +888,55 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_table(data.frame(Scenario = chk$scenario, Section = chk$section,
                                Warning = chk$message),
                     caption = "Warnings from the scenarios")
+  })
+}
+
+# The subgroups (D87): what each changes, and each strategy compared with the
+# comparator in every subgroup and in the population. With one strategy there
+# is nothing to compare, so the results per person are listed.
+.pex_report_subgroups <- function(sg, others) {
+  model <- sg$model
+  cur <- model$settings$currency
+  sgs <- model$subgroups
+  sv <- model$subgroup_values
+  runs <- sg$runs
+  n <- nrow(sgs)
+  out <- c("<h2>Subgroups</h2>",
+           paste0("<p>Each subgroup is the base case with the changes listed here, run as a ",
+                  "model of its own. The population's costs, QALYs and life years are the ",
+                  "subgroups' results weighted by their shares, and its ICER is that of these ",
+                  "means, not a mean of the subgroups' ICERs.",
+                  if (length(others) > 0L) {
+                    paste0(" Results are compared with ", .pex_xml(.pex_comparator(model)),
+                           " at ", .pex_xml(.pex_money(model$settings$wtp, cur)),
+                           " per QALY.")
+                  }, "</p>"),
+           .pex_html_table(data.frame(Subgroup = sgs$name, Description = sgs$description,
+                                      Share = .pex_share(runs$weight[match(sgs$name,
+                                                                           runs$subgroup)])),
+                           caption = "Subgroups"),
+           .pex_html_table(data.frame(Subgroup = sv$subgroup, Change = sv$input, Value = sv$value),
+                           caption = "Changes in each subgroup", code = 3L))
+  if (length(others) == 0L) {
+    out <- c(out, .pex_html_table(.pex_subgroup_runs_table(runs), "llrrr",
+                                  caption = "Discounted results per person"))
+  }
+  for (k in others) {
+    cmp <- pex_compare_subgroups(sg, k)
+    out <- c(out,
+             paste0("<h3>", .pex_xml(k), " compared with ", .pex_xml(cmp$comparator[1L]),
+                    "</h3>"),
+             # More than 30 subgroups are drawn as a histogram.
+             .pex_html_plot(function() pex_plot_subgroups(cmp, currency = cur),
+                            paste("Incremental net monetary benefit of", k, "by subgroup"),
+                            height = if (n > 30L) 4.5 else min(8, 1.6 + 0.45 * (n + 1))),
+             .pex_html_table(.pex_subgroup_table(cmp), "llrrrrl"))
+  }
+  chk <- sg$checks
+  c(out, if (nrow(chk) > 0L) {
+    .pex_html_table(data.frame(Subgroup = chk$subgroup, Section = chk$section,
+                               Warning = chk$message),
+                    caption = "Warnings from the subgroups")
   })
 }
 
@@ -963,7 +1019,7 @@ img, svg { max-width: 100%; height: auto; }
                    paste0("Expected value of perfect information", who)),
     "<h3>Value of information by parameter</h3>",
     paste0("<p>The expected value of partial perfect information (EVPPI)", who, " at ",
-           .pex_money(sm$wtp, cur), " per QALY: what removing the uncertainty in one ",
+           .pex_xml(.pex_money(sm$wtp, cur)), " per QALY: what removing the uncertainty in one ",
            "parameter",
            if (grouped) ", or in the parameters of a group together (in the second color),",
            " would be worth. The dashed line is the EVPI, the value of removing ",
@@ -1031,7 +1087,7 @@ img, svg { max-width: 100%; height: auto; }
   se <- (last$upper - last$inmb) / stats::qnorm(0.975)
   c("<h3>Convergence</h3>",
     paste0("<p>The mean incremental net monetary benefit (INMB) against ",
-           .pex_xml(sm$comparator), " at ", .pex_money(sm$wtp, cur), " per QALY as ",
+           .pex_xml(sm$comparator), " at ", .pex_xml(.pex_money(sm$wtp, cur)), " per QALY as ",
            "samples are added, with its 95% Monte Carlo interval (the mean plus or minus ",
            "1.96 standard errors). The interval shows how precise the mean is, not the ",
            "uncertainty in the parameters: when the line no longer drifts and the ",

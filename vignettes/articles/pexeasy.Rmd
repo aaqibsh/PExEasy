@@ -1001,6 +1001,43 @@ model with the changes of one scenario, for example to run a PSA of it. In
 the app, scenarios are edited and run under *Sensitivity*, *Scenarios*, and
 renaming a parameter or calculation updates the scenarios that use it.
 
+## Subgroup analysis
+
+Results often differ between groups of patients, such as those of different
+ages or sexes. A subgroup analysis describes this heterogeneity, which is not
+uncertainty about the inputs. Each subgroup changes some parameters, or the
+formulas of some calculations, and is run as a model of its own. The
+population's costs, QALYs and life years are the subgroups' results weighted
+by their shares of the population, and its ICER comes from these means. When
+the outcomes are not linear in the characteristics that differ between the
+subgroups, the population's results can differ from those of a patient with
+average characteristics (Zaric 2003). The THR model takes the patients' age
+and sex as parameters; the weights here are illustrative:
+
+```{r}
+thr_sg <- pex_set_subgroups(pex_example("thr"),
+                            data.frame(age_init = c(50, 60, 70, 50, 60, 70),
+                                       sex = c(0, 0, 0, 1, 1, 1)),
+                            names = paste(rep(c("Women", "Men"), each = 3),
+                                          c(50, 60, 70)),
+                            weights = c(10, 25, 20, 8, 20, 17))
+sg <- pex_run_subgroups(thr_sg)
+sg
+pex_plot_subgroups(pex_compare_subgroups(sg), currency = "GBP")
+```
+
+The weights are divided by their sum, so they can be counts, percentages or
+shares; without weights, the subgroups have equal shares. A subgroup that
+changes nothing has the results of the base case. `pex_validate()` lists
+subgroup rows that cannot be used among its warnings, and
+`pex_run_subgroups()` stops with a message that names them. `pex_report()`
+and `pex_methods()` take the results in their argument `subgroups`. In the
+app, subgroups are edited and run under *Sensitivity*, *Subgroups*. *Paste a
+table* reads a table copied from a spreadsheet, with a header row and a row
+per subgroup: a column named after each parameter or calculation that the
+subgroups change, and optional columns named name, weight and description.
+Renaming a parameter or calculation updates the subgroups that use it.
+
 # Budget impact
 
 A budget impact analysis estimates what adopting a new technology would cost

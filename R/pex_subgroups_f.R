@@ -249,6 +249,23 @@ pex_compare_subgroups <- function(x, intervention = NULL, comparator = NULL, wtp
   ifelse(is.na(w), "", paste0(vapply(signif(100 * w, 3), format, "", scientific = FALSE), "%"))
 }
 
+# The comparison of one strategy in each subgroup, as the app and the report
+# show it.
+.pex_subgroup_table <- function(cmp) {
+  data.frame(Subgroup = cmp$subgroup, Share = .pex_share(cmp$weight),
+             `Inc. cost` = .pex_fmt(cmp$inc_cost, 0), `Inc. QALYs` = .pex_fmt(cmp$inc_qaly, 3),
+             ICER = .pex_fmt(cmp$icer, 0), INMB = .pex_fmt(cmp$inmb, 0),
+             Quadrant = cmp$quadrant, check.names = FALSE)
+}
+
+# The results per person of every run, as the app and the report show them
+# for a model with one strategy, which has nothing to compare.
+.pex_subgroup_runs_table <- function(runs) {
+  data.frame(Subgroup = runs$subgroup, Share = .pex_share(runs$weight),
+             Cost = .pex_fmt(runs$cost, 0), QALYs = .pex_fmt(runs$qaly, 3),
+             `Life years` = .pex_fmt(runs$ly, 3), check.names = FALSE)
+}
+
 #' @export
 print.pex_subgroups <- function(x, ...) {
   s <- x$model$settings

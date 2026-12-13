@@ -59,7 +59,7 @@ pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 20000, 500)))
   analyses; probabilistic sensitivity analysis with correlated parameters;
   acceptability and expected loss curves; the value of information (EVPI and
   EVPPI, per person or for a population); results by health state and by
-  time horizon; budget impact.
+  time horizon; subgroups pooled into a population; budget impact.
 - **Survival data:** curves fitted to patient data, read from fitted flexsurv
   models, or fitted to patient data rebuilt from published Kaplan-Meier
   curves.

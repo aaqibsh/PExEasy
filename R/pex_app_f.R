@@ -308,6 +308,126 @@ pexeasy_app <- function(model = NULL) {
   x
 }
 
+# A pasted table of subgroups (D87) ----------------------------------------------------
+
+# The cells of one line of a pasted table, separated by `sep`. A cell that
+# starts with a double quote is quoted, as in a CSV file: it ends at the next
+# single double quote and may hold the separator, and two double quotes in it
+# stand for one. Quotes inside other cells are kept, as in has_event("death").
+.pex_table_cells <- function(line, sep) {
+  if (!grepl("\"", line, fixed = TRUE)) {
+    # A sentinel keeps an empty last cell.
+    return(trimws(utils::head(strsplit(paste0(line, sep, "."), sep, fixed = TRUE)[[1L]], -1L)))
+  }
+  chars <- strsplit(line, "", fixed = TRUE)[[1L]]
+  cells <- character(0)
+  cell <- ""
+  quoted <- FALSE
+  i <- 1L
+  while (i <= length(chars)) {
+    ch <- chars[i]
+    if (quoted) {
+      if (ch != "\"") {
+        cell <- paste0(cell, ch)
+      } else if (i < length(chars) && chars[i + 1L] == "\"") {
+        cell <- paste0(cell, ch)
+        i <- i + 1L
+      } else {
+        quoted <- FALSE
+      }
+    } else if (ch == sep) {
+      cells <- c(cells, trimws(cell))
+      cell <- ""
+    } else if (ch == "\"" && !nzchar(trimws(cell))) {
+      quoted <- TRUE
+      cell <- ""
+    } else {
+      cell <- paste0(cell, ch)
+    }
+    i <- i + 1L
+  }
+  c(cells, trimws(cell))
+}
+
+# A table of subgroups in pasted text: a header row and a row per subgroup,
+# its cells separated by tabs (as copied from a spreadsheet) when a line has a
+# tab, else by semicolons when one has a semicolon, else by commas (outside
+# quoted cells, which may hold them). A column
+# named after one of the model's `inputs` holds its values; otherwise columns
+# named name or subgroup, weight or share, and description (in any letter
+# case) give the subgroups' names, weights and descriptions, a blank first
+# header cell (as write.csv() writes for row names) marks the names, and every
+# other column is an input. The arguments of pex_set_subgroups(), which
+# checks the names and values.
+.pex_read_subgroups <- function(text, inputs = character(0)) {
+  lines <- strsplit(gsub("\r", "", paste(text, collapse = "\n"), fixed = TRUE), "\n",
+                    fixed = TRUE)[[1L]]
+  line_no <- which(grepl("[^[:space:]]", lines))
+  if (length(line_no) < 2L) {
+    stop("Paste a table with a header row and a row per subgroup.", call. = FALSE)
+  }
+  lines <- lines[line_no]
+  bare <- gsub("\"[^\"]*\"", "", lines)
+  sep <- if (any(grepl("\t", bare, fixed = TRUE))) {
+    "\t"
+  } else if (any(grepl(";", bare, fixed = TRUE))) {
+    ";"
+  } else {
+    ","
+  }
+  cells <- lapply(lines, .pex_table_cells, sep = sep)
+  header <- cells[[1L]]
+  n_cells <- lengths(cells)
+  bad <- match(TRUE, n_cells != length(header))
+  if (!is.na(bad)) {
+    stop("Line ", line_no[bad], " has ", n_cells[bad], " value", if (n_cells[bad] != 1L) "s",
+         ", but the header row has ", length(header), ".", call. = FALSE)
+  }
+  roles <- c(name = "names", subgroup = "names", weight = "weights", share = "weights",
+             description = "descriptions")
+  role <- unname(roles[tolower(header)])
+  role[is.na(role) | header %in% inputs] <- "input"
+  if (!nzchar(header[1L])) role[1L] <- "names"
+  for (r in c("names", "weights", "descriptions")) {
+    if (sum(role == r) > 1L) {
+      named <- header[role == r]
+      stop("Two columns give the subgroups' ", r, " (",
+           paste(ifelse(nzchar(named), named, "the first column"), collapse = " and "),
+           "): keep one.", call. = FALSE)
+    }
+  }
+  blank <- match(TRUE, role == "input" & !nzchar(header))
+  if (!is.na(blank)) {
+    stop("Column ", blank, " has no name in the header row: name it after the parameter or ",
+         "calculation it changes.", call. = FALSE)
+  }
+  if (!any(role == "input")) {
+    stop("The table has no column of inputs: add a column named after each parameter or ",
+         "calculation the subgroups change.", call. = FALSE)
+  }
+  values <- matrix(unlist(cells[-1L]), ncol = length(header), byrow = TRUE)
+  column <- function(r) if (any(role == r)) values[, role == r]
+  unnamed <- match("", column("names"))
+  if (!is.na(unnamed)) {
+    stop("Line ", line_no[unnamed + 1L], ": give the subgroup a name.", call. = FALSE)
+  }
+  weights <- column("weights")
+  if (!is.null(weights)) {
+    w <- .pex_number(weights)
+    bad <- match(TRUE, nzchar(weights) & is.na(w))
+    if (!is.na(bad)) {
+      stop("Line ", line_no[bad + 1L], ": the weight ", .pex_q(weights[bad]), " is not a ",
+           "number. Give weights as numbers with a decimal point, such as 25 or 0.25.",
+           call. = FALSE)
+    }
+    weights <- w
+  }
+  data <- as.data.frame(values[, role == "input", drop = FALSE], stringsAsFactors = FALSE)
+  names(data) <- header[role == "input"]
+  list(data = data, names = column("names"), weights = weights,
+       descriptions = column("descriptions"))
+}
+
 # Standard error from a confidence interval (D60) ---------------------------------------
 
 # The standard error a confidence interval gives the distribution of the
@@ -1356,6 +1476,33 @@ pexeasy_app <- function(model = NULL) {
       .pex_plot_output("scen_plot", 400),
       .pex_table_div("scen_table")),
     bslib::nav_panel(
+      "Subgroups", value = "subgroups",
+      shiny::p(class = "text-muted",
+               "A subgroup analysis shows how the results differ between groups of people,",
+               "such as age groups: heterogeneity, rather than uncertainty. Each subgroup is",
+               "the base case with some inputs changed, run as a model of its own: a",
+               "parameter (give its value) or a calculation (give its formula, in which its",
+               "own name stands for its base-case formula). The population's costs, QALYs",
+               "and life years are the subgroups' results weighted by their shares (equal",
+               "shares when no weight is given), and its ICER comes from these, not from",
+               "the subgroups' ICERs."),
+      shiny::h5("Subgroups and their weights"),
+      .pex_grid_div("grid_subgroups"),
+      shiny::actionButton("sg_paste", "Paste a table"),
+      shiny::h5(class = "mt-4", "Values in each subgroup"),
+      .pex_grid_div("grid_subgroup_values"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("sg_intervention", "Strategy", character(0),
+                                    width = "16rem"),
+                 shiny::selectInput("sg_outcome", "Outcome", outcomes, width = "20rem"),
+                 shiny::actionButton("run_sg", "Run subgroups",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::uiOutput("sg_note"),
+      # The plot's height follows the number of subgroups.
+      shiny::plotOutput("sg_plot", height = "auto", fill = FALSE),
+      .pex_table_div("sg_table"),
+      .pex_table_div("sg_runs")),
+    bslib::nav_panel(
       "Probabilistic (PSA)",
       shiny::p(class = "text-muted",
                "All parameters with a distribution are drawn at random many times. The",
@@ -1624,22 +1771,25 @@ pexeasy_app <- function(model = NULL) {
   web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
-                     "curves", "state_values", "entry_values", "scenarios", "observed",
-                     "parameter_groups", "budget", "events", "items", "reactions", "outcomes",
-                     "patient_data")
-  # Grids to show again after an edit: the scenarios grid offers the names of
-  # the parameters and calculations, the correlations grid the parameters with
-  # a distribution, the parameter groups grid the parameters, the observed
-  # survival grid the strategies and curves, the budget grid the strategies,
-  # the reactions grid the strategies, events and items, and the outcomes
-  # grid the items. Renaming a strategy also renames it in the formulas of
-  # items and reactions.
+                     "curves", "state_values", "entry_values", "scenarios", "subgroups",
+                     "subgroup_values", "observed", "parameter_groups", "budget", "events",
+                     "items", "reactions", "outcomes", "patient_data")
+  # Grids to show again after an edit: the scenarios and subgroup values grids
+  # offer the names of the parameters and calculations (and the second the
+  # subgroups), the correlations grid the parameters with a distribution, the
+  # parameter groups grid the parameters, the observed survival grid the
+  # strategies and curves, the budget grid the strategies, the reactions grid
+  # the strategies, events and items, and the outcomes grid the items.
+  # Renaming a strategy also renames it in the formulas of items and
+  # reactions.
   dependents <- list(states = c(.pex_matrix_sections, "observed"),
                      strategies = c(.pex_matrix_sections, "observed", "budget", "items",
                                     "reactions"),
                      cost_categories = c("state_values", "entry_values"),
-                     parameters = c("scenarios", "correlations", "parameter_groups"),
-                     calculations = "scenarios", events = "reactions",
+                     parameters = c("scenarios", "subgroup_values", "correlations",
+                                    "parameter_groups"),
+                     calculations = c("scenarios", "subgroup_values"),
+                     subgroups = "subgroup_values", events = "reactions",
                      items = c("reactions", "outcomes"))
   # The build steps of each type of model, in matching places: when a change
   # of type hides the step on screen, the step in its place is opened.
@@ -1689,6 +1839,7 @@ pexeasy_app <- function(model = NULL) {
     dsa_res <- shiny::reactiveVal(NULL)
     psa_res <- shiny::reactiveVal(NULL)
     scen_res <- shiny::reactiveVal(NULL)
+    sg_res <- shiny::reactiveVal(NULL)
     th_res <- shiny::reactiveVal(NULL)
     tw_res <- shiny::reactiveVal(NULL)
     # The last run of a simulation (see base_run()), and an analysis of a
@@ -1784,7 +1935,7 @@ pexeasy_app <- function(model = NULL) {
       comp <- .pex_comparator(m)
       others <- setdiff(s, comp)
       for (id in c("dsa_intervention", "psa_intervention", "scen_intervention",
-                   "th_intervention")) {
+                   "sg_intervention", "th_intervention")) {
         choose(id, others, others[1L], opening)
       }
       choose("rep_strategy", s, c(others, comp)[1L], opening)
@@ -1908,6 +2059,7 @@ pexeasy_app <- function(model = NULL) {
       dsa_res(NULL)
       psa_res(NULL)
       scen_res(NULL)
+      sg_res(NULL)
       th_res(NULL)
       tw_res(NULL)
       sim_res(NULL)
@@ -2957,6 +3109,106 @@ pexeasy_app <- function(model = NULL) {
                  Quadrant = t$quadrant, check.names = FALSE)
     }, align = "lrrrrrl")
 
+    # Subgroups (D87): a pasted table replaces them in one step.
+    sg_error <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$sg_paste, {
+      sg_error(NULL)
+      shiny::showModal(shiny::modalDialog(
+        title = "Paste a table of subgroups",
+        shiny::p("Paste a table with a header row and a row per subgroup, copied from a",
+                 "spreadsheet, or typed with its cells separated by semicolons or commas.",
+                 "Name a column after each parameter or calculation the subgroups change;",
+                 "columns named name, weight (each subgroup's share of the population, in",
+                 "any unit) and description are optional. The table replaces the subgroups",
+                 "of the model."),
+        shiny::textAreaInput("sg_text", NULL, "", rows = 8, width = "100%",
+                             placeholder = paste0("name; weight; age_init; sex\n",
+                                                  "Women 50; 10; 50; 0\n",
+                                                  "Men 50; 8; 50; 1")),
+        shiny::uiOutput("sg_error"),
+        footer = shiny::tagList(
+          shiny::modalButton("Cancel"),
+          shiny::actionButton("sg_apply", "Apply", class = "btn-primary"))))
+    })
+    output$sg_error <- shiny::renderUI({
+      if (!is.null(sg_error())) {
+        shiny::div(class = "alert alert-danger py-2", style = "white-space: pre-line;",
+                   sg_error())
+      }
+    })
+    shiny::observeEvent(input$sg_apply, {
+      m <- model()
+      new <- tryCatch({
+        x <- .pex_read_subgroups(input$sg_text, c(m$parameters$name, m$calculations$name))
+        pex_set_subgroups(m, x$data, x$names, x$weights, x$descriptions)
+      }, error = function(e) {
+        # Without the function's name, which means nothing in the app.
+        sg_error(sub("^pex_set_subgroups\\(\\): (.)", "\\U\\1", conditionMessage(e),
+                     perl = TRUE))
+        NULL
+      })
+      if (is.null(new)) return()
+      shiny::removeModal()
+      set_model(new)
+      push_grid("subgroups")
+      push_grid("subgroup_values")
+    })
+    shiny::observeEvent(input$run_sg, {
+      m <- model()
+      # The base case runs again; a subgroup that changes nothing does not.
+      runs <- 1L + length(intersect(m$subgroups$name, m$subgroup_values$subgroup))
+      start_analysis(runs, function() {
+        out <- tryCatch(shiny::withProgress(pex_run_subgroups(m),
+                                            message = "Running the subgroups"),
+                        error = analysis_error)
+        if (!is.null(out)) sg_res(list(res = out, version = results_version()))
+      })
+    })
+    sg_compare <- shiny::reactive({
+      r <- sg_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run subgroups."))
+      shiny::validate(shiny::need(nrow(r$res$model$strategies) > 1L,
+                                  paste("With one strategy there is nothing to compare: the",
+                                        "table below gives the results per person.")))
+      iv <- input$sg_intervention
+      comp <- .pex_comparator(r$res$model)
+      shiny::validate(shiny::need(!is.null(iv) && iv %in% r$res$model$strategies$name &&
+                                    iv != comp, "Choose a strategy to compare with the comparator."))
+      pex_compare_subgroups(r$res, iv)
+    })
+    output$sg_note <- shiny::renderUI({
+      r <- sg_res()
+      ch <- if (!is.null(r)) r$res$checks
+      # Many subgroups can share a warning: the first ten are listed.
+      k <- seq_len(min(NROW(ch), 10L))
+      shiny::tagList(
+        stale_note(r),
+        if (length(k) > 0L) {
+          shiny::div(class = "alert alert-light py-2", "Warnings from the subgroups:",
+                     shiny::tags$ul(lapply(c(paste0("Subgroup ", .pex_q(ch$subgroup[k]), ": ",
+                                                    ch$message[k]),
+                                             if (nrow(ch) > 10L) {
+                                               paste0("... and ", nrow(ch) - 10L, " more.")
+                                             }), shiny::tags$li)))
+        })
+    })
+    # A bar per subgroup and the population, or a histogram above 30 subgroups.
+    sg_plot_height <- function() {
+      r <- sg_res()
+      n <- if (is.null(r)) 0L else nrow(r$res$model$subgroups)
+      if (n > 30L) 460 else max(400, 140 + 26 * (n + 1))
+    }
+    output$sg_plot <- shiny::renderPlot({
+      pex_plot_subgroups(sg_compare(), outcome = input$sg_outcome,
+                         currency = sg_res()$res$model$settings$currency)
+    }, res = 96, height = sg_plot_height)
+    output$sg_table <- shiny::renderTable(.pex_subgroup_table(sg_compare()), align = "llrrrrl")
+    output$sg_runs <- shiny::renderTable({
+      r <- sg_res()
+      shiny::req(!is.null(r), nrow(r$res$model$strategies) == 1L)
+      .pex_subgroup_runs_table(r$res$runs)
+    }, align = "llrrr")
+
     # PSA
     shiny::observeEvent(input$run_psa, {
       m <- model()
@@ -3219,7 +3471,7 @@ pexeasy_app <- function(model = NULL) {
             pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
                        psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
                        twoway = fresh(tw_res()), population = voi_population(),
-                       replicate = fresh(rep_res())),
+                       replicate = fresh(rep_res()), subgroups = fresh(sg_res())),
             message = "Writing the report"),
           error = function(e) failed_download(file, "report", e))
       })
@@ -3233,7 +3485,8 @@ pexeasy_app <- function(model = NULL) {
                           scenarios = fresh(scen_res()), psa = fresh(psa_res()),
                           wtp = wtp_grid(), threshold = fresh(th_res()),
                           twoway = fresh(tw_res()), population = voi_population(),
-                          format = format, replicate = fresh(rep_res())),
+                          format = format, replicate = fresh(rep_res()),
+                          subgroups = fresh(sg_res())),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, html = format == "html"))
         })

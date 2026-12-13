@@ -66,6 +66,36 @@ test_that("pex_report adds the analyses it is given and refuses others", {
   expect_error(pex_report(bad), "error")
 })
 
+test_that("pex_report adds the subgroups and refuses those of another version", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_set_subgroups(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.8)),
+                         names = c("Frail", "Fit"), weights = c(1, 3),
+                         descriptions = c("Over 80", "Under 80"))
+  sg <- pex_run_subgroups(m)
+  html <- pex_report(m, subgroups = sg)
+  for (x in c(">Subgroups</h2>", "<td>Frail</td><td>Over 80</td><td>25%</td>",
+              "<td>Fit</td><td>hr_new</td><td class=\"code\">0.8</td>",
+              "<h3>New compared with Old</h3>", "<td>Population</td><td>100%</td>")) {
+    expect_match(html, x, fixed = TRUE)
+  }
+  m2 <- m
+  m2$subgroups$weight[1] <- 2
+  expect_error(pex_report(m2, subgroups = sg), "'subgroups'.*another version")
+  expect_error(pex_report(m, subgroups = pex_run_dsa(m)),
+               "'subgroups' must be the result of pex_run_subgroups")
+  expect_false(grepl(">Subgroups</h2>", pex_report(m), fixed = TRUE))
+})
+
+test_that("pex_report escapes the currency in its paragraphs", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_set_subgroups(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.8)))
+  m$settings$currency <- "<b>"
+  html <- pex_report(m, dsa = pex_run_dsa(m), subgroups = pex_run_subgroups(m))
+  expect_match(html, "monetary benefits at &lt;b&gt;", fixed = TRUE)
+  expect_match(html, "compared with Old at &lt;b&gt;", fixed = TRUE)
+  expect_false(grepl(" at <b>", html, fixed = TRUE))
+})
+
 test_that("pex_report adds threshold analyses", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_three_state()

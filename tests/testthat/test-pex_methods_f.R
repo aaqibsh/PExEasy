@@ -136,6 +136,43 @@ test_that("the scenarios note rounded horizons and calculations that use their o
                fixed = TRUE)
 })
 
+test_that("pex_methods describes how the subgroups and the population were computed", {
+  m <- pex_set_subgroups(pex_test_three_state(),
+                         data.frame(hr_new = c(0.5, 0.8), p_HS = c("p_HS * 2", "p_HS")),
+                         names = c("Frail", "Fit"), weights = c(1, 3),
+                         descriptions = c("Over 80", "Under 80"))
+  sg <- pex_run_subgroups(m)
+  md <- pex_methods(m, subgroups = sg)
+  for (x in c("## Subgroups", "The base case and each of the 2 subgroups",
+              "| Frail | Over 80 | 25% |", "| Fit | p\\_HS | `p_HS` |",
+              "the calculation's own name stood for its base-case formula", "Zaric GS",
+              "https://doi.org/10.1177/0272989X03256883",
+              "Subgroups: 2 subgroups, each run as a model of its own",
+              "No sensitivity analysis was run.")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_match(pex_methods(m, subgroups = sg, format = "html"), "<h2>Subgroups</h2>",
+               fixed = TRUE)
+  m2 <- m
+  m2$subgroups$weight <- NA
+  expect_error(pex_methods(m2, subgroups = sg), "'subgroups'.*another version")
+  expect_false(grepl("Zaric", pex_methods(m), fixed = TRUE))
+})
+
+test_that("pex_methods defines the subgroups' shares and compares nothing for one strategy", {
+  m <- pex_set_subgroups(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.8)))
+  expect_match(pex_methods(m, subgroups = pex_run_subgroups(m)),
+               "the share of subgroup", fixed = TRUE)
+  x <- unclass(pex_test_three_state())
+  x$strategies <- x$strategies[1, , drop = FALSE]
+  x$transitions <- x$transitions[x$transitions$strategy != "New", ]
+  x$state_values <- x$state_values[x$state_values$strategy != "New", ]
+  one <- pex_set_subgroups(.pex_as_model(x), data.frame(base_rate = c(0.1, 0.3)))
+  md <- pex_methods(one, subgroups = pex_run_subgroups(one))
+  expect_match(md, "(Zaric, 2003)", fixed = TRUE)
+  expect_false(grepl("its ICER", md, fixed = TRUE))
+})
+
 test_that("the PSA's paragraph follows its seed, correlations and groups", {
   thr <- pex_example("thr")
   md <- pex_methods(thr, psa = pex_run_psa(thr, n_sim = 20, seed = NULL))

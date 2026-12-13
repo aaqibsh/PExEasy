@@ -15,7 +15,8 @@ pex_methods(
   twoway = NULL,
   population = 1,
   format = NULL,
-  replicate = NULL
+  replicate = NULL,
+  subgroups = NULL
 )
 }
 \arguments{
@@ -45,6 +46,11 @@ in \code{.html} or \code{.htm}, and \code{"markdown"} otherwise.}
 \item{replicate}{Optional result of \code{\link[=pex_replicate]{pex_replicate()}} for this simulation,
 whose repeated runs are described in a section on Monte Carlo error
 (refused, as for \code{dsa}, when run on another version of the model).}
+
+\item{subgroups}{Optional result of \code{\link[=pex_run_subgroups]{pex_run_subgroups()}} for this model
+(refused, as for \code{dsa}, when run on another version of the model): how
+the subgroups and the population were computed, in a section of its own,
+as a subgroup analysis describes heterogeneity rather than uncertainty.}
 }
 \value{
 The text, invisibly when it is written to a file.
@@ -54,8 +60,8 @@ Writes the methods of a model, and of the analyses run on it, in the words
 and equations of a methods section: the type of model and its structure,
 the time horizon, the within-cycle correction and the discounting, how the
 costs, QALYs and life years of each cycle were counted, the inputs and every
-formula, how each sensitivity analysis was run, the base-case results and
-the references of the methods used.
+formula, how each sensitivity analysis and the subgroup analysis were run,
+the base-case results and the references of the methods used.
 }
 \details{
 Every sentence and equation follows from the model and the analyses by fixed

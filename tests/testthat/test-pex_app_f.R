@@ -165,6 +165,55 @@ test_that(".pex_parse_matrix reads a matrix pasted from a spreadsheet, R or a CS
   expect_error(.pex_parse_matrix("a b\na 1 2\nc 3 4"), "same parameters")
 })
 
+test_that(".pex_read_subgroups reads a pasted table with names, weights and inputs", {
+  x <- .pex_read_subgroups("Name\tWeight\thr_new\tp_HS\nFrail\t1\t0.5\tp_HS * 2\nFit\t3\t0.8\tp_HS\n")
+  expect_equal(x$names, c("Frail", "Fit"))
+  expect_equal(x$weights, c(1, 3))
+  expect_null(x$descriptions)
+  expect_equal(names(x$data), c("hr_new", "p_HS"))
+  expect_equal(x$data$hr_new, c("0.5", "0.8"))
+  m <- pex_set_subgroups(pex_test_three_state(), x$data, x$names, x$weights, x$descriptions)
+  expect_equal(m$subgroup_values$value, c("0.5", "p_HS * 2", "0.8", "p_HS"))
+  y <- .pex_read_subgroups("\"hr_new\",\"base_rate\",\"description\"\r\n0.5,0.1,young\r\n0.7,0.2,old")
+  expect_null(y$names)
+  expect_null(y$weights)
+  expect_equal(y$descriptions, c("young", "old"))
+  expect_equal(names(y$data), c("hr_new", "base_rate"))
+  expect_equal(.pex_read_subgroups("subgroup;hr_new\nA;0.5")$names, "A")
+  expect_error(.pex_read_subgroups("hr_new\n"), "row per subgroup")
+  expect_error(.pex_read_subgroups("hr_new;base_rate\n0.5"), "Line 2 has 1 value")
+  expect_error(.pex_read_subgroups("name\tweight\thr_new\nA\tmany\t0.5"),
+               "Line 2: the weight 'many' is not a number")
+  expect_error(.pex_read_subgroups("name\tweight\nA\t1"), "no column")
+})
+test_that(".pex_read_subgroups keeps quotes in formulas and columns named after inputs", {
+  x <- .pex_read_subgroups(paste0(",Share,weight,p\n",
+                                  "\"Women, 50\",1,70,\"ifelse(age > 60, 0.2, 0.1)\"\n",
+                                  "Men,3,80,p * has_event(\"death\")"),
+                           inputs = c("weight", "p"))
+  expect_equal(x$names, c("Women, 50", "Men"))
+  expect_equal(x$weights, c(1, 3))
+  expect_equal(names(x$data), c("weight", "p"))
+  expect_equal(x$data$p, c("ifelse(age > 60, 0.2, 0.1)", "p * has_event(\"death\")"))
+  expect_equal(.pex_read_subgroups("name\tp\nA\t\"get_event(\"\"x\"\") + 1\"")$data$p,
+               "get_event(\"x\") + 1")
+  expect_error(.pex_read_subgroups("Name\tSubgroup\tp\nA\tB\t1"), "Two columns")
+  expect_error(.pex_read_subgroups("name\t\tp\nA\t1\t2"), "Column 2 has no name")
+})
+
+test_that(".pex_read_subgroups names the line of a subgroup without a name", {
+  expect_error(.pex_read_subgroups("name;hr_new\nA;0.5\n\n;0.7"),
+               "Line 4: give the subgroup a name")
+})
+
+test_that(".pex_read_subgroups finds the separator outside quoted cells", {
+  x <- .pex_read_subgroups("name,description,hr_new\nFrail,\"Over 80; frail\",0.5\n")
+  expect_equal(x$descriptions, "Over 80; frail")
+  expect_equal(x$data$hr_new, "0.5")
+  expect_error(.pex_read_subgroups("\tname\thr_new\nA\tB\t0.5"),
+               "names (the first column and name)", fixed = TRUE)
+})
+
 test_that("server sets standard errors and correlations from a pasted matrix", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -935,6 +984,59 @@ test_that("server edits and runs the scenarios of the model", {
       list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE)))
     expect_equal(model()$scenarios$value, c("0.015", "0.015"))
     expect_false(scen_res()$version == version())
+  })
+})
+
+test_that("server pastes subgroups, runs them and says when the model has changed", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("grid_subgroups", "grid_subgroup_values", "sg_paste", "run_sg") %in%
+                    unlist(.pex_ui())))
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    before <- model()
+    session$setInputs(sg_paste = 1)
+    session$setInputs(sg_text = "name\tweight\thr_new\nFrail\t1\t0.5\nFit\t3\t2,5", sg_apply = 1)
+    expect_identical(model(), before)
+    expect_match(sg_error(), "Subgroup 'Fit'")
+    session$setInputs(sg_text = "name\tweight\thr_new\nFrail\t1\t0.5\nFit\t3\t0.8", sg_apply = 2)
+    expect_equal(model()$subgroups$name, c("Frail", "Fit"))
+    expect_equal(model()$subgroup_values$value, c("0.5", "0.8"))
+    session$setInputs(sg_intervention = "New", sg_outcome = "inmb", run_sg = 1)
+    expect_equal(unique(sg_res()$res$runs$subgroup), c("Base case", "Frail", "Fit", "Population"))
+    expect_match(output$sg_table, "Population", fixed = TRUE)
+    expect_match(output$sg_table, "75%", fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, ">Subgroups</h2>", fixed = TRUE)
+    g <- .pex_grid_get(model(), "subgroup_values")
+    rows <- g$rows
+    rows$value[2] <- "0.9"
+    session$setInputs(grid_subgroup_values = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_match(output$sg_note$html, "has changed since this analysis was run", fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_false(grepl(">Subgroups</h2>", html, fixed = TRUE))
+    session$setInputs(undo = 1)
+    expect_equal(model()$subgroup_values$value, c("0.5", "0.8"))
+  })
+})
+
+test_that("server shows the results per person of the subgroups of one strategy", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  x <- unclass(pex_test_three_state())
+  x$strategies <- x$strategies[1, , drop = FALSE]
+  x$transitions <- x$transitions[x$transitions$strategy != "New", ]
+  x$state_values <- x$state_values[x$state_values$strategy != "New", ]
+  m <- pex_set_subgroups(.pex_as_model(x), data.frame(base_rate = c(0.1, 0.3)))
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(sg_outcome = "inmb", run_sg = 1)
+    expect_match(output$sg_runs, "Life years", fixed = TRUE)
+    expect_match(output$sg_runs, "Population", fixed = TRUE)
+    expect_error(output$sg_table, "nothing to compare", fixed = TRUE)
   })
 })
 

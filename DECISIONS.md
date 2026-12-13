@@ -2634,6 +2634,22 @@ later), **Open** (needs your input before going further).
   so a profile's age does not grow over the 60 years; the subgroups do the
   same. heemod gives a dominant strategy a negative ICER, where PEx Easy
   names the quadrant.
+- **App, report and methods (9.16b):** *Sensitivity > Subgroups* edits both
+  sections in grids (a renamed or deleted subgroup takes its value rows
+  with it) and pastes a table with a header row and a row per subgroup,
+  separated by tabs, semicolons or commas (whichever a line has outside
+  quoted cells, in that order), with CSV quoting for cells that start with
+  a quote and other quotes kept, as formulas such as
+  `has_event("death")` need them. A column named after an input of the
+  model is that input, so a parameter called `weight` can be pasted; other
+  columns called name or subgroup, weight or share, and description give
+  those. The methods file describes the subgroups in a section of their
+  own, not among the sensitivity analyses: a subgroup analysis describes
+  heterogeneity, which CHEERS 2022 reports apart from uncertainty. With
+  one strategy, the app, the report and the methods give each run's
+  results per person and compare nothing. The guided note of the tab waits
+  for a change to the guided-view test, which lists the notes (5.1 item
+  20).
 - **[discuss]:** (1) the base case stays in the results, next to the
   population, to show what averaging the characteristics misses; (2) a
   subgroup cannot change the time horizon, which could follow the age of

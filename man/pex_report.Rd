@@ -14,7 +14,8 @@ pex_report(
   threshold = NULL,
   twoway = NULL,
   population = 1,
-  replicate = NULL
+  replicate = NULL,
+  subgroups = NULL
 )
 }
 \arguments{
@@ -45,6 +46,11 @@ values per person.}
 Monte Carlo error is added after the results, with the table of
 \code{summary()} and the plot of \code{\link[=pex_plot_replicate]{pex_plot_replicate()}} for the ICER of each
 strategy against the comparator (for the cost with one strategy).}
+
+\item{subgroups}{Optional result of \code{\link[=pex_run_subgroups]{pex_run_subgroups()}} for this model
+(refused, as for \code{dsa}, when run on another version of the model): the
+subgroups, their shares and changes, and the comparison of each strategy
+with the comparator in every subgroup and in the population.}
 }
 \value{
 The HTML text, invisibly.
@@ -53,10 +59,11 @@ The HTML text, invisibly.
 Writes one web page that documents the model in full (settings, health
 states, strategies, parameters and every formula), its checks and its
 results, with the one-way, threshold, two-way, scenario and probabilistic
-sensitivity analyses it is given and, for a patient-level simulation, its
-repeated runs (\code{\link[=pex_replicate]{pex_replicate()}}). The page has no scripts and loads nothing
-from the internet: plots are embedded images and state diagrams are SVG.
-Open it in a web browser to read it, or print it from the browser as a PDF.
+sensitivity analyses and the subgroup analysis it is given and, for a
+patient-level simulation, its repeated runs (\code{\link[=pex_replicate]{pex_replicate()}}). The page
+has no scripts and loads nothing from the internet: plots are embedded
+images and state diagrams are SVG. Open it in a web browser to read it, or
+print it from the browser as a PDF.
 }
 \examples{
 m <- pex_example("hiv")

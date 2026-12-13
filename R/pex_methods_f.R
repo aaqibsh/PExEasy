@@ -6,8 +6,8 @@
 #' and equations of a methods section: the type of model and its structure,
 #' the time horizon, the within-cycle correction and the discounting, how the
 #' costs, QALYs and life years of each cycle were counted, the inputs and every
-#' formula, how each sensitivity analysis was run, the base-case results and
-#' the references of the methods used.
+#' formula, how each sensitivity analysis and the subgroup analysis were run,
+#' the base-case results and the references of the methods used.
 #'
 #' Every sentence and equation follows from the model and the analyses by fixed
 #' rules, so the same model and analyses always give the same text, but for the
@@ -42,6 +42,10 @@
 #' @param replicate Optional result of [pex_replicate()] for this simulation,
 #'   whose repeated runs are described in a section on Monte Carlo error
 #'   (refused, as for `dsa`, when run on another version of the model).
+#' @param subgroups Optional result of [pex_run_subgroups()] for this model
+#'   (refused, as for `dsa`, when run on another version of the model): how
+#'   the subgroups and the population were computed, in a section of its own,
+#'   as a subgroup analysis describes heterogeneity rather than uncertainty.
 #'
 #' @return The text, invisibly when it is written to a file.
 #' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
@@ -61,7 +65,7 @@
 #' # utils::browseURL(path)
 pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                         wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
-                        format = NULL, replicate = NULL) {
+                        format = NULL, replicate = NULL, subgroups = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (is.null(format)) {
@@ -72,7 +76,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
     stop("pex_methods(): 'format' must be \"markdown\" or \"html\".", call. = FALSE)
   }
   analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
-                                  replicate)
+                                  replicate, subgroups)
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
   blocks <- c(.pex_methods_head(model),
@@ -83,6 +87,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_formulas(model),
               .pex_methods_analyses(model, analyses, wtp, population),
               .pex_methods_replicate(analyses$replicate),
+              .pex_methods_subgroups(analyses$subgroups),
               .pex_methods_budget(model),
               .pex_methods_results(res),
               .pex_methods_references(model, analyses, population))
@@ -369,6 +374,7 @@ li { margin: 0.2em 0; }"
                paste0("; the willingness to pay was ", .pex_money(s$wtp, s$currency), " per QALY")
              }, "."),
       paste0("Sensitivity analyses: ", if (length(ran) == 0L) "none" else .pex_and(ran), "."),
+      .pex_methods_subgroup_point(analyses$subgroups),
       if (budget) {
         years <- max(b$year)
         paste0("Budget impact: the costs of the people starting each strategy over ", years,
@@ -705,6 +711,7 @@ li { margin: 0.2em 0; }"
                paste0("; the willingness to pay was ", .pex_money(s$wtp, s$currency), " per QALY")
              }, "."),
       paste0("Sensitivity analyses: ", if (length(ran) == 0L) "none" else .pex_and(ran), "."),
+      .pex_methods_subgroup_point(analyses$subgroups),
       if (!is.null(analyses$replicate)) {
         r <- analyses$replicate
         paste0("Monte Carlo error: the base case was run ", r$n, " times for each of ",
@@ -987,8 +994,8 @@ li { margin: 0.2em 0; }"
 # How each sensitivity analysis was run, from its own settings.
 .pex_methods_analyses <- function(model, analyses, wtp, population) {
   out <- list(.pex_doc_h(2, "Sensitivity analyses"))
-  # Repeated runs of the base case have a section of their own.
-  if (all(lengths(analyses[names(analyses) != "replicate"]) == 0L)) {
+  # Repeated runs of the base case and subgroups have sections of their own.
+  if (all(lengths(analyses[!names(analyses) %in% c("replicate", "subgroups")]) == 0L)) {
     return(c(out, list(.pex_doc_p("No sensitivity analysis was run."))))
   }
   s <- model$settings
@@ -1057,12 +1064,8 @@ li { margin: 0.2em 0; }"
                                 Value = rows$value),
                      caption = "Scenarios", code = 3L)))
     ch <- .pex_scenario_changes(sm)[sm$scenarios$scenario %in% rows$scenario, , drop = FALSE]
-    own <- vapply(seq_len(nrow(ch)), function(k) {
-      ch$kind[k] == "calculation" &&
-        tryCatch(ch$input[k] %in% all.names(str2lang(ch$text[k])), error = \(e) FALSE)
-    }, logical(1))
     rounded <- which(!is.na(ch$note))
-    if (any(own)) {
+    if (any(.pex_uses_own_name(ch))) {
       out <- c(out, list(.pex_doc_p("In a scenario's formula for a calculation, the ",
                                     "calculation's own name stood for its base-case formula.")))
     }
@@ -1091,6 +1094,86 @@ li { margin: 0.2em 0; }"
       })))
   }
   out
+}
+
+# Whether each change of a scenario or subgroup gives a calculation a formula
+# that uses the calculation's own name, which stands for its base-case formula.
+.pex_uses_own_name <- function(ch) {
+  vapply(seq_len(nrow(ch)), function(k) {
+    ch$kind[k] == "calculation" &&
+      tryCatch(ch$input[k] %in% all.names(str2lang(ch$text[k])), error = \(e) FALSE)
+  }, logical(1))
+}
+
+# The key point of a subgroup analysis; NULL without one.
+.pex_methods_subgroup_point <- function(sg) {
+  if (is.null(sg)) return(NULL)
+  n <- nrow(sg$model$subgroups)
+  paste0("Subgroups: ", n, " subgroup", if (n != 1L) "s", ", each run as a model of its own; ",
+         "the population's results were their means weighted by their shares.")
+}
+
+# The subgroups (D87): each run as a model of its own, and the population as
+# their means weighted by their shares (Zaric 2003).
+.pex_methods_subgroups <- function(sg) {
+  if (is.null(sg)) return(NULL)
+  model <- sg$model
+  s <- model$settings
+  sgs <- model$subgroups
+  sv <- model$subgroup_values
+  n <- nrow(sgs)
+  math <- .pex_doc_math
+  sub_s <- math("s", "<i>s</i>")
+  equal <- all(.pex_blank_weight(sgs$weight))
+  share <- sg$runs$weight[match(sgs$name, sg$runs$subgroup)]
+  several <- nrow(model$strategies) > 1L
+  c(list(
+    .pex_doc_h(2, "Subgroups"),
+    .pex_doc_p("The base case and each of the ", n, " subgroup", if (n != 1L) "s",
+               " below were run as models of their own, each subgroup with the changes listed",
+               if (several) {
+                 paste0("; each strategy was compared with ", .pex_comparator(model), " at ",
+                        .pex_money(s$wtp, s$currency), " per QALY")
+               },
+               ". The discounted costs, QALYs and life years per person of the population were ",
+               "the subgroups' means weighted by their shares",
+               if (equal) " (equal shares, as no weights were given)", ":"),
+    .pex_doc_eq(paste0("\\bar{y} = \\sum_{s=1}^{S} w_s\\, y_s, \\qquad ",
+                       "w_s = \\frac{v_s}{\\sum_{r=1}^{S} v_r}"),
+                paste0("<i>y&#772;</i> = &sum;<sub><i>s</i>=1</sub><sup><i>S</i></sup> ",
+                       "<i>w</i><sub><i>s</i></sub> <i>y</i><sub><i>s</i></sub>, &emsp; ",
+                       "<i>w</i><sub><i>s</i></sub> = <i>v</i><sub><i>s</i></sub> / ",
+                       "&sum;<sub><i>r</i>=1</sub><sup><i>S</i></sup> ",
+                       "<i>v</i><sub><i>r</i></sub>"))),
+    .pex_doc_where(
+      list(math("y_s", "<i>y</i><sub><i>s</i></sub>"), " = the cost, QALYs or life years per ",
+           "person of subgroup ", sub_s),
+      list(math("w_s", "<i>w</i><sub><i>s</i></sub>"), " = the share of subgroup ", sub_s,
+           " in the population (the table below)"),
+      list(math("v_s", "<i>v</i><sub><i>s</i></sub>"), " = the weight of subgroup ", sub_s,
+           if (equal) " (1 for every subgroup)"),
+      list(math("S", "<i>S</i>"), " = the number of subgroups (", n, ")")),
+    list(
+      .pex_doc_p(if (several) {
+                   paste0("The population's incremental costs and QALYs, and its ICER, were ",
+                          "computed from these means, not as means of the subgroups' ICERs. ")
+                 },
+                 "When the outcomes are not linear in the characteristics that differ between ",
+                 "the subgroups, the population's results can differ from those of a single ",
+                 "run at the population's average characteristics (Zaric, 2003)."),
+      .pex_doc_table(data.frame(Subgroup = sgs$name, Description = sgs$description,
+                                Share = .pex_share(share)), caption = "Subgroups"),
+      .pex_doc_table(data.frame(Subgroup = sv$subgroup, Change = sv$input, Value = sv$value),
+                     caption = "Changes in each subgroup", code = 3L)),
+    if (any(.pex_uses_own_name(.pex_subgroup_changes(model)$values))) {
+      list(.pex_doc_p("In a subgroup's formula for a calculation, the calculation's own name ",
+                      "stood for its base-case formula."))
+    },
+    if (model$type == "des") {
+      list(.pex_doc_p("Each subgroup simulated ", format(s$patients, big.mark = ","),
+                      " patients with the seed of the base case, so that the subgroups shared ",
+                      "its random numbers."))
+    })
 }
 
 # The repeated runs of a simulation that measured its Monte Carlo error.
@@ -1411,14 +1494,19 @@ li { margin: 0.2em 0; }"
                           "analysis - principles of good practice: report of the ISPOR 2012",
                           "Budget Impact Analysis Good Practice II Task Force. Value Health.",
                           "2014;17(1):5-14. "),
-                    url("https://doi.org/10.1016/j.jval.2013.08.2291")))
+                    url("https://doi.org/10.1016/j.jval.2013.08.2291")),
+    zaric = list(paste("Zaric GS. The impact of ignoring population heterogeneity when Markov",
+                       "models are used in cost-effectiveness analysis. Med Decis Making.",
+                       "2003;23(5):379-396. "),
+                 url("https://doi.org/10.1177/0272989X03256883")))
   # The values of information need two or more strategies.
   voi <- !is.null(analyses$psa) && nrow(model$strategies) > 1L
   des <- model$type == "des"
   used <- c(alarid = voi, briggs = !is.null(analyses$replicate),
             elbasha = !des && model$settings$correction == "trapezoid",
             husereau = TRUE, rothery = voi && population != 1, sanchez = des, strong = voi,
-            sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)))
+            sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
+            zaric = !is.null(analyses$subgroups))
   list(.pex_doc_h(2, "Software and references"),
        .pex_doc_p("The model was built and run with PEx Easy ", .pex_version(),
                   " (the PExEasy package) in ", R.version.string, "."),

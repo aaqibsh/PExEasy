@@ -357,6 +357,18 @@ a value in a way `testServer()` cannot show it:
    the vector of rows, so `$` stops ("$ operator is invalid for atomic
    vectors"). With `$row` removed, a copy of the test passes all 11
    expectations. Fix: drop `$row`.
+20. (9.16b, a change asked for) `test-pex_app_guided_f.R`, "each guided
+   note is placed once and holds text only", lists the names of the guided
+   notes, so a note for the new *Subgroups* tab would fail it. Proposed
+   note: "A subgroup analysis shows how the results differ between groups
+   of people, such as age groups: it describes heterogeneity, not
+   uncertainty. Each subgroup is the base case with its own values, run as a
+   model of its own; the population's results are the subgroups' results
+   weighted by their shares. The population's ICER comes from its mean
+   costs and QALYs, not from the subgroups' ICERs, and can differ from the
+   base case when the base case uses average characteristics." Fix: add
+   "subgroups" to the test's list, then the note and its
+   `.pex_guided("subgroups", "How to read this")` in the tab.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -6277,6 +6289,105 @@ passed, the failures unchanged (5.1 items 9 and 11), in C and in UTF-8; the
 walkthrough 35 checks in the desktop app and 36 in the web version, all
 passing, no console errors.
 
+### 8.5 The app's coverage of the package
+
+Request (8): most or all of the package's features in the app, with a
+reason for each one left out.
+
+Audit (2026-12-13, after 9.16): each exported function of PEx Easy was
+checked against the app's pages and server.
+
+In the app, directly or through the internal function it wraps:
+
+- building: `pex_model()` and `pex_settings()` (the grids and Settings),
+  `pex_example()` (Start), `pex_se_from_ci()` (the dialog of 5.
+  Parameters), `pex_set_covariance()` (*Paste a matrix*),
+  `pex_dsa_fill_ranges()`, `pex_set_subgroups()` (*Paste a table*),
+  `pex_fit_survival()`, `pex_reconstruct_ipd()` and
+  `pex_add_survival_fit()` (6a), `pex_diagram_svg()` (the diagrams),
+  `pex_event_effects()` (7. Reactions and outcomes);
+- checks: `pex_validate()` (Status), `pex_checklist()` (*Next steps*),
+  `pex_changes()` (*Changes*);
+- results: `pex_run()`, `pex_compare()`, `pex_icer()`, the frontier, the
+  trace, results by state, by time horizon and by cycle, survival and
+  observed survival, the budget impact, each with its plot;
+- sensitivity: one-way, threshold, two-way, scenarios, subgroups, PSA (the
+  plane, acceptability and expected loss curves, EVPI, EVPPI, convergence,
+  population), repeated runs of a simulation, each with its plot;
+- files: JSON (*Save*, *Open*), links (the web version's *Share*), the R
+  script, the CSV of the base case, the report, the methods file, the
+  analysis settings (kept in the model file).
+
+Not in the app, with the reason:
+
+1. `pex_survival_fit()` reads a fitted flexsurv model, an R object that a
+   browser cannot give it. Step 6a fits the same distributions to patient
+   data or to published curves, and a model built in R with
+   `pex_add_survival_fit()` opens in the app.
+2. `pex_apply_scenario()` returns the model of one scenario, for example to
+   run its PSA. A probabilistic scenario is on the roadmap; until then, a
+   scenario's values can be made the base case and the PSA run.
+3. `pex_sample_parameters()`: the PSA's samples, and the costs and QALYs of
+   each sample, are behind the plots but cannot be taken out of the app.
+   This is a gap, filled below.
+4. Simulations in the web version (D86, question 1, deferred by the
+   user); WARDEN's constrained engine, code statements and functions, and
+   Sobol points (D86, phase 3).
+5. WARDEN's own functions: those a formula can use are on the formula
+   list; `run_sim()` and `run_sim_parallel()` run the app's simulations;
+   the others (queues, debug mode, `summary_results_*()`, `pick_psa()`,
+   `input_block()`, `pick_val_v()`, `create_indicators()`,
+   `sens_iterator()`, `validate_model()`, `ceac_des()`, `evpi_des()`,
+   `extract_psa_result()`) are replaced by the app's tables, checks and
+   analyses (9.1), and stay available in R and in the R script.
+6. `print()` and `summary()` methods: the R console's view of what the app
+   shows on its pages.
+
+Also found: `pex_plot_ceac()`, `pex_plot_expected_loss()` and
+`pex_plot_evpi()` do not check what they are given, so a PSA result in
+place of `pex_ceac()`'s stops with a base graphics error (noted in 8.1);
+the other plot functions check.
+
+Specification (8.5):
+
+1. `as.data.frame()` of a PSA result (`pex_run_psa()`): one row per
+   sample, with `sample` (its number), the value of each parameter in the
+   sample (named as in the model; a parameter without a distribution keeps
+   its value), then each strategy's discounted costs, then QALYs, then life
+   years, in columns named `Cost (<strategy>)`, `QALYs (<strategy>)` and
+   `Life years (<strategy>)` (a parameter's name cannot hold a space or a
+   parenthesis, so the names cannot clash). An exported S3 method,
+   documented with `pex_run_psa()`.
+2. The app's PSA tab: *Download samples (.csv)*, the table of point 1 for
+   the PSA of this version of the model; when there is none, or the model
+   has changed since, the file says so in one line, as the CSV of results
+   does for a model with errors.
+3. `pex_plot_ceac()`, `pex_plot_expected_loss()` and `pex_plot_evpi()`
+   stop with "'ceac' must be a data frame from pex_ceac()." and the like
+   when the data frame lacks the columns they draw, as the other plot
+   functions do.
+4. The guide gets a section, *The app and R*, with the table of the audit:
+   each task, where it is in the app, and the reason for each one left
+   out.
+
+Plan (8.5): tests first (`test-pex_analysis_f.R`: the data frame's
+columns and values against the PSA's matrices, for a cohort model and a
+simulation's PSA object; `test-pex_plot_f.R`: the three messages;
+`test-pex_app_f.R`: the button on the page and a `testServer()` flow: no
+PSA, a PSA, a stale PSA); `R/pex_analysis_f.R` (the method),
+`R/pex_plot_f.R` (the checks), `R/pex_app_f.R` (the button and its
+handler); the guide's section; NEWS, the function index, CLAUDE.md, a
+browser check of the download.
+
+Plan review: every point has a step. The method builds the table from the
+matrices without copying a sample twice (`cbind` of the parameters'
+matrix and the outcome matrices, one data frame at the end), so 100,000
+samples stay fast. The app's handler reads the PSA result the PSA tab
+keeps (`psa_res()`) and its version, as the report does through
+`fresh()`. The checks of point 3 are those of `pex_plot_evppi()` and
+`pex_plot_convergence()`, with the same wording. No existing test
+changes.
+
 ## 9. Fourth request: WARDEN's simulations in the app, validated against other packages
 
 Request (2026-12-12): "Go ahead to cover other features of the WARDEN
@@ -8143,3 +8254,101 @@ CLAUDE.md. Full suite: 16 failures and 9 errors, all in the tests that
 await permission (5.1), 2 skipped (the several-cores test skips under
 `load_all()`, 5.1 item 18), 5,317 pass. `pkgdown::check_pkgdown()` finds no
 problems.
+
+Specification (9.16b, the app, the report and the methods file):
+
+1. Grids: `subgroups` (Subgroup; Description; Weight (share of the
+   population), a number) and `subgroup_values` (Subgroup, a choice of the
+   subgroups; Change, a choice of the parameters and calculations; Value in
+   the subgroup, a formula cell). The subgroups grid carries row ids, as the
+   states and strategies do: renaming a subgroup renames its value rows,
+   deleting one deletes them, a blank or repeated name is refused, and text
+   that is not a number in a weight is refused (a blank weight is allowed).
+2. Renaming a parameter or calculation follows into `subgroup_values` (the
+   input, and the names in a calculation's formula), as into scenarios.
+3. A *Subgroups* tab after *Scenarios*: what a subgroup analysis is
+   (heterogeneity rather than uncertainty) and how the population is
+   computed; both grids; *Paste a table*, a dialog that reads a table with a
+   header row and a row per subgroup and writes both sections with
+   `pex_set_subgroups()` in one undo step, showing its errors instead. Cells
+   are separated by tabs (as copied from a spreadsheet) when a line has a
+   tab, else by semicolons when one has a semicolon, else by commas; a cell
+   that starts with a double quote is quoted as in a CSV file (it may hold
+   the separator, and two double quotes stand for one), and quotes inside
+   other cells are kept, as in `has_event("death")`. A column named after a
+   parameter or calculation of the model is that input; otherwise columns
+   named name or subgroup, weight or share, and description, in any letter
+   case, give the names, weights and descriptions (a blank first header
+   cell, as R's `write.csv()` writes for row names, marks the names), and
+   every other column is an input. Then the strategy and outcome choices and
+   *Run subgroups*; the warnings and a note when the model has changed since
+   the run; `pex_plot_subgroups()`; a table (Subgroup, Share, Inc. cost,
+   Inc. QALYs, ICER, INMB, Quadrant).
+4. The results keep the version of the model they were run on, as the other
+   analyses; the subgroup sections are not results-neutral, as scenarios.
+   A simulation's subgroups run when the button is pressed, and a run
+   estimated to take more than two minutes asks first, as scenarios do.
+5. `pex_report(subgroups = )` and `pex_methods(subgroups = )` take the
+   result of `pex_run_subgroups()` for this version of the model. The
+   report's section *Subgroups* lists the subgroups (name, description,
+   share) and their changes, the comparison of each intervention with its
+   plot and table, and the warnings. The methods file's section *Subgroups*
+   (a subgroup analysis describes heterogeneity, so it is not one of the
+   sensitivity analyses; CHEERS 2022 reports them apart) says how the
+   subgroups and the population were computed (each subgroup a model of its
+   own; the population's costs, QALYs and life years the subgroups' means
+   weighted by their shares, as an equation; its ICER from these means,
+   which can differ from the base case run at average characteristics,
+   Zaric 2003, added to the references) and lists the subgroups and their
+   changes; the key points have a line for it. The app's report and methods
+   downloads pass up-to-date subgroup results.
+6. The guided view: no subgroup option is expert-only. A guided note for
+   the tab needs a change to an existing test, which pins the list of notes
+   (5.1 item 20); until then the tab's explanation, shown in both views,
+   says how to read the results.
+
+Plan (9.16b): tests first (`test-pex_app_grid_f.R`: columns, rows with ids,
+renames and deletions of subgroups, parameter and calculation renames into
+the values; `test-pex_app_f.R`: the tab and grids in the page, the pasted
+table reader, a `testServer()` flow for the dialog, the run, the report and
+a stale result; `test-pex_report_f.R` and `test-pex_methods_f.R`: the
+sections and the version check); `R/pex_app_grid_f.R`; `R/pex_app_f.R`
+(reader, tab, dialog, server); `R/pex_report_f.R`, `R/pex_methods_f.R`;
+then a Playwright walkthrough of both views, NEWS, D87, the function index
+and CLAUDE.md.
+
+Plan review: every point has a step. The subgroups grid has a setter of its
+own on the named sections' model (row ids, the same messages), with the
+value rows as the table that refers to the names. The renames of parameters
+and calculations into scenarios become a loop over scenarios and subgroup
+values, so both follow the same rule. The pasted table reader is a function
+of its own, tested without the app, and `pex_set_subgroups()` gives the
+messages, so the app shows the same errors as R. Existing tests do not
+change; the guided note waits for permission (item 20).
+
+Status (2026-12-13, 9.16b): done. New blocks in `test-pex_app_grid_f.R`
+(columns, renames and deletions of subgroups, renames of parameters and
+calculations into the values), `test-pex_app_f.R` (the pasted table reader:
+names, weights, quotes, separators outside quoted cells, a blank first
+header, lines without a name; a `testServer()` flow: paste, error, run,
+report, a stale result, undo; a model of one strategy), `test-pex_report_f.R`
+(the section, the version check, the currency escaped in paragraphs) and
+`test-pex_methods_f.R` (the section, its shares, one strategy). A Playwright
+walkthrough of the THR model (paste errors, 6 and 14 subgroups, the run,
+the plot's height, the report, the guided view, undo) and of a model of one
+strategy (results per person) found no page errors. The code review found
+ten issues, all fixed: the dialog's example now uses semicolons and the
+dialog names the separators; the separator is found outside quoted cells;
+the report escapes the currency in the paragraphs of the one-way,
+scenario, subgroup, EVPPI and convergence sections (all but the
+subgroups' were there before); a model of one strategy shows each run's results per person
+in the app; a simulation's time estimate counts the subgroups that change
+something; the methods define the shares and write the incremental
+sentence only with several strategies; `pex_set_subgroups()` names itself
+in its error again and the app drops the name; the plot's height follows
+the number of subgroups; a blank first header is "the first column" in a
+message. The guide has a section on subgroup analysis (the THR model's six
+profiles), and the README lists subgroups among the analyses. Full suite:
+16 failures and 9 errors, all in the tests that await permission (5.1), 2
+skipped (5.1 item 18), 5,405 pass (88 more than after 9.16a).
+`pkgdown::check_pkgdown()` finds no problems.

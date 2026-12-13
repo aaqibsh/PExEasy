@@ -208,6 +208,66 @@ test_that("scenarios grid offers the inputs and follows renames", {
   expect_equal(out$model$scenarios$input, c("hr", "p_sick"))
 })
 
+test_that("subgroups grids offer the subgroups and inputs, and follow renames and deletions", {
+  m <- pex_set_subgroups(pex_test_three_state(),
+                         data.frame(hr_new = c(0.5, 0.8), p_HS = c("p_HS * 2", "p_HS")),
+                         names = c("Frail", "Fit"), weights = c(1, 3))
+  g <- .pex_grid_get(m, "subgroups")
+  expect_equal(vapply(g$columns, `[[`, "", "key"), c("name", "description", "weight"))
+  expect_equal(g$rows$name, c("Frail", "Fit"))
+  gv <- .pex_grid_get(m, "subgroup_values")
+  expect_equal(vapply(gv$columns, `[[`, "", "key"), c("subgroup", "input", "value"))
+  expect_equal(gv$columns[[1]]$options, c("Frail", "Fit"))
+  expect_equal(gv$columns[[2]]$options, c(m$parameters$name, m$calculations$name))
+  rows <- gv$rows
+  rows$value[1] <- "0.4"
+  expect_equal(.pex_grid_set(m, "subgroup_values", rows)$model$subgroup_values$value[1], "0.4")
+
+  rows <- g$rows
+  rows$name[1] <- "Frail elderly"
+  rows$weight[2] <- "2"
+  out <- .pex_grid_set(m, "subgroups", rows, ids = grid_ids(g))
+  expect_null(out$error)
+  expect_equal(out$model$subgroups$weight, c(1, 2))
+  expect_equal(out$model$subgroup_values$subgroup, rep(c("Frail elderly", "Fit"), each = 2))
+  expect_equal(unname(out$ids), c("Frail elderly", "Fit"))
+  m2 <- .pex_grid_set(m, "subgroups", g$rows[2, ], ids = grid_ids(g))$model
+  expect_equal(m2$subgroup_values$subgroup, c("Fit", "Fit"))
+  rows <- g$rows
+  rows$weight[2] <- "a lot"
+  expect_match(.pex_grid_set(m, "subgroups", rows, ids = grid_ids(g))$error, "row 2")
+  rows <- g$rows
+  rows$name[2] <- "Frail"
+  expect_match(.pex_grid_set(m, "subgroups", rows, ids = grid_ids(g))$error, "unique")
+  rows <- rbind(g$rows, data.frame(.id = "new1", name = "Old", description = "Over 80",
+                                   weight = NA))
+  out <- .pex_grid_set(m, "subgroups", rows, ids = grid_ids(g))
+  expect_equal(out$model$subgroups$name, c("Frail", "Fit", "Old"))
+  expect_equal(nrow(out$model$subgroup_values), 4L)
+})
+
+test_that("renaming a parameter or calculation follows into the subgroup values", {
+  m <- pex_set_subgroups(pex_test_three_state(),
+                         data.frame(hr_new = c(0.5, 0.8),
+                                    p_HS = c("rate_to_prob(base_rate * 2)", "p_HS")),
+                         names = c("Frail", "Fit"))
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "base_rate"] <- "rate_sick"
+  rows$name[rows$name == "hr_new"] <- "hr"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+  expect_equal(out$model$subgroup_values$input, rep(c("hr", "p_HS"), 2))
+  expect_equal(out$model$subgroup_values$value[2], "rate_to_prob(rate_sick * 2)")
+  expect_true("subgroup_values" %in% out$changed)
+  g <- .pex_grid_get(out$model, "calculations")
+  rows <- g$rows
+  rows$name[rows$name == "p_HS"] <- "p_sick"
+  out <- .pex_grid_set(out$model, "calculations", rows, ids = grid_ids(g))
+  expect_equal(out$model$subgroup_values$input, rep(c("hr", "p_sick"), 2))
+  expect_equal(out$model$subgroup_values$value[4], "p_sick")
+  expect_false(any(pex_validate(out$model)$severity == "error"))
+})
+
 test_that("correlations grid offers the uncertain parameters and follows renames", {
   m <- pex_example("thr")
   g <- .pex_grid_get(m, "correlations")

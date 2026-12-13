@@ -8,12 +8,14 @@
 # survival included). Parameters, calculations and tables carry row ids too,
 # so a rename rewrites the formulas, scenarios, correlations, parameter
 # groups and analysis settings that use the name; so do the items and events
-# of a simulation, whose renames reach its reactions and outcomes.
+# of a simulation, whose renames reach its reactions and outcomes. Subgroups
+# carry row ids too, so that their value rows follow a rename or a deletion.
 
 .pex_named_sections <- c("states", "strategies", "cost_categories")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
 .pex_des_name_sections <- c("items", "events")
-.pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections, .pex_des_name_sections)
+.pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections, .pex_des_name_sections,
+                      "subgroups")
 .pex_matrix_sections <- c("transitions", "state_values", "entry_values", "curves")
 
 # The formula columns of each section, which renames rewrite.
@@ -82,6 +84,14 @@
                   unique(c(model$parameters$name, model$calculations$name, settings))),
          .pex_col("value", "Value in the scenario", "formula"))
   },
+  # Subgroups (D87) change parameters and calculations only.
+  subgroups = list(.pex_col("name", "Subgroup"),
+                   .pex_col("description", "Description"),
+                   .pex_col("weight", "Weight (share of the population)", "number")),
+  subgroup_values = list(.pex_col("subgroup", "Subgroup", "select", model$subgroups$name),
+                         .pex_col("input", "Change", "select",
+                                  unique(c(model$parameters$name, model$calculations$name))),
+                         .pex_col("value", "Value in the subgroup", "formula")),
   correlations = {
     uncertain <- model$parameters$name[model$parameters$dist != "fixed"]
     list(.pex_col("parameter_1", "Parameter", "select", uncertain),
@@ -223,10 +233,11 @@
 # means "not given", so text that is not a number there would silently
 # switch it off, and text in a time or survival of observed survival or in
 # the budget table would leave its row out (or stop the budget impact) with
-# only a warning: such edits are refused. Other number cells keep the text
-# as a missing value, which the checks report as an error.
+# only a warning: such edits are refused, as is text in a subgroup's weight,
+# where a blank means equal weights. Other number cells keep the text as a
+# missing value, which the checks report as an error.
 .pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high", "max_cycle_in_state",
-                           "time", "survival", "year", "current", "new", "patient")
+                           "time", "survival", "year", "current", "new", "patient", "weight")
 
 .pex_grid_bad_number <- function(section, rows) {
   for (col in .pex_grid_columns(section)) {
@@ -252,8 +263,11 @@
       .pex_grid_set_matrix(model, section, rows, context)
     } else if (section %in% .pex_named_sections) {
       .pex_grid_set_named(model, section, rows, ids)
-    } else if (section %in% c("scenarios", "correlations", "observed", "parameter_groups",
-                              "budget", "reactions", "outcomes", "patient_data")) {
+    } else if (section == "subgroups") {
+      .pex_grid_set_subgroups(model, rows, ids)
+    } else if (section %in% c("scenarios", "subgroup_values", "correlations", "observed",
+                              "parameter_groups", "budget", "reactions", "outcomes",
+                              "patient_data")) {
       x <- unclass(model)
       x[[section]] <- rows
       list(model = .pex_as_model(x), ids = ids, error = NULL)
@@ -432,8 +446,8 @@
 
 # Parameters, calculations and tables. A clean rename (.pex_grid_renames())
 # rewrites the formulas that use the old name, those of a simulation's items
-# and reactions included. Scenarios follow renamed parameters and
-# calculations, and their calculation formulas are rewritten too;
+# and reactions included. Scenarios and subgroups follow renamed parameters
+# and calculations, and their calculation formulas are rewritten too;
 # correlations and parameter groups follow renamed parameters. `changed`
 # lists the sections that were rewritten, so the app can show them again.
 .pex_grid_set_formula_names <- function(model, section, rows, ids) {
@@ -465,19 +479,21 @@
         }
       }
     }
-    sc <- x$scenarios
-    input <- sc$input
-    if (section != "tables") {
-      hit <- input %in% names(map)
-      input[hit] <- unname(map[input[hit]])
-    }
-    value <- sc$value
-    formula <- input %in% x$calculations$name
-    value[formula] <- .pex_rename_symbols(value[formula], map)
-    if (!identical(input, sc$input) || !identical(value, sc$value)) {
-      x$scenarios$input <- input
-      x$scenarios$value <- value
-      changed <- c(changed, "scenarios")
+    for (sec in c("scenarios", "subgroup_values")) {
+      df <- x[[sec]]
+      input <- df$input
+      if (section != "tables") {
+        hit <- input %in% names(map)
+        input[hit] <- unname(map[input[hit]])
+      }
+      value <- df$value
+      formula <- input %in% x$calculations$name
+      value[formula] <- .pex_rename_symbols(value[formula], map)
+      if (!identical(input, df$input) || !identical(value, df$value)) {
+        x[[sec]]$input <- input
+        x[[sec]]$value <- value
+        changed <- c(changed, sec)
+      }
     }
     cr <- x$correlations
     if (section == "parameters" && any(c(cr$parameter_1, cr$parameter_2) %in% names(map))) {
@@ -502,6 +518,46 @@
   }
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids),
        error = NULL, changed = changed)
+}
+
+# Subgroups (D87), with the rules of the named sections: names must be given
+# and unique, a renamed subgroup keeps its value rows under the new name, and
+# a deleted one loses them. Value rows of a name that is not a subgroup stay,
+# and the checks list them.
+.pex_grid_set_subgroups <- function(model, rows, ids) {
+  old <- model$subgroups$name
+  if (is.null(ids)) ids <- stats::setNames(old, sprintf("r%d", seq_along(old)))
+  n <- nrow(rows)
+  new_names <- .pex_text(if (is.null(rows$name)) character(n) else rows$name)
+  if (any(!nzchar(new_names))) {
+    return(.pex_grid_fail(model, ids, "Subgroup names cannot be empty."))
+  }
+  dup <- new_names[duplicated(new_names)]
+  if (length(dup) > 0L) {
+    return(.pex_grid_fail(model, ids, paste0("Subgroup names must be unique: ",
+                                             .pex_q(dup[1L]), " is used more than once.")))
+  }
+  row_ids <- .pex_grid_row_ids(rows)
+  if (anyDuplicated(row_ids)) {
+    return(.pex_grid_fail(model, ids, "The table has duplicate row ids; it has been refreshed."))
+  }
+  was <- unname(ids[row_ids])
+  if (any(!is.na(was) & !was %in% old)) {
+    return(.pex_grid_fail(model, ids, paste0("The subgroup list has changed since this table ",
+                                             "was shown; it has been refreshed.")))
+  }
+  map <- stats::setNames(new_names[!is.na(was)], was[!is.na(was)])
+  x <- unclass(model)
+  sv <- x$subgroup_values
+  own <- sv$subgroup %in% old
+  sv$subgroup[own] <- unname(map[sv$subgroup[own]])
+  x$subgroup_values <- sv[!is.na(sv$subgroup), , drop = FALSE]
+  x$subgroups <- data.frame(
+    name = new_names,
+    description = .pex_text(if (is.null(rows$description)) character(n) else rows$description),
+    weight = if (is.null(rows$weight)) rep(NA_real_, n) else .pex_number(rows$weight),
+    stringsAsFactors = FALSE)
+  list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids), error = NULL)
 }
 
 # A simulation's items and events, with the clean renames of parameters: an
