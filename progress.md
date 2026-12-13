@@ -9088,7 +9088,8 @@ stay where they are. 10.1 to 10.6 are done. The two-way PSA waits for the
 user (D52 [discuss]). 10.7 to 10.10 bring heemod's remaining vignettes into
 the cross-check, with what they need: values at the start (10.7), the
 probabilistic analysis and models from tables (10.8), survival models
-(10.9) and calibration (10.10).
+(10.9) and calibration (10.10). 10.11 and 10.12 do the same for hesim's
+remaining vignettes; 10.12 waits for the user (D103: WARDEN's seeds).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -10733,3 +10734,183 @@ hint: the message and the card say to use L-BFGS-B; the message about a
 start outside Brent's bounds named the argument 'start' when the start
 came from the section; a comment above the wrong function; two
 `function(...)` that should be `\()`), all fixed.
+
+
+### 10.11 hesim's multinomial logistic model and cost-effectiveness analysis (D102)
+
+Design. Of hesim's vignettes, the cross-check holds "Markov cohort models"
+(the HIV model), "Time inhomogeneous Markov cohort models" (the hip
+replacement model and its PSA), "Partitioned survival models" and the
+multi-state model of "Individual-level continuous time state transition
+models"; "Introduction" only shows the classes. Three remain.
+"Multinomial logistic regression" (`mlogit`) fits two regressions with
+`nnet::multinom()` to `multinom3_exdata`: the transitions from Healthy to
+Sick or Dead, and from Sick to Dead, each on the strategy, sex, a natural
+spline of age (`ns(age, df = 5)`) and the period (years 1 and 2, 3 to 6,
+and 7 on), and runs a cohort model of 20 yearly cycles for 100 patients
+drawn from the data, with utilities (beta) and medical costs (gamma) by
+state and drug costs by strategy (fixed), a PSA of 100 samples whose
+coefficients are drawn from their multivariate normal distribution, and the
+ICER of each patient. "Cost-effectiveness analysis" (`cea`) analyzes
+simulated PSA output of three strategies in two groups: `cea()` gives each
+strategy's probability of being the most cost-effective, the strategy with
+the highest expected net monetary benefit (whose probability is the
+acceptability frontier) and the EVPI, `cea_pw()` the incremental costs and
+QALYs against a comparator, the ICER and the probability that the
+incremental net monetary benefit is positive; it ends with the expected
+value of individualized care (EVIC), the gain from choosing the best
+strategy in each group. "Time inhomogeneous individual-level models" runs
+the hip replacement model as a continuous-time simulation.
+
+PEx Easy can build the multinomial model with what it has. Each patient's
+probabilities are those of the regressions: from Healthy, exp(xb_S) / (1 +
+exp(xb_S) + exp(xb_D)) to Sick and the same with xb_D to Dead, the rest
+staying (C); from Sick, 1 / (1 + exp(-xb)), where each linear predictor is
+a calculation of the coefficients (parameters), the patient's sex and the
+values of the spline basis at the patient's age (parameters with no
+distribution: formulas have no splines, and a patient's age does not change
+the basis during the model, as in hesim), plus the strategy's coefficient
+in the Intervention's transitions and the period's from `time`, the time
+at the start of the cycle (hesim's time intervals start at 0, 2 and 6
+years). The patients are subgroups (D87) that change sex and the ten basis
+values (each regression has its own knots); their population is their
+plain mean, as hesim's summary over patients. hesim discounts each point
+in time continuously and integrates by the trapezoid rule; PEx Easy's
+corrections take the shares at the start or the end of each cycle with
+the discount at that point, so hesim's left and right Riemann sums are
+PEx Easy's runs with the correction and the discount at the start or at
+the end (an annual rate of exp(0.03) - 1), and hesim's trapezoid is their
+mean. A prototype gave patient 1's shares, costs and QALYs to the last
+digit. The PSA draws each regression's coefficients from a multivariate
+normal distribution: in PEx Easy, normal parameters with the standard
+errors and correlations of `vcov()` (the Gaussian copula with normal
+margins is that distribution), beta utilities and gamma medical costs by
+mean and standard error, as hesim's `stateval_tbl()`.
+
+The analysis functions are checked on PEx Easy's own samples, as BCEA's
+and dampack's are: the PSA of the Sick-Sicker example (four strategies)
+given to `cea()` and `cea_pw()` gives the same probabilities of being the
+most cost-effective, the same strategy with the highest expected net
+monetary benefit (`pex_ceac()`'s `optimal`), EVPI, means and 95% intervals
+of costs and QALYs, incremental means and intervals, ICERs and
+probabilities that the incremental net monetary benefit is positive
+(`summary()` of the PSA) or they do not. The EVIC needs a PSA of each
+subgroup, which PEx Easy does not run (its PSA is of the base case or of a
+scenario): left out, a [discuss] item. The continuous-time hip replacement
+simulation needs piecewise constant mortality by age in a patient-level
+simulation and a fixed time in a state, which PEx Easy's simulations can
+express; it is a batch of its own (10.12). Options for the package: (1) a
+spline function in formulas, so that age could change the basis over
+time; (2) no change. Chosen: (2) (D102): neither model changes a
+patient's age within the basis, and the basis values are numbers a fit
+gives.
+
+Specification (10.11):
+
+1. A cross-check block on the mlogit vignette that runs its code with a
+   seed before it draws the patients, and with its state values at their
+   means and its coefficients fixed (`uncertainty = "none"`), then builds
+   the PEx Easy model from the fits (coefficients, basis values from the
+   fits' own `predvars`, the state values of `multinom3_exdata`) and
+   compares, exactly (check "hesim"): (a) patient 1's shares in each state
+   at each cycle boundary for each strategy (126 numbers); (b) each
+   patient's discounted costs and QALYs for each strategy, hesim's
+   trapezoid with `dr = 0.03` against the mean of PEx Easy's two runs
+   (400); (c) the mean over the 100 patients, PEx Easy's population of
+   subgroups (4).
+2. In the same block, a PSA of patient 1 (check "hesim PSA"): hesim with
+   5,000 samples (normal coefficients, beta utilities, gamma medical
+   costs) and PEx Easy with 5,000 samples, its start and end runs with one
+   seed; the means of the costs and QALYs of each strategy agree within
+   three standard errors of their difference (4).
+3. A block on the cea vignette (check "hesim"): `pex_run_psa()` of the
+   Sick-Sicker example (1,000 samples) given to `cea()` and `cea_pw()`
+   (thresholds 0 to 200,000 by 10,000, the model's comparator) against
+   `pex_ceac()` (probabilities and frontier), `pex_evpi()` and `summary()`
+   (means and 95% intervals of costs, QALYs and their increments, ICERs,
+   and at each threshold the mean incremental net benefit and the
+   probability that it is positive): exactly (360).
+4. The validation article: a section on each block, the rows of the table
+   of checks, and the count; D102; NEWS needs no bullet (no change to the
+   package); CLAUDE.md and progress.
+
+Plan (10.11): the mlogit block from the prototype (deterministic first,
+then the PSA), then the cea block, both after the hesim THR block in
+`tools/pex_crossvalidate.R` (nnet in the scratch library, a recommended
+package that this R lacks); the full cross-check; the article sections;
+D102; the documentation.
+
+Plan review: each point of the specification has a step; the blocks run
+only when hesim, nnet and data.table are installed, as the others do. The
+PSA comparison is by three standard errors, as the other PSA checks
+(hesim's draws are not PEx Easy's). The cea block compares functions on
+the same samples, so its numbers must agree to rounding; the quantiles of
+both use R's default type 7. The blocks' names start with `ml_` and `ss_`,
+so that they leave the variables of the script's later blocks alone, and
+the article's existing hesim tables leave their rows out. No package code
+changes, so no test changes.
+
+Status (10.11): done. No package code changed, so no tests were run. The
+full cross-check compares 3,990 numbers, all of which agree: 534 for the
+multinomial model (the shares and each patient's costs and QALYs to a
+relative 8.3e-16, the PSA means within three standard errors) and 360 for
+the cea vignette (to 4.7e-10, the largest at an EVPI near 0, where hesim
+gives about 1e-10 and PEx Easy 0). The article knits: the two sections,
+the details of every share and patient, and hesim's THR table with its own
+seven rows. A first full run lacked readxl on the library path and left
+out heemod's tabular input vignette and the workbook check (98 numbers);
+the second run had it.
+
+### 10.12 hesim's individual-level hip replacement model (D103)
+
+Design (10.12): hesim's last vignette, "Time inhomogeneous individual-level
+models", simulates the hip replacement model in continuous time
+(`IndivCtstm`, clock "forward"). The patients, aged 60, recover from the
+primary operation at a rate of 2 a year or die of it (2%); after a
+successful primary, the time to revision is Weibull (proportional hazards)
+in the time since the start, with the prosthesis's coefficient, and the
+mortality from other causes changes at 65, 75 and 85; a revision lasts a
+year, with its own operative mortality, and a successful revision is
+revised again at a constant rate. As a PEx Easy simulation: events
+`success_p`, `revision`, `success_r`, `death`, `age_band` and `horizon`;
+the revision time `time + qcond_weibullPH(runif(1), exp(lngamma),
+rr_scale, lower_bound = time)` (the forward clock); the death time drawn
+again at each age band, which is exact for rates that are constant within
+bands; the cost of a year in revision accrues, the prosthesis costs once
+at the start. Prototypes (scratch, not in the repository): the PEx Easy
+model, hesim's run with fixed parameters, and an independent simulation in
+plain R.
+
+Finding (10.12): with fixed parameters (standard errors in parentheses):
+
+| | hesim, 400,000 | plain R, 1,000,000 | PEx Easy, 100,000 |
+|---|---|---|---|
+| Cost, Standard | 512.94 (1.08) | 512.68 (0.69) | 522.51 (2.28) |
+| Cost, NP1 | 609.70 (0.56) | 610.29 (0.36) | 614.81 (1.24) |
+| QALYs, Standard | 15.434 (0.010) | 15.414 (0.006) | 15.461 (0.020) |
+| Revisions per patient, Standard | | 0.0627 | 0.0669 |
+| Revisions per patient, NP1 | | 0.0167 | 0.0186 |
+
+PEx Easy's revisions are five standard errors above the plain R
+simulation's, and its costs about four above both. The WARDEN code that
+PEx Easy writes is right: a replay of its draws in plain R, one patient at
+a time in the engine's order, with WARDEN's seeds and generator
+(`set.seed(1007 + 349 * i)` under L'Ecuyer-CMRG, which `run_sim()` sets)
+gives PEx Easy's results to every digit, while the same replay with one
+stream of random numbers (0.0626 and 0.0169 revisions per patient) or
+with a stream per patient from `parallel::nextRNGStream()` (0.0638 and
+0.0173) agrees with the reference. Under WARDEN's seeds, the same draw of
+consecutive patients is correlated (in the first 12 uniforms, up to 0.33
+in absolute value, for seeds 1, 7 and 42) and some draws are biased (seed
+1: the 5th uniform's mean is 6.4 standard errors below 0.5 in simulation
+1 and 7.6 above in simulation 2; from 200,000 patients, a patient's 3rd
+and 5th `rexp(1)` have means 1.0146 and 1.0103, 6.5 and 4.6 standard
+errors above 1). The seeds of the simulations, `set.seed(simulation *
+1007 * seed)`, show the same over 10,000 simulations (the 4th uniform 3.5
+standard errors off, lag correlations up to 0.38). Mersenne-Twister with
+the same seeds shows much less.
+
+Status (10.12): held. D103 asks how to fix WARDEN's seeds (in the included
+engine, in PEx Easy's translation, or upstream); the cross-check block,
+the article section and the decision on this vignette wait for that
+choice. Only D103 and this section changed.

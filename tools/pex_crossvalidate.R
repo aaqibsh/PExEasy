@@ -3524,6 +3524,287 @@ if (has("hesim", "data.table")) {
   )
 }
 
+# hesim: multinomial logistic regressions -------------------------------------------
+
+if (has("hesim", "data.table", "nnet")) {
+  suppressMessages(library(hesim))
+  # hesim's vignette "Multinomial logistic regression": two regressions
+  # fitted with nnet::multinom() to multinom3_exdata give the yearly
+  # transitions of 100 patients drawn from the data, by strategy, sex, a
+  # natural spline of age and the period (years 1-2, 3-6 and 7 on). Its code,
+  # with a seed before the patients are drawn.
+  set.seed(1)
+  ml_tmat <- rbind(c(0, 1, 2), c(NA, 0, 1), c(NA, NA, NA))
+  colnames(ml_tmat) <- rownames(ml_tmat) <- c("Healthy", "Sick", "Death")
+  ml_transitions <- data.table::data.table(multinom3_exdata$transitions)
+  ml_first_year <- ml_transitions[ml_transitions$year == 1, c("patient_id", "age", "female")]
+  ml_patients <- ml_first_year[sample.int(nrow(ml_first_year), 100)]
+  ml_patients$grp_id <- seq_len(100)
+  ml_strategies <- data.table::data.table(strategy_id = 1:2,
+                                          strategy_name = c("Reference", "Intervention"))
+  ml_states <- data.table::data.table(state_id = 1:2, state_name = c("Healthy", "Sick"))
+  ml_formula <- state_to ~ strategy_name + female + splines::ns(age, df = 5) + year_cat
+  ml_fit_healthy <- nnet::multinom(
+    ml_formula, data = ml_transitions[ml_transitions$state_from == "Healthy"], trace = FALSE)
+  ml_fit_sick <- nnet::multinom(
+    ml_formula, data = droplevels(ml_transitions[ml_transitions$state_from == "Sick"]),
+    trace = FALSE)
+  ml_times <- time_intervals(data.table::data.table(
+    year_cat = levels(ml_transitions$year_cat), time_start = c(0, 2, 6)))
+  ml_econmod <- function(patients, n, uncertainty, utility, medical) {
+    dat <- hesim_data(patients = patients, strategies = ml_strategies, states = ml_states)
+    econmod <- CohortDtstm$new(
+      trans_model = create_CohortDtstmTrans(
+        multinom_list(healthy = ml_fit_healthy, sick = ml_fit_sick),
+        input_data = expand(dat, times = ml_times), trans_mat = ml_tmat, n = n,
+        uncertainty = uncertainty),
+      utility_model = create_StateVals(utility, n = n, hesim_data = dat),
+      cost_models = list(
+        Drug = create_StateVals(stateval_tbl(multinom3_exdata$costs$drugs, dist = "fixed"),
+                                n = n, hesim_data = dat),
+        Medical = create_StateVals(medical, n = n, hesim_data = dat)))
+    econmod$sim_stateprobs(n_cycles = 20)
+    econmod$sim_qalys(dr = 0.03)
+    econmod$sim_costs(dr = 0.03)
+    econmod
+  }
+  # The coefficients fixed and the state values at their means.
+  ml_means <- function(x) {
+    stateval_tbl(data.frame(x[setdiff(names(x), c("mean", "se"))], est = x$mean),
+                 dist = "fixed")
+  }
+  ml_hesim <- ml_econmod(ml_patients, 1, "none", ml_means(multinom3_exdata$utility),
+                         ml_means(multinom3_exdata$costs$medical))
+
+  # PEx Easy: a linear predictor per regression equation, of the
+  # coefficients, the patient's sex and the values of the spline basis at the
+  # patient's age (each regression has its own knots); the strategy's
+  # coefficient joins it in the Intervention's transitions and the period's
+  # from `time`, the time at the start of the cycle. The patients are
+  # subgroups that change the sex and the basis values.
+  ml_basis <- function(fit, age) {
+    predvars <- as.list(attr(stats::terms(fit), "predvars"))
+    call <- predvars[[grep("ns(", vapply(predvars, \(x) deparse(x)[1L], ""), fixed = TRUE)]]
+    call[[2L]] <- age
+    as.numeric(eval(call))
+  }
+  ml_terms <- c("cons", "int", "female", paste0("ns", 1:5), "y2", "y3")
+  ml_coef <- stats::setNames(
+    c(stats::coef(ml_fit_healthy)["Sick", ], stats::coef(ml_fit_healthy)["Dead", ],
+      stats::coef(ml_fit_sick)),
+    paste0(rep(c("hs", "hd", "sd"), each = 10), "_", ml_terms))
+  ml_linear <- function(eq, basis) {
+    paste0(eq, "_cons + ", eq, "_female * female + ",
+           paste0(eq, "_ns", 1:5, " * ", basis, 1:5, collapse = " + "), " + ", eq,
+           "_y2 * (time >= 2 & time < 6) + ", eq, "_y3 * (time >= 6)")
+  }
+  ml_transitions_of <- function(strategy, int) {
+    xb <- function(eq) paste0("xb_", eq, if (int) paste0(" + ", eq, "_int"))
+    total <- paste0("(1 + exp(", xb("hs"), ") + exp(", xb("hd"), "))")
+    data.frame(strategy = strategy, from = c("Healthy", "Healthy", "Healthy", "Sick", "Sick"),
+               to = c("Healthy", "Sick", "Dead", "Sick", "Dead"),
+               expression = c("C", paste0("exp(", xb("hs"), ") / ", total),
+                              paste0("exp(", xb("hd"), ") / ", total), "C",
+                              paste0("1 / (1 + exp(-(", xb("sd"), ")))")))
+  }
+  ml_basis_names <- c(paste0("bh", 1:5), paste0("bs", 1:5))
+  ml_values <- vapply(seq_len(100), function(k) {
+    c(ml_patients$female[k], ml_basis(ml_fit_healthy, ml_patients$age[k]),
+      ml_basis(ml_fit_sick, ml_patients$age[k]))
+  }, numeric(11))
+  # For the PSA, the coefficients are normal, with the standard errors and
+  # correlations of each regression's vcov(); the utilities are beta and the
+  # medical costs gamma, by their means and standard errors, as hesim's
+  # stateval_tbl().
+  ml_utility <- multinom3_exdata$utility
+  ml_medical <- multinom3_exdata$costs$medical
+  ml_parameters <- data.frame(
+    name = c(names(ml_coef), "female", ml_basis_names, "u_healthy", "u_sick", "c_healthy",
+             "c_sick"),
+    value = c(unname(ml_coef), ml_values[, 1L], ml_utility$mean, ml_medical$mean),
+    dist = c(rep("normal", 30), rep("fixed", 11), "beta", "beta", "gamma", "gamma"),
+    se = c(rep(NA, 41), ml_utility$se, ml_medical$se))
+  ml_vcov <- function(fit, eq) {
+    v <- stats::vcov(fit)
+    dimnames(v) <- rep(list(paste0(rep(eq, each = 10), "_", ml_terms)), 2)
+    v
+  }
+  # hesim discounts each point in time continuously and integrates by the
+  # trapezoid rule: the mean of the sums over the cycles' starts and over
+  # their ends, PEx Easy's runs with the correction and the discount at the
+  # start or at the end.
+  ml_model <- function(correction, patients = TRUE) {
+    m <- pex_model(
+      name = "hesim multinomial logistic model",
+      settings = pex_settings(n_cycles = 20, discount_costs = exp(0.03) - 1,
+                              discount_effects = exp(0.03) - 1, correction = correction,
+                              discount_timing = correction, comparator = "Reference"),
+      states = data.frame(name = c("Healthy", "Sick", "Dead"), initial = c(1, 0, 0),
+                          dead = c(FALSE, FALSE, TRUE)),
+      strategies = c("Reference", "Intervention"),
+      cost_categories = c("drug", "medical"),
+      parameters = ml_parameters,
+      calculations = data.frame(name = c("xb_hs", "xb_hd", "xb_sd"),
+                                expression = c(ml_linear("hs", "bh"), ml_linear("hd", "bh"),
+                                               ml_linear("sd", "bs"))),
+      transitions = rbind(ml_transitions_of("Reference", FALSE),
+                          ml_transitions_of("Intervention", TRUE),
+                          data.frame(strategy = NA, from = "Dead", to = "Dead",
+                                     expression = "1")),
+      state_values = data.frame(
+        strategy = c(NA, NA, NA, NA, "Reference", "Reference", "Intervention",
+                     "Intervention"),
+        state = rep(c("Healthy", "Sick"), 4),
+        value = c("utility", "utility", "medical", "medical", rep("drug", 4)),
+        expression = c("u_healthy", "u_sick", "c_healthy", "c_sick", "2000", "2000", "5000",
+                       "5000")),
+      subgroups = if (patients) data.frame(name = paste("Patient", 1:100), weight = 1),
+      subgroup_values = if (patients) data.frame(
+        subgroup = rep(paste("Patient", 1:100), each = 11),
+        input = rep(c("female", ml_basis_names), 100), value = as.character(c(ml_values))))
+    m <- pex_set_covariance(m, ml_vcov(ml_fit_healthy, c("hs", "hd")))
+    pex_set_covariance(m, ml_vcov(ml_fit_sick, "sd"))
+  }
+  ml_runs <- lapply(c("start", "end"), \(x) pex_run_subgroups(ml_model(x))$runs)
+  ml_both <- merge(ml_runs[[1]], ml_runs[[2]], by = c("subgroup", "strategy"), sort = FALSE)
+  ml_both$cost <- (ml_both$cost.x + ml_both$cost.y) / 2
+  ml_both$qaly <- (ml_both$qaly.x + ml_both$qaly.y) / 2
+  ml_pex <- ml_both[startsWith(ml_both$subgroup, "Patient "), ]
+  ml_pex$grp_id <- as.integer(sub("Patient ", "", ml_pex$subgroup))
+  ml_pex <- ml_pex[order(match(ml_pex$strategy, ml_strategies$strategy_name), ml_pex$grp_id), ]
+  ml_sum <- function(x, value) {
+    s <- stats::aggregate(x[[value]], list(grp = x$grp_id, strategy = x$strategy_id), sum)
+    s$x[order(s$strategy, s$grp)]
+  }
+  ml_cost <- ml_sum(ml_hesim$costs_, "costs")
+  ml_qaly <- ml_sum(ml_hesim$qalys_, "qalys")
+  ml_population <- ml_both[ml_both$subgroup == "Population", ]
+  ml_population <- ml_population[match(ml_strategies$strategy_name, ml_population$strategy), ]
+  ml_shares <- as.data.frame(ml_hesim$stateprobs_)
+  ml_shares <- ml_shares[ml_shares$grp_id == 1, ]
+  ml_shares <- ml_shares[order(ml_shares$strategy_id, ml_shares$state_id, ml_shares$t), ]
+  ml_trace <- pex_run(ml_model("start"))$trace
+  ml_trace <- c(ml_trace$Reference, ml_trace$Intervention)
+  ml_label <- "Healthy-Sick-Dead, hesim's multinomial logistic regression vignette"
+  checks$hesim_mlogit <- rbind(
+    compare("hesim", version_of("hesim"), paste0(ml_label, ", patient 1"),
+            paste("share at year", rep(0:20, 6), "in",
+                  rep(rep(c("Healthy", "Sick", "Dead"), each = 21), 2)),
+            rep(ml_strategies$strategy_name, each = 63), ml_trace, ml_shares$prob,
+            exact(ml_trace)),
+    compare("hesim", version_of("hesim"), paste0(ml_label, ", each of 100 patients"),
+            paste("cost of patient", ml_pex$grp_id), ml_pex$strategy, ml_pex$cost, ml_cost,
+            exact(ml_pex$cost)),
+    compare("hesim", version_of("hesim"), paste0(ml_label, ", each of 100 patients"),
+            paste("QALYs of patient", ml_pex$grp_id), ml_pex$strategy, ml_pex$qaly, ml_qaly,
+            exact(ml_pex$qaly)),
+    compare("hesim", version_of("hesim"), paste0(ml_label, ", mean of 100 patients"),
+            rep(c("cost", "QALYs"), each = 2), rep(ml_population$strategy, 2),
+            c(ml_population$cost, ml_population$qaly),
+            c(tapply(ml_cost, rep(1:2, each = 100), mean),
+              tapply(ml_qaly, rep(1:2, each = 100), mean)),
+            exact(c(ml_population$cost, ml_population$qaly))))
+
+  # The PSA of patient 1: hesim draws each regression's coefficients from
+  # their multivariate normal distribution, PEx Easy from normal margins
+  # joined by a Gaussian copula with the same correlations, which is the same
+  # distribution; 5,000 samples each, and PEx Easy's start and end runs with
+  # one seed, so that each sample is the mean of the same draws.
+  ml_psa_hesim <- ml_econmod(ml_patients[1L], 5000, "normal",
+                             stateval_tbl(ml_utility, dist = "beta"),
+                             stateval_tbl(ml_medical, dist = "gamma"))
+  ml_by_sample <- function(x, value) {
+    s <- stats::aggregate(x[[value]], list(sample = x$sample, strategy = x$strategy_id), sum)
+    matrix(s$x[order(s$strategy, s$sample)], ncol = 2)
+  }
+  ml_psa_runs <- lapply(c("start", "end"), \(x) {
+    pex_run_psa(ml_model(x, patients = FALSE), n_sim = 5000, seed = 2024)
+  })
+  ml_mean_se <- function(x) {
+    rbind(colMeans(x), apply(x, 2L, \(v) stats::sd(v) / sqrt(length(v))))
+  }
+  ml_psa_rows <- lapply(c("cost", "qaly"), function(v) {
+    a <- ml_mean_se((ml_psa_runs[[1]][[v]] + ml_psa_runs[[2]][[v]]) / 2)
+    b <- ml_mean_se(ml_by_sample(if (v == "cost") ml_psa_hesim$costs_ else ml_psa_hesim$qalys_,
+                                 if (v == "cost") "costs" else "qalys"))
+    compare("hesim PSA", version_of("hesim"),
+            paste0(ml_label, ", PSA of patient 1 (5,000 samples each)"),
+            if (v == "cost") "mean cost" else "mean QALYs", ml_strategies$strategy_name,
+            a[1L, ], b[1L, ], 3 * sqrt(a[2L, ]^2 + b[2L, ]^2))
+  })
+  checks$hesim_mlogit <- rbind(checks$hesim_mlogit, do.call(rbind, ml_psa_rows))
+}
+
+# hesim: cost-effectiveness analysis of a PSA ---------------------------------------
+
+if (has("hesim", "data.table")) {
+  suppressMessages(library(hesim))
+  # hesim's vignette "Cost-effectiveness analysis" summarizes PSA samples
+  # with cea() and cea_pw(). Here they are given PEx Easy's own samples of the
+  # Sick-Sicker model, with the strategies as a factor in PEx Easy's order
+  # (hesim sorts by strategy), at thresholds from 0 to 200,000.
+  ss_psa <- pex_run_psa(pex_example("sick_sicker"), n_sim = 1000, seed = 42)
+  ss_k <- seq(0, 200000, 10000)
+  ss_strategies <- ss_psa$strategies
+  ss_comparator <- ss_psa$model$settings$comparator
+  ss_others <- ss_strategies[ss_strategies != ss_comparator]
+  ss_samples <- data.frame(sample = rep(seq_len(ss_psa$n_sim), length(ss_strategies)),
+                           strategy = factor(rep(ss_strategies, each = ss_psa$n_sim),
+                                             levels = ss_strategies),
+                           qalys = c(ss_psa$qaly), costs = c(ss_psa$cost))
+  ss_cea <- cea(ss_samples, k = ss_k, sample = "sample", strategy = "strategy",
+                e = "qalys", c = "costs")
+  ss_pw <- cea_pw(ss_samples, k = ss_k, comparator = ss_comparator, sample = "sample",
+                  strategy = "strategy", e = "qalys", c = "costs")
+  ss_summary <- summary(ss_psa)
+  ss_ceac <- pex_ceac(ss_psa, ss_k)
+  # The pairwise results at each threshold, the thresholds first, then the
+  # strategies, as hesim's.
+  ss_by_k <- do.call(rbind, lapply(ss_k, \(k) summary(ss_psa, wtp = k)$pairwise))
+  ss_by_k$k <- rep(ss_k, each = length(ss_others))
+  ss_cea_summary <- as.data.frame(ss_cea$summary)
+  ss_cea_summary <- ss_cea_summary[match(ss_strategies, ss_cea_summary$strategy), ]
+  ss_pw_summary <- as.data.frame(ss_pw$summary)
+  ss_pw_summary <- ss_pw_summary[match(ss_others, ss_pw_summary$strategy), ]
+  stopifnot(identical(as.character(ss_cea$mce$strategy), ss_ceac$strategy),
+            identical(ss_cea$mce$k, ss_ceac$wtp), identical(ss_cea$evpi$k, ss_k),
+            identical(as.character(ss_pw$ceac$strategy), ss_by_k$strategy),
+            identical(as.character(ss_pw$inmb$strategy), ss_by_k$strategy),
+            identical(ss_pw$ceac$k, ss_by_k$k), identical(ss_pw$inmb$k, ss_by_k$k))
+  ss_row <- function(quantity, strategy, pex, reference) {
+    compare("hesim", version_of("hesim"),
+            "Sick-Sicker, hesim's cost-effectiveness analysis vignette, PSA of 1,000 samples",
+            quantity, strategy, pex, reference, exact(pex))
+  }
+  ss_ranges <- c("mean", "2.5% quantile of", "97.5% quantile of")
+  ss_at <- function(k) paste("at", formatC(k, format = "d", big.mark = ","))
+  checks$hesim_cea <- rbind(
+    do.call(rbind, Map(ss_row, paste(ss_ranges, rep(c("cost", "QALYs"), each = 3)),
+                       list(ss_strategies),
+                       ss_summary$results[c("cost_mean", "cost_lower", "cost_upper",
+                                            "qaly_mean", "qaly_lower", "qaly_upper")],
+                       ss_cea_summary[c("c_mean", "c_lower", "c_upper", "e_mean", "e_lower",
+                                        "e_upper")])),
+    ss_row(paste("probability of the highest net benefit", ss_at(ss_ceac$wtp)),
+           ss_ceac$strategy, ss_ceac$prob, ss_cea$mce$prob),
+    ss_row(paste("highest expected net benefit", ss_at(ss_ceac$wtp)), ss_ceac$strategy,
+           as.numeric(ss_ceac$optimal), ss_cea$mce$best),
+    ss_row(paste("EVPI", ss_at(ss_k)), "All", pex_evpi(ss_psa, ss_k)$evpi, ss_cea$evpi$evpi),
+    do.call(rbind, Map(ss_row,
+                       c(paste(ss_ranges, rep(c("incremental cost", "incremental QALYs"),
+                                              each = 3)), "ICER"),
+                       list(ss_others),
+                       ss_summary$pairwise[c("inc_cost_mean", "inc_cost_lower",
+                                             "inc_cost_upper", "inc_qaly_mean",
+                                             "inc_qaly_lower", "inc_qaly_upper", "icer")],
+                       ss_pw_summary[c("ic_mean", "ic_lower", "ic_upper", "ie_mean",
+                                       "ie_lower", "ie_upper", "icer")])),
+    ss_row(paste("probability of a positive incremental net benefit", ss_at(ss_by_k$k)),
+           ss_by_k$strategy, ss_by_k$prob_cost_effective, ss_pw$ceac$prob),
+    ss_row(paste("mean incremental net benefit", ss_at(ss_by_k$k)), ss_by_k$strategy,
+           ss_by_k$inmb_mean, ss_pw$inmb$einmb))
+}
+
 # hesim: partitioned survival -------------------------------------------------------
 
 if (has("hesim", "data.table")) {

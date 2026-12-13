@@ -55,6 +55,8 @@ start_rows <- grepl("starting shares of its own", results$model)
 first_rows <- grepl("(introduction|homogeneous model|time-varying model) vignette", results$model)
 eh_rows <- grepl("(probabilistic analysis|tabular input) vignette", results$model)
 eh_runs <- eh_rows & grepl("^(cost|QALYs), (.+ = |profile )", results$quantity)
+mlogit_rows <- grepl("multinomial logistic regression vignette", results$model)
+cea_rows <- grepl("cost-effectiveness analysis vignette", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -1310,7 +1312,8 @@ aged 60 as in PEx Easy's example. Two settings match PEx Easy's conventions:
 
 ```{r, echo = FALSE}
 by_state_rows <- grepl("by health state", results$model)
-show(results[results$check == "hesim" & !by_state_rows & !psm_rows & !spline_rows, ], "hesim")
+show(results[results$check == "hesim" & !by_state_rows & !psm_rows & !spline_rows &
+               !mlogit_rows & !cea_rows, ], "hesim")
 ```
 
 ## Results by health state
@@ -1362,7 +1365,7 @@ agree when they differ by less than three standard errors of the
 difference:
 
 ```{r, echo = FALSE}
-psa_rows <- results[results$check == "hesim PSA" & !spline_rows, ]
+psa_rows <- results[results$check == "hesim PSA" & !spline_rows & !mlogit_rows, ]
 knitr::kable(data.frame(Quantity = psa_rows$quantity, Strategy = psa_rows$strategy,
                         "PEx Easy" = num(psa_rows$pex), hesim = num(psa_rows$reference),
                         Difference = dif(psa_rows$difference),
@@ -1385,6 +1388,121 @@ standard deviation of the incremental cost of
 `r sprintf("%.1f", with_cor[["cost"]])`, and of the incremental QALYs of
 `r sprintf("%.4f", without_cor[["qaly"]])` instead of
 `r sprintf("%.4f", with_cor[["qaly"]])`, far outside the limits above.
+
+## Multinomial logistic regressions
+
+hesim's vignette "Multinomial logistic regression" fits two regressions with
+`nnet::multinom()` (Venables and Ripley 2002) to its example data
+`multinom3_exdata`: the yearly transitions from Healthy to Sick or Dead, and
+from Sick to Dead. Both depend on the strategy, sex, a natural spline of age
+with five degrees of freedom (`splines::ns(age, df = 5)`) and the period
+(years 1 and 2, 3 to 6, and 7 on). The cohort model follows 100 patients
+drawn from the data for 20 yearly cycles, with utilities and medical costs
+by state and drug costs by strategy. Its code was run with a seed before the
+patients are drawn, the coefficients fixed (`uncertainty = "none"`) and the
+state values at their means.
+
+PEx Easy builds the same model from the two fits with formulas. Each
+equation's linear predictor is a calculation of the coefficients
+(parameters), the patient's sex and the values of the spline basis at the
+patient's age, which the fit's own basis gives (its `predvars`); the
+strategy's coefficient joins it in the Intervention's transitions, and the
+period's coefficient comes from `time`, the time at the start of the cycle.
+With *xb* the linear predictors of the equations Healthy to Sick (*hs*),
+Healthy to Dead (*hd*) and Sick to Dead (*sd*), the probabilities are
+
+- Healthy to Sick: exp(*xb~hs~*) / (1 + exp(*xb~hs~*) + exp(*xb~hd~*)),
+- Healthy to Dead: exp(*xb~hd~*) / (1 + exp(*xb~hs~*) + exp(*xb~hd~*)),
+- Sick to Dead: 1 / (1 + exp(−*xb~sd~*)),
+
+and the rest stay in their state (`C`). The patients are subgroups
+(`pex_run_subgroups()`) that change the sex and the ten values of the basis
+(each regression has its own knots), and their population is their plain
+mean, as hesim's mean over its patients. Formulas have no spline functions,
+so the basis values are numbers: in neither tool does a patient's age move
+along the spline during the 20 years.
+
+Two conventions differ. hesim discounts continuously, so `dr = 0.03` is an
+annual rate of exp(0.03) − 1 = 3.05% in PEx Easy. And hesim integrates over
+the cycle boundaries by the trapezoid rule, discounting each boundary at its
+own time, which is the mean of its left and right Riemann sums: PEx Easy's
+runs with `correction` and `discount_timing` both `"start"`, or both
+`"end"`. The shares in each state of the first patient at each cycle
+boundary, the costs and QALYs of each patient (the mean of the two runs) and
+their mean over the patients agree exactly:
+
+```{r, echo = FALSE}
+ml_patient_rows <- mlogit_rows & grepl("each of 100 patients", results$model)
+ml_share_rows <- mlogit_rows & startsWith(results$quantity, "share at year")
+show(results[mlogit_rows & results$check == "hesim" & !ml_patient_rows & !ml_share_rows, ],
+     "hesim")
+```
+
+All `r sum(results$agree[ml_share_rows])` of the `r sum(ml_share_rows)`
+shares and all `r sum(results$agree[ml_patient_rows])` of the
+`r sum(ml_patient_rows)` patients' costs and QALYs agree, with a largest
+relative difference of
+`r dif(max(results$relative[ml_share_rows | ml_patient_rows]))`.
+
+<details><summary>Every share and every patient</summary>
+
+```{r, echo = FALSE}
+show(results[ml_share_rows | ml_patient_rows, ], "hesim")
+```
+
+</details>
+
+The vignette's PSA draws each regression's coefficients from a multivariate
+normal distribution with the covariance matrix of the fit (`vcov()`), the
+utilities from beta and the medical costs from gamma distributions. In PEx
+Easy the coefficients are normal parameters with the standard errors and
+correlations of the same matrix, set with `pex_set_covariance()`, which the
+Gaussian copula makes the same multivariate normal distribution; the
+utilities and medical costs are beta and gamma parameters with the means and
+standard errors of the vignette's tables. Both tools ran 5,000 samples for
+the first patient, PEx Easy its two runs with one seed, so that each sample
+is the mean of the same draws:
+
+```{r, echo = FALSE}
+show(results[mlogit_rows & results$check == "hesim PSA", ], "hesim",
+     allowed = "Allowed (3 SE)")
+```
+
+## Cost-effectiveness analysis
+
+hesim's vignette "Cost-effectiveness analysis" summarizes PSA samples with
+two functions. `cea()` gives, at each threshold, each strategy's probability
+of having the highest net monetary benefit, the strategy with the highest
+expected net monetary benefit (the acceptability frontier) and the EVPI;
+`cea_pw()` compares each strategy with a comparator: the means and 95%
+intervals of the incremental costs and QALYs, the ICER, the mean incremental
+net monetary benefit and the probability that it is positive. The vignette
+summarizes random numbers drawn for the purpose; here both tools were given
+the same samples, a 1,000-sample PSA of PEx Easy's Sick-Sicker example (four
+strategies, standard of care the comparator), at thresholds from 0 to
+200,000 by 10,000. In PEx Easy, `pex_ceac()` gives the probabilities and the
+frontier, `pex_evpi()` the EVPI and `summary()` of the PSA the rest, at each
+threshold through its `wtp` argument. Both tools take the 95% intervals
+between R's default quantiles, so all `r sum(cea_rows)` numbers agree
+exactly:
+
+```{r, echo = FALSE}
+cea_detail <- cea_rows & grepl(" at +[0-9]", results$quantity) & !startsWith(results$quantity, "EVPI")
+show(results[cea_rows & !cea_detail, ], "hesim")
+```
+
+<details><summary>Every probability, frontier and net benefit</summary>
+
+```{r, echo = FALSE}
+show(results[cea_detail, ], "hesim")
+```
+
+</details>
+
+The vignette ends with the expected value of individualized care, the gain
+from choosing the best strategy in each subgroup rather than one strategy
+for everyone. It needs a PSA of each subgroup, which PEx Easy does not run:
+its PSA is of the base case or of one scenario.
 
 # Partitioned survival
 
@@ -2182,6 +2300,9 @@ Impact Analysis Good Practice II Task Force. *Value in Health*.
 
 Therneau TM. *A Package for Survival Analysis in R*. R package.
 <https://CRAN.R-project.org/package=survival>
+
+Venables WN, Ripley BD. *Modern Applied Statistics with S*. 4th ed.
+Springer; 2002. <https://doi.org/10.1007/978-0-387-21706-2>
 
 Wood SN. *Generalized Additive Models: An Introduction with R*. 2nd ed.
 Chapman and Hall/CRC; 2017.

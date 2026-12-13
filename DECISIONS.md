@@ -3260,3 +3260,82 @@ later), **Open** (needs your input before going further).
   doi:10.1177/0272989X18792283. Menzies NA, Soeteman DI, Pandya A, Kim JJ.
   Bayesian methods for calibrating health policy models: a tutorial.
   Pharmacoeconomics. 2017;35(6):613-624. doi:10.1007/s40273-017-0494-4.
+
+### D102. hesim's multinomial logistic model and cost-effectiveness analysis, with no new function — Adopted **[discuss]**
+- **What:** the cross-check runs hesim's vignette "Multinomial logistic
+  regression" with a seed before it draws its 100 patients, the
+  coefficients fixed and the state values at their means, and compares PEx
+  Easy's version of its model exactly: the first patient's shares at each
+  cycle boundary, each patient's costs and QALYs and their mean; then a
+  PSA of the first patient, 5,000 samples each, within three standard
+  errors. It also gives a PSA of PEx Easy's Sick-Sicker example to hesim's
+  `cea()` and `cea_pw()` (vignette "Cost-effectiveness analysis"), whose
+  probabilities, acceptability frontier, EVPI, means and intervals, ICERs
+  and incremental net benefits equal those of `pex_ceac()`, `pex_evpi()`
+  and `summary()`. The package does not change.
+- **Why:** each piece maps onto what PEx Easy has. The probabilities of a
+  multinomial logit are formulas of linear predictors, which are
+  calculations of coefficient parameters; the strategy's coefficient joins
+  one strategy's transitions and the period's comes from `time`. The
+  patients are subgroups (D87) that change the sex and the values of the
+  spline basis at their age, which are numbers because in neither tool
+  does a patient's age move along the spline during the model. The PSA's
+  multivariate normal coefficients are normal parameters with
+  `pex_set_covariance()` (the Gaussian copula with normal margins, D53).
+  hesim's trapezoid over continuously discounted cycle boundaries is the
+  mean of PEx Easy's runs with the correction and the discount both at the
+  start or both at the end, at an annual rate of exp(dr) - 1.
+- **How:** the coefficients, their covariance matrix and the basis values
+  are read from the fits (`coef()`, `vcov()` and the terms' `predvars`),
+  so the cross-check builds the model by code; in the app they would be
+  pasted. The cea check uses PEx Easy's own samples, as the dampack and
+  BCEA checks do, because PEx Easy's functions take its PSA object.
+  hesim's last remaining vignette, "Time inhomogeneous individual-level
+  models" (the hip replacement model as a continuous-time simulation),
+  needs mortality by age group and a fixed time in a state in a
+  patient-level simulation: a batch of its own (progress.md 10.12).
+- **[discuss]:** (1) the expected value of individualized care that ends
+  the cea vignette needs a PSA of each subgroup, while PEx Easy's PSA is
+  of the base case or of one scenario (D92); a PSA by subgroup would also
+  give each subgroup's acceptability curves; (2) a spline function in
+  formulas (`ns()` with a fit's knots), so that a patient's age could move
+  along the spline over time, which neither vignette needs; (3) reading a
+  multinomial fit (`nnet::multinom()`) into parameters, correlations and
+  formulas, as `pex_survival_fit()` does for flexsurv (D74), instead of
+  building the model by code.
+
+### D103. WARDEN's seeds give each patient dependent random numbers — Open **[discuss]**
+- **What:** PEx Easy's version of hesim's individual-level hip
+  replacement model (vignette "Time inhomogeneous individual-level
+  models") gives 6.7% (Standard) and 11% (NP1) more revisions than hesim
+  and than an independent simulation in plain R, about five standard
+  errors with 100,000 patients, and medical costs about four standard
+  errors higher. 10.12's cross-check is held back.
+- **Why:** WARDEN's engine seeds each patient with `set.seed(seed *
+  (simulation * 1007 + i * 349))` before the events (with `i * 53` before
+  the patient's and each arm's items), under the L'Ecuyer-CMRG generator
+  that `run_sim()` sets. The seeds of consecutive patients differ by a
+  constant, and this generator's first numbers then step by nearly a
+  constant from one patient to the next: in the first 12 uniforms, the
+  same draw of consecutive patients is correlated (up to 0.33 in
+  absolute value), and some draws are biased (with seed 1, the 5th
+  uniform has mean 0.4942, 6.4 standard errors below 0.5, and a
+  patient's 3rd `rexp(1)` has mean 1.0146, 6.5 standard errors above 1).
+  A replay of the model in plain R with the engine's seeds gives PEx
+  Easy's results exactly; with one stream, or with a stream per patient
+  from `parallel::nextRNGStream()`, it agrees with hesim. The earlier
+  statistical checks of simulations used 20,000 patients or fewer, at
+  which this model's bias is about two standard errors. PEx Easy draws a
+  PSA's parameter values itself, but patient profiles drawn in each run
+  (D86) follow WARDEN's seed of the simulation, which has the same form.
+- **How:** nothing changes for now: WARDEN's code stays as it is (D81,
+  D82), and so do the regression tests that hold its numbers.
+- **[discuss]:** (1) give the included engine a stream per patient from
+  `parallel::nextRNGStream()` (base R, which would join Imports),
+  restored for each arm so that the arms keep common random numbers;
+  WARDEN's regression tests and PEx Easy's exact WARDEN tests would get
+  new numbers, while PEx Easy and WARDEN's article code would still
+  agree exactly, running the same engine; (2) or work around it in PEx
+  Easy's translation alone, which loses the exact agreement with
+  WARDEN's own code; (3) tell WARDEN's author, as WARDEN 2.0.6 itself
+  seeds this way.
