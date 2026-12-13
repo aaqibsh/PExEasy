@@ -39,10 +39,11 @@
 }
 
 # Empty plot with hairline gridlines and recessive axes; `xat` gives the
-# ticks of the horizontal axis instead of pretty ones, and `xlog` and `ylog`
-# put an axis on a log scale.
+# ticks of the horizontal axis instead of pretty ones (`xlabels` their
+# labels), and `xlog` and `ylog` put an axis on a log scale.
 .pex_frame <- function(xlim, ylim, main, xlab, ylab, xpct = FALSE, ypct = FALSE,
-                       horizontal = FALSE, ylog = FALSE, xat = NULL, xlog = FALSE) {
+                       horizontal = FALSE, ylog = FALSE, xat = NULL, xlog = FALSE,
+                       xlabels = NULL) {
   # A log axis needs positive limits; one value is widened by a factor of 2.
   widen <- function(lim, log) {
     if (!log) .pex_widen(lim) else if (diff(lim) > 0) lim else lim * c(0.5, 2)
@@ -58,12 +59,13 @@
   }
   xt <- if (!is.null(xat)) xat else if (xlog) log_ticks(1L, xlim) else pretty(xlim)
   yt <- if (ylog) log_ticks(2L, ylim) else pretty(ylim)
-  xt <- xt[xt >= xlim[1L] & xt <= xlim[2L]]
+  inside <- xt >= xlim[1L] & xt <= xlim[2L]
+  xt <- xt[inside]
   yt <- yt[yt >= ylim[1L] & yt <= ylim[2L]]
   lab <- function(at, pct) if (pct) paste0(round(100 * at), "%") else .pex_tick_labels(at)
   # Log ticks span powers of 10, so each is labeled on its own scale.
-  graphics::axis(1, at = xt, labels = if (xlog) vapply(xt, .pex_tick_labels, "") else
-    lab(xt, xpct), lwd = 0, lwd.ticks = 1)
+  graphics::axis(1, at = xt, labels = if (!is.null(xlabels)) xlabels[inside] else if (xlog)
+    vapply(xt, .pex_tick_labels, "") else lab(xt, xpct), lwd = 0, lwd.ticks = 1)
   if (horizontal) {
     graphics::abline(v = xt, col = .pex_ink[["grid"]], lwd = 1)
   } else {
@@ -141,6 +143,14 @@
 #'   [pex_convergence()], with its 95% Monte Carlo interval as a band. The
 #'   vertical axis covers the last 95% of the samples, so the wide interval
 #'   of the first few does not flatten the rest.
+#' * `pex_plot_replicate()`: each run's result from [pex_replicate()], for
+#'   each number of patients, as points spread across its group in the order
+#'   of the runs, with the mean as a horizontal line, the mean plus and minus
+#'   one standard deviation as a vertical line and the coefficient of
+#'   variation (CV) above, as in `summary()` of the runs. Returns a data frame
+#'   with the `patients`, the `run` and the plotted `value` (an ICER is
+#'   missing, and not drawn, in a run where both strategies have the same
+#'   QALYs).
 #' * `pex_plot_horizon()`: the incremental net monetary benefit, costs or
 #'   QALYs of each strategy against the comparator for every time horizon,
 #'   from [pex_horizon()]. The vertical axis includes 0, so a strategy pays
@@ -164,24 +174,31 @@
 #'   budget impact (new minus current) over each year when the labels fit.
 #'
 #' @param results A `pex_results` object from [pex_run()].
-#' @param strategy Strategies to plot; all by default.
+#' @param strategy Strategies to plot; all by default. For
+#'   `pex_plot_replicate()`, one strategy: by default the first that is not
+#'   the comparator.
 #' @param tornado A data frame from [pex_tornado()].
 #' @param n Maximum number of parameters shown.
 #' @param psa A `pex_psa` object from [pex_run_psa()].
-#' @param intervention,comparator Strategies compared on the CE plane; the
-#'   comparator defaults to the model setting.
-#' @param wtp Threshold for the CE plane line; defaults to the model setting.
+#' @param intervention,comparator Strategies compared on the CE plane (the
+#'   comparator also by `pex_plot_replicate()`); the comparator defaults to
+#'   the model setting.
+#' @param wtp Threshold for the CE plane line and the INMB of
+#'   `pex_plot_replicate()`; defaults to the model setting.
 #' @param ceac A data frame from [pex_ceac()].
 #' @param loss A data frame from [pex_expected_loss()].
 #' @param log_y Draw the vertical axis on a log scale.
 #' @param evpi A data frame from [pex_evpi()].
 #' @param evppi A data frame from [pex_evppi()].
 #' @param conv A data frame from [pex_convergence()].
+#' @param replicate A `pex_replicate` object from [pex_replicate()].
 #' @param horizon A data frame from [pex_horizon()].
 #' @param comparison A data frame from [pex_compare_scenarios()] with one
 #'   strategy.
 #' @param outcome `"inmb"` (incremental net monetary benefit, the default),
-#'   `"icer"` (scenarios only), `"inc_cost"` or `"inc_qaly"`.
+#'   `"icer"` (scenarios only), `"inc_cost"` or `"inc_qaly"`. For
+#'   `pex_plot_replicate()`, the same against the comparator, with `"icer"`
+#'   the default, or `"cost"`, `"qaly"` or `"ly"` of any strategy.
 #' @param threshold A `pex_threshold` object from [pex_threshold()].
 #' @param twoway A `pex_twoway` object from [pex_twoway()].
 #' @param impact A `pex_budget_impact` object from [pex_budget_impact()].
@@ -649,6 +666,94 @@ pex_plot_convergence <- function(conv, currency = NULL) {
                 lwd = 2, ncol = lg$ncol)
   }
   invisible(conv)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_replicate <- function(replicate, outcome = "icer", strategy = NULL, comparator = NULL,
+                               wtp = NULL) {
+  fn <- "pex_plot_replicate"
+  if (!inherits(replicate, "pex_replicate")) {
+    stop(fn, "(): 'replicate' must be the result of pex_replicate().", call. = FALSE)
+  }
+  labels <- c(icer = "ICER", inmb = "INMB", inc_cost = "Incremental cost",
+              inc_qaly = "Incremental QALYs", cost = "Cost", qaly = "QALYs", ly = "Life years")
+  if (!is.character(outcome) || length(outcome) != 1L || !outcome %in% names(labels)) {
+    stop(fn, "(): the outcome must be one of ",
+         paste0("\"", names(labels), "\"", collapse = ", "), ".", call. = FALSE)
+  }
+  model <- replicate$model
+  st <- model$settings
+  strategies <- model$strategies$name
+  comparator <- .pex_comparator(model, comparator)
+  .pex_assert_strategy(comparator, strategies, fn, "comparator")
+  strategy <- strategy %||% c(setdiff(strategies, comparator), comparator)[1L]
+  .pex_assert_strategy(strategy, strategies, fn, "strategy")
+  versus <- outcome %in% c("icer", "inmb", "inc_cost", "inc_qaly")
+  if (versus && strategy == comparator) {
+    what <- c(icer = "ICER", inmb = "INMB", inc_cost = "incremental cost",
+              inc_qaly = "incremental QALYs")[[outcome]]
+    stop(fn, "(): the ", what, " of a strategy is against the comparator, ", comparator,
+         ": choose another strategy, or its cost, QALYs or life years.", call. = FALSE)
+  }
+  wtp <- wtp %||% st$wtp
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp)) {
+    stop(fn, "(): 'wtp' must be one number.", call. = FALSE)
+  }
+  runs <- replicate$runs
+  rows <- runs$strategy == strategy
+  out <- data.frame(patients = runs$patients[rows], run = runs$run[rows],
+                    value = .pex_replicate_values(runs, outcome, strategy, comparator, wtp))
+  # The mean, SD and CV of each number of patients, as summary() gives them.
+  s <- summary(replicate, comparator = comparator, wtp = wtp)
+  s <- s[s$strategy == strategy & s$measure == outcome, , drop = FALSE]
+  patients <- replicate$patients
+  groups <- seq_along(patients)
+  cur <- if (nzchar(st$currency)) paste0(" (", st$currency, ")") else ""
+  ylab <- switch(outcome,
+                 icer = if (nzchar(st$currency)) paste0("ICER (", st$currency, " per QALY)") else
+                   "ICER (per QALY)",
+                 qaly = , inc_qaly = , ly = paste(labels[[outcome]], "per patient"),
+                 paste0(labels[[outcome]], " per patient", cur))
+  main <- paste0(labels[[outcome]], " of ", strategy,
+                 if (versus) paste(" versus", comparator),
+                 if (outcome == "inmb") paste(" at", .pex_money(wtp, st$currency), "per QALY"))
+  ok <- is.finite(out$value)
+  y <- c(out$value, s$mean - s$sd, s$mean + s$sd)
+  y <- y[is.finite(y)]
+  # Room at the top for the coefficients of variation.
+  ylim <- if (length(y) > 0L) .pex_widen(range(y)) else c(-1, 1)
+  ylim[2L] <- ylim[2L] + 0.12 * diff(ylim)
+  op <- .pex_par(c(4.3, 5, 2.5, 1))
+  on.exit(graphics::par(op))
+  .pex_frame(c(0.5, length(patients) + 0.5), ylim, main, "Patients per run", ylab,
+             xat = groups, xlabels = format(patients, big.mark = ",", trim = TRUE))
+  usr <- graphics::par("usr")
+  if (!any(ok)) {
+    graphics::text(mean(usr[1:2]), mean(usr[3:4]),
+                   "Not defined in any run: both strategies have the same QALYs.", cex = 0.85,
+                   col = .pex_ink[["secondary"]])
+    return(invisible(out))
+  }
+  if (ylim[1L] < 0 && ylim[2L] > 0) graphics::abline(h = 0, col = .pex_ink[["axis"]])
+  # Each group's runs spread over half its width, in the order of the runs.
+  x <- match(out$patients, patients) + 0.5 * ((out$run - 1) / (replicate$n - 1) - 0.5)
+  col <- .pex_series_col(match(strategy, strategies))
+  graphics::points(x[ok], out$value[ok], pch = 21, cex = 1.4, col = "white",
+                   bg = grDevices::adjustcolor(col, alpha.f = 0.75))
+  ink <- .pex_ink[["primary"]]
+  m <- is.finite(s$mean)
+  graphics::segments(groups[m] - 0.32, s$mean[m], groups[m] + 0.32, s$mean[m], col = ink,
+                     lwd = 2)
+  m <- m & is.finite(s$sd) & s$sd > 0
+  if (any(m)) {
+    graphics::arrows(groups[m], s$mean[m] - s$sd[m], groups[m], s$mean[m] + s$sd[m],
+                     angle = 90, code = 3, length = 0.04, col = ink, lwd = 2)
+  }
+  cv <- ifelse(is.na(s$cv), "-", paste0(.pex_fmt(s$cv, 1), "%"))
+  graphics::text(groups, usr[4L], paste("CV", cv), adj = c(0.5, 1.3), cex = 0.8,
+                 col = .pex_ink[["secondary"]])
+  invisible(out)
 }
 
 #' @rdname pex_plots

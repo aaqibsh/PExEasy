@@ -740,19 +740,31 @@ before anything runs, and reports, for example, a formula that compares
 
 ```{r}
 s$settings$patients <- 500
-res <- pex_run(s)
-summary(res)
+sim <- pex_run(s)
+summary(sim)
 ```
 
 The means come from a sample of patients, so they carry a Monte Carlo error:
 `summary()` gives the standard error of each mean and of each difference from
 the comparator. The same patients go through every strategy, so the
 differences are much more precise than the totals; more patients make both
-smaller (four times as many halve them). `res$patients` holds each patient's
-totals and `res$events` the number of each event per patient:
+smaller (four times as many halve them). `sim$patients` holds each patient's
+totals and `sim$events` the number of each event per patient:
 
 ```{r}
-res$events
+sim$events
+```
+
+How many patients are enough? `pex_replicate()` runs the base case again and
+again, each run with other patients, for one or more numbers of patients. Its
+summary gives the mean, standard deviation and coefficient of variation of
+each result over the runs, and `pex_plot_replicate()` draws each run with
+them. A coefficient of variation that stays large with the most patients calls
+for more patients; the ICER varies the most.
+
+```{r}
+reps <- pex_replicate(s, n = 10, patients = c(100, 500))
+pex_plot_replicate(reps)
 ```
 
 `pex_run_dsa()`, `pex_run_scenarios()` (which can change parameters,
@@ -780,8 +792,11 @@ unchanged, are made again from the same patients when only the
 willingness-to-pay threshold, the currency or the comparator changes, and
 come back with Undo. *Results > Simulated patients* shows the Monte Carlo
 errors, the events and outcomes per patient and the run time, and downloads
-each patient's totals. An analysis estimated to take more than two minutes
-asks before it starts.
+each patient's totals. *Results > Repeated runs* runs the base case again for
+the numbers of patients you choose and shows how much each result varies
+between runs; the report and the methods file include the runs while the
+model is unchanged. An analysis estimated to take more than two minutes asks
+before it starts.
 
 # Sensitivity analysis
 

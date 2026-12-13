@@ -1368,17 +1368,14 @@ summary.pex_replicate <- function(object, comparator = NULL, wtp = NULL, ...) {
   }
   out <- lapply(object$patients, function(N) {
     r <- object$runs[object$runs$patients == N, , drop = FALSE]
-    of <- function(s, m) r[[m]][r$strategy == s]
-    own <- lapply(strategies, function(s) {
-      do.call(rbind, lapply(c("cost", "qaly", "ly"), \(m) one(N, s, m, of(s, m))))
-    })
-    versus <- lapply(setdiff(strategies, comparator), function(s) {
-      dc <- of(s, "cost") - of(comparator, "cost")
-      dq <- of(s, "qaly") - of(comparator, "qaly")
-      rbind(one(N, s, "inc_cost", dc), one(N, s, "inc_qaly", dq),
-            one(N, s, "icer", ifelse(dq != 0, dc / dq, NA_real_)),
-            one(N, s, "inmb", wtp * dq - dc))
-    })
+    rows <- function(s, measures) {
+      do.call(rbind, lapply(measures, function(m) {
+        one(N, s, m, .pex_replicate_values(r, m, s, comparator, wtp))
+      }))
+    }
+    own <- lapply(strategies, rows, measures = c("cost", "qaly", "ly"))
+    versus <- lapply(setdiff(strategies, comparator), rows,
+                     measures = c("inc_cost", "inc_qaly", "icer", "inmb"))
     do.call(rbind, c(own, versus))
   })
   out <- do.call(rbind, out)
@@ -1386,6 +1383,19 @@ summary.pex_replicate <- function(object, comparator = NULL, wtp = NULL, ...) {
   attr(out, "comparator") <- comparator
   attr(out, "wtp") <- wtp
   out
+}
+
+# Each run's `outcome` of `strategy` in `runs` (rows of a pex_replicate's
+# runs), in their order: its cost, QALYs or life years, or against the
+# comparator its incremental cost or QALYs, its ICER (missing when the QALYs
+# are the same) or its incremental net monetary benefit at `wtp`.
+.pex_replicate_values <- function(runs, outcome, strategy, comparator, wtp) {
+  of <- function(s, m) runs[[m]][runs$strategy == s]
+  if (outcome %in% c("cost", "qaly", "ly")) return(of(strategy, outcome))
+  dc <- of(strategy, "cost") - of(comparator, "cost")
+  dq <- of(strategy, "qaly") - of(comparator, "qaly")
+  switch(outcome, inc_cost = dc, inc_qaly = dq, icer = ifelse(dq != 0, dc / dq, NA_real_),
+         inmb = wtp * dq - dc)
 }
 
 # The measures of repeated runs: their labels and digits.

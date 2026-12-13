@@ -13,7 +13,8 @@ pex_report(
   wtp = NULL,
   threshold = NULL,
   twoway = NULL,
-  population = 1
+  population = 1,
+  replicate = NULL
 )
 }
 \arguments{
@@ -38,6 +39,12 @@ PSA; by default 101 values from 0 to five times the model's threshold
 \item{population}{Number of people the decision affects, for the value of
 information of the PSA (see \code{\link[=pex_population]{pex_population()}}); the default 1 gives
 values per person.}
+
+\item{replicate}{Optional result of \code{\link[=pex_replicate]{pex_replicate()}} for this simulation
+(refused, as for \code{dsa}, when run on another version of the model): its
+Monte Carlo error is added after the results, with the table of
+\code{summary()} and the plot of \code{\link[=pex_plot_replicate]{pex_plot_replicate()}} for the ICER of each
+strategy against the comparator (for the cost with one strategy).}
 }
 \value{
 The HTML text, invisibly.
@@ -46,7 +53,8 @@ The HTML text, invisibly.
 Writes one web page that documents the model in full (settings, health
 states, strategies, parameters and every formula), its checks and its
 results, with the one-way, threshold, two-way, scenario and probabilistic
-sensitivity analyses it is given. The page has no scripts and loads nothing
+sensitivity analyses it is given and, for a patient-level simulation, its
+repeated runs (\code{\link[=pex_replicate]{pex_replicate()}}). The page has no scripts and loads nothing
 from the internet: plots are embedded images and state diagrams are SVG.
 Open it in a web browser to read it, or print it from the browser as a PDF.
 }

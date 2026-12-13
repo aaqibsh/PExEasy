@@ -2481,6 +2481,21 @@ later), **Open** (needs your input before going further).
   benefit is positive (cross-check, tests). Identical to the article's code
   with its 1,000 patients: base case, 20 runs of 50 to 1,000 patients, the
   PSA, acceptability curves and EVPI.
+- **Phase 2f, repeated runs in the app and the documents (2026-12-13):**
+  `pex_plot_replicate()` spreads each group's runs across it in the order
+  of the runs (a plot draws no random numbers, so it is the same each
+  time), with the mean, the mean plus and minus one SD and the CV taken
+  from `summary()`, so the plot and the table agree. The app's card
+  *Repeated runs* is on the Results page in both views, after *Simulated
+  patients*; its time estimate scales the base case's time by the patients
+  simulated, and "1,000" is refused rather than read as one number or two.
+  Its choices last for the session: saving them with the analysis settings
+  would change an existing test's list of names (`progress.md` 5.1 item
+  13, awaiting permission). `pex_report()` and `pex_methods()` take the
+  runs as a last argument `replicate`, refused when run on another version
+  of the model; the report shows the table and each strategy's ICER plot
+  (the cost with one strategy), the methods a section with the equation of
+  the coefficient of variation and Briggs et al. (2012).
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only

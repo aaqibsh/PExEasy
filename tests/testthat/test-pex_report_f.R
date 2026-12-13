@@ -300,3 +300,19 @@ test_that("the report summarizes each variable of the patient data", {
                             .pex_fmt(mean(age), 2), "</td>"), fixed = TRUE)
   expect_false(grepl("Patient data", pex_report(pex_test_des()), fixed = TRUE))
 })
+
+test_that("the report shows the repeated runs of a simulation", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- 20L
+  r <- pex_replicate(m, n = 2, patients = c(10, 20))
+  html <- pex_report(m, replicate = r)
+  expect_match(html, "<h2>Monte Carlo error</h2>", fixed = TRUE)
+  expect_match(html, "<th class=\"num\">CV (%)</th>", fixed = TRUE)
+  expect_match(html, "alt=\"ICER of int", fixed = TRUE)
+  expect_false(grepl("Monte Carlo error</h2>", pex_report(m), fixed = TRUE))
+  other <- m
+  other$settings$wtp <- 1000
+  expect_error(pex_report(other, replicate = r), "another version", fixed = TRUE)
+  expect_error(pex_report(m, replicate = pex_run(m)), "pex_replicate()", fixed = TRUE)
+})

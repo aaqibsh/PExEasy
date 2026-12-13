@@ -254,3 +254,19 @@ test_that("the methods say which values come from the patient data", {
                                       "`SEX`, `AGE`"), fixed = TRUE)
   expect_false(grepl("patient data had", pex_methods(pex_example("warden_ssd")), fixed = TRUE))
 })
+
+test_that("the methods describe the repeated runs of a simulation", {
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- 20L
+  r <- pex_replicate(m, n = 2, patients = c(10, 20))
+  md <- pex_methods(m, replicate = r)
+  expect_match(md, "## Monte Carlo error", fixed = TRUE)
+  expect_match(md, "2 times for each of 10 and 20 patients", fixed = TRUE)
+  expect_match(md, "coefficient of variation", fixed = TRUE)
+  expect_match(md, "No sensitivity analysis was run.", fixed = TRUE)
+  expect_match(md, "Briggs AH", fixed = TRUE)
+  expect_false(grepl("## Monte Carlo error", pex_methods(m), fixed = TRUE))
+  expect_match(pex_methods(m, replicate = r, format = "html"), "<h2>Monte Carlo error</h2>",
+               fixed = TRUE)
+  expect_error(pex_methods(m, replicate = list()), "pex_replicate()", fixed = TRUE)
+})

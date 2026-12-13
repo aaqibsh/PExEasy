@@ -12,6 +12,7 @@
 \alias{pex_plot_evpi}
 \alias{pex_plot_evppi}
 \alias{pex_plot_convergence}
+\alias{pex_plot_replicate}
 \alias{pex_plot_horizon}
 \alias{pex_plot_scenarios}
 \alias{pex_plot_threshold}
@@ -39,6 +40,14 @@ pex_plot_evppi(evppi, n = 15L, currency = NULL)
 
 pex_plot_convergence(conv, currency = NULL)
 
+pex_plot_replicate(
+  replicate,
+  outcome = "icer",
+  strategy = NULL,
+  comparator = NULL,
+  wtp = NULL
+)
+
 pex_plot_horizon(
   horizon,
   outcome = c("inmb", "inc_cost", "inc_qaly"),
@@ -60,7 +69,9 @@ pex_plot_budget_impact(impact, currency = NULL)
 \arguments{
 \item{results}{A \code{pex_results} object from \code{\link[=pex_run]{pex_run()}}.}
 
-\item{strategy}{Strategies to plot; all by default.}
+\item{strategy}{Strategies to plot; all by default. For
+\code{pex_plot_replicate()}, one strategy: by default the first that is not
+the comparator.}
 
 \item{tornado}{A data frame from \code{\link[=pex_tornado]{pex_tornado()}}.}
 
@@ -71,10 +82,12 @@ the model's by default).}
 
 \item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}}.}
 
-\item{intervention, comparator}{Strategies compared on the CE plane; the
-comparator defaults to the model setting.}
+\item{intervention, comparator}{Strategies compared on the CE plane (the
+comparator also by \code{pex_plot_replicate()}); the comparator defaults to
+the model setting.}
 
-\item{wtp}{Threshold for the CE plane line; defaults to the model setting.}
+\item{wtp}{Threshold for the CE plane line and the INMB of
+\code{pex_plot_replicate()}; defaults to the model setting.}
 
 \item{ceac}{A data frame from \code{\link[=pex_ceac]{pex_ceac()}}.}
 
@@ -88,10 +101,14 @@ comparator defaults to the model setting.}
 
 \item{conv}{A data frame from \code{\link[=pex_convergence]{pex_convergence()}}.}
 
-\item{horizon}{A data frame from \code{\link[=pex_horizon]{pex_horizon()}}.}
+\item{replicate}{A \code{pex_replicate} object from \code{\link[=pex_replicate]{pex_replicate()}}.}
 
 \item{outcome}{\code{"inmb"} (incremental net monetary benefit, the default),
-\code{"icer"} (scenarios only), \code{"inc_cost"} or \code{"inc_qaly"}.}
+\code{"icer"} (scenarios only), \code{"inc_cost"} or \code{"inc_qaly"}. For
+\code{pex_plot_replicate()}, the same against the comparator, with \code{"icer"}
+the default, or \code{"cost"}, \code{"qaly"} or \code{"ly"} of any strategy.}
+
+\item{horizon}{A data frame from \code{\link[=pex_horizon]{pex_horizon()}}.}
 
 \item{comparison}{A data frame from \code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} with one
 strategy.}
@@ -146,6 +163,14 @@ each strategy against the number of PSA samples, from
 \code{\link[=pex_convergence]{pex_convergence()}}, with its 95\% Monte Carlo interval as a band. The
 vertical axis covers the last 95\% of the samples, so the wide interval
 of the first few does not flatten the rest.
+\item \code{pex_plot_replicate()}: each run's result from \code{\link[=pex_replicate]{pex_replicate()}}, for
+each number of patients, as points spread across its group in the order
+of the runs, with the mean as a horizontal line, the mean plus and minus
+one standard deviation as a vertical line and the coefficient of
+variation (CV) above, as in \code{summary()} of the runs. Returns a data frame
+with the \code{patients}, the \code{run} and the plotted \code{value} (an ICER is
+missing, and not drawn, in a run where both strategies have the same
+QALYs).
 \item \code{pex_plot_horizon()}: the incremental net monetary benefit, costs or
 QALYs of each strategy against the comparator for every time horizon,
 from \code{\link[=pex_horizon]{pex_horizon()}}. The vertical axis includes 0, so a strategy pays

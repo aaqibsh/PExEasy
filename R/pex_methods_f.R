@@ -39,6 +39,9 @@
 #'   values per person.
 #' @param format `"markdown"` or `"html"`. By default `"html"` when `file` ends
 #'   in `.html` or `.htm`, and `"markdown"` otherwise.
+#' @param replicate Optional result of [pex_replicate()] for this simulation,
+#'   whose repeated runs are described in a section on Monte Carlo error
+#'   (refused, as for `dsa`, when run on another version of the model).
 #'
 #' @return The text, invisibly when it is written to a file.
 #' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
@@ -58,7 +61,7 @@
 #' # utils::browseURL(path)
 pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                         wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
-                        format = NULL) {
+                        format = NULL, replicate = NULL) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
   if (is.null(format)) {
@@ -68,7 +71,8 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
   if (!identical(format, "markdown") && !identical(format, "html")) {
     stop("pex_methods(): 'format' must be \"markdown\" or \"html\".", call. = FALSE)
   }
-  analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway)
+  analyses <- .pex_check_analyses(model, "pex_methods", dsa, scenarios, psa, threshold, twoway,
+                                  replicate)
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_methods")
   blocks <- c(.pex_methods_head(model),
@@ -78,6 +82,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_inputs(model),
               .pex_methods_formulas(model),
               .pex_methods_analyses(model, analyses, wtp, population),
+              .pex_methods_replicate(analyses$replicate),
               .pex_methods_budget(model),
               .pex_methods_results(res),
               .pex_methods_references(model, analyses, population))
@@ -700,6 +705,11 @@ li { margin: 0.2em 0; }"
                paste0("; the willingness to pay was ", .pex_money(s$wtp, s$currency), " per QALY")
              }, "."),
       paste0("Sensitivity analyses: ", if (length(ran) == 0L) "none" else .pex_and(ran), "."),
+      if (!is.null(analyses$replicate)) {
+        r <- analyses$replicate
+        paste0("Monte Carlo error: the base case was run ", r$n, " times for each of ",
+               .pex_and(format(r$patients, big.mark = ",", trim = TRUE)), " patients.")
+      },
       "The simulation was run by WARDEN (Sanchez Alvarez et al., 2026), included in PEx Easy."))
 }
 
@@ -964,7 +974,8 @@ li { margin: 0.2em 0; }"
 # How each sensitivity analysis was run, from its own settings.
 .pex_methods_analyses <- function(model, analyses, wtp, population) {
   out <- list(.pex_doc_h(2, "Sensitivity analyses"))
-  if (all(lengths(analyses) == 0L)) {
+  # Repeated runs of the base case have a section of their own.
+  if (all(lengths(analyses[names(analyses) != "replicate"]) == 0L)) {
     return(c(out, list(.pex_doc_p("No sensitivity analysis was run."))))
   }
   s <- model$settings
@@ -1067,6 +1078,51 @@ li { margin: 0.2em 0; }"
       })))
   }
   out
+}
+
+# The repeated runs of a simulation that measured its Monte Carlo error.
+.pex_methods_replicate <- function(replicate) {
+  if (is.null(replicate)) return(NULL)
+  model <- replicate$model
+  s <- model$settings
+  math <- .pex_doc_math
+  r <- math("r", "<i>r</i>")
+  several <- nrow(model$strategies) > 1L
+  c(list(
+    .pex_doc_h(2, "Monte Carlo error"),
+    .pex_doc_p("The base case was run ", format(replicate$n), " times for each of ",
+               .pex_and(format(replicate$patients, big.mark = ",", trim = TRUE)),
+               " patients, every parameter at its base-case value. Each run simulated patients ",
+               "of its own: WARDEN seeded run ", r, " from ", r, " and the simulation seed (",
+               format(s$simulation_seed), "), as it seeds the samples of a probabilistic ",
+               "analysis, so the first run had the patients of the base case. The spread of a ",
+               "result between the runs is its Monte Carlo error: the imprecision that the ",
+               "stochastic (first-order) uncertainty between patients (Briggs et al., 2012) ",
+               "leaves in a mean over a finite number of simulated patients, which more ",
+               "patients reduce."),
+    .pex_doc_p("For each number of patients, the mean, the standard deviation and the ",
+               "coefficient of variation over the runs were reported for each strategy's ",
+               "discounted cost, QALYs and life years per patient",
+               if (several) {
+                 paste0(" and, against ", .pex_comparator(model), ", for its incremental cost ",
+                        "and QALYs, its ICER and its incremental net monetary benefit at ",
+                        .pex_money(s$wtp, s$currency), " per QALY")
+               },
+               ". The coefficient of variation of a result was:"),
+    .pex_doc_eq(paste0("\\mathrm{CV} = 100 \\times \\frac{s}{\\lvert \\bar{x} \\rvert}, ",
+                       "\\qquad \\bar{x} = \\frac{1}{n} \\sum_{r=1}^{n} x_r, \\qquad ",
+                       "s = \\sqrt{\\frac{1}{n - 1} \\sum_{r=1}^{n} ",
+                       "\\left(x_r - \\bar{x}\\right)^2}"),
+                paste0("CV = 100 &times; <i>s</i> / |<i>x&#772;</i>|, &emsp; <i>x&#772;</i> = ",
+                       "(1/<i>n</i>) &sum;<sub><i>r</i>=1</sub><sup><i>n</i></sup> <i>x</i>",
+                       "<sub><i>r</i></sub>, &emsp; <i>s</i> = &radic;[(1/(<i>n</i> &minus; 1)) ",
+                       "&sum;<sub><i>r</i>=1</sub><sup><i>n</i></sup> (<i>x</i><sub><i>r</i>",
+                       "</sub> &minus; <i>x&#772;</i>)<sup>2</sup>]"))),
+    .pex_doc_where(list(math("n", "<i>n</i>"), " = ", format(replicate$n), ", the number of runs"),
+                   list(math("x_r", "<i>x</i><sub><i>r</i></sub>"), " = the result of run ", r)),
+    list(.pex_doc_p("A coefficient of variation that stays large with the largest number of ",
+                    "patients shows a result that needs more patients. The ICER, a ratio of ",
+                    "two differences, varies the most.")))
 }
 
 .pex_methods_psa <- function(model, psa, wtp, population) {
@@ -1310,6 +1366,11 @@ li { margin: 0.2em 0; }"
                         "cost-effectiveness acceptability curves and frontier. Value Health.",
                         "2019;22(5):611-618. "),
                   url("https://doi.org/10.1016/j.jval.2019.02.008")),
+    briggs = list(paste("Briggs AH, Weinstein MC, Fenwick EAL, Karnon J, Sculpher MJ, Paltiel",
+                        "AD. Model parameter estimation and uncertainty: a report of the",
+                        "ISPOR-SMDM Modeling Good Research Practices Task Force-6. Value",
+                        "Health. 2012;15(6):835-842. "),
+                  url("https://doi.org/10.1016/j.jval.2012.04.014")),
     elbasha = list(paste("Elbasha EH, Chhatwal J. Theoretical foundations and practical",
                          "applications of within-cycle correction methods. Med Decis Making.",
                          "2016;36(1):115-131. "),
@@ -1341,7 +1402,8 @@ li { margin: 0.2em 0; }"
   # The values of information need two or more strategies.
   voi <- !is.null(analyses$psa) && nrow(model$strategies) > 1L
   des <- model$type == "des"
-  used <- c(alarid = voi, elbasha = !des && model$settings$correction == "trapezoid",
+  used <- c(alarid = voi, briggs = !is.null(analyses$replicate),
+            elbasha = !des && model$settings$correction == "trapezoid",
             husereau = TRUE, rothery = voi && population != 1, sanchez = des, strong = voi,
             sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)))
   list(.pex_doc_h(2, "Software and references"),

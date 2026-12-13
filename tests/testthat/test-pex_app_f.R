@@ -1188,3 +1188,33 @@ test_that("run_pexeasy explains a missing shiny installation", {
   skip_if(requireNamespace("shiny", quietly = TRUE))
   expect_error(run_pexeasy(), "shiny")
 })
+
+test_that(".pex_parse_patients reads numbers of patients and refuses thousands separators", {
+  expect_identical(.pex_parse_patients("", 500L), 500L)
+  expect_identical(.pex_parse_patients(" 100, 500;1000  2000 ", 500L), c(100, 500, 1000, 2000))
+  expect_error(.pex_parse_patients("1,000", 500L), "1000, not 1,000", fixed = TRUE)
+  expect_error(.pex_parse_patients("100 many", 500L), "\"many\" is not a number", fixed = TRUE)
+})
+
+test_that("server makes repeated runs of a simulation and puts them in the report", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("rep_n", "rep_patients", "run_rep", "res_rep_table", "rep_outcome",
+                    "rep_strategy", "res_rep_plot") %in% unlist(.pex_ui())))
+  shiny::testServer(.pex_server(app_ssd(20L)), {
+    session$flushReact()
+    session$setInputs(rep_n = 2, rep_patients = "10 20", run_rep = 1)
+    r <- rep_res()$res
+    expect_s3_class(r, "pex_replicate")
+    expect_identical(r$patients, c(10L, 20L))
+    expect_equal(r$runs, pex_replicate(model(), n = 2, patients = c(10, 20))$runs)
+    expect_match(output$res_rep_table, "CV (%)", fixed = TRUE)
+    session$setInputs(rep_outcome = "cost", rep_strategy = "noint")
+    expect_false(is.null(output$res_rep_plot))
+    session$setInputs(rep_patients = "1,000", run_rep = 2)
+    expect_identical(rep_res()$res, r)
+    html <- paste(readLines(output$dl_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "<h2>Monte Carlo error</h2>", fixed = TRUE)
+  })
+})

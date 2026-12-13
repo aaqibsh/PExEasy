@@ -5,7 +5,8 @@
 #' Writes one web page that documents the model in full (settings, health
 #' states, strategies, parameters and every formula), its checks and its
 #' results, with the one-way, threshold, two-way, scenario and probabilistic
-#' sensitivity analyses it is given. The page has no scripts and loads nothing
+#' sensitivity analyses it is given and, for a patient-level simulation, its
+#' repeated runs ([pex_replicate()]). The page has no scripts and loads nothing
 #' from the internet: plots are embedded images and state diagrams are SVG.
 #' Open it in a web browser to read it, or print it from the browser as a PDF.
 #'
@@ -25,6 +26,11 @@
 #' @param population Number of people the decision affects, for the value of
 #'   information of the PSA (see [pex_population()]); the default 1 gives
 #'   values per person.
+#' @param replicate Optional result of [pex_replicate()] for this simulation
+#'   (refused, as for `dsa`, when run on another version of the model): its
+#'   Monte Carlo error is added after the results, with the table of
+#'   `summary()` and the plot of [pex_plot_replicate()] for the ICER of each
+#'   strategy against the comparator (for the cost with one strategy).
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -37,11 +43,13 @@
 #' pex_report(m, path, dsa = pex_run_dsa(m))
 #' # utils::browseURL(path)
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
-                       wtp = NULL, threshold = NULL, twoway = NULL, population = 1) {
+                       wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
+                       replicate = NULL) {
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite")
   .pex_check_population(population, "pex_report")
-  analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway)
+  analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
+                                  replicate)
   res <- pex_run(model)
   wtp <- .pex_wtp_grid(model, wtp, "pex_report")
   others <- setdiff(model$strategies$name, .pex_comparator(model))
@@ -72,6 +80,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       Task = checklist$item, Found = checklist$message, `In the app` = checklist$step,
       check.names = FALSE)),
     .pex_report_results(res),
+    if (!is.null(replicate)) .pex_report_replicate(replicate),
     if (!is.null(dsa)) .pex_report_dsa(dsa, others),
     if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
     if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
@@ -94,13 +103,15 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
 # messages), each checked to be the result of its function for this version of
 # the model. A threshold or two-way analysis may be one result or a list of
 # them; both come back as lists.
-.pex_check_analyses <- function(model, fn, dsa, scenarios, psa, threshold, twoway) {
-  single <- list(dsa = dsa, scenarios = scenarios, psa = psa)
+.pex_check_analyses <- function(model, fn, dsa, scenarios, psa, threshold, twoway,
+                                replicate = NULL) {
+  single <- list(dsa = dsa, scenarios = scenarios, psa = psa, replicate = replicate)
   for (arg in names(single)) {
     x <- single[[arg]]
     if (is.null(x)) next
     if (!inherits(x, paste0("pex_", arg))) {
-      stop(fn, "(): '", arg, "' must be the result of pex_run_", arg, "().", call. = FALSE)
+      maker <- if (arg == "replicate") "pex_replicate" else paste0("pex_run_", arg)
+      stop(fn, "(): '", arg, "' must be the result of ", maker, "().", call. = FALSE)
     }
     if (!.pex_same_results(x$model, model)) {
       stop(fn, "(): '", arg, "' was run on another version of the model; run it again.",
@@ -553,6 +564,35 @@ img, svg { max-width: 100%; height: auto; }
     .pex_html_table(data.frame(Strategy = ev$strategy, Event = ev$event,
                                `Per patient` = .pex_fmt(ev$per_patient, 3), check.names = FALSE),
                     "llr", caption = "Events per patient", code = 2L))
+}
+
+# The repeated runs of a simulation: how they were run, the summary of their
+# results and the ICER of each strategy against the comparator in each run
+# (the cost, with one strategy).
+.pex_report_replicate <- function(replicate) {
+  st <- replicate$model$settings
+  s <- summary(replicate)
+  comparator <- attr(s, "comparator")
+  others <- setdiff(replicate$model$strategies$name, comparator)
+  outcome <- if (length(others) > 0L) "icer" else "cost"
+  plots <- lapply(if (length(others) > 0L) others else comparator, function(k) {
+    alt <- if (outcome == "icer") paste0("ICER of ", k, " versus ", comparator) else
+      paste("Cost of", k)
+    .pex_html_plot(function() pex_plot_replicate(replicate, outcome, k),
+                   paste(alt, "in each run, for each number of patients"))
+  })
+  text <- paste0(
+    "The base case was run ", replicate$n, " times for each number of patients, each run ",
+    "with other patients and every parameter at its base-case value: the spread of a result ",
+    "between the runs is its Monte Carlo error, which more patients reduce. Discounted means ",
+    "per patient; SD is the standard deviation over the runs and CV the coefficient of ",
+    "variation (100 \u00d7 SD / |mean|).",
+    if (length(others) > 0L) {
+      paste0(" Incremental results are against ", comparator, ", the INMB at ",
+             .pex_money(st$wtp, st$currency), " per QALY.")
+    })
+  c("<h2>Monte Carlo error</h2>", paste0("<p>", .pex_xml(text), "</p>"),
+    .pex_html_table(.pex_replicate_table(s), "lllrrr"), unlist(plots))
 }
 
 .pex_report_results <- function(res) {

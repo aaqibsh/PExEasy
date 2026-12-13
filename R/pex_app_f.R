@@ -727,6 +727,32 @@ pexeasy_app <- function(model = NULL) {
 
 .pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))
 
+# The numbers of patients typed for repeated runs, separated by spaces,
+# semicolons or a comma and a space; blank text gives `default`. A comma, a
+# point or an apostrophe between digits is refused rather than read as a
+# separator of thousands, of two numbers or of decimals (1.000 would be 1).
+.pex_parse_patients <- function(text, default) {
+  text <- trimws(text %||% "")
+  if (!nzchar(text)) return(default)
+  if (grepl("[0-9][.,'][0-9]", text)) {
+    stop("Numbers of patients: write whole numbers without separators (1000, not 1,000 or ",
+         "1.000), and separate them with spaces, semicolons or a comma and a space.",
+         call. = FALSE)
+  }
+  parts <- strsplit(text, "[,;[:space:]]+")[[1L]]
+  parts <- parts[nzchar(parts)]
+  x <- suppressWarnings(as.numeric(parts))
+  if (anyNA(x)) {
+    stop("Numbers of patients: \"", parts[is.na(x)][1L], "\" is not a number.", call. = FALSE)
+  }
+  limit <- format(.pex_des_max_patients, big.mark = ",", scientific = FALSE)
+  if (any(x < 1 | x > .pex_des_max_patients | x != round(x))) {
+    stop("Numbers of patients: each must be a whole number from 1 to ", limit, ".",
+         call. = FALSE)
+  }
+  x
+}
+
 .pex_ui <- function() {
   # The web version has no simulation engine yet (D86).
   web <- isTRUE(getOption("pexeasy.web"))
@@ -1094,6 +1120,36 @@ pexeasy_app <- function(model = NULL) {
       .pex_table_div("res_des_outcomes"),
       shiny::downloadButton("dl_patients", "Download patient data (.csv)",
                             class = "align-self-start"))),
+    des_only(bslib::card(
+      bslib::card_header("Repeated runs"),
+      shiny::p(class = "text-muted",
+               "The base case run again, each time with other patients and every parameter at",
+               "its base-case value: the spread of a result between the runs is its Monte",
+               "Carlo error, which more patients reduce. The first run has the patients of the",
+               "base case. A coefficient of variation (CV) that stays large with the most",
+               "patients shows a result that needs more patients; the ICER varies the most."),
+      shiny::div(class = "pex-inline",
+                 shiny::numericInput("rep_n", "Runs", 20, min = 2, max = 10000, step = 1,
+                                     width = "8rem", updateOn = "blur"),
+                 shiny::textInput("rep_patients", "Numbers of patients", "", width = "16rem",
+                                  placeholder = "100 500 1000", updateOn = "blur"),
+                 shiny::actionButton("run_rep", "Run repeated runs",
+                                     class = "btn-primary pex-btn-inline")),
+      shiny::p(class = "text-muted small",
+               "Blank: the model's number of patients. Separate the numbers with spaces or",
+               "semicolons, and write 1000, not 1,000. An analysis estimated to take more than",
+               "two minutes asks before it starts."),
+      shiny::uiOutput("rep_note"),
+      .pex_table_div("res_rep_table"),
+      shiny::div(class = "pex-inline",
+                 shiny::selectInput("rep_outcome", "Result",
+                                    c("ICER" = "icer", "Incremental net monetary benefit" = "inmb",
+                                      "Incremental cost" = "inc_cost",
+                                      "Incremental QALYs" = "inc_qaly", "Cost" = "cost",
+                                      "QALYs" = "qaly", "Life years" = "ly"),
+                                    width = "18rem"),
+                 shiny::selectInput("rep_strategy", "Strategy", character(0), width = "14rem")),
+      .pex_plot_output("res_rep_plot", 380))),
     cohort_only(bslib::card(
       bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
@@ -1410,7 +1466,8 @@ pexeasy_app <- function(model = NULL) {
   if (!web) {
     glossary[["Monte Carlo error"]] <- paste(
       glossary[["Monte Carlo error"]], "The results of a patient-level simulation have one",
-      "too, from the limited number of patients: Results > Simulated patients shows it.")
+      "too, from the limited number of patients: Results > Simulated patients and Repeated",
+      "runs show it.")
     glossary <- c(glossary, .pex_des_glossary)
   }
   help <- bslib::layout_columns(
@@ -1592,6 +1649,7 @@ pexeasy_app <- function(model = NULL) {
     # The last run of a simulation (see base_run()), and an analysis of a
     # simulation that waits for the user's go-ahead.
     sim_res <- shiny::reactiveVal(NULL)
+    rep_res <- shiny::reactiveVal(NULL)
     pending_analysis <- shiny::reactiveVal(NULL)
     ids <- new.env(parent = emptyenv())
     shown_strategies <- NULL
@@ -1684,6 +1742,7 @@ pexeasy_app <- function(model = NULL) {
                    "th_intervention")) {
         choose(id, others, others[1L], opening)
       }
+      choose("rep_strategy", s, c(others, comp)[1L], opening)
       shiny::updateSelectInput(session, "set_comparator", choices = s,
                                selected = if (comp %in% s) comp else character(0))
     }
@@ -1806,6 +1865,7 @@ pexeasy_app <- function(model = NULL) {
       th_res(NULL)
       tw_res(NULL)
       sim_res(NULL)
+      rep_res(NULL)
       show_model(opening = TRUE)
     }
 
@@ -2612,18 +2672,23 @@ pexeasy_app <- function(model = NULL) {
     # An analysis of a simulation first runs the base case, which times a
     # run, and asks before it starts when its `runs` (runs of the simulation
     # other than the base case, which is kept) would take longer than
-    # .pex_long_run_seconds. `run` runs the analysis.
-    start_analysis <- function(runs, run) {
+    # .pex_long_run_seconds; `size` is their mean number of patients over the
+    # base case's. `run` runs the analysis.
+    start_analysis <- function(runs, run, size = 1) {
       if (!is_des()) return(run())
       if (!simulate()) return(cannot_simulate())
-      seconds <- runs * shiny::isolate(sim_res())$seconds
+      seconds <- runs * size * shiny::isolate(sim_res())$seconds
       if (seconds <= .pex_long_run_seconds) return(run())
       pending_analysis(run)
+      patients <- if (size != 1) {
+        total <- round(runs * size * shiny::isolate(model())$settings$patients)
+        paste0(", ", format(total, big.mark = ",", scientific = FALSE), " patients in all")
+      }
       shiny::showModal(shiny::modalDialog(
         title = "This analysis may take a while",
-        paste0("It runs the simulation ", format(runs, big.mark = ","), " times, which would ",
-               "take about ", .pex_duration(seconds), " at the speed of the base case. The ",
-               "app waits until it ends. Fewer patients or samples take less time."),
+        paste0("It runs the simulation ", format(runs, big.mark = ","), " times", patients,
+               ", which would take about ", .pex_duration(seconds), " at the speed of the base ",
+               "case. The app waits until it ends. Fewer patients or samples take less time."),
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
           shiny::actionButton("confirm_analysis", "Run it", class = "btn-primary"))))
@@ -2827,6 +2892,49 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(!is.null(r), "Press Run PSA."))
       r$res
     })
+
+    # Repeated runs of a simulation (Results > Repeated runs)
+    shiny::observeEvent(input$run_rep, {
+      m <- model()
+      if (m$type != "des") return()
+      n <- input$rep_n
+      if (!is.numeric(n) || !is.finite(n) || n < 2 || n > 10000) {
+        shiny::showNotification("Choose between 2 and 10,000 runs.", type = "error")
+        return()
+      }
+      n <- round(n)
+      patients <- tryCatch(.pex_parse_patients(input$rep_patients, m$settings$patients),
+                           error = analysis_error)
+      if (is.null(patients)) return()
+      start_analysis(n * length(patients), function() {
+        out <- tryCatch(shiny::withProgress(pex_replicate(m, n, patients),
+                                            message = "Running the repeated runs"),
+                        error = analysis_error)
+        if (!is.null(out)) rep_res(list(res = out, version = results_version()))
+      }, size = mean(patients) / m$settings$patients)
+    })
+    replicate_run <- shiny::reactive({
+      r <- rep_res()
+      shiny::validate(shiny::need(!is.null(r), "Press Run repeated runs."))
+      r$res
+    })
+    output$rep_note <- shiny::renderUI(stale_note(rep_res()))
+    output$res_rep_table <- shiny::renderTable(.pex_replicate_table(summary(replicate_run())),
+                                               align = "lllrrr")
+    output$res_rep_plot <- shiny::renderPlot({
+      r <- replicate_run()
+      strategy <- input$rep_strategy
+      outcome <- input$rep_outcome
+      shiny::validate(shiny::need(isTRUE(strategy %in% r$model$strategies$name) &&
+                                    isTRUE(outcome %in% names(.pex_replicate_measures)),
+                                  "Choose a result and a strategy."))
+      comparator <- .pex_comparator(r$model)
+      shiny::validate(shiny::need(
+        strategy != comparator || outcome %in% c("cost", "qaly", "ly"),
+        paste0("The comparator, ", comparator, ", has no incremental results: choose another ",
+               "strategy, or its cost, QALYs or life years.")))
+      pex_plot_replicate(r, outcome, strategy)
+    }, res = 96)
     wtp_grid <- shiny::reactive({
       hi <- input$psa_wtp_max
       if (!is.numeric(hi) || !is.finite(hi) || hi <= 0) hi <- 100000
@@ -3015,7 +3123,8 @@ pexeasy_app <- function(model = NULL) {
           shiny::withProgress(
             pex_report(full_model(), file, dsa = fresh(dsa_res()), scenarios = fresh(scen_res()),
                        psa = fresh(psa_res()), wtp = wtp_grid(), threshold = fresh(th_res()),
-                       twoway = fresh(tw_res()), population = voi_population()),
+                       twoway = fresh(tw_res()), population = voi_population(),
+                       replicate = fresh(rep_res())),
             message = "Writing the report"),
           error = function(e) failed_download(file, "report", e))
       })
@@ -3029,7 +3138,7 @@ pexeasy_app <- function(model = NULL) {
                           scenarios = fresh(scen_res()), psa = fresh(psa_res()),
                           wtp = wtp_grid(), threshold = fresh(th_res()),
                           twoway = fresh(tw_res()), population = voi_population(),
-                          format = format),
+                          format = format, replicate = fresh(rep_res())),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, html = format == "html"))
         })

@@ -285,6 +285,15 @@ a value in a way `testServer()` cannot show it:
    `pending_analysis` becomes `pending_analysis()` at both lines; a scratch
    copy of the test with this change passes all five expectations.
 
+13. (Proposed, not failing: 9.10b) `test-pex_model_f.R`, "pex_analysis_settings
+   stores the app's defaults and rejects bad types", lists the names of the
+   analysis settings. Saving the repeated runs' choices with the model (the
+   number of runs and the numbers of patients, as the other analysis pages'
+   choices are saved) adds two names, `replicate_runs` (default 20) and
+   `replicate_patients` (default `NULL`, the model's number). Fix: add the
+   two names to the end of that list. Until then the app's card keeps its
+   choices for the session only.
+
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
 value inside `ifelse()`, negative coefficients included ("NaNs produced"),
@@ -7299,3 +7308,97 @@ thresholds from 50,000 where every sample's best net benefit is positive
 validation article shows them, with the terminology note (Briggs et al.
 2012). The article's 20 runs of 1,000 patients give the ICER a coefficient
 of variation of 4.3% (41% with 50 patients), and its PSA 65%.
+
+Specification of 9.10b (point 6 in detail):
+
+a. `pex_plot_replicate(replicate, outcome = "icer", strategy = NULL,
+   comparator = NULL, wtp = NULL)`, in the `pex_plots` topic: each run's
+   result for each number of patients as points spread across the group in
+   a fixed pattern (a plot draws no random numbers), the mean as a
+   horizontal line, the mean plus and minus one standard deviation as a
+   vertical line and the coefficient of variation above each group.
+   Outcomes: `"icer"` (default), `"inmb"`, `"inc_cost"` and `"inc_qaly"` of
+   a strategy against the comparator, and `"cost"`, `"qaly"` and `"ly"` of
+   any strategy; the strategy defaults to the first that is not the
+   comparator (the comparator when it is the only one). Returns the plotted
+   values invisibly (patients, run, value). Refuses an object that is not
+   from `pex_replicate()`, an unknown outcome, a strategy not in the model
+   and an incremental outcome of the comparator itself.
+b. The app's card *Repeated runs* (simulations, both views), after
+   *Simulated patients*: the number of runs (20) and the numbers of
+   patients (blank for the model's; separated by spaces, semicolons or a
+   comma and a space; "1,000" is refused with a message, as the comma would
+   split it), *Run repeated runs*, a note when the model has changed since,
+   the table of `summary()` and the plot, with a result and a strategy to
+   choose. The time estimate counts the patients simulated against the base
+   case's, and above two minutes the app asks first, as for the other
+   analyses. The results are kept with the version of the model, cleared
+   when another model is opened, and go into the report and the methods
+   when current.
+c. `pex_report(..., replicate = NULL)`: a section *Monte Carlo error* after
+   the results: what was run, the table and, for each strategy that is not
+   the comparator, the plot of its ICER (of the cost with one strategy).
+d. `pex_methods(..., replicate = NULL)`: a section *Monte Carlo error*
+   after the sensitivity analyses (how the runs were made, which statistics
+   were reported, the equation of the coefficient of variation), a key
+   point and the reference Briggs et al. (2012).
+e. Both refuse a `replicate` that is not from `pex_replicate()` or was run
+   on another version of the model, as for the other analyses.
+f. Deferred: saving the runs and numbers of patients with the analysis
+   settings. The existing test "pex_analysis_settings stores the app's
+   defaults and rejects bad types" lists the settings' names, so two more
+   need the user's permission (5.1 item 13); until then the card keeps its
+   choices for the session.
+
+Plan (9.10b):
+
+- `R/pex_des_f.R`: `.pex_replicate_values()` (each run's outcome of a
+  strategy, against the comparator for the incremental ones), used by
+  `summary.pex_replicate()` (the same arithmetic) and the plot.
+- `R/pex_plot_f.R`: `pex_plot_replicate()`.
+- `R/pex_report_f.R`: `.pex_check_analyses(..., replicate = NULL)` (the
+  message names `pex_replicate()`), `pex_report(..., replicate = NULL)`,
+  `.pex_report_replicate()`.
+- `R/pex_methods_f.R`: `pex_methods(..., replicate = NULL)`,
+  `.pex_methods_replicate()`, the key point, the reference;
+  `.pex_methods_analyses()` leaves the repeated runs out of "No
+  sensitivity analysis was run".
+- `R/pex_app_f.R`: the card; `.pex_parse_patients()`; `rep_res`,
+  `start_analysis(runs, run, size = 1)` (size: patients per run against the
+  base case's), the observer, the outputs, the reset when a model is opened
+  and the downloads.
+- Tests first: `pex_plot_replicate()` (plotted values, every outcome,
+  refusals), the report's and the methods' sections and refusals, the
+  parser, the card's inputs and a `testServer()` run.
+- NEWS, function index, CLAUDE.md, D86, 5.1 item 13, status.
+
+Plan review: every point has a step. Existing tests fix the guided notes and
+the expert-only options, so the card adds neither: its explanation is a
+plain paragraph in both views. `.pex_check_analyses()` is called by
+`pex_report()` and `pex_methods()` only, and a last argument with a default
+changes neither call. `start_analysis()`'s calls pass two arguments, so a
+third with a default keeps them, and its dialog's text changes only for
+repeated runs. The summary's statistics keep their arithmetic and order, so
+its tests are unchanged.
+
+Status (9.10b, 2026-12-13): implemented. Before its first run, one of the
+batch's new tests was corrected: the report's table header of a number
+column carries `class="num"` (as in every report table), so it expects
+`<th class="num">CV (%)</th>` rather than `<th>CV (%)</th>`. The five new
+tests pass (40 expectations); the full suite has only the known failures
+of 5.1 (14 failures and 6 errors in 17 tests; 4,995 passed). The plot
+draws a zero line when the range crosses 0, and its points are large
+enough to read in the app (8 px or more). The parser also refuses a point
+or an apostrophe between digits ("1.000" would be read as 1 patient). The
+glossary's Monte Carlo error entry (desktop) points to Results > Simulated
+patients and Repeated runs. Browser check (Playwright, both views): the
+card refuses "1,000" with its message, runs 10 runs of 50 and 200
+patients, shows the table and the plot in the strategy's color, says why
+the comparator has no ICER, and the report downloaded afterwards has the
+section with the ICER plot. A model with one strategy gives the report the
+cost plot and no incremental sentence. Point f (saving the choices) waits
+for 5.1 item 13. The article `pexeasy.Rmd` shows `pex_replicate()` and
+`pex_plot_replicate()` and mentions the card. Rendering it showed a bug
+from 9.3: the simulation's results were named `res`, so the budget impact
+chunk later in the article ran on them and stopped; they are now `sim`, and
+the article renders.

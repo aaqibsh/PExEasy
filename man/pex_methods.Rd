@@ -14,7 +14,8 @@ pex_methods(
   threshold = NULL,
   twoway = NULL,
   population = 1,
-  format = NULL
+  format = NULL,
+  replicate = NULL
 )
 }
 \arguments{
@@ -40,6 +41,10 @@ values per person.}
 
 \item{format}{\code{"markdown"} or \code{"html"}. By default \code{"html"} when \code{file} ends
 in \code{.html} or \code{.htm}, and \code{"markdown"} otherwise.}
+
+\item{replicate}{Optional result of \code{\link[=pex_replicate]{pex_replicate()}} for this simulation,
+whose repeated runs are described in a section on Monte Carlo error
+(refused, as for \code{dsa}, when run on another version of the model).}
 }
 \value{
 The text, invisibly when it is written to a file.
