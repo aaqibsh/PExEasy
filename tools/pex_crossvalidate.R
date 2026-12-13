@@ -2810,6 +2810,79 @@ if (has("heemod")) {
     })
   }
 
+  # heemod's vignette "Calibrating heemod models" (k_calibration), run
+  # unchanged: calibrate_model() looks for the Weibull shape of the revision
+  # hazard (gamma) and the relative risk of the new prosthesis (rrNP1) of the
+  # hip replacement model of the heterogeneity vignette at which 2.5 and 0.8
+  # of the 1,000 patients are in RevisionTHR at model_time 20, by optimx's
+  # Nelder-Mead (stats::optim()'s). With method = "beginning", the count at
+  # model_time 20 is the count at the start of cycle 20, after 19 cycles: the
+  # share at 19 years times 1,000. In PEx Easy the two become parameters of
+  # the model of the heterogeneity block, and pex_calibrate() searches from
+  # the same start with the same method and settings. The vignette's second
+  # call, with three starts, is not run by the vignette (eval = FALSE).
+  if (has("optimx")) {
+    checks$heemod_calibration_vignette <- local({
+      cal_env <- run_vignette("k_calibration.R")
+      cal_label <- "THR, heemod's calibration vignette"
+      cal_thr <- het_thr
+      cal_thr$name <- cal_label
+      calc <- cal_thr$calculations
+      cal_thr$calculations <- calc[!calc$name %in% c("gamma_shape", "rrNP1"), ]
+      pars <- cal_thr$parameters
+      added <- pars[match(c("age_init", "age_init"), pars$name), ]
+      added$name <- c("gamma_shape", "rrNP1")
+      added$value <- c(1.45367786, .260677)
+      added$description <- c("Weibull shape of the revision hazard",
+                             "Relative risk of revision with NP1")
+      cal_thr$parameters <- rbind(pars, added)
+      targets <- data.frame(strategy = c("Standard", "NP1"), state = "RevisionTHR", time = 19,
+                            share = c(2.5, 0.8) / 1000)
+      cal <- pex_calibrate(cal_thr, c("gamma_shape", "rrNP1"), targets)
+      # PEx Easy's counts at model_time 20 (row 20 of the trace: after 19
+      # cycles) with the values `at`, for every state or for RevisionTHR.
+      counts_at <- function(at, states = NULL) {
+        m <- cal_thr
+        m$parameters$value[match(c("gamma_shape", "rrNP1"), m$parameters$name)] <- at
+        tr <- pex_run(m)$trace
+        do.call(rbind, lapply(names(het_names), function(s) {
+          row <- tr[[het_names[[s]]]][20L, ] * 1000
+          states <- states %||% names(row)
+          data.frame(strategy = s, state = states, count = unname(row[states]))
+        }))
+      }
+      theirs <- heemod::get_counts(cal_env$res_mod)
+      theirs <- theirs[theirs$model_time == 20, ]
+      ours <- counts_at(c(1.45367786, .260677))
+      ours$reference <- theirs$count[match(paste(ours$strategy, ours$state),
+                                           paste(theirs$.strategy_names, theirs$state_names))]
+      heemod_values <- unlist(cal_env$res_cal[1L, c("gamma", "rrNP1")])
+      theirs_calibrated <- local({
+        param <- heemod::modify(param, gamma = res_cal$gamma[1L], rrNP1 = res_cal$rrNP1[1L])
+        extract_values(heemod::run_model(standard = mod_standard, np1 = mod_np1,
+                                         parameters = param, cycles = 60, cost = cost,
+                                         effect = utility, method = "beginning"))
+      }, envir = new.env(parent = cal_env))
+      ours_calibrated <- counts_at(heemod_values, "RevisionTHR")
+      revision <- ours$state == "RevisionTHR"
+      rbind(
+        compare("heemod", heemod_source, cal_label,
+                paste("count in", ours$state, "at model_time 20 (start of cycle 20)"),
+                het_names[ours$strategy], ours$count, ours$reference, exact(ours$count)),
+        compare("heemod", heemod_source, cal_label,
+                "define_calibration_fn(), count in RevisionTHR at model_time 20",
+                unname(het_names), ours$count[revision], cal_env$calib_fn(cal_env$res_mod),
+                exact(ours$count[revision])),
+        compare("heemod", heemod_source, cal_label,
+                paste("calibrated", c("gamma", "rrNP1")), "", cal$parameters$calibrated,
+                unname(heemod_values), exact(cal$parameters$calibrated)),
+        compare("heemod", heemod_source, cal_label,
+                "count in RevisionTHR at model_time 20 with heemod's calibrated values",
+                unname(het_names), ours_calibrated$count, theirs_calibrated,
+                exact(ours_calibrated$count)))
+    })
+  }
+
   # A three-state model with age-dependent mortality, a hazard ratio on
   # progression and strategy-specific costs, with annual or monthly cycles.
   three_state_pex <- function(cycle_length, n_cycles) {

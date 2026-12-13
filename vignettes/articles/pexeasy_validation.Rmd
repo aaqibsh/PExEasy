@@ -46,6 +46,7 @@ time_rows <- grepl("time spent Sick", results$model)
 surv_rows <- grepl("^Survival curves", results$model)
 spline_rows <- grepl("^Spline curves", results$model)
 j_rows <- grepl("heemod's survival vignette", results$model)
+k_rows <- grepl("heemod's calibration vignette", results$model)
 psm_rows <- grepl("partitioned survival", results$model) & !spline_rows & !j_rows
 dsa_rows <- grepl("one-way analysis vignette", results$model)
 het_rows <- grepl("heterogeneity vignette", results$model)
@@ -341,7 +342,7 @@ discounts by exact time, as PEx Easy does.
 ```{r, echo = FALSE}
 show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows &
                !dsa_rows & !het_rows & !start_rows & !first_rows & !eh_rows &
-               !j_rows, ], "heemod")
+               !j_rows & !k_rows, ], "heemod")
 ```
 
 heemod's vignette "Deterministic Sensitivity Analysis" runs a simpler
@@ -593,6 +594,30 @@ coefficients from their multivariate normal distribution, as flexsurv's
 and a Kaplan-Meier table does not vary. The methods differ, and the
 vignette shows the spread of the curves in plots only, so it is not
 compared.
+
+heemod's vignette "Calibrating heemod models" was run unchanged as well. It
+looks for the values of two inputs of the hip replacement model, the
+Weibull shape of the revision hazard (`gamma`) and the relative risk of
+revision with the new prosthesis (`rrNP1`), at which 2.5 of the 1,000
+patients with the standard prosthesis and 0.8 with the new one are in
+RevisionTHR at `model_time` 20 (its text says 3 and 1 patients, its code
+2.5 and 0.8). With `method = "beginning"`, heemod's count at `model_time` 20
+is the count at the start of the 20th cycle, after 19 cycles, which is
+1,000 times PEx Easy's share at 19 years. The two inputs become parameters
+of the model of the heterogeneity vignette above, and `pex_calibrate()`
+searches as `calibrate_model()` does: from the model's values, it minimizes
+the sum of the squared differences from the targets with `optim()`'s
+Nelder-Mead and its default settings. The counts before the search, the
+calibrated values and the counts at heemod's calibrated values agree
+exactly:
+
+```{r, echo = FALSE}
+show(results[k_rows, ], "heemod")
+```
+
+The vignette's second call, from three starts, is not run by the vignette
+(`eval = FALSE`), so it is not compared; `pex_calibrate()` takes several
+starts in the same way, one row each.
 
 # Time spent in a state
 
@@ -2047,6 +2072,7 @@ differently. These are the conventions that had to be matched above:
 | One-off values when people move | `entry_values`: counted in the cycle in which people arrive and discounted with it | heemod: none (a value can depend on `state_time`, which counts those in the state rather than those arriving); WARDEN: instant rewards, discounted to the moment they happen |
 | How correlated parameters are sampled | `correlations`: a Gaussian copula, so normal parameters are multivariate normal and other distributions keep their own shape | hesim: `multi_normal_rng()` for normal parameters; heemod: the same Gaussian copula (`define_correlation()`) |
 | Who counts in a year of a budget impact | each year's starters, followed from their own start; costs not discounted | heemod: an open cohort (`define_inflow()`) on one clock, `model_time`, which starts with the first people; with `"life-table"` or `"end"` it also counts people who join at the start of a cycle at the end of the cycle before |
+| How a calibration searches | the sum of the squared differences between the shares and the targets (each times its weight, 1 by default), by `optim()`: Nelder-Mead with its default settings, or Brent's method for one parameter, to a tolerance of 1.5e-8 | heemod: the sum of the squared differences between the values `fn_values` returns (counts in its vignette) and the targets, by the same Nelder-Mead through optimx, or for one parameter by `optimise()`, to its default tolerance of 1.2e-4 |
 
 # Rerunning the checks
 

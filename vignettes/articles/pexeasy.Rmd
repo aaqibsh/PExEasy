@@ -832,6 +832,81 @@ heemod's own example models count 365 days in a year (`cycle_length =
 this way with 365, every curve, probability and model of heemod's survival
 vignette agrees exactly with heemod's (see the validation article).
 
+## Calibration
+
+Some inputs cannot be measured directly, such as the natural history of a
+disease or a relative risk with no trial. Calibration looks for the values
+at which the model reproduces what has been observed, the targets (Vanni et
+al. 2011). In `pex_calibrate()`, a target is the share of one strategy's
+cohort in one state at a time in years: survival is 1 minus the share in
+the dead state, and the share free of progression is the share in the
+first state. The search minimizes the sum of the squared differences
+between the model's shares and the targets, with every other input at its
+base-case value.
+
+Suppose that, after 19 years, 2.5 of every 1,000 people with the standard
+hip prosthesis and 0.8 with the new one are in revision surgery, as in
+heemod's calibration vignette. The log Weibull shape of the revision hazard
+and the log relative risk of revision with the new prosthesis are
+calibrated to these two targets:
+
+```{r}
+targets <- data.frame(strategy = c("Standard", "NP1"), state = "RevisionTHR",
+                      time = 19, share = c(2.5, 0.8) / 1000)
+cal <- pex_calibrate(pex_example("thr"), c("lngamma", "lnrrNP1"), targets)
+cal
+```
+
+`cal$model` is the model with the calibrated values as its base case, ready
+for every analysis, such as `pex_run(cal$model)`. With two or more
+parameters the search is Nelder-Mead from the base-case values, with
+`optim()`'s default settings, as in heemod; for one parameter it is Brent's
+method between the parameter's DSA low and high values. `lower` and `upper`
+bound the search. A step outside the bounds, to a value that the
+parameter's distribution does not allow, such as a beta value above 1, or
+to values at which the model cannot run, such as a probability above 1,
+is infeasible: Nelder-Mead moves away from it, while Brent's method needs
+every value between the bounds to be feasible and says when one is not. A
+calibrated value at a bound or at the edge of the feasible values is a
+warning, since the best fit may lie beyond it.
+
+Searches from several starts, one row each, show whether the targets
+identify the parameters. A smaller relative tolerance than `optim()`'s
+1.5e-8 takes each search further:
+
+```{r}
+starts <- data.frame(lngamma = log(c(1, 1.5, 2)), lnrrNP1 = log(c(0.2, 0.3, 0.4)))
+pex_calibrate(pex_example("thr"), c("lngamma", "lnrrNP1"), targets,
+              start = starts, control = list(reltol = 1e-12))
+```
+
+The three searches reach the same values. With the target of the standard
+prosthesis alone, they agree on `lngamma` but not on `lnrrNP1`, each with a
+sum near 0:
+
+```{r}
+pex_calibrate(pex_example("thr"), c("lngamma", "lnrrNP1"), targets[1, ],
+              start = starts)
+```
+
+The relative risk does not change the share with the standard prosthesis,
+so any value fits that target, and the value found depends on the start:
+the target does not identify the parameter (Alarid-Escudero et al. 2018).
+Less obvious cases look the same, with different values and about the same
+sum.
+
+A column `weight` gives each target its weight in the sum: 1 / SE^2 for a
+target with a standard error gives a chi-squared measure of fit, 1 /
+share^2 compares relative differences, and 0 leaves a target out. `optim()`
+takes steps of the same size for every parameter, so parameters of very
+different sizes may need `control = list(parscale = ...)`. The calibrated
+parameters keep their distributions and DSA ranges, so the probabilistic
+analysis leaves out the uncertainty of the calibration, which a Bayesian
+calibration would keep (Menzies et al. 2017). Simulations cannot be
+calibrated this way: their results are noisy and slow to compute. The
+validation article compares `pex_calibrate()` with heemod's
+`calibrate_model()`: from the same start, both reach the same values.
+
 # Patient-level simulations
 
 A patient-level simulation follows simulated patients one at a time, each

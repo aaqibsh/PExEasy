@@ -876,3 +876,33 @@ test_that("spline curves give the same survival in Markov and partitioned surviv
   expect_equal(unname(pex_run_psa(psm, n_sim = 5, seed = 4)$qaly), unname(psa$qaly),
                tolerance = 1e-12)
 })
+
+test_that("keep_trace gives the shares at each cycle boundary for every run", {
+  models <- list(pex_test_three_state(), pex_example("sick_sicker_time"), pex_test_psm())
+  changed <- c("base_rate", "r_S1S2_scale", "r_pfs")
+  for (k in seq_along(models)) {
+    prep <- .pex_prepare(models[[k]])
+    base <- .pex_base_values(models[[k]])
+    pm <- rbind(base, base)
+    pm[2, changed[k]] <- pm[2, changed[k]] * 1.2
+    out <- .pex_engine(prep, pm, keep_trace = TRUE)
+    plain <- .pex_engine(prep, pm)
+    expect_equal(out[names(plain)], plain)
+    expect_equal(names(out$traces), prep$strategies)
+    for (r in 1:2) {
+      single <- .pex_engine(prep, pm[r, , drop = FALSE], keep_cycles = TRUE)
+      for (s in prep$strategies) expect_equal(out$traces[[s]][r, , ], single$trace[[s]])
+    }
+  }
+})
+
+test_that("keep_trace keeps the traces of a tracked state run in chunks", {
+  m <- pex_example("sick_sicker_time")
+  prep <- .pex_prepare(m)
+  base <- .pex_base_values(m)
+  pm <- rbind(base, base, base)
+  pm[2, "r_S1S2_scale"] <- 0.12
+  pm[3, "hr_S1S2_trtB"] <- 0.8
+  expect_equal(.pex_engine(prep, pm, keep_trace = TRUE, max_cells = 1),
+               .pex_engine(prep, pm, keep_trace = TRUE))
+})

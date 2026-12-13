@@ -445,6 +445,12 @@ a value in a way `testServer()` cannot show it:
    earlier test needs) and, with the trapezoidal correction, "the average
    of the cohort at the start and" end of each cycle (its other ten
    expectations pass). Fix: expect no "counted once at the start".
+29. (10.10, a new test) `test-pex_calibrate_f.R`, "pex_calibrate finds one
+   probability from the share dead at a time", compares
+   `pex_run(cal$model)$trace$A[6, "Dead"]` with the calibrated share: the
+   values are identical, but one cell of a matrix with column names only
+   keeps the name "Dead", so `expect_equal()` fails on the names (the
+   test's other 77 expectations pass). Fix: wrap it in `unname()`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -10380,3 +10386,198 @@ a time of 0 in the data, the vignette's own `.R` file run with
 `run_vignette()`, the printed chain read from the vignette's code, the
 step of each curve by name, one-line functions with `\()`, and the count
 and status written once the run had finished), all fixed.
+
+### 10.10 Calibration (D101)
+
+Design. heemod's vignette "Calibrating heemod models" (`k_calibration`)
+takes the hip replacement model of the time-varying vignette and looks for
+the two parameters of the revision of the primary prosthesis, the Weibull
+shape `gamma` and the relative risk `rrNP1` of the new prosthesis, at which
+the model has 2.5 of its 1,000 patients in RevisionTHR at `model_time` 20
+with the standard prosthesis and 0.8 with the new one. `calibrate_model()`
+minimizes the sum of the squared differences between the model's counts
+and the targets with optimx's Nelder-Mead, which calls `stats::optim()`;
+with one parameter it uses `stats::optimise()`. A second call, not run by
+the vignette (`eval = FALSE`), starts from three points within bounds. The
+counts are those of `get_counts()`: with `method = "beginning"`, the count
+at `model_time` 20 is the count at the start of cycle 20, after 19 cycles.
+
+Calibration estimates parameters that cannot be observed directly, by
+looking for the values at which the model's outputs match observed data,
+the targets. Vanni et al. (2011) set it out in seven steps: the parameters
+to vary, the targets, the measure of fit, the search strategy, the
+acceptance criteria, the stopping rule, and how the results enter the
+economic model. When several sets of values fit the targets equally well,
+the targets do not identify the parameters, and the sets can lead to
+different decisions (Alarid-Escudero et al., 2018); searches from several
+starting points show it. PEx Easy cannot calibrate: the threshold analysis
+(D49) finds where a strategy's INMB is 0, not where an output matches data.
+
+Options: (1) the calibration in the cross-check script only, `optim()`
+around `pex_run()`: the model is checked, but users get nothing; (2)
+`pex_calibrate()` in R: parameters, targets (the share of a strategy's
+cohort in a state at a time), weights, the methods of `stats::optim()`,
+several starts, and the model with the calibrated values; (3) (2) and the
+app: the targets as a section of the model that changes no result (like
+observed survival, D68), a Calibration card with the parameters, their
+bounds and starts and the method, the results, and a button that makes the
+calibrated values the base case, and sections of the report and the
+methods file; (4) Bayesian calibration (Menzies et al., 2017): prior
+distributions, a likelihood of the targets' data and a sample of the
+posterior, which then feeds the PSA. Chosen: (3) in two parts, 10.10a the
+R function, the cross-check, the article and the guide, 10.10b the
+section, the app, the report and the methods; (4) waits for the user (D101
+[discuss]).
+
+What a target is: heemod's `define_calibration_fn()` reads counts in a
+state or values at a cycle. Most targets of cohort models are shares of
+the cohort in states at times: survival (1 minus the share dead), the
+prevalence of a state, the share free of progression. A target here is the
+share of one strategy's cohort in one state at a time in years, as
+observed survival (D68), joined by straight lines between the cycle
+boundaries as the model's survival curves (D63), so exact at a boundary.
+Sums of states, cumulative incidence, life expectancy and costs wait for
+the user (D101 [discuss]).
+
+The measure of fit is heemod's, with weights: the sum over the targets of
+w × (model − target)². A weight of 1 / SE² gives the chi-squared measure
+of Vanni et al.; 1 / target² compares relative differences; 0 leaves a
+target out. The search uses `stats::optim()`: Nelder-Mead by default, as
+heemod (no gradients, robust for a few parameters); BFGS; L-BFGS-B, which
+keeps within bounds; and Brent for one parameter (the default then, since
+`optim()` warns that Nelder-Mead is unreliable in one dimension), which
+needs bounds: by default the parameter's DSA low and high values, as the
+range of `pex_threshold()`. Nelder-Mead treats a point outside the bounds,
+or where the model cannot run (a probability above 1), as infeasible (an
+infinite sum), and the result says how many evaluations were; BFGS takes no
+bounds. `control` keeps `optim()`'s defaults, as heemod does: the
+parameters are not scaled, so parameters of very different sizes may need
+`parscale`. With several starts, each search runs from its start and the best
+is the one with the lowest sum; a search that does not converge is a
+warning, as in heemod, and so is a calibrated value at a bound. The
+calibrated values become the base-case values of the model returned; the
+distributions and DSA ranges stay as entered, so the PSA does not include
+the uncertainty of the calibration (D101 [discuss]).
+
+Speed: each evaluation runs the model once. The engine's `keep_cycles`
+builds the tables of each cycle and state and takes almost twice as long
+as a plain run of the hip model (17 against 9 ms, once R has compiled the
+engine), so the engine gains `keep_trace`: the shares in each state at
+each cycle boundary, for every run, and nothing else. A prototype found
+the trace of PEx Easy's hip model (the WHO tables as in the heterogeneity
+block) equal to heemod's counts at `model_time` 20 divided by 1,000, and
+PEx Easy's Nelder-Mead, from the same start, reached the same values as
+`calibrate_model()` to the last digit, in 63 runs of the model.
+
+Specification (10.10a):
+
+1. `pex_calibrate(model, parameters, targets, start = NULL, lower = NULL,
+   upper = NULL, method = NULL, control = list())`:
+   a. `model`: a Markov or partitioned survival model without errors; a
+      simulation is refused.
+   b. `parameters`: one or more names of the parameters section, without
+      repeats; a calculation is refused with a hint to calibrate the
+      parameters it uses.
+   c. `targets`: a data frame with `strategy`, `state`, `time` (years) and
+      `share` (0 to 1), and `weight` (at least 0; 1 when missing); each
+      problem stops with its rows: an unknown strategy or state, a time
+      missing, below 0 or after the time horizon, a share missing or
+      outside 0 to 1, a weight missing, infinite or below 0; at least one
+      weight above 0.
+   d. `start`: the base-case values by default; a numeric vector named by
+      the parameters or in their order; or a data frame or matrix with a
+      row per start and a column per parameter. Finite and within the
+      bounds. Brent takes one start at most: it searches the whole range
+      between the bounds, and the start only gives the shares at the
+      start.
+   e. `lower`, `upper`: named or in the order of the parameters; by
+      default unbounded (Brent: the DSA low and high values); each lower
+      below its upper.
+   f. `method`: "Nelder-Mead" (default with two or more parameters),
+      "BFGS", "L-BFGS-B" or "Brent" (default with one; one parameter and
+      finite bounds only); BFGS with a finite bound is refused (use
+      L-BFGS-B or Nelder-Mead). `control` goes to `stats::optim()`.
+   g. The sum at a set of values: the model run with them and every other
+      input at its base case. Outside the bounds, or where the model stops
+      or gives a share that is not a number: infinite. The model must run
+      at each start, or the call stops with the model's message.
+   h. Value: a `pex_calibration` with `model` (the best search's values
+      as base-case values), `method`, `parameters` (`name`, `lower`,
+      `upper`, `start` and `calibrated`, of the best search), `targets`
+      (the targets with the model's shares at the start, `start`, and at
+      the calibrated values, `calibrated`), `start_values` and `values`
+      (a row per search), `searches` (`sum_of_squares`, `convergence`,
+      `message`, `evaluations`, `infeasible`) and `best`; a warning for
+      each search that did not converge and for a calibrated value at a
+      bound (within 1e-4 of it, relative to the bound when above 1).
+   i. A print method: the method, the parameters, the targets (as
+      "A, Dead at 5 years") and the sum of squares, and with several
+      starts each search.
+2. `.pex_engine(keep_trace = TRUE)`: `traces`, for each strategy an array
+   of runs × cycle boundaries × states, equal to `keep_cycles`'s trace for
+   one run; every other output unchanged.
+3. The cross-check runs the vignette unchanged and compares, each exact:
+   the count in each state at `model_time` 20 (the share at 19 years ×
+   1,000) and `calib_fn()`'s counts; the calibrated values of `gamma` and
+   `rrNP1`; the counts with heemod's calibrated values.
+4. The validation article has a section on the vignette (the count at the
+   start of a cycle, the same search); the guide a section on calibration
+   (the hip example on the log scale of its parameters, several starts,
+   identifiability, weights, the uncertainty left out).
+5. Roxygen, `_pkgdown.yml`, NEWS, function index, D101, CLAUDE.md,
+   progress status.
+
+Plan (10.10a): tests first, in a new `test-pex_calibrate_f.R` (closed
+forms: a constant probability whose share dead at a time gives it back,
+two strategies and two targets, a target between two boundaries, a weight
+of 0, bounds, infeasible points, several starts, the calibrated model, the
+print, each refusal) and in `test-pex_engine_f.R` (`keep_trace` against
+`keep_cycles` with a tunnel and a partitioned survival model, several runs,
+the other outputs unchanged); then `keep_trace` in `.pex_engine()`, with
+the chunks of a tunnel; `R/pex_calibrate_f.R` with `pex_calibrate()`, its
+checks, the search and the print method; the cross-check block after (j),
+with optimx in the scratch library (cross-check only, as heemod); the
+article and guide sections; the documentation.
+
+Plan review: every point of the specification has a step and a test. The
+engine change adds an output and changes no other (tested); a model error
+inside a search is counted, not shown, but the start must run, so a model
+that never runs stops with its message. optimx is needed to run the
+vignette, not by PEx Easy: the block runs only when optimx is installed.
+
+Status (10.10a): done. Tests: the new blocks pass (engine 2, calibration
+10 of 11: 77 of its 78 expectations) except the calibration block whose
+comparison of `pex_run(cal$model)$trace$A[6, "Dead"]` with the calibrated
+share fails on the name "Dead" alone, the values being identical (5.1
+item 29). The full suite gives 46 failures and 12 errors (6,467
+expectations pass): the 10.7 list and item 29. Cross-check: heemod's
+calibration vignette, run unchanged with optimx in the scratch library,
+gives the counts of the five states at `model_time` 20 with each
+prosthesis (1,000 times PEx Easy's shares at 19 years), the counts of its
+`define_calibration_fn()`, the calibrated `gamma` and `rrNP1`, and the
+counts in RevisionTHR at heemod's calibrated values, all as PEx Easy does
+(16 numbers, exact, the largest difference 3.4e-13); the full cross-check
+compared 3,096 numbers, all agreeing, the 3,080 of 10.9 unchanged to the
+last digit. The guide (section "Calibration": the hip model's two targets,
+59 evaluations; three starts with `reltol = 1e-12` reach the same values;
+the standard prosthesis's target alone leaves `lnrrNP1` free) and the
+validation article (its section and a row on how calibrations search)
+were knitted; `pkgdown::check_pkgdown()` finds no problems. Code review
+(high): nine findings, three important (Brent's method with infeasible
+values between the bounds wandered to a bound and stopped with "no search
+could finish: NA" after some 30 warnings of `optimize()`: an infeasible
+sum is now the largest number, as `optimize()` would make it, without the
+warnings, a search that ends at infeasible values stops with them named,
+and Brent's method warns when it meets one; a calibrated value could fail
+its distribution's checks, such as a beta value below 0, so that
+`pex_run()` of the calibrated model stopped: values a distribution does
+not allow are infeasible, a start that is one stops with its reason, and
+a calibrated value at the edge of the feasible values is a warning, as at
+a bound; the message of a search that ended at infeasible values) and six
+small ones (Brent's default bounds from a reversed DSA range; only the
+strategies with targets are run; `\()`; the NEWS and D101 wording; the
+count once the cross-check had run), all fixed but one: Brent's start must
+still be within the bounds, as the specification and its test require,
+and the message now says to give a start within them. The hip example's
+calibrated values and the 16 numbers of the cross-check are the same after
+the fixes.

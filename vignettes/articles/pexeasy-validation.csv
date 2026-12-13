@@ -1819,6 +1819,22 @@
 "heemod","heemod 1.1.1","Survival models, heemod's survival vignette, partitioned survival","QALYs in cycle 13","stratPS",0.00707087138917535,0.00707087138917535,0,0.000000001,TRUE
 "heemod","heemod 1.1.1","Survival models, heemod's survival vignette, partitioned survival","QALYs in cycle 14","stratPS",0.00475144987804912,0.00475144987804912,-8.67361737988404e-19,0.000000001,TRUE
 "heemod","heemod 1.1.1","Survival models, heemod's survival vignette, partitioned survival","QALYs in cycle 15","stratPS",0.00318907310023928,0.00318907310023928,-4.33680868994202e-19,0.000000001,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in PrimaryTHR at model_time 20 (start of cycle 20)","Standard",0,0,0,0.000000001,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in SuccessP at model_time 20 (start of cycle 20)","Standard",735.658351444622,735.658351444622,-0.000000000000341060513164848,0.000000735658351444622,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in RevisionTHR at model_time 20 (start of cycle 20)","Standard",2.68712408573414,2.68712408573415,-1.77635683940025e-15,0.00000000268712408573414,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in SuccessR at model_time 20 (start of cycle 20)","Standard",21.4380108373135,21.4380108373135,-0.000000000000014210854715202,0.0000000214380108373135,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in Death at model_time 20 (start of cycle 20)","Standard",240.21651363233,240.216513632331,-0.00000000000014210854715202,0.00000024021651363233,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in PrimaryTHR at model_time 20 (start of cycle 20)","NP1",0,0,0,0.000000001,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in SuccessP at model_time 20 (start of cycle 20)","NP1",753.835276112875,753.835276112876,-0.000000000000113686837721616,0.000000753835276112876,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in RevisionTHR at model_time 20 (start of cycle 20)","NP1",0.714282011728032,0.714282011728032,0,0.000000001,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in SuccessR at model_time 20 (start of cycle 20)","NP1",5.65172727939912,5.65172727939912,0,0.00000000565172727939912,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in Death at model_time 20 (start of cycle 20)","NP1",239.798714595997,239.798714595997,0.000000000000028421709430404,0.000000239798714595997,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","define_calibration_fn(), count in RevisionTHR at model_time 20","Standard",2.68712408573414,2.68712408573415,-1.77635683940025e-15,0.00000000268712408573414,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","define_calibration_fn(), count in RevisionTHR at model_time 20","NP1",0.714282011728032,0.714282011728032,0,0.000000001,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","calibrated gamma","",1.43191942688443,1.43191942688443,0,0.00000000143191942688443,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","calibrated rrNP1","",0.314630231957431,0.314630231957431,0,0.000000001,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in RevisionTHR at model_time 20 with heemod's calibrated values","Standard",2.50001119299307,2.50001119299307,0,0.00000000250001119299307,TRUE
+"heemod","heemod 1.1.1","THR, heemod's calibration vignette","count in RevisionTHR at model_time 20 with heemod's calibrated values","NP1",0.800014469230398,0.800014469230398,0,0.000000001,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","old",13375.3624150086,13375.3624150086,-0.00000000000181898940354586,0.0000133753624150086,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","new",22427.3901004972,22427.3901004972,0.00000000000727595761418343,0.0000224273901004972,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","QALYs","old",11.7605706431294,11.7605706431294,-1.77635683940025e-15,0.0000000117605706431294,TRUE

@@ -3178,3 +3178,59 @@ later), **Open** (needs your input before going further).
   probabilistic analysis: a bootstrap of the data, as `resample_surv()`
   does, would vary it, but needs the patient data and a refit in each
   sample.
+
+### D101. Calibration of parameters to targets — Adopted **[discuss]**
+- **What:** `pex_calibrate(model, parameters, targets)` looks for the
+  values of one or more parameters at which the model's shares of the
+  cohort in states at given times best match the targets (strategy,
+  state, time in years, share, weight), by minimizing the weighted sum of
+  squared differences with `stats::optim()`: Nelder-Mead, the default for
+  two or more parameters; BFGS; L-BFGS-B, within bounds; Brent's method,
+  the default for one parameter, between bounds that default to its DSA
+  low and high values. It runs from one start or several, and returns
+  the model with the calibrated values as base-case values, each
+  search's values, sum, convergence and number of evaluations,
+  and the model's shares at the start and at the calibrated values. The
+  engine keeps the shares at each cycle boundary of every run on request
+  (`keep_trace`), so that a calibration costs a plain run per evaluation.
+- **Why:** inputs that cannot be measured directly, such as the natural
+  history of a disease or a relative risk with no trial, are estimated by
+  matching the model's outputs to observed data (Vanni et al. 2011).
+  heemod's `calibrate_model()` does this, and its vignette was the last of
+  heemod's vignettes outside the cross-check. Shares in states at times
+  cover most targets of cohort models: survival, the prevalence of a
+  state, the share free of progression.
+- **How:** a target's share is joined by straight lines between the cycle
+  boundaries, as the survival curves (D63). A point outside the bounds,
+  not allowed by its parameter's distribution or where the model stops
+  is infeasible (an infinite sum) and counted: Nelder-Mead moves away
+  from it, and Brent's method, which assumes that every value between
+  the bounds is feasible, warns. The model must run at each start, and
+  only the strategies with targets are run. `optim()`'s own
+  defaults, as in heemod (no scaling of the parameters, a relative
+  tolerance of 1.5e-8): from the vignette's start, PEx Easy follows the
+  same search and reaches the same values to the last digit. A search
+  that does not converge, and a calibrated value at or near a bound, are
+  warnings. Simulations are refused: their sums are noisy and slow. A
+  section of the model for the targets, the app, the report and the
+  methods file follow in 10.10b.
+- **[discuss]:** (1) Bayesian calibration (Menzies et al. 2017): prior
+  distributions, a likelihood of the targets' data and a sample of the
+  posterior that feeds the PSA, instead of a single best fit whose
+  uncertainty the PSA leaves out (the calibrated parameters keep the
+  distributions entered); (2) targets other than the share in one state:
+  sums of states, the cumulative incidence of entering a state, life
+  expectancy, costs; (3) scaling each parameter by its size by default
+  (`optim()`'s `parscale`), which helps when parameters differ by orders
+  of magnitude but no longer follows heemod's search; (4) checks of
+  identifiability (Alarid-Escudero et al. 2018), such as several starts by
+  default or a profile of the sum around the best values.
+- References: Vanni T, Karnon J, Madan J, et al. Calibrating models in
+  economic evaluation: a seven-step approach. Pharmacoeconomics.
+  2011;29(1):35-49. doi:10.2165/11584600-000000000-00000.
+  Alarid-Escudero F, MacLehose RF, Peralta Y, Kuntz KM, Enns EA.
+  Nonidentifiability in model calibration and implications for medical
+  decision making. Med Decis Making. 2018;38(7):810-821.
+  doi:10.1177/0272989X18792283. Menzies NA, Soeteman DI, Pandya A, Kim JJ.
+  Bayesian methods for calibrating health policy models: a tutorial.
+  Pharmacoeconomics. 2017;35(6):613-624. doi:10.1007/s40273-017-0494-4.

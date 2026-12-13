@@ -210,7 +210,8 @@
 }
 
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
-                        max_cells = .pex_max_cells, budget_years = 0L) {
+                        keep_trace = FALSE, max_cells = .pex_max_cells,
+                        budget_years = 0L) {
   # One-way and threshold-like runs of a simulation simulate the same patients.
   if (prep$type == "des") return(.pex_des_engine(prep, pm, run_labels))
   R <- nrow(pm)
@@ -233,6 +234,13 @@
   # `budget_years` years after starting (runs x years x strategies x
   # categories), for the budget impact of a PSA (D94).
   if (budget_years > 0L) out$cat_years <- array(0, c(R, budget_years, K, n_cat))
+  # The shares in each state at each cycle boundary, for every run: per
+  # strategy, runs x (cycles + 1) x states, the start first (D101).
+  if (keep_trace) {
+    out$traces <- stats::setNames(lapply(prep$strategies, function(nm) {
+      array(0, c(R, N + 1L, S), dimnames = list(NULL, NULL, prep$states))
+    }), prep$strategies)
+  }
 
   # A tunnel has a row of transitions per run and cycle in the state: run
   # large batches of runs in chunks.
@@ -241,14 +249,17 @@
     for (from in seq.int(1L, R, by = chunk)) {
       rows <- from:min(R, from + chunk - 1)
       part <- .pex_engine(prep, pm[rows, , drop = FALSE],
-                          run_labels = function(i) label(rows[i]), max_cells = max_cells,
-                          budget_years = budget_years)
+                          run_labels = function(i) label(rows[i]), keep_trace = keep_trace,
+                          max_cells = max_cells, budget_years = budget_years)
       for (nm in c("cost", "qaly", "ly", "cost_undisc", "qaly_undisc", "ly_undisc")) {
         out[[nm]][rows, ] <- part[[nm]]
       }
       out$cat_disc[rows, , ] <- part$cat_disc
       out$cat_undisc[rows, , ] <- part$cat_undisc
       if (budget_years > 0L) out$cat_years[rows, , , ] <- part$cat_years
+      if (keep_trace) {
+        for (nm in prep$strategies) out$traces[[nm]][rows, , ] <- part$traces[[nm]]
+      }
     }
     return(out)
   }
@@ -531,6 +542,10 @@
       tun[[X]] <- matrix(0, R, L[X])
       tun[[X]][, 1L] <- m_prev[, X]
     }
+    if (keep_trace) {
+      tr_s <- out$traces[[s]]
+      tr_s[, 1L, ] <- m_prev
+    }
     if (keep_cycles) {
       trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))
       trace[1L, ] <- m_prev[1L, ]
@@ -736,6 +751,7 @@
             for (j in which(prep$dead)) dead_out[j] <- max(dead_out[j], 1 - Prow[[j]][, j])
           }
         }
+        if (keep_trace) tr_s[, t + 1L, ] <- m_new
         m_prev <- m_new
       }
     }
@@ -749,6 +765,7 @@
     out$cat_disc[, , s] <- cat_d
     out$cat_undisc[, , s] <- cat_u
     if (budget_years > 0L) out$cat_years[, , s, ] <- cat_y
+    if (keep_trace) out$traces[[s]] <- tr_s
     if (keep_cycles) {
       nm <- st$name
       # The values at the start count in the first cycle, undiscounted.
