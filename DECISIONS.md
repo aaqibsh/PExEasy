@@ -2955,3 +2955,45 @@ later), **Open** (needs your input before going further).
   app does not show the budget impact of each scenario, ISPOR's
   recommended sensitivity analysis, which R gives; it is proposed as the
   next roadmap item.
+
+### D95. The budget impact of each scenario — Adopted **[discuss]**
+
+- **What:** a scenario analysis of a cohort model keeps each run's
+  undiscounted cost of each cycle, strategy and cost category
+  (`costs_by_cycle`), and `pex_budget_impact()` of it gives the budget
+  impact of the base case and of each scenario, each with the costs of its
+  own model and the people of the budget table: each year's impact, the
+  total and its change from the base case. A scenario whose time horizon
+  is shorter than the budget is not computed and says why.
+  `pex_plot_budget_impact()` draws each run's total; the app's Scenarios
+  tab, the report and the methods file show them.
+- **Why:** according to PubMed, the ISPOR task force recommends that the
+  sensitivity analysis of a budget impact be of alternative scenarios
+  chosen from the decision maker's perspective (Sullivan et al. 2014,
+  https://doi.org/10.1016/j.jval.2013.08.2291); D94 left this to R
+  (`pex_budget_impact(pex_run(pex_apply_scenario(model, s)))`), out of the
+  app's reach.
+- **How:** the engine already computes each run's costs per cycle; the
+  scenario analysis now keeps them as arrays rather than a data frame like
+  `pex_run()`'s, which takes 3.6 to 5.2 times the memory in the examples
+  (5.4 times at 1,200 cycles); keeping them adds no measurable time to the
+  scenario analysis of the examples. Each run's
+  costs per person and costs of each year are computed by the helpers of
+  the base case's budget impact, so each run's results equal those of the
+  scenario's own model.
+- **[discuss]:** (1) the scenarios of a budget impact are those of the
+  model, which change the model's inputs; scenarios of the budget itself
+  (the market shares, the size of the population or the uptake of the new
+  technology) need a budget table of their own, which the model holds
+  only one of; (2) the report and the methods use all cost categories, as
+  the other budget sections, while the app uses those ticked in its budget
+  card; (3) the report and the app now leave the budget table's warnings
+  out of the scenarios' warnings: they were those of the table when the
+  scenarios ran, and the table can change after them (it changes no
+  result), so they could disagree with the budget impact of each
+  scenario, which says with the table as it is now which scenarios it
+  cannot compute. `pex_run_scenarios()` still keeps them in `checks`, as
+  the warnings of its own runs; (4) the bars of the scenario and subgroup
+  plots now widen the axis for every note, including those of rows
+  without a value, drawn from 0: before, a note at 0 could be cut off when
+  every bar was negative.

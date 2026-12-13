@@ -1555,7 +1555,20 @@ pexeasy_app <- function(model = NULL) {
                                      class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("scen_note"),
       .pex_plot_output("scen_plot", 400),
-      .pex_table_div("scen_table")),
+      .pex_table_div("scen_table"),
+      # Only for a model with a budget table, once the scenarios have run (D95).
+      shiny::conditionalPanel(
+        "output.scen_has_budget",
+        bslib::card(
+          bslib::card_header("Budget impact"),
+          shiny::p(class = "text-muted",
+                   "The budget impact of the base case and of each scenario: the people of",
+                   "the budget table (Results) with the costs of each scenario's model, for",
+                   "the cost categories ticked there. The total is that of the years of",
+                   "the budget, and its change is from the base case's."),
+          .pex_table_div("scen_budget"),
+          shiny::uiOutput("scen_budget_notes"),
+          shiny::plotOutput("scen_budget_plot", height = "auto", fill = FALSE)))),
     bslib::nav_panel(
       "Subgroups", value = "subgroups",
       shiny::p(class = "text-muted",
@@ -3195,7 +3208,7 @@ pexeasy_app <- function(model = NULL) {
     })
     output$scen_note <- shiny::renderUI({
       r <- scen_res()
-      ch <- if (!is.null(r)) r$res$checks
+      ch <- if (!is.null(r)) .pex_scenario_checks_shown(r$res$checks)
       shiny::tagList(
         stale_note(r),
         if (length(ch) && nrow(ch) > 0L) {
@@ -3215,6 +3228,45 @@ pexeasy_app <- function(model = NULL) {
                  INMB = .pex_fmt(t$inmb, 0), `Change in INMB` = .pex_fmt(t$inmb_change, 0),
                  Quadrant = t$quadrant, check.names = FALSE)
     }, align = "lrrrrrl")
+    # The budget impact of each scenario, with the budget table and the cost
+    # categories as they are now: they change no result, so they may have
+    # changed since the scenarios ran (D95).
+    output$scen_has_budget <- function(...) {
+      r <- scen_res()
+      !is.null(r) && r$res$model$type != "des" && model()$type != "des" &&
+        nrow(model()$budget) > 0L
+    }
+    shiny::outputOptions(output, "scen_has_budget", suspendWhenHidden = FALSE)
+    scen_budget <- shiny::reactive({
+      r <- scen_res()
+      shiny::req(!is.null(r))
+      all_categories <- r$res$model$cost_categories$name
+      cats <- .pex_budget_choice(analysis()$budget_categories, all_categories)
+      shiny::validate(shiny::need(length(cats) > 0L || length(all_categories) == 0L,
+                                  "Tick at least one cost category."))
+      out <- .pex_analysis_budget(r$res, model(), if (length(cats) > 0L) cats)
+      shiny::req(!is.null(out))
+      if (is.character(out)) shiny::validate(out)
+      out
+    })
+    output$scen_budget <- shiny::renderTable(
+      .pex_budget_scenarios_table(scen_budget()),
+      align = \() paste0("l", strrep("r", 2L + max(scen_budget()$years$year))))
+    output$scen_budget_notes <- shiny::renderUI({
+      notes <- .pex_budget_scenarios_notes(scen_budget())
+      if (length(notes) > 0L) {
+        shiny::div(class = "alert alert-light py-2", "Not computed:",
+                   shiny::tags$ul(lapply(notes, shiny::tags$li)))
+      }
+    })
+    # As tall as the report's plot: a bar for each run.
+    output$scen_budget_plot <- shiny::renderPlot(
+      pex_plot_budget_impact(scen_budget()), res = 96,
+      height = function() {
+        r <- scen_res()
+        runs <- if (is.null(r)) 4L else length(unique(r$res$runs$scenario))
+        round(96 * min(8, 1.6 + 0.45 * runs))
+      })
 
     # Subgroups (D87): a pasted table replaces them in one step.
     sg_error <- shiny::reactiveVal(NULL)
@@ -3463,7 +3515,7 @@ pexeasy_app <- function(model = NULL) {
       cats <- .pex_budget_choice(analysis()$budget_categories, all_categories)
       shiny::validate(shiny::need(length(cats) > 0L || length(all_categories) == 0L,
                                   "Tick at least one cost category."))
-      out <- .pex_psa_budget(p, model(), if (length(cats) > 0L) cats)
+      out <- .pex_analysis_budget(p, model(), if (length(cats) > 0L) cats)
       shiny::req(!is.null(out))
       if (is.character(out)) shiny::validate(out)
       out

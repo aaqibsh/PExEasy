@@ -1587,6 +1587,21 @@
 "heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 3, sample 3","all strategies",947411.309134061,947411.309134061,0.000000000465661287307739,0.000947411309134062,TRUE
 "heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 4, sample 3","all strategies",1181306.98984127,1181306.98984127,-0.000000000465661287307739,0.00118130698984127,TRUE
 "heemod","heemod 1.1.1","Budget impact of PSA samples, annual cycles","budget impact in year 5, sample 3","all strategies",1449286.36151954,1449286.36151954,-0.000000000465661287307739,0.00144928636151954,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 1, Base case","all strategies",600000,600000,0,0.0006,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 2, Base case","all strategies",761801.537062468,761801.537062469,-0.000000000465661287307739,0.000761801537062468,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 3, Base case","all strategies",967247.440299252,967247.440299252,0,0.000967247440299252,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 4, Base case","all strategies",1211490.90312023,1211490.90312023,0,0.00121149090312023,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 5, Base case","all strategies",1490549.76813584,1490549.76813584,0,0.00149054976813584,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 1, Slower progression","all strategies",600000,600000,0,0.0006,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 2, Slower progression","all strategies",794849.154785971,794849.154785971,0,0.000794849154785971,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 3, Slower progression","all strategies",1037517.10264293,1037517.10264293,0.000000000465661287307739,0.00103751710264293,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 4, Slower progression","all strategies",1324908.09927844,1324908.09927844,0.000000000465661287307739,0.00132490809927844,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 5, Slower progression","all strategies",1654290.45051092,1654290.45051092,0.000000000931322574615479,0.00165429045051092,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 1, Smaller effect","all strategies",600000,600000,0,0.0006,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 2, Smaller effect","all strategies",764933.42098558,764933.42098558,0,0.00076493342098558,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 3, Smaller effect","all strategies",971649.010360247,971649.010360247,0,0.000971649010360247,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 4, Smaller effect","all strategies",1215290.4183093,1215290.4183093,0,0.0012152904183093,TRUE
+"heemod","heemod 1.1.1","Budget impact of scenarios, annual cycles","budget impact in year 5, Smaller effect","all strategies",1491723.89932724,1491723.89932724,0,0.00149172389932724,TRUE
 "hesim","hesim 0.5.8","HIV","cost","Monotherapy",44663.4535636967,44663.4535636967,0,0.0000446634535636967,TRUE
 "hesim","hesim 0.5.8","HIV","cost","Combination",50601.6513312037,50601.6513312037,0,0.0000506016513312037,TRUE
 "hesim","hesim 0.5.8","HIV","life years","Monotherapy",7.99120664584088,7.99120664584088,8.88178419700125e-16,0.00000000799120664584088,TRUE

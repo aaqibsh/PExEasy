@@ -20,7 +20,13 @@ warnings of each scenario that the base case does not have (with the
 rounded to whole cycles. A warning the base case has with other numbers
 counts as the same warning, and warnings about parameter distributions
 and DSA ranges are left out: they do not affect these results. Use
-\code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} for incremental results.
+\code{\link[=pex_compare_scenarios]{pex_compare_scenarios()}} for incremental results. For a cohort model,
+\code{costs_by_cycle} holds each run's undiscounted cost of each cycle, with
+the half-cycle correction and one-off costs (the \code{cost} of
+\code{\link[=pex_run]{pex_run()}}'s \code{cycles_by_category}): a list with an array cycles x
+strategies x cost categories for each run, named as in \code{runs}, from
+which \code{\link[=pex_budget_impact]{pex_budget_impact()}} gives the budget impact of each scenario.
+It is \code{NULL} for a patient-level simulation.
 }
 \description{
 Runs the base case and the scenarios of a model (see the \code{scenarios}

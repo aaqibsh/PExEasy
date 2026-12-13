@@ -131,6 +131,26 @@ test_that("pex_methods says when the PSA gives the budget impact of its samples"
   expect_false(grepl(sentence, pex_methods(longer, psa = psa), fixed = TRUE))
 })
 
+test_that("pex_methods says when the budget impact of each scenario was computed", {
+  m <- pex_add_scenarios(pex_test_budget(), data.frame(
+    scenario = c("Riskier", "Short"), input = c("p_A", "time_horizon"), value = c("0.3", "2")))
+  sc <- pex_run_scenarios(m)
+  sentence <- paste("The budget impact was also computed for each scenario of the scenario",
+                    "analysis, with the costs of the scenario's model and the same people",
+                    "starting each strategy.")
+  budget <- sub("^.*\n## Budget impact\n", "", pex_methods(m, scenarios = sc))
+  expect_match(budget, sentence, fixed = TRUE)
+  expect_match(budget, "It was not computed for Short, whose time horizon is shorter than the budget.",
+               fixed = TRUE)
+  expect_false(grepl(sentence, pex_methods(m), fixed = TRUE))
+  first <- pex_add_budget(m, m$budget[m$budget$year == 1, ])
+  budget <- sub("^.*\n## Budget impact\n", "", pex_methods(first, scenarios = sc))
+  expect_match(budget, sentence, fixed = TRUE)
+  expect_false(grepl("It was not computed", budget, fixed = TRUE))
+  html <- pex_methods(m, scenarios = sc, format = "html")
+  expect_match(html, "with the costs of the scenario&#39;s model", fixed = TRUE)
+})
+
 test_that("the comparison and the PSA give their rules for signs, ties and few values", {
   m <- pex_example("hiv")
   md <- pex_methods(m, psa = pex_run_psa(m, n_sim = 50, seed = 1))

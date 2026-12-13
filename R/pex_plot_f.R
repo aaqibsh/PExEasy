@@ -182,7 +182,11 @@
 #'   budget impact (new minus current) over each year when the labels fit.
 #'   For the budget impact of a PSA, each year's budget impact: a bar at its
 #'   mean over the samples and a whisker over its 95% interval, with the
-#'   means beside the whiskers when the labels fit.
+#'   means beside the whiskers when the labels fit. For the budget impact of
+#'   a scenario analysis, a bar for the total budget impact of the base case
+#'   (grey, with a dashed line) and of each scenario over the years of the
+#'   budget, and "not computed" for a scenario whose time horizon is shorter
+#'   than the budget.
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param strategy Strategies to plot; all by default. For
@@ -212,7 +216,8 @@
 #'   the default, or `"cost"`, `"qaly"` or `"ly"` of any strategy.
 #' @param threshold A `pex_threshold` object from [pex_threshold()].
 #' @param twoway A `pex_twoway` object from [pex_twoway()].
-#' @param impact A `pex_budget_impact` object from [pex_budget_impact()].
+#' @param impact A `pex_budget_impact` or `pex_budget_scenarios` object from
+#'   [pex_budget_impact()].
 #' @param currency Currency label for axis titles (for the budget impact,
 #'   the model's by default).
 #'
@@ -845,7 +850,6 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
 # scenarios, the population of subgroups) is gray and marked by a dashed line
 # named `reference`.
 .pex_outcome_bars <- function(d, labels, is_ref, reference, outcome, currency) {
-  k <- nrow(d)
   v <- d[[outcome]]
   ok <- is.finite(v)
   # A row without a bar names its quadrant, and an ICER of a strategy that is
@@ -855,27 +859,37 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
   if (outcome == "icer") {
     note[ok & d$quadrant == "less costly, less effective"] <- "saving per QALY lost"
   }
-  main <- paste0(d$strategy[1L], " versus ", d$comparator[1L])
+  .pex_bars(v, labels, is_ref, reference, note, paste0(d$strategy[1L], " versus ",
+                                                       d$comparator[1L]),
+            .pex_outcome_label(outcome, currency))
+}
+
+# Horizontal bars of the values `v`, labeled `labels`, with the reference's
+# (`is_ref`) in grey and a dashed line named `reference` at its value; a
+# `note` is written after its bar, or at 0 for a value that is not finite.
+.pex_bars <- function(v, labels, is_ref, reference, note, main, xlab) {
+  k <- length(v)
+  ok <- is.finite(v)
   lab_w <- max(graphics::strwidth(labels, units = "inches", cex = 0.85))
   op <- .pex_par(c(4.3, lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
   on.exit(graphics::par(op))
   xlim <- range(0, v[ok])
-  after_bar <- ok & note != ""
-  if (any(after_bar)) {
-    # Widen the axis so the notes after the bars stay inside the plot.
-    f <- max(graphics::strwidth(note[after_bar], units = "inches", cex = 0.75)) /
+  # A note goes after its bar, or at 0 when there is none: widen the axis so
+  # that the notes stay inside the plot, also when every bar is below 0.
+  at <- ifelse(ok, v, 0)
+  noted <- note != ""
+  if (any(noted)) {
+    f <- max(graphics::strwidth(note[noted], units = "inches", cex = 0.75)) /
       graphics::par("pin")[1L] + 0.02
-    xlim[2L] <- max(xlim[2L], xlim[1L] + (max(v[after_bar]) - xlim[1L]) / (1 - min(f, 0.5)))
+    xlim[2L] <- max(xlim[2L], xlim[1L] + (max(at[noted]) - xlim[1L]) / (1 - min(f, 0.5)))
   }
-  .pex_frame(xlim, c(0.5, k + 0.5), main, .pex_outcome_label(outcome, currency), "",
-             horizontal = TRUE)
+  .pex_frame(xlim, c(0.5, k + 0.5), main, xlab, "", horizontal = TRUE)
   y <- rev(seq_len(k))
   graphics::abline(v = 0, col = .pex_ink[["axis"]], lwd = 1)
   graphics::rect(0, y[ok] - 0.32, v[ok], y[ok] + 0.32, border = NA,
                  col = ifelse(is_ref[ok], .pex_ink[["secondary"]], .pex_pal[1L]))
-  noted <- note != ""
   if (any(noted)) {
-    graphics::text(ifelse(ok, v, 0)[noted], y[noted], note[noted], pos = 4, cex = 0.75,
+    graphics::text(at[noted], y[noted], note[noted], pos = 4, cex = 0.75,
                    col = .pex_ink[["secondary"]])
   }
   graphics::mtext(labels, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
@@ -1117,12 +1131,15 @@ pex_plot_twoway <- function(twoway) {
 #' @rdname pex_plots
 #' @export
 pex_plot_budget_impact <- function(impact, currency = NULL) {
-  if (!inherits(impact, "pex_budget_impact")) {
+  scenarios <- inherits(impact, "pex_budget_scenarios")
+  if (!inherits(impact, "pex_budget_impact") && !scenarios) {
     stop("'impact' must be the result of pex_budget_impact().", call. = FALSE)
   }
+  if (is.null(currency)) currency <- attr(impact, "currency")
+  if (scenarios) return(invisible(.pex_plot_budget_scenarios(impact$totals, currency,
+                                                             max(impact$years$year))))
   y <- impact$years
   n <- nrow(y)
-  if (is.null(currency)) currency <- attr(impact, "currency")
   years <- if (n <= 12L) y$year else {
     p <- pretty(c(1, n))
     p[p >= 1 & p <= n & p == round(p)]
@@ -1192,6 +1209,17 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
   }
   graphics::title(main = "Budget impact of each year: mean and 95% interval", adj = 0, line = 1)
   y
+}
+
+# The total budget impact of the base case and of each scenario over the
+# `years` of the budget (D95), from the `totals` of pex_budget_impact().
+.pex_plot_budget_scenarios <- function(totals, currency, years) {
+  v <- totals$total_impact
+  .pex_bars(v, totals$scenario, totals$scenario == .pex_base_label, "Base case",
+            ifelse(is.na(v), "not computed", ""),
+            paste0("Total budget impact over ", years, if (years == 1L) " year" else " years"),
+            paste0("Total budget impact (", currency, ")"))
+  totals
 }
 
 # State diagram -----------------------------------------------------------------------

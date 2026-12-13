@@ -88,7 +88,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_analyses(model, analyses, wtp, population),
               .pex_methods_replicate(analyses$replicate),
               .pex_methods_subgroups(analyses$subgroups),
-              .pex_methods_budget(model, analyses$psa),
+              .pex_methods_budget(model, analyses$psa, analyses$scenarios),
               .pex_methods_results(res),
               .pex_methods_references(model, analyses, population))
   # Sections leave out what does not apply as NULL.
@@ -1450,7 +1450,7 @@ li { margin: 0.2em 0; }"
     })
 }
 
-.pex_methods_budget <- function(model, psa = NULL) {
+.pex_methods_budget <- function(model, psa = NULL, scenarios = NULL) {
   b <- .pex_budget(model)
   if (nrow(b) == 0L || model$type == "des") return(NULL)
   out <- list(.pex_doc_h(2, "Budget impact"))
@@ -1499,6 +1499,29 @@ li { margin: 0.2em 0; }"
                       "sample's costs: the results give its mean over the samples, its 2.5th ",
                       "and 97.5th percentiles, and the share of samples in which it was above ",
                       "0 (the new mix cost more)."))
+    },
+    # The scenarios too ran this version of the model; the runs whose time
+    # horizon is shorter than the budget have no budget impact (D95).
+    if (!is.null(scenarios)) {
+      bia <- .pex_analysis_budget(scenarios, model)
+      if (inherits(bia, "pex_budget_scenarios")) {
+        short <- bia$totals$scenario[!is.na(bia$totals$note)]
+        horizons <- if (length(short) == 1L) "horizon is" else "horizons are"
+        if (length(short) == nrow(bia$totals) - 1L) {
+          list(.pex_doc_p("The budget impact was not computed for the scenario",
+                          if (length(short) > 1L) "s", " of the scenario analysis, ",
+                          .pex_and(short), ", whose time ", horizons,
+                          " shorter than the budget."))
+        } else {
+          list(.pex_doc_p("The budget impact was also computed for each scenario of the ",
+                          "scenario analysis, with the costs of the scenario's model and the ",
+                          "same people starting each strategy.",
+                          if (length(short) > 0L) {
+                            paste0(" It was not computed for ", .pex_and(short), ", whose time ",
+                                   horizons, " shorter than the budget.")
+                          }))
+        }
+      }
     })
 }
 

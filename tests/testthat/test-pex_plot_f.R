@@ -108,6 +108,24 @@ test_that("pex_plot_budget_impact draws a PSA's budget impact with its interval"
   expect_false(grepl("(Current mix) Tj", txt, fixed = TRUE))
 })
 
+test_that("pex_plot_budget_impact draws the total budget impact of each scenario", {
+  m <- pex_add_scenarios(pex_test_budget(), data.frame(
+    scenario = c("Riskier", "Short"), input = c("p_A", "time_horizon"), value = c("0.3", "2")))
+  bia <- pex_budget_impact(pex_run_scenarios(m))
+  txt <- pex_drawn_text(function() {
+    expect_identical(withVisible(pex_plot_budget_impact(bia, "USD"))$visible, FALSE)
+  })
+  for (x in c("(Total budget impact over 3 years) Tj", "(Total budget impact \\(USD\\)) Tj",
+              "(Riskier) Tj", "(Short) Tj", "(not computed) Tj", "(Base case 86.4K) Tj")) {
+    expect_match(txt, x, fixed = TRUE, useBytes = TRUE)
+  }
+  expect_false(grepl("(Current mix) Tj", txt, fixed = TRUE, useBytes = TRUE))
+  first <- pex_budget_impact(pex_run_scenarios(m), budget = m$budget[m$budget$year == 1, ])
+  txt <- pex_drawn_text(function() pex_plot_budget_impact(first))
+  expect_match(txt, "(Total budget impact over 1 year) Tj", fixed = TRUE, useBytes = TRUE)
+  expect_match(txt, "(Total budget impact \\(GBP\\)) Tj", fixed = TRUE, useBytes = TRUE)
+})
+
 test_that("pex_plot_survival draws each curve and returns them", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

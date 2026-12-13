@@ -358,6 +358,22 @@ test_that("the R script gives the budget impact of the PSA samples", {
   expect_false(any(grepl("pex_budget_impact(psa", script_lines(pex_example("thr")), fixed = TRUE)))
 })
 
+test_that("the R script gives the budget impact of each scenario", {
+  script_lines <- function(m) strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  b <- pex_add_scenarios(pex_test_budget(), data.frame(scenario = "Riskier", input = "p_A",
+                                                       value = "0.3"))
+  lines <- script_lines(b)
+  expect_true("# print(pex_budget_impact(scenarios))" %in% lines)
+  expect_gt(match("# print(pex_budget_impact(scenarios))", lines),
+            match("# scenarios <- pex_run_scenarios(model)", lines))
+  b$analysis_settings$budget_categories <- "drug"
+  expect_true("# print(pex_budget_impact(scenarios, categories = \"drug\"))" %in%
+                script_lines(b))
+  for (m in list(pex_test_budget(), pex_example("thr"))) {
+    expect_false(any(grepl("pex_budget_impact(scenarios", script_lines(m), fixed = TRUE)))
+  }
+})
+
 test_that("unfinished models survive JSON and links unchanged", {
   skip_if_not_installed("jsonlite")
   bare <- pex_model(name = "Draft", states = c("Well", "Dead"), strategies = "Care")

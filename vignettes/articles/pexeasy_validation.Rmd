@@ -1560,6 +1560,30 @@ bp_tab[["Largest relative difference from heemod"]] <-
 knitr::kable(bp_tab, row.names = FALSE, align = c("l", rep("r", ncol(bp_tab) - 1)))
 ```
 
+The budget impact of a scenario analysis is that of each run, with the
+costs of the run's own model and the people of the budget table. The same
+model, with annual cycles, was given two scenarios: a yearly risk of getting
+sick of 0.05 rather than 0.1 ("Slower progression") and a hazard ratio of
+0.8 rather than 0.6 ("Smaller effect"). heemod was run at each scenario's
+values. The table shows the budget impact of the base case and of each
+scenario in PEx Easy and the largest relative difference from heemod's. As
+in the PSA, year 1 is the same in every run.
+
+```{r, echo = FALSE}
+bs <- results[grepl("^Budget impact of scenarios", results$model), ]
+bs$scenario <- sub("^budget impact in year [0-9]+, ", "", bs$quantity)
+bs$year <- as.integer(sub(".* in year ([0-9]+),.*", "\\1", bs$quantity))
+bs_tab <- data.frame(Scenario = unique(bs$scenario))
+for (y in sort(unique(bs$year))) {
+  at <- bs$year == y
+  impact <- round(bs$pex[at][match(bs_tab$Scenario, bs$scenario[at])])
+  bs_tab[[paste("Year", y)]] <- format(impact, big.mark = ",", scientific = FALSE, trim = TRUE)
+}
+bs_tab[["Largest relative difference from heemod"]] <-
+  sci(tapply(bs$relative, factor(bs$scenario, bs_tab$Scenario), max))
+knitr::kable(bs_tab, row.names = FALSE, align = c("l", rep("r", ncol(bs_tab) - 1)))
+```
+
 # dampack and BCEA
 
 `pex_icer()` was compared with `calculate_icers()` from dampack

@@ -379,6 +379,123 @@ test_that("the engine's chunks of runs keep each run's yearly costs", {
   expect_null(.pex_engine(prep, pm)$cat_years)
 })
 
+test_that("pex_budget_impact gives each scenario's budget impact from the scenario's own model", {
+  hiv <- pex_example("hiv")
+  m <- pex_add_scenarios(hiv, rbind(hiv$scenarios, data.frame(
+    scenario = c("Three years", "Start"), input = c("time_horizon", "correction"),
+    value = c("3", "start"))))
+  sc <- pex_run_scenarios(m)
+  bia <- pex_budget_impact(sc)
+  expect_s3_class(bia, "pex_budget_scenarios")
+  labels <- c("Base case", unique(m$scenarios$scenario))
+  expect_identical(bia$totals$scenario, labels)
+  expect_identical(bia$years$scenario, rep(labels, each = 5))
+  own <- function(s, ...) {
+    x <- if (s == "Base case") m else pex_apply_scenario(m, s)
+    pex_budget_impact(pex_run(x), ...)$years
+  }
+  computed <- setdiff(labels, "Three years")
+  for (s in computed) {
+    expect_equal(as.list(bia$years[bia$years$scenario == s, -1L]), as.list(own(s)))
+  }
+  t <- bia$totals
+  expect_equal(t$total_impact[t$scenario %in% computed],
+               vapply(computed, \(s) sum(own(s)$impact), 1, USE.NAMES = FALSE))
+  expect_equal(t$change, t$total_impact - t$total_impact[1])
+  expect_equal(t$change[t$scenario %in% c("Time horizon 10 years", "Discount rates 3.5%")],
+               c(0, 0))
+  expect_gt(t$change[t$scenario == "Lamivudine for 3 years"], 0)
+  expect_true(abs(t$change[t$scenario == "Start"]) > 0)
+  short <- t$scenario == "Three years"
+  expect_identical(t$note[short],
+                   "the budget runs for 5 years, longer than the time horizon of 3 years")
+  expect_true(all(is.na(t$note[!short])))
+  expect_true(is.na(t$total_impact[short]) && is.na(t$change[short]))
+  expect_true(all(is.na(unlist(bia$years[bia$years$scenario == "Three years", -(1:2)]))))
+  expect_identical(attr(bia, "categories"), m$cost_categories$name)
+  expect_identical(attr(bia, "currency"), m$settings$currency)
+  expect_identical(attr(bia, "strategies"), m$strategies$name)
+  ct <- m$cost_categories$name[2]
+  one <- pex_budget_impact(sc, categories = ct)
+  expect_identical(attr(one, "categories"), ct)
+  expect_equal(as.list(one$years[one$years$scenario == "Start", -1L]),
+               as.list(own("Start", categories = ct)))
+  two <- m$budget[m$budget$year <= 2, ]
+  shorter <- pex_budget_impact(sc, budget = two)
+  expect_false(anyNA(shorter$totals$total_impact))
+  expect_equal(as.list(shorter$years[shorter$years$scenario == "Three years", -1L]),
+               as.list(own("Three years", budget = two)))
+})
+
+test_that("pex_run_scenarios keeps each run's costs per cycle", {
+  m <- pex_add_scenarios(pex_test_budget(), data.frame(
+    scenario = c("Short", "Riskier"), input = c("time_horizon", "p_A"), value = c("4", "0.3")))
+  sc <- pex_run_scenarios(m)
+  kept <- sc$costs_by_cycle
+  expect_named(kept, c("Base case", "Short", "Riskier"))
+  for (s in names(kept)) {
+    res <- pex_run(if (s == "Base case") m else pex_apply_scenario(m, s))
+    cc <- res$cycles_by_category
+    expect_identical(dimnames(kept[[s]]), list(NULL, c("A", "B"), c("drug", "care")))
+    expect_equal(dim(kept[[s]])[1L], res$model$settings$n_cycles)
+    for (k in c("A", "B")) {
+      for (ct in c("drug", "care")) {
+        expect_equal(kept[[s]][, k, ct], cc$cost[cc$strategy == k & cc$category == ct])
+      }
+    }
+  }
+  des <- pex_add_scenarios(pex_test_des(), data.frame(scenario = "Rate",
+                                                      input = "discount_costs", value = "0.03"))
+  expect_null(pex_run_scenarios(des)$costs_by_cycle)
+})
+
+test_that("pex_budget_impact explains what it cannot compute for scenarios", {
+  m <- pex_add_scenarios(pex_test_budget(), data.frame(scenario = "Riskier", input = "p_A",
+                                                       value = "0.3"))
+  sc <- pex_run_scenarios(m)
+  short <- pex_run_scenarios(pex_add_scenarios(pex_test_budget(n_cycles = 2), m$scenarios))
+  expect_error(pex_budget_impact(short),
+               "the budget runs for 3 years, longer than the time horizon of 2 years",
+               fixed = TRUE)
+  old <- sc
+  old$costs_by_cycle <- NULL
+  expect_error(pex_budget_impact(old),
+               paste0("the scenario analysis has no costs per cycle, as an earlier version of ",
+                      "PEx Easy ran it. Run it again to see the budget impact of each scenario."),
+               fixed = TRUE)
+  none <- pex_run_scenarios(pex_add_budget(m, m$budget[0, ]))
+  expect_error(pex_budget_impact(none), "the model has no budget table", fixed = TRUE)
+  expect_equal(pex_budget_impact(none, budget = m$budget)$years,
+               pex_budget_impact(sc)$years)
+  expect_error(pex_budget_impact(sc, categories = "drugs"),
+               "'drugs' is not a cost category of the model", fixed = TRUE)
+  des <- structure(list(model = pex_test_des()), class = "pex_scenarios")
+  expect_error(pex_budget_impact(des), "not available for patient-level simulations",
+               fixed = TRUE)
+  expect_error(pex_budget_impact(sc$runs),
+               paste0("'results' must come from pex_run() or pex_run_psa(), or be a scenario ",
+                      "analysis from pex_run_scenarios()."), fixed = TRUE)
+})
+
+test_that("print shows the budget impact of each scenario by year", {
+  m <- pex_add_scenarios(pex_test_budget(), data.frame(
+    scenario = c("Riskier", "Short"), input = c("p_A", "time_horizon"), value = c("0.3", "2")))
+  bia <- pex_budget_impact(pex_run_scenarios(m))
+  expect_equal(bia$totals$total_impact, c(86400, 89400, NA))
+  expect_equal(bia$years$impact[4:6], c(20000, 30000, 39400))
+  out <- capture.output(expect_invisible(print(bia)))
+  expect_identical(out[1], "Budget impact of each scenario, undiscounted (GBP)")
+  expect_match(out[2], "^ *Scenario +Year 1 +Year 2 +Year 3 +Total +Change from the base case$")
+  expect_match(out[3], "^ *Base case +20,000 +29,000 +37,400 +86,400 +0$")
+  expect_match(out[4], "^ *Riskier +20,000 +30,000 +39,400 +89,400 +3,000$")
+  expect_match(out[5], "^ *Short +- +- +- +- +-$")
+  expect_identical(out[6], "Cost categories: drug, care")
+  expect_identical(out[7], "Not computed:")
+  expect_identical(out[8], paste0("  - Scenario 'Short': the budget runs for 3 years, longer ",
+                                  "than the time horizon of 2 years."))
+  expect_length(out, 8)
+})
+
 test_that("pex_by_state tabulates an outcome by health state", {
   res <- pex_run(pex_example("sick_sicker"))
   tab <- pex_by_state(res)

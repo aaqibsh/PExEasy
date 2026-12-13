@@ -124,7 +124,8 @@ the default, or \code{"cost"}, \code{"qaly"} or \code{"ly"} of any strategy.}
 
 \item{twoway}{A \code{pex_twoway} object from \code{\link[=pex_twoway]{pex_twoway()}}.}
 
-\item{impact}{A \code{pex_budget_impact} object from \code{\link[=pex_budget_impact]{pex_budget_impact()}}.}
+\item{impact}{A \code{pex_budget_impact} or \code{pex_budget_scenarios} object from
+\code{\link[=pex_budget_impact]{pex_budget_impact()}}.}
 }
 \value{
 The plotted data, invisibly.
@@ -209,7 +210,11 @@ with the new mix of treatments, from \code{\link[=pex_budget_impact]{pex_budget_
 budget impact (new minus current) over each year when the labels fit.
 For the budget impact of a PSA, each year's budget impact: a bar at its
 mean over the samples and a whisker over its 95\% interval, with the
-means beside the whiskers when the labels fit.
+means beside the whiskers when the labels fit. For the budget impact of
+a scenario analysis, a bar for the total budget impact of the base case
+(grey, with a dashed line) and of each scenario over the years of the
+budget, and "not computed" for a scenario whose time horizon is shorter
+than the budget.
 }
 }
 \examples{

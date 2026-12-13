@@ -89,7 +89,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (!is.null(dsa)) .pex_report_dsa(dsa, others),
     if (length(analyses$threshold) > 0L) .pex_report_threshold(analyses$threshold),
     if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
-    if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others),
+    if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others, model),
     if (!is.null(psa)) .pex_report_psa(psa, model, others, wtp, population),
     if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
   html <- paste(c(
@@ -806,14 +806,39 @@ img, svg { max-width: 100%; height: auto; }
   "95% intervals (2.5th to 97.5th percentiles) and the share of samples in which the new mix",
   "costs more.")
 
-# The budget impact of the samples of a PSA with the budget table of `model`,
-# the model as it is now: the table changes no result, so it may have
-# changed since the PSA ran (D94). A pex_budget_impact, the sentence that says
-# why it cannot be computed, or NULL for a simulation (now or when the PSA
-# ran) or a model without a budget table.
-.pex_psa_budget <- function(psa, model, categories = NULL) {
-  if (model$type == "des" || psa$model$type == "des" || nrow(model$budget) == 0L) return(NULL)
-  tryCatch(pex_budget_impact(psa, budget = model$budget, categories = categories),
+# The budget impact of each scenario by year (D95), with its total over the
+# years of the budget and the total's change from the base case, as shown in
+# the app, the report and the print method.
+.pex_budget_scenarios_table <- function(impact) {
+  t <- impact$totals
+  y <- impact$years
+  by_year <- matrix(.pex_fmt(y$impact, 0), nrow = nrow(t), byrow = TRUE,
+                    dimnames = list(NULL, paste("Year", unique(y$year))))
+  data.frame(Scenario = t$scenario, by_year, Total = .pex_fmt(t$total_impact, 0),
+             `Change from the base case` = .pex_fmt(t$change, 0), check.names = FALSE)
+}
+
+# A sentence for each run whose budget impact was not computed (D95).
+.pex_budget_scenarios_notes <- function(impact) {
+  t <- impact$totals[!is.na(impact$totals$note), , drop = FALSE]
+  if (nrow(t) == 0L) return(character(0))
+  paste0("Scenario ", .pex_q(t$scenario), ": ", t$note, ".")
+}
+
+.pex_budget_scenarios_note <- paste(
+  "The budget impact of the base case and of each scenario, undiscounted: the people of the",
+  "budget table with the costs of each scenario's model. The total is that of the years of",
+  "the budget, and its change is from the base case's.")
+
+# The budget impact of the samples of a PSA (D94) or of each scenario of a
+# scenario analysis (D95), `x`, with the budget table of `model`, the model as
+# it is now: the table changes no result, so it may have changed since the
+# analysis ran. A pex_budget_impact or pex_budget_scenarios, the sentence that
+# says why it cannot be computed, or NULL for a simulation (now or when the
+# analysis ran) or a model without a budget table.
+.pex_analysis_budget <- function(x, model, categories = NULL) {
+  if (model$type == "des" || x$model$type == "des" || nrow(model$budget) == 0L) return(NULL)
+  tryCatch(pex_budget_impact(x, budget = model$budget, categories = categories),
            error = function(e) {
              msg <- sub("^pex_budget_impact\\(\\): ", "", conditionMessage(e))
              paste0(toupper(substr(msg, 1L, 1L)), substring(msg, 2L))
@@ -828,7 +853,7 @@ img, svg { max-width: 100%; height: auto; }
   if (model$type == "des" || nrow(b) == 0L || !is.null(.pex_budget_problem(model, b))) {
     return(NULL)
   }
-  bia <- .pex_psa_budget(psa, model)
+  bia <- .pex_analysis_budget(psa, model)
   if (is.character(bia)) {
     return(c("<h3>Budget impact</h3>", paste0("<p>", .pex_xml(bia), "</p>")))
   }
@@ -951,7 +976,11 @@ img, svg { max-width: 100%; height: auto; }
   out
 }
 
-.pex_report_scenarios <- function(sc, others) {
+# The scenario analysis: the changes of each scenario, each strategy compared
+# with the comparator in every scenario, the warnings and the budget impact
+# of each scenario with the budget table of the report's model (`current`),
+# which may have changed since the scenarios ran.
+.pex_report_scenarios <- function(sc, others, current) {
   model <- sc$model
   cur <- model$settings$currency
   rows <- model$scenarios[model$scenarios$scenario %in% sc$runs$scenario, , drop = FALSE]
@@ -962,7 +991,9 @@ img, svg { max-width: 100%; height: auto; }
            .pex_html_table(data.frame(Scenario = rows$scenario, Change = rows$input,
                                       Value = rows$value),
                            caption = "Scenarios", code = 3L))
-  if (length(others) == 0L) return(c(out, "<p>The model has one strategy.</p>"))
+  if (length(others) == 0L) {
+    return(c(out, "<p>The model has one strategy.</p>", .pex_report_scenarios_budget(sc, current)))
+  }
   for (k in others) {
     cmp <- pex_compare_scenarios(sc, k)
     out <- c(out,
@@ -980,12 +1011,44 @@ img, svg { max-width: 100%; height: auto; }
                                         Quadrant = cmp$quadrant, check.names = FALSE),
                              "lrrrrrl"))
   }
-  chk <- sc$checks
+  chk <- .pex_scenario_checks_shown(sc$checks)
   c(out, if (nrow(chk) > 0L) {
     .pex_html_table(data.frame(Scenario = chk$scenario, Section = chk$section,
                                Warning = chk$message),
                     caption = "Warnings from the scenarios")
-  })
+  }, .pex_report_scenarios_budget(sc, current))
+}
+
+# The scenarios' warnings as the report and the app show them: without those
+# about the budget table, which were those of the table when the scenarios
+# ran. The budget impact of each scenario says, with the table as it is now,
+# which scenarios it cannot compute (D95).
+.pex_scenario_checks_shown <- function(checks) {
+  checks[checks$section != "Budget table", , drop = FALSE]
+}
+
+# The budget impact of each scenario in the report (D95): nothing for a
+# simulation, a model without a budget table, or one whose budget impact the
+# results already say cannot be computed.
+.pex_report_scenarios_budget <- function(sc, model) {
+  b <- .pex_budget(model)
+  if (model$type == "des" || nrow(b) == 0L || !is.null(.pex_budget_problem(model, b))) {
+    return(NULL)
+  }
+  bia <- .pex_analysis_budget(sc, model)
+  if (is.character(bia)) {
+    return(c("<h3>Budget impact</h3>", paste0("<p>", .pex_xml(bia), "</p>")))
+  }
+  table <- .pex_budget_scenarios_table(bia)
+  notes <- .pex_budget_scenarios_notes(bia)
+  c("<h3>Budget impact</h3>",
+    paste0("<p>", .pex_xml(.pex_budget_scenarios_note), "</p>"),
+    .pex_html_table(table, paste0("l", strrep("r", ncol(table) - 1L)),
+                    caption = paste0("Budget impact of each scenario by year (",
+                                     model$settings$currency, ")")),
+    if (length(notes) > 0L) paste0("<p>", .pex_xml(paste(notes, collapse = " ")), "</p>"),
+    .pex_html_plot(\() pex_plot_budget_impact(bia), "Total budget impact of each scenario",
+                   height = min(8, 1.6 + 0.45 * nrow(bia$totals))))
 }
 
 # The subgroups (D87): what each changes, and each strategy compared with the

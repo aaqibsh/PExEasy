@@ -1165,12 +1165,27 @@ psa_bi
 pex_plot_budget_impact(psa_bi)
 ```
 
+`pex_budget_impact()` of a scenario analysis gives the budget impact of the
+base case and of each scenario, each with the costs of its own model and the
+people of the budget table: each year's impact, the total and its change
+from the base case. A scenario whose time horizon is shorter than the budget
+is not computed, and says why. Giving lamivudine for three years rather than
+two raises the budget impact; the other two scenarios change the time
+horizon and the discount rates, which leave the undiscounted costs of the
+five years unchanged.
+
+```{r}
+sc_bi <- pex_budget_impact(sc)
+sc_bi
+pex_plot_budget_impact(sc_bi)
+```
+
 In the app, the *Budget impact* card of the Results page has the budget
 table, which can be pasted from a spreadsheet, and boxes to choose the cost
 categories. The table is saved with the model and changes no other result,
 so it can be edited after a PSA; a table with more years than the PSA kept
 needs the PSA to be run again. The PSA tab shows the budget impact of its
-samples.
+samples, and the Scenarios tab that of each scenario.
 
 # Saving and sharing
 
@@ -1295,7 +1310,7 @@ functions do it in R:
 | Resources the patients of a simulation share | 3. Events; *Patients share the resources* in 2. Settings | `pex_model(resources = )`, `pex_settings(constrained = TRUE)` |
 | Checks | *Status*, *Next steps*, *Changes* | `pex_validate()`, `pex_checklist()`, `pex_changes()` |
 | Base-case results | *Results* | `pex_run()`, `summary()`, `pex_compare()`, `pex_icer()`, `pex_by_state()`, `pex_horizon()`, `pex_survival_summary()`, `pex_compare_observed()` |
-| Budget impact, of the base case or a PSA | *Results*; *Sensitivity*, *Probabilistic* | `pex_budget_impact()` |
+| Budget impact, of the base case, a PSA or each scenario | *Results*; *Sensitivity*, *Probabilistic* and *Scenarios* | `pex_budget_impact()` |
 | Monte Carlo error of a simulation | *Results*, *Repeated runs* | `pex_replicate()` |
 | One-way, threshold and two-way analyses | *Sensitivity* | `pex_run_dsa()`, `pex_tornado()`, `pex_threshold()`, `pex_twoway()` |
 | Scenarios and subgroups | *Sensitivity*; subgroups also with *Paste a table* | `pex_run_scenarios()`, `pex_set_subgroups()`, `pex_run_subgroups()` and their `pex_compare_*()` |

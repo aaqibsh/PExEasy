@@ -522,7 +522,10 @@ pex_to_r_script <- function(model, path = NULL) {
     lines <- c(lines,
                paste0("# budget <- pex_budget_impact(results", categories, ")"),
                "# print(budget)",
-               paste0("# print(pex_budget_impact(psa", categories, "))"))
+               paste0("# print(pex_budget_impact(psa", categories, "))"),
+               if (nrow(model$scenarios) > 0L) {
+                 paste0("# print(pex_budget_impact(scenarios", categories, "))")
+               })
   }
   lines
 }

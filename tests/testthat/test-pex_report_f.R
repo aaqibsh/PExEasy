@@ -319,6 +319,39 @@ test_that("the report shows the budget impact of the PSA samples", {
   expect_false(grepl("udget", psa_part, fixed = TRUE))
 })
 
+test_that("the report shows the budget impact of each scenario", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_scenarios(pex_test_budget(), data.frame(
+    scenario = c("Riskier", "Short"), input = c("p_A", "time_horizon"), value = c("0.3", "2")))
+  sc <- pex_run_scenarios(m)
+  part <- sub(".*>Scenario analysis</h2>", "", pex_report(m, scenarios = sc))
+  num <- function(x) paste0("<td class=\"num\">", x, "</td>", collapse = "")
+  for (x in c("<h3>Budget impact</h3>",
+              "<caption>Budget impact of each scenario by year (GBP)</caption>",
+              paste0("<tr><td>Riskier</td>", num(c("20,000", "30,000", "39,400", "89,400",
+                                                    "3,000")), "</tr>"),
+              paste0("<tr><td>Short</td>", num(rep("-", 5)), "</tr>"),
+              paste0("Scenario &#39;Short&#39;: the budget runs for 3 years, longer than the ",
+                     "time horizon of 2 years."),
+              "alt=\"Total budget impact of each scenario\"")) {
+    expect_match(part, x, fixed = TRUE)
+  }
+  # The budget table changes no result, so it can change after the scenarios.
+  first <- pex_add_budget(m, m$budget[m$budget$year == 1, ])
+  part <- sub(".*>Scenario analysis</h2>", "", pex_report(first, scenarios = sc))
+  expect_match(part, paste0("<tr><td>Short</td>", num(c("20,000", "20,000", "0")), "</tr>"),
+               fixed = TRUE)
+  expect_false(grepl("the budget runs for", part, fixed = TRUE))
+  bad <- pex_add_budget(m, data.frame(year = 0, strategy = "A", current = 1, new = 1))
+  part <- sub(".*>Scenario analysis</h2>", "", pex_report(bad, scenarios = sc))
+  expect_false(grepl("udget", part, fixed = TRUE))
+  three <- pex_add_scenarios(pex_test_three_state(), data.frame(
+    scenario = "Cheap", input = "c_new", value = "250"))
+  part <- sub(".*>Scenario analysis</h2>", "",
+              pex_report(three, scenarios = pex_run_scenarios(three)))
+  expect_false(grepl("udget", part, fixed = TRUE))
+})
+
 test_that("the report shows parameter groups and their EVPPI", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(

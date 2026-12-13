@@ -2549,10 +2549,28 @@ if (has("heemod")) {
               x$impact, rowSums(theirs$new) - rowSums(theirs$current), exact(x$impact))
     }))
   }
+  # The budget impact of each scenario (D95) is heemod's at the scenario's
+  # values of the two parameters.
+  budget_scenarios_check <- function() {
+    m <- budget_pex(1, 10)
+    m$scenarios <- data.frame(scenario = c("Slower progression", "Smaller effect"),
+                              input = c("p_hs", "hr_new"), value = c("0.05", "0.8"))
+    ours <- pex_budget_impact(pex_run_scenarios(m))
+    values <- list("Base case" = c(0.1, 0.6), "Slower progression" = c(0.05, 0.6),
+                   "Smaller effect" = c(0.1, 0.8))
+    do.call(rbind, lapply(names(values), function(s) {
+      theirs <- budget_heemod_mixes(1, values[[s]][1], values[[s]][2])
+      x <- ours$years[ours$years$scenario == s, ]
+      compare("heemod", heemod_source, "Budget impact of scenarios, annual cycles",
+              paste0("budget impact in year ", x$year, ", ", s), "all strategies",
+              x$impact, rowSums(theirs$new) - rowSums(theirs$current), exact(x$impact))
+    }))
+  }
   checks$heemod_budget <- rbind(
     budget_check("Budget impact, annual cycles", 1, 10),
     budget_check("Budget impact, monthly cycles", 1 / 12, 120),
-    budget_psa_check()
+    budget_psa_check(),
+    budget_scenarios_check()
   )
 }
 

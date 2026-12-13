@@ -126,6 +126,42 @@ test_that("the PSA tab shows the budget impact of the samples", {
   })
 })
 
+test_that("the Scenarios tab shows the budget impact of each scenario", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("scen_budget", "scen_budget_notes", "scen_budget_plot") %in%
+                    unlist(.pex_ui())))
+  expect_match(as.character(.pex_ui()), "data-display-if=\"output.scen_has_budget\"",
+               fixed = TRUE)
+  budget_model <- pex_add_scenarios(pex_test_budget(), data.frame(
+    scenario = c("Riskier", "Short"), input = c("p_A", "time_horizon"), value = c("0.3", "2")))
+  drug_only <- pex_budget_impact(pex_run_scenarios(budget_model), categories = "drug")
+  shiny::testServer(.pex_server(budget_model), {
+    session$flushReact()
+    expect_false(output$scen_has_budget)
+    session$setInputs(scen_intervention = "B", scen_outcome = "inmb", run_scen = 1)
+    expect_true(output$scen_has_budget)
+    expect_match(output$scen_budget, "89,400", fixed = TRUE)
+    expect_match(output$scen_budget_notes$html,
+                 "the budget runs for 3 years, longer than the time horizon of 2 years",
+                 fixed = TRUE)
+    session$setInputs(budget_categories = "drug")
+    expect_match(output$scen_budget, .pex_fmt(drug_only$totals$total_impact[2], 0),
+                 fixed = TRUE)
+    # The budget table changes no result, so it can change after the scenarios.
+    g <- .pex_grid_get(model(), "budget")
+    rows <- rbind(budget_model$budget, data.frame(year = 4, strategy = "A", current = 10,
+                                                  new = 10))
+    session$setInputs(grid_budget = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(nrow(model()$budget), 7)
+    expect_true(output$scen_has_budget)
+    expect_match(output$scen_budget, "Year 4", fixed = TRUE)
+    expect_match(output$scen_budget_notes$html, "the budget runs for 4 years", fixed = TRUE)
+  })
+})
+
 test_that("server applies edits of parameter groups and keeps the PSA", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

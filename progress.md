@@ -9056,8 +9056,8 @@ and CLAUDE.md) puts probabilistic scenarios in the app first; the other
 items (EVPPI of more than four parameters, a two-way PSA, a PSA of the
 budget impact, a larger font in the diagrams) follow, and the items that
 wait for the user (Sobol points, 9.12b, code statements, the web engine)
-stay where they are. 10.1 to 10.3 are done; next is the budget impact of
-each scenario in the app (D94 [discuss] 3).
+stay where they are. 10.1 to 10.4 are done; next is a larger font in the
+diagrams (10.5). The two-way PSA waits for the user (D52 [discuss]).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -9536,3 +9536,184 @@ what the PSA kept (`.pex_psa_kept_problem()`, shared with
 name the scenario of a scenario's PSA; the card stays hidden for a
 simulation's PSA kept after the model became a cohort model; the card's
 place is recorded here; a roxygen line is rewrapped.
+
+### 10.4 The budget impact of each scenario (D95)
+
+Design: the ISPOR task force recommends that the sensitivity analysis of a
+budget impact be of alternative scenarios chosen from the decision maker's
+perspective (Sullivan et al. 2014). R gives the budget impact of one
+scenario (`pex_budget_impact(pex_run(pex_apply_scenario(model, s)))`), but
+the app, the report and the methods file show only the base case's and
+the PSA's (D94 [discuss] 3). `pex_run_scenarios()` runs every scenario as a
+model of its own, and the engine already gives each run's undiscounted cost
+of each cycle, strategy and category; it keeps only the totals.
+
+- What a scenario analysis keeps: each run's undiscounted costs per cycle,
+  as an array cycles x strategies x categories, one per run (the time
+  horizon may differ between runs). Kept whether or not the model has a
+  budget table, as the table changes no result (D72) and may be added
+  after the scenarios run. A data frame like `pex_run()`'s
+  `cycles_by_category` would take about five times the memory (21 MB for
+  1,200 monthly cycles, four strategies, five categories and 20 scenarios,
+  against 4 MB) and would be slower to read back.
+- `pex_budget_impact()` of a scenario analysis: the base case's checks,
+  then each run's costs per person from its own costs per cycle, with the
+  people of the budget table, as for `pex_run()` results. A scenario whose
+  time horizon is shorter than the budget is not computed and says why;
+  the others are.
+- Shown in the app's Scenarios tab (a *Budget impact* card when the model
+  has a budget table, with the cost categories of the budget card), in the
+  report's scenario section and in the methods file's budget section;
+  `pex_plot_budget_impact()` of it draws each run's total budget impact.
+
+Specification (10.4):
+
+1. `pex_run_scenarios()` adds `costs_by_cycle` for a cohort model: a list
+   with one array per run (the base case first, then the scenarios in the
+   order of `runs`, named as in `runs`), cycles x strategies x cost
+   categories with the strategies and categories as dimnames, holding the
+   run's undiscounted cost of each cycle (with the correction and the
+   one-off values: `pex_run()`'s `cycles_by_category$cost`); `NULL` for a
+   simulation. `runs` and `checks` are unchanged.
+2. `pex_budget_impact(results)` also takes a `pex_scenarios` of a cohort
+   model. The checks are those of the base case, against the model given
+   to `pex_run_scenarios()` (with `budget` when given): a simulation, no
+   budget table, rows that cannot be used, a budget longer than the base
+   case's time horizon, no cost categories, unknown categories, all as
+   now. Then:
+   - without `costs_by_cycle` (a scenario analysis run by an earlier
+     version): "the scenario analysis has no costs per cycle, as an
+     earlier version of PEx Easy ran it. Run it again to see the budget
+     impact of each scenario.";
+   - each run's costs per person come from its own costs per cycle and
+     number of cycles, with the code of the `pex_run()` path, so that each
+     run's `years` equal those of
+     `pex_budget_impact(pex_run(pex_apply_scenario(model, s)))` with the
+     same budget and categories;
+   - a run whose time horizon is shorter than the budget has `NA` in its
+     rows and the note "the budget runs for 5 years, longer than the time
+     horizon of 3 years";
+   - the result, of class `pex_budget_scenarios`, has `years` (`scenario`,
+     `year`, `cost_current`, `cost_new`, `impact`, `cumulative_impact`)
+     and `totals` (`scenario`, `total_impact`: the sum of the years'
+     impacts; `change`: minus the base case's; `note`: `NA` when the
+     budget impact was computed), with attributes `categories`,
+     `currency` and `strategies`;
+   - the message for other objects becomes "'results' must come from
+     pex_run() or pex_run_psa(), or be a scenario analysis from
+     pex_run_scenarios()." (two existing tests expect its start).
+3. `print()`: "Budget impact of each scenario, undiscounted (GBP)", a
+   table of the scenario, each year's budget impact, the total and its
+   change from the base case (`.pex_budget_scenarios_table()`, shared with
+   the app and the report), the cost categories, and a line per run not
+   computed: "Scenario 'Short': the budget runs for ...".
+4. `pex_plot_budget_impact()` of it: a horizontal bar per run at its
+   total budget impact, the base case's in grey with a dashed line named
+   "Base case" and its value, and "not computed" for a run without one;
+   title "Total budget impact over 5 years" ("over 1 year"), axis "Total
+   budget impact (GBP)". `.pex_outcome_bars()` is split into the outcome
+   part and a generic `.pex_bars()`, so the scenario and subgroup plots do
+   not change.
+5. `.pex_psa_budget()` becomes `.pex_analysis_budget(x, model,
+   categories)`, for a PSA or a scenario analysis, with the same rule:
+   NULL for a simulation (now or when the analysis ran) or a model without
+   a budget table, the sentence saying why the budget impact cannot be
+   computed, or the result.
+6. App: a *Budget impact* card at the end of the Scenarios tab, shown once
+   the scenarios have run on a cohort model with a budget table: a note,
+   the table, the lines for the runs not computed and the plot, with the
+   cost categories ticked in the budget card, or the reason the budget
+   impact cannot be computed. Both views.
+7. Report: at the end of the scenario section, "Budget impact" with a
+   note, the table (all cost categories, as the other budget sections),
+   the lines for the runs not computed and the plot, or the reason;
+   nothing when the results section already says that the budget impact
+   cannot be computed. `.pex_report_scenarios()` takes the report's
+   model, whose budget table may have changed since the scenarios ran.
+8. Methods: the budget section adds, when scenarios are given, "The
+   budget impact was also computed for each scenario of the scenario
+   analysis, with the costs of the scenario's model and the same people
+   starting each strategy." and, for the runs not computed, "It was not
+   computed for Short, whose time horizon is shorter than the budget."
+9. R script: `# print(pex_budget_impact(scenarios))`, with the chosen
+   cost categories, after the budget lines, when the model has scenarios.
+10. Documentation: `?pex_budget_impact`, `?pex_run_scenarios`,
+    `?pex_plots`, NEWS, D95, the guide (budget section and feature table),
+    CLAUDE.md, the function index. Validation: the cross-check compares
+    the budget impact of the base case and of two scenarios of D72's model
+    (fewer people get sick: 0.05 a year; a weaker effect: a hazard ratio
+    of 0.8) with heemod's open cohort run at each scenario's values.
+
+Plan (10.4): new test blocks in `test-pex_analysis_f.R` after the budget
+tests: (a) each run's budget impact equals that of the scenario's own
+model, for the HIV example with two scenarios added (a three-year horizon,
+not computed, and the start correction), with one category too, the
+totals, changes, notes and attributes; (b) `costs_by_cycle` equals each
+run's `pex_run()` costs per cycle and is `NULL` for a simulation; (c) the
+messages (a simulation, a budget longer than the base case, an object
+without `costs_by_cycle`, no budget table, an unknown category); (d)
+print. `test-pex_plot_f.R`: the plot's title, axis, labels and note.
+`test-pex_report_f.R`: the scenario section's budget part.
+`test-pex_methods_f.R`: the sentences. `test-pex_app_f.R`: the card in the
+UI and a `testServer()` flow (scenarios, table, categories, a budget
+table removed after the run). `test-pex_io_f.R`: the R script line. Then
+`R/pex_analysis_f.R` (`pex_run_scenarios()`, `pex_budget_impact()` with
+`.pex_budget_people()`, `.pex_budget_per_person()`,
+`.pex_budget_costs()` and `.pex_budget_of_scenarios()`, print),
+`R/pex_report_f.R` (`.pex_budget_scenarios_table()`,
+`.pex_analysis_budget()`, the report part), `R/pex_plot_f.R`
+(`.pex_bars()`, `.pex_plot_budget_scenarios()`), `R/pex_methods_f.R`,
+`R/pex_io_f.R` and `R/pex_app_f.R`; documentation; cross-check; checks,
+with the time of `pex_run_scenarios()` before and after.
+
+Plan review: point 1 adds an element and changes nothing else: the
+existing scenario tests compare `runs` and `checks` only, and no test pins
+the names of a `pex_scenarios` object. Point 2's equality with the
+scenario's own model holds because the per-person costs and the costs of
+each year are computed by the same helpers from the same numbers, which
+test (a) checks for every run; the base case's checks come first, so a
+base case that cannot give a budget impact stops, as for `pex_run()`
+results, while a scenario's shorter horizon only removes that scenario.
+A scenario cannot change the budget table, the strategies, the cost
+categories or the cycle length, only the time horizon and the correction
+among the settings the budget impact uses: test (a) covers both. The
+`pex_run()` path keeps its arithmetic, so the existing budget tests stay
+exact. Point 4 keeps the other plots identical: the split moves code
+without changing it. Point 6 uses the current budget table, as the PSA
+card does (the table changes no result); the app test removes it after the
+run. Existing tests: the two error tests for other objects match the start
+of the new message; the report and app tests that run the HIV example's
+scenarios gain a part; the methods test of the headings is unaffected (no
+new heading). The web version gets the card too, as it sources the same
+files.
+
+Status (10.4): done. Tests: the nine new blocks pass (105 expectations).
+The seven affected files fail only in their known 5.1 items, and the full
+suite gives 20 failures and 12 errors (6,076 expectations pass), all of
+them 5.1 items, as in 10.3. Each run's yearly budget impact is identical
+to that of `pex_budget_impact(pex_run(pex_apply_scenario(model, s)))`
+(difference 0) for the HIV example with its scenarios and two more (a
+three-year horizon, not computed, and the start correction). Cross-check:
+heemod's open cohort at the values of the base case and of two scenarios
+gives the same budget impact in each of five years (15 numbers, exact);
+2,687 numbers agree in all. Time: keeping the costs per cycle adds no
+measurable time to `pex_run_scenarios()` (medians of seven runs, before
+and after: HIV 0.094 and 0.097 s, hip replacement 0.138 and 0.134 s,
+Sick-Sicker 0.240 and 0.253 s, the partitioned survival example 0.348 and
+0.361 s); data frames like `pex_run()`'s would take 3.6 to 5.2 times the
+memory of the arrays in the examples (5.4 times at 1,200 cycles). Browser:
+the HIV example's card shows the four runs (lamivudine for three years
+adds 926,156), follows the cost categories ticked, says "Tick at least one
+cost category." when none is, shows in both views, is hidden for the hip
+replacement model (no budget table), and its plot is 326 pixels high for
+four runs; no console errors. Changes from the plan: `.pex_bars()` widens
+the axis for every note, including those of rows without a value, drawn
+from 0, which were cut off when every bar was negative, so the scenario
+and subgroup plots change in that case only (D95 [discuss] 4); after the
+code review, the report and the app leave the budget table's warnings out
+of the scenarios' warnings, as the budget impact of each scenario says
+with the current table which runs it cannot compute (D95 [discuss] 3).
+Code review (high, five findings, all fixed): those stale warnings; the
+widened axis, recorded here and in D95; the methods say so when no
+scenario could be computed; the app's plot grows with the runs, as the
+report's does; two one-line anonymous functions now use `\()`.
