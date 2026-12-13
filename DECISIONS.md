@@ -3456,3 +3456,34 @@ later), **Open** (needs your input before going further).
   several outcomes (voi's `datagen_fn`). (5) The card's choices are kept
   for the session only, and the R script has no EVSI: saving them needs
   the analysis settings test to allow new names (5.1 item 13).
+
+### D107. The expected net benefit of sampling — Adopted **[discuss]**
+- **What:** `pex_enbs()` subtracts a study's cost (a setup cost plus a
+  cost per person in the study) from its population EVSI, from
+  `pex_evsi()`, for each size estimated, and gives the size with the
+  highest expected net benefit of sampling (ENBS) and the smallest and
+  largest sizes within 5% of it, as voi's `enbs()` does without smoothing;
+  `pex_plot_enbs()` draws the population EVSI, the cost and the ENBS
+  against the size (10.16a).
+- **Why:** a study is worth running when its value to the population
+  exceeds its cost, and the best size balances the two; the EVSI alone
+  (D106) cannot say which size, or whether any, is worth its cost.
+- **How:** the population comes from the EVSI or is given (a value per
+  person needs it); a trial's people are its two groups, 2n, where voi
+  multiplies its cost per participant by n, the size of one group, so the
+  cross-check gives voi twice the cost per person. A size counts as near
+  the best at the 5% bound too, so the best size is always in the range;
+  voi's range is empty when the highest ENBS is 0. Checked against voi's
+  `enbs()` with no discounting of its population (`dis = 0`, `time = 1`),
+  exact; with `dis = 0` voi takes `pop` whatever `time` is, not
+  `pop * time`, the limit of its discounted formula. Rows or columns taken
+  from the result are a plain data frame, so that its best size is always
+  among its rows.
+- **[discuss]:** (1) the best size is the best of the sizes given; voi's
+  smoothing (mgcv's thin plate splines over every whole size) would need a
+  new smoother. (2) Uncertain costs: voi's ranges of costs, with the
+  EVSI's standard error, give a probability that the study is worth its
+  cost; PEx Easy's EVSI has no standard error yet (D106 [discuss] 1). (3)
+  voi discounts the population continuously over its time horizon,
+  `pex_population()` yearly with the first year undiscounted: at 3.5% over
+  10 years, 8.44 and 8.61 times the yearly population.

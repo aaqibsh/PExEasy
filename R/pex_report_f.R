@@ -160,13 +160,15 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
   c(single, lists, list(evsi = .pex_check_evsi(evsi, psa, fn)))
 }
 
-# Whether `x` is a result of pex_evsi(): its design with as many parameters
-# as it informs (two for a trial) and, for a measurement, its standard
-# deviation.
+# Whether `x` is a result of pex_evsi(): sizes of at least 1 with finite
+# values, its design with as many parameters as it informs (two for a trial)
+# and, for a measurement, its standard deviation.
 .pex_is_evsi <- function(x) {
   one <- \(a) is.numeric(a) && length(a) == 1L && is.finite(a)
   design <- attr(x, "design")
-  if (!is.data.frame(x) || !all(c("n", "evsi") %in% names(x)) ||
+  if (!is.data.frame(x) || !all(c("n", "evsi") %in% names(x)) || nrow(x) == 0L ||
+      !is.numeric(x$n) || !is.numeric(x$evsi) || !all(is.finite(x$n) & x$n >= 1) ||
+      !all(is.finite(x$evsi)) ||
       !isTRUE(design %in% c("binary", "trial_binary", "normal_known"))) {
     return(FALSE)
   }

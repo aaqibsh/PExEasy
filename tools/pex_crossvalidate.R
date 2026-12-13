@@ -5123,7 +5123,7 @@ if (has("voi")) {
   )
 }
 
-# mgcv and closed forms: EVSI -------------------------------------------------------
+# mgcv, voi and closed forms: EVSI and ENBS -----------------------------------------
 
 # pex_evsi() simulates each study's statistic from the PSA's parameter values,
 # with uniforms that follow the PSA's own in its seeded stream, and fits the
@@ -5212,8 +5212,8 @@ if (has("mgcv")) {
                                         knots = knots, method = "GCV.Cp", gamma = 1.4)))
     }, numeric(nrow(inb)))
   }
-  evsi_rows <- function(psa, label, pars, design, wtp = NULL, sd = NULL) {
-    ours <- pex_evsi(psa, pars, design, sd = sd, wtp = wtp)
+  evsi_rows <- function(psa, label, pars, design, wtp = NULL, sd = NULL,
+                        ours = pex_evsi(psa, pars, design, sd = sd, wtp = wtp)) {
     inb <- evsi_inb(psa, attr(ours, "wtp"))
     reference <- vapply(ours$n, function(n) {
       stat <- evsi_statistics(psa, pars, design, n, sd)
@@ -5229,20 +5229,65 @@ if (has("mgcv")) {
   }
   thr_psa <- pex_run_psa(pex_example("thr"), n_sim = 5000, seed = 12345)
   ss_psa <- pex_run_psa(pex_example("sick_sicker"), n_sim = 5000, seed = 12345)
+  # Two of the studies, estimated once, also have their net benefit of
+  # sampling checked against voi below.
+  thr_trial <- pex_evsi(thr_psa, c("omrPTHR", "omrRTHR"), "trial_binary", wtp = 2200)
+  ss_cost <- pex_evsi(ss_psa, "c_trtA", "normal_known", sd = 5000)
   checks$evsi <- rbind(
     # Near its ICER of 2,199 per QALY, where the decision is uncertain.
     evsi_rows(thr_psa, "Total hip replacement, PEx Easy PSA (5,000)", "omrPTHR", "binary",
               wtp = 2200),
     evsi_rows(thr_psa, "Total hip replacement, PEx Easy PSA (5,000)",
-              c("omrPTHR", "omrRTHR"), "trial_binary", wtp = 2200),
+              c("omrPTHR", "omrRTHR"), "trial_binary", wtp = 2200, ours = thr_trial),
     evsi_rows(thr_psa, "Total hip replacement, PEx Easy PSA (5,000)", "u_successP",
               "normal_known", wtp = 2200, sd = 0.2),
     # The cost of treatment A has the largest EVPPI of the Sick-Sicker model;
     # that of the utility of Sick is small and rests on few samples.
     evsi_rows(ss_psa, "Sick-Sicker, PEx Easy PSA (5,000)", "c_trtA", "normal_known",
-              sd = 5000),
+              sd = 5000, ours = ss_cost),
     evsi_rows(ss_psa, "Sick-Sicker, PEx Easy PSA (5,000)", "u_S1", "normal_known", sd = 0.2)
   )
+  # The expected net benefit of sampling: voi's enbs() with no discounting
+  # (dis = 0, time = 1) multiplies the EVSI by the population, as
+  # pex_enbs() does, and subtracts the study's cost. voi's n is the size of
+  # one group of a trial, which its cost per participant multiplies, so voi
+  # is given twice the cost per person of a trial. Each ENBS, the highest,
+  # its size and the smallest and largest sizes within 5% of it, exact; the
+  # second set of costs is above the value of every size.
+  if (has("voi")) {
+    enbs_rows <- function(ev, label, setup, per_person, population) {
+      ours <- pex_enbs(ev, setup, per_person, population)
+      design <- attr(ev, "design")
+      reference <- voi::enbs(data.frame(k = attr(ev, "wtp"), n = ev$n, evsi = ev$evsi),
+                             costs_setup = setup,
+                             costs_pp = if (design == "trial_binary") 2 * per_person else
+                               per_person,
+                             pop = population, time = 1, dis = 0)
+      best <- attr(reference, "enbsmax")
+      money <- \(x) format(x, big.mark = ",", scientific = FALSE)
+      ref <- c(reference$enbs, best$enbsmax, best$nmax, best$nlower, best$nupper)
+      compare("ENBS", voi_source, paste0(label, ", studies"),
+              paste0("ENBS, WTP ", money(attr(ev, "wtp")), ": ", design, " (",
+                     paste(attr(ev, "parameters"), collapse = ", "), "); setup cost ",
+                     money(setup), ", cost per person ", money(per_person), ", population ",
+                     money(round(population))),
+              c(format(ours$n, big.mark = ",", trim = TRUE), "Highest ENBS", "Best size",
+                "Smallest size near the best", "Largest size near the best"),
+              c(ours$enbs, attr(ours, "best_enbs"), attr(ours, "best_n"), attr(ours, "near")),
+              ref, exact(ref))
+    }
+    # 10,000 and 40,000 people a year for 10 years, discounted at 3.5%.
+    ss_population <- pex_population(10000, years = 10)
+    thr_population <- pex_population(40000, years = 10)
+    checks$enbs <- rbind(
+      enbs_rows(ss_cost, "Sick-Sicker, PEx Easy PSA (5,000)", setup = 500000,
+                per_person = 5000, population = ss_population),
+      enbs_rows(ss_cost, "Sick-Sicker, PEx Easy PSA (5,000)", setup = 20000000,
+                per_person = 5000, population = ss_population),
+      enbs_rows(thr_trial, "Total hip replacement, PEx Easy PSA (5,000)", setup = 50000,
+                per_person = 200, population = thr_population)
+    )
+  }
 }
 
 # The closed forms: one cycle in which B's incremental net benefit against A,

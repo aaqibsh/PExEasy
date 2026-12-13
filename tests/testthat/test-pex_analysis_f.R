@@ -1371,6 +1371,94 @@ test_that("pex_evsi explains what it cannot do", {
   expect_error(pex_evsi(psa, "p_B", seed = "a"), "'seed'")
 })
 
+test_that("pex_enbs weighs the population EVSI against the cost of each size", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5)), wtp = 2200, evpi = 5,
+                  evppi = 3, population = 1, design = "binary", parameters = "p", seed = 1)
+  en <- pex_enbs(ev, setup_cost = 10, cost_per_person = 1, population = 100)
+  expect_s3_class(en, "pex_enbs")
+  expect_named(en, c("n", "people", "evsi", "cost", "enbs"))
+  expect_equal(en$people, c(10, 20, 40))
+  expect_equal(en$evsi, c(100, 200, 250))
+  expect_equal(en$cost, c(20, 30, 50))
+  expect_equal(en$enbs, c(80, 170, 200))
+  expect_equal(attributes(en)[c("best_n", "best_enbs", "near", "population", "setup_cost",
+                                "cost_per_person", "wtp", "evppi", "design", "parameters")],
+               list(best_n = 40, best_enbs = 200, near = c(40, 40), population = 100,
+                    setup_cost = 10, cost_per_person = 1, wtp = 2200, evppi = 300,
+                    design = "binary", parameters = "p"))
+  expect_output(print(en), "The best of these sizes is 40 people (ENBS 200).", fixed = TRUE)
+  expect_output(print(en), "No other size has an ENBS within 5% of it.", fixed = TRUE)
+  tie <- pex_enbs(ev, 10, 2.5, 100)
+  expect_equal(tie$enbs, c(65, 140, 140))
+  expect_equal(attr(tie, "best_n"), 20)
+  expect_equal(attr(tie, "near"), c(20, 40))
+  expect_output(print(tie), paste("The smallest and largest sizes with an ENBS within 5% of it",
+                                  "are 20 and 40 people."), fixed = TRUE)
+  loss <- pex_enbs(ev, 1000, 1, 100)
+  expect_equal(attr(loss, "best_n"), 40)
+  expect_equal(attr(loss, "best_enbs"), -790)
+  expect_equal(attr(loss, "near"), c(20, 40))
+  expect_output(print(loss),
+                "No size is worth its cost: the highest ENBS, at 40 people, is -790.",
+                fixed = TRUE)
+  attr(ev, "design") <- "trial_binary"
+  attr(ev, "parameters") <- c("p1", "p2")
+  trial <- pex_enbs(ev, 10, 1, 100)
+  expect_equal(trial$people, c(20, 40, 80))
+  expect_equal(trial$cost, c(30, 50, 90))
+  expect_equal(trial$enbs, c(70, 150, 160))
+  expect_output(print(trial), "The best of these sizes is 40 people per group (ENBS 160).",
+                fixed = TRUE)
+})
+
+test_that("pex_enbs takes the EVSI's population or rescales it to the one given", {
+  ev <- structure(data.frame(n = c(10, 20), evsi = c(500, 1000)), wtp = 2200, evpi = 2500,
+                  evppi = 1500, population = 500, design = "normal_known", parameters = "u",
+                  sd = 0.2, seed = 1)
+  own <- pex_enbs(ev, 0, 0)
+  expect_equal(own$evsi, c(500, 1000))
+  expect_equal(own$enbs, c(500, 1000))
+  expect_equal(attr(own, "population"), 500)
+  expect_equal(attr(own, "evppi"), 1500)
+  expect_equal(attr(own, "sd"), 0.2)
+  other <- pex_enbs(ev, 0, 0, population = 1000)
+  expect_equal(other$evsi, c(1000, 2000))
+  expect_equal(attr(other, "evppi"), 3000)
+  expect_output(print(other), "of measurements of 'u', each with a standard deviation of 0.2",
+                fixed = TRUE)
+  psa <- pex_run_psa(pex_test_linear(), n_sim = 500, seed = 2)
+  real <- pex_evsi(psa, "u", "normal_known", n = c(10, 100), sd = 1, wtp = 25000)
+  pop <- pex_population(100, 10)
+  en <- pex_enbs(real, 1000, 10, pop)
+  expect_equal(en$evsi, real$evsi * pop)
+  expect_equal(en$enbs, real$evsi * pop - (1000 + 10 * c(10, 100)))
+  expect_equal(attr(en, "wtp"), 25000)
+})
+
+test_that("pex_enbs explains what it needs", {
+  ev <- structure(data.frame(n = 10, evsi = 1), wtp = 2200, evpi = 5, evppi = 3,
+                  population = 1, design = "binary", parameters = "p", seed = 1)
+  expect_error(pex_enbs(data.frame(n = 10, evsi = 1), 0, 0, 10),
+               "pex_enbs(): 'evsi' must be the result of pex_evsi().", fixed = TRUE)
+  expect_error(pex_enbs(ev, 0, 0),
+               paste("pex_enbs(): 'evsi' is per person; give the 'population' the decision",
+                     "affects (see pex_population())."), fixed = TRUE)
+  for (bad in list(-1, NA, "1", c(1, 2), Inf, numeric(0))) {
+    expect_error(pex_enbs(ev, bad, 0, 10),
+                 "pex_enbs(): 'setup_cost' must be a number of 0 or more.", fixed = TRUE)
+    expect_error(pex_enbs(ev, 0, bad, 10),
+                 "pex_enbs(): 'cost_per_person' must be a number of 0 or more.", fixed = TRUE)
+  }
+  for (bad in list(0, -1, NA, "10", c(1, 2), Inf)) {
+    expect_error(pex_enbs(ev, 0, 0, bad), "pex_enbs(): 'population' must be a number above 0.",
+                 fixed = TRUE)
+  }
+  attr(ev, "population") <- 0
+  expect_error(pex_enbs(ev, 0, 0, 10),
+               paste("pex_enbs(): 'evsi' was estimated for a population of 0, which keeps no",
+                     "values per person; estimate it again with population = 1."), fixed = TRUE)
+})
+
 test_that("DSA runs equal manual runs at each bound", {
   m <- pex_test_three_state()
   dsa <- pex_run_dsa(m)

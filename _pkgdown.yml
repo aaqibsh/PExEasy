@@ -107,6 +107,7 @@ reference:
       - pex_evpi
       - pex_evppi
       - pex_evsi
+      - pex_enbs
       - pex_expected_loss
       - pex_population
       - pex_convergence

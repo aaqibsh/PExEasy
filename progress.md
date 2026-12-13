@@ -9114,7 +9114,8 @@ probabilistic analysis and models from tables (10.8), survival models
 remaining vignettes; 10.12 waits for the user (D103: WARDEN's seeds).
 10.13 adds dampack's vignette on deterministic sensitivity analysis,
 10.14 its vignettes on cost-effectiveness and PSA analysis. 10.15 adds
-the expected value of sample information.
+the expected value of sample information, 10.16 the expected net benefit
+of sampling.
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -11448,3 +11449,155 @@ its design and, for a measurement, its standard deviation; new one-line
 functions use `\()`. The changed test files then fail only in the known
 items, in both locales, and a browser check shows the trial's parameters
 reset.
+
+### 10.16 The expected net benefit of sampling (D107)
+
+Design (10.16). The EVSI of a study times the population is the most the
+study could be worth, but the study also costs money. The expected net
+benefit of sampling (ENBS) is the population EVSI minus the study's cost,
+and the size with the highest ENBS is the best of those estimated: the
+step that D106's "Why" calls the first towards choosing a study's size
+(D106 [discuss] 3). voi's `enbs()` does this from the EVSI, a setup cost
+and a cost per participant. PEx Easy's EVSI already carries the study's
+design, sizes and threshold, so the function needs only the costs and the
+population.
+
+1. `pex_enbs(evsi, setup_cost, cost_per_person, population = NULL)`:
+   `evsi` a result of `pex_evsi()`; `population` the number of people the
+   decision affects, discounted as by `pex_population()`, or by default
+   the EVSI's own population when it is not 1 (a population of 1 is the
+   value per person, as everywhere in PEx Easy). A population given with
+   an EVSI for a population rescales it; an EVSI for a population of 0
+   keeps no values per person and is refused.
+2. The study's cost is the setup cost plus the cost per person times the
+   people in the study: n for a study of one group, 2n for a trial of two
+   groups of n each. voi multiplies by n whatever the design (its `n` is
+   the size of each group of a trial), so the cross-check gives voi twice
+   the cost per person for a trial.
+3. The result: a data frame of class `pex_enbs` with `n`, `people`, `evsi`
+   (for the population), `cost` and `enbs`, in the EVSI's order, and
+   attributes `best_n` (the size with the highest ENBS; the smallest of
+   tied sizes), `best_enbs`, `near` (the smallest and largest sizes whose
+   ENBS is within 5% of the highest, voi's `pcut`), `population`,
+   `setup_cost`, `cost_per_person` and the EVSI's `wtp`, `evppi` (for the
+   population), `design`, `parameters` and `sd`. The highest ENBS may be 0
+   or less: then no size estimated is worth its cost, and the print says
+   so. voi counts a size as near the best when its ENBS is above the
+   highest minus 5% of it; PEx Easy counts one at that bound too, so the
+   best size is always in the range (voi's is empty when the highest ENBS
+   is 0); the two differ only at an exact tie with the bound.
+4. `pex_plot_enbs()`: the population EVSI, the study's cost and the ENBS
+   against the number of people, on the EVSI plot's log axis, with a
+   legend below; a line at 0, and the best size marked when its ENBS is
+   above 0.
+5. No smoothing: the best size is the best of those given, as with voi's
+   default (`smooth = FALSE`). voi's smoothing fits mgcv's thin plate
+   splines, which PEx Easy does not have. A finer grid of sizes gives a
+   finer answer; the estimates' noise moves the best size, which the
+   near-best range shows.
+6. Certain costs: voi turns ranges of costs, and the EVSI's standard error
+   when it has one, into a standard deviation of the ENBS and a
+   probability that it is above 0, by a normal approximation. PEx Easy's
+   EVSI has no standard error (D106 [discuss] 1), so this waits (D107
+   [discuss]).
+7. The app, the report and the methods follow in 10.16b, once 10.16a has
+   the function in R.
+
+Specification (10.16a).
+
+1. `pex_enbs()` checks, with errors that name `pex_enbs()` and the
+   argument: `evsi` from `pex_evsi()` (`.pex_is_evsi()`, which now also
+   requires a row or more, sizes of at least 1 and finite values, for the
+   report and the methods too; "'evsi' must be the result of
+   pex_evsi()."); `setup_cost` and `cost_per_person` single
+   finite numbers of 0 or more; `population` NULL or a single finite
+   number above 0. An EVSI for a population of 0 is refused as by the
+   report ("... estimate it again with population = 1."); with `population
+   = NULL`, an EVSI per person is refused ("'evsi' is per person; give the
+   'population' the decision affects (see pex_population()).").
+2. Values: `evsi$evsi * population / attr(evsi, "population")`; `people` =
+   `n`, or `2 * n` for "trial_binary"; `cost` = `setup_cost +
+   cost_per_person * people`; `enbs` = `evsi - cost`.
+3. Attributes as in design 3; `near` = the range of `n` over the rows with
+   `enbs >= best - abs(0.05 * best)`. Rows or columns taken from the
+   result are a plain data frame (`[.pex_enbs`), whose best size may not
+   be among them; the print and the plot need a whole result with finite
+   values (`.pex_is_enbs()`): the print shows a changed one as a data
+   frame, and the plot refuses it.
+4. A print method: "Expected net benefit of sampling (ENBS) at <wtp> per
+   QALY", the study in words (`.pex_evsi_study()`), the population and the
+   costs, the table (sizes in full, money to whole numbers), then either
+   "The best of these sizes is <n> people (ENBS <x>)." with the near-best
+   sizes ("The smallest and largest sizes with an ENBS within 5% of it are
+   <a> and <b> people.", or "No other size has an ENBS within 5% of it.")
+   or "No size is worth its cost: the highest ENBS, at <n> people, is
+   <x>."; "people per group" for a trial.
+5. `pex_plot_enbs(enbs, currency = NULL)`: title "ENBS at <wtp> per QALY";
+   x "People in the study" ("People per group" for a trial), log axis; y
+   "Value and cost for the population" with the currency; lines for
+   "Population EVSI" (second color), "Study cost" (gray, dashed) and
+   "ENBS" (first color, with points); a line at 0; the best size circled
+   and labeled "Best: <n>" when its ENBS is above 0; refuses anything but
+   a result of `pex_enbs()` ("'enbs' must be a data frame from
+   pex_enbs().").
+6. Cross-check (tools/pex_crossvalidate.R, voi): `voi::enbs()` with `pop =
+   population, time = 1, dis = 0`, so that voi's population EVSI is the
+   EVSI times the population, on two studies: the Sick-Sicker model's
+   `c_trtA` ("normal_known", sd 5,000; 5,000 samples), also with a setup
+   cost above the value of every size, and the hip replacement trial of
+   `omrPTHR` and `omrRTHR` at 2,200 per QALY (voi's cost per person
+   doubled); each ENBS, the highest, its size and the near-best sizes,
+   exact.
+7. Documentation: `?pex_enbs` (and `pex_plot_enbs()` in `?pex_plots`),
+   `_pkgdown.yml`, NEWS, the guide (after the EVSI), the validation
+   article, D107, CLAUDE.md and the function index.
+
+Plan (10.16a).
+
+1. Tests, new blocks only: `test-pex_analysis_f.R` after the EVSI's
+   (hand-made EVSI results: values, people and costs of one group and of a
+   trial, the best size, ties, the near-best sizes, an ENBS below 0, the
+   print; the population from the EVSI and rescaled; a result of
+   `pex_evsi()`; every error); `test-pex_plot_f.R` after
+   `pex_plot_evsi()`'s (labels, the best size only above 0, the trial's
+   axis, the error; drawn text passes in the C locale only, 5.1 item 8).
+2. R/pex_analysis_f.R: `pex_enbs()` and `print.pex_enbs()` after
+   `pex_evsi()`; R/pex_plot_f.R: `pex_plot_enbs()` after
+   `pex_plot_evsi()`; NAMESPACE by roxygen.
+3. The cross-check block before the results, the validation article's
+   section, the guide; documentation; the full suite, the examples,
+   `pkgdown::check_pkgdown()`, the function index, code review, commit.
+
+Plan review (10.16a). Each design point has a specification item and a
+test: the population (spec 1 and 2; tests from the argument and from the
+EVSI, and the refusals), the trial's people (spec 2; the trial test and
+the cross-check's doubled cost), the best size and the near-best sizes
+(spec 3; hand values and voi's), an ENBS of 0 or less (spec 4; the print
+test), the plot (spec 5; its test). Smoothing and ranges of costs are left
+out on purpose (design 5 and 6) and recorded in D107 [discuss]. The EVSI
+itself does not change. No new dependency: voi is used in the cross-check
+only. Existing tests are unchanged.
+
+Status (10.16a): done. Tests: the new blocks pass in the C locale (63
+expectations); under UTF-8 the plot's block fails as the other drawn-text
+tests do (5.1 item 8). The full suite gives the failures of 10.15b and
+that block's (49 failures and 14 errors; 6,789 expectations pass, 56
+more). The examples run, `pkgdown::check_pkgdown()` finds no problems, the
+function index matches the code, and the guide knits with its new chunk
+(the costing study of `c_trtA`: best with 250 patients, an ENBS of
+13,763,954, and 500 within 5% of it). The cross-check gives the same 33
+numbers as voi's `enbs()`, exactly, and all 4,285 numbers agree
+(readxl's library must be on the path, as in earlier runs: heemod's
+tabular vignette and the ScotCVD workbook need it). Code review (high):
+six minor findings, five fixed: rows or columns taken from a result kept
+its best size, which could be missing from them (now a plain data frame,
+`[.pex_enbs`); the print and the plot failed on changed values such as NA
+(they now need a whole result: the print shows a changed one as a data
+frame and the plot refuses it); the cross-check estimated each EVSI twice
+(now once); the validation article now says that with `dis = 0` voi takes
+`pop` whatever `time` is, and gives the trial's population. The sixth,
+that the stricter `.pex_is_evsi()` had no specification or test, is
+recorded in spec 1 and tested in 10.16b. In this container's PNG device
+(cairo), the legend's "Population EVSI" touches the "Study cost" key, as
+other legends with long labels do; ragg, the app's device, does not.
+

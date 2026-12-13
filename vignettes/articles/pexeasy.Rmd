@@ -1282,6 +1282,28 @@ above the EVPPI, shows that more samples are needed. In the app, the card
 study and flags such estimates, and the report and the methods take it (the
 argument `evsi` of `pex_report()` and `pex_methods()`).
 
+The population EVSI is the most a study could be worth, but the study also
+costs money. `pex_enbs()` subtracts its cost, a setup cost plus a cost per
+person in the study (in both groups of a trial), from the population EVSI:
+the expected net benefit of sampling (ENBS; Ades, Lu and Claxton 2004), as
+voi's `enbs()` does. The size with the highest ENBS is the best of those
+estimated, and a study is worth running only if its ENBS is above 0. For
+10,000 patients a year over 10 years, discounted at 3.5% a year
+(`pex_population()`), the costing study above, at $500,000 to set up and
+$5,000 per patient, would be best with 250 patients, worth about $13.8
+million more than it costs, and 500 would be nearly as good:
+
+```{r}
+en_cost <- pex_enbs(ev_cost, setup_cost = 500000, cost_per_person = 5000,
+                    population = pex_population(10000, years = 10))
+en_cost
+pex_plot_enbs(en_cost, currency = "USD")
+```
+
+The sizes whose ENBS is within 5% of the highest are nearly as good, and
+another PSA could make one of them the best; more sizes (`n` in
+`pex_evsi()`) give a finer answer.
+
 PSA results are averages over random samples, so they have a Monte Carlo
 error, which shrinks as samples are added. `pex_convergence()` gives the
 mean incremental net monetary benefit after each sample with its 95% Monte
@@ -1611,6 +1633,8 @@ R). A few things need R, for these reasons:
   of functions, and WARDEN runs the app's simulations. Its other functions,
   such as the event queues and the debug mode, are for programmers; the R
   script of a simulation is WARDEN code that can use them.
+- **The expected net benefit of sampling** (`pex_enbs()`): planned for the
+  card *Value of a study*.
 - **`print()` and `summary()`**: the R console's view of what the app shows
   on its pages.
 

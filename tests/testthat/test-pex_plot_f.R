@@ -293,6 +293,28 @@ test_that("pex_plot_evsi draws the EVSI by sample size under its EVPPI", {
                "'evsi' must be a data frame from pex_evsi().", fixed = TRUE)
 })
 
+test_that("pex_plot_enbs draws the population EVSI, the study's cost and the ENBS", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5)), wtp = 2200, evpi = 5,
+                  evppi = 3, population = 1, design = "binary", parameters = "p", seed = 1)
+  en <- pex_enbs(ev, 10, 1, 100)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_invisible(pex_plot_enbs(en, currency = "GBP"))
+  drawn <- pex_drawn_text(function() pex_plot_enbs(en))
+  for (x in c("(ENBS at 2,200 per QALY) Tj", "(Population EVSI) Tj", "(Study cost) Tj",
+              "(ENBS) Tj", "(People in the study) Tj", "(Best: 40) Tj")) {
+    expect_match(drawn, x, fixed = TRUE)
+  }
+  loss <- pex_drawn_text(function() pex_plot_enbs(pex_enbs(ev, 1000, 1, 100)))
+  expect_false(grepl("Best:", loss, fixed = TRUE))
+  attr(ev, "design") <- "trial_binary"
+  attr(ev, "parameters") <- c("p1", "p2")
+  trial <- pex_drawn_text(function() pex_plot_enbs(pex_enbs(ev, 10, 1, 100)))
+  expect_match(trial, "(People per group) Tj", fixed = TRUE)
+  expect_error(pex_plot_enbs(data.frame(n = 1, enbs = 1)),
+               "'enbs' must be a data frame from pex_enbs().", fixed = TRUE)
+})
+
 test_that("state diagram SVG lists states and escapes text", {
   m <- pex_test_three_state()
   m$states$name[1] <- "Well <&> fine"

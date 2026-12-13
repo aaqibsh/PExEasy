@@ -2027,6 +2027,174 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   .pex_voi_population(out, "evsi", population)
 }
 
+#' Expected net benefit of sampling
+#'
+#' Weighs the value of a study against its cost for each number of people in
+#' it: the expected net benefit of sampling (ENBS) is the population EVSI,
+#' from [pex_evsi()], minus the study's cost. A study is worth running only if
+#' its ENBS is above 0, and the size with the highest ENBS is the best of
+#' those estimated.
+#'
+#' The study's cost is the setup cost plus the cost per person times the
+#' people in it: `n`, or `2 * n` for a trial of two groups of `n` people
+#' (`"trial_binary"`). The population EVSI is the EVSI per person times the
+#' number of people the decision affects, usually summed over the years it
+#' applies with discounting, as by [pex_population()].
+#'
+#' The ENBS of each size is as in the voi package's `enbs()` without
+#' smoothing: the best size is the best of those given, so a finer grid of
+#' sizes gives a finer answer. As the EVSI estimates are noisy, the sizes
+#' whose ENBS is within 5% of the highest (voi's `pcut`) are given too: they
+#' are nearly as good, and another PSA could make one of them the best. The
+#' costs are taken as known: voi can also take ranges of costs, with the
+#' EVSI's standard error, to give the probability that the ENBS is above 0.
+#'
+#' @param evsi A result of [pex_evsi()].
+#' @param setup_cost The cost of setting up the study, whatever its size: a
+#'   number of 0 or more.
+#' @param cost_per_person The cost of each person in the study (in both
+#'   groups of a trial): a number of 0 or more.
+#' @param population Number of people the decision affects, e.g. from
+#'   [pex_population()]. By default, the population the EVSI was estimated
+#'   for, which must then not be 1 (a value per person); a population given
+#'   with an EVSI for another population rescales it.
+#'
+#' @return A data frame of class `pex_enbs` with one row per size, in the
+#'   EVSI's order: `n` (as in the EVSI), `people` (`n`, or `2 * n` for a
+#'   trial), `evsi` (for the population), `cost` and `enbs`, with attributes
+#'   `best_n` (the size with the highest ENBS, the smallest of tied sizes),
+#'   `best_enbs`, `near` (the smallest and largest sizes whose ENBS is within
+#'   5% of the highest), `population`, `setup_cost`, `cost_per_person`, and
+#'   the EVSI's `wtp`, `evppi` (for the population), `design`, `parameters`
+#'   and `sd`.
+#' @references Ades AE, Lu G, Claxton K. Expected value of sample information
+#'   calculations in medical decision modeling. Med Decis Making.
+#'   2004;24(2):207-227. \doi{10.1177/0272989X04263162}
+#' @seealso [pex_evsi()], [pex_plot_enbs()]
+#' @export
+#'
+#' @examples
+#' psa <- pex_run_psa(pex_example("thr"), n_sim = 2000, seed = 1)
+#' ev <- pex_evsi(psa, "u_successP", "normal_known", sd = 0.2, wtp = 2200)
+#' # 40,000 operations a year for 10 years, discounted at 3.5% a year
+#' en <- pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
+#'                population = pex_population(40000, years = 10))
+#' en
+#' pex_plot_enbs(en, currency = "GBP")
+pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
+  if (!.pex_is_evsi(evsi)) {
+    stop("pex_enbs(): 'evsi' must be the result of pex_evsi().", call. = FALSE)
+  }
+  cost_ok <- \(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x >= 0
+  if (!cost_ok(setup_cost)) {
+    stop("pex_enbs(): 'setup_cost' must be a number of 0 or more.", call. = FALSE)
+  }
+  if (!cost_ok(cost_per_person)) {
+    stop("pex_enbs(): 'cost_per_person' must be a number of 0 or more.", call. = FALSE)
+  }
+  if (!is.null(population) && !(is.numeric(population) && length(population) == 1L &&
+                                is.finite(population) && population > 0)) {
+    stop("pex_enbs(): 'population' must be a number above 0.", call. = FALSE)
+  }
+  own <- attr(evsi, "population")
+  if (own == 0) {
+    stop("pex_enbs(): 'evsi' was estimated for a population of 0, which keeps no values per ",
+         "person; estimate it again with population = 1.", call. = FALSE)
+  }
+  if (is.null(population)) {
+    if (own == 1) {
+      stop("pex_enbs(): 'evsi' is per person; give the 'population' the decision affects ",
+           "(see pex_population()).", call. = FALSE)
+    }
+    population <- own
+  }
+  scale <- population / own
+  design <- attr(evsi, "design")
+  people <- if (design == "trial_binary") 2 * evsi$n else evsi$n
+  value <- evsi$evsi * scale
+  cost <- setup_cost + cost_per_person * people
+  out <- data.frame(n = evsi$n, people = people, evsi = value, cost = cost,
+                    enbs = value - cost)
+  best <- .pex_enbs_best(out$n, out$enbs)
+  structure(out, class = c("pex_enbs", "data.frame"), best_n = best$n,
+            best_enbs = best$enbs, near = best$near, population = population,
+            setup_cost = setup_cost, cost_per_person = cost_per_person,
+            wtp = attr(evsi, "wtp"), evppi = attr(evsi, "evppi") * scale, design = design,
+            parameters = attr(evsi, "parameters"), sd = attr(evsi, "sd"))
+}
+
+# The size with the highest ENBS (the smallest of tied sizes), that ENBS, and
+# the smallest and largest sizes whose ENBS is within 5% of it, voi's 'pcut';
+# a size at that bound counts, so the best size is always in the range.
+.pex_enbs_best <- function(n, enbs) {
+  best <- max(enbs)
+  list(n = min(n[enbs == best]), enbs = best,
+       near = range(n[enbs >= best - abs(0.05 * best)]))
+}
+
+# Whether `x` is a whole result of pex_enbs(): its columns with finite values,
+# sizes of at least 1 (for the plot's log axis) and the attributes that its
+# print and plot use. Changed values print as a data frame.
+.pex_is_enbs <- function(x) {
+  columns <- c("n", "evsi", "cost", "enbs")
+  design <- attr(x, "design")
+  inherits(x, "pex_enbs") && is.data.frame(x) && nrow(x) > 0L && all(columns %in% names(x)) &&
+    all(vapply(x[columns], \(v) is.numeric(v) && all(is.finite(v)), logical(1))) &&
+    all(x$n >= 1) && isTRUE(design %in% c("binary", "trial_binary", "normal_known")) &&
+    !any(vapply(c("wtp", "population", "setup_cost", "cost_per_person", "parameters"),
+                \(a) is.null(attr(x, a)), logical(1))) &&
+    (design != "normal_known" || !is.null(attr(x, "sd")))
+}
+
+#' @export
+print.pex_enbs <- function(x, ...) {
+  # The best size is worked out from the rows shown, which a change to the
+  # values after pex_enbs() would leave out of step with the attributes.
+  if (!.pex_is_enbs(x)) return(NextMethod())
+  trial <- identical(attr(x, "design"), "trial_binary")
+  people <- if (trial) "people per group" else "people"
+  money <- \(v) .pex_fmt(v, 0)
+  cat("Expected net benefit of sampling (ENBS) at ", .pex_num_label(attr(x, "wtp"), 6),
+      " per QALY\nStudy: ", .pex_evsi_study(x), "\nPopulation ",
+      .pex_report_num(attr(x, "population")), "; the study costs ",
+      .pex_report_num(attr(x, "setup_cost")), " to set up and ",
+      .pex_report_num(attr(x, "cost_per_person")), " per person",
+      if (trial) " (two groups of each size)", "\n\n", sep = "")
+  table <- data.frame(.pex_report_num(x$n), money(x$evsi), money(x$cost), money(x$enbs))
+  names(table) <- c(if (trial) "People per group" else "People", "Population EVSI",
+                    "Study cost", "ENBS")
+  print(table, row.names = FALSE, right = TRUE)
+  best <- .pex_enbs_best(x$n, x$enbs)
+  size <- paste(.pex_report_num(best$n), people)
+  if (best$enbs > 0) {
+    cat("\nThe best of these sizes is ", size, " (ENBS ", money(best$enbs), ").\n",
+        if (best$near[1L] == best$near[2L]) {
+          "No other size has an ENBS within 5% of it."
+        } else {
+          paste0("The smallest and largest sizes with an ENBS within 5% of it are ",
+                 .pex_report_num(best$near[1L]), " and ", .pex_report_num(best$near[2L]),
+                 " ", people, ".")
+        }, "\n", sep = "")
+  } else {
+    cat("\nNo size is worth its cost: the highest ENBS, at ", size, ", is ", money(best$enbs),
+        ".\n", sep = "")
+  }
+  invisible(x)
+}
+
+# Rows or columns of a result of pex_enbs() are plain data: its best size and
+# the sizes near it may not be among them.
+#' @export
+`[.pex_enbs` <- function(x, ...) {
+  out <- NextMethod()
+  if (!is.data.frame(out)) return(out)
+  for (a in setdiff(names(attributes(out)), c("names", "row.names", "class"))) {
+    attr(out, a) <- NULL
+  }
+  class(out) <- "data.frame"
+  out
+}
+
 #' Convergence of a probabilistic sensitivity analysis
 #'
 #' Shows whether a PSA has enough samples. PSA results are averages over

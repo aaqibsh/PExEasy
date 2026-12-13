@@ -12,6 +12,7 @@
 \alias{pex_plot_evpi}
 \alias{pex_plot_evppi}
 \alias{pex_plot_evsi}
+\alias{pex_plot_enbs}
 \alias{pex_plot_convergence}
 \alias{pex_plot_replicate}
 \alias{pex_plot_horizon}
@@ -41,6 +42,8 @@ pex_plot_evpi(evpi, currency = NULL)
 pex_plot_evppi(evppi, n = 15L, currency = NULL)
 
 pex_plot_evsi(evsi, currency = NULL)
+
+pex_plot_enbs(enbs, currency = NULL)
 
 pex_plot_convergence(conv, currency = NULL)
 
@@ -111,6 +114,8 @@ the model setting.}
 
 \item{evsi}{A data frame from \code{\link[=pex_evsi]{pex_evsi()}}.}
 
+\item{enbs}{A data frame from \code{\link[=pex_enbs]{pex_enbs()}}.}
+
 \item{conv}{A data frame from \code{\link[=pex_convergence]{pex_convergence()}}.}
 
 \item{replicate}{A \code{pex_replicate} object from \code{\link[=pex_replicate]{pex_replicate()}}.}
@@ -175,6 +180,10 @@ dashed line.
 people in the study (in each group of a trial), on a log scale, per
 person or for a population, with the EVPPI of the study's parameters
 (its limit for a large study) as a dashed line.
+\item \code{pex_plot_enbs()}: the population EVSI, the study's cost and the
+expected net benefit of sampling (ENBS) from \code{\link[=pex_enbs]{pex_enbs()}} against the
+number of people in the study (in each group of a trial), on a log scale,
+with the best size circled when its ENBS is above 0.
 \item \code{pex_plot_convergence()}: the mean incremental net monetary benefit of
 each strategy against the number of PSA samples, from
 \code{\link[=pex_convergence]{pex_convergence()}}, with its 95\% Monte Carlo interval as a band. The

@@ -142,6 +142,10 @@
 #'   people in the study (in each group of a trial), on a log scale, per
 #'   person or for a population, with the EVPPI of the study's parameters
 #'   (its limit for a large study) as a dashed line.
+#' * `pex_plot_enbs()`: the population EVSI, the study's cost and the
+#'   expected net benefit of sampling (ENBS) from [pex_enbs()] against the
+#'   number of people in the study (in each group of a trial), on a log scale,
+#'   with the best size circled when its ENBS is above 0.
 #' * `pex_plot_convergence()`: the mean incremental net monetary benefit of
 #'   each strategy against the number of PSA samples, from
 #'   [pex_convergence()], with its 95% Monte Carlo interval as a band. The
@@ -210,6 +214,7 @@
 #' @param evpi A data frame from [pex_evpi()].
 #' @param evppi A data frame from [pex_evppi()].
 #' @param evsi A data frame from [pex_evsi()].
+#' @param enbs A data frame from [pex_enbs()].
 #' @param conv A data frame from [pex_convergence()].
 #' @param replicate A `pex_replicate` object from [pex_replicate()].
 #' @param horizon A data frame from [pex_horizon()].
@@ -694,6 +699,45 @@ pex_plot_evsi <- function(evsi, currency = NULL) {
   graphics::lines(d$n, d$evsi, col = .pex_pal[1L], lwd = 2)
   graphics::points(d$n, d$evsi, pch = 19, cex = 0.9, col = .pex_pal[1L])
   invisible(evsi)
+}
+
+#' @rdname pex_plots
+#' @export
+pex_plot_enbs <- function(enbs, currency = NULL) {
+  if (!.pex_is_enbs(enbs)) {
+    stop("'enbs' must be a data frame from pex_enbs().", call. = FALSE)
+  }
+  keys <- c("Population EVSI", "Study cost", "ENBS")
+  cols <- c(.pex_pal[2L], .pex_ink[["secondary"]], .pex_pal[1L])
+  lg <- .pex_legend_grid(keys)
+  op <- .pex_par(c(4.3 + 1.2 * lg$nrow, 4.5, 2.5, 1))
+  on.exit(graphics::par(op))
+  cur <- if (is.null(currency)) "" else paste0(" (", currency, ")")
+  money <- if (is.null(currency)) .pex_num_label(attr(enbs, "wtp"), 6) else
+    .pex_money(attr(enbs, "wtp"), currency)
+  d <- enbs[order(enbs$n), , drop = FALSE]
+  .pex_frame(range(d$n), range(d$evsi, d$cost, d$enbs, 0), paste("ENBS at", money, "per QALY"),
+             if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
+               "People in the study",
+             paste0("Value and cost for the population", cur), xlog = TRUE)
+  graphics::abline(h = 0, col = .pex_ink[["axis"]])
+  graphics::lines(d$n, d$evsi, col = cols[1L], lwd = 2)
+  graphics::lines(d$n, d$cost, col = cols[2L], lty = 2, lwd = 1.5)
+  graphics::lines(d$n, d$enbs, col = cols[3L], lwd = 2)
+  graphics::points(d$n, d$enbs, pch = 19, cex = 0.9, col = cols[3L])
+  # The best size, when it is worth its cost: circled, with its label in the
+  # top margin, clear of the lines, above a dotted guide.
+  best <- .pex_enbs_best(d$n, d$enbs)
+  if (best$enbs > 0) {
+    graphics::points(best$n, best$enbs, pch = 1, cex = 2.2, lwd = 1.5,
+                     col = .pex_ink[["primary"]])
+    graphics::segments(best$n, best$enbs, best$n, graphics::par("usr")[4L], lty = 3,
+                       col = .pex_ink[["secondary"]])
+    graphics::mtext(paste("Best:", .pex_report_num(best$n)), side = 3, at = best$n,
+                    line = 0.1, cex = 0.75, col = .pex_ink[["primary"]])
+  }
+  .pex_legend(legend = keys, col = cols, lty = c(1, 2, 1), lwd = c(2, 1.5, 2), ncol = lg$ncol)
+  invisible(enbs)
 }
 
 #' @rdname pex_plots
