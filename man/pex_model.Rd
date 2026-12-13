@@ -173,7 +173,12 @@ level), \code{kind} (\code{"cost"}, \code{"qaly"} or \code{"other"}), \code{accr
 (\code{"ongoing"}: a value per year, counted for the time it holds, see
 \code{accumulate} in \code{\link[=pex_settings]{pex_settings()}}; \code{"instant"}: counted once at each
 event, the value the reactions to that event give it, as it is reset to
-0 before them, so a value set at the start never counts) and
+0 before them, so a value set at the start never counts; \code{"cycle"}:
+counted once per cycle, for costs and QALYs, with the cycles in items
+named after the outcome as in WARDEN, \verb{<name>_cycle_l} (the length in
+years), \verb{<name>_cycle_starttime} (when the first starts) and
+\verb{<name>_max_cycles} (how many; \code{Inf} for no limit), which are a year,
+from time 0 and no limit when there is no such item) and
 \code{description}. Ongoing values are discounted continuously, \eqn{v
   (e^{-\rho t_1} - e^{-\rho t_2}) / \rho}{v (exp(-rho t1) - exp(-rho
   t2)) / rho} between times \eqn{t_1}{t1} and \eqn{t_2}{t2} with \eqn{\rho
@@ -253,7 +258,16 @@ use text in quotes, \code{if (...) a else b}, \code{&&}, \code{||}, \code{x[k]},
 \code{rep()}, \code{seq()}, \code{sum()}, \code{length()}, random numbers such as \code{rexp()}
 and \code{runif()}, quantile and distribution functions such as \code{qexp()},
 WARDEN's \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events, \code{get_event("name")}
-(the time an event is scheduled for) and \code{has_event("name")}.
+(the time an event is scheduled for), \code{has_event("name")} and
+\code{next_event_time()} (the time of the patient's next event; an error in
+the reaction to the last one, such as death). WARDEN's
+\code{qtimecov(luck, a, b, dist, dt, max_time, start_time)} gives the time to an
+event whose distribution's parameters \code{a} and \code{b} (\code{b} for every
+distribution but \code{"exp"}) are formulas in which \code{at} is the time, and
+\code{adj_val(from, to, by, value, discount)} the average of the formula
+\code{value} of the time \code{at}, evaluated every \code{by} years from \code{from} to \code{to}
+and weighted by the discounting at the rate \code{discount}, such as the
+built-in \code{discount_effects} (or \code{discount_costs}).
 Calculations are evaluated once per run and cannot use the built-in
 names. A simulation does not use states, transitions, curves, state values
 or entry values, which a model keeps when its type changes.

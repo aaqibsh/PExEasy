@@ -11,12 +11,23 @@
 .pex_des_levels <- c("run", "patient", "patient_strategy")
 .pex_des_actions <- c("set", "schedule", "change_time", "remove", "end", "set_random_n")
 .pex_des_kinds <- c("cost", "qaly", "other")
-.pex_des_accruals <- c("ongoing", "instant")
+.pex_des_accruals <- c("ongoing", "instant", "cycle")
 .pex_des_max_patients <- 1e6
 
 # PEx Easy's built-in names and WARDEN's names for them.
 .pex_des_builtins <- c(strategy = "arm", time = "curtime", previous_time = "prevtime",
-                       patient = "i", patients = "npats", run = "simulation")
+                       patient = "i", patients = "npats", run = "simulation",
+                       discount_costs = "drc", discount_effects = "drq")
+
+# Functions whose arguments include formulas of time: in `a` and `b` of
+# qtimecov() and `value` of adj_val(), the name `at` is the time at which
+# WARDEN evaluates them (its `.time`). The templates match the arguments.
+.pex_des_timed <- list(
+  qtimecov = function(luck, a, b, dist, dt, max_time, start_time) NULL,
+  adj_val = function(from, to, by, value, discount) NULL
+)
+.pex_des_time_args <- list(qtimecov = c("a", "b"), adj_val = "value")
+.pex_qtimecov_dists <- c("exp", "gamma", "lnorm", "norm", "weibull", "llogis", "gompertz")
 
 # Names that WARDEN keeps in the environments where it evaluates the model,
 # or uses as columns of its patient-level data, and the endings of the
@@ -35,12 +46,22 @@
   "total_qalys", "total_costs", "total_lys_undisc", "total_qalys_undisc",
   "total_costs_undisc"
 )
+# The items that hold the cycles of an outcome counted per cycle, WARDEN's
+# names for them, and their values when there is no such item: a year, from
+# time 0, with no limit.
+.pex_cycle_endings <- c(length = "_cycle_l", start = "_cycle_starttime", most = "_max_cycles")
+.pex_cycle_defaults <- c(length = 1, start = 0, most = NA_real_)
+.pex_cycle_items <- function(outcomes) {
+  v <- outcomes$variable[outcomes$accrual == "cycle" & nzchar(outcomes$variable)]
+  as.vector(outer(v, .pex_cycle_endings, paste0))
+}
+
 .pex_warden_suffixes <- c("_undisc", "_lastupdate", "_cycle_l", "_cycle_starttime",
                           "_max_cycles")
 
 .pex_des_reserved <- function() {
   unique(c(.pex_reserved_names(), names(.pex_des_builtins), .pex_warden_names,
-           .pex_des_sim_funs))
+           .pex_des_sim_funs, "at"))
 }
 
 # The largest seed that keeps WARDEN's seeds, up to
@@ -116,7 +137,9 @@
   ev <- model$events$name
   .pex_check_names(log, "Items", "Item", it)
   .pex_check_names(log, "Events", "Event", ev)
-  .pex_check_identifiers(log, "Items", "Item", it, reserved, .pex_warden_suffixes)
+  # The cycles of an outcome counted per cycle are items with WARDEN's names.
+  .pex_check_identifiers(log, "Items", "Item", setdiff(it, .pex_cycle_items(model$outcomes)),
+                         reserved, .pex_warden_suffixes)
   .pex_check_identifiers(log, "Events", "Event", ev, reserved, .pex_warden_suffixes)
   kinds <- c(rep("a parameter", nrow(model$parameters)),
              rep("a calculation", nrow(model$calculations)),
@@ -282,8 +305,19 @@
     }
     if (!oc$accrual[k] %in% .pex_des_accruals) {
       add("Outcome ", .pex_q(v), ": the accrual must be ",
-          paste(.pex_q(.pex_des_accruals), collapse = " or "), " (not ",
+          paste(.pex_q(.pex_des_accruals), collapse = ", "), " (not ",
           .pex_q(oc$accrual[k]), ").")
+    } else if (oc$accrual[k] == "cycle") {
+      # WARDEN's cycle lists exist for costs and utilities only. Items with a
+      # number as their formula are checked here, others when they run.
+      if (oc$kind[k] == "other") {
+        add("Outcome ", .pex_q(v), ": only costs and QALYs can be counted per cycle.")
+      }
+      for (part in names(.pex_cycle_endings)) {
+        j <- match(paste0(v, .pex_cycle_endings[[part]]), it$name)
+        x <- if (is.na(j)) NULL else .pex_plain_number(it$expression[j])
+        if (!is.null(x) && !.pex_cycle_ok(part, x)) add(.pex_cycle_rule(v, part))
+      }
     }
   }
   if (!"qaly" %in% oc$kind) {
@@ -294,6 +328,31 @@
     log$add("warning", "Outcomes", "", "No outcome is of kind 'cost', so every strategy ",
             "costs 0: add the items that hold the costs.")
   }
+}
+
+# Whether `x` is a valid length, start or number of cycles, and the rule.
+.pex_cycle_ok <- function(part, x) {
+  is.numeric(x) && length(x) == 1L && !is.na(x) && switch(part,
+    length = is.finite(x) && x > 0,
+    start = is.finite(x) && x >= 0,
+    most = x >= 1 && (is.infinite(x) || x == round(x)))
+}
+.pex_cycle_rule <- function(v, part) {
+  paste0("Outcome ", .pex_q(v), ": ", switch(part,
+    length = "the cycle length (item ", start = "the time of the first cycle (item ",
+    most = "the number of cycles (item "),
+    .pex_q(paste0(v, .pex_cycle_endings[[part]])), ") must be ", switch(part,
+    length = "a number of years above 0.", start = "a number of years, 0 or more.",
+    most = "a whole number of at least 1, or Inf for no limit."))
+}
+
+# The number a formula is, such as 0.5 or -1, or NULL for any other formula.
+.pex_plain_number <- function(text) {
+  e <- tryCatch(str2lang(text), error = \(err) NULL)
+  if (is.call(e) && identical(e[[1L]], as.name("-")) && length(e) == 2L) {
+    return(if (is.numeric(e[[2L]])) -e[[2L]] else NULL)
+  }
+  if (is.numeric(e)) e else NULL
 }
 
 # A formula of an item or a reaction against the whitelist of simulations:
@@ -337,6 +396,46 @@
         if (!nm %in% streams) {
           fail("'", nm, "' is not a random stream (an item whose formula is ",
                "random_stream(n)), so ", fname, "() cannot use it.")
+        }
+        return(invisible(NULL))
+      }
+      if (fname == "next_event_time") {
+        if (!in_reaction) {
+          fail("next_event_time() can only be used in reactions to events, once the ",
+               "patient's events are scheduled.")
+        }
+        if (length(e) != 1L) fail("next_event_time() takes no arguments.")
+        return(invisible(NULL))
+      }
+      if (fname %in% names(.pex_des_timed)) {
+        m <- tryCatch(match.call(.pex_des_timed[[fname]], e),
+                      error = \(err) fail(fname, "(): ", conditionMessage(err)))
+        a <- as.list(m)[-1L]
+        needed <- if (fname == "qtimecov") c("luck", "a") else c("from", "to", "by", "value")
+        absent <- setdiff(needed, names(a))
+        if (length(absent) > 0L) fail(fname, "() needs its argument '", absent[1L], "'.")
+        if (fname == "qtimecov") {
+          dist <- if (is.null(a$dist)) "exp" else a$dist
+          if (!is.character(dist) || length(dist) != 1L || !dist %in% .pex_qtimecov_dists) {
+            fail("qtimecov(): dist must be one of ",
+                 paste(.pex_q(.pex_qtimecov_dists), collapse = ", "), ", in quotes.")
+          }
+          if (dist != "exp" && is.null(a$b)) {
+            fail("qtimecov(): the distribution ", .pex_q(dist), " needs its second ",
+                 "parameter, b.")
+          }
+          if (dist == "exp" && !is.null(a$b)) {
+            fail("qtimecov(): the distribution \"exp\" has one parameter, a; remove b.")
+          }
+          a$dist <- NULL
+        }
+        if (any(vapply(a, is_missing, logical(1)))) fail("a function argument is missing.")
+        for (nm in names(a)) {
+          if (nm %in% .pex_des_time_args[[fname]]) {
+            .pex_check_des_ast(a[[nm]], c(symbols, "at"), events, where, in_reaction, streams)
+          } else {
+            walk(a[[nm]])
+          }
         }
         return(invisible(NULL))
       }
@@ -495,7 +594,8 @@
   for (k in seq_len(nrow(rx))) {
     at_start <- !nzchar(rx$event[k])
     symbols <- c(base, it$name, if (at_start) {
-      c("strategy", "patient", "patients", "run", scheduled_by(rx$strategy[k]))
+      c("strategy", "patient", "patients", "run", "discount_costs", "discount_effects",
+        scheduled_by(rx$strategy[k]))
     } else {
       names(.pex_des_builtins)
     })
@@ -568,6 +668,10 @@
   }
   if (!is.call(expr)) return(expr)
   fn <- expr[[1L]]
+  if (identical(fn, as.name("next_event_time"))) return(quote(next_event()$time))
+  if (is.symbol(fn) && as.character(fn) %in% names(.pex_des_timed)) {
+    return(.pex_des_rename_timed(expr))
+  }
   # A random stream's next number and last number drawn (checked: one name).
   if (identical(fn, as.name("draw_n"))) return(as.call(list(call("$", expr[[2L]], fn))))
   if (identical(fn, as.name("random_n"))) return(call("$", expr[[2L]], fn))
@@ -575,6 +679,32 @@
     fn <- call("::", as.name("stats"), fn)
   }
   as.call(c(list(fn), lapply(as.list(expr)[-1L], .pex_des_rename)))
+}
+
+# qtimecov() and adj_val() as WARDEN takes them, from a checked formula: a
+# formula of time becomes a function of `.time` for qtimecov(), whose value
+# is the time to the event, and an expression of `.time` for adj_val().
+.pex_des_rename_timed <- function(expr) {
+  fname <- as.character(expr[[1L]])
+  a <- as.list(match.call(.pex_des_timed[[fname]], expr))[-1L]
+  at_time <- function(e) {
+    if (identical(e, quote(at))) return(quote(.time))
+    if (is.call(e)) as.call(lapply(as.list(e), at_time)) else e
+  }
+  of_time <- function(e) .pex_des_rename(at_time(e))
+  if (fname == "adj_val") {
+    out <- c(list(as.name("adj_val"), .pex_des_rename(a$from), .pex_des_rename(a$to),
+                  by = .pex_des_rename(a$by), of_time(a$value)),
+             if (!is.null(a$discount)) list(discount = .pex_des_rename(a$discount)))
+    return(as.call(out))
+  }
+  as_function <- function(e) call("function", as.pairlist(alist(.time = )), of_time(e))
+  out <- list(as.name("qtimecov"), luck = .pex_des_rename(a$luck), a_fun = as_function(a$a))
+  if (!is.null(a$b)) out$b_fun <- as_function(a$b)
+  for (nm in c("dist", "dt", "max_time", "start_time")) {
+    if (!is.null(a[[nm]])) out[[nm]] <- .pex_des_rename(a[[nm]])
+  }
+  call("$", as.call(out), as.name("tte"))
 }
 
 # What runs the same in every run of a simulation: the translated items, the
@@ -637,6 +767,22 @@
     list(call("if", call("!", call("is.finite", total)),
               as.call(c(list(as.name("stop")), parts))))
   }
+  # The cycles of an outcome counted per cycle, from items whose formula is
+  # not a number (numbers are checked before the run).
+  cycle_tests <- list(
+    length = quote(is.finite(x) && x > 0), start = quote(is.finite(x) && x >= 0),
+    most = quote(!is.na(x) && x >= 1 && (is.infinite(x) || x == round(x))))
+  for (k in which(oc$accrual == "cycle")) {
+    for (part in names(.pex_cycle_endings)) {
+      nm <- paste0(oc$variable[k], .pex_cycle_endings[[part]])
+      j <- match(nm, it$name)
+      if (is.na(j) || !is.null(.pex_plain_number(it$expression[j]))) next
+      ok <- call("&&", bquote(is.numeric(.(as.name(nm))) && length(.(as.name(nm))) == 1L),
+                 do.call(substitute, list(cycle_tests[[part]], list(x = as.name(nm)))))
+      outcome_check <- c(outcome_check, list(call("if", call("!", ok), call(
+        "stop", sub("^Outcome ", "outcome ", .pex_cycle_rule(oc$variable[k], part))))))
+    }
+  }
   # A patient without an event would be left out of WARDEN's averages.
   event_check <- call("if", call("all", call("is.infinite", as.call(c(
     list(as.name("c")), lapply(events, as.name))))),
@@ -683,6 +829,15 @@
       }
     }
   }
+  # WARDEN reads the cycles of an outcome counted per cycle from values with
+  # its name and these endings; those the model has no item for take their
+  # defaults.
+  needed <- .pex_cycle_items(oc)
+  absent <- needed[!needed %in% it$name]
+  cycle_items <- lapply(absent, function(nm) {
+    part <- names(.pex_cycle_endings)[endsWith(nm, .pex_cycle_endings)][1L]
+    assign_to(nm, .pex_cycle_defaults[[part]])
+  })
   tables <- list()
   for (nm in unique(model$tables$name)) {
     rows <- model$tables$name == nm
@@ -694,7 +849,7 @@
     par_names = model$parameters$name, calc_names = calc_names,
     calc_expr = comp$calc_expr, calc_order = calc_order,
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
-    sandbox = .pex_sandbox(), run_items = item_block("run"),
+    sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
     common_pt = item_block("patient"), unique_pt = item_block("patient_strategy"),
     init = init, react = react, lists = lists, outcomes = oc,
     cost_outcomes = oc$variable[oc$kind == "cost"],
@@ -726,7 +881,7 @@
   })
   rates <- list(call("<-", as.name("drc"), prep$r_c), call("<-", as.name("drq"), prep$r_e))
   run_items <- if (is.null(prep$run_items)) list() else as.list(prep$run_items)[-1L]
-  common_all <- as.call(c(list(as.name("{")), constants, rates, run_items))
+  common_all <- as.call(c(list(as.name("{")), constants, rates, prep$cycle_items, run_items))
   c(list(arm_list = prep$strategies, common_all_inputs = common_all,
          common_pt_inputs = prep$common_pt, unique_pt_inputs = prep$unique_pt,
          init_event_list = prep$init, evt_react_list = prep$react),
@@ -1518,5 +1673,118 @@
                           kind = c("qaly", "cost", "cost"),
                           accrual = c("ongoing", "ongoing", "instant"),
                           description = c("QALYs", "Costs per year", "Costs of adverse events"))
+  )
+}
+
+# WARDEN's article "How to Avoid Using Cycles to Speed Up Model"
+# (example_avoiding_cycles) as its code writes it: the model with a yearly
+# event (`cycles = TRUE`, the event `cycle` named `annual`, a reserved name)
+# or the one without it. The article gives each strategy its own `bs_rate`;
+# here that is the item `arm_rate`, and its function of time `bs_rate_f()`
+# is written out where it is used. Items its reactions assign first start at
+# 0.
+.pex_example_warden_avoiding_cycles <- function(cycles) {
+  age_utility <- function(t) paste0("u_bs * u_age[min(100, floor(", t, " + bs_age))]")
+  row <- function(event, action, target, expression = "", condition = "") {
+    data.frame(event = event, strategy = "", action = action, target = target,
+               expression = expression, condition = condition)
+  }
+  if (cycles) {
+    working <- c("cost_trt_ins", "arm_rate", "new_rate", "old_rate", "prev_surv", "cur_surv",
+                 "ttdeath", "q_default", "cost_trt")
+    working_desc <- c("Yearly cost of treatment", "Rate of death of the strategy",
+                      "Rate of death this year", "Rate of death last year",
+                      "Survival at the start of last year", "Survival now",
+                      "Time to death", "Utility", "Cost of treatment, at each event")
+    working_expr <- c("ifelse(strategy == \"int\", 1000, 500)",
+                      "bs_rate - ifelse(strategy == \"int\", trt_eff, 0)", rep("0", 7L))
+    events <- c("start", "annual", "death")
+    reactions <- rbind(
+      row("", "schedule", "start", "0"),
+      row("", "schedule", "annual", "1"),
+      row("", "schedule", "death", "qcond_exp(luck, rate = arm_rate)"),
+      row("start", "set", "new_rate", "arm_rate"),
+      row("start", "set", "q_default", age_utility("time")),
+      row("start", "set", "cost_trt", "cost_trt_ins"),
+      row("annual", "schedule", "annual", "time + 1"),
+      row("annual", "set", "q_default", age_utility("time")),
+      row("annual", "set", "cost_trt", "cost_trt_ins", "time < 5"),
+      row("annual", "set", "old_rate", "new_rate"),
+      row("annual", "set", "new_rate", "arm_rate + time_cov * floor(time)"),
+      row("annual", "set", "prev_surv", "1 - pexp(time - 1, old_rate)"),
+      row("annual", "set", "cur_surv", "1 - pexp(time, old_rate)"),
+      row("annual", "set", "luck",
+          "luck_adj(prevsurv = prev_surv, cursurv = cur_surv, luck = luck, condq = TRUE)"),
+      row("annual", "set", "ttdeath", "qcond_exp(luck, rate = new_rate) + time"),
+      row("annual", "change_time", "death", "max(time, ttdeath)"),
+      row("death", "end", ""))
+    accrual <- "instant"
+    cycle_items <- NULL
+  } else {
+    working <- c("cost_trt", "arm_rate", "new_rate", "adj_factor", "q_default")
+    working_desc <- c("Yearly cost of treatment, for 5 years", "Rate of death of the strategy",
+                      "Rate of death at the start",
+                      "Utility weight by age, averaged with the discounting's weights",
+                      "Utility")
+    working_expr <- c("ifelse(strategy == \"int\", 1000, 500)",
+                      "bs_rate - ifelse(strategy == \"int\", trt_eff, 0)", rep("0", 3L))
+    events <- c("start", "death")
+    reactions <- rbind(
+      row("", "schedule", "start", "0"),
+      row("", "schedule", "death",
+          "qtimecov(luck, arm_rate + time_cov * floor(at), dist = \"exp\", dt = 1)"),
+      row("start", "set", "new_rate", "arm_rate"),
+      row("start", "set", "adj_factor",
+          paste("adj_val(time, next_event_time(), 1, u_age[min(100, floor(at + bs_age))],",
+                "discount_effects)")),
+      row("start", "set", "q_default", "u_bs * adj_factor"),
+      row("death", "end", ""))
+    accrual <- "cycle"
+    cycle_items <- data.frame(
+      name = paste0("cost_trt", .pex_cycle_endings),
+      description = c("Cycle of the treatment cost, years", "First cycle at",
+                      "Number of cycles"),
+      level = "run", expression = c("1", "0", "5"), output = FALSE)
+  }
+  pex_model(
+    type = "des",
+    name = if (cycles) "Avoiding cycles: the model with cycles (WARDEN's example)" else
+      "Avoiding cycles: the model without cycles (WARDEN's example)",
+    description = paste(
+      "WARDEN's example of a model that avoids cycles: the risk of death grows each year",
+      "with a covariate of the patient, the utility falls with age and the treatment costs",
+      "a yearly amount for five years.",
+      if (cycles) {
+        paste("This version has a yearly event that updates the risk of death (a luck",
+              "adjustment), the utility and the cost.")
+      } else {
+        paste("This version has no yearly event: the time to death comes from qtimecov(),",
+              "the utility from adj_val(), weighted by the discounting, and the cost is",
+              "counted per cycle.")
+      }),
+    settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
+                            comparator = "noint", patients = 5000L),
+    strategies = data.frame(name = c("int", "noint"),
+                            description = c("Intervention", "No intervention")),
+    parameters = data.frame(
+      name = c("u_bs", "bs_rate", "trt_eff"),
+      description = c("Utility before the adjustment by age", "Rate of death per year",
+                      "Reduction of the rate of death with the intervention"),
+      value = c(0.8, 0.07, 0.02)),
+    items = rbind(data.frame(
+      name = "u_age", description = "Utility weight by age, from 1 to 0.5", level = "run",
+      expression = "1 - seq(from = 0, to = 0.5, by = 0.005)", output = FALSE),
+      cycle_items, data.frame(
+      name = c("bs_age", "time_cov", "luck", working),
+      description = c("Age at the start", "Yearly growth of the rate of death",
+                      "Patient's luck", working_desc),
+      level = c("patient", "patient", "patient", rep("patient_strategy", length(working))),
+      expression = c("rnorm(1, 40, 5)", "runif(1) / 500", "runif(1)", working_expr),
+      output = c(FALSE, TRUE, TRUE, rep(FALSE, length(working))))),
+    events = data.frame(name = events),
+    reactions = reactions,
+    outcomes = data.frame(variable = c("q_default", "cost_trt"), kind = c("qaly", "cost"),
+                          accrual = c("ongoing", accrual),
+                          description = c("QALYs", "Treatment costs"))
   )
 }

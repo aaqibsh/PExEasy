@@ -2412,6 +2412,27 @@ later), **Open** (needs your input before going further).
   warns about), and the times after a recurrence add the disease-free time
   to the time of the recurrence, which already includes it. Identical to
   the article's code with its 2,000 patients (cross-check, tests).
+- **Phase 2d (2026-12-13):** WARDEN's article example_avoiding_cycles is
+  the examples `warden_cycles` and `warden_no_cycles`. The second needs:
+  outcomes counted per cycle (accrual `"cycle"`, costs and QALYs, as
+  WARDEN's cycle lists), with the cycles in items named as WARDEN names
+  them (`<outcome>_cycle_l`, `_cycle_starttime`, `_max_cycles`; missing:
+  a year, from 0, no limit; checked before the run when a number, and by
+  the code written for WARDEN otherwise), rather than new columns of the
+  outcomes (an existing test fixes their columns, and items let the cycles
+  differ by patient); `qtimecov()` and `adj_val()` in formulas, whose
+  formulas of time use the name `at` (now reserved), translated to
+  WARDEN's `function(.time)` and `.time` from a checked formula, so
+  formulas still define no functions; `next_event_time()` (WARDEN's
+  `next_event()$time`, in reactions); the built-in names `discount_costs`
+  and `discount_effects`. WARDEN counts the cycles that start in each
+  interval between events, from the first event, plus one at an event
+  that falls on a cycle's start with nothing after it (death exactly then),
+  and discounts the j-th cycle of an interval from t1 as at t1 + jL; PEx
+  Easy passes this through and states it in the methods file. Both
+  identical to the article's code with its 5,000 patients (cross-check,
+  tests). **[discuss]** (6): the name `at` for the time inside those two
+  functions (WARDEN's is `.time`, which PEx Easy's names cannot start with).
 - **[discuss]:** (1) installing WARDEN at the first simulation (about 83
   MB once per visit) rather than a smaller engine written for the browser
   (it would need its own validation) or simulations on the desktop only

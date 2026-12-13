@@ -713,3 +713,92 @@ pex_ebc_vignette <- function(n_patients = 2000L) {
     input_out = c("os.early", "os.mbc", "nat.os.s", "sex_pt"))), type = "message")
   res[[1]][[1]]
 }
+
+# WARDEN's article "How to Avoid Using Cycles to Speed Up Model"
+# (example_avoiding_cycles) as its code writes it: the model with a yearly
+# event (`cycles = TRUE`) or the one without it, run by WARDEN.
+pex_cycles_vignette <- function(n_patients = 5000L, cycles = TRUE) {
+  common_pt_inputs <- add_item(input = {
+    bs_age <- rnorm(1, 40, 5)
+    time_cov <- runif(1) / 500
+    luck <- runif(1)
+  })
+  if (cycles) {
+    common_all_inputs <- add_item(input = {
+      u_bs <- 0.8
+      u_age <- 1 - seq(from = 0, to = 0.5, by = 0.005)
+      bs_rate <- 0.07
+      trt_eff <- 0.02
+    })
+    unique_pt_inputs <- add_item(input = {
+      cost_trt_ins <- ifelse(arm == "int", 1000, 500)
+      bs_rate <- bs_rate - ifelse(arm == "int", trt_eff, 0)
+      bs_rate_f <- function(.time) {bs_rate + (time_cov * floor(.time))}
+    })
+    init_event_list <- add_tte(arm = c("int", "noint"), evts = c("start", "cycle", "death"),
+                               input = {
+      start <- 0
+      cycle <- 1
+      death <- qcond_exp(luck, rate = bs_rate)
+    })
+    evt_react_list <- add_reactevt(name_evt = "start", input = {
+      new_rate <- bs_rate
+      q_default <- u_bs * u_age[min(100, floor(curtime + bs_age))]
+      cost_trt <- cost_trt_ins
+    }) |>
+      add_reactevt(name_evt = "cycle", input = {
+        new_event(c(cycle = curtime + 1))
+        q_default <- u_bs * u_age[min(100, floor(curtime + bs_age))]
+        if (curtime < 5) {
+          cost_trt <- cost_trt_ins
+        }
+        old_rate <- new_rate
+        new_rate <- bs_rate_f(curtime)
+        prev_surv <- 1 - pexp(curtime - 1, old_rate)
+        cur_surv <- 1 - pexp(curtime, old_rate)
+        luck <- luck_adj(prevsurv = prev_surv, cursurv = cur_surv, luck = luck, condq = TRUE)
+        ttdeath <- qcond_exp(luck, rate = new_rate) + curtime
+        modify_event(c(death = max(curtime, ttdeath)))
+      }) |>
+      add_reactevt(name_evt = "death", input = {
+        curtime <- Inf
+      })
+  } else {
+    common_all_inputs <- add_item(input = {
+      u_bs <- 0.8
+      u_age <- 1 - seq(from = 0, to = 0.5, by = 0.005)
+      bs_rate <- 0.07
+      trt_eff <- 0.02
+      cost_trt_cycle_l <- 1
+      cost_trt_cycle_starttime <- 0
+      cost_trt_max_cycles <- 5
+    })
+    unique_pt_inputs <- add_item(input = {
+      cost_trt <- ifelse(arm == "int", 1000, 500)
+      bs_rate <- bs_rate - ifelse(arm == "int", trt_eff, 0)
+      bs_rate_f <- function(.time) {bs_rate + (time_cov * floor(.time))}
+    })
+    init_event_list <- add_tte(arm = c("int", "noint"), evts = c("start", "death"), input = {
+      start <- 0
+      death <- qtimecov(luck = luck, a_fun = bs_rate_f, dist = "exp", dt = 1)$tte
+    })
+    evt_react_list <- add_reactevt(name_evt = "start", input = {
+      new_rate <- bs_rate
+      adj_factor <- adj_val(curtime, next_event()$time, by = 1,
+                            u_age[min(100, floor(.time + bs_age))], discount = drq)
+      q_default <- u_bs * adj_factor
+    }) |>
+      add_reactevt(name_evt = "death", input = {
+        curtime <- Inf
+      })
+  }
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = n_patients, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "noint"),
+    common_all_inputs = common_all_inputs, common_pt_inputs = common_pt_inputs,
+    unique_pt_inputs = unique_pt_inputs, init_event_list = init_event_list,
+    evt_react_list = evt_react_list, util_ongoing_list = "q_default",
+    cost_instant_list = if (cycles) "cost_trt", cost_cycle_list = if (!cycles) "cost_trt",
+    ipd = 2, input_out = c("luck", "time_cov"))), type = "message")
+  res[[1]][[1]]
+}

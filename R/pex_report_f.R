@@ -464,7 +464,8 @@ img, svg { max-width: 100%; height: auto; }
               remove = "Remove", end = "End the patient's simulation",
               set_random_n = "Set the last number drawn from")
   kind <- c(cost = "Cost", qaly = "Utility (QALYs)", other = "Other")
-  accrual <- c(ongoing = "Per year, over time", instant = "Once, at an event")
+  accrual <- c(ongoing = "Per year, over time", instant = "Once, at an event",
+               cycle = "Once per cycle")
   list(
     events = data.frame(Event = model$events$name, Description = model$events$description),
     items = data.frame(Item = it$name, Description = it$description,

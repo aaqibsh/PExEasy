@@ -138,7 +138,8 @@
                   .pex_col("kind", "Kind", "select", .pex_des_kinds,
                            labels = c("Cost", "QALYs", "Other")),
                   .pex_col("accrual", "Counted", "select", .pex_des_accruals,
-                           labels = c("Over time (per year)", "At events (one-off)")),
+                           labels = c("Over time (per year)", "At events (one-off)",
+                                      "Per cycle")),
                   .pex_col("description", "Description"))
 )
 

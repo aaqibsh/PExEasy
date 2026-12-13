@@ -590,6 +590,12 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   death forward, and an instant cost. As in the article's code, values are
 #'   computed from flags before the flags change. The tests reproduce its
 #'   results exactly with its own code.
+#' * `"warden_cycles"` and `"warden_no_cycles"`: WARDEN's article "How to
+#'   Avoid Using Cycles to Speed Up Model": a risk of death that grows each
+#'   year, a utility that falls with age and a yearly treatment cost, with a
+#'   yearly event that updates them, or without it, using `qtimecov()`,
+#'   `adj_val()` and a cost counted per cycle. The tests reproduce the
+#'   results of both versions exactly with the article's code.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
@@ -635,7 +641,8 @@ pex_to_r_script <- function(model, path = NULL) {
 #' summary(pex_run(m))
 pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time",
                                  "cancer_psm", "warden_ssd", "warden_markov",
-                                 "warden_inputs", "warden_ssd_stream", "warden_ebc")) {
+                                 "warden_inputs", "warden_ssd_stream", "warden_ebc",
+                                 "warden_cycles", "warden_no_cycles")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
@@ -647,7 +654,9 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                   warden_markov = .pex_example_warden_markov(),
                   warden_inputs = .pex_example_warden_inputs(),
                   warden_ssd_stream = .pex_example_warden_ssd_stream(),
-                  warden_ebc = .pex_example_warden_ebc())
+                  warden_ebc = .pex_example_warden_ebc(),
+                  warden_cycles = .pex_example_warden_avoiding_cycles(TRUE),
+                  warden_no_cycles = .pex_example_warden_avoiding_cycles(FALSE))
   pex_dsa_fill_ranges(model)
 }
 

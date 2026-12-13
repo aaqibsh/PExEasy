@@ -766,7 +766,16 @@ li { margin: 0.2em 0; }"
                    "<i>e</i><sup>&minus;&rho;<i>t</i><sub>1</sub></sup> &minus; <i>e</i><sup>",
                    "&minus;&rho;<i>t</i><sub>2</sub></sup>), &emsp; &rho; = ln(1 + <i>r</i>)")),
          .pex_doc_p("and an outcome counted at an event at time ", t, " counted:"),
-         eq("v\\,(1 + r)^{-t}", "<i>v</i> (1 + <i>r</i>)<sup>&minus;<i>t</i></sup>")),
+         eq("v\\,(1 + r)^{-t}", "<i>v</i> (1 + <i>r</i>)<sup>&minus;<i>t</i></sup>"),
+         if (any(model$outcomes$accrual == "cycle")) {
+           .pex_doc_p("An outcome counted per cycle of ", math("L", "<i>L</i>"), " years ",
+                      "counted ", v, " once for each of its cycles that started between ", t1,
+                      " and ", t2, ", up to its number of cycles, the ", math("j", "<i>j</i>"),
+                      "-th of them (from 0) discounted by ",
+                      math("(1 + r)^{-(t_1 + jL)}", paste0(
+                        "(1 + <i>r</i>)<sup>&minus;(<i>t</i><sub>1</sub> + <i>jL</i>)</sup>")),
+                      ", as WARDEN counts them.")
+         }),
     where(list(v, " = the value of the outcome's item"),
           list(r, " = ", if (rc == re) paste0(rate(rc), " for every outcome") else
             paste0(rate(rc), " for costs and ", rate(re), " for QALYs, life years and other ",

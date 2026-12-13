@@ -574,3 +574,116 @@ test_that("WARDEN's early breast cancer article is reproduced exactly", {
   expect_identical(p$se[p$name == "cost.idfs.tx"], 8000)
   expect_identical(p$dist[p$name == "util.mbc.pps"], "normal")
 })
+
+test_that("outcomes counted per cycle are checked, saved and counted as WARDEN counts them", {
+  m <- pex_test_des()
+  it <- m$items
+  it[4:5, ] <- it[3, ]
+  it$name[4:5] <- c("c_cyc", "c_cyc_cycle_l")
+  it$expression[4:5] <- c("10", "0.5")
+  oc <- m$outcomes
+  oc[4, ] <- oc[2, ]
+  oc$variable[4] <- "c_cyc"
+  oc$accrual[4] <- "cycle"
+  rownames(it) <- rownames(oc) <- NULL
+  m$items <- it
+  m$outcomes <- oc
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  base <- pex_run(pex_test_des())$summary$cost_undisc
+  expect_equal(pex_run(m)$summary$cost_undisc - base, c(90, 70))
+  expect_match(pex_to_r_script(m), "c_cyc_cycle_starttime <- 0", fixed = TRUE)
+  expect_match(pex_to_r_script(m), "cost_cycle_list", fixed = TRUE)
+  add_item <- function(m, name, expression) {
+    it <- m$items
+    it[nrow(it) + 1L, ] <- it[3, ]
+    it$name[nrow(it)] <- name
+    it$expression[nrow(it)] <- expression
+    m$items <- it
+    m
+  }
+  limited <- add_item(m, "c_cyc_max_cycles", "3")
+  expect_equal(pex_run(limited)$summary$cost_undisc - base, c(10, 10))
+  expect_equal(pex_run(add_item(m, "c_cyc_max_cycles", "Inf"))$summary$cost_undisc - base,
+               c(90, 70))
+  later <- add_item(m, "c_cyc_cycle_starttime", "2")
+  expect_equal(pex_run(later)$summary$cost_undisc - base, c(70, 50))
+  bad <- m
+  bad$items$expression[5] <- "0"
+  expect_des_check(bad, "Outcomes", "cycle length")
+  expect_des_check(add_item(m, "c_cyc_max_cycles", "2.5"), "Outcomes", "number of cycles")
+  computed <- m
+  computed$items$expression[5] <- "cost_on - 100"
+  expect_des_check(computed, "Run", "cycle length")
+  expect_error(pex_run(computed), "cycle length")
+  bad <- m
+  bad$outcomes$kind[4] <- "other"
+  expect_des_check(bad, "Outcomes", "costs and QALYs")
+  expect_des_check(add_item(m, "c_on_cycle_l", "1"), "Items", "reserved name")
+})
+
+test_that("qtimecov(), adj_val() and next_event_time() are checked and written for WARDEN", {
+  expect_identical(
+    deparse1(.pex_des_rename(quote(qtimecov(luck, r + floor(at), dist = "exp", dt = 1)))),
+    "qtimecov(luck = luck, a_fun = function(.time) r + floor(.time), dist = \"exp\", dt = 1)$tte")
+  expect_identical(
+    deparse1(.pex_des_rename(quote(qtimecov(luck, a = at, b = 2, dist = "weibull")))),
+    paste0("qtimecov(luck = luck, a_fun = function(.time) .time, b_fun = function(.time) 2, ",
+           "dist = \"weibull\")$tte"))
+  expect_identical(
+    deparse1(.pex_des_rename(quote(adj_val(time, next_event_time(), 1, u[floor(at)],
+                                           discount_effects)))),
+    "adj_val(curtime, next_event()$time, by = 1, u[floor(.time)], discount = drq)")
+  m <- pex_test_des()
+  it <- m$items
+  it[4:5, ] <- it[3, ]
+  it$name[4:5] <- c("u", "w")
+  it$expression[4:5] <- c("1 - seq(0, 0.5, by = 0.01)", "0")
+  rownames(it) <- NULL
+  m$items <- it
+  r <- m$reactions
+  r$expression[3] <- "qtimecov(0.4, 0.1 + 0.01 * floor(at), dist = \"exp\", dt = 1)"
+  extra <- data.frame(event = "check", strategy = "", action = "set", target = "w",
+                      expression = "adj_val(time, next_event_time(), 1, u[floor(at) + 1], discount_costs)",
+                      condition = "")
+  m$reactions <- rbind(r[1:3, ], extra, r[4:nrow(r), ])
+  expect_identical(nrow(des_checks(m)), 0L)
+  outside <- m
+  outside$reactions$expression[4] <- "u[floor(at) + 1]"
+  expect_des_check(outside, "Reactions", "unknown name 'at'")
+  at_start <- m
+  at_start$reactions$expression[3] <- "next_event_time() + 1"
+  expect_des_check(at_start, "Reactions", "reactions to events")
+  bad <- m
+  bad$reactions$expression[3] <- "qtimecov(0.4, 0.1, dist = \"exponential\")"
+  expect_des_check(bad, "Reactions", "dist")
+  bad$reactions$expression[3] <- "qtimecov(0.4, 0.1, dist = \"weibull\")"
+  expect_des_check(bad, "Reactions", "b")
+  bad$reactions$expression[3] <- "qtimecov(0.4, rate = 0.1)"
+  expect_des_check(bad, "Reactions", "qtimecov")
+  named <- m
+  named$items$name[4] <- "at"
+  expect_des_check(named, "Items", "'at' is a reserved name")
+})
+
+test_that("WARDEN's article on avoiding cycles is reproduced exactly, with and without cycles", {
+  for (cycles in c(TRUE, FALSE)) {
+    m <- pex_example(if (cycles) "warden_cycles" else "warden_no_cycles")
+    expect_identical(nrow(des_checks(m)), 0L)
+    expect_identical(m$settings$patients, 5000L)
+    m$settings$patients <- 300L
+    res <- pex_run(m)
+    ref <- pex_cycles_vignette(300L, cycles)
+    s <- res$summary
+    expect_identical(s$cost, unname(ref$total_costs[s$strategy]))
+    expect_identical(s$qaly, unname(ref$total_qalys[s$strategy]))
+    expect_identical(s$ly, unname(ref$total_lys[s$strategy]))
+    expect_identical(s$cost_undisc, unname(ref$total_costs_undisc[s$strategy]))
+    expect_identical(s$qaly_undisc, unname(ref$total_qalys_undisc[s$strategy]))
+    expect_true(all(c("luck", "time_cov") %in% names(res$patients)))
+  }
+  expect_identical(pex_example("warden_cycles")$events$name, c("start", "annual", "death"))
+  m <- pex_example("warden_no_cycles")
+  expect_identical(m$outcomes$accrual[m$outcomes$variable == "cost_trt"], "cycle")
+  expect_identical(m$items$expression[m$items$name == "cost_trt_max_cycles"], "5")
+})

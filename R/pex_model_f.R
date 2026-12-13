@@ -360,7 +360,16 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `rep()`, `seq()`, `sum()`, `length()`, random numbers such as `rexp()`
 #' and `runif()`, quantile and distribution functions such as `qexp()`,
 #' WARDEN's [draw_tte()] and, in reactions to events, `get_event("name")`
-#' (the time an event is scheduled for) and `has_event("name")`.
+#' (the time an event is scheduled for), `has_event("name")` and
+#' `next_event_time()` (the time of the patient's next event; an error in
+#' the reaction to the last one, such as death). WARDEN's
+#' `qtimecov(luck, a, b, dist, dt, max_time, start_time)` gives the time to an
+#' event whose distribution's parameters `a` and `b` (`b` for every
+#' distribution but `"exp"`) are formulas in which `at` is the time, and
+#' `adj_val(from, to, by, value, discount)` the average of the formula
+#' `value` of the time `at`, evaluated every `by` years from `from` to `to`
+#' and weighted by the discounting at the rate `discount`, such as the
+#' built-in `discount_effects` (or `discount_costs`).
 #' Calculations are evaluated once per run and cannot use the built-in
 #' names. A simulation does not use states, transitions, curves, state values
 #' or entry values, which a model keeps when its type changes.
@@ -484,7 +493,12 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   (`"ongoing"`: a value per year, counted for the time it holds, see
 #'   `accumulate` in [pex_settings()]; `"instant"`: counted once at each
 #'   event, the value the reactions to that event give it, as it is reset to
-#'   0 before them, so a value set at the start never counts) and
+#'   0 before them, so a value set at the start never counts; `"cycle"`:
+#'   counted once per cycle, for costs and QALYs, with the cycles in items
+#'   named after the outcome as in WARDEN, `<name>_cycle_l` (the length in
+#'   years), `<name>_cycle_starttime` (when the first starts) and
+#'   `<name>_max_cycles` (how many; `Inf` for no limit), which are a year,
+#'   from time 0 and no limit when there is no such item) and
 #'   `description`. Ongoing values are discounted continuously, \eqn{v
 #'   (e^{-\rho t_1} - e^{-\rho t_2}) / \rho}{v (exp(-rho t1) - exp(-rho
 #'   t2)) / rho} between times \eqn{t_1}{t1} and \eqn{t_2}{t2} with \eqn{\rho

@@ -7018,3 +7018,85 @@ with 300 patients (tests) and its 2,000 (cross-check, 12 numbers). A third
 oddity found while writing it is kept and noted in the description, D86
 and the article: the times after a recurrence add the disease-free time
 to the recurrence's time, which already includes it.
+
+### 9.8 Phase 2d: avoiding cycles (D86)
+
+WARDEN's article "How to Avoid Using Cycles to Speed Up Model"
+(example_avoiding_cycles) writes one model twice: with a yearly event that
+updates the risk of death (a luck adjustment), the utility (by age) and a
+yearly treatment cost, and without it, using three WARDEN features PEx Easy
+lacks: time to death under a rate that changes over time (`qtimecov()`,
+which takes the rate as a function of time), a value averaged over time
+with the discounting's weights (`adj_val()`, which takes an expression of
+`.time`, up to `next_event()$time`), and costs counted per cycle
+(`cost_cycle_list`, with the items `<name>_cycle_l`,
+`<name>_cycle_starttime` and `<name>_max_cycles`).
+
+Specification:
+
+1. Outcomes gain the accrual `"cycle"`: the value counts once per cycle,
+   discounted per cycle, as WARDEN's cycle lists, for costs and QALYs
+   (WARDEN has no cycle list for other values). As in WARDEN, the cycles
+   are items named after the outcome: `<name>_cycle_l` (the length in
+   years), `<name>_cycle_starttime` (the time of the first cycle) and
+   `<name>_max_cycles` (the number of cycles; Inf for no limit); a missing
+   one is a year, from time 0, with no limit. These names are otherwise
+   reserved, and items can change them for a patient as WARDEN allows.
+   Checked before the run when the formula is a number (the length above
+   0, the start 0 or more, the number of cycles whole and at least 1), and
+   otherwise by the code PEx Easy writes for WARDEN. WARDEN counts the
+   cycles that start in each interval between a patient's events, from the
+   first event, and a cycle that starts at an event that ends an interval
+   of no length, such as death exactly at a cycle's start. (A first design
+   added three columns to the outcomes; an existing test fixes their
+   columns, and WARDEN's items also let the cycles differ by patient.)
+2. Simulation formulas gain:
+   * `qtimecov(luck, a, b, dist, dt, max_time, start_time)`: the time to
+     an event whose distribution's parameters change over time, WARDEN's
+     `qtimecov()` with `a` and `b` (the second parameter, for every
+     distribution but `"exp"`) formulas in which the name `at` is the
+     time; its value is the time (WARDEN's `$tte`). `dist` is one of
+     WARDEN's (`"exp"`, `"gamma"`, `"lnorm"`, `"norm"`, `"weibull"`,
+     `"llogis"`, `"gompertz"`), in quotes; the defaults are WARDEN's.
+   * `adj_val(from, to, by, value, discount)`: the average of the formula
+     `value`, in which `at` is the time, evaluated every `by` years from
+     `from` to `to`, weighted by the discounting at the rate `discount`
+     (empty: not weighted), as WARDEN's `adj_val()`.
+   * `next_event_time()`: the time of the patient's next scheduled event
+     (WARDEN's `next_event()$time`), in reactions to events only.
+   * The built-in names `discount_costs` and `discount_effects` (WARDEN's
+     `drc` and `drq`) at the start and in reactions.
+   `at` is used nowhere else, and no parameter, item or event can be
+   named `at`. The checks match the arguments by name or position and
+   reject others.
+3. Examples, each identical to the article's code run by WARDEN:
+   `warden_cycles` (the model with a yearly event, named `annual` as
+   `cycle` is reserved) and `warden_no_cycles` (the model without it).
+   The article redefines `bs_rate` for each strategy: the parameter keeps
+   the name and the strategy's rate is the item `arm_rate`; `bs_rate_f()`
+   is written out where it is used. 5,000 patients, WARDEN's default
+   discount rates (3%), the article's kept values `luck` and `time_cov`.
+4. Offered in the desktop app's example menu, described in
+   `?pex_example` and `?pex_model`, in the formula reference, checked in
+   `tools/pex_crossvalidate.R` and shown in the validation article.
+
+Plan: `R/pex_des_f.R` (accrual, columns, checks, `.pex_check_des_ast()`
+for the three functions and `at`, `.pex_des_rename()` translations,
+reserved `at`, built-ins, examples), `R/pex_expr_f.R` (function lists),
+`R/pex_model_f.R` (defaults, roxygen), `R/pex_io_f.R` (JSON columns,
+examples), `R/pex_app_grid_f.R` (outcome columns), `R/pex_app_f.R` (menu,
+reference, results label), `R/pex_report_f.R`, `R/pex_methods_f.R`,
+`R/pex_changes_f.R`. Tests first: `test-pex_des_f.R` (checks, translations,
+both examples against the article's code with 300 patients, JSON round
+trip), `helper-pex.R` (the article's two models).
+
+Plan review: 1 passes WARDEN's own cycle arithmetic through unchanged, so
+the numbers are WARDEN's; NA is its "no limit". 2 keeps formulas free of
+function definitions: the translation writes the `function(.time)` that
+WARDEN needs from a checked formula. 3 and 4 are data and documentation.
+
+Status (2026-12-13): done. Both examples give the article's numbers
+exactly with 300 patients (tests) and its 5,000 (cross-check, 24
+numbers). The two versions agree with each other on costs, life years and
+discounted QALYs but not undiscounted QALYs (adj_val() weights by the
+discounting), noted in the validation article.

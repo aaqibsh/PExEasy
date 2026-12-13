@@ -6,7 +6,8 @@
 \usage{
 pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
-    "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc")
+    "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc", "warden_cycles",
+    "warden_no_cycles")
 )
 }
 \arguments{
@@ -85,6 +86,12 @@ metastasis), adverse events counted from a random stream, each bringing
 death forward, and an instant cost. As in the article's code, values are
 computed from flags before the flags change. The tests reproduce its
 results exactly with its own code.
+\item \code{"warden_cycles"} and \code{"warden_no_cycles"}: WARDEN's article "How to
+Avoid Using Cycles to Speed Up Model": a risk of death that grows each
+year, a utility that falls with age and a yearly treatment cost, with a
+yearly event that updates them, or without it, using \code{qtimecov()},
+\code{adj_val()} and a cost counted per cycle. The tests reproduce the
+results of both versions exactly with the article's code.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are

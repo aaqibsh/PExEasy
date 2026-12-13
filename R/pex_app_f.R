@@ -541,6 +541,8 @@ pexeasy_app <- function(model = NULL) {
     c("previous_time", "The time of the patient's previous event", "c_year * (time - previous_time)"),
     c("patient, patients", "The patient's number, and the number of patients", "patient"),
     c("run", "The run: 1 in the base case, the sample in the PSA", "run"),
+    c("discount_costs, discount_effects", "The discount rates of the settings",
+      "discount_effects"),
     c("if (test) yes else no", "Choose a value (ifelse() works too)",
       "if (fl.sick) util.sick else util.healthy"),
     c("==  !=  <  >  <=  >=  &&  ||  !  %in%",
@@ -576,6 +578,18 @@ pexeasy_app <- function(model = NULL) {
             "next number of a stream, and the last number drawn from it (the action",
             "set_random_n replaces that number, as in a luck adjustment)"),
       "qexp(draw_n(rnd_stream_a), rate)"),
+    c("qtimecov(luck, a, b, dist = \"exp\", dt = 0.1, max_time = 100, start_time = 0)",
+      paste("WARDEN: the time to an event whose distribution's parameters a and b (b for",
+            "every distribution but \"exp\") are formulas of the time, at; checked every",
+            "dt years (also \"gamma\", \"lnorm\", \"norm\", \"weibull\", \"llogis\",",
+            "\"gompertz\")"),
+      "qtimecov(luck, rate + 0.01 * floor(at), dt = 1)"),
+    c("adj_val(from, to, by, value, discount)",
+      paste("WARDEN: the average of a formula of the time, at, evaluated every by years",
+            "from from to to, weighted by the discounting at the rate discount"),
+      "adj_val(time, next_event_time(), 1, u_age[floor(at + age)], discount_effects)"),
+    c("next_event_time()", "WARDEN: the time of the patient's next scheduled event",
+      "next_event_time() - time"),
     c("rbeta_mse(), rgamma_mse(), rpoisgamma(), draw_categorical(), ...",
       "WARDEN: other random numbers (see the WARDEN documentation in R)",
       "rgamma_mse(1, c_mean, c_se)")
@@ -708,7 +722,10 @@ pexeasy_app <- function(model = NULL) {
                         "warden_inputs",
                       "Sick-Sicker-Dead with random streams (WARDEN's example)" =
                         "warden_ssd_stream",
-                      "Early breast cancer (WARDEN's example)" = "warden_ebc")
+                      "Early breast cancer (WARDEN's example)" = "warden_ebc",
+                      "Avoiding cycles: with cycles (WARDEN's example)" = "warden_cycles",
+                      "Avoiding cycles: without cycles (WARDEN's example)" =
+                        "warden_no_cycles")
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",
@@ -1003,7 +1020,10 @@ pexeasy_app <- function(model = NULL) {
                "The items that are costs, QALYs or other outcomes. Counted over time, an",
                "item's value is a rate per year (a utility, a cost per year) added up",
                "while it holds; counted at events, it is an amount (a one-off cost) added",
-               "when a reaction sets it. Life years are counted for every patient."),
+               "when a reaction sets it; counted per cycle, a cost or utility is added once",
+               "per cycle, with the cycles in items named after it, as in WARDEN:",
+               "name_cycle_l (years; 1 without the item), name_cycle_starttime (0) and",
+               "name_max_cycles (no limit). Life years are counted for every patient."),
       .pex_grid_div("grid_outcomes")),
     bslib::nav_panel(
       "8. Check",
@@ -2513,7 +2533,8 @@ pexeasy_app <- function(model = NULL) {
       fmt <- function(x) vapply(seq_along(x), \(k) .pex_fmt(x[k], digits[k]), "")
       data.frame(Strategy = oc$strategy, Item = oc$variable,
                  Kind = unname(c(cost = "Cost", qaly = "QALYs", other = "Other")[oc$kind]),
-                 Counted = unname(c(ongoing = "Over time", instant = "At events")[oc$accrual]),
+                 Counted = unname(c(ongoing = "Over time", instant = "At events",
+                                    cycle = "Per cycle")[oc$accrual]),
                  Discounted = fmt(oc$value), Undiscounted = fmt(oc$value_undisc),
                  check.names = FALSE)
     }, align = "llllrr", caption = "Outcomes per patient", caption.placement = "top")

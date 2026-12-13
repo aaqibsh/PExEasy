@@ -591,6 +591,30 @@ it. With the article's 2,000 patients, every number agrees exactly:
 show(sim_rows[startsWith(sim_rows$model, "example_eBC"), ], "WARDEN")
 ```
 
+"How to Avoid Using Cycles to Speed Up Model" (example_avoiding_cycles)
+writes one model twice: a risk of death that grows each year with a
+covariate of the patient, a utility that falls with age and a yearly
+treatment cost for five years. The first version has a yearly event that
+updates them, with a luck adjustment for the risk of death; the second has
+none: the time to death comes from WARDEN's `qtimecov()`, which takes the
+rate as a function of time, the utility from `adj_val()`, its average over
+the patient's life weighted by the discounting, and the cost is counted
+per cycle. They are `pex_example("warden_cycles")`, with the event named
+`annual`, and `pex_example("warden_no_cycles")`, whose formulas use
+`qtimecov()` and `adj_val()` with the name `at` for the time, and whose
+cost is an outcome counted per cycle, with the cycles in items named as in
+WARDEN. With the article's 5,000 patients, both agree exactly with its
+code:
+
+```{r, echo = FALSE}
+show(sim_rows[startsWith(sim_rows$model, "example_avoiding_cycles"), ], "WARDEN")
+```
+
+The two versions also agree with each other on costs, life years and
+discounted QALYs, which is the article's point, but not on undiscounted
+QALYs: `adj_val()` weights the utilities by the discounting of effects, so
+its average is right for discounted QALYs only.
+
 ## Closed forms
 
 When the time to death follows a known distribution, the expected life
