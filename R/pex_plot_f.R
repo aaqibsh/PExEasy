@@ -1187,8 +1187,10 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' simulation, one for each event in the order of the events table and one
 #' for the end when a reaction ends the simulation. An arrow joins the start
 #' or an event to each event its reactions schedule, change the time of
-#' (labeled "changes time") or remove (labeled "removes"), and to the end;
-#' it is dashed when each reaction it stands for has a condition. Hover over
+#' (labeled "changes time") or remove (labeled "removes"), to the event a
+#' release of a resource gives the next patient in its queue (labeled "next
+#' in the queue"), and to the end; it is dashed when each reaction it stands
+#' for has a condition. Hover over
 #' an arrow to see its reactions, and over an event to see its description
 #' and the items it sets. Reactions that name an event or an action the model
 #' does not have are left out.
@@ -1404,25 +1406,31 @@ pex_diagram_svg <- function(model, strategy = NULL) {
   all_rows <- pex_event_effects(model)
   fx <- all_rows[all_rows$strategy %in% c("", strategy), , drop = FALSE]
   # Rows that join two boxes: schedules at the start, and at events the
-  # rows that schedule, move or remove an event or end the simulation.
+  # rows that schedule, move or remove an event, release a resource with an
+  # event for the next patient in its queue, or end the simulation.
   at_start <- !nzchar(fx$event)
+  resumes <- fx$action %in% "release" & fx$definition %in% events
   ar <- fx[(at_start & fx$action %in% "schedule" & fx$name %in% events) |
              (fx$event %in% events & ((fx$type %in% "event" & fx$name %in% events) |
-                                        fx$type %in% "end")), , drop = FALSE]
+                                        fx$type %in% "end" | resumes)), , drop = FALSE]
   has_end <- any(ar$type == "end")
   from <- ifelse(nzchar(ar$event), match(ar$event, events) + 1L, 1L)
-  to <- ifelse(ar$type == "end", E + 2L, match(ar$name, events) + 1L)
+  to <- ifelse(ar$type == "end", E + 2L,
+               match(ifelse(ar$action == "release", ar$definition, ar$name), events) + 1L)
   says <- vapply(seq_len(nrow(ar)), function(k) {
     what <- switch(ar$action[k],
                    schedule = paste0("schedules ", ar$name[k], " at ", ar$definition[k]),
                    change_time = paste0("changes the time of ", ar$name[k], " to ",
                                         ar$definition[k]),
                    remove = paste0("removes ", ar$name[k]),
+                   release = paste0("releases ", ar$name[k], "; the next patient in its ",
+                                    "queue has ", ar$definition[k]),
                    end = "ends the patient's simulation")
     paste0(if (nzchar(ar$event[k])) ar$event[k] else "At the start", ": ", what,
            if (nzchar(ar$condition[k])) paste0(" if ", ar$condition[k]))
   }, character(1))
-  marks <- c(schedule = "", change_time = "changes time", remove = "removes", end = "")
+  marks <- c(schedule = "", change_time = "changes time", remove = "removes", end = "",
+             release = "next in the queue")
   key <- paste(from, to)
   pairs <- unique(key)
   arrows <- data.frame(

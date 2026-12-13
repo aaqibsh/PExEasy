@@ -1459,12 +1459,15 @@ checks$warden_ipd_drawn <- ssd_rows(
 # reworked model's probabilistic case with the article's 1,000 patients and 5
 # samples. The article's code is the tests' helper pex_colon_vignette(), read
 # from tests/testthat/helper-pex.R so that both check the same code.
-for (e in parse(file.path("tests", "testthat", "helper-pex.R"), keep.source = FALSE)) {
-  if (is.call(e) && identical(e[[1L]], as.name("<-")) &&
-      identical(e[[2L]], as.name("pex_colon_vignette"))) {
-    eval(e)
+read_helper <- function(name) {
+  for (e in parse(file.path("tests", "testthat", "helper-pex.R"), keep.source = FALSE)) {
+    if (is.call(e) && identical(e[[1L]], as.name("<-")) && identical(e[[2L]], as.name(name))) {
+      return(eval(e[[3L]], globalenv()))
+    }
   }
+  stop("tests/testthat/helper-pex.R has no ", name, "().")
 }
+pex_colon_vignette <- read_helper("pex_colon_vignette")
 colon_source <- function(n) {
   paste0("WARDEN's article example_colon_degeling, its own code, ",
          format(n, big.mark = ","), " patients")
@@ -1490,6 +1493,93 @@ checks$warden_colon <- rbind(
              colon_psa$strategies,
              list(cost = unname(colon_psa$cost[k, ]), qaly = unname(colon_psa$qaly[k, ])),
              colon_psa_ref[[k]], ssd_two, colon_source(1000L))
+  })))
+
+# WARDEN's article example_ssd_constrained as its code writes it, run by
+# WARDEN, and PEx Easy's example warden_ssd_constrained (D90): the 1,000
+# patients of each strategy share 650 beds, and those who fall sicker when no
+# bed is free queue for one and die sooner. The article also runs the model
+# not constrained and with 1,000 beds, which never run out, and its one-way
+# analysis with 100 patients, 1,000 beds and run_sim()'s discount rates of
+# 3%, and its "simple PSA": 10 runs of 100 patients with 65 beds and the
+# inputs fixed, which pex_replicate() repeats. The article's code is the
+# tests' helper pex_constrained_vignette().
+pex_constrained_vignette <- read_helper("pex_constrained_vignette")
+cons_source <- function(n) {
+  paste0("WARDEN's article example_ssd_constrained, its own code, ",
+         format(n, big.mark = ","), " patients")
+}
+cons <- pex_example("warden_ssd_constrained")
+cons_n <- cons$settings$patients
+cons_beds <- cons$resources$name == "beds"
+cons_beds_n <- as.integer(cons$resources$expression[cons_beds])
+# The share of each strategy's patients who queued for a bed, and the mean
+# time in the queue of those who did, as the article works them out from
+# WARDEN's patient data and as PEx Easy's table of patients gives them.
+queue_rows <- function(label, res, ref) {
+  md <- as.data.frame(ref$merged_df)
+  queued <- tapply(md$had_to_queue, list(md$arm, md$pat_id), max)
+  waited <- tapply(md$time_in_queue, list(md$arm, md$pat_id), mean, na.rm = TRUE)
+  p <- res$patients
+  st <- res$summary$strategy
+  ours_q <- vapply(st, \(s) mean(p$queued[p$strategy == s]), numeric(1))
+  ours_w <- vapply(st, \(s) mean(p$time_in_queue[p$strategy == s], na.rm = TRUE), numeric(1))
+  theirs_q <- rowMeans(queued)[st]
+  theirs_w <- vapply(st, \(s) mean(waited[s, ], na.rm = TRUE), numeric(1))
+  keep <- !is.nan(theirs_w) | !is.nan(ours_w)
+  rbind(
+    compare("WARDEN simulation", cons_source(nrow(p) / length(st)), label,
+            "share of patients who queued for a bed", st, unname(ours_q), unname(theirs_q),
+            exact(ours_q)),
+    compare("WARDEN simulation", cons_source(nrow(p) / length(st)), label,
+            "mean years in the queue of those who queued", st[keep], unname(ours_w[keep]),
+            unname(theirs_w[keep]), exact(ours_w[keep])))
+}
+cons_base <- pex_run(cons)
+cons_base_ref <- pex_constrained_vignette(cons_n, cons_beds_n)[[1]][[1]]
+cons_open <- cons
+cons_open$settings$constrained <- FALSE
+cons_open_res <- pex_run(cons_open)$summary
+cons_open_ref <- pex_constrained_vignette(cons_n, cons_beds_n, constrained = FALSE)[[1]][[1]]
+cons_roomy <- cons
+cons_roomy$resources$expression[cons_beds] <- "1000"
+cons_roomy_res <- pex_run(cons_roomy)$summary
+cons_roomy_ref <- pex_constrained_vignette(cons_n, 1000L)[[1]][[1]]
+cons_dsa_model <- cons
+cons_dsa_model$settings$patients <- 100L
+cons_dsa_model$settings$discount_costs <- 0.03
+cons_dsa_model$settings$discount_effects <- 0.03
+cons_dsa_model$resources$expression[cons_beds] <- "1000"
+cons_dsa_model$items$expression[cons_dsa_model$items$name == "random_seed_sicker_i"] <-
+  "sample(1:1000, 1000, replace = FALSE)"
+cons_dsa <- pex_run_dsa(cons_dsa_model)$runs
+cons_dsa_ref <- pex_constrained_vignette(100L, 1000L, one_way = TRUE)
+cons_few <- cons
+cons_few$resources$expression[cons_beds] <- "65"
+cons_rep <- pex_replicate(cons_few, n = 10L, patients = 100L)$runs
+cons_rep_ref <- pex_constrained_vignette(100L, 65L, n_runs = 10L)[[1]]
+cons_par <- cons$parameters$name
+checks$warden_constrained <- rbind(
+  ssd_rows("example_ssd_constrained, base case", cons_base$summary$strategy, cons_base$summary,
+           cons_base_ref, ssd_all, cons_source(cons_n)),
+  queue_rows("example_ssd_constrained, base case", cons_base, cons_base_ref),
+  ssd_rows("example_ssd_constrained, not constrained", cons_open_res$strategy, cons_open_res,
+           cons_open_ref, ssd_all, cons_source(cons_n)),
+  ssd_rows("example_ssd_constrained, 1,000 beds", cons_roomy_res$strategy, cons_roomy_res,
+           cons_roomy_ref, ssd_all, cons_source(cons_n)),
+  do.call(rbind, lapply(seq_along(cons_dsa_ref), function(k) {
+    par <- cons_par[(k - 1L) %% length(cons_par) + 1L]
+    bound <- if (k <= length(cons_par)) "low" else "high"
+    r <- cons_dsa[cons_dsa$parameter == par & cons_dsa$bound == bound, ]
+    ssd_rows(paste0("example_ssd_constrained, one-way: ", par, " ", bound, " (",
+                    format(r$value[1], digits = 6), ")"),
+             r$strategy, r, cons_dsa_ref[[k]][[1]], ssd_two, cons_source(100L))
+  })),
+  do.call(rbind, lapply(seq_along(cons_rep_ref), function(k) {
+    r <- cons_rep[cons_rep$run == k, ]
+    ssd_rows(paste0("example_ssd_constrained, simple PSA with 65 beds, run ", k, " of ",
+                    length(cons_rep_ref)),
+             r$strategy, r, cons_rep_ref[[k]], ssd_two, cons_source(100L))
   })))
 
 # Closed forms. Simulated means agree with expected values within three
@@ -1710,13 +1800,13 @@ if (has("hesim", "data.table", "flexsurv", "survival")) {
 # statement changes, its type and whether the statement is inside a
 # condition. In WARDEN's terms, an end is `curtime <- Inf`, a random number
 # set is `stream$random_n`, a row for one strategy is inside a condition at
-# events, scheduling at the start is an assignment, and removals are not
-# read. WARDEN stops on a statement holding a function, such as the qtimecov()
-# call that schedules death at the start of warden_no_cycles: such statements
-# are read on their own and left out, with their rows. The two lists of each
-# example agree when every row is in both.
+# events, scheduling at the start is an assignment, and removals and the
+# release of a resource are not read. WARDEN stops on a statement holding a
+# function, such as the qtimecov() call that schedules death at the start of
+# warden_no_cycles: such statements are read on their own and left out, with
+# their rows. The two lists of each example agree when every row is in both.
 effects_view <- function(fx, at_start) {
-  fx <- fx[fx$action != "remove", , drop = FALSE]
+  fx <- fx[!fx$action %in% c("remove", "release"), , drop = FALSE]
   data.frame(event = fx$event,
              name = ifelse(fx$action == "end", "curtime",
                            ifelse(fx$action == "set_random_n", paste0(fx$name, "$random_n"),
@@ -1756,7 +1846,8 @@ effects_examples <- c(example_ssd = "warden_ssd", example_markov = "warden_marko
                       `example_avoiding_cycles, without cycles` = "warden_no_cycles",
                       example_ipd = "warden_ipd",
                       `example_colon_degeling, one to one conversion` = "warden_colon",
-                      `example_colon_degeling, costs per cycle` = "warden_colon_cycles")
+                      `example_colon_degeling, costs per cycle` = "warden_colon_cycles",
+                      example_ssd_constrained = "warden_ssd_constrained")
 effects_rows <- lapply(names(effects_examples), function(article) {
   m <- pex_example(effects_examples[[article]])
   fx <- pex_event_effects(m)

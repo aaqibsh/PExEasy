@@ -158,3 +158,14 @@ test_that("pex_changes names the settings that draw patients from the patient da
                               "Weight of each patient in the draw"))
   expect_identical(ch$new, c("with_replacement", "w"))
 })
+
+test_that("pex_changes names resources by name and the constrained setting", {
+  old <- pex_example("warden_ssd_constrained")
+  new <- old
+  new$resources$expression[1] <- "600"
+  new$settings$constrained <- FALSE
+  ch <- pex_changes(old, new)
+  expect_identical(ch$section, c("Settings", "Resources"))
+  expect_identical(ch$item, c("Patients share the resources (constrained)", "beds"))
+  expect_identical(ch$new, c("no", "600"))
+})

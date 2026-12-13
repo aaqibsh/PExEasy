@@ -8,7 +8,7 @@ pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
     "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc",
     "warden_uncertainty", "warden_cycles", "warden_no_cycles", "warden_ipd",
-    "warden_colon", "warden_colon_cycles")
+    "warden_colon", "warden_colon_cycles", "warden_ssd_constrained")
 )
 }
 \arguments{
@@ -125,6 +125,15 @@ As in the article's code, the reworked model always counts 10 treatment
 cycles for the toxicities and its PSA's probabilities of a toxicity have
 half the base values as means. The tests reproduce both models and the
 PSA exactly with the article's code.
+\item \code{"warden_ssd_constrained"}: WARDEN's article "Example for a Resource
+Constrained Sick-Sicker-Dead model": the patients of a strategy share
+650 beds (\code{resources}, with \code{constrained = TRUE} in \code{\link[=pex_settings]{pex_settings()}}),
+asked for with \code{seize()} on becoming sicker and released at death; a
+patient who finds no free bed joins the queue and dies sooner, and
+becomes sicker again, taking a bed, when one is freed. The article's
+item \code{had_to_queue} is named \code{queued}. The tests reproduce the article's
+results constrained and not, its one-way analysis and its repeated runs
+exactly with its own code.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are

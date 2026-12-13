@@ -369,6 +369,25 @@ a value in a way `testServer()` cannot show it:
    base case when the base case uses average characteristics." Fix: add
    "subgroups" to the test's list, then the note and its
    `.pex_guided("subgroups", "How to read this")` in the tab.
+21. (9.18, a new test) `test-pex_des_f.R`, "patients share two beds in a
+   constrained simulation, as worked by hand": its hand values count life
+   years from time 0, but the model's patients have their first event (the
+   illness) at time 1, 2, 3 and 4, and values accumulate forward, from the
+   first event (WARDEN's rule): constrained, (2.2 + 8 + 0.5 + 6) / 4, not
+   (3.2 + 10 + 3.5 + 10) / 4; not constrained, (2.2 + 8 + 7 + 6) / 4, not
+   (3.2 + 10 + 10 + 10) / 4. Its one-way runs have `ly` (with no discount,
+   undiscounted), not `ly_undisc`. Every other expectation of the test
+   passes (who queues, the waits, the shared counts, the event counts). The
+   new test "the two beds' life years count from each patient's first
+   event" checks the right values, also those of the one-way runs (one bed:
+   (2.2 + 0.5 + 0.5 + 6) / 4). Fix: the values above, and `runs$ly`.
+22. (9.18, a new test) `test-pex_des_f.R`, "WARDEN's constrained article is
+   reproduced exactly, constrained or not", compares the share of patients
+   who queued, a one-dimensional array from `tapply()`, with a named vector
+   from `rowMeans()` by `expect_identical()`, which fails on the array's
+   dimensions. The new test "the constrained article's share of patients
+   who queued is WARDEN's" compares them as vectors and passes. Fix: wrap
+   the `tapply()` result in `c()` and compare with `expect_equal()`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -8534,3 +8553,203 @@ ICERs GBP 48,288 and 48,323); full suite 16 failed, 9 errors, 2 skipped,
 5,465 passed (the failures and errors of 5.1, as after 8.5; 39 more
 passes); `pkgdown::check_pkgdown()` finds no problems; the function index
 matches.
+
+### 9.18 Phase 3b: resources the patients share (D90)
+
+Design: WARDEN's article "Example for a Resource Constrained
+Sick-Sicker-Dead model" (example_ssd_constrained) gives the patients of a
+strategy a shared resource, 650 beds: a patient asks for a bed on becoming
+sicker and gives it back at death; a patient who finds no free bed joins
+the bed's queue and dies sooner (the time to death is multiplied by 0.8),
+and when a bed is freed the next patient in the queue has the event
+`sicker` again and takes it. WARDEN's constrained engine
+(`run_sim(constrained = TRUE)`) processes the events of all the patients
+of a strategy in time order, which a shared resource needs; a shared value
+(`shared_input()`) counts the patients who became sick. Its resources and
+shared values are made in the run's inputs and copied for each strategy.
+
+The model holds them in a section of its own, as it holds events. Asking
+for a unit is a function whose value a reaction keeps in an item, so that
+a row's condition can test it; giving a unit back is an action, as
+removing an event is. The state of a resource is read with functions that
+take its name, because formulas have no `$`. The setting `constrained`
+chooses WARDEN's engine, so that the effect of the constraint is seen by
+running the model both ways, as the article does. What `constrained =
+FALSE` means is WARDEN's: the patients are simulated one after another, so
+a resource's units carry over from patient to patient within a strategy
+(each patient finds free every unit the patients before gave back), and a
+shared value keeps its starting value (WARDEN's shared inputs are then
+copies, and `shared_incr()` gives the value unchanged); a model with
+resources that is not constrained gets a warning that says so. Running the
+article's code showed both.
+
+Two facts of WARDEN's engine shape the translation. Its constrained engine
+keeps one event queue for all the patients of a strategy, and
+`next_event()` reads the queue's next event, which may be another
+patient's: in a constrained model `next_event_time()` becomes WARDEN's
+`next_event_pt()$time`, the patient's own next event (other models keep
+`next_event()$time`, whose queue is the patient's). And random numbers
+drawn in a reaction depend, in a constrained model, on the order in which
+all the patients' events are processed, which the article warns about: its
+random numbers are drawn in the patients' inputs, and a model whose
+reactions draw them gets a warning.
+
+Specification (9.18):
+
+1. Section `resources` (simulations): `name`, `kind` (`"units"`: a
+   resource of whole units, such as beds, WARDEN's `resource_discrete()`
+   with its first come, first served queue of no limit; `"shared"`: a value
+   the patients share, such as a counter, WARDEN's `shared_input()`),
+   `expression` (a formula of the parameters, calculations and tables,
+   evaluated for each run as a calculation is: the number of units, a whole
+   number of at least 0, or the starting value, a number) and
+   `description`. Each run makes them after its parameters, calculations
+   and discount rates and before its run items, which can read them; WARDEN
+   copies them for each strategy. A run whose number of units is not a
+   whole number of at least 0, or whose starting value is not a number,
+   stops with the resource's name and the run.
+2. Setting `constrained` of `pex_settings()` (simulations; `TRUE` or
+   `FALSE`, default `FALSE` as WARDEN's): `TRUE` runs WARDEN's constrained
+   engine, in which the patients of a strategy share the resources.
+3. Formulas: `seize(r)` asks for a unit of `r` for the patient: `TRUE` if
+   the patient gets it, `FALSE` if the patient joins its queue.
+   `n_free(r)`, `n_using(r)`, `utilization(r)` (the share of units in use,
+   0 for a resource of no units) and `queue_size(r)` read a resource;
+   `had_to_queue(r)` (1 if the patient ever queued for it, 0 if not) and
+   `queue_time(r)` (the time the patient has queued: missing if never,
+   growing while queuing, the whole wait once served) read the patient's
+   use of it. `shared_value(s)` reads a shared value; `shared_add(s, x)`
+   adds `x` to it and gives the new value (the starting value in a model
+   that is not constrained). `seize()`, `had_to_queue()`, `queue_time()`
+   and `shared_add()` are for reactions to events; the others can also be
+   used in items and at the start. The first argument is the name of a
+   resource of the right kind, and a resource's name is used nowhere else.
+   They are translated to WARDEN's `seize(r)`, `r$n_free()`,
+   `r$n_using()`, `r$utilization()`, `r$queue_size()`,
+   `r$had_to_queue()`, `r$queue_wait_time_current()`, `s$value()` and
+   `shared_incr(s, x)`; their names are reserved in simulations.
+4. Action `release` (reactions to events): the target is a resource of
+   units; the formula is empty or the name of an event, which the next
+   patient in the resource's queue then has at the current time (WARDEN's
+   `release(r, resume_event = "event")`). Releasing a unit the patient does
+   not hold takes the patient out of the queue, so a release at death
+   serves both cases, as in the article.
+5. Checks: resource names follow the rules of item names and differ from
+   every parameter, calculation, table, item and event; the kind is one of
+   the two; the formula is given and uses parameters, calculations and
+   tables; the functions and the action as above. Warnings: a model with
+   resources that is not constrained (what that means, as above); a
+   constrained model whose reactions to events draw random numbers (a
+   random number function of stats or flexsurv, `mvrnorm()`, `sample()`,
+   `sample.int()`, or one of WARDEN's draws without a `seed`); a resource
+   of units that is seized but never released; a resource no formula or
+   reaction uses. The parameters and calculations a resource's formula
+   uses are used.
+6. The run (`pex_run()`, the one-way, scenario, PSA, repeated and subgroup
+   runs, several cores) passes `constrained` to WARDEN; the WARDEN script
+   writes the resources and `constrained = TRUE`; the JSON file, links,
+   `pex_changes()`, the report and the methods file carry the section and
+   the setting; `pex_event_effects()` gives a release as type
+   `"resource"`, the app's table of what each event changes has a column
+   *Releases* for a model that releases a resource, and the event diagram
+   draws the event a release gives the next patient.
+7. `pex_example("warden_ssd_constrained")`: the article's model as its
+   code writes it, constrained, with 1,000 patients, its 650 beds and its
+   shared counter; its seven parameters with the article's one-way ranges
+   and PSA distributions (those of the inputs article, 9.5), and its two
+   scenarios. The article's item `had_to_queue` is named `queued`, as
+   `had_to_queue()` is a function; the values the article sets in its
+   reactions without an input (`acquired`) or in the run's inputs
+   (`beds_free`, `value_accum`) are items per patient and strategy, which
+   reactions can set; the patients' times to death are a patient item that
+   the start schedules. Exact reproduction, in the tests and the
+   cross-check: the base case; the same model not constrained;
+   constrained with 1,000 beds (which do not run out, so the results equal
+   those of the model not constrained, as the article says); the article's
+   one-way analysis (100 patients, 1,000 beds, the seeds
+   `sample(1:1000, 1000)`, and WARDEN's default discount rates of 3%, as
+   its input block sets none); its repeated runs with 65 beds, which it
+   calls a simple PSA (10 runs of 100 patients, the inputs fixed:
+   `pex_replicate()`); and the share of patients who queued and their mean
+   time in the queue. Its probabilistic one-way analysis (`psa_bool` with
+   `sensitivity_bool`) is not an analysis of PEx Easy.
+8. The app (9.18b): a Resources grid on the events page, the setting on
+   the settings card, `release` in the reactions' actions (9.18a adds it to
+   the action and target lists, which follow the model), the formula
+   reference, and the example on Start (desktop).
+
+Plan (9.18a, R): tests first, as new blocks: `helper-pex.R` gains
+`pex_constrained_vignette()`, the article's code with its values written
+in (the base case, not constrained, a number of beds, its one-way runs and
+its repeated runs); `test-pex_des_f.R` gains blocks for the section and the
+setting (normalization, JSON and link round trips, defaults of old files),
+the checks and warnings, the translation (the functions, `release`,
+`next_event_pt()` in a constrained model only, `constrained` and
+`shared_input()` in the arguments and the script), a run's stop on a bad
+number of units, the effects table and diagram, and the example's exact
+reproduction (300 patients and 195 beds, so that the constraint binds;
+not constrained; one-way runs with 50 patients; repeated runs with 65
+beds); `test-pex_changes_f.R`, `test-pex_report_f.R` and
+`test-pex_methods_f.R` one block each. Then `R/pex_model_f.R` (the
+section, the setting, `pex_model()` and its help, the print method),
+`R/pex_expr_f.R` (the function names), `R/pex_des_f.R` (checks, compile,
+translation, runs, script, effects, the example), `R/pex_io_f.R` (sections,
+`pex_example()`), `R/pex_changes_f.R`, `R/pex_report_f.R`,
+`R/pex_methods_f.R`, `R/pex_plot_f.R` (the diagram), `R/pex_app_grid_f.R`
+(the action's label, resources among the targets, the formula columns),
+`tools/pex_crossvalidate.R` and the validation article; NEWS, D90, the
+function index, CLAUDE.md.
+
+Plan review: every point has a step. The section follows the items and
+events (columns in `.pex_cols`, a normalizer, `.pex_sections` for JSON and
+links, `.pex_change_keys`, the report's tables), so files and comparisons
+need no code of their own; old files read with no resources and
+`constrained = FALSE`. The resources' formulas are evaluated in
+`.pex_des_args()` where the calculations are, with each run's parameter
+values, so one-way, scenario, PSA and subgroup runs follow, and the check
+of a number of units names the run with the label function the
+calculations use. A model without resources and not constrained gets the
+same code as before (`constrained = FALSE` is WARDEN's default, and the
+script writes the setting only when it is `TRUE`), so no result of an
+existing model or example changes, and `next_event_pt()` replaces
+`next_event()` only in constrained models, where the queue is shared
+(checked in R: `next_event()` gave the other patient's event). A shared
+value is made with `shared_input(value, constrained = ...)`, the setting
+written in, so that no parameter or item can change how WARDEN makes it.
+The action list and the app's labels change together, so the app's grid
+test (labels as many as actions) holds. The app's table of each event's
+changes gains its column only for models that release a resource, which
+keeps the existing test's columns. WARDEN's `extract_from_reactions()`
+does not read `release()` calls (checked), as it does not read removals,
+so `pex_event_effects()` adds them from the rows, as it adds removals.
+Existing tests do not change.
+
+Status (9.18a): done. Tests: `helper-pex.R` gains
+`pex_constrained_vignette()` (the article's code, its values written in);
+`test-pex_des_f.R` gains blocks for the section and the setting, the
+checks and warnings, the translation, the two beds worked by hand, a run's
+stop, the effects, diagram and script, the article reproduced exactly
+(constrained, not, 300 beds) and its one-way analysis and repeated runs,
+and, from the review, a constrained model without resources;
+`test-pex_changes_f.R`, `test-pex_report_f.R` and `test-pex_methods_f.R`
+gain blocks for the resources and the setting. Two blocks written for
+9.18a have wrong expectations (5.1 items 21 and 22); corrected blocks
+were added next to them and pass. The cross-check runs the article's
+code: the base case (with the share of patients who queued, 15.2% without
+the intervention, and their mean time in the queue, 0.65 years), not
+constrained, 1,000 beds, its one-way analysis and its simple PSA of 10
+runs of 100 patients with 65 beds, 135 numbers, all identical; the check
+of what each event changes and of WARDEN's timed outputs include the
+example (WARDEN's `extract_from_reactions()` does not read releases, as
+it does not read removals). The cross-check now compares 2,623 numbers,
+all agree (the 2,471 of before unchanged). Full suite: the known failures
+of 5.1 items 1 to 20 and the two new ones.
+
+Code review (high): five findings, all fixed. A constrained model without
+resources got no warning about random draws in its reactions (the warning
+now follows the setting alone); the report, the methods and the printout
+said nothing of the setting when a model had no resources (a settings
+row, a key point and a line now say it); the resources paragraph of a
+model not constrained began by saying the patients shared them; the help
+of `pex_event_effects()` did not list the type `"resource"`; one-line
+templates were written with `function()`.

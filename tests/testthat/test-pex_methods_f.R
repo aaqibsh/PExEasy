@@ -302,6 +302,32 @@ test_that("the methods say how the simulated patients were drawn from the patien
                                       "replacement, weighted by `wt`"), fixed = TRUE)
 })
 
+test_that("the methods describe the resources the patients share", {
+  m <- pex_example("warden_ssd_constrained")
+  m$settings$patients <- 20L
+  md <- pex_methods(m)
+  expect_match(md, "## Resources", fixed = TRUE)
+  expect_match(md, "| `shared_accumulator` | Shared value | `0` |", fixed = TRUE)
+  expect_match(md, "first come, first served", fixed = TRUE)
+  expect_true(regexpr("## Resources", md) < regexpr("## Reactions", md))
+  expect_match(pex_methods(m, format = "html"), "<h2>Resources</h2>", fixed = TRUE)
+  m$settings$constrained <- FALSE
+  expect_match(pex_methods(m), "a shared value kept its starting value", fixed = TRUE)
+  expect_false(grepl("## Resources", pex_methods(pex_example("warden_ssd")), fixed = TRUE))
+})
+
+test_that("the methods say a simulation is constrained, with or without resources", {
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- 20L
+  expect_false(grepl("constrained engine", pex_methods(m), fixed = TRUE))
+  m$settings$constrained <- TRUE
+  expect_match(pex_methods(m), "in time order (WARDEN's constrained engine).", fixed = TRUE)
+  b <- pex_example("warden_ssd_constrained")
+  b$settings$patients <- 20L
+  expect_match(pex_methods(b), "shared its resources (beds and shared\\_accumulator).",
+               fixed = TRUE)
+})
+
 test_that("the methods describe the repeated runs of a simulation", {
   m <- pex_example("warden_ssd")
   m$settings$patients <- 20L

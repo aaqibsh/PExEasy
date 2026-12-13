@@ -1403,3 +1403,367 @@ test_that("the app's table gives what the start and each event change in a strat
   expect_match(st$Sets[st$Event == "sicker"],
                "fl.sick, the last number drawn from rnd_stream_b (if ", fixed = TRUE)
 })
+
+# Resources the patients share (D90) -------------------------------------------
+
+# Four patients fall ill at times 1 to 4 and ask for one of two beds; the
+# first dies at 3.2 and the others at 10, unless they find no bed, which
+# moves their death to half a year later. A shared value counts the times a
+# patient asks.
+beds_model <- function(constrained = TRUE, units = "n_beds") {
+  pex_model(
+    type = "des", name = "Two beds",
+    settings = pex_settings(discount_costs = 0, discount_effects = 0, patients = 4L,
+                            constrained = constrained),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = "n_beds", value = 2),
+    resources = data.frame(name = c("beds", "count"), kind = c("units", "shared"),
+                           expression = c(units, "0"), description = c("Beds", "Asked")),
+    items = data.frame(
+      name = c("t_ill", "t_death", "got", "waited", "n_seen", "q"),
+      level = c("patient", "patient", rep("patient_strategy", 4)),
+      expression = c("patient", "if (patient == 1) 3.2 else 10", "FALSE", "as.numeric(NA)",
+                     "0", "1"),
+      output = c(FALSE, FALSE, FALSE, TRUE, TRUE, FALSE)),
+    events = data.frame(name = c("ill", "death")),
+    reactions = data.frame(
+      event = c("", "", "ill", "ill", "ill", "death", "death", "death"),
+      action = c("schedule", "schedule", "set", "set", "change_time", "set", "release", "end"),
+      target = c("ill", "death", "got", "n_seen", "death", "waited", "beds", ""),
+      expression = c("t_ill", "t_death", "seize(beds)", "shared_add(count, 1)", "time + 0.5",
+                     "queue_time(beds)", "ill", ""),
+      condition = c("", "", "", "", "!got", "", "", "")),
+    outcomes = data.frame(variable = "q", kind = "qaly"))
+}
+
+test_that("a simulation's resources and its constrained setting are normalized and saved", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("warden_ssd_constrained")
+  expect_named(m$resources, c("name", "description", "kind", "expression"))
+  expect_identical(m$resources$name, c("beds", "shared_accumulator"))
+  expect_identical(m$resources$kind, c("units", "shared"))
+  expect_identical(m$resources$expression, c("650", "0"))
+  expect_true(m$settings$constrained)
+  expect_false(pex_settings()$constrained)
+  expect_error(pex_settings(constrained = NA), "constrained")
+  expect_error(pex_settings(constrained = "yes"), "constrained")
+  r <- pex_model(type = "des", resources = data.frame(
+    name = c(" beds ", "", "count"), kind = c("", "", "SHARED"), expression = c("3", "", "0")))
+  expect_identical(r$resources$name, c("beds", "count"))
+  expect_identical(r$resources$kind, c("units", "shared"))
+  expect_identical(r$resources$description, c("", ""))
+  expect_identical(nrow(pex_example("warden_ssd")$resources), 0L)
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  ssd <- pex_example("warden_ssd")
+  old <- sub(",\"resources\":\\{[^}]*\\}", "", pex_to_json(ssd, pretty = FALSE))
+  old <- sub(",\"constrained\":false", "", old, fixed = TRUE)
+  expect_false(grepl("resources|constrained", old))
+  expect_equal(pex_from_json(old), ssd)
+})
+
+test_that("resources, their functions and the release action are checked", {
+  m <- beds_model()
+  expect_identical(nrow(des_checks(m)), 0L)
+  bad <- m
+  bad$resources$name[1] <- "n_beds"
+  expect_des_check(bad, "Resources", "already used by a parameter")
+  bad <- m
+  bad$resources$name[2] <- "beds"
+  expect_des_check(bad, "Resources", "used more than once")
+  bad <- m
+  bad$resources$name[1] <- "seize"
+  expect_des_check(bad, "Resources", "reserved")
+  bad <- m
+  bad$items$name[5] <- "count"
+  expect_des_check(bad, "Items", "already used by a resource")
+  bad <- m
+  bad$resources$kind[1] <- "beds"
+  expect_des_check(bad, "Resources", "kind")
+  bad <- m
+  bad$resources$expression[1] <- ""
+  expect_des_check(bad, "Resources", "formula")
+  bad <- m
+  bad$resources$expression[1] <- "n_beds + t_ill"
+  expect_des_check(bad, "Resources", "unknown name 't_ill'")
+  bad <- m
+  bad$reactions$expression[3] <- "seize(count)"
+  expect_des_check(bad, "Reactions", "not a resource of units")
+  bad <- m
+  bad$reactions$expression[4] <- "shared_add(beds, 1)"
+  expect_des_check(bad, "Reactions", "not a shared value")
+  bad <- m
+  bad$reactions$expression[3] <- "seize(t_ill)"
+  expect_des_check(bad, "Reactions", "not a resource")
+  bad <- m
+  bad$reactions$expression[3] <- "beds"
+  expect_des_check(bad, "Reactions", "used through its functions")
+  bad <- m
+  bad$items$expression[3] <- "seize(beds)"
+  expect_des_check(bad, "Items", "reactions to events")
+  bad <- m
+  bad$items$expression[4] <- "queue_time(beds)"
+  expect_des_check(bad, "Items", "reactions to events")
+  bad <- m
+  bad$reactions[2, c("expression")] <- "had_to_queue(beds)"
+  expect_des_check(bad, "Reactions", "reactions to events")
+  ok <- m
+  ok$items$expression[5] <- "n_free(beds) + n_using(beds) + utilization(beds) + queue_size(beds) + shared_value(count)"
+  ok$reactions$expression[2] <- "t_death + n_free(beds) - 2"
+  expect_identical(nrow(des_checks(ok)), 0L)
+  bad <- m
+  bad$reactions$target[7] <- "count"
+  expect_des_check(bad, "Reactions", "'release' needs a resource of units")
+  bad <- m
+  bad$reactions$expression[7] <- "ill + 1"
+  expect_des_check(bad, "Reactions", "name of an event")
+  bad <- m
+  bad$reactions$expression[7] <- "illness"
+  expect_des_check(bad, "Reactions", "name of an event")
+  bad <- m
+  bad$reactions[1, c("action", "target", "expression")] <- list("release", "beds", "")
+  expect_des_check(bad, "Reactions", "at the start only")
+  blank <- m
+  blank$reactions$expression[7] <- ""
+  expect_identical(nrow(des_checks(blank)), 0L)
+})
+
+test_that("a model with resources warns when it is not constrained, draws in reactions or never releases", {
+  expect_des_check(beds_model(FALSE), "Resources", "one after another", "warning")
+  expect_false(any(grepl("one after another", des_checks(beds_model(), "warning")$message)))
+  draws <- beds_model()
+  draws$reactions$expression[5] <- "time + runif(1)"
+  expect_des_check(draws, "Reactions", "random numbers", "warning")
+  expect_false(any(grepl("random numbers", des_checks(beds_model(FALSE), "warning")$message)))
+  seeded <- beds_model()
+  seeded$reactions$expression[5] <- "time + draw_tte(1, dist = \"exp\", coef1 = 0, seed = 1)"
+  expect_false(any(grepl("random numbers", des_checks(seeded, "warning")$message)))
+  kept <- beds_model()
+  kept$reactions <- kept$reactions[-7, ]
+  expect_des_check(kept, "Resources", "never released", "warning")
+  unused <- beds_model()
+  unused$resources <- rbind(unused$resources,
+                            data.frame(name = "rooms", description = "", kind = "units",
+                                       expression = "1"))
+  expect_des_check(unused, "Resources", "'rooms'.*not used", "warning")
+  only_res <- beds_model()
+  only_res$parameters <- rbind(only_res$parameters, data.frame(
+    name = "spare", description = "", value = 1, dist = "fixed", se = NA, min = NA, max = NA,
+    dsa_low = NA, dsa_high = NA))
+  only_res$resources$expression[1] <- "n_beds + spare - 1"
+  expect_false(any(grepl("spare", des_checks(only_res, "warning")$message)))
+})
+
+test_that("resource functions, release and next_event_time() are written for WARDEN's constrained engine", {
+  expect_identical(deparse1(.pex_des_rename(quote(n_free(beds) + n_using(beds)))),
+                   "beds$n_free() + beds$n_using()")
+  expect_identical(deparse1(.pex_des_rename(quote(utilization(beds) * queue_size(beds)))),
+                   "beds$utilization() * beds$queue_size()")
+  expect_identical(deparse1(.pex_des_rename(quote(had_to_queue(beds) + queue_time(beds)))),
+                   "beds$had_to_queue() + beds$queue_wait_time_current()")
+  expect_identical(deparse1(.pex_des_rename(quote(shared_add(count, patient) + shared_value(count)))),
+                   "shared_incr(count, i) + count$value()")
+  expect_identical(deparse1(.pex_des_rename(quote(seize(beds)))), "seize(beds)")
+  m <- beds_model()
+  m$reactions$expression[5] <- "next_event_time() - 1"
+  prep <- .pex_des_prepare(m)
+  code <- paste(deparse(prep$react$death$react), collapse = " ")
+  expect_match(code, "release(beds, resume_event = \"ill\")", fixed = TRUE)
+  ill <- paste(deparse(prep$react$ill$react), collapse = " ")
+  expect_match(ill, "next_event_pt()$time - 1", fixed = TRUE)
+  expect_false(grepl("next_event()", ill, fixed = TRUE))
+  open <- beds_model(FALSE)
+  open$reactions$expression[5] <- "next_event_time() - 1"
+  expect_match(paste(deparse(.pex_des_prepare(open)$react$ill$react), collapse = " "),
+               "next_event()$time - 1", fixed = TRUE)
+  blank <- beds_model()
+  blank$reactions$expression[7] <- ""
+  expect_match(paste(deparse(.pex_des_prepare(blank)$react$death$react), collapse = " "),
+               "release(beds)", fixed = TRUE)
+  args <- .pex_des_args(.pex_des_prepare(beds_model()), rbind(.pex_base_values(beds_model())))
+  expect_true(args$constrained)
+  ca <- paste(deparse(args$common_all_inputs), collapse = " ")
+  expect_match(ca, "beds <- resource_discrete(2)", fixed = TRUE)
+  expect_match(ca, "count <- shared_input(0, constrained = TRUE)", fixed = TRUE)
+  expect_lt(regexpr("drq <-", ca, fixed = TRUE), regexpr("resource_discrete", ca, fixed = TRUE))
+  expect_false(.pex_des_args(.pex_des_prepare(beds_model(FALSE)),
+                             rbind(.pex_base_values(beds_model(FALSE))))$constrained)
+  expect_match(paste(deparse(.pex_des_args(.pex_des_prepare(beds_model(FALSE)),
+                                           rbind(.pex_base_values(beds_model(FALSE))))$
+                               common_all_inputs), collapse = " "),
+               "count <- shared_input(0, constrained = FALSE)", fixed = TRUE)
+})
+
+test_that("patients share two beds in a constrained simulation, as worked by hand", {
+  res <- pex_run(beds_model())
+  # Patient 3 queues at 3, gets patient 1's bed at 3.2 and dies at 3.5;
+  # patient 4 gets the bed patient 3 leaves.
+  expect_equal(res$summary$ly_undisc, rep((3.2 + 10 + 3.5 + 10) / 4, 2))
+  a <- res$patients[res$patients$strategy == "A", ]
+  expect_equal(a$n_seen, c(1, 2, 4, 5))
+  expect_equal(a$waited, c(NA, NA, 0.2, NA))
+  expect_identical(res$events$count[res$events$strategy == "A"], c(5L, 4L))
+  open <- pex_run(beds_model(FALSE))
+  expect_equal(open$summary$ly_undisc, rep((3.2 + 10 + 10 + 10) / 4, 2))
+  b <- open$patients[open$patients$strategy == "B", ]
+  expect_equal(b$n_seen, c(0, 0, 0, 0))
+  expect_true(all(is.na(b$waited)))
+  # Four beds do not run out: as if not constrained.
+  four <- beds_model()
+  four$parameters$value <- 4
+  expect_equal(pex_run(four)$summary, open$summary)
+  # A one-way analysis of the number of beds.
+  dsa <- beds_model()
+  dsa$parameters$dsa_low <- 1
+  dsa$parameters$dsa_high <- 4
+  runs <- pex_run_dsa(dsa)$runs
+  expect_equal(runs$ly_undisc[runs$bound == "high"], open$summary$ly_undisc)
+})
+
+test_that("a run stops when a resource's number of units is not a whole number", {
+  half <- beds_model(units = "n_beds + 0.5")
+  expect_error(pex_run(half), "Resource 'beds'.*whole number of at least 0")
+  neg <- beds_model(units = "-1")
+  expect_error(pex_run(neg), "Resource 'beds'.*whole number of at least 0")
+  start <- beds_model()
+  start$resources$expression[2] <- "log(-1)"
+  expect_error(suppressWarnings(pex_run(start)), "Resource 'count'.*number")
+  dsa <- beds_model()
+  dsa$parameters$dsa_low <- 1.5
+  dsa$parameters$dsa_high <- 3
+  expect_error(pex_run_dsa(dsa), "Resource 'beds'.*n_beds")
+})
+
+test_that("what each event changes lists the releases of resources", {
+  m <- beds_model()
+  fx <- pex_event_effects(m)
+  rel <- fx[fx$action == "release", ]
+  expect_identical(rel$type, "resource")
+  expect_identical(rel$name, "beds")
+  expect_identical(rel$definition, "ill")
+  s <- .pex_event_summary(m, "A")
+  expect_named(s, c("Event", "Schedules", "Changes the time of", "Removes", "Sets", "Releases",
+                    "Ends the simulation"))
+  expect_identical(s$Releases, c("", "", "beds (the next patient in its queue: ill)"))
+  blank <- m
+  blank$reactions$expression[7] <- ""
+  expect_identical(.pex_event_summary(blank, "A")$Releases, c("", "", "beds"))
+  svg <- pex_diagram_svg(m)
+  expect_match(svg, "next in the queue", fixed = TRUE)
+  expect_false(grepl("next in the queue", pex_diagram_svg(blank), fixed = TRUE))
+})
+
+test_that("the WARDEN script of a constrained model runs its base case", {
+  m <- beds_model()
+  script <- pex_to_r_script(m)
+  expect_match(script, "constrained = TRUE,", fixed = TRUE)
+  expect_match(script, "beds <- resource_discrete(2)", fixed = TRUE)
+  expect_false(grepl("constrained", pex_to_r_script(pex_test_des())))
+  lines <- strsplit(script, "\n", fixed = TRUE)[[1]]
+  lines <- lines[!grepl("^library\\(", lines)]
+  env <- new.env(parent = globalenv())
+  capture.output(suppressMessages(eval(parse(text = lines), envir = env)))
+  expect_identical(unname(env$results[[1]][[1]]$total_lys_undisc),
+                   pex_run(m)$summary$ly_undisc)
+})
+
+test_that("WARDEN's constrained article is reproduced exactly, constrained or not", {
+  m <- pex_example("warden_ssd_constrained")
+  expect_identical(nrow(des_checks(m)), 0L)
+  m$settings$patients <- 300L
+  m$resources$expression[1] <- "195"
+  same <- function(ours, theirs) {
+    for (w in list(c("cost", "total_costs"), c("qaly", "total_qalys"), c("ly", "total_lys"),
+                   c("cost_undisc", "total_costs_undisc"),
+                   c("qaly_undisc", "total_qalys_undisc"))) {
+      expect_identical(ours$summary[[w[1]]], unname(theirs[[w[2]]][ours$summary$strategy]))
+    }
+  }
+  res <- pex_run(m)
+  ref <- pex_constrained_vignette(300L, 195L)[[1]][[1]]
+  same(res, ref)
+  md <- as.data.frame(ref$merged_df)
+  queued <- tapply(md$had_to_queue, list(md$arm, md$pat_id), max)
+  expect_identical(tapply(res$patients$queued, res$patients$strategy, mean)[c("int", "noint")],
+                   rowMeans(queued)[c("int", "noint")])
+  expect_gt(mean(res$patients$queued[res$patients$strategy == "noint"]), 0.05)
+  waits <- tapply(md$time_in_queue, list(md$arm, md$pat_id), \(x) x[length(x)])
+  expect_equal(res$patients$time_in_queue[res$patients$strategy == "noint"],
+               unname(waits["noint", ]))
+  open <- m
+  open$settings$constrained <- FALSE
+  same(pex_run(open), pex_constrained_vignette(300L, 195L, constrained = FALSE)[[1]][[1]])
+  roomy <- m
+  roomy$resources$expression[1] <- "300"
+  expect_equal(pex_run(roomy)$summary, pex_run(open)$summary)
+})
+
+test_that("the constrained article's one-way analysis and repeated runs are WARDEN's exactly", {
+  m <- pex_example("warden_ssd_constrained")
+  one_way <- m
+  one_way$settings$patients <- 50L
+  one_way$settings$discount_costs <- 0.03
+  one_way$settings$discount_effects <- 0.03
+  one_way$resources$expression[1] <- "1000"
+  one_way$items$expression[one_way$items$name == "random_seed_sicker_i"] <-
+    "sample(1:1000, 1000, replace = FALSE)"
+  runs <- pex_run_dsa(one_way)$runs
+  ref <- pex_constrained_vignette(50L, one_way = TRUE)
+  n_par <- nrow(m$parameters)
+  expect_length(ref, 2L * n_par)
+  for (k in seq_along(ref)) {
+    par <- m$parameters$name[(k - 1L) %% n_par + 1L]
+    bound <- if (k <= n_par) "low" else "high"
+    r <- runs[runs$parameter == par & runs$bound == bound, ]
+    expect_identical(r$cost, unname(ref[[k]][[1]]$total_costs[r$strategy]), info = par)
+    expect_identical(r$qaly, unname(ref[[k]][[1]]$total_qalys[r$strategy]), info = par)
+  }
+  few <- m
+  few$resources$expression[1] <- "65"
+  rep_runs <- pex_replicate(few, n = 3L, patients = 100L)
+  theirs <- pex_constrained_vignette(100L, 65L, n_runs = 3L)[[1]]
+  for (k in 1:3) {
+    ours <- rep_runs$runs[rep_runs$runs$run == k, ]
+    expect_identical(ours$cost, unname(theirs[[k]]$total_costs[ours$strategy]))
+    expect_identical(ours$qaly, unname(theirs[[k]]$total_qalys[ours$strategy]))
+  }
+})
+
+test_that("the two beds' life years count from each patient's first event", {
+  # Values count forward from the first event, the illness at time = patient:
+  # constrained, 3.2 - 1, 10 - 2, 3.5 - 3 and 10 - 4 years.
+  expect_equal(pex_run(beds_model())$summary$ly_undisc, rep((2.2 + 8 + 0.5 + 6) / 4, 2))
+  expect_equal(pex_run(beds_model(FALSE))$summary$ly_undisc, rep((2.2 + 8 + 7 + 6) / 4, 2))
+  dsa <- beds_model()
+  dsa$parameters$dsa_low <- 1
+  dsa$parameters$dsa_high <- 4
+  runs <- pex_run_dsa(dsa)$runs
+  # One bed: patient 2 queues and dies at 2.5; patient 3 gets patient 1's bed.
+  expect_equal(runs$ly[runs$bound == "low"], rep((2.2 + 0.5 + 0.5 + 6) / 4, 2))
+  expect_equal(runs$ly[runs$bound == "high"], rep((2.2 + 8 + 7 + 6) / 4, 2))
+})
+
+test_that("the constrained article's share of patients who queued is WARDEN's", {
+  m <- pex_example("warden_ssd_constrained")
+  m$settings$patients <- 300L
+  m$resources$expression[1] <- "195"
+  ours <- tapply(pex_run(m)$patients$queued, rep(m$strategies$name, each = 300L), mean)
+  md <- as.data.frame(pex_constrained_vignette(300L, 195L)[[1]][[1]]$merged_df)
+  queued <- tapply(md$had_to_queue, list(md$arm, md$pat_id), max)
+  expect_equal(c(ours[c("int", "noint")]), rowMeans(queued)[c("int", "noint")])
+})
+
+test_that("every random draw of simulation formulas is known to the constrained warning", {
+  draws <- grep("^r", .pex_des_sim_funs, value = TRUE)
+  known <- c(.pex_des_random_funs, names(.pex_des_seeded))
+  expect_setequal(intersect(draws, known), draws)
+  expect_true(all(known %in% .pex_des_funs))
+})
+
+test_that("a constrained model without resources warns about draws in reactions and says so", {
+  m <- pex_example("warden_ssd")
+  m$settings$constrained <- TRUE
+  m$reactions$expression[which(m$reactions$event == "sicker")[1]] <- "runif(1)"
+  expect_des_check(m, "Reactions", "random numbers", "warning")
+  expect_output(print(m), "Resources:  none; constrained", fixed = TRUE)
+})

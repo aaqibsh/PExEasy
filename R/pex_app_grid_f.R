@@ -22,7 +22,8 @@
 .pex_formula_columns <- list(calculations = "expression", transitions = "expression",
                              state_values = "expression", entry_values = "expression",
                              curves = "expression", items = "expression",
-                             reactions = c("expression", "condition"))
+                             reactions = c("expression", "condition"),
+                             resources = "expression")
 
 # A column of a grid. A select shows `labels` for its `options` (the values
 # the model stores) when given; a new row takes `initial`, or else the first
@@ -129,6 +130,8 @@
   reactions = {
     ev <- model$events$name
     items <- model$items$name[model$items$level != "run"]
+    # Resources of units, which a release targets.
+    units <- model$resources$name[model$resources$kind == "units"]
     list(.pex_col("event", "When", "select", c("", ev), labels = c("At the start", ev),
                   counts = TRUE),
          .pex_col("strategy", "Strategy", "select", c("", model$strategies$name),
@@ -136,9 +139,10 @@
          .pex_col("action", "Action", "select", .pex_des_actions,
                   labels = c("Set an item", "Schedule an event", "Change an event's time",
                              "Remove an event", "End the simulation",
-                             "Set a stream's number"), counts = TRUE),
-         .pex_col("target", "Item or event", "select", c("", items, ev),
-                  labels = c("(none)", items, ev), counts = TRUE),
+                             "Set a stream's number", "Release a resource"), counts = TRUE),
+         .pex_col("target", if (length(units)) "Item, event or resource" else "Item or event",
+                  "select", c("", items, ev, units), labels = c("(none)", items, ev, units),
+                  counts = TRUE),
          .pex_col("expression", "Formula", "formula"),
          .pex_col("condition", "Only if (blank: always)", "formula"))
   },
@@ -461,7 +465,7 @@
   was <- unname(ids[row_ids])
   others <- c(unlist(lapply(setdiff(.pex_formula_name_sections, section),
                             function(s) model[[s]]$name)),
-              model$items$name, model$events$name)
+              model$items$name, model$events$name, model$resources$name)
   map <- .pex_grid_renames(old, new_names, was, others,
                            c(.pex_grid_reserved(model), others, old))
   x <- unclass(model)
@@ -577,7 +581,7 @@
   }
   events <- section == "events"
   others <- c(model$parameters$name, model$calculations$name, unique(model$tables$name),
-              model[[if (events) "items" else "events"]]$name)
+              model[[if (events) "items" else "events"]]$name, model$resources$name)
   map <- .pex_grid_renames(old, new_names, unname(ids[row_ids]), others,
                            c(.pex_des_reserved(), others, old))
   x <- unclass(model)

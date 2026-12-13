@@ -52,6 +52,7 @@
   items = list(name = "", description = "", level = "patient_strategy", expression = "",
                output = FALSE),
   events = list(name = "", description = ""),
+  resources = list(name = "", description = "", kind = "units", expression = ""),
   reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
                    condition = ""),
   outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = ""),
@@ -118,6 +119,13 @@
 #' @param patient_weight `NA` (equal weights) or the name of a variable of
 #'   the patient data holding each patient's weight in the draw (at least 0;
 #'   the weights need not add up to 1). Used only when patients are drawn.
+#' @param constrained `TRUE` runs a simulation with WARDEN's constrained
+#'   engine, in which the patients of a strategy share the model's
+#'   `resources` (see [pex_model()]): the events of all of them are processed
+#'   in time order, so a patient can wait for a unit another patient holds.
+#'   `FALSE` (WARDEN's default) simulates the patients one after another: the
+#'   units of a resource carry over from patient to patient, and a shared
+#'   value keeps its starting value.
 #'
 #' @return A list of settings.
 #' @seealso [pex_model()]
@@ -135,7 +143,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
                          accumulate = c("forward", "backward"),
                          patient_rows = c("in_order", "with_replacement",
                                           "without_replacement"),
-                         patient_weight = NA) {
+                         patient_weight = NA, constrained = FALSE) {
   discount_timing <- .pex_match_arg(discount_timing, "discount_timing")
   correction <- .pex_match_arg(correction, "correction")
   cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
@@ -146,6 +154,9 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
          "patient data.", call. = FALSE)
   }
   if (is.na(patient_weight) || !nzchar(patient_weight)) patient_weight <- NA_character_
+  if (!is.logical(constrained) || length(constrained) != 1L || is.na(constrained)) {
+    stop("pex_settings(): 'constrained' must be TRUE or FALSE.", call. = FALSE)
+  }
   num_args <- list(cycle_length = cycle_length, n_cycles = n_cycles,
                    discount_costs = discount_costs,
                    discount_effects = discount_effects, wtp = wtp,
@@ -178,7 +189,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     simulation_seed = .pex_as_count(simulation_seed),
     accumulate = accumulate,
     patient_rows = patient_rows,
-    patient_weight = patient_weight
+    patient_weight = patient_weight,
+    constrained = constrained
   )
 }
 
@@ -515,10 +527,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   scheduled event; `"end"` the patient's simulation, after the other rows
 #'   of the event, though its condition is tested where the row is;
 #'   `"set_random_n"`: the last number drawn from a random stream, as in a
-#'   luck adjustment), `target` (the item, event or stream), `expression`
-#'   (the formula) and `condition` (a formula; the row applies only when it
-#'   is `TRUE`). At the start only `"set"`, `"schedule"` and
-#'   `"set_random_n"` can be used.
+#'   luck adjustment; `"release"` a unit of a resource, see `resources`),
+#'   `target` (the item, event, stream or resource), `expression` (the
+#'   formula) and `condition` (a formula; the row applies only when it is
+#'   `TRUE`). At the start only `"set"`, `"schedule"` and `"set_random_n"`
+#'   can be used.
 #' @param outcomes For a simulation, a data frame of the items that are
 #'   results: `variable` (an item at the patient or patient-and-strategy
 #'   level), `kind` (`"cost"`, `"qaly"` or `"other"`), `accrual`
@@ -560,6 +573,29 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   calculation's own name stands for its base-case formula. The subgroups
 #'   share the settings. The subgroups change no result of the model;
 #'   [pex_validate()] reports rows that cannot be used.
+#' @param resources For a simulation, a data frame of what the patients of
+#'   a strategy share: `name`, `description`, `kind` (`"units"`, the
+#'   default: a resource of whole units, such as beds, WARDEN's
+#'   [resource_discrete()], whose queue is first come, first served, with no
+#'   limit; `"shared"`: a value the patients share, such as a counter,
+#'   WARDEN's [shared_input()]) and `expression` (a formula of parameters,
+#'   calculations and tables, evaluated for each run as calculations are:
+#'   the number of units, a whole number of at least 0, or the starting
+#'   value). Each strategy has its own copy. In reactions to events,
+#'   `seize(r)` asks for a unit of `r` for the patient (`TRUE` if the patient
+#'   gets it, `FALSE` if the patient joins the queue), the action
+#'   `"release"` gives it back (its formula is empty, or the name of the
+#'   event the next patient in the queue then has, at the same time; a
+#'   patient who holds no unit leaves the queue), `had_to_queue(r)` (1 if
+#'   the patient queued for it, 0 if not) and `queue_time(r)` (the time the
+#'   patient has queued: missing if never, the whole wait once served) read
+#'   the patient's use of it, and `shared_add(s, x)` adds `x` to a shared
+#'   value and gives the new value. Any formula of an item or a reaction can
+#'   read `n_free(r)`, `n_using(r)`, `utilization(r)` (the share of units in
+#'   use), `queue_size(r)` and `shared_value(s)`. The patients share the
+#'   resources only in a model with the setting `constrained` of
+#'   [pex_settings()], whose events of all the patients of a strategy are
+#'   processed in time order.
 #'
 #' @details In `transitions`, `curves`, `state_values` and `entry_values`, a
 #'   row with `strategy` set to `NA` (or `""`) is copied to every strategy that
@@ -647,7 +683,8 @@ pex_model <- function(name = "Untitled model", description = "",
                       curves = NULL, observed = NULL, parameter_groups = NULL,
                       budget = NULL, analysis_settings = pex_analysis_settings(),
                       items = NULL, events = NULL, reactions = NULL, outcomes = NULL,
-                      patient_data = NULL, subgroups = NULL, subgroup_values = NULL) {
+                      patient_data = NULL, subgroups = NULL, subgroup_values = NULL,
+                      resources = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -659,7 +696,7 @@ pex_model <- function(name = "Untitled model", description = "",
     scenarios = scenarios, observed = observed, parameter_groups = parameter_groups,
     budget = budget, items = items, events = events, reactions = reactions,
     outcomes = outcomes, patient_data = patient_data, subgroups = subgroups,
-    subgroup_values = subgroup_values
+    subgroup_values = subgroup_values, resources = resources
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -1049,6 +1086,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     budget = .pex_norm_budget(x[["budget"]]),
     items = .pex_norm_items(x[["items"]]),
     events = .pex_norm_events(x[["events"]]),
+    resources = .pex_norm_resources(x[["resources"]]),
     reactions = .pex_norm_reactions(x[["reactions"]]),
     outcomes = .pex_norm_outcomes(x[["outcomes"]]),
     patient_data = .pex_norm_patient_data(x[["patient_data"]])
@@ -2656,6 +2694,16 @@ print.pex_model <- function(x, ...) {
         nrow(m$outcomes), "\n", sep = "")
     cat("  Patients:   ", format(s$patients, big.mark = ","), " (seed ", s$simulation_seed,
         "); values accumulate ", s$accumulate, "\n", sep = "")
+    rs <- m$resources
+    if (nrow(rs) > 0L) {
+      cat("  Resources:  ", paste0(rs$name, ifelse(rs$kind == "shared", " (shared value)", ""),
+                                  collapse = ", "),
+          if (s$constrained) "; shared by the patients of each strategy" else
+            "; not constrained", "\n", sep = "")
+    } else if (s$constrained) {
+      cat("  Resources:  none; constrained (the events of all the patients of a strategy in ",
+          "time order)\n", sep = "")
+    }
     cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
         100 * s$discount_effects, "% (continuous)\n", sep = "")
   } else {

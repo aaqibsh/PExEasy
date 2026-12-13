@@ -32,8 +32,10 @@ reactions of one strategy change: a box for the start of each patient's
 simulation, one for each event in the order of the events table and one
 for the end when a reaction ends the simulation. An arrow joins the start
 or an event to each event its reactions schedule, change the time of
-(labeled "changes time") or remove (labeled "removes"), and to the end;
-it is dashed when each reaction it stands for has a condition. Hover over
+(labeled "changes time") or remove (labeled "removes"), to the event a
+release of a resource gives the next patient in its queue (labeled "next
+in the queue"), and to the end; it is dashed when each reaction it stands
+for has a condition. Hover over
 an arrow to see its reactions, and over an event to see its description
 and the items it sets. Reactions that name an event or an action the model
 does not have are left out.

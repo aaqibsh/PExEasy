@@ -786,6 +786,43 @@ the results of each cycle (the threshold and two-way analyses, results by
 time horizon or health state, survival curves and the budget impact) are not
 available for simulations yet.
 
+## Resources the patients share
+
+Patients may compete for a resource in short supply, such as hospital beds.
+A simulation's `resources` table holds each one with a name, a kind and a
+formula. A resource of units (`kind = "units"`) has a whole number of units:
+a reaction's formula takes one with `seize(beds)`, which is `TRUE` when the
+patient gets it, and a reaction with the action `"release"` gives it back,
+naming the event the next patient waiting for a unit then has. A shared value
+(`kind = "shared"`), such as a count of patients, starts at its formula's
+value, and `shared_add(name, x)` adds to it. Formulas read resources with
+`n_free()`, `n_using()`, `utilization()`, `queue_size()`, `had_to_queue()`,
+`queue_time()` and `shared_value()`. Each strategy has its own copy.
+
+With `pex_settings(constrained = TRUE)`, WARDEN's constrained engine
+processes the events of all the patients of a strategy in time order, so a
+patient who asks for a unit when none is free joins its queue. Otherwise the
+patients are simulated one after another, and each finds free every unit the
+patients before gave back. WARDEN's article on a resource constrained model
+is the example `"warden_ssd_constrained"`, in which the patients of each
+strategy share 650 beds and a patient who becomes sicker when no bed is free
+dies sooner. With 300 patients and 195 beds, some patients queue for a bed,
+more of them without the intervention:
+
+```{r}
+b <- pex_example("warden_ssd_constrained")
+b$resources[, c("name", "kind", "expression")]
+b$settings$patients <- 300
+b$resources$expression[1] <- "195"
+beds_run <- pex_run(b)
+tapply(beds_run$patients$queued, beds_run$patients$strategy, mean)
+```
+
+In a constrained model, a random number drawn in a reaction depends on the
+order in which the engine processes all the patients' events, so
+`pex_validate()` warns about such draws: draw the numbers in items, as the
+example does.
+
 ## Simulations in the app
 
 In the desktop app, *Model type* on the Start page offers *Patient-level
@@ -1226,11 +1263,13 @@ R). A few things need R, for these reasons:
 - **Patient-level simulations in the web version**: for now they run in the
   desktop version; the web version would first download WARDEN, about 80 MB,
   into the browser.
-- **WARDEN's constrained engine, code statements and functions, and Sobol
-  points** (shared resources such as beds, simulations written partly in R
-  code, quasi-random numbers): the first two are planned for the app's
-  simulations, and Sobol points need a package that PEx Easy does not use.
-  WARDEN's articles show all three in R.
+- **Resources the patients share** (a simulation's `resources`, and
+  `pex_settings(constrained = TRUE)` for WARDEN's constrained engine):
+  planned for the app's simulations; until then, add them in R.
+- **WARDEN's code statements and functions, and Sobol points**
+  (simulations written partly in R code, quasi-random numbers): the first
+  are planned for the app's simulations, and Sobol points need a package
+  that PEx Easy does not use. WARDEN's articles show both in R.
 - **WARDEN's own functions**: those a formula can use are on the app's list
   of functions, and WARDEN runs the app's simulations. Its other functions,
   such as the event queues and the debug mode, are for programmers; the R

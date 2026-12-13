@@ -2729,3 +2729,60 @@ later), **Open** (needs your input before going further).
   the reworked model's base values are written in the run items' formulas
   (`if (psa) <draw> else <value>`), as in the uncertainty article, rather
   than as parameters.
+
+### D90. Resources the patients share, with WARDEN's constrained engine — Adopted **[discuss]**
+
+- **Decision:** a simulation gains a `resources` section (name,
+  description, kind, formula), computed once per run after the parameters
+  and calculations; WARDEN copies it for each strategy. A resource of units
+  (`kind = "units"`, the default) becomes `resource_discrete(n)` and needs a
+  whole number of units of at least 0; a shared value (`kind = "shared"`)
+  becomes `shared_input(value)`. Formulas use a resource only through
+  functions that name it: `seize(r)` (takes a unit or joins the queue, and
+  is `TRUE` when the patient got one), `n_free()`, `n_using()`,
+  `utilization()`, `queue_size()`, `had_to_queue()`, `queue_time()`
+  (WARDEN's `queue_wait_time_current()`), `shared_value(s)` and
+  `shared_add(s, x)` (WARDEN's `shared_incr()`); `seize()`,
+  `had_to_queue()`, `queue_time()` and `shared_add()` only in reactions to
+  events. The new reaction `release` gives a unit back; its formula is
+  empty or the event that the next patient in the queue then has
+  (`release(r, resume_event = "ev")`). `pex_settings(constrained = TRUE)`
+  runs WARDEN's constrained engine, which processes the events of all the
+  patients of a strategy in time order; reactions then read the patient's
+  own next event with `next_event_pt()`, because `next_event()` returns
+  the next event of any patient in that engine. `pex_validate()` warns
+  about a model with resources that is not constrained, random draws in
+  the reactions of a constrained model, a resource of units that is taken
+  but never given back and a resource that nothing uses. WARDEN's article
+  "Example for a Resource Constrained Sick-Sicker-Dead model" is the
+  example `warden_ssd_constrained`, which reproduces the article's base
+  case, the model not constrained and with 1,000 beds, its one-way
+  analysis and its "simple PSA" (10 runs of 100 patients with 65 beds and
+  the inputs fixed, which `pex_replicate()` repeats) exactly. The event diagram draws an
+  arrow labeled "next in the queue" from an event that releases a unit to
+  the event it resumes, and the report, the methods and `pex_changes()`
+  list the resources.
+- **Why:** capacity, such as beds, theatres or staff, can change a
+  comparison when one strategy needs more of it, and WARDEN's constrained
+  engine is the one feature of its own that other R packages for health
+  economic evaluation lack (D86 put it in phase 3). Functions that name a
+  resource keep formulas inside the sandbox (D21): a resource is an
+  environment, and `$` stays out of formulas; each function's argument is
+  checked as a resource of the right kind before anything runs. Random
+  numbers drawn during the events of a constrained run come from one
+  stream in the order the engine processes all the patients' events, so a
+  change that moves one patient's events changes other patients' draws;
+  the article draws them before the simulation, and PEx Easy warns rather
+  than refuses, as some models accept it. Values accumulate forward from
+  each patient's first event, as in every WARDEN run, which the first
+  hand-worked test missed (5.1 item 21).
+- **[discuss]:** (1) WARDEN's other queue options are left out: last in,
+  first out (`discipline = "LIFO"`), a longest queue (`max_queue`),
+  priorities, several units per request, units added during a run
+  (`add_resource()`), changing a priority and `seize_all()`/`release_all()`
+  for several resources at once, which the article shows without running;
+  each can become a column, an argument or a function when a model needs
+  it; (2) `shared_add()` with a negative amount takes away, so
+  `shared_decr()` is not added; (3) the article's probabilistic one-way
+  analysis (`psa_bool` with `sensitivity_bool`) has no counterpart in PEx
+  Easy; (4) the app's resources follow in 9.18b.

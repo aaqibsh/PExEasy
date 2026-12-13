@@ -1413,3 +1413,112 @@ pex_colon_vignette <- function(n_patients = 5000L, reworked = FALSE, n_runs = 1L
     input_out = "n_tox")), type = "message")
   res
 }
+
+# WARDEN's article "Example for a Resource Constrained Sick-Sicker-Dead
+# model" (example_ssd_constrained) as its code writes it, run by WARDEN: the
+# base case with `beds` beds, constrained or not; with `one_way = TRUE` its
+# one-way analysis (input_block(), the seeds sample(1:1000, 1000), 1,000
+# beds and no discount rates of its own); with `n_runs` runs its repeated
+# runs ("simple PSA", psa_bool = TRUE with fixed inputs). The values are
+# written into the code, which run_sim() evaluates where this function's
+# variables cannot be seen. Returns WARDEN's results.
+pex_constrained_vignette <- function(n_patients = 1000L, beds = 650L, constrained = TRUE,
+                                     one_way = FALSE, n_runs = 1L) {
+  outputs <- c("beds_free", "beds_util", "beds_n_using", "had_to_queue", "time_in_queue",
+               "value_accum")
+  if (one_way) {
+    list_par <- list(
+      parameter_name = list("util.sick", "util.sicker", "cost.sick", "cost.sicker", "cost.int",
+                            "coef_noint", "HR_int"),
+      base_value = list(0.8, 0.5, 3000, 7000, 1000, log(0.2), 0.8),
+      DSA_min = list(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5),
+      DSA_max = list(0.9, 0.7, 5000, 9000, 2000, log(0.4), 0.9),
+      PSA_dist = list("rnorm", "rbeta_mse", "rgamma_mse", "rgamma_mse", "rgamma_mse", "rnorm",
+                      "rlnorm"),
+      a = list(0.8, 0.5, 3000, 7000, 1000, log(0.2), log(0.8)),
+      b = lapply(list(0.8, 0.5, 3000, 7000, 1000, log(0.2), log(0.8)), function(x) abs(x / 5)),
+      scenario_1 = list(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5),
+      scenario_2 = list(0.9, 0.7, 5000, 9000, 2000, log(0.4), 0.9))
+    common_all_inputs <- eval(bquote(
+      input_block(base = .(list_par[["base_value"]]),
+                  psa = pick_psa(.(list_par[["PSA_dist"]]), .(rep(1, 7)), .(list_par[["a"]]),
+                                 .(list_par[["b"]])),
+                  sens = .(list_par), names_out = .(list_par[["parameter_name"]]),
+                  dsa_names = c("DSA_min", "DSA_max")) |>
+        add_item(input = {
+          random_seed_sicker_i = sample(1:1000, 1000, replace = FALSE)
+          beds <- resource_discrete(.(beds))
+          beds_free <- beds$n_free()
+          shared_accumulator <- shared_input(0)
+          value_accum <- shared_accumulator$value()
+        })))
+    outputs <- unlist(list_par[["parameter_name"]])
+  } else {
+    common_all_inputs <- eval(bquote(add_item(input = {
+      util.sick <- 0.8
+      util.sicker <- 0.5
+      cost.sick <- 3000
+      cost.sicker <- 7000
+      cost.int <- 1000
+      coef_noint <- log(0.2)
+      HR_int <- 0.8
+      drc <- 0.035
+      drq <- 0.035
+      random_seed_sicker_i <- sample.int(100000, npats, replace = FALSE)
+      beds <- resource_discrete(.(beds))
+      beds_free <- beds$n_free()
+      shared_accumulator <- shared_input(0)
+      value_accum <- shared_accumulator$value()
+    })))
+  }
+  common_pt_inputs <- add_item(death = max(0.0000001, rnorm(n = 1, mean = 12, sd = 3)))
+  unique_pt_inputs <- add_item(fl.sick = 1, q_default = util.sick,
+                               c_default = cost.sick + if (arm == "int") {cost.int} else {0},
+                               had_to_queue = 0, time_in_queue = NA, beds_util = 0,
+                               beds_n_using = 0L)
+  init_event_list <- add_tte(arm = c("noint", "int"), evts = c("sick", "sicker", "death"),
+                             input = {
+    sick <- 0
+    sicker <- draw_tte(1, dist = "exp", coef1 = coef_noint,
+                       beta_tx = ifelse(arm == "int", HR_int, 1),
+                       seed = random_seed_sicker_i[i])
+  })
+  evt_react_list <- add_reactevt(name_evt = "sick", input = {
+    value_accum <- shared_incr(shared_accumulator, 1)
+    beds_free <- beds$n_free()
+    beds_util <- beds$utilization()
+    beds_n_using <- beds$n_using()
+  }) |>
+    add_reactevt(name_evt = "sicker", input = {
+      acquired <- seize(beds)
+      beds_free <- beds$n_free()
+      beds_util <- beds$utilization()
+      beds_n_using <- beds$n_using()
+      if (!acquired) {
+        modify_event(c(death = max(curtime, get_event("death") * 0.8)))
+      }
+      had_to_queue <- beds$had_to_queue()
+      q_default <- util.sicker
+      c_default <- cost.sicker + if (arm == "int") {cost.int} else {0}
+      fl.sick <- 0
+    }) |>
+    add_reactevt(name_evt = "death", input = {
+      time_in_queue <- beds$queue_wait_time_current()
+      release(beds, resume_event = "sicker")
+      beds_free <- beds$n_free()
+      beds_util <- beds$utilization()
+      beds_n_using <- beds$n_using()
+      q_default <- 0
+      c_default <- 0
+      curtime <- Inf
+    })
+  res <- NULL
+  utils::capture.output(res <- suppressMessages(run_sim(
+    npats = n_patients, n_sim = n_runs, psa_bool = n_runs > 1L, arm_list = c("int", "noint"),
+    common_all_inputs = common_all_inputs, common_pt_inputs = common_pt_inputs,
+    unique_pt_inputs = unique_pt_inputs, init_event_list = init_event_list,
+    evt_react_list = evt_react_list, util_ongoing_list = "q_default",
+    cost_ongoing_list = "c_default", sensitivity_bool = one_way, constrained = constrained,
+    ipd = 1, input_out = outputs)), type = "message")
+  res
+}

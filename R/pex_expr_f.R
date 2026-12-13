@@ -58,7 +58,8 @@
 
 # The functions that only simulation formulas have: those of stats above,
 # flexsurv's (those WARDEN imports, and the quantiles above), MASS's
-# mvrnorm() and WARDEN's helpers. Their names are reserved in simulations.
+# mvrnorm(), WARDEN's helpers and the functions of resources (D90), which
+# .pex_check_des_ast() checks apart. Their names are reserved in simulations.
 .pex_des_sim_funs <- c(
   .pex_des_stats_funs,
   "pgompertz", "pllogis", "pweibullPH", "rgengamma", "rgompertz", "rllogis", "rweibullPH",
@@ -68,7 +69,8 @@
   "qcond_gamma", "pcond_gompertz", "rcond_gompertz", "rcond_gompertz_lu", "rgamma_mse",
   "qgamma_mse", "rbeta_mse", "qbeta_mse", "rdirichlet", "rdirichlet_prob", "rpoisgamma",
   "draw_categorical", "qcategorical", "qtimecov", "adj_val", "next_event_time",
-  "patient_value", "paste0"
+  "patient_value", "paste0", "seize", "n_free", "n_using", "utilization", "queue_size",
+  "had_to_queue", "queue_time", "shared_value", "shared_add"
 )
 
 # The functions of patient-level simulations' formulas (D86), which WARDEN

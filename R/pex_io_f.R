@@ -4,8 +4,8 @@
                    "correlations", "calculations", "tables", "transitions", "curves",
                    "state_values", "entry_values", "scenarios", "subgroups",
                    "subgroup_values", "observed",
-                   "parameter_groups", "budget", "items", "events", "reactions", "outcomes",
-                   "patient_data")
+                   "parameter_groups", "budget", "items", "events", "resources", "reactions",
+                   "outcomes", "patient_data")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -409,7 +409,7 @@ pex_to_r_script <- function(model, path = NULL) {
   # defaults.
   s <- model$settings
   sim_settings <- c("patients", "simulation_seed", "accumulate", "patient_rows",
-                    "patient_weight")
+                    "patient_weight", "constrained")
   s <- s[!(names(s) %in% sim_settings & mapply(identical, s, pex_settings()[names(s)]))]
   settings <- paste0("    ", names(s), " = ", vapply(s, value, character(1)))
   # Only the analysis settings that differ from the defaults.
@@ -635,6 +635,15 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   cycles for the toxicities and its PSA's probabilities of a toxicity have
 #'   half the base values as means. The tests reproduce both models and the
 #'   PSA exactly with the article's code.
+#' * `"warden_ssd_constrained"`: WARDEN's article "Example for a Resource
+#'   Constrained Sick-Sicker-Dead model": the patients of a strategy share
+#'   650 beds (`resources`, with `constrained = TRUE` in [pex_settings()]),
+#'   asked for with `seize()` on becoming sicker and released at death; a
+#'   patient who finds no free bed joins the queue and dies sooner, and
+#'   becomes sicker again, taking a bed, when one is freed. The article's
+#'   item `had_to_queue` is named `queued`. The tests reproduce the article's
+#'   results constrained and not, its one-way analysis and its repeated runs
+#'   exactly with its own code.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
@@ -688,7 +697,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                                  "cancer_psm", "warden_ssd", "warden_markov",
                                  "warden_inputs", "warden_ssd_stream", "warden_ebc",
                                  "warden_uncertainty", "warden_cycles", "warden_no_cycles",
-                                 "warden_ipd", "warden_colon", "warden_colon_cycles")) {
+                                 "warden_ipd", "warden_colon", "warden_colon_cycles",
+                                 "warden_ssd_constrained")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
@@ -706,7 +716,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                   warden_no_cycles = .pex_example_warden_avoiding_cycles(FALSE),
                   warden_ipd = .pex_example_warden_ipd(),
                   warden_colon = .pex_example_warden_colon(FALSE),
-                  warden_colon_cycles = .pex_example_warden_colon(TRUE))
+                  warden_colon_cycles = .pex_example_warden_colon(TRUE),
+                  warden_ssd_constrained = .pex_example_warden_ssd_constrained())
   pex_dsa_fill_ranges(model)
 }
 

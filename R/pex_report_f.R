@@ -469,7 +469,16 @@ img, svg { max-width: 100%; height: auto; }
                 backward = paste("Accumulated backward: a value counts back to the previous",
                                  "event at which a reaction set it"))[[s$accumulate]],
               pct(s$discount_costs), pct(s$discount_effects), .pex_money(s$wtp, s$currency),
-              .pex_comparator(model)))
+              .pex_comparator(model))) |>
+    rbind(if (nrow(model$resources) > 0L || s$constrained) {
+      data.frame(Setting = "Resources", Value = if (nrow(model$resources) == 0L) {
+        "None; the events of all the patients of a strategy are processed in time order (constrained)"
+      } else if (s$constrained) {
+        "Shared by the patients of each strategy (constrained)"
+      } else {
+        "Not shared: the patients are simulated one after another (not constrained)"
+      })
+    })
 }
 
 .pex_des_tables <- function(model) {
@@ -480,7 +489,8 @@ img, svg { max-width: 100%; height: auto; }
              patient_strategy = "Each patient, in each strategy")
   action <- c(set = "Set", schedule = "Schedule", change_time = "Change the time of",
               remove = "Remove", end = "End the patient's simulation",
-              set_random_n = "Set the last number drawn from")
+              set_random_n = "Set the last number drawn from",
+              release = "Release a unit of")
   kind <- c(cost = "Cost", qaly = "Utility (QALYs)", other = "Other")
   accrual <- c(ongoing = "Per year, over time", instant = "Once, at an event",
                cycle = "Once per cycle")
@@ -495,7 +505,30 @@ img, svg { max-width: 100%; height: auto; }
                            Action = unname(action[rx$action]), Target = rx$target,
                            Formula = rx$expression, Condition = rx$condition),
     outcomes = data.frame(Item = oc$variable, Kind = unname(kind[oc$kind]),
-                          Counted = unname(accrual[oc$accrual]), Description = oc$description))
+                          Counted = unname(accrual[oc$accrual]), Description = oc$description),
+    resources = data.frame(Resource = model$resources$name,
+                           Kind = unname(c(units = "Units", shared = "Shared value")[
+                             model$resources$kind]),
+                           Formula = model$resources$expression,
+                           Description = model$resources$description))
+}
+
+# The paragraph on resources, shared by the report and the methods file.
+.pex_des_resources_note <- function(model) {
+  paste(
+    "Each strategy had its own copy of these resources, made at the start of each run from",
+    "the formula: the number of units of a resource, or the starting value of a shared value.",
+    if (isTRUE(model$settings$constrained)) {
+      paste("The patients of a strategy shared them: the events of all the patients of a",
+            "strategy were processed in time order (WARDEN's constrained engine), a patient",
+            "who asked for a unit when none was free joined the resource's queue, first come,",
+            "first served, and a release gave the unit to the next patient in the queue, who",
+            "then had the event the release names.")
+    } else {
+      paste("The model was not constrained: the patients were simulated one after another, so",
+            "each patient found free every unit the patients before had given back, and a",
+            "shared value kept its starting value.")
+    })
 }
 
 # How to read the event diagram, in the app and the report.
@@ -503,7 +536,8 @@ img, svg { max-width: 100%; height: auto; }
   "In the event diagram, arrows go from the start of each patient's simulation, or from",
   "an event, to the events its reactions schedule, change the time of or remove, and to",
   "End when a reaction ends the patient's simulation. A dashed arrow stands for reactions",
-  "that each have a condition.")
+  "that each have a condition. An arrow labeled next in the queue goes to the event a",
+  "release of a resource gives the next patient waiting for it.")
 
 # The paragraph on reactions, shared by the report and the methods file.
 .pex_des_reactions_note <- paste(
@@ -532,6 +566,10 @@ img, svg { max-width: 100%; height: auto; }
            "</p>"),
     .pex_html_table(tb$items, caption = "Items", code = c(1L, 4L)),
     .pex_report_patient_data(model),
+    if (nrow(model$resources) > 0L) {
+      c("<h2>Resources</h2>", paste0("<p>", .pex_xml(.pex_des_resources_note(model)), "</p>"),
+        .pex_html_table(tb$resources, caption = "Resources", code = c(1L, 3L)))
+    },
     "<h2>Reactions</h2>",
     paste0("<p>", .pex_xml(.pex_des_reactions_note), "</p>"),
     .pex_html_table(tb$reactions, caption = "Reactions", code = 4:6),

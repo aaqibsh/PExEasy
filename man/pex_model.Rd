@@ -31,7 +31,8 @@ pex_model(
   outcomes = NULL,
   patient_data = NULL,
   subgroups = NULL,
-  subgroup_values = NULL
+  subgroup_values = NULL,
+  resources = NULL
 )
 }
 \arguments{
@@ -165,10 +166,11 @@ it is scheduled; \code{"change_time"} of a scheduled event; \code{"remove"} a
 scheduled event; \code{"end"} the patient's simulation, after the other rows
 of the event, though its condition is tested where the row is;
 \code{"set_random_n"}: the last number drawn from a random stream, as in a
-luck adjustment), \code{target} (the item, event or stream), \code{expression}
-(the formula) and \code{condition} (a formula; the row applies only when it
-is \code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and
-\code{"set_random_n"} can be used.}
+luck adjustment; \code{"release"} a unit of a resource, see \code{resources}),
+\code{target} (the item, event, stream or resource), \code{expression} (the
+formula) and \code{condition} (a formula; the row applies only when it is
+\code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and \code{"set_random_n"}
+can be used.}
 
 \item{outcomes}{For a simulation, a data frame of the items that are
 results: \code{variable} (an item at the patient or patient-and-strategy
@@ -214,6 +216,30 @@ for a parameter, a formula for a calculation, in which the
 calculation's own name stands for its base-case formula. The subgroups
 share the settings. The subgroups change no result of the model;
 \code{\link[=pex_validate]{pex_validate()}} reports rows that cannot be used.}
+
+\item{resources}{For a simulation, a data frame of what the patients of
+a strategy share: \code{name}, \code{description}, \code{kind} (\code{"units"}, the
+default: a resource of whole units, such as beds, WARDEN's
+\code{\link[=resource_discrete]{resource_discrete()}}, whose queue is first come, first served, with no
+limit; \code{"shared"}: a value the patients share, such as a counter,
+WARDEN's \code{\link[=shared_input]{shared_input()}}) and \code{expression} (a formula of parameters,
+calculations and tables, evaluated for each run as calculations are:
+the number of units, a whole number of at least 0, or the starting
+value). Each strategy has its own copy. In reactions to events,
+\code{seize(r)} asks for a unit of \code{r} for the patient (\code{TRUE} if the patient
+gets it, \code{FALSE} if the patient joins the queue), the action
+\code{"release"} gives it back (its formula is empty, or the name of the
+event the next patient in the queue then has, at the same time; a
+patient who holds no unit leaves the queue), \code{had_to_queue(r)} (1 if
+the patient queued for it, 0 if not) and \code{queue_time(r)} (the time the
+patient has queued: missing if never, the whole wait once served) read
+the patient's use of it, and \code{shared_add(s, x)} adds \code{x} to a shared
+value and gives the new value. Any formula of an item or a reaction can
+read \code{n_free(r)}, \code{n_using(r)}, \code{utilization(r)} (the share of units in
+use), \code{queue_size(r)} and \code{shared_value(s)}. The patients share the
+resources only in a model with the setting \code{constrained} of
+\code{\link[=pex_settings]{pex_settings()}}, whose events of all the patients of a strategy are
+processed in time order.}
 }
 \value{
 An object of class \code{pex_model}.

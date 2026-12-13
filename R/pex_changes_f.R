@@ -11,7 +11,7 @@
   entry_values = c("strategy", "state", "value"), scenarios = c("scenario", "input"),
   subgroups = "name", subgroup_values = c("subgroup", "input"),
   observed = c("strategy", "curve", "time"), parameter_groups = c("group", "parameter"),
-  budget = c("year", "strategy"), items = "name", events = "name",
+  budget = c("year", "strategy"), items = "name", events = "name", resources = "name",
   reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
   patient_data = c("patient", "variable"))
 
@@ -23,7 +23,7 @@
   scenarios = "Scenarios", subgroups = "Subgroups", subgroup_values = "Subgroup values",
   observed = "Observed survival",
   parameter_groups = "Parameter groups", budget = "Budget", items = "Items",
-  events = "Events", reactions = "Reactions", outcomes = "Outcomes",
+  events = "Events", resources = "Resources", reactions = "Reactions", outcomes = "Outcomes",
   patient_data = "Patient data")
 
 # The app's names of the columns that are not keys (the value of a scenario
@@ -46,7 +46,8 @@
   currency = "Currency", comparator = "Comparator", patients = "Number of patients",
   simulation_seed = "Simulation seed", accumulate = "Values accumulate",
   patient_rows = "Patients from the patient data",
-  patient_weight = "Weight of each patient in the draw")
+  patient_weight = "Weight of each patient in the draw",
+  constrained = "Patients share the resources (constrained)")
 .pex_change_analysis <- c(
   psa_samples = "PSA: number of samples", psa_seed = "PSA: random seed",
   wtp_max = "PSA: highest threshold for the curves",
@@ -100,10 +101,10 @@
 #' its values; the pair of parameters of a correlation, in either
 #' order; the strategy, curve and time of an observed point; the group and
 #' parameter of a parameter group; the year and strategy of a budget row;
-#' the name of an item or an event; the event, strategy, action and target of
-#' a reaction; and the item of an outcome. A renamed row is therefore removed
-#' and added. A repeated row (which
-#' makes a model invalid) is matched in turn. Numbers are compared exactly,
+#' the name of an item, an event or a resource; the event, strategy, action
+#' and target of a reaction; and the item of an outcome. A renamed row is
+#' therefore removed and added. A repeated row (which makes a model invalid)
+#' is matched in turn. Numbers are compared exactly,
 #' as saved files keep them, and written with 15 significant digits, or 17
 #' when 15 would write two different numbers alike.
 #'

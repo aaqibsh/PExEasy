@@ -793,6 +793,34 @@ So do the costs and QALYs of the article's 5 PSA samples of 1,000 patients
 largest difference is
 `r sci(max(abs(colon_rows$difference[grepl("PSA", colon_rows$model)])))`).
 
+"Example for a Resource Constrained Sick-Sicker-Dead model"
+(example_ssd_constrained) gives the 1,000 patients of each strategy 650
+hospital beds to share. A patient who falls sicker takes a bed or, when none
+is free, joins the queue for one and dies sooner; a patient who dies frees
+the bed, and the next patient in the queue then takes it. WARDEN's
+constrained engine processes the events of all the patients of a strategy
+in time order. In `pex_example("warden_ssd_constrained")` the beds are a
+resource of units and the article's running count of the patients who fell
+ill is a shared value; a formula takes a bed with `seize(beds)`, and a
+reaction with the action `"release"` gives it back. With the article's
+patients and beds,
+every number agrees exactly, including the share of each strategy's patients
+who queued and the mean time in the queue of those who did, which the
+article plots:
+
+```{r, echo = FALSE}
+cons_rows <- sim_rows[startsWith(sim_rows$model, "example_ssd_constrained"), ]
+cons_more <- cons_rows[!grepl("base case", cons_rows$model), ]
+show(cons_rows[grepl("base case", cons_rows$model), ], "WARDEN")
+```
+
+So do the `r nrow(cons_more)` numbers of the model not constrained, with
+1,000 beds, which never run out, in the article's one-way analysis of 100
+patients with WARDEN's default discount rates of 3%, and in its "simple
+PSA", 10 runs of 100 patients with 65 beds and the inputs fixed, which
+`pex_replicate()` repeats (the largest difference is
+`r sci(max(abs(cons_more$difference)))`).
+
 WARDEN's `extract_from_reactions()` lists what the reactions to each event
 change by reading their code: each item or event that a statement assigns,
 schedules or moves, and whether the statement is inside a condition. The
@@ -804,8 +832,8 @@ schedules, moves or removes. Read by WARDEN's function, the code PEx Easy
 writes for the reactions of each example, and for the start of each
 strategy, has the rows `pex_event_effects()` gives, with WARDEN's names for
 an end (`curtime <- Inf`) and for a random number set
-(`stream$random_n`), and without removals, which WARDEN's function does not
-read. Every row is in both lists:
+(`stream$random_n`), and without removals and the release of a resource,
+which WARDEN's function does not read. Every row is in both lists:
 
 ```{r, echo = FALSE}
 eff <- results[results$check == "WARDEN function", ]

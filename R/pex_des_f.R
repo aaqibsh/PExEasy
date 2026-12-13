@@ -9,10 +9,45 @@
 # translation adds only fixed code around the formulas.
 
 .pex_des_levels <- c("run", "patient", "patient_strategy")
-.pex_des_actions <- c("set", "schedule", "change_time", "remove", "end", "set_random_n")
+.pex_des_actions <- c("set", "schedule", "change_time", "remove", "end", "set_random_n",
+                      "release")
 .pex_des_kinds <- c("cost", "qaly", "other")
 .pex_des_accruals <- c("ongoing", "instant", "cycle")
 .pex_des_max_patients <- 1e6
+
+# Resources the patients of a strategy share (D90): their kinds, the
+# functions of formulas that use them with the kind of resource each takes,
+# those that only reactions to events can use, and the methods of WARDEN's
+# resources that the others call, as r$method().
+.pex_des_resource_kinds <- c("units", "shared")
+.pex_des_resource_funs <- c(seize = "units", n_free = "units", n_using = "units",
+                            utilization = "units", queue_size = "units",
+                            had_to_queue = "units", queue_time = "units",
+                            shared_value = "shared", shared_add = "shared")
+.pex_des_event_only <- c("seize", "had_to_queue", "queue_time", "shared_add")
+.pex_des_resource_methods <- c(n_free = "n_free", n_using = "n_using",
+                               utilization = "utilization", queue_size = "queue_size",
+                               had_to_queue = "had_to_queue",
+                               queue_time = "queue_wait_time_current", shared_value = "value")
+
+# The functions of formulas that draw random numbers, and WARDEN's draws
+# that do unless they are given a seed, with their arguments (a seed can be
+# given by position). In a constrained model, the numbers drawn in a
+# reaction depend on the order in which the events of all the patients are
+# processed.
+.pex_des_random_funs <- c("rexp", "rweibull", "rgamma", "rlnorm", "rnorm", "runif", "rbeta",
+                          "rbinom", "rpois", "rlogis", "rnbinom", "rgengamma", "rgompertz",
+                          "rllogis", "rweibullPH", "mvrnorm", "sample", "sample.int")
+.pex_des_seeded <- list(
+  draw_tte = \(n_chosen, dist, coef1, coef2, coef3, ..., beta_tx, seed) NULL,
+  rcond_gompertz = \(n, shape, rate, lower_bound, seed) NULL,
+  rcond_gompertz_lu = \(n, shape, rate, lower_bound, upper_bound, seed) NULL,
+  rgamma_mse = \(n, mean_v, se, seed) NULL,
+  rbeta_mse = \(n, mean_v, se, seed) NULL,
+  rdirichlet = \(n, alpha, seed) NULL,
+  rdirichlet_prob = \(n, alpha, se, seed) NULL,
+  rpoisgamma = \(n, rate, theta, obs_time, t_reps, seed, return_ind_rate, return_df) NULL
+)
 
 # PEx Easy's built-in names and WARDEN's names for them. `psa` is TRUE in
 # the runs of a probabilistic analysis, where an item can draw its own
@@ -88,6 +123,14 @@
   .pex_rows(out, nzchar(out$name) | nzchar(out$description))
 }
 
+.pex_norm_resources <- function(x) {
+  out <- .pex_df(x, "resources")
+  out <- .pex_rows(out, nzchar(out$name) | nzchar(out$description) | nzchar(out$expression))
+  out$kind <- tolower(out$kind)
+  out$kind[!nzchar(out$kind)] <- "units"
+  out
+}
+
 .pex_norm_reactions <- function(x) {
   out <- .pex_df(x, "reactions")
   out <- .pex_rows(out, Reduce(`|`, lapply(out, nzchar)))
@@ -144,18 +187,21 @@
   }
 }
 
-# Names of items and events: like other names, not reserved, different from
-# every parameter, calculation and table and from each other; events need two
-# characters and there must be two of them (WARDEN's rules).
+# Names of items, events and resources: like other names, not reserved,
+# different from every parameter, calculation and table and from each other;
+# events need two characters and there must be two of them (WARDEN's rules).
 .pex_check_des_names <- function(log, model, reserved) {
   it <- model$items$name
   ev <- model$events$name
+  rs <- model$resources$name
   .pex_check_names(log, "Items", "Item", it)
   .pex_check_names(log, "Events", "Event", ev)
+  .pex_check_names(log, "Resources", "Resource", rs)
   # The cycles of an outcome counted per cycle are items with WARDEN's names.
   .pex_check_identifiers(log, "Items", "Item", setdiff(it, .pex_cycle_items(model$outcomes)),
                          reserved, .pex_warden_suffixes)
   .pex_check_identifiers(log, "Events", "Event", ev, reserved, .pex_warden_suffixes)
+  .pex_check_identifiers(log, "Resources", "Resource", rs, reserved, .pex_warden_suffixes)
   kinds <- c(rep("a parameter", nrow(model$parameters)),
              rep("a calculation", nrow(model$calculations)),
              rep("a table", length(unique(model$tables$name))))
@@ -163,12 +209,15 @@
   taken <- function(section, label, names, pool, kinds) {
     for (nm in unique(names[nzchar(names) & names %in% pool])) {
       log$add("error", section, nm, label, " ", .pex_q(nm), ": the name is already used by ",
-              kinds[match(nm, pool)], "; parameters, calculations, tables, items and ",
-              "events need different names.")
+              kinds[match(nm, pool)], "; parameters, calculations, tables, items, events ",
+              "and resources need different names.")
     }
   }
-  taken("Items", "Item", it, c(pool, ev), c(kinds, rep("an event", length(ev))))
-  taken("Events", "Event", ev, pool, kinds)
+  as_event <- rep("an event", length(ev))
+  as_resource <- rep("a resource", length(rs))
+  taken("Items", "Item", it, c(pool, ev, rs), c(kinds, as_event, as_resource))
+  taken("Events", "Event", ev, c(pool, rs), c(kinds, as_resource))
+  taken("Resources", "Resource", rs, pool, kinds)
   for (nm in unique(ev[nzchar(ev) & nchar(ev) < 2L])) {
     log$add("error", "Events", nm, "Event ", .pex_q(nm), ": an event name needs at ",
             "least two characters.")
@@ -227,6 +276,7 @@
   it <- model$items
   ev <- model$events$name
   streams <- .pex_des_streams(it)
+  units <- model$resources$name[model$resources$kind == "units"]
   for (k in seq_len(nrow(rx))) {
     where <- paste0(.pex_des_row_where(rx, k), ": ")
     add <- function(...) log$add("error", "Reactions", paste("row", k), where, ...)
@@ -266,12 +316,24 @@
       }
     } else if (act == "end") {
       if (nzchar(target)) add("'end' has no target; leave it empty.")
+    } else if (act == "release") {
+      if (!target %in% units) {
+        add("'release' needs a resource of units as its target",
+            if (nzchar(target)) paste0("; ", .pex_q(target), " is not one") else "", ".")
+      }
     } else if (!target %in% ev) {
       add(.pex_q(act), " needs an event as its target",
           if (nzchar(target)) paste0("; ", .pex_q(target), " is not an event") else "", ".")
     }
     needs_formula <- act %in% c("set", "schedule", "change_time", "set_random_n")
-    if (needs_formula && !nzchar(rx$expression[k])) {
+    if (act == "release") {
+      # The event the next patient in the queue has (WARDEN's resume_event).
+      if (nzchar(rx$expression[k]) && !rx$expression[k] %in% ev) {
+        add("the formula of 'release' is empty or the name of an event, which the next ",
+            "patient in the queue then has; ", .pex_q(rx$expression[k]), " is not the name ",
+            "of an event.")
+      }
+    } else if (needs_formula && !nzchar(rx$expression[k])) {
       add(.pex_q(act), " needs a formula.")
     } else if (!needs_formula && nzchar(rx$expression[k])) {
       add(.pex_q(act), " has no formula; leave it empty.")
@@ -442,9 +504,12 @@
 # has_event() may name, `in_reaction` whether those two may be used, and
 # `streams` the random streams, used only through draw_n() and random_n().
 # `patient_vars` are the variables of the patient data, or NULL where a
-# formula is for a whole run and cannot read them.
+# formula is for a whole run and cannot read them. `resources` are the kinds
+# of the resources, named by resource; a formula uses a resource only
+# through the functions of .pex_des_resource_funs.
 .pex_check_des_ast <- function(expr, symbols, events, where, in_reaction,
-                               streams = character(), patient_vars = NULL) {
+                               streams = character(), patient_vars = NULL,
+                               resources = character()) {
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)
   is_missing <- function(a) is.symbol(a) && !nzchar(as.character(a))
   walk <- function(e) {
@@ -459,6 +524,15 @@
       if (length(e) != 1L || is.na(e)) fail("text must be one value in quotes.")
     } else if (is.symbol(e)) {
       nm <- as.character(e)
+      if (nm %in% names(resources)) {
+        fail(if (resources[[nm]] == "shared") "the shared value '" else "the resource '", nm,
+             "' is used through its functions, such as ",
+             if (resources[[nm]] == "shared") {
+               paste0("shared_value(", nm, ") or shared_add(", nm, ", 1)")
+             } else {
+               paste0("n_free(", nm, ") or seize(", nm, ")")
+             }, ".")
+      }
       if (!nm %in% symbols) fail("unknown name '", nm, "'.")
       if (nm %in% streams) {
         fail("the random stream '", nm, "' is used through draw_n(", nm, ") or random_n(",
@@ -468,6 +542,31 @@
       fn <- e[[1L]]
       if (!is.symbol(fn)) fail("this kind of expression is not allowed.")
       fname <- as.character(fn)
+      if (fname %in% names(.pex_des_resource_funs)) {
+        kind <- .pex_des_resource_funs[[fname]]
+        what <- if (kind == "units") "a resource of units" else "a shared value"
+        if (fname %in% .pex_des_event_only && !in_reaction) {
+          fail(fname, "() can only be used in reactions to events.")
+        }
+        a <- as.list(e)[-1L]
+        n_args <- if (fname == "shared_add") 2L else 1L
+        if (length(a) != n_args || !is.null(names(a)) || !is.symbol(a[[1L]])) {
+          example <- names(resources)[resources == kind][1L]
+          if (is.na(example)) example <- if (kind == "units") "beds" else "counter"
+          fail(fname, "() takes the name of ", what,
+               if (fname == "shared_add") " and the number to add", ", such as ", fname, "(",
+               example, if (fname == "shared_add") ", 1", ").")
+        }
+        nm <- as.character(a[[1L]])
+        if (!nm %in% names(resources)) {
+          fail(fname, "() takes the name of ", what, ", and '", nm, "' is not a resource.")
+        }
+        if (resources[[nm]] != kind) {
+          fail(fname, "() takes the name of ", what, ", and '", nm, "' is not ", what, ".")
+        }
+        if (fname == "shared_add") walk(a[[2L]])
+        return(invisible(NULL))
+      }
       if (fname == "random_stream") {
         fail("random_stream() must be the whole formula of an item, such as ",
              "random_stream(100).")
@@ -539,7 +638,7 @@
         for (nm in names(a)) {
           if (nm %in% .pex_des_time_args[[fname]]) {
             .pex_check_des_ast(a[[nm]], c(symbols, "at"), events, where, in_reaction, streams,
-                               patient_vars)
+                               patient_vars, resources)
           } else {
             walk(a[[nm]])
           }
@@ -627,7 +726,10 @@
 #   above for every strategy the row is for, in rows for all strategies or
 #   for that strategy (their times; Inf when such a row's condition was
 #   FALSE), `strategy`, `patient`, `patients` and `run`;
-# * reactions: every item and every built-in name.
+# * reactions: every item and every built-in name;
+# * resources: parameters, calculations and tables, as calculations.
+# Items and reactions use resources through their functions only; the
+# formula of a release is the name of an event, checked with the reactions.
 .pex_des_compile <- function(model, log = NULL) {
   failed <- FALSE
   attempt <- function(section, item, code) {
@@ -659,6 +761,16 @@
       e
     })
   })
+  rs <- model$resources
+  resources <- stats::setNames(rs$kind, rs$name)
+  resource_expr <- lapply(seq_len(nrow(rs)), function(k) {
+    where <- paste0("Resource ", .pex_q(rs$name[k]))
+    attempt("Resources", rs$name[k], {
+      e <- .pex_parse(rs$expression[k], where)
+      .pex_check_ast(e, base, tbl, where)
+      e
+    })
+  })
   it <- model$items
   streams <- .pex_des_streams(it)
   patient_vars <- unique(model$patient_data$variable)
@@ -680,9 +792,9 @@
             stop(where, ": write random_stream(n), with n the number of random numbers ",
                  "to make for each patient.", call. = FALSE)
           }
-          .pex_check_des_ast(e[[2L]], seen, ev, where, FALSE, streams, pv)
+          .pex_check_des_ast(e[[2L]], seen, ev, where, FALSE, streams, pv, resources)
         } else {
-          .pex_check_des_ast(e, seen, ev, where, FALSE, streams, pv)
+          .pex_check_des_ast(e, seen, ev, where, FALSE, streams, pv, resources)
         }
         check_strategies(e, where)
         e
@@ -714,12 +826,14 @@
       attempt("Reactions", paste("row", k), {
         w <- paste0(where, ", ", part)
         e <- .pex_parse(text, w)
-        .pex_check_des_ast(e, symbols, ev, w, !at_start, streams, patient_vars)
+        .pex_check_des_ast(e, symbols, ev, w, !at_start, streams, patient_vars, resources)
         check_strategies(e, w)
         e
       })
     }
-    if (nzchar(rx$expression[k])) react_expr[k] <- list(check(rx$expression[k], "formula"))
+    if (nzchar(rx$expression[k]) && rx$action[k] != "release") {
+      react_expr[k] <- list(check(rx$expression[k], "formula"))
+    }
     if (nzchar(rx$condition[k])) cond_expr[k] <- list(check(rx$condition[k], "condition"))
     if (at_start && rx$action[k] == "schedule") {
       scheduled <- c(scheduled, rx$target[k])
@@ -727,7 +841,80 @@
     }
   }
   list(calc_expr = calc_expr, item_expr = item_expr, react_expr = react_expr,
-       cond_expr = cond_expr, failed = failed)
+       cond_expr = cond_expr, resource_expr = resource_expr, failed = failed)
+}
+
+# The kinds of the resources (their names are checked with those of items
+# and events, their formulas when compiled), and warnings: resources in a
+# model that is not constrained; when the model has no errors, random
+# numbers drawn in reactions to events of a constrained model, a resource of
+# units seized but never released and a resource nothing uses. `comp` holds
+# the compiled formulas.
+.pex_check_des_resources <- function(log, model, comp) {
+  rs <- model$resources
+  rx <- model$reactions
+  for (k in which(!rs$kind %in% .pex_des_resource_kinds)) {
+    log$add("error", "Resources", rs$name[k], "Resource ", .pex_q(rs$name[k]), ": the kind ",
+            "must be 'units' (whole units, such as beds) or 'shared' (a value the patients ",
+            "share, such as a counter), not ", .pex_q(rs$kind[k]), ".")
+  }
+  constrained <- isTRUE(model$settings$constrained)
+  if (nrow(rs) > 0L && !constrained) {
+    log$add("warning", "Resources", "", "The patients do not share the resources: the ",
+            "model is not constrained, so its patients are simulated one after another. ",
+            "Each patient finds free every unit the patients before gave back, and a shared ",
+            "value keeps its starting value. Set constrained on for the patients of a ",
+            "strategy to share them.")
+  }
+  if (any(vapply(log$rows, `[`, "", 1L) == "error")) return(invisible(NULL))
+  in_events <- which(nzchar(rx$event))
+  if (constrained) {
+    for (k in in_events) {
+      if (.pex_des_draws(comp$react_expr[[k]]) || .pex_des_draws(comp$cond_expr[[k]])) {
+        log$add("warning", "Reactions", paste("row", k), .pex_des_row_where(rx, k), ": the ",
+                "row draws random numbers in a constrained model, where they depend on the ",
+                "order in which the events of all the patients are processed. Draw them in ",
+                "items at the patient level, as WARDEN's articles do, or give the draw a ",
+                "seed.")
+      }
+    }
+  }
+  released <- rx$target[rx$action == "release"]
+  seized <- unlist(lapply(c(comp$react_expr[in_events], comp$cond_expr[in_events]),
+                          .pex_des_seized))
+  for (nm in setdiff(intersect(rs$name, seized), released)) {
+    log$add("warning", "Resources", nm, "Resource ", .pex_q(nm), " is seized but never ",
+            "released, so a patient keeps the unit to the end of the simulation and the ",
+            "patients in the queue wait to the end. Release it in the reaction to the event ",
+            "that ends its use, such as death.")
+  }
+  used <- c(unlist(lapply(c(comp$item_expr, comp$react_expr, comp$cond_expr), all.vars)),
+            released)
+  for (nm in setdiff(rs$name[nzchar(rs$name)], used)) {
+    log$add("warning", "Resources", nm, "Resource ", .pex_q(nm), " is not used: no formula ",
+            "or reaction refers to it.")
+  }
+  invisible(NULL)
+}
+
+# Whether a checked formula draws random numbers: a function of
+# .pex_des_random_funs, or one of WARDEN's draws without a seed.
+.pex_des_draws <- function(e) {
+  if (!is.call(e)) return(FALSE)
+  fname <- if (is.symbol(e[[1L]])) as.character(e[[1L]]) else ""
+  if (fname %in% .pex_des_random_funs) return(TRUE)
+  if (fname %in% names(.pex_des_seeded)) {
+    m <- tryCatch(match.call(.pex_des_seeded[[fname]], e), error = \(err) NULL)
+    if (is.null(m) || is.null(m$seed)) return(TRUE)
+  }
+  any(vapply(as.list(e)[-1L], .pex_des_draws, logical(1)))
+}
+
+# The resources a checked formula seizes.
+.pex_des_seized <- function(e) {
+  if (!is.call(e)) return(character())
+  own <- if (identical(e[[1L]], as.name("seize"))) as.character(e[[2L]])
+  c(own, unlist(lapply(as.list(e)[-1L], .pex_des_seized)))
 }
 
 .pex_check_des_structure <- function(model) {
@@ -760,8 +947,10 @@
             "These calculations depend on each other in a circular way: ",
             paste(.pex_q(ord$cyclic), collapse = ", "), ".")
   }
+  .pex_check_des_resources(log, model, comp)
   if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
-    .pex_check_unused(log, model, c(comp$item_expr, comp$react_expr, comp$cond_expr), deps)
+    .pex_check_unused(log, model, c(comp$item_expr, comp$react_expr, comp$cond_expr,
+                                    comp$resource_expr), deps)
   }
   .pex_check_scenarios(log, model)
   .pex_check_subgroups(log, model)
@@ -772,7 +961,8 @@
 # Translation ---------------------------------------------------------------------
 
 # Renames PEx Easy's built-in names to WARDEN's and calls the functions of
-# stats as stats::f, and mvrnorm() as MASS's, in a checked formula.
+# stats as stats::f, and mvrnorm() as MASS's, in a checked formula. The
+# functions of resources become WARDEN's (seize() is WARDEN's own).
 .pex_des_rename <- function(expr) {
   if (is.symbol(expr)) {
     nm <- as.character(expr)
@@ -781,6 +971,15 @@
   if (!is.call(expr)) return(expr)
   fn <- expr[[1L]]
   if (identical(fn, as.name("next_event_time"))) return(quote(next_event()$time))
+  # The state of a resource, r$method(), and a shared value's increase
+  # (checked: the name of a resource, and in shared_add() the amount).
+  if (is.symbol(fn) && as.character(fn) %in% names(.pex_des_resource_methods)) {
+    method <- as.name(.pex_des_resource_methods[[as.character(fn)]])
+    return(as.call(list(call("$", expr[[2L]], method))))
+  }
+  if (identical(fn, as.name("shared_add"))) {
+    return(call("shared_incr", expr[[2L]], .pex_des_rename(expr[[3L]])))
+  }
   # The patient's value (checked: the name of a variable, in quotes).
   if (identical(fn, as.name("patient_value"))) {
     return(call("[", call("[[", as.name("patient_data"), expr[[2L]]), as.name("i")))
@@ -826,9 +1025,22 @@
   call("$", as.call(out), as.name("tte"))
 }
 
+# In a constrained model the patients of a strategy share one event queue,
+# whose next event can be another patient's, so next_event_time() reads the
+# patient's own with WARDEN's next_event_pt(): the translated code with
+# next_event() replaced.
+.pex_des_own_queue <- function(e) {
+  if (!is.call(e)) return(e)
+  if (identical(e, quote(next_event()))) return(quote(next_event_pt()))
+  for (j in seq_along(e)) {
+    if (is.call(e[[j]])) e[[j]] <- .pex_des_own_queue(e[[j]])
+  }
+  e
+}
+
 # What runs the same in every run of a simulation: the translated items, the
 # start of each strategy and the reactions, in WARDEN's formats, with what is
-# needed to evaluate the calculations of each run.
+# needed to evaluate the calculations and resources of each run.
 .pex_des_prepare <- function(model) {
   comp <- .pex_des_compile(model)
   calc_names <- model$calculations$name
@@ -865,7 +1077,12 @@
                          create_if_missing = FALSE),
       remove = call("remove_event", target),
       end = quote(curtime <- Inf),
-      set_random_n = call("<-", call("$", as.name(target), as.name("random_n")), e))
+      set_random_n = call("<-", call("$", as.name(target), as.name("random_n")), e),
+      release = if (nzchar(rx$expression[k])) {
+        call("release", as.name(target), resume_event = rx$expression[k])
+      } else {
+        call("release", as.name(target))
+      })
     cond <- if (is.null(comp$cond_expr[[k]])) NULL else .pex_des_rename(comp$cond_expr[[k]])
     strategy <- if (with_strategy && nzchar(rx$strategy[k])) {
       call("==", as.name("arm"), rx$strategy[k])
@@ -938,6 +1155,8 @@
                          lapply(last, statement, with_strategy = TRUE))))
   })
   names(react) <- events
+  constrained <- isTRUE(model$settings$constrained)
+  if (constrained) react <- lapply(react, \(r) list(react = .pex_des_own_queue(r$react)))
   lists <- list()
   for (kind in .pex_des_kinds) {
     for (accrual in .pex_des_accruals) {
@@ -973,6 +1192,8 @@
     par_names = model$parameters$name, calc_names = calc_names,
     calc_expr = comp$calc_expr, calc_order = calc_order,
     calc_where = paste0("Calculation ", .pex_q(calc_names)), tables = tables,
+    resource_names = model$resources$name, resource_kinds = model$resources$kind,
+    resource_expr = comp$resource_expr, constrained = constrained,
     sandbox = .pex_sandbox(), run_items = item_block("run"), cycle_items = cycle_items,
     common_pt = item_block("patient"), unique_pt = item_block("patient_strategy"),
     init = init, react = react, lists = lists, outcomes = oc, patient_data = patient_data,
@@ -1027,12 +1248,35 @@
     call("<-", as.name(nm), value)
   })
   rates <- list(call("<-", as.name("drc"), prep$r_c), call("<-", as.name("drq"), prep$r_e))
+  # The resources, made after the parameters, calculations and discount
+  # rates, and before the run items, which can read them; WARDEN copies them
+  # for each strategy.
+  resources <- lapply(seq_along(prep$resource_names), function(k) {
+    nm <- prep$resource_names[k]
+    where <- paste0("Resource ", .pex_q(nm))
+    v <- .pex_eval(prep$resource_expr[[k]], env, R, where, label)
+    units <- prep$resource_kinds[k] == "units"
+    if (units) {
+      bad <- which(v < 0 | v != round(v) | v > .Machine$integer.max)
+      if (length(bad) > 0L) {
+        stop(where, ": the number of units must be a whole number of at least 0, but it is ",
+             format(v[bad[1L]]), " for ", label(bad[1L]), ".", call. = FALSE)
+      }
+    }
+    value <- if (length(unique(v)) == 1L) v[1L] else call("[", v, as.name(index))
+    made <- if (units) {
+      call("resource_discrete", value)
+    } else {
+      call("shared_input", value, constrained = prep$constrained)
+    }
+    call("<-", as.name(nm), made)
+  })
   patient_data <- if (length(prep$patient_data) > 0L) {
     list(call("<-", as.name("patient_data"), prep$patient_data))
   }
   run_items <- if (is.null(prep$run_items)) list() else as.list(prep$run_items)[-1L]
-  common_all <- as.call(c(list(as.name("{")), constants, rates, patient_data, prep$cycle_items,
-                          run_items, .pex_des_draw(prep)))
+  common_all <- as.call(c(list(as.name("{")), constants, rates, resources, patient_data,
+                          prep$cycle_items, run_items, .pex_des_draw(prep)))
   c(list(arm_list = prep$strategies, common_all_inputs = common_all,
          common_pt_inputs = prep$common_pt, unique_pt_inputs = prep$unique_pt,
          init_event_list = prep$init, evt_react_list = prep$react),
@@ -1041,7 +1285,7 @@
          n_sim = if (index == "simulation") R else 1L,
          n_sensitivity = if (index == "sens") R else 1L,
          psa_bool = psa_bool, input_out = prep$output_items, ipd = ipd,
-         accum_backwards = prep$backward, seed = prep$seed))
+         accum_backwards = prep$backward, seed = prep$seed, constrained = prep$constrained))
 }
 
 # Where WARDEN's functions are: PExEasy's namespace, which includes WARDEN,
@@ -1779,11 +2023,13 @@ print.pex_replicate <- function(x, ...) {
 #'     \item{strategy}{The strategy the row is for, or `""` for all.}
 #'     \item{action}{The row's action.}
 #'     \item{type}{What it changes: `"item"` (`set`, `set_random_n`),
-#'       `"event"` (`schedule`, `change_time`, `remove`) or `"end"` (the
-#'       patient's simulation). Missing for an action that is none of
-#'       these.}
-#'     \item{name}{The item or event it changes (`""` for an end).}
-#'     \item{definition}{The formula: the new value or time.}
+#'       `"event"` (`schedule`, `change_time`, `remove`), `"resource"`
+#'       (`release`) or `"end"` (the patient's simulation). Missing for an
+#'       action that is none of these.}
+#'     \item{name}{The item, event or resource it changes (`""` for an
+#'       end).}
+#'     \item{definition}{The formula: the new value or time, or for a
+#'       release the event the next patient in the queue has.}
 #'     \item{condition}{The row's condition, or `""` for always.}
 #'   }
 #'   WARDEN's `conditional_flag` is TRUE for the rows with a condition and,
@@ -1807,20 +2053,24 @@ pex_event_effects <- function(model) {
   groups <- c("", model$events$name)
   rx <- rx[order(match(rx$event, groups, nomatch = length(groups) + 1L)), , drop = FALSE]
   type <- c(set = "item", set_random_n = "item", schedule = "event", change_time = "event",
-            remove = "event", end = "end")
+            remove = "event", end = "end", release = "resource")
   data.frame(event = rx$event, strategy = rx$strategy, action = rx$action,
              type = unname(type[rx$action]), name = rx$target, definition = rx$expression,
              condition = rx$condition)
 }
 
 # The app's table of what the start and each event change in a strategy:
-# the events its rows schedule, move and remove, the items they set and
+# the events its rows schedule, move and remove, the items they set, the
+# resources they release (a column for models that release one) and
 # whether they end the simulation, each change followed by its condition.
 .pex_event_summary <- function(model, strategy) {
   fx <- pex_event_effects(model)
   fx <- fx[fx$strategy %in% c("", strategy), , drop = FALSE]
   what <- ifelse(fx$action %in% "set_random_n",
                  paste("the last number drawn from", fx$name), fx$name)
+  resumed <- fx$action %in% "release" & nzchar(fx$definition)
+  what[resumed] <- paste0(what[resumed], " (the next patient in its queue: ",
+                          fx$definition[resumed], ")")
   what <- paste0(what, ifelse(nzchar(fx$condition), paste0(" (if ", fx$condition, ")"), ""))
   groups <- c("", model$events$name)
   cell <- function(actions) {
@@ -1832,10 +2082,12 @@ pex_event_effects <- function(model) {
     if (length(cond) == 0L) "" else if (!all(nzchar(cond))) "Yes" else
       paste("If", paste(cond, collapse = " or "))
   }, character(1), USE.NAMES = FALSE)
-  data.frame(Event = c("At the start", model$events$name), Schedules = cell("schedule"),
-             `Changes the time of` = cell("change_time"), Removes = cell("remove"),
-             Sets = cell(c("set", "set_random_n")), `Ends the simulation` = ends,
-             check.names = FALSE)
+  out <- data.frame(Event = c("At the start", model$events$name), Schedules = cell("schedule"),
+                    `Changes the time of` = cell("change_time"), Removes = cell("remove"),
+                    Sets = cell(c("set", "set_random_n")), check.names = FALSE)
+  if (any(model$reactions$action == "release")) out$Releases <- cell("release")
+  out$`Ends the simulation` <- ends
+  out
 }
 
 # R script ----------------------------------------------------------------------
@@ -1911,7 +2163,8 @@ pex_event_effects <- function(model) {
     "library(WARDEN)",
     "",
     item_code("common_all", args$common_all_inputs,
-              "# The inputs of each run: parameters, calculations, discount rates, run items"),
+              paste0("# The inputs of each run: parameters, calculations, discount rates, ",
+                     if (length(prep$resource_names)) "resources, ", "run items")),
     item_code("common_pt", args$common_pt_inputs, "# The inputs of each patient"),
     item_code("unique_pt", args$unique_pt_inputs,
               "# The inputs of each patient in each strategy"),
@@ -1935,6 +2188,8 @@ pex_event_effects <- function(model) {
     "  psa_bool = FALSE,",
     paste0("  accum_backwards = ", prep$backward, ","),
     paste0("  seed = ", prep$seed, ","),
+    # The patients of a strategy share the resources.
+    if (prep$constrained) "  constrained = TRUE,",
     "  ipd = 1",
     ")",
     "",
@@ -2119,6 +2374,95 @@ pex_event_effects <- function(model) {
       action = c("schedule", "schedule", "set", "set", "end"),
       target = c("a1", "b1", "q_default", "c_default", ""),
       expression = c("0", "2", "0", "0", "")),
+    outcomes = data.frame(variable = c("q_default", "c_default"), kind = c("qaly", "cost"),
+                          description = c("QALYs", "Costs")),
+    scenarios = data.frame(scenario = rep(c("scenario_1", "scenario_2"), each = 7L),
+                           input = rep(names(pv), 2L), value = c(low, high))
+  )
+}
+
+# WARDEN's article "Example for a Resource Constrained Sick-Sicker-Dead
+# model" (example_ssd_constrained) as its code writes it (D90): the patients
+# of a strategy share 650 beds, asked for on becoming sicker and given back
+# at death; a patient who finds no free bed joins the queue and dies sooner
+# (the time to death is multiplied by 0.8), and the next patient in the
+# queue becomes sicker again when a bed is freed. A shared counter counts
+# the patients who became sick. The article's item had_to_queue is named
+# queued, as had_to_queue() is a function; the values its reactions set
+# without an input (acquired) or that its run inputs hold (beds_free,
+# value_accum) are items of each patient in each strategy, which reactions
+# can set; its times to death are a patient item that the start schedules.
+# The parameters have the article's one-way ranges, PSA distributions and
+# scenarios.
+.pex_example_warden_ssd_constrained <- function() {
+  pv <- c(util.sick = 0.8, util.sicker = 0.5, cost.sick = 3000, cost.sicker = 7000,
+          cost.int = 1000, coef_noint = log(0.2), HR_int = 0.8)
+  low <- c(0.6, 0.3, 1000, 5000, 800, log(0.1), 0.5)
+  high <- c(0.9, 0.7, 5000, 9000, 2000, log(0.4), 0.9)
+  cost_sick <- "cost.sick + if (strategy == \"int\") cost.int else 0"
+  cost_sicker <- "cost.sicker + if (strategy == \"int\") cost.int else 0"
+  bed_state <- c("n_free(beds)", "utilization(beds)", "n_using(beds)")
+  bed_items <- c("beds_free", "beds_util", "beds_n_using")
+  pex_model(
+    type = "des",
+    name = "Sick-Sicker-Dead simulation with shared beds (WARDEN's example_ssd_constrained)",
+    description = paste(
+      "WARDEN's example of a resource constrained model: the patients of a strategy share",
+      "650 beds. A patient asks for a bed on becoming sicker and gives it back at death; a",
+      "patient who finds no free bed joins the queue and dies sooner, and takes a bed when",
+      "one is freed. The intervention lowers the hazard of becoming sicker and costs 1,000",
+      "a year."),
+    settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
+                            comparator = "noint", patients = 1000L, constrained = TRUE),
+    strategies = data.frame(name = c("int", "noint"),
+                            description = c("Intervention", "No intervention")),
+    parameters = data.frame(
+      name = names(pv),
+      description = c("Utility while sick", "Utility while sicker", "Cost per year while sick",
+                      "Cost per year while sicker", "Cost per year of the intervention",
+                      "Log of the rate of becoming sicker",
+                      "Hazard ratio of becoming sicker with the intervention"),
+      value = unname(pv),
+      dist = c("normal", "beta", "gamma", "gamma", "gamma", "normal", "lognormal"),
+      se = c(0.16, 0.1, 600, 1400, 200, abs(log(0.2)) / 5, abs(log(0.8)) / 5),
+      dsa_low = low, dsa_high = high),
+    resources = data.frame(
+      name = c("beds", "shared_accumulator"),
+      description = c("Beds of each strategy", "Patients who became sick"),
+      kind = c("units", "shared"), expression = c("650", "0")),
+    items = data.frame(
+      name = c("random_seed_sicker_i", "time_death", "fl.sick", "q_default", "c_default",
+               "queued", "time_in_queue", bed_items, "value_accum", "acquired"),
+      description = c("Seed of each patient's time to becoming sicker", "Time to death",
+                      "Sick (1) or sicker (0)", "Utility", "Cost per year",
+                      "Queued for a bed (1) or not (0)", "Time spent in the queue",
+                      "Free beds", "Share of beds in use", "Beds in use",
+                      "Patients who became sick, so far", "Got a bed when asking"),
+      level = c("run", "patient", rep("patient_strategy", 10L)),
+      expression = c("sample.int(100000, patients, replace = FALSE)",
+                     "max(0.0000001, rnorm(n = 1, mean = 12, sd = 3))", "1", "util.sick",
+                     cost_sick, "0", "NA", "n_free(beds)", "0", "0",
+                     "shared_value(shared_accumulator)", "FALSE"),
+      output = c(rep(FALSE, 5L), TRUE, TRUE, TRUE, rep(FALSE, 4L))),
+    events = data.frame(name = c("sick", "sicker", "death"),
+                        description = c("Start, sick", "Becomes sicker", "Death")),
+    reactions = data.frame(
+      event = c("", "", "", rep("sick", 4L), rep("sicker", 9L), rep("death", 8L)),
+      action = c(rep("schedule", 3L), rep("set", 4L), rep("set", 4L), "change_time",
+                 rep("set", 5L), "release", rep("set", 5L), "end"),
+      target = c("sick", "sicker", "death", "value_accum", bed_items, "acquired", bed_items,
+                 "death", "queued", "q_default", "c_default", "fl.sick", "time_in_queue",
+                 "beds", bed_items, "q_default", "c_default", ""),
+      expression = c(
+        "0",
+        paste("draw_tte(1, dist = \"exp\", coef1 = coef_noint, beta_tx = ifelse(strategy ==",
+              "\"int\", HR_int, 1), seed = random_seed_sicker_i[patient])"),
+        "time_death",
+        "shared_add(shared_accumulator, 1)", bed_state,
+        "seize(beds)", bed_state, "max(time, get_event(\"death\") * 0.8)",
+        "had_to_queue(beds)", "util.sicker", cost_sicker, "0",
+        "queue_time(beds)", "sicker", bed_state, "0", "0", ""),
+      condition = c(rep("", 11L), "!acquired", rep("", 12L))),
     outcomes = data.frame(variable = c("q_default", "c_default"), kind = c("qaly", "cost"),
                           description = c("QALYs", "Costs")),
     scenarios = data.frame(scenario = rep(c("scenario_1", "scenario_2"), each = 7L),

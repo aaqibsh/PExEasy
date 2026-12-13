@@ -39,10 +39,10 @@ of a scenario row; the name of a subgroup, and the subgroup and input of
 its values; the pair of parameters of a correlation, in either
 order; the strategy, curve and time of an observed point; the group and
 parameter of a parameter group; the year and strategy of a budget row;
-the name of an item or an event; the event, strategy, action and target of
-a reaction; and the item of an outcome. A renamed row is therefore removed
-and added. A repeated row (which
-makes a model invalid) is matched in turn. Numbers are compared exactly,
+the name of an item, an event or a resource; the event, strategy, action
+and target of a reaction; and the item of an outcome. A renamed row is
+therefore removed and added. A repeated row (which makes a model invalid)
+is matched in turn. Numbers are compared exactly,
 as saved files keep them, and written with 15 significant digits, or 17
 when 15 would write two different numbers alike.
 }

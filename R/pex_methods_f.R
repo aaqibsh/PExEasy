@@ -692,6 +692,14 @@ li { margin: 0.2em 0; }"
              s$simulation_seed, "), moving from one event to the next (",
              .pex_and(model$events$name), "): there were no cycles, and each patient's ",
              "simulation ended at the event that ended it."),
+      if (isTRUE(s$constrained)) {
+        paste0("The events of all the patients of a strategy were processed in time order ",
+               "(WARDEN's constrained engine)",
+               if (nrow(model$resources) > 0L) {
+                 paste0(", so that the patients shared its resources (",
+                        .pex_and(model$resources$name), ")")
+               }, ".")
+      },
       if (rc == 0 && re == 0) {
         "Costs, QALYs and life years were not discounted."
       } else if (rc == re) {
@@ -734,52 +742,56 @@ li { margin: 0.2em 0; }"
 .pex_methods_des_formulas <- function(model) {
   tb <- .pex_des_tables(model)
   code <- .pex_doc_code
-  list(.pex_doc_h(2, "Items"),
-       .pex_doc_p("What was known about a patient was computed in this order: once per run, once ",
-                  "per patient (the same in every strategy) or once per patient in each ",
-                  "strategy. Besides parameters and calculations, formulas could use ",
-                  code("patients"), " (the number of patients), ", code("run"), " (the sample ",
-                  "of the probabilistic analysis, 1 otherwise), ", code("patient"), " (the ",
-                  "patient's number) and ", code("strategy"), " (the strategy's name)."),
-       .pex_doc_table(tb$items, caption = "Items", code = c(1L, 4L)),
-       if (nrow(model$patient_data) > 0L) {
-         pd <- model$patient_data
-         vars <- unique(pd$variable)
-         names_list <- unlist(lapply(seq_along(vars), function(j) {
-           list(if (j > 1L) ", ", code(vars[j]))
-         }), recursive = FALSE)
-         s <- model$settings
-         rows <- if (s$patient_rows == "in_order") {
-           list("the simulated patient number i had the values of patient i.")
-         } else {
-           list("the simulated patients were drawn from them ",
-                if (s$patient_rows == "with_replacement") "with" else "without",
-                " replacement, ",
-                if (is.na(s$patient_weight)) "with equal weights" else
-                  list("weighted by ", code(s$patient_weight)),
-                ", at the start of each run with WARDEN's ", code("replicate_profiles()"),
-                ": one-way analyses and scenarios drew the base case's patients, and each ",
-                "sample of the probabilistic analysis and each repeated run drew its own.")
-         }
-         do.call(.pex_doc_p, c(
-           list("The ", format(sum(pd$variable == vars[1L]), big.mark = ","),
-                " patients of the patient data had values of "),
-           names_list,
-           list(", which formulas read as ", code("patient_value(\"name\")"), ": "),
-           rows))
-       },
-       .pex_doc_h(2, "Reactions"),
-       .pex_doc_p("At the start of each patient's simulation in each strategy, and at each ",
-                  "event, the rows below were applied in order; a row with a condition applied ",
-                  "only when it was ", code("TRUE"), ", and a row for one strategy only in that ",
-                  "strategy. In formulas, ", code("time"), " was the time of the event in years ",
-                  "since the start, ", code("previous_time"), " that of the patient's previous ",
-                  "event, and ", code("get_event(\"name\")"), " the time an event was scheduled ",
-                  "for. An event not scheduled at the start had no time until a reaction ",
-                  "scheduled it."),
-       .pex_doc_table(tb$reactions, caption = "Reactions", code = 4:6),
-       .pex_doc_h(2, "Outcomes"),
-       .pex_doc_table(tb$outcomes, caption = "Outcomes", code = 1L))
+  c(list(.pex_doc_h(2, "Items"),
+         .pex_doc_p("What was known about a patient was computed in this order: once per run, once ",
+                    "per patient (the same in every strategy) or once per patient in each ",
+                    "strategy. Besides parameters and calculations, formulas could use ",
+                    code("patients"), " (the number of patients), ", code("run"), " (the sample ",
+                    "of the probabilistic analysis, 1 otherwise), ", code("patient"), " (the ",
+                    "patient's number) and ", code("strategy"), " (the strategy's name)."),
+         .pex_doc_table(tb$items, caption = "Items", code = c(1L, 4L)),
+         if (nrow(model$patient_data) > 0L) {
+           pd <- model$patient_data
+           vars <- unique(pd$variable)
+           names_list <- unlist(lapply(seq_along(vars), function(j) {
+             list(if (j > 1L) ", ", code(vars[j]))
+           }), recursive = FALSE)
+           s <- model$settings
+           rows <- if (s$patient_rows == "in_order") {
+             list("the simulated patient number i had the values of patient i.")
+           } else {
+             list("the simulated patients were drawn from them ",
+                  if (s$patient_rows == "with_replacement") "with" else "without",
+                  " replacement, ",
+                  if (is.na(s$patient_weight)) "with equal weights" else
+                    list("weighted by ", code(s$patient_weight)),
+                  ", at the start of each run with WARDEN's ", code("replicate_profiles()"),
+                  ": one-way analyses and scenarios drew the base case's patients, and each ",
+                  "sample of the probabilistic analysis and each repeated run drew its own.")
+           }
+           do.call(.pex_doc_p, c(
+             list("The ", format(sum(pd$variable == vars[1L]), big.mark = ","),
+                  " patients of the patient data had values of "),
+             names_list,
+             list(", which formulas read as ", code("patient_value(\"name\")"), ": "),
+             rows))
+         }),
+    if (nrow(model$resources) > 0L) {
+      list(.pex_doc_h(2, "Resources"), .pex_doc_p(.pex_des_resources_note(model)),
+           .pex_doc_table(tb$resources, caption = "Resources", code = c(1L, 3L)))
+    },
+    list(.pex_doc_h(2, "Reactions"),
+         .pex_doc_p("At the start of each patient's simulation in each strategy, and at each ",
+                    "event, the rows below were applied in order; a row with a condition applied ",
+                    "only when it was ", code("TRUE"), ", and a row for one strategy only in that ",
+                    "strategy. In formulas, ", code("time"), " was the time of the event in years ",
+                    "since the start, ", code("previous_time"), " that of the patient's previous ",
+                    "event, and ", code("get_event(\"name\")"), " the time an event was scheduled ",
+                    "for. An event not scheduled at the start had no time until a reaction ",
+                    "scheduled it."),
+         .pex_doc_table(tb$reactions, caption = "Reactions", code = 4:6),
+         .pex_doc_h(2, "Outcomes"),
+         .pex_doc_table(tb$outcomes, caption = "Outcomes", code = 1L)))
 }
 
 .pex_methods_des_calculations <- function(model) {

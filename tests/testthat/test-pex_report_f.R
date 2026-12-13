@@ -342,6 +342,33 @@ test_that("the report says how the simulated patients were drawn from the patien
                fixed = TRUE)
 })
 
+test_that("the report lists the resources the patients share and whether they are constrained", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("warden_ssd_constrained")
+  m$settings$patients <- 20L
+  html <- pex_report(m)
+  expect_match(html, "<h2>Resources</h2>", fixed = TRUE)
+  expect_match(html, paste0("<tr><td class=\"code\">beds</td><td>Units</td>",
+                            "<td class=\"code\">650</td>"), fixed = TRUE)
+  expect_match(html, "<td>Shared by the patients of each strategy (constrained)</td>",
+               fixed = TRUE)
+  expect_match(html, "<td>Release a unit of</td><td class=\"code\">beds</td>", fixed = TRUE)
+  expect_match(html, "WARDEN&#39;s constrained engine", fixed = TRUE)
+  m$settings$constrained <- FALSE
+  expect_match(pex_report(m), "The model was not constrained", fixed = TRUE)
+  expect_false(grepl("Resources", pex_report(pex_example("warden_ssd")), fixed = TRUE))
+})
+
+test_that("the report says a simulation without resources is constrained", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- 20L
+  m$settings$constrained <- TRUE
+  expect_match(pex_report(m), paste("<td>None; the events of all the patients of a strategy",
+                                    "are processed in time order (constrained)</td>"),
+               fixed = TRUE)
+})
+
 test_that("a simulation's report draws its event diagram, for each strategy when they differ", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("warden_ssd")

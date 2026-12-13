@@ -20,11 +20,13 @@ table, which the checks report, come last). Columns:
 \item{strategy}{The strategy the row is for, or \code{""} for all.}
 \item{action}{The row's action.}
 \item{type}{What it changes: \code{"item"} (\code{set}, \code{set_random_n}),
-\code{"event"} (\code{schedule}, \code{change_time}, \code{remove}) or \code{"end"} (the
-patient's simulation). Missing for an action that is none of
-these.}
-\item{name}{The item or event it changes (\code{""} for an end).}
-\item{definition}{The formula: the new value or time.}
+\code{"event"} (\code{schedule}, \code{change_time}, \code{remove}), \code{"resource"}
+(\code{release}) or \code{"end"} (the patient's simulation). Missing for an
+action that is none of these.}
+\item{name}{The item, event or resource it changes (\code{""} for an
+end).}
+\item{definition}{The formula: the new value or time, or for a
+release the event the next patient in the queue has.}
 \item{condition}{The row's condition, or \code{""} for always.}
 }
 WARDEN's \code{conditional_flag} is TRUE for the rows with a condition and,

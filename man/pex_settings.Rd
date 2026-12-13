@@ -19,7 +19,8 @@ pex_settings(
   simulation_seed = 1L,
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
-  patient_weight = NA
+  patient_weight = NA,
+  constrained = FALSE
 )
 }
 \arguments{
@@ -77,6 +78,14 @@ simulation can have more patients than the patient data.}
 \item{patient_weight}{\code{NA} (equal weights) or the name of a variable of
 the patient data holding each patient's weight in the draw (at least 0;
 the weights need not add up to 1). Used only when patients are drawn.}
+
+\item{constrained}{\code{TRUE} runs a simulation with WARDEN's constrained
+engine, in which the patients of a strategy share the model's
+\code{resources} (see \code{\link[=pex_model]{pex_model()}}): the events of all of them are processed
+in time order, so a patient can wait for a unit another patient holds.
+\code{FALSE} (WARDEN's default) simulates the patients one after another: the
+units of a resource carry over from patient to patient, and a shared
+value keeps its starting value.}
 }
 \value{
 A list of settings.
