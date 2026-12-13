@@ -99,6 +99,8 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] == "flexsurv fit") "within the optimizers' tolerance (see below)"
                   else if (g$check[1] %in% c("Guyot published", "Guyot round trip"))
                     "within the reconstruction errors of Guyot et al. (see below)"
+                  else if (g$check[1] == "sensitivity analysis grid")
+                    "between the same two of dampack's 100 values (see below)"
                   else if (is_exact(g)) "exact"
                   else if (g$check[1] %in% c("EVPPI", "EVPPI of groups")) "within 1% of the EVPPI (see below)"
                   else "exact, except near-ties (see below)",
@@ -2028,6 +2030,122 @@ knitr::kable(do.call(rbind, lapply(split(seq_len(nrow(loss_rows)),
 })), row.names = FALSE, align = "llrrrr")
 ```
 
+## Deterministic sensitivity analysis
+
+dampack's vignette "Deterministic Sensitivity Analysis: Generation" builds a
+Sick-Sicker model of its own with three strategies: No_Treatment;
+Treatment_A, which raises the utility of the Sick state; and Treatment_B,
+which lowers the probability of becoming Sicker. It varies four parameters
+one at a time, each at 100 values (`run_owsa_det()`), and two of them
+together on a grid of 50 by 50 values (`run_twsa_det()`). Its code was run
+unchanged, without its plots, and the same model was built in PEx Easy and run with
+`pex_run_dsa()` (both ends of each range), `pex_threshold()` (the
+incremental net monetary benefit at the same 100 values, and the value at
+which the best strategy changes) and `pex_twoway()` (the same 2,500
+combinations). Three things had to be matched:
+
+- The vignette counts the cohort at the end of each cycle and discounts each
+  cycle from its end: `correction = "end"` and `discount_timing = "end"`.
+- Its life years also count the whole cohort at time 0, so they are one
+  more than PEx Easy's. The tables add 1 to PEx Easy's life years.
+- Its `simulate_strategies()` gives the Sick state the cost and utility of
+  the Sicker state, and the other way round (`c_S1 = c_S2, c_S2 = c_S1`, and
+  the same for the utilities), except where a strategy sets them:
+  Treatment_A sets the Sick utility and both costs, Treatment_B both costs.
+  Without treatment, Sicker therefore costs less than Sick (4,000 against
+  15,000 a year) and has the higher utility (0.75 against 0.5). This looks
+  unintended, but the PEx Easy model does the same, so that the two can be
+  compared.
+
+The base case agrees exactly:
+
+```{r, echo = FALSE}
+dsa_label <- "Sick-Sicker, dampack's deterministic sensitivity analysis vignette"
+show(results[results$model == dsa_label, ], "dampack")
+```
+
+```{r, echo = FALSE}
+owsa <- results[results$model == paste0(dsa_label, ", one-way analyses"), ]
+owsa_ends <- grepl(" \\((low|high)\\)$", owsa$quantity)
+changes <- results[results$model == paste0(dsa_label, ", where the optimal strategy changes"), ]
+parameter_of <- function(q) sub("^.*values? of ([^ ,]+).*$", "\\1", q)
+inmb <- owsa[startsWith(owsa$quantity, "largest INMB difference"), ]
+same <- owsa[endsWith(owsa$quantity, "with the same optimal strategy"), ]
+end_q <- unique(owsa$quantity[owsa_ends & startsWith(owsa$quantity, "cost, ")])
+end_value <- as.numeric(sub("^cost, [^ ]+ = ([^ ]+) .*$", "\\1", end_q))
+short <- function(x) vapply(signif(x, 5), format, "", big.mark = ",")
+ranges <- tapply(end_value, sub("^cost, ([^ ]+) = .*$", "\\1", end_q),
+                 \(v) paste(short(min(v)), "to", short(max(v))))
+```
+
+The one-way analyses vary the utility with Treatment_A (`u_trtA`), its cost
+(`c_trtA`), the hazard ratio of becoming Sicker with Treatment_B
+(`hr_S1S2_trtB`) and the rate of death from the Healthy state (`r_HD`). At
+both ends of each range, the costs, QALYs, life years and net monetary
+benefits of the three strategies agree exactly
+(`r sum(owsa_ends)` numbers; the largest relative difference is
+`r sci(max(owsa$relative[owsa_ends]))`). At the 100 values of each
+parameter, the incremental net monetary benefits of Treatment_A and
+Treatment_B differ from dampack's by at most `r sci(max(inmb$pex))` of the
+largest net benefit, and the best strategy is the same at every value.
+dampack's `owsa_opt_strat()` shows the best strategy at each of its 100
+values, so it places a change of the best strategy between two neighboring
+values. `pex_threshold()` finds the value itself, and it falls between the
+same two values:
+
+```{r, echo = FALSE}
+p <- parameter_of(changes$quantity)
+knitr::kable(data.frame(
+  Parameter = p, Range = unname(ranges[p]),
+  "Largest INMB difference" = sci(tapply(inmb$pex, parameter_of(inmb$quantity), max)[p]),
+  "Same best strategy" = paste(same$pex[match(p, parameter_of(same$quantity))], "of 100"),
+  "Best strategy" = changes$strategy,
+  "Changes at (PEx Easy)" = short(changes$pex),
+  "dampack: between" = paste(short(changes$reference - changes$allowed), "and",
+                             short(changes$reference + changes$allowed)),
+  check.names = FALSE), row.names = FALSE, align = "llrrlrr")
+```
+
+<details><summary>Every end of the one-way ranges</summary>
+
+```{r, echo = FALSE}
+show(owsa[owsa_ends, ], "dampack")
+```
+
+</details>
+
+```{r, echo = FALSE}
+twsa <- results[results$model == paste0(dsa_label, ", two-way analysis"), ]
+tw_points <- grepl(" at ", twsa$quantity)
+tw_largest <- startsWith(twsa$quantity, "largest relative difference")
+tw_same <- twsa[endsWith(twsa$quantity, "with the same optimal strategy"), ]
+```
+
+The two-way analysis varies `hr_S1S2_trtB` and `r_HD` together, each at 50
+values. At all 2,500 combinations, the costs, QALYs and net monetary
+benefits of the three strategies agree exactly, and the best strategy is the
+same at `r format(tw_same$pex, big.mark = ",")` of
+`r format(tw_same$reference, big.mark = ",")`. The largest relative
+differences over the 2,500 combinations are:
+
+```{r, echo = FALSE}
+lr <- twsa[tw_largest, ]
+what <- sub("^largest relative difference of (.*) over .*$", "\\1", lr$quantity)
+tab <- tapply(lr$pex, list(factor(lr$strategy, unique(lr$strategy)), factor(what, unique(what))),
+              max)
+knitr::kable(data.frame(Strategy = rownames(tab), apply(tab, 2, sci), check.names = FALSE),
+             row.names = FALSE, col.names = c("Strategy", "Cost", "QALYs", "Net monetary benefit"),
+             align = "lrrr")
+```
+
+<details><summary>Nine of the 2,500 combinations</summary>
+
+```{r, echo = FALSE}
+show(twsa[tw_points, ], "dampack")
+```
+
+</details>
+
 # mgcv: EVPPI
 
 `pex_evppi()` estimates the expected value of partial perfect information
@@ -2180,7 +2298,7 @@ differently. These are the conventions that had to be matched above:
 
 | Convention | PEx Easy | Elsewhere |
 |---|---|---|
-| When in the cycle the cohort is counted | `correction`: `"trapezoid"` (default), `"start"` or `"end"` | heemod: `method = "life-table"`, `"beginning"` or `"end"`; hesim: `integrate_method`; the DARTH tutorial: its own weights at the cycle boundaries; WARDEN: continuously, between events |
+| When in the cycle the cohort is counted | `correction`: `"trapezoid"` (default), `"start"` or `"end"` | heemod: `method = "life-table"`, `"beginning"` or `"end"`; hesim: `integrate_method`; the DARTH tutorial: its own weights at the cycle boundaries; WARDEN: continuously, between events; dampack's sensitivity analysis vignette: at the end of each cycle, and for life years at time 0 too |
 | When a cycle is discounted | `discount_timing`: `"start"` (default) or `"end"`, by exact time | heemod: by whole periods unless `linear = TRUE`; hesim and the DARTH tutorial: at each counted point; WARDEN: continuously |
 | How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
 | Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |

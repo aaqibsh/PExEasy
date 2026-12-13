@@ -9090,6 +9090,7 @@ the cross-check, with what they need: values at the start (10.7), the
 probabilistic analysis and models from tables (10.8), survival models
 (10.9) and calibration (10.10). 10.11 and 10.12 do the same for hesim's
 remaining vignettes; 10.12 waits for the user (D103: WARDEN's seeds).
+10.13 adds dampack's vignette on deterministic sensitivity analysis.
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -10914,3 +10915,73 @@ Status (10.12): held. D103 asks how to fix WARDEN's seeds (in the included
 engine, in PEx Easy's translation, or upstream); the cross-check block,
 the article section and the decision on this vignette wait for that
 choice. Only D103 and this section changed.
+
+### 10.13 dampack's deterministic sensitivity analysis (D104)
+
+Design (10.13): dampack's vignette "Deterministic Sensitivity Analysis:
+Generation" runs a Sick-Sicker cohort model (four states, three
+strategies, 75 yearly cycles, 3% discounting) through `run_owsa_det()`
+(four parameters, 100 evenly spaced values of each) and `run_twsa_det()`
+(two parameters, a 50 x 50 grid), and shows the optimal strategy over
+each range (`owsa_opt_strat()`) and on the grid. PEx Easy's counterparts
+are `pex_run_dsa()` (each parameter at its DSA low and high values, the
+ends of dampack's ranges), `pex_threshold()` (the INMB at `n` evenly
+spaced values, which with `n = 100` are dampack's, and the value where it
+is 0) and `pex_twoway()` (costs and QALYs on an `n` x `n` grid, which with
+`n = 50` is dampack's, and the optimal strategy). The PEx Easy model
+follows the vignette's code: its `simulate_strategies()` passes `c_S2`
+and `u_S2` as the Sick state's values and `c_S1` and `u_S1` as the Sicker
+state's, except where a strategy sets them, so the formulas do the same,
+and the article says so. Two conventions: the vignette counts the cohort
+at the end of each cycle (PEx Easy's correction and discount timing
+"end"), and its life years add the cohort at time 0, undiscounted, so
+they are PEx Easy's plus 1. dampack does not compute thresholds: it
+places the change of the optimal strategy between two of its values.
+
+Specification (10.13):
+
+1. A block in the dampack part of the cross-check: the vignette's code,
+   run unchanged without its plots (in a child of dampack's namespace, so
+   that nothing is attached), and the PEx Easy model (state D marked
+   dead, so that the life years leave it out).
+2. Rows of check "sensitivity analysis", exact: (a) the base case: the
+   cost, QALYs, life years plus 1 and net monetary benefit at 100,000 of
+   each strategy (12); (b) both ends of each range: the same four
+   quantities for each strategy (96); (c) for each parameter and each
+   treatment against No_Treatment, the largest difference of the INMB at
+   the 100 values, relative to the largest net benefit (8); (d) for each
+   parameter, the values (of 100) with the same optimal strategy (4);
+   (e) the two-way analysis: the costs and QALYs of each strategy at nine
+   points of the grid (indices 1, 25 and 50 of each parameter) (54), the
+   largest relative difference of the costs, QALYs and net benefits of
+   each strategy over the 2,500 values (9), and the values (of 2,500)
+   with the same optimal strategy (1).
+3. Rows of check "sensitivity analysis grid": for each parameter, PEx
+   Easy's threshold between the two strategies that are optimal on either
+   side, against the middle of the two of dampack's values between which
+   its optimal strategy changes, allowed half their distance (4).
+4. The validation article: a section with the model, the swap, the
+   conventions and the tables, and the summary's label for the grid rows;
+   D104; no NEWS bullet (no change to the package); CLAUDE.md and
+   progress.
+
+Plan (10.13): the block from the prototype, inside `if (has("dampack"))`
+after the expected loss rows; the full cross-check; the article section
+at the end of "dampack and BCEA"; D104; the documentation; commit.
+
+Plan review: each point of the specification has a step. Every
+comparison but the thresholds is exact, because both tools evaluate the
+same formulas at the same values (the grids are the same doubles, checked
+in the block). Near a threshold the INMB is near 0, so its difference is
+taken relative to the net benefits, where the rounding happens. The pair
+compared at each threshold is the one dampack's optimal strategy changes
+between (for `hr_S1S2_trtB`, Treatment_B and Treatment_A, not
+No_Treatment). No package code changes, so no test changes.
+
+Status (10.13): done. No package code changed, so no tests were run. The
+full cross-check compares 4,178 numbers, all agree: the 188 new ones (12
+for the base case, 108 for the one-way analyses, 4 where the best
+strategy changes and 64 for the two-way analysis) and the 3,990 earlier
+ones, whose rows in the CSV are unchanged. The article knits with the
+new section, and its summary labels the 4 rows of the changes "between
+the same two of dampack's 100 values".

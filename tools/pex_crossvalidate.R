@@ -4705,6 +4705,198 @@ if (has("dampack")) {
                       env$example_psa$wtp),
     dampack_loss_rows("Sick-Sicker, PEx Easy PSA (1,000)", ss_obj, ss_wtp)
   )
+
+  # dampack's vignette "Deterministic Sensitivity Analysis: Generation": its
+  # Sick-Sicker model, run unchanged through run_owsa_det() (four parameters,
+  # 100 values each) and run_twsa_det() (a 50 x 50 grid), against the same
+  # model in PEx Easy through pex_run_dsa(), pex_threshold() and
+  # pex_twoway(). The vignette's simulate_strategies() passes c_S2 and u_S2
+  # as the Sick state's values and c_S1 and u_S1 as the Sicker state's,
+  # except where a strategy sets them (Treatment_A: the Sick utility and both
+  # costs; Treatment_B: both costs); the PEx Easy model does the same.
+  # dampack's life years also count the cohort at time 0, undiscounted: one
+  # more than PEx Easy's. The code runs in a child of dampack's namespace, so
+  # that its library() call, skipped, attaches nothing.
+  dsa_env <- new.env(parent = asNamespace("dampack"))
+  for (e in parse(system.file("doc", "dsa_generation.R", package = "dampack"))) {
+    skip <- is.call(e) && as.character(e[[1L]])[1L] %in% c("library", "plot", "owsa_opt_strat")
+    if (!skip) eval(e, dsa_env)
+  }
+  dsa_strategies <- c("No_Treatment", "Treatment_A", "Treatment_B")
+  dsa_range <- dsa_env$my_owsa_params_range
+  dsa_base <- dsa_env$my_params_basecase
+  dsa_names <- c("p_HS1", "p_S1H", "p_S1S2", "r_HD", "hr_S1D", "hr_S2D", "hr_S1S2_trtB",
+                 "c_H", "c_S1", "c_S2", "c_D", "c_trtA", "c_trtB", "u_H", "u_S1", "u_S2",
+                 "u_D", "u_trtA")
+  dsa_tr <- function(strategy, s1s2) {
+    data.frame(strategy = strategy,
+               from = c("H", "H", "H", "S1", "S1", "S1", "S1", "S2", "S2", "D"),
+               to = c("H", "S1", "D", "H", "S1", "S2", "D", "S2", "D", "D"),
+               expression = c("C", "(1 - p_HD) * p_HS1", "p_HD", "(1 - p_S1D) * p_S1H", "C",
+                              paste0("(1 - p_S1D) * ", s1s2), "p_S1D", "C", "p_S2D", "1"))
+  }
+  dsa_sv <- function(strategy, cost, utility) {
+    data.frame(strategy = strategy, state = rep(c("H", "S1", "S2", "D"), 2),
+               value = rep(c("cost", "utility"), each = 4), expression = c(cost, utility))
+  }
+  dsa_label <- "Sick-Sicker, dampack's deterministic sensitivity analysis vignette"
+  dsa_model <- pex_model(
+    name = dsa_label,
+    settings = pex_settings(cycle_length = 1, n_cycles = dsa_base$n_cycles,
+                            discount_costs = dsa_base$r_disc, discount_effects = dsa_base$r_disc,
+                            correction = "end", discount_timing = "end", wtp = 100000,
+                            comparator = "No_Treatment"),
+    states = data.frame(name = c("H", "S1", "S2", "D"), initial = dsa_base$v_s_init,
+                        dead = c(FALSE, FALSE, FALSE, TRUE)),
+    strategies = dsa_strategies,
+    parameters = data.frame(name = dsa_names, value = unlist(dsa_base[dsa_names]),
+                            dsa_low = dsa_range$min[match(dsa_names, dsa_range$pars)],
+                            dsa_high = dsa_range$max[match(dsa_names, dsa_range$pars)]),
+    calculations = data.frame(
+      name = c("p_HD", "p_S1D", "p_S2D", "p_S1S2_trtB"),
+      expression = c("1 - exp(-r_HD)", "1 - exp(-hr_S1D * r_HD)", "1 - exp(-hr_S2D * r_HD)",
+                     "1 - exp(log(1 - p_S1S2) * hr_S1S2_trtB)")),
+    transitions = rbind(dsa_tr("No_Treatment", "p_S1S2"), dsa_tr("Treatment_A", "p_S1S2"),
+                        dsa_tr("Treatment_B", "p_S1S2_trtB")),
+    state_values = rbind(
+      dsa_sv("No_Treatment", c("c_H", "c_S2", "c_S1", "c_D"), c("u_H", "u_S2", "u_S1", "u_D")),
+      dsa_sv("Treatment_A", c("c_H", "c_S1 + c_trtA", "c_S2 + c_trtA", "c_D"),
+             c("u_H", "u_trtA", "u_S1", "u_D")),
+      dsa_sv("Treatment_B", c("c_H", "c_S1 + c_trtB", "c_S2 + c_trtB", "c_D"),
+             c("u_H", "u_S2", "u_S1", "u_D"))))
+
+  # The base case.
+  dsa_res <- pex_run(dsa_model)$summary
+  dsa_theirs <- dsa_env$df_ce[match(dsa_res$strategy, dsa_env$df_ce$Strategy), ]
+  dsa_nmb <- 100000 * dsa_res$qaly - dsa_res$cost
+  dsa_ly <- dsa_res$ly + 1
+  checks$dampack_dsa_base <- rbind(
+    compare("sensitivity analysis", dampack_source, dsa_label, "cost", dsa_res$strategy,
+            dsa_res$cost, dsa_theirs$Cost, exact(dsa_theirs$Cost)),
+    compare("sensitivity analysis", dampack_source, dsa_label, "QALYs", dsa_res$strategy,
+            dsa_res$qaly, dsa_theirs$QALY, exact(dsa_theirs$QALY)),
+    compare("sensitivity analysis", dampack_source, dsa_label, "life years, plus 1 for time 0",
+            dsa_res$strategy, dsa_ly, dsa_theirs$LY, exact(dsa_theirs$LY)),
+    compare("sensitivity analysis", dampack_source, dsa_label,
+            "net monetary benefit at 100,000", dsa_res$strategy, dsa_nmb, dsa_theirs$NMB,
+            exact(dsa_theirs$NMB)))
+
+  # One-way: both ends of each range (pex_run_dsa()), the INMB at the 100
+  # values (pex_threshold(), whose values are dampack's), the optimal
+  # strategy at each value and the value where it changes, which dampack
+  # places between two of its values (owsa_opt_strat()).
+  dsa_oneway <- paste0(dsa_label, ", one-way analyses")
+  owsa <- dsa_env$l_owsa_det
+  dsa_runs <- pex_run_dsa(dsa_model)$runs
+  owsa_end <- function(outcome, parameter, bound, strategy) {
+    o <- owsa[[paste0("owsa_", outcome)]]
+    o <- o[o$parameter == parameter & o$strategy == strategy, ]
+    o$outcome_val[if (bound == "low") which.min(o$param_val) else which.max(o$param_val)]
+  }
+  owsa_ends <- function(outcome) {
+    unname(mapply(owsa_end, outcome, dsa_runs$parameter, dsa_runs$bound, dsa_runs$strategy))
+  }
+  end_label <- function(what) {
+    paste0(what, ", ", dsa_runs$parameter, " = ", vapply(dsa_runs$value, format, ""),
+           " (", dsa_runs$bound, ")")
+  }
+  end_rows <- function(what, ours, outcome) {
+    theirs <- owsa_ends(outcome)
+    compare("sensitivity analysis", dampack_source, dsa_oneway, end_label(what),
+            dsa_runs$strategy, ours, theirs, exact(theirs))
+  }
+  opt <- as.data.frame(dampack::owsa_opt_strat(owsa$owsa_NMB, return = "data"))
+  curve_rows <- lapply(dsa_range$pars, function(p) {
+    o <- owsa$owsa_NMB[owsa$owsa_NMB$parameter == p, ]
+    values <- sort(unique(o$param_val))
+    nmb <- sapply(dsa_strategies, function(s) {
+      os <- o[o$strategy == s, ]
+      os$outcome_val[match(values, os$param_val)]
+    })
+    th <- lapply(dsa_strategies[-1], function(s) pex_threshold(dsa_model, p, s, n = 100))
+    stopifnot(isTRUE(all.equal(th[[1L]]$curve$value, values, tolerance = 0)))
+    inmb <- vapply(th, function(t) t$curve$inmb, numeric(100))
+    largest <- vapply(seq_along(th), function(k) {
+      max(abs(inmb[, k] - (nmb[, k + 1L] - nmb[, 1L]))) / max(abs(nmb))
+    }, numeric(1))
+    ours <- dsa_strategies[max.col(cbind(0, inmb), ties.method = "first")]
+    theirs <- dsa_strategies[max.col(nmb, ties.method = "first")]
+    op <- opt[opt$parameter == p, ]
+    op <- op[order(op$pmin), ]
+    stopifnot(nrow(op) == 2L)
+    switch_at <- pex_threshold(dsa_model, p, as.character(op$strategy[2L]),
+                               comparator = as.character(op$strategy[1L]))$thresholds
+    stopifnot(length(switch_at) == 1L)
+    between <- c(op$pmax[1L], op$pmin[2L])
+    rbind(
+      compare("sensitivity analysis", dampack_source, dsa_oneway,
+              paste0("largest INMB difference at the 100 values of ", p,
+                     ", relative to the largest net benefit"),
+              paste(dsa_strategies[-1], "vs No_Treatment"), largest, 0, 1e-9),
+      compare("sensitivity analysis", dampack_source, dsa_oneway,
+              paste0("values of ", p, " (of 100) with the same optimal strategy"), "all",
+              sum(ours == theirs), 100, 0),
+      compare("sensitivity analysis grid", dampack_source,
+              paste0(dsa_label, ", where the optimal strategy changes"),
+              paste0("value of ", p, " (dampack: between two of its 100 values)"),
+              paste(op$strategy[1L], "to", op$strategy[2L]), switch_at, mean(between),
+              diff(between) / 2)
+    )
+  })
+  checks$dampack_dsa_oneway <- rbind(
+    end_rows("cost", dsa_runs$cost, "Cost"),
+    end_rows("QALYs", dsa_runs$qaly, "QALY"),
+    end_rows("life years, plus 1 for time 0", dsa_runs$ly + 1, "LY"),
+    end_rows("net monetary benefit at 100,000", 100000 * dsa_runs$qaly - dsa_runs$cost, "NMB"),
+    do.call(rbind, curve_rows))
+
+  # Two-way: pex_twoway() on the vignette's 50 x 50 grid.
+  dsa_twoway <- paste0(dsa_label, ", two-way analysis")
+  twr <- dsa_env$my_twsa_params_range
+  tw <- pex_twoway(dsa_model, twr$pars[1L], twr$pars[2L],
+                   x_range = c(twr$min[1L], twr$max[1L]),
+                   y_range = c(twr$min[2L], twr$max[2L]), n = 50)
+  tw_key <- function(x, y) paste(sprintf("%.17g", x), sprintf("%.17g", y))
+  tw_theirs <- function(outcome) {
+    o <- dsa_env$l_twsa_det[[paste0("twsa_", outcome)]]
+    sapply(dsa_strategies, function(s) {
+      os <- o[o$strategy == s, ]
+      os$outcome_val[match(tw_key(tw$grid$x, tw$grid$y),
+                           tw_key(os[[twr$pars[1L]]], os[[twr$pars[2L]]]))]
+    })
+  }
+  tw_ours <- list(Cost = tw$cost[, dsa_strategies], QALY = tw$qaly[, dsa_strategies])
+  tw_ours$NMB <- 100000 * tw_ours$QALY - tw_ours$Cost
+  tw_ref <- lapply(c(Cost = "Cost", QALY = "QALY", NMB = "NMB"), tw_theirs)
+  stopifnot(!anyNA(tw_ref$Cost))
+  points <- as.vector(outer(c(1, 25, 50), (c(1, 25, 50) - 1) * 50, `+`))
+  point_label <- function(what) {
+    paste0(what, " at ", twr$pars[1L], " = ", vapply(tw$grid$x[points], format, ""), ", ",
+           twr$pars[2L], " = ", vapply(tw$grid$y[points], format, ""))
+  }
+  point_rows <- function(what, outcome) {
+    compare("sensitivity analysis", dampack_source, dsa_twoway,
+            rep(point_label(what), each = 3), dsa_strategies,
+            as.vector(t(tw_ours[[outcome]][points, ])), as.vector(t(tw_ref[[outcome]][points, ])),
+            exact(as.vector(t(tw_ref[[outcome]][points, ]))))
+  }
+  largest_rows <- function(what, outcome) {
+    rel <- apply(abs(tw_ours[[outcome]] - tw_ref[[outcome]]) /
+                   pmax(1, abs(tw_ref[[outcome]])), 2, max)
+    compare("sensitivity analysis", dampack_source, dsa_twoway,
+            paste("largest relative difference of", what, "over the 2,500 values"),
+            dsa_strategies, unname(rel), 0, 1e-9)
+  }
+  tw_best <- dsa_strategies[max.col(tw_ref$NMB, ties.method = "first")]
+  checks$dampack_dsa_twoway <- rbind(
+    point_rows("cost", "Cost"),
+    point_rows("QALYs", "QALY"),
+    largest_rows("cost", "Cost"),
+    largest_rows("QALYs", "QALY"),
+    largest_rows("net monetary benefit", "NMB"),
+    compare("sensitivity analysis", dampack_source, dsa_twoway,
+            "values (of 2,500) with the same optimal strategy", "all",
+            sum(tw$grid$optimal == tw_best), 2500, 0))
 }
 
 # BCEA ---------------------------------------------------------------------------

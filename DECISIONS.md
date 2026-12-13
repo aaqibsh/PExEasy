@@ -3339,3 +3339,42 @@ later), **Open** (needs your input before going further).
   Easy's translation alone, which loses the exact agreement with
   WARDEN's own code; (3) tell WARDEN's author, as WARDEN 2.0.6 itself
   seeds this way.
+
+### D104. dampack's deterministic sensitivity analysis vignette, with no new function — Adopted **[discuss]**
+- **What:** the cross-check runs dampack's vignette "Deterministic
+  Sensitivity Analysis: Generation" unchanged and compares PEx Easy's
+  version of its Sick-Sicker model exactly: the base case; the costs,
+  QALYs, life years and net benefits of each strategy at both ends of
+  the four one-way ranges (`pex_run_dsa()`); the incremental net
+  monetary benefits at dampack's 100 values of each parameter
+  (`pex_threshold()` with `n = 100`, whose values are the same doubles)
+  and the best strategy at each; and the costs, QALYs, net benefits and
+  best strategy at all 2,500 points of the two-way grid (`pex_twoway()`
+  with `n = 50`). Where the best strategy changes, `pex_threshold()`'s
+  value falls between the two of dampack's values that
+  `owsa_opt_strat()` shows on either side. 188 numbers; the package does
+  not change.
+- **Why:** these are the deterministic analyses PEx Easy already has,
+  and dampack's functions evaluate the model function at each value, so
+  only the model's conventions had to be matched: the cohort counted and
+  discounted at the end of each cycle (`correction` and
+  `discount_timing` "end"), and life years plus 1, as dampack's code
+  also counts the cohort at time 0.
+- **How:** the vignette's code runs in a child environment of dampack's
+  namespace with its `library()`, `plot()` and `owsa_opt_strat()` calls
+  skipped, so the check attaches nothing. The vignette's
+  `simulate_strategies()` gives the Sick state the Sicker state's cost
+  and utility and the other way round (`c_S1 = c_S2, c_S2 = c_S1`, and
+  the same for the utilities), unless a strategy sets them; the PEx Easy
+  model copies this so that the numbers can be compared, and the
+  article says so.
+- **[discuss]:** (1) tell dampack's authors about the swap, which looks
+  unintended (without treatment, Sicker costs less and has the higher
+  utility); (2) a plot of the best strategy over each parameter's range
+  (dampack's `owsa_opt_strat()`) and of every strategy's net benefit
+  over one range, as PEx Easy plots one strategy against one comparator
+  (`pex_plot_threshold()`); (3) dampack's vignette "Probabilistic
+  Sensitivity Analysis: Generation" draws parameters its model never
+  reads (`hr_S1`, `hr_S2`, `u_TrtA`) and uses a truncated normal
+  distribution, which PEx Easy does not have; a check of it would need
+  that distribution, a change to the package.
