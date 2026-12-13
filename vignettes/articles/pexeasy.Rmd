@@ -989,10 +989,26 @@ ev_ss[, c("parameter", "n_parameters", "evppi")]
 ```
 
 A group has more coefficients than one parameter, so it needs more samples:
-at least 50 for two parameters, 250 for three and 512 for four. In the app,
-name groups under *Groups of parameters* in the card of the EVPPI, one row
-per parameter. They are saved with the model (`parameter_groups` in
-`pex_model()`), and the plot and the report show them in a second color.
+at least 50 for two parameters, 250 for three and 512 for four or more. In
+the app, name groups of two to four parameters under *Groups of parameters*
+in the card of the EVPPI, one row per parameter. They are saved with the
+model (`parameter_groups` in `pex_model()`), and the plot and the report
+show them in a second color.
+
+A group of five or more would need too many coefficients for splines, so
+`pex_evppi()` estimates it by Gaussian process regression (Strong, Oakley
+and Brennan 2014), as voi does, with the same results. Its cost grows with
+the cube of the number of samples rather than with the number of
+parameters, so it uses the first 5,000 samples at most and takes a few
+seconds per strategy for 1,000. The three utilities with the costs of the
+two treatments, from 1,000 samples:
+
+```{r}
+psa_ss1000 <- pex_run_psa(ss, n_sim = 1000, seed = 1)
+ev_five <- pex_evppi(psa_ss1000, parameters = list(
+  "Utilities and costs" = c("u_S1", "u_S2", "u_trtA", "c_trtA", "c_trtB")))
+ev_five[, c("parameter", "n_parameters", "evppi")]
+```
 
 PSA results are averages over random samples, so they have a Monte Carlo
 error, which shrinks as samples are added. `pex_convergence()` gives the

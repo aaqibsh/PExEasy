@@ -12,8 +12,8 @@ pex_evppi(psa, wtp = NULL, parameters = NULL, population = 1)
 \item{wtp}{Willingness-to-pay threshold; defaults to the model setting.}
 
 \item{parameters}{Names of the parameters, one EVPPI each; or a list
-whose elements are a parameter's name or the names of a group of up to
-four parameters, labeled by the list's names (an unnamed group by its
+whose elements are a parameter's name or the names of a group of
+parameters, labeled by the list's names (an unnamed group by its
 parameters joined with " + "). By default every parameter with a
 distribution, then every usable group of the model's
 \code{parameter_groups} that the PSA has enough samples for.}
@@ -61,6 +61,22 @@ least 50 PSA samples for two parameters, 250 for three and 512 for four;
 four parameters take a few seconds per strategy. Parameters without
 uncertainty in the PSA (fixed ones) are left out of a group: they change
 nothing.
+
+A group of five or more parameters, which would need too many
+coefficients, is estimated by Gaussian process regression (Strong, Oakley
+and Brennan 2014), as voi's \code{evppi(method = "gp")} does: the incremental
+net benefit is a linear function of the parameters plus a Gaussian
+process with squared exponential correlations and a nugget, each
+parameter rescaled to 0 to 1. The correlation lengths and the nugget are
+at their posterior mode, with voi's priors, found by Nelder-Mead on the
+first min(30 x parameters, 250) samples. The fit uses the first 5,000
+samples at most, as its cost grows with the cube of their number. With
+1,000 samples, a group of five takes a few seconds per strategy and one of
+a dozen up to a minute, as the search for the correlation lengths grows
+with the number of parameters; 5,000 samples add about 15 seconds. With
+more samples, the EVPPI of such a group comes from the first 5,000 and the
+EVPI (attribute \code{evpi}) from all of them. Such a group needs at least 512
+samples and has at most 100 parameters.
 
 The estimates vary with the samples, most when the EVPPI comes from a few
 samples in a tail of the parameter's distribution, and can then even

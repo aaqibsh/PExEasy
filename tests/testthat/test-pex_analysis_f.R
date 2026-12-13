@@ -793,6 +793,86 @@ test_that("pex_evppi estimates groups of parameters next to single ones", {
                   c(m$parameters$name[m$parameters$dist != "fixed"], "Utilities", "Rates"))
 })
 
+test_that("pex_evppi estimates a group of five or more by voi's Gaussian process", {
+  psa <- pex_run_psa(pex_example("thr"), n_sim = 1000, seed = 1)
+  ev <- pex_evppi(psa, parameters = list(
+    Survival = c("lngamma", "cons", "ageC", "maleC", "lnrrNP1")))
+  # voi 1.0.3: evppi(nb, inputs, pars = list(group), method = "gp",
+  # maxSample = 5000), the comparator's net benefit first
+  expect_equal(ev$evppi, 0.141697848636909, tolerance = 1e-8)
+  expect_equal(ev$n_parameters, 5)
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 1000, seed = 1)
+  ev <- pex_evppi(psa, wtp = 6300, parameters = list(
+    c("rr_comb", "c_med_A", "c_med_B", "c_med_C", "n_AA")))
+  expect_equal(ev$evppi, 891.916978868162, tolerance = 1e-8)
+  expect_lte(ev$evppi, attr(ev, "evpi"))
+})
+
+test_that("the Gaussian process follows voi's posterior and the textbook fit", {
+  set.seed(1)
+  x <- matrix(runif(60 * 3), 60, 3)
+  y <- sin(3 * x[, 1]) + x[, 2] * x[, 3] + rnorm(60, 0, 0.1)
+  sq <- lapply(1:3, \(k) outer(x[, k], x[, k], "-")^2)
+  post <- vapply(list(c(0, 0, 0, 0), c(-1, 0.5, 0.2, -3), c(0.3, -0.4, 1, -2)),
+                 \(theta) .pex_gp_log_post(theta, sq, y, cbind(1, x)), numeric(1))
+  # voi:::post.density(theta, y, x), voi 1.0.3
+  expect_equal(post, c(-46.376637953758, -26.7334362742853, -44.1081041478349),
+               tolerance = 1e-10)
+  delta <- c(0.6, 1.5, 0.9)
+  nu <- 0.05
+  A <- exp(-as.matrix(dist(sweep(x, 2, delta, "/")))^2)
+  S <- A + nu * diag(60)
+  H <- cbind(1, x)
+  b <- solve(t(H) %*% solve(S, H) + 1e-7 * diag(4), t(H) %*% solve(S, y))
+  expect_equal(.pex_gp_fitted(x, y, delta, nu),
+               c(H %*% b + A %*% solve(S, y - H %*% b)), tolerance = 1e-10)
+})
+
+test_that("the Gaussian process uses the first max_n samples only", {
+  set.seed(2)
+  xs <- matrix(rnorm(150 * 5), 150, 5)
+  y <- cbind(xs[, 1] + xs[, 2] * xs[, 3], xs[, 4] - xs[, 5]) + rnorm(300, 0, 0.5)
+  fit <- .pex_gp_fit(xs, y, max_n = 100)
+  expect_equal(dim(fit), c(100L, 2L))
+  expect_equal(fit, .pex_gp_fit(xs[1:100, ], y[1:100, ]))
+})
+
+test_that("the Gaussian process finds voi's hyperparameters and needs varying parameters", {
+  set.seed(3)
+  x <- matrix(runif(80 * 3), 80, 3)
+  y <- sin(4 * x[, 1]) + cos(5 * x[, 2]) + sin(6 * x[, 3]) + rnorm(80, 0, 0.1)
+  # voi:::estimate.hyperparameters(y, x), voi 1.0.3
+  expect_equal(.pex_gp_hyper(x, y), c(0.560923673752739, 0.507931053166472,
+                                      0.427638764897605, 0.079501059118302),
+               tolerance = 1e-6)
+  xs <- cbind(matrix(1, 150, 4), c(rep(5, 100), 1:50))
+  expect_error(.pex_gp_fit(xs, cbind(rnorm(150)), max_n = 100),
+               "single value over the first 100 samples")
+})
+
+test_that("a Gaussian process takes up to 100 parameters", {
+  set.seed(4)
+  expect_error(.pex_gp_fit(matrix(runif(150 * 101), 150), cbind(rnorm(150))),
+               "up to 100 parameters; this group has 101")
+})
+
+test_that("a group of five needs 512 samples and gives the EVPI when only it is uncertain", {
+  m <- pex_test_three_state()
+  k <- m$parameters$name == "c_new"
+  m$parameters$value[k] <-
+    pex_threshold(m, "c_new", "New", range = c(-1e4, 1e5))$thresholds
+  five <- list(Big = c("base_rate", "hr_new", "p_SD", "u_H", "u_S"))
+  expect_error(pex_evppi(pex_run_psa(m, n_sim = 300, seed = 1), parameters = five),
+               paste0("the EVPPI of 'Big' (5 parameters) needs a PSA of at least 512 ",
+                      "samples, as for a group of four; this one has 300."), fixed = TRUE)
+  psa <- pex_run_psa(m, n_sim = 600, seed = 1)
+  expect_equal(pex_evppi(psa, parameters = five)$evppi, pex_evpi(psa, 20000)$evpi,
+               tolerance = 1e-3)
+  # c_new is fixed, so this group is one of four
+  expect_equal(pex_evppi(psa, parameters = list(G = c(five$Big[-5], "c_new")))$evppi,
+               pex_evppi(psa, parameters = list(G = five$Big[-5]))$evppi)
+})
+
 test_that("DSA runs equal manual runs at each bound", {
   m <- pex_test_three_state()
   dsa <- pex_run_dsa(m)

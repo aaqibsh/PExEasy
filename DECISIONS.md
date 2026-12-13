@@ -2874,3 +2874,33 @@ later), **Open** (needs your input before going further).
   PSA of every scenario at once, with acceptability curves side by side,
   is possible next; (3) the app keeps the choice for the session until the
   analysis settings can hold it (5.1 item 13).
+
+### D93. The EVPPI of five or more parameters by Gaussian process regression — Adopted **[discuss]**
+
+- **Decision:** `pex_evppi()` estimates the EVPPI of a group of five or
+  more parameters by Gaussian process regression (Strong, Oakley and
+  Brennan 2014), as voi does by default for more than four parameters,
+  with voi's model, priors, optimizer and samples: the first 5,000 samples
+  at most, the hyperparameters from the first min(30 per parameter, 250).
+  A group of five or more needs 512 samples and has at most 100 parameters
+  (from 111, voi's prior, a product of densities, is 0 even at the start).
+  The model's parameter groups keep two to four parameters for now (5.1
+  item 24). voi's documentation
+  gives 5,000 as the default of `maxSample`, but its `evppi()` passes none
+  to `gp()`, which then fits every sample, and a `maxSample` below the
+  number of samples stops with an error (voi 1.0.3: its result keeps a row
+  per sample). PEx Easy keeps the documented 5,000: up to 5,000 samples its
+  results are those of voi's `evppi()`, and past that those of voi's
+  `gp()` with its default.
+- **Why:** the tensor product splines of D69 have 4^d coefficients, so
+  they cannot go past four parameters; the Gaussian process's cost depends
+  on the number of samples instead. Following voi exactly makes its
+  results a reference (they agree to rounding), and factoring the matrix
+  once instead of inverting it makes it faster than voi with the same
+  answer.
+- **[discuss]:** (1) the cap of 5,000 samples (voi's) trades precision
+  for time and memory: a lower cap would be faster in the web version, a
+  higher one more precise on the desktop; (2) lifting the model's limit
+  of four (5.1 item 24) brings groups of five or more to the app, the
+  report and the methods.
+

@@ -399,6 +399,17 @@ a value in a way `testServer()` cannot show it:
    warning (0.13% of samples below 0, above the 0.1% limit) while the 20
    samples stay above 0 (their lowest is 0.12 - 1.54 x 0.04); with it the
    whole test passes (11 expectations, checked on a copy).
+24. (10.2, D93, a proposal, not a failure) `test-pex_model_f.R`,
+   "pex_validate reports parameter groups it cannot use as warnings",
+   expects a model's group of five parameters to be left out with the
+   warning "Parameter group 'Big' has 5 parameters with a PSA distribution:
+   the EVPPI of a group is estimated for up to four, so the group is left
+   out." `pex_evppi()` now estimates groups of five or more (by Gaussian
+   process regression), so the model's groups could take them too, and the
+   app's groups, the report and the methods with them (their texts would
+   name the method). Fix: in that test, drop the expected message for
+   'Big' and expect the usable groups to be `list(Utilities = c("u_H",
+   "u_S"), Big = c("base_rate", "hr_new", "p_SD", "u_H", "u_S"))`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9203,4 +9214,126 @@ Status (10.1): done.
   `?pex_analysis_settings`, the guide (a PSA of "Lamivudine for 3 years"
   in *Scenario analysis*, the table of tasks, *The app and R*), NEWS, D92,
   CLAUDE.md, the function index.
+
+### 10.2 The EVPPI of five or more parameters (D93)
+
+Design: `pex_evppi()` regresses one parameter on a spline and a group of
+two to four on the tensor product of their splines (D50, D69). The tensor
+product has 4^d coefficients for d parameters, 1,024 for five, and would
+need twice as many samples, so a group of five or more stops. voi's default
+for more than four parameters is Gaussian process regression (Strong,
+Oakley and Brennan 2014), whose cost grows with the number of samples
+instead (the cube of it) and not with the number of parameters. PEx Easy
+estimates groups of five or more that way, with voi's model, priors,
+optimizer and samples, so its results are voi's `evppi(method = "gp")`
+(to 1e-12 in a prototype on the THR, HIV and Sick-Sicker PSAs). It factors
+the covariance matrix once per strategy and solves with the factor instead
+of forming its inverse and N x N products, so it is two to five times as
+fast as voi.
+
+- Samples: voi's `gp()` fits the first 5,000 samples at most (`maxSample`),
+  as the matrices have N x N cells (200 MB each at 5,000); its `evppi()`
+  documents the same default but passes no value, so `gp()` then fits every
+  sample, and a `maxSample` below the number of samples stops with an error
+  (its result keeps a row per sample). PEx Easy keeps the documented 5,000,
+  so the EVPPI of such a group comes from those samples (about 20 seconds
+  per strategy at 5,000 with R's own linear algebra, a few seconds at
+  1,000, most of it the search for the hyperparameters). The correlation lengths and the nugget are estimated on the
+  first min(30 x parameters, 250) samples, as in voi. A group of five or
+  more needs 512 samples, as one of four: a larger group never needs fewer.
+- Restarts: voi restarts Nelder-Mead from its last solution until the log
+  hyperparameters move less than 0.05 in total, without a limit; PEx Easy
+  stops after 50 restarts with a message rather than run on.
+- Scope: `pex_evppi()` in R, a list element of five or more names. The
+  model's `parameter_groups` keep two to four parameters, as a test pins
+  the warning that leaves larger groups out: 5.1 item 24 proposes lifting
+  that, and the app's groups, the report and the methods then take groups
+  of five or more as well (their texts name the method).
+
+Specification (10.2):
+
+1. `pex_evppi()`: a group with five or more parameters with uncertainty
+   in the PSA is estimated by Gaussian process regression on the first
+   N = min(n, 5000) samples, each parameter rescaled to 0 to 1 by its
+   minimum and maximum over them (one constant over them is left out, as a
+   fixed one). For each strategy other than the comparator, the
+   incremental net benefit y = H beta + g + e: mean H beta with H = (1, x),
+   correlation exp(-sum_j ((x_j - x'_j) / delta_j)^2), nugget nu. delta and
+   nu are at the mode of their posterior, with log delta_j ~ N(0, 10^5),
+   nu ~ inverse gamma(0.001, 1), beta (flat) and sigma^2 (inverse gamma
+   (0.001, 0.001)) integrated out and a ridge of 1e-7 on H' S^-1 H, found
+   by Nelder-Mead (`optim()`, 10,000 iterations) from log values of 0,
+   restarted from its last solution until the log values move less than
+   0.05 in total, on the first min(30 x parameters, 250, N) samples. The
+   fitted values are y - nu S^-1 (y - H beta), with S = correlations + nu I
+   and beta = (H' S^-1 H + 1e-7 I)^-1 H' S^-1 y, and the EVPPI comes from
+   them over the N samples, as for the other estimates.
+2. Fewer than 512 samples stop as for the other groups ("the EVPPI of 'x'
+   (5 parameters) needs a PSA of at least 512 samples, as for a group of
+   four; this one has n.": an existing test expects "four" in the message
+   for a group of five);
+   hyperparameters that have not settled after 50 restarts, or a matrix
+   that cannot be factored, stop with "the EVPPI of 'x' cannot be
+   estimated: ...", as do (from the code review) parameters that take a
+   single value over the samples used and groups of more than 100
+   parameters (from 111, voi's prior, a product of densities, is 0 even at
+   the starting point).
+3. Results equal voi's `evppi(nb, inputs, pars = list(group), method =
+   "gp")` with the comparator as its reference, to rounding, for up to
+   5,000 samples; for more, those of voi's `gp()` with its default
+   `maxSample` of 5,000.
+4. Unchanged: the model's groups (two to four), the app, the report and
+   the methods (5.1 item 24, proposed).
+5. Documentation: `?pex_evppi` (the method, `parameters`), the guide (the
+   paragraph on groups), NEWS, D93; the cross-check script and the
+   validation article (voi's Gaussian process for a group of five, THR and
+   Sick-Sicker).
+
+Plan (10.2): new test blocks in `test-pex_analysis_f.R`: a group of five
+against voi's values (computed once with voi 1.0.3 and written in the
+test: THR's survival coefficients and HIV near its ICER, both 1,000
+samples); the fitted values against the textbook formula with `solve()`
+for given hyperparameters, and the log posterior against voi's
+`post.density()` at given points (values written in the test); the first
+N samples (`max_n`); the errors. Then `R/pex_analysis_f.R`:
+`.pex_gp_fit()`, `.pex_gp_hyper()`, `.pex_gp_log_post()` and
+`.pex_gp_fitted()` (the posterior mean for given hyperparameters) next to
+`.pex_tensor_fit()`, `.pex_group_samples()` for five or more, and the
+branch in `pex_evppi()`, whose EVPPI is taken over the rows of the fit.
+Documentation; cross-check; 5.1 item 24.
+
+Plan review: points 1 and 3 are one test (voi's values); point 1's
+algebra (fitted values, posterior) has its own tests, so a mismatch with
+voi points to the step that differs. The 512-sample rule changes nothing
+for groups of two to four (`.pex_group_samples()` keeps 2 x knots^d for
+them), so the model's groups and the app's note are unchanged. The
+largest matrix is built and factored in place (two N x N matrices at a
+time, 400 MB at 5,000), as webR's memory is limited. Existing tests do not
+change.
+
+Status (10.2): done. Six new test blocks pass: a group of five against
+voi's values (THR 0.141697848636909 and HIV 891.916978868162, met to 6e-16
+and 6e-14), the log posterior against `post.density()` and the fitted
+values against the textbook formula with `solve()`, the hyperparameters
+against `estimate.hyperparameters()` (identical to 15 digits), the first
+`max_n` samples, the errors, and a group holding every uncertain parameter
+of a model near its threshold (EVPPI 1,379.10 against an EVPI of 1,379.12).
+An existing test expects "four" in the message for a group of five with
+too few samples, which the message keeps ("as for a group of four"). On
+6,000 HIV samples, PEx Easy fits the first 5,000 in 18 seconds (peak 441 MB)
+and voi's `gp()` with its default `maxSample` gives the same EVPPI to 1e-13
+in 79 seconds; voi's `evppi()` with `maxSample = 5000` stops with an error
+there (D93). The cross-check compares four groups (five and nine
+parameters) with voi's `evppi()` on 1,000 samples: the largest difference
+is 6e-14 of the EVPPI, at a quarter of voi's time. Measured on 1,000
+samples, Nelder-Mead settles in 3 to 12 runs (the first up to 10,000
+evaluations, the others 70 to 1,700), from a second for five parameters
+to about a minute per strategy for 13 to 15. Code review (high): the
+hyperparameter search is its own `.pex_gp_hyper()`, as planned, with a
+test against voi; the run times by group size and the samples behind the
+`evpi` attribute are documented; parameters that do not vary over the
+samples used and groups of more than 100 parameters stop with plain
+messages; the cross-check's CSV is regenerated; the 50 restarts stay, as
+the later runs are short. Full suite: 20 failed, 10 errors (the known
+5.1 items), 2 skipped, 5,831 passed.
 

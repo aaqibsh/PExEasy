@@ -1,10 +1,10 @@
 # Cross-validation of PEx Easy against published results, WARDEN's DES engine
 # and other HEOR R packages.
 #
-# A development check, not a package test: heemod, hesim, dampack, BCEA, mgcv
-# and IPDfromKM are not dependencies of PExEasy, and Guyot's code is read from
-# survHE's source package on CRAN. Each section runs only when its packages are
-# installed. The comparisons are written to
+# A development check, not a package test: heemod, hesim, dampack, BCEA, mgcv,
+# voi and IPDfromKM are not dependencies of PExEasy, and Guyot's code is read
+# from survHE's source package on CRAN. Each section runs only when its
+# packages are installed. The comparisons are written to
 # vignettes/articles/pexeasy-validation.csv, which the validation article
 # shows; the key reference numbers are also in the package tests. Run from the
 # root of the package:
@@ -3784,6 +3784,49 @@ if (has("mgcv")) {
                list(Utilities = c("u_S1", "u_S2", "u_trtA"),
                     Costs = c("c_H", "c_S1", "c_S2", "c_trtA"),
                     Treatments = c("c_trtA", "c_trtB")))
+  )
+}
+
+# voi: EVPPI of groups of five or more ---------------------------------------------
+
+# pex_evppi() estimates a group of five or more parameters by voi's Gaussian
+# process regression (its model, priors, optimizer and samples), written with
+# Cholesky factors instead of inverses, so the two agree to rounding. voi's
+# evppi() fits every sample (it passes no maxSample to gp()), PEx Easy the
+# first 5,000 at most: 1,000 samples here. Nine parameters take the
+# hyperparameters from 250 samples rather than 30 per parameter.
+if (has("voi")) {
+  voi_source <- version_of("voi")
+  gp_rows <- function(example, label, groups, wtp = NULL) {
+    psa <- pex_run_psa(pex_example(example), n_sim = 1000, seed = 12345)
+    ours <- pex_evppi(psa, wtp = wtp, parameters = groups)
+    nmb <- attr(ours, "wtp") * psa$qaly - psa$cost
+    ic <- match(.pex_comparator(psa$model), psa$strategies)
+    nb <- cbind(nmb[, ic], nmb[, -ic, drop = FALSE])
+    reference <- vapply(groups[ours$parameter], function(pars) {
+      voi::evppi(nb, as.data.frame(psa$params), pars = list(pars), method = "gp")$evppi
+    }, numeric(1))
+    compare("EVPPI of groups of five or more", voi_source,
+            paste0(label, ", groups of parameters"),
+            paste0("EVPPI per person, WTP ",
+                   format(attr(ours, "wtp"), big.mark = ",", scientific = FALSE),
+                   ": ", ours$description),
+            ours$parameter, ours$evppi, reference, exact(reference))
+  }
+  checks$evppi_gp <- rbind(
+    gp_rows("hiv", "HIV, PEx Easy PSA (1,000)",
+            list(`Effect, costs and transitions from A` =
+                   c("rr_comb", "c_med_A", "c_med_B", "c_med_C", "n_AA")),
+            wtp = 6300),
+    gp_rows("thr", "Total hip replacement, PEx Easy PSA (1,000)",
+            list(`Revision risk` = c("lngamma", "cons", "ageC", "maleC", "lnrrNP1"),
+                 `Revision risk, utilities and cost` =
+                   c("lngamma", "cons", "ageC", "maleC", "lnrrNP1", "u_successP",
+                     "u_revisionTHR", "u_successR", "c_revisionTHR")),
+            wtp = 2200),
+    gp_rows("sick_sicker", "Sick-Sicker, PEx Easy PSA (1,000)",
+            list(`Utilities and treatment costs` =
+                   c("u_S1", "u_S2", "u_trtA", "c_trtA", "c_trtB")))
   )
 }
 

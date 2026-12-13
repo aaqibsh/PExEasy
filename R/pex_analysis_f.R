@@ -1368,6 +1368,22 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #' uncertainty in the PSA (fixed ones) are left out of a group: they change
 #' nothing.
 #'
+#' A group of five or more parameters, which would need too many
+#' coefficients, is estimated by Gaussian process regression (Strong, Oakley
+#' and Brennan 2014), as voi's `evppi(method = "gp")` does: the incremental
+#' net benefit is a linear function of the parameters plus a Gaussian
+#' process with squared exponential correlations and a nugget, each
+#' parameter rescaled to 0 to 1. The correlation lengths and the nugget are
+#' at their posterior mode, with voi's priors, found by Nelder-Mead on the
+#' first min(30 x parameters, 250) samples. The fit uses the first 5,000
+#' samples at most, as its cost grows with the cube of their number. With
+#' 1,000 samples, a group of five takes a few seconds per strategy and one of
+#' a dozen up to a minute, as the search for the correlation lengths grows
+#' with the number of parameters; 5,000 samples add about 15 seconds. With
+#' more samples, the EVPPI of such a group comes from the first 5,000 and the
+#' EVPI (attribute `evpi`) from all of them. Such a group needs at least 512
+#' samples and has at most 100 parameters.
+#'
 #' The estimates vary with the samples, most when the EVPPI comes from a few
 #' samples in a tail of the parameter's distribution, and can then even
 #' exceed the EVPI, which the true values cannot, or put a group below one of
@@ -1378,8 +1394,8 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #' @param psa A `pex_psa` object from [pex_run_psa()].
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
 #' @param parameters Names of the parameters, one EVPPI each; or a list
-#'   whose elements are a parameter's name or the names of a group of up to
-#'   four parameters, labeled by the list's names (an unnamed group by its
+#'   whose elements are a parameter's name or the names of a group of
+#'   parameters, labeled by the list's names (an unnamed group by its
 #'   parameters joined with " + "). By default every parameter with a
 #'   distribution, then every usable group of the model's
 #'   `parameter_groups` that the PSA has enough samples for.
@@ -1446,33 +1462,37 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
       .pex_smooth_fit(if (d == 1L) xs[, 1L] else numeric(n), inb)
     } else {
       label <- .pex_q(labels[i])
-      if (d > 4L) {
-        stop("pex_evppi(): the EVPPI of a group is estimated for up to four parameters ",
-             "with uncertainty; ", label, " has ", d, ".", call. = FALSE)
-      }
       if (n < .pex_group_samples(d)) {
         stop("pex_evppi(): the EVPPI of ", label, " (", d, " parameters) needs a PSA of ",
-             "at least ", .pex_group_samples(d), " samples; this one has ", n, ".",
+             "at least ", .pex_group_samples(d), " samples",
+             if (d > 4L) ", as for a group of four", "; this one has ", n, ".",
              call. = FALSE)
       }
-      few <- apply(xs, 2L, \(v) length(unique(v))) < .pex_group_knots(d)
-      if (any(few)) {
-        stop("pex_evppi(): ", .pex_q(colnames(xs)[few][1L]), " takes fewer than ",
-             .pex_group_knots(d), " different values in the PSA, too few for the EVPPI ",
-             "of ", label, ".", call. = FALSE)
+      # The splines need as many distinct values as knots; the Gaussian
+      # process does not.
+      if (d <= 4L) {
+        few <- apply(xs, 2L, \(v) length(unique(v))) < .pex_group_knots(d)
+        if (any(few)) {
+          stop("pex_evppi(): ", .pex_q(colnames(xs)[few][1L]), " takes fewer than ",
+               .pex_group_knots(d), " different values in the PSA, too few for the ",
+               "EVPPI of ", label, ".", call. = FALSE)
+        }
       }
-      tryCatch(.pex_tensor_fit(xs, inb), error = function(e) {
+      tryCatch(if (d <= 4L) .pex_tensor_fit(xs, inb) else .pex_gp_fit(xs, inb),
+               error = function(e) {
         stop("pex_evppi(): the EVPPI of ", label, " cannot be estimated: ",
              conditionMessage(e), ".", call. = FALSE)
       })
     }
     # Expected incremental net benefit given the parameters, the comparator's
-    # being 0.
+    # being 0, for each sample of the fit (the first 5,000 for a Gaussian
+    # process).
     g <- cbind(0, fit)
-    best <- g[cbind(seq_len(n), max.col(g, ties.method = "first"))]
+    rows <- nrow(g)
+    best <- g[cbind(seq_len(rows), max.col(g, ties.method = "first"))]
     # Never negative but for rounding: the mean of the row maxima is at least
     # the largest column mean.
-    max(sum(best) / n - max(colSums(g)) / n, 0)
+    max(sum(best) / rows - max(colSums(g)) / rows, 0)
   }, numeric(1))
   single <- lengths(groups) == 1L
   description <- vapply(groups, paste, "", collapse = ", ")
@@ -1668,8 +1688,12 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
 .pex_group_knots <- function(d) ifelse(d >= 4, 4L, 5L)
 
 # PSA samples a group of d parameters needs: twice the number of
-# coefficients of its regression (50, 250 and 512).
-.pex_group_samples <- function(d) 2 * .pex_group_knots(d)^d
+# coefficients of its regression (50, 250 and 512), and 512 for a Gaussian
+# process of five or more, as a larger group never needs fewer.
+.pex_group_samples <- function(d) {
+  d <- pmin(d, 4)
+  2 * .pex_group_knots(d)^d
+}
 
 # Expected value of each column of the matrix y given the two to four
 # columns of xs (a group of parameters): the tensor product of the
@@ -1761,6 +1785,118 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
     fit[, col] <- fit[, col] + X %*% coefficients(chol(penalized(rho)), col)
   }
   fit
+}
+
+# Expected value of each column of the matrix y given the five or more
+# columns of xs (a group of parameters), by Gaussian process regression
+# (Strong, Oakley and Brennan 2014) as in voi's gp(): on the first max_n
+# samples, each parameter rescaled to 0 to 1 over them, with the
+# hyperparameters of each column of y from its first min(30 x parameters,
+# 250) samples.
+.pex_gp_fit <- function(xs, y, max_n = 5000L) {
+  n <- min(nrow(xs), max_n)
+  x <- xs[seq_len(n), , drop = FALSE]
+  # A parameter constant over these samples changes nothing (as a fixed one)
+  # and has no range to rescale by.
+  x <- x[, apply(x, 2L, \(v) any(v != v[1L])), drop = FALSE]
+  if (ncol(x) == 0L) {
+    stop("its parameters take a single value over the first ", n, " samples",
+         call. = FALSE)
+  }
+  # From 111 parameters voi's prior, a product of densities, is 0 even at
+  # the starting point.
+  if (ncol(x) > 100L) {
+    stop("a Gaussian process is fitted for up to 100 parameters; this group has ",
+         ncol(x), call. = FALSE)
+  }
+  lo <- apply(x, 2L, min)
+  x <- sweep(sweep(x, 2L, lo), 2L, apply(x, 2L, max) - lo, "/")
+  y <- y[seq_len(n), , drop = FALSE]
+  d <- ncol(x)
+  first <- seq_len(min(30L * d, 250L, n))
+  for (j in seq_len(ncol(y))) {
+    hyper <- .pex_gp_hyper(x[first, , drop = FALSE], y[first, j])
+    y[, j] <- .pex_gp_fitted(x, y[, j], hyper[seq_len(d)], hyper[d + 1L])
+  }
+  y
+}
+
+# Correlation lengths and nugget of a Gaussian process of the vector y on
+# the rows of x, at their posterior mode, as voi's estimate.hyperparameters():
+# Nelder-Mead from log values of 0, started again from its last solution
+# until they move less than 0.05 in total, which voi repeats without a limit.
+.pex_gp_hyper <- function(x, y) {
+  d <- ncol(x)
+  sq <- lapply(seq_len(d), \(k) outer(x[, k], x[, k], "-")^2)
+  H <- cbind(1, x)
+  theta <- numeric(d + 1L)
+  for (run in 1:50) {
+    new <- stats::optim(theta, .pex_gp_log_post, sq = sq, y = y, H = H,
+                        method = "Nelder-Mead",
+                        control = list(fnscale = -1, maxit = 10000L))$par
+    settled <- sum(abs(new - theta)) < 0.05
+    theta <- new
+    if (settled) return(exp(theta))
+  }
+  stop("the hyperparameters of its Gaussian process did not settle in 50 runs of ",
+       "the optimizer", call. = FALSE)
+}
+
+# Log posterior density of theta, the logs of the correlation lengths delta
+# and of the nugget nu, given the vector y at the rows of H = (1, x), whose
+# squared differences are the list sq, one matrix per parameter: voi's
+# post.density(). The correlation of two rows is exp(-sum_k ((x_k - x'_k) /
+# delta_k)^2); beta (flat prior) and sigma^2 (inverse gamma(0.001, 0.001))
+# are integrated out, with a ridge of 1e-7 on H' S^-1 H; log delta_k ~
+# N(0, 10^5) and nu ~ inverse gamma(0.001, 1). The prior is the product of
+# the densities, as in voi, so it underflows to 0 for a small nugget (below
+# 1/712 for five parameters, 1/410 for 50): the mode never has such a
+# nugget, which keeps S well conditioned. A correlation matrix that cannot
+# be factored gives -Inf too.
+.pex_gp_log_post <- function(theta, sq, y, H) {
+  d <- length(sq)
+  delta <- exp(theta[seq_len(d)])
+  nu <- exp(theta[d + 1L])
+  D <- sq[[1L]] / delta[1L]^2
+  for (k in seq_len(d)[-1L]) D <- D + sq[[k]] / delta[k]^2
+  S <- exp(-D)
+  diag(S) <- diag(S) + nu
+  R <- tryCatch(chol(S), error = \(e) NULL)
+  if (is.null(R)) return(-Inf)
+  z <- backsolve(R, y, transpose = TRUE)
+  h <- backsolve(R, H, transpose = TRUE)
+  M <- crossprod(h) + 1e-7 * diag(ncol(H))
+  hz <- crossprod(h, z)
+  rss <- sum(z^2) - sum(hz * solve(M, hz))
+  prior <- prod(stats::dnorm(theta[seq_len(d)], 0, sqrt(1e5))) *
+    (1 / gamma(0.001) * nu^-1.001 * exp(-1 / nu))
+  -sum(log(diag(R))) - sum(log(diag(chol(M)))) -
+    (nrow(H) - ncol(H) + 0.002) / 2 * log(rss / 2 + 0.001) + log(prior)
+}
+
+# Fitted values of the vector y given the rows of x, for correlation lengths
+# delta and nugget nu: the posterior mean H beta + A S^-1 (y - H beta), with
+# A the correlations, S = A + nu I, H = (1, x) and beta = (H' S^-1 H +
+# 1e-7 I)^-1 H' S^-1 y, written y - nu S^-1 (y - H beta) as A = S - nu I. S
+# is built a column at a time and solved with its Cholesky factor, so at
+# most two n x n matrices are held at once (400 MB for 5,000 samples).
+.pex_gp_fitted <- function(x, y, delta, nu) {
+  n <- nrow(x)
+  xt <- t(x)
+  S <- matrix(0, n, n)
+  for (j in seq_len(n)) {
+    s <- exp(-colSums(((xt - xt[, j]) / delta)^2))
+    s[j] <- s[j] + nu
+    S[, j] <- s
+  }
+  R <- chol(S)
+  rm(S)
+  H <- cbind(1, x)
+  z <- backsolve(R, y, transpose = TRUE)
+  h <- backsolve(R, H, transpose = TRUE)
+  beta <- solve(crossprod(h) + 1e-7 * diag(ncol(H)), crossprod(h, z))
+  r <- y - H %*% beta
+  c(y - nu * backsolve(R, backsolve(R, r, transpose = TRUE)))
 }
 
 # DSA -------------------------------------------------------------------------------
