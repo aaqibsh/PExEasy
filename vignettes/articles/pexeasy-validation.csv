@@ -1438,6 +1438,29 @@
 "heemod","heemod 1.1.1","THR, heemod's heterogeneity vignette","QALYs, profile 98 (age 55, sex 1)","NP1",27.1045630378538,27.1045630378538,7.105427357601e-15,0.0000000271045630378538,TRUE
 "heemod","heemod 1.1.1","THR, heemod's heterogeneity vignette","QALYs, profile 99 (age 49, sex 0)","NP1",31.0829546213187,31.0829546213187,0.0000000000000106581410364015,0.0000000310829546213187,TRUE
 "heemod","heemod 1.1.1","THR, heemod's heterogeneity vignette","QALYs, profile 100 (age 64, sex 0)","NP1",27.9754765169083,27.9754765169083,0.0000000000000106581410364015,0.0000000279754765169083,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","cost","I",19796.855658846,19796.855658846,0.00000000000727595761418343,0.000019796855658846,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","QALYs","I",7.6545515126025,7.6545515126025,8.88178419700125e-16,0.0000000076545515126025,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","cost, cycle 1","I",1388.35,1388.35,0,0.00000138835,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","cost, cycle 2","I",1650.745,1650.745,0.000000000000227373675443232,0.000001650745,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","cost, cycle 10","I",2227.70471763745,2227.70471763745,0.000000000000909494701772928,0.00000222770471763745,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","QALYs, cycle 1","I",0.8325,0.8325,0,0.000000001,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","QALYs, cycle 2","I",0.80275,0.80275,0,0.000000001,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","QALYs, cycle 10","I",0.7373350660275,0.7373350660275,4.44089209850063e-16,0.000000001,TRUE
+"heemod","heemod 1.1.1","Two states, heemod's introduction vignette","rate_to_prob(162 / 1000, 5)","",0.555141933777059,0.555141933777059,0,0.000000001,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","cost","mono",48762.0930463617,48762.0930463617,-0.0000000000291038304567337,0.0000487620930463617,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","cost","comb",92984.8478075881,92984.8478075881,0,0.0000929848478075881,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","life years","mono",8.58584314564078,8.58584314564078,1.77635683940025e-15,0.00000000858584314564078,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","life years","comb",17.2569371670248,17.2569371670248,0,0.0000000172569371670248,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","ICER","comb vs mono",5100.02021107921,5100.02021107921,0.00000000000545696821063757,0.00000510002021107921,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at  1000","comb vs mono",-35551.6607398425,-35551.6607398424,-0.0000000000291038304567337,0.0000355516607398425,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at  5000","comb vs mono",-867.284654306539,-867.284654306495,-0.0000000000436557456851006,0.000000867284654306539,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at  6000","comb vs mono",7803.80936707745,7803.80936707748,-0.0000000000363797880709171,0.00000780380936707745,TRUE
+"heemod","heemod 1.1.1","HIV, heemod's homogeneous model vignette","incremental net monetary benefit at 10000","comb vs mono",42488.1854526134,42488.1854526134,-0.0000000000582076609134674,0.0000424881854526134,TRUE
+"heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","cost","Standard",535.002235992206,535.002235992206,0.000000000000113686837721616,0.000000535002235992206,TRUE
+"heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","cost","NP1",616.348538007347,616.348538007346,0.000000000000113686837721616,0.000000616348538007347,TRUE
+"heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","QALYs","Standard",16.9495662323951,16.9495662323951,0,0.0000000169495662323951,TRUE
+"heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","QALYs","NP1",17.0091006829331,17.0091006829331,-3.5527136788005e-15,0.0000000170091006829331,TRUE
+"heemod","heemod 1.1.1","THR, heemod's time-varying model vignette","ICER","NP1 vs Standard",1366.3736085582,1366.37360855814,0.000000000060708771343343,0.0000013663736085582,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","old",13375.3624150086,13375.3624150086,-0.00000000000181898940354586,0.0000133753624150086,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","cost","new",22427.3901004972,22427.3901004972,0.00000000000727595761418343,0.0000224273901004972,TRUE
 "heemod","heemod 1.1.1","Three states, annual cycles, 40 years","QALYs","old",11.7605706431294,11.7605706431294,-1.77635683940025e-15,0.0000000117605706431294,TRUE

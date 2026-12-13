@@ -270,6 +270,35 @@ start in a state have not entered it, so its one-off values on entry do not
 apply to them. In the app, the strategy chosen on *6. Transitions* has a
 grid *Starting shares in this strategy* below its transitions.
 
+The costs and QALYs of what happens before the first cycle, such as the
+operation itself, go in `start_values`: for each strategy and state, the
+cost or QALYs of each person who starts there. They are counted once,
+without discounting and outside the within-cycle correction. The hip
+replacement example counts each prosthesis as a cost of the state of the
+primary operation, which everyone leaves after one cycle, so the
+trapezoidal correction would count half of it; as a value at the start it
+is counted in full:
+
+```{r}
+thr_trap <- pex_example("thr")
+thr_trap$settings$correction <- "trapezoid"
+thr_start <- thr_trap
+sv <- thr_start$state_values
+thr_start$state_values <- sv[!(sv$state == "PrimaryTHR" & sv$value == "cost"), ]
+thr_start$start_values <- data.frame(strategy = c("Standard", "NP1"), state = "PrimaryTHR",
+                                     value = "cost", expression = c("c_standard", "c_np1"))
+data.frame(strategy = thr_trap$strategies$name,
+           `cost, prosthesis halved` = pex_run(thr_trap)$summary$cost,
+           `cost, prosthesis at the start` = pex_run(thr_start)$summary$cost,
+           check.names = FALSE)
+```
+
+`pex_run()` gives them in `start_values` and includes them in the first
+cycle of its results by cycle, so every time horizon and the first year of
+a budget impact count them. They are worked out once for each run, as the
+starting shares are, and cannot use the time. In the app they are under
+*One-off costs and QALYs at the start* on *7. Costs and utilities*.
+
 A parameter with a normal, beta, gamma or lognormal distribution needs a
 standard error. When a study reports a confidence interval instead,
 `pex_se_from_ci()` gives the standard error that matches it. The relative

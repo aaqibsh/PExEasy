@@ -952,6 +952,7 @@
   .pex_check_des_outcomes(log, model)
   .pex_check_des_patient_data(log, model)
   .pex_check_initial_shares(log, model)
+  .pex_check_start_values(log, model)
   comp <- .pex_des_compile(model, log)
   deps <- lapply(comp$calc_expr, \(e) if (is.null(e)) character() else all.vars(e))
   ord <- .pex_calc_order(calc, deps)

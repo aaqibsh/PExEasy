@@ -396,6 +396,89 @@ test_that("pex_validate flags starting shares it cannot use", {
   expect_true(found(des, "not used", "warning", "Starting shares"))
 })
 
+test_that("pex_model keeps values at the start by strategy, filling strategies without their own", {
+  m <- pex_add_start_values(pex_test_three_state(), data.frame(
+    strategy = c(NA, "New", NA, "Old"), state = c("Healthy", "Healthy", "Sick", "Sick"),
+    value = c("cost", "cost", "qaly", "cost"), expression = c("200", "c_new", "-0.1", "")))
+  expect_equal(m$start_values$strategy, c("Old", "Old", "New", "New"))
+  expect_equal(m$start_values$state, c("Healthy", "Sick", "Healthy", "Sick"))
+  expect_equal(m$start_values$value, c("cost", "qaly", "cost", "qaly"))
+  expect_equal(m$start_values$expression, c("200", "-0.1", "c_new", "-0.1"))
+  plain <- pex_test_three_state()
+  expect_equal(names(plain$start_values), c("strategy", "state", "value", "expression"))
+  expect_equal(nrow(plain$start_values), 0L)
+  m2 <- pex_model(states = c("A", "B"), strategies = c("x", "y"),
+                  start_values = data.frame(strategy = "y", state = "B", value = "cost",
+                                            expression = "10"))
+  expect_equal(m2$start_values$strategy, "y")
+})
+
+test_that("pex_validate flags values at the start it cannot use", {
+  add <- function(strategy, state, value, expression) {
+    pex_add_start_values(pex_test_three_state(), data.frame(
+      strategy = strategy, state = state, value = value, expression = expression))
+  }
+  found <- function(model, text, severity = "error", section = NULL) {
+    chk <- pex_validate(model)
+    any(chk$severity == severity & grepl(text, chk$message, fixed = TRUE) &
+          (is.null(section) | chk$section %in% section))
+  }
+  expect_false(any(pex_validate(add("New", c("Healthy", "Sick"), c("cost", "qaly"),
+                                    c("c_new * 2", "-0.05")))$severity == "error"))
+  x <- unclass(pex_test_three_state())
+  x$parameters <- rbind(x$parameters, data.frame(
+    name = "c_test", description = "", value = 250, dist = "fixed", se = NA, min = NA,
+    max = NA, dsa_low = NA, dsa_high = NA))
+  only <- pex_add_start_values(.pex_as_model(x), data.frame(
+    strategy = "New", state = "Healthy", value = "cost", expression = "c_test"))
+  chk <- pex_validate(only)
+  expect_false(any(chk$severity == "error"))
+  expect_false(any(grepl("c_test", chk$message, fixed = TRUE)))
+  expect_true(found(add("Newer", "Sick", "cost", "1"),
+                    "Values at the start row 1: unknown strategy 'Newer'."))
+  expect_true(found(add("New", "Ill", "cost", "1"),
+                    "Values at the start row 1: unknown state 'Ill'."))
+  expect_true(found(add("New", "Sick", "utility", "1"), paste0(
+    "Values at the start row 1: 'utility' is not a valid value here; use 'qaly', 'cost'.")))
+  expect_true(found(add("New", c("Sick", "Sick"), "cost", c("1", "2")),
+                    "There is a duplicate value 'cost' for state 'Sick' in strategy 'New'.",
+                    section = "Values at the start"))
+  expect_true(found(add("New", "Sick", "cost", "1 +"),
+                    "Cost 'cost' at the start in 'Sick' (strategy 'New')",
+                    section = "Values at the start"))
+  expect_true(found(add("New", "Sick", "qaly", "q_unknown"), "q_unknown",
+                    section = "Values at the start"))
+  for (f in c("10 * cycle", "time", "1 - exp(-cycle_in_state)", "p_HD * 20",
+              "0 * time_in_state")) {
+    expect_true(found(add("New", "Sick", "qaly", f),
+                      "QALYs at the start in 'Sick' (strategy 'New'): the values at the start ",
+                      section = "Values at the start"), info = f)
+    expect_true(found(add("New", "Sick", "qaly", f),
+                      "cannot use cycle, time, cycle_in_state or time_in_state",
+                      section = "Values at the start"), info = f)
+  }
+  expect_false(any(pex_validate(add("New", "Sick", "cost",
+                                    "cycle_length * 10"))$severity == "error"))
+  psm <- pex_add_start_values(pex_test_psm(), data.frame(strategy = "A", state = "PF",
+                                                         value = "cost", expression = "100"))
+  expect_false(any(pex_validate(psm)$section == "Values at the start"))
+  des <- pex_example("warden_ssd")
+  des$settings$patients <- 20L
+  des <- pex_add_start_values(des, data.frame(strategy = "", state = "S", value = "cost",
+                                              expression = "1"))
+  expect_false(any(pex_validate(des)$severity == "error"))
+  expect_true(found(des, "not used", "warning", "Values at the start"))
+})
+
+test_that("pex_checklist counts costs at the start as costs", {
+  one <- pex_test_two_state()
+  one$state_values <- one$state_values[one$state_values$value != "cost", ]
+  start <- pex_add_start_values(one, data.frame(strategy = "", state = "Alive", value = "cost",
+                                                expression = "500"))
+  cl <- pex_checklist(start)
+  expect_equal(cl$status[cl$item == "Add costs"], "done")
+})
+
 test_that("a partitioned survival model keeps its type and both kinds of formulas", {
   m <- pex_test_psm()
   expect_equal(m$type, "psm")

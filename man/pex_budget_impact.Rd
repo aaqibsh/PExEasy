@@ -68,7 +68,9 @@ cost in each later year is the model's cost per person in that year after
 starting: the sum of its undiscounted costs per cycle in that year, with
 the model's half-cycle correction and one-off costs. A cycle that spans the
 end of a year is shared between the two years in proportion to its time in
-each, which is exact when the cycles divide a year. The cost of a budget
+each, which is exact when the cycles divide a year. The costs counted at
+the start (see \code{\link[=pex_model]{pex_model()}}) are in the first year, whatever the cycle
+length. The cost of a budget
 year is the sum, over strategies and over the years up to it, of the
 people who started in each year times their cost per person in that year.
 Costs are not discounted, as a budget is the money spent in each year.

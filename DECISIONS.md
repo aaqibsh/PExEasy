@@ -3062,3 +3062,42 @@ later), **Open** (needs your input before going further).
   belong in the model's values or a calculation; (3) files with the section
   keep `spec_version` 1, as every section added during development has: an
   older PExEasy would drop the section with a warning.
+
+### D98. Values counted at the start, by strategy and state — Adopted **[discuss]**
+- **What:** a model can count one-off costs and QALYs at the start (section
+  `start_values`: strategy, state, value, formula), once for the people
+  who start in each state of each strategy, before the first cycle. The
+  app enters them on *7. Costs and utilities*, beside the one-off values on
+  entry.
+- **Why:** what a strategy does before its first cycle, such as an
+  operation, a test or the decision tree before a Markov model, has costs
+  and QALYs that a value of the starting state cannot count in full: the
+  trapezoid correction counts half the people who leave the state in the
+  first cycle, and discounting from the end of a cycle discounts it.
+  heemod's non-homogeneous vignette counts the cost of a hip prosthesis
+  with the starting values of each strategy, for this reason. Values per
+  state (rather than per strategy) give each branch of a decision tree its
+  own, with a strategy's starting shares (D97).
+- **How:** the values at the start are the sum over the states of the
+  share starting there times its value: undiscounted, not multiplied by
+  the cycle length and outside the within-cycle correction, as heemod's.
+  Their formulas are evaluated once for each run and cannot use the time.
+  They count in the totals and in the first cycle of the tables of each
+  cycle (as heemod's first row), so the cycles add up to the totals and
+  every time horizon includes them; the results by state give them to the
+  states people start in; the budget impact puts them in the first year
+  after starting, even when a cycle is longer than a year. heemod's
+  vignettes run unchanged give the same results: the introduction, the
+  homogeneous HIV model and the non-homogeneous hip replacement model, the
+  last with the prosthesis cost at the start.
+- **[discuss]:** (1) a strategy added as a new row of the Strategies grid
+  takes the first strategy's other formulas but no values at the start,
+  as with its starting shares, while *Add a copy* copies them; (2) the
+  first cycle's row of the tables of each cycle holds the values at the
+  start in its discounted columns undiscounted, so its cost is not its
+  discount factor times its undiscounted cost when there are values at
+  the start and the first cycle is discounted (discounting from its end);
+  (3) heemod also has starting values of a state, which count everyone
+  entering it later as well: in PEx Easy those are the one-off values on
+  entry, which count the people entering in each cycle with that cycle's
+  discount factor.

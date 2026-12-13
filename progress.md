@@ -438,6 +438,13 @@ a value in a way `testServer()` cannot show it:
    formula as `<code>p_SD * 2.5</code>`, but the report writes every
    formula cell as `<td class="code">...</td>` (its other four expectations
    pass). Fix: expect `<td class="code">p_SD * 2.5</td>`.
+28. (10.7, a new test) `test-pex_methods_f.R`, "the methods count the
+   values at the start in the totals", expects the methods of a model
+   without values at the start to have no "at the start", but every Markov
+   model's methods already say "with m_0 the shares at the start" (which an
+   earlier test needs) and, with the trapezoidal correction, "the average
+   of the cohort at the start and" end of each cycle (its other ten
+   expectations pass). Fix: expect no "counted once at the start".
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9071,8 +9078,11 @@ and CLAUDE.md) puts probabilistic scenarios in the app first; the other
 items (EVPPI of more than four parameters, a two-way PSA, a PSA of the
 budget impact, a larger font in the diagrams) follow, and the items that
 wait for the user (Sobol points, 9.12b, code statements, the web engine)
-stay where they are. 10.1 to 10.5 are done. The two-way PSA waits for the
-user (D52 [discuss]).
+stay where they are. 10.1 to 10.6 are done. The two-way PSA waits for the
+user (D52 [discuss]). 10.7 to 10.10 bring heemod's remaining vignettes into
+the cross-check, with what they need: values at the start (10.7), the
+probabilistic analysis and models from tables (10.8), survival models
+(10.9) and calibration (10.10).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -9974,3 +9984,178 @@ with `\()` and a roxygen line re-wrapped (fixed); the States table's
 shares must add up to 1 even when every strategy has shares of its own
 (skipped: they remain the start of a strategy added later). After the
 fixes, the grid and engine files fail only in item 2.
+
+### 10.7 Values at the start, and heemod's first vignettes (D98)
+
+Design. The cross-check runs three of heemod's twelve vignettes unchanged
+(the reproductions, the one-way analysis and heterogeneity) and checks
+heemod's functions in models of its own (the time in a state, survival
+curves, partitioned survival, budget impact). The other vignettes are
+(a) the introduction: two states, one strategy, the life-table method and
+`rate_to_prob()`; (b) time dependency: fragments of formulas, no model to
+run; (c) the homogeneous HIV model over 50 cycles, with net monetary
+benefits at four thresholds; (d) the non-homogeneous hip replacement
+model; (e) the probabilistic analysis; (h) models read from tables; (j)
+survival models; (k) calibration. PEx Easy can build (a) and (c) as they
+are. (b)'s time variables are checked elsewhere (`state_time` with D54,
+`model_time` with every heemod model). (d) counts the cost of the
+prosthesis once for everyone at the start (`define_starting_values()` of a
+strategy), undiscounted and outside the life-table correction, which PEx
+Easy cannot do: a cost of the starting state is counted for the people in
+it during the first cycle, and the trapezoid correction counts half of
+them. This batch adds values counted at the start and checks (a), (c) and
+(d); (e) and (h) follow in 10.8, (j) in 10.9 and (k) in 10.10.
+
+Options: (1) one value per strategy, counted for everyone, as heemod's
+starting values of a strategy; (2) values per strategy and state, counted
+for the people who start in each state. With the starting shares of a
+strategy (D97), the outcomes of a decision tree before the model, each
+branch has its own costs and QALYs (a test for everyone, surgery for those
+it sends to treatment), which (1) cannot give. (2) includes (1): the same
+value in every state people start in, and by default everyone starts in
+one state. (2) is chosen, laid out as the one-off values on entry, whose
+counterpart it is for the starting cohort (D97 [discuss] item 2).
+
+Specification (10.7):
+
+1. A model section `start_values` with columns `strategy`, `state`, `value`
+   (a cost category or `"qaly"`) and `expression`, normalized as
+   `entry_values`: a row without a strategy applies to every strategy
+   without its own row for the same state and value; rows without a
+   formula are left out. Files list it after `entry_values`.
+2. Each strategy's values at the start are counted once, at time 0, for the
+   people who start in each state: the sum over the states of the share
+   starting there times its value, with the strategy's starting shares (its
+   own, D97, or the States table's; in a partitioned survival model, the
+   shares at time 0 from the curves). They are not discounted, not
+   multiplied by the cycle length (QALYs are an amount, as on entry) and
+   not changed by the within-cycle correction. Simulations do not use them.
+3. The formulas use parameters, calculations and tables and are evaluated
+   once for each run; they cannot use `cycle`, `time`, `cycle_in_state` or
+   `time_in_state`, directly or through a calculation, as the starting
+   shares. The DSA, PSA, scenarios, thresholds, two-way analyses, EVPPI and
+   subgroups use them through the engine.
+4. Results: the totals, discounted and undiscounted, and the costs by
+   category include them. The first cycle of `cycles` and
+   `cycles_by_category` includes them, in the discounted columns too
+   (undiscounted), so the cycles still add up to the totals and the results
+   by time horizon include them at every horizon, as heemod counts them in
+   its first row. The results by state count them for the states people
+   start in. A new element `start_values` gives them per strategy and
+   value. The budget impact counts them in the first year after starting,
+   also with cycles longer than a year, for the base case, the scenarios
+   (a scenario analysis keeps each run's in `costs_at_start`) and a PSA.
+5. `pex_validate()` (section "Values at the start"): errors for an unknown
+   strategy, state or value, a second row for a strategy, state and value,
+   a formula that cannot be read or uses unknown names and a formula that
+   uses the time; a warning when a simulation has rows ("not used"). Their
+   formulas count as uses of the parameters (D67), and their costs count
+   in the checklist's step "Add costs".
+6. Files: JSON and links keep the section; the R script writes it; the
+   changes between two versions list it ("Values at the start", by
+   strategy, state and value).
+7. App: on *7. Costs and utilities*, a second panel in the accordion of the
+   one-off values, "One-off costs and QALYs at the start", with its own
+   strategy and a grid of every state with a column for each cost category
+   and one for QALYs, as on entry. Renaming or deleting a state, a strategy
+   or a cost category, renaming a parameter, a calculation or a table and
+   *Add a copy* of a strategy carry the rows along; a strategy added in the
+   strategies grid has none, as they belong to what a strategy does at the
+   start, like its starting shares. Both views show the panel. The text
+   of the table of each cycle's results says that cycle 1 includes them.
+8. Report: under Costs and utilities, each strategy with values at the
+   start has their table after its other values. Methods: with values at
+   the start, the totals are C = c_0 + sum of d_t c_t and Q = q_0 + sum of
+   d_t q_t, where c_0 and q_0 sum the starting shares times the values at
+   the start, and the tables follow the other values'.
+9. Cross-check: heemod's vignettes (a), (c) and (d), run unchanged. (a):
+   the cost and QALYs, the values of cycles 1, 2 and 10, and
+   `rate_to_prob(162 / 1000, 5)`. (c): the costs, life years, ICER and the
+   incremental net monetary benefit at the four thresholds. (d): the costs,
+   QALYs and ICER, with the prosthesis cost as a value at the start in
+   PrimaryTHR and the trapezoid correction. The validation article has
+   them, and says that (b) has no model to run.
+10. Documentation: `?pex_model`, `?pex_run`, `?pex_by_state`,
+    `?pex_budget_impact`, NEWS, D98, the guide (the hip replacement model
+    with the trapezoid correction counts the prosthesis in full at the
+    start), CLAUDE.md, the function index.
+
+Plan (10.7): tests first, in new blocks. `test-pex_model_f.R`: the
+normalization (a row without a strategy fills the strategies without their
+own row; empty formulas dropped) and every check and warning of item 5.
+`test-pex_engine_f.R`: a three-state model (two strategies, one with
+starting shares of its own, values at the start in two states for two
+cost categories and QALYs, discounting from the end, the trapezoid
+correction) differs from the same model without them by exactly the sum
+of the starting shares times the values, by hand: in the totals,
+discounted and undiscounted, the costs by category, cycle 1 of both cycle
+tables (no other cycle changes), the results by state and
+`start_values`; with the correction "start" and discounting from the
+start, values at the start give the same results as state values of
+`ifelse(cycle == 1, b, 0)` (QALYs divided by the cycle length), which
+count the people at the start of cycle 1 undiscounted; a partitioned
+survival model whose first curve is below 1 at time 0; a PSA where a value
+at the start is a parameter (each run's cost minus its value equals the
+same run without it); the results by time horizon; the budget impact with
+two-year cycles (the value at the start in year 1) for the base case, a
+PSA and scenarios; a simulation's warning.
+`test-pex_io_f.R`: JSON, link and R script round trips; `pex_changes()`.
+`test-pex_app_grid_f.R`: the grid of one strategy and its edits; renames
+and deletions of states, strategies and cost categories; a parameter
+rename; *Add a copy*; a strategy added in the strategies grid has none.
+`test-pex_app_f.R`: the panel's grid in the UI and an edit through the
+server. `test-pex_report_f.R`, `test-pex_methods_f.R`: the tables and the
+equation. Then `R/pex_model_f.R` (columns, normalization, compile, checks,
+help), `R/pex_engine_f.R` (preparation, the values at the start, results),
+`R/pex_analysis_f.R` (budget impact), `R/pex_io_f.R`, `R/pex_changes_f.R`,
+`R/pex_app_grid_f.R`, `R/pex_app_f.R`, `R/pex_report_f.R`,
+`R/pex_methods_f.R`, `R/pex_des_f.R`; the cross-check and the article; the
+guide.
+
+Plan review: models without the section give the same results, files,
+reports and methods (no example has rows, and an empty section adds
+nothing to any output), so existing tests keep their values; results gain
+the element `start_values` and scenario analyses `costs_at_start` (no test
+compares the names of either); the JSON of every model gains an empty
+section, and no test compares JSON text except item 9 of 5.1. As a matrix
+section it joins the grids that follow edits of states, strategies and
+cost categories: the strategy loop covers the matrix sections, the state
+and category loops list theirs and gain it. The budget impact subtracts
+the values at the start from the first cycle before sharing it between
+years and adds them to the first year; with cycles of a year or less the
+first cycle is all in the first year, so models without them, and with
+them, give the same budget impact as before up to rounding. The
+expert-only list and the guided notes do not change. The web version
+sources the same files.
+
+Status (10.7): done. Tests: the new blocks pass (model 7, 23 and 1
+expectations, engine 31, 5, 4, 3, 6 and 2, analysis 5 and 13, files 8,
+changes 4, grids 18, app 2 and 3, report 6) except the methods block,
+whose other ten expectations pass and whose check that a model without
+values at the start has no "at the start" in its methods cannot hold:
+every Markov model's methods say "with m_0 the shares at the start" (5.1
+item 28). The full suite gives 45 failures and 12 errors (6,339
+expectations pass): the 10.6 list and item 28. Cross-check: heemod's
+vignettes (a), (c) and (d), run unchanged without their plots, give the
+same cost, QALYs and values of cycles 1, 2 and 10 of the introduction's
+model, the same `rate_to_prob()` example, the same costs, life years, ICER
+and incremental net monetary benefits at four thresholds of the
+homogeneous HIV model, and the same costs, QALYs and ICER of the
+time-varying hip replacement model with each prosthesis as a value at the
+start (23 numbers, exact; 2,722 numbers in all, all agree). The
+validation article has a section on them and says why (b) is not run.
+Browser (Chromium, desktop app, hip replacement example): the card *One-off
+costs and QALYs at the start* on the costs page shows the five states with
+columns for the cost category and the QALYs; 100 for NP1 in PrimaryTHR
+leaves Standard empty and raises NP1's cost from 610 to 710 (undiscounted
+660 to 760), with Standard unchanged; *Results by cycle* says that cycle 1
+holds them and shows NP1's first-cycle cost as 679 = 579 + 100; `100 *
+cycle` is an error under *8. Check*, and undo brings back 100; the guided
+view shows the card; no console errors. The guide shows the prosthesis of
+the hip replacement model with the trapezoid correction counted in half as
+a state value (318.99 and 321.75) and in full at the start (515.99 and
+611.25). Code review (high, four findings, all fixed): the article said
+nothing of vignette (b); a function of several lines written with `\()`;
+`?pex_run` did not say that cycle 1 of the cycle tables holds the values
+at the start; the cross-check ran the vignettes' `plot(...) + ...` chains
+and now skips them.

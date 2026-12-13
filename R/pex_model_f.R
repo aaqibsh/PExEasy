@@ -43,6 +43,7 @@
   initial_shares = list(strategy = "", state = "", expression = ""),
   state_values = list(strategy = "", state = "", value = "", expression = ""),
   entry_values = list(strategy = "", state = "", value = "", expression = ""),
+  start_values = list(strategy = "", state = "", value = "", expression = ""),
   scenarios = list(scenario = "", input = "", value = ""),
   subgroups = list(name = "", description = "", weight = NA_real_),
   subgroup_values = list(subgroup = "", input = "", value = ""),
@@ -342,7 +343,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' inputs; use [pex_validate()] to check the model and [pex_run()] to run it.
 #'
 #' Formulas (in `calculations`, `transitions`, `curves`, `initial_shares`,
-#' `state_values` and `entry_values`) use R syntax restricted to arithmetic,
+#' `state_values`, `entry_values` and `start_values`) use R syntax restricted
+#' to arithmetic,
 #' comparisons, `exp()`, `log()`, `sqrt()`, `abs()`, `min()`, `max()`,
 #' `round()`, `ifelse()`, the helpers in [rate_to_prob()] and
 #' `lookup(table, x)`. They can refer to parameters, calculations and the
@@ -371,6 +373,17 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' does not count as entering its states, so it has no values on entry, as
 #' with `states`. Partitioned survival models and simulations do not use
 #' `initial_shares`.
+#'
+#' One-off costs and QALYs counted at the start, such as an operation that
+#' starts a strategy, go in `start_values`: for each strategy and state, the
+#' value per person who starts in the state. They are counted once, for the
+#' starting shares (at time 0 in a partitioned survival model), without
+#' discounting or within-cycle correction, and are included in cycle 1 of the
+#' results by cycle. Like the starting shares, they are evaluated once for
+#' each run, so the sensitivity analyses vary them, and cannot use `cycle`,
+#' `time`, `cycle_in_state` or `time_in_state`. Values on entry count the
+#' people who enter a state during the model instead. Simulations do not use
+#' `start_values`.
 #'
 #' With `type = "psm"`, a partitioned survival model, the share of the cohort
 #' in each state comes from survival curves instead of transitions. For each
@@ -499,6 +512,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param initial_shares Data frame with `strategy`, `state`, `expression`:
 #'   for a Markov model, the share of the cohort that starts in each state in
 #'   a strategy that does not start as `states` says (see Details).
+#' @param start_values Data frame with `strategy`, `state`, `value`,
+#'   `expression`: one-off values counted once at the start for the people
+#'   who start in a state (see Details). `value` is `"qaly"` or a cost
+#'   category.
 #' @param observed Data frame of observed survival to compare the model with,
 #'   such as the Kaplan-Meier estimates of a trial, one row per point:
 #'   `strategy`, `curve` (`"Overall survival"`, also when empty, or in a
@@ -618,9 +635,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   [pex_settings()], whose events of all the patients of a strategy are
 #'   processed in time order.
 #'
-#' @details In `transitions`, `curves`, `initial_shares`, `state_values` and
-#'   `entry_values`, a row with `strategy` set to `NA` (or `""`) is copied to
-#'   every strategy that does not have its own row for the same item. The
+#' @details In `transitions`, `curves`, `initial_shares`, `state_values`,
+#'   `entry_values` and `start_values`, a row with `strategy` set to `NA` (or
+#'   `""`) is copied to every strategy that does not have its own row for the
+#'   same item. The
 #'   stored model always lists every strategy explicitly.
 #'
 #'   A model is a list of these tables and can be edited in R, for example
@@ -705,7 +723,7 @@ pex_model <- function(name = "Untitled model", description = "",
                       budget = NULL, analysis_settings = pex_analysis_settings(),
                       items = NULL, events = NULL, reactions = NULL, outcomes = NULL,
                       patient_data = NULL, subgroups = NULL, subgroup_values = NULL,
-                      resources = NULL, initial_shares = NULL) {
+                      resources = NULL, initial_shares = NULL, start_values = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -714,8 +732,9 @@ pex_model <- function(name = "Untitled model", description = "",
     parameters = parameters, correlations = correlations,
     calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, initial_shares = initial_shares, state_values = state_values,
-    entry_values = entry_values, scenarios = scenarios, observed = observed,
-    parameter_groups = parameter_groups, budget = budget, items = items, events = events,
+    entry_values = entry_values, start_values = start_values, scenarios = scenarios,
+    observed = observed, parameter_groups = parameter_groups, budget = budget, items = items,
+    events = events,
     reactions = reactions, outcomes = outcomes, patient_data = patient_data,
     subgroups = subgroups, subgroup_values = subgroup_values, resources = resources
   )
@@ -1101,6 +1120,9 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     entry_values = .pex_expand(x[["entry_values"]], "entry_values",
                                c("state", "value"), strategies$name,
                                list(state = states$name, value = value_order)),
+    start_values = .pex_expand(x[["start_values"]], "start_values",
+                               c("state", "value"), strategies$name,
+                               list(state = states$name, value = value_order)),
     scenarios = .pex_norm_scenarios(x[["scenarios"]]),
     subgroups = .pex_norm_subgroups(x[["subgroups"]]),
     subgroup_values = .pex_norm_subgroup_values(x[["subgroup_values"]]),
@@ -1300,7 +1322,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   calc_expr <- parse_all(calc$expression)
   formulas <- c(model$transitions$expression, model$curves$expression,
                 if (model$type == "markov") model$initial_shares$expression,
-                model$state_values$expression, model$entry_values$expression)
+                model$state_values$expression, model$entry_values$expression,
+                model$start_values$expression)
   found <- unique(unlist(lapply(c(parse_all(formulas), calc_expr), signed_vars)))
   repeat {
     more <- setdiff(unlist(lapply(calc_expr[calc$name %in% found], all.vars)), found)
@@ -1551,10 +1574,19 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     try_formula(model$entry_values$expression[k], ev_where[k],
                 "Costs & utilities", ev_where[k])
   })
+  # Values counted once at the start (D98).
+  bv <- model$start_values
+  start_where <- paste0(ifelse(bv$value == "qaly", "QALYs", paste("Cost", .pex_q(bv$value))),
+                        " at the start in ", .pex_q(bv$state), " (strategy ",
+                        .pex_q(bv$strategy), ")")
+  start_expr <- lapply(seq_len(nrow(bv)), function(k) {
+    try_formula(bv$expression[k], start_where[k], "Values at the start", start_where[k])
+  })
   list(calc_expr = calc_expr, tr_expr = tr_expr, tr_comp = tr_comp,
        tr_where = tr_where, cv_expr = cv_expr, cv_where = cv_where,
        is_expr = is_expr, is_comp = is_comp, is_where = is_where,
-       sv_expr = sv_expr, sv_where = sv_where, ev_expr = ev_expr, ev_where = ev_where)
+       sv_expr = sv_expr, sv_where = sv_where, ev_expr = ev_expr, ev_where = ev_where,
+       start_expr = start_expr, start_where = start_where)
 }
 
 # Which calculations depend on any of `vars`, directly or through other
@@ -1699,10 +1731,11 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     .pex_check_transition_links(log, model, unknown)
   }
   cats <- model$cost_categories$name
-  for (sec in c("state_values", "entry_values")) {
+  for (sec in c("state_values", "entry_values", "start_values")) {
     df <- model[[sec]]
     allowed <- c(if (sec == "state_values") "utility" else "qaly", cats)
-    lab <- if (sec == "state_values") "Costs & utilities" else "One-off values"
+    lab <- switch(sec, state_values = "Costs & utilities", entry_values = "One-off values",
+                  start_values = "Values at the start")
     unknown(df, "strategy", strategies, lab, "strategy")
     unknown(df, "state", states, lab, "state")
     bad <- which(!df$value %in% allowed)
@@ -1820,20 +1853,46 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     log$add("error", "Starting shares", s, "Strategy ", .pex_q(s), " has more than one ",
             "complement ('C') among its starting shares; use it once.")
   }
+  for (k in which(.pex_uses_time(model, comp, comp$is_expr))) {
+    log$add("error", "Starting shares", comp$is_where[k], comp$is_where[k], ": the shares ",
+            "at the start cannot use cycle, time, cycle_in_state or time_in_state, ",
+            "directly or through a calculation, because they are evaluated once, before ",
+            "the first cycle.")
+  }
+}
+
+# Values counted at the start (D98): formulas that do not change with the
+# time, as they are evaluated once, before the first cycle. Their
+# strategies, states and values are checked with the other values
+# (.pex_check_links()). Simulations do not use them.
+.pex_check_start_values <- function(log, model, comp = NULL) {
+  if (nrow(model$start_values) == 0L) return(invisible())
+  if (model$type == "des") {
+    log$add("warning", "Values at the start", "", "The values at the start are not used: a ",
+            "simulation counts its costs and QALYs from its items and reactions.")
+    return(invisible())
+  }
+  for (k in which(.pex_uses_time(model, comp, comp$start_expr))) {
+    log$add("error", "Values at the start", comp$start_where[k], comp$start_where[k],
+            ": the values at the start cannot use cycle, time, cycle_in_state or ",
+            "time_in_state, directly or through a calculation, because they are evaluated ",
+            "once, before the first cycle.")
+  }
+}
+
+# Which of the formulas `exprs` (parsed, NULL where they could not be read)
+# use cycle, time, cycle_in_state or time_in_state, directly or through a
+# calculation: those evaluated once before the first cycle cannot.
+.pex_uses_time <- function(model, comp, exprs) {
   calc_names <- model$calculations$name
   calc_vars <- lapply(comp$calc_expr, all.vars)
   timed <- c("cycle", "time", .pex_state_vars)
   calc_timed <- .pex_calc_depends(calc_names, calc_vars,
                                   .pex_calc_order(calc_names, calc_vars)$order, timed)
-  for (k in seq_len(nrow(ini))) {
-    v <- all.vars(comp$is_expr[[k]])
-    if (any(v %in% timed) || any(calc_timed[match(intersect(v, calc_names), calc_names)])) {
-      log$add("error", "Starting shares", comp$is_where[k], comp$is_where[k], ": the shares ",
-              "at the start cannot use cycle, time, cycle_in_state or time_in_state, ",
-              "directly or through a calculation, because they are evaluated once, before ",
-              "the first cycle.")
-    }
-  }
+  vapply(exprs, function(e) {
+    v <- all.vars(e)
+    any(v %in% timed) || any(calc_timed[match(intersect(v, calc_names), calc_names)])
+  }, logical(1))
 }
 
 .pex_check_structure <- function(model) {
@@ -1854,6 +1913,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   .pex_check_links(log, model)
   comp <- .pex_compile(model, log)
   .pex_check_initial_shares(log, model, comp)
+  .pex_check_start_values(log, model, comp)
   deps <- lapply(comp$calc_expr, function(e) if (is.null(e)) character() else all.vars(e))
   ord <- .pex_calc_order(model$calculations$name, deps)
   if (length(ord$cyclic) > 0L) {
@@ -1868,7 +1928,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   # A formula with an error would hide what it uses.
   if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
     .pex_check_unused(log, model, c(if (model$type == "psm") comp$cv_expr else comp$tr_expr,
-                                    comp$is_expr, comp$sv_expr, comp$ev_expr), deps)
+                                    comp$is_expr, comp$sv_expr, comp$ev_expr,
+                                    comp$start_expr), deps)
   }
   .pex_check_scenarios(log, model)
   .pex_check_subgroups(log, model)
@@ -2588,7 +2649,8 @@ pex_checklist <- function(model, checks = NULL) {
     paste0(.pex_q(alive[i]), " (in ", listing(.pex_q(lacking[[i]])), ")")
   }, "")
 
-  costs <- rbind(model$state_values, model$entry_values)
+  costs <- rbind(model$state_values, model$entry_values,
+                 if (!des) model$start_values)
   costed <- unique(costs$state[costs$value %in% model$cost_categories$name &
                                  given(costs$expression)])
 

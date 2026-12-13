@@ -399,6 +399,35 @@ test_that("server edits the starting shares of the strategy chosen for the trans
   })
 })
 
+test_that("the costs page has a grid of the values at the start of the strategy chosen", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- .pex_ui()
+  expect_true(all(c("grid_start_values", "start_strategy") %in% unlist(ui)))
+  expect_match(as.character(ui), "One-off costs and QALYs at the start", fixed = TRUE)
+})
+
+test_that("server edits the values at the start of the strategy chosen for them", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    cost_before <- base_run()$results$summary$cost
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(start_strategy = "New")
+    expect_equal(sent$grid_start_values$context$strategy, "New")
+    g <- .pex_grid_get(model(), "start_values", "New")
+    rows <- g$rows
+    rows[[g$context$keys[1]]] <- c("1000", "", "")
+    session$setInputs(grid_start_values = as.character(jsonlite::toJSON(
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+    expect_equal(model()$start_values$expression, "1000")
+    expect_equal(base_run()$results$summary$cost, cost_before + c(0, 900))
+  })
+})
+
 test_that("server opens the curves page when undo hides the transitions page", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

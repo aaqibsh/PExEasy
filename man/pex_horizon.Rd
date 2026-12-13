@@ -37,7 +37,9 @@ Nothing that happens in a cycle of a Markov cohort model depends on the
 cycles after it, so the results with a horizon of k cycles are the totals
 of the first k cycles of the full run, with the same half-cycle correction
 and discounting. One run therefore gives the results of every horizon,
-exactly as \code{\link[=pex_run]{pex_run()}} would with that number of cycles.
+exactly as \code{\link[=pex_run]{pex_run()}} would with that number of cycles. The values
+counted at the start (see \code{\link[=pex_model]{pex_model()}}) are in the first cycle, so every
+horizon includes them.
 }
 \examples{
 h <- pex_horizon(pex_run(pex_example("hiv")))

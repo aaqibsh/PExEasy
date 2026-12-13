@@ -171,7 +171,9 @@ pex_compare <- function(cost, effect, strategy, comparator, wtp) {
 #' cycles after it, so the results with a horizon of k cycles are the totals
 #' of the first k cycles of the full run, with the same half-cycle correction
 #' and discounting. One run therefore gives the results of every horizon,
-#' exactly as [pex_run()] would with that number of cycles.
+#' exactly as [pex_run()] would with that number of cycles. The values
+#' counted at the start (see [pex_model()]) are in the first cycle, so every
+#' horizon includes them.
 #'
 #' @param results A `pex_results` object from [pex_run()].
 #' @param wtp Willingness-to-pay threshold per QALY; defaults to the model
@@ -282,7 +284,9 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
 #' starting: the sum of its undiscounted costs per cycle in that year, with
 #' the model's half-cycle correction and one-off costs. A cycle that spans the
 #' end of a year is shared between the two years in proportion to its time in
-#' each, which is exact when the cycles divide a year. The cost of a budget
+#' each, which is exact when the cycles divide a year. The costs counted at
+#' the start (see [pex_model()]) are in the first year, whatever the cycle
+#' length. The cost of a budget
 #' year is the sum, over strategies and over the years up to it, of the
 #' people who started in each year times their cost per person in that year.
 #' Costs are not discounted, as a budget is the money spent in each year.
@@ -437,7 +441,13 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
       x <- cc[cc$strategy == k, , drop = FALSE]
       matrix(vapply(categories, \(ct) x$cost[x$category == ct], numeric(N)), nrow = N)
     })
-    pp <- .pex_budget_per_person(.pex_year_shares(N, model$settings$cycle_length, Y), per_cycle)
+    sv <- results$start_values
+    at_start <- if (!is.null(sv)) {
+      key <- paste(rep(strategies, C), rep(categories, each = K), sep = "\r")
+      matrix(sv$amount[match(key, paste(sv$strategy, sv$value, sep = "\r"))], K, C)
+    }
+    pp <- .pex_budget_per_person(.pex_year_shares(N, model$settings$cycle_length, Y), per_cycle,
+                                 at_start)
   }
   cost <- lapply(people, .pex_budget_costs, pp = pp)
   per_person <- rowSums(pp, dims = 2L)
@@ -545,10 +555,21 @@ print.pex_budget_impact <- function(x, ...) {
 # starting it (years x strategies x categories): the share of each cycle in
 # each year (`share`, years x cycles, from .pex_year_shares()) times each
 # strategy's undiscounted cost of each cycle and category (`per_cycle`, a
-# list of cycles x categories matrices, one per strategy).
-.pex_budget_per_person <- function(share, per_cycle) {
+# list of cycles x categories matrices, one per strategy). The costs counted
+# once at the start (`at_start`, strategies x categories, or NULL), which the
+# first cycle includes, go to the first year whatever the cycle length (D98).
+.pex_budget_per_person <- function(share, per_cycle, at_start = NULL) {
   pp <- array(0, c(nrow(share), length(per_cycle), ncol(per_cycle[[1L]])))
-  for (i in seq_along(per_cycle)) pp[, i, ] <- share %*% per_cycle[[i]]
+  for (i in seq_along(per_cycle)) {
+    x <- per_cycle[[i]]
+    if (is.null(at_start)) {
+      pp[, i, ] <- share %*% x
+    } else {
+      x[1L, ] <- x[1L, ] - at_start[i, ]
+      pp[, i, ] <- share %*% x
+      pp[1L, i, ] <- pp[1L, i, ] + at_start[i, ]
+    }
+  }
   pp
 }
 
@@ -583,7 +604,14 @@ print.pex_budget_impact <- function(x, ...) {
   model <- sc$model
   strategies <- model$strategies$name
   Y <- nrow(people$current)
-  runs <- lapply(kept, function(costs) {
+  # The costs each run counts once at the start (D98); none in a scenario
+  # analysis of an earlier version, whose first cycles hold them.
+  at_start <- if (is.null(sc$costs_at_start)) {
+    vector("list", length(kept))
+  } else {
+    sc$costs_at_start[names(kept)]
+  }
+  runs <- Map(function(costs, start) {
     n <- dim(costs)[1L]
     run_model <- model
     run_model$settings$n_cycles <- n
@@ -593,9 +621,10 @@ print.pex_budget_impact <- function(x, ...) {
                   note = paste("the budget", too_long)))
     }
     per_cycle <- lapply(strategies, \(k) matrix(costs[, k, categories], nrow = n))
-    pp <- .pex_budget_per_person(.pex_year_shares(n, model$settings$cycle_length, Y), per_cycle)
+    pp <- .pex_budget_per_person(.pex_year_shares(n, model$settings$cycle_length, Y), per_cycle,
+                                 if (!is.null(start)) start[strategies, categories, drop = FALSE])
     c(lapply(people, \(p) rowSums(.pex_budget_costs(p, pp))), note = NA_character_)
-  })
+  }, kept, at_start)
   labels <- names(kept)
   impact <- lapply(runs, \(r) r$new - r$current)
   cumulative <- lapply(impact, cumsum)
@@ -663,7 +692,8 @@ print.pex_budget_scenarios <- function(x, ...) {
 #' The life years of a state are the time the cohort spends in it, and death
 #' states have none. QALYs and costs on entry (the values counted when people
 #' move into a state) count for the state entered, so a cost of dying
-#' appears in the death state. Costs add up the cost categories (the
+#' appears in the death state, and values counted at the start count for the
+#' states where the cohort starts. Costs add up the cost categories (the
 #' results of [pex_run()] also give the costs by category). A state that
 #' tracks the time spent in it is one state.
 #'
@@ -2754,7 +2784,9 @@ pex_apply_scenario <- function(model, scenario) {
 #'   [pex_run()]'s `cycles_by_category`): a list with an array cycles x
 #'   strategies x cost categories for each run, named as in `runs`, from
 #'   which [pex_budget_impact()] gives the budget impact of each scenario.
-#'   It is `NULL` for a patient-level simulation.
+#'   `costs_at_start` holds, in the same way, a matrix strategies x cost
+#'   categories of the costs each run counts once at the start, which its
+#'   first cycle includes. Both are `NULL` for a patient-level simulation.
 #' @seealso [pex_apply_scenario()], [pex_plot_scenarios()]
 #' @export
 #'
@@ -2812,8 +2844,8 @@ pex_run_scenarios <- function(model, scenarios = NULL) {
                      qaly = total("qaly"), ly = total("ly"), stringsAsFactors = FALSE)
   # Each run's undiscounted cost of each cycle, strategy and category, for
   # the budget impact of each scenario (D95).
+  categories <- model$cost_categories$name
   costs_by_cycle <- if (model$type != "des") {
-    categories <- model$cost_categories$name
     stats::setNames(lapply(outs, function(o) {
       n <- nrow(o$cycles[[strategies[1L]]])
       costs <- array(0, c(n, length(strategies), length(categories)),
@@ -2822,7 +2854,18 @@ pex_run_scenarios <- function(model, scenarios = NULL) {
       costs
     }), labels)
   }
-  structure(list(model = model, runs = runs, checks = checks, costs_by_cycle = costs_by_cycle),
+  # The costs each run counts once at the start, which its first cycle
+  # includes (D98).
+  costs_at_start <- if (model$type != "des") {
+    stats::setNames(lapply(outs, function(o) {
+      costs <- matrix(0, length(strategies), length(categories),
+                      dimnames = list(strategies, categories))
+      for (k in strategies) costs[k, ] <- o$start_values[[k]][-1L]
+      costs
+    }), labels)
+  }
+  structure(list(model = model, runs = runs, checks = checks, costs_by_cycle = costs_by_cycle,
+                 costs_at_start = costs_at_start),
             class = "pex_scenarios")
 }
 

@@ -74,6 +74,22 @@ test_that("pex_horizon gives the results of every shorter time horizon", {
   }
 })
 
+test_that("every time horizon counts the values at the start", {
+  m <- pex_add_start_values(pex_test_three_state(), data.frame(
+    strategy = "New", state = "Healthy", value = c("cost", "qaly"), expression = c("2000", "-0.05")))
+  h <- pex_horizon(pex_run(m))
+  ref <- pex_horizon(pex_run(pex_test_three_state()))
+  new <- h$strategy == "New"
+  expect_equal(h$cost[new] - ref$cost[new], rep(0.9 * 2000, 15))
+  expect_equal(h$qaly[new] - ref$qaly[new], rep(0.9 * -0.05, 15))
+  expect_equal(h$cost[!new], ref$cost[!new])
+  for (k in c(1, 4)) {
+    short <- m
+    short$settings$n_cycles <- k
+    expect_equal(pex_run(short)$summary$cost, h$cost[h$cycle == k], tolerance = 1e-10)
+  }
+})
+
 test_that("pex_horizon compares the strategies at each time horizon", {
   res <- pex_run(pex_example("sick_sicker"))
   h <- pex_horizon(res)
@@ -177,6 +193,46 @@ test_that("pex_budget_impact follows each cohort from the start of the model", {
   one <- data.frame(year = 1, strategy = "New", current = 0, new = 10)
   expect_equal(pex_budget_impact(three, budget = one)$years$cost_new,
                10 * three$cycles$New$cost[1])
+})
+
+test_that("the budget impact counts values at the start in the first year, even with longer cycles", {
+  x <- unclass(pex_test_budget(cycle_length = 2, n_cycles = 5))
+  x$parameters <- rbind(x$parameters, data.frame(
+    name = "c_op", description = "", value = 1000, dist = "gamma", se = 200, min = NA,
+    max = NA, dsa_low = NA, dsa_high = NA))
+  m <- pex_add_start_values(.pex_as_model(x), data.frame(
+    strategy = "A", state = "Alive", value = "drug", expression = "c_op"))
+  res <- pex_run(m)
+  expect_equal(res$cycles$A$cost[1:2], c(1200, 128))
+  bia <- pex_budget_impact(res)
+  pp <- bia$per_person
+  expect_equal(pp$cost[pp$strategy == "A"], c(1100, 100, 64))
+  plain <- pex_budget_impact(pex_run(pex_test_budget(cycle_length = 2, n_cycles = 5)))
+  expect_equal(pp$cost[pp$strategy == "B"],
+               plain$per_person$cost[plain$per_person$strategy == "B"])
+  drug <- pex_budget_impact(res, categories = "drug")$per_person
+  expect_equal(drug$cost[drug$strategy == "A"], c(1060, 60, 38.4))
+  expect_equal(bia$years$cost_current, c(1100000, 210000, 184000))
+  psa <- pex_run_psa(m, n_sim = 6, seed = 4)
+  c_op <- unname(psa$params[, "c_op"])
+  expect_gt(sd(c_op), 10)
+  expect_equal(unname(psa$costs_by_year[, , "A", "drug"]), cbind(60 + c_op, 60, 38.4))
+  expect_equal(unname(psa$costs_by_year[, , "A", "care"]),
+               matrix(c(40, 40, 25.6), 6, 3, byrow = TRUE))
+  sc <- pex_run_scenarios(pex_add_scenarios(m, data.frame(scenario = "Dearer", input = "c_op",
+                                                          value = "3000")))
+  sbia <- pex_budget_impact(sc)
+  expect_equal(sbia$years$cost_current[sbia$years$scenario == "Base case"],
+               bia$years$cost_current)
+  expect_equal(sbia$years$cost_current[sbia$years$scenario == "Dearer"],
+               c(3100000, 410000, 384000))
+  expect_equal(sc$costs_at_start[["Dearer"]]["A", "drug"], 3000)
+  expect_equal(sc$costs_at_start[["Base case"]]["B", ], c(drug = 0, care = 0))
+  plain_sc <- pex_run_scenarios(pex_add_scenarios(pex_test_budget(), data.frame(
+    scenario = "Riskier", input = "p_A", value = "0.3")))
+  older <- plain_sc
+  older$costs_at_start <- NULL
+  expect_equal(pex_budget_impact(older)$years, pex_budget_impact(plain_sc)$years)
 })
 
 test_that("the HIV example's budget impact is the sum of its cohorts", {

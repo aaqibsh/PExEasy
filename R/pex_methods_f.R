@@ -635,6 +635,10 @@ li { margin: 0.2em 0; }"
   re <- s$discount_effects
   rate <- .pex_methods_rate
   start <- s$discount_timing == "start"
+  # Values counted once at the start (D98).
+  at_start <- nrow(model$start_values) > 0L
+  c0 <- math("c_0", "<i>c</i><sub>0</sub>")
+  q0 <- math("q_0", "<i>q</i><sub>0</sub>")
   totals <- c(
     list(.pex_doc_h(3, "Discounting and totals"),
          .pex_doc_p(if (start) "Each cycle was discounted from its start, so the first cycle " else
@@ -650,10 +654,13 @@ li { margin: 0.2em 0; }"
                  paste0(rate(rc), " for costs and ", rate(re), " for QALYs and life years"),
                ", the discount rate per year")),
     list(.pex_doc_p("The totals of each strategy were:"),
-         eq(paste0("C = \\sum_{t=1}^{T} d^{C}_t\\, c_t, \\qquad Q = \\sum_{t=1}^{T} d^{E}_t\\, q_t, ",
+         eq(paste0("C = ", if (at_start) "c_0 + ", "\\sum_{t=1}^{T} d^{C}_t\\, c_t, \\qquad Q = ",
+                   if (at_start) "q_0 + ", "\\sum_{t=1}^{T} d^{E}_t\\, q_t, ",
                    "\\qquad L = \\sum_{t=1}^{T} d^{E}_t\\, l_t"),
-            paste0("<i>C</i> = &sum;<sub><i>t</i>=1</sub><sup><i>T</i></sup> <i>d</i><sup>C</sup>",
+            paste0("<i>C</i> = ", if (at_start) "<i>c</i><sub>0</sub> + ",
+                   "&sum;<sub><i>t</i>=1</sub><sup><i>T</i></sup> <i>d</i><sup>C</sup>",
                    "<sub><i>t</i></sub> <i>c</i><sub><i>t</i></sub>, &emsp; <i>Q</i> = ",
+                   if (at_start) "<i>q</i><sub>0</sub> + ",
                    "&sum;<sub><i>t</i>=1</sub><sup><i>T</i></sup> <i>d</i><sup>E</sup><sub><i>t",
                    "</i></sub> <i>q</i><sub><i>t</i></sub>, &emsp; <i>L</i> = &sum;<sub><i>t</i>",
                    "=1</sub><sup><i>T</i></sup> <i>d</i><sup>E</sup><sub><i>t</i></sub> <i>l</i>",
@@ -662,9 +669,28 @@ li { margin: 0.2em 0; }"
                " = the discounted costs, QALYs and life years"),
           list(math("d^{C}_t", "<i>d</i><sup>C</sup><sub><i>t</i></sub>"), " and ",
                math("d^{E}_t", "<i>d</i><sup>E</sup><sub><i>t</i></sub>"), " = the discount ",
-               "factors with the rate for costs and with the rate for QALYs and life years")),
+               "factors with the rate for costs and with the rate for QALYs and life years"),
+          if (at_start) {
+            list(c0, " and ", q0, " = the costs and QALYs counted once at the start, without ",
+                 "discounting, for the people who start in each state: ",
+                 math("c_0 = \\sum_{s} m_{0,s}\\, b^{C}_s",
+                      paste0("<i>c</i><sub>0</sub> = &sum;<sub><i>s</i></sub> <i>m</i><sub>0,",
+                             "<i>s</i></sub> <i>b</i><sup>C</sup><sub><i>s</i></sub>")),
+                 " and ",
+                 math("q_0 = \\sum_{s} m_{0,s}\\, b^{Q}_s",
+                      paste0("<i>q</i><sub>0</sub> = &sum;<sub><i>s</i></sub> <i>m</i><sub>0,",
+                             "<i>s</i></sub> <i>b</i><sup>Q</sup><sub><i>s</i></sub>")),
+                 ", where ", math("m_{0,s}", "<i>m</i><sub>0,<i>s</i></sub>"), " is the share ",
+                 "of the cohort that starts in state ", s_, " and ",
+                 math("b^{C}_s", "<i>b</i><sup>C</sup><sub><i>s</i></sub>"), " and ",
+                 math("b^{Q}_s", "<i>b</i><sup>Q</sup><sub><i>s</i></sub>"), " are its cost ",
+                 "(the sum of its cost categories) and QALYs per person at the start, from the ",
+                 "formulas of values at the start. In the results by cycle they count in the ",
+                 "first cycle")
+          }),
     list(.pex_doc_p("The totals without discounting have ",
-                    math("d_t = 1", "<i>d</i><sub><i>t</i></sub> = 1"), ".")))
+                    math("d_t = 1", "<i>d</i><sub><i>t</i></sub> = 1"),
+                    if (at_start) list(" and the same ", c0, " and ", q0), ".")))
 
   c(list(.pex_doc_h(2, "Calculations")), shares, counted, values, totals,
     .pex_methods_comparison(model))
@@ -1027,11 +1053,18 @@ li { margin: 0.2em 0; }"
     list(.pex_doc_h(2, "Costs and utilities"),
          .pex_doc_p("Utilities are values per year, counted for the length of each cycle; costs ",
                     "are per cycle. One-off values are counted once for the people entering a ",
-                    "state.")),
+                    "state.",
+                    if (nrow(model$start_values) > 0L) {
+                      paste0(" Values at the start are counted once for the people who start ",
+                             "in each state, before the first cycle, without discounting.")
+                    })),
     do.call(c, lapply(strategies, function(k) {
       c(list(table_of("state_values", k, k)),
         if (any(nzchar(ev$expression[ev$strategy == k]))) {
           list(table_of("entry_values", k, paste0(k, ": one-off values on entering a state")))
+        },
+        if (k %in% model$start_values$strategy) {
+          list(table_of("start_values", k, paste0(k, ": values at the start")))
         })
     })))
 }

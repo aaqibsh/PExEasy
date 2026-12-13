@@ -2,8 +2,8 @@
 
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
                    "correlations", "calculations", "tables", "transitions", "curves",
-                   "initial_shares", "state_values", "entry_values", "scenarios", "subgroups",
-                   "subgroup_values", "observed",
+                   "initial_shares", "state_values", "entry_values", "start_values",
+                   "scenarios", "subgroups", "subgroup_values", "observed",
                    "parameter_groups", "budget", "items", "events", "resources", "reactions",
                    "outcomes", "patient_data")
 

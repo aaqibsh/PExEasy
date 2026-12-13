@@ -87,6 +87,12 @@ pex_add_initial_shares <- function(model, shares) {
   .pex_as_model(x)
 }
 
+pex_add_start_values <- function(model, values) {
+  x <- unclass(model)
+  x$start_values <- values
+  .pex_as_model(x)
+}
+
 pex_add_budget <- function(model, budget) {
   x <- unclass(model)
   x$budget <- budget

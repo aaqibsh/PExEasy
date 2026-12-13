@@ -65,6 +65,25 @@ test_that("the methods give the starting shares of the strategies that have thei
   expect_false(grepl("starting shares", pex_methods(pex_test_three_state()), fixed = TRUE))
 })
 
+test_that("the methods count the values at the start in the totals", {
+  m <- pex_add_start_values(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), value = c("cost", "qaly"),
+    expression = c("c_new * 4", "-0.1")))
+  md <- pex_methods(m)
+  for (x in c("C = c_0 + \\sum_{t=1}^{T} d^{C}_t\\, c_t",
+              "Q = q_0 + \\sum_{t=1}^{T} d^{E}_t\\, q_t",
+              "c_0 = \\sum_{s} m_{0,s}\\, b^{C}_s", "q_0 = \\sum_{s} m_{0,s}\\, b^{Q}_s",
+              "counted once at the start", "New: values at the start", "`c_new * 4`")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_false(grepl("Old: values at the start", md, fixed = TRUE))
+  plain <- pex_methods(pex_test_three_state())
+  expect_false(grepl("c_0", plain, fixed = TRUE))
+  expect_false(grepl("at the start", plain, fixed = TRUE))
+  html <- pex_methods(m, format = "html")
+  expect_match(html, "<i>c</i><sub>0</sub>", fixed = TRUE)
+})
+
 test_that("the methods of a partitioned survival model follow its curves", {
   md <- pex_methods(pex_example("cancer_psm"))
   for (x in c("A partitioned survival model with 3 health states", "\\tilde S_k",

@@ -18,13 +18,13 @@
 .pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections, .pex_des_name_sections,
                       "subgroups")
 .pex_matrix_sections <- c("transitions", "state_values", "entry_values", "curves",
-                          "initial_shares")
+                          "initial_shares", "start_values")
 
 # The formula columns of each section, which renames rewrite.
 .pex_formula_columns <- list(calculations = "expression", transitions = "expression",
                              state_values = "expression", entry_values = "expression",
                              curves = "expression", initial_shares = "expression",
-                             items = "expression",
+                             start_values = "expression", items = "expression",
                              reactions = c("expression", "condition"),
                              resources = "expression")
 
@@ -176,7 +176,8 @@
          state_values = c("utility", cats),
          entry_values = c(cats, "qaly"),
          curves = "curve",
-         initial_shares = "share")
+         initial_shares = "share",
+         start_values = c(cats, "qaly"))
 }
 
 # The rows of a matrix grid: every state, except that a partitioned survival
@@ -227,7 +228,9 @@
     entry_values = c(paste0("One-off cost: ", values[-length(values)]),
                      "One-off QALYs"),
     curves = "Survival curve: share in this state or an earlier one",
-    initial_shares = "Share at start")
+    initial_shares = "Share at start",
+    start_values = c(paste0("Cost at the start: ", values[-length(values)]),
+                     "QALYs at the start"))
   columns <- c(list(.pex_col(first, if (section == "transitions") "From \u2192 to" else "State",
                              "label")),
                lapply(seq_along(values), function(j) .pex_col(keys[j], labels[j], "formula")))
@@ -365,7 +368,7 @@
     tr$from <- rename(tr$from)
     tr$to <- rename(tr$to)
     x$transitions <- tr
-    for (sec in c("state_values", "entry_values", "curves", "initial_shares")) {
+    for (sec in c("state_values", "entry_values", "curves", "initial_shares", "start_values")) {
       df <- x[[sec]]
       df <- df[df$state %in% names(map), , drop = FALSE]
       df$state <- rename(df$state)
@@ -380,8 +383,9 @@
       df <- df[df$strategy %in% names(map), , drop = FALSE]
       df$strategy <- rename(df$strategy)
       # An added strategy takes the first strategy's formulas as a template
-      # but starts as the health states say, not with its starting shares.
-      copy_to <- if (sec == "initial_shares") character(0) else added
+      # but starts as the health states say, not with its starting shares,
+      # and has no values at the start.
+      copy_to <- if (sec %in% c("initial_shares", "start_values")) character(0) else added
       copies <- lapply(copy_to, function(s) {
         d <- df[df$strategy %in% source, , drop = FALSE]
         d$strategy <- rep(s, nrow(d))
@@ -410,7 +414,7 @@
     iv <- x$analysis_settings$threshold_strategy
     if (isTRUE(iv %in% names(map))) x$analysis_settings$threshold_strategy <- rename(iv)
   } else {
-    for (sec in c("state_values", "entry_values")) {
+    for (sec in c("state_values", "entry_values", "start_values")) {
       df <- x[[sec]]
       is_cat <- df$value %in% old
       df <- df[!is_cat | df$value %in% names(map), , drop = FALSE]
@@ -677,9 +681,9 @@
 }
 
 # Adds strategy `name` as a copy of strategy `from`: its description and its
-# rows of transitions, state values, values on entry, curves and starting
-# shares. Models keep one row per strategy and cell, so the copy has exactly
-# the formulas of `from`.
+# rows of transitions, state values, values on entry, curves, starting shares
+# and values at the start. Models keep one row per strategy and cell, so the
+# copy has exactly the formulas of `from`.
 .pex_copy_strategy <- function(model, from, name) {
   x <- unclass(model)
   source <- x$strategies[x$strategies$name == from, , drop = FALSE]

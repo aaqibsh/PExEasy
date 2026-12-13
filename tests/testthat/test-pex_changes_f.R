@@ -104,6 +104,21 @@ test_that("pex_changes names starting shares by state and strategy, after the cu
   expect_equal(ch$new[2:3], c("Formula: C", "Formula: 0.25"))
 })
 
+test_that("pex_changes names values at the start by state, value and strategy, after values on entry", {
+  old <- pex_test_three_state()
+  new <- pex_add_start_values(old, data.frame(strategy = "New", state = c("Healthy", "Sick"),
+                                              value = c("cost", "qaly"),
+                                              expression = c("200", "-0.1")))
+  new$entry_values <- data.frame(strategy = "Old", state = "Dead", value = "cost",
+                                 expression = "500")
+  ch <- pex_changes(old, .pex_as_model(new))
+  expect_equal(ch$section, c("One-off values on entry", "Values at the start",
+                             "Values at the start"))
+  expect_equal(ch$item, c("Dead: cost (Old)", "Healthy: cost (New)", "Sick: qaly (New)"))
+  expect_equal(ch$change, rep("added", 3))
+  expect_equal(ch$new[2:3], c("Formula: 200", "Formula: -0.1"))
+})
+
 test_that("pex_changes matches correlations in either order and repeated rows in turn", {
   old <- pex_add_correlations(pex_test_three_state(),
                               data.frame(parameter_1 = "u_H", parameter_2 = "u_S",

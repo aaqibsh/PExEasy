@@ -110,6 +110,14 @@
       comp_j <- if (length(own_comp) == 1L) match(ini$state[own_comp], states) else NA_integer_
       start <- list(cells = start_cells, comp = comp_j)
     }
+    # Values counted once at the start (D98): QALYs then cost categories, the
+    # cells of the states they are for. The checks refuse what is guarded here.
+    bv <- value_cells(model$start_values, comp$start_expr, comp$start_where,
+                      c("qaly", cats), s)
+    if (any(vapply(unlist(bv, recursive = FALSE),
+                   \(cl) is.null(cl$expr) || is.na(cl$j) || cl$td || cl$sd, TRUE))) {
+      stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+    }
     # The curves of a partitioned survival model, in the order of the alive
     # states.
     curves <- if (psm) {
@@ -122,7 +130,7 @@
     list(name = s, cells = cells, comp_col = comp_col, row_td = row_td,
          targets = targets, var_cols = var_cols, state_td = state_td,
          sv = sv, ev = ev, has_entry = any(lengths(ev) > 0L), any_td = any_td,
-         start = start, curves = curves)
+         start = start, bv = bv, has_bv = any(lengths(bv) > 0L), curves = curves)
   })
   tables <- list()
   for (nm in unique(model$tables$name)) {
@@ -354,6 +362,8 @@
     out$trace <- list()
     out$cycles <- list()
     out$cycles_by_category <- list()
+    out$cycles_by_category_disc <- list()
+    out$start_values <- list()
     out$by_state <- list()
     out$diag <- list()
   }
@@ -481,10 +491,6 @@
       x
     }
 
-    cat_d <- matrix(0, R, n_cat)
-    cat_u <- matrix(0, R, n_cat)
-    if (budget_years > 0L) cat_y <- array(0, c(R, budget_years, n_cat))
-    qaly_d <- qaly_u <- ly_d <- ly_u <- numeric(R)
     if (psm) {
       sh <- psm_shares(do.call(cbind, curves_at(0L)), NULL, 0, st$curves)
       m_prev <- sh$m
@@ -499,6 +505,25 @@
                                                               states = prep$states,
                                                               label = label))
     }
+    # Values counted once at the start (D98): for each value (QALYs, then the
+    # cost categories), runs x states per person, and in `v0` their totals
+    # for the starting shares, undiscounted. They count in the first cycle.
+    v0 <- matrix(0, R, 1L + n_cat)
+    if (st$has_bv) {
+      V0 <- lapply(st$bv, function(cells) {
+        V <- matrix(0, R, S)
+        for (cl in cells) V[, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
+        V
+      })
+      for (v in seq_along(V0)) v0[, v] <- rowSums(m_prev * V0[[v]])
+    }
+    cat_d <- cat_u <- v0[, -1L, drop = FALSE]
+    qaly_d <- qaly_u <- v0[, 1L]
+    ly_d <- ly_u <- numeric(R)
+    if (budget_years > 0L) {
+      cat_y <- array(0, c(R, budget_years, n_cat))
+      cat_y[, 1L, ] <- v0[, -1L]
+    }
     # Tunnel occupancy: runs x cycles in the state; everyone starts in the
     # first cycle in their state.
     tun <- list()
@@ -510,9 +535,16 @@
       trace <- matrix(0, N + 1L, S, dimnames = list(NULL, prep$states))
       trace[1L, ] <- m_prev[1L, ]
       cyc <- matrix(0, N, 6L)
-      cyc_cat <- matrix(0, N, n_cat)
-      # Life years, QALYs and costs of each state: discounted, then undiscounted.
+      cyc_cat <- cyc_cat_d <- matrix(0, N, n_cat)
+      # Life years, QALYs and costs of each state: discounted, then
+      # undiscounted; the values at the start count for the starting states.
       by_state <- matrix(0, S, 6L)
+      if (st$has_bv) {
+        by_state[, c(2L, 5L)] <- m_prev[1L, ] * V0[[1L]][1L, ]
+        c0_s <- numeric(S)
+        for (c in seq_len(n_cat)) c0_s <- c0_s + m_prev[1L, ] * V0[[c + 1L]][1L, ]
+        by_state[, c(3L, 6L)] <- c0_s
+      }
       util_max <- rep(-Inf, S)
       util_min <- rep(Inf, S)
       cost_min <- rep(Inf, S)
@@ -660,7 +692,10 @@
           cat_u[, c] <- cat_u[, c] + c_t
           cat_d[, c] <- cat_d[, c] + c_t * dfc
           c_tot <- c_tot + c_t
-          if (keep_cycles) cyc_cat[t, c] <- c_t[1L]
+          if (keep_cycles) {
+            cyc_cat[t, c] <- c_t[1L]
+            cyc_cat_d[t, c] <- c_t[1L] * dfc
+          }
           if (budget_years > 0L) {
             for (y in years_of[[t]]) cat_y[, y, c] <- cat_y[, y, c] + year_share[y, t] * c_t
           }
@@ -716,6 +751,12 @@
     if (budget_years > 0L) out$cat_years[, , s, ] <- cat_y
     if (keep_cycles) {
       nm <- st$name
+      # The values at the start count in the first cycle, undiscounted.
+      c0 <- sum(v0[1L, -1L])
+      cyc[1L, ] <- cyc[1L, ] + c(c0, v0[1L, 1L], 0, c0, v0[1L, 1L], 0)
+      cyc_cat[1L, ] <- cyc_cat[1L, ] + v0[1L, -1L]
+      cyc_cat_d[1L, ] <- cyc_cat_d[1L, ] + v0[1L, -1L]
+      out$start_values[[nm]] <- v0[1L, ]
       out$trace[[nm]] <- trace
       out$by_state[[nm]] <- by_state
       out$cycles[[nm]] <- data.frame(
@@ -725,6 +766,7 @@
         cost_disc = cyc[, 4L], qaly_disc = cyc[, 5L], ly_disc = cyc[, 6L]
       )
       out$cycles_by_category[[nm]] <- cyc_cat
+      out$cycles_by_category_disc[[nm]] <- cyc_cat_d
       limited_curves <- if (psm) {
         q <- which(limited[, 1L] > .pex_tol_cell)
         data.frame(state = alive_states[q], by = alive_states[limited[q, 3L]],
@@ -766,9 +808,20 @@
     cy <- out$cycles[[nm]]
     data.frame(strategy = rep(nm, length(m)), category = rep(cats, each = nrow(m)),
                cycle = rep(cy$cycle, length(cats)), time = rep(cy$time, length(cats)),
-               cost = as.vector(m), cost_disc = as.vector(m) * rep(cy$df_cost, length(cats)),
+               cost = as.vector(m), cost_disc = as.vector(out$cycles_by_category_disc[[nm]]),
                stringsAsFactors = FALSE)
   }))
+  # The values counted once at the start of each strategy (D98): its cost
+  # categories, then QALYs.
+  start_values <- data.frame(
+    strategy = rep(strategies, each = length(cats) + 1L),
+    value = rep(c(cats, "qaly"), K),
+    amount = unlist(lapply(strategies, function(nm) {
+      v <- out$start_values[[nm]]
+      unname(c(v[-1L], v[1L]))
+    })),
+    stringsAsFactors = FALSE
+  )
   states <- model$states$name
   bs <- do.call(rbind, out$by_state[strategies])
   by_state <- data.frame(strategy = rep(strategies, each = length(states)),
@@ -778,7 +831,7 @@
   structure(list(model = model, summary = summary,
                  costs_by_category = costs_by_category, by_state = by_state,
                  trace = out$trace, cycles = out$cycles,
-                 cycles_by_category = cycles_by_category,
+                 cycles_by_category = cycles_by_category, start_values = start_values,
                  checks = checks[checks$severity == "warning", , drop = FALSE]),
             class = "pex_results")
 }
@@ -802,10 +855,18 @@
 #'     each state at the start (row 1) and at the end of each cycle (row
 #'     `t + 1` for cycle `t`).
 #'   * `cycles`: per strategy, the undiscounted and discounted cost, QALYs
-#'     and life years of each cycle, with the discount factors.
+#'     and life years of each cycle, with the discount factors. Cycle 1 also
+#'     holds the values counted at the start (`start_values`), undiscounted
+#'     in both, so that the cycles add up to `summary`.
 #'   * `cycles_by_category`: the undiscounted (`cost`) and discounted
 #'     (`cost_disc`) cost of each strategy, cost category and cycle, with the
-#'     cycle's start `time` in years.
+#'     cycle's start `time` in years. Cycle 1 also holds the costs counted at
+#'     the start, undiscounted in both.
+#'   * `start_values`: the costs (by category) and QALYs of each strategy
+#'     counted once at the start (see the `start_values` argument of
+#'     [pex_model()]), with `strategy`, `value` (a cost category or
+#'     `"qaly"`) and `amount`; 0 when the model has none. Included in the
+#'     other results.
 #'   * `checks`: warnings from [pex_validate()].
 #'
 #'   For a patient-level simulation (`type = "des"`), `by_state` and `trace`

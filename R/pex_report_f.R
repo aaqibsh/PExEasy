@@ -391,12 +391,19 @@ img, svg { max-width: 100%; height: auto; }
     },
     "<h2>Costs and utilities</h2>",
     paste0("<p>Utilities are values per year, counted for the length of each cycle; costs ",
-           "are per cycle. One-off values are counted for people entering a state.</p>"),
+           "are per cycle. One-off values are counted for people entering a state.",
+           if (nrow(model$start_values) > 0L) {
+             paste0(" Values at the start are counted once for the people who start in each ",
+                    "state, before the first cycle, without discounting.")
+           }, "</p>"),
     unlist(lapply(strategies, function(k) {
       ev <- model$entry_values
       c(formulas("state_values", k, k),
         if (any(nzchar(ev$expression[ev$strategy == k]))) {
           formulas("entry_values", k, paste0(k, ": one-off values on entering a state"))
+        },
+        if (k %in% model$start_values$strategy) {
+          formulas("start_values", k, paste0(k, ": values at the start"))
         })
     })))
 }

@@ -403,6 +403,71 @@ test_that("starting shares grid round trips one strategy and follows edits of na
                c("C", "p_SD * 2.5"))
 })
 
+test_that("values at the start grid round trips one strategy and follows edits of names", {
+  x <- unclass(pex_test_three_state())
+  x$cost_categories <- c("cost", "drug")
+  m <- pex_add_start_values(.pex_as_model(x), data.frame(
+    strategy = c("Old", "New", "New", "New"), state = c("Healthy", "Healthy", "Sick", "Healthy"),
+    value = c("cost", "cost", "qaly", "drug"),
+    expression = c("300", "c_new * 4", "-0.1", "50")))
+  g <- .pex_grid_get(m, "start_values", strategy = "New")
+  expect_equal(g$context$values, c("cost", "drug", "qaly"))
+  keys <- g$context$keys
+  expect_equal(g$rows$state, c("Healthy", "Sick", "Dead"))
+  expect_equal(g$rows[[keys[1]]], c("c_new * 4", "", ""))
+  expect_equal(g$rows[[keys[2]]], c("50", "", ""))
+  expect_equal(g$rows[[keys[3]]], c("", "-0.1", ""))
+  expect_equal(vapply(g$columns[-1], `[[`, "", "label"),
+               c("Cost at the start: cost", "Cost at the start: drug", "QALYs at the start"))
+  expect_equal(.pex_grid_get(m, "start_values", strategy = "Old")$rows[[keys[1]]],
+               c("300", "", ""))
+  rows <- g$rows
+  rows[[keys[1]]] <- rep("", 3)
+  rows[[keys[2]]] <- rep("", 3)
+  rows[[keys[3]]] <- c("0.2", "-0.1", "")
+  m2 <- .pex_grid_set(m, "start_values", rows, context = g$context)$model
+  expect_equal(m2$start_values, data.frame(
+    strategy = c("Old", "New", "New"), state = c("Healthy", "Healthy", "Sick"),
+    value = c("cost", "qaly", "qaly"), expression = c("300", "0.2", "-0.1")), ignore_attr = TRUE)
+
+  gs <- .pex_grid_get(m, "states")
+  rows <- gs$rows
+  rows$name[2] <- "Ill"
+  m3 <- .pex_grid_set(m, "states", rows[rows$name != "Healthy", ], ids = grid_ids(gs))$model
+  expect_equal(m3$start_values[c("strategy", "state", "expression")],
+               data.frame(strategy = "New", state = "Ill", expression = "-0.1"),
+               ignore_attr = TRUE)
+  gt <- .pex_grid_get(m, "strategies")
+  rows <- gt$rows
+  rows$name[2] <- "Newer"
+  renamed <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(gt))$model
+  expect_equal(renamed$start_values$strategy, c("Old", "Newer", "Newer", "Newer"))
+  expect_equal(.pex_grid_set(m, "strategies", gt$rows[1, ],
+                             ids = grid_ids(gt))$model$start_values$strategy, "Old")
+  added <- .pex_grid_set(m, "strategies",
+                         rbind(gt$rows, data.frame(.id = "n1", name = "Third", description = "")),
+                         ids = grid_ids(gt))$model
+  expect_false("Third" %in% added$start_values$strategy)
+  expect_equal(sum(added$transitions$strategy == "Third"), sum(added$transitions$strategy == "Old"))
+  gc <- .pex_grid_get(m, "cost_categories")
+  rows <- gc$rows
+  rows$name[rows$name == "drug"] <- "drugs"
+  m5 <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(gc))$model
+  expect_equal(m5$start_values$value, c("cost", "cost", "drugs", "qaly"))
+  m6 <- .pex_grid_set(m, "cost_categories", gc$rows[gc$rows$name == "cost", ],
+                      ids = grid_ids(gc))$model
+  expect_equal(m6$start_values$value, c("cost", "cost", "qaly"))
+  gp <- .pex_grid_get(m, "parameters")
+  rows <- gp$rows
+  rows$name[rows$name == "c_new"] <- "c_new_drug"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(gp))
+  expect_equal(out$model$start_values$expression[2], "c_new_drug * 4")
+  expect_true("start_values" %in% out$changed)
+  m7 <- .pex_copy_strategy(m, "New", "New B")
+  expect_equal(m7$start_values$expression[m7$start_values$strategy == "New B"],
+               m$start_values$expression[m$start_values$strategy == "New"])
+})
+
 test_that("parameter groups grid offers the parameters and follows renames", {
   m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
     group = "Utilities", parameter = c("u_H", "u_S")))

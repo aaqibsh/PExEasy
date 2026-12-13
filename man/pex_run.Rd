@@ -35,10 +35,18 @@ strategy and state (see \code{\link[=pex_by_state]{pex_by_state()}}).
 each state at the start (row 1) and at the end of each cycle (row
 \code{t + 1} for cycle \code{t}).
 \item \code{cycles}: per strategy, the undiscounted and discounted cost, QALYs
-and life years of each cycle, with the discount factors.
+and life years of each cycle, with the discount factors. Cycle 1 also
+holds the values counted at the start (\code{start_values}), undiscounted
+in both, so that the cycles add up to \code{summary}.
 \item \code{cycles_by_category}: the undiscounted (\code{cost}) and discounted
 (\code{cost_disc}) cost of each strategy, cost category and cycle, with the
-cycle's start \code{time} in years.
+cycle's start \code{time} in years. Cycle 1 also holds the costs counted at
+the start, undiscounted in both.
+\item \code{start_values}: the costs (by category) and QALYs of each strategy
+counted once at the start (see the \code{start_values} argument of
+\code{\link[=pex_model]{pex_model()}}), with \code{strategy}, \code{value} (a cost category or
+\code{"qaly"}) and \code{amount}; 0 when the model has none. Included in the
+other results.
 \item \code{checks}: warnings from \code{\link[=pex_validate]{pex_validate()}}.
 }
 

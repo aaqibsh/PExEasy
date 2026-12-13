@@ -50,6 +50,7 @@ dsa_rows <- grepl("one-way analysis vignette", results$model)
 het_rows <- grepl("heterogeneity vignette", results$model)
 profile_rows <- het_rows & grepl("^(cost|QALYs), profile ", results$quantity)
 start_rows <- grepl("starting shares of its own", results$model)
+first_rows <- grepl("(introduction|homogeneous model|time-varying model) vignette", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -336,7 +337,7 @@ discounts by exact time, as PEx Easy does.
 
 ```{r, echo = FALSE}
 show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows &
-               !dsa_rows & !het_rows & !start_rows, ], "heemod")
+               !dsa_rows & !het_rows & !start_rows & !first_rows, ], "heemod")
 ```
 
 heemod's vignette "Deterministic Sensitivity Analysis" runs a simpler
@@ -384,6 +385,26 @@ show(results[profile_rows, ], "heemod")
 ```
 
 </details>
+
+heemod's first three vignettes were run unchanged too. "An Introduction to
+`heemod`" builds a model of two states and one strategy over 10 cycles:
+its costs and QALYs, those of cycles 1, 2 and 10 and its example of
+`rate_to_prob()` are compared. "Simple Markov Models (Homogeneous)" runs the
+HIV model of the one-way analysis vignette over 50 cycles and gives the net
+monetary benefit at four thresholds; in PEx Easy a utility of 1 in the alive
+states makes the QALYs the life years. "Time-varying Markov Models
+(Non-Homogeneous)" runs the hip replacement model with the life-table method
+and counts the cost of each strategy's operation once for everyone at the
+start, with heemod's `define_starting_values()`: in PEx Easy, a value at the
+start (`start_values`) of the state where everyone starts. Every number
+agrees exactly. The vignette between them, "Time-varying values", shows
+only parts of formulas and has no model to run; its time variables
+are checked with every heemod model above (`model_time`) and under *Time
+spent in a state* (`state_time`).
+
+```{r, echo = FALSE}
+show(results[first_rows, ], "heemod")
+```
 
 # Time spent in a state
 

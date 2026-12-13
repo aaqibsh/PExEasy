@@ -1314,7 +1314,14 @@ pexeasy_app <- function(model = NULL) {
                    "For example the cost of a surgery or of end-of-life care, counted once",
                    "for each person who moves into the state."),
           shiny::selectInput("ev_strategy", "Strategy", character(0)),
-          .pex_grid_div("grid_entry_values")))),
+          .pex_grid_div("grid_entry_values")),
+        bslib::accordion_panel(
+          "One-off costs and QALYs at the start",
+          shiny::p(class = "text-muted",
+                   "For example the cost of an operation that starts the strategy, counted",
+                   "once for each person who starts in the state, without discounting."),
+          shiny::selectInput("start_strategy", "Strategy", character(0)),
+          .pex_grid_div("grid_start_values")))),
     bslib::nav_panel(
       "7. Reactions and outcomes", value = "reactions",
       .pex_intro(shiny::p(
@@ -1486,6 +1493,8 @@ pexeasy_app <- function(model = NULL) {
         .pex_table_div("res_by_state")),
       bslib::accordion_panel(
         "Results by cycle",
+        shiny::p(class = "text-muted",
+                 "Cycle 1 also holds the one-off costs and QALYs counted at the start."),
         shiny::selectInput("res_cycles_strategy", "Strategy", character(0)),
         shiny::div(class = "pex-scroll", shiny::tableOutput("res_cycles"))))))
 
@@ -1905,7 +1914,8 @@ pexeasy_app <- function(model = NULL) {
   web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
-                     "curves", "initial_shares", "state_values", "entry_values", "scenarios",
+                     "curves", "initial_shares", "state_values", "entry_values",
+                     "start_values", "scenarios",
                      "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",
                      "events", "resources", "items", "reactions", "outcomes", "patient_data")
   # Grids to show again after an edit: the scenarios and subgroup values grids
@@ -1920,7 +1930,7 @@ pexeasy_app <- function(model = NULL) {
   dependents <- list(states = c(.pex_matrix_sections, "observed"),
                      strategies = c(.pex_matrix_sections, "observed", "budget", "items",
                                     "reactions"),
-                     cost_categories = c("state_values", "entry_values"),
+                     cost_categories = c("state_values", "entry_values", "start_values"),
                      parameters = c("scenarios", "subgroup_values", "correlations",
                                     "parameter_groups"),
                      calculations = c("scenarios", "subgroup_values"),
@@ -1933,7 +1943,7 @@ pexeasy_app <- function(model = NULL) {
                      des = c("events", "items", "items", "reactions"))
   strategy_input <- c(transitions = "tr_strategy", initial_shares = "tr_strategy",
                       curves = "cv_strategy", state_values = "sv_strategy",
-                      entry_values = "ev_strategy")
+                      entry_values = "ev_strategy", start_values = "start_strategy")
   # The inputs of the analysis settings (D83). The discount rate of the
   # population is shown in percent.
   analysis_numbers <- c(psa_n = "psa_samples", psa_seed = "psa_seed",
@@ -2064,8 +2074,8 @@ pexeasy_app <- function(model = NULL) {
       s <- m$strategies$name
       if (!force && identical(s, shown_strategies)) return(invisible())
       shown_strategies <<- s
-      for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy", "rx_strategy",
-                   "res_trace_strategy", "res_cycles_strategy", "copy_from")) {
+      for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy", "start_strategy",
+                   "rx_strategy", "res_trace_strategy", "res_cycles_strategy", "copy_from")) {
         choose(id, s, s[1L], opening)
       }
       comp <- .pex_comparator(m)

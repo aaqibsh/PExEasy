@@ -33,7 +33,8 @@ pex_model(
   subgroups = NULL,
   subgroup_values = NULL,
   resources = NULL,
-  initial_shares = NULL
+  initial_shares = NULL,
+  start_values = NULL
 )
 }
 \arguments{
@@ -245,6 +246,11 @@ processed in time order.}
 \item{initial_shares}{Data frame with \code{strategy}, \code{state}, \code{expression}:
 for a Markov model, the share of the cohort that starts in each state in
 a strategy that does not start as \code{states} says (see Details).}
+
+\item{start_values}{Data frame with \code{strategy}, \code{state}, \code{value},
+\code{expression}: one-off values counted once at the start for the people
+who start in a state (see Details). \code{value} is \code{"qaly"} or a cost
+category.}
 }
 \value{
 An object of class \code{pex_model}.
@@ -258,7 +264,8 @@ inputs; use \code{\link[=pex_validate]{pex_validate()}} to check the model and \
 }
 \details{
 Formulas (in \code{calculations}, \code{transitions}, \code{curves}, \code{initial_shares},
-\code{state_values} and \code{entry_values}) use R syntax restricted to arithmetic,
+\code{state_values}, \code{entry_values} and \code{start_values}) use R syntax restricted
+to arithmetic,
 comparisons, \code{exp()}, \code{log()}, \code{sqrt()}, \code{abs()}, \code{min()}, \code{max()},
 \code{round()}, \code{ifelse()}, the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and
 \code{lookup(table, x)}. They can refer to parameters, calculations and the
@@ -287,6 +294,17 @@ analyses vary them, and cannot use \code{cycle}, \code{time}, \code{cycle_in_sta
 does not count as entering its states, so it has no values on entry, as
 with \code{states}. Partitioned survival models and simulations do not use
 \code{initial_shares}.
+
+One-off costs and QALYs counted at the start, such as an operation that
+starts a strategy, go in \code{start_values}: for each strategy and state, the
+value per person who starts in the state. They are counted once, for the
+starting shares (at time 0 in a partitioned survival model), without
+discounting or within-cycle correction, and are included in cycle 1 of the
+results by cycle. Like the starting shares, they are evaluated once for
+each run, so the sensitivity analyses vary them, and cannot use \code{cycle},
+\code{time}, \code{cycle_in_state} or \code{time_in_state}. Values on entry count the
+people who enter a state during the model instead. Simulations do not use
+\code{start_values}.
 
 With \code{type = "psm"}, a partitioned survival model, the share of the cohort
 in each state comes from survival curves instead of transitions. For each
@@ -351,9 +369,10 @@ Calculations are evaluated once per run and cannot use the built-in
 names. A simulation does not use states, transitions, curves, state values
 or entry values, which a model keeps when its type changes.
 
-In \code{transitions}, \code{curves}, \code{initial_shares}, \code{state_values} and
-\code{entry_values}, a row with \code{strategy} set to \code{NA} (or \code{""}) is copied to
-every strategy that does not have its own row for the same item. The
+In \code{transitions}, \code{curves}, \code{initial_shares}, \code{state_values},
+\code{entry_values} and \code{start_values}, a row with \code{strategy} set to \code{NA} (or
+\code{""}) is copied to every strategy that does not have its own row for the
+same item. The
 stored model always lists every strategy explicitly.
 
 A model is a list of these tables and can be edited in R, for example

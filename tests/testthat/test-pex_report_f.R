@@ -246,6 +246,20 @@ test_that("the report shows the starting shares of the strategies that have thei
   expect_false(grepl("starting shares", pex_report(pex_test_three_state()), fixed = TRUE))
 })
 
+test_that("the report shows the values at the start of the strategies that have them", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_start_values(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), value = c("cost", "qaly"),
+    expression = c("c_new * 4", "-0.1")))
+  html <- pex_report(m)
+  expect_match(html, "<caption>New: values at the start</caption>", fixed = TRUE)
+  expect_match(html, "<td class=\"code\">c_new * 4</td>", fixed = TRUE)
+  expect_match(html, "<th>QALYs at the start</th>", fixed = TRUE)
+  expect_match(html, "Values at the start are counted once", fixed = TRUE)
+  expect_false(grepl("Old: values at the start", html, fixed = TRUE))
+  expect_false(grepl("at the start", pex_report(pex_test_three_state()), fixed = TRUE))
+})
+
 test_that("the report of a partitioned survival model shows its curves", {
   skip_if_not_installed("jsonlite")
   html <- pex_report(pex_test_psm())

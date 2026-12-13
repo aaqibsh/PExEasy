@@ -40,7 +40,8 @@ strategy gains its QALYs and incurs its costs.
 The life years of a state are the time the cohort spends in it, and death
 states have none. QALYs and costs on entry (the values counted when people
 move into a state) count for the state entered, so a cost of dying
-appears in the death state. Costs add up the cost categories (the
+appears in the death state, and values counted at the start count for the
+states where the cohort starts. Costs add up the cost categories (the
 results of \code{\link[=pex_run]{pex_run()}} also give the costs by category). A state that
 tracks the time spent in it is one state.
 }

@@ -2190,6 +2190,119 @@ if (has("heemod")) {
             het_ours$strategy, het_ours$qaly, het_profiles$.effect / het_profiles$.n_indiv,
             exact(het_ours$qaly)))
 
+  # heemod's first three vignettes, run unchanged. "An Introduction to
+  # heemod" (a_introduction): a model of two states and one strategy over 10
+  # cycles, its values in three of the cycles, and its rate_to_prob() example.
+  # "Simple Markov Models (Homogeneous)" (c_homogeneous): the HIV model of the
+  # one-way analysis vignette over 50 cycles, with the net monetary benefit at
+  # four thresholds; in PEx Easy a utility of 1 in the alive states makes the
+  # QALYs the life years. "Time-varying Markov Models (Non-Homogeneous)"
+  # (d_non_homogeneous): the hip replacement model of the heterogeneity
+  # vignette with the life-table method and the cost of the operation as each
+  # strategy's starting value, counted once for everyone at the start: in
+  # PEx Easy, a value at the start of the state where everyone starts (D98).
+  # Each vignette runs without its plots: plot() calls, alone or followed by
+  # "+" and ggplot2 layers.
+  is_plot <- function(e) {
+    is.call(e) && (identical(e[[1L]], as.name("plot")) ||
+                     (identical(e[[1L]], as.name("+")) && is_plot(e[[2L]])))
+  }
+  run_vignette <- function(file) {
+    env <- new.env()
+    for (e in parse(system.file("doc", file, package = "heemod"))) {
+      if (!is_plot(e)) suppressMessages(eval(e, env))
+    }
+    env
+  }
+  intro_env <- run_vignette("a_introduction.R")
+  intro <- pex_model(
+    name = "Two states, heemod's introduction vignette",
+    settings = pex_settings(cycle_length = 1, n_cycles = 10, discount_costs = 0,
+                            discount_effects = 0, correction = "trapezoid"),
+    states = data.frame(name = c("A", "B"), initial = c(1, 0)),
+    strategies = "I",
+    transitions = data.frame(from = c("A", "A", "B", "B"), to = c("A", "B", "A", "B"),
+                             expression = c(".9", ".1", ".2", ".8")),
+    state_values = data.frame(state = c("A", "A", "B", "B"), value = c("cost", "utility"),
+                              expression = c("1234", "0.85", "4321", "0.50")))
+  intro_res <- pex_run(intro)
+  intro_theirs <- intro_env$res_mod$run_model
+  intro_values <- heemod::get_values(intro_env$res_mod)
+  intro_cycles <- c(1, 2, 10)
+  intro_at <- function(value) {
+    v <- intro_values[intro_values$value_names == value, ]
+    v$value[match(intro_cycles, v$model_time)] / intro_theirs$.n_indiv
+  }
+  intro_label <- intro$name
+  intro_ours <- intro_res$cycles$I[intro_cycles, ]
+  intro_prob <- PExEasy::rate_to_prob(162 / 1000, 5)
+  checks$heemod_intro <- rbind(
+    compare("heemod", heemod_source, intro_label, "cost", "I", intro_res$summary$cost,
+            intro_theirs$.cost / intro_theirs$.n_indiv, exact(intro_res$summary$cost)),
+    compare("heemod", heemod_source, intro_label, "QALYs", "I", intro_res$summary$qaly,
+            intro_theirs$.effect / intro_theirs$.n_indiv, exact(intro_res$summary$qaly)),
+    compare("heemod", heemod_source, intro_label, paste("cost, cycle", intro_cycles), "I",
+            intro_ours$cost, intro_at("cost"), exact(intro_ours$cost)),
+    compare("heemod", heemod_source, intro_label, paste("QALYs, cycle", intro_cycles), "I",
+            intro_ours$qaly, intro_at("utility"), exact(intro_ours$qaly)),
+    compare("heemod", heemod_source, intro_label, "rate_to_prob(162 / 1000, 5)", "",
+            intro_prob, heemod::rate_to_prob(r = 162, per = 1000, to = 5), exact(intro_prob)))
+
+  homog_env <- run_vignette("c_homogeneous.R")
+  homog <- hiv_dsa
+  homog$name <- "HIV, heemod's homogeneous model vignette"
+  homog$settings$n_cycles <- 50
+  homog$state_values <- rbind(homog$state_values,
+                              data.frame(strategy = rep(c("mono", "comb"), each = 3),
+                                         state = c("A", "B", "C"), value = "utility",
+                                         expression = "1"))
+  homog_res <- pex_run(homog)$summary
+  homog_theirs <- as.data.frame(homog_env$res_mod$run_model)
+  homog_theirs <- homog_theirs[match(homog_res$strategy, homog_theirs$.strategy_names), ]
+  homog_thresholds <- c(1000, 5000, 6000, 1e4)
+  homog_nmb <- summary(homog_env$res_mod, threshold = homog_thresholds)$res_nmb
+  homog_inmb <- vapply(homog_thresholds, function(w) {
+    pex_compare(homog_res$cost, homog_res$qaly, homog_res$strategy, "mono", w)$inmb
+  }, numeric(1))
+  homog_nmb_of <- function(s) unlist(homog_nmb[homog_nmb$.strategy_names == s, -(1:3)])
+  homog_icer <- icer_of(homog_res, "qaly")
+  homog_label <- homog$name
+  checks$heemod_homogeneous <- rbind(
+    compare("heemod", heemod_source, homog_label, "cost", homog_res$strategy, homog_res$cost,
+            homog_theirs$.cost / homog_theirs$.n_indiv, exact(homog_res$cost)),
+    compare("heemod", heemod_source, homog_label, "life years", homog_res$strategy,
+            homog_res$qaly, homog_theirs$.effect / homog_theirs$.n_indiv,
+            exact(homog_res$qaly)),
+    compare("heemod", heemod_source, homog_label, "ICER", "comb vs mono", homog_icer,
+            summary(homog_env$res_mod)$res_comp$.icer[2], exact(homog_icer)),
+    compare("heemod", heemod_source, homog_label,
+            paste("incremental net monetary benefit at", format(homog_thresholds)),
+            "comb vs mono", homog_inmb, unname(homog_nmb_of("comb") - homog_nmb_of("mono")),
+            exact(homog_inmb)))
+
+  nonhom_env <- run_vignette("d_non_homogeneous.R")
+  nonhom <- het_thr
+  nonhom$name <- "THR, heemod's time-varying model vignette"
+  nonhom$settings$correction <- "trapezoid"
+  sv <- nonhom$state_values
+  nonhom$state_values <- sv[!(sv$state == "PrimaryTHR" & sv$value == "cost"), ]
+  nonhom$start_values <- data.frame(strategy = c("Standard", "NP1"), state = "PrimaryTHR",
+                                    value = "cost", expression = c("c_standard", "c_np1"))
+  nonhom_res <- pex_run(nonhom)$summary
+  nonhom_theirs <- as.data.frame(nonhom_env$res_mod$run_model)
+  nonhom_theirs <- nonhom_theirs[match(names(het_names), nonhom_theirs$.strategy_names), ]
+  nonhom_icer <- icer_of(nonhom_res, "qaly")
+  nonhom_label <- nonhom$name
+  checks$heemod_time_varying <- rbind(
+    compare("heemod", heemod_source, nonhom_label, "cost", nonhom_res$strategy,
+            nonhom_res$cost, nonhom_theirs$.cost / nonhom_theirs$.n_indiv,
+            exact(nonhom_res$cost)),
+    compare("heemod", heemod_source, nonhom_label, "QALYs", nonhom_res$strategy,
+            nonhom_res$qaly, nonhom_theirs$.effect / nonhom_theirs$.n_indiv,
+            exact(nonhom_res$qaly)),
+    compare("heemod", heemod_source, nonhom_label, "ICER", "NP1 vs Standard", nonhom_icer,
+            summary(nonhom_env$res_mod)$res_comp$.icer[2], exact(nonhom_icer)))
+
   # A three-state model with age-dependent mortality, a hazard ratio on
   # progression and strategy-specific costs, with annual or monthly cycles.
   three_state_pex <- function(cycle_length, n_cycles) {

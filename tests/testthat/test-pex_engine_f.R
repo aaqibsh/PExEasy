@@ -265,6 +265,136 @@ test_that("the PSA of a starting share is linear in it, with the same samples", 
   }
 })
 
+test_that("values at the start add the starting shares times the values, once and undiscounted", {
+  x <- unclass(pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "0.25"))))
+  x$cost_categories <- c("cost", "drug")
+  x$settings$discount_timing <- "end"
+  base <- .pex_as_model(x)
+  m <- pex_add_start_values(base, data.frame(
+    strategy = c(NA, NA, "New", NA, "Old"),
+    state = c("Healthy", "Sick", "Healthy", "Sick", "Healthy"),
+    value = c("cost", "cost", "cost", "qaly", "drug"),
+    expression = c("200", "1000", "c_new", "-0.1", "40")))
+  res <- pex_run(m)
+  ref <- pex_run(base)
+  cost0 <- c(0.9 * 200 + 0.1 * 1000, 0.75 * 500 + 0.25 * 1000)
+  drug0 <- c(0.9 * 40, 0)
+  qaly0 <- c(0.1 * -0.1, 0.25 * -0.1)
+  d <- res$summary[-1L] - ref$summary[-1L]
+  expect_equal(d$cost, cost0 + drug0)
+  expect_equal(d$cost_undisc, cost0 + drug0)
+  expect_equal(d$qaly, qaly0)
+  expect_equal(d$qaly_undisc, qaly0)
+  expect_equal(d$ly, c(0, 0))
+  expect_equal(d$ly_undisc, c(0, 0))
+  expect_equal(res$trace, ref$trace)
+  by_cat <- c(cost0[1], drug0[1], cost0[2], drug0[2])
+  expect_equal(res$costs_by_category$cost - ref$costs_by_category$cost, by_cat)
+  expect_equal(res$costs_by_category$cost_undisc - ref$costs_by_category$cost_undisc, by_cat)
+  for (k in 1:2) {
+    dc <- res$cycles[[k]] - ref$cycles[[k]]
+    expect_equal(dc$cost, c(cost0[k] + drug0[k], rep(0, 14)))
+    expect_equal(dc$cost_disc, c(cost0[k] + drug0[k], rep(0, 14)))
+    expect_equal(dc$qaly, c(qaly0[k], rep(0, 14)))
+    expect_equal(dc$qaly_disc, c(qaly0[k], rep(0, 14)))
+    expect_equal(dc$ly_disc, rep(0, 15))
+    expect_equal(dc$df_cost, rep(0, 15))
+  }
+  bc <- res$cycles_by_category
+  rc <- ref$cycles_by_category
+  first <- bc$cycle == 1
+  expect_equal(bc$cost[first] - rc$cost[first], by_cat)
+  expect_equal(bc$cost_disc[first] - rc$cost_disc[first], by_cat)
+  expect_equal(bc[!first, ], rc[!first, ])
+  bs <- res$by_state[-(1:2)] - ref$by_state[-(1:2)]
+  expect_equal(bs$cost, c(0.9 * 240, 0.1 * 1000, 0, 0.75 * 500, 0.25 * 1000, 0))
+  expect_equal(bs$cost_undisc, bs$cost)
+  expect_equal(bs$qaly, c(0, 0.1 * -0.1, 0, 0, 0.25 * -0.1, 0))
+  expect_equal(bs$qaly_undisc, bs$qaly)
+  expect_equal(bs$ly, rep(0, 6))
+  expect_equal(res$start_values, data.frame(
+    strategy = rep(c("Old", "New"), each = 3), value = rep(c("cost", "drug", "qaly"), 2),
+    amount = c(cost0[1], drug0[1], qaly0[1], cost0[2], drug0[2], qaly0[2])))
+  expect_equal(ref$start_values$amount, rep(0, 6))
+})
+
+test_that("with people counted at the start of each cycle, values at the start are those of cycle 1", {
+  base <- pex_add_initial_shares(pex_test_three_state(), data.frame(
+    strategy = "New", state = c("Healthy", "Sick"), expression = c("C", "0.25")))
+  base$settings$correction <- "start"
+  base$settings$cycle_length <- 0.5
+  base$settings$n_cycles <- 30
+  start <- pex_add_start_values(base, data.frame(
+    strategy = c(NA, NA, "New"), state = c("Healthy", "Sick", "Sick"),
+    value = c("cost", "qaly", "cost"), expression = c("200", "-0.1", "c_new * 3")))
+  sv <- base$state_values
+  add <- function(strategy, state, value, extra) {
+    k <- which(sv$strategy %in% strategy & sv$state == state & sv$value == value)
+    sv$expression[k] <<- paste0(sv$expression[k], " + ifelse(cycle == 1, ", extra, ", 0)")
+  }
+  add(c("Old", "New"), "Healthy", "cost", "200")
+  add(c("Old", "New"), "Sick", "utility", "-0.1 / cycle_length")
+  add("New", "Sick", "cost", "c_new * 3")
+  cycle1 <- base
+  cycle1$state_values <- sv
+  a <- pex_run(start)
+  b <- pex_run(cycle1)
+  expect_equal(a$summary, b$summary)
+  expect_equal(a$costs_by_category, b$costs_by_category)
+  expect_equal(a$by_state, b$by_state)
+  expect_equal(a$cycles, b$cycles)
+  expect_equal(a$cycles_by_category, b$cycles_by_category)
+})
+
+test_that("a partitioned survival model counts values at the start with its shares at time 0", {
+  m <- pex_test_psm()
+  pf <- m$curves$state == "PF"
+  m$curves$expression[pf] <- paste("0.8 *", m$curves$expression[pf])
+  ref <- pex_run(m)
+  res <- pex_run(pex_add_start_values(m, data.frame(
+    state = c("PF", "PD", "PD"), value = c("cost", "cost", "qaly"),
+    expression = c("1000", "3000", "-0.2"))))
+  expect_equal(unname(res$trace$A[1, ]), c(0.8, 0.2, 0))
+  expect_equal(res$summary$cost - ref$summary$cost, c(1400, 1400))
+  expect_equal(res$summary$qaly - ref$summary$qaly, c(-0.04, -0.04))
+  expect_equal(res$by_state$cost - ref$by_state$cost, rep(c(800, 600, 0), 2))
+})
+
+test_that("values at the start of a state that tracks the time in it count its starting share", {
+  m <- pex_add_initial_shares(pex_example("sick_sicker_time"), data.frame(
+    strategy = "AB", state = c("Healthy", "Sick"), expression = c("C", "0.3")))
+  res <- pex_run(pex_add_start_values(m, data.frame(
+    strategy = "AB", state = "Sick", value = m$cost_categories$name[1], expression = "5000")))
+  ref <- pex_run(m)
+  ab <- res$summary$strategy == "AB"
+  expect_equal(res$summary$cost[ab] - ref$summary$cost[ab], 0.3 * 5000)
+  expect_equal(res$summary$cost[!ab], ref$summary$cost[!ab])
+  expect_equal(res$summary$qaly, ref$summary$qaly)
+})
+
+test_that("the PSA of a value at the start adds each sample's value, with the same samples", {
+  x <- unclass(pex_test_three_state())
+  x$parameters <- rbind(x$parameters, data.frame(
+    name = "c_op", description = "", value = 2000, dist = "gamma", se = 500, min = NA,
+    max = NA, dsa_low = 1000, dsa_high = 3000))
+  m <- .pex_as_model(x)
+  op <- pex_add_start_values(m, data.frame(strategy = "New", state = "Healthy", value = "cost",
+                                           expression = "c_op"))
+  psa <- pex_run_psa(op, n_sim = 30, seed = 11)
+  ref <- pex_run_psa(m, n_sim = 30, seed = 11)
+  expect_identical(ref$params, psa$params)
+  expect_gt(sd(psa$params[, "c_op"]), 100)
+  expect_equal(psa$cost[, "New"] - ref$cost[, "New"], 0.9 * unname(psa$params[, "c_op"]))
+  expect_identical(psa$cost[, "Old"], ref$cost[, "Old"])
+  expect_identical(psa$qaly, ref$qaly)
+  dsa <- pex_run_dsa(op)$runs
+  low <- dsa[dsa$parameter == "c_op" & dsa$bound == "low", ]
+  high <- dsa[dsa$parameter == "c_op" & dsa$bound == "high", ]
+  expect_equal(high$cost[high$strategy == "New"] - low$cost[low$strategy == "New"],
+               0.9 * 2000)
+})
+
 test_that("costs by category add up to the total", {
   res <- pex_run(pex_example("hiv"))
   bycat <- res$costs_by_category
@@ -439,6 +569,20 @@ test_that("starting shares that cannot be used stop the run with the strategy, s
     "between 0 and 1 (PSA sample 2)."), fixed = TRUE)
   timed <- pex_add_initial_shares(m, data.frame(strategy = "New", state = c("Healthy", "Sick"),
                                                 expression = c("C", "p_HD")))
+  expect_error(.pex_prepare(timed), "pex_validate()", fixed = TRUE)
+})
+
+test_that("a value at the start that is not a number stops the run with its strategy, state and run", {
+  m <- pex_add_start_values(pex_test_three_state(), data.frame(
+    strategy = "New", state = "Sick", value = "cost", expression = "log(p_SD - 0.05)"))
+  prep <- .pex_prepare(m)
+  pm <- rbind(.pex_base_values(m), .pex_base_values(m))
+  pm[2, "p_SD"] <- 0.01
+  expect_error(.pex_engine(prep, pm, run_labels = c("base", "PSA sample 2")), paste0(
+    "Cost 'cost' at the start in 'Sick' (strategy 'New'): the result is not a finite number ",
+    "(NaN) for PSA sample 2."), fixed = TRUE)
+  timed <- pex_add_start_values(m, data.frame(strategy = "New", state = "Sick", value = "qaly",
+                                              expression = "p_HD"))
   expect_error(.pex_prepare(timed), "pex_validate()", fixed = TRUE)
 })
 
