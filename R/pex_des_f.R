@@ -1009,7 +1009,7 @@
   } else if (is.symbol(fn) && as.character(fn) %in% .pex_des_flexsurv_funs) {
     fn <- call("::", as.name("flexsurv"), fn)
   }
-  if (identical(fn, as.name("mvrnorm"))) fn <- quote(MASS::mvrnorm)
+  if (identical(fn, as.name("mvrnorm"))) fn <- call("::", as.name("MASS"), fn)
   as.call(c(list(fn), lapply(as.list(expr)[-1L], .pex_des_rename)))
 }
 
@@ -1325,17 +1325,17 @@
          accum_backwards = prep$backward, seed = prep$seed, constrained = prep$constrained))
 }
 
-# Where WARDEN's functions are: PExEasy's namespace, which includes WARDEN,
-# or WARDEN's own in the web version, which sources PEx Easy's R files
-# without the package.
+# Why the web version opens and runs no simulation: it has no simulation
+# engine yet, which the user deferred (D86).
+.pex_des_web_refusal <- paste(
+  "Patient-level simulations run in the desktop version of PEx Easy for now:",
+  "install the PExEasy package in R and open the model with run_pexeasy().")
+
+# Where WARDEN's functions are: PExEasy's namespace, which includes WARDEN.
+# The web version names no package here, since the web build bundles each
+# package that the code names.
 .pex_warden <- function() {
-  if (isTRUE(getOption("pexeasy.web"))) {
-    if (!requireNamespace("WARDEN", quietly = TRUE)) {
-      stop("Patient-level simulations need the WARDEN package, which is not installed.",
-           call. = FALSE)
-    }
-    return(asNamespace("WARDEN"))
-  }
+  if (isTRUE(getOption("pexeasy.web"))) stop(.pex_des_web_refusal, call. = FALSE)
   asNamespace("PExEasy")
 }
 
@@ -1349,8 +1349,9 @@
   run_sim <- if (cores > 1L) .pex_warden()$run_sim_parallel else .pex_warden()$run_sim
   if (cores > 1L) {
     args$ncores <- cores
-    old_plan <- future::plan("list")
-    on.exit(future::plan(old_plan), add = TRUE)
+    plan <- getExportedValue("future", "plan")  # by name: see .pex_cores_available()
+    old_plan <- plan("list")
+    on.exit(plan(old_plan), add = TRUE)
   }
   old_options <- options()
   old_namespaces <- loadedNamespaces()
@@ -1401,6 +1402,15 @@
   invisible(NULL)
 }
 
+# The cores available to runs on several cores (desktop only): as many as
+# future's multisession plan would use. future is looked up by name, as the
+# web build bundles each package that the code names with ::, and the web
+# version runs no simulation (D86).
+.pex_cores_available <- function() {
+  nbr_of_workers <- getExportedValue("future", "nbrOfWorkers")
+  nbr_of_workers(getExportedValue("future", "multisession"))
+}
+
 # The number of cores of a simulation's PSA or repeated runs: a whole number
 # from 1 to the cores available (as many as future's multisession plan would
 # use, which follows the mc.cores option). More than one starts that many R
@@ -1415,7 +1425,7 @@
   if (isTRUE(getOption("pexeasy.web"))) {
     stop(fn, "(): the web version runs on one core, so 'cores' must be 1.", call. = FALSE)
   }
-  available <- future::nbrOfWorkers(future::multisession)
+  available <- .pex_cores_available()
   if (cores > available) {
     stop(fn, "(): 'cores' must be a whole number from 1 to ", available,
          ", the cores available on this computer.", call. = FALSE)

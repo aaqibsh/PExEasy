@@ -55,9 +55,7 @@ pexeasy_app <- function(model = NULL) {
 # so it opens no patient-level simulation.
 .pex_app_model <- function(model) {
   if (identical(model$type, "des") && isTRUE(getOption("pexeasy.web"))) {
-    stop("Patient-level simulations run in the desktop version of PEx Easy for now: ",
-         "install the PExEasy package in R and open the model with run_pexeasy().",
-         call. = FALSE)
+    stop(.pex_des_web_refusal, call. = FALSE)
   }
   model
 }
@@ -897,7 +895,7 @@ pexeasy_app <- function(model = NULL) {
 # to the cores available; none in the web version, which runs on one core.
 .pex_cores_input <- function(id) {
   if (isTRUE(getOption("pexeasy.web"))) return(NULL)
-  shiny::numericInput(id, "Cores", 1, min = 1, max = future::nbrOfWorkers(future::multisession),
+  shiny::numericInput(id, "Cores", 1, min = 1, max = .pex_cores_available(),
                       step = 1, width = "7rem", updateOn = "blur")
 }
 
@@ -3347,7 +3345,7 @@ pexeasy_app <- function(model = NULL) {
     # none (the web version), NULL after saying what is wrong with it.
     chosen_cores <- function(value) {
       if (is.null(value)) return(1L)
-      most <- future::nbrOfWorkers(future::multisession)
+      most <- .pex_cores_available()
       if (!is.numeric(value) || !is.finite(value) || value < 1 || value > most ||
           value != round(value)) {
         shiny::showNotification(paste0("Choose a whole number of cores from 1 to ", most, "."),

@@ -695,6 +695,28 @@ test_that("the web version runs from the PEx Easy sources and two helpers", {
   expect_match(web$pex_report(m), "with PEx Easy 9.9.9.", fixed = TRUE)
 })
 
+test_that("the web sources name only the packages the web version uses", {
+  # tools/build_pexeasy_web.R bundles each package that renv finds named in them.
+  files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
+                      full.names = TRUE)
+  skip_if(length(files) == 0, "package sources not available")
+  named <- unlist(lapply(files, function(f) {
+    tokens <- utils::getParseData(parse(f, keep.source = TRUE))
+    tokens <- tokens[tokens$terminal, ]
+    tokens <- tokens[order(tokens$line1, tokens$col1), ]
+    loader <- which(tokens$token == "SYMBOL_FUNCTION_CALL" &
+                      tokens$text %in% c("library", "require", "requireNamespace",
+                                         "loadNamespace"))
+    first <- tokens[pmin(loader + 2L, nrow(tokens)), ]
+    by_name <- first$token == "SYMBOL" & tokens$text[loader] %in% c("library", "require")
+    c(tokens$text[tokens$token == "SYMBOL_PACKAGE"],
+      gsub("[\"']", "", first$text[first$token == "STR_CONST" | by_name]))
+  }))
+  expect_true(all(c("shiny", "bslib", "jsonlite") %in% named))
+  expect_equal(setdiff(named, c("shiny", "bslib", "jsonlite", "stats", "utils", "graphics",
+                                "grDevices", "base")), character(0))
+})
+
 test_that("the web sources fit survival curves without the installed package", {
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
                       full.names = TRUE)

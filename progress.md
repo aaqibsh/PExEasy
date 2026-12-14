@@ -13413,3 +13413,138 @@ distributions; it now names the spline curves too (checked). (3)
 the splines and D112. After the fixes, the cross-check's spline block
 gives the same 963 rows, and the fitter's tests the same results in both
 locales.
+
+### 10.22 The web version builds and runs again (D113)
+
+Design (10.22). The web build (`tools/build_pexeasy_web.R`), last run in
+8.5, has stopped since 9.1 phase 1a (2026-12-12): `.pex_warden()` calls
+`requireNamespace("WARDEN")` in the web version, renv's scan of the app
+finds WARDEN, and the build refuses, as it must, since WARDEN has no
+WebAssembly build and would pull in its dependencies. The pkgdown
+workflow runs the build on `main`, so the site would not deploy after a
+merge. No check caught it: the tests source the files without the
+package, but do not scan them as the build does. Past that check (a
+probe with `.pex_warden()` fixed), the build bundles packages the web
+version never loads, named in desktop-only code: future (the *Cores*
+box and the runs on several cores, 9.13), with globals, listenv,
+parallelly and codetools, and MASS (the simulations' `mvrnorm()`,
+9.10a), which has no WebAssembly build, so every start logs "preload
+error: Downloading webR package: MASS". With them left out the app
+starts with no console error.
+
+1. `.pex_warden()` names no package in the web version: it stops with the
+   message of `.pex_app_model()` (simulations run in the desktop
+   version). The web version opens no simulation (D86), so this is a
+   guard.
+2. Desktop-only packages are not named with `::` in PEx Easy's files:
+   future's functions are looked up by name (`getExportedValue()`), and
+   the translation of `mvrnorm()` builds `MASS::mvrnorm` with `call()`,
+   as it does for stats' and flexsurv's functions.
+3. The build refuses a package other than those the web version uses
+   (shiny, bslib, jsonlite and base R's), as it refuses PExEasy and
+   WARDEN, and a test scans the files as the build does, so a new
+   desktop-only package fails a test before it fails the build.
+4. A walkthrough of the web version in a browser: the basics (start, a
+   run, the one-way analysis, a PSA, the report, the methods, a file
+   saved and opened, a link) and what came since 8.5 that the web
+   version has: subgroups (9.16b), a PSA of a scenario (10.1), the budget
+   impact of a PSA and of scenarios (10.3, 10.4), calibration (10.10b),
+   the EVSI, ENBS and their standard errors (10.15b to 10.18), cure and
+   spline fits (10.20, 10.21), and the refusal of a simulation; with
+   times in webR and console errors.
+
+Specification (10.22).
+
+1. `.pex_warden()`: with `pexeasy.web`, `stop("Patient-level simulations
+   run in the desktop version of PEx Easy for now: install the PExEasy
+   package in R and open the model with run_pexeasy().", call. = FALSE)`;
+   otherwise PExEasy's namespace, as now.
+2. `.pex_cores_available()`: future's `nbrOfWorkers()` of its
+   `multisession` plan, both by `getExportedValue()`; used by
+   `.pex_cores_input()`, the server's `chosen_cores()` and
+   `.pex_check_cores()`, in place of `future::nbrOfWorkers(...)`.
+3. `.pex_des_call()`: future's `plan()` by `getExportedValue()`.
+4. `.pex_des_rename()`: `mvrnorm` becomes `call("::", as.name("MASS"),
+   fn)`, the same call as `quote(MASS::mvrnorm)`.
+5. `tools/build_pexeasy_web.R`: after the PExEasy and WARDEN check, the
+   packages renv finds other than shiny, bslib, jsonlite, stats, utils,
+   graphics, grDevices and base stop the build: "The PEx Easy sources
+   name packages the web version does not use: <names>. Look up a
+   desktop-only package's functions by name (getExportedValue()), or add
+   the package here if the web version needs it."
+6. Tests, new blocks: the PEx Easy files name, with `::`, `:::` or a
+   call of `library()` or `require()` with a package's name, or of
+   `requireNamespace()` or `loadNamespace()` with a quoted one, only the
+   packages of spec 5, read from the parser's tokens
+   (test-pex_app_f.R, by the web tests); `.pex_warden()` in the web
+   version stops with the message of spec 1 (test-pex_des_f.R, by its
+   test).
+7. Documentation: D113, CLAUDE.md (the web build), the function index; no
+   NEWS bullet (the published site is not live, D43, and nothing changes
+   for users of the package).
+
+Plan (10.22). Tests first (spec 6); then specs 1 to 5; the desktop
+tests of cores and `mvrnorm()` (test-pex_des_f.R) and the app's tests;
+the build and the walkthrough (Playwright, not in the repository); D113,
+CLAUDE.md, the index; code review; commit.
+
+Plan review (10.22). Each design point has a specification item and a
+check: the guard (design 1; spec 1; its test), the names (design 2; specs
+2 to 4; the scan's test, and the existing tests of cores, which run
+`.pex_check_cores()`, and of `mvrnorm()`, which run the translated
+call), the build's refusal (design 3; spec 5; a build), the walkthrough
+(design 4). The desktop's behavior does not change: the same functions
+are called, looked up by name; no dependency is added (future and MASS
+stay in Imports, for WARDEN's code).
+
+Status (10.22). Done. Tests: the two new blocks failed before the
+implementation (the scan named future, MASS and WARDEN; the guard did
+not stop) and pass after it; test-pex_des_f.R and test-pex_app_f.R give
+the failing blocks of full_1021 and no other (5.1). The build from the
+package bundles shiny, bslib, jsonlite and their dependencies only (no
+MASS, future, globals, listenv, parallelly or codetools); a file naming
+`future::` and `MASS::` added for a probe stopped it with the message of
+spec 5. It still warns that watcher, which the local shiny 1.16
+imports, has no WebAssembly build, as before this batch: the webR build
+of shiny runs without it. Walkthrough (Playwright, local server, not in
+the repository): the app starts in 22 to 25 s with no console error
+(none in any step below). HIV: the base case and budget impact; the
+one-way analysis (1.3 s); the scenarios and their budget impact (1.5
+s); a PSA of 300 samples with its budget impact (1.9 s); a PSA of the
+scenario "Time horizon 10 years" (2.1 s); the report (17 sections, no
+script), the methods, the results CSV and the R script. THR: a PSA of
+1,000 samples (2.8 s), the EVPPI with standard errors (2.3 s), the EVSI
+with standard errors (1.4 s), the ENBS with uncertain costs (best size
+250 people); calibration (4.0 s; 59 evaluations) and its values used;
+three subgroups pasted and run (1.6 s); the report's value of
+information sections and the methods' sentences on the standard
+errors, the EVSI and the ENBS. Fit page (cancer_psm, the `bc` file by
+group): 7 distributions (2.0 s), 2 with 15 splines (1.5 s), 4 mixture
+cure curves (4.9 s; the generalized gamma not converged, with its
+note), a spline curve placed in the model. Sick-Sicker (guided view):
+saved and opened again, undo, a link made and opened in a new page, a
+damaged link refused, and a simulation file refused with the message
+of spec 1. Rebuilt after the review fixes: the refusal, files and links
+again as above.
+
+Code review (10.22). No correctness defect in the batch's code; six
+findings. (1, an older defect) `pex_report()` checked for jsonlite
+without its name, so a missing jsonlite gave "argument "fn" is
+missing": fixed (`.pex_need("jsonlite", "pex_report")`; a probe gives
+the message naming `pex_report()`). (2) The scan reads `::`, `:::`,
+`library()`/`require()` with a name and `requireNamespace()`/
+`loadNamespace()` with a quoted first argument; renv also reads
+`requireNamespace(package = )`, `system.file(package = )`, `citation()`,
+`data(package = )` and S4 calls (methods), which none of the files use
+now: not changed, as the test is fixed (5.1); a later test could
+compare with `renv::dependencies()` where renv is installed. (3) The
+list of packages is in the build and in the test, tied by a comment:
+not changed, for the same reason. (4) The build refuses base packages
+that webR has (tools, splines, parallel): kept, as each needs a
+decision (parallel loads in webR but cannot start workers), and the
+message says to add the package to the build. (5) The refusal of a
+simulation was written twice: one constant, `.pex_des_web_refusal`,
+used by `.pex_app_model()` and `.pex_warden()` (the app's and the
+guard's tests pass). (6) CLAUDE.md was over its 5k tokens: its project
+part is shorter (19,988 to 11,776 characters), the details being in
+DECISIONS.md and here.

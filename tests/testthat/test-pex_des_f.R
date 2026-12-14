@@ -203,6 +203,13 @@ test_that("built-in names become WARDEN's", {
   expect_true(is.function(.pex_warden()$run_sim))
 })
 
+test_that("the web version stops at the simulation engine, naming no package", {
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_error(.pex_warden(), paste("Patient-level simulations run in the desktop version",
+                                    "of PEx Easy for now"), fixed = TRUE)
+})
+
 test_that("a simulation with fixed times gives the totals worked out by hand", {
   res <- pex_run(pex_test_des())
   expect_identical(res$summary$strategy, c("A", "B"))

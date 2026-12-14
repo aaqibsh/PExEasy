@@ -3764,3 +3764,32 @@ later), **Open** (needs your input before going further).
   doi:10.1002/sim.1203. Rutherford MJ, Lambert PC, Sweeting MJ, et al.
   NICE DSU Technical Support Document 21: flexible methods for survival
   analysis. 2020.
+
+### D113. The web build names only the web version's packages — Adopted
+- **What:** the web build works again (10.22). It had stopped since 9.1
+  (2026-12-12): `.pex_warden()` named WARDEN in code that renv scans,
+  and the build refuses any mention of WARDEN or PExEasy (D44). Now
+  `.pex_warden()` stops in the web version with the message of a
+  simulation file (D86) and names no package; future's functions (the
+  *Cores* box, runs on several cores) are looked up by name with
+  `getExportedValue()`; the translation of `mvrnorm()` builds
+  `MASS::mvrnorm` with `call()`. The build also refuses any package
+  other than shiny, bslib, jsonlite and base R's, and a test reads the
+  PEx Easy files' tokens for the same names.
+- **Why:** the build bundles each package the code names. Past the
+  WARDEN check it bundled future (with globals, listenv, parallelly and
+  codetools) and MASS, which the web version never loads; MASS has no
+  WebAssembly build, so every start logged a preload error. The tests
+  sourced the files without the package but did not scan them as the
+  build does, so nothing failed until a build.
+- **How:** the desktop calls the same functions, looked up by name;
+  future and MASS stay in Imports for WARDEN's code. A browser
+  walkthrough of the web version (start in 22 to 25 s; no console
+  error) ran the base case, the one-way analysis, scenarios with their
+  budget impact, a PSA with its budget impact, a PSA of a scenario, the
+  EVPPI and EVSI with standard errors, the ENBS with uncertain costs,
+  calibration, subgroups from a pasted table, standard, cure and spline
+  fits placed in a model, the report, the methods, the results and R
+  script downloads, a file saved and opened, a link opened and a
+  damaged one refused, and the refusal of a simulation file. Each
+  analysis took 1.3 to 5 s in webR.

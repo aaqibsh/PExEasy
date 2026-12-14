@@ -76,7 +76,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
                        replicate = NULL, subgroups = NULL, calibration = NULL,
                        evsi = NULL, enbs = NULL, evppi_se = FALSE) {
   model <- .pex_read_model(model, "pex_report")
-  .pex_need("jsonlite")
+  .pex_need("jsonlite", "pex_report")
   .pex_check_population(population, "pex_report")
   if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
     stop("pex_report(): 'evppi_se' must be TRUE or FALSE.", call. = FALSE)

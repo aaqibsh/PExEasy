@@ -68,6 +68,18 @@ if (any(c("PExEasy", "WARDEN") %in% found)) {
   stop("The PEx Easy sources refer to the PExEasy or WARDEN package; the ",
        "web app must run without them.", call. = FALSE)
 }
+# Nor may they name a package that only the desktop version uses (future for
+# runs on several cores, MASS for simulations): the page would download it
+# at every start, or fail to, as it has no webR build
+# (tests/testthat/test-pex_app_f.R checks the same names).
+web_pkgs <- c("shiny", "bslib", "jsonlite", "stats", "utils", "graphics", "grDevices", "base")
+other <- setdiff(found, web_pkgs)
+if (length(other) > 0L) {
+  stop("The PEx Easy sources name packages the web version does not use: ",
+       paste(sort(other), collapse = ", "), ". Look up a desktop-only package's ",
+       "functions by name (getExportedValue()), or add the package here if the ",
+       "web version needs it.", call. = FALSE)
+}
 
 # By default the page would fetch shiny, bslib and their dependencies from
 # the webR package repository each time it opens. Bundling them makes the
