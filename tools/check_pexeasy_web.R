@@ -1,0 +1,86 @@
+# Check the web version of PEx Easy in a headless browser (D117).
+#
+# Usage, from the root of the package:
+#   Rscript tools/check_pexeasy_web.R [appdir]
+# Without appdir, the web version is first built into a temporary folder
+# (tools/build_pexeasy_web.R); with it, the app built there is checked, for
+# example docs/app.
+#
+# R computes, from the same sources, what the app should show: the ICERs and
+# PSA samples of two examples, a PSA's summary with the app's seed, the
+# first line of the methods and the refusal of a simulation file.
+# tools/check_pexeasy_web.js then serves the app on this computer, drives it
+# in headless Chromium and compares. The exit status is 0 when every check
+# passes, 1 otherwise.
+#
+# Needs pkgload (installed with devtools), the R packages of the build when
+# building, and Node.js 18 or later with its Playwright package and Chromium:
+#   npm install -g playwright
+#   npx playwright install chromium
+
+main <- function(args) {
+  if (!file.exists("DESCRIPTION") || !file.exists(file.path("tools", "check_pexeasy_web.js"))) {
+    stop("Run this script from the root of the package.", call. = FALSE)
+  }
+  node <- Sys.which("node")
+  if (!nzchar(node)) stop("Install Node.js first (https://nodejs.org).", call. = FALSE)
+  for (pkg in c("pkgload", "jsonlite")) {
+    if (!requireNamespace(pkg, quietly = TRUE)) {
+      stop("Install the '", pkg, "' package first.", call. = FALSE)
+    }
+  }
+  work <- tempfile("pexeasy-web-check-")
+  dir.create(work)
+  on.exit(unlink(work, recursive = TRUE))
+  if (length(args) >= 1L) {
+    appdir <- args[[1L]]
+  } else {
+    appdir <- file.path(work, "app")
+    built <- system2(file.path(R.home("bin"), "Rscript"),
+                     c(shQuote(file.path("tools", "build_pexeasy_web.R")), shQuote(appdir)))
+    if (built != 0L) stop("The web version could not be built.", call. = FALSE)
+  }
+
+  suppressMessages(pkgload::load_all(quiet = TRUE))
+  # Each row's strategy and ICER in the incremental table, as the app shows
+  # them (Results), and the PSA samples of the analysis settings.
+  base_case <- function(m) {
+    inc <- summary(pex_run(m))$incremental
+    list(name = m$name, name_html = .pex_xml(m$name),
+         icer = unname(Map(c, inc$strategy, .pex_fmt(inc$icer, 0))),
+         psa_samples = m$analysis_settings$psa_samples)
+  }
+  hiv <- pex_example("hiv")
+  expected <- list(hiv = base_case(hiv), thr = base_case(pex_example("thr")))
+  methods_file <- file.path(work, "methods.md")
+  pex_methods(hiv, methods_file, format = "markdown")
+  expected$hiv$methods_title <- readLines(methods_file, n = 1L, encoding = "UTF-8")
+
+  # The app's PSA of 200 samples, with the seed in the example's analysis
+  # settings, and its summary as the app shows it (the Run PSA button and
+  # output$psa_summary in R/pex_app_f.R).
+  n <- 200L
+  seed <- hiv$analysis_settings$psa_seed
+  stopifnot(isTRUE(is.finite(seed)))
+  sm <- summary(pex_run_psa(hiv, n_sim = n, seed = seed, chunk_size = max(100L, ceiling(n / 20))))
+  r <- sm$results
+  interval <- function(m, lo, hi, d) {
+    paste0(.pex_fmt(m, d), " (", .pex_fmt(lo, d), " to ", .pex_fmt(hi, d), ")")
+  }
+  rows <- Map(c, r$strategy, interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
+              interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3),
+              .pex_fmt(sm$prob_cost_effective$prob, 3))
+  expected$psa <- list(n = n, seed = seed, rows = unname(rows))
+
+  simulation_file <- file.path(work, "simulation.json")
+  pex_write_json(pex_example("warden_ssd"), simulation_file)
+  expected$simulation_file <- normalizePath(simulation_file)
+  expected$refusal <- .pex_des_web_refusal
+  expected_file <- file.path(work, "expected.json")
+  jsonlite::write_json(expected, expected_file, auto_unbox = TRUE, pretty = TRUE)
+
+  system2(node, c(shQuote(file.path("tools", "check_pexeasy_web.js")), shQuote(appdir),
+                  shQuote(expected_file)))
+}
+
+quit(status = main(commandArgs(trailingOnly = TRUE)))

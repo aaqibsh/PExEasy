@@ -9239,8 +9239,9 @@ study's uncertain costs. 10.19 to 10.21 fit cure and spline curves (with
 flexsurvcure, then in base R). 10.22 makes the web version build again,
 10.23 makes the engine's checks of transition rows faster, 10.24 runs R
 CMD check, 10.25 tests WARDEN's distribution helpers (D114), 10.26 its
-helpers for curves that change over time (D115), and 10.27 its
-summaries of results (D116).
+helpers for curves that change over time (D115), 10.27 its summaries
+of results (D116), and 10.28 checks the web version automatically
+(D117).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -14177,3 +14178,171 @@ D116's problem 7. The tests, frozen after their step, wait in 5.1 item
 39, with new skipped blocks for (1) and (5). Probes: the proposed blocks
 fail on WARDEN's code, and the pattern matches a message that names the
 arm but not WARDEN's.
+
+### 10.28 An automated check of the web version (D117)
+
+Design (10.28). The web version stopped building in 9.1 and no one knew
+until 10.22, because nothing runs it: the tests source PEx Easy's files
+in R, and 10.22's scan catches a package that the build would refuse,
+but a failure that happens only in the browser (something webR lacks,
+a page script, a file, a link) needs the browser. 10.22 checked the web
+version by hand, with Playwright scripts kept outside the repository.
+10.28 puts a check in the repository that anyone can repeat: it builds
+the web version, serves it on the computer, drives it in a headless
+browser and stops at the first problem with a message saying what went
+wrong.
+
+The check compares the web version with the R package, not with fixed
+numbers: from the same sources, R computes what the app should show
+(two examples' ICERs, a PSA's summary with the app's seed, the refusal
+of a simulation), so the check follows the code as it changes, and an
+agreement means that webR computes what R computes. The validated
+numbers stay the job of the tests and the validation article.
+
+It checks the web version's own risks:
+
+1. The app starts: webR loads the bundled packages, the app connects
+   (the time is printed) and the welcome dialog offers the two views.
+2. A Markov model runs in webR: HIV's and THR's ICERs are R's.
+3. Plots draw (the tornado diagram, the cost-effectiveness plane, the
+   acceptability curves), and a PSA of 200 samples gives R's summary.
+4. Downloads and files: the report (sections, images, no script), the
+   methods (the first line), a model saved; another model opened, then
+   the saved one opened again gives its ICERs back.
+5. A link opens the model in a new page.
+6. A simulation file is refused with the desktop message (D86).
+7. No console error and no page error, and no request to a host other
+   than the local server: the site works on its own (D44), and models
+   never leave the computer (D43). A probe of the current build: 89
+   requests, all to the local server; no console error.
+
+It does not repeat what the R tests check (the analyses' numbers, each
+page), and it checks one view, as the views differ only in what the
+page shows (D85). The fit page uses the same file input as the model
+files, and its R code is tested in R.
+
+Tools: Node and its Playwright package with Chromium, as in 10.22, are
+dev tools outside the R package (`tools/` is not built); a browser
+driver in R (chromote, shinytest2) would be a new dependency. An R
+script builds the app, computes the expected values with
+`pkgload::load_all()` and runs the browser script. Running the check in
+the pkgdown workflow, so that a broken web version is not deployed,
+changes the CI: the user's call (D117 [discuss]).
+
+Specification (10.28).
+
+1. `tools/check_pexeasy_web.R [appdir]`, run from the root of the
+   package. Without `appdir`, it builds the web version into a
+   temporary folder with `tools/build_pexeasy_web.R`. It loads the
+   package with `pkgload::load_all()` and writes, in a temporary folder,
+   a simulation file (`pex_write_json(pex_example("warden_ssd"), ...)`)
+   and `expected.json`: for HIV and THR, the name and each row's
+   strategy and ICER in the incremental table, formatted as the app
+   does (`.pex_fmt(..., 0)`); the rows of the HIV PSA's summary for 200
+   samples with the app's seed (12345) and chunk size, formatted as the
+   app's `psa_summary`; the path of the simulation file; and
+   `.pex_des_web_refusal`. It runs `node tools/check_pexeasy_web.js
+   <appdir> <expected.json>`, removes its temporary folder and exits
+   with the browser script's status. It stops with a message when Node
+   or pkgload is missing or the build fails.
+2. `tools/check_pexeasy_web.js <appdir> <expected.json>` serves
+   `appdir` on 127.0.0.1 at a free port (Node's http module; MIME types
+   including `.wasm`; a path outside `appdir` refused; 404 for a missing
+   file), opens it in headless Chromium and checks, in order:
+   (a) start (at most 5 minutes; the welcome dialog shown, the expert
+   view chosen); (b) HIV opened (its name in Build > 1. Start), its
+   ICERs (Results); (c) the one-way analysis (table rows, the tornado
+   drawn); (d) a PSA of 200 samples (the summary's rows are R's; the
+   plane and the curves drawn); (e) the report (the model's name, a
+   section, an image, no `<script`), the methods (first line
+   `# Methods: <name>`), the model saved (JSON, format "PEx Easy model",
+   type "markov", the name); (f) a link created; (g) THR opened, its
+   ICERs; (h) the saved file opened, HIV's ICERs; (i) the simulation
+   file opened: the refusal shown, HIV still open; (j) the link opened
+   in a new browser context: HIV's ICERs. It waits for each result (at
+   most 2 minutes) rather than a fixed time, and prints each step with
+   its time. A console error, a page error or a request to another
+   host fails the check as soon as it happens. The first failure stops
+   it with "FAILED: <step>: <what was expected, what was found>" and
+   exit status 1. Playwright is looked up where Node finds packages,
+   then in npm's global folder (`npm root -g`); when missing, the
+   message says how to install it. Downloads go to a temporary folder,
+   removed at the end; the browser and the server are closed whatever
+   happens.
+3. Documentation: the scripts' headers (usage; installing Node's
+   Playwright and Chromium); D117 [discuss] (running the check in the
+   pkgdown workflow); CLAUDE.md (the check, in place of "No automated
+   JS checks"); the function index's tools. No NEWS bullet: a dev tool,
+   and nothing changes for users of the package.
+
+Plan (10.28). (a) The two scripts. (b) Runs: the current build passes;
+broken copies of it fail at their step with their message: an ICER
+changed (`.pex_fmt()` edited in the built `app.json`), an R error at
+the start (`app.R`), a request to another host (an image from a
+`.invalid` host in `index.html`), and the simulation refusal's text
+changed; an `appdir` without the app, and a missing Playwright, give
+their messages. (c) D117, CLAUDE.md, the index; code review; commit.
+
+Plan review (10.28). Each design point has a step of spec 2 and a run
+of plan (b): the start (design 1; step a; the R error), the ICERs
+(2; b, g, h; the changed ICER), plots and the PSA (3; c, d), downloads
+and files (4; e, g, h), the link (5; f, j), the refusal (6; i; the
+changed text), errors and hosts (7; throughout; the image). The test
+step is the check itself, verified on the build and on broken copies,
+as `tools/pex_crossvalidate.R` is by its agreements: neither script is
+in the R package, so testthat cannot run them. No package dependency
+is added: pkgload comes with devtools and testthat; Node and Playwright
+stay outside the package, and the scripts say how to install them.
+
+Status (10.28). Done: `tools/check_pexeasy_web.R` and
+`tools/check_pexeasy_web.js`. On the current build (25 s to build),
+every step passes in 62 to 64 s, 21 to 24 s of them for webR to start
+(twice, as the link opens a new page); the PSA of 200 samples gives R's
+summary to the last digit shown. Broken copies (plan b): every number
+1% larger fails at "HIV example" with "found
+[["Monotherapy","-"],["Combination","6,339"]]" after the two-minute
+wait; an R error at the start within 17 s, with R's message (Shinylive
+logs it as a second console error, so the check waits a second and
+reports a step's problems together); an image from a `.invalid` host at
+once; the refusal's text changed at "simulation refused", after the
+wait, with the text shown (the app's notifications close after 10 s, so
+the check keeps those it saw). An `appdir` without the app, an
+incomplete `expected.json`, no arguments, and a Playwright that Node
+cannot find (no NODE_PATH, npm not on the PATH) give their messages.
+A wrong value is reported only after the wait, as the app may still be
+updating; a problem the page reports stops the check at once. With
+NODE_PATH unset, Node finds Playwright in npm's global folder and every
+step passes (61.5 s).
+
+Code review (10.28). Eight findings, seven fixed: (1) Node's
+`server.closeAllConnections()` exists from 18.2 only, so the check
+calls it only where it exists; (2) an error in the last step's
+aftermath was lost, so each step now waits a quiet second and then
+looks for problems; (3) the check confirmed the dialog that asks
+before a model is replaced, which hides a model wrongly marked as
+unsaved, so it now fails when asked after a save; (4) older
+Playwright versions report a service worker's requests only with
+`PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1`, which the check
+sets (1.63 reports them by default); (5) the PSA's seed is the same in
+every example, so opening a model is now checked by its PSA samples
+too (1,000 for THR, then the saved 200); (6) the placeholder line
+above; (7) the new tools (Node, Playwright, Chromium, pkgload) go to
+the user in D117 [discuss]. Skipped: (8) a testthat test, as neither
+script is in the package and the check is its own test (D117).
+Fixing (5) left two ICER checks without `await` (their lines printed
+"[object Promise]"); fixed, and the run repeated: every step passes in
+68 to 72 s, a second more per step for the quiet wait. Two more broken
+copies: saving that leaves the model marked unsaved fails at "THR
+example" (the app asked before replacing it), in 41 s; an error 0.3 s
+after the last step's table, in the page opened from the link only,
+fails at "link opened", and a scratch copy of the check without the
+quiet second passes it, as finding (2) said.
+
+That faster run also saved another model file: the default choices of
+the threshold and two-way analyses (n_AA, Combination, n_AA, n_AB)
+stored as if the user had chosen them, where a run with the quiet
+second leaves them blank (two scratch copies of the check kept both
+files). The app keeps such defaults out of the settings
+(`shown_choice` in `choose()`), so a value that the browser reports
+late is taken for a choice: a race in the app, older than 10.28, for
+10.29.

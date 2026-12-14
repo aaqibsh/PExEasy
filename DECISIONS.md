@@ -4022,3 +4022,66 @@ later), **Open** (needs your input before going further).
   would then compare the curves at every threshold (5.1, item 39); (2)
   keep WARDEN's code as it is, PEx Easy's analyses being unaffected;
   (3) tell WARDEN's author, with D103, D114 and D115.
+
+### D117. An automated check of the web version — Adopted **[discuss]**
+- **What:** `Rscript tools/check_pexeasy_web.R [appdir]` (10.28) builds
+  the web version (or takes one already built, such as `docs/app`),
+  computes with the package what the app should show, and runs
+  `tools/check_pexeasy_web.js`, which serves the app on this computer
+  only and drives it in headless Chromium (Playwright), as a visitor
+  would: the start and the welcome dialog; HIV's and THR's ICERs; the
+  one-way analysis with its tornado diagram; a PSA of 200 samples with
+  the example's seed, whose summary must be R's, with the plane and the
+  curves; the report, the methods and a model saved; another model
+  opened, then the saved one again, each with its PSA samples and
+  without the app asking first, as the changes were saved; a
+  simulation file refused; a link opened in a new page. A console
+  error, a page error or a request to another host fails it as soon
+  as it happens; each step ends with a quiet second, so that one that
+  comes just after a step fails that step. The first failure stops it,
+  with the step, what was expected and what was found, and exit
+  status 1. On the current build every step passes in about 70 s (23
+  s of them for webR to start), after a build of 25 s.
+- **Why:** the web version stopped building in 9.1 and no check failed
+  until 10.22 (D113): the tests run the R code, not the page. Comparing
+  with R, not with fixed numbers, keeps the check true as the code
+  changes and makes D44's "same results" repeatable: webR computes what
+  R computes (the check compares the values as shown, so differences in
+  the last binary digit, D44, do not count). The rule on hosts checks
+  D44's bundling (no package repository at run time) and D43's promise
+  that models never leave the visitor's computer.
+- **How:** Node 18 or later and its Playwright package with Chromium are
+  dev tools outside the R package (`tools/` is not built), as for the
+  walkthrough of 10.22; no R package is added (pkgload, which loads the
+  package for the expected values, comes with devtools and testthat).
+  One view is checked, as the views differ only in what the page shows
+  (D85). Broken copies of the build fail at their step, with their
+  message: every number shown 1% larger at HIV's ICERs ("6,339" for
+  R's "6,276", after the two minutes the check waits for R's value);
+  an R error at the start within 15 s, with R's message; an image
+  from another host at once; a changed refusal at the refusal, after
+  the wait, with the text shown; saving that leaves the model marked
+  unsaved at the next model opened; an error 0.3 s after the last
+  step's table at the end of the quiet second (without it, the check
+  passed). A run without the quiet second also found a race in the
+  app: a default choice stored as the user's (10.29). A missing
+  Playwright, a folder without the app and an incomplete file of
+  expected values give their messages. Neither script has a testthat
+  test: they are not in the package, and the check is its own test,
+  verified as above (as `tools/pex_crossvalidate.R` is by its
+  agreements). The code review (10.28) added the quiet second, the PSA
+  samples and the failure when the app asks before replacing a model
+  whose changes were saved.
+- **[discuss]:** (a) The tools: the check needs Node 18 or later, its
+  Playwright package with Chromium, and pkgload (which comes with
+  devtools), none of them a dependency of the package; a browser
+  driver in R (chromote, a new Suggests) would replace Node and
+  Playwright but still need Chromium. (1) Keep Node and Playwright, as
+  now; (2) move the check to chromote. (b) Running the check in the
+  pkgdown workflow, between the web build and the deployment, so that
+  a broken web version is never published. It adds a few minutes to
+  each run of the workflow, which would also install Playwright and
+  Chromium (`npm install -g playwright`, `npx playwright install
+  --with-deps chromium`) and load the package (compiling WARDEN's
+  C++). (1) Add it; (2) keep it a step to run by hand before merging
+  into `main`, as now.

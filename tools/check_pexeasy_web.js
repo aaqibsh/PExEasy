@@ -1,0 +1,467 @@
+// Check the web version of PEx Easy in a headless browser (D117).
+//
+// Usage, from the root of the package:
+//   node tools/check_pexeasy_web.js <appdir> <expected.json>
+// tools/check_pexeasy_web.R builds the app, writes expected.json (what R
+// computes from the same sources) and runs this script.
+//
+// The built app is served on this computer only and opened in headless
+// Chromium, where the check does what a visitor would: it opens two
+// examples, runs the one-way analysis and a PSA, downloads the report and
+// the methods, saves the model and opens it again, opens a simulation file,
+// which the web version refuses, and opens a link in a new page. What the
+// app shows must be what R computes, and opening a model must not ask
+// first once its changes are saved. A console error, a page error or a
+// request to another host fails the check, during a step or in the quiet
+// second after it. The first failure stops the check, with exit status 1.
+//
+// Needs Node.js 18 or later and its Playwright package with Chromium:
+//   npm install -g playwright
+//   npx playwright install chromium
+
+"use strict";
+const fs = require("fs");
+const http = require("http");
+const os = require("os");
+const path = require("path");
+const { execSync } = require("child_process");
+
+const START_TIMEOUT = 300000; // webR starts in about 25 s on a fast computer
+const STEP_TIMEOUT = 120000;
+const POLL = 250;
+const QUIET = 1000; // after each step, for problems the page reports late
+
+class CheckFailure extends Error {}
+let step = "setup";
+// Console errors, page errors and requests to other hosts, as they happen,
+// with the step they happened in.
+const problems = [];
+
+function fail(message) {
+  throw new CheckFailure(message);
+}
+
+// Fails if the page reported a problem, with each problem of the step of the
+// first one (at most 5). They come together: an R error at the start is two
+// console errors, the second with R's message, so it waits a second first.
+async function checkProblems() {
+  if (problems.length === 0) return;
+  await sleep(1000);
+  step = problems[0].step;
+  fail(problems.filter((p) => p.step === step).slice(0, 5).map((p) => p.message).join("; "));
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const seconds = (t0) => ((Date.now() - t0) / 1000).toFixed(1);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function show(value) {
+  const empty = value === undefined || value === null || value === "" ||
+    (Array.isArray(value) && value.length === 0);
+  return empty ? "nothing" : JSON.stringify(value);
+}
+
+// Reads a value until check() accepts it, and returns it. Stops at once on a
+// problem the page reported; after the timeout, fails with what was expected
+// and what was found last.
+async function waitUntil(expected, read, check, timeout = STEP_TIMEOUT) {
+  const t0 = Date.now();
+  for (;;) {
+    await checkProblems();
+    const value = await read().catch(() => undefined);
+    if (value !== undefined && check(value)) return value;
+    if (Date.now() - t0 > timeout) {
+      fail("expected " + expected + " within " + timeout / 1000 + " s; found " + show(value));
+    }
+    await sleep(POLL);
+  }
+}
+
+// Playwright from where Node finds packages, or else from npm's global
+// folder, where "npm install -g" puts it but require() does not look.
+function loadPlaywright() {
+  // The requests that Shinylive's service worker makes must be seen too:
+  // reported by default since Playwright 1.4x, before that with this switch.
+  process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
+  delete process.env.PLAYWRIGHT_DISABLE_SERVICE_WORKER_NETWORK;
+  try {
+    return require("playwright");
+  } catch (e) {
+    // Not where Node looks: try npm's global folder.
+  }
+  try {
+    const root = execSync("npm root -g", {
+      encoding: "utf8", stdio: ["ignore", "pipe", "ignore"]
+    });
+    return require(path.join(root.trim(), "playwright"));
+  } catch (e) {
+    fail('Node cannot find the playwright package. Install it with "npm install -g playwright", ' +
+         'then its browser with "npx playwright install chromium".');
+  }
+}
+
+const TYPES = {
+  ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8",
+  ".ico": "image/x-icon", ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".map": "application/json; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8", ".otf": "font/otf", ".png": "image/png",
+  ".svg": "image/svg+xml", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8",
+  ".wasm": "application/wasm", ".woff": "font/woff", ".woff2": "font/woff2"
+};
+
+// Serves the files in root to this computer only, at a free port.
+function serve(root) {
+  const server = http.createServer((req, res) => {
+    const answer = (status, headers) => {
+      res.writeHead(status, headers);
+      res.end();
+    };
+    if (req.method !== "GET" && req.method !== "HEAD") return answer(405);
+    let url, file;
+    try {
+      url = new URL(req.url, "http://127.0.0.1");
+      file = path.join(root, decodeURIComponent(url.pathname));
+    } catch (e) {
+      return answer(400);
+    }
+    // Nothing outside root, whatever the path says.
+    if (file.includes("\0") || (file !== root && !file.startsWith(root + path.sep))) {
+      return answer(403);
+    }
+    const send = (target) => fs.stat(target, (err, stats) => {
+      if (err) return answer(404);
+      if (stats.isDirectory()) {
+        if (!url.pathname.endsWith("/")) {
+          return answer(301, { Location: url.pathname + "/" + url.search });
+        }
+        return send(path.join(target, "index.html"));
+      }
+      res.writeHead(200, {
+        "Content-Type": TYPES[path.extname(target).toLowerCase()] || "application/octet-stream",
+        "Content-Length": stats.size,
+        "Cache-Control": "no-store"
+      });
+      if (req.method === "HEAD") return res.end();
+      fs.createReadStream(target).on("error", () => res.destroy()).pipe(res);
+    });
+    send(file);
+  });
+  return new Promise((resolve, reject) => {
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
+}
+
+// A new browser context, as a new visitor (no cookie, so the welcome dialog
+// shows), with the page's problems recorded.
+async function newPage(browser, host) {
+  const context = await browser.newContext({
+    acceptDownloads: true, viewport: { width: 1440, height: 1000 }
+  });
+  const page = await context.newPage();
+  const outside = (address) => {
+    let url;
+    try {
+      url = new URL(address);
+    } catch (e) {
+      return; // not a web address
+    }
+    if (/^(https?|wss?):$/.test(url.protocol) && url.host !== host) {
+      problems.push({ step, message: "the page contacted another host: " + address });
+    }
+  };
+  context.on("request", (request) => outside(request.url()));
+  page.on("websocket", (socket) => outside(socket.url()));
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const where = message.location().url.replace("http://" + host, "");
+    const text = "console error: " + message.text() + (where ? " (" + where + ")" : "");
+    problems.push({ step, message: text });
+  });
+  page.on("pageerror", (error) => problems.push({ step, message: "page error: " + error.message }));
+  return page;
+}
+
+// The frame that runs the app (Shinylive puts it in an iframe), once
+// connected.
+async function findApp(page) {
+  for (const frame of page.frames()) {
+    const connected = await frame.evaluate(() =>
+      Boolean(window.Shiny && window.Shiny.shinyapp && window.Shiny.shinyapp.isConnected())
+    ).catch(() => false);
+    if (connected) return frame;
+  }
+  return null;
+}
+
+// Opens the page, waits for the app and chooses the expert view in the
+// welcome dialog. Returns the app's frame.
+async function startApp(page, url) {
+  await page.goto(url);
+  const frame = await waitUntil("the app to start", () => findApp(page), (f) => f !== null,
+                               START_TIMEOUT);
+  await waitUntil("the welcome dialog", () => frame.evaluate(() =>
+    document.querySelector("#pex-welcome.show") !== null), (shown) => shown);
+  await frame.click('#pex-welcome button[data-pex-view="expert"]');
+  await waitUntil("the expert view", () => frame.evaluate(() =>
+    document.documentElement.classList.contains("pex-view-expert") &&
+    document.querySelector(".modal-backdrop") === null), (ready) => ready);
+  return frame;
+}
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Opens pages of the navigation bar, then of a page's own navigation.
+async function openTab(frame, ...names) {
+  for (const name of names) {
+    const exact = new RegExp("^" + escapeRegExp(name) + "$");
+    await frame.locator("a.nav-link", { hasText: exact }).first().click({ timeout: STEP_TIMEOUT });
+  }
+}
+
+// Waits until the app has sent the server this value of an input. Shiny
+// keeps the values it sent in Shiny.shinyapp.$inputValues, under the input's
+// name and, for some inputs, its type ("psa_n:shiny.number").
+function sent(frame, id, value) {
+  return waitUntil("the app to send " + id + " = " + show(value), () => frame.evaluate((id) => {
+    const values = window.Shiny.shinyapp.$inputValues;
+    const key = Object.keys(values).find((k) => k.split(":")[0] === id);
+    return key === undefined ? null : values[key];
+  }, id), (v) => v === value);
+}
+
+// The body rows of a table, as lists of cell texts.
+const tableRows = (frame, id) => frame.evaluate((id) =>
+  Array.from(document.querySelectorAll("#" + id + " tbody tr"),
+             (row) => Array.from(row.cells, (cell) => cell.innerText.trim())), id);
+
+// Whether a plot output shows a drawn image.
+const drawn = (frame, id) => frame.evaluate((id) => {
+  const img = document.querySelector("#" + id + " img");
+  return img !== null && img.complete && img.naturalWidth > 0;
+}, id);
+
+const modelName = (frame) => frame.evaluate(() => document.getElementById("set_name").value);
+
+// Waits until the model of this name is open. No step leaves changes that
+// are not saved (the PSA's settings are saved with the model), so the app
+// must not ask before replacing the model (D83).
+async function opened(frame, name) {
+  const found = await waitUntil("the model " + show(name) + " to open", async () => ({
+    asked: await frame.evaluate(() => {
+      const replace = document.getElementById("confirm_replace");
+      return replace !== null && replace.offsetParent !== null;
+    }),
+    name: await modelName(frame)
+  }), (x) => x.asked || x.name === name);
+  if (found.asked) fail("the app asked before replacing a model whose changes were saved");
+}
+
+// The number of PSA samples in its box, which opening a model sets from the
+// model's analysis settings (D83).
+const psaSamples = (frame) => frame.evaluate(() => document.getElementById("psa_n").value);
+
+async function openExample(frame, key, model) {
+  await openTab(frame, "Build", "1. Start");
+  await waitUntil("the examples", () => frame.evaluate(() =>
+    Boolean(document.getElementById("example").selectize)), (ready) => ready);
+  await frame.evaluate((key) => document.getElementById("example").selectize.setValue(key), key);
+  await sent(frame, "example", key);
+  await frame.click("#load_example");
+  await opened(frame, model.name);
+}
+
+async function openFile(frame, file) {
+  await openTab(frame, "Build", "1. Start");
+  await frame.setInputFiles("#open_file", file);
+}
+
+// The strategy and the ICER of each row of the incremental table (Results).
+async function checkIcers(frame, model) {
+  await openTab(frame, "Results");
+  await waitUntil("the ICERs " + show(model.icer), async () =>
+    (await tableRows(frame, "res_incremental")).map((row) => [row[0], row[row.length - 1]]),
+    (found) => same(found, model.icer));
+  return show(model.name) + ", ICERs " + model.icer.map((row) => row.join(" ")).join(", ");
+}
+
+// Clicks a download button and returns the file's path and text.
+async function download(page, frame, id, folder) {
+  const [file] = await Promise.all([
+    page.waitForEvent("download", { timeout: STEP_TIMEOUT }),
+    frame.click("#" + id)
+  ]);
+  const target = path.join(folder, id + path.extname(file.suggestedFilename()));
+  await file.saveAs(target);
+  return { path: target, text: fs.readFileSync(target, "utf8") };
+}
+
+async function run(name, fn) {
+  step = name;
+  const t0 = Date.now();
+  const detail = await fn();
+  await sleep(QUIET);
+  await checkProblems();
+  console.log(name + ": " + detail + " (" + seconds(t0) + " s)");
+}
+
+async function main() {
+  const [appdir, expectedFile] = process.argv.slice(2);
+  if (!appdir || !expectedFile) {
+    fail("usage: node tools/check_pexeasy_web.js <appdir> <expected.json>");
+  }
+  const root = path.resolve(appdir);
+  if (!fs.existsSync(path.join(root, "index.html"))) {
+    fail(root + " has no index.html: build the web version first (tools/build_pexeasy_web.R).");
+  }
+  const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
+  for (const key of ["hiv", "thr", "psa", "simulation_file", "refusal"]) {
+    if (!(key in expected)) {
+      fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
+    }
+  }
+  const { hiv, thr, psa } = expected;
+  const { chromium } = loadPlaywright();
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
+  const t0 = Date.now();
+  let server, browser;
+  try {
+    server = await serve(root);
+    const host = "127.0.0.1:" + server.address().port;
+    const url = "http://" + host + "/";
+    console.log("Checking the web version in " + root + ", served at " + url);
+    browser = await chromium.launch();
+    const page = await newPage(browser, host);
+    let frame, saved, link;
+
+    await run("start", async () => {
+      frame = await startApp(page, url);
+      return "the app started and the expert view was chosen";
+    });
+    await run("HIV example", async () => {
+      await openExample(frame, "hiv", hiv);
+      return checkIcers(frame, hiv);
+    });
+    await run("one-way analysis", async () => {
+      await openTab(frame, "Sensitivity", "One-way (DSA)");
+      await frame.click("#run_dsa");
+      const rows = await waitUntil("the table and the tornado diagram", async () =>
+        (await drawn(frame, "dsa_plot")) ? (await tableRows(frame, "dsa_table")).length : 0,
+        (n) => n > 0);
+      return rows + " parameters; the tornado diagram drawn";
+    });
+    await run("PSA", async () => {
+      await openTab(frame, "Sensitivity", "Probabilistic (PSA)");
+      await waitUntil("the seed " + psa.seed,
+                      () => frame.inputValue("#psa_seed", { timeout: POLL }),
+                      (v) => v === String(psa.seed));
+      await frame.fill("#psa_n", String(psa.n));
+      await frame.press("#psa_n", "Tab");
+      await sent(frame, "psa_n", psa.n);
+      await frame.click("#run_psa");
+      await waitUntil("R's summary " + show(psa.rows), () => tableRows(frame, "psa_summary"),
+                      (rows) => same(rows, psa.rows));
+      await waitUntil("the plane and the curves", async () =>
+        (await drawn(frame, "psa_ce")) && (await drawn(frame, "psa_ceac")), (ok) => ok);
+      return psa.n + " samples, the summary as R's; the plane and the curves drawn";
+    });
+    await run("report and methods", async () => {
+      await openTab(frame, "Save and export");
+      const report = (await download(page, frame, "dl_report", folder)).text;
+      if (!report.includes(hiv.name_html)) {
+        fail("the report does not name the model " + show(hiv.name_html));
+      }
+      if (/<script/i.test(report)) fail("the report has a <script> element");
+      const sections = (report.match(/<h[23][ >]/g) || []).length;
+      const images = (report.match(/<img /g) || []).length;
+      if (sections === 0 || images === 0) {
+        fail("the report has " + sections + " sections and " + images + " images");
+      }
+      const methods = (await download(page, frame, "dl_methods_md", folder)).text;
+      const first = methods.split(/\r?\n/)[0];
+      if (first !== hiv.methods_title) {
+        fail("expected the methods to start with " + show(hiv.methods_title) +
+             "; found " + show(first));
+      }
+      return "the report (" + sections + " sections, " + images + " images, no script); " +
+        "the methods";
+    });
+    await run("model saved", async () => {
+      saved = await download(page, frame, "dl_json", folder);
+      let json;
+      try {
+        json = JSON.parse(saved.text);
+      } catch (e) {
+        fail("the saved model is not JSON: " + e.message);
+      }
+      const found = [json.format, json.type, json.name];
+      const wanted = ["PEx Easy model", "markov", hiv.name];
+      if (!same(found, wanted)) {
+        fail("expected a file of " + show(wanted) + "; found " + show(found));
+      }
+      return "a model file of " + saved.text.length + " characters";
+    });
+    await run("link", async () => {
+      await openTab(frame, "Save and export");
+      await frame.click("#share_create");
+      link = await waitUntil("a link to the model",
+                             () => frame.inputValue(".pex-share-url", { timeout: POLL }),
+                             (v) => v.startsWith(url + "#model="));
+      return "a link of " + link.length + " characters";
+    });
+    await run("THR example", async () => {
+      await openExample(frame, "thr", thr);
+      await waitUntil("THR's " + thr.psa_samples + " PSA samples", () => psaSamples(frame),
+                      (v) => v === String(thr.psa_samples));
+      return (await checkIcers(frame, thr)) + "; its PSA samples";
+    });
+    await run("saved model opened", async () => {
+      await openFile(frame, saved.path);
+      await opened(frame, hiv.name);
+      await waitUntil("the saved " + psa.n + " PSA samples", () => psaSamples(frame),
+                      (v) => v === String(psa.n));
+      return (await checkIcers(frame, hiv)) + "; its " + psa.n + " PSA samples";
+    });
+    await run("simulation refused", async () => {
+      await openFile(frame, expected.simulation_file);
+      // The app's notifications close after a few seconds: keep all those seen.
+      const seen = new Set();
+      await waitUntil("the refusal " + show(expected.refusal), async () => {
+        const notes = await frame.evaluate(() => Array.from(
+          document.querySelectorAll(".shiny-notification-content-text"),
+          (n) => n.innerText.trim()));
+        notes.forEach((note) => seen.add(note));
+        return Array.from(seen);
+      }, (notes) => notes.some((note) => note.includes(expected.refusal)));
+      const name = await modelName(frame);
+      if (name !== hiv.name) {
+        fail("expected " + show(hiv.name) + " to stay open; found " + show(name));
+      }
+      return "the refusal shown; " + (await checkIcers(frame, hiv));
+    });
+    await run("link opened", async () => {
+      const page2 = await newPage(browser, host);
+      const frame2 = await startApp(page2, link);
+      return "in a new page, " + (await checkIcers(frame2, hiv));
+    });
+    console.log("All checks passed in " + seconds(t0) + " s.");
+  } finally {
+    // Whatever happens here must not replace the check's own result.
+    if (browser) await browser.close().catch(() => {});
+    if (server) {
+      if (typeof server.closeAllConnections === "function") server.closeAllConnections();
+      server.close();
+    }
+    try {
+      fs.rmSync(folder, { recursive: true, force: true });
+    } catch (e) {
+      // Left in the temporary folder.
+    }
+  }
+}
+
+main().catch((e) => {
+  const message = e instanceof CheckFailure ? e.message : (e && e.message) || String(e);
+  console.error("FAILED: " + step + ": " + message);
+  process.exitCode = 1;
+});
