@@ -4085,3 +4085,79 @@ later), **Open** (needs your input before going further).
   --with-deps chromium`) and load the package (compiling WARDEN's
   C++). (1) Add it; (2) keep it a step to run by hand before merging
   into `main`, as now.
+
+### D118. The app's own values coming back are not edits — Adopted
+- **What:** (10.29) Each input whose observer changes the model or its
+  analysis settings keeps the values the app put there while the
+  browser's reports of them may still come, oldest first, with the
+  number of the flush that sent them (`expect_echo()`). A report of one
+  of them is the app's own: it is forgotten with the older ones and
+  changes nothing (`is_echo()`, first in each of those observers). Any
+  other report is the user's edit, after which all are forgotten, so
+  that the model follows what the input shows. After each flush that
+  kept a value, R sends its number ("pex-sync"); `pex-app.js` answers
+  it in the input `pex_sync`, and the values of the flushes up to the
+  number answered are forgotten. `.pex_input_key()` gives the text
+  compared, the same for the value put and the value reported (numbers
+  to 10 significant digits, as shown; several values sorted). The
+  inputs are the name, description, type and settings, the comparator,
+  and the 12 number boxes, 4 selects, grid size and cost categories of
+  the analysis settings, where the kept values replace 8.2's
+  `shown_choice`; the grids report only the user's edits, and the
+  selects that only choose what is shown change nothing that stays.
+- **Why:** each time the app shows a model (opened, undo, redo, the fit
+  page), it puts the model's values in these inputs, the browser
+  reports each new value back, and the observers took a report that
+  differed from the model for an edit. A report comes late when the
+  app shows another model before the browser has reported the previous
+  one's values: a model opened just after the app starts, or while the
+  app is busy, as webR often is. 10.28's check found it in webR, as
+  default analysis choices saved as the user's; a probe of the desktop
+  app that opened HIV as soon as the app connected found HIV marked as
+  changed 3 times in 3, with 8 Undo steps through broken versions of it
+  (named "New model", a horizon of 60 years, no comparator), which
+  undoing a later edit would reach. `shown_choice` compared a report
+  with the last value shown only.
+- **How:** the browser cannot say which reports are the app's, and the
+  app cannot know which will come: Shiny's client sends a value only
+  when it differs from the last one sent, and only the last of the
+  values it applies together, so reports are skipped; hence the older
+  values forgotten with the one reported, and the numbers, which forget
+  values whose reports never come. A custom message leaves at once and
+  input values at the end of the flush, so the number is sent from
+  `session$onFlushed()`. The client handles messages in order and an
+  input reports a value while the client applies it, so the answer
+  follows those reports, and priority "event" sends it with the
+  reports still waiting; the observer of the answer runs last
+  (priority -100), after those of the reports that came with it. A box
+  updated while the user types in it reports when the user leaves it
+  (`updateOn = "blur"`), after its value is forgotten: the report is
+  the user's edit, or the model's own value, which changes nothing. The
+  cycle length and its unit have an observer each, so that each drops
+  its own reports. Telling the user's actions apart in the browser
+  (focus, clicks) would depend on selectize's internals and would not
+  run in `testServer()`. Four new tests: `.pex_input_key()`; the late
+  reports of THR's and then HIV's values after HIV is opened change
+  nothing; an edit makes the later reports edits; the answer forgets
+  the flushes up to its number. The desktop probe then found HIV clean
+  3 times in 3 (nothing to undo or save, no analysis choice stored),
+  and edits, Undo and Redo work as before. The web check (D117) now
+  fails when a model opened leaves, after a quiet second, a step to
+  undo or a change to save, or when the model saved has other analysis
+  settings than R's. It passes on the new build, as does a copy that
+  runs its steps back to back, which fails on the build of 10.28 at
+  once ("opening the model left a step to undo", at HIV). The code
+  review (10.29) found two more ways to it. The weight box, sent only
+  when it does not show the model's weight, compared that weight with
+  the input, which lags behind the box while values are kept: a Redo
+  5 to 50 ms after an Undo left the box on "Equal weights" for a model
+  weighted by AGE (a browser probe, 3 delays of 3); the box is now
+  also sent while values are kept for it. A text box drops line
+  breaks and a text area writes them as "\n", so a model with a line
+  break in its name or "\r\n" in its description was marked as changed
+  when opened (older than 10.29): each now gets the text the browser
+  will report. What stays: an edit to exactly a value still kept for
+  the input, made before the browser answers the flush, is taken for
+  the app's own; the browser answers a flush as soon as it applies it,
+  and a user acts on a value once it is shown, so this needs an action
+  within that instant.

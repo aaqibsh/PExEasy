@@ -11,7 +11,8 @@
 // the methods, saves the model and opens it again, opens a simulation file,
 // which the web version refuses, and opens a link in a new page. What the
 // app shows must be what R computes, and opening a model must not ask
-// first once its changes are saved. A console error, a page error or a
+// first once its changes are saved, nor leave a step to undo or a change
+// to save. A console error, a page error or a
 // request to another host fails the check, during a step or in the quiet
 // second after it. The first failure stops the check, with exit status 1.
 //
@@ -257,6 +258,20 @@ async function opened(frame, name) {
   if (found.asked) fail("the app asked before replacing a model whose changes were saved");
 }
 
+// Once a model is open and the browser has had a quiet second to report the
+// values the app put on the page, the model has no step to undo and no
+// change to save: those reports are not edits (D118).
+async function checkUnchanged(frame) {
+  await sleep(QUIET);
+  const found = await frame.evaluate(() => ({
+    undo: document.getElementById("undo").disabled,
+    marked: document.getElementById("dl_json_nav").classList.contains("pex-unsaved")
+  }));
+  if (!found.undo) fail("opening the model left a step to undo");
+  if (found.marked) fail("opening the model marked it as changed");
+  return "nothing to undo or save";
+}
+
 // The number of PSA samples in its box, which opening a model sets from the
 // model's analysis settings (D83).
 const psaSamples = (frame) => frame.evaluate(() => document.getElementById("psa_n").value);
@@ -340,7 +355,7 @@ async function main() {
     });
     await run("HIV example", async () => {
       await openExample(frame, "hiv", hiv);
-      return checkIcers(frame, hiv);
+      return (await checkIcers(frame, hiv)) + "; " + (await checkUnchanged(frame));
     });
     await run("one-way analysis", async () => {
       await openTab(frame, "Sensitivity", "One-way (DSA)");
@@ -399,7 +414,14 @@ async function main() {
       if (!same(found, wanted)) {
         fail("expected a file of " + show(wanted) + "; found " + show(found));
       }
-      return "a model file of " + saved.text.length + " characters";
+      // The example's analysis settings with the PSA's number of samples:
+      // none of the app's own choices saved as the user's (D118).
+      const settings = JSON.parse(fs.readFileSync(hiv.saved_file, "utf8")).analysis_settings;
+      if (!same(json.analysis_settings, settings)) {
+        fail("expected the analysis settings " + show(settings) + "; found " +
+             show(json.analysis_settings));
+      }
+      return "a model file of " + saved.text.length + " characters, with R's analysis settings";
     });
     await run("link", async () => {
       await openTab(frame, "Save and export");
@@ -413,14 +435,16 @@ async function main() {
       await openExample(frame, "thr", thr);
       await waitUntil("THR's " + thr.psa_samples + " PSA samples", () => psaSamples(frame),
                       (v) => v === String(thr.psa_samples));
-      return (await checkIcers(frame, thr)) + "; its PSA samples";
+      return (await checkIcers(frame, thr)) + "; its PSA samples; " +
+        (await checkUnchanged(frame));
     });
     await run("saved model opened", async () => {
       await openFile(frame, saved.path);
       await opened(frame, hiv.name);
       await waitUntil("the saved " + psa.n + " PSA samples", () => psaSamples(frame),
                       (v) => v === String(psa.n));
-      return (await checkIcers(frame, hiv)) + "; its " + psa.n + " PSA samples";
+      return (await checkIcers(frame, hiv)) + "; its " + psa.n + " PSA samples; " +
+        (await checkUnchanged(frame));
     });
     await run("simulation refused", async () => {
       await openFile(frame, expected.simulation_file);
@@ -442,7 +466,8 @@ async function main() {
     await run("link opened", async () => {
       const page2 = await newPage(browser, host);
       const frame2 = await startApp(page2, link);
-      return "in a new page, " + (await checkIcers(frame2, hiv));
+      return "in a new page, " + (await checkIcers(frame2, hiv)) + "; " +
+        (await checkUnchanged(frame2));
     });
     console.log("All checks passed in " + seconds(t0) + " s.");
   } finally {

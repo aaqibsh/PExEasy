@@ -95,6 +95,15 @@
     });
   });
 
+  // R numbers each flush that puts values in inputs and sends the number
+  // once the flush has gone (D118). Shiny handles the messages in order and
+  // an input reports a value R put there while handling it, so the answer
+  // follows those reports; priority "event" sends it, and the reports still
+  // waiting, at once.
+  window.Shiny.addCustomMessageHandler("pex-sync", function (n) {
+    window.Shiny.setInputValue("pex_sync", n, { priority: "event" });
+  });
+
   // Browsers show their own question and ignore any text of the page's.
   window.addEventListener("beforeunload", function (event) {
     if (!unsaved) return;

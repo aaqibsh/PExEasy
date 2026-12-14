@@ -8,7 +8,8 @@
 #
 # R computes, from the same sources, what the app should show: the ICERs and
 # PSA samples of two examples, a PSA's summary with the app's seed, the
-# first line of the methods and the refusal of a simulation file.
+# first line of the methods, the analysis settings of the model saved after
+# the PSA and the refusal of a simulation file.
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
 # passes, 1 otherwise.
@@ -71,6 +72,15 @@ main <- function(args) {
               interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3),
               .pex_fmt(sm$prob_cost_effective$prob, 3))
   expected$psa <- list(n = n, seed = seed, rows = unname(rows))
+  # The model saved after the PSA: the example with the PSA's number of
+  # samples in its analysis settings, stored as the app stores them.
+  a <- hiv$analysis_settings
+  a$psa_samples <- n
+  saved <- hiv
+  saved$analysis_settings <- do.call(pex_analysis_settings, a)
+  saved_file <- file.path(work, "saved.json")
+  pex_write_json(saved, saved_file)
+  expected$hiv$saved_file <- normalizePath(saved_file)
 
   simulation_file <- file.path(work, "simulation.json")
   pex_write_json(pex_example("warden_ssd"), simulation_file)

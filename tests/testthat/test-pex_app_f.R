@@ -1018,6 +1018,98 @@ test_that("server shows the saved analysis settings and keeps changes out of the
   })
 })
 
+test_that(".pex_input_key() gives the same text for a value shown and the value reported", {
+  expect_identical(vapply(list(NULL, character(0), NA, NA_real_, "", Inf), .pex_input_key, ""),
+                   rep("", 6))
+  expect_identical(.pex_input_key(0.1 + 0.2), .pex_input_key(0.3))
+  expect_identical(.pex_input_key(1 / 3), .pex_input_key(0.3333333333))
+  expect_false(.pex_input_key(20) == .pex_input_key(20.1))
+  expect_identical(.pex_input_key(c("medical", "drug")), .pex_input_key(c("drug", "medical")))
+  expect_false(.pex_input_key("drug") == .pex_input_key(c("drug", "medical")))
+  expect_identical(.pex_input_key(TRUE), "TRUE")
+})
+
+test_that("server takes late reports of the values it put in inputs for its own", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  m$analysis_settings <- pex_analysis_settings(psa_samples = 200, threshold_parameter = "rr_comb",
+                                               twoway_grid = 21, budget_categories = "drug")
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path))
+  pex_write_json(m, path)
+  numbers <- c("set_cycle_length", "set_horizon", "set_disc_costs", "set_disc_effects", "set_wtp",
+               "set_patients", "set_simulation_seed", "psa_n", "psa_seed", "psa_wtp_max", "th_low",
+               "th_high", "tw_x_low", "tw_x_high", "tw_y_low", "tw_y_high", "voi_people",
+               "voi_years", "voi_discount")
+  others <- c("set_name", "set_description", "set_type", "set_cycle_unit", "set_correction",
+              "set_discount_timing", "set_currency", "set_accumulate", "set_constrained",
+              "set_patient_rows", "set_patient_weight", "set_comparator", "th_parameter",
+              "th_intervention", "tw_x", "tw_y", "tw_n", "budget_categories")
+  # The browser's reports of the values the app sent: a number box reports
+  # a number, or NA when blank.
+  reports <- function(sent) {
+    sent <- sent[intersect(names(sent), c(numbers, others))]
+    for (id in intersect(names(sent), numbers)) {
+      v <- suppressWarnings(as.numeric(sent[[id]]))
+      sent[[id]] <- if (is.finite(v)) v else NA_real_
+    }
+    sent
+  }
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message$value
+    session$setInputs(example = "thr", load_example = 1)
+    from_thr <- reports(sent)
+    sent <- list()
+    session$setInputs(open_file = list(datapath = path, name = "hiv.json"))
+    from_hiv <- reports(sent)
+    expect_setequal(names(from_hiv), c(numbers, others))
+    do.call(session$setInputs, from_thr)
+    do.call(session$setInputs, from_hiv)
+    expect_identical(full_model(), m)
+    expect_equal(version(), 2L)
+    expect_false(unsaved())
+  })
+})
+
+test_that("server takes reports for edits once the user has changed the input", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(example = "thr", load_example = 1)
+    session$setInputs(set_horizon = 30)
+    expect_equal(model()$settings$n_cycles, 30L)
+    session$setInputs(set_horizon = 60)
+    expect_equal(model()$settings$n_cycles, 60L)
+  })
+})
+
+test_that("server forgets the values it put in inputs once the browser answers their flush", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  thr_first <- pex_example("thr")$parameters$name[1L]
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    sync <- integer(0)
+    session$sendCustomMessage <- function(type, message) {
+      if (type == "pex-sync") sync <<- c(sync, message)
+    }
+    session$flushReact()
+    session$setInputs(example = "thr", load_example = 1)
+    expect_identical(sync, 1:2)
+    session$setInputs(pex_sync = 1L)
+    session$setInputs(th_parameter = thr_first)
+    expect_identical(full_model()$analysis_settings$threshold_parameter, NA_character_)
+    session$setInputs(set_horizon = 20)
+    expect_equal(model()$settings$n_cycles, 20L)
+  })
+})
+
 test_that("the Save button saves the whole model and clears the unsaved changes", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

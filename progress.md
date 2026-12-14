@@ -590,6 +590,28 @@ a value in a way `testServer()` cannot show it:
    blocks fail on WARDEN's code (-1,750 for -3,825; "subscript out of
    bounds"; "NaN (NA; NA)"), and the pattern matches a message that
    names the arm but not WARDEN's.
+40. (10.29, a test to make stronger, not a failure) `test-pex_app_f.R`,
+   "server shows the saved analysis settings and keeps changes out of
+   the undo steps" (8.2): its `expect_length(history, 0)` always
+   passes. `testServer()` runs a test in a copy of the server's
+   environment taken when the test starts, so `history` there stays
+   the empty list of the start: a probe that edits the horizon and then
+   reads it finds 0 steps, while `version()` (a reactive value, shared
+   with the server) has counted the change. Fix: `expect_equal(version(),
+   1L)`, the opening of the file being the one change before it. The
+   10.29 tests check `version()`.
+41. (10.29 code review, style and two tests to add, not failures)
+   `test-pex_app_f.R`, "server takes late reports of the values it put
+   in inputs for its own": `session$sendInputMessage <-
+   function(inputId, message) sent[[inputId]] <<- message$value` is a
+   one-line function, so `\(inputId, message) ...` (CLAUDE.md). Two
+   blocks for the review's fixes, which probes check for now: a model
+   weighted by AGE, its weight set to none, then Undo, and Redo before
+   the browser reports the Undo's value: the last value sent to the
+   weight box is `""`, the model's weight; a model whose name has a
+   line break and whose description has "\r\n", opened and then
+   reported as the browser holds them, gets no step to undo and is not
+   marked.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9241,7 +9263,8 @@ flexsurvcure, then in base R). 10.22 makes the web version build again,
 CMD check, 10.25 tests WARDEN's distribution helpers (D114), 10.26 its
 helpers for curves that change over time (D115), 10.27 its summaries
 of results (D116), and 10.28 checks the web version automatically
-(D117).
+(D117). 10.29 fixes what that check found: the browser's late reports of
+values the app put in its inputs were taken for edits (D118).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -14346,3 +14369,137 @@ files). The app keeps such defaults out of the settings
 (`shown_choice` in `choose()`), so a value that the browser reports
 late is taken for a choice: a race in the app, older than 10.28, for
 10.29.
+
+### 10.29 The app's own values coming back are not edits (D118)
+
+Design (10.29). Each time the app shows a model (opened, undo, redo, the
+fit page), it puts the model's values in the inputs: the name, the
+settings, the comparator, the analysis settings. The browser reports
+each input's new value back, and the observers compare a report with
+the model: a value that differs is taken for the user's edit. A report
+can come late: when the app shows another model before the browser has
+reported the previous one's values (the app is busy, as webR often
+is), those late reports differ from the model now shown and are taken
+for edits. 10.28's check found it in webR (default analysis choices
+saved as the user's). A probe of the desktop app that opens HIV as
+soon as the app connects finds it every time (3 of 3): HIV is marked as
+changed, and Undo has 8 steps through broken versions of it (named "New
+model", a horizon of 60 years instead of 20, no comparator), which
+undoing a later edit would reach. Opened 3 s later, HIV is clean.
+
+The browser cannot say which reports are the app's, and the app cannot
+know which reports will come: Shiny's client sends a value only when it
+differs from the last one sent, and sends once for the updates it
+applies before sending, so a report can be skipped. The fix keeps, for
+each input, the values the app put there whose reports may still come,
+oldest first. A report of one of them is the app's own: it drops that
+value and the older ones and changes nothing. Any other report is the
+user's edit, which drops them all, so that the model follows what the
+input shows. To forget a value whose report never comes, the app
+numbers each flush that put values in inputs and sends the number once
+the flush has gone (custom messages leave at once, updates at the end
+of the flush); `pex-app.js` answers it, which happens after the
+browser has applied that flush's updates and sent their reports (the
+client handles messages in order, and a binding reports an update
+while handling it). The values of the flushes up to the number
+answered are then forgotten, after the reports sent with the answer
+(the observer of the answer runs last).
+
+Telling the user's actions apart in the browser (focus, clicks) would
+depend on selectize's internals and would not run in `testServer()`,
+where the tests set inputs as the browser reports them.
+
+The inputs are those the app fills from the model or its analysis
+settings and whose observers change the model or the settings: name,
+description, type, cycle length and unit, horizon, correction, discount
+rates and timing, willingness to pay, currency, patients, simulation
+seed, values over time, constrained, patient rows and weight, the
+comparator; the 12 number boxes, 4 selects, grid size and cost
+categories of the analysis settings, where it replaces `shown_choice`.
+The selects that only choose what is shown (a grid's or a plot's
+strategy) change nothing that stays, and the grids report only the
+user's edits.
+
+Specification (10.29).
+
+1. `.pex_input_key(x)`: the text for an input's value, the same whether
+   the app put it there or the browser reports it: "" for no value
+   (NULL, length 0, NA, "", or a number that is not finite, which a
+   number box cannot show), numbers to 10 significant digits (as the
+   app shows them), several values sorted and joined.
+2. In the server, `expect_echo(id, value)` before the app puts a value
+   in one of these inputs: it keeps the key, with the number of the
+   current flush, unless it is the last key kept (or, with none, the
+   input's value), and has the number sent after the flush.
+   `is_echo(id)` comes first in each of their observers: TRUE, and the
+   observer does nothing, when the input's value is a key kept. The
+   cycle length and unit get an observer each. The observer of
+   `input$pex_sync` (priority -100) forgets the keys of the flushes up
+   to the number answered.
+3. `pex-app.js`: the handler of "pex-sync" answers with
+   `Shiny.setInputValue("pex_sync", n, {priority: "event"})`.
+4. The web check (D117): after a model is opened (HIV, THR, the saved
+   file, the link) and a quiet second, Undo is disabled and Save is not
+   marked; the saved model's analysis settings are R's (HIV's, with 200
+   PSA samples).
+5. NEWS, D118, CLAUDE.md and the function index.
+
+Plan (10.29). (a) Tests in `test-pex_app_f.R`: `.pex_input_key()`; late
+reports of THR's and then HIV's values after HIV is opened change
+nothing (no undo step, not marked, the same model and settings); an
+edit before a late report leaves the model as the input then shows it;
+the answer to the sync number makes a value the app put there an edit
+again. (b) The server and `pex-app.js`. (c) The app's test files, then
+the full suite. (d) The desktop probe (3 runs); the web build, checked
+as it is and by the scratch copy without the quiet second. (e) Docs,
+code review, commit.
+
+Plan review (10.29). Spec 1 to 3 remove the cause for every input the
+design lists. The second test of (a) is the probe's case in
+`testServer()` (on the current code, THR's late name renames HIV); the
+third and fourth pin what the kept values must not do (outlive the
+browser's answer, swallow an edit). (d) checks the browser's side (the
+order of messages, the answer), which `testServer()` cannot. The
+frozen test of 8.2 sets the analysis inputs as the browser reports
+them; traced through the design, it passes (THR's only cost category is
+"cost", so HIV's two are not a value kept for THR).
+
+Status (10.29). Done. The four new blocks of `test-pex_app_f.R` pass (7,
+4, 2 and 3 expectations). On the code before the fix, the key block
+errors (no function), the late reports fail 3 expectations (THR's late
+name renames HIV) and the answer 1; the edit block passes, as an edit
+was taken for one before. The full suite (C.UTF-8, NOT_CRAN): 1,023
+tests, the 22 failing blocks, 51 failed expectations and 16 errors of
+before (5.1), none new and none fixed; 7,579 expectations pass, the 16
+new ones with them. The desktop probe that opens HIV about 150 ms
+after the app connects finds it clean 3 times in 3 (Undo disabled,
+Save not marked, no analysis choice stored), where the code before
+the fix left 8 steps to undo each time; a horizon edited, undone and
+redone, and a change of the cycle's unit, work as before, each flush
+answered. The web build passes the check (83 s, nothing to undo or
+save after each model opened, the saved model with R's analysis
+settings), and so does the copy that runs the steps back to back (67
+s), which fails on the build of 10.28 at HIV.
+
+Code review (10.29). Four findings, two fixed. (1) The weight box,
+sent only when it does not show the model's weight, compared it with
+the input, which lags behind while values are kept: in the browser,
+a Redo 5, 20 or 50 ms after an Undo left the box on "Equal weights"
+for a model weighted by AGE. The box is now also sent while values
+are kept for it; the same probe then finds AGE in both. A first fix,
+which compared keys, no longer sent the box to an input that has not
+reported, and the frozen 10.29 block on late reports failed (in
+`testServer()` an input reports nothing until set); the old comparison
+stays when nothing is kept. (2) A text box drops line breaks and a
+text area writes them as "\n" (Chromium shows "HIVmodel" and "Line
+1\nLine 2\nLine 3"), so a model with a line break in its name and
+"\r\n" in its description was marked as changed when opened (older
+than 10.29); each now gets the text the browser will report, and the
+browser probe finds nothing to undo or save, where a copy without the
+fix finds both. (3) An edit to exactly a value still kept, made before
+the browser answers the flush, is taken for the app's own: it needs an
+action within the instant between the browser applying a flush and
+answering it, as D118 says. (4) A one-line function in the new tests
+is not written with `\()`: 5.1 item 41, with blocks for (1) and (2).
+The suite above, the web check and the back-to-back copy ran after
+the fixes.

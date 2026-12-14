@@ -2053,6 +2053,16 @@ pexeasy_app <- function(model = NULL) {
        options = g$options)
 }
 
+# The text of an input's value, the same for the value the app puts in the
+# input and for the browser's report of it (D118): "" for no value (a number
+# box cannot show a number that is not finite), numbers to 10 significant
+# digits, as the app shows them, and several values sorted.
+.pex_input_key <- function(x) {
+  if (is.numeric(x)) x <- signif(x[is.finite(x)], 10)
+  x <- as.character(x)
+  paste(sort(x[!is.na(x) & nzchar(x)], method = "radix"), collapse = "\n")
+}
+
 .pex_server <- function(initial_model = NULL) {
   if (is.null(initial_model)) initial_model <- .pex_new_model()
   .pex_assert_model(initial_model)
@@ -2150,10 +2160,15 @@ pexeasy_app <- function(model = NULL) {
     shown_strategies <- NULL
     shown_parameters <- NULL
     shown_categories <- NULL
-    # What the app last selected in the selects and boxes of the analysis
-    # settings, so that an input reporting it back is not taken for a choice
-    # of the user's.
-    shown_choice <- new.env(parent = emptyenv())
+    # The values the app put in the inputs whose observers change the model
+    # or its analysis settings, while the browser's reports of them may still
+    # come (D118): for each input, their keys (.pex_input_key()), oldest
+    # first, and the numbers of the flushes that sent them. A report comes
+    # late when the app has shown another model since: it must not be taken
+    # for an edit of that model.
+    echoes <- list()
+    echo_flush <- 0L
+    echo_flush_open <- FALSE
     # The Changes card compares the model with the model as it was opened or
     # started, or with a saved file (a list of the model and the file's name).
     opened_model <- shiny::reactiveVal(NULL)
@@ -2172,6 +2187,59 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateActionButton(session, "undo", disabled = !can[1L])
       shiny::updateActionButton(session, "redo", disabled = !can[2L])
     }
+
+    # Called before the app puts a value in one of those inputs. A value the
+    # input shows, or will show once the browser has applied the values put
+    # before, is not kept: no report of it comes. The first value kept in a
+    # flush numbers the flush; the number is sent once the flush has gone
+    # (custom messages leave at once, input values at its end), and
+    # pex-app.js answers it in input pex_sync after the browser has applied
+    # the flush and sent its reports.
+    expect_echo <- function(id, value) {
+      key <- .pex_input_key(value)
+      kept <- echoes[[id]]
+      last <- if (length(kept$key)) {
+        kept$key[length(kept$key)]
+      } else {
+        .pex_input_key(shiny::isolate(input[[id]]))
+      }
+      if (identical(key, last)) return(invisible())
+      if (!echo_flush_open) {
+        echo_flush_open <<- TRUE
+        echo_flush <<- echo_flush + 1L
+        n <- echo_flush
+        session$onFlushed(function() {
+          echo_flush_open <<- FALSE
+          session$sendCustomMessage("pex-sync", n)
+        })
+      }
+      echoes[[id]] <<- list(key = c(kept$key, key), flush = c(kept$flush, echo_flush))
+    }
+    # Called first by the observers of those inputs: TRUE when the input
+    # reports a value the app put there, which is then forgotten with the
+    # older ones (the browser skips reports: it sends the last of the values
+    # it applied together, and only a value that differs from the last it
+    # sent). Any other report is the user's edit: the input then shows what
+    # the user did, so all are forgotten and the model follows the input.
+    is_echo <- function(id) {
+      kept <- echoes[[id]]
+      i <- match(.pex_input_key(input[[id]]), kept$key)
+      echoes[[id]] <<- if (!is.na(i) && i < length(kept$key)) {
+        list(key = kept$key[-seq_len(i)], flush = kept$flush[-seq_len(i)])
+      }
+      !is.na(i)
+    }
+    # The browser has applied the flushes up to the number answered, and their
+    # reports came with the answer or before it; this observer runs after
+    # the observers of those reports.
+    shiny::observeEvent(input$pex_sync, {
+      n <- input$pex_sync
+      if (!is.numeric(n) || length(n) != 1L) return()
+      for (id in names(echoes)) {
+        later <- echoes[[id]]$flush > n
+        echoes[[id]] <<- if (any(later)) lapply(echoes[[id]], `[`, later)
+      }
+    }, priority = -100)
 
     count_change <- function(m) {
       version(shiny::isolate(version()) + 1L)
@@ -2218,7 +2286,7 @@ pexeasy_app <- function(model = NULL) {
       } else {
         default
       }
-      if (analysis_input) shown_choice[[id]] <- selected
+      if (analysis_input) expect_echo(id, selected)
       shiny::updateSelectInput(session, id, choices = choices, selected = selected)
     }
 
@@ -2238,8 +2306,9 @@ pexeasy_app <- function(model = NULL) {
         choose(id, others, others[1L], opening)
       }
       choose("rep_strategy", s, c(others, comp)[1L], opening)
-      shiny::updateSelectInput(session, "set_comparator", choices = s,
-                               selected = if (comp %in% s) comp else character(0))
+      selected <- if (comp %in% s) comp else character(0)
+      expect_echo("set_comparator", selected)
+      shiny::updateSelectInput(session, "set_comparator", choices = s, selected = selected)
     }
 
     update_parameter_input <- function(force = FALSE, opening = FALSE) {
@@ -2259,7 +2328,7 @@ pexeasy_app <- function(model = NULL) {
       if (!force && identical(cats, shown_categories)) return(invisible())
       shown_categories <<- cats
       selected <- .pex_budget_choice(shiny::isolate(analysis())$budget_categories, cats)
-      shown_choice$budget_categories <- selected
+      expect_echo("budget_categories", selected)
       shiny::updateCheckboxGroupInput(session, "budget_categories", choices = cats,
                                       selected = selected, inline = TRUE)
     }
@@ -2272,11 +2341,13 @@ pexeasy_app <- function(model = NULL) {
       for (id in names(analysis_numbers)) {
         v <- a[[analysis_numbers[[id]]]]
         if (id %in% names(number_scale)) v <- v * number_scale[[id]]
-        shiny::updateNumericInput(session, id, value = if (is.na(v)) "" else signif(v, 10))
+        value <- if (is.na(v)) "" else signif(v, 10)
+        expect_echo(id, value)
+        shiny::updateNumericInput(session, id, value = value)
       }
       grid <- as.character(a$twoway_grid)
       if (!isTRUE(grid %in% c("21", "31", "51"))) grid <- "31"
-      shown_choice$tw_n <- grid
+      expect_echo("tw_n", grid)
       shiny::updateSelectInput(session, "tw_n", selected = grid)
     }
 
@@ -2287,6 +2358,7 @@ pexeasy_app <- function(model = NULL) {
       type <- shiny::isolate(model())$type
       shown <- type_pages[[type]]
       hidden <- setdiff(unlist(type_pages), shown)
+      expect_echo("set_type", type)
       shiny::updateSelectInput(session, "set_type", selected = type)
       on_screen <- shiny::isolate(input$build_step)
       open <- if (length(on_screen) == 1L && on_screen %in% hidden) {
@@ -2306,29 +2378,41 @@ pexeasy_app <- function(model = NULL) {
       }
     }
 
+    # The settings inputs show the model's settings.
     update_setting_inputs <- function() {
-      s <- shiny::isolate(model())$settings
       m <- shiny::isolate(model())
+      s <- m$settings
       show_type()
-      unit <- s$cycle_unit
-      shiny::updateTextInput(session, "set_name", value = m$name)
-      shiny::updateTextAreaInput(session, "set_description", value = m$description)
-      shiny::updateNumericInput(session, "set_cycle_length",
-                                value = signif(s$cycle_length * .pex_unit_per_year[[unit]], 10))
-      shiny::updateSelectInput(session, "set_cycle_unit", selected = unit)
-      shiny::updateNumericInput(session, "set_horizon",
-                                value = signif(s$n_cycles * s$cycle_length, 10))
-      shiny::updateSelectInput(session, "set_correction", selected = s$correction)
-      shiny::updateNumericInput(session, "set_disc_costs", value = signif(100 * s$discount_costs, 10))
-      shiny::updateNumericInput(session, "set_disc_effects", value = signif(100 * s$discount_effects, 10))
-      shiny::updateSelectInput(session, "set_discount_timing", selected = s$discount_timing)
-      shiny::updateNumericInput(session, "set_wtp", value = s$wtp)
-      shiny::updateTextInput(session, "set_currency", value = s$currency)
-      shiny::updateNumericInput(session, "set_patients", value = s$patients)
-      shiny::updateNumericInput(session, "set_simulation_seed", value = s$simulation_seed)
-      shiny::updateSelectInput(session, "set_accumulate", selected = s$accumulate)
+      numbers <- list(
+        set_cycle_length = signif(s$cycle_length * .pex_unit_per_year[[s$cycle_unit]], 10),
+        set_horizon = signif(s$n_cycles * s$cycle_length, 10),
+        set_disc_costs = signif(100 * s$discount_costs, 10),
+        set_disc_effects = signif(100 * s$discount_effects, 10), set_wtp = s$wtp,
+        set_patients = s$patients, set_simulation_seed = s$simulation_seed)
+      selects <- list(set_cycle_unit = s$cycle_unit, set_correction = s$correction,
+                      set_discount_timing = s$discount_timing, set_accumulate = s$accumulate,
+                      set_patient_rows = s$patient_rows)
+      # A text box drops line breaks and a text area writes them as "\n": each
+      # is given the text the browser will report.
+      texts <- list(set_name = gsub("[\r\n]", "", m$name),
+                    set_currency = gsub("[\r\n]", "", s$currency))
+      description <- gsub("\r\n?", "\n", m$description)
+      for (id in names(numbers)) {
+        expect_echo(id, numbers[[id]])
+        shiny::updateNumericInput(session, id, value = numbers[[id]])
+      }
+      for (id in names(selects)) {
+        expect_echo(id, selects[[id]])
+        shiny::updateSelectInput(session, id, selected = selects[[id]])
+      }
+      for (id in names(texts)) {
+        expect_echo(id, texts[[id]])
+        shiny::updateTextInput(session, id, value = texts[[id]])
+      }
+      expect_echo("set_description", description)
+      shiny::updateTextAreaInput(session, "set_description", value = description)
+      expect_echo("set_constrained", isTRUE(s$constrained))
       shiny::updateCheckboxInput(session, "set_constrained", value = isTRUE(s$constrained))
-      shiny::updateSelectInput(session, "set_patient_rows", selected = s$patient_rows)
     }
 
     show_model <- function(opening = FALSE) {
@@ -2460,12 +2544,16 @@ pexeasy_app <- function(model = NULL) {
       })
       if (!is.null(new)) set_model(new)
     }
+    # Each observer of a settings input first drops the reports of values
+    # the app put there (is_echo()).
     shiny::observeEvent(input$set_name, {
+      if (is_echo("set_name")) return()
       m <- model()
       m$name <- input$set_name
       set_model(.pex_as_model(unclass(m)))
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_description, {
+      if (is_echo("set_description")) return()
       m <- model()
       m$description <- input$set_description
       set_model(.pex_as_model(unclass(m)))
@@ -2473,6 +2561,7 @@ pexeasy_app <- function(model = NULL) {
     # A model keeps its transitions and curves when its type changes; the
     # states table shows the columns of the type.
     shiny::observeEvent(input$set_type, {
+      if (is_echo("set_type")) return()
       m <- model()
       if (identical(input$set_type, m$type)) return()
       m$type <- input$set_type
@@ -2488,7 +2577,9 @@ pexeasy_app <- function(model = NULL) {
     shows <- function(input_value, model_value) {
       isTRUE(input_value == signif(model_value, 10))
     }
-    shiny::observeEvent(list(input$set_cycle_length, input$set_cycle_unit), {
+    # The cycle length and its unit have an observer each, so that each drops
+    # its own reports; a change of either keeps the horizon.
+    set_cycle <- function() {
       unit <- input$set_cycle_unit
       len <- input$set_cycle_length
       if (is.null(unit) || is.null(len)) return()
@@ -2504,68 +2595,91 @@ pexeasy_app <- function(model = NULL) {
         s$n_cycles
       }
       change_settings(cycle_length = cl, cycle_unit = unit, n_cycles = n)
-    }, ignoreInit = TRUE)
+    }
+    shiny::observeEvent(input$set_cycle_length, if (!is_echo("set_cycle_length")) set_cycle(),
+                        ignoreInit = TRUE)
+    shiny::observeEvent(input$set_cycle_unit, if (!is_echo("set_cycle_unit")) set_cycle(),
+                        ignoreInit = TRUE)
     shiny::observeEvent(input$set_horizon, {
+      if (is_echo("set_horizon")) return()
       s <- model()$settings
       if (shows(input$set_horizon, s$n_cycles * s$cycle_length)) return()
       n <- input$set_horizon / s$cycle_length
       change_settings(n_cycles = if (is.finite(n)) round(n) else NA_real_)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_disc_costs, {
+      if (is_echo("set_disc_costs")) return()
       if (shows(input$set_disc_costs, 100 * model()$settings$discount_costs)) return()
       change_settings(discount_costs = input$set_disc_costs / 100)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_disc_effects, {
+      if (is_echo("set_disc_effects")) return()
       if (shows(input$set_disc_effects, 100 * model()$settings$discount_effects)) return()
       change_settings(discount_effects = input$set_disc_effects / 100)
     }, ignoreInit = TRUE)
-    shiny::observeEvent(input$set_discount_timing,
-                        change_settings(discount_timing = input$set_discount_timing),
-                        ignoreInit = TRUE)
-    shiny::observeEvent(input$set_correction, change_settings(correction = input$set_correction),
-                        ignoreInit = TRUE)
+    shiny::observeEvent(input$set_discount_timing, {
+      if (is_echo("set_discount_timing")) return()
+      change_settings(discount_timing = input$set_discount_timing)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_correction, {
+      if (is_echo("set_correction")) return()
+      change_settings(correction = input$set_correction)
+    }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_wtp, {
+      if (is_echo("set_wtp")) return()
       if (shows(input$set_wtp, model()$settings$wtp)) return()
       change_settings(wtp = input$set_wtp)
     }, ignoreInit = TRUE)
-    shiny::observeEvent(input$set_currency, change_settings(currency = input$set_currency),
-                        ignoreInit = TRUE)
+    shiny::observeEvent(input$set_currency, {
+      if (is_echo("set_currency")) return()
+      change_settings(currency = input$set_currency)
+    }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_patients, {
+      if (is_echo("set_patients")) return()
       if (shows(input$set_patients, model()$settings$patients)) return()
       change_settings(patients = input$set_patients)
     }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_simulation_seed, {
+      if (is_echo("set_simulation_seed")) return()
       if (shows(input$set_simulation_seed, model()$settings$simulation_seed)) return()
       change_settings(simulation_seed = input$set_simulation_seed)
     }, ignoreInit = TRUE)
-    shiny::observeEvent(input$set_accumulate, change_settings(accumulate = input$set_accumulate),
-                        ignoreInit = TRUE)
-    shiny::observeEvent(input$set_constrained,
-                        change_settings(constrained = isTRUE(input$set_constrained)),
-                        ignoreInit = TRUE)
-    shiny::observeEvent(input$set_patient_rows,
-                        change_settings(patient_rows = input$set_patient_rows), ignoreInit = TRUE)
+    shiny::observeEvent(input$set_accumulate, {
+      if (is_echo("set_accumulate")) return()
+      change_settings(accumulate = input$set_accumulate)
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_constrained, {
+      if (is_echo("set_constrained")) return()
+      change_settings(constrained = isTRUE(input$set_constrained))
+    }, ignoreInit = TRUE)
+    shiny::observeEvent(input$set_patient_rows, {
+      if (is_echo("set_patient_rows")) return()
+      change_settings(patient_rows = input$set_patient_rows)
+    }, ignoreInit = TRUE)
     shiny::observeEvent(input$set_patient_weight, {
+      if (is_echo("set_patient_weight")) return()
       w <- input$set_patient_weight
       change_settings(patient_weight = if (nzchar(w)) w else NA_character_)
     }, ignoreInit = TRUE)
     # The weight box offers the variables of the patient data. It is sent
-    # again when they change or when it does not show the model's weight (after
-    # undo or another model), never to echo a choice it shows: an echo could
-    # undo a later choice still on its way.
+    # again when they change, when it does not show the model's weight (after
+    # undo or another model), and while the browser may not have applied the
+    # values the app put there: the input then lags behind the box (D118).
     weight_choices <- NULL
     shiny::observe({
       m <- model()
       w <- m$settings$patient_weight
       choices <- .pex_weight_choices(m$patient_data, w)
       selected <- if (is.na(w)) "" else w
-      if (identical(choices, weight_choices) &&
+      if (identical(choices, weight_choices) && is.null(echoes[["set_patient_weight"]]) &&
           identical(shiny::isolate(input$set_patient_weight), selected)) return()
       weight_choices <<- choices
+      expect_echo("set_patient_weight", selected)
       shiny::updateSelectizeInput(session, "set_patient_weight", choices = choices,
                                   selected = selected)
     })
     shiny::observeEvent(input$set_comparator, {
+      if (is_echo("set_comparator")) return()
       comp <- input$set_comparator
       if (nzchar(comp) && !identical(comp, .pex_comparator(model()))) {
         change_settings(comparator = comp)
@@ -2583,8 +2697,8 @@ pexeasy_app <- function(model = NULL) {
     })
 
     # Analysis settings (D83): each change of their inputs is stored at once,
-    # without an undo step. An input that shows the saved value, or the
-    # choice the app selected, is not stored again.
+    # without an undo step. An input that reports a value the app put there
+    # (is_echo()), or shows the saved value, is not stored again.
     store_analysis <- function(field, value) {
       a <- shiny::isolate(analysis())
       a[field] <- list(value)
@@ -2595,6 +2709,7 @@ pexeasy_app <- function(model = NULL) {
       field <- analysis_numbers[[id]]
       scale <- if (id %in% names(number_scale)) number_scale[[id]] else 1
       shiny::observeEvent(input[[id]], {
+        if (is_echo(id)) return()
         v <- input[[id]]
         if (!is.numeric(v) || length(v) != 1L) v <- NA_real_
         saved <- scale * analysis()[[field]]
@@ -2604,31 +2719,25 @@ pexeasy_app <- function(model = NULL) {
     })
     lapply(names(analysis_selects), function(id) {
       shiny::observeEvent(input[[id]], {
+        if (is_echo(id)) return()
         v <- input[[id]]
-        if (identical(v, shown_choice[[id]])) return()
-        shown_choice[[id]] <- v
         store_analysis(analysis_selects[[id]],
                        if (length(v) == 1L && nzchar(v)) v else NA_character_)
       }, ignoreInit = TRUE)
     })
     shiny::observeEvent(input$tw_n, {
-      v <- input$tw_n
-      if (identical(v, shown_choice$tw_n)) return()
-      shown_choice$tw_n <- v
-      n <- suppressWarnings(as.numeric(v))
+      if (is_echo("tw_n")) return()
+      n <- suppressWarnings(as.numeric(input$tw_n))
       store_analysis("twoway_grid", if (length(n) == 1L && is.finite(n)) n else NA_real_)
     }, ignoreInit = TRUE)
     # Every box ticked is saved as NULL (all categories), so that a category
     # added later is included; no box ticked is character(0).
     shiny::observeEvent(input$budget_categories, {
+      if (is_echo("budget_categories")) return()
       v <- as.character(input$budget_categories)
-      shown <- shown_choice$budget_categories
-      if (!is.null(shown) && setequal(v, shown)) return()
-      shown_choice$budget_categories <- v
       store_analysis("budget_categories",
                      if (!setequal(v, model()$cost_categories$name)) v)
     }, ignoreNULL = FALSE, ignoreInit = TRUE)
-
     # Start: examples, new model, open file
     shiny::observeEvent(input$load_example, replace_model(pex_example(input$example)))
     # Start a new model: a dialog asks for the type, states, strategies and
