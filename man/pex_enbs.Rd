@@ -23,12 +23,14 @@ with an EVSI for another population rescales it.}
 \value{
 A data frame of class \code{pex_enbs} with one row per size, in the
 EVSI's order: \code{n} (as in the EVSI), \code{people} (\code{n}, or \code{2 * n} for a
-trial), \code{evsi} (for the population), \code{cost} and \code{enbs}, with attributes
-\code{best_n} (the size with the highest ENBS, the smallest of tied sizes),
-\code{best_enbs}, \code{near} (the smallest and largest sizes whose ENBS is within
-5\% of the highest), \code{population}, \code{setup_cost}, \code{cost_per_person}, and
-the EVSI's \code{wtp}, \code{evpi} and \code{evppi} (both for the population),
-\code{design}, \code{parameters}, \code{sd} and \code{seed}.
+trial), \code{evsi} (for the population), \code{cost}, \code{enbs} and, when the EVSI
+has standard errors (\code{pex_evsi(se = TRUE)}), \code{se}: the standard error of
+the population EVSI, and of the ENBS as the costs are known. Its
+attributes are \code{best_n} (the size with the highest ENBS, the smallest of
+tied sizes), \code{best_enbs}, \code{near} (the smallest and largest sizes whose
+ENBS is within 5\% of the highest), \code{population}, \code{setup_cost},
+\code{cost_per_person}, and the EVSI's \code{wtp}, \code{evpi} and \code{evppi} (both for
+the population), \code{design}, \code{parameters}, \code{sd} and \code{seed}.
 }
 \description{
 Weighs the value of a study against its cost for each number of people in
@@ -49,7 +51,7 @@ smoothing: the best size is the best of those given, so a finer grid of
 sizes gives a finer answer. As the EVSI estimates are noisy, the sizes
 whose ENBS is within 5\% of the highest (voi's \code{pcut}) are given too: they
 are nearly as good, and another PSA could make one of them the best. The
-costs are taken as known: voi can also take ranges of costs, with the
+costs are taken as known, so an EVSI with standard errors (\code{pex_evsi(se = TRUE)}) gives the ENBS's; voi can also take ranges of costs, with the
 EVSI's standard error, to give the probability that the ENBS is above 0.
 }
 \examples{

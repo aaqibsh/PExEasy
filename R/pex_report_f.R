@@ -172,14 +172,15 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
 }
 
 # Whether `x` is a result of pex_evsi(): sizes of at least 1 with finite
-# values, its design with as many parameters as it informs (two for a trial)
-# and, for a measurement, its standard deviation.
+# values (and standard errors of 0 or more, or NA), its design with as many
+# parameters as it informs (two for a trial) and, for a measurement, its
+# standard deviation.
 .pex_is_evsi <- function(x) {
   one <- \(a) is.numeric(a) && length(a) == 1L && is.finite(a)
   design <- attr(x, "design")
   if (!is.data.frame(x) || !all(c("n", "evsi") %in% names(x)) || nrow(x) == 0L ||
       !is.numeric(x$n) || !is.numeric(x$evsi) || !all(is.finite(x$n) & x$n >= 1) ||
-      !all(is.finite(x$evsi)) ||
+      !all(is.finite(x$evsi)) || !.pex_se_ok(x[["se"]]) ||
       !isTRUE(design %in% c("binary", "trial_binary", "normal_known"))) {
     return(FALSE)
   }
@@ -1475,6 +1476,8 @@ img, svg { max-width: 100%; height: auto; }
   for (k in seq_along(enbs)) {
     e <- enbs[[k]]
     note <- .pex_evsi_note(e)
+    # Four columns, five with the EVSI's standard errors.
+    table <- .pex_enbs_table(e)
     out <- c(out,
              if (several) paste0("<h4>Study ", k, "</h4>"),
              paste0("<p>The study: ", .pex_xml(.pex_evsi_study(e)), ", at ",
@@ -1485,7 +1488,7 @@ img, svg { max-width: 100%; height: auto; }
              if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
              .pex_html_plot(\() pex_plot_enbs(e, currency = cur),
                             "Expected net benefit of sampling"),
-             .pex_html_table(.pex_enbs_table(e), "rrrr"))
+             .pex_html_table(table, strrep("r", ncol(table))))
   }
   out
 }
@@ -1667,7 +1670,14 @@ img, svg { max-width: 100%; height: auto; }
                     .pex_fmt(enbs$enbs, 0))
   names(out) <- c(if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
                     "People", "Population EVSI", "Study cost", "ENBS")
+  if (!is.null(enbs[["se"]])) out[["Standard error"]] <- .pex_fmt(enbs[["se"]], 0)
   out
+}
+
+# Whether `se`, a column of standard errors of values of information, is
+# absent (NULL) or numbers of 0 or more, or NA where there is none.
+.pex_se_ok <- function(se) {
+  is.null(se) || (is.numeric(se) && all(is.na(se) | (is.finite(se) & se >= 0)))
 }
 
 .pex_report_convergence <- function(psa, sm, cur) {

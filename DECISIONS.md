@@ -3495,3 +3495,51 @@ later), **Open** (needs your input before going further).
   voi discounts the population continuously over its time horizon,
   `pex_population()` yearly with the first year undiscounted: at 3.5% over
   10 years, 8.44 and 8.61 times the yearly population.
+
+### D108. Standard errors of the EVPPI and the EVSI — Adopted **[discuss]**
+- **What:** `pex_evppi()` and `pex_evsi()` give, with `se = TRUE`, the
+  standard error of each estimate, as voi's `evppi(se = TRUE)` and
+  `evsi(se = TRUE)` do for their regressions by mgcv: 1,000 draws of each
+  strategy's regression coefficients from their posterior (mgcv's `vcov()`
+  for the fit's penalties), independent between strategies, each giving
+  fitted net benefits and their value of information; the standard error
+  is the standard deviation of the 1,000 values. `pex_enbs()` keeps it,
+  for its population, as the standard error of the population EVSI and of
+  the ENBS (10.17a). The app, the report and the methods follow in 10.17b.
+- **Why:** the estimates vary with the PSA samples (D106 [discuss] 1), and
+  without a measure of their precision an EVPPI or an EVSI cannot be told
+  from noise: with 2,000 samples of the hip replacement model at 2,200 per
+  QALY, the EVPPI of `omrPTHR` is 0.06 per person with a standard error of
+  0.37. Strong, Oakley and Brennan (2014) give the method; voi computes
+  it.
+- **How:** each fit gives the posterior of its fitted values as a design
+  matrix and a factor of its coefficients' covariance (the spline, the
+  straight line, the means at each value, the tensor product, and a
+  trial's fits for each value of a count, which share one residual
+  variance, as one model would, so that a value seen in a few samples
+  still has one), so that a draw costs one product of matrices, worked in
+  chunks. With a seed (the PSA's by default), each estimate's draws start
+  from one state, past the PSA's uniforms (and the study's), so that a
+  standard error does not depend on the other estimates; the session's
+  random numbers are restored. The seed is checked only when given or
+  used, as `pex_run_psa()` takes any seed `set.seed()` does. As in voi,
+  the value of a draw is not floored at 0, which only rounding could take
+  it below. The cross-check compares the posterior standard deviations of
+  the fitted values with mgcv's `predict(se.fit = TRUE)` (exactly for the
+  line and the means; for the splines, to the precision of their
+  penalties) and the standard errors, from 20,000 draws and from the
+  default 1,000, with those of 20,000 draws by voi's `fitted_rep_gam()`
+  and `calc_evppi()` on mgcv's fits, within three Monte Carlo standard
+  errors.
+- **[discuss]:** (1) The standard errors show how far the samples
+  determine the regressions, not the estimates' bias, nor any doubt about
+  the regression's form (as voi says): in D106's example, a study of 25
+  people gives 1.12 per person with a standard error of 0.46, where large
+  PSAs give 0.03 to 0.21. (2) A group of five or more parameters (Gaussian
+  process) has no standard error: voi documents none for its "gp" method,
+  and drawing the fitted values of 5,000 samples from their 5,000 x 5,000
+  posterior covariance would cost more than the fit. (3) The draws are
+  fixed at 1,000 (voi's default for the EVPPI; 500 for the EVSI), so a
+  standard error has a Monte Carlo error of about 2%, more when the values
+  are skewed. (4) A study's uncertain costs (D107 [discuss] 2) could now
+  use the EVSI's standard error.

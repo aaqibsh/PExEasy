@@ -12,7 +12,8 @@ pex_evsi(
   sd = NULL,
   wtp = NULL,
   population = 1,
-  seed = psa$seed
+  seed = psa$seed,
+  se = FALSE
 )
 }
 \arguments{
@@ -35,12 +36,17 @@ observation, a number above 0.}
 \item{population}{Number of people the decision affects, usually from
 \code{\link[=pex_population]{pex_population()}}; the default 1 gives values per person.}
 
-\item{seed}{Random seed of the study's data; by default the PSA's. \code{NULL}
-continues the session's random numbers.}
+\item{seed}{Random seed of the study's data and of the draws of the
+standard errors; by default the PSA's. \code{NULL} continues the session's
+random numbers.}
+
+\item{se}{Whether to estimate the standard error of each size's EVSI:
+\code{TRUE} or \code{FALSE}.}
 }
 \value{
 A data frame with \code{n} (the distinct numbers of people, in
-increasing order) and \code{evsi} (per person times \code{population}), with
+increasing order), \code{evsi} (per person times \code{population}) and, with
+\code{se = TRUE}, \code{se} (its standard error, times \code{population}), with
 attributes \code{wtp}, \code{evpi} and \code{evppi} (the EVPI and the EVPPI of
 \code{parameters} together, at the same threshold, times \code{population}),
 \code{population}, \code{design}, \code{parameters}, \code{sd} (\code{NULL} but for
@@ -99,6 +105,17 @@ and stays below the EVPPI. With 5,000 samples of \code{pex_example("thr")}
 (seed 12345) at 2,200 per QALY, a binary study of 25 people of \code{omrPTHR},
 a risk of 2\% on average, gives 1.12 per person; three PSAs of 50,000 give
 0.03 to 0.21.
+
+With \code{se = TRUE}, each size's EVSI has a standard error, as voi's
+\code{evsi(se = TRUE)} gives for its regressions by mgcv: 1,000 draws of each
+strategy's regression coefficients from their approximate posterior, as for
+the EVPPI (see \code{\link[=pex_evppi]{pex_evppi()}}), each giving an EVSI; the standard error is
+their standard deviation. A trial's fits for each value of one count share
+one residual variance, as one model would. It shows how precisely the samples
+determine the regression, not the estimates' bias: in the example above, the
+study of 25 people gives 1.12 with a standard error of 0.46. The draws of
+each size start again from the same point of the seeded random numbers, past
+the study's uniforms.
 }
 \examples{
 psa <- pex_run_psa(pex_example("thr"), n_sim = 2000, seed = 1)

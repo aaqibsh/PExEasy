@@ -4,7 +4,14 @@
 \alias{pex_evppi}
 \title{Expected value of partial perfect information}
 \usage{
-pex_evppi(psa, wtp = NULL, parameters = NULL, population = 1)
+pex_evppi(
+  psa,
+  wtp = NULL,
+  parameters = NULL,
+  population = 1,
+  seed = psa$seed,
+  se = FALSE
+)
 }
 \arguments{
 \item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}}.}
@@ -20,13 +27,20 @@ distribution, then every usable group of the model's
 
 \item{population}{Number of people the decision affects, usually from
 \code{\link[=pex_population]{pex_population()}}; the default 1 gives values per person.}
+
+\item{seed}{Random seed of the draws of the standard errors; by default
+the PSA's. \code{NULL} continues the session's random numbers.}
+
+\item{se}{Whether to estimate the standard error of each EVPPI: \code{TRUE} or
+\code{FALSE}.}
 }
 \value{
 A data frame with \code{parameter} (the parameter or the group's
-label), \code{description} (a group's parameters), \code{n_parameters} and \code{evppi}
-(per person times \code{population}), the largest first, with attributes
-\code{wtp}, \code{evpi} (the EVPI at the same threshold, times \code{population}) and
-\code{population}.
+label), \code{description} (a group's parameters), \code{n_parameters}, \code{evppi}
+(per person times \code{population}) and, with \code{se = TRUE}, \code{se} (its
+standard error, times \code{population}; \code{NA} for a group of five or more),
+the largest EVPPI first, with attributes \code{wtp}, \code{evpi} (the EVPI at the
+same threshold, times \code{population}) and \code{population}.
 }
 \description{
 Estimates, for each parameter or group of parameters, the expected value
@@ -84,6 +98,26 @@ exceed the EVPI, which the true values cannot, or put a group below one of
 its parameters: use several thousand samples. The app and \code{\link[=pex_report]{pex_report()}}
 say when an estimate is more than 1\% above the EVPI or a group's is more
 than 1\% below that of one of its parameters.
+
+With \code{se = TRUE}, each estimate has a standard error, as voi's
+\code{evppi(se = TRUE)} gives for its regressions by mgcv, following Strong,
+Oakley and Brennan (2014): for each strategy, 1,000 sets of the regression's
+coefficients are drawn from their approximate posterior, normal with the
+fitted coefficients as mean and the covariance of mgcv's \code{vcov()} for the
+fit's penalties (the residual variance times the inverse of the penalized
+cross-products), independently for each strategy; each set gives fitted
+values and their EVPPI, and the standard error is the standard deviation of
+the 1,000 EVPPIs. It shows how precisely the samples determine the
+regressions, not the estimates' tendency to be too high when few samples
+change the decision, nor any doubt about the form of the regression: an
+estimate can be two standard errors above the true value. A parameter without
+uncertainty in the PSA has a standard error of 0, and a group of five or more
+(a Gaussian process) has none (\code{NA}). With a seed, the draws of each
+parameter or group start again from the same point of the seeded random
+numbers, past the PSA's own uniforms, so that a standard error does not
+depend on the other estimates and its draws do not depend on the samples; the
+session's random number state is restored afterwards. A standard error itself
+varies by about 2\% with the draws.
 }
 \examples{
 psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 1)
@@ -92,6 +126,8 @@ pex_evppi(psa)
 pex_evppi(psa, wtp = 6300,
           parameters = list("rr_comb", "c_med_A",
                             Costs = c("c_med_A", "c_med_B", "c_med_C")))
+# With the standard errors of the estimates
+pex_evppi(psa, wtp = 6300, parameters = c("rr_comb", "c_med_A"), se = TRUE)
 }
 \references{
 Strong M, Oakley JE, Brennan A. Estimating multiparameter

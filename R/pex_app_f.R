@@ -4008,7 +4008,7 @@ pexeasy_app <- function(model = NULL) {
     output$psa_enbs <- shiny::renderPlot({
       pex_plot_enbs(enbs_shown(), currency = psa()$model$settings$currency)
     }, res = 96)
-    output$enbs_table <- shiny::renderTable(.pex_enbs_table(enbs_shown()), align = "rrrr")
+    output$enbs_table <- shiny::renderTable(.pex_enbs_table(enbs_shown()), align = "r")
     psa_conv <- shiny::reactive(pex_convergence(psa()))
     output$psa_conv <- shiny::renderPlot({
       pex_plot_convergence(psa_conv(), currency = psa()$model$settings$currency)

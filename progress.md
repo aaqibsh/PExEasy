@@ -473,6 +473,21 @@ a value in a way `testServer()` cannot show it:
    the app's other notes do not). Fix: expect
    `"... of the mean of measurements of 'u_successP'"`; checked: its
    other 16 expectations pass.
+32. (10.17a, a new test) `test-pex_analysis_f.R`, "pex_evsi gives the
+   standard error of each size with se = TRUE": its last part rebuilds the
+   standard error of a trial whose count with fewer values takes fewer
+   than five, from the regressions on each value, for 20 people per group
+   as item 30's test; but both counts then take 7 values, so `pex_evsi()`
+   uses the tensor product, as specified (10.15a), and the rebuilt value
+   (2.90) differs from its 3.19. Also, since the review (10.17a), the
+   regressions on each value share one residual variance. Fix:
+   `n = c(5, 400)` in `pex_evsi()` and 5 in place of 20 in `few`, as item
+   30; before the loop, `residual <- 0`; in it, `sigma2 = 1` in
+   `.pex_smooth_fit()` and `residual <- residual + attr(f, "residual")`;
+   after it, each block's `L` times `sqrt(residual[1, ] / residual[2, ])`.
+   Checked: with 5 people both counts take 4 values, and the standard
+   error so rebuilt equals `pex_evsi()`'s exactly (2.62803; 2.61628 with
+   each value's own variance); its other 11 expectations pass.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -11782,4 +11797,203 @@ seed). (6) NEWS has a bullet of its own for `pex_methods()` and
 `pex_report()`, as for the EVSI (10.15b), in place of the `pex_enbs()`
 bullet of spec 7: the bullets are ordered by function and say what each
 function does.
+
+
+### 10.17 Standard errors of the EVPPI and the EVSI (D108)
+
+Design (10.17a). The EVPPI and EVSI estimates vary with the PSA samples,
+and PEx Easy gives no measure of their precision (D106 [discuss] 1; D107
+[discuss] 2). voi's `evppi(se = TRUE)` and `evsi(se = TRUE)` give standard
+errors from the uncertainty in the regressions' coefficients, following
+Strong, Oakley and Brennan (2014). This batch adds them in R; 10.17b shows
+them in the app, the report and the methods.
+
+1. The method, voi's for its regressions by mgcv (`fitted_rep_gam()` and
+   `calc_evppi()`): for each strategy's regression, 1,000 sets of
+   coefficients are drawn from their approximate posterior, normal with
+   the fit's coefficients as mean and mgcv's covariance for the fit's
+   penalties, σ²(X'X + Σ λ_j S_j)^-1, where σ² is the residual sum of
+   squares over n minus the effective degrees of freedom (checked against
+   mgcv's `vcov()` in 10.17's scratch probes); the draws of different
+   strategies are independent. Each draw gives fitted net benefits and
+   their value of information, the mean of the largest minus the largest
+   mean, not set to 0 when below; the standard error is the standard
+   deviation of the 1,000 values. For the EVSI, the same with the
+   regression on the study's statistics, for each size.
+2. Each regression gives the posterior of its fitted values as blocks of
+   rows, each with a design matrix X and a factor L whose L L' is the
+   covariance of the block's coefficients: a draw adds X L z to the fit in
+   those rows, z standard normal. The spline: X its basis, L = R^-1 U
+   diag(sqrt(σ² / (1 + λ ev))), from the factors the fit already has. The
+   straight line: X = (1, x - mean(x)) and L = diag(σ / sqrt(n), σ /
+   sqrt(Σ(x - mean(x))²)), σ² = RSS / (n - 2). The means at each value
+   (fewer than four values): X the indicators of the values, L = diag(σ /
+   sqrt(n_v)), σ² = RSS / (n - number of values); a single value (a fixed
+   parameter) gives a standard error of 0, as its EVPPI is 0. The tensor
+   product: the intercept, orthogonal to the centered product (X a column
+   of 1, L = σ / sqrt(n)), and the product (L = σ R^-1, with R'R = X'X + Σ
+   λ_j S_j); σ² = RSS / (n - edf). A trial whose count with fewer values
+   takes fewer than five: the blocks of each value's fit, in its rows.
+3. A group of five or more parameters (Gaussian process): NA. voi
+   documents standard errors for its "gam", "earth" and "bart" regressions
+   only; drawing the fitted values of up to 5,000 samples from their n x n
+   posterior covariance would cost more than the fit.
+4. API: `pex_evppi(..., seed = psa$seed, se = FALSE)` and
+   `pex_evsi(..., seed = psa$seed, se = FALSE)` (`pex_evsi()` already has
+   `seed`). With `se = TRUE`, a column `se` after `evppi` (`evsi`), per
+   person times `population` like the estimates. `pex_enbs()` keeps it,
+   times its population over the EVSI's, as its last column: the standard
+   error of the population EVSI and, as the costs are known, of the ENBS;
+   its print adds the column "Standard error" through `.pex_enbs_table()`,
+   which the report shares (its EVSI and EVPPI tables follow in 10.17b).
+5. Random numbers: with a seed, the draws of each parameter or group (each
+   size of a study) start again from one state, past the PSA's uniforms
+   after `set.seed(seed)` (for the EVSI, also past the study's uniforms),
+   so a standard error does not depend on what else is estimated with it,
+   and the draws are independent of the PSA's samples and of the study's
+   data. The session's random numbers are restored. With `seed = NULL`,
+   the draws continue the session's random numbers. Without `se`, no
+   random numbers are drawn and the results do not change.
+6. Speed: the fits are those of the estimates; the draws are worked in
+   chunks of at most 2 million fitted values, so memory stays near 50 MB.
+   In the prototypes, a parameter of 5,000 samples adds well under a
+   second; a group of four parameters about 1.2 seconds per strategy, to
+   fits of 2.7 seconds.
+7. Validation in the cross-check: (a) the posterior standard deviations of
+   the fitted values against mgcv's `predict(se.fit = TRUE)` with PEx
+   Easy's specification and knots: the line and the means exactly (against
+   `gam(y ~ x)` and `gam(y ~ factor(x))`), the spline and the tensor
+   product to the precision of their penalties (3e-5 and 3e-6 in the
+   prototypes); (b) the standard errors with 20,000 draws against voi's
+   own functions, `fitted_rep_gam()` and `calc_evppi()`, with 20,000 draws
+   on mgcv's fits, within three Monte Carlo standard errors of their
+   difference (allowing for the kurtosis of the values), for the hip
+   replacement model (two strategies) and Sick-Sicker (four), and for the
+   EVSI on statistics made by the documented rule. The tests check the
+   posterior standard deviations against mgcv's at a few rows, and the
+   behavior: the column, its scaling, reproducibility, independence from
+   the other estimates, 0 and NA, the session's random numbers, nothing
+   changed without `se`, and the ENBS's column.
+8. What the standard errors show: how far the regression's fitted values
+   are determined by the samples, not the estimates' bias. In D106's
+   example (5,000 samples of the hip replacement model at 2,200 per QALY),
+   a binary study of 25 people of `omrPTHR` gives 1.12 per person with a
+   standard error of 0.46, where three PSAs of 50,000 samples give 0.03 to
+   0.21: the estimate is 2 standard errors above the truth. The help says
+   so.
+
+Specification (10.17a).
+
+1. `pex_evppi()` gains `seed = psa$seed` and `se = FALSE` after
+   `population`: `se` must be TRUE or FALSE ("pex_evppi(): 'se' must be
+   TRUE or FALSE."); `seed` NULL or a whole number of at most 2147483647
+   in size, with `pex_evsi()`'s message, through
+   `.pex_check_seed(seed, fn)`. With `se = TRUE`, a column `se` after
+   `evppi`: the standard error of spec 5 for a parameter or a group of two
+   to four (0 when none of its parameters varies), NA for a group of five
+   or more; times `population`. The rows keep their order (by the EVPPI).
+   With `se = FALSE`, the result is as before.
+2. `pex_evsi(..., population = 1, seed = psa$seed, se = FALSE)`: `se`
+   checked as in 1; with TRUE, a column `se` after `evsi`, each size's
+   standard error, times `population`.
+3. `.pex_voi_population()` also multiplies a column `se`, when there is
+   one, by the population (the app and the report rescale EVSIs with it).
+4. `.pex_smooth_fit(x, y, posterior = FALSE)` and
+   `.pex_tensor_fit(xs, y, posterior = FALSE)`: with `posterior = TRUE`,
+   the fit (unchanged) has the attribute `posterior`, for each column of
+   `y` a list of blocks `list(rows, X, L)` (`rows` NULL for all rows) as
+   in design 2, with σ² as there (NaN for the means when there are as many
+   values as samples).
+5. `.pex_voi_se(fit, posterior, draws = 1000L)`: NA when an L is not
+   finite; otherwise, for each column of `fit` and each of its blocks in
+   order, `ncol(L) * draws` standard normals drawn at once as a `ncol(L)`
+   x `draws` matrix and multiplied by L; for each draw, each column's
+   fitted values (the fit plus the blocks' X L z in their rows) and the
+   comparator's 0 give the mean over rows of the largest value minus the
+   largest column mean; the result is the standard deviation of the
+   `draws` values. The draws are worked in chunks of at most 2 million
+   fitted values.
+6. `.pex_keep_random()` returns a function that puts back the session's
+   random number state as it was when called (or removes it when there was
+   none); `.pex_seed_past(seed, skip)` calls `set.seed(seed)`, draws
+   `skip` uniforms a million at a time and returns the state. `pex_evsi()`
+   uses both in place of its own code, with the same numbers. With
+   `se = TRUE` and a seed, `pex_evppi()` sets the state past the PSA's
+   uniforms (`n_sim * ncol(psa$params)`) before each parameter's or
+   group's draws, and `pex_evsi()` the state past the study's uniforms
+   before each size's; on exit the session's state is put back.
+7. `pex_enbs()` keeps a column `se` of the EVSI, times the population over
+   the EVSI's, as its last column. `.pex_is_enbs()` accepts a column `se`
+   of numbers of 0 or more, or NA, as does `.pex_is_evsi()` (the report's
+   and the methods' check of an EVSI), both through `.pex_se_ok()`.
+   `.pex_enbs_table()` adds the column "Standard error" after "ENBS" when
+   there is one.
+8. Documentation: `?pex_evppi`, `?pex_evsi` (the arguments, the method,
+   what the standard errors do not show, with design 8's example) and
+   `?pex_enbs` (the column; voi's ranges of costs); NEWS; D108; CLAUDE.md;
+   the function index; the cross-check of design 7 in
+   `tools/pex_crossvalidate.R` and its section of the validation article.
+
+Plan (10.17a).
+
+1. Tests, new blocks only, in test-pex_analysis_f.R after the EVPPI's
+   regression tests (the posterior standard deviations of the spline, the
+   line and the means, and of the tensor product, against mgcv's and
+   `lm()`'s) and after the ENBS's (the EVPPI's and the EVSI's standard
+   errors: column, scaling, reproducibility, independence, 0, NA, random
+   numbers, errors; the ENBS's column and print).
+2. R/pex_analysis_f.R and R/pex_report_f.R as specified.
+3. The cross-check block (not while a cross-check runs) and the article's
+   section; documentation; the full suite, the examples,
+   `pkgdown::check_pkgdown()`; the function index; code review; commit.
+
+Plan review (10.17a). Each design point has a specification item and a
+test: the method and the posteriors (design 1 and 2; spec 4 and 5; the
+tests against mgcv and `lm()`, and the cross-check's comparison with voi's
+own functions), NA for a Gaussian process (design 3; spec 1; a test), the
+API and the scaling (design 4; spec 1 to 3 and 7; tests), the random
+numbers (design 5; spec 6; tests of reproducibility, independence and the
+session's state, and the EVSI's tests of 10.15a, which pin its statistics'
+numbers), and the validation (design 7; spec 8; the cross-check). Design 6
+(speed) is checked by timing the examples and the cross-check. The
+defaults change nothing, so the existing tests of the EVPPI, the EVSI and
+the ENBS stand. No new dependency: the cross-check's mgcv and voi are its
+own.
+
+Status (10.17a): done. Tests: the four new blocks pass in both locales but
+for one expectation of the EVSI's (5.1 item 32: its rebuild uses 20
+people, for which both counts take seven values and the tensor product is
+fitted; the proposed fix, checked by a scratch probe, gives the standard
+error exactly). The full suite gives the failures of 10.16b and that one
+(50 failures and 14 errors, in 21 blocks; 6,925 expectations pass, 49
+more). The examples of `pex_evppi()`, `pex_evsi()`, `pex_enbs()`,
+`pex_report()` and `pex_methods()` run, `pkgdown::check_pkgdown()` finds
+no problems, and the function index matches the code. Speed (design 6): on
+the hip replacement model's PSA of 5,000 samples, the EVPPI of a parameter
+takes about 0.05 seconds without standard errors and 0.45 seconds with
+them, and an EVSI of three sizes 0.34 and 1.2 seconds. The cross-check's
+53 new numbers agree: the posterior standard deviations equal mgcv's to
+rounding for the 4 straight lines and means and within 1e-4 for the 19
+splines, tensor products and fits for each value; the 30 standard errors
+are within three Monte Carlo standard errors of those of voi's draws (at
+most 0.87 of the allowance, for an EVPPI of two parameters from 1,000
+draws). The full cross-check gives 4,338 agreeing numbers, 53 more, and
+its other rows are unchanged. The standard error of D108's example is
+checked (the hip replacement model's PSA of 2,000 samples, seed 1, at GBP
+2,200: the EVPPI of `omrPTHR` is 0.0569 with a standard error of 0.371).
+Code review (high): seven findings, all fixed. (1) An ENBS with standard
+errors stopped the report and the app's table, which aligned four columns;
+the alignment now follows the table. (2) `pex_evppi()` refused a PSA with
+a fractional seed, which `pex_run_psa()` accepts, even without standard
+errors; the seed is now checked only when it is given or used. (3) A
+trial's fits for each value of the rarer count had a residual variance
+each, so a value whose samples all differ in the other count gave NA for
+the whole size; the fits now share one residual variance, as one model
+with a fit for each value has (`.pex_smooth_fit()` takes a variance and
+returns its residuals; the cross-check's mgcv fits are given the pooled
+variance, and item 32's proposed fix pools too). (4) The draws take a
+million fitted values at a time (about 40 MB), not two million. (5) Two
+anonymous functions over several lines use `function()`. (6) The function
+index was regenerated. (7) CLAUDE.md describes the standard errors and
+their cross-check.
 

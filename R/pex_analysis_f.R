@@ -1597,11 +1597,12 @@ pex_population <- function(per_year, years, discount = 0.035) {
   }
 }
 
-# Multiplies the per-person values of information in `column` (and the EVPI
-# and EVPPI that an EVPPI or EVSI result carries) by the population, and
-# records it.
+# Multiplies the per-person values of information in `column`, their
+# standard errors (a column `se`) and the EVPI and EVPPI that an EVPPI or
+# EVSI result carries by the population, and records it.
 .pex_voi_population <- function(x, column, population) {
   x[[column]] <- x[[column]] * population
+  if (!is.null(x[["se"]])) x[["se"]] <- x[["se"]] * population
   if (!is.null(attr(x, "evpi"))) attr(x, "evpi") <- attr(x, "evpi") * population
   if (!is.null(attr(x, "evppi"))) attr(x, "evppi") <- attr(x, "evppi") * population
   attr(x, "population") <- population
@@ -1612,6 +1613,42 @@ pex_population <- function(per_year, years, discount = 0.035) {
   if (!inherits(psa, "pex_psa")) {
     stop("'psa' must be a pex_psa object from pex_run_psa().", call. = FALSE)
   }
+}
+
+# Stops `fn` unless `seed` is NULL or a seed for set.seed().
+.pex_check_seed <- function(seed, fn) {
+  if (!is.null(seed) &&
+      (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) || seed != round(seed) ||
+       abs(seed) > .Machine$integer.max)) {
+    stop(fn, "(): 'seed' must be NULL or a whole number between -2147483647 and ",
+         "2147483647.", call. = FALSE)
+  }
+}
+
+# A function that puts the session's random number state back as it is now,
+# or removes the state if there is none, for on.exit().
+.pex_keep_random <- function() {
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  function() {
+    if (had) {
+      assign(".Random.seed", old, envir = globalenv())
+    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      rm(".Random.seed", envir = globalenv())
+    }
+  }
+}
+
+# Sets the random numbers to `seed`, skips `skip` uniforms (those the PSA
+# drew), a million at a time, and returns the state there.
+.pex_seed_past <- function(seed, skip) {
+  set.seed(seed)
+  while (skip > 0) {
+    k <- min(skip, 1e6)
+    stats::runif(k)
+    skip <- skip - k
+  }
+  get(".Random.seed", envir = globalenv())
 }
 
 #' Expected value of partial perfect information
@@ -1672,6 +1709,26 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #' say when an estimate is more than 1% above the EVPI or a group's is more
 #' than 1% below that of one of its parameters.
 #'
+#' With `se = TRUE`, each estimate has a standard error, as voi's
+#' `evppi(se = TRUE)` gives for its regressions by mgcv, following Strong,
+#' Oakley and Brennan (2014): for each strategy, 1,000 sets of the regression's
+#' coefficients are drawn from their approximate posterior, normal with the
+#' fitted coefficients as mean and the covariance of mgcv's `vcov()` for the
+#' fit's penalties (the residual variance times the inverse of the penalized
+#' cross-products), independently for each strategy; each set gives fitted
+#' values and their EVPPI, and the standard error is the standard deviation of
+#' the 1,000 EVPPIs. It shows how precisely the samples determine the
+#' regressions, not the estimates' tendency to be too high when few samples
+#' change the decision, nor any doubt about the form of the regression: an
+#' estimate can be two standard errors above the true value. A parameter without
+#' uncertainty in the PSA has a standard error of 0, and a group of five or more
+#' (a Gaussian process) has none (`NA`). With a seed, the draws of each
+#' parameter or group start again from the same point of the seeded random
+#' numbers, past the PSA's own uniforms, so that a standard error does not
+#' depend on the other estimates and its draws do not depend on the samples; the
+#' session's random number state is restored afterwards. A standard error itself
+#' varies by about 2% with the draws.
+#'
 #' @param psa A `pex_psa` object from [pex_run_psa()].
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
 #' @param parameters Names of the parameters, one EVPPI each; or a list
@@ -1681,12 +1738,17 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #'   distribution, then every usable group of the model's
 #'   `parameter_groups` that the PSA has enough samples for.
 #' @inheritParams pex_evpi
+#' @param seed Random seed of the draws of the standard errors; by default
+#'   the PSA's. `NULL` continues the session's random numbers.
+#' @param se Whether to estimate the standard error of each EVPPI: `TRUE` or
+#'   `FALSE`.
 #'
 #' @return A data frame with `parameter` (the parameter or the group's
-#'   label), `description` (a group's parameters), `n_parameters` and `evppi`
-#'   (per person times `population`), the largest first, with attributes
-#'   `wtp`, `evpi` (the EVPI at the same threshold, times `population`) and
-#'   `population`.
+#'   label), `description` (a group's parameters), `n_parameters`, `evppi`
+#'   (per person times `population`) and, with `se = TRUE`, `se` (its
+#'   standard error, times `population`; `NA` for a group of five or more),
+#'   the largest EVPPI first, with attributes `wtp`, `evpi` (the EVPI at the
+#'   same threshold, times `population`) and `population`.
 #' @references Strong M, Oakley JE, Brennan A. Estimating multiparameter
 #'   partial expected value of perfect information from a probabilistic
 #'   sensitivity analysis sample: a nonparametric regression approach. Med
@@ -1701,9 +1763,18 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #' pex_evppi(psa, wtp = 6300,
 #'           parameters = list("rr_comb", "c_med_A",
 #'                             Costs = c("c_med_A", "c_med_B", "c_med_C")))
-pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
+#' # With the standard errors of the estimates
+#' pex_evppi(psa, wtp = 6300, parameters = c("rr_comb", "c_med_A"), se = TRUE)
+pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed = psa$seed,
+                      se = FALSE) {
   .pex_assert_psa(psa)
   .pex_check_population(population, "pex_evppi")
+  if (!isTRUE(se) && !isFALSE(se)) {
+    stop("pex_evppi(): 'se' must be TRUE or FALSE.", call. = FALSE)
+  }
+  # Only the standard errors use the seed: the PSA's, which pex_run_psa()
+  # takes as set.seed() does, is checked only for them.
+  if (se || !missing(seed)) .pex_check_seed(seed, "pex_evppi")
   model <- psa$model
   wtp <- wtp %||% model$settings$wtp
   if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
@@ -1735,12 +1806,21 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
   nmb <- wtp * psa$qaly - psa$cost
   ic <- match(.pex_comparator(model), psa$strategies)
   inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
-  evppi <- vapply(seq_along(groups), function(i) {
+  # With a seed, the draws of each standard error start again from one state,
+  # past the PSA's uniforms, so that they depend neither on the other
+  # estimates nor on the PSA's samples.
+  start <- NULL
+  if (se && !is.null(seed)) {
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    start <- .pex_seed_past(seed, nrow(psa$params) * ncol(psa$params))
+  }
+  values <- vapply(seq_along(groups), function(i) {
     xs <- psa$params[, groups[[i]], drop = FALSE]
     xs <- xs[, apply(xs, 2L, \(v) any(v != v[1L])), drop = FALSE]
     d <- ncol(xs)
     fit <- if (d <= 1L) {
-      .pex_smooth_fit(if (d == 1L) xs[, 1L] else numeric(n), inb)
+      .pex_smooth_fit(if (d == 1L) xs[, 1L] else numeric(n), inb, posterior = se)
     } else {
       label <- .pex_q(labels[i])
       if (n < .pex_group_samples(d)) {
@@ -1759,7 +1839,7 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
                "EVPPI of ", label, ".", call. = FALSE)
         }
       }
-      tryCatch(if (d <= 4L) .pex_tensor_fit(xs, inb) else .pex_gp_fit(xs, inb),
+      tryCatch(if (d <= 4L) .pex_tensor_fit(xs, inb, posterior = se) else .pex_gp_fit(xs, inb),
                error = function(e) {
         stop("pex_evppi(): the EVPPI of ", label, " cannot be estimated: ",
              conditionMessage(e), ".", call. = FALSE)
@@ -1773,13 +1853,18 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
     best <- g[cbind(seq_len(rows), max.col(g, ties.method = "first"))]
     # Never negative but for rounding: the mean of the row maxima is at least
     # the largest column mean.
-    max(sum(best) / rows - max(colSums(g)) / rows, 0)
-  }, numeric(1))
+    evppi <- max(sum(best) / rows - max(colSums(g)) / rows, 0)
+    # A Gaussian process gives no posterior: its standard error is NA.
+    if (!se || is.null(attr(fit, "posterior"))) return(c(evppi, NA_real_))
+    if (!is.null(start)) assign(".Random.seed", start, envir = globalenv())
+    c(evppi, .pex_voi_se(fit, attr(fit, "posterior")))
+  }, numeric(2))
   single <- lengths(groups) == 1L
   description <- vapply(groups, paste, "", collapse = ", ")
   description[single] <- p$description[match(unlist(groups[single]), p$name)]
   out <- data.frame(parameter = labels, description = description,
-                    n_parameters = lengths(groups), evppi = evppi)
+                    n_parameters = lengths(groups), evppi = values[1L, ])
+  if (se) out$se <- values[2L, ]
   out <- out[order(-out$evppi), , drop = FALSE]
   rownames(out) <- NULL
   attr(out, "wtp") <- wtp
@@ -1853,6 +1938,17 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
 #' a risk of 2% on average, gives 1.12 per person; three PSAs of 50,000 give
 #' 0.03 to 0.21.
 #'
+#' With `se = TRUE`, each size's EVSI has a standard error, as voi's
+#' `evsi(se = TRUE)` gives for its regressions by mgcv: 1,000 draws of each
+#' strategy's regression coefficients from their approximate posterior, as for
+#' the EVPPI (see [pex_evppi()]), each giving an EVSI; the standard error is
+#' their standard deviation. A trial's fits for each value of one count share
+#' one residual variance, as one model would. It shows how precisely the samples
+#' determine the regression, not the estimates' bias: in the example above, the
+#' study of 25 people gives 1.12 with a standard error of 0.46. The draws of
+#' each size start again from the same point of the seeded random numbers, past
+#' the study's uniforms.
+#'
 #' @param psa A `pex_psa` object from [pex_run_psa()].
 #' @param parameters Names of the parameters the study informs: one for
 #'   `"binary"` and `"normal_known"`, two for `"trial_binary"`.
@@ -1863,12 +1959,16 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
 #' @param sd For `"normal_known"` only: the standard deviation of one
 #'   observation, a number above 0.
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
-#' @param seed Random seed of the study's data; by default the PSA's. `NULL`
-#'   continues the session's random numbers.
+#' @param seed Random seed of the study's data and of the draws of the
+#'   standard errors; by default the PSA's. `NULL` continues the session's
+#'   random numbers.
+#' @param se Whether to estimate the standard error of each size's EVSI:
+#'   `TRUE` or `FALSE`.
 #' @inheritParams pex_evpi
 #'
 #' @return A data frame with `n` (the distinct numbers of people, in
-#'   increasing order) and `evsi` (per person times `population`), with
+#'   increasing order), `evsi` (per person times `population`) and, with
+#'   `se = TRUE`, `se` (its standard error, times `population`), with
 #'   attributes `wtp`, `evpi` and `evppi` (the EVPI and the EVPPI of
 #'   `parameters` together, at the same threshold, times `population`),
 #'   `population`, `design`, `parameters`, `sd` (`NULL` but for
@@ -1891,10 +1991,13 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1) {
 #' pex_plot_evsi(ev, currency = "GBP")
 pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "normal_known"),
                      n = c(10, 25, 50, 100, 250, 500, 1000), sd = NULL, wtp = NULL,
-                     population = 1, seed = psa$seed) {
+                     population = 1, seed = psa$seed, se = FALSE) {
   .pex_assert_psa(psa)
   design <- .pex_match_arg(design, "design", "pex_evsi")
   .pex_check_population(population, "pex_evsi")
+  if (!isTRUE(se) && !isFALSE(se)) {
+    stop("pex_evsi(): 'se' must be TRUE or FALSE.", call. = FALSE)
+  }
   model <- psa$model
   wtp <- wtp %||% model$settings$wtp
   if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
@@ -1913,12 +2016,7 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   } else if (!is.null(sd)) {
     stop("pex_evsi(): 'sd' is only for the design 'normal_known'.", call. = FALSE)
   }
-  if (!is.null(seed) &&
-      (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) || seed != round(seed) ||
-       abs(seed) > .Machine$integer.max)) {
-    stop("pex_evsi(): 'seed' must be NULL or a whole number between -2147483647 and ",
-         "2147483647.", call. = FALSE)
-  }
+  .pex_check_seed(seed, "pex_evsi")
   if (!is.character(parameters)) {
     stop("pex_evsi(): 'parameters' must be parameter names.", call. = FALSE)
   }
@@ -1961,51 +2059,68 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
          sub("^pex_evppi\\(\\): ", "", conditionMessage(e)), ").", call. = FALSE)
   })
   if (!is.null(seed)) {
-    had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-    old_seed <- if (had_seed) get(".Random.seed", envir = globalenv(), inherits = FALSE)
-    on.exit({
-      if (had_seed) {
-        assign(".Random.seed", old_seed, envir = globalenv())
-      } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
-        rm(".Random.seed", envir = globalenv())
-      }
-    }, add = TRUE)
-    set.seed(seed)
-    # The PSA drew one uniform per sample and uncertain parameter; skipping
-    # one per sample and parameter, a million at a time, leaves the study's
-    # uniforms independent of the parameters' values.
-    skip <- n_sim * ncol(psa$params)
-    while (skip > 0) {
-      k <- min(skip, 1e6)
-      stats::runif(k)
-      skip <- skip - k
-    }
+    restore <- .pex_keep_random()
+    on.exit(restore(), add = TRUE)
+    # The PSA drew one uniform per sample and uncertain parameter; skipping as
+    # many leaves the study's uniforms independent of the parameters' values.
+    .pex_seed_past(seed, n_sim * ncol(psa$params))
   }
   u <- matrix(stats::runif(n_sim * m), n_sim, m)
+  # The draws of the standard errors start here again for each size, past the
+  # study's uniforms.
+  start <- if (se && !is.null(seed)) get(".Random.seed", envir = globalenv())
   nmb <- wtp * psa$qaly - psa$cost
   ic <- match(.pex_comparator(model), psa$strategies)
   inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
-  evsi <- vapply(n, function(size) {
+  values <- vapply(n, function(size) {
     fit <- switch(design,
-      binary = .pex_smooth_fit(stats::qbinom(u[, 1L], size, x[, 1L]), inb),
-      normal_known = .pex_smooth_fit(x[, 1L] + sd / sqrt(size) * stats::qnorm(u[, 1L]), inb),
+      binary = .pex_smooth_fit(stats::qbinom(u[, 1L], size, x[, 1L]), inb, posterior = se),
+      normal_known = .pex_smooth_fit(x[, 1L] + sd / sqrt(size) * stats::qnorm(u[, 1L]), inb,
+                                     posterior = se),
       trial_binary = {
         counts <- cbind(stats::qbinom(u[, 1L], size, x[, 1L]),
                         stats::qbinom(u[, 2L], size, x[, 2L]))
         distinct <- apply(counts, 2L, \(v) length(unique(v)))
         if (min(distinct) >= .pex_group_knots(2L)) {
-          tryCatch(.pex_tensor_fit(counts, inb), error = function(e) {
+          tryCatch(.pex_tensor_fit(counts, inb, posterior = se), error = function(e) {
             stop("pex_evsi(): the regression on the counts of two groups of ", size,
                  " people failed (", conditionMessage(e), ").", call. = FALSE)
           })
         } else {
           # The count with few values as a category: a regression on the
-          # other count for each of its values.
+          # other count for each of its values, whose posteriors are blocks of
+          # its rows.
           level <- which.min(distinct)
           by_level <- inb
+          blocks <- rep(list(list()), ncol(inb))
+          residual <- 0
           for (rows in split(seq_len(n_sim), counts[, level])) {
-            by_level[rows, ] <- .pex_smooth_fit(counts[rows, 3L - level],
-                                                inb[rows, , drop = FALSE])
+            # With se, each fit's posterior is for a residual variance of 1,
+            # scaled below.
+            f <- .pex_smooth_fit(counts[rows, 3L - level], inb[rows, , drop = FALSE],
+                                 posterior = se, sigma2 = if (se) rep(1, ncol(inb)))
+            by_level[rows, ] <- f
+            if (se) {
+              residual <- residual + attr(f, "residual")
+              for (j in seq_along(blocks)) {
+                blocks[[j]] <- c(blocks[[j]], lapply(attr(f, "posterior")[[j]], function(b) {
+                  b$rows <- if (is.null(b$rows)) rows else rows[b$rows]
+                  b
+                }))
+              }
+            }
+          }
+          if (se) {
+            # One residual variance for the fits of all values, as one model
+            # with a fit for each value has: a value with as many values of
+            # the other count as samples leaves no residual of its own.
+            scale <- unname(sqrt(residual["rss", ] / residual["df", ]))
+            attr(by_level, "posterior") <- lapply(seq_along(blocks), function(j) {
+              lapply(blocks[[j]], function(b) {
+                b$L <- b$L * scale[j]
+                b
+              })
+            })
           }
           by_level
         }
@@ -2014,9 +2129,13 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
     # mean, never negative but for rounding.
     g <- cbind(0, fit)
     best <- g[cbind(seq_len(n_sim), max.col(g, ties.method = "first"))]
-    max(sum(best) / n_sim - max(colSums(g)) / n_sim, 0)
-  }, numeric(1))
-  out <- data.frame(n = n, evsi = evsi)
+    evsi <- max(sum(best) / n_sim - max(colSums(g)) / n_sim, 0)
+    if (!se) return(c(evsi, NA_real_))
+    if (!is.null(start)) assign(".Random.seed", start, envir = globalenv())
+    c(evsi, .pex_voi_se(fit, attr(fit, "posterior")))
+  }, numeric(2))
+  out <- data.frame(n = n, evsi = values[1L, ])
+  if (se) out$se <- values[2L, ]
   attr(out, "wtp") <- wtp
   attr(out, "evpi") <- attr(ev, "evpi")
   attr(out, "evppi") <- ev$evppi
@@ -2046,7 +2165,8 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #' sizes gives a finer answer. As the EVSI estimates are noisy, the sizes
 #' whose ENBS is within 5% of the highest (voi's `pcut`) are given too: they
 #' are nearly as good, and another PSA could make one of them the best. The
-#' costs are taken as known: voi can also take ranges of costs, with the
+#' costs are taken as known, so an EVSI with standard errors (`pex_evsi(se =
+#' TRUE)`) gives the ENBS's; voi can also take ranges of costs, with the
 #' EVSI's standard error, to give the probability that the ENBS is above 0.
 #'
 #' @param evsi A result of [pex_evsi()].
@@ -2061,12 +2181,14 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'
 #' @return A data frame of class `pex_enbs` with one row per size, in the
 #'   EVSI's order: `n` (as in the EVSI), `people` (`n`, or `2 * n` for a
-#'   trial), `evsi` (for the population), `cost` and `enbs`, with attributes
-#'   `best_n` (the size with the highest ENBS, the smallest of tied sizes),
-#'   `best_enbs`, `near` (the smallest and largest sizes whose ENBS is within
-#'   5% of the highest), `population`, `setup_cost`, `cost_per_person`, and
-#'   the EVSI's `wtp`, `evpi` and `evppi` (both for the population),
-#'   `design`, `parameters`, `sd` and `seed`.
+#'   trial), `evsi` (for the population), `cost`, `enbs` and, when the EVSI
+#'   has standard errors (`pex_evsi(se = TRUE)`), `se`: the standard error of
+#'   the population EVSI, and of the ENBS as the costs are known. Its
+#'   attributes are `best_n` (the size with the highest ENBS, the smallest of
+#'   tied sizes), `best_enbs`, `near` (the smallest and largest sizes whose
+#'   ENBS is within 5% of the highest), `population`, `setup_cost`,
+#'   `cost_per_person`, and the EVSI's `wtp`, `evpi` and `evppi` (both for
+#'   the population), `design`, `parameters`, `sd` and `seed`.
 #' @references Ades AE, Lu G, Claxton K. Expected value of sample information
 #'   calculations in medical decision modeling. Med Decis Making.
 #'   2004;24(2):207-227. \doi{10.1177/0272989X04263162}
@@ -2115,6 +2237,7 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
   cost <- setup_cost + cost_per_person * people
   out <- data.frame(n = evsi$n, people = people, evsi = value, cost = cost,
                     enbs = value - cost)
+  if (!is.null(evsi[["se"]])) out$se <- evsi[["se"]] * scale
   best <- .pex_enbs_best(out$n, out$enbs)
   structure(out, class = c("pex_enbs", "data.frame"), best_n = best$n,
             best_enbs = best$enbs, near = best$near, population = population,
@@ -2134,9 +2257,10 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
        near = range(n[enbs >= best - abs(0.05 * best)]))
 }
 
-# Whether `x` is a whole result of pex_enbs(): its columns with finite values,
-# sizes of at least 1 (for the plot's log axis) and valid attributes for its
-# print and plot. Changed values print as a data frame.
+# Whether `x` is a whole result of pex_enbs(): its columns with finite values
+# (standard errors of 0 or more, or NA), sizes of at least 1 (for the plot's
+# log axis) and valid attributes for its print and plot. Changed values print
+# as a data frame.
 .pex_is_enbs <- function(x) {
   columns <- c("n", "evsi", "cost", "enbs")
   one <- \(a) is.numeric(a) && length(a) == 1L && is.finite(a)
@@ -2145,7 +2269,8 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
   if (!inherits(x, "pex_enbs") || !is.data.frame(x) || nrow(x) == 0L ||
       !all(columns %in% names(x)) ||
       !all(vapply(x[columns], \(v) is.numeric(v) && all(is.finite(v)), logical(1))) ||
-      !all(x$n >= 1) || !isTRUE(design %in% c("binary", "trial_binary", "normal_known"))) {
+      !all(x$n >= 1) || !isTRUE(design %in% c("binary", "trial_binary", "normal_known")) ||
+      !.pex_se_ok(x[["se"]])) {
     return(FALSE)
   }
   k <- if (design == "trial_binary") 2L else 1L
@@ -2308,13 +2433,38 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
 # of freedom so the fit does not follow noise, and it also chooses each
 # column's penalty, from none to large. With fewer than four distinct values
 # of x, the mean of y at each value.
-.pex_smooth_fit <- function(x, y) {
+#
+# With `posterior = TRUE`, the fit has the attribute "posterior": for each
+# column of y, a list of blocks list(rows, X, L), rows NULL for all rows, such
+# that X L z, z standard normal, is a draw from the posterior of the fitted
+# values less the fit (.pex_voi_se()): L L' is the covariance of the
+# coefficients, mgcv's vcov() for the fit's penalty, with the residual
+# variance RSS / (n - effective degrees of freedom), or `sigma2` (one per
+# column) if given. The attribute "residual" then has each column's RSS and
+# residual degrees of freedom (rows "rss" and "df"), for a variance pooled
+# over several fits.
+.pex_smooth_fit <- function(x, y, posterior = FALSE, sigma2 = NULL) {
   gamma <- 1.4
   n <- nrow(y)
   ux <- sort(unique(x))
   if (length(ux) < 4L) {
-    for (d in seq_len(ncol(y))) y[, d] <- stats::ave(y[, d], x)
-    return(y)
+    fit <- y
+    for (d in seq_len(ncol(y))) fit[, d] <- stats::ave(y[, d], x)
+    if (posterior) {
+      # The means are independent, each with the residual variance over its
+      # number of samples; with as many values as samples, the variance is
+      # unknown (NaN).
+      group <- match(x, ux)
+      indicators <- outer(group, seq_along(ux), "==") * 1
+      size <- tabulate(group, length(ux))
+      residual <- rbind(rss = colSums((y - fit)^2), df = n - length(ux))
+      s2 <- unname(sigma2 %||% (residual["rss", ] / residual["df", ]))
+      attr(fit, "posterior") <- lapply(s2, function(v) {
+        list(list(rows = NULL, X = indicators, L = diag(sqrt(v / size), length(ux))))
+      })
+      attr(fit, "residual") <- residual
+    }
+    return(fit)
   }
   K <- min(10L, length(ux))
   basis <- .pex_cr_basis(x, K)
@@ -2343,9 +2493,26 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
   # directly makes it exact, also when the spline is built on the ranks.
   xc <- x - mean(x)
   line <- rep(colMeans(y), each = n) + outer(xc, drop(crossprod(xc, y)) / sum(xc^2))
-  use_line <- n * colSums((y - line)^2) / (n - gamma * 2)^2 <=
-    gcv[cbind(best, seq_along(best))]
+  rss_line <- colSums((y - line)^2)
+  use_line <- n * rss_line / (n - gamma * 2)^2 <= gcv[cbind(best, seq_along(best))]
   fit[, use_line] <- line[, use_line]
+  if (posterior) {
+    # The line's intercept (the mean) and slope are independent. The spline's
+    # coefficients for penalty lambda have covariance sigma^2 (X'X + lambda
+    # S)^-1 = sigma^2 R^-1 U diag(1 / (1 + lambda ev)) U' R'^-1.
+    line_x <- cbind(1, xc)
+    residual <- rbind(rss = ifelse(use_line, rss_line, rss[cbind(best, seq_along(best))]),
+                      df = ifelse(use_line, n - 2, n - edf[best]))
+    s2 <- unname(sigma2 %||% (residual["rss", ] / residual["df", ]))
+    attr(fit, "posterior") <- lapply(seq_len(ncol(y)), function(d) {
+      if (use_line[d]) {
+        list(list(rows = NULL, X = line_x, L = diag(sqrt(s2[d] / c(n, sum(xc^2))))))
+      } else {
+        list(list(rows = NULL, X = X, L = RiU * rep(sqrt(s2[d] * shrink[best[d], ]), each = K)))
+      }
+    })
+    attr(fit, "residual") <- residual
+  }
   fit
 }
 
@@ -2373,8 +2540,10 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
 # (about 1e-16 of their size) would start to penalize those products too.
 # Smaller penalties would make M too close to singular to factorize where the
 # samples barely determine some coefficients, as in the corners of the
-# parameters' range.
-.pex_tensor_fit <- function(xs, y) {
+# parameters' range. With `posterior = TRUE`, the attribute "posterior" is as
+# in .pex_smooth_fit(), with two blocks per column: the intercept and the
+# product, whose coefficients are independent as the product is centered.
+.pex_tensor_fit <- function(xs, y, posterior = FALSE) {
   gamma <- 1.4
   n <- nrow(y)
   d <- ncol(xs)
@@ -2429,6 +2598,8 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
   # any better point, until no penalty alone improves the score.
   grid <- seq(lower, upper, length.out = 13L)
   fit <- matrix(mu, n, ncol(y), byrow = TRUE)
+  blocks <- vector("list", ncol(y))
+  ones <- matrix(1, n, 1L)
   for (col in seq_len(ncol(y))) {
     f <- function(rho) score(rho, col)
     common <- vapply(grid, \(r) f(rep(r, d)), numeric(1))
@@ -2448,9 +2619,62 @@ pex_convergence <- function(psa, wtp = NULL, comparator = NULL) {
       }
       if (!moved) break
     }
-    fit[, col] <- fit[, col] + X %*% coefficients(chol(penalized(rho)), col)
+    R <- chol(penalized(rho))
+    product <- X %*% coefficients(R, col)
+    fit[, col] <- fit[, col] + product
+    if (posterior) {
+      # The residual variance over n less the effective degrees of freedom,
+      # those of the intercept and of the product; the product's coefficients
+      # have covariance sigma^2 M^-1 = sigma^2 R^-1 R'^-1.
+      s2 <- sum((yc[, col] - product)^2) / (n - 1 - sum(chol2inv(R) * G))
+      blocks[[col]] <- list(list(rows = NULL, X = ones, L = matrix(sqrt(s2 / n))),
+                            list(rows = NULL, X = X,
+                                 L = sqrt(s2) * backsolve(R, diag(ncol(X)))))
+    }
   }
+  if (posterior) attr(fit, "posterior") <- blocks
   fit
+}
+
+# Standard error of a value of information (EVPPI or EVSI) estimated from
+# `fit`, the fitted incremental net benefits of each strategy but the
+# comparator, as voi's se = TRUE: the standard deviation of the values of
+# `draws` draws of the fitted values from their posterior, the blocks of
+# .pex_smooth_fit() and .pex_tensor_fit() for each column. Each value is the
+# mean of the largest fitted value (the comparator's being 0) minus the
+# largest mean, which only rounding could take below 0; as in voi, it is not
+# floored at 0. NA when a residual variance is unknown.
+.pex_voi_se <- function(fit, posterior, draws = 1000L) {
+  blocks <- unlist(posterior, recursive = FALSE)
+  if (!all(vapply(blocks, \(b) all(is.finite(b$L)), logical(1)))) return(NA_real_)
+  n <- nrow(fit)
+  k <- ncol(fit)
+  # The normals of every column and block first, in order, so that they do
+  # not depend on the chunks: L z for each, ncol(L) x draws.
+  lz <- lapply(posterior, function(column) {
+    lapply(column, \(b) b$L %*% matrix(stats::rnorm(ncol(b$L) * draws), ncol(b$L)))
+  })
+  # A million fitted values at a time, of which a few matrices are kept at
+  # once: about 40 MB.
+  chunk <- max(1L, min(draws, floor(1e6 / n)))
+  values <- numeric(draws)
+  for (first in seq(1L, draws, by = chunk)) {
+    idx <- first:min(draws, first + chunk - 1L)
+    best <- matrix(0, n, length(idx))
+    means <- matrix(0, k + 1L, length(idx))
+    for (j in seq_len(k)) {
+      g <- matrix(fit[, j], n, length(idx))
+      for (b in seq_along(posterior[[j]])) {
+        rows <- posterior[[j]][[b]]$rows
+        add <- posterior[[j]][[b]]$X %*% lz[[j]][[b]][, idx, drop = FALSE]
+        if (is.null(rows)) g <- g + add else g[rows, ] <- g[rows, ] + add
+      }
+      best <- pmax(best, g)
+      means[j + 1L, ] <- colMeans(g)
+    }
+    values[idx] <- colMeans(best) - apply(means, 2L, max)
+  }
+  stats::sd(values)
 }
 
 # Expected value of each column of the matrix y given the five or more

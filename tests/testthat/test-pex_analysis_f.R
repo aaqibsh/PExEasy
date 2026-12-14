@@ -1069,6 +1069,47 @@ test_that("the EVPPI regression of a group is mgcv's tensor product spline", {
                tolerance = 1e-3)
 })
 
+test_that("the EVPPI regressions give the posterior of their fitted values, as mgcv's", {
+  posterior_sd <- function(fit, col = 1) {
+    v <- numeric(nrow(fit))
+    for (b in attr(fit, "posterior")[[col]]) {
+      rows <- if (is.null(b$rows)) seq_len(nrow(fit)) else b$rows
+      v[rows] <- v[rows] + rowSums((b$X %*% b$L)^2)
+    }
+    sqrt(v)
+  }
+  i <- 1:200
+  x <- (i / 200)^2
+  y <- cbind(sin(6 * x) + 0.3 * cos(37 * i), 2 + 3 * x + 0.3 * cos(37 * i))
+  fit <- .pex_smooth_fit(x, y, posterior = TRUE)
+  expect_equal(c(fit), c(.pex_smooth_fit(x, y)))
+  # mgcv::gam(y ~ s(x, bs = "cr", k = 10), method = "GCV.Cp", gamma = 1.4)
+  # with the same knots: predict(se.fit = TRUE)
+  expect_equal(posterior_sd(fit)[c(1, 50, 100, 150, 200)],
+               c(0.038712, 0.029384, 0.035455, 0.039812, 0.085575), tolerance = 1e-4)
+  expect_equal(posterior_sd(fit, 2),
+               unname(stats::predict(stats::lm(y[, 2] ~ x), se.fit = TRUE)$se.fit),
+               tolerance = 1e-10)
+  x3 <- rep(c(0.1, 0.5, 0.9), length.out = 200)[order(cos(i))]
+  means <- .pex_smooth_fit(x3, y[, 1, drop = FALSE], posterior = TRUE)
+  expect_equal(posterior_sd(means),
+               unname(stats::predict(stats::lm(y[, 1] ~ factor(x3)), se.fit = TRUE)$se.fit),
+               tolerance = 1e-10)
+  expect_equal(posterior_sd(.pex_smooth_fit(numeric(200), y, posterior = TRUE), 2),
+               rep(sd(y[, 2]) / sqrt(200), 200))
+  i <- 1:300
+  x1 <- (i / 300)^2
+  x2 <- ((i * 37) %% 300 + 1) / 300
+  y <- cbind(sin(4 * x1) * cos(3 * x2) + 0.2 * cos(41 * i))
+  tensor <- .pex_tensor_fit(cbind(x1, x2), y, posterior = TRUE)
+  expect_equal(c(tensor), c(.pex_tensor_fit(cbind(x1, x2), y)))
+  # mgcv::gam(y ~ te(x1, x2, bs = "cr", k = 5), method = "GCV.Cp",
+  # gamma = 1.4) with the same knots: predict(se.fit = TRUE)
+  expect_equal(posterior_sd(tensor)[c(1, 60, 120, 180, 240, 300)],
+               c(0.034421, 0.022055, 0.025565, 0.028379, 0.029780, 0.082081),
+               tolerance = 1e-4)
+})
+
 test_that("EVPPI of a group equals the EVPI when only its parameters are uncertain", {
   m <- pex_test_three_state()
   m$parameters$dist <- "fixed"
@@ -1202,6 +1243,62 @@ test_that("a group of five needs 512 samples and gives the EVPI when only it is 
   # c_new is fixed, so this group is one of four
   expect_equal(pex_evppi(psa, parameters = list(G = c(five$Big[-5], "c_new")))$evppi,
                pex_evppi(psa, parameters = list(G = five$Big[-5]))$evppi)
+})
+
+test_that("pex_evppi gives the standard error of each estimate with se = TRUE", {
+  m <- pex_test_three_state()
+  k <- m$parameters$name == "c_new"
+  m$parameters$value[k] <-
+    pex_threshold(m, "c_new", "New", range = c(-1e4, 1e5))$thresholds
+  psa <- pex_run_psa(m, n_sim = 600, seed = 3)
+  targets <- list("hr_new", "c_new", Both = c("hr_new", "base_rate"),
+                  Five = c("base_rate", "hr_new", "p_SD", "u_H", "u_S"))
+  plain <- pex_evppi(psa, parameters = targets)
+  set.seed(8)
+  before <- .Random.seed
+  ev <- pex_evppi(psa, parameters = targets, se = TRUE)
+  expect_identical(.Random.seed, before)
+  expect_named(ev, c("parameter", "description", "n_parameters", "evppi", "se"))
+  expect_identical(ev$parameter, plain$parameter)
+  expect_identical(ev$evppi, plain$evppi)
+  expect_identical(attributes(ev)[c("wtp", "evpi", "population")],
+                   attributes(plain)[c("wtp", "evpi", "population")])
+  se <- setNames(ev$se, ev$parameter)
+  expect_true(se[["hr_new"]] > 0 && se[["Both"]] > 0)
+  expect_identical(se[["c_new"]], 0)
+  expect_identical(se[["Five"]], NA_real_)
+  set.seed(3)
+  stats::runif(600 * ncol(psa$params))
+  nmb <- 20000 * psa$qaly - psa$cost
+  inb <- nmb[, 2, drop = FALSE] - nmb[, 1]
+  fit <- .pex_smooth_fit(psa$params[, "hr_new"], inb, posterior = TRUE)
+  b <- attr(fit, "posterior")[[1]][[1]]
+  draws <- c(fit) + b$X %*% (b$L %*% matrix(stats::rnorm(ncol(b$L) * 1000), ncol(b$L)))
+  expect_equal(se[["hr_new"]], sd(colMeans(pmax(draws, 0)) - pmax(colMeans(draws), 0)),
+               tolerance = 1e-10)
+  expect_identical(pex_evppi(psa, parameters = list(Both = c("hr_new", "base_rate")),
+                             se = TRUE)$se, se[["Both"]])
+  big <- pex_evppi(psa, parameters = targets[1:3], population = 1000, se = TRUE)
+  expect_equal(big$se, 1000 * se[big$parameter], ignore_attr = TRUE)
+  expect_false(identical(pex_evppi(psa, parameters = "hr_new", se = TRUE, seed = 4)$se,
+                         se[["hr_new"]]))
+  set.seed(5)
+  start <- .Random.seed
+  pex_evppi(psa, parameters = "hr_new")
+  expect_identical(.Random.seed, start)
+  unseeded <- pex_evppi(psa, parameters = "hr_new", se = TRUE, seed = NULL)
+  expect_false(identical(.Random.seed, start))
+  set.seed(5)
+  expect_identical(pex_evppi(psa, parameters = "hr_new", se = TRUE, seed = NULL), unseeded)
+  rm(".Random.seed", envir = globalenv())
+  pex_evppi(psa, parameters = "hr_new", se = TRUE)
+  expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+  for (bad in list(NA, "yes", c(TRUE, TRUE), 1)) {
+    expect_error(pex_evppi(psa, parameters = "hr_new", se = bad),
+                 "pex_evppi(): 'se' must be TRUE or FALSE.", fixed = TRUE)
+  }
+  expect_error(pex_evppi(psa, parameters = "hr_new", seed = 1.5),
+               "pex_evppi(): 'seed' must be NULL or a whole number", fixed = TRUE)
 })
 
 # One cycle whose incremental net benefit of B, w u (p_A - p_B) - c_B (1 -
@@ -1371,6 +1468,60 @@ test_that("pex_evsi explains what it cannot do", {
   expect_error(pex_evsi(psa, "p_B", seed = "a"), "'seed'")
 })
 
+test_that("pex_evsi gives the standard error of each size with se = TRUE", {
+  psa <- pex_run_psa(pex_test_linear(), n_sim = 2000, seed = 2)
+  plain <- pex_evsi(psa, "u", "normal_known", n = c(10, 100), sd = 1, wtp = 25000)
+  set.seed(8)
+  before <- .Random.seed
+  ev <- pex_evsi(psa, "u", "normal_known", n = c(10, 100), sd = 1, wtp = 25000, se = TRUE)
+  expect_identical(.Random.seed, before)
+  expect_named(ev, c("n", "evsi", "se"))
+  expect_identical(ev$evsi, plain$evsi)
+  kept <- c("wtp", "evpi", "evppi", "population", "design", "parameters", "sd", "seed")
+  expect_identical(attributes(ev)[kept], attributes(plain)[kept])
+  expect_true(all(ev$se > 0))
+  set.seed(2)
+  stats::runif(2000 * ncol(psa$params))
+  stat <- psa$params[, "u"] + 1 / sqrt(10) * stats::qnorm(stats::runif(2000))
+  nmb <- 25000 * psa$qaly - psa$cost
+  inb <- nmb[, 2, drop = FALSE] - nmb[, 1]
+  fit <- .pex_smooth_fit(stat, inb, posterior = TRUE)
+  expect_equal(.pex_voi_se(fit, attr(fit, "posterior")), ev$se[1], tolerance = 1e-12)
+  expect_identical(pex_evsi(psa, "u", "normal_known", n = 100, sd = 1, wtp = 25000,
+                            se = TRUE)$se, ev$se[2])
+  expect_equal(pex_evsi(psa, "u", "normal_known", n = c(10, 100), sd = 1, wtp = 25000,
+                        population = 1000, se = TRUE)$se, 1000 * ev$se)
+  set.seed(5)
+  unseeded <- pex_evsi(psa, "u", "normal_known", n = 10, sd = 1, seed = NULL, se = TRUE)
+  set.seed(5)
+  expect_identical(pex_evsi(psa, "u", "normal_known", n = 10, sd = 1, seed = NULL, se = TRUE),
+                   unseeded)
+  m <- pex_test_linear()
+  m$parameters$value <- c(0.04, 0.03, 0.7, 140)
+  m$parameters$se[1:2] <- 0.015
+  rare <- pex_run_psa(m, n_sim = 3000, seed = 5)
+  trial <- pex_evsi(rare, c("p_A", "p_B"), "trial_binary", n = c(20, 400), se = TRUE)
+  expect_true(all(is.finite(trial$se) & trial$se > 0))
+  set.seed(5)
+  stats::runif(3000 * 4)
+  u <- matrix(stats::runif(3000 * 2), 3000, 2)
+  few <- cbind(stats::qbinom(u[, 1], 20, rare$params[, "p_A"]),
+               stats::qbinom(u[, 2], 20, rare$params[, "p_B"]))
+  level <- which.min(apply(few, 2, \(x) length(unique(x))))
+  nmb <- 20000 * rare$qaly - rare$cost
+  inb <- nmb[, 2, drop = FALSE] - nmb[, 1]
+  fit <- inb
+  blocks <- list()
+  for (rows in split(seq_len(3000), few[, level])) {
+    f <- .pex_smooth_fit(few[rows, 3 - level], inb[rows, , drop = FALSE], posterior = TRUE)
+    fit[rows, ] <- f
+    blocks <- c(blocks, lapply(attr(f, "posterior")[[1]], \(b) replace(b, "rows", list(rows))))
+  }
+  expect_equal(.pex_voi_se(fit, list(blocks)), trial$se[1], tolerance = 1e-12)
+  expect_error(pex_evsi(psa, "u", "normal_known", sd = 1, se = "yes"),
+               "pex_evsi(): 'se' must be TRUE or FALSE.", fixed = TRUE)
+})
+
 test_that("pex_enbs weighs the population EVSI against the cost of each size", {
   ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5)), wtp = 2200, evpi = 5,
                   evppi = 3, population = 1, design = "binary", parameters = "p", seed = 1)
@@ -1476,6 +1627,31 @@ test_that("pex_enbs keeps the EVSI's EVPI and seed, and parts of it are plain da
   changed <- en
   changed$enbs[2] <- NA
   expect_false(any(grepl("Expected net benefit", capture.output(print(changed)), fixed = TRUE)))
+})
+
+test_that("pex_enbs keeps the EVSI's standard error, for its population", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5), se = c(0.5, 0.25, 0.2)),
+                  wtp = 2200, evpi = 5, evppi = 3, population = 1, design = "binary",
+                  parameters = "p", seed = 7)
+  en <- pex_enbs(ev, setup_cost = 10, cost_per_person = 1, population = 100)
+  expect_named(en, c("n", "people", "evsi", "cost", "enbs", "se"))
+  expect_equal(en$se, c(50, 25, 20))
+  expect_equal(names(.pex_enbs_table(en)),
+               c("People", "Population EVSI", "Study cost", "ENBS", "Standard error"))
+  expect_equal(.pex_enbs_table(en)[["Standard error"]], c("50", "25", "20"))
+  expect_output(print(en), "Standard error")
+  plain <- ev
+  plain$se <- NULL
+  expect_length(.pex_enbs_table(pex_enbs(plain, 10, 1, 100)), 4)
+  attr(ev, "population") <- 50
+  expect_equal(pex_enbs(ev, 10, 1, 100)$se, c(1, 0.5, 0.4))
+  ev$se[2] <- NA
+  expect_true(.pex_is_enbs(pex_enbs(ev, 10, 1, 100)))
+  ev$se[2] <- -1
+  expect_error(pex_enbs(ev, 10, 1, 100),
+               "pex_enbs(): 'evsi' must be the result of pex_evsi().", fixed = TRUE)
+  en$se[1] <- -1
+  expect_false(.pex_is_enbs(en))
 })
 
 test_that("DSA runs equal manual runs at each bound", {

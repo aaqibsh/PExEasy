@@ -5362,6 +5362,235 @@ evsi_closed_rows <- function() {
 }
 checks$evsi_closed <- evsi_closed_rows()
 
+# mgcv and voi: standard errors of the EVPPI and the EVSI ---------------------------
+
+# pex_evppi(se = TRUE) and pex_evsi(se = TRUE) give the standard error of an
+# estimate as voi's evppi(se = TRUE) does: the standard deviation of the
+# values given by draws of the regressions' fitted values from their
+# posterior. Two checks, on the 5,000 samples of the checks above. The
+# posterior standard deviation of each fitted incremental net benefit, as a
+# root mean square over the samples, agrees with mgcv's
+# predict(se.fit = TRUE) for the same regression: exact for the straight
+# line and for the means at each value, within 0.1% for the splines, whose
+# penalties the two searches find to a tolerance. And each standard error
+# agrees with the one from voi's own draws (its internal fitted_rep_gam() on
+# mgcv's fits, 20,000 draws) within 3 Monte Carlo standard errors, PEx
+# Easy's from 20,000 draws and its default from 1,000: the standard
+# deviation s of B draws varies by s^2 (kurtosis - 1) / (4 B), with the
+# kurtosis of voi's values. The groups are pairs whose two searches stop at
+# the same penalties (see the EVPPI of groups above).
+if (has("mgcv", "voi")) {
+  # mgcv's models of the strategies' incremental net benefits on one
+  # statistic, as PEx Easy chooses them: the means at each value for fewer
+  # than four values, else the spline of mgcv_lowest() or the straight line,
+  # whichever has the lower GCV score.
+  smooth_models <- function(x, inb) {
+    n <- length(x)
+    ux <- sort(unique(x))
+    lapply(seq_len(ncol(inb)), function(d) {
+      y <- inb[, d]
+      if (length(ux) == 1) return(mgcv::gam(y ~ 1))
+      if (length(ux) < 4) return(mgcv::gam(y ~ factor(x)))
+      knots <- ux[unique(round(seq(1, length(ux), length.out = min(10, length(ux)))))]
+      spline <- mgcv_lowest(x, y, knots)
+      line <- stats::lm.fit(cbind(1, x), y)
+      if (n * sum(line$residuals^2) / (n - 1.4 * 2)^2 <= spline$gcv.ubre) {
+        mgcv::gam(y ~ x)
+      } else {
+        spline
+      }
+    })
+  }
+  # The models in pieces of rows: all rows, or for two counts of which one
+  # takes fewer than five values, the rows of each of its values, fitted on
+  # the other count, with one residual variance for all the values, as in
+  # pex_evsi(): each model's posterior covariance Vp, which predict() and
+  # vcov() use, is rescaled from its own residual variance to the pooled
+  # one, the sum of the residual sums of squares over that of the residual
+  # degrees of freedom. Two parameters or counts otherwise have
+  # te(bs = "cr") with five knots each.
+  se_models <- function(xs, inb) {
+    if (ncol(xs) == 1) return(list(list(rows = NULL, models = smooth_models(xs[, 1], inb))))
+    distinct <- apply(xs, 2, \(v) length(unique(v)))
+    if (min(distinct) < 5) {
+      level <- which.min(distinct)
+      pieces <- lapply(split(seq_len(nrow(xs)), xs[, level]), function(rows) {
+        list(rows = rows,
+             models = smooth_models(xs[rows, 3 - level], inb[rows, , drop = FALSE]))
+      })
+      sums <- Reduce(`+`, lapply(pieces, function(p) {
+        vapply(p$models, \(m) c(sum(stats::residuals(m)^2), length(m$y) - sum(m$edf)),
+               numeric(2))
+      }))
+      pooled <- sums[1, ] / sums[2, ]
+      return(lapply(pieces, function(p) {
+        p$models <- Map(function(m, s2) {
+          m$Vp <- m$Vp * s2 / m$sig2
+          m
+        }, p$models, pooled)
+        p
+      }))
+    }
+    data <- data.frame(X1 = xs[, 1], X2 = xs[, 2])
+    knots <- lapply(data, function(x) {
+      ux <- sort(unique(x))
+      ux[unique(round(seq(1, length(ux), length.out = 5)))]
+    })
+    list(list(rows = NULL, models = lapply(seq_len(ncol(inb)), function(d) {
+      data$y <- inb[, d]
+      mgcv::gam(y ~ te(X1, X2, bs = "cr", k = 5), data = data, knots = knots,
+                method = "GCV.Cp", gamma = 1.4)
+    })))
+  }
+  # PEx Easy's fit with its posterior, as pex_evppi() and pex_evsi() make it:
+  # for a count with fewer than five values, the fit on the other count for
+  # each of its values, with the rows of each block and the residual
+  # variance pooled over the values.
+  pex_se_fit <- function(xs, inb) {
+    if (ncol(xs) == 1) return(.pex_smooth_fit(xs[, 1], inb, posterior = TRUE))
+    distinct <- apply(xs, 2, \(v) length(unique(v)))
+    if (min(distinct) >= 5) return(.pex_tensor_fit(xs, inb, posterior = TRUE))
+    level <- which.min(distinct)
+    fit <- inb
+    blocks <- rep(list(list()), ncol(inb))
+    residual <- 0
+    for (rows in split(seq_len(nrow(xs)), xs[, level])) {
+      f <- .pex_smooth_fit(xs[rows, 3 - level], inb[rows, , drop = FALSE], posterior = TRUE,
+                           sigma2 = rep(1, ncol(inb)))
+      fit[rows, ] <- f
+      residual <- residual + attr(f, "residual")
+      for (j in seq_along(blocks)) {
+        blocks[[j]] <- c(blocks[[j]], lapply(attr(f, "posterior")[[j]], function(b) {
+          b$rows <- if (is.null(b$rows)) rows else rows[b$rows]
+          b
+        }))
+      }
+    }
+    scale <- sqrt(residual["rss", ] / residual["df", ])
+    attr(fit, "posterior") <- lapply(seq_along(blocks), function(j) {
+      lapply(blocks[[j]], function(b) {
+        b$L <- b$L * scale[[j]]
+        b
+      })
+    })
+    fit
+  }
+  # The root mean square over the samples of the posterior standard deviation
+  # of each strategy's fitted value: PEx Easy's from the blocks X L of its
+  # fit, mgcv's from predict(se.fit = TRUE).
+  pex_post_rms <- function(fit) {
+    vapply(attr(fit, "posterior"), function(blocks) {
+      v <- numeric(nrow(fit))
+      for (b in blocks) {
+        rows <- if (is.null(b$rows)) seq_len(nrow(fit)) else b$rows
+        v[rows] <- v[rows] + rowSums((b$X %*% b$L)^2)
+      }
+      sqrt(mean(v))
+    }, numeric(1))
+  }
+  mgcv_post_rms <- function(pieces, n) {
+    v <- matrix(0, n, length(pieces[[1]]$models))
+    for (p in pieces) {
+      rows <- if (is.null(p$rows)) seq_len(n) else p$rows
+      for (d in seq_len(ncol(v))) {
+        v[rows, d] <- stats::predict(p$models[[d]], se.fit = TRUE)$se.fit^2
+      }
+    }
+    sqrt(colMeans(v))
+  }
+  # voi's draws: fitted_rep_gam() draws each model's fitted values (draws x
+  # rows), the comparator's being 0, and each draw's value is that of voi's
+  # calc_evppi(), the mean of the largest minus the largest mean.
+  voi_values <- function(pieces, n, draws = 20000, chunk = 2000) {
+    k <- length(pieces[[1]]$models)
+    unlist(lapply(seq(1, draws, by = chunk), function(first) {
+      b <- min(chunk, draws - first + 1)
+      reps <- lapply(seq_len(k), function(d) {
+        g <- matrix(0, b, n)
+        for (p in pieces) {
+          rows <- if (is.null(p$rows)) seq_len(n) else p$rows
+          g[, rows] <- voi:::fitted_rep_gam(p$models[[d]], b)
+        }
+        g
+      })
+      best <- Reduce(pmax, reps[-1], pmax(reps[[1]], 0))
+      means <- vapply(reps, rowMeans, numeric(b))
+      rowMeans(best) - apply(cbind(0, means), 1, max)
+    }))
+  }
+  mc_variance <- function(v, draws) {
+    s2 <- stats::var(v)
+    s2 * (mean((v - mean(v))^4) / s2^2 - 1) / (4 * draws)
+  }
+  # One estimate: an EVPPI of one or two parameters, or with a design an
+  # EVSI of one size, whose regression is on the study's statistics.
+  se_rows <- function(psa, label, pars, wtp = NULL, design = NULL, n = NULL, sd = NULL) {
+    if (is.null(design)) {
+      ours <- pex_evppi(psa, wtp = wtp, parameters = list(Estimate = pars), se = TRUE)
+      xs <- psa$params[, pars, drop = FALSE]
+      what <- paste("EVPPI of", paste(pars, collapse = " and "))
+    } else {
+      ours <- pex_evsi(psa, pars, design, n = n, sd = sd, wtp = wtp, se = TRUE)
+      xs <- evsi_statistics(psa, pars, design, n, sd)
+      what <- paste0("EVSI of ", design, " (", paste(pars, collapse = ", "),
+                     if (!is.null(sd)) paste0("; sd ", sd), "), ", n, " people")
+    }
+    wtp <- attr(ours, "wtp")
+    inb <- evsi_inb(psa, wtp)
+    fit <- pex_se_fit(xs, inb)
+    pieces <- se_models(xs, inb)
+    set.seed(1)
+    pex_draws <- .pex_voi_se(fit, attr(fit, "posterior"), draws = 20000)
+    set.seed(2)
+    v <- voi_values(pieces, nrow(inb))
+    at <- paste0("WTP ", format(wtp, big.mark = ",", scientific = FALSE), ": ", what)
+    ic <- match(.pex_comparator(psa$model), psa$strategies)
+    reference <- mgcv_post_rms(pieces, nrow(inb))
+    parametric <- vapply(seq_len(ncol(inb)), function(d) {
+      all(vapply(pieces, \(p) length(p$models[[d]]$smooth) == 0, logical(1)))
+    }, logical(1))
+    rbind(
+      compare("EVPPI and EVSI posterior", mgcv_source,
+              paste0(label, ", posterior of the regressions"),
+              paste0("posterior SD of the fitted incremental net benefit (root mean ",
+                     "square over the samples), ", at),
+              paste(psa$strategies[-ic], "vs", psa$strategies[ic]), pex_post_rms(fit),
+              reference, ifelse(parametric, exact(reference), 1e-3 * reference)),
+      compare("EVPPI and EVSI standard errors", voi_source, paste0(label, ", standard errors"),
+              paste0("standard error per person, ", at),
+              c("PEx Easy, 20,000 draws", "PEx Easy, 1,000 draws (se = TRUE)"),
+              c(pex_draws, ours$se), stats::sd(v),
+              3 * sqrt(c(2, 21) * mc_variance(v, 20000))))
+  }
+  hiv_label <- "HIV, PEx Easy PSA (5,000)"
+  thr_label <- "Total hip replacement, PEx Easy PSA (5,000)"
+  ss_label <- "Sick-Sicker, PEx Easy PSA (5,000)"
+  hiv_se_psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 12345)
+  checks$voi_se <- rbind(
+    se_rows(hiv_se_psa, hiv_label, "rr_comb", wtp = 6300),
+    se_rows(hiv_se_psa, hiv_label, c("rr_comb", "c_med_A"), wtp = 6300),
+    se_rows(thr_psa, thr_label, "omrPTHR", wtp = 2200),
+    se_rows(thr_psa, thr_label, "cons", wtp = 2200),
+    se_rows(thr_psa, thr_label, "u_successP", wtp = 2200),
+    se_rows(thr_psa, thr_label, c("cons", "lnrrNP1"), wtp = 2200),
+    # With 2 people the count takes three values, whose means are fitted.
+    se_rows(thr_psa, thr_label, "omrPTHR", wtp = 2200, design = "binary", n = 2),
+    se_rows(thr_psa, thr_label, "omrPTHR", wtp = 2200, design = "binary", n = 25),
+    se_rows(thr_psa, thr_label, "u_successP", wtp = 2200, design = "normal_known", n = 100,
+            sd = 0.2),
+    # With 10 people a group's count takes four values, for each of which the
+    # other count is fitted.
+    se_rows(thr_psa, thr_label, c("omrPTHR", "omrRTHR"), wtp = 2200,
+            design = "trial_binary", n = 10),
+    se_rows(thr_psa, thr_label, c("omrPTHR", "omrRTHR"), wtp = 2200,
+            design = "trial_binary", n = 250),
+    se_rows(ss_psa, ss_label, "c_trtA"),
+    se_rows(ss_psa, ss_label, "u_S1"),
+    se_rows(ss_psa, ss_label, c("c_trtA", "u_S1")),
+    se_rows(ss_psa, ss_label, "c_trtA", design = "normal_known", n = 100, sd = 5000)
+  )
+}
+
 # Results ------------------------------------------------------------------------
 
 results <- do.call(rbind, checks)
