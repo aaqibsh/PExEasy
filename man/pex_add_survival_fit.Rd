@@ -9,19 +9,21 @@ pex_add_survival_fit(model, x)
 \arguments{
 \item{model}{A \code{pex_model}.}
 
-\item{x}{A curve from \code{\link[=pex_survival_fit]{pex_survival_fit()}}.}
+\item{x}{A curve from \code{\link[=pex_survival_fit]{pex_survival_fit()}}, \code{\link[=pex_fit_survival]{pex_fit_survival()}} or
+\code{\link[=pex_survival_curve]{pex_survival_curve()}}.}
 }
 \value{
 The model with the curve's parameters and correlations.
 }
 \description{
-Adds the parameters and correlations of a curve from \code{\link[=pex_survival_fit]{pex_survival_fit()}}
-to a model. A parameter that the model already has is replaced in its
-place, so a refitted curve updates a model without changing its formulas,
-and the model's correlations between two of the curve's parameters are
-replaced by the curve's. The formulas are not added: put
-\code{x$formulas$survival} in the model's curves, or \code{x$formulas$probability}
-in its transitions, where the model does not have them yet.
+Adds the parameters and correlations of a curve from \code{\link[=pex_survival_fit]{pex_survival_fit()}},
+\code{\link[=pex_fit_survival]{pex_fit_survival()}} or \code{\link[=pex_survival_curve]{pex_survival_curve()}} to a model. A parameter that
+the model already has is replaced in its place, so a refitted curve updates
+a model without changing its formulas, and the model's correlations between
+two of the curve's parameters are replaced by the curve's. The formulas are
+not added: put \code{x$formulas$survival} in the model's curves, or
+\code{x$formulas$probability} in its transitions, where the model does not have
+them yet.
 }
 \examples{
 m <- pex_example("cancer_psm")
@@ -42,5 +44,5 @@ m$correlations
 pex_run(m)$summary
 }
 \seealso{
-\code{\link[=pex_survival_fit]{pex_survival_fit()}}, \code{\link[=pex_model]{pex_model()}}
+\code{\link[=pex_survival_fit]{pex_survival_fit()}}, \code{\link[=pex_survival_curve]{pex_survival_curve()}}, \code{\link[=pex_model]{pex_model()}}
 }

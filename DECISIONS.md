@@ -915,7 +915,8 @@ later), **Open** (needs your input before going further).
   it).
 - **[discuss]** Royston-Parmar splines and mixture cure models (TSD 21),
   and whether the app should offer a form that writes the formula for the
-  user (choose a distribution, enter its parameters).
+  user (choose a distribution, enter its parameters). Splines and cure
+  models came with D110 to D112, the form with D121.
 
 
 ### D56. Population value of information — Adopted **[discuss]**
@@ -4268,3 +4269,37 @@ later), **Open** (needs your input before going further).
   the ICER from 17.34, and its PSA's costs as "22 (22 to 22)": costs
   whose largest value is below 100 could show cents. (2) The paths
   table keeps 4 decimals until its frozen test changes (5.1 item 47).
+
+### D121. Curves from published parameters — Adopted **[discuss]**
+- **What:** (10.32) `pex_survival_curve()` builds a survival curve from
+  a distribution and its parameters, named and parametrized as in
+  flexsurv, with their time unit, the clock of the formulas and
+  optionally the covariance matrix of the estimates; also spline curves
+  and cure models. It is the same kind of curve as a fit's
+  (`pex_survival_fit()`, `pex_fit_survival()`): `pex_add_survival_fit()`
+  adds its parameters and correlations to a model, and its formulas are
+  ready for a partitioned survival model or a Markov model. The app's
+  page 6a gets a form for it (10.32b). This answers D55's question
+  about a form that writes a survival curve's formula.
+- **Why:** typing a published curve by hand needs the helper's name,
+  its parametrization, the conversion to the model's years and, for a
+  PSA, the distributions and correlations; mistakes there (the scale of
+  `survreg()` taken for flexsurv's shape, months taken for years) give
+  plausible but wrong curves.
+- **How:** the parameters are taken to flexsurv's scale (the log of a
+  positive one, a cure fraction on its link's scale) and given to the
+  code that builds fitted curves, so a curve made from a fit's estimates
+  and covariance is that fit's curve, which the cross-check confirms.
+  Without a covariance, the parameters are fixed; with one, a cure
+  fraction of exactly 0 or 1 is refused, as its normal distribution
+  would draw half the samples beyond it.
+- **Rejected:** standard errors without a covariance (a curve's
+  parameters are usually strongly correlated, so independent draws
+  exaggerate its uncertainty); a covariance of only some parameters (a
+  row left out by mistake would leave a parameter fixed unnoticed);
+  covariates and hazard ratios (formulas of the user's own with the
+  curve's parameters, such as `apply_hr()`).
+- **[discuss]:** (1) Should parameters without a covariance get
+  independent distributions from standard errors after all? (2) Should
+  the app's form also offer a hazard ratio for another strategy's
+  curve?

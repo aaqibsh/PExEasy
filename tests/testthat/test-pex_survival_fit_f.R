@@ -516,3 +516,161 @@ test_that("pex_survival_fit warns of a spline curve whose survival rises", {
                  "pex_survival_fit(): the curve's survival rises between 72 and 646 days, where",
                  fixed = TRUE)
 })
+
+test_that("pex_survival_curve makes a curve from its parameters, fixed without a covariance", {
+  x <- pex_survival_curve("os", "weibull", scale = 18, shape = 1.2, unit = "months")
+  expect_s3_class(x, "pex_survival_fit")
+  p <- x$parameters
+  expect_equal(names(p), names(.pex_cols$parameters))
+  expect_equal(p$name, c("os_shape", "os_scale"))
+  expect_equal(p$value, c(1.2, 18))
+  expect_equal(p$dist, c("fixed", "fixed"))
+  expect_true(all(is.na(p$se)))
+  expect_equal(nrow(x$correlations), 0)
+  expect_equal(x$formulas$survival, "surv_weibull(time * 12, os_shape, os_scale)")
+  expect_equal(x$formulas$probability,
+               "tp_weibull(time * 12, cycle_length * 12, os_shape, os_scale)")
+  expect_null(x$statistics)
+  expect_equal(fit_curve(x, 1, c(0, 1, 2.5)), exp(-(c(0, 12, 30) / 18)^1.2))
+  expect_output(print(x),
+                "Survival curve 'os': Weibull, parameters in months; formulas on the clock 'time'",
+                fixed = TRUE)
+  expect_identical(pex_survival_curve("os", "weibullPH", shape = 1.2, scale = 0.03)$formulas,
+                   pex_survival_curve("os", "weibull_ph", shape = 1.2, scale = 0.03)$formulas)
+  y <- pex_survival_curve("pfs", "gengamma", Q = -0.5, mu = 1, sigma = 0.8, clock = "time_in_state")
+  expect_equal(y$parameters$name, c("pfs_mu", "pfs_sigma", "pfs_Q"))
+  expect_equal(y$formulas$probability,
+               "tp_gengamma(time_in_state, cycle_length, pfs_mu, pfs_sigma, pfs_Q)")
+})
+
+test_that("pex_survival_curve with a fit's estimates and covariance gives the fit's curve", {
+  set.seed(1)
+  t <- stats::rweibull(300, 1.3, 4)
+  d <- data.frame(years = pmin(t, 5), event = as.integer(t <= 5))
+  fits <- pex_fit_survival(d, "years", "event", "os", distributions = c("weibull", "gompertz"))
+  for (dist in c("weibull", "gompertz")) {
+    fit <- fits[[dist]]
+    p <- fit$parameters
+    pars <- sub("^os_", "", p$name)
+    v <- matrix(fit$correlations$correlation, 2, 2, dimnames = list(pars, pars))
+    diag(v) <- 1
+    v <- v * outer(p$se, p$se)
+    args <- c(list("os", dist), as.list(stats::setNames(p$value, pars)))
+    x <- do.call(pex_survival_curve, c(args, list(cov = v[2:1, 2:1])))
+    expect_equal(x$parameters, fit$parameters)
+    expect_equal(x$correlations, fit$correlations)
+    expect_equal(x$formulas, fit$formulas)
+    expect_equal(do.call(pex_survival_curve, c(args, list(cov = unname(v))))$parameters,
+                 fit$parameters)
+  }
+})
+
+test_that("pex_survival_curve makes a spline curve from its coefficients and knots", {
+  fit <- flexsurv::flexsurvspline(survival::Surv(recyrs, censrec) ~ 1, data = flexsurv::bc, k = 1)
+  ref <- pex_survival_fit(fit, "rfs")
+  args <- c(list("rfs", "spline"), as.list(fit$res.t[, "est"]),
+            list(knots = unname(fit$knots), cov = stats::vcov(fit)))
+  x <- do.call(pex_survival_curve, args)
+  expect_equal(x$parameters, ref$parameters)
+  expect_equal(x$correlations, ref$correlations)
+  expect_equal(x$formulas, ref$formulas)
+  expect_equal(x$curve$label, "spline, hazard scale, 1 internal knot")
+  args$gamma2 <- 1
+  expect_warning(do.call(pex_survival_curve, args),
+                 paste("pex_survival_curve(): the curve's survival rises between 0.197 and 1.77",
+                       "years, where its spline falls, so it is not a survival curve."),
+                 fixed = TRUE)
+})
+
+test_that("pex_survival_curve makes cure models with the cure fraction on its link's scale", {
+  for (case in list(list("mixture", "logistic"), list("non_mixture", "loglog"))) {
+    fit <- cure_fit(survival::Surv(recyrs, censrec) ~ 1, mixture = case[[1]] == "mixture",
+                    link = case[[2]])
+    ref <- pex_survival_fit(fit, "rfs")
+    est <- fit$res[, "est"]
+    x <- pex_survival_curve("rfs", "weibull", shape = est[["shape"]], scale = est[["scale"]],
+                            theta = est[["theta"]], cure = case[[1]], link = case[[2]],
+                            cov = stats::vcov(fit))
+    expect_equal(x$parameters, ref$parameters)
+    expect_equal(x$correlations, ref$correlations)
+    expect_equal(x$formulas, ref$formulas)
+    expect_equal(x$cure_fraction, ref$cure_fraction)
+  }
+  x <- pex_survival_curve("os", "exponential", theta = 0.3, rate = 0.5, cure = "mixture",
+                          link = "identity")
+  expect_equal(x$parameters$name, c("os_theta", "os_rate"))
+  expect_equal(fit_curve(x, 1, c(0, 2)), 0.3 + 0.7 * exp(-0.5 * c(0, 2)))
+  expect_equal(c(x$cure_fraction$estimate, x$cure_fraction$lower, x$cure_fraction$upper),
+               c(0.3, 0.3, 0.3))
+})
+
+test_that("pex_survival_curve refuses distributions, parameters and covariances it cannot use", {
+  refused <- function(msg, ...) {
+    expect_error(pex_survival_curve("os", ...), paste0("pex_survival_curve(): ", msg), fixed = TRUE)
+  }
+  refused("'weibul' is not a distribution PEx Easy has a curve for", "weibul", shape = 1, scale = 2)
+  refused("give each parameter of the curve by name", "weibull", 1, scale = 2)
+  refused("'shape' is given more than once.", "weibull", shape = 1, shape = 2, scale = 2)
+  refused("'rate' is not a parameter of the curve, whose parameters are 'shape' and 'scale'.",
+          "weibull", shape = 1, scale = 2, rate = 3)
+  refused(paste0("'theta' is not a parameter of the curve, whose parameters are 'shape' and ",
+                 "'scale'; a cure fraction needs cure = \"mixture\" or \"non_mixture\"."),
+          "weibull", theta = 0.2, shape = 1, scale = 2)
+  refused("the curve's parameter 'scale' is missing: its parameters are 'shape' and 'scale'.",
+          "weibull", shape = 1)
+  refused("'shape' must be a single finite number.", "weibull", shape = NA, scale = 2)
+  refused("'shape' must be a single finite number.", "weibull", shape = c(1, 2), scale = 2)
+  refused("'shape' must be above 0.", "weibull", shape = 0, scale = 2)
+  refused("'theta', the cure fraction, must be between 0 and 1", "weibull", theta = 1, shape = 1,
+          scale = 2, cure = "mixture")
+  refused("'theta', the cure fraction, must be between 0 and 1", "weibull", theta = 1.2,
+          shape = 1, scale = 2, cure = "mixture", link = "identity")
+  refused("'knots' are given only for spline curves.", "weibull", shape = 1, scale = 2,
+          knots = c(-1, 1))
+  refused("a spline curve needs its 'knots', on log time.", "spline", gamma0 = -2, gamma1 = 1.5)
+  refused("'knots' must be at least two finite numbers in increasing order.", "spline",
+          gamma0 = -2, gamma1 = 1.5, knots = c(1, -1))
+  refused("spline curves have no cure model.", "spline", theta = 0.2, gamma0 = -2, gamma1 = 1.5,
+          knots = c(-1, 1), cure = "mixture")
+  refused("'cure' must be 'none', 'mixture' or 'non_mixture'.", "weibull", shape = 1, scale = 2,
+          cure = "partial")
+  refused("'link' must be 'logistic', 'loglog', 'probit' or 'identity'.", "weibull", theta = 0.2,
+          shape = 1, scale = 2, cure = "mixture", link = "logit")
+  expect_error(pex_survival_curve("1os", "weibull", shape = 1, scale = 2),
+               "pex_survival_curve(): '1os' is not a valid name", fixed = TRUE)
+  v <- matrix(c(0.01, 0.002, 0.002, 0.02), 2, 2, dimnames = rep(list(c("shape", "scale")), 2))
+  size <- paste("'cov' must be a square matrix of finite numbers with a row and a column for each",
+                "of the curve's 2 parameters.")
+  refused(size, "weibull", shape = 1, scale = 2, cov = diag(0.01, 3))
+  refused(size, "weibull", shape = 1, scale = 2, cov = v[1, , drop = FALSE])
+  refused(size, "weibull", shape = 1, scale = 2, cov = replace(v, 1, NA))
+  refused("name the rows and columns of 'cov' alike, after the curve's parameters",
+          "weibull", shape = 1, scale = 2, cov = `dimnames<-`(v, rep(list(c("shape", "rate")), 2)))
+  refused(paste("'cov' is not symmetric: row 'shape', column 'scale' holds 0.003 but row 'scale',",
+                "column 'shape' holds 0.002."),
+          "weibull", shape = 1, scale = 2, cov = replace(v, 3, 0.003))
+  refused("the variance of 'shape' in 'cov' must be above 0.", "weibull", shape = 1, scale = 2,
+          cov = replace(v, 1, 0))
+  refused("'cov' is not positive definite", "weibull", shape = 1, scale = 2,
+          cov = matrix(c(1, 2, 2, 1), 2, 2))
+})
+
+test_that("a curve from its parameters runs in a partitioned survival model and a Markov model", {
+  x <- pex_survival_curve("os", "loglogistic", shape = 1.5, scale = 2)
+  psm <- pex_add_survival_fit(pex_model(
+    name = "Published curve", type = "psm", settings = pex_settings(n_cycles = 40),
+    states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+    strategies = "Base",
+    curves = data.frame(strategy = "Base", state = "Alive", expression = x$formulas$survival),
+    state_values = data.frame(state = "Alive", value = "utility", expression = "1")), x)
+  expect_false(any(pex_validate(psm)$severity == "error"))
+  expect_equal(unname(pex_run(psm)$trace$Base[, "Alive"]), 1 / (1 + ((0:40) / 2)^1.5),
+               tolerance = 1e-12)
+  y <- pex_survival_curve("os", "loglogistic", shape = 1.5, scale = 24, unit = "months",
+                          clock = "time_in_state")
+  markov <- pex_add_survival_fit(pex_test_two_state(p = y$formulas$probability, n_cycles = 40,
+                                                    cycle_length = 0.5), y)
+  expect_false(any(pex_validate(markov)$severity == "error"))
+  expect_equal(unname(pex_run(markov)$trace$Base[, "Alive"]), 1 / (1 + ((0:40) / 4)^1.5),
+               tolerance = 1e-12)
+})

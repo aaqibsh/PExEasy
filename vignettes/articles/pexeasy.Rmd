@@ -606,6 +606,58 @@ Technical Support Document 21). A fit with background hazards (flexsurv's
 that its curve is a relative survival curve, to be combined with the
 population's survival in the model.
 
+## Curves from published parameters
+
+A curve may come as its parameters alone, such as in a trial report, a
+submission's appendix or the output of other software. `pex_survival_curve()`
+makes the same curve as `pex_survival_fit()` from the distribution, its
+parameters by the names of flexsurv and the survival helpers, their time unit
+and, for a probabilistic analysis, the covariance matrix of the estimates on
+the scale flexsurv estimates them on: the log of a positive parameter, such
+as a Weibull's shape and scale. The lung cancer data above, fitted in days
+with survival's `survreg()`, make an example of the conversions this needs.
+`survreg()` gives the log of the Weibull's scale as its intercept and the
+inverse of the shape as its scale, so the log of flexsurv's shape is minus
+the log of `survreg()`'s scale, with the same variance and the sign of its
+covariance with the intercept reversed:
+
+```{r}
+sr <- survival::survreg(survival::Surv(time, status == 2) ~ 1,
+                        data = survival::lung, dist = "weibull")
+v <- vcov(sr)
+sr_cov <- matrix(c(v[2, 2], -v[1, 2], -v[1, 2], v[1, 1]), 2, 2,
+                 dimnames = list(c("shape", "scale"), c("shape", "scale")))
+published <- pex_survival_curve("os", "weibull", shape = 1 / sr$scale,
+                                scale = exp(coef(sr)[["(Intercept)"]]),
+                                unit = "days", cov = sr_cov)
+published
+```
+
+The shape is that of the curve fitted in years above
+(`r sprintf("%.3f", fit$res["shape", "est"])`) and the scale is in days,
+which the formulas convert from the model's years, so the curve stays as
+close to the data as before (the model's own `shape` and `scale` are now
+unused):
+
+```{r}
+published_model <- pex_add_survival_fit(lung_model, published)
+published_model$curves$expression <- published$formulas$survival
+pex_compare_observed(pex_run(published_model))
+```
+
+Without `cov`, every parameter is fixed. Standard errors alone, drawn
+independently, would exaggerate the uncertainty of a curve whose estimates
+are usually strongly correlated, so a curve published without its covariance
+matrix is best given distributions in the model's parameters only knowingly.
+A spline curve takes its coefficients `gamma0`, `gamma1` and so on with its
+`knots` on log time, and a cure model takes the cure fraction `theta` with
+`cure = "mixture"` or `"non_mixture"` and the `link` on whose scale `cov`
+gives its variance. A treatment effect, such as a hazard ratio for another
+strategy, is a formula of the model's with the curve's parameters:
+`surv_weibull(time * 365.25, os_shape, os_scale)^hr` in a partitioned
+survival model, or `apply_hr()` of the curve's probability in a Markov
+model.
+
 ## Fitting curves to data
 
 `pex_fit_survival()` fits the curves itself, in base R, from a data frame

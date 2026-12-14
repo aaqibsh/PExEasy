@@ -66,8 +66,8 @@ rdecision); for the expected
 values of partial perfect and of sample information, against mgcv, which
 fits the regressions in voi, BCEA and dampack, against voi's Gaussian
 process for groups of five or more parameters and against closed forms;
-and, for survival curves fitted to data or read from fitted models, against
-flexsurv, flexsurvcure and survival. Patient data
+and, for survival curves fitted to data, read from fitted models or made
+from published parameters, against flexsurv, flexsurvcure and survival. Patient data
 rebuilt from published Kaplan-Meier curves are checked against the authors'
 own code of the algorithm and a published trial. This article shows
 every comparison and
@@ -1725,6 +1725,35 @@ cure_psa_tab <- do.call(rbind, lapply(split(cure_psa, factor(cure_key, unique(cu
 }))
 cure_psa_tab$Model[duplicated(cure_psa_tab$Model)] <- ""
 knitr::kable(cure_psa_tab, row.names = FALSE, align = "lllrrrr")
+```
+
+# Curves from published parameters
+
+`pex_survival_curve()` makes a curve from a distribution and the values of
+its parameters, as a publication gives them, with the covariance matrix of
+the estimates for the probabilistic analysis. Each of the eight
+distributions of `flexsurvreg()`, the three scales of `flexsurvspline()` and
+three of flexsurvcure's cure models (mixture and non-mixture, with the
+logistic, log(−log) and identity links) were fitted to the `bc` data in
+months, without covariates, and `pex_survival_curve()` made a curve from
+each fit's parameters on their own scale (`fit$res`), its knots and its
+covariance matrix (`vcov(fit)`), in months. In a partitioned survival model
+in years, each curve's survival at 1, 2, 5 and 10 years (and 25 for the cure
+models) was compared with flexsurv's `summary(fit, type = "survival")` at
+those times in months, and each parameter's estimate on flexsurv's scale,
+standard error and correlations with the fit's, as the probabilistic
+analysis draws from them; for the cure models, also the cure fraction, with
+`summary(fit, type = "link")`:
+
+```{r, echo = FALSE}
+pub_rows <- results[results$check == "flexsurv published", ]
+pub_curve <- sub(": .*", "", pub_rows$quantity)
+pub_tab <- do.call(rbind, lapply(split(pub_rows, factor(pub_curve, unique(pub_curve))),
+                                 function(g) {
+  data.frame(Curve = sub(": .*", "", g$quantity[1]), Numbers = nrow(g),
+             "Largest difference" = dif(max(abs(g$difference))), check.names = FALSE)
+}))
+knitr::kable(pub_tab, row.names = FALSE, align = "lrr")
 ```
 
 # Curves fitted to data

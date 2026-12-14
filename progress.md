@@ -9334,7 +9334,9 @@ of results (D116), and 10.28 checks the web version automatically
 values the app put in its inputs were taken for edits (D118). 10.30 adds
 decision trees, the roadmap's item 2 after partitioned survival models:
 in R (10.30a), then in the app (10.30b). 10.31 shows small QALYs with
-enough decimals.
+enough decimals. 10.32 makes survival curves from published
+parameters, the roadmap's item 5 and D55's question: in R (10.32a),
+then in the app (10.32b).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -15254,3 +15256,171 @@ THR's results by state show the increment 0.0445 in their column of
 differences, beside 0.045 in the comparison: kept, as the plan review
 accepted, since a column has one number of decimals and needs 4 to show
 -0.0097. (4) One-line local functions now use `\()`.
+
+### 10.32 Survival curves from published parameters (D121)
+
+Design. A curve whose parameters come from a publication, a
+submission's appendix or a fit made elsewhere is typed into a formula
+by hand: the helper's name, its parameters' order and parametrization,
+the conversion of the model's years to the parameters' time unit, and
+for a PSA the parameters' distributions and their correlations from
+the covariance matrix (`pex_set_covariance()`). The guide shows how
+quietly this goes wrong (the scale of `survreg()` taken for flexsurv's
+shape), and D55 left open whether the app should offer a form that
+writes the formula. 10.32a adds `pex_survival_curve()`, which builds
+the same curve as `pex_survival_fit()` and `pex_fit_survival()` from a
+distribution and its parameters, so that everything that follows a fit
+works unchanged: `pex_add_survival_fit()`, the formulas for a
+partitioned survival model or a Markov model on either clock, the PSA
+with the parameters' correlations. 10.32b gives the app's page 6a a
+form that makes such a curve, beside the fitted ones.
+
+`pex_survival_curve(name, distribution, ..., knots = NULL, cure =
+"none", link = "logistic", unit = "years", clock = "time", cov =
+NULL)` takes the distribution by its helper's name (`"weibull"`,
+`"weibull_ph"`, `"spline_odds"`, ...) or flexsurv's (`"exp"`,
+`"weibullPH"`, `"llogis"`, `"lnorm"`), the parameters by the names of
+the helpers and flexsurv (`shape`, `scale`; a spline's `gamma0`,
+`gamma1`, ... with its `knots` on log time), a cure fraction `theta`
+for a mixture or non-mixture cure model with flexsurvcure's links, the
+parameters' time unit and the clock of the formulas, and optionally
+the covariance matrix of the estimates on the scale flexsurv estimates
+them on (`vcov()` of a flexsurv fit: the log of a positive parameter,
+a cure fraction on its link's scale). With the covariance, the
+parameters get lognormal or normal distributions with their standard
+errors and correlations, as a fit's do; without it they are fixed. A
+curve made from a fit's estimates and covariance is the fit's curve,
+which is how the cross-check validates it.
+
+Rejected: standard errors without a covariance (the estimates of a
+curve's parameters are usually strongly correlated, so independent
+draws exaggerate its uncertainty; the user can still give fixed
+parameters distributions in the parameters section, knowingly);
+covariates or a hazard ratio (a formula of the user's with the curve's
+parameters, such as `apply_hr()`, as the guide shows); a covariance of
+only some of the parameters, as flexsurv gives for a fit with fixed
+parameters (a row left out by mistake would leave its parameter fixed
+unnoticed); a form that writes the formula as text only (the
+parameters would not be in the model, so neither the PSA nor the DSA
+could vary them).
+
+Specification (10.32a).
+
+1. `pex_survival_curve()` returns a curve of class `pex_survival_fit`
+   with the elements of `pex_survival_fit()`'s: `parameters`, one per
+   parameter of the distribution named `<name>_<parameter>` (a cure
+   fraction named with its link's prefix, such as `<name>_logit_theta`,
+   its value on its link's scale);
+   `correlations`; `formulas`, one row with `survival` and
+   `probability` (and `cure_fraction` for a cure model); `curve` (its
+   name, distribution, label, unit, clock, a spline's knots, a cure
+   model's cure and link, and `source = "parameters"`); `statistics`
+   NULL; and for a cure model `cure_fraction`, the cure fraction with
+   its 95% interval (the estimate itself without a covariance).
+2. `distribution` is a helper's name (`names(.pex_fit_labels)`) or
+   flexsurv's (`names(.pex_fit_helpers)`). The parameters in `...` are
+   named, each once, exactly those of the distribution (the arguments
+   of its `surv_*()` helper after the time; a spline's `gamma0` to
+   `gamma<k - 1>` for its k knots), in any order, plus `theta` for a
+   cure model. Each is a single finite number; those flexsurv
+   estimates on the log scale are positive; `theta` is between 0 and 1
+   (0 and 1 allowed only with the identity link and without `cov`,
+   whose normal distribution would draw half the samples beyond them).
+3. `knots` is given for a spline, and only for one: at least two
+   finite numbers in increasing order. As in `pex_survival_fit()`, a
+   spline whose survival rises between two knots gives a warning.
+   Splines have no cure model (D112).
+4. `cure` is `"none"`, `"mixture"` or `"non_mixture"`; `link` one of
+   flexsurvcure's (`"logistic"`, `"loglog"`, `"probit"`,
+   `"identity"`). `name`, `unit` and `clock` are checked as in
+   `pex_survival_fit()`.
+5. `cov`, when given, is a square numeric matrix of finite numbers
+   with a row and a column for every parameter (`theta` first),
+   symmetric, with positive variances and positive definite, as
+   `pex_set_covariance()` and the PSA's copula need. Its rows and
+   columns are named as the parameters (flexsurv's `vcov()` names them
+   so), in any order, or are unnamed and in the parameters' order.
+   With it the parameters on the log scale get lognormal distributions
+   and the others normal ones, with the standard errors of `cov` and
+   its correlations; without it every parameter is fixed.
+6. The formulas are those of `pex_survival_fit()` for the same
+   distribution, unit and clock; `print()` says "parameters in" the
+   unit rather than "fitted in", and leaves out a cure fraction's
+   interval when it has no width. `pex_add_survival_fit()` takes the
+   curve; its error and documentation name `pex_survival_curve()` too.
+
+Plan (10.32a). (a) Tests in `test-pex_survival_fit_f.R`, beside the
+blocks of `pex_survival_fit()`: a Weibull curve in months (names,
+values, fixed, formulas, flexsurv's name, any order, print); a curve
+with a covariance equals `pex_fit_survival()`'s curve made from the
+same estimates (parameters, correlations, formulas), with the matrix's
+names in another order; a spline (formula with its knots, the warning
+when it rises); mixture and non-mixture cure models (the parameter on
+the link's scale, the formulas, the cure fraction); each refusal of
+spec 2 to 5; a curve placed in a partitioned survival model and in a
+Markov model on the clock of the state gives the engine the curve's
+survival and probabilities. (b) `pex_survival_curve()` in
+`R/pex_survival_fit_f.R` after `pex_survival_fit()`, building the
+estimates for `.pex_fit_curve()`; the print method's "parameters in".
+(c) A cross-check block: curves made from flexsurv's and flexsurvcure's
+estimates and covariances (each distribution, the three spline scales,
+mixture and non-mixture cure models) compared with flexsurv's own
+numbers for the same fits: the survival in a model, and the estimates
+on flexsurv's scale, standard errors and correlations that the PSA
+draws from; the validation article's section and count. (d) Roxygen,
+`_pkgdown.yml`, NEWS, D121 (and D55's question answered), the guide's
+section on curves from published parameters, the function index,
+CLAUDE.md.
+
+Plan review (10.32a). Spec 1 is the Weibull block's and the round
+trip's (every element compared with a fit's); spec 2 the Weibull
+block's (flexsurv's name, any order) and the refusals (an unknown
+distribution, a missing, unknown, repeated or unnamed parameter, a
+value that is not a single finite number, a positive parameter at 0, a
+cure fraction outside its range); spec 3 the spline block's (its
+formula with the knots, the warning) and the refusals (knots without a
+spline, a spline without knots, knots out of order, a cure model with a
+spline); spec 4 the cure block's and a refusal of an unknown link,
+with `name`, `unit` and `clock` left to the shared checks, whose tests
+`pex_survival_fit()` has; spec 5 the round trip's (named in another
+order, and unnamed) and the refusals (a matrix of the wrong size, not
+symmetric, with a variance of 0, not positive definite, with a row of
+another name); spec 6 the round trip's (formulas), the print and the
+model block (`pex_add_survival_fit()`, and the curves' values in the
+engine). The cross-check adds flexsurv's own estimates for every kind
+of curve, so the tests need flexsurv only where they compare with
+`pex_survival_fit()`. The function
+builds one curve from a few numbers, so its speed does not matter, and
+it uses base R only, as the web version needs (D113).
+
+Status (10.32a). Done. `test-pex_survival_fit_f.R` runs 27 tests, the
+six new blocks passing, with only the error of 5.1 item 34;
+`test-pex_fit_survival_f.R` has only its four known failures, and the
+full suite has 1,081 tests with the same 24 failing blocks as 10.31's,
+none new. The full cross-check compares 6,356 numbers, all agreeing: the
+162 of the new block (14 curves from flexsurv's and flexsurvcure's
+estimates and covariances, largest relative difference 1.7e-16) and the
+6,194 of before, unchanged to the byte. The help page's examples run,
+`pkgdown::check_pkgdown()` finds no problems, and the guide and the
+validation article knit, with the new sections' tables.
+
+Code review (10.32a). Two correctness findings and four smaller ones.
+(1) The validation table had no rows of the new block, so its section
+showed an empty table, and the count was stale: the full cross-check ran
+again with the final script (above). (2) A cure fraction of 0 or 1 with
+the identity link and a covariance was taken, and its normal
+distribution would draw half the samples outside 0 to 1: it is refused
+now (spec 2). The refusal also refused the cross-check's mixture
+exponential model with the identity link, as flexsurvcure stops it at a
+cure fraction of exactly 0, the bound of its optimizer, with a standard
+error of 0.144; the block takes the gamma model with the identity link
+instead (0.380, standard error 0.0386). The same fit read by
+`pex_survival_fit()` gives no warning, and the PSA would draw negative
+cure fractions in half its samples: 10.33 adds the warnings. (3) The
+typed values went through `exp(log())`, which can change their last
+digit: the parameters keep them as typed. (4) The guide said the curve
+above was fitted in days with `survreg()` (it was fitted in years with
+`flexsurvreg()`), and that `pex_validate()` points out the unused shape
+and scale, which its chunk does not show: reworded. (5) A roxygen line
+over 80 characters: rewrapped. (6) The untracked files of testthat's
+problems: not staged, as files are staged by name.

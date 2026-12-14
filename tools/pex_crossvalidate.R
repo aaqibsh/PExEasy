@@ -4297,6 +4297,122 @@ if (has("flexsurvcure", "flexsurv", "survival")) {
   checks$flexsurvcure <- do.call(rbind, c(cure_rows, cure_psa_rows))
 }
 
+# flexsurv and flexsurvcure: curves from published parameters --------------------------
+
+if (has("flexsurv", "survival")) {
+  # Curves made by pex_survival_curve() (D121) from the parameters of curves
+  # fitted with flexsurv to its bc data in months, without covariates, as a
+  # publication gives them: each parameter on its own scale (the fit's res),
+  # the covariance matrix of the estimates on flexsurv's scale (vcov()) and a
+  # spline's knots. The eight distributions of flexsurvreg(), the three scales
+  # of flexsurvspline() and, with flexsurvcure, mixture and non-mixture cure
+  # models. Each curve's survival at the ends of years 1, 2, 5 and 10 (and 25
+  # for the cure models, where the cured dominate), in a partitioned survival
+  # model in years, is compared with summary() at those times in months; each
+  # parameter's estimate on flexsurv's scale (the log of a lognormal
+  # parameter's value, a cure fraction on its link's scale), standard error
+  # and correlations with those of the fit; and a cure model's cure fraction
+  # with summary(type = "link").
+  pub_formula <- survival::Surv(recyrs * 12, censrec) ~ 1
+  pub_reg <- function(dist) flexsurv::flexsurvreg(pub_formula, data = flexsurv::bc, dist = dist)
+  pub_spline <- function(...) flexsurv::flexsurvspline(pub_formula, data = flexsurv::bc, ...)
+  pub_fits <- list(
+    list(curve = "exponential", fit = pub_reg("exp"), distribution = "exp"),
+    list(curve = "Weibull", fit = pub_reg("weibull"), distribution = "weibull"),
+    list(curve = "Weibull (proportional hazards)", fit = pub_reg("weibullPH"),
+         distribution = "weibullPH"),
+    list(curve = "Gompertz", fit = pub_reg("gompertz"), distribution = "gompertz"),
+    list(curve = "log-logistic", fit = pub_reg("llogis"), distribution = "llogis"),
+    list(curve = "lognormal", fit = pub_reg("lnorm"), distribution = "lnorm"),
+    list(curve = "gamma", fit = pub_reg("gamma"), distribution = "gamma"),
+    list(curve = "generalized gamma", fit = pub_reg("gengamma"), distribution = "gengamma"),
+    list(curve = "spline, hazard scale, 1 internal knot", fit = pub_spline(k = 1),
+         distribution = "spline"),
+    list(curve = "spline, odds scale, 2 internal knots", fit = pub_spline(k = 2, scale = "odds"),
+         distribution = "spline_odds"),
+    list(curve = "spline, normal scale, 1 internal knot",
+         fit = pub_spline(k = 1, scale = "normal"), distribution = "spline_normal"))
+  if (has("flexsurvcure")) {
+    pub_cure <- function(dist, link, mixture) {
+      # flexsurv's warnings of the optimizer's trial steps (NaNs produced).
+      suppressWarnings(flexsurvcure::flexsurvcure(pub_formula, data = flexsurv::bc, dist = dist,
+                                                  link = link, mixture = mixture))
+    }
+    pub_fits <- c(pub_fits, list(
+      list(curve = "mixture cure, Weibull, logistic link",
+           fit = pub_cure("weibull", "logistic", TRUE), distribution = "weibull",
+           cure = "mixture", link = "logistic"),
+      list(curve = "non-mixture cure, lognormal, log(-log) link",
+           fit = pub_cure("lnorm", "loglog", FALSE), distribution = "lnorm",
+           cure = "non_mixture", link = "loglog"),
+      list(curve = "mixture cure, gamma, identity link",
+           fit = pub_cure("gamma", "identity", TRUE), distribution = "gamma", cure = "mixture",
+           link = "identity")))
+  }
+  pub_label <- "Curves from the parameters of fits to flexsurv's bc data, in months"
+  pub_rows <- lapply(pub_fits, function(spec) {
+    fit <- spec$fit
+    pars <- fit$dlist$pars
+    cure <- if (is.null(spec$cure)) "none" else spec$cure
+    args <- c(list("pub", spec$distribution), as.list(stats::setNames(fit$res[pars, "est"], pars)),
+              list(cure = cure, link = if (is.null(spec$link)) "logistic" else spec$link,
+                   unit = "months", cov = stats::vcov(fit)))
+    if (!is.null(fit$knots)) args$knots <- unname(fit$knots)
+    x <- do.call(pex_survival_curve, args)
+    years <- if (cure == "none") c(1, 2, 5, 10) else c(1, 2, 5, 10, 25)
+    model <- pex_add_survival_fit(pex_model(
+      name = "Curve from published parameters", type = "psm",
+      settings = pex_settings(cycle_length = 1, n_cycles = max(years)),
+      states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+      strategies = "Everyone",
+      curves = data.frame(strategy = "Everyone", state = "Alive", expression = x$formulas$survival),
+      state_values = data.frame(state = "Alive", value = "utility", expression = "1")), x)
+    cv <- .pex_survival_curves(pex_run(model), "check")[[1L]]
+    ours <- cv[match(years, cv$time), "Alive (overall survival)"]
+    reference <- summary(fit, t = 12 * years, type = "survival", ci = FALSE, tidy = TRUE)$est
+    p <- x$parameters
+    # flexsurv names the rows and columns of vcov() after the parameters,
+    # except for a single parameter.
+    v <- stats::vcov(fit)
+    if (!is.null(rownames(v))) v <- v[pars, pars, drop = FALSE]
+    se_ref <- sqrt(diag(v))
+    r <- stats::cov2cor(v)
+    pairs <- which(upper.tri(r), arr.ind = TRUE)
+    pairs <- pairs[order(pairs[, 1L], pairs[, 2L]), , drop = FALSE]
+    key <- paste(x$correlations$parameter_1, x$correlations$parameter_2)
+    rho <- x$correlations$correlation[match(paste(p$name[pairs[, 1L]], p$name[pairs[, 2L]]), key)]
+    rho[is.na(rho)] <- 0
+    what <- paste0(spec$curve, ": ", pars)
+    on_scale <- p$value
+    on_scale[p$dist == "lognormal"] <- log(p$value[p$dist == "lognormal"])
+    source <- version_of(if (cure == "none") "flexsurv" else "flexsurvcure")
+    rows <- rbind(
+      compare("flexsurv published", source, pub_label,
+              paste0(spec$curve, ": survival at ", years, ifelse(years == 1, " year", " years")),
+              "", ours, reference, exact(reference)),
+      compare("flexsurv published", source, pub_label,
+              paste(what, "estimate on flexsurv's scale"), "", on_scale,
+              unname(fit$res.t[pars, "est"]), exact(fit$res.t[pars, "est"])),
+      compare("flexsurv published", source, pub_label,
+              paste(what, "standard error"), "", p$se, unname(se_ref), exact(se_ref)),
+      if (nrow(pairs) > 0L) {
+        compare("flexsurv published", source, pub_label,
+                paste0(spec$curve, ": correlation of ", pars[pairs[, 1L]], " and ",
+                       pars[pairs[, 2L]]), "", rho, r[pairs], exact(r[pairs]))
+      })
+    if (cure != "none") {
+      values <- matrix(p$value, nrow = 1, dimnames = list(NULL, p$name))
+      cure_ref <- summary(fit, type = "link", ci = FALSE, tidy = TRUE)$est
+      rows <- rbind(rows, compare("flexsurv published", source, pub_label,
+                                  paste0(spec$curve, ": cure fraction"), "",
+                                  formula_values(x$formulas$cure_fraction, values, 0), cure_ref,
+                                  exact(cure_ref)))
+    }
+    rows
+  })
+  checks$published_curves <- do.call(rbind, pub_rows)
+}
+
 # flexsurv: curves fitted to data ------------------------------------------------------
 
 if (has("flexsurv", "survival")) {
