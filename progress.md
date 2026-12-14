@@ -509,13 +509,25 @@ a value in a way `testServer()` cannot show it:
    add `inits = c(0.5, 1, 1500)` to that `cure_fit()` call (flexsurv's
    starting values, on the natural scale). Checked: with it the block's
    five expectations pass (survival within 2e-16, probabilities 7e-12).
+35. (10.20, a warning, not a failure) `test-pex_survival_fit_f.R`,
+   "pex_survival_fit reproduces a cure model's survival, probabilities and
+   cure fraction": its probit lognormal fit (`cure_fit(rfs, dist =
+   "lnorm", link = "probit", anc = list(sdlog = ~ group))`) gives the
+   Poor group a cure fraction of 1.2e-6, with a coefficient of -5.17 and
+   a standard error of 35 (-5.99 and 263 at `reltol = 1e-14`, with the
+   same log-likelihood, -793.7077): the fit is on its way towards a cure
+   fraction of 0, which the new warning of `pex_survival_fit()` (D111)
+   rightly says. Fix: wrap that `pex_survival_fit()` call in
+   `suppressWarnings()`, or expect the warning with `expect_warning()`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
 value inside `ifelse()`, negative coefficients included ("NaNs produced"),
 and the exponential curve's empty table of correlations gives `max()` of
 nothing. Fix: `log()` only the lognormal values, and skip the correlation
-check for a one-parameter curve.
+check for a one-parameter curve. The new 10.20 block "pex_fit_survival
+fits mixture and non-mixture cure models as flexsurvcure does" uses the
+same `estimation_scale()` and gives two more such warnings.
 
 ### 5.2 Changes made during the code review
 
@@ -12752,3 +12764,605 @@ before this batch). (7) The NEWS bullet on `plogis()` and `pnorm()` now
 starts with them and stands in their alphabetical place. (8) The link
 refusal quotes the links with double quotes, as spec 1 has it.
 
+### 10.20 Cure models fitted in base R (D111)
+
+Design (10.20). `pex_survival_fit()` reads cure models fitted with
+flexsurvcure (D110), but that needs R and flexsurvcure, so the app's page
+*6a. Fit survival curves* and the web version cannot fit them; D110
+[discuss] 5 left this for a later batch. `pex_fit_survival()` fits the
+standard curves in base R (D75); this batch adds mixture and non-mixture
+cure models to it. A probe with the prototype fitted the seven
+distributions of both kinds to flexsurv's `bc` data by prognostic group
+and without groups, to survival's `colon` data (death, by treatment), a
+classic cure dataset, to survival's `veteran` data, which have no plateau,
+and to data simulated in days, against flexsurvcure 1.3.3 at
+`reltol = 1e-14`: where both find a maximum, the log-likelihoods agree
+within 2e-9 (PEx Easy's never lower; higher by 2.37 and 1.06 for the
+Gompertz in days, where flexsurvcure stops short), and, refitted from PEx
+Easy's estimates, flexsurvcure stays there (estimates within 1e-8,
+standard errors within 4e-5).
+
+1. Argument: `pex_fit_survival(..., cure = "none")`, or "mixture" or
+   "non_mixture": every distribution fitted is then that kind of cure
+   model. One kind per call keeps the list named by distribution and the
+   summary's columns (fixed by its tests); a curve's label gives its kind,
+   "mixture cure, Weibull", as for a flexsurvcure fit (D110). The AICs of
+   standard and cure curves fitted to the same data can be compared, as
+   each is the full likelihood of the same data.
+2. The models: mixture S(t) = theta + (1 - theta) S_u(t), with density (1
+   - theta) f_u(t); non-mixture S(t) = theta^(1 - S_u(t)), with density
+   -log(theta) f_u(t) S(t); S_u and f_u are the distribution's survival
+   and density. Theta = plogis(eta), flexsurvcure's default link,
+   estimated on the logit scale, as flexsurvcure estimates it. The other
+   links are read from flexsurvcure fits (D110) but not fitted here: the
+   logit keeps the estimate unbounded and is the default.
+3. Groups: each group other than the first has a coefficient on the logit
+   of the cure fraction and one on the location parameter of the curve, as
+   flexsurvcure's
+   `flexsurvcure(Surv(t, e) ~ group, anc = list(<location> = ~ group))`:
+   the groups differ in their cure fraction and in their curve's location,
+   as in the standard fits, sharing the curve's shape. flexsurvcure's own
+   default, the group on the cure fraction alone, would make the groups
+   share the curve of those not cured.
+4. Names and formulas: those `pex_survival_fit()` writes for that
+   flexsurvcure fit (D110): `rfs_logit_theta`, `rfs_shape`, `rfs_scale`,
+   `rfs_groupMedium` (on the logit of the cure fraction),
+   `rfs_scale_groupMedium` (on the log of the scale), the formulas
+   `survival`, `probability` and `cure_fraction`, the descriptions and
+   correlations; so a curve fitted here and the same model fitted with
+   flexsurvcure give the same parameters and formulas.
+5. Likelihood: each distribution gives its log density at the events and
+   its log survival at the times needed (one source for standard and cure
+   fits, replacing the per-distribution log-likelihoods): standard, the
+   sum of log f at the events and of log S at the censored times, as now;
+   mixture, the sum of log(1 - theta) + log f_u at the events and of
+   log(theta + (1 - theta) S_u) at the censored times, the latter as the
+   log of a sum of exponentials, log theta and log(1 - theta) + log S_u;
+   non-mixture, the sum of log(-log theta) + log f_u at the events and of
+   (1 - S_u) log theta over everyone, 1 - S_u as -expm1(log S_u). Log
+   theta = -log(1 + exp(-eta)) and log(1 - theta) = -log(1 + exp(eta)),
+   without overflow (`.pex_log1pexp()`).
+6. Starting values: cure fits start from cure fits, as standard fits from
+   standard ones (D75): the cure exponential from the standard
+   exponential's closed form and, for the cure fraction, the logit of each
+   group's Kaplan-Meier survival at its last event, kept within 0.05 to
+   0.95; each other from the cure fit that starts it (`.pex_mle_starts`),
+   its curve's estimates mapped as now and its cure fraction's kept, so
+   that a cure curve fits at least as well as the cure curves it contains
+   (the Weibull, Gompertz and gamma the exponential, the generalized gamma
+   the Weibull, lognormal and gamma).
+7. A cure fraction that tends to 0: where the data, or a group's, show no
+   plateau, the likelihood keeps rising as that cure fraction falls
+   towards 0, where a mixture curve has no cure fraction and a non-mixture
+   curve tends to another curve. There is then no maximum: flexsurvcure
+   reports estimates far out with standard errors that mean nothing (the
+   logit of the mixture exponential's cure fraction on `bc` by group -14.7
+   with standard error 579; the non-mixture generalized gamma's -40.7),
+   from which a PSA would draw cure fractions anywhere between 0 and 1.
+   PEx Easy stops such a fit as soon as it improves at a cure fraction
+   below 0.0001 in the data or a group, and lists it as not converged:
+   "did not converge: the likelihood keeps rising as the cure fraction of
+   'Poor' falls towards 0" (without groups, "as the cure fraction falls
+   towards 0"; for several, "as the cure fractions of 'Medium' and 'Poor'
+   fall towards 0"). The check also saves time, as the optimizer would
+   otherwise creep towards 0 for its 1,000 iterations (6 s for the
+   non-mixture generalized gamma on `bc` by group, 0.2 s with it). Without
+   it, the non-mixture lognormal on `veteran` passed the convergence test
+   with a logit of -89 and a standard error of 222. A maximum just above
+   0.0001 can be stopped if the optimizer passes below it on the way,
+   which changes nothing of use: such a cure fraction is 0 for any
+   decision.
+8. The cure fraction with its uncertainty: each cure curve, fitted here or
+   read from flexsurvcure, gains `cure_fraction`, a data frame with a row
+   per covariate pattern: the estimate and its 95% interval, from the
+   normal distribution of its linear predictor on the scale of the link
+   (the one the PSA draws from), turned into a share by the inverse of the
+   link. `print()` shows it after each row's formula, and the app's table
+   of formulas shows it. A cure fraction whose interval runs from near 0
+   to near 1 is not identified by the data, whatever its estimate (on
+   `colon`, the non-mixture exponential's cure fraction of the observation
+   arm, 0.076, has a logit standard error of 1.79, an interval from 0.002
+   to 0.73), and the PSA draws it from that interval.
+9. `pex_survival_fit()` warns of a flexsurvcure fit with the logistic,
+   log(-log) or probit link whose cure fraction, in a covariate pattern,
+   is below 0.0001: such a fit has stopped on its way towards 0, and its
+   estimate and standard error are not reliable (a probe: the mixture
+   probit lognormal fitted to `bc` with the group on the cure fraction and
+   on `sdlog` gives 'Poor' a cure fraction of 1.2e-6, its coefficient
+   -5.17 with standard error 35, and -5.99 with standard error 263 at a
+   tighter tolerance, the same log-likelihood). With the identity link,
+   the cure fraction is on its own scale, where 0 has a finite standard
+   error, and `pex_validate()` warns of draws below 0 (D110).
+10. Hazard plot: a cure curve's hazard is (1 - theta) h_u S_u / (theta +
+    (1 - theta) S_u) (mixture) or -log(theta) h_u S_u (non-mixture), h_u
+    being the distribution's hazard as now; `.pex_fit_hazard_values()`
+    finds the curve's `surv_*()` call inside the survival formula and
+    evaluates the cure fraction's formula.
+11. The app (step 6a): a choice *Cure fraction*, "None", "Mixture cure
+    model" or "Non-mixture cure model", in both views (the guided view
+    hides only its listed expert options, which a test fixes, D85). The
+    page puts in the formula of the chosen group (the column
+    `cure_fraction` is not a group's label), and its table of formulas
+    shows each group's cure fraction with its interval.
+12. A group column or covariate named "survival", "probability" or
+    "cure_fraction": the formulas' columns overwrote a group column's
+    labels (checked: a group column named `survival` lost them, so the app
+    put the first group's formula in for every group), and a standard
+    curve's column `cure_fraction` would be taken for its cure fractions
+    (by `print()` and the app); `pex_fit_survival()` now refuses the three
+    names as group columns, and `pex_survival_fit()` the covariate
+    "cure_fraction", in every fit, not only in cure models (D110).
+13. Validation: the cross-check fits the cure models of both kinds to `bc`
+    by group, `colon` by treatment, the simulated data in days and
+    `veteran`, against flexsurvcure at `reltol = 1e-14`, refitted from PEx
+    Easy's estimates where that raises its log-likelihood: estimates
+    within 1e-5, standard errors within 1e-4 relative and log-likelihoods
+    within 1e-6, as for the standard fits (D75); and where PEx Easy stops
+    a fit at a cure fraction below 0.0001, flexsurvcure's smallest cure
+    fraction is within 0.001 of 0.
+14. Speed: on `bc` by group, the seven cure fits of a kind take about a
+    second in R (each 0.05 to 0.4 s, a stopped one 0.01 to 0.2 s); the
+    standard fits are unchanged.
+15. Not in this batch: the other links; the group on the cure fraction
+    alone; standard and cure curves in one table of one fit; cure models
+    in the report and methods (they report the model's formulas, not the
+    fit).
+
+Specification (10.20).
+
+1. `pex_fit_survival()` gains a last argument, `cure = "none"`, which must
+   be "none", "mixture" or "non_mixture", else "'cure' must be \"none\",
+   \"mixture\" or \"non_mixture\"."; with groups, a group column named
+   "survival", "probability" or "cure_fraction" is refused, whatever
+   `cure`: "the group column 'survival' has the name of a column that
+   holds the formulas: rename it in the data."; `.pex_fit_patterns()`
+   refuses the covariate "cure_fraction" of any fit, with its message of
+   now.
+2. `.pex_mle_logfs` replaces `.pex_mle_loglik`: for each distribution,
+   `function(p, dat, s)` giving
+   `list(f = <log density at dat$ev>, S = <log survival at the rows s>)`,
+   as design 5; a standard fit's log-likelihood is `sum(f) + sum(S)` with
+   `s = dat$ce`.
+3. `.pex_cure_loglik(u, eta, dat, cure)`: the mixture (`s = dat$ce`) and
+   non-mixture (`s` = every row) log-likelihoods of design 5, `eta` being
+   each person's logit of the cure fraction.
+4. A cure fit's estimates, while fitted: the curve's (its base parameters,
+   then the groups' coefficients on its location), then the cure
+   fraction's (the first group's logit, then the other groups'
+   coefficients).
+   `.pex_mle_start(dist, fits, t, d, gi, n_coef, cure = FALSE)` finds the
+   converged fit that starts `dist` (the best by log-likelihood where
+   `.pex_mle_starts` has several), maps its curve's estimates as now, and
+   appends its cure fraction's estimates or, without such a fit, the
+   Kaplan-Meier start of design 6 (the first group's logit, then the
+   differences); without `cure`, it gives the starts of now.
+5. The negative log-likelihood of a cure fit keeps its lowest value; at a
+   new lowest value where a group's logit is below `qlogis(1e-4)`, it
+   signals a condition of class "pex_cure_floor" with those groups, which
+   `pex_fit_survival()` catches around `.pex_mle()` to record the fit as
+   not converged with the note of design 7 (`.pex_cure_floor_note()`:
+   groups quoted with `.pex_q()`, joined with `.pex_and()`).
+6. The curve of a cure fit: `.pex_fit_curve()` with
+   `pars = c("theta", <base parameters>)`, `log_scale = c(FALSE, ...)`,
+   the estimates and covariance in flexsurvcure's order (theta, base
+   parameters, coefficients on theta, coefficients on the location), the
+   coefficients' names `paste0(group, levels[-1])` (on theta), then
+   `paste0(location, "(", group, levels[-1], ")")`, the patterns' design
+   twice, owners "theta" then the location, columns
+   `paste0(group, levels[-1])` twice, and
+   `cure = list(mixture = cure == "mixture", link = "logistic")`; the
+   table's label from `.pex_fit_label()`, its parameter count all
+   estimates; `attr(fits, "data")$cure` holds `cure`.
+7. `.pex_fit_curve()` gives a cure curve `cure_fraction`, after
+   `formulas`: the formulas' label columns, then `estimate`, `lower` and
+   `upper`, the inverse of the link at the linear predictor lp_i (theta
+   and its coefficients' design) and at lp_i -/+ qnorm(0.975) sd_i, sd_i
+   from the covariance of the estimated parameters, the bounds sorted (the
+   log(-log) link decreases). `.pex_cure_links` gains each link's numeric
+   inverse, `inverse_value`. `print.pex_survival_fit()` appends " (95%
+   interval <lower> to <upper>)" to each cure fraction, 4 significant
+   digits.
+8. `pex_survival_fit()`: for a cure fit with the logistic, log(-log) or
+   probit link and a `cure_fraction$estimate` below 1e-4, warns
+   "pex_survival_fit(): the cure fraction is below 0.0001 in row i of the
+   formulas: the fit has stopped on its way towards a cure fraction of 0,
+   so its estimate and standard error are not reliable." (without "in row
+   i of the formulas" for one row; "in rows i and j" for several).
+9. `print.pex_survival_fits()`: a cure fit's first line starts "Mixture
+   cure curves fitted to" or "Non-mixture cure curves fitted to"; its
+   groups' line ends "a group changes each curve's cure fraction and
+   location parameter".
+10. `.pex_fit_hazard_values()`: the curve's `surv_*()` call is the first
+    call, depth first, whose function's name starts with "surv_"; for a
+    cure curve, the hazard of design 10 with theta from
+    `formulas$cure_fraction[row]` and S_u from that call.
+11. The app: a select `fit_cure`, "Cure fraction", with the choices "None"
+    (`"none"`), "Mixture cure model" (`"mixture"`) and "Non-mixture cure
+    model" (`"non_mixture"`), in the first row of the card *Fit*;
+    `pex_fit_survival(..., cure = )` with it ("none" when empty); placing
+    a formula and the table of formulas leave out the column
+    `cure_fraction` from the groups' labels; for a cure curve, the table
+    adds "Cure fraction (95% interval)", such as "0.672 (0.579 to 0.754)",
+    3 significant digits; a sentence on cure models in the text under the
+    plot and in the guided note of the page.
+12. Documentation: `?pex_fit_survival` (`cure`, a paragraph on cure models
+    and one on cure fractions that tend to 0, the return value, TSD 21 and
+    flexsurvcure in the references), `?pex_survival_fit` (`cure_fraction`,
+    the warning), the guide (a chunk fitting cure models in its section
+    *Cure models*), NEWS (bullets for `pex_fit_survival()`, its group
+    columns, `pex_survival_fit()`, and the app), D111, the validation
+    article (a section after *Curves fitted to data*), CLAUDE.md, the
+    function index.
+13. Cross-check: a block after that of `pex_fit_survival()`'s standard
+    curves, run when flexsurvcure is installed: for each of `bc` by group,
+    `colon` (etype 2, years) by `rx`, 400 people simulated in days (seed
+    11: 30% cured, Weibull 1.3 with scale 500 days, censored uniformly
+    to 3,000 days) and `veteran`, and each kind and distribution,
+    flexsurvcure at `reltol = 1e-14` and from PEx Easy's estimates, the
+    higher log-likelihood the reference: estimates (the estimation scale)
+    within 1e-5, standard errors within 1e-4 relative, log-likelihoods
+    within 1e-6; for a fit PEx Easy stops, flexsurvcure's smallest cure
+    fraction against 0 within 0.001 (a flexsurvcure fit that stops with an
+    error is left out, and said so in the article).
+
+Plan (10.20).
+
+1. Tests, new blocks only: test-pex_fit_survival_f.R (flexsurvcure's
+   estimates, standard errors and log-likelihoods of a mixture Weibull and
+   a non-mixture lognormal fitted to `bc` by group, as numbers; each
+   curve's log-likelihood from its own survival formula, the density by
+   central differences; nesting on `colon`; names, descriptions, formulas,
+   labels, parameter counts and `curve`; the stops and their notes on `bc`
+   and `veteran`; the cure fraction's interval against one computed from
+   the parameters' standard errors and correlations; the hazard against
+   the survival formula's; the refusals; the print),
+   test-pex_survival_fit_f.R (the warning of a cure fit at the limit; the
+   interval of the log(-log) link sorted; the covariate "cure_fraction" of
+   a standard fit refused), test-pex_app_fit_f.R (the choice in both
+   views; a cure fit placed for the second group; the cure column of the
+   table).
+2. R/pex_fit_survival_f.R: `.pex_mle_logfs`, `.pex_cure_loglik()`,
+   `.pex_mle_start()`, `pex_fit_survival()`, the print and
+   `.pex_fit_hazard_values()`; R/pex_survival_fit_f.R: `.pex_cure_links`,
+   `.pex_fit_curve()`, `.pex_fit_patterns()`, `print.pex_survival_fit()`,
+   the warning; R/pex_app_fit_f.R and the guided note.
+3. The cross-check block and a full cross-check; the validation article
+   and the guide; the documentation; the full suite, the examples,
+   `pkgdown::check_pkgdown()`, the guide's knit; the page in a browser;
+   the function index; code review; commit.
+
+Plan review (10.20). Each design point has a specification item and a
+test: the argument and the models (design 1 and 2; spec 1, 3; the
+flexsurvcure numbers and each curve's own likelihood), the groups and
+names (design 3 and 4; spec 6; the names' block), the likelihood (design
+5; spec 2 and 3; the flexsurvcure numbers, and the standard fits' existing
+tests, which a change of value would break), the starts (design 6; spec 4;
+nesting), the stops (design 7; spec 5; their block), the cure fraction's
+interval (design 8; spec 7; its blocks), the warning (design 9; spec 8;
+its block), the hazard (design 10; spec 10; its block), the app (design
+11; spec 11; the app's blocks), the group columns (design 12; spec 1; the
+refusals), and the validation (design 13; spec 13). A standard fit gets
+the same estimates (up to the order of sums) and the same table, curves
+and print, so every existing test stands; the existing print of a read
+cure curve gains text after the value its tests match; no dependency is
+added (flexsurvcure only in the cross-check's library). One existing test
+gets the new warning (5.1 item 35): its probit lognormal fit is on its way
+towards a cure fraction of 0, as the warning says.
+
+Status (10.20): done, but for the test fixes of 5.1 items 34 (10.19) and
+35. Tests: the fourteen new blocks pass (nine of the fitter, three of the
+reader, two of the app page). The five files that use the changed
+functions, run again after the review's fixes, give only the known
+failures (items 6, 7, 8 and 34), the warning of item 35 and the two new
+`estimation_scale()` warnings of the fitter's cure block (5.1, "Not
+failures"); the full suite, run before the fixes, adds to the baseline's
+35 failing blocks only items 33 (10.18) and 34 (10.19), with 7,318
+expectations passing. Cross-check: 5,091 numbers, all agree, 492 of them
+new. The 41 fits that converge give 477 rows: estimates within 2.4e-8,
+log-likelihoods within 2.3e-13 and standard errors within 2.9e-5
+relative. The 15 fits PEx Easy stops give a row each: flexsurvcure's
+smallest cure fraction is at most 2.6e-4 (veteran's mixture Gompertz).
+The standard errors' reference is not flexsurvcure's own, as spec 13 had
+it: flexsurvcure has no analytic Hessian, and optim's numerical one, with
+steps of 0.001, puts the standard error of a Gompertz shape per day up to
+43% too low (six disagreements in the first run). The reference is the
+Hessian of flexsurvcure's log-likelihood, rebuilt from its density and
+survival functions (equal to its own within 1e-8), by numDeriv's
+Richardson extrapolation; numDeriv comes with flexsurv, and only the
+cross-check uses it. The guide's chunk is at the end of *Fitting curves
+to data*, not in *Cure models* as plan 12 had it, as that section comes
+first and `pex_fit_survival()` is introduced in the next. The page in a
+browser, in both views: the choice, the table by AIC with the stopped
+fits and their notes, the formulas' table with each group's cure fraction
+and interval, the non-mixture kind; no console errors. The examples,
+`pkgdown::check_pkgdown()` and the guide's knit pass. Speed (spec 14): on
+`bc` by group, the seven mixture curves take 1.4 s and the non-mixture
+0.8 s, a stopped fit up to 0.6 s; on `veteran`, 1.4 s and 0.1 s.
+
+Code review (high): five findings, all fixed. (1) A cure curve's
+`cure_fraction` overwrote a column of labels named `estimate`, `lower` or
+`upper`; such a group column, covariate or column of `newdata` is now
+refused in a cure model, with a request to rename it (checked: the four
+refusals, and standard fits still take the names). (2) A fit was stopped
+at its first best value with a cure fraction below 0.0001, so a maximum
+just above it was lost if the optimizer passed below it on the way. The
+best values now decide at the end, and the fit stops early only below
+1e-8 (checked: the same 15 fits stop, the others with the same
+estimates; on seven datasets, no fit that converges has best values below
+2.2e-4 on its way, nor more than 2.7 logits below its maximum, while an
+early stop at 1e-5, 2.3 logits below 0.0001, would leave less margin than
+that). The crawl costs time: veteran's seven mixture curves take 1.4 s
+rather than 0.06 s, which D111 [discuss] (3) records with the rule; the
+help, NEWS and the article describe it, and the guide's text follows its
+notes. (3) The cross-check compared every fit that did not
+converge with flexsurvcure's smallest cure fraction; a fit that fails for
+another reason now disagrees. (4) The change of the standard errors'
+reference, above and in D111. (5) `plot()` of fits none of which
+converged refused with an empty list of curves, the log(-log) plot too,
+which needs only the data; it now says that no curve converged and draws
+the log(-log) plot (checked). After the fixes, the cross-check's cure
+block gives the same 492 rows (within 5e-12, the CSV's rounding), and a
+full cross-check again compares 5,091 numbers, all agree, with the CSV
+unchanged.
+
+### 10.21 Spline curves fitted in base R (D112)
+
+Design (10.21). `pex_survival_fit()` reads Royston-Parmar spline curves
+fitted with flexsurv's `flexsurvspline()` (D70, D74), but fitting them
+needs R and flexsurv, so the app's page *6a. Fit survival curves* and the
+web version cannot fit them. NICE DSU TSD 21 (Rutherford et al. 2020)
+recommends such flexible models where the standard curves do not follow
+the data's hazard. This batch adds them to `pex_fit_survival()`. A probe
+with a prototype fitted 1 to 5 internal knots on each scale to eight
+datasets (flexsurv's `bc` with and without groups and in whole months,
+survival's `veteran`, `colon` by treatment, `lung` by sex, `ovarian` and
+`aml` by group): every fit converged. With 1 to 3 knots on `bc` by group,
+`veteran`, `colon` and `lung`, against flexsurvspline at `reltol = 1e-14`
+started from PEx Easy's estimates, the knots are identical, the estimates
+within 1e-9 and, on the hazard and odds scales, where flexsurv's Hessian
+is analytic, the standard errors within 1.1e-5 relative; a fit takes 1 to
+16 ms (up to 0.3 s with 4 or 5 knots).
+
+1. Names: `distributions` also takes "spline_<k>", "spline_odds_<k>" and
+   "spline_normal_<k>", a spline on the hazard, odds or normal scale with
+   k = 1 to 5 internal knots (flexsurvspline's `k`), named as the survival
+   helpers `surv_spline()`, `surv_spline_odds()` and
+   `surv_spline_normal()`. The default stays the seven standard curves, so
+   a call of now gives the same fits. With no internal knot, a spline is
+   the Weibull (hazard scale), log-logistic (odds) or lognormal (normal)
+   curve, which are fitted already; five knots keep the app's choice
+   short, and more crowd the event times and follow their noise.
+2. The model (Royston and Parmar 2002), as flexsurvspline and the helpers
+   define it (D70): with x = log t, s(x) = gamma0 + gamma1 x + the sum of
+   gamma_(j+1) v_j(x), a natural cubic spline, linear below the first knot
+   and beyond the last; S(t) = exp(-e^s) on the hazard scale (s is the log
+   cumulative hazard), 1 / (1 + e^s) on the odds scale (the log cumulative
+   odds) and Phi(-s) on the normal scale; the density is s'(x) / t times
+   e^s S, e^s / (1 + e^s)^2 or phi(s), a density only where s' > 0. The
+   knots are where flexsurvspline puts them by default: the boundary
+   knots at the smallest and largest log event time, the internal ones at
+   the quantiles of the log event times at the probabilities 1 / (k + 1)
+   to k / (k + 1) (R's `quantile()`), all groups together. Beyond the last
+   event s is linear in log time, so the extrapolation is a Weibull
+   (hazard scale), log-logistic (odds) or lognormal (normal) tail, whose
+   shape the last knot interval sets.
+3. Groups: each group other than the first has a coefficient on gamma0,
+   as flexsurvspline's `~ group`: a hazard ratio on the hazard scale, an
+   odds ratio of the event by each time on the odds scale and a shift of
+   the probit on the normal scale, constant over time; the groups share
+   the knots and the other coefficients. As for the standard curves,
+   separate curves come from fitting each group's rows on their own.
+4. Names and formulas: those `pex_survival_fit()` writes for the same
+   flexsurvspline fit: `rfs_gamma0`, `rfs_gamma1`, ...,
+   `rfs_groupMedium` (on gamma0), the formulas
+   `surv_spline(time, c(rfs_gamma0 + rfs_groupMedium, rfs_gamma1,
+   rfs_gamma2), c(<knots>))` and `tp_spline(...)` with the knots written
+   exactly, normal distributions for the PSA and the correlations of the
+   estimates; so a curve fitted here and the same curve fitted with
+   flexsurvspline give the same parameters and formulas.
+5. Labels: one call can fit several splines on one scale, so a spline's
+   label gives its number of internal knots: "spline, hazard scale, 1
+   internal knot" or "spline, odds scale, 2 internal knots", in the table,
+   the plot's legend and the parameters' descriptions.
+   `pex_survival_fit()` labels a flexsurvspline fit in the same way, so
+   that the same curve gets the same descriptions, and each spline curve's
+   `curve` gains `knots`, its knots on log time.
+6. Likelihood: with s = B gamma + X beta (B the basis of design 2, X the
+   groups) and s' = D gamma (D the basis's derivative) at each person's
+   log time, the log-likelihood is the sum over the events of
+   log s' - log t + a(s) and over the censored times of b(s), with
+   a = s - e^s and b = -e^s (hazard scale), a = s - 2 log(1 + e^s) and
+   b = -log(1 + e^s) (odds), a = log phi(s) and b = log Phi(-s) (normal).
+   Each term is concave in s or s', which are linear in the estimates, so
+   the log-likelihood is concave where s' > 0 at every event (a convex
+   set): it has at most one maximum, which the fit reaches from any start.
+   Its gradient and Hessian are exact sums over the people, of the basis
+   rows times the first and second derivatives of a and b and 1 / s', so
+   the fit uses them: BFGS with the exact gradient, then Newton steps with
+   the exact Hessian, whose inverse is the covariance. Finite differences
+   lose digits here: flexsurvspline has no analytic Hessian on the normal
+   scale, and optim's numerical one puts its standard errors up to 0.4%
+   off in the probe. `.pex_mle()` gains an optional gradient, Hessian and
+   scale of each estimate.
+7. Starting values: from the nested standard fit, with the other
+   coefficients at 0, which is that curve, so the spline fits at least as
+   well: from the Weibull on the hazard scale (gamma0 = -shape log(scale),
+   gamma1 = shape, a group's coefficient -shape times its coefficient on
+   log(scale)), the log-logistic on the odds scale (the same) and the
+   lognormal on the normal scale (gamma0 = -meanlog / sdlog,
+   gamma1 = 1 / sdlog, a group's coefficient minus its coefficient on
+   meanlog over sdlog); these are fitted too when not asked for. Without
+   a converged one, the exponential's closed form starts the hazard scale
+   (gamma0 = log rate, gamma1 = 1) and the log times' mean m and standard
+   deviation sd the others (gamma1 = 1 / sd, gamma0 = -m / sd). BFGS works
+   on each estimate times the standard deviation of its basis column, as
+   the cubic columns of log time in days reach the hundreds.
+8. Curves that rise: the likelihood needs s' > 0 at the events only, and
+   between them a fitted spline can fall, so that its survival rises: on
+   `ovarian` (12 events), the hazard-scale spline with 5 knots does: its
+   s' reaches -0.013 between 189 and 202 days, within the knots at 148 and
+   307 days. s' is quadratic between knots, so its least value over each
+   interval is exact from three of its values; below the first knot and
+   beyond the last it keeps its value there, where an event keeps it
+   above 0. Such a fit is listed as not converged:
+   "is not a survival curve at its best values: it rises between 148 and
+   307 days; fewer internal knots may suit the data" (the knots around the
+   fall). `pex_survival_fit()` warns of a flexsurvspline fit whose curve
+   rises, in any covariate pattern.
+9. Knots that coincide: with few distinct event times two quantiles can
+   be equal; such a spline is listed as not converged: "cannot be fitted:
+   two of its knots coincide, as the data have too few distinct event
+   times for 3 internal knots".
+10. Hazard plot and colors: a spline's hazard is s'(x) / t times e^s
+    (hazard scale), plogis(s) (odds) or phi(s) / Phi(-s) (normal). Each
+    curve keeps its color, the 22 names in order taking the palette's
+    eight colors, and past eight a dashed and then a dotted line, so that
+    no two curves share both.
+11. No cure model: spline names with `cure` other than "none" are
+    refused.
+12. The app (step 6a): under *Distributions*, *Spline curves* with the
+    three scales (none ticked) and *Internal knots* from 1 to 5 (1 and 2
+    ticked), in both views (the guided view hides only its listed expert
+    options, which a test fixes, D85), hidden with a cure model; each
+    scale ticked is fitted with each number of knots ticked. The text
+    under the plot and the guided note of the page gain a sentence on
+    spline curves.
+13. Validation: the cross-check fits 1 to 3 knots on each scale to `bc`
+    by group, `veteran`, `colon` by treatment and `lung` by sex, against
+    flexsurvspline at `reltol = 1e-14` from its own starting values and
+    from PEx Easy's estimates, the higher log-likelihood the reference:
+    knots within 1e-12, estimates within 1e-5, log-likelihoods within
+    1e-6 and standard errors within 1e-4 relative, against flexsurv's own
+    on the hazard and odds scales and, on the normal scale, against the
+    Hessian of flexsurv's log-likelihood (from `dsurvspline()` and
+    `psurvspline()`) by numDeriv, as in D111, but in coordinates scaled by
+    flexsurv's own numerical covariance, so that every direction has a
+    curvature near 1. numDeriv's steps relative to each estimate, as in
+    D111, are off by 1e-9 to 2e-3 against flexsurv's analytic Hessians of
+    eight hazard and odds fits, with no setting good for all; the scaled
+    ones are within 3.2e-9 of them on all eight, where flexsurv's own
+    numerical Hessian is up to 0.24% off.
+14. Speed: the fifteen spline curves on `bc` by group take about half a
+    second; the standard and cure fits are unchanged.
+15. Not in this batch: knots chosen by the user (flexsurvspline's
+    `knots`), groups on the other coefficients (its `anc`), splines of
+    time, no internal knot, more than five, cure models with splines.
+
+Specification (10.21).
+
+1. `pex_fit_survival()`: `distributions` may also hold the names of
+   `.pex_spline_fits`, `paste0(rep(c("spline", "spline_odds",
+   "spline_normal"), each = 5), "_", 1:5)`; another name is refused:
+   "'x' is not a distribution pex_fit_survival() fits: use
+   'exponential', ..., 'gengamma', or a spline curve such as 'spline_2',
+   'spline_odds_2' or 'spline_normal_2' (1 to 5 internal knots)."; a
+   spline name with `cure` other than "none": "spline curves have no cure
+   model: fit them with cure = \"none\"."; the results are in the order
+   of `c(names(.pex_mle_dists), .pex_spline_fits)`.
+2. `.pex_spline_basis(x, knots)`: `list(B, D)`, matrices with a row per
+   value of `x` (log time) and a column per knot: 1, x, v_j(x), and 0, 1,
+   v_j'(x) = 3((x - k_j)_+^2 - l_j (x - k_min)_+^2 - (1 - l_j)
+   (x - k_max)_+^2).
+3. `.pex_spline_nll(scale, B, D, X, dat)`: `list(value, gradient,
+   hessian)`, functions of the estimates (gamma, then the groups'
+   coefficients) giving the negative log-likelihood of design 6 (infinite
+   where s' is not above 0 at an event or the value is not finite), its
+   gradient and its Hessian.
+4. `.pex_spline_start(helper, fits, t, d, gi, n_coef, k)`: the starting
+   values of design 7.
+5. `.pex_mle(nll, start, gr = NULL, hessian = NULL, parscale = NULL)`:
+   BFGS with `gr` (central differences when NULL) and
+   `control$parscale`; the Newton steps with `gr` and `hessian` when
+   given, else `.pex_num_derivatives()`; otherwise as now.
+6. `.pex_spline_rise(gamma, knots)`: NULL when s' >= 0 from the first
+   knot to the last, else the two knots (log time) around the first
+   interval where its least value is below 0.
+7. `pex_fit_survival()`, each spline: the knots as design 2 (the
+   probabilities `seq(0, 1, length.out = k + 2)[-c(1, k + 2)]`, as
+   flexsurvspline writes them); knots that coincide give the note of
+   design 9; otherwise `.pex_mle()` with the functions of spec 3, the
+   start of spec 4 and `parscale` 1 / (1, 1, the standard deviations of
+   the cubic columns, 1 per group coefficient); a converged fit that
+   rises gives the note of design 8, the times `signif(exp(knot), 3)` in
+   the data's unit. Its row: the label of spec 10, the parameters
+   k + 2 + the groups' coefficients.
+8. A spline's curve: `.pex_fit_curve()` with the helper ("spline",
+   "spline_odds" or "spline_normal"), `pars = paste0("gamma", 0:(k + 1))`,
+   `log_scale` all FALSE, the estimates, all estimated, the covariance,
+   the groups' coefficients on "gamma0" and `knots`.
+9. `.pex_fit_curve()` puts `knots` in `curve` for a spline and passes
+   them to `.pex_fit_label()`.
+10. `.pex_fit_label(helper, cure = NULL, knots = NULL)`: with knots,
+    ", <n> internal knot" (n = length(knots) - 2), with "s" unless n is 1.
+11. `pex_survival_fit()`: for a spline fit, each covariate pattern's
+    coefficients (the estimates plus the effects of its covariates); for
+    the first pattern whose spline falls, a warning
+    "pex_survival_fit(): the curve's survival rises between <a> and <b>
+    <unit>, where its spline falls, so it is not a survival curve." with
+    " in row i of the formulas" before the comma when there are several
+    rows.
+12. `.pex_fit_hazard_values()`: a `surv_spline*()` call gives the hazard
+    of design 10, its `gamma` and `knots` evaluated element by element.
+13. `plot.pex_survival_fits()`: each curve's color and line type by its
+    place in `c(names(.pex_mle_dists), .pex_spline_fits)`
+    (`.pex_series_col()`, `.pex_series_lty()`), the legend with them.
+14. The app: `fit_spline_scales`, "Spline curves", a checkbox group
+    ("Hazard scale" = "spline", "Odds scale" = "spline_odds", "Normal
+    scale" = "spline_normal", none ticked), and `fit_spline_knots`,
+    "Internal knots", "1" to "5" ("1" and "2" ticked), inline, in a
+    panel shown when `input.fit_cure == 'none'`; with no cure model each
+    scale is fitted with each number of knots (`paste(scale, knots, sep =
+    "_")`); scales without knots: "Choose the number of internal knots of
+    the spline curves."; neither a distribution nor a spline: "Choose at
+    least one distribution." (as now).
+15. Documentation: `?pex_fit_survival` (the description, a paragraph on
+    spline curves, `distributions`, Royston and Parmar 2002 in the
+    references), `?pex_survival_fit` (the label, `curve$knots`, the
+    warning), the guide (a chunk in *Fitting curves to data*), the
+    validation article (a section after the cure models'), NEWS (bullets
+    for `pex_fit_survival()`, `pex_survival_fit()` and the app), D112,
+    CLAUDE.md, the function index.
+16. Cross-check: a block after the cure models', as design 13: per fit,
+    the knots, each estimate and standard error, and the log-likelihood.
+
+Plan (10.21).
+
+1. Tests, new blocks only: test-pex_fit_survival_f.R (flexsurvspline's
+   estimates, standard errors and log-likelihoods of three splines fitted
+   to `bc` by group, as numbers; each spline's log-likelihood from its own
+   survival formula, the density by central differences; the knots
+   against `quantile()`; names, labels, descriptions, parameter counts,
+   formulas and `curve$knots`; the gradient and Hessian against central
+   differences; the rising fit on `ovarian` and knots that coincide, with
+   their notes; the hazard against the survival formula's; the refusals;
+   the plot with more than eight curves), test-pex_survival_fit_f.R (the
+   label and knots of a flexsurvspline fit; the warning of a rising fit),
+   test-pex_app_fit_f.R (the choices in both views; splines fitted from
+   the choices; the note without knots; no splines with a cure model).
+2. R/pex_fit_survival_f.R: `.pex_spline_fits`, `.pex_spline_basis()`,
+   `.pex_spline_nll()`, `.pex_spline_start()`, `.pex_spline_rise()`,
+   `.pex_mle()`, `pex_fit_survival()`, the plot and
+   `.pex_fit_hazard_values()`; R/pex_survival_fit_f.R: `.pex_fit_label()`,
+   `.pex_fit_curve()`, the warning; R/pex_app_fit_f.R and the guided note.
+3. The cross-check block and a full cross-check; the validation article
+   and the guide; the documentation; the full suite, the examples,
+   `pkgdown::check_pkgdown()`, the guide's knit; the page in a browser;
+   the function index; code review; commit.
+
+Plan review (10.21). Each design point has a specification item and a
+test: the names and refusals (design 1 and 11; spec 1; the refusals), the
+model and knots (design 2; spec 2 and 7; the knots against `quantile()`
+and each curve's own likelihood), the groups, names and formulas (design
+3 and 4; spec 8; the names' block and flexsurvspline's numbers), the
+labels (design 5; spec 9 and 10; the names' block and the reader's), the
+likelihood and its derivatives (design 6; spec 3 and 5; the numbers, the
+own likelihood and the derivatives' block), the starts (design 7; spec 4;
+the numbers, which a poor start would not reach within tolerance), the
+rising curves (design 8; spec 6, 7 and 11; `ovarian`), the coinciding
+knots (design 9; spec 7; their block), the hazard and colors (design 10;
+spec 12 and 13; the hazard's block and the plot), the app (design 12;
+spec 14; the app's blocks) and the validation (design 13; spec 16). The
+standard and cure fits keep their code path (`.pex_mle()`'s new arguments
+are optional), so every existing test stands; the reader's label of a
+flexsurvspline fit gains its knots, which no existing test checks; no
+dependency is added.

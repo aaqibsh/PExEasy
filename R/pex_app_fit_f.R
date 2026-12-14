@@ -275,6 +275,10 @@
       bslib::card_header("Fit"),
       shiny::div(class = "pex-inline",
                  shiny::textInput("fit_name", "Name of the parameters", "os", width = "12rem"),
+                 shiny::selectInput("fit_cure", "Cure fraction",
+                                    c("None" = "none", "Mixture cure model" = "mixture",
+                                      "Non-mixture cure model" = "non_mixture"),
+                                    width = "14rem"),
                  shiny::conditionalPanel(
                    "input.set_type == 'markov'",
                    shiny::selectInput("fit_clock", "Time in the formulas",
@@ -285,9 +289,9 @@
         "input.fit_source == 'published' || !!input.fit_group",
         shiny::checkboxGroupInput("fit_groups", "Groups to fit", character(0), inline = TRUE),
         shiny::p(class = "text-muted",
-                 "Several groups get one curve with a group effect on its location parameter,",
-                 "so they share its shape; for separate curves, fit one group at a time under",
-                 "different names.")),
+                 "Several groups get one curve with a group effect on its location parameter",
+                 "(and, in a cure model, on its cure fraction), so they share its shape; for",
+                 "separate curves, fit one group at a time under different names.")),
       shiny::checkboxGroupInput("fit_dists", "Distributions", dist_choices, selected = dists,
                                 inline = TRUE),
       shiny::div(class = "pex-actions",
@@ -309,8 +313,10 @@
                "On the log cumulative hazard plot, parallel lines suggest that one curve with",
                "a group effect suits the groups, and straight lines suggest a Weibull curve.",
                "Choose a curve by how closely it follows the data and by whether its",
-               "extrapolation is plausible, not by AIC alone. The data are not saved with the",
-               "model; the parameters you add are.")),
+               "extrapolation is plausible, not by AIC alone. A cure model's curve levels off",
+               "at its cure fraction, the share of people who never have the event; the table",
+               "under Add to the model gives each group's cure fraction with its 95% interval.",
+               "The data are not saved with the model; the parameters you add are.")),
     bslib::card(
       bslib::card_header("Add to the model"),
       shiny::p(class = "text-muted",
@@ -536,10 +542,11 @@
     if (!nzchar(name)) return(fail("Name the parameters, for example os for overall survival."))
     if (length(input$fit_dists) == 0L) return(fail("Choose at least one distribution."))
     clock <- if (model()$type == "psm" || !chosen(input$fit_clock)) "time" else input$fit_clock
+    cure <- if (chosen(input$fit_cure)) input$fit_cure else "none"
     f <- tryCatch(
       shiny::withProgress(message = "Fitting the curves", value = 0.5, {
         pex_fit_survival(d, time, event, name, group = group, distributions = input$fit_dists,
-                         unit = input$fit_unit, clock = clock)
+                         unit = input$fit_unit, clock = clock, cure = cure)
       }),
       error = function(e) {
         fail(.pex_fit_message(conditionMessage(e), lines))
@@ -634,7 +641,7 @@
       return()
     }
     fm <- curve$formulas
-    label <- setdiff(names(fm), c("survival", "probability"))
+    label <- setdiff(names(fm), c("survival", "probability", "cure_fraction"))
     k <- if (length(label) == 0L) 1L else match(input$fit_pattern, as.character(fm[[label[1L]]]))
     if (length(k) != 1L || is.na(k)) {
       notes$add <- .pex_fit_note(error = "Choose the group of the formula.")
@@ -671,8 +678,14 @@
     f <- fits()
     if (is.null(f) || !chosen(input$fit_use) || !input$fit_use %in% names(f)) return(NULL)
     fm <- f[[input$fit_use]]$formulas
-    out <- fm[setdiff(names(fm), c("survival", "probability"))]
+    out <- fm[setdiff(names(fm), c("survival", "probability", "cure_fraction"))]
     out$Formula <- if (model()$type == "psm") fm$survival else fm$probability
+    cf <- f[[input$fit_use]]$cure_fraction
+    if (!is.null(cf)) {
+      num <- \(v) formatC(v, digits = 3, format = "fg", flag = "#")
+      out[["Cure fraction (95% interval)"]] <- paste0(num(cf$estimate), " (", num(cf$lower),
+                                                      " to ", num(cf$upper), ")")
+    }
     out
   })
 

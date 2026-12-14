@@ -677,6 +677,27 @@ against external data. Where the arms' curves differ in shape, as here, where
 they cross, a curve fitted to each arm on its own, with `data` limited to that
 arm and a name for each, lets the shape differ too.
 
+With `cure = "mixture"` or `cure = "non_mixture"`, each distribution is fitted
+as a cure model of the section *Cure models* above, with the logistic link,
+and a group then changes the cure fraction as well as the location parameter.
+Each curve's element `cure_fraction` gives the cure fraction of each group
+with its 95% interval:
+
+```{r}
+cure_fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                              group = "group", cure = "mixture")
+cure_fits
+cure_fits$weibull$cure_fraction
+```
+
+Two curves did not converge: for the generalized gamma, the likelihood keeps
+rising as the cure fraction of the Poor group falls towards 0, and for the
+exponential as those of all three groups fall, so these curves fit those
+groups best with no one cured. At that edge of the model the estimate and its
+standard error are not reliable, so `pex_fit_survival()` lists such a fit
+without a curve, naming the groups. As for a fit by flexsurvcure, check that
+the cure fractions of the others are plausible.
+
 ## Curves from published figures
 
 Most trials publish their survival only as Kaplan-Meier curves.

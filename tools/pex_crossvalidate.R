@@ -2,9 +2,9 @@
 # and other HEOR R packages.
 #
 # A development check, not a package test: heemod, hesim, dampack, BCEA, mgcv,
-# voi, flexsurvcure and IPDfromKM are not dependencies of PExEasy, and Guyot's
-# code is read from survHE's source package on CRAN. Each section runs only
-# when its packages are installed. The comparisons are written to
+# voi, flexsurvcure, numDeriv and IPDfromKM are not dependencies of PExEasy,
+# and Guyot's code is read from survHE's source package on CRAN. Each section
+# runs only when its packages are installed. The comparisons are written to
 # vignettes/articles/pexeasy-validation.csv, which the validation article
 # shows; the key reference numbers are also in the package tests. Run from the
 # root of the package:
@@ -19,9 +19,10 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 # microsimulation (3 for the 20 numbers of the one with time in a state),
 # three standard errors of the difference between two PSAs, for curves fitted
 # to data what two optimizers stopping near the same maximum can differ by
-# (1e-5 for estimates, 0.01% for standard errors, 1e-6 for log-likelihoods),
-# and for patient data rebuilt from published curves the reconstruction errors
-# that Guyot et al. (2012) report.
+# (1e-5 for estimates, 0.01% for standard errors, 1e-6 for log-likelihoods;
+# 0.001 for a cure fraction that falls towards 0), and for patient data
+# rebuilt from published curves the reconstruction errors that Guyot et al.
+# (2012) report.
 compare <- function(check, source, model, quantity, strategy, pex, reference,
                     allowed) {
   data.frame(check = check, source = source, model = model,
@@ -4405,6 +4406,148 @@ if (has("flexsurv", "survival")) {
     }))
   })
   checks$fitted <- do.call(rbind, c(mle_rows, list(km_rows), hazard_rows, pyears_rows))
+}
+
+# flexsurvcure: cure curves fitted to data ---------------------------------------------
+
+if (has("flexsurvcure", "flexsurv", "survival", "numDeriv")) {
+  # pex_fit_survival(cure = ) fits mixture and non-mixture cure models with a
+  # logistic link by maximum likelihood in base R (D111). Its estimates (on the
+  # scale they are estimated on), standard errors and log-likelihoods are
+  # compared with flexsurvcure's at a tight tolerance (reltol 1e-14), fitted
+  # from flexsurvcure's own start and from PEx Easy's estimates, the fit with
+  # the higher log-likelihood the reference: on bc by prognostic group,
+  # survival's colon data (deaths, in years) by treatment, 400 people
+  # simulated in days with 30% cured, and veteran as one curve, in days. A
+  # group changes the cure fraction and, through anc, the location parameter.
+  # flexsurvcure's own standard errors come from optim's Hessian by finite
+  # differences with steps of 0.001, too coarse where a parameter is about that
+  # size, such as a Gompertz shape per day; the reference standard errors are
+  # those of the Hessian of flexsurvcure's log-likelihood (its own density and
+  # survival functions) by numDeriv's Richardson extrapolation, at
+  # flexsurvcure's estimates. Where PEx Easy stops a fit because the likelihood
+  # keeps rising as a cure fraction falls towards 0, flexsurvcure's fit from
+  # its own start (at its default tolerance where reltol 1e-14 stops with an
+  # error) is compared with that limit: its smallest cure fraction is within
+  # 0.001 of 0. A flexsurvcure fit that stops with an error even so is left
+  # out.
+  cure_location <- c(exponential = "rate", weibull = "scale", gompertz = "rate",
+                     loglogistic = "scale", lognormal = "meanlog", gamma = "rate",
+                     gengamma = "mu")
+  # flexsurvcure's log-likelihood at b, its estimation scale, from its density
+  # and survival functions and the fit's model matrices.
+  flexsurvcure_loglik <- function(fit, b, time, event) {
+    dl <- fit$dlist
+    k <- length(dl$pars)
+    pars <- lapply(seq_len(k), function(j) {
+      covs <- fit$mx[[dl$pars[j]]]
+      lp <- b[j]
+      if (length(covs) > 0L) {
+        lp <- lp + drop(fit$data$mml[[dl$pars[j]]][, -1L, drop = FALSE] %*% b[k + covs])
+      }
+      dl$inv.transforms[[j]](lp)
+    })
+    names(pars) <- dl$pars
+    rows <- function(keep) lapply(pars, \(v) if (length(v) > 1L) v[keep] else v)
+    e <- event == 1
+    sum(do.call(fit$dfns$d, c(list(time[e], log = TRUE), rows(e)))) +
+      sum(do.call(fit$dfns$p, c(list(time[!e], lower.tail = FALSE, log.p = TRUE), rows(!e))))
+  }
+  colon_deaths <- subset(survival::colon, etype == 2)
+  colon_deaths$years <- colon_deaths$time / 365.25
+  set.seed(11)
+  is_cured <- stats::runif(400) < 0.3
+  cure_t <- ifelse(is_cured, Inf, stats::rweibull(400, 1.3, 500))
+  cure_c <- stats::runif(400, 0, 3000)
+  cure_sim <- data.frame(days = pmin(cure_t, cure_c), ev = as.numeric(cure_t <= cure_c))
+  cure_sets <- list(
+    list(label = "Cure curves fitted by PEx Easy to flexsurv's bc data by prognostic group",
+         data = flexsurv::bc, time = "recyrs", event = "censrec", group = "group",
+         unit = "years"),
+    list(label = paste("Cure curves fitted by PEx Easy to survival's colon data (deaths)",
+                       "by treatment, in years"),
+         data = colon_deaths, time = "years", event = "status", group = "rx", unit = "years"),
+    list(label = "Cure curves fitted by PEx Easy to 400 simulated people, 30% cured, in days",
+         data = cure_sim, time = "days", event = "ev", group = NULL, unit = "days"),
+    list(label = "Cure curves fitted by PEx Easy to survival's veteran data, in days",
+         data = survival::veteran, time = "time", event = "status", group = NULL,
+         unit = "days"))
+  cure_left_out <- character(0)
+  cure_fit_rows <- lapply(cure_sets, function(set) {
+    f <- stats::as.formula(paste0("survival::Surv(", set$time, ", ", set$event, ") ~ ",
+                                  if (is.null(set$group)) "1" else set$group))
+    groups <- if (!is.null(set$group)) levels(factor(set$data[[set$group]]))
+    time <- set$data[[set$time]]
+    event <- set$data[[set$event]]
+    do.call(rbind, lapply(c("mixture", "non_mixture"), function(cure) {
+      fits <- pex_fit_survival(set$data, set$time, set$event, "s", group = set$group,
+                               unit = set$unit, cure = cure)
+      table <- attr(fits, "table")
+      do.call(rbind, lapply(names(mle_dists), function(dist) {
+        reference_fit <- function(control = list(reltol = 1e-14, maxit = 10000), ...) {
+          anc <- if (!is.null(set$group)) stats::setNames(list(f[-2L]), cure_location[[dist]])
+          # flexsurv's warnings of the optimizer's trial steps (NaNs produced).
+          tryCatch(suppressWarnings(flexsurvcure::flexsurvcure(
+            f, data = set$data, dist = mle_dists[[dist]], link = "logistic",
+            mixture = cure == "mixture", anc = anc, control = control, ...)),
+            error = function(e) NULL)
+        }
+        row <- table[table$distribution == dist, ]
+        own <- reference_fit()
+        if (!row$converged) {
+          # A fit that does not converge for any other reason disagrees.
+          floor_note <- "did not converge: the likelihood keeps rising as the cure fraction"
+          if (!startsWith(row$note, floor_note)) {
+            return(compare("flexsurvcure stop", version_of("flexsurvcure"), set$label,
+                           paste0(row$label, ": converged"), "", 0, 1, 0))
+          }
+          if (is.null(own)) own <- reference_fit(control = list())
+          if (is.null(own)) {
+            cure_left_out <<- c(cure_left_out, paste0(set$label, ": ", row$label))
+            return(NULL)
+          }
+          nd <- if (!is.null(groups)) stats::setNames(data.frame(groups), set$group)
+          theta <- summary(own, newdata = nd, type = "link", ci = FALSE, tidy = TRUE)$est
+          return(compare("flexsurvcure stop", version_of("flexsurvcure"), set$label,
+                         paste0(row$label, ": smallest cure fraction"),
+                         if (is.null(groups)) "" else groups[which.min(theta)], 0, min(theta),
+                         1e-3))
+        }
+        x <- fits[[dist]]
+        p <- x$parameters
+        ours <- reference_fit(inits = c(stats::plogis(p$value[1L]), p$value[-1L]))
+        candidates <- Filter(Negate(is.null), list(own, ours))
+        if (length(candidates) == 0L) {
+          cure_left_out <<- c(cure_left_out, paste0(set$label, ": ", row$label))
+          return(NULL)
+        }
+        ref <- candidates[[which.max(vapply(candidates, `[[`, numeric(1), "loglik"))]]
+        b <- unname(ref$res.t[, "est"])
+        stopifnot(abs(flexsurvcure_loglik(ref, b, time, event) - ref$loglik) < 1e-8)
+        # The steps in units of flexsurvcure's own standard errors.
+        s <- unname(sqrt(diag(ref$cov)))
+        hessian <- numDeriv::hessian(\(u) flexsurvcure_loglik(ref, b + u * s, time, event),
+                                     rep(0, length(b)), method.args = list(eps = 0.1, r = 6))
+        se_ref <- s * sqrt(diag(solve(-hessian)))
+        estimate <- p$value
+        estimate[p$dist == "lognormal"] <- log(estimate[p$dist == "lognormal"])
+        name <- paste0(row$label, ": ", sub("^s_", "", p$name))
+        rbind(
+          compare("flexsurvcure fit", version_of("flexsurvcure"), set$label,
+                  paste(name, "estimate"), "", estimate, b, 1e-5),
+          compare("flexsurvcure fit", version_of("flexsurvcure"), set$label,
+                  paste(name, "standard error"), "", p$se, se_ref, 1e-4 * se_ref),
+          compare("flexsurvcure fit", version_of("flexsurvcure"), set$label,
+                  paste0(row$label, ": log-likelihood"), "", x$statistics$log_likelihood,
+                  ref$loglik, 1e-6))
+      }))
+    }))
+  })
+  checks$cure_fitted <- do.call(rbind, cure_fit_rows)
+  if (length(cure_left_out) > 0L) {
+    message("Left out, flexsurvcure stopped with an error: ",
+            paste(cure_left_out, collapse = "; "))
+  }
 }
 
 # Guyot's algorithm: patient data from published curves --------------------------------

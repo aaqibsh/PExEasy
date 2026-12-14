@@ -3642,3 +3642,65 @@ later), **Open** (needs your input before going further).
   package version 1.3.3; 2025. Rutherford MJ, Lambert PC, Sweeting MJ, et
   al. NICE DSU Technical Support Document 21: flexible methods for
   survival analysis. 2020.
+
+### D111. Cure models fitted in base R — Adopted **[discuss]**
+- **What:** `pex_fit_survival(cure = "mixture")` or `"non_mixture"` fits
+  the seven distributions as cure models with the logistic link, the group
+  acting on the cure fraction and on the curve's location (10.20); the
+  app's page *6a. Fit survival curves* offers them, so the web version
+  fits them too. Each cure curve, fitted or read with
+  `pex_survival_fit()`, gains `cure_fraction`, the cure fraction of each
+  covariate pattern with its 95% interval; a fit whose best values have
+  a cure fraction below 0.0001 is listed as not converged, and
+  `pex_survival_fit()` warns of a flexsurvcure fit at that limit (with
+  the logistic, log(-log) or probit link: with the identity link, 0 is
+  an ordinary value). A group column or covariate named "survival",
+  "probability" or "cure_fraction", the columns of the formulas, is
+  refused in every fit, and one named "estimate", "lower" or "upper",
+  the columns of `cure_fraction`, in a cure model.
+- **Why:** D110 [discuss] 5. Without it, cure models needed R and
+  flexsurvcure, which the app and the web version lack (D75, D77).
+- **How:** each distribution gives its log density at the events and its
+  log survival where needed, one source for standard and cure likelihoods;
+  mixture S = theta + (1 - theta) S_u and non-mixture S = theta^(1 - S_u),
+  theta = plogis(eta), in logs without overflow. Cure fits start from cure
+  fits, as the standard ones (D75), the cure fraction from each group's
+  Kaplan-Meier tail, so that a cure curve fits at least as well as those
+  it contains. The parameters and formulas are those of
+  `pex_survival_fit()` for the same flexsurvcure fit
+  (`flexsurvcure(Surv(t, e) ~ group, anc = list(<location> = ~ group))`).
+  Checked against flexsurvcure 1.3.3 on four datasets: estimates within
+  1e-5, standard errors within 1e-4 relative, log-likelihoods within 1e-6
+  (41 fits); the standard errors against the Hessian of flexsurvcure's
+  log-likelihood by numDeriv's Richardson extrapolation, since its own,
+  from optim's steps of 0.001, put a Gompertz shape per day's up to 43%
+  too low. Each of the 15 fits stopped ends in flexsurvcure with a cure
+  fraction within 0.001 of 0.
+- **[discuss]:** (1) The logistic link only, flexsurvcure's default, whose
+  estimate is unbounded; the others are read (D110). (2) The group acts on
+  the cure fraction and on the location, so that groups differ as in the
+  standard fits plus a cure fraction of their own; flexsurvcure's default
+  `~ group` acts on the cure fraction alone, which would make the groups
+  share the curve of those not cured. (3) A fit whose best values have a
+  cure fraction below 0.0001 is not converged: where the likelihood keeps
+  rising towards 0 there is no maximum, flexsurvcure reports estimates
+  far out (a logit of -14.7 with a standard error of 579), and a PSA
+  would draw cure fractions anywhere between 0 and 1. The best values
+  decide, not the first to pass below 0.0001, so that a maximum just
+  above it is kept; the fit stops early once its best values have a cure
+  fraction below 1e-8 (on seven datasets, no fit that converges has best
+  values below a cure fraction of 2.2e-4 on its way, nor more than 2.7
+  logits below its maximum). The crawl to 1e-8 costs time: veteran's
+  seven mixture curves take 1.4 seconds rather than 0.06 with a stop at
+  0.0001. A fit with a cure fraction above it but an interval from near
+  0 to near 1 is kept, and its interval shows it. (4) One kind of curve
+  per call: standard and cure curves are compared by fitting twice. (5)
+  The report and the methods describe the model's formulas, not the fit,
+  so they have nothing new.
+- References: Amdahl J. flexsurvcure: Flexible Parametric Cure Models. R
+  package version 1.3.3; 2025. Rutherford MJ, Lambert PC, Sweeting MJ, et
+  al. NICE DSU Technical Support Document 21: flexible methods for
+  survival analysis. 2020. Lambert PC, Thompson JR, Weston CL, Dickman PW.
+  Estimating and modeling the cure fraction in population-based cancer
+  survival analysis. Biostatistics. 2007;8(3):576-594.
+  doi:10.1093/biostatistics/kxl030.

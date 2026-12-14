@@ -24,17 +24,19 @@
                                   "\"lnorm\", \"gamma\" or \"gengamma\"")
 
 # flexsurvcure's links of the cure fraction theta (D110): the name's prefix of
-# its parameter, its scale and its link in descriptions, and its inverse in
-# formulas, of the text of theta with its covariates' effects.
+# its parameter, its scale and its link in descriptions, its inverse in
+# formulas, of the text of theta with its covariates' effects, and its inverse
+# of numbers (D111).
 .pex_cure_links <- list(
   logistic = list(prefix = "logit_", scale = ", on the logit scale", of = "logit(theta)",
-                  inverse = \(lp) paste0("plogis(", lp, ")")),
+                  inverse = \(lp) paste0("plogis(", lp, ")"), inverse_value = stats::plogis),
   loglog = list(prefix = "loglog_", scale = ", on the log(-log) scale", of = "log(-log(theta))",
-                inverse = \(lp) paste0("exp(-exp(", lp, "))")),
+                inverse = \(lp) paste0("exp(-exp(", lp, "))"), inverse_value = \(x) exp(-exp(x))),
   probit = list(prefix = "probit_", scale = ", on the probit scale", of = "probit(theta)",
-                inverse = \(lp) paste0("pnorm(", lp, ")")),
+                inverse = \(lp) paste0("pnorm(", lp, ")"), inverse_value = stats::pnorm),
   identity = list(prefix = "", scale = "", of = "theta",
-                  inverse = \(lp) ifelse(grepl(" ", lp, fixed = TRUE), paste0("(", lp, ")"), lp))
+                  inverse = \(lp) ifelse(grepl(" ", lp, fixed = TRUE), paste0("(", lp, ")"), lp),
+                  inverse_value = identity)
 )
 
 #' Survival curves from fitted models
@@ -75,9 +77,13 @@
 #' formulas turn it into a share with `plogis()`, `exp(-exp())` or `pnorm()`.
 #' As in flexsurvcure, the covariates of the fit's formula act on the cure
 #' fraction and those of `anc` on the other parameters. The column
-#' `cure_fraction` of `formulas` gives the cure fraction of each curve. A cure
-#' fraction is an extrapolation: check that it is plausible (Rutherford et al.
-#' 2020).
+#' `cure_fraction` of `formulas` gives the cure fraction of each curve, and
+#' the element `cure_fraction` its value with a 95% interval. A cure fraction
+#' is an extrapolation: check that it is plausible (Rutherford et al. 2020).
+#' With the logistic, log(-log) or probit link, a cure fraction below 0.0001
+#' means that the fit has stopped on its way towards a cure fraction of 0,
+#' where the likelihood keeps rising with no maximum and the estimate and its
+#' standard error are not reliable; `pex_survival_fit()` then warns.
 #'
 #' With the identity link, the cure fraction is normal on its own scale, so
 #' the probabilistic analysis can draw it below 0 or above 1. A value above 1,
@@ -113,7 +119,10 @@
 #'   fit without covariates gives one curve, and a fit whose covariates are
 #'   all factors (or text) of the data gives one curve per combination of
 #'   their levels; other fits need it. Other columns, such as the strategy
-#'   each curve is for, are kept in `formulas`.
+#'   each curve is for, are kept in `formulas`. A covariate or a column cannot
+#'   be named `survival`, `probability` or `cure_fraction`, the columns of
+#'   `formulas` that hold formulas, nor, in a cure model, `estimate`, `lower`
+#'   or `upper`, the columns of the element `cure_fraction`.
 #'
 #' @return A `pex_survival_fit` object, a list with
 #'   * `parameters` and `correlations`: rows in the format of [pex_model()];
@@ -126,7 +135,12 @@
 #'     and `relative = TRUE` for a fit with background hazards;
 #'   * `statistics`: the number of people `n`, the `events`, the
 #'     `log_likelihood`, `aic` and `bic` (with the number of people, as
-#'     flexsurv's `BIC()`), or `NULL` if the fit does not keep them.
+#'     flexsurv's `BIC()`), or `NULL` if the fit does not keep them;
+#'   * for a cure model, `cure_fraction`: a data frame with a row per curve,
+#'     the columns of `newdata` (or the levels of the covariates), and the
+#'     cure fraction's `estimate` with the `lower` and `upper` ends of its 95%
+#'     interval, from the normal distribution of the cure fraction on the
+#'     scale of the link.
 #' @seealso [pex_survival] for the formulas, [pex_add_survival_fit()], and
 #'   [pex_compare_observed()] to compare a model's survival with the data.
 #' @references
@@ -284,7 +298,8 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   }
   out <- .pex_fit_curve(list(helper = helper, pars = pars, log_scale = log_scale,
                              estimates = est, opt = opt, cov = v, coefs = coefs,
-                             patterns = .pex_fit_patterns(fit, newdata, coefs, fn), knots = knots,
+                             patterns = .pex_fit_patterns(fit, newdata, coefs, !is.null(cure), fn),
+                             knots = knots,
                              statistics = statistics, cure = cure),
                         name, unit, clock, fn)
   # A relative survival model: flexsurv keeps the background hazards in the
@@ -295,6 +310,17 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     warning(fn, "(): the fit has background hazards (bhazard), so its curve is a relative ",
             "survival curve, of the excess hazard alone: combine it with the population's ",
             "survival in the model, such as a life table's.", call. = FALSE)
+  }
+  # A link whose scale runs to minus or plus infinity at a cure fraction of 0
+  # takes a likelihood that keeps rising towards 0 far out, with a standard
+  # error that means nothing (D111).
+  low <- which(out$cure_fraction$estimate < 1e-4)
+  if (!is.null(cure) && cure$link != "identity" && length(low) > 0L) {
+    where <- if (nrow(out$formulas) == 1L) "" else
+      paste0(" in ", if (length(low) == 1L) "row " else "rows ", .pex_and(low), " of the formulas")
+    warning(fn, "(): the cure fraction is below 0.0001", where, ": the fit has stopped on its ",
+            "way towards a cure fraction of 0, so its estimate and standard error are not ",
+            "reliable.", call. = FALSE)
   }
   out
 }
@@ -468,13 +494,32 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     formulas$cure_fraction <- theta
   }
   row.names(formulas) <- NULL
+  out <- list(parameters = parameters, correlations = correlations, formulas = formulas)
   curve <- list(name = name, distribution = helper, label = label, unit = unit, clock = clock)
   if (!is.null(cure)) {
     curve$cure <- if (cure$mixture) "mixture" else "non_mixture"
     curve$link <- cure$link
+    # The cure fraction of each row with its 95% interval (D111), from the
+    # normal distribution of its linear predictor on the link's scale, which
+    # the PSA draws from: the cure fraction and its coefficients, a row of
+    # the design `a` over all estimates. The bounds are sorted, as the
+    # log(-log) link decreases.
+    on_theta <- patterns$owner == pars[1L]
+    a <- cbind(1, matrix(0, length(rows), n_par - 1L),
+               patterns$design * rep(on_theta, each = length(rows)))
+    lp <- drop(a %*% estimates)
+    a_opt <- a[, opt, drop = FALSE]
+    sd <- if (length(opt) > 0L) sqrt(pmax(rowSums((a_opt %*% v) * a_opt), 0)) else 0 * lp
+    z <- stats::qnorm(0.975)
+    ends <- cbind(link$inverse_value(lp - z * sd), link$inverse_value(lp + z * sd))
+    cure_fraction <- patterns$labels
+    cure_fraction$estimate <- link$inverse_value(lp)
+    cure_fraction$lower <- pmin(ends[, 1L], ends[, 2L])
+    cure_fraction$upper <- pmax(ends[, 1L], ends[, 2L])
+    row.names(cure_fraction) <- NULL
+    out$cure_fraction <- cure_fraction
   }
-  structure(list(parameters = parameters, correlations = correlations, formulas = formulas,
-                 curve = curve, statistics = est$statistics),
+  structure(c(out, list(curve = curve, statistics = est$statistics)),
             class = "pex_survival_fit")
 }
 
@@ -482,8 +527,9 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 # combination of the levels of factor covariates), `design` (one row per
 # pattern, one column per coefficient of the fit, as flexsurv's
 # form.model.matrix() builds it) and, for each coefficient, the parameter it
-# acts on (`owner`) and its covariate column (`column`).
-.pex_fit_patterns <- function(fit, newdata, coefs, fn) {
+# acts on (`owner`) and its covariate column (`column`). `cure_model` says
+# whether the fit is a cure model, whose labels go beside its cure fractions.
+.pex_fit_patterns <- function(fit, newdata, coefs, cure_model, fn) {
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (is.null(newdata) && length(coefs) == 0L) {
     return(list(labels = data.frame(row.names = 1L), design = matrix(0, 1L, 0L),
@@ -493,8 +539,12 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   if (length(coefs) > 0L && (!inherits(terms, "terms") || !is.list(fit$all.formulae))) {
     refuse("PEx Easy does not recognize the covariates of this fit.")
   }
-  # The columns of `formulas` that hold formulas.
-  reserved <- c("survival", "probability", if (inherits(fit, "flexsurvcure")) "cure_fraction")
+  # The columns of `formulas` that hold formulas: a column of labels cannot
+  # take their names, in any fit, so that a cure model's cure fraction is
+  # never mistaken for one; nor, in a cure model, those of the element
+  # `cure_fraction` that hold its estimate and interval (D111).
+  reserved <- c("survival", "probability", "cure_fraction")
+  interval <- if (cure_model) c("estimate", "lower", "upper") else character(0)
   if (is.null(newdata)) {
     vars <- as.list(attr(terms, "variables"))[-1L]
     var_names <- vapply(vars, \(v) paste(deparse(v), collapse = ""), "")
@@ -502,6 +552,12 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     if (length(taken) > 0L) {
       refuse("the fit's covariate ", .pex_q(taken[1L]), " has the name of a column that holds ",
              "the formulas: rename it in the data and fit the curve again.")
+    }
+    taken <- intersect(var_names, interval)
+    if (length(taken) > 0L) {
+      refuse("the fit's covariate ", .pex_q(taken[1L]), " has the name of a column of the ",
+             "element 'cure_fraction', which holds each cure fraction with its 95% interval: ",
+             "rename it in the data and fit the curve again.")
     }
     xlev <- fit$covdata$xlev
     classes <- attr(terms, "dataClasses")[var_names]
@@ -523,6 +579,12 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     if (length(taken) > 0L) {
       refuse("'newdata' cannot have a column named ", .pex_q(taken[1L]), ", which holds the ",
              "formulas.")
+    }
+    taken <- intersect(names(newdata), interval)
+    if (length(taken) > 0L) {
+      refuse("'newdata' cannot have a column named ", .pex_q(taken[1L]), " in a cure model, ",
+             "whose element 'cure_fraction' holds each cure fraction with its 95% interval in ",
+             "columns 'estimate', 'lower' and 'upper'.")
     }
   }
   if (length(coefs) == 0L) {
@@ -636,7 +698,11 @@ print.pex_survival_fit <- function(x, ...) {
     }
     cat("  ", tags[1], f$survival[i], "\n  ", tags[2], f$probability[i], "\n", sep = "")
     if (!is.null(cure)) {
-      cat("  ", tags[3], f$cure_fraction[i], " = ", signif(cure[[i]], 4), "\n", sep = "")
+      cf <- x$cure_fraction
+      interval <- if (!is.null(cf)) {
+        paste0(" (95% interval ", signif(cf$lower[i], 4), " to ", signif(cf$upper[i], 4), ")")
+      }
+      cat("  ", tags[3], f$cure_fraction[i], " = ", signif(cure[[i]], 4), interval, "\n", sep = "")
     }
   }
   invisible(x)

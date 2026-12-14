@@ -31,7 +31,10 @@ covariate of the fit, such as one row per treatment arm. Without it, a
 fit without covariates gives one curve, and a fit whose covariates are
 all factors (or text) of the data gives one curve per combination of
 their levels; other fits need it. Other columns, such as the strategy
-each curve is for, are kept in \code{formulas}.}
+each curve is for, are kept in \code{formulas}. A covariate or a column cannot
+be named \code{survival}, \code{probability} or \code{cure_fraction}, the columns of
+\code{formulas} that hold formulas, nor, in a cure model, \code{estimate}, \code{lower}
+or \code{upper}, the columns of the element \code{cure_fraction}.}
 }
 \value{
 A \code{pex_survival_fit} object, a list with
@@ -46,7 +49,12 @@ a cure model also \code{cure} (\code{"mixture"} or \code{"non_mixture"}) and \co
 and \code{relative = TRUE} for a fit with background hazards;
 \item \code{statistics}: the number of people \code{n}, the \code{events}, the
 \code{log_likelihood}, \code{aic} and \code{bic} (with the number of people, as
-flexsurv's \code{BIC()}), or \code{NULL} if the fit does not keep them.
+flexsurv's \code{BIC()}), or \code{NULL} if the fit does not keep them;
+\item for a cure model, \code{cure_fraction}: a data frame with a row per curve,
+the columns of \code{newdata} (or the levels of the covariates), and the
+cure fraction's \code{estimate} with the \code{lower} and \code{upper} ends of its 95\%
+interval, from the normal distribution of the cure fraction on the
+scale of the link.
 }
 }
 \description{
@@ -87,9 +95,13 @@ the fit's link, such as \code{rfs_logit_theta} for the logistic link, and the
 formulas turn it into a share with \code{plogis()}, \code{exp(-exp())} or \code{pnorm()}.
 As in flexsurvcure, the covariates of the fit's formula act on the cure
 fraction and those of \code{anc} on the other parameters. The column
-\code{cure_fraction} of \code{formulas} gives the cure fraction of each curve. A cure
-fraction is an extrapolation: check that it is plausible (Rutherford et al.
-2020).
+\code{cure_fraction} of \code{formulas} gives the cure fraction of each curve, and
+the element \code{cure_fraction} its value with a 95\% interval. A cure fraction
+is an extrapolation: check that it is plausible (Rutherford et al. 2020).
+With the logistic, log(-log) or probit link, a cure fraction below 0.0001
+means that the fit has stopped on its way towards a cure fraction of 0,
+where the likelihood keeps rising with no maximum and the estimate and its
+standard error are not reliable; \code{pex_survival_fit()} then warns.
 
 With the identity link, the cure fraction is normal on its own scale, so
 the probabilistic analysis can draw it below 0 or above 1. A value above 1,

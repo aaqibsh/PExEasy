@@ -1,9 +1,10 @@
-# PEx Easy survival curves fitted to data (D75) --------------------------------
+# PEx Easy survival curves fitted to data (D75, cure models D111) --------------
 #
 # Maximum likelihood in base R, with no survival or flexsurv function, so that
 # the web version can fit curves. Each curve has flexsurv's parameters and is
 # estimated on flexsurv's scale (the log of each positive parameter), so a
-# fitted curve is a pex_survival_fit curve like one read from a flexsurv fit.
+# fitted curve is a pex_survival_fit curve like one read from a flexsurv fit,
+# and a cure curve one like that of the same flexsurvcure fit.
 
 # The distributions, in the order of the results: flexsurv's parameters,
 # whether flexsurv estimates each on the log scale, and the parameter a group
@@ -93,56 +94,81 @@
   out
 }
 
-# Log-likelihoods: the sum of log f(t) over the events and of log S(t) over the
-# censored times, with `p` the parameters of each person (vectors as long as
-# the data) and `dat` the data (`t`, `lt` = log t, and the rows of the events,
-# `ev`, and of the censored times, `ce`). Where log f = log h + log S in closed
-# form, log S is summed over everyone.
-.pex_mle_loglik <- list(
-  exponential = function(p, dat) {
-    sum(log(p$rate[dat$ev])) - sum(p$rate * dat$t)
+# Each distribution's log density at the events and log survival at the rows
+# `s`, with `p` the parameters of each person (vectors as long as the data)
+# and `dat` the data (`t`, `lt` = log t, and the rows of the events, `ev`, and
+# of the censored times, `ce`): `list(f = <log f at dat$ev>, S = <log S at
+# s>)`. One source for the standard and the cure likelihoods
+# (.pex_cure_loglik()).
+.pex_mle_logfs <- list(
+  exponential = function(p, dat, s) {
+    e <- dat$ev
+    H <- p$rate * dat$t
+    list(f = log(p$rate[e]) - H[e], S = -H[s])
   },
-  weibull = function(p, dat) {
+  weibull = function(p, dat, s) {
     e <- dat$ev
     lz <- dat$lt - log(p$scale)
-    sum(log(p$shape[e]) - log(p$scale[e]) + (p$shape[e] - 1) * lz[e]) -
-      sum(exp(p$shape * lz))
+    log_s <- -exp(p$shape * lz)
+    list(f = log(p$shape[e]) - log(p$scale[e]) + (p$shape[e] - 1) * lz[e] + log_s[e],
+         S = log_s[s])
   },
-  gompertz = function(p, dat) {
+  gompertz = function(p, dat, s) {
     e <- dat$ev
     # The cumulative hazard rate * t * (exp(x) - 1) / x, x = shape * t, as in
     # surv_gompertz().
     x <- p$shape * dat$t
     g <- expm1(x) / x
     g[x == 0] <- 1
-    sum(log(p$rate[e]) + x[e]) - sum(p$rate * dat$t * g)
+    log_s <- -p$rate * dat$t * g
+    list(f = log(p$rate[e]) + x[e] + log_s[e], S = log_s[s])
   },
-  loglogistic = function(p, dat) {
+  loglogistic = function(p, dat, s) {
     e <- dat$ev
     lz <- p$shape * (dat$lt - log(p$scale))
     l1 <- .pex_log1pexp(lz)
-    sum(log(p$shape[e]) - dat$lt[e] + lz[e] - l1[e]) - sum(l1)
+    list(f = log(p$shape[e]) - dat$lt[e] + lz[e] - 2 * l1[e], S = -l1[s])
   },
-  lognormal = function(p, dat) {
+  lognormal = function(p, dat, s) {
     e <- dat$ev
-    ce <- dat$ce
     z <- (dat$lt - p$meanlog) / p$sdlog
-    sum(stats::dnorm(z[e], log = TRUE) - log(p$sdlog[e]) - dat$lt[e]) +
-      sum(stats::pnorm(z[ce], lower.tail = FALSE, log.p = TRUE))
+    list(f = stats::dnorm(z[e], log = TRUE) - log(p$sdlog[e]) - dat$lt[e],
+         S = stats::pnorm(z[s], lower.tail = FALSE, log.p = TRUE))
   },
-  gamma = function(p, dat) {
+  gamma = function(p, dat, s) {
     e <- dat$ev
-    ce <- dat$ce
-    sum(stats::dgamma(dat$t[e], p$shape[e], p$rate[e], log = TRUE)) +
-      sum(stats::pgamma(dat$t[ce], p$shape[ce], p$rate[ce], lower.tail = FALSE, log.p = TRUE))
+    list(f = stats::dgamma(dat$t[e], p$shape[e], p$rate[e], log = TRUE),
+         S = stats::pgamma(dat$t[s], p$shape[s], p$rate[s], lower.tail = FALSE, log.p = TRUE))
   },
-  gengamma = function(p, dat) {
+  gengamma = function(p, dat, s) {
     e <- dat$ev
-    ce <- dat$ce
-    sum(.pex_gengamma_logf(dat$t[e], p$mu[e], p$sigma[e], p$Q[e])) +
-      sum(.pex_gengamma_logS(dat$t[ce], p$mu[ce], p$sigma[ce], p$Q[ce]))
+    list(f = .pex_gengamma_logf(dat$t[e], p$mu[e], p$sigma[e], p$Q[e]),
+         S = .pex_gengamma_logS(dat$t[s], p$mu[s], p$sigma[s], p$Q[s]))
   }
 )
+
+# The log-likelihood from a distribution's log densities `u$f` at the events
+# and log survival `u$S` (.pex_mle_logfs): for `cure = "none"`, the sum of
+# log f over the events and of log S over the censored times (`u$S` at
+# those); for a cure model (D111), with `eta` each person's logit of the cure
+# fraction theta and S_u, f_u the distribution's survival and density:
+# mixture, S = theta + (1 - theta) S_u and f = (1 - theta) f_u (`u$S` at the
+# censored times, log S as the log of a sum of exponentials); non-mixture,
+# S = theta^(1 - S_u) and f = -log(theta) f_u S (`u$S` at every time).
+# log(theta) = -log(1 + exp(-eta)) and log(1 - theta) = -log(1 + exp(eta)),
+# without overflow.
+.pex_cure_loglik <- function(u, eta, dat, cure) {
+  if (cure == "none") return(sum(u$f) + sum(u$S))
+  e <- dat$ev
+  log_theta <- -.pex_log1pexp(-eta)
+  if (cure == "mixture") {
+    cured <- log_theta[dat$ce]
+    not_cured <- -.pex_log1pexp(eta[dat$ce]) + u$S
+    return(sum(-.pex_log1pexp(eta[e]) + u$f) +
+             sum(pmax(cured, not_cured) + log1p(exp(-abs(cured - not_cured)))))
+  }
+  sum(log(-log_theta[e]) + u$f) - sum(expm1(u$S) * log_theta)
+}
 
 # The gradient of f at x by central differences with steps h.
 .pex_num_gradient <- function(f, x, h) {
@@ -279,7 +305,8 @@
 #'
 #' Fits the standard parametric survival curves to right-censored times by
 #' maximum likelihood: the exponential, Weibull, Gompertz, log-logistic,
-#' lognormal, gamma and generalized gamma (NICE DSU TSD 14). Each fit is a
+#' lognormal, gamma and generalized gamma (NICE DSU TSD 14), or mixture or
+#' non-mixture cure models built on them. Each fit is a
 #' curve as from [pex_survival_fit()], with flexsurv's parameters, the
 #' standard errors and correlations of the estimates, and the formulas of the
 #' curve for each group, so [pex_add_survival_fit()] adds it to a model. The
@@ -297,13 +324,38 @@
 #' generalized gamma, and both for the exponential and Weibull. For separate
 #' curves per group, fit each group's rows on their own.
 #'
+#' With `cure = "mixture"` or `cure = "non_mixture"`, each curve is a cure
+#' model as flexsurvcure's `flexsurvcure()` fits it with the logistic link
+#' (Amdahl 2025): a cure fraction theta, the share of people who never have
+#' the event, and the distribution's curve S(t) for the others. The survival
+#' of a mixture model is theta + (1 - theta) S(t), and that of a non-mixture
+#' model theta^(1 - S(t)) (Lambert et al. 2007). The cure fraction is
+#' estimated as its logit, the parameter `<name>_logit_theta`. With `group`,
+#' each group other than the first has a coefficient on the logit of the cure
+#' fraction as well as one on the location parameter, as flexsurvcure's
+#' `~ group` with `anc` giving `~ group` to the location parameter. Each
+#' curve's `cure_fraction` gives the cure fraction of each group with its 95%
+#' interval. A cure fraction is an extrapolation, which the data within the
+#' follow-up seldom tell apart from a hazard that keeps falling: check that it
+#' is plausible, such as against longer follow-up or the mortality of the
+#' general population (Rutherford et al. 2020).
+#'
+#' Where the likelihood keeps rising as a cure fraction falls towards 0, its
+#' maximum is at the edge of the model, where the estimate and its standard
+#' error are not reliable. A fit whose best values have a cure fraction below
+#' 0.0001 is listed as not converged, with the groups whose cure fraction
+#' falls: with that distribution, the data fit those groups best with no one
+#' cured. Such a fit is stopped once a cure fraction falls below 1e-8.
+#'
 #' The fits start from simpler ones (the Weibull, Gompertz and gamma from the
 #' exponential, the generalized gamma from the best of the Weibull, lognormal
 #' and gamma, which it contains), so a curve fits at least as well as those
-#' it contains. A curve whose likelihood has no maximum, which happens with
-#' few events or with a distribution that does not suit the data, is listed
-#' in the summary as not converged and has no curve. The BIC uses the number
-#' of people, as flexsurv's `BIC()` does.
+#' it contains. Cure models start in the same way from the cure models they
+#' contain, and a cure fraction with nothing to start from at the end of its
+#' group's Kaplan-Meier curve. A curve whose likelihood has no maximum, which
+#' happens with few events or with a distribution that does not suit the
+#' data, is listed in the summary as not converged and has no curve. The BIC
+#' uses the number of people, as flexsurv's `BIC()` does.
 #'
 #' @param data A data frame with one row per person.
 #' @param time,event Names of the columns of `data` with each person's time
@@ -313,7 +365,10 @@
 #' @param group Name of a column of `data` whose values are groups, such as
 #'   treatment arms, or `NULL` for one curve. The first group (the first
 #'   level of a factor, otherwise the first value in sorted order) is the
-#'   reference. Each group needs at least one event.
+#'   reference. Each group needs at least one event. The column cannot be
+#'   named `survival`, `probability` or `cure_fraction`, nor, in a cure model,
+#'   `estimate`, `lower` or `upper`: the curves' tables have columns of those
+#'   names beside it.
 #' @param distributions Distributions to fit: any of `"exponential"`,
 #'   `"weibull"`, `"gompertz"`, `"loglogistic"`, `"lognormal"`, `"gamma"` and
 #'   `"gengamma"` (all of them by default). In `plot()`, the fitted curves to
@@ -321,6 +376,9 @@
 #' @param unit Unit of the times in `data`: `"years"`, `"months"`, `"weeks"`
 #'   or `"days"`. The formulas convert the model's years to it.
 #' @param clock The curves' clock, as in [pex_survival_fit()].
+#' @param cure `"none"` (the default) for the standard curves, or `"mixture"`
+#'   or `"non_mixture"` for a cure model of each distribution, with the
+#'   logistic link.
 #' @param x,object Curves from `pex_fit_survival()`.
 #' @param max_time Longest time of the plot, in the unit of the data; by
 #'   default the longest time in the data.
@@ -343,21 +401,33 @@
 #' @return `pex_fit_survival()` returns a `pex_survival_fits` object: a list of
 #'   the curves that converged, named by distribution, each a
 #'   `pex_survival_fit` (see [pex_survival_fit()]) whose `statistics` hold the
-#'   number of people and events, the log-likelihood, the AIC and the BIC.
+#'   number of people and events, the log-likelihood, the AIC and the BIC, and
+#'   whose `cure_fraction`, for a cure model, holds the cure fraction of each
+#'   group with its 95% interval.
 #'   `summary()` returns a data frame with a row per distribution, sorted by
 #'   AIC with the curves that did not converge last. `plot()` draws a panel
 #'   per group with its Kaplan-Meier curve and the fitted curves, or their
 #'   hazards, or one panel of the groups' log cumulative hazards, and returns
 #'   `x` invisibly.
-#' @seealso [pex_survival_fit()] for curves fitted with flexsurv,
-#'   [pex_add_survival_fit()], [pex_compare_observed()].
+#' @seealso [pex_survival_fit()] for curves fitted with flexsurv or
+#'   flexsurvcure, [pex_add_survival_fit()], [pex_compare_observed()].
 #' @references
+#' Amdahl J. flexsurvcure: flexible parametric cure models. R package version
+#' 1.3.3; 2025.
+#'
+#' Jackson C. flexsurv: a platform for parametric survival modeling in R.
+#' *Journal of Statistical Software*. 2016;70(8):1-33.
+#'
+#' Lambert PC, Thompson JR, Weston CL, Dickman PW. Estimating and modeling the
+#' cure fraction in population-based cancer survival analysis.
+#' *Biostatistics*. 2007;8(3):576-594.
+#'
 #' Latimer N. *NICE DSU Technical Support Document 14: survival analysis for
 #' economic evaluations alongside clinical trials - extrapolation with
 #' patient-level data*. 2011 (updated 2013).
 #'
-#' Jackson C. flexsurv: a platform for parametric survival modeling in R.
-#' *Journal of Statistical Software*. 2016;70(8):1-33.
+#' Rutherford MJ, Lambert PC, Sweeting MJ, et al. *NICE DSU Technical Support
+#' Document 21: flexible methods for survival analysis*. 2020.
 #' @export
 #'
 #' @examples
@@ -372,13 +442,23 @@
 #'      max_time = 15, type = "hazard")
 #' plot(fits, type = "cloglog")
 #' fits$weibull$formulas
+#'
+#' # Mixture cure models: each group's cure fraction with its 95% interval
+#' cure_fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+#'                               group = "group", cure = "mixture")
+#' cure_fits
+#' cure_fits$lognormal$cure_fraction
 pex_fit_survival <- function(data, time, event, name, group = NULL,
                              distributions = names(.pex_mle_dists), unit = "years",
-                             clock = "time") {
+                             clock = "time", cure = "none") {
   fn <- "pex_fit_survival"
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   if (!is.data.frame(data)) refuse("'data' must be a data frame.")
   .pex_check_curve_args(name, unit, clock, fn)
+  if (!is.character(cure) || length(cure) != 1L || is.na(cure) ||
+      !cure %in% c("none", "mixture", "non_mixture")) {
+    refuse("'cure' must be \"none\", \"mixture\" or \"non_mixture\".")
+  }
   column <- function(arg, value) {
     if (!is.character(value) || length(value) != 1L || is.na(value)) {
       refuse("'", arg, "' must be the name of a column of 'data'.")
@@ -411,6 +491,18 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   gi <- rep(1L, n)
   if (!is.null(group)) {
     g <- column("group", group)
+    # The groups' labels are a column of the formulas, beside these.
+    if (group %in% c("survival", "probability", "cure_fraction")) {
+      refuse("the group column ", .pex_q(group), " has the name of a column that holds the ",
+             "formulas: rename it in the data.")
+    }
+    # So are they a column of a cure model's cure fractions, beside their
+    # estimates and intervals.
+    if (cure != "none" && group %in% c("estimate", "lower", "upper")) {
+      refuse("the group column ", .pex_q(group), " has the name of a column of the element ",
+             "'cure_fraction', which holds each group's cure fraction with its 95% interval: ",
+             "rename it in the data.")
+    }
     levels <- if (is.factor(g)) levels(droplevels(g)) else levels(factor(g))
     if (length(levels) < 2L) {
       refuse(.pex_q(group), " has only one value: a group column needs at least two.")
@@ -437,6 +529,10 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
 
   dat <- list(t = t, lt = log(t), ev = which(d == 1), ce = which(d == 0))
   coefs <- if (is.null(levels)) character(0) else paste0(group, levels[-1L])
+  n_coef <- length(coefs)
+  # A non-mixture cure fit needs each distribution's log survival at every
+  # time, the others at the censored times.
+  s_rows <- if (cure == "non_mixture") seq_len(n) else dat$ce
   # The fits that start the requested ones are fitted too.
   needed <- distributions
   repeat {
@@ -449,28 +545,59 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     spec <- .pex_mle_dists[[dist]]
     k <- length(spec$pars)
     loc <- match(spec$location, spec$pars)
-    loglik <- .pex_mle_loglik[[dist]]
+    logfs <- .pex_mle_logfs[[dist]]
+    best <- Inf
+    best_low <- integer(0)
     nll <- function(theta) {
       lin <- lapply(theta[seq_len(k)], rep_len, n)
       # The reference group has no coefficient.
-      lin[[loc]] <- lin[[loc]] + c(0, theta[-seq_len(k)])[gi]
+      lin[[loc]] <- lin[[loc]] + c(0, theta[k + seq_len(n_coef)])[gi]
       p <- lapply(seq_len(k), function(j) if (spec$log_scale[j]) exp(lin[[j]]) else lin[[j]])
       names(p) <- spec$pars
+      # A cure fit's last estimates: the first group's logit of the cure
+      # fraction, then the other groups' coefficients on it.
+      eta <- NULL
+      if (cure != "none") {
+        on_cure <- theta[k + n_coef + seq_len(n_coef + 1L)]
+        eta <- on_cure[1L] + c(0, on_cure[-1L])
+      }
       # Values the optimizer tries far from the maximum can make pgamma() and
       # others warn; they give an infinite value, which the optimizer avoids.
-      v <- -suppressWarnings(loglik(p, dat))
-      if (is.finite(v)) v else Inf
+      v <- -suppressWarnings(.pex_cure_loglik(logfs(p, dat, s_rows), eta[gi], dat, cure))
+      if (!is.finite(v)) return(Inf)
+      # Where the likelihood keeps rising as a cure fraction falls towards 0,
+      # there is no maximum. The groups whose cure fraction is below 0.0001 at
+      # the best value decide the fit at the end, so that a trial step past
+      # 0.0001 stops nothing; the fit stops early, to save the optimizer's
+      # crawl, once the best value has a cure fraction below 1e-8, from where
+      # it does not come back (D111).
+      if (cure != "none" && v < best) {
+        best <<- v
+        best_low <<- which(eta < stats::qlogis(1e-4))
+        if (any(eta < stats::qlogis(1e-8))) {
+          signalCondition(structure(class = c("pex_cure_floor", "condition"),
+                                    list(message = "", call = NULL)))
+        }
+      }
+      v
     }
-    fits[[dist]] <- .pex_mle(nll, .pex_mle_start(dist, fits, t, d, gi, length(coefs)))
+    start <- .pex_mle_start(dist, fits, t, d, gi, n_coef, cure != "none")
+    fit <- tryCatch(.pex_mle(nll, start), pex_cure_floor = \(e) list(converged = FALSE))
+    if (length(best_low) > 0L) {
+      fit <- list(converged = FALSE, note = .pex_cure_floor_note(levels, best_low))
+    }
+    fits[[dist]] <- fit
   }
 
+  cure_spec <- if (cure != "none") list(mixture = cure == "mixture", link = "logistic")
   per_curve <- lapply(distributions, function(dist) {
     fit <- fits[[dist]]
     spec <- .pex_mle_dists[[dist]]
-    k <- length(spec$pars) + length(coefs)
-    row <- data.frame(distribution = dist, label = .pex_fit_labels[[dist]], parameters = k,
-                      log_likelihood = NA_real_, aic = NA_real_, bic = NA_real_,
-                      converged = fit$converged, note = fit$note)
+    n_par <- length(spec$pars)
+    k <- n_par + n_coef + if (cure != "none") n_coef + 1L else 0L
+    row <- data.frame(distribution = dist, label = .pex_fit_label(dist, cure_spec),
+                      parameters = k, log_likelihood = NA_real_, aic = NA_real_,
+                      bic = NA_real_, converged = fit$converged, note = fit$note)
     if (!fit$converged) return(list(row = row, curve = NULL))
     ll <- fit$log_likelihood
     statistics <- list(n = n, events = length(dat$ev), log_likelihood = ll, aic = -2 * ll + 2 * k,
@@ -481,85 +608,118 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     if (!is.null(levels)) {
       patterns <- list(labels = stats::setNames(data.frame(levels), group),
                        design = diag(length(levels))[, -1L, drop = FALSE],
-                       owner = rep(spec$location, length(coefs)), column = coefs)
+                       owner = rep(spec$location, n_coef), column = coefs)
     }
-    curve <- .pex_fit_curve(list(helper = dist, pars = spec$pars, log_scale = spec$log_scale,
-                                 estimates = fit$theta, opt = seq_len(k), cov = fit$cov,
-                                 coefs = coefs, patterns = patterns, knots = NULL,
-                                 statistics = statistics),
-                            name, unit, clock, fn)
-    list(row = row, curve = curve)
+    est <- list(helper = dist, pars = spec$pars, log_scale = spec$log_scale,
+                estimates = fit$theta, opt = seq_len(k), cov = fit$cov, coefs = coefs,
+                patterns = patterns, knots = NULL, statistics = statistics)
+    if (cure != "none") {
+      # In flexsurvcure's order: theta, the base parameters, the coefficients
+      # on theta, then those on the location, which pex_survival_fit() reads
+      # (D110).
+      ord <- c(n_par + n_coef + 1L, seq_len(n_par), n_par + n_coef + 1L + seq_len(n_coef),
+               n_par + seq_len(n_coef))
+      est$pars <- c("theta", spec$pars)
+      est$log_scale <- c(FALSE, spec$log_scale)
+      est$estimates <- fit$theta[ord]
+      est$cov <- fit$cov[ord, ord, drop = FALSE]
+      est$cure <- cure_spec
+      if (!is.null(levels)) {
+        est$coefs <- c(coefs, paste0(spec$location, "(", coefs, ")"))
+        est$patterns <- list(labels = patterns$labels,
+                             design = cbind(patterns$design, patterns$design),
+                             owner = rep(c("theta", spec$location), each = n_coef),
+                             column = rep(coefs, 2L))
+      }
+    }
+    list(row = row, curve = .pex_fit_curve(est, name, unit, clock, fn))
   })
   table <- do.call(rbind, lapply(per_curve, `[[`, "row"))
   curves <- stats::setNames(lapply(per_curve, `[[`, "curve"), distributions)
   structure(curves[!vapply(curves, is.null, logical(1))], class = "pex_survival_fits",
             table = table,
             data = list(time = t, event = d, group = if (is.null(levels)) NULL else gi,
-                        group_name = group, levels = levels, unit = unit))
+                        group_name = group, levels = levels, unit = unit, cure = cure))
+}
+
+# The note of a cure fit whose best values have a cure fraction below 0.0001
+# in the groups `low` (indices into `levels`, which is NULL without groups).
+.pex_cure_floor_note <- function(levels, low) {
+  several <- length(low) > 1L
+  paste0("did not converge: the likelihood keeps rising as the cure fraction",
+         if (is.null(levels)) " falls" else
+           paste0(if (several) "s", " of ", .pex_and(.pex_q(levels[low])),
+                  if (several) " fall" else " falls"),
+         " towards 0")
 }
 
 # Starting values of a fit (D75), on the estimation scale: the base
-# parameters, then the coefficients of the groups after the first.
-.pex_mle_start <- function(dist, fits, t, d, gi, n_coef) {
-  theta_of <- function(name) if (isTRUE(fits[[name]]$converged)) fits[[name]]$theta
-  base <- function(theta, k) theta[seq_len(k)]
-  coef <- function(theta, k) theta[-seq_len(k)]
+# parameters, then the coefficients of the groups after the first and, for a
+# cure fit (D111), the logit of the first group's cure fraction, then the
+# other groups' coefficients on it. A fit starts from the converged fit that
+# starts it (.pex_mle_starts; the one with the highest log-likelihood where
+# there are several), whose curve it contains, so that it fits at least as
+# well; a cure fit also keeps that fit's cure fraction.
+.pex_mle_start <- function(dist, fits, t, d, gi, n_coef, cure = FALSE) {
+  sources <- Filter(\(s) isTRUE(fits[[s]]$converged), .pex_mle_starts[[dist]])
+  from <- NULL
+  if (length(sources) > 0L) {
+    from <- sources[which.max(vapply(sources, \(s) fits[[s]]$log_likelihood, numeric(1)))]
+  }
+  n_cure <- if (cure) n_coef + 1L else 0L
+  # The estimates of the source's curve, and of its cure fraction.
+  x <- if (!is.null(from)) fits[[from]]$theta
+  w <- if (!is.null(from)) x[seq_len(length(x) - n_cure)]
+  coef <- function(k) w[-seq_len(k)]
   lt <- log(t)
   spread <- if (length(t) > 1L && stats::sd(lt) > 0) stats::sd(lt) else 1
   # The exponential's maximum likelihood estimates, in closed form: events
   # over time at risk in each group.
   log_rate <- log(tapply(d, gi, sum) / tapply(t, gi, sum))
   exponential <- unname(c(log_rate[1L], log_rate[-1L] - log_rate[1L]))
-  switch(
+  start <- switch(
     dist,
     exponential = exponential,
     weibull = ,
     gompertz = ,
     gamma = {
-      e <- theta_of("exponential")
-      if (is.null(e)) e <- exponential
+      e <- if (is.null(from)) exponential else w
       # Shape 1 (Weibull, gamma) or 0 (Gompertz) is the exponential; a Weibull
       # scale is 1 / rate.
       if (dist == "weibull") c(0, -e) else c(0, e)
     },
     lognormal = {
-      w <- theta_of("weibull")
-      if (is.null(w)) return(c(mean(lt), log(spread), rep(0, n_coef)))
-      # log T of the Weibull: log(scale) plus a Gumbel (minimum) variable over
-      # the shape, with mean -0.5772 and standard deviation pi / sqrt(6).
-      shape <- exp(w[1L])
-      c(w[2L] - 0.5772157 / shape, log(pi / sqrt(6) / shape), coef(w, 2L))
+      if (is.null(from)) {
+        c(mean(lt), log(spread), rep(0, n_coef))
+      } else {
+        # log T of the Weibull: log(scale) plus a Gumbel (minimum) variable
+        # over the shape, with mean -0.5772 and standard deviation pi / sqrt(6).
+        shape <- exp(w[1L])
+        c(w[2L] - 0.5772157 / shape, log(pi / sqrt(6) / shape), coef(2L))
+      }
     },
-    loglogistic = {
-      l <- theta_of("lognormal")
-      if (is.null(l)) return(c(0, mean(lt), rep(0, n_coef)))
-      # The logistic with the lognormal's standard deviation.
-      c(log(pi / sqrt(3)) - l[2L], l[1L], coef(l, 2L))
-    },
-    gengamma = {
-      # The generalized gamma is the Weibull at Q = 1, the lognormal at Q = 0
-      # and the gamma at Q = sigma; it starts from the best of them.
-      starts <- list()
-      ll <- numeric(0)
-      w <- theta_of("weibull")
-      if (!is.null(w)) {
-        starts$weibull <- c(w[2L], -w[1L], 1, coef(w, 2L))
-        ll[["weibull"]] <- fits$weibull$log_likelihood
-      }
-      l <- theta_of("lognormal")
-      if (!is.null(l)) {
-        starts$lognormal <- c(l[1L], l[2L], 0, coef(l, 2L))
-        ll[["lognormal"]] <- fits$lognormal$log_likelihood
-      }
-      g <- theta_of("gamma")
-      if (!is.null(g)) {
-        starts$gamma <- c(g[1L] - g[2L], -g[1L] / 2, exp(-g[1L] / 2), -coef(g, 2L))
-        ll[["gamma"]] <- fits$gamma$log_likelihood
-      }
-      if (length(starts) == 0L) return(c(mean(lt), log(spread), 0, rep(0, n_coef)))
-      starts[[names(which.max(ll))]]
-    }
+    # The logistic with the lognormal's standard deviation.
+    loglogistic = if (is.null(from)) c(0, mean(lt), rep(0, n_coef)) else
+      c(log(pi / sqrt(3)) - w[2L], w[1L], coef(2L)),
+    # The generalized gamma is the Weibull at Q = 1, the lognormal at Q = 0 and
+    # the gamma at Q = sigma.
+    gengamma = switch(
+      if (is.null(from)) "none" else from,
+      none = c(mean(lt), log(spread), 0, rep(0, n_coef)),
+      weibull = c(w[2L], -w[1L], 1, coef(2L)),
+      lognormal = c(w[1L], w[2L], 0, coef(2L)),
+      gamma = c(w[1L] - w[2L], -w[1L] / 2, exp(-w[1L] / 2), -coef(2L)))
   )
+  if (!cure) return(start)
+  if (!is.null(from)) return(c(start, x[length(x) - n_cure + seq_len(n_cure)]))
+  # Each group's Kaplan-Meier survival at its last event, kept within 0.05 to
+  # 0.95.
+  tail <- vapply(seq_len(n_coef + 1L), function(g) {
+    km <- .pex_kaplan_meier(t[gi == g], d[gi == g])
+    km$survival[nrow(km)]
+  }, numeric(1))
+  eta <- stats::qlogis(pmin(pmax(tail, 0.05), 0.95))
+  c(start, eta[1L], eta[-1L] - eta[1L])
 }
 
 #' @rdname pex_fit_survival
@@ -574,11 +734,15 @@ summary.pex_survival_fits <- function(object, ...) {
 #' @export
 print.pex_survival_fits <- function(x, ...) {
   dat <- attr(x, "data")
-  cat("Survival curves fitted to ", .pex_fit_data_text(length(dat$time), sum(dat$event)),
+  cure <- if (is.null(dat$cure)) "none" else dat$cure
+  kind <- c(none = "Survival curves", mixture = "Mixture cure curves",
+            non_mixture = "Non-mixture cure curves")[[cure]]
+  cat(kind, " fitted to ", .pex_fit_data_text(length(dat$time), sum(dat$event)),
       ", times in ", dat$unit, "\n", sep = "")
   if (!is.null(dat$levels)) {
     cat("Groups (", dat$group_name, "): ", paste(dat$levels, collapse = ", "),
-        "; a group changes each curve's location parameter\n", sep = "")
+        "; a group changes each curve's ", if (cure != "none") "cure fraction and ",
+        "location parameter\n", sep = "")
   }
   tab <- summary(x)
   number <- function(v) ifelse(is.na(v), "", format(round(v, 2), nsmall = 2))
@@ -606,14 +770,22 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
       !type %in% c("survival", "hazard", "cloglog")) {
     refuse("'type' must be \"survival\", \"hazard\" or \"cloglog\".")
   }
-  if (!is.character(distributions) || length(distributions) == 0L) {
-    refuse("'distributions' must name one or more of the fitted curves: ",
-           paste(.pex_q(names(x)), collapse = ", "), ".")
-  }
-  missing <- setdiff(distributions, names(x))
-  if (length(missing) > 0L) {
-    refuse(.pex_q(missing[1L]), " was not fitted, or did not converge; the curves are ",
-           paste(.pex_q(names(x)), collapse = ", "), ".")
+  # The log(-log) plot draws the data alone.
+  if (length(x) == 0L) {
+    if (type != "cloglog") {
+      refuse("no curve converged, so there is none to draw (summary() gives the reasons); ",
+             "type = \"cloglog\" draws the data alone.")
+    }
+  } else {
+    if (!is.character(distributions) || length(distributions) == 0L) {
+      refuse("'distributions' must name one or more of the fitted curves: ",
+             paste(.pex_q(names(x)), collapse = ", "), ".")
+    }
+    missing <- setdiff(distributions, names(x))
+    if (length(missing) > 0L) {
+      refuse(.pex_q(missing[1L]), " was not fitted, or did not converge; the curves are ",
+             paste(.pex_q(names(x)), collapse = ", "), ".")
+    }
   }
   dat <- attr(x, "data")
   if (is.null(max_time)) max_time <- max(dat$time)
@@ -736,29 +908,50 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
 }
 
 # A curve's hazard for covariate pattern `row` at `time` (the model's years),
-# per unit of the data's times. The survival formula surv_<distribution>(t,
-# ...) gives t and the distribution's parameters, its arguments evaluated as
-# the engine evaluates them; the hazard is in closed form, or exp(log f -
-# log S) with log densities and log upper tails, so that no 0 / 0 arises in
-# the tails.
+# per unit of the data's times. The curve's call surv_<distribution>(t, ...),
+# the survival formula itself or, in a cure model's, the first call of a
+# surv_*() helper in it, gives t and the distribution's parameters, its
+# arguments evaluated as the engine evaluates them; the hazard is in closed
+# form, or exp(log f - log S) with log densities and log upper tails, so that
+# no 0 / 0 arises in the tails. A cure model's hazard (D111), with theta its
+# cure fraction and h_u, S_u the distribution's hazard and survival, is
+# (1 - theta) h_u S_u / (theta + (1 - theta) S_u) (mixture) or
+# -log(theta) h_u S_u (non-mixture).
 .pex_fit_hazard_values <- function(curve, row, time) {
   env <- new.env(parent = .pex_sandbox())
   p <- curve$parameters
   for (j in seq_len(nrow(p))) assign(p$name[j], p$value[j], envir = env)
   env$time <- env$time_in_state <- time
-  call <- .pex_parse(curve$formulas$survival[row], "plot")
-  a <- lapply(as.list(call)[-1L], \(e) .pex_eval(e, env, length(time), "plot"))
+  value <- function(e) .pex_eval(e, env, length(time), "plot")
+  surv_call <- function(e) {
+    if (!is.call(e)) return(NULL)
+    if (is.name(e[[1L]]) && startsWith(as.character(e[[1L]]), "surv_")) return(e)
+    for (arg in as.list(e)[-1L]) {
+      found <- surv_call(arg)
+      if (!is.null(found)) return(found)
+    }
+    NULL
+  }
+  call <- surv_call(.pex_parse(curve$formulas$survival[row], "plot"))
+  a <- lapply(as.list(call)[-1L], value)
   t <- a[[1L]]
-  switch(sub("^surv_", "", as.character(call[[1L]])),
-         exponential = a[[2L]],
-         weibull = a[[2L]] / a[[3L]] * (t / a[[3L]])^(a[[2L]] - 1),
-         gompertz = a[[3L]] * exp(a[[2L]] * t),
-         loglogistic = a[[2L]] / a[[3L]] * (t / a[[3L]])^(a[[2L]] - 1) /
-           (1 + (t / a[[3L]])^a[[2L]]),
-         lognormal = exp(stats::dlnorm(t, a[[2L]], a[[3L]], log = TRUE) -
-                           stats::plnorm(t, a[[2L]], a[[3L]], lower.tail = FALSE, log.p = TRUE)),
-         gamma = exp(stats::dgamma(t, a[[2L]], a[[3L]], log = TRUE) -
-                       stats::pgamma(t, a[[2L]], a[[3L]], lower.tail = FALSE, log.p = TRUE)),
-         gengamma = exp(.pex_gengamma_logf(t, a[[2L]], a[[3L]], a[[4L]]) -
-                          .pex_gengamma_logS(t, a[[2L]], a[[3L]], a[[4L]])))
+  h <- switch(sub("^surv_", "", as.character(call[[1L]])),
+              exponential = a[[2L]],
+              weibull = a[[2L]] / a[[3L]] * (t / a[[3L]])^(a[[2L]] - 1),
+              gompertz = a[[3L]] * exp(a[[2L]] * t),
+              loglogistic = a[[2L]] / a[[3L]] * (t / a[[3L]])^(a[[2L]] - 1) /
+                (1 + (t / a[[3L]])^a[[2L]]),
+              lognormal = exp(stats::dlnorm(t, a[[2L]], a[[3L]], log = TRUE) -
+                                stats::plnorm(t, a[[2L]], a[[3L]], lower.tail = FALSE,
+                                              log.p = TRUE)),
+              gamma = exp(stats::dgamma(t, a[[2L]], a[[3L]], log = TRUE) -
+                            stats::pgamma(t, a[[2L]], a[[3L]], lower.tail = FALSE, log.p = TRUE)),
+              gengamma = exp(.pex_gengamma_logf(t, a[[2L]], a[[3L]], a[[4L]]) -
+                               .pex_gengamma_logS(t, a[[2L]], a[[3L]], a[[4L]])))
+  cure <- curve$curve$cure
+  if (is.null(cure)) return(h)
+  theta <- value(.pex_parse(curve$formulas$cure_fraction[row], "plot"))
+  s_u <- value(call)
+  if (cure == "mixture") (1 - theta) * h * s_u / (theta + (1 - theta) * s_u) else
+    -log(theta) * h * s_u
 }

@@ -428,3 +428,56 @@ test_that("pex_survival_fit warns that a fit with background hazards gives relat
   expect_no_warning(x <- pex_survival_fit(fit, "rfs"))
   expect_null(x$curve$relative)
 })
+
+test_that("pex_survival_fit gives a cure model's cure fractions with their 95% intervals", {
+  fit <- cure_fit(survival::Surv(recyrs, censrec) ~ group, mixture = FALSE, link = "loglog")
+  x <- pex_survival_fit(fit, "rfs")
+  cf <- x$cure_fraction
+  expect_named(cf, c("group", "estimate", "lower", "upper"))
+  expect_equal(cf$group, c("Good", "Medium", "Poor"))
+  design <- cbind(1, 0, 0, diag(3)[, -1])
+  lp <- drop(design %*% fit$res.t[, "est"])
+  sd <- sqrt(rowSums((design %*% fit$cov) * design))
+  z <- stats::qnorm(0.975)
+  # The log(-log) link decreases, so the lower bound comes from lp + z sd.
+  expect_equal(cf$estimate, exp(-exp(lp)))
+  expect_equal(cf$lower, exp(-exp(lp + z * sd)))
+  expect_equal(cf$upper, exp(-exp(lp - z * sd)))
+  expect_true(all(cf$lower < cf$estimate & cf$estimate < cf$upper))
+  expect_output(print(x), paste0(" (95% interval ", signif(cf$lower[1], 4), " to ",
+                                 signif(cf$upper[1], 4), ")"), fixed = TRUE)
+})
+
+test_that("pex_survival_fit warns of a cure model whose cure fraction is below 0.0001", {
+  one <- cure_fit(survival::Surv(recyrs, censrec) ~ 1, inits = c(1e-6, 1, 2), fixedpars = 1)
+  expect_warning(x <- pex_survival_fit(one, "rfs"),
+                 paste("pex_survival_fit(): the cure fraction is below 0.0001: the fit has",
+                       "stopped on its way towards a cure fraction of 0, so its estimate and",
+                       "standard error are not reliable."), fixed = TRUE)
+  expect_equal(x$cure_fraction$estimate, 1e-6)
+  rfs <- survival::Surv(recyrs, censrec) ~ group
+  expect_warning(pex_survival_fit(cure_fit(rfs, inits = c(0.5, 1, 2, 0, -20), fixedpars = 5),
+                                  "rfs"),
+                 "the cure fraction is below 0.0001 in row 3 of the formulas: ", fixed = TRUE)
+  expect_warning(pex_survival_fit(cure_fit(rfs, inits = c(0.5, 1, 2, -20, -20),
+                                           fixedpars = 4:5), "rfs"),
+                 "the cure fraction is below 0.0001 in rows 2 and 3 of the formulas: ",
+                 fixed = TRUE)
+  identity <- cure_fit(survival::Surv(recyrs, censrec) ~ 1, link = "identity",
+                       inits = c(1e-6, 1, 2), fixedpars = 1)
+  expect_no_warning(pex_survival_fit(identity, "rfs"))
+})
+
+test_that("pex_survival_fit refuses a covariate named cure_fraction in any fit", {
+  d <- transform(flexsurv::bc, cure_fraction = group)
+  fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ cure_fraction, data = d,
+                               dist = "weibull")
+  expect_error(pex_survival_fit(fit, "rfs"),
+               "the fit's covariate 'cure_fraction' has the name of a column that holds",
+               fixed = TRUE)
+  fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group, data = flexsurv::bc,
+                               dist = "weibull")
+  expect_error(pex_survival_fit(fit, "rfs", newdata = data.frame(group = "Good",
+                                                                  cure_fraction = 1)),
+               "'newdata' cannot have a column named 'cure_fraction'", fixed = TRUE)
+})

@@ -190,35 +190,37 @@
 - `print.pex_model()` [L2862–2944] / `print.pex_checks()` [L2947–2961] / `print.pex_checklist()` [L2964–2979]: print methods (the model counts its observed survival points and budget years; the checklist groups tasks to do, to check and done)
 
 **`R/pex_survival_fit_f.R`** — Survival curves from fitted models (D74)
-- Constants [L9–38]: flexsurv's distributions and their survival helpers (`.pex_fit_helpers`), curve labels (`.pex_fit_labels`), the supported fits and cure models in words (`.pex_fit_supported`, `.pex_fit_supported_cure`), flexsurvcure's links (`.pex_cure_links`: name prefix, scale, inverse as text; D110)
-- `pex_survival_fit()` [L159–300] *(exported)*: Reads a flexsurv fit or a flexsurvcure cure model (helper, estimates, `cov`, covariates, knots, link, mixture, statistics) and hands it to `.pex_fit_curve()`; reads the fit's elements only (no flexsurv call), refuses fits it does not recognize, warns about background hazards (`curve$relative`)
-- `.pex_fit_label()` [L304–308]: "Weibull", "mixture cure, Weibull" or "non-mixture cure, Weibull"
-- `.pex_cure_link_ok()` [L313–325]: The cure fraction's transforms in the fit's `dlist` are those of its link (D110)
-- `.pex_check_curve_args()` [L329–347]: Checks of `name`, `unit` and `clock`, shared with `pex_fit_survival()`
-- `.pex_fit_curve()` [L358–479]: A curve's estimates as parameters (lognormal for log-scale estimates, normal otherwise, fixed if fixed in the fit), correlations from the covariance, `surv_`/`tp_` formulas per covariate pattern in the given unit and clock (a cure model's mixture or non-mixture survival, probability and `cure_fraction`), and the fit's statistics; class `pex_survival_fit`
-- `.pex_fit_patterns()` [L486–574]: Covariate patterns (`newdata`, or every combination of factor levels) and their design rows as flexsurv's `form.model.matrix()` builds them, with each coefficient's parameter and column, checked against the fit's coefficient names and `mx`
-- `.pex_fit_parameter_text()` [L580–590]: A parameter with its covariates' effects (`scale * exp(b1 + b2 * x)` on the log scale, `mu + b1` otherwise)
-- `.pex_fit_data_text()` [L593–596]: "686 people, 299 events"
-- `print.pex_survival_fit()` [L599–643]: Print method (relative survival, data, log-likelihood, AIC, BIC, parameters, number of correlations, formulas per pattern with each cure fraction's value)
-- `pex_add_survival_fit()` [L679–699] *(exported)*: Add a curve's parameters (same names replaced in place) and correlations (pairs among them replaced); refuses names of calculations or tables
+- Constants [L9–38]: flexsurv's distributions and their survival helpers (`.pex_fit_helpers`), curve labels (`.pex_fit_labels`), the supported fits and cure models in words (`.pex_fit_supported`, `.pex_fit_supported_cure`), flexsurvcure's links (`.pex_cure_links`: name prefix, scale, inverse as text and as a function; D110, D111)
+- `pex_survival_fit()` [L173–326] *(exported)*: Reads a flexsurv fit or a flexsurvcure cure model (helper, estimates, `cov`, covariates, knots, link, mixture, statistics) and hands it to `.pex_fit_curve()`; reads the fit's elements only (no flexsurv call), refuses fits it does not recognize, warns about background hazards (`curve$relative`) and, but for the identity link, about a cure fraction below 1e-4 (D111)
+- `.pex_fit_label()` [L330–334]: "Weibull", "mixture cure, Weibull" or "non-mixture cure, Weibull"
+- `.pex_cure_link_ok()` [L339–351]: The cure fraction's transforms in the fit's `dlist` are those of its link (D110)
+- `.pex_check_curve_args()` [L355–373]: Checks of `name`, `unit` and `clock`, shared with `pex_fit_survival()`
+- `.pex_fit_curve()` [L384–524]: A curve's estimates as parameters (lognormal for log-scale estimates, normal otherwise, fixed if fixed in the fit), correlations from the covariance, `surv_`/`tp_` formulas per covariate pattern in the given unit and clock (a cure model's mixture or non-mixture survival, probability and `cure_fraction`), and the fit's statistics; a cure model's `cure_fraction` element, each pattern's value with its 95% interval (delta on the link scale); class `pex_survival_fit`
+- `.pex_fit_patterns()` [L532–636]: Covariate patterns (`newdata`, or every combination of factor levels) and their design rows as flexsurv's `form.model.matrix()` builds them, with each coefficient's parameter and column, checked against the fit's coefficient names and `mx`; covariates or `newdata` columns named `survival`, `probability` or `cure_fraction` refused in every fit, and `estimate`, `lower` or `upper` in a cure model (`cure_model`)
+- `.pex_fit_parameter_text()` [L642–652]: A parameter with its covariates' effects (`scale * exp(b1 + b2 * x)` on the log scale, `mu + b1` otherwise)
+- `.pex_fit_data_text()` [L655–658]: "686 people, 299 events"
+- `print.pex_survival_fit()` [L661–709]: Print method (relative survival, data, log-likelihood, AIC, BIC, parameters, number of correlations, formulas per pattern with each cure fraction's value and 95% interval)
+- `pex_add_survival_fit()` [L745–765] *(exported)*: Add a curve's parameters (same names replaced in place) and correlations (pairs among them replaced); refuses names of calculations or tables
 
-**`R/pex_fit_survival_f.R`** — Survival curves fitted to data (D75)
+**`R/pex_fit_survival_f.R`** — Survival curves fitted to data (D75; cure models D111)
 - Constants [L11–31]: the distributions' parameters, log scales and location parameter (`.pex_mle_dists`, in the order of the results), the fits that start each (`.pex_mle_starts`) and an order that respects them (`.pex_mle_fit_order`)
-- `.pex_log1pexp()` [L34–34]: log(1 + exp(x)) without overflow
-- `.pex_gengamma_logf()` [L44–63] / `.pex_gengamma_logS()` [L72–94]: Generalized gamma log density and log survival, exact near Q = 0 (Stirling series of the constant, series of k(e^x - 1 - x), and a second-order series of log S for |Q| < 1e-5)
-- `.pex_mle_loglik` [L101–145]: Log-likelihood of each distribution (events and censored rows apart)
-- `.pex_num_gradient()` [L148–154]: Central-difference gradient (for BFGS)
-- `.pex_num_derivatives()` [L166–193]: Five-point gradient and Hessian with steps of 1e-3 / sqrt(curvature) per axis, rescaled until settled; NULL where a curvature is not positive
-- `.pex_mle()` [L204–248]: BFGS, then Newton steps with a final polishing step; converged when the Hessian is positive definite and the decrement is below 1e-8; covariance = inverse Hessian
-- `.pex_kaplan_meier()` [L252–258]: Kaplan-Meier estimate at the event times, as `survfit()`
-- `.pex_data_hazard()` [L266–276]: The data's hazard, events over time at risk in intervals with equal numbers of events (floor(E / 10) intervals, from 1 to 10; D78)
-- `pex_fit_survival()` [L375–499] *(exported)*: Checks the data, fits each distribution (group on the location parameter) and returns the converged curves as `pex_survival_fit` objects (class `pex_survival_fits`, with the table of fits and the data)
-- `.pex_mle_start()` [L503–563]: Starting values from the nested fits (closed-form exponential, Weibull to lognormal, lognormal to log-logistic, the best of Weibull, lognormal and gamma for the generalized gamma), with moment fallbacks
-- `summary.pex_survival_fits()` [L567–572] / `print.pex_survival_fits()` [L575–598]: Table of fits by AIC (non-converged last, with the reason) and its print with the data and the best fits
-- `plot.pex_survival_fits()` [L602–682]: `type = "survival"`: fitted curves over the Kaplan-Meier curve, one panel per group; `"hazard"`: their hazards over the data's (axis to twice the data's largest hazard); `"cloglog"`: `.pex_plot_cloglog()` (D78)
-- `.pex_plot_cloglog()` [L688–725]: One panel of each group's Kaplan-Meier cumulative hazard against time, both axes on log scales
-- `.pex_fit_survival_values()` [L730–736]: A curve's survival formula evaluated in the sandbox at model times
-- `.pex_fit_hazard_values()` [L744–764]: A curve's hazard per unit of the data's times, from the evaluated arguments of its survival formula (closed forms, or exp(log f - log S))
+- `.pex_log1pexp()` [L35–35]: log(1 + exp(x)) without overflow
+- `.pex_gengamma_logf()` [L45–64] / `.pex_gengamma_logS()` [L73–95]: Generalized gamma log density and log survival, exact near Q = 0 (Stirling series of the constant, series of k(e^x - 1 - x), and a second-order series of log S for |Q| < 1e-5)
+- `.pex_mle_logfs` [L103–148]: Each distribution's log density at the events and log survival at the rows asked for (one source for the standard and cure likelihoods)
+- `.pex_cure_loglik()` [L160–171]: The standard, mixture or non-mixture cure log-likelihood from them, theta = plogis(eta), in logs without overflow
+- `.pex_num_gradient()` [L174–180]: Central-difference gradient (for BFGS)
+- `.pex_num_derivatives()` [L192–219]: Five-point gradient and Hessian with steps of 1e-3 / sqrt(curvature) per axis, rescaled until settled; NULL where a curvature is not positive
+- `.pex_mle()` [L230–274]: BFGS, then Newton steps with a final polishing step; converged when the Hessian is positive definite and the decrement is below 1e-8; covariance = inverse Hessian
+- `.pex_kaplan_meier()` [L278–284]: Kaplan-Meier estimate at the event times, as `survfit()`
+- `.pex_data_hazard()` [L292–302]: The data's hazard, events over time at risk in intervals with equal numbers of events (floor(E / 10) intervals, from 1 to 10; D78)
+- `pex_fit_survival()` [L451–643] *(exported)*: Checks the data, fits each distribution (group on the location parameter) and returns the converged curves as `pex_survival_fit` objects (class `pex_survival_fits`, with the table of fits and the data); `cure`: mixture or non-mixture cure models, logistic link, group also on the cure fraction, flexsurvcure's order of parameters; a fit whose best values have a cure fraction below 1e-4 is not converged (decided at the end; a `pex_cure_floor` condition stops it early below 1e-8); group columns named as formulas, or in a cure model `estimate`/`lower`/`upper`, refused
+- `.pex_cure_floor_note()` [L647–654]: The note of a cure fit whose best values have cure fractions below 1e-4, with the groups
+- `.pex_mle_start()` [L663–723]: Starting values from the nested fits (closed-form exponential, Weibull to lognormal, lognormal to log-logistic, the best of Weibull, lognormal and gamma for the generalized gamma), with moment fallbacks; for cure fits, the source's cure part, or each group's Kaplan-Meier tail (logits, clamped to 0.05 to 0.95)
+- `summary.pex_survival_fits()` [L727–732] / `print.pex_survival_fits()` [L735–762]: Table of fits by AIC (non-converged last, with the reason) and its print with the kind of curves, what a group changes, the data and the best fits
+- `plot.pex_survival_fits()` [L766–854]: `type = "survival"`: fitted curves over the Kaplan-Meier curve, one panel per group; `"hazard"`: their hazards over the data's (axis to twice the data's largest hazard); `"cloglog"`: `.pex_plot_cloglog()` (D78), the only type drawn when no curve converged
+- `.pex_plot_cloglog()` [L860–897]: One panel of each group's Kaplan-Meier cumulative hazard against time, both axes on log scales
+- `.pex_fit_survival_values()` [L902–908]: A curve's survival formula evaluated in the sandbox at model times
+- `.pex_fit_hazard_values()` [L920–957]: A curve's hazard per unit of the data's times, from the evaluated arguments of its survival formula (closed forms, or exp(log f - log S)); for a cure curve, the mixture or non-mixture hazard from that of those not cured and the cure fraction
 
 **`R/pex_reconstruct_ipd_f.R`** — Patient data from published Kaplan-Meier curves (D76)
 - `pex_reconstruct_ipd()` [L97–238] *(exported)*: Checks the points, numbers at risk and total; cleans the points (order, rises lowered, (0, 1), at-risk times inserted); rebuilds the patient data with `.pex_guyot()`; attributes `points` and `at_risk`; warnings for rebuilt numbers at risk or totals that differ
@@ -398,16 +400,16 @@
 - `.pex_place_formula()` [L129–162]: A formula into a strategy's curve of an alive state (PSM) or its transition (Markov), replaced in place or added
 - `.pex_fit_message()` / `.pex_rebuild_message()` [L167–192]: The fit's and the rebuild's messages in the page's words (no function name, the file's or pasted line, the boxes' names)
 - `.pex_fit_note()` [L196–209]: A note under a button: what was done, then warnings or the error (`pex-check` styling)
-- `.pex_fit_ui()` [L211–343]: The nav panel: Data (file or published curves), Fit (name, groups, distributions, clock, table, plot with *Plot* `fit_plot_type`: survival, hazard or log cumulative hazard), Add to the model
-- `.pex_fit_server()` [L349–702]: The page's logic (file and line numbers, a bad file clears the last one, time or event columns of numbers with commas refused, groups that keep the user's ticks, rebuilds, fits, adding parameters or placing a formula in one undo step, selects kept in step with the model); returns `data`, `rebuilt`, `fits`
+- `.pex_fit_ui()` [L211–349]: The nav panel: Data (file or published curves), Fit (name, *Cure fraction* `fit_cure`: none, mixture or non-mixture, groups, distributions, clock, table, plot with *Plot* `fit_plot_type`: survival, hazard or log cumulative hazard), Add to the model
+- `.pex_fit_server()` [L355–715]: The page's logic (file and line numbers, a bad file clears the last one, time or event columns of numbers with commas refused, groups that keep the user's ticks, rebuilds, fits (cure models with `fit_cure`; the formulas table then has each group's cure fraction with its 95% interval), adding parameters or placing a formula in one undo step, selects kept in step with the model); returns `data`, `rebuilt`, `fits`
 
 **`R/pex_app_guided_f.R`** — The guided view, an adaptation of the expert view (D85)
-- `.pex_guided_text` [L14–169]: The guided notes, paragraphs per step or page (16 keys: start ... export)
-- `.pex_guided()` [L172–178]: A guided note `div.pex-guided[data-pex-guide]`, title then paragraphs; text only (no input, button or link); unknown key = error
-- `.pex_expert_options` [L181–189]: The four expert-only options (discount_timing, correlations, value_of_information, r_script) with reasons
-- `.pex_expert()` [L193–198]: Marks a tag expert-only (class `pex-expert`, `data-pex-option`): hidden in the guided view, never removed
-- `.pex_expert_options_used()` [L204–226]: The expert-only options a model uses, with where they are, for the Status panel (and the EVPPIs' standard-error box, `evppi_se`, which the downloads follow)
-- `.pex_view_switch()` / `.pex_welcome()` [L230–265]: The Guided/Expert switch (plain buttons, `data-pex-view`) and the first-visit dialog `#pex-welcome`; `pex-app.js` sets the view from the cookie `pexeasy_view`
+- `.pex_guided_text` [L14–171]: The guided notes, paragraphs per step or page (16 keys: start ... export)
+- `.pex_guided()` [L174–180]: A guided note `div.pex-guided[data-pex-guide]`, title then paragraphs; text only (no input, button or link); unknown key = error
+- `.pex_expert_options` [L183–191]: The four expert-only options (discount_timing, correlations, value_of_information, r_script) with reasons
+- `.pex_expert()` [L195–200]: Marks a tag expert-only (class `pex-expert`, `data-pex-option`): hidden in the guided view, never removed
+- `.pex_expert_options_used()` [L206–228]: The expert-only options a model uses, with where they are, for the Status panel (and the EVPPIs' standard-error box, `evppi_se`, which the downloads follow)
+- `.pex_view_switch()` / `.pex_welcome()` [L232–267]: The Guided/Expert switch (plain buttons, `data-pex-view`) and the first-visit dialog `#pex-welcome`; `pex-app.js` sets the view from the cookie `pexeasy_view`
 
 **`R/pex_app_grid_f.R`** — Grid data for the app
 - `.pex_named_sections` / `.pex_formula_name_sections` / `.pex_des_name_sections` / `.pex_id_sections` / `.pex_matrix_sections` [L16–22]; `.pex_formula_columns` [L25–30]: the formula columns that renames rewrite

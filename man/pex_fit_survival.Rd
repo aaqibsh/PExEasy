@@ -14,7 +14,8 @@ pex_fit_survival(
   group = NULL,
   distributions = names(.pex_mle_dists),
   unit = "years",
-  clock = "time"
+  clock = "time",
+  cure = "none"
 )
 
 \method{summary}{pex_survival_fits}(object, ...)
@@ -33,7 +34,10 @@ censored (0 or \code{FALSE}).}
 \item{group}{Name of a column of \code{data} whose values are groups, such as
 treatment arms, or \code{NULL} for one curve. The first group (the first
 level of a factor, otherwise the first value in sorted order) is the
-reference. Each group needs at least one event.}
+reference. Each group needs at least one event. The column cannot be
+named \code{survival}, \code{probability} or \code{cure_fraction}, nor, in a cure model,
+\code{estimate}, \code{lower} or \code{upper}: the curves' tables have columns of those
+names beside it.}
 
 \item{distributions}{Distributions to fit: any of \code{"exponential"},
 \code{"weibull"}, \code{"gompertz"}, \code{"loglogistic"}, \code{"lognormal"}, \code{"gamma"} and
@@ -44,6 +48,10 @@ draw (all of them by default).}
 or \code{"days"}. The formulas convert the model's years to it.}
 
 \item{clock}{The curves' clock, as in \code{\link[=pex_survival_fit]{pex_survival_fit()}}.}
+
+\item{cure}{\code{"none"} (the default) for the standard curves, or \code{"mixture"}
+or \code{"non_mixture"} for a cure model of each distribution, with the
+logistic link.}
 
 \item{...}{Not used.}
 
@@ -71,7 +79,9 @@ of the plot.}
 \code{pex_fit_survival()} returns a \code{pex_survival_fits} object: a list of
 the curves that converged, named by distribution, each a
 \code{pex_survival_fit} (see \code{\link[=pex_survival_fit]{pex_survival_fit()}}) whose \code{statistics} hold the
-number of people and events, the log-likelihood, the AIC and the BIC.
+number of people and events, the log-likelihood, the AIC and the BIC, and
+whose \code{cure_fraction}, for a cure model, holds the cure fraction of each
+group with its 95\% interval.
 \code{summary()} returns a data frame with a row per distribution, sorted by
 AIC with the curves that did not converge last. \code{plot()} draws a panel
 per group with its Kaplan-Meier curve and the fitted curves, or their
@@ -81,7 +91,8 @@ hazards, or one panel of the groups' log cumulative hazards, and returns
 \description{
 Fits the standard parametric survival curves to right-censored times by
 maximum likelihood: the exponential, Weibull, Gompertz, log-logistic,
-lognormal, gamma and generalized gamma (NICE DSU TSD 14). Each fit is a
+lognormal, gamma and generalized gamma (NICE DSU TSD 14), or mixture or
+non-mixture cure models built on them. Each fit is a
 curve as from \code{\link[=pex_survival_fit]{pex_survival_fit()}}, with flexsurv's parameters, the
 standard errors and correlations of the estimates, and the formulas of the
 curve for each group, so \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}} adds it to a model. The
@@ -100,13 +111,38 @@ Gompertz, a time ratio for the log-logistic, lognormal, gamma and
 generalized gamma, and both for the exponential and Weibull. For separate
 curves per group, fit each group's rows on their own.
 
+With \code{cure = "mixture"} or \code{cure = "non_mixture"}, each curve is a cure
+model as flexsurvcure's \code{flexsurvcure()} fits it with the logistic link
+(Amdahl 2025): a cure fraction theta, the share of people who never have
+the event, and the distribution's curve S(t) for the others. The survival
+of a mixture model is theta + (1 - theta) S(t), and that of a non-mixture
+model theta^(1 - S(t)) (Lambert et al. 2007). The cure fraction is
+estimated as its logit, the parameter \verb{<name>_logit_theta}. With \code{group},
+each group other than the first has a coefficient on the logit of the cure
+fraction as well as one on the location parameter, as flexsurvcure's
+\code{~ group} with \code{anc} giving \code{~ group} to the location parameter. Each
+curve's \code{cure_fraction} gives the cure fraction of each group with its 95\%
+interval. A cure fraction is an extrapolation, which the data within the
+follow-up seldom tell apart from a hazard that keeps falling: check that it
+is plausible, such as against longer follow-up or the mortality of the
+general population (Rutherford et al. 2020).
+
+Where the likelihood keeps rising as a cure fraction falls towards 0, its
+maximum is at the edge of the model, where the estimate and its standard
+error are not reliable. A fit whose best values have a cure fraction below
+0.0001 is listed as not converged, with the groups whose cure fraction
+falls: with that distribution, the data fit those groups best with no one
+cured. Such a fit is stopped once a cure fraction falls below 1e-8.
+
 The fits start from simpler ones (the Weibull, Gompertz and gamma from the
 exponential, the generalized gamma from the best of the Weibull, lognormal
 and gamma, which it contains), so a curve fits at least as well as those
-it contains. A curve whose likelihood has no maximum, which happens with
-few events or with a distribution that does not suit the data, is listed
-in the summary as not converged and has no curve. The BIC uses the number
-of people, as flexsurv's \code{BIC()} does.
+it contains. Cure models start in the same way from the cure models they
+contain, and a cure fraction with nothing to start from at the end of its
+group's Kaplan-Meier curve. A curve whose likelihood has no maximum, which
+happens with few events or with a distribution that does not suit the
+data, is listed in the summary as not converged and has no curve. The BIC
+uses the number of people, as flexsurv's \code{BIC()} does.
 }
 \examples{
 # Recurrence-free survival of 686 women with breast cancer, by prognostic
@@ -120,16 +156,32 @@ plot(fits, distributions = c("weibull", "lognormal", "gengamma"),
      max_time = 15, type = "hazard")
 plot(fits, type = "cloglog")
 fits$weibull$formulas
+
+# Mixture cure models: each group's cure fraction with its 95\% interval
+cure_fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                              group = "group", cure = "mixture")
+cure_fits
+cure_fits$lognormal$cure_fraction
 }
 \references{
+Amdahl J. flexsurvcure: flexible parametric cure models. R package version
+1.3.3; 2025.
+
+Jackson C. flexsurv: a platform for parametric survival modeling in R.
+\emph{Journal of Statistical Software}. 2016;70(8):1-33.
+
+Lambert PC, Thompson JR, Weston CL, Dickman PW. Estimating and modeling the
+cure fraction in population-based cancer survival analysis.
+\emph{Biostatistics}. 2007;8(3):576-594.
+
 Latimer N. \emph{NICE DSU Technical Support Document 14: survival analysis for
 economic evaluations alongside clinical trials - extrapolation with
 patient-level data}. 2011 (updated 2013).
 
-Jackson C. flexsurv: a platform for parametric survival modeling in R.
-\emph{Journal of Statistical Software}. 2016;70(8):1-33.
+Rutherford MJ, Lambert PC, Sweeting MJ, et al. \emph{NICE DSU Technical Support
+Document 21: flexible methods for survival analysis}. 2020.
 }
 \seealso{
-\code{\link[=pex_survival_fit]{pex_survival_fit()}} for curves fitted with flexsurv,
-\code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}}, \code{\link[=pex_compare_observed]{pex_compare_observed()}}.
+\code{\link[=pex_survival_fit]{pex_survival_fit()}} for curves fitted with flexsurv or
+flexsurvcure, \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}}, \code{\link[=pex_compare_observed]{pex_compare_observed()}}.
 }

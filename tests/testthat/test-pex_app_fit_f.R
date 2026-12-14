@@ -344,3 +344,63 @@ test_that("the app has a step to fit survival curves", {
     expect_match(html, paste0("id=\"", id, "\""), fixed = TRUE)
   }
 })
+
+test_that("the fit page offers cure models in both views", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- as.character(.pex_fit_ui())
+  expect_match(html, "id=\"fit_cure\"", fixed = TRUE)
+  for (choice in c("<option value=\"none\" selected>None</option>",
+                   "<option value=\"mixture\">Mixture cure model</option>",
+                   "<option value=\"non_mixture\">Non-mixture cure model</option>")) {
+    expect_match(html, choice, fixed = TRUE)
+  }
+  # The guided view hides only the parts marked as expert options.
+  expect_false(grepl("pex-expert", html, fixed = TRUE))
+  expect_match(paste(.pex_guided_text$fit, collapse = " "), "cure fraction", fixed = TRUE)
+})
+
+test_that("the fit page fits cure models and puts in the formula of the group chosen", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(flexsurv::bc[, c("recyrs", "censrec", "group")], path, row.names = FALSE)
+  bc <- utils::read.csv(path)
+  initial <- pex_example("cancer_psm")
+  num <- \(v) formatC(v, digits = 3, format = "fg", flag = "#")
+  shiny::testServer(.pex_server(initial), {
+    session$flushReact()
+    session$setInputs(fit_source = "file", fit_file = list(datapath = path, name = "bc.csv"))
+    session$setInputs(fit_unit = "years", fit_time = "recyrs", fit_event = "censrec",
+                      fit_group = "group", fit_groups = c("Good", "Medium", "Poor"),
+                      fit_name = "rfs", fit_dists = c("weibull", "lognormal"),
+                      fit_cure = "mixture", fit_run = 1)
+    want <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                             distributions = c("weibull", "lognormal"), cure = "mixture")
+    expect_equal(fit_page$fits(), want)
+    expect_match(output$fit_table, "mixture cure, lognormal", fixed = TRUE)
+    session$setInputs(fit_use = "weibull")
+    expect_match(output$fit_formulas, "Cure fraction (95% interval)", fixed = TRUE)
+    cf <- want$weibull$cure_fraction
+    expect_match(output$fit_formulas, paste0(num(cf$estimate[2]), " (", num(cf$lower[2]), " to ",
+                                             num(cf$upper[2]), ")"), fixed = TRUE)
+    session$setInputs(fit_pattern = "Medium", fit_strategy = "New drug",
+                      fit_state = "Progressed", fit_place = 1)
+    cv <- model()$curves
+    expect_equal(cv$expression[cv$strategy == "New drug" & cv$state == "Progressed"],
+                 want$weibull$formulas$survival[2])
+    session$setInputs(undo = 1)
+    expect_identical(model(), initial)
+
+    session$setInputs(fit_group = "", fit_dists = "weibull", fit_cure = "non_mixture",
+                      fit_run = 2)
+    one <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull",
+                            cure = "non_mixture")
+    expect_equal(fit_page$fits(), one)
+    session$setInputs(fit_pattern = "", fit_place = 2)
+    cv <- model()$curves
+    expect_equal(cv$expression[cv$strategy == "New drug" & cv$state == "Progressed"],
+                 one$weibull$formulas$survival)
+  })
+})
