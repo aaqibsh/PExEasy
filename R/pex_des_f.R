@@ -67,6 +67,46 @@
 .pex_des_time_args <- list(qtimecov = c("a", "b"), adj_val = "value")
 .pex_qtimecov_dists <- c("exp", "gamma", "lnorm", "norm", "weibull", "llogis", "gompertz")
 
+# qtimecov() takes steps of dt from start_time until the event comes within
+# a step or the time reaches max_time, both times of the simulation like
+# curtime. The steps never end with a dt of 0 or below, and may not with a
+# max_time of Inf; a million steps take about half a second, for each call;
+# and a start_time not before max_time can give a time in the past (D115).
+# The checks of the values .dt, .max_time and .start_time: of the numbers
+# written in a formula before the run, of other formulas as they run.
+.pex_qtimecov_checks <- quote({
+  if (!(is.numeric(.dt) && length(.dt) == 1L && !is.na(.dt) && .dt > 0)) {
+    stop("qtimecov(): dt must be a number of years above 0, not ", deparse1(.dt), ".",
+         call. = FALSE)
+  }
+  if (!(is.numeric(.max_time) && length(.max_time) == 1L && is.finite(.max_time) &&
+        .max_time > 0)) {
+    stop("qtimecov(): max_time must be a number of years above 0 and below Inf, not ",
+         deparse1(.max_time), ".", call. = FALSE)
+  }
+  if (!(is.numeric(.start_time) && length(.start_time) == 1L && !is.na(.start_time) &&
+        .start_time >= 0 && .start_time < .max_time)) {
+    stop("qtimecov(): start_time must be a number of years, 0 or more and before max_time (",
+         .max_time, "), not ", deparse1(.start_time), ".", call. = FALSE)
+  }
+  if ((.max_time - .start_time) / .dt > 1e6) {
+    stop("qtimecov(): from start_time to max_time is more than a million steps of dt, ",
+         "which can take hours; give a larger dt or a smaller max_time.", call. = FALSE)
+  }
+})
+
+# The values of qtimecov()'s steps for its checks, with WARDEN's defaults for
+# those not given, or NULL if one is given by a formula other than a number.
+.pex_qtimecov_steps <- function(a) {
+  steps <- list(.dt = 0.1, .max_time = 100, .start_time = 0)
+  for (nm in intersect(c("dt", "max_time", "start_time"), names(a))) {
+    v <- .pex_number_value(a[[nm]])
+    if (is.null(v)) return(NULL)
+    steps[[paste0(".", nm)]] <- v
+  }
+  steps
+}
+
 # Names that WARDEN keeps in the environments where it evaluates the model,
 # or uses as columns of its patient-level data, and the endings of the
 # columns it adds for each outcome. A parameter, item or event with one of
@@ -493,7 +533,11 @@
 
 # The number a formula is, such as 0.5 or -1, or NULL for any other formula.
 .pex_plain_number <- function(text) {
-  e <- tryCatch(str2lang(text), error = \(err) NULL)
+  .pex_number_value(tryCatch(str2lang(text), error = \(err) NULL))
+}
+
+# The number a parsed formula is (a number, or minus a number), or NULL.
+.pex_number_value <- function(e) {
   if (is.call(e) && identical(e[[1L]], as.name("-")) && length(e) == 2L) {
     return(if (is.numeric(e[[2L]])) -e[[2L]] else NULL)
   }
@@ -632,6 +676,13 @@
           }
           if (dist == "exp" && !is.null(a$b)) {
             fail("qtimecov(): the distribution \"exp\" has one parameter, a; remove b.")
+          }
+          # Steps written as numbers are checked here, others as they run.
+          steps <- .pex_qtimecov_steps(a)
+          if (!is.null(steps)) {
+            problem <- tryCatch(eval(.pex_qtimecov_checks, steps, baseenv()),
+                                error = conditionMessage)
+            if (is.character(problem)) fail(problem)
           }
           a$dist <- NULL
         }
@@ -929,39 +980,52 @@
   c(own, unlist(lapply(as.list(e)[-1L], .pex_des_seized)))
 }
 
-# Whether a checked formula draws from a normal distribution with WARDEN's
-# draw_tte() without beta_tx: draw_tte() draws around coef1 minus beta_tx,
-# which is 1 unless it is given (D114). Only a distribution written as a
-# text is known before the run.
-.pex_des_shifted_normal <- function(e) {
+# Whether a checked formula has a call of `fname` that `pick` picks, given
+# the call matched to `template`.
+.pex_des_has_call <- function(e, fname, template, pick) {
   if (!is.call(e)) return(FALSE)
-  if (identical(e[[1L]], as.name("draw_tte"))) {
-    m <- tryCatch(match.call(.pex_des_seeded$draw_tte, e), error = \(err) NULL)
-    if (!is.null(m) && is.null(m$beta_tx) && is.character(m$dist) &&
-        m$dist %in% c("norm", "mvnorm")) {
-      return(TRUE)
-    }
+  if (identical(e[[1L]], as.name(fname))) {
+    m <- tryCatch(match.call(template, e), error = \(err) NULL)
+    if (!is.null(m) && pick(m)) return(TRUE)
   }
-  any(vapply(as.list(e)[-1L], .pex_des_shifted_normal, logical(1)))
+  any(vapply(as.list(e)[-1L], .pex_des_has_call, logical(1), fname, template, pick))
 }
 
-# pex_validate()'s warnings about the items and reactions (formula or
-# condition) that draw from a normal distribution with draw_tte() without
-# beta_tx. Calculations and resources cannot call draw_tte().
-.pex_check_des_normal <- function(log, model, comp) {
-  msg <- paste("draw_tte() with a normal distribution (\"norm\" or \"mvnorm\") draws around",
-               "coef1 minus beta_tx, which is 1 when it is not given, so the draws are 1",
-               "lower than coef1. Give beta_tx = 0 to draw around coef1.")
-  it <- model$items
-  for (k in which(vapply(comp$item_expr, .pex_des_shifted_normal, logical(1)))) {
-    log$add("warning", "Items", it$name[k], "Item ", .pex_q(it$name[k]), ": ", msg)
+# pex_validate()'s warnings about calls of WARDEN's functions whose values
+# are off in a way the formula can avoid, in the items and reactions
+# (formula or condition); calculations and resources cannot call them.
+# draw_tte() with a normal distribution draws around coef1 minus beta_tx,
+# which is 1 unless it is given (D114). qtimecov() with a distribution other
+# than "exp" gives times that are off, more so with a larger dt (D115). Only
+# a distribution and a dt written in the formula are known before the run.
+.pex_check_des_calls <- function(log, model, comp) {
+  warn <- function(fname, template, pick, msg) {
+    found <- \(e) .pex_des_has_call(e, fname, template, pick)
+    it <- model$items
+    for (k in which(vapply(comp$item_expr, found, logical(1)))) {
+      log$add("warning", "Items", it$name[k], "Item ", .pex_q(it$name[k]), ": ", msg)
+    }
+    rx <- model$reactions
+    hit <- vapply(comp$react_expr, found, logical(1)) | vapply(comp$cond_expr, found, logical(1))
+    for (k in which(hit)) {
+      log$add("warning", "Reactions", paste("row", k), .pex_des_row_where(rx, k), ": ", msg)
+    }
   }
-  rx <- model$reactions
-  shifted <- vapply(comp$react_expr, .pex_des_shifted_normal, logical(1)) |
-    vapply(comp$cond_expr, .pex_des_shifted_normal, logical(1))
-  for (k in which(shifted)) {
-    log$add("warning", "Reactions", paste("row", k), .pex_des_row_where(rx, k), ": ", msg)
-  }
+  warn("draw_tte", .pex_des_seeded$draw_tte,
+       \(m) is.null(m$beta_tx) && is.character(m$dist) && m$dist %in% c("norm", "mvnorm"),
+       paste("draw_tte() with a normal distribution (\"norm\" or \"mvnorm\") draws around",
+             "coef1 minus beta_tx, which is 1 when it is not given, so the draws are 1",
+             "lower than coef1. Give beta_tx = 0 to draw around coef1."))
+  warn("qtimecov", .pex_des_timed$qtimecov,
+       function(m) {
+         if (is.null(m$dist) || identical(m$dist, "exp") || is.null(m$dt)) return(FALSE)
+         dt <- .pex_number_value(m$dt)
+         is.null(dt) || dt > 0.1
+       },
+       paste("qtimecov() with a distribution other than \"exp\" gives times to the event",
+             "that are slightly off, later where the hazard rises and earlier where it",
+             "falls: about 1% of the mean time with dt = 1, and 20 to 100 times less with",
+             "dt = 0.1 (the default)."))
   invisible(NULL)
 }
 
@@ -998,7 +1062,7 @@
             paste(.pex_q(ord$cyclic), collapse = ", "), ".")
   }
   .pex_check_des_resources(log, model, comp)
-  .pex_check_des_normal(log, model, comp)
+  .pex_check_des_calls(log, model, comp)
   if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
     .pex_check_unused(log, model, c(comp$item_expr, comp$react_expr, comp$cond_expr,
                                     comp$resource_expr), deps)
@@ -1053,6 +1117,8 @@
 # qtimecov() and adj_val() as WARDEN takes them, from a checked formula: a
 # formula of time becomes a function of `.time` for qtimecov(), whose value
 # is the time to the event, and an expression of `.time` for adj_val().
+# qtimecov()'s steps given by formulas other than numbers are checked as
+# they run (.pex_qtimecov_checks).
 # With vectorized = TRUE, WARDEN evaluates adj_val()'s value once for all the
 # times, and would average a value of another length recycled (or stop with
 # an unclear message) and keep a missing value, which it stops on time by
@@ -1096,7 +1162,22 @@
   for (nm in c("dist", "dt", "max_time", "start_time")) {
     if (!is.null(a[[nm]])) out[[nm]] <- .pex_des_rename(a[[nm]])
   }
-  call("$", as.call(out), as.name("tte"))
+  if (!is.null(.pex_qtimecov_steps(a))) return(call("$", as.call(out), as.name("tte")))
+  # Steps given by other formulas are checked as they run, in a local
+  # environment that keeps the luck and the steps (WARDEN's defaults for
+  # those not given), each evaluated once and in the order qtimecov()
+  # evaluates them.
+  values <- list(.luck = out$luck)
+  out$luck <- as.name(".luck")
+  defaults <- .pex_qtimecov_steps(list())
+  for (nm in names(defaults)) {
+    arg <- substring(nm, 2L)
+    values[[nm]] <- if (is.null(out[[arg]])) defaults[[nm]] else out[[arg]]
+    out[[arg]] <- as.name(nm)
+  }
+  keep <- Map(\(nm, e) call("<-", as.name(nm), e), names(values), values)
+  call("local", as.call(c(list(as.name("{")), unname(keep), as.list(.pex_qtimecov_checks)[-1L],
+                          list(call("$", as.call(out), as.name("tte"))))))
 }
 
 # In a constrained model the patients of a strategy share one event queue,

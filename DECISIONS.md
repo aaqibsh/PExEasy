@@ -3855,3 +3855,79 @@ later), **Open** (needs your input before going further).
   as WARDEN 2.0.6 itself behaves so (with D103). For 2, a fix would
   change what `beta_tx` means for some distributions: a decision for
   WARDEN's author rather than for PEx Easy.
+
+### D115. Problems in WARDEN's changing curves — Open **[discuss]**
+- **What:** WARDEN's compiled helpers for curves that change over time
+  (the conditional quantiles `qcond_*()`, `luck_adj()`, `qtimecov()`)
+  have a test file (10.26), against stats, flexsurv and closed forms.
+  The conditional quantiles and `luck_adj()`'s formulas are right (to
+  1e-15); these are not:
+  1. `qtimecov()` moves the luck to the current time, then takes the
+     time left from the previous step's time (`src/condq.cpp`:
+     `residual_tte = qcond_s(luck, a_curr, b_curr, time - dt,
+     surv_prev_dt)`). Only "exp" is exact (its hazard does not depend
+     on the time). For the others the time is off, even with parameters
+     that never change: later where the hazard rises at the event,
+     earlier where it falls. With constant parameters and dt = 1 (48
+     quantiles from 0.01 to 0.95), the mean error is 0.6% to 1.3% of the
+     mean time (Weibull shape 1.5: +0.064 years; shape 0.7: -0.088;
+     normal mean 10, SD 3: +0.128), one time up to 0.68 years; with
+     dt = 0.5, about a quarter; with dt = 0.1, the default, 20 to 100
+     times less than with dt = 1. With parameters that change at the
+     steps of dt, the time differs in the same way from that of the
+     curve with those steps. The same line with the current time, and
+     the survival there under the new parameters, gives the exact time
+     (an R version of the loop with that change passes the skipped
+     tests).
+  2. A time later than `max_time` (default 100) comes back as
+     `max_time`, as WARDEN's help says, but not within the first step:
+     with `max_time` less than dt after `start_time`, a later time comes
+     back as it is. A `max_time` below `start_time` gives a time before
+     `start_time`, and one of 0 or below gives events at that time.
+  3. WARDEN changes a curve at an event with two calls, the first
+     stopped at `max_time`. When the steps of dt do not land on
+     `max_time` exactly (ten steps of 0.1 make 0.99999999999999989),
+     the first call returns the luck of a later time than its time, and
+     the second call's time is early by up to dt (3.4667 for 3.5667
+     with dt = 0.1 and `max_time = 1`).
+  4. A dt of 0 or below (or not a number) makes `qtimecov()` loop for
+     ever: R hangs. So can a `max_time` of Inf, where the hazard falls
+     to 0. A million steps take about half a second for each call (dt
+     = 0.0001 over 100 years).
+  5. `luck_adj()` reads past the end of `prevsurv` or `cursurv` when
+     they are longer than 1 but shorter than `luck` (Rcpp warns
+     "subscript out of bounds"; the values are wrong), and gives one
+     value per luck whatever their length; the conditional quantiles
+     refuse such lengths.
+  6. WARDEN's tests of `qtimecov()` use dt = 0.001 to 0.01, where the
+     error of 1 is tiny, with a tolerance of 1%; the block "30x faster"
+     compares `qtimecov()` with itself.
+  With a normal curve, `qtimecov()` takes the luck as conditional on
+  survival to `start_time` (0): its time is that of the normal
+  truncated at 0, not the plain quantile; the skipped test expects it.
+- **Why:** PEx Easy's simulation formulas can call all of these; its
+  example `warden_no_cycles` calls `qtimecov()` with "exp", which is
+  exact. A user's formula with another distribution and a yearly dt (as
+  the help's example of "exp" suggests) would bias the times silently
+  (1); a dt of 0 would freeze the app (4). PEx Easy keeps only the time
+  of `qtimecov()`, so its formulas cannot chain two calls (3).
+- **How:** WARDEN's code stays as it is (D81, D82). The tests of
+  problems 1, 3, 4 and 5 hold what is right and are skipped with the
+  reason "D115 [discuss]". PEx Easy's checks refuse a `qtimecov()`
+  whose `dt` is 0 or below, whose `max_time` is 0 or below or Inf,
+  whose `start_time` is below 0 or not before `max_time`, or with more
+  than a million steps from `start_time` to `max_time`: numbers written
+  in the formula before the run, other formulas as they run (the
+  translated code evaluates them once, checks them with the same code,
+  then calls `qtimecov()`). `pex_validate()` warns about a `qtimecov()`
+  with a distribution other than "exp" and a `dt` above 0.1, or a `dt`
+  that is not a number. The help says that a later time comes back as
+  `max_time` if `max_time` is at least dt after `start_time`, and that
+  only "exp" is exact.
+- **[discuss]:** (1) fix them in the included WARDEN code (1: one line;
+  3: a last step that ends at `max_time`; 4: refuse a dt of 0 or below;
+  5: check the lengths as the conditional quantiles do), which changes
+  `qtimecov()`'s times for distributions other than "exp", so models
+  that use them no longer agree exactly with WARDEN on CRAN; (2) keep
+  WARDEN's code and PEx Easy's safeguards as they are; (3) tell WARDEN's
+  author, with D103 and D114.

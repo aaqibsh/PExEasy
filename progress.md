@@ -546,6 +546,30 @@ a value in a way `testServer()` cannot show it:
    "D114 [discuss]: WARDEN's rpoisgamma() draws the rates before the
    seed is set, and fails without theta". Probes: both comparisons
    agree, and 100,000 draws with `beta_tx = 0` average 9.998 for 10.
+38. (10.26, new tests to make stronger, not failures)
+   `test-RcppExports.R`, "qcond_*() give the time left after
+   lower_bound, as the curves' quantiles do", writes the one-line
+   function `left` with `function(surv, inv)`, where CLAUDE.md asks for
+   `\(surv, inv)`. `test-pex_des_f.R`, "qtimecov() warns of a
+   distribution other than "exp" with dt above 0.1, refuses dt or
+   max_time of 0": the code review found that it misses a step written
+   as `+0` or `(0)` or given by a parameter, `max_time = Inf`, a
+   positional `dt` and a refusal in an item or a condition; the review's
+   fixes added refusals of a `start_time` below 0 or not before
+   `max_time` and of more than a million steps, checked as the formula
+   runs when it is not a number. Fix: `left <- \(surv, inv) ...`; in
+   the second block, expect before the run "more than a million steps"
+   for `dt = 1e-9`, the `start_time` message for `start_time = 120`,
+   the `max_time` message for `max_time = Inf` in a condition, and the
+   `dt` message for a `0` given as the fifth argument (`dt`) in an item;
+   as the base case runs, "The simulation stopped (base case, strategy
+   'A', patient 1, at the start): qtimecov(): dt must be a number of
+   years above 0, not 0." for `dt = +0` and `dt = cost_check * 0`, and
+   the `max_time` message for `max_time = cost_check / 0`; and the
+   translation of `qtimecov(luck, r, start_time = time)` starting with
+   `local({`. Probes give each message, and the same results for three
+   calls with numbers and the same calls with formulas (checked as they
+   run).
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9194,7 +9218,8 @@ of sampling, 10.17 the standard errors of the EVPPI and EVSI, 10.18 a
 study's uncertain costs. 10.19 to 10.21 fit cure and spline curves (with
 flexsurvcure, then in base R). 10.22 makes the web version build again,
 10.23 makes the engine's checks of transition rows faster, 10.24 runs R
-CMD check, and 10.25 tests WARDEN's distribution helpers (D114).
+CMD check, 10.25 tests WARDEN's distribution helpers (D114), and 10.26
+its helpers for curves that change over time (D115).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -13853,3 +13878,168 @@ are about the new tests, frozen after their step: a running test of
 `beta_tx = 0`, and a skip reason that names both of `rpoisgamma()`'s
 problems (5.1 item 37; probes agree). D114 says that the expected rates
 without `theta` are the test's choice. The stale index range was fixed.
+
+### 10.26 Tests of WARDEN's changing curves (D115)
+
+Design (10.26). WARDEN's compiled helpers for curves that change over
+time, the conditional quantiles (`qcond_exp()`, `qcond_weibull()`,
+`qcond_weibullPH()`, `qcond_llogis()`, `qcond_gompertz()`,
+`qcond_lnorm()`, `qcond_norm()`, `qcond_gamma()`), `luck_adj()` and
+`qtimecov()`, are tested in WARDEN's `test-input_f.R` only for bounds
+and with steps (dt) of 0.001 to 0.01, within 1%. PEx Easy's simulation
+formulas can call them all; its example `warden_no_cycles` calls
+`qtimecov()` with "exp". Probes against closed forms find the
+conditional quantiles and `luck_adj()` right (to 1e-15), and these
+problems:
+
+1. `qtimecov()` moves the luck to the current time, then takes the time
+   left from the previous step's time (`src/condq.cpp`: `residual_tte =
+   qcond_s(luck, a_curr, b_curr, time - dt, surv_prev_dt)`). Only "exp"
+   is exact, as its hazard does not depend on the time. For the others
+   the time is off, even with parameters that never change: later where
+   the hazard rises at the event, earlier where it falls. In probes of
+   48 quantiles (0.01 to 0.95) with constant parameters, with dt = 1 the
+   mean error is 0.6% to 1.3% of the mean time (Weibull shape 1.5:
+   +0.064 years; shape 0.7: -0.088; normal: +0.128), one time up to
+   0.68 years; with dt = 0.5 about a quarter of that; with dt = 0.1, the
+   default, 20 to 100 times less than with dt = 1 (at most 0.0066 years
+   on average). With parameters that change at the steps of dt, the
+   time differs in the same way from that of the curve with those steps
+   (Weibull with scale 8 + 0.5t, dt 0.5, luck 0.2: +0.022 years). The
+   same line with the current time, and the survival there under the
+   new parameters, gives the exact time.
+2. A time later than `max_time` (default 100) comes back as `max_time`.
+   WARDEN's help says so ("Max allowed event time to prevent infinite
+   loops"), but PEx Easy's help does not, and a model whose time runs
+   past 100 years gets these events at 100. A `max_time` below
+   `start_time` gives a time before `start_time` (start 5, `max_time`
+   2: 2), and a `max_time` of 0 or below gives events at that time.
+3. WARDEN changes a curve at an event with two calls: the first stops at
+   `max_time`, the second starts from its time with its luck. When the
+   steps of dt do not land on `max_time` exactly, the first call returns
+   the luck of a later time than its time: ten steps of 0.1 make
+   0.99999999999999989, so with `max_time = 1` the loop takes an
+   eleventh step, and the second call's time is early by dt (3.4667 for
+   3.5667); with dt = 0.3, by 0.2. PEx Easy's formulas keep only the
+   time of `qtimecov()`, so they cannot chain two calls.
+4. A dt of 0 or below makes `qtimecov()` loop for ever (the time never
+   reaches `max_time`): R hangs.
+5. `luck_adj()` reads past the end of `prevsurv` or `cursurv` when they
+   are longer than 1 but shorter than `luck` (Rcpp warns "subscript out
+   of bounds" and the values are wrong), and gives one value per luck
+   whatever their length. The conditional quantiles refuse such lengths
+   ("Input vectors must have length 1 or equal to 'rnd'").
+6. WARDEN's block "30x faster" compares `qtimecov()` with itself (its
+   expected value is `a`, the value under test).
+
+`adj_val()` has tests of its closed forms and of `vectorized_f` in
+WARDEN's `test-input_f.R` (the average of `.time` over 0 to 4 by 1 is
+1.5; the discounted average against `disc_ongoing_v()` interval by
+interval), and PEx Easy's `test-pex_des_f.R` checks `vectorized = TRUE`
+against `FALSE` through the translation. Probes find it right; it needs
+no new test, and CLAUDE.md's list of untested functions drops it with
+`qtimecov()` and `luck_adj()`.
+
+WARDEN's code stays as it is (D81, D82): fixing it is the user's call
+(D115 [discuss]). The tests pin what is right, and state problems 1, 3,
+4 and 5 as tests skipped until D115 is decided. Meanwhile PEx Easy
+protects its users from what a formula of theirs can meet: problem 1
+with a warning where the error is largest, problem 4 and part of 2 by
+refusing a step or a cap of 0 or below, problem 2 in the help.
+
+Specification (10.26).
+
+1. A new test file, `tests/testthat/test-RcppExports.R` (WARDEN's
+   compiled functions are in `R/RcppExports.R`), checks against stats,
+   flexsurv and closed forms: the conditional quantiles of the eight
+   distributions, their refusal of quantiles outside 0 to 1 (NA) and of
+   parameters of another length; `luck_adj()` with both approaches, its
+   bounds, names and a curve changed at a time; `qtimecov()` with "exp"
+   (a constant rate, a rate changed at a step, a yearly rate, a start
+   time), its cap at `max_time` and a chain of two calls on the steps of
+   dt. Problems 1, 3, 4 and 5 have tests of what is right, skipped with
+   the reason "D115 [discuss]". The file runs in a few seconds.
+2. The checks of simulation formulas refuse a `dt` or a `max_time` of
+   `qtimecov()` written as a number of 0 or below ("qtimecov(): dt must
+   be a number of years above 0.").
+3. `pex_validate()` of a simulation warns, for each item or reaction
+   (formula or condition) that calls `qtimecov()` with a distribution
+   other than "exp" and a `dt` above 0.1, or a `dt` that is not a
+   number: the times are slightly off, later where the hazard rises and
+   earlier where it falls, about 1% of the mean time with dt = 1 and 20
+   to 100 times less with dt = 0.1. Without `dt` (0.1) or with a number
+   up to 0.1, no warning.
+4. The help row of `qtimecov()` says that a time later than `max_time`
+   comes back as `max_time`, and that only "exp" is exact (the others
+   are slightly off, less with a smaller dt).
+5. D115 [discuss]; NEWS bullets for the warning and the refusal; the
+   function index; CLAUDE.md's test files, known bugs and untested
+   list.
+
+Plan (10.26). (a) Write `test-RcppExports.R` and a block of
+`test-pex_des_f.R` for the refusal and the warning; run them: the
+WARDEN tests pass or skip, the PEx Easy block fails. (b) In
+`R/pex_des_f.R`: `.pex_number_value()` (the number a parsed formula is,
+shared with `.pex_plain_number()`), the refusal in
+`.pex_check_des_ast()`'s branch of `qtimecov()`; a walker of matched
+calls shared by the warning of D114 and the new one, in one function of
+the warnings that `.pex_check_des_structure()` calls; the help row in
+`R/pex_app_f.R`. (c) Run the new blocks, `test-pex_des_f.R`, the model,
+expr and app files, then the full suite; check that no example gets
+the warning. (d) Code review; documentation; commit and push.
+
+Plan review (10.26). Each item has its steps: 1 (a), 2 (a, b, c), 3 (a,
+b, c), 4 (b), 5 (d). The skipped tests carry the expected values, so
+that D115's fix, if the user approves one, is checked by the same
+tests; the skipped test of a dt of 0 would hang before a fix, which is
+why it waits for it. The refusal reads only numbers written in the
+formula: a `dt` from a parameter or an item is known only during the
+run. The warning's threshold (dt above 0.1) leaves the default alone,
+whose error is at most 0.0066 years on average in the probes; the help
+row and D115 say that the default is not exact either. The warning
+does not name the distribution, so that one message serves every
+formula, as D114's does.
+
+Status (10.26). Done. `test-RcppExports.R` has 10 blocks: 5 pass and 5
+are skipped with the reason "D115 [discuss]"; it takes about 2 s. Run
+without `skip()`, the four skipped blocks that end fail on WARDEN's
+code, and pass with an R version of the loop that takes the time left
+from the current time and ends its last step at `max_time`. Two of its
+expectations were fixed while the file was written, before the
+implementation: testthat 3 wants `info` as text, and the normal curve's
+times are those of the normal truncated at 0, as `qtimecov()` takes the
+luck as conditional on survival to `start_time`. The new block of
+`test-pex_des_f.R` hung before the implementation (`pex_validate()`
+runs the base case, and `dt = 0` looped for ever: problem 4) and passes
+after it. Full suite before the code review's fixes: 1,006 blocks, 38
+failing (22 failed, 16 errors), none new and none fixed; 7,512
+expectations pass (7,474 before), 11 are skipped (6 before). After the
+fixes: `test-pex_des_f.R` fails the same 5 blocks and
+`test-pex_app_f.R` the same 6 as before (5.1); `test-RcppExports.R`
+(5 pass, 5 skipped), `test-pex_expr_f.R` and `test-pex_model_f.R`
+pass; full suite: the same 1,006 blocks, 38 failing, none new and none
+fixed, 7,512 expectations pass, 11 are skipped. No example gets a
+warning or an error from the new checks, and the translation of the
+examples is unchanged (their steps are numbers).
+
+Code review (10.26). Seven findings. (1) A step of 0 still got through
+the checks as `+0`, `(0)`, a parameter or an item, and hung: steps
+given by formulas other than numbers are now evaluated once, in a
+`local()` environment and in `qtimecov()`'s order, and checked as they
+run, with the same code (`.pex_qtimecov_checks`) that checks numbers
+before the run; a stopped run names the strategy, patient and event.
+(2) A `max_time` of Inf, or a tiny dt, could still hang or take hours:
+the checks refuse a `max_time` of Inf and more than a million steps
+from `start_time` to `max_time` (half a second for each call). (3) The
+help, the roxygen, NEWS and a comment did not say that the cap does not
+hold within the first step, or that `max_time` is a time of the
+simulation: they do now, as D115 does. (4) A `start_time` not before
+`max_time` gives a time in the past (WARDEN's, not new): the checks
+refuse a `start_time` below 0 or not before `max_time`. (5)
+`.pex_qtimecov_dists` lacks "weibullPH", which WARDEN's `qtimecov()`
+takes (not new): skipped, a missing option rather than a fault, for a
+later batch with its own tests. (6, 7) The `\()` style of a one-line
+function in `test-RcppExports.R` and the cases the refusal block misses
+are in the tests, frozen after their step: 5.1 item 38. Probes: guarded
+and unguarded calls give identical results (three pairs); a formula
+step of 0 in a condition stops at the event 'check', time 1.

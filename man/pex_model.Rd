@@ -375,7 +375,12 @@ WARDEN's \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events, \code{
 the reaction to the last one, such as death). WARDEN's
 \code{qtimecov(luck, a, b, dist, dt, max_time, start_time)} gives the time to an
 event whose distribution's parameters \code{a} and \code{b} (\code{b} for every
-distribution but \code{"exp"}) are formulas in which \code{at} is the time, and
+distribution but \code{"exp"}) are formulas in which \code{at} is the time,
+checked every \code{dt} years from \code{start_time} (\code{max_time} and \code{start_time}
+are times of the simulation, like \code{time}: a time after \code{max_time} comes
+back as \code{max_time} if \code{max_time} is at least \code{dt} after \code{start_time}; only
+\code{"exp"} gives exact times, the others are slightly off, less with a
+smaller \code{dt}), and
 \code{adj_val(from, to, by, value, discount, vectorized)} the average of the
 formula \code{value} of the time \code{at}, evaluated every \code{by} years from \code{from} to
 \code{to} and weighted by the discounting at the rate \code{discount}, such as the

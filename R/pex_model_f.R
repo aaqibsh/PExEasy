@@ -441,7 +441,12 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' the reaction to the last one, such as death). WARDEN's
 #' `qtimecov(luck, a, b, dist, dt, max_time, start_time)` gives the time to an
 #' event whose distribution's parameters `a` and `b` (`b` for every
-#' distribution but `"exp"`) are formulas in which `at` is the time, and
+#' distribution but `"exp"`) are formulas in which `at` is the time,
+#' checked every `dt` years from `start_time` (`max_time` and `start_time`
+#' are times of the simulation, like `time`: a time after `max_time` comes
+#' back as `max_time` if `max_time` is at least `dt` after `start_time`; only
+#' `"exp"` gives exact times, the others are slightly off, less with a
+#' smaller `dt`), and
 #' `adj_val(from, to, by, value, discount, vectorized)` the average of the
 #' formula `value` of the time `at`, evaluated every `by` years from `from` to
 #' `to` and weighted by the discounting at the rate `discount`, such as the

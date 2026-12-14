@@ -1660,6 +1660,37 @@ test_that("a normal draw of draw_tte() without beta_tx warns that it is 1 lower 
   expect_match(hit$message[3], "^Reactions row 12 \\(event 'check'\\): ")
 })
 
+test_that("qtimecov() warns of a distribution other than \"exp\" with dt above 0.1, refuses dt or max_time of 0", {
+  m <- pex_test_des()
+  m$items <- rbind(m$items, data.frame(
+    name = c("z1", "z2", "z3", "z4", "z5", "z6"), description = "", level = "patient",
+    output = FALSE,
+    expression = c("qtimecov(0.4, 1.5, 8 + at, dist = \"weibull\", dt = 1)",
+                   "qtimecov(0.4, 1.5, 8, \"weibull\", 0.5)",
+                   "qtimecov(0.4, 1.5, 8, dist = \"weibull\")",
+                   "qtimecov(0.4, 2, 0.2, dist = \"gamma\", dt = 0.1)",
+                   "qtimecov(0.4, 0.1 + 0.01 * floor(at), dt = 1)",
+                   "qtimecov(0.4, 2, 0.2, dist = \"gamma\", dt = cost_check / 100)")))
+  m$reactions <- rbind(m$reactions, data.frame(
+    event = "check", strategy = "", action = "set", target = "c_inst",
+    expression = c("cost_check", "cost_check + qtimecov(0.4, 10, 3, dist = \"norm\", dt = 0.05)"),
+    condition = c("qtimecov(0.4, 2, 0.7, dist = \"lnorm\", dt = 1) > 1", "")))
+  expect_identical(nrow(des_checks(m)), 0L)
+  w <- des_checks(m, "warning")
+  hit <- w[grepl("qtimecov", w$message), ]
+  expect_identical(paste(hit$section, hit$item),
+                   c("Items z1", "Items z2", "Items z6", "Reactions row 12"))
+  expect_match(hit$message[1],
+               "^Item 'z1': qtimecov\\(\\) with a distribution other than \"exp\" .*hazard rises")
+  expect_match(hit$message[4], "^Reactions row 12 \\(event 'check'\\): ")
+  for (arg in c("dt = 0", "dt = -1", "max_time = 0", "max_time = -5")) {
+    bad <- m
+    bad$reactions$expression[3] <- paste0("qtimecov(0.4, 0.1, ", arg, ")")
+    expect_des_check(bad, "Reactions",
+                     paste0("qtimecov\\(\\): ", sub(" .*", "", arg), " must be a number of years above 0"))
+  }
+})
+
 test_that("resource functions, release and next_event_time() are written for WARDEN's constrained engine", {
   expect_identical(deparse1(.pex_des_rename(quote(n_free(beds) + n_using(beds)))),
                    "beds$n_free() + beds$n_using()")
