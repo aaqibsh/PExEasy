@@ -734,6 +734,27 @@ test_that("pex_validate does not warn about normal parameters in arguments that 
   expect_equal(chk$item[grepl("below 0", chk$message)], "c_pd")
 })
 
+test_that("pex_validate does not warn about normal parameters inside plogis() and pnorm()", {
+  m <- pex_model(
+    name = "Cure", type = "psm", settings = pex_settings(n_cycles = 5),
+    states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = c("logit_cure", "probit_cure", "b", "shape", "scale", "u"),
+                            value = c(0.3, 0.25, 0.2, 1.2, 3, 0.7),
+                            dist = c("normal", "normal", "normal", "lognormal", "lognormal",
+                                     "normal"),
+                            se = c(0.5, 0.4, 0.3, 0.1, 0.1, 0.3)),
+    calculations = data.frame(name = "cure_b", expression = "pnorm(probit_cure + b)"),
+    curves = data.frame(strategy = c("A", "B"), state = "Alive",
+                        expression = c(paste("plogis(logit_cure) + (1 - plogis(logit_cure)) *",
+                                             "surv_weibull(time, shape, scale)"),
+                                       "cure_b + (1 - cure_b) * surv_weibull(time, shape, scale)")),
+    state_values = data.frame(state = "Alive", value = "utility", expression = "u"))
+  chk <- pex_validate(m)
+  expect_false(any(chk$severity == "error"))
+  expect_equal(chk$item[grepl("below 0", chk$message)], "u")
+})
+
 test_that("the examples have none of the warnings about common mistakes", {
   pattern <- paste("change the results", "marked as dead but has", "utility of 0",
                    "No one is ever in", "same costs", "below 0", sep = "|")

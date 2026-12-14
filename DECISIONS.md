@@ -3593,3 +3593,52 @@ later), **Open** (needs your input before going further).
   uncertainty (D108 [discuss] 1), as voi does; without a standard error
   the EVSI is taken as known. (4) The two costs are taken as independent
   of each other and of the EVSI.
+
+### D110. Cure models fitted with flexsurvcure — Adopted **[discuss]**
+- **What:** `pex_survival_fit()` reads the mixture and non-mixture cure
+  models of flexsurvcure's `flexsurvcure()`, with any of its four links
+  and with covariates on the cure fraction and on the other parameters,
+  and writes the cure fraction's parameter, the formulas of the survival
+  and of the probability in a cycle, and the cure fraction's formula of
+  each covariate pattern (10.19). The cohort models' formulas gain
+  `plogis()` and `pnorm()`. A fit with background hazards, a relative
+  survival model, gets a warning.
+- **Why:** cure models are a common choice for treatments that can cure
+  (NICE DSU TSD 21). By formula (D55, D70) the cure fraction's scale, its
+  covariates and its correlations had to be copied by hand, which D74
+  removed for the other curves.
+- **How:** a flexsurvcure fit is a flexsurvreg fit whose first parameter,
+  theta, is the cure fraction, the location parameter, estimated on the
+  scale of the link. The helper checks the link's transform at a few
+  values and keeps theta normal on that scale, under a name that says so
+  (`os_logit_theta`), so that the PSA draws exactly the multivariate
+  normal of `normboot.flexsurvreg()`; the formulas turn it into the cure
+  fraction with the link's inverse (`plogis()`, `exp(-exp())`, `pnorm()`,
+  or as it is). Mixture: theta + (1 - theta) S(t); non-mixture:
+  theta^(1 - S(t)); the probability in a cycle, 1 - S(t + h) / S(t), from
+  two `surv_*()` values. `plogis()` and `pnorm()` take a single value, so
+  that they stay elementwise over the runs; a parameter inside them may
+  be negative without the warning of D67. Checked against flexsurvcure
+  1.3.3: survival and cure fractions exactly, the PSA within 3 SE.
+- **[discuss]:** (1) Theta's name carries its link (`os_logit_theta`)
+  where flexsurv calls it `theta`, as its value is a logit and not a
+  share; a logit-normal distribution would let the parameter hold the
+  cure fraction itself, but only for the logit link, and it would add a
+  distribution to every part of PEx Easy. (2) `plogis()` and `pnorm()`
+  take one value and none of their location, scale or tail arguments,
+  which a formula can write out (`pnorm((x - m) / s)`). (3) Background
+  hazards give a warning, not a refusal: a relative survival curve is
+  what a model with a life table needs, but taken as overall survival it
+  overstates survival. (4) The identity link is read, although the PSA
+  can draw its cure fraction outside 0 to 1: a value above 1, or below 0
+  in a non-mixture model, stops the model, but a mixture model runs with
+  a value a little below 0 until its survival falls below 0, which can be
+  after the time horizon; `pex_validate()` warns when more than 0.1% of
+  the samples are below 0 (D67). (5) Cure
+  models fitted in base R, for the app and the web version, are a later
+  batch. flexsurvcure is not a dependency: the tests build its fits with
+  flexsurv, and only the cross-check uses it.
+- References: Amdahl J. flexsurvcure: Flexible Parametric Cure Models. R
+  package version 1.3.3; 2025. Rutherford MJ, Lambert PC, Sweeting MJ, et
+  al. NICE DSU Technical Support Document 21: flexible methods for
+  survival analysis. 2020.

@@ -223,9 +223,11 @@ A few conventions to keep in mind:
 - Utilities are annual weights and are multiplied by the cycle length; costs
   are per cycle.
 - Formulas can use parameters, calculations, `cycle` (1, 2, ...), `time`
-  (years at the start of the cycle), `cycle_length`, `lookup(table, x)` and
+  (years at the start of the cycle), `cycle_length`, `lookup(table, x)`,
   helpers such as `rate_to_prob()` and `apply_hr()` (see
-  `?pex_conversions`).
+  `?pex_conversions`), and `plogis()` and `pnorm()`, which turn a logit or a
+  probit into a probability, such as `plogis(b0 + b_age * age)` from a
+  logistic regression.
 - Transitions and the values of a state can also depend on how long people
   have been in their current state: `cycle_in_state` is 1 in the first cycle
   in the state, and `time_in_state` is the time spent there before the cycle
@@ -573,6 +575,37 @@ such as the strategy, kept next to the formulas. The curve at the mean age
 is not the mean of the curves of people of different ages, so for a varied
 population the mean of the curves of a few subgroups, weighted by their
 sizes, comes closer (Latimer 2011, NICE DSU Technical Support Document 14).
+
+## Cure models
+
+Some people may never have the event, such as those cured by surgery. A
+cure model fitted with flexsurvcure's `flexsurvcure()` has a cure fraction,
+the share of people who are cured, and a curve for the others.
+`pex_survival_fit()` reads mixture models, whose survival is the cure
+fraction plus the others' share of the curve, and non-mixture models, with
+each of flexsurvcure's links. The cure fraction becomes a normal parameter
+on the scale of the link, such as `rfs_logit_theta` for the logistic link,
+and the formulas turn it into a share with `plogis()`; the column
+`cure_fraction` of the formulas gives the share for each curve. The
+probabilistic analysis draws it with the other parameters from the fit's
+multivariate normal distribution. flexsurvcure is needed for nothing else,
+so this example is not run here:
+
+```{r, eval = FALSE}
+cure_fit <- flexsurvcure::flexsurvcure(survival::Surv(recyrs, censrec) ~ group,
+                                       data = flexsurv::bc, dist = "weibull",
+                                       link = "logistic", mixture = TRUE)
+cure_curves <- pex_survival_fit(cure_fit, "rfs")
+cure_curves$formulas[, c("group", "cure_fraction")]
+```
+
+A cure fraction is an extrapolation: the curve levels off where the data
+may not, so check that it is plausible, such as against longer follow-up or
+the mortality of the general population (Rutherford et al. 2020, NICE DSU
+Technical Support Document 21). A fit with background hazards (flexsurv's
+`bhazard`) estimates the excess hazard alone: `pex_survival_fit()` warns
+that its curve is a relative survival curve, to be combined with the
+population's survival in the model.
 
 ## Fitting curves to data
 

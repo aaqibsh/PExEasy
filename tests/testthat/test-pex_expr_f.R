@@ -321,6 +321,31 @@ test_that("sandbox ifelse and min/max are vectorized over runs", {
   expect_equal(ev("cycle <= 2"), c(1, 1, 1))
 })
 
+test_that("plogis() and pnorm() give probabilities from logits and probits, of one value", {
+  env <- new.env(parent = .pex_sandbox())
+  env$b <- c(-1.5, 0, 2.25)
+  ev <- function(f) .pex_eval(.pex_parse(f, "t"), env, 3L, "t")
+  expect_equal(ev("plogis(b)"), stats::plogis(c(-1.5, 0, 2.25)))
+  expect_equal(ev("pnorm(0.5 * b - 1)"), stats::pnorm(c(-1.75, -1, 0.125)))
+  expect_equal(ev("plogis(800) - pnorm(-40)"), c(1, 1, 1))
+  syms <- c("b0", "b1")
+  expect_silent(.pex_check_ast(.pex_parse("plogis(b0 + b1 * 2) * pnorm(-b1)", "t"), syms,
+                               character(), "t"))
+  refused <- c("plogis(b0, 2)" = "plogis\\(\\) takes one value",
+               "plogis(q = b0)" = "plogis\\(\\) takes one value",
+               "plogis()" = "plogis\\(\\) takes one value",
+               "pnorm(b0, lower.tail = FALSE)" = "pnorm\\(\\) takes one value",
+               "pnorm(b0, 0, 2)" = "pnorm\\(\\) takes one value",
+               "pnorm(x)" = "unknown name 'x'",
+               "qlogis(b0)" = "'qlogis' is not allowed",
+               "dnorm(b0)" = "'dnorm' is not allowed")
+  for (f in names(refused)) {
+    expect_error(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"), refused[[f]],
+                 info = f)
+  }
+  expect_true(all(c("plogis", "pnorm") %in% .pex_reserved_names()))
+})
+
 test_that(".pex_eval rejects non-finite and wrongly sized results", {
   env <- new.env(parent = .pex_sandbox())
   env$p <- c(0.1, 0, 0.3)

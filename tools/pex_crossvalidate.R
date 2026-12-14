@@ -2,9 +2,9 @@
 # and other HEOR R packages.
 #
 # A development check, not a package test: heemod, hesim, dampack, BCEA, mgcv,
-# voi and IPDfromKM are not dependencies of PExEasy, and Guyot's code is read
-# from survHE's source package on CRAN. Each section runs only when its
-# packages are installed. The comparisons are written to
+# voi, flexsurvcure and IPDfromKM are not dependencies of PExEasy, and Guyot's
+# code is read from survHE's source package on CRAN. Each section runs only
+# when its packages are installed. The comparisons are written to
 # vignettes/articles/pexeasy-validation.csv, which the validation article
 # shows; the key reference numbers are also in the package tests. Run from the
 # root of the package:
@@ -4183,6 +4183,116 @@ if (has("flexsurv", "survival")) {
     do.call(rbind, rows)
   })
   checks$flexsurv <- do.call(rbind, c(fs_rows, fs_psa_rows))
+}
+
+# flexsurvcure: cure models ------------------------------------------------------------
+
+if (has("flexsurvcure", "flexsurv", "survival")) {
+  # Cure models fitted with flexsurvcure (Amdahl 2025) to flexsurv's bc data,
+  # with the cure fraction depending on the prognostic group: mixture and
+  # non-mixture models, flexsurvcure's four links and eight distributions, one
+  # with the group on the lognormal's sdlog too and one without covariates. As
+  # for flexsurv's curves above, each group's curve runs in a partitioned
+  # survival model with a strategy per group; its survival at the ends of
+  # years 1, 2, 5, 10 and 25, where the cured dominate, is compared with
+  # summary(), and its cure fraction with summary(type = "link"), which gives
+  # it as a share. mean_se(), sd_se() and formula_values() are those of the
+  # flexsurv section, which runs whenever this one does.
+  cure_times <- c(1, 2, 5, 10, 25)
+  cure_fit <- function(dist, link, mixture, covariates = TRUE, ...) {
+    f <- if (covariates) {
+      survival::Surv(recyrs, censrec) ~ group
+    } else {
+      survival::Surv(recyrs, censrec) ~ 1
+    }
+    # flexsurv's warnings of the optimizer's trial steps (NaNs produced).
+    suppressWarnings(flexsurvcure::flexsurvcure(f, data = flexsurv::bc, dist = dist, link = link,
+                                                mixture = mixture, ...))
+  }
+  cure_fits <- list(
+    "mixture, Weibull, logistic link" = cure_fit("weibull", "logistic", TRUE),
+    "non-mixture, Weibull, logistic link" = cure_fit("weibull", "logistic", FALSE),
+    "mixture, exponential, logistic link" = cure_fit("exp", "logistic", TRUE),
+    "mixture, generalized gamma, logistic link" = cure_fit("gengamma", "logistic", TRUE),
+    "mixture, lognormal with sdlog by group, log(-log) link" =
+      cure_fit("lnorm", "loglog", TRUE, anc = list(sdlog = ~ group)),
+    "non-mixture, Weibull (proportional hazards), log(-log) link" =
+      cure_fit("weibullPH", "loglog", FALSE),
+    "mixture, log-logistic, probit link" = cure_fit("llogis", "probit", TRUE),
+    "non-mixture, Gompertz, probit link" = cure_fit("gompertz", "probit", FALSE),
+    "mixture, gamma, identity link, without covariates" =
+      cure_fit("gamma", "identity", TRUE, covariates = FALSE))
+  # A partitioned survival model with a strategy per curve of x (one,
+  # "Everyone", for a fit without covariates).
+  cure_model <- function(x) {
+    groups <- if (is.null(x$formulas$group)) "Everyone" else x$formulas$group
+    m <- pex_model(
+      name = "Cure models", type = "psm",
+      settings = pex_settings(cycle_length = 1, n_cycles = max(cure_times)),
+      states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+      strategies = groups,
+      curves = data.frame(strategy = groups, state = "Alive", expression = x$formulas$survival),
+      state_values = data.frame(state = "Alive", value = "utility", expression = "1"))
+    pex_add_survival_fit(m, x)
+  }
+  cure_label <- "Cure models fitted to flexsurv's bc data by prognostic group"
+  cure_rows <- lapply(names(cure_fits), function(curve) {
+    fit <- cure_fits[[curve]]
+    x <- pex_survival_fit(fit, "rfs")
+    model <- cure_model(x)
+    nd <- if (is.null(x$formulas$group)) NULL else data.frame(group = x$formulas$group)
+    curves <- .pex_survival_curves(pex_run(model), "check")
+    ours <- unlist(lapply(curves, \(cv) cv[match(cure_times, cv$time), "Alive (overall survival)"]))
+    reference <- summary(fit, newdata = nd, t = cure_times, type = "survival", ci = FALSE,
+                         tidy = TRUE)$est
+    values <- matrix(model$parameters$value, nrow = 1, dimnames = list(NULL, model$parameters$name))
+    cure_ours <- vapply(x$formulas$cure_fraction, \(f) formula_values(f, values, 0), numeric(1))
+    cure_reference <- summary(fit, newdata = nd, type = "link", ci = FALSE, tidy = TRUE)$est
+    groups <- model$strategies$name
+    rbind(
+      compare("flexsurvcure", version_of("flexsurvcure"), cure_label,
+              rep(paste0(curve, ": survival at ", cure_times,
+                         ifelse(cure_times == 1, " year", " years")), length(groups)),
+              rep(groups, each = length(cure_times)), ours, reference, exact(reference)),
+      compare("flexsurvcure", version_of("flexsurvcure"), cure_label,
+              paste0(curve, ": cure fraction"), groups, unname(cure_ours), cure_reference,
+              exact(cure_reference)))
+  })
+
+  # The PSA: 10,000 draws of a fit's parameters by pex_sample_parameters() and
+  # by flexsurv's normboot.flexsurvreg(), as for flexsurv's curves above; the
+  # mean and SD of each group's survival at 1, 3 and 5 years and of its cure
+  # fraction agree within three standard errors of the difference.
+  cure_psa_fits <- cure_fits[c("mixture, Weibull, logistic link",
+                               "mixture, lognormal with sdlog by group, log(-log) link")]
+  cure_psa_rows <- lapply(names(cure_psa_fits), function(curve) {
+    fit <- cure_psa_fits[[curve]]
+    x <- pex_survival_fit(fit, "rfs")
+    draws <- pex_sample_parameters(cure_model(x), n_sim = fs_n, seed = 1)
+    set.seed(1)
+    boot <- flexsurv::normboot.flexsurvreg(fit, B = fs_n, newdata = data.frame(group = fs_groups))
+    rows <- lapply(seq_along(fs_groups), function(g) {
+      pars <- as.list(as.data.frame(boot[[g]]))
+      a <- c(lapply(fs_psa_times, \(t) formula_values(x$formulas$survival[g], draws, t)),
+             list(formula_values(x$formulas$cure_fraction[g], draws, 0)))
+      b <- c(lapply(fs_psa_times,
+                    \(t) do.call(fit$dfns$p, c(list(q = t, lower.tail = FALSE), pars))),
+             list(pars$theta))
+      what <- c(paste0("the survival at ", fs_psa_times,
+                       ifelse(fs_psa_times == 1, " year", " years")),
+                "the cure fraction")
+      do.call(rbind, lapply(seq_along(a), function(k) {
+        sa <- rbind(mean_se(a[[k]]), sd_se(a[[k]]))
+        sb <- rbind(mean_se(b[[k]]), sd_se(b[[k]]))
+        compare("flexsurvcure PSA", version_of("flexsurvcure"),
+                paste0(cure_label, ", PSA (", format(fs_n, big.mark = ","), " samples each)"),
+                paste0(curve, ": ", c("mean", "SD"), " of ", what[k]), fs_groups[g],
+                sa[, 1], sb[, 1], 3 * sqrt(sa[, 2]^2 + sb[, 2]^2))
+      }))
+    })
+    do.call(rbind, rows)
+  })
+  checks$flexsurvcure <- do.call(rbind, c(cure_rows, cure_psa_rows))
 }
 
 # flexsurv: curves fitted to data ------------------------------------------------------

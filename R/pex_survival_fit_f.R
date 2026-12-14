@@ -19,6 +19,23 @@
 .pex_fit_supported <- paste0("flexsurvreg() fits with distribution \"exp\", \"weibull\", ",
                              "\"weibullPH\", \"gompertz\", \"llogis\", \"lnorm\", \"gamma\" ",
                              "or \"gengamma\", and flexsurvspline() fits")
+.pex_fit_supported_cure <- paste0("cure models of flexsurvcure() with distribution \"exp\", ",
+                                  "\"weibull\", \"weibullPH\", \"gompertz\", \"llogis\", ",
+                                  "\"lnorm\", \"gamma\" or \"gengamma\"")
+
+# flexsurvcure's links of the cure fraction theta (D110): the name's prefix of
+# its parameter, its scale and its link in descriptions, and its inverse in
+# formulas, of the text of theta with its covariates' effects.
+.pex_cure_links <- list(
+  logistic = list(prefix = "logit_", scale = ", on the logit scale", of = "logit(theta)",
+                  inverse = \(lp) paste0("plogis(", lp, ")")),
+  loglog = list(prefix = "loglog_", scale = ", on the log(-log) scale", of = "log(-log(theta))",
+                inverse = \(lp) paste0("exp(-exp(", lp, "))")),
+  probit = list(prefix = "probit_", scale = ", on the probit scale", of = "probit(theta)",
+                inverse = \(lp) paste0("pnorm(", lp, ")")),
+  identity = list(prefix = "", scale = "", of = "theta",
+                  inverse = \(lp) ifelse(grepl(" ", lp, fixed = TRUE), paste0("(", lp, ")"), lp))
+)
 
 #' Survival curves from fitted models
 #'
@@ -49,10 +66,40 @@
 #' average of the curves of the people in the group; with numeric covariates
 #' such as age, the two differ (Latimer 2011).
 #'
+#' A cure model fitted with flexsurvcure's `flexsurvcure()` has a cure
+#' fraction theta, the share of people who never have the event, and a curve
+#' S(t) for the others. The survival of a mixture model is
+#' theta + (1 - theta) S(t), and that of a non-mixture model is
+#' theta^(1 - S(t)). The cure fraction is a normal parameter on the scale of
+#' the fit's link, such as `rfs_logit_theta` for the logistic link, and the
+#' formulas turn it into a share with `plogis()`, `exp(-exp())` or `pnorm()`.
+#' As in flexsurvcure, the covariates of the fit's formula act on the cure
+#' fraction and those of `anc` on the other parameters. The column
+#' `cure_fraction` of `formulas` gives the cure fraction of each curve. A cure
+#' fraction is an extrapolation: check that it is plausible (Rutherford et al.
+#' 2020).
+#'
+#' With the identity link, the cure fraction is normal on its own scale, so
+#' the probabilistic analysis can draw it below 0 or above 1. A value above 1,
+#' or below 0 in a non-mixture model, gives a survival or a probability that
+#' is not between 0 and 1, which stops the model; in a mixture model, a value
+#' a little below 0 runs until the survival falls below 0, which can be after
+#' the time horizon. [pex_validate()] warns when the cure fraction's
+#' distribution gives values below 0 in more than 0.1% of the samples. The
+#' other links keep the cure fraction between 0 and 1.
+#'
+#' A fit with background hazards (flexsurv's `bhazard`), such as the hazards
+#' of a life table, estimates the excess hazard alone: its curve is a relative
+#' survival curve, to be combined with the population's survival in the
+#' model. `pex_survival_fit()` then warns.
+#'
 #' @param fit A model fitted with flexsurv's `flexsurvreg()`, with distribution
 #'   `"exp"`, `"weibull"`, `"weibullPH"`, `"gompertz"`, `"llogis"`, `"lnorm"`,
-#'   `"gamma"` or `"gengamma"`, or with `flexsurvspline()` (Royston-Parmar
-#'   splines of log time, on the hazard, odds or normal scale).
+#'   `"gamma"` or `"gengamma"`, with `flexsurvspline()` (Royston-Parmar
+#'   splines of log time, on the hazard, odds or normal scale), or a mixture or
+#'   non-mixture cure model fitted with flexsurvcure's `flexsurvcure()`, with
+#'   one of those distributions and the link `"logistic"`, `"loglog"`,
+#'   `"probit"` or `"identity"`.
 #' @param name Prefix of the parameter names, such as `"os"`: the parameters
 #'   are then `os_shape`, `os_scale` and so on, and a covariate's coefficient
 #'   is `os_groupPoor` (`os_shape_groupPoor` on an ancillary parameter).
@@ -72,20 +119,29 @@
 #'   * `parameters` and `correlations`: rows in the format of [pex_model()];
 #'   * `formulas`: a data frame with one row per curve, with the columns of
 #'     `newdata` (or the levels of the covariates), `survival` (a
-#'     `surv_*()` formula) and `probability` (a `tp_*()` formula);
-#'   * `curve`: the `name`, `distribution`, `label`, `unit` and `clock`;
+#'     `surv_*()` formula), `probability` (a `tp_*()` formula) and, for a
+#'     cure model, `cure_fraction`;
+#'   * `curve`: the `name`, `distribution`, `label`, `unit` and `clock`; for
+#'     a cure model also `cure` (`"mixture"` or `"non_mixture"`) and `link`,
+#'     and `relative = TRUE` for a fit with background hazards;
 #'   * `statistics`: the number of people `n`, the `events`, the
 #'     `log_likelihood`, `aic` and `bic` (with the number of people, as
 #'     flexsurv's `BIC()`), or `NULL` if the fit does not keep them.
 #' @seealso [pex_survival] for the formulas, [pex_add_survival_fit()], and
 #'   [pex_compare_observed()] to compare a model's survival with the data.
 #' @references
+#' Amdahl J. flexsurvcure: flexible parametric cure models. R package version
+#' 1.3.3; 2025.
+#'
 #' Jackson C. flexsurv: a platform for parametric survival modeling in R.
 #' *Journal of Statistical Software*. 2016;70(8):1-33.
 #'
 #' Latimer N. *NICE DSU Technical Support Document 14: survival analysis for
 #' economic evaluations alongside clinical trials - extrapolation with
 #' patient-level data*. 2011 (updated 2013).
+#'
+#' Rutherford MJ, Lambert PC, Sweeting MJ, et al. *NICE DSU Technical Support
+#' Document 21: flexible methods for survival analysis*. 2020.
 #' @export
 #'
 #' @examples
@@ -114,7 +170,27 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   }
   pars <- dl$pars
   knots <- NULL
-  if (dl$name == "survspline") {
+  cure <- NULL
+  if (inherits(fit, "flexsurvcure")) {
+    links <- names(.pex_cure_links)
+    if (!is.character(fit$link) || length(fit$link) != 1L || !fit$link %in% links) {
+      refuse("PEx Easy does not recognize the link of this cure model: it reads the links ",
+             "\"logistic\", \"loglog\", \"probit\" and \"identity\".")
+    }
+    # flexsurvcure keeps `mixture` as given and reads it with if(), so a
+    # number other than 0 is TRUE and 0 is FALSE.
+    mixture <- fit$mixture
+    if (!(is.logical(mixture) || is.numeric(mixture)) || length(mixture) != 1L ||
+        is.na(mixture)) {
+      refuse("PEx Easy does not recognize whether this cure model is a mixture model.")
+    }
+    if (!identical(dl$location, "theta")) {
+      refuse("the fit's location parameter is not theta, the cure fraction, as in the cure ",
+             "models of flexsurvcure().")
+    }
+    cure <- list(mixture = as.logical(mixture), link = fit$link)
+  }
+  if (is.null(cure) && dl$name == "survspline") {
     aux <- fit$aux
     basis <- if (is.null(aux$spline)) "rp" else aux$spline
     if (!identical(basis, "rp")) {
@@ -133,22 +209,40 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
       refuse("PEx Easy does not recognize the scale, knots or coefficients of this spline fit.")
     }
     helper <- scales[[aux$scale]]
-  } else {
+  } else if (is.null(cure)) {
     if (!dl$name %in% names(.pex_fit_helpers)) {
       refuse("PEx Easy has no curve for flexsurv's distribution ", .pex_q(dl$name), ". It reads ",
              .pex_fit_supported, ".")
     }
     helper <- .pex_fit_helpers[[dl$name]]
-    args <- names(formals(get(paste0("surv_", helper), mode = "function")))[-1L]
+  } else {
+    # flexsurvcure names the distribution <flexsurv's name>_mix, also for a
+    # non-mixture model.
+    base <- sub("_mix$", "", dl$name)
+    if (base == dl$name || !base %in% names(.pex_fit_helpers)) {
+      refuse("PEx Easy has no curve for flexsurvcure's distribution ", .pex_q(dl$name), ". It ",
+             "reads ", .pex_fit_supported_cure, ".")
+    }
+    helper <- .pex_fit_helpers[[base]]
+  }
+  if (is.null(knots)) {
+    args <- c(if (!is.null(cure)) "theta",
+              names(formals(get(paste0("surv_", helper), mode = "function")))[-1L])
     if (!identical(pars, args)) {
       refuse("the fit's parameters (", paste(pars, collapse = ", "), ") are not those of ",
-             "PEx Easy's ", .pex_fit_labels[[helper]], " curve (", paste(args, collapse = ", "),
-             ").")
+             "PEx Easy's ", .pex_fit_label(helper, cure), " curve (",
+             paste(args, collapse = ", "), ").")
     }
   }
-  # Whether flexsurv estimates each parameter on the log scale or as it is.
+  if (!is.null(cure) && !.pex_cure_link_ok(dl, cure$link)) {
+    refuse("the cure fraction of the fit is estimated on a scale other than that of its link ",
+           .pex_q(cure$link), ".")
+  }
+  # Whether flexsurv estimates each parameter on the log scale or as it is; a
+  # cure fraction is on its link's scale, checked above.
   probe <- c(0.5, 2, 7)
   log_scale <- vapply(seq_along(pars), function(j) {
+    if (j == 1L && !is.null(cure)) return(FALSE)
     tr <- dl$transforms[[j]]
     inv <- dl$inv.transforms[[j]]
     if (!is.function(tr) || !is.function(inv)) return(NA)
@@ -188,11 +282,46 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     statistics <- list(n = fit$N, events = fit$events, log_likelihood = fit$loglik,
                        aic = fit$AIC, bic = -2 * fit$loglik + fit$npars * log(fit$N))
   }
-  .pex_fit_curve(list(helper = helper, pars = pars, log_scale = log_scale, estimates = est,
-                      opt = opt, cov = v, coefs = coefs,
-                      patterns = .pex_fit_patterns(fit, newdata, coefs, fn), knots = knots,
-                      statistics = statistics),
-                 name, unit, clock, fn)
+  out <- .pex_fit_curve(list(helper = helper, pars = pars, log_scale = log_scale,
+                             estimates = est, opt = opt, cov = v, coefs = coefs,
+                             patterns = .pex_fit_patterns(fit, newdata, coefs, fn), knots = knots,
+                             statistics = statistics, cure = cure),
+                        name, unit, clock, fn)
+  # A relative survival model: flexsurv keeps the background hazards in the
+  # model frame.
+  bhazard <- fit$data$m[["(bhazard)"]]
+  if (is.numeric(bhazard) && any(bhazard != 0, na.rm = TRUE)) {
+    out$curve$relative <- TRUE
+    warning(fn, "(): the fit has background hazards (bhazard), so its curve is a relative ",
+            "survival curve, of the excess hazard alone: combine it with the population's ",
+            "survival in the model, such as a life table's.", call. = FALSE)
+  }
+  out
+}
+
+# A curve's label, such as "Weibull" or, for a cure model, "mixture cure,
+# Weibull".
+.pex_fit_label <- function(helper, cure = NULL) {
+  label <- .pex_fit_labels[[helper]]
+  if (is.null(cure)) return(label)
+  paste0(if (cure$mixture) "mixture" else "non-mixture", " cure, ", label)
+}
+
+# Whether a cure model's theta is estimated on the scale of its link, as
+# flexsurvcure builds it: its transform and its inverse give the link's values
+# exactly at a few values.
+.pex_cure_link_ok <- function(dl, link) {
+  tr <- dl$transforms[[1L]]
+  inv <- dl$inv.transforms[[1L]]
+  if (!is.function(tr) || !is.function(inv)) return(FALSE)
+  p <- c(0.1, 0.5, 0.9)
+  x <- c(-2, 0.5, 3)
+  want <- switch(link,
+                 logistic = list(stats::qlogis(p), stats::plogis(x)),
+                 loglog = list(log(-log(p)), exp(-exp(x))),
+                 probit = list(stats::qnorm(p), stats::pnorm(x)),
+                 identity = list(p, x))
+  identical(tryCatch(list(tr(p), inv(x)), error = function(e) NULL), want)
 }
 
 # Checks of the arguments that name a curve and give its time scale, shared by
@@ -223,8 +352,9 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 # estimates on the scale they were estimated on (base parameters, then
 # coefficients), the indices of the estimated (not fixed) ones and their
 # covariance matrix, the coefficients' names, the covariate patterns of
-# .pex_fit_patterns(), the spline knots (or NULL) and the fit's statistics
-# (or NULL).
+# .pex_fit_patterns(), the spline knots (or NULL), the fit's statistics (or
+# NULL) and, for a cure model whose first parameter is the cure fraction
+# theta, `cure`: whether it is a mixture model and its link (D110).
 .pex_fit_curve <- function(est, name, unit, clock, fn) {
   refuse <- function(...) stop(fn, "(): ", ..., call. = FALSE)
   helper <- est$helper
@@ -238,9 +368,14 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   knots <- est$knots
   estimates <- est$estimates
   n_est <- length(estimates)
+  cure <- est$cure
+  link <- if (!is.null(cure)) .pex_cure_links[[cure$link]]
 
-  # Names: <name>_<parameter> and <name>_<coefficient made a valid name>.
-  suffix <- c(pars, gsub("^_+|_+$", "", gsub("[^A-Za-z0-9.]+", "_", coefs)))
+  # Names: <name>_<parameter> and <name>_<coefficient made a valid name>; a
+  # cure fraction's says the scale of its link, as its value is on it.
+  par_suffix <- pars
+  if (!is.null(cure)) par_suffix[1L] <- paste0(link$prefix, "theta")
+  suffix <- c(par_suffix, gsub("^_+|_+$", "", gsub("[^A-Za-z0-9.]+", "_", coefs)))
   par_names <- paste0(name, "_", suffix)
   dup <- which(duplicated(par_names))
   if (length(dup) > 0L) {
@@ -259,15 +394,18 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     refuse(.pex_q(reserved[1L]), " is a reserved name: choose another 'name'.")
   }
 
-  label <- .pex_fit_labels[[helper]]
+  label <- .pex_fit_label(helper, cure)
   on_log <- c(log_scale, rep(FALSE, length(coefs)))
   coef_text <- character(0)
   if (length(coefs) > 0L) {
     owner_log <- log_scale[match(patterns$owner, pars)]
-    coef_text <- paste0("coefficient of ", patterns$column, " on ",
-                        ifelse(owner_log, paste0("log(", patterns$owner, ")"), patterns$owner))
+    owner_text <- ifelse(owner_log, paste0("log(", patterns$owner, ")"), patterns$owner)
+    if (!is.null(cure)) owner_text[patterns$owner == pars[1L]] <- link$of
+    coef_text <- paste0("coefficient of ", patterns$column, " on ", owner_text)
   }
-  description <- paste0(name, " (", label, "): ", c(pars, coef_text))
+  par_text <- pars
+  if (!is.null(cure)) par_text[1L] <- paste0("theta, the cure fraction", link$scale)
+  description <- paste0(name, " (", label, "): ", c(par_text, coef_text))
   fixed <- !seq_len(n_est) %in% opt
   se <- rep(NA_real_, n_est)
   se[opt] <- sqrt(diag(v))
@@ -292,24 +430,51 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 
   per_year <- c(years = "", months = " * 12", weeks = " * 365.25 / 7", days = " * 365.25")[[unit]]
   coef_names <- par_names[-seq_len(n_par)]
-  arguments <- vapply(seq_len(nrow(patterns$design)), function(i) {
-    text <- vapply(seq_along(pars), function(j) {
-      k <- which(patterns$owner == pars[j])
-      .pex_fit_parameter_text(par_names[j], coef_names[k], patterns$design[i, k], log_scale[j])
-    }, "")
+  rows <- seq_len(nrow(patterns$design))
+  # Parameter j of row i with its covariates' effects.
+  parameter_text <- function(i, j) {
+    k <- which(patterns$owner == pars[j])
+    .pex_fit_parameter_text(par_names[j], coef_names[k], patterns$design[i, k], log_scale[j])
+  }
+  curve_pars <- if (is.null(cure)) seq_along(pars) else seq_along(pars)[-1L]
+  arguments <- vapply(rows, function(i) {
+    text <- vapply(curve_pars, \(j) parameter_text(i, j), "")
     if (is.null(knots)) return(paste(text, collapse = ", "))
     paste0("c(", paste(text, collapse = ", "), "), c(",
            paste(.pex_num_text(knots), collapse = ", "), ")")
   }, "")
   formulas <- patterns$labels
-  formulas$survival <- paste0("surv_", helper, "(", clock, per_year, ", ", arguments, ")")
-  formulas$probability <- paste0("tp_", helper, "(", clock, per_year, ", cycle_length", per_year,
-                                 ", ", arguments, ")")
+  surv_at_start <- paste0("surv_", helper, "(", clock, per_year, ", ", arguments, ")")
+  if (is.null(cure)) {
+    formulas$survival <- surv_at_start
+    formulas$probability <- paste0("tp_", helper, "(", clock, per_year, ", cycle_length",
+                                   per_year, ", ", arguments, ")")
+  } else {
+    # The cure fraction, and 1 - S(t + h) / S(t) from the curve at the start
+    # and at the end of the cycle, as no tp_*() helper has a cure fraction.
+    theta <- link$inverse(vapply(rows, \(i) parameter_text(i, 1L), ""))
+    end <- if (nzchar(per_year)) paste0("(", clock, " + cycle_length)", per_year) else
+      paste0(clock, " + cycle_length")
+    surv_at_end <- paste0("surv_", helper, "(", end, ", ", arguments, ")")
+    if (cure$mixture) {
+      mixture <- function(s) paste0(theta, " + (1 - ", theta, ") * ", s)
+      formulas$survival <- mixture(surv_at_start)
+      formulas$probability <- paste0("1 - (", mixture(surv_at_end), ") / (",
+                                     mixture(surv_at_start), ")")
+    } else {
+      formulas$survival <- paste0(theta, "^(1 - ", surv_at_start, ")")
+      formulas$probability <- paste0("1 - ", theta, "^(", surv_at_start, " - ", surv_at_end, ")")
+    }
+    formulas$cure_fraction <- theta
+  }
   row.names(formulas) <- NULL
+  curve <- list(name = name, distribution = helper, label = label, unit = unit, clock = clock)
+  if (!is.null(cure)) {
+    curve$cure <- if (cure$mixture) "mixture" else "non_mixture"
+    curve$link <- cure$link
+  }
   structure(list(parameters = parameters, correlations = correlations, formulas = formulas,
-                 curve = list(name = name, distribution = helper, label = label, unit = unit,
-                              clock = clock),
-                 statistics = est$statistics),
+                 curve = curve, statistics = est$statistics),
             class = "pex_survival_fit")
 }
 
@@ -328,9 +493,16 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   if (length(coefs) > 0L && (!inherits(terms, "terms") || !is.list(fit$all.formulae))) {
     refuse("PEx Easy does not recognize the covariates of this fit.")
   }
+  # The columns of `formulas` that hold formulas.
+  reserved <- c("survival", "probability", if (inherits(fit, "flexsurvcure")) "cure_fraction")
   if (is.null(newdata)) {
     vars <- as.list(attr(terms, "variables"))[-1L]
     var_names <- vapply(vars, \(v) paste(deparse(v), collapse = ""), "")
+    taken <- intersect(var_names, reserved)
+    if (length(taken) > 0L) {
+      refuse("the fit's covariate ", .pex_q(taken[1L]), " has the name of a column that holds ",
+             "the formulas: rename it in the data and fit the curve again.")
+    }
     xlev <- fit$covdata$xlev
     classes <- attr(terms, "dataClasses")[var_names]
     factor_var <- vapply(vars, is.name, logical(1)) & var_names %in% names(xlev) &
@@ -347,7 +519,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   } else {
     if (!is.data.frame(newdata)) newdata <- as.data.frame(newdata, stringsAsFactors = FALSE)
     if (nrow(newdata) == 0L) refuse("'newdata' has no rows.")
-    taken <- intersect(names(newdata), c("survival", "probability"))
+    taken <- intersect(names(newdata), reserved)
     if (length(taken) > 0L) {
       refuse("'newdata' cannot have a column named ", .pex_q(taken[1L]), ", which holds the ",
              "formulas.")
@@ -428,6 +600,9 @@ print.pex_survival_fit <- function(x, ...) {
   cv <- x$curve
   cat("Survival curve ", .pex_q(cv$name), ": ", cv$label, ", fitted in ", cv$unit,
       "; formulas on the clock ", .pex_q(cv$clock), "\n", sep = "")
+  if (isTRUE(cv$relative)) {
+    cat("Relative survival: combine the curve with the population's survival.\n")
+  }
   st <- x$statistics
   if (!is.null(st)) {
     cat(.pex_fit_data_text(st$n, st$events), "; log-likelihood ",
@@ -443,14 +618,26 @@ print.pex_survival_fit <- function(x, ...) {
   cat("\n", n_cor, if (n_cor == 1L) " correlation" else " correlations",
       " between the parameters\n", sep = "")
   f <- x$formulas
-  labels <- f[setdiff(names(f), c("survival", "probability"))]
+  labels <- f[setdiff(names(f), c("survival", "probability", "cure_fraction"))]
+  cure <- NULL
+  if (!is.null(f$cure_fraction)) {
+    env <- new.env(parent = .pex_sandbox())
+    for (j in seq_len(nrow(p))) assign(p$name[j], p$value[j], envir = env)
+    cure <- vapply(f$cure_fraction, \(text) .pex_eval(.pex_parse(text, "print"), env, 1L, "print"),
+                   numeric(1))
+  }
+  tags <- c("survival:", "probability:", if (!is.null(cure)) "cure fraction:")
+  tags <- formatC(tags, width = -max(nchar(tags)) - 1L)
   for (i in seq_len(nrow(f))) {
     cat("\n")
     if (ncol(labels) > 0L) {
       values <- vapply(labels, \(col) as.character(col[i]), "")
       cat(paste0(names(labels), " = ", values, collapse = ", "), "\n", sep = "")
     }
-    cat("  survival:    ", f$survival[i], "\n  probability: ", f$probability[i], "\n", sep = "")
+    cat("  ", tags[1], f$survival[i], "\n  ", tags[2], f$probability[i], "\n", sep = "")
+    if (!is.null(cure)) {
+      cat("  ", tags[3], f$cure_fraction[i], " = ", signif(cure[[i]], 4), "\n", sep = "")
+    }
   }
   invisible(x)
 }

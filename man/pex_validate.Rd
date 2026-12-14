@@ -29,11 +29,12 @@ a utility of 0, a state no one is ever in, strategies that give the same
 costs, QALYs and life years, and a parameter above 0 whose normal
 distribution gives values below 0 in more than 0.1\% of PSA samples (except
 parameters used, directly or through calculations, where a negative value
-is valid: inside \code{exp()}, in the coefficients of a spline curve, as a
-Gompertz shape, a lognormal's \code{meanlog} or a generalized gamma's \code{mu} or
-\code{Q}). Rows of observed survival that cannot be used (an unknown strategy or
-curve, a missing or negative time, a survival outside 0 to 1) are warnings
-too, as the data change no result; they are left out.
+is valid: inside \code{exp()}, \code{plogis()} or \code{pnorm()}, in the coefficients of
+a spline curve, as a Gompertz shape, a lognormal's \code{meanlog} or a
+generalized gamma's \code{mu} or \code{Q}). Rows of observed survival that cannot
+be used (an unknown strategy or curve, a missing or negative time, a
+survival outside 0 to 1) are warnings too, as the data change no result;
+they are left out.
 }
 \examples{
 pex_validate(pex_example("hiv"))

@@ -500,6 +500,15 @@ a value in a way `testServer()` cannot show it:
    `&sigma;<span class="ss"><sup>2</sup><sub><i>C</i></sub></span>`. Fix:
    expect that in place of `&sigma;<sub><i>C</i></sub><sup>2</sup>`.
    Checked: the HTML then matches; its other 15 expectations pass.
+34. (10.19, a new test) `test-pex_survival_fit_f.R`, "pex_survival_fit
+   writes a non-mixture cure model on the model's clock": the test's own
+   fit stops before the package is called, as flexsurv finds the
+   likelihood not finite at its starting values ("initial value in
+   'vmmin' is not finite"). The helper `cure_fit()` starts the Weibull
+   scale at 2, which suits times in years, not this block's days. Fix:
+   add `inits = c(0.5, 1, 1500)` to that `cure_fit()` call (flexsurv's
+   starting values, on the natural scale). Checked: with it the block's
+   five expectations pass (survival within 2e-16, probabilities 7e-12).
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -12471,4 +12480,275 @@ are symmetric (D109 [discuss] 2 stays open). (4) Where the EVSI's standard
 error is NA, so is the probability; `?pex_enbs` says so. (5) The function
 index's lines of `[.pex_enbs`, which its checker skips, were out of date
 (already before this batch); they are now right.
+
+
+### 10.19 Cure models fitted with flexsurvcure (D110)
+
+Design (10.19). In a cure model a share of the people, the cure fraction,
+never has the event (or, in a relative survival model, has only the
+population's risk), so the curve levels off at that share. Such models are
+common for treatments that can cure, as in cancer (NICE DSU TSD 21), and
+flexsurvcure fits them with flexsurv's distributions. PEx Easy can write
+them by formula (D55, D70), but `pex_survival_fit()` refuses a
+flexsurvcure fit ("PEx Easy has no curve for flexsurv's distribution
+'weibull.quiet_mix'"), so the cure fraction, its covariates and its
+correlations must be copied by hand, which D74 set out to avoid. This
+batch reads them.
+
+1. A flexsurvcure fit has the class `c("flexsurvcure", "flexsurvreg")`: a
+   flexsurvreg fit of a distribution named `<dist>_mix`
+   (`weibull.quiet_mix` for "weibull", also for a non-mixture fit), whose
+   parameters are `theta`, the cure fraction, and then those of the
+   distribution, with `fit$mixture` (TRUE or FALSE) and `fit$link`. Theta
+   is the location parameter, so the covariates of the fit's formula act
+   on it, and it is estimated on the scale of the link: "logistic" (the
+   default, boot's `logit()`, which is `qlogis()`), "loglog"
+   (log(-log(theta))), "probit" (`qnorm()`) or "identity". Its survival is
+   theta + (1 - theta) S(t) for a mixture model and theta^(1 - S(t)) for a
+   non-mixture model (flexsurvcure's `pmixsurv()` and `pnmixsurv()`), S
+   being the distribution's survival, that of the people not cured in a
+   mixture model.
+2. Reading: `pex_survival_fit()` reads a fit of class "flexsurvcure" whose
+   `link` is one of the four and whose theta is transformed as that link
+   transforms it (checked at a few values, as for the log scale now),
+   whose `mixture` is TRUE or FALSE, whose distribution is one of
+   `.pex_fit_helpers` with `_mix` added, and whose parameters are `theta`
+   and then the curve's; anything else is refused with a message, as now.
+3. Parameters: theta is normal on the scale of its link, with the fit's
+   standard error, and is named after the link, `os_logit_theta`,
+   `os_loglog_theta` or `os_probit_theta` (`os_theta` with the identity
+   link), so that its value, the estimate on that scale, is not taken for
+   the cure fraction. The distribution's parameters and the covariates'
+   coefficients are as in D74: a covariate of the fit's formula has its
+   coefficient on theta's scale (`os_groupPoor`), one of `anc` on its
+   parameter (`os_shape_groupPoor`). With the correlations of the fit's
+   covariance matrix, the PSA draws the parameters from the multivariate
+   normal distribution that flexsurv's `normboot.flexsurvreg()` draws them
+   from, as in D74.
+4. Formulas: the cure fraction of a covariate pattern is the inverse of
+   the link at theta plus its covariates' effects:
+   `plogis(os_logit_theta + os_groupPoor)`, `exp(-exp(os_loglog_theta))`,
+   `pnorm(os_probit_theta)` or `os_theta`. The survival formula is
+   `cure + (1 - cure) * surv_weibull(time, ...)` (mixture) or
+   `cure^(1 - surv_weibull(time, ...))` (non-mixture), with the cure
+   fraction's formula in place of `cure`; the probability of the event in
+   a cycle, 1 - S(t + h) / S(t), is
+   `1 - (cure + (1 - cure) * s1) / (cure + (1 - cure) * s0)` or
+   `1 - cure^(s0 - s1)`, s0 and s1 being the curve's `surv_*()` at `time`
+   and at `time + cycle_length`, as no `tp_*()` helper has a cure
+   fraction. The formulas gain a column `cure_fraction` with the cure
+   fraction's formula of each row, to report it or to use it in a
+   calculation.
+5. `plogis()` and `pnorm()` in formulas: the cohort models' formulas gain
+   `plogis(x)`, the logistic distribution function 1 / (1 + exp(-x)), and
+   `pnorm(x)`, the standard normal one, each of a single value: a
+   probability from a logit or a probit, as of a logistic or probit
+   regression. Without them the logit link needs `1 / (1 + exp(-x))` and
+   the probit link cannot be written at all. A single value keeps them
+   elementwise over the runs (their `lower.tail` and `log.p` would take
+   only the first run's value). Their names become reserved in cohort
+   models, as simulations' formulas already have them (as stats'
+   functions, D86), and the warning about normal distributions below 0
+   skips the parameters inside them, as inside `exp()` (D67), since a
+   logit or a probit can be negative.
+6. Relative survival: flexsurvreg and flexsurvcure fit a relative survival
+   model when given background hazards (`bhazard`), as for
+   population-based data: the curve is then that of the excess hazard
+   alone, which the model must combine with the population's survival,
+   such as a life table's. `pex_survival_fit()` warns of it and marks the
+   curve (`curve$relative`, printed) when the fit's data have background
+   hazards that are not all 0; until now a flexsurvreg fit with background
+   hazards was read as overall survival without a word.
+7. Print: a cure curve's label is "mixture cure, Weibull" or "non-mixture
+   cure, Weibull", and each row prints its cure fraction's formula with
+   its value at the estimates. `curve` gains `cure` ("mixture" or
+   "non_mixture") and `link`.
+8. The identity link: theta is normal on its own scale, so a PSA sample
+   below 0 or above 1 gives a survival outside 0 to 1, which stops the
+   model as an invalid probability does (D62); the help says so. The
+   coefficients of covariates on such a theta are not inside a function
+   that allows negative values, so a positive one whose distribution
+   crosses 0 gets the warning about values below 0, which a rare link can
+   bear.
+9. Validation: flexsurvcure's own results for fits to flexsurv's `bc` data
+   by prognostic group, mixture and non-mixture models with the four links
+   and eight distributions, covariates on theta and on an ancillary
+   parameter: the survival of a partitioned survival model at 1, 2, 5, 10
+   and 25 years against `summary(type = "survival")` and the cure fraction
+   against `summary(type = "link")`, exactly; and the PSA, the mean and
+   standard deviation of the survival at 1, 3 and 5 years and of the cure
+   fraction against `normboot.flexsurvreg()`'s, within 3 standard errors.
+10. Speed: a cure curve's probability evaluates its `surv_*()` helper
+    twice in place of one `tp_*()` call; nothing else changes.
+11. Not in this batch: cure models fitted in base R by
+    `pex_fit_survival()` and on the app's page *6a. Fit survival curves*,
+    which would bring them to the web version (D75, D77); a later batch.
+
+Specification (10.19).
+
+1. `pex_survival_fit()`: a fit that inherits from "flexsurvcure" is a cure
+   fit. Its `link` must be one of "logistic", "loglog", "probit" and
+   "identity", else "PEx Easy does not recognize the link of this cure
+   model: it reads the links \"logistic\", \"loglog\", \"probit\" and
+   \"identity\"."; its `mixture` TRUE or FALSE, else "PEx Easy does not
+   recognize whether this cure model is a mixture model."; its
+   distribution's name `<name>_mix` with `<name>` in `.pex_fit_helpers`,
+   else "PEx Easy has no curve for flexsurvcure's distribution 'x'. It
+   reads cure models of flexsurvcure() with distribution \"exp\",
+   \"weibull\", \"weibullPH\", \"gompertz\", \"llogis\", \"lnorm\",
+   \"gamma\" or \"gengamma\"."; its parameters `theta` and then the
+   helper's arguments, with `theta` the location, else the message of now
+   about the parameters. Theta's transform must give at 0.1, 0.5 and 0.9
+   exactly the link's values (`qlogis()`, `log(-log(p))`, `qnorm()`, `p`)
+   and its inverse at -2, 0.5 and 3 exactly the inverse's (`plogis()`,
+   `exp(-exp(x))`, `pnorm()`, `x`), else "the cure fraction of the fit is
+   estimated on a scale other than that of its link 'logistic'."; theta is
+   not on the log scale. A fit that is not a cure fit is read as now.
+2. `.pex_fit_curve()` takes `est$cure`, NULL or `list(mixture, link)`.
+   With it: theta's parameter is named `<name>_logit_theta`,
+   `_loglog_theta`, `_probit_theta` or `_theta`, described "theta, the
+   cure fraction, on the logit scale" (", on the log(-log) scale", ", on
+   the probit scale", nothing for the identity link), and its coefficients
+   "coefficient of groupPoor on logit(theta)" (`log(-log(theta))`,
+   `probit(theta)`, `theta`); the cure fraction of row i is `plogis(lp)`,
+   `exp(-exp(lp))`, `pnorm(lp)` or `lp`, in parentheses when it is a sum,
+   `lp` being theta's text from `.pex_fit_parameter_text()`; the formulas
+   are those of design 4, with the clock as now and
+   `(<clock> + cycle_length)<per year>` for the end of the cycle;
+   `formulas$cure_fraction` follows `probability`; the label is "mixture
+   cure, " or "non-mixture cure, " and the distribution's; `curve` adds
+   `cure` ("mixture", "non_mixture") and `link`. Without it, nothing
+   changes.
+3. `.pex_fit_patterns()` refuses a `newdata` column named "cure_fraction"
+   for a cure fit, with the message it gives for "survival" and
+   "probability".
+4. Relative survival: for a fit whose `data$m` has a numeric column
+   "(bhazard)" with a value other than 0, `pex_survival_fit()` sets
+   `curve$relative <- TRUE` and warns "pex_survival_fit(): the fit has
+   background hazards (bhazard), so its curve is a relative survival
+   curve, of the excess hazard alone: combine it with the population's
+   survival in the model, such as a life table's."
+5. `print.pex_survival_fit()`: the label as above; "Relative survival:
+   combine the curve with the population's survival." after the first line
+   when `curve$relative`; for a cure curve, "  cure fraction: <formula> =
+   <value>" after each row's probability, the value at the parameters'
+   values with 4 significant digits; the rows' labels leave out
+   `cure_fraction`.
+6. Formulas (R/pex_expr_f.R): `.pex_stats_funs <- c("plogis", "pnorm")`.
+   `.pex_check_ast()` allows them with exactly one argument, unnamed, else
+   "plogis() takes one value, such as plogis(b0 + b1 * age)." ("pnorm()
+   takes one value, such as pnorm(z)."); `.pex_sandbox()` holds
+   `stats::plogis` and `stats::pnorm`; `.pex_reserved_names()` includes
+   them; `.pex_signed_parameters()` (R/pex_model_f.R) counts the variables
+   inside them, as inside `exp()`. Simulations' formulas are unchanged.
+7. Documentation: `?pex_survival_fit` (cure models, links, names,
+   formulas, `cure_fraction`, `curve$cure`, `curve$link` and
+   `curve$relative`, relative survival, the identity link in a PSA),
+   `?pex_model` and the guide's list of formula functions (`plogis()`,
+   `pnorm()`), the app's formula help (a row), the guide (a paragraph on
+   cure models), NEWS (formulas; two bullets for `pex_survival_fit()`),
+   D110, the validation article (a section), CLAUDE.md, the function
+   index.
+8. Cross-check (tools/pex_crossvalidate.R): a section "flexsurvcure: cure
+   models" after flexsurv's fitted curves, run when flexsurvcure is
+   installed. Fits of `Surv(recyrs, censrec) ~ group` to `bc`: mixture
+   Weibull (logistic link); non-mixture Weibull (logistic); mixture
+   lognormal with `sdlog ~ group` (loglog); mixture log-logistic (probit);
+   mixture gamma without covariates (identity); mixture generalized gamma
+   (logistic); non-mixture Gompertz (probit); non-mixture Weibull PH
+   (loglog); mixture exponential (logistic). For each,
+   `pex_survival_fit()` and `pex_add_survival_fit()` give a partitioned
+   survival model with a strategy per group, whose survival at 1, 2, 5, 10
+   and 25 years is compared with `summary(type = "survival")`, and the
+   cure fraction formula at the estimates with `summary(type = "link")`,
+   exactly. The PSA of the first and the third: 10,000 draws by
+   `pex_sample_parameters()` and by `normboot.flexsurvreg()`, the mean and
+   standard deviation of each group's survival at 1, 3 and 5 years and of
+   its cure fraction, within 3 standard errors of the difference.
+9. Tests, new blocks only, without flexsurvcure: fits made by flexsurv's
+   `flexsurvreg()` with a custom distribution built as flexsurvcure builds
+   it (the mixture or non-mixture distribution function and density
+   written in the test, theta transformed by the link), given `link`,
+   `mixture` and the class "flexsurvcure".
+
+Plan (10.19).
+
+1. Tests, new blocks only: test-pex_survival_fit_f.R (each kind and link
+   against the test's own survival functions, the probability, the cure
+   fraction, the names, descriptions, distributions and correlations,
+   covariates on theta and on `anc`, the print, the PSA's moments, a
+   partitioned survival model and a Markov model with a cure curve that
+   validate without warnings and run, the refusals, the warning for
+   background hazards of a flexsurvreg fit), test-pex_expr_f.R (`plogis()`
+   and `pnorm()`, one value), test-pex_model_f.R (no warning for a normal
+   parameter inside them; their names reserved).
+2. R/pex_expr_f.R, R/pex_model_f.R, R/pex_survival_fit_f.R and
+   R/pex_app_f.R as specified.
+3. The cross-check block and a full cross-check; the validation article
+   and the guide; the documentation; the full suite, the examples,
+   `pkgdown::check_pkgdown()`, the guide's knit; the function index; code
+   review; commit.
+
+Plan review (10.19). Each design point has a specification item and a
+test: the reading and its refusals (design 1 and 2; spec 1; the refusals'
+block), the parameters (design 3; spec 2; the names' and PSA blocks), the
+formulas (design 4; spec 2 and 3; the survival block, against the test's
+own functions, and the cross-check), `plogis()` and `pnorm()` (design 5;
+spec 6; the expression and model blocks), relative survival (design 6;
+spec 4; its block), the print (design 7; spec 5; the survival and relative
+blocks), the identity link (design 8; spec 2; the survival block) and the
+validation (design 9; spec 8). A fit that is not a cure fit gets the same
+parameters and formulas as now, so every existing test stands; the new
+names reserved in cohort models are functions no example uses; no
+dependency is added (flexsurvcure only in the cross-check's library, as
+heemod).
+
+Status (10.19): done, but for the test fix of 5.1 item 34. Tests: the nine
+new blocks pass in both locales, but for the block of item 34, whose own
+fit does not start (the helper's starting values suit times in years, the
+block's are in days); with starting values for days, its five expectations
+pass. The full suite gives the failures of 10.18 and that one (51 failed
+expectations in 22 blocks, and 15 blocks that stop with an error, one
+more; 7,201 expectations pass, 89 more). The cross-check compares 4,599
+numbers, all agreeing: the 198 new ones, the survival at 1, 2, 5, 10 and
+25 years and the cure fraction of each group for nine cure models (mixture
+and non-mixture, the four links, eight distributions, a lognormal curve
+with sdlog by group and a fit without covariates), are exact (largest
+relative difference 1.2e-14), and the means and standard deviations of the
+PSA of two of them (the survival at 1, 3 and 5 years and the cure
+fraction, 10,000 samples each) agree within 2.1 standard errors. The
+validation article has a new section, *Cure models*, after *Curves from
+fitted models*; the guide has a section of the same name, whose chunk is
+not run, as flexsurvcure is not installed where the guide is built, and
+lists `plogis()` and `pnorm()` among the formula functions. The examples
+of `pex_survival_fit()`, `pex_add_survival_fit()`, `pex_model()` and
+`pex_validate()` run, `pkgdown::check_pkgdown()` finds no problems, the
+function index matches the code, the validation article renders and the
+guide knits. In a browser, the app's help lists `plogis()` and `pnorm()`
+among the formula functions, with no errors in the console. The print of a
+cure curve lines up its three formulas.
+
+Code review (high): eight findings. (1) The help did not say what the PSA
+does with an identity link's cure fraction outside 0 to 1, and design 8
+and D110 [discuss] 4 said that such a sample always stops the model: a
+value above 1, or below 0 in a non-mixture model, does (checked: at the
+first cycle or year), but a mixture model runs with a value a little below
+0 until its survival falls below 0, which can be after the time horizon
+(checked: five years with -0.02 ran; ten stopped at year 8).
+`?pex_survival_fit` now has a paragraph on it, with the warning of
+`pex_validate()` (16% of the samples below 0 in the check), and D110 is
+corrected. (2) The validation CSV had no flexsurvcure rows until the full
+cross-check; it now has them. (3) The cure fits cover eight distributions,
+not seven: the cross-check's comment, the article and design 9 now say
+eight. (4) A cure fit whose location parameter is not theta is now
+refused, as spec 1 has it, with a message of its own. (5) flexsurvcure
+keeps `mixture` as given and reads it with `if()`, so a fit made with
+`mixture = 1` or `0` was refused; a single number or logical is now read
+as `if()` reads it (checked with flexsurvcure). (6) Without `newdata`, a
+covariate named `survival`, `probability` or, in a cure fit,
+`cure_fraction` gave a column of labels that the formulas overwrote; it is
+now refused, with a request to rename it (for the first two, also so
+before this batch). (7) The NEWS bullet on `plogis()` and `pnorm()` now
+starts with them and stands in their alphabetical place. (8) The link
+refusal quotes the links with double quotes, as spec 1 has it.
 

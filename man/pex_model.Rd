@@ -286,7 +286,9 @@ Formulas (in \code{calculations}, \code{transitions}, \code{curves}, \code{initi
 \code{state_values}, \code{entry_values} and \code{start_values}) use R syntax restricted
 to arithmetic,
 comparisons, \code{exp()}, \code{log()}, \code{sqrt()}, \code{abs()}, \code{min()}, \code{max()},
-\code{round()}, \code{ifelse()}, the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and
+\code{round()}, \code{ifelse()}, \code{plogis()} and \code{pnorm()} of one value (the
+probability from a logit or a probit, such as \code{plogis(b0 + b_age * age)}),
+the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and
 \code{lookup(table, x)}. They can refer to parameters, calculations and the
 time variables \code{cycle} (1, 2, ...), \code{time} (years at the start of the
 cycle) and \code{cycle_length} (years).

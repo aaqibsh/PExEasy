@@ -26,7 +26,8 @@
                      "NA_complex_", "in", "T", "F")
 
 .pex_reserved_names <- function() {
-  unique(c(.pex_time_vars, "C", .pex_math_funs, .pex_he_funs, .pex_r_reserved))
+  unique(c(.pex_time_vars, "C", .pex_math_funs, .pex_stats_funs, .pex_he_funs,
+           .pex_r_reserved))
 }
 
 .pex_cols <- list(
@@ -351,7 +352,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `state_values`, `entry_values` and `start_values`) use R syntax restricted
 #' to arithmetic,
 #' comparisons, `exp()`, `log()`, `sqrt()`, `abs()`, `min()`, `max()`,
-#' `round()`, `ifelse()`, the helpers in [rate_to_prob()] and
+#' `round()`, `ifelse()`, `plogis()` and `pnorm()` of one value (the
+#' probability from a logit or a probit, such as `plogis(b0 + b_age * age)`),
+#' the helpers in [rate_to_prob()] and
 #' `lookup(table, x)`. They can refer to parameters, calculations and the
 #' time variables `cycle` (1, 2, ...), `time` (years at the start of the
 #' cycle) and `cycle_length` (years).
@@ -1334,10 +1337,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 }
 
 # Parameters used, directly or through calculations, where a negative value
-# is valid: inside exp(), or in an argument of .pex_signed_args (a spline
-# curve's coefficients, a Gompertz shape, a lognormal meanlog, a generalized
-# gamma's mu and Q). The warning about normal distributions below 0 does not
-# apply to them (D67, D70, D74).
+# is valid: inside exp(), plogis() or pnorm(), or in an argument of
+# .pex_signed_args (a spline curve's coefficients, a Gompertz shape, a
+# lognormal meanlog, a generalized gamma's mu and Q). The warning about normal
+# distributions below 0 does not apply to them (D67, D70, D74, D110).
 .pex_signed_parameters <- function(model) {
   parse_all <- function(text) {
     lapply(text, function(x) tryCatch(.pex_parse(x, ""), error = function(e) NULL))
@@ -1346,7 +1349,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     if (!is.call(e)) return(character())
     found <- character()
     fn <- e[[1L]]
-    if (identical(fn, quote(exp))) {
+    if (is.symbol(fn) && as.character(fn) %in% c("exp", .pex_stats_funs)) {
       found <- all.vars(e)
     } else if (is.symbol(fn) && as.character(fn) %in% names(.pex_signed_args)) {
       m <- tryCatch(match.call(get(as.character(fn), mode = "function"), e),
@@ -2595,11 +2598,12 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 #' costs, QALYs and life years, and a parameter above 0 whose normal
 #' distribution gives values below 0 in more than 0.1% of PSA samples (except
 #' parameters used, directly or through calculations, where a negative value
-#' is valid: inside `exp()`, in the coefficients of a spline curve, as a
-#' Gompertz shape, a lognormal's `meanlog` or a generalized gamma's `mu` or
-#' `Q`). Rows of observed survival that cannot be used (an unknown strategy or
-#' curve, a missing or negative time, a survival outside 0 to 1) are warnings
-#' too, as the data change no result; they are left out.
+#' is valid: inside `exp()`, `plogis()` or `pnorm()`, in the coefficients of
+#' a spline curve, as a Gompertz shape, a lognormal's `meanlog` or a
+#' generalized gamma's `mu` or `Q`). Rows of observed survival that cannot
+#' be used (an unknown strategy or curve, a missing or negative time, a
+#' survival outside 0 to 1) are warnings too, as the data change no result;
+#' they are left out.
 #'
 #' @param model A `pex_model` from [pex_model()].
 #'

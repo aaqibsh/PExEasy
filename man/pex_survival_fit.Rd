@@ -9,8 +9,11 @@ pex_survival_fit(fit, name, unit = "years", clock = "time", newdata = NULL)
 \arguments{
 \item{fit}{A model fitted with flexsurv's \code{flexsurvreg()}, with distribution
 \code{"exp"}, \code{"weibull"}, \code{"weibullPH"}, \code{"gompertz"}, \code{"llogis"}, \code{"lnorm"},
-\code{"gamma"} or \code{"gengamma"}, or with \code{flexsurvspline()} (Royston-Parmar
-splines of log time, on the hazard, odds or normal scale).}
+\code{"gamma"} or \code{"gengamma"}, with \code{flexsurvspline()} (Royston-Parmar
+splines of log time, on the hazard, odds or normal scale), or a mixture or
+non-mixture cure model fitted with flexsurvcure's \code{flexsurvcure()}, with
+one of those distributions and the link \code{"logistic"}, \code{"loglog"},
+\code{"probit"} or \code{"identity"}.}
 
 \item{name}{Prefix of the parameter names, such as \code{"os"}: the parameters
 are then \code{os_shape}, \code{os_scale} and so on, and a covariate's coefficient
@@ -36,8 +39,11 @@ A \code{pex_survival_fit} object, a list with
 \item \code{parameters} and \code{correlations}: rows in the format of \code{\link[=pex_model]{pex_model()}};
 \item \code{formulas}: a data frame with one row per curve, with the columns of
 \code{newdata} (or the levels of the covariates), \code{survival} (a
-\verb{surv_*()} formula) and \code{probability} (a \verb{tp_*()} formula);
-\item \code{curve}: the \code{name}, \code{distribution}, \code{label}, \code{unit} and \code{clock};
+\verb{surv_*()} formula), \code{probability} (a \verb{tp_*()} formula) and, for a
+cure model, \code{cure_fraction};
+\item \code{curve}: the \code{name}, \code{distribution}, \code{label}, \code{unit} and \code{clock}; for
+a cure model also \code{cure} (\code{"mixture"} or \code{"non_mixture"}) and \code{link},
+and \code{relative = TRUE} for a fit with background hazards;
 \item \code{statistics}: the number of people \code{n}, the \code{events}, the
 \code{log_likelihood}, \code{aic} and \code{bic} (with the number of people, as
 flexsurv's \code{BIC()}), or \code{NULL} if the fit does not keep them.
@@ -71,6 +77,33 @@ each one gives flexsurv's survival for its covariate values, at any time.
 A curve for a group is the curve at the covariate values given, not the
 average of the curves of the people in the group; with numeric covariates
 such as age, the two differ (Latimer 2011).
+
+A cure model fitted with flexsurvcure's \code{flexsurvcure()} has a cure
+fraction theta, the share of people who never have the event, and a curve
+S(t) for the others. The survival of a mixture model is
+theta + (1 - theta) S(t), and that of a non-mixture model is
+theta^(1 - S(t)). The cure fraction is a normal parameter on the scale of
+the fit's link, such as \code{rfs_logit_theta} for the logistic link, and the
+formulas turn it into a share with \code{plogis()}, \code{exp(-exp())} or \code{pnorm()}.
+As in flexsurvcure, the covariates of the fit's formula act on the cure
+fraction and those of \code{anc} on the other parameters. The column
+\code{cure_fraction} of \code{formulas} gives the cure fraction of each curve. A cure
+fraction is an extrapolation: check that it is plausible (Rutherford et al.
+2020).
+
+With the identity link, the cure fraction is normal on its own scale, so
+the probabilistic analysis can draw it below 0 or above 1. A value above 1,
+or below 0 in a non-mixture model, gives a survival or a probability that
+is not between 0 and 1, which stops the model; in a mixture model, a value
+a little below 0 runs until the survival falls below 0, which can be after
+the time horizon. \code{\link[=pex_validate]{pex_validate()}} warns when the cure fraction's
+distribution gives values below 0 in more than 0.1\% of the samples. The
+other links keep the cure fraction between 0 and 1.
+
+A fit with background hazards (flexsurv's \code{bhazard}), such as the hazards
+of a life table, estimates the excess hazard alone: its curve is a relative
+survival curve, to be combined with the population's survival in the
+model. \code{pex_survival_fit()} then warns.
 }
 \examples{
 fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group,
@@ -86,12 +119,18 @@ x$formulas
 x$parameters[, c("name", "value", "dist", "se")]
 }
 \references{
+Amdahl J. flexsurvcure: flexible parametric cure models. R package version
+1.3.3; 2025.
+
 Jackson C. flexsurv: a platform for parametric survival modeling in R.
 \emph{Journal of Statistical Software}. 2016;70(8):1-33.
 
 Latimer N. \emph{NICE DSU Technical Support Document 14: survival analysis for
 economic evaluations alongside clinical trials - extrapolation with
 patient-level data}. 2011 (updated 2013).
+
+Rutherford MJ, Lambert PC, Sweeting MJ, et al. \emph{NICE DSU Technical Support
+Document 21: flexible methods for survival analysis}. 2020.
 }
 \seealso{
 \link{pex_survival} for the formulas, \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}}, and

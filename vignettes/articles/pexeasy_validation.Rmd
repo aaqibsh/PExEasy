@@ -66,7 +66,7 @@ values of partial perfect and of sample information, against mgcv, which
 fits the regressions in voi, BCEA and dampack, against voi's Gaussian
 process for groups of five or more parameters and against closed forms;
 and, for survival curves fitted to data or read from fitted models, against
-flexsurv and survival. Patient data
+flexsurv, flexsurvcure and survival. Patient data
 rebuilt from published Kaplan-Meier curves are checked against the authors'
 own code of the algorithm and a published trial. This article shows
 every comparison and
@@ -94,6 +94,7 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
                   else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
                                              "hesim PSA", "heemod PSA", "flexsurv PSA",
+                                             "flexsurvcure PSA",
                                              "WARDEN simulation, closed forms",
                                              "WARDEN simulation, other packages",
                                              "EVSI, closed forms"))
@@ -1667,6 +1668,59 @@ if (length(unique(fs_psa_tab$Curve)) > 1) {
 knitr::kable(fs_psa_tab, row.names = FALSE, align = "lllrrrr")
 ```
 
+# Cure models
+
+`pex_survival_fit()` also reads cure models fitted with flexsurvcure's
+`flexsurvcure()` (Amdahl 2025): a mixture model, whose survival is
+θ + (1 − θ) S(t), and a non-mixture model, whose survival is θ^(1 − S(t)),
+where θ is the cure fraction and S the curve of those not cured. Nine fits
+to the same `bc` data, with the cure fraction depending on the prognostic
+group, cover both kinds of model, flexsurvcure's four links (logistic,
+log(−log), probit and identity) and eight distributions, with a lognormal
+curve whose sdlog also depends on the group and a fit without covariates.
+Each group's curve ran in a partitioned survival model, and its survival at
+1, 2, 5, 10 and 25 years was compared with flexsurvcure's
+`summary(fit, type = "survival")`, and its cure fraction with
+`summary(fit, type = "link")`, which gives it as a share:
+
+```{r, echo = FALSE}
+cure_rows <- results[results$check == "flexsurvcure", ]
+cure_model <- sub(": (survival at|cure fraction).*", "", cure_rows$quantity)
+cure_tab <- do.call(rbind, lapply(split(cure_rows, factor(cure_model, unique(cure_model))),
+                                  function(g) {
+  data.frame(Model = sub(": (survival at|cure fraction).*", "", g$quantity[1]),
+             Numbers = nrow(g), "Largest difference" = dif(max(abs(g$difference))),
+             check.names = FALSE)
+}))
+knitr::kable(cure_tab, row.names = FALSE, align = "lrr")
+```
+
+The cure fraction is a normal parameter on the scale of the link, as
+flexsurvcure estimates it, such as the logit of θ, and the formulas turn it
+back into a share with `plogis()`, `exp(-exp())` or `pnorm()`. With
+`r format(10000, big.mark = ",")` draws each, of the mixture Weibull model
+with the logistic link and of the lognormal model with the log(−log) link,
+the mean and the standard deviation of each group's survival at 1, 3 and 5
+years and of its cure fraction agree with those of flexsurv's
+`normboot.flexsurvreg()` within three standard errors of their difference:
+
+```{r, echo = FALSE}
+cure_psa <- results[results$check == "flexsurvcure PSA", ]
+cure_key <- paste(sub(": (mean|SD) of ", ": ", cure_psa$quantity), cure_psa$strategy)
+cure_psa_tab <- do.call(rbind, lapply(split(cure_psa, factor(cure_key, unique(cure_key))),
+                                      function(g) {
+  is_mean <- grepl(": mean of", g$quantity)
+  data.frame(Model = sub(": (mean|SD) of.*", "", g$quantity[1]), Group = g$strategy[1],
+             Quantity = sub(".*: (mean|SD) of the ", "", g$quantity[1]),
+             "Mean, PEx Easy" = num(signif(g$pex[is_mean], 6)),
+             "Mean, flexsurv" = num(signif(g$reference[is_mean], 6)),
+             "SD, PEx Easy" = num(signif(g$pex[!is_mean], 6)),
+             "SD, flexsurv" = num(signif(g$reference[!is_mean], 6)), check.names = FALSE)
+}))
+cure_psa_tab$Model[duplicated(cure_psa_tab$Model)] <- ""
+knitr::kable(cure_psa_tab, row.names = FALSE, align = "lllrrrr")
+```
+
 # Curves fitted to data
 
 `pex_fit_survival()` fits the exponential, Weibull, Gompertz, log-logistic,
@@ -2743,6 +2797,9 @@ using a cost-effectiveness analysis example. *Medical Decision Making*.
 
 Alarid-Escudero F, Knowlton G, Easterly C, Enns E. *dampack:
 Decision-Analytic Modeling Package*. R package version 1.0.2.1000; 2024.
+
+Amdahl J. *flexsurvcure: Flexible Parametric Cure Models*. R package version
+1.3.3; 2025.
 
 Baio G, Berardi A, Heath A. *Bayesian Cost-Effectiveness Analysis with the R
 package BCEA*. Springer; 2017. <https://doi.org/10.1007/978-3-319-55718-2>

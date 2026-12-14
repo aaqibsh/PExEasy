@@ -13,6 +13,12 @@
                     "abs", "floor", "ceiling", "round", "trunc", "sign",
                     "pmin", "pmax", "min", "max", "ifelse")
 
+# The probability from a logit or a probit, as of a logistic or probit
+# regression or a cure fraction (D110). Each takes one value, so that it stays
+# elementwise over runs: their tail and log arguments would take only the
+# first run's value (see .pex_check_ast()).
+.pex_stats_funs <- c("plogis", "pnorm")
+
 # Transition probabilities from survival curves, and the curves themselves
 # (for partitioned survival models).
 .pex_survival_funs <- c("tp_exponential", "tp_weibull", "tp_weibull_ph",
@@ -805,6 +811,8 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$apply_hr <- apply_hr
   env$apply_rr <- apply_rr
   env$apply_or <- apply_or
+  env$plogis <- stats::plogis
+  env$pnorm <- stats::pnorm
   env$tp_exponential <- tp_exponential
   env$tp_weibull <- tp_weibull
   env$tp_weibull_ph <- tp_weibull_ph
@@ -995,7 +1003,7 @@ surv_spline_normal <- function(time, gamma, knots) {
 }
 
 .pex_check_ast <- function(expr, symbols, tables, where) {
-  allowed_calls <- c(.pex_operators, .pex_math_funs, .pex_he_funs)
+  allowed_calls <- c(.pex_operators, .pex_math_funs, .pex_stats_funs, .pex_he_funs)
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)
   walk <- function(e) {
     if (is.numeric(e)) {
@@ -1049,6 +1057,12 @@ surv_spline_normal <- function(time, gamma, knots) {
           values <- if (nm %in% c("gamma", "knots")) as.list(m[[nm]])[-1L] else list(m[[nm]])
           for (a in values) walk(a)
         }
+      } else if (fname %in% .pex_stats_funs) {
+        if (length(args) != 1L || !is.null(names(args))) {
+          fail(fname, "() takes one value, such as ",
+               if (fname == "plogis") "plogis(b0 + b1 * age)" else "pnorm(z)", ".")
+        }
+        walk(args[[1L]])
       } else {
         for (a in args) walk(a)
       }
