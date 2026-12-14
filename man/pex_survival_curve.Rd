@@ -98,7 +98,9 @@ standard errors and correlations of the matrix, as those of
 \code{\link[=pex_survival_fit]{pex_survival_fit()}}. Without it, every parameter is fixed: the estimates
 of a curve's parameters are usually strongly correlated, so standard
 errors alone, drawn independently, would exaggerate the uncertainty of
-the curve.
+the curve. With the identity link, the cure fraction is normal on its own
+scale, and a warning says when its distribution gives values outside 0 to
+1 in more than 0.1\% of the samples of a probabilistic analysis.
 }
 \examples{
 # A Weibull curve of overall survival with its parameters in months

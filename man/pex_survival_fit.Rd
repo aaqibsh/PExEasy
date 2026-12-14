@@ -109,7 +109,11 @@ the probabilistic analysis can draw it below 0 or above 1. A value above 1,
 or below 0 in a non-mixture model, gives a survival or a probability that
 is not between 0 and 1, which stops the model; in a mixture model, a value
 a little below 0 runs until the survival falls below 0, which can be after
-the time horizon. \code{\link[=pex_validate]{pex_validate()}} warns when the cure fraction's
+the time horizon. \code{pex_survival_fit()} warns when a cure fraction is below
+0 or above 1, as a group's can be; when it is exactly 0 or 1 with a
+standard error, a bound where flexsurvcure's fit stops; and when its
+distribution gives values outside 0 to 1 in more than 0.1\% of the
+samples. In a model, \code{\link[=pex_validate]{pex_validate()}} warns when the cure fraction's
 distribution gives values below 0 in more than 0.1\% of the samples. The
 other links keep the cure fraction between 0 and 1.
 

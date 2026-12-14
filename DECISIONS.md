@@ -3655,10 +3655,11 @@ later), **Open** (needs your input before going further).
   a cure fraction below 0.0001 is listed as not converged, and
   `pex_survival_fit()` warns of a flexsurvcure fit at that limit (with
   the logistic, log(-log) or probit link: with the identity link, 0 is
-  an ordinary value). A group column or covariate named "survival",
-  "probability" or "cure_fraction", the columns of the formulas, is
-  refused in every fit, and one named "estimate", "lower" or "upper",
-  the columns of `cure_fraction`, in a cure model.
+  an ordinary value of the estimate; D122 warns of its draws). A group
+  column or covariate named "survival", "probability" or
+  "cure_fraction", the columns of the formulas, is refused in every fit,
+  and one named "estimate", "lower" or "upper", the columns of
+  `cure_fraction`, in a cure model.
 - **Why:** D110 [discuss] 5. Without it, cure models needed R and
   flexsurvcure, which the app and the web version lack (D75, D77).
 - **How:** each distribution gives its log density at the events and its
@@ -4303,3 +4304,28 @@ later), **Open** (needs your input before going further).
   independent distributions from standard errors after all? (2) Should
   the app's form also offer a hazard ratio for another strategy's
   curve?
+
+### D122. Cure fractions outside 0 to 1 with the identity link — Adopted
+- **What:** (10.33) a cure curve with the identity link warns when a
+  row's cure fraction is below 0 or above 1 (its curve is not a
+  survival curve), when it is exactly 0 or 1 with a standard error (the
+  fit has stopped on a bound, and the PSA would draw beyond it in half
+  its samples), and when its normal distribution gives values outside 0
+  to 1 in more than 0.1% of PSA samples. The curve is not changed.
+- **Why:** flexsurvcure bounds the identity link's cure fraction between
+  0 and 1, so a fit whose likelihood rises beyond a bound stops on it,
+  with a standard error that the PSA would draw from; and, as `optim()`
+  repeats the bounds over all the parameters, it bounds some
+  coefficients of a covariate on the cure fraction and leaves others
+  free, so that a group's cure fraction can fall outside 0 to 1 (bc's
+  exponential mixture model with `~ group`: -0.949 for the Poor group).
+  `pex_validate()` cannot see either: it does not know which parameters
+  are cure fractions.
+- **How:** from each row's cure fraction and its standard deviation in
+  the PSA, those of its 95% interval, in the code that builds every
+  curve (`pex_survival_fit()`, `pex_survival_curve()`).
+- **Rejected:** refusing the fit, fixing its cure fraction or truncating
+  its draws (the user's fit, as flexsurvcure gives it, with a warning
+  that says what to do); warnings of coefficients on flexsurvcure's
+  repeated bounds (they can leave every group's cure fraction inside 0
+  to 1; flexsurvcure's own to fix).

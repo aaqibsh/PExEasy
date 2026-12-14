@@ -93,7 +93,11 @@
 #' or below 0 in a non-mixture model, gives a survival or a probability that
 #' is not between 0 and 1, which stops the model; in a mixture model, a value
 #' a little below 0 runs until the survival falls below 0, which can be after
-#' the time horizon. [pex_validate()] warns when the cure fraction's
+#' the time horizon. `pex_survival_fit()` warns when a cure fraction is below
+#' 0 or above 1, as a group's can be; when it is exactly 0 or 1 with a
+#' standard error, a bound where flexsurvcure's fit stops; and when its
+#' distribution gives values outside 0 to 1 in more than 0.1% of the
+#' samples. In a model, [pex_validate()] warns when the cure fraction's
 #' distribution gives values below 0 in more than 0.1% of the samples. The
 #' other links keep the cure fraction between 0 and 1.
 #'
@@ -392,7 +396,9 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' [pex_survival_fit()]. Without it, every parameter is fixed: the estimates
 #' of a curve's parameters are usually strongly correlated, so standard
 #' errors alone, drawn independently, would exaggerate the uncertainty of
-#' the curve.
+#' the curve. With the identity link, the cure fraction is normal on its own
+#' scale, and a warning says when its distribution gives values outside 0 to
+#' 1 in more than 0.1% of the samples of a probabilistic analysis.
 #'
 #' @param name Prefix of the parameter names, such as `"os"`: the parameters
 #'   are then `os_shape`, `os_scale` and so on, and a cure fraction, on its
@@ -810,9 +816,68 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
     cure_fraction$upper <- pmax(ends[, 1L], ends[, 2L])
     row.names(cure_fraction) <- NULL
     out$cure_fraction <- cure_fraction
+    if (cure$link == "identity") .pex_warn_identity_cure(lp, sd, fn)
   }
   structure(c(out, list(curve = curve, statistics = est$statistics)),
             class = "pex_survival_fit")
+}
+
+# Warnings of the cure fractions of a cure model with the identity link
+# (D122), which the PSA draws from normal distributions on their own scale:
+# `theta` holds each row's cure fraction and `sd` its standard deviation in
+# the PSA (0 if fixed). A cure fraction below 0 or above 1 gives a curve that
+# is not a survival curve; one of exactly 0 or 1 that the PSA draws is where
+# flexsurvcure's optimizer stops at a bound; and a cure fraction inside 0 to 1
+# whose draws fall outside it in more than 0.1% of samples, pex_validate()'s
+# threshold for values below 0, gives such curves in those samples.
+.pex_warn_identity_cure <- function(theta, sd, fn) {
+  where <- function(i) {
+    if (length(theta) == 1L) return("")
+    paste0(" in ", if (length(i) == 1L) "row " else "rows ", .pex_and(i), " of the formulas")
+  }
+  their <- \(i, one, several) if (length(i) == 1L) one else several
+  drawn <- sd > 0
+  share <- numeric(length(theta))
+  share[drawn] <- stats::pnorm(0, theta[drawn], sd[drawn]) +
+    stats::pnorm(1, theta[drawn], sd[drawn], lower.tail = FALSE)
+  in_samples <- function(i) {
+    paste0(if (length(i) > 1L) "up to ", signif(100 * max(share[i]), 2), "% of PSA samples")
+  }
+  logistic <- "; the logistic link keeps cure fractions between 0 and 1."
+  outside <- which(theta < 0 | theta > 1)
+  if (length(outside) > 0L) {
+    side <- if (all(theta[outside] < 0)) {
+      "below 0"
+    } else if (all(theta[outside] > 1)) {
+      "above 1"
+    } else {
+      "outside 0 to 1"
+    }
+    warning(fn, "(): the cure fraction is ", side, where(outside), " (",
+            .pex_and(signif(theta[outside], 3)), "), so ",
+            their(outside, "its curve is not a survival curve",
+                  "their curves are not survival curves"), logistic, call. = FALSE)
+  }
+  bound <- which(drawn & (theta == 0 | theta == 1))
+  if (length(bound) > 0L) {
+    value <- if (all(theta[bound] == 0)) "0" else if (all(theta[bound] == 1)) "1" else "0 or 1"
+    warning(fn, "(): the cure fraction is ", value, where(bound), ", the bound of its range ",
+            "with the identity link, where the fit has stopped: ",
+            their(bound, "its standard error is", "their standard errors are"),
+            " not reliable, and ",
+            their(bound, "its normal distribution", "their normal distributions"),
+            " would give values outside 0 to 1, whose curves are not survival curves, in ",
+            in_samples(bound), ".", call. = FALSE)
+  }
+  inside <- which(theta > 0 & theta < 1 & share > 0.001)
+  if (length(inside) > 0L) {
+    warning(fn, "(): with the identity link, ",
+            their(inside, "the normal distribution of the cure fraction",
+                  "the normal distributions of the cure fractions"),
+            where(inside), " would give values outside 0 to 1, ",
+            "whose curves are not survival curves, in ", in_samples(inside), logistic,
+            call. = FALSE)
+  }
 }
 
 # The covariate patterns of the curves: `labels` (newdata, or every

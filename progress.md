@@ -679,6 +679,25 @@ a value in a way `testServer()` cannot show it:
    (0.00274, 0.00246, -0.00082, 0.00027, -0.00082). Fix:
    `.pex_fmt_small(q$qaly, 4)` and `.pex_fmt_small(q$ly, 4)` in the
    test, then in `.pex_paths_table()`.
+48. (10.33, warnings, not failures) `test-pex_survival_fit_f.R`,
+   "pex_survival_fit keeps a cure fraction normal on its link's scale,
+   named after it", gives a logistic fit the identity link to test the
+   formulas, so its estimates on the logit scale become cure fractions
+   of 0.723, -0.503 and -2.76, and D122 warns twice: the cure fraction
+   is below 0 in rows 2 and 3, and row 1's would be drawn outside 0 to 1
+   in 8% of PSA samples. Fix: wrap that `pex_survival_fit(fit, "rfs")`
+   call in `suppressWarnings()`, as the block tests the formulas, not
+   the fit. Checked: the block's expectations pass either way.
+49. (10.33 code review, tests to add, not failures)
+   `test-pex_survival_fit_f.R`: the wordings of D122's warnings that the
+   new blocks do not reach: cure fractions above 1, and on both sides
+   ("outside 0 to 1"); a cure fraction of 1, and of 0 and 1 in two rows
+   ("0 or 1", "their standard errors are", "up to 50%"); two rows drawn
+   outside 0 to 1 ("the normal distributions of the cure fractions in
+   rows 1 and 2", "up to 4.8%"). Proposed: a block that calls
+   `.pex_warn_identity_cure()` with such values, as no fit stops at 1,
+   where the likelihood of the events is 0. Checked: each gives the
+   expected text.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9336,7 +9355,9 @@ decision trees, the roadmap's item 2 after partitioned survival models:
 in R (10.30a), then in the app (10.30b). 10.31 shows small QALYs with
 enough decimals. 10.32 makes survival curves from published
 parameters, the roadmap's item 5 and D55's question: in R (10.32a),
-then in the app (10.32b).
+then in the app (10.32b). 10.33, before 10.32b, warns of cure
+fractions outside 0 to 1 with the identity link, which 10.32a's review
+found read without a word.
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -15424,3 +15445,139 @@ above was fitted in days with `survreg()` (it was fitted in years with
 and scale, which its chunk does not show: reworded. (5) A roxygen line
 over 80 characters: rewrapped. (6) The untracked files of testthat's
 problems: not staged, as files are staged by name.
+
+### 10.33 Cure fractions outside 0 to 1 with the identity link (D122)
+
+Design. With the identity link, a cure model's cure fraction is a
+normal parameter on its own scale, which the PSA draws with the fit's
+standard error. Near 0 or 1 it draws cure fractions beyond them, whose
+curves are not survival curves: a mixture curve falls below 0, a
+non-mixture curve is not a number. flexsurvcure keeps the identity
+link's cure fraction between 0 and 1 (`optim()`'s L-BFGS-B), so where
+the likelihood keeps rising beyond a bound the fit stops on it: `bc`'s
+exponential mixture model has a cure fraction of exactly 0 with a
+standard error of 0.144, and the PSA would draw negative cure fractions
+in half its samples. And as `optim()` repeats `lower` and `upper` over
+all the parameters, flexsurvcure bounds some coefficients of a
+covariate between 0 and 1 and leaves others free, so that a group's
+cure fraction can itself fall outside 0 to 1: with `~ group`, the same
+model gives the Poor group a cure fraction of -0.949, a curve that falls
+below 0 after 7.2 years. `pex_survival_fit()` reads both without a
+word: D111 left the identity link out of its warning of a cure fraction
+below 0.0001, as 0 is an ordinary value of that link's estimate, and
+`pex_validate()` warns of a normal parameter above 0 that draws below
+0, but not of one at 0, of draws above 1 or of a group's cure fraction,
+the sum of two parameters. 10.33 warns of each when the curve is made,
+from each row's cure fraction and its standard deviation in the PSA
+(`.pex_fit_curve()`, which also serves `pex_survival_curve()`).
+
+Rejected: refusing such fits (the curve of the base case may still
+serve, and a fit is read as flexsurvcure gives it, as the cross-check
+needs); fixing the cure fraction or truncating its draws (a quiet change
+of the user's fit; the warning says what to do); a warning in
+`pex_validate()` (a model does not know which parameters are cure
+fractions, nor which sums of them are groups'); warnings of
+coefficients at flexsurvcure's repeated bounds (an estimate on such a
+bound can leave the groups' cure fractions inside 0 to 1, and the fit
+is flexsurvcure's own to fix; D122 records it).
+
+Specification (10.33).
+
+1. For a cure model with the identity link, each row of the formulas
+   has its cure fraction and the standard deviation with which the PSA
+   draws it, from the covariance of the estimated parameters (those of
+   the cure fraction's 95% interval). Three warnings, each naming the
+   rows ("in row 3 of the formulas", "in rows 2 and 3 of the
+   formulas") when the formulas have more than one:
+   (a) a cure fraction below 0 or above 1: the function's name, then
+   "the cure fraction is below 0 in row 3 of the formulas (-0.949), so
+   its curve is not a survival curve; the logistic link keeps cure
+   fractions between 0 and 1." ("above 1", or "outside 0 to 1" when
+   rows are on both sides; "their curves are not survival curves" for
+   several rows);
+   (b) a cure fraction of exactly 0 or 1 drawn by the PSA (a standard
+   deviation above 0): "the cure fraction is 0, the bound of its range
+   with the identity link, where the fit has stopped: its standard error
+   is not reliable, and its normal distribution would give values
+   outside 0 to 1, whose curves are not survival curves, in 50% of PSA
+   samples." ("1", or "0 or 1" for rows at both);
+   (c) a cure fraction strictly between 0 and 1 whose normal
+   distribution gives values outside 0 to 1 in more than 0.1% of PSA
+   samples, as `pex_validate()`'s threshold for values below 0: "with
+   the identity link, the normal distribution of the cure fraction would
+   give values outside 0 to 1, whose curves are not survival curves, in
+   17% of PSA samples; the logistic link keeps cure fractions between 0
+   and 1."
+   The share counts both sides, below 0 and above 1; for several rows,
+   the warnings give the largest ("in up to 17%").
+2. The curve is not changed: its parameters, distributions,
+   correlations, formulas and cure fractions are those of before.
+3. `pex_survival_fit()` and `pex_survival_curve()` warn alike, as both
+   build the curve with `.pex_fit_curve()` (as does
+   `pex_fit_survival()`, whose logistic link keeps every cure fraction
+   inside 0 to 1); `pex_survival_curve()` refuses a cure fraction
+   outside 0 to 1, and of 0 or 1 with a covariance, so it can meet only
+   (c). For several rows, the warnings say "their curves", "their
+   standard errors", "their normal distributions" and "the normal
+   distributions of the cure fractions".
+4. `?pex_survival_fit` and `?pex_survival_curve` say when the warnings
+   come.
+
+Plan (10.33). (a) Tests in `test-pex_survival_fit_f.R`, beside the block
+of the warning below 0.0001, with fits made by `cure_fit()`: a fit
+stopped at a cure fraction of 0 (L-BFGS-B with an upper bound of 0, as a
+fit stopped on flexsurvcure's lower bound would be) gives (b), with its
+curve unchanged; the groups' Weibull model, whose Poor group has a cure
+fraction of 0.060 with a standard deviation of 0.062, gives (c) for row
+3 alone, with the share computed from its interval; logistic fits given
+the identity link, as a frozen block does, have cure fractions below 0
+(-0.473 without covariates; -0.503 and -2.76 in rows 2 and 3 beside
+0.723 in row 1) and give (a), and for row 1 (c); a fit with a cure
+fraction fixed at 0 gives none; `pex_survival_curve()` with a cure
+fraction of 0.05 and a standard error of 0.03 gives (c) (4.8%), with 0.3
+or without a covariance none. (b) The checks in `.pex_fit_curve()`,
+after the cure fractions' intervals. (c) Roxygen, NEWS, D122 (and D111's
+note), the function index.
+
+Plan review (10.33). Spec 1 (a) is the block of groups below 0, (b) the
+stopped fit's, (c) the groups' Weibull model's and the curve's; spec 2
+the stopped fit's (parameters and formulas as without the warning); spec
+3 the curve's block (the same warning from `pex_survival_curve()`); spec
+4 is documentation. The identity link's existing tests keep passing: the
+fit with a cure fraction fixed at 1e-6 has no standard deviation, so no
+warning, and the cross-check's gamma model with the identity link
+(0.380, standard error 0.0386) draws outside 0 to 1 in no measurable
+share. One frozen block ("pex_survival_fit keeps a cure fraction normal
+on its link's scale, named after it"), which gives a logistic fit the
+identity link to test the formulas, now warns twice, of the cure
+fractions below 0 and of draws outside 0 to 1 (a 5.1 item: warnings, not
+failures). The checks add a few `pnorm()` calls per curve.
+
+Status (10.33). Done. `test-pex_survival_fit_f.R` runs 30 tests, the
+three new blocks passing, with only the error of 5.1 item 34;
+`test-pex_fit_survival_f.R` has only its four known failures, and the
+full suite has 1,084 tests with the same 24 failing blocks as 10.32a's,
+none new, and two more warnings, those of 5.1 item 48. Fits made by
+flexsurvcure give the warnings as specified: the exponential mixture
+model of `bc` (b), with `~ group` (a) for the Poor group (-0.949) and
+(b) for the other two ("in up to 50%"); the cross-check's gamma model
+with the identity link gives none, read by `pex_survival_fit()` or made
+by `pex_survival_curve()`, so the cross-check's numbers do not change.
+
+Code review (10.33). No correctness problem; eight smaller findings.
+(1) The warning of draws outside 0 to 1 said "the normal distribution
+of the cure fraction" for several rows: it says "the normal
+distributions of the cure fractions" now (spec 3). (2) The new blocks
+do not reach some wordings ("above 1", "outside 0 to 1", a cure
+fraction of 1, "0 or 1", draws of several rows): a probe of each gave
+the specified text, and 5.1 item 49 proposes a block for them. (3) A
+two-line anonymous function written with `\()`: written with
+`function() {...}`, as CLAUDE.md asks. (4) A share just above 0.1%
+shows as "0.1%", with two significant digits as in `pex_validate()`'s
+warning: kept, as rounding up would show a cure fraction at its bound
+drawn outside 0 to 1 in 51% of samples, not 50%. (5) The help page had
+lost its sentence on `pex_validate()`'s warning of draws below 0:
+restored. (6) The untracked files of testthat's problems: not staged, as
+files are staged by name. (7) D122's heading had no blank line before
+it: added. (8) The non-mixture cure block still fails in its own fit:
+5.1 item 34, unchanged.

@@ -468,6 +468,86 @@ test_that("pex_survival_fit warns of a cure model whose cure fraction is below 0
   expect_no_warning(pex_survival_fit(identity, "rfs"))
 })
 
+test_that("pex_survival_fit warns of a cure fraction stopped at 0 with the identity link", {
+  fit <- cure_fit(survival::Surv(recyrs, censrec) ~ 1, link = "identity", method = "L-BFGS-B",
+                  lower = c(-1, -Inf, -Inf), upper = c(0, Inf, Inf))
+  expect_warning(x <- pex_survival_fit(fit, "rfs"),
+                 paste("pex_survival_fit(): the cure fraction is 0, the bound of its range with",
+                       "the identity link, where the fit has stopped: its standard error is not",
+                       "reliable, and its normal distribution would give values outside 0 to 1,",
+                       "whose curves are not survival curves, in 50% of PSA samples."),
+                 fixed = TRUE)
+  expect_identical(x$parameters$value[1], 0)
+  expect_equal(x$parameters$se[1], fit$res["theta", "se"])
+  expect_equal(x$parameters$dist, c("normal", "lognormal", "lognormal"))
+  expect_equal(x$formulas$survival,
+               "rfs_theta + (1 - rfs_theta) * surv_weibull(time, rfs_shape, rfs_scale)")
+  fixed <- cure_fit(survival::Surv(recyrs, censrec) ~ 1, link = "identity",
+                    inits = c(0, 1, 2), fixedpars = 1)
+  expect_no_warning(pex_survival_fit(fixed, "rfs"))
+})
+
+test_that("pex_survival_fit warns of cure fractions outside 0 to 1 with the identity link", {
+  identity_link <- function(fit) {
+    fit$link <- "identity"
+    fit$dlist$transforms[[1]] <- identity
+    fit$dlist$inv.transforms[[1]] <- identity
+    fit
+  }
+  one <- identity_link(cure_fit(survival::Surv(recyrs, censrec) ~ 1))
+  below <- signif(one$res.t["theta", "est"], 3)
+  expect_lt(below, 0)
+  expect_warning(pex_survival_fit(one, "rfs"),
+                 paste0("pex_survival_fit(): the cure fraction is below 0 (", below, "), so its ",
+                        "curve is not a survival curve; the logistic link keeps cure fractions ",
+                        "between 0 and 1."), fixed = TRUE)
+  groups <- identity_link(cure_fit(survival::Surv(recyrs, censrec) ~ group))
+  got <- character()
+  withCallingHandlers(x <- pex_survival_fit(groups, "rfs"), warning = function(w) {
+    got <<- c(got, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  cf <- x$cure_fraction
+  expect_true(cf$estimate[1] > 0 && cf$estimate[1] < 1 && all(cf$estimate[2:3] < 0))
+  sd <- (cf$upper[1] - cf$estimate[1]) / stats::qnorm(0.975)
+  share <- stats::pnorm(0, cf$estimate[1], sd) +
+    stats::pnorm(1, cf$estimate[1], sd, lower.tail = FALSE)
+  expect_equal(got, c(
+    paste0("pex_survival_fit(): the cure fraction is below 0 in rows 2 and 3 of the formulas (",
+           signif(cf$estimate[2], 3), " and ", signif(cf$estimate[3], 3), "), so their curves ",
+           "are not survival curves; the logistic link keeps cure fractions between 0 and 1."),
+    paste0("pex_survival_fit(): with the identity link, the normal distribution of the cure ",
+           "fraction in row 1 of the formulas would give values outside 0 to 1, whose curves ",
+           "are not survival curves, in ", signif(100 * share, 2), "% of PSA samples; the ",
+           "logistic link keeps cure fractions between 0 and 1.")))
+})
+
+test_that("cure fractions drawn outside 0 to 1 with the identity link give a warning", {
+  fit <- cure_fit(survival::Surv(recyrs, censrec) ~ group, link = "identity")
+  cf <- suppressWarnings(pex_survival_fit(fit, "rfs"))$cure_fraction
+  sd <- (cf$upper - cf$estimate) / stats::qnorm(0.975)
+  share <- stats::pnorm(0, cf$estimate, sd) + stats::pnorm(1, cf$estimate, sd, lower.tail = FALSE)
+  expect_equal(which(share > 0.001), 3L)
+  expect_warning(pex_survival_fit(fit, "rfs"),
+                 paste0("pex_survival_fit(): with the identity link, the normal distribution of ",
+                        "the cure fraction in row 3 of the formulas would give values outside 0 ",
+                        "to 1, whose curves are not survival curves, in ",
+                        signif(100 * share[3], 2), "% of PSA samples; the logistic link keeps ",
+                        "cure fractions between 0 and 1."), fixed = TRUE)
+  expect_warning(pex_survival_curve("os", "exponential", theta = 0.05, rate = 0.5,
+                                    cure = "mixture", link = "identity",
+                                    cov = diag(c(0.03^2, 0.01))),
+                 paste("pex_survival_curve(): with the identity link, the normal distribution",
+                       "of the cure fraction would give values outside 0 to 1, whose curves are",
+                       "not survival curves, in 4.8% of PSA samples; the logistic link keeps cure",
+                       "fractions between 0 and 1."), fixed = TRUE)
+  expect_no_warning(pex_survival_curve("os", "exponential", theta = 0.3, rate = 0.5,
+                                       cure = "mixture", link = "identity",
+                                       cov = diag(c(0.05^2, 0.01))))
+  expect_no_warning(pex_survival_curve("os", "exponential", theta = 0, rate = 0.5,
+                                       cure = "mixture", link = "identity"))
+})
+
 test_that("pex_survival_fit refuses a covariate named cure_fraction in any fit", {
   d <- transform(flexsurv::bc, cure_fraction = group)
   fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ cure_fraction, data = d,
