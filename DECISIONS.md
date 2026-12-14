@@ -4187,6 +4187,28 @@ later), **Open** (needs your input before going further).
   and dampack): its vignettes DT00, DT01 (Briggs et al.'s Box 2.3,
   after Evans et al. 1997; `pex_example("migraine_tree")`) and DT02
   (Jenks et al. 2016), with their one-way analyses and thresholds.
+- **App (10.30b):** three build steps in the places of the other
+  types' steps: 3. Tree (the nodes and the diagram) for the states, 6.
+  Probabilities (each strategy's branches, beside its diagram) for the
+  transitions, and the page of costs and utilities, titled 7. Costs and
+  effects for a tree, whose cost categories grid serves every type. A
+  node's parent is chosen from the saved nodes. Renaming or deleting a
+  node, strategy, cost category or parameter carries the node values as
+  D27 and D61 carry the values of states. The steps, settings and cards
+  that need time or states are hidden (the settings' values are kept
+  for a switch back); the results add a card Paths. The new-model
+  dialog builds a tree's outline, the last branch with `C`. The web
+  version opens trees, which run in base R, and its check (D117) opens
+  the migraine tree. One grid for the probabilities and the values, as
+  the report lays them out, was rejected: probabilities are best
+  entered beside the diagram, as transitions are. The grid follows a
+  renamed node in the column Branches from itself, and the server's
+  answer to the edit (`echo`, the edit's number) sends only the
+  columns, so the grid is not drawn again while the user types in it.
+  Every push of a grid's rows is numbered and the grid sends the number
+  with its edits: the server refuses an edit of rows that a later push
+  has replaced, as it refused an edit of a transition matrix whose
+  structure had changed, rather than put it in the wrong rows.
 - **[discuss]:** (1) One tree shared by the strategies, rather than a
   tree each (TreeAge, Amua, rdecision): strategies that meet different
   events take a probability of 0 for the branches they lack. (2) QALYs

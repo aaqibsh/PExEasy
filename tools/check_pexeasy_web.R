@@ -7,9 +7,10 @@
 # example docs/app.
 #
 # R computes, from the same sources, what the app should show: the ICERs and
-# PSA samples of two examples, a PSA's summary with the app's seed, the
-# first line of the methods, the analysis settings of the model saved after
-# the PSA and the refusal of a simulation file.
+# PSA samples of two examples, the ICERs, paths and one-way analysis of a
+# decision tree, a PSA's summary with the app's seed, the first line of the
+# methods, the analysis settings of the model saved after the PSA and the
+# refusal of a simulation file.
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
 # passes, 1 otherwise.
@@ -53,6 +54,15 @@ main <- function(args) {
   }
   hiv <- pex_example("hiv")
   expected <- list(hiv = base_case(hiv), thr = base_case(pex_example("thr")))
+  # The decision tree's paths of its first strategy, which the Paths card
+  # shows first (Results), and the parameters of its one-way analysis. I()
+  # keeps a single parameter a list in the file.
+  tree <- pex_example("migraine_tree")
+  expected$tree <- base_case(tree)
+  paths <- .pex_paths_table(pex_run(tree), tree$strategies$name[1L])
+  expected$tree$paths <- lapply(seq_len(nrow(paths)), \(i) unname(unlist(paths[i, ])))
+  p <- tree$parameters
+  expected$tree$dsa_parameters <- I(p$name[is.finite(p$dsa_low) & is.finite(p$dsa_high)])
   methods_file <- file.path(work, "methods.md")
   pex_methods(hiv, methods_file, format = "markdown")
   expected$hiv$methods_title <- readLines(methods_file, n = 1L, encoding = "UTF-8")

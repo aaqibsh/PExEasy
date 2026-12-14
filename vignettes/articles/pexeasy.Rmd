@@ -18,10 +18,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
 # What PEx Easy is
 
 PEx Easy builds, checks and runs cost-effectiveness models without writing
-code: Markov models and partitioned survival models and, in the desktop
-version, patient-level simulations; decision trees are built in R for now.
-It is a
-point-and-click app that runs in the browser, and every model it builds is
+code: Markov models, partitioned survival models, decision trees and, in the
+desktop version, patient-level simulations. It is a point-and-click app that runs in the browser, and every model it builds is
 also an R object that the functions in this article can run, so analysts who
 prefer code get exactly the same results.
 
@@ -1202,8 +1200,7 @@ A decision tree follows everyone in a strategy from its first node, the
 root, through one branch at each chance node, to an end node. It has no
 time: the costs, QALYs and life years of a node count once for everyone who
 reaches it, and nothing is discounted. Trees suit short episodes, such as an
-attack of an illness or a test and what follows it. They are built in R for
-now; the app does not offer them yet.
+attack of an illness or a test and what follows it.
 
 A tree (`type = "decision_tree"`) has two tables in place of the states,
 transitions and values of a cohort model:
@@ -1251,6 +1248,16 @@ cost in the year people start) and the report and methods take trees as
 they take cohort models; the analyses over time or by health state refuse
 them. The validation article compares this example and two more trees with
 rdecision, number by number.
+
+In the app, choose *Decision tree* as the model type on the Start page, or
+in *Start a new model*, which asks for the nodes, one per line: the first is
+the root and the others its branches. Step *3. Tree* lists the nodes, each
+with the node it branches from, and draws the tree of a strategy; step *6.
+Probabilities* takes the probability of each branch, strategy by strategy,
+beside the diagram, and step *7. Costs and effects* the cost in each
+category, QALYs and life years of each node. The steps and cards that need
+time or health states are hidden, and the Results page has a card *Paths*
+with each path of a strategy.
 
 # Sensitivity analysis
 
@@ -1804,7 +1811,7 @@ functions do it in R:
 
 | Task | In the app | In R |
 |---|---|---|
-| Build a model | *Build*, steps 1 to 8, with diagrams of the states or events | `pex_model()`, `pex_settings()`, `pex_example()`, `pex_diagram_svg()` |
+| Build a model | *Build*, steps 1 to 8, with diagrams of the states, events or tree | `pex_model()`, `pex_settings()`, `pex_example()`, `pex_diagram_svg()` |
 | Standard errors from a confidence interval | 5. Parameters | `pex_se_from_ci()` |
 | Correlations between parameters | 5. Parameters, *Paste a matrix* (expert view) | `pex_set_covariance()` |
 | DSA ranges from the distributions | 5. Parameters | `pex_dsa_fill_ranges()` |

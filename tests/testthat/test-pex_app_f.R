@@ -2054,3 +2054,223 @@ test_that("server sets whether the patients share the resources and renames a re
     expect_true(base_run()$stale)
   })
 })
+
+test_that("the app offers decision trees, their steps and their paths in both versions", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  m <- pex_example("migraine_tree")
+  old <- options(pexeasy.web = FALSE)
+  on.exit(options(old))
+  for (web in c(FALSE, TRUE)) {
+    options(pexeasy.web = web)
+    ui <- .pex_ui()
+    html <- as.character(ui)
+    for (x in c("value=\"decision_tree\"", "value=\"migraine_tree\"", "data-value=\"tree\"",
+                "data-value=\"probabilities\"", "3. Tree", "6. Probabilities",
+                "7. Costs and effects", "7. Costs and utilities", "In a decision tree",
+                .pex_paths_note)) {
+      expect_match(html, x, fixed = TRUE)
+    }
+    expect_true(all(c("grid_nodes", "tree_strategy", "tree_diagram", "np_strategy",
+                      "grid_node_probabilities", "np_diagram", "nv_strategy", "grid_node_payoffs",
+                      "res_paths_strategy", "res_paths") %in% unlist(ui)))
+    expect_identical(.pex_app_model(m), m)
+    expect_s3_class(pexeasy_app(m), "shiny.appobj")
+  }
+})
+
+test_that("the parts of the app that need time or states are shown for models with cycles", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  panels <- list()
+  walk <- function(x) {
+    if (inherits(x, "shiny.tag")) {
+      cond <- shiny::tagGetAttribute(x, "data-display-if")
+      if (!is.null(cond)) panels[[length(panels) + 1L]] <<- c(cond, as.character(x))
+      lapply(x$children, walk)
+    } else if (is.list(x)) {
+      lapply(x, walk)
+    }
+  }
+  walk(.pex_ui())
+  inside <- function(cond, text) {
+    any(vapply(panels, \(p) p[1] == cond && grepl(text, p[2], fixed = TRUE), logical(1)))
+  }
+  cycles <- "input.set_type == 'markov' || input.set_type == 'psm'"
+  tree <- "input.set_type == 'decision_tree'"
+  not_tree <- "input.set_type != 'decision_tree'"
+  for (id in c("set_cycle_length", "set_horizon", "set_correction", "set_discount_timing",
+               "grid_state_values", "grid_entry_values", "grid_start_values", "res_trace",
+               "res_survival", "grid_calibration_targets", "res_horizon", "res_by_state",
+               "res_cycles")) {
+    expect_true(inside(cycles, paste0("id=\"", id, "\"")), label = id)
+  }
+  for (id in c("set_disc_costs", "set_disc_effects")) {
+    expect_true(inside(not_tree, paste0("id=\"", id, "\"")), label = id)
+  }
+  for (id in c("nv_strategy", "grid_node_payoffs", "res_paths")) {
+    expect_true(inside(tree, paste0("id=\"", id, "\"")), label = id)
+  }
+  expect_true(inside(tree, "7. Costs and effects"))
+  expect_true(inside(cycles, "7. Costs and utilities"))
+  expect_true(inside(tree, "Decision rule"))
+  expect_true(inside(not_tree, "Discounting and decision rule"))
+  expect_true(inside(cycles, "Each year's people follow the model from its start"))
+  expect_true(inside(tree, "A decision tree has no time, so its costs count in the year"))
+})
+
+test_that(".pex_skeleton_tree builds the outline of a tree and explains answers it cannot use", {
+  m <- .pex_skeleton_tree("Migraine", c("Attack", "Relief", "No relief"), c("Triptan", "Ergot"))
+  expect_equal(m$type, "decision_tree")
+  expect_equal(m$name, "Migraine")
+  expect_equal(m$nodes$name, c("Attack", "Relief", "No relief"))
+  expect_equal(m$nodes$parent, c("", "Attack", "Attack"))
+  expect_equal(m$strategies$name, c("Triptan", "Ergot"))
+  expect_equal(m$settings$comparator, "Triptan")
+  nv <- m$node_values
+  expect_setequal(nv$strategy, c("Triptan", "Ergot"))
+  expect_equal(unique(paste(nv$node, nv$value, nv$expression)), "No relief probability C")
+  expect_match(m$description, "3. Tree", fixed = TRUE)
+  v <- pex_validate(m)
+  expect_false(any(v$severity == "error"))
+  expect_true(any(grepl("'Relief' has no probability", v$message, fixed = TRUE)))
+  expect_equal(.pex_skeleton_tree(" ", c("A", "B"), "S")$name, "New tree")
+  expect_error(.pex_skeleton_tree("T", "A", "S"), "at least two nodes")
+  expect_error(.pex_skeleton_tree("T", c("A", "A"), "S"), "'A' is used more than once")
+  expect_error(.pex_skeleton_tree("T", c("A", "B"), character(0)), "at least one strategy")
+  expect_error(.pex_skeleton_tree("T", c("A", "B"), c("S", "S")), "'S' is used more than once")
+})
+
+test_that("server runs a tree and shows its summary, paths and diagrams", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("migraine_tree")
+  ref <- pex_run(m)
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    expect_equal(base_run()$results$summary, ref$summary)
+    expect_match(output$res_summary, .pex_fmt(ref$summary$cost[1], 0), fixed = TRUE)
+    expect_false(grepl("undiscounted", output$res_summary, fixed = TRUE))
+    expect_match(output$res_paths, "0.4066", fixed = TRUE)
+    session$setInputs(res_paths_strategy = "Caffeine-Ergotamine")
+    expect_match(output$res_paths, "0.5713", fixed = TRUE)
+    session$setInputs(tree_strategy = "Caffeine-Ergotamine", np_strategy = "Sumatriptan")
+    expect_match(output$tree_diagram$html, "Decision tree for strategy Caffeine-Ergotamine",
+                 fixed = TRUE)
+    expect_match(output$np_diagram$html, "Decision tree for strategy Sumatriptan", fixed = TRUE)
+  })
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    expect_match(output$res_summary, "undiscounted", fixed = TRUE)
+  })
+})
+
+test_that("server applies edits of a tree's nodes, probabilities and values", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  send <- function(g, rows, nonce) {
+    as.character(jsonlite::toJSON(list(rows = rows, context = g$context, nonce = nonce),
+                                  auto_unbox = TRUE, digits = NA))
+  }
+  shiny::testServer(.pex_server(pex_example("migraine_tree")), {
+    session$flushReact()
+    cost <- base_run()$results$summary$cost
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(np_strategy = "Caffeine-Ergotamine")
+    expect_equal(sent$grid_node_probabilities$context$strategy, "Caffeine-Ergotamine")
+    g <- .pex_grid_get(model(), "node_probabilities", "Sumatriptan")
+    rows <- g$rows
+    rows[[g$context$keys]][1] <- "0.6"
+    session$setInputs(grid_node_probabilities = send(g, rows, 1))
+    nv <- model()$node_values
+    expect_equal(nv$expression[nv$strategy == "Sumatriptan" & nv$node == "Relief" &
+                                 nv$value == "probability"], "0.6")
+    session$setInputs(nv_strategy = "Caffeine-Ergotamine")
+    expect_equal(sent$grid_node_payoffs$context$strategy, "Caffeine-Ergotamine")
+    g <- .pex_grid_get(model(), "node_payoffs", "Caffeine-Ergotamine")
+    rows <- g$rows
+    rows[[g$context$keys[1]]][1] <- "c_caffeine + 10"
+    session$setInputs(grid_node_payoffs = send(g, rows, 2))
+    expect_equal(base_run()$results$summary$cost[2], cost[2] + 10)
+
+    sent <- list()
+    g <- .pex_grid_get(model(), "nodes")
+    rows <- g$rows
+    rows$name[rows$name == "Emergency room"] <- "ER visit"
+    session$setInputs(grid_nodes = send(g, rows, 3))
+    expect_true("ER visit" %in% model()$node_values$node)
+    expect_true(all(c("grid_nodes", "grid_node_probabilities", "grid_node_payoffs") %in%
+                      names(sent)))
+    sent <- list()
+    g <- .pex_grid_get(model(), "nodes")
+    rows <- g$rows
+    rows$description[3] <- "No second attack"
+    session$setInputs(grid_nodes = send(g, rows, 4))
+    expect_equal(model()$nodes$description[3], "No second attack")
+    expect_false("grid_nodes" %in% names(sent))
+    g <- .pex_grid_get(model(), "nodes")
+    rows <- rbind(g$rows, data.frame(.id = "", name = "Death", description = "",
+                                     parent = "Hospitalization"))
+    session$setInputs(grid_nodes = send(g, rows, 5))
+    expect_equal(model()$nodes$name[10], "Death")
+    expect_equal(model()$nodes$parent[10], "Hospitalization")
+  })
+})
+
+test_that("server shows a tree's build steps when the model becomes a decision tree", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    shown <- list()
+    session$sendChangeTabVisibility <- function(inputId, target, type) {
+      shown[[target]] <<- type
+    }
+    states <- model()$states
+    session$setInputs(set_type = "decision_tree")
+    session$flushReact()
+    expect_equal(model()$type, "decision_tree")
+    expect_identical(model()$states, states)
+    expect_equal(unlist(shown[c("tree", "probabilities", "values")]),
+                 c(tree = "show", probabilities = "show", values = "show"))
+    expect_equal(unname(unlist(shown[c("states", "transitions", "curves", "fit", "events",
+                                       "items", "reactions")])), rep("hide", 7L))
+    v <- pex_validate(model())
+    expect_true(any(v$section == "Tree" & v$severity == "error"))
+    session$setInputs(set_type = "markov")
+    session$flushReact()
+    expect_equal(unlist(shown[c("states", "transitions", "tree", "probabilities")]),
+                 c(states = "show", transitions = "show", tree = "hide", probabilities = "hide"))
+  })
+})
+
+test_that("server starts a new tree from the dialog", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    dialog <- NULL
+    session$sendModal <- function(type, message) if (type == "show") dialog <<- message$html
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(new_model = 1)
+    expect_match(dialog, "value=\"decision_tree\"", fixed = TRUE)
+    session$setInputs(nm_states = "Healthy\nSick\nDead")
+    session$setInputs(nm_type = "decision_tree")
+    expect_equal(sent$nm_states$value, "Treatment\nResponse\nNo response")
+    expect_match(paste(unlist(sent$nm_states$label), collapse = ""), "Nodes, one per line",
+                 fixed = TRUE)
+    session$setInputs(nm_name = "Migraine", nm_states = "Attack",
+                      nm_strategies = "Triptan\nErgot", nm_create = 1)
+    expect_equal(model()$name, pex_example("hiv")$name)
+    expect_match(nm_error(), "at least two nodes")
+    session$setInputs(nm_states = "Attack\nRelief\nNo relief", nm_create = 2)
+    expect_equal(model()$type, "decision_tree")
+    expect_equal(model()$name, "Migraine")
+    expect_equal(model()$nodes$name, c("Attack", "Relief", "No relief"))
+    expect_equal(model()$strategies$name, c("Triptan", "Ergot"))
+  })
+})

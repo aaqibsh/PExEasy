@@ -6,10 +6,11 @@
 // computes from the same sources) and runs this script.
 //
 // The built app is served on this computer only and opened in headless
-// Chromium, where the check does what a visitor would: it opens two
-// examples, runs the one-way analysis and a PSA, downloads the report and
-// the methods, saves the model and opens it again, opens a simulation file,
-// which the web version refuses, and opens a link in a new page. What the
+// Chromium, where the check does what a visitor would: it opens three
+// examples, one of them a decision tree, runs the one-way analysis of two of
+// them and a PSA, downloads the report and the methods, saves the model and
+// opens it again, opens a simulation file, which the web version refuses,
+// and opens a link in a new page. What the
 // app shows must be what R computes, and opening a model must not ask
 // first once its changes are saved, nor leave a step to undo or a change
 // to save. A console error, a page error or a
@@ -330,12 +331,12 @@ async function main() {
     fail(root + " has no index.html: build the web version first (tools/build_pexeasy_web.R).");
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
-  for (const key of ["hiv", "thr", "psa", "simulation_file", "refusal"]) {
+  for (const key of ["hiv", "thr", "tree", "psa", "simulation_file", "refusal"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
   }
-  const { hiv, thr, psa } = expected;
+  const { hiv, thr, tree, psa } = expected;
   const { chromium } = loadPlaywright();
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
   const t0 = Date.now();
@@ -437,6 +438,24 @@ async function main() {
                       (v) => v === String(thr.psa_samples));
       return (await checkIcers(frame, thr)) + "; its PSA samples; " +
         (await checkUnchanged(frame));
+    });
+    await run("decision tree", async () => {
+      await openExample(frame, "migraine_tree", tree);
+      const icers = await checkIcers(frame, tree);
+      await waitUntil("the paths " + show(tree.paths), () => tableRows(frame, "res_paths"),
+                      (rows) => same(rows, tree.paths));
+      const unchanged = await checkUnchanged(frame);
+      await openTab(frame, "Sensitivity", "One-way (DSA)");
+      await frame.click("#run_dsa");
+      // The last model's table shows until this one's arrives: wait for its
+      // parameters.
+      const wanted = tree.dsa_parameters.slice().sort();
+      const parameters = async () => (await drawn(frame, "dsa_plot"))
+        ? (await tableRows(frame, "dsa_table")).map((row) => row[0]).sort() : [];
+      await waitUntil("the one-way analysis of " + show(wanted), parameters,
+                      (found) => same(found, wanted));
+      return icers + "; its " + tree.paths.length + " paths as R's; " + unchanged +
+        "; the one-way analysis of " + wanted.join(", ");
     });
     await run("saved model opened", async () => {
       await openFile(frame, saved.path);

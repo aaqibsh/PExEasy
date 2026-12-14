@@ -879,3 +879,21 @@ test_that("the report shows the calibration targets, the comparison with them an
                fixed = TRUE)
   expect_error(pex_report(m, calibration = pex_run(m)), "pex_calibrate()", fixed = TRUE)
 })
+
+test_that(".pex_paths_table lays out a strategy's paths, the first strategy's by default", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("migraine_tree")
+  res <- pex_run(m)
+  p <- .pex_paths_table(res, "Caffeine-Ergotamine")
+  expect_equal(names(p), c("Path", "Probability", "Cost", "QALYs", "Life years"))
+  q <- res$paths[res$paths$strategy == "Caffeine-Ergotamine", ]
+  expect_equal(p$Path, q$path)
+  expect_equal(p$Probability, .pex_fmt(q$probability, 4))
+  expect_equal(p$Cost, .pex_fmt(q$cost, 2))
+  expect_equal(p$QALYs, .pex_fmt(q$qaly, 4))
+  expect_equal(p$`Life years`, .pex_fmt(q$ly, 4))
+  first <- .pex_paths_table(res, "Sumatriptan")
+  expect_identical(.pex_paths_table(res, NULL), first)
+  expect_identical(.pex_paths_table(res, "Unknown"), first)
+  expect_match(pex_report(m), paste0("<p>", .pex_paths_note, "</p>"), fixed = TRUE)
+})

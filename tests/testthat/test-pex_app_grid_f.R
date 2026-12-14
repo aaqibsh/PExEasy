@@ -897,3 +897,198 @@ test_that("renaming an event or a parameter reaches the resources, and a deleted
   expect_true(any(grepl("seize() takes the name of a resource of units, and 'beds' is not a resource",
                         msg, fixed = TRUE)))
 })
+
+test_that("the nodes grid offers the saved nodes as parents", {
+  m <- pex_example("migraine_tree")
+  g <- .pex_grid_get(m, "nodes")
+  expect_equal(vapply(g$columns, `[[`, "", "key"), c("name", "parent", "description"))
+  expect_equal(vapply(g$columns, `[[`, "", "label"), c("Node", "Branches from", "Description"))
+  parent <- g$columns[[2]]
+  expect_equal(parent$type, "select")
+  expect_equal(parent$options, c("", m$nodes$name))
+  expect_equal(parent$labels, c("(none: the first node)", m$nodes$name))
+  expect_equal(parent$initial, "Attack")
+  expect_equal(g$rows$name, m$nodes$name)
+  expect_equal(g$rows$.id, sprintf("r%d", 1:9))
+  empty <- .pex_grid_get(pex_model(name = "T", type = "decision_tree", strategies = "A"),
+                         "nodes")$columns[[2]]
+  expect_equal(empty$options, "")
+  expect_equal(empty$initial, "")
+})
+
+test_that("renaming a node follows it into its branches and values, and deleting it keeps them", {
+  m <- pex_example("migraine_tree")
+  g <- .pex_grid_get(m, "nodes")
+  rows <- g$rows
+  rows$name[rows$name == "Emergency room"] <- "ER visit"
+  out <- .pex_grid_set(m, "nodes", rows, ids = grid_ids(g))
+  expect_null(out$error)
+  m2 <- out$model
+  expect_equal(m2$nodes$parent[m2$nodes$name %in% c("Relief in ER", "Hospitalization")],
+               c("ER visit", "ER visit"))
+  expect_false("Emergency room" %in% m2$node_values$node)
+  expect_equal(sum(m2$node_values$node == "ER visit"), sum(m$node_values$node == "Emergency room"))
+  expect_equal(unname(out$ids), m2$nodes$name)
+  expect_equal(pex_run(m2)$summary, pex_run(m)$summary)
+
+  out <- .pex_grid_set(m, "nodes", g$rows[g$rows$name != "Emergency room", ], ids = grid_ids(g))
+  expect_null(out$error)
+  m3 <- out$model
+  expect_false("Emergency room" %in% m3$node_values$node)
+  expect_equal(nrow(m3$node_values), nrow(m$node_values) - 4L)
+  expect_equal(m3$nodes$parent[m3$nodes$name == "Relief in ER"], "Emergency room")
+  v <- pex_validate(m3)
+  expect_true(any(v$section == "Tree" & v$severity == "error" &
+                    grepl("its parent 'Emergency room' is not a node", v$message, fixed = TRUE)))
+})
+
+test_that("the nodes grid refuses empty or repeated names", {
+  m <- pex_example("migraine_tree")
+  g <- .pex_grid_get(m, "nodes")
+  rows <- g$rows
+  rows$name[3] <- "Relief"
+  out <- .pex_grid_set(m, "nodes", rows, ids = grid_ids(g))
+  expect_match(out$error, "Node names must be unique: 'Relief'", fixed = TRUE)
+  expect_identical(out$model, m)
+  rows$name[3] <- ""
+  out <- .pex_grid_set(m, "nodes", rows, ids = grid_ids(g))
+  expect_equal(out$error, "Node names cannot be empty.")
+})
+
+test_that("the probabilities grid of a tree has a row per branch and edits only probabilities", {
+  m <- pex_example("migraine_tree")
+  g <- .pex_grid_get(m, "node_probabilities", "Sumatriptan")
+  branches <- m$nodes$name[-1]
+  expect_equal(g$rows$node, branches)
+  expect_equal(g$rows$parent, m$nodes$parent[-1])
+  expect_equal(vapply(g$columns, `[[`, "", "label"), c("Node", "Branches from", "Probability"))
+  expect_equal(vapply(g$columns, `[[`, "", "type"), c("label", "label", "formula"))
+  expect_equal(g$context$values, "probability")
+  expect_equal(g$context$states, branches)
+  expect_equal(g$rows[[g$context$keys]][1], "p_relief_sumatriptan")
+  rows <- g$rows
+  rows[[g$context$keys]][1] <- "0.6"
+  out <- .pex_grid_set(m, "node_probabilities", rows, context = g$context)
+  expect_null(out$error)
+  nv <- out$model$node_values
+  expect_equal(nv$expression[nv$strategy == "Sumatriptan" & nv$node == "Relief" &
+                               nv$value == "probability"], "0.6")
+  same <- \(d) d[d$strategy != "Sumatriptan" | d$value != "probability", ]
+  expect_equal(same(nv), same(m$node_values), ignore_attr = TRUE)
+  expect_equal(nrow(nv), nrow(m$node_values))
+
+  x <- unclass(m)
+  x$nodes$name[2] <- "Relieved"
+  x$nodes$parent[x$nodes$parent == "Relief"] <- "Relieved"
+  stale <- .pex_as_model(x)
+  out <- .pex_grid_set(stale, "node_probabilities", rows, context = g$context)
+  expect_match(out$error, "changed")
+  expect_identical(out$model, stale)
+})
+
+test_that("the values grid of a tree has a row per node and edits only its values", {
+  m <- pex_example("migraine_tree")
+  g <- .pex_grid_get(m, "node_payoffs", "Caffeine-Ergotamine")
+  expect_equal(g$rows$node, m$nodes$name)
+  expect_equal(vapply(g$columns, `[[`, "", "label"),
+               c("Node", "Cost: drug", "Cost: hospital", "QALYs", "Life years"))
+  expect_equal(g$context$values, c("drug", "hospital", "qaly", "ly"))
+  rows <- g$rows
+  rows[[g$context$keys[1]]][1] <- "c_caffeine + 10"
+  out <- .pex_grid_set(m, "node_payoffs", rows, context = g$context)
+  expect_null(out$error)
+  nv <- out$model$node_values
+  expect_equal(nv$expression[nv$strategy == "Caffeine-Ergotamine" & nv$node == "Attack" &
+                               nv$value == "drug"], "c_caffeine + 10")
+  same <- \(d) d[d$strategy != "Caffeine-Ergotamine" | d$value == "probability", ]
+  expect_equal(same(nv), same(m$node_values), ignore_attr = TRUE)
+  expect_equal(pex_run(out$model)$summary$cost, pex_run(m)$summary$cost + c(0, 10))
+})
+
+test_that("strategies and cost categories carry the node values of a tree", {
+  m <- pex_example("migraine_tree")
+  g <- .pex_grid_get(m, "strategies")
+  rows <- rbind(g$rows, data.frame(.id = "n1", name = "Placebo", description = ""))
+  rows$name[1] <- "Triptan"
+  nv <- .pex_grid_set(m, "strategies", rows, ids = grid_ids(g))$model$node_values
+  expect_false("Sumatriptan" %in% nv$strategy)
+  old <- m$node_values[m$node_values$strategy == "Sumatriptan", ]
+  for (s in c("Triptan", "Placebo")) {
+    expect_equal(nv[nv$strategy == s, -1], old[, -1], ignore_attr = TRUE)
+  }
+  nv <- .pex_grid_set(m, "strategies", g$rows[1, ], ids = grid_ids(g))$model$node_values
+  expect_equal(unique(nv$strategy), "Sumatriptan")
+
+  m2 <- .pex_copy_strategy(m, "Sumatriptan", "Sumatriptan B")
+  s <- pex_run(m2)$summary
+  expect_equal(s[3, -1], s[1, -1], ignore_attr = TRUE)
+
+  g <- .pex_grid_get(m, "cost_categories")
+  rows <- g$rows
+  rows$name[1] <- "drugs"
+  nv <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(g))$model$node_values
+  expect_false("drug" %in% nv$value)
+  expect_equal(sum(nv$value == "drugs"), sum(m$node_values$value == "drug"))
+  nv <- .pex_grid_set(m, "cost_categories", g$rows[1, ], ids = grid_ids(g))$model$node_values
+  expect_false("hospital" %in% nv$value)
+  expect_equal(nrow(nv), nrow(m$node_values) - 4L)
+})
+
+test_that("the cost categories grid refuses the names a tree reserves", {
+  m <- pex_example("migraine_tree")
+  g <- .pex_grid_get(m, "cost_categories")
+  for (nm in c("probability", "ly", "utility", "qaly")) {
+    rows <- g$rows
+    rows$name[1] <- nm
+    out <- .pex_grid_set(m, "cost_categories", rows, ids = grid_ids(g))
+    expect_match(out$error, paste0("'", nm, "' is a reserved name"), fixed = TRUE)
+    expect_identical(out$model, m)
+  }
+  h <- pex_example("hiv")
+  g <- .pex_grid_get(h, "cost_categories")
+  rows <- g$rows
+  rows$name[1] <- "probability"
+  expect_null(.pex_grid_set(h, "cost_categories", rows, ids = grid_ids(g))$error)
+  expect_equal(.pex_reserved_categories("markov"), c("utility", "qaly"))
+  expect_equal(.pex_reserved_categories("decision_tree"), c("utility", "qaly", "probability", "ly"))
+})
+
+test_that("renaming a parameter rewrites the formulas of a tree's grids", {
+  m <- pex_example("migraine_tree")
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "p_er"] <- "p_emergency"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))
+  expect_equal(sum(out$model$node_values$expression == "p_emergency"), 2L)
+  expect_false("p_er" %in% out$model$node_values$expression)
+  expect_true(all(c("node_probabilities", "node_payoffs") %in% out$changed))
+  expect_false("node_values" %in% out$changed)
+  expect_equal(pex_run(out$model)$summary, pex_run(m)$summary)
+})
+
+test_that("the scenarios grid of a tree offers its parameters and calculations only", {
+  m <- pex_example("migraine_tree")
+  opts <- .pex_grid_columns("scenarios", m)[[2]]$options
+  expect_setequal(opts, c(m$parameters$name, m$calculations$name))
+  h <- pex_example("hiv")
+  expect_true(all(.pex_scenario_settings %in% .pex_grid_columns("scenarios", h)[[2]]$options))
+})
+
+test_that("grids without cost categories head their values by their own names", {
+  x <- unclass(pex_example("migraine_tree"))
+  x$cost_categories <- x$cost_categories[0, ]
+  x$node_values <- x$node_values[!x$node_values$value %in% c("drug", "hospital"), ]
+  tree <- .pex_as_model(x)
+  ft <- .pex_formula_table(tree, "node_values", "Sumatriptan")
+  expect_equal(names(ft), c("Node", "Probability", "QALYs", "Life years"))
+  expect_equal(ft$Probability[2], "p_relief_sumatriptan")
+  expect_equal(ft$`Life years`[1], "days / 365.25")
+  g <- .pex_grid_get(tree, "node_payoffs", "Sumatriptan")
+  expect_equal(vapply(g$columns, `[[`, "", "label"), c("Node", "QALYs", "Life years"))
+  x <- unclass(pex_test_three_state())
+  x$cost_categories <- x$cost_categories[0, ]
+  cohort <- .pex_as_model(x)
+  expect_equal(names(.pex_formula_table(cohort, "entry_values", "Old"))[2], "One-off QALYs")
+  expect_equal(names(.pex_formula_table(cohort, "start_values", "Old"))[2], "QALYs at the start")
+  expect_equal(names(.pex_formula_table(cohort, "state_values", "Old"))[2], "Utility (per year)")
+})

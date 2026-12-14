@@ -142,3 +142,32 @@ test_that("the guided note on events says when a simulation needs resources", {
   expect_true(any(grepl("seize()", note, fixed = TRUE) &
                     grepl("Patients share the resources", note, fixed = TRUE)))
 })
+
+test_that("the guided notes say what applies to a decision tree", {
+  for (key in c("start", "settings", "strategies", "parameters", "results")) {
+    expect_true(any(grepl("decision tree", .pex_guided_text[[key]], fixed = TRUE)), label = key)
+  }
+})
+
+test_that("a tree's discounting from the end of a cycle is not an expert option it uses", {
+  m <- pex_example("migraine_tree")
+  m$settings$discount_timing <- "end"
+  expect_identical(.pex_expert_options_used(m), character(0))
+  h <- pex_example("hiv")
+  h$settings$discount_timing <- "end"
+  expect_identical(.pex_expert_options_used(h),
+                   "discounting from the end of each cycle (Build > 2. Settings)")
+})
+
+test_that("the guided note on costs and utilities is shown for models with cycles only", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  cycles <- "input.set_type == 'markov' || input.set_type == 'psm'"
+  panels <- pex_ui_tags(.pex_ui(), \(t) identical(shiny::tagGetAttribute(t, "data-display-if"),
+                                                  cycles))
+  notes <- unlist(lapply(panels, function(p) {
+    vapply(pex_ui_tags(p, pex_has_class("pex-guided")), shiny::tagGetAttribute, "",
+           "data-pex-guide")
+  }))
+  expect_true("values" %in% notes)
+})

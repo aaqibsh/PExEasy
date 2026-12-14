@@ -17,9 +17,10 @@
           "options. Both views build the same models and give the same results; switch",
           "between them at the top of the page."),
     paste("To begin, open an example to see a finished model, or choose Start a new",
-          "model, which asks for the states, the strategies and the time frame and builds",
-          "an outline to fill in. Then work through the steps on the left in order: the",
-          "Status panel lists what is still missing, and the results update as you edit."),
+          "model, which asks for the states, the strategies and the time frame (for a",
+          "decision tree, the nodes and the strategies) and builds an outline to fill in.",
+          "Then work through the steps on the left in order: the Status panel lists what is",
+          "still missing, and the results update as you edit."),
     "Save (top right) keeps the model in a file that you can open here later to continue."),
   settings = c(
     paste("The cycle length should be short enough that people rarely have more than one",
@@ -34,7 +35,9 @@
           "followed until a reaction ends their simulation. Start with a few hundred",
           "patients while you build the model, then use enough for the Monte Carlo errors",
           "under Results > Simulated patients to be small next to the differences between",
-          "the strategies.")),
+          "the strategies."),
+    paste("A decision tree has no time: it has no cycles, time horizon or discounting, so",
+          "only the willingness to pay, the currency and the comparator apply.")),
   states = c(
     paste("List every state a person can be in, including death: each person is in",
           "exactly one state in each cycle. Start with few states; you can add more later,",
@@ -45,13 +48,13 @@
   strategies = paste(
     "List the strategies you compare: usually current care and one or more new options.",
     "A new row starts as a copy of the first strategy, so that you change only what",
-    "differs: its transitions or survival curves, costs and utilities. Choose the",
-    "comparator in 2. Settings."),
+    "differs: its transitions or survival curves, costs and utilities (in a decision tree,",
+    "its probabilities, costs and effects). Choose the comparator in 2. Settings."),
   parameters = c(
     paste("Enter every number the model uses as a parameter, with a short name, and give",
           "its source in the description; formulas then use the names. A probability must",
-          "cover one cycle: convert a rate, or a probability over another period, with a",
-          "calculation (see Help)."),
+          "cover one cycle, or, in a decision tree, the episode the tree covers: convert a",
+          "rate, or a probability over another period, with a calculation (see Help)."),
     paste("For the probabilistic analysis, give each uncertain parameter a distribution",
           "and a standard error; when a study reports a confidence interval, the",
           "calculator below gives the standard error. For the one-way analysis, give a low",
@@ -143,7 +146,10 @@
     paste("In a patient-level simulation, the totals are means over the simulated",
           "patients. Simulated patients gives their Monte Carlo errors, which shrink as",
           "patients are added, and the number of each event per patient: check that the",
-          "events happen as often as you expect.")),
+          "events happen as often as you expect."),
+    paste("In a decision tree, nothing is discounted: the totals are the costs and QALYs of",
+          "the paths, weighted by their probabilities. Paths lists each path with its",
+          "probability: check that each path and its probability are what you expect.")),
   dsa = paste(
     "The one-way analysis sets each parameter to its low and then its high value, the",
     "others staying at their base values. The parameters at the top of the tornado",
@@ -208,9 +214,11 @@
 .pex_expert_options_used <- function(model, evppi_se = FALSE) {
   psa <- "(Sensitivity > Probabilistic (PSA))"
   des <- identical(model$type, "des")
+  cycles <- model$type %in% c("markov", "psm")
   used <- c(
-    # Each type uses one of the two settings.
-    if (!des && identical(model$settings$discount_timing, "end")) {
+    # Models with cycles use the first setting and simulations the second; a
+    # tree uses neither.
+    if (cycles && identical(model$settings$discount_timing, "end")) {
       "discounting from the end of each cycle (Build > 2. Settings)"
     },
     if (des && identical(model$settings$accumulate, "backward")) {

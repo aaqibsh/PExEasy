@@ -2,12 +2,13 @@
 
 #' Open the PEx Easy app
 #'
-#' PEx Easy is a point-and-click builder for Markov cohort cost-effectiveness
-#' models. It runs in the browser: build the model step by step (settings,
-#' health states, strategies, parameters, transitions, costs and utilities),
-#' see the results update as you edit, run deterministic and probabilistic
-#' sensitivity analyses, and save the model with its analysis settings as a
-#' JSON file to open again later, or export it as an R script.
+#' PEx Easy is a point-and-click builder for cost-effectiveness models:
+#' Markov cohort models, partitioned survival models, decision trees and, in
+#' the desktop version, patient-level simulations. It runs in the browser:
+#' build the model step by step, see the results update as you edit, run
+#' deterministic and probabilistic sensitivity analyses, and save the model
+#' with its analysis settings as a JSON file to open again later, or export it
+#' as an R script.
 #'
 #' `run_pexeasy()` starts the app locally. `pexeasy_app()` returns the app
 #' object, for example to deploy it with `inst/pexeasy/app.R`.
@@ -52,15 +53,10 @@ pexeasy_app <- function(model = NULL) {
 }
 
 # The web version has no simulation engine yet: the user deferred it (D86),
-# so it opens no patient-level simulation. The app has no pages for decision
-# trees yet (10.30b), so it opens none.
+# so it opens no patient-level simulation.
 .pex_app_model <- function(model) {
   if (identical(model$type, "des") && isTRUE(getOption("pexeasy.web"))) {
     stop(.pex_des_web_refusal, call. = FALSE)
-  }
-  if (identical(model$type, "decision_tree")) {
-    stop("Decision trees are built in R for now: the app cannot open them yet.",
-         call. = FALSE)
   }
   model
 }
@@ -188,6 +184,33 @@ pexeasy_app <- function(model = NULL) {
     stop("Each ", what, " needs its own name: ", .pex_q(d[1L]), " is used more than once.",
          call. = FALSE)
   }
+}
+
+# A decision tree with these nodes and strategies (D119): the first node is
+# where everyone starts and the others are its branches. The last branch has
+# the probability C in every strategy, and the checks point out the others,
+# which have none yet. Stops with a message for the dialog when an answer
+# cannot be used.
+.pex_skeleton_tree <- function(name, nodes, strategies) {
+  if (length(nodes) < 2L) {
+    stop("Enter at least two nodes, one per line: the first is where everyone starts and the ",
+         "others are its branches.", call. = FALSE)
+  }
+  .pex_stop_repeated(nodes, "node")
+  if (length(strategies) < 1L) stop("Enter at least one strategy, one per line.", call. = FALSE)
+  .pex_stop_repeated(strategies, "strategy")
+  name <- trimws(name)
+  pex_model(
+    name = if (nzchar(name)) name else "New tree", type = "decision_tree",
+    description = paste0(
+      "Next: the rest of the tree (3. Tree), the parameters (5), the probabilities of the ",
+      "branches (6) and the costs and effects (7) of each strategy. 8. Check lists what is ",
+      "missing."),
+    settings = pex_settings(comparator = strategies[1L]),
+    strategies = strategies,
+    nodes = data.frame(name = nodes, parent = c("", rep(nodes[1L], length(nodes) - 1L))),
+    node_values = data.frame(node = nodes[length(nodes)], value = "probability",
+                             expression = "C"))
 }
 
 # A simulation with these events, strategies and patients, and the outline
@@ -508,6 +531,13 @@ pexeasy_app <- function(model = NULL) {
     "of people in each state: usually progression-free survival (alive",
     "without progression) and overall survival (alive). The share",
     "progressed is the difference between the two curves."),
+  "Decision tree" = paste(
+    "A model of one episode, such as a migraine attack: from the first node,",
+    "where everyone starts, each person takes one branch at each chance node",
+    "until an end node. A path's probability is the product of the",
+    "probabilities of its branches, and a strategy's costs and effects are",
+    "the values of the nodes weighted by the probabilities of reaching them.",
+    "A tree has no time, so nothing is discounted."),
   "Time in a state (tunnel states)" = paste(
     "Some risks, costs or utilities depend on how long people have been in a",
     "state, such as a risk of relapse that falls with the time since",
@@ -553,7 +583,8 @@ pexeasy_app <- function(model = NULL) {
     "shape, scale)."),
   "Complement (C)" = paste(
     "Writing C in a transition means \"everyone who does not move",
-    "elsewhere\": 1 minus the other probabilities in the row."),
+    "elsewhere\": 1 minus the other probabilities in the row. In a decision",
+    "tree, C in a branch is 1 minus the other branches of its node."),
   "Rate and probability" = paste(
     "A rate is an instantaneous risk (events per person-time); a",
     "probability is the chance of an event within a period. Convert rates",
@@ -848,15 +879,22 @@ pexeasy_app <- function(model = NULL) {
     c("surv_spline_normal(time, gamma, knots)",
       "Spline curve on the normal scale (scale \"normal\")",
       "surv_spline_normal(time, c(g0, g1), c(-4.14, 2.62))"),
-    c("cycle", "Cycle number: 1, 2, 3, ...", "ifelse(cycle == 1, c_surgery, 0)"),
-    c("time", "Years since the start: at the start of the cycle, or at its end in a survival curve",
+    c("cycle", "Cycle number: 1, 2, 3, ... (not in a decision tree)",
+      "ifelse(cycle == 1, c_surgery, 0)"),
+    c("time", paste("Years since the start: at the start of the cycle, or at its end in a",
+                    "survival curve (not in a decision tree)"),
       "age_start + time"),
-    c("cycle_in_state", "Cycle spent in the state: 1 in the first cycle there, 2 in the second, ...",
+    c("cycle_in_state", paste("Cycle spent in the state: 1 in the first cycle there, 2 in the",
+                              "second, ... (not in a decision tree)"),
       "ifelse(cycle_in_state == 1, c_surgery, c_follow_up)"),
-    c("time_in_state", "Years spent in the state, at the start of the cycle",
+    c("time_in_state",
+      "Years spent in the state, at the start of the cycle (not in a decision tree)",
       "p_relapse * exp(-0.3 * time_in_state)"),
-    c("cycle_length", "Cycle length in years", "rescale_prob(p_year, 1, cycle_length)"),
-    c("C (transitions only)", "One minus the other probabilities in the row", "C")
+    c("cycle_length", "Cycle length in years (not in a decision tree)",
+      "rescale_prob(p_year, 1, cycle_length)"),
+    c("C (probabilities only)",
+      paste("One minus the other probabilities in the row (in a decision tree, the other",
+            "branches of the node)"), "C")
   )
   .pex_help_table(rows)
 }
@@ -985,6 +1023,7 @@ pexeasy_app <- function(model = NULL) {
                   "Sick-Sicker: four strategies" = "sick_sicker",
                   "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time",
                   "Advanced cancer: partitioned survival (illustrative)" = "cancer_psm",
+                  "Migraine: a decision tree (Evans et al.)" = "migraine_tree",
                   if (!web) {
                     c("Sick-Sicker-Dead: patient-level simulation (WARDEN's example)" =
                         "warden_ssd",
@@ -1011,17 +1050,28 @@ pexeasy_app <- function(model = NULL) {
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",
+                    "Decision tree (chance events and their paths)" = "decision_tree",
                     if (!web) c("Patient-level simulation (events and reactions)" = "des"))
-  # Parts shown only for cohort models or only for simulations.
+  # Parts shown only for some types: cohort models (not simulations), models
+  # with cycles (Markov and partitioned survival), decision trees, models
+  # that are not trees, and simulations. type_text() is text within a line
+  # (a panel is a block).
+  cycles <- "input.set_type == 'markov' || input.set_type == 'psm'"
+  tree <- "input.set_type == 'decision_tree'"
+  not_tree <- "input.set_type != 'decision_tree'"
   cohort_only <- function(...) shiny::conditionalPanel("input.set_type != 'des'", ...)
+  cycles_only <- function(...) shiny::conditionalPanel(cycles, ...)
+  tree_only <- function(...) shiny::conditionalPanel(tree, ...)
+  not_tree_only <- function(...) shiny::conditionalPanel(not_tree, ...)
   des_only <- function(...) shiny::conditionalPanel("input.set_type == 'des'", ...)
+  type_text <- \(cond, text) shiny::span(`data-display-if` = cond, `data-ns-prefix` = "", text)
   build <- bslib::navset_pill_list(
     id = "build_step", widths = c(2, 10), well = FALSE,
     bslib::nav_panel(
       "1. Start",
       .pex_guided("start", "How to use the guided view"),
       .pex_intro(
-        shiny::h4(if (web) "Build a cohort model" else "Build a model"),
+        shiny::h4("Build a model"),
         shiny::p("A cohort model follows a group of people through health states over",
                  "time. Each health state has a cost and a quality of life (utility).",
                  "Comparing the total costs and QALYs of each strategy tells you which",
@@ -1030,6 +1080,10 @@ pexeasy_app <- function(model = NULL) {
                  "with the transition probabilities you enter. In a partitioned survival",
                  "model, common in cancer, survival curves such as progression-free and",
                  "overall survival give the share of people in each state."),
+        shiny::p("In a decision tree, each person goes once through chance events, such as",
+                 "the relief of an attack or not, and ends on one of the tree's paths; a",
+                 "strategy's costs and effects are those of its paths, weighted by their",
+                 "probabilities, with no cycles or discounting."),
         if (!web) {
           shiny::p("In a patient-level simulation, each simulated person has values of",
                    "their own, such as an age or a time to death, and events happen to",
@@ -1059,11 +1113,15 @@ pexeasy_app <- function(model = NULL) {
     bslib::nav_panel(
       "2. Settings",
       .pex_intro(
-        cohort_only(shiny::p(
+        cycles_only(shiny::p(
           "The cycle length is the time step of the model. The time horizon should be",
           "long enough to capture all important differences between strategies, often",
           "a lifetime. Discounting values future costs and effects less than present",
           "ones.")),
+        tree_only(shiny::p(
+          "A decision tree has no time: each cost and effect counts once, so it has no",
+          "cycles, time horizon or discounting. The willingness to pay and the comparator",
+          "decide which strategy is cost-effective.")),
         des_only(shiny::p(
           "A simulation follows each patient until a reaction ends their simulation,",
           "usually at death, so it has no cycles or time horizon. The same patients go",
@@ -1074,7 +1132,7 @@ pexeasy_app <- function(model = NULL) {
       bslib::layout_columns(
         col_widths = c(6, 6),
         shiny::div(
-          cohort_only(bslib::card(
+          cycles_only(bslib::card(
             bslib::card_header("Time"),
             shiny::div(class = "pex-inline",
                        shiny::numericInput("set_cycle_length", "Cycle length", 1, min = 0,
@@ -1109,12 +1167,15 @@ pexeasy_app <- function(model = NULL) {
                   "backward"), width = "100%"),
               "accumulate")))),
         bslib::card(
-          bslib::card_header("Discounting and decision rule"),
-          shiny::numericInput("set_disc_costs", "Discount rate for costs (% per year)", 3.5,
-                              min = 0, step = 0.5, updateOn = "blur"),
-          shiny::numericInput("set_disc_effects", "Discount rate for QALYs and life years (% per year)",
-                              3.5, min = 0, step = 0.5, updateOn = "blur"),
-          .pex_expert(cohort_only(shiny::selectInput(
+          bslib::card_header(type_text(not_tree, "Discounting and decision rule"),
+                             type_text(tree, "Decision rule")),
+          not_tree_only(
+            shiny::numericInput("set_disc_costs", "Discount rate for costs (% per year)", 3.5,
+                                min = 0, step = 0.5, updateOn = "blur"),
+            shiny::numericInput("set_disc_effects",
+                                "Discount rate for QALYs and life years (% per year)",
+                                3.5, min = 0, step = 0.5, updateOn = "blur")),
+          .pex_expert(cycles_only(shiny::selectInput(
             "set_discount_timing", "Discount each cycle from",
             c("Its start (the first cycle is not discounted)" = "start", "Its end" = "end"))),
             "discount_timing"),
@@ -1157,6 +1218,19 @@ pexeasy_app <- function(model = NULL) {
                "Release a resource; shared_add(count, 1) adds to a shared value (see Help).",
                "The patients share them when the simulation is constrained (2. Settings)."),
       .pex_grid_div("grid_resources")),
+    bslib::nav_panel(
+      "3. Tree", value = "tree",
+      .pex_intro(shiny::p(
+        "List the nodes of the tree in order: first the node where everyone starts, then",
+        "the chance events that follow it, each with the node it branches from. A node",
+        "without branches ends a path, and the order of the rows is the order of the",
+        "branches in the diagram and the paths. Renaming a node updates its branches and",
+        "its values in every strategy.")),
+      .pex_grid_div("grid_nodes"),
+      bslib::card(
+        bslib::card_header("Tree diagram"),
+        shiny::selectInput("tree_strategy", "Strategy", character(0), width = "14rem"),
+        shiny::uiOutput("tree_diagram", class = "pex-diagram"))),
     bslib::nav_panel(
       "4. Strategies",
       .pex_intro(shiny::p(
@@ -1315,35 +1389,59 @@ pexeasy_app <- function(model = NULL) {
                                   options = list(allowEmptyOption = TRUE,
                                                  placeholder = "Equal weights"))),
           .pex_grid_div("grid_patient_data")))),
+    bslib::nav_panel(
+      "6. Probabilities", value = "probabilities",
+      .pex_intro(shiny::p(
+        "For each strategy, give the probability of each branch: the chance that a person",
+        "at the node it branches from takes it, as a number or a formula of parameters and",
+        "calculations. The branches of a node add up to 1: write C in one of them for",
+        "\"everyone else\" (1 minus the others). Leave a cell empty for 0.")),
+      shiny::selectInput("np_strategy", "Strategy", character(0)),
+      .pex_grid_div("grid_node_probabilities"),
+      bslib::card(
+        bslib::card_header("Tree diagram"),
+        shiny::uiOutput("np_diagram", class = "pex-diagram"))),
     .pex_fit_ui(),
     bslib::nav_panel(
-      "7. Costs and utilities", value = "values",
-      .pex_intro(shiny::p(
-        "Utilities are annual quality-of-life weights (0 = death, 1 = full health);",
-        "they are multiplied by the cycle length. Costs are per cycle. Use cost",
-        "categories to report costs separately, for example drugs and hospital care.")),
-      .pex_guided("values"),
+      shiny::tagList(type_text(cycles, "7. Costs and utilities"),
+                     type_text(tree, "7. Costs and effects")), value = "values",
+      .pex_intro(
+        cycles_only(shiny::p(
+          "Utilities are annual quality-of-life weights (0 = death, 1 = full health);",
+          "they are multiplied by the cycle length. Costs are per cycle. Use cost",
+          "categories to report costs separately, for example drugs and hospital care.")),
+        tree_only(shiny::p(
+          "Give each node the costs, QALYs and life years of the people who reach it, as",
+          "numbers or formulas. A tree counts each value once, so a value over a period is",
+          "its total, such as 1 / 365.25 QALYs for a day in full health. Use cost",
+          "categories to report costs separately, for example drugs and hospital care."))),
+      cycles_only(.pex_guided("values")),
       shiny::h5("Cost categories"),
       .pex_grid_div("grid_cost_categories"),
-      shiny::h5("Values in each state"),
-      shiny::selectInput("sv_strategy", "Strategy", character(0)),
-      .pex_grid_div("grid_state_values"),
-      bslib::accordion(
-        open = FALSE,
-        bslib::accordion_panel(
-          "One-off costs and QALYs when people enter a state",
-          shiny::p(class = "text-muted",
-                   "For example the cost of a surgery or of end-of-life care, counted once",
-                   "for each person who moves into the state."),
-          shiny::selectInput("ev_strategy", "Strategy", character(0)),
-          .pex_grid_div("grid_entry_values")),
-        bslib::accordion_panel(
-          "One-off costs and QALYs at the start",
-          shiny::p(class = "text-muted",
-                   "For example the cost of an operation that starts the strategy, counted",
-                   "once for each person who starts in the state, without discounting."),
-          shiny::selectInput("start_strategy", "Strategy", character(0)),
-          .pex_grid_div("grid_start_values")))),
+      tree_only(
+        shiny::h5("Costs and effects at each node"),
+        shiny::selectInput("nv_strategy", "Strategy", character(0)),
+        .pex_grid_div("grid_node_payoffs")),
+      cycles_only(
+        shiny::h5("Values in each state"),
+        shiny::selectInput("sv_strategy", "Strategy", character(0)),
+        .pex_grid_div("grid_state_values"),
+        bslib::accordion(
+          open = FALSE,
+          bslib::accordion_panel(
+            "One-off costs and QALYs when people enter a state",
+            shiny::p(class = "text-muted",
+                     "For example the cost of a surgery or of end-of-life care, counted once",
+                     "for each person who moves into the state."),
+            shiny::selectInput("ev_strategy", "Strategy", character(0)),
+            .pex_grid_div("grid_entry_values")),
+          bslib::accordion_panel(
+            "One-off costs and QALYs at the start",
+            shiny::p(class = "text-muted",
+                     "For example the cost of an operation that starts the strategy, counted",
+                     "once for each person who starts in the state, without discounting."),
+            shiny::selectInput("start_strategy", "Strategy", character(0)),
+            .pex_grid_div("grid_start_values"))))),
     bslib::nav_panel(
       "7. Reactions and outcomes", value = "reactions",
       .pex_intro(shiny::p(
@@ -1399,11 +1497,17 @@ pexeasy_app <- function(model = NULL) {
     .pex_guided("results", "How to read the results"),
     bslib::card(bslib::card_header("What the results say"),
                 shiny::uiOutput("res_text")),
-    bslib::card(bslib::card_header("Total discounted costs and effects"),
+    bslib::card(bslib::card_header(type_text(not_tree, "Total discounted costs and effects"),
+                                   type_text(tree, "Total costs and effects")),
                 .pex_table_div("res_summary")),
     bslib::card(bslib::card_header("Incremental analysis"),
                 .pex_plot_output("res_frontier", 380),
                 .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
+    tree_only(bslib::card(
+      bslib::card_header("Paths"),
+      shiny::p(class = "text-muted", .pex_paths_note),
+      shiny::selectInput("res_paths_strategy", "Strategy", character(0), width = "14rem"),
+      .pex_table_div("res_paths"))),
     des_only(bslib::card(
       bslib::card_header("Simulated patients"),
       shiny::uiOutput("res_des_note"),
@@ -1443,11 +1547,11 @@ pexeasy_app <- function(model = NULL) {
                                     width = "18rem"),
                  shiny::selectInput("rep_strategy", "Strategy", character(0), width = "14rem")),
       .pex_plot_output("res_rep_plot", 380))),
-    cohort_only(bslib::card(
+    cycles_only(bslib::card(
       bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
       .pex_plot_output("res_trace", 380))),
-    cohort_only(bslib::card(
+    cycles_only(bslib::card(
       bslib::card_header("Survival"),
       shiny::p(class = "text-muted",
                "The share of the cohort alive (overall survival) of each strategy and, in a",
@@ -1471,7 +1575,7 @@ pexeasy_app <- function(model = NULL) {
           .pex_grid_div("grid_observed"),
           .pex_table_div("res_observed"),
           shiny::p(class = "text-muted small", .pex_observed_note))))),
-    cohort_only(bslib::card(
+    cycles_only(bslib::card(
       bslib::card_header("Calibration"),
       shiny::p(class = "text-muted",
                "Calibration finds the values of parameters that make the model reproduce",
@@ -1509,7 +1613,7 @@ pexeasy_app <- function(model = NULL) {
       .pex_table_div("res_cal_parameters"),
       .pex_table_div("res_cal_targets"),
       .pex_table_div("res_cal_searches"))),
-    cohort_only(bslib::card(
+    cycles_only(bslib::card(
       bslib::card_header("Results by time horizon"),
       shiny::p(class = "text-muted",
                "The results the model gives when it stops after each cycle, compared with",
@@ -1524,9 +1628,13 @@ pexeasy_app <- function(model = NULL) {
                "What adopting the new technology would cost the budget in each year. Enter the",
                "number of people who start each strategy in each year without it (current",
                "mix) and with it (new mix), counting people already treated as starting in",
-               "year 1. Each year's people follow the model from its start, and costs are not",
-               "discounted. A block copied from a spreadsheet can be pasted from any column.",
-               "The table is saved with the model and changes no other result."),
+               "year 1.",
+               type_text(cycles, paste("Each year's people follow the model from its start, and",
+                                       "costs are not discounted.")),
+               type_text(tree, paste("A decision tree has no time, so its costs count in the",
+                                     "year people start.")),
+               "A block copied from a spreadsheet can be pasted from any column. The table is",
+               "saved with the model and changes no other result."),
       .pex_grid_div("grid_budget"),
       shiny::conditionalPanel(
         "output.budget_several_categories",
@@ -1541,7 +1649,7 @@ pexeasy_app <- function(model = NULL) {
     bslib::accordion(
       open = FALSE,
       bslib::accordion_panel("Costs by category", .pex_table_div("res_bycat"))),
-    cohort_only(bslib::accordion(
+    cycles_only(bslib::accordion(
       open = FALSE,
       bslib::accordion_panel(
         "Results by health state",
@@ -2079,7 +2187,8 @@ pexeasy_app <- function(model = NULL) {
                      "start_values", "scenarios",
                      "subgroups", "subgroup_values", "observed", "parameter_groups", "budget",
                      "calibration_targets", "calibration_parameters",
-                     "events", "resources", "items", "reactions", "outcomes", "patient_data")
+                     "events", "resources", "items", "reactions", "outcomes", "patient_data",
+                     "nodes", "node_probabilities", "node_payoffs")
   # Grids to show again after an edit: the scenarios and subgroup values grids
   # offer the names of the parameters and calculations (and the second the
   # subgroups), the correlations grid the parameters with a distribution, the
@@ -2087,13 +2196,18 @@ pexeasy_app <- function(model = NULL) {
   # parameters, the observed survival grid the strategies and curves, the
   # budget grid the strategies, the calibration targets grid the strategies
   # and states, the reactions grid the strategies, events, items and resources
-  # of units, and the outcomes grid the items.
+  # of units, and the outcomes grid the items. A tree's grids have a row for
+  # each node (D119); the nodes grid itself is shown again when the names of
+  # the nodes change, since it offers them as parents.
   # Renaming a strategy also renames it in the formulas of items and
   # reactions.
-  dependents <- list(states = c(.pex_matrix_sections, "observed", "calibration_targets"),
+  dependents <- list(states = c(setdiff(.pex_matrix_sections, .pex_tree_grids), "observed",
+                                "calibration_targets"),
                      strategies = c(.pex_matrix_sections, "observed", "budget",
                                     "calibration_targets", "items", "reactions"),
-                     cost_categories = c("state_values", "entry_values", "start_values"),
+                     cost_categories = c("state_values", "entry_values", "start_values",
+                                         "node_payoffs"),
+                     nodes = .pex_tree_grids,
                      parameters = c("scenarios", "subgroup_values", "correlations",
                                     "parameter_groups", "calibration_parameters"),
                      calculations = c("scenarios", "subgroup_values"),
@@ -2103,10 +2217,12 @@ pexeasy_app <- function(model = NULL) {
   # of type hides the step on screen, the step in its place is opened.
   type_pages <- list(markov = c("states", "transitions", "fit", "values"),
                      psm = c("states", "curves", "fit", "values"),
+                     decision_tree = c("tree", "probabilities", "probabilities", "values"),
                      des = c("events", "items", "items", "reactions"))
   strategy_input <- c(transitions = "tr_strategy", initial_shares = "tr_strategy",
                       curves = "cv_strategy", state_values = "sv_strategy",
-                      entry_values = "ev_strategy", start_values = "start_strategy")
+                      entry_values = "ev_strategy", start_values = "start_strategy",
+                      node_probabilities = "np_strategy", node_payoffs = "nv_strategy")
   # The inputs of the analysis settings (D83). The discount rate of the
   # population is shown in percent.
   analysis_numbers <- c(psa_n = "psa_samples", psa_seed = "psa_seed",
@@ -2161,7 +2277,10 @@ pexeasy_app <- function(model = NULL) {
     # The last calibration, with the model's targets and parameters to
     # calibrate as they were when it ran (see cal_current()).
     cal_res <- shiny::reactiveVal(NULL)
+    # For each grid, the names of its rows by the ids the browser knows them
+    # by, and the number of the last rows the server sent it (see push_grid()).
     ids <- new.env(parent = emptyenv())
+    versions <- new.env(parent = emptyenv())
     shown_strategies <- NULL
     shown_parameters <- NULL
     shown_categories <- NULL
@@ -2264,16 +2383,28 @@ pexeasy_app <- function(model = NULL) {
       }
     }
 
-    push_grid <- function(section) {
+    # Every push of a grid's rows numbers them (`version`): the grid sends the
+    # number with its edits, and an edit of rows that have been replaced since
+    # is refused (D119). A push that answers a grid's own edit (`echo`, the
+    # edit's nonce) sends only the columns: the grid keeps its rows, and the
+    # server their ids and number.
+    push_grid <- function(section, echo = NULL) {
       m <- shiny::isolate(model())
       strategy <- if (section %in% names(strategy_input)) {
         shiny::isolate(input[[strategy_input[[section]]]])
       }
       g <- .pex_grid_get(m, section, strategy)
+      if (!is.null(echo)) {
+        session$sendInputMessage(paste0("grid_", section), list(columns = g$columns, echo = echo))
+        return(invisible())
+      }
       if (section %in% .pex_id_sections) {
         ids[[section]] <- stats::setNames(g$rows$name, g$rows$.id)
       }
-      session$sendInputMessage(paste0("grid_", section), .pex_grid_payload(g))
+      versions[[section]] <- (versions[[section]] %||% 0) + 1
+      payload <- .pex_grid_payload(g)
+      payload$version <- versions[[section]]
+      session$sendInputMessage(paste0("grid_", section), payload)
     }
 
     # A select keeps the choice on screen when it is still one of the
@@ -2301,7 +2432,9 @@ pexeasy_app <- function(model = NULL) {
       if (!force && identical(s, shown_strategies)) return(invisible())
       shown_strategies <<- s
       for (id in c("tr_strategy", "cv_strategy", "sv_strategy", "ev_strategy", "start_strategy",
-                   "rx_strategy", "res_trace_strategy", "res_cycles_strategy", "copy_from")) {
+                   "np_strategy", "nv_strategy", "tree_strategy", "rx_strategy",
+                   "res_trace_strategy", "res_cycles_strategy", "res_paths_strategy",
+                   "copy_from")) {
         choose(id, s, s[1L], opening)
       }
       comp <- .pex_comparator(m)
@@ -2515,9 +2648,17 @@ pexeasy_app <- function(model = NULL) {
       shiny::observeEvent(input[[id]], {
         inp <- tryCatch(.pex_grid_input(input[[id]]), error = function(e) NULL)
         if (is.null(inp)) return()
+        # An edit of rows that a later push has replaced is refused: that push
+        # is on its way to the grid.
+        if (!is.null(inp$version) && !isTRUE(inp$version == versions[[sec]])) {
+          shiny::showNotification(paste(
+            "The table has changed since it was shown; it has been refreshed, so please",
+            "enter your last change again."), type = "error", duration = 8)
+          return()
+        }
         # The full model, so that renames reach the analysis settings.
-        res <- .pex_grid_set(full_model(), sec, inp$rows, ids = ids[[sec]],
-                             context = inp$context)
+        current <- full_model()
+        res <- .pex_grid_set(current, sec, inp$rows, ids = ids[[sec]], context = inp$context)
         if (!is.null(res$error)) {
           shiny::showNotification(res$error, type = "error", duration = 8)
           push_grid(sec)
@@ -2525,6 +2666,11 @@ pexeasy_app <- function(model = NULL) {
         }
         if (sec %in% .pex_id_sections) ids[[sec]] <- res$ids
         set_full_model(res$model)
+        # The choices of the column Branches from are the names of the nodes:
+        # the grid has followed them itself, and the push answers its edit.
+        if (sec == "nodes" && !identical(res$model$nodes$name, current$nodes$name)) {
+          push_grid("nodes", echo = inp$nonce)
+        }
         for (d in union(dependents[[sec]], res$changed)) push_grid(d)
         if (sec == "strategies") update_strategy_inputs()
         if (sec == "parameters") update_parameter_input()
@@ -2748,10 +2894,14 @@ pexeasy_app <- function(model = NULL) {
     # Start a new model: a dialog asks for the type, states, strategies and
     # time settings (D64).
     nm_states_default <- c(markov = "Healthy\nSick\nDead",
-                           psm = "Progression-free\nProgressed\nDead", des = "start\ndeath")
+                           psm = "Progression-free\nProgressed\nDead",
+                           decision_tree = "Treatment\nResponse\nNo response",
+                           des = "start\ndeath")
     nm_states_label <- c(
       markov = "Health states, one per line, in order (the last one is death)",
       psm = "Health states, one per line, in order (the last one is death)",
+      decision_tree = paste("Nodes, one per line (the first is where everyone starts; the",
+                            "others are its branches)"),
       des = "Events, one per line (the first happens at the start; the last one is death)")
     nm_error <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$new_model, {
@@ -2763,18 +2913,21 @@ pexeasy_app <- function(model = NULL) {
           "nm_type", "Model type", width = "100%",
           choiceNames = c(
             list("Markov: people move between health states each cycle, with probabilities you enter",
-                 "Partitioned survival: survival curves give the share of people in each state (common in cancer)"),
+                 paste("Partitioned survival: survival curves give the share of people in each",
+                       "state (common in cancer)"),
+                 paste("Decision tree: people go once through chance events, each path with its",
+                       "probability, costs and effects")),
             if (!web) {
               list("Patient-level simulation: simulated patients go through events at the times the model draws")
             }),
-          choiceValues = c(list("markov", "psm"), if (!web) list("des"))),
+          choiceValues = c(list("markov", "psm", "decision_tree"), if (!web) list("des"))),
         shiny::textAreaInput("nm_states", nm_states_label[["markov"]],
                              nm_states_default[["markov"]], rows = 4, width = "100%"),
         shiny::textAreaInput("nm_strategies",
                              "Strategies to compare, one per line (the first is the comparator)",
                              "Current care\nNew treatment", rows = 3, width = "100%"),
         shiny::conditionalPanel(
-          "input.nm_type != 'des'",
+          "input.nm_type == 'markov' || input.nm_type == 'psm'",
           shiny::div(class = "pex-inline",
                      shiny::numericInput("nm_cycle_length", "Cycle length", 1, min = 0,
                                          width = "9rem"),
@@ -2785,6 +2938,11 @@ pexeasy_app <- function(model = NULL) {
           shiny::p(class = "text-muted",
                    "You enter the parameters, the transitions or survival curves, and the",
                    "costs and utilities in the next steps.")),
+        shiny::conditionalPanel(
+          "input.nm_type == 'decision_tree'",
+          shiny::p(class = "text-muted",
+                   "You enter the rest of the tree, the parameters, the probabilities of the",
+                   "branches and the costs and effects in the next steps.")),
         shiny::conditionalPanel(
           "input.nm_type == 'des'",
           shiny::numericInput("nm_patients", "Patients", 1000, min = 1,
@@ -2814,6 +2972,9 @@ pexeasy_app <- function(model = NULL) {
         if (identical(input$nm_type, "des")) {
           .pex_skeleton_des(input$nm_name, .pex_lines(input$nm_states),
                             .pex_lines(input$nm_strategies), input$nm_patients)
+        } else if (identical(input$nm_type, "decision_tree")) {
+          .pex_skeleton_tree(input$nm_name, .pex_lines(input$nm_states),
+                             .pex_lines(input$nm_strategies))
         } else {
           .pex_skeleton_model(input$nm_name, input$nm_type, .pex_lines(input$nm_states),
                               .pex_lines(input$nm_strategies), input$nm_cycle_length,
@@ -3147,6 +3308,12 @@ pexeasy_app <- function(model = NULL) {
     output$diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$tr_strategy))
     })
+    output$tree_diagram <- shiny::renderUI({
+      .pex_diagram_html(pex_diagram_svg(model(), input$tree_strategy))
+    })
+    output$np_diagram <- shiny::renderUI({
+      .pex_diagram_html(pex_diagram_svg(model(), input$np_strategy))
+    })
     output$event_diagram <- shiny::renderUI({
       .pex_diagram_html(pex_diagram_svg(model(), input$rx_strategy))
     })
@@ -3162,12 +3329,21 @@ pexeasy_app <- function(model = NULL) {
       need_results()
       shiny::tagList(lapply(summary_run()$interpretation, shiny::p))
     })
+    # A tree discounts nothing, so it has no columns without discounting.
+    tree_shown <- shiny::reactive(identical(model()$type, "decision_tree"))
     output$res_summary <- shiny::renderTable({
       s <- need_results()$summary
-      data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0), QALYs = .pex_fmt(s$qaly, 3),
-                 `Life years` = .pex_fmt(s$ly, 3), `Cost (undiscounted)` = .pex_fmt(s$cost_undisc, 0),
-                 `QALYs (undiscounted)` = .pex_fmt(s$qaly_undisc, 3), check.names = FALSE)
-    }, align = "lrrrrr")
+      out <- data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
+                        QALYs = .pex_fmt(s$qaly, 3), `Life years` = .pex_fmt(s$ly, 3),
+                        `Cost (undiscounted)` = .pex_fmt(s$cost_undisc, 0),
+                        `QALYs (undiscounted)` = .pex_fmt(s$qaly_undisc, 3), check.names = FALSE)
+      if (tree_shown()) out[1:4] else out
+    }, align = \() if (tree_shown()) "lrrr" else "lrrrrr")
+    output$res_paths <- shiny::renderTable({
+      res <- need_results()
+      shiny::validate(shiny::need(!is.null(res$paths), "Only decision trees have paths."))
+      .pex_paths_table(res, input$res_paths_strategy)
+    }, align = "lrrrr")
     output$res_incremental <- shiny::renderTable({
       need_results()
       i <- summary_run()$incremental

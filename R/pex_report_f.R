@@ -862,7 +862,7 @@ img, svg { max-width: 100%; height: auto; }
     })))
 }
 
-# How people go through a tree, in the report and the app.
+# How people go through a tree, in the report.
 .pex_tree_note <- function(model) {
   nodes <- model$nodes
   paste0("Everyone in a strategy starts at the root, ", nodes$name[!nzchar(nodes$parent)][1L],
@@ -872,30 +872,38 @@ img, svg { max-width: 100%; height: auto; }
          "who reaches it. A decision tree has no time, so nothing is discounted.")
 }
 
-# How to read the tables of a tree's formulas, in the report and the app.
+# How to read the tables of a tree's formulas, in the report.
 .pex_tree_values_note <- paste(
   "The probability of a node is that of the branch into it from its parent; C or # is one",
   "minus the other branches of the parent, and an empty probability is 0. Costs, QALYs and",
   "life years are per person who reaches the node; an empty value is 0.")
 
+# How to read a tree's paths, in the report and the app.
+.pex_paths_note <- paste(
+  "Each path from the root to an end node, with the probability of taking it and the costs,",
+  "QALYs and life years of the people who take it (the sums of the values of its nodes). A",
+  "strategy's results are the sums over its paths of the probability times the values.")
+
+# A strategy's paths as the report and the app show them; a strategy that is
+# not one of the results' gives the first strategy's.
+.pex_paths_table <- function(res, strategy) {
+  p <- res$paths
+  if (!isTRUE(strategy %in% p$strategy)) strategy <- p$strategy[1L]
+  q <- p[p$strategy == strategy, , drop = FALSE]
+  data.frame(Path = q$path, Probability = .pex_fmt(q$probability, 4), Cost = .pex_fmt(q$cost, 2),
+             QALYs = .pex_fmt(q$qaly, 4), `Life years` = .pex_fmt(q$ly, 4), check.names = FALSE)
+}
+
 .pex_report_tree_results <- function(res) {
   cc <- res$costs_by_category
-  p <- res$paths
   c("<h2>Results</h2>",
     .pex_html_table(data.frame(Strategy = cc$strategy, `Cost category` = cc$category,
                                Cost = .pex_fmt(cc$cost, 0), check.names = FALSE),
                     "llr", caption = "Costs by category"),
     "<h3>Paths</h3>",
-    paste0("<p>Each path from the root to an end node, with the probability of taking it and ",
-           "the costs, QALYs and life years of the people who take it (the sums of the values ",
-           "of its nodes). A strategy's results are the sums over its paths of the probability ",
-           "times the values.</p>"),
-    unlist(lapply(res$model$strategies$name, function(k) {
-      q <- p[p$strategy == k, , drop = FALSE]
-      .pex_html_table(data.frame(Path = q$path, Probability = .pex_fmt(q$probability, 4),
-                                 Cost = .pex_fmt(q$cost, 2), QALYs = .pex_fmt(q$qaly, 4),
-                                 `Life years` = .pex_fmt(q$ly, 4), check.names = FALSE),
-                      "lrrrr", caption = paste("Paths of", k))
+    paste0("<p>", .pex_paths_note, "</p>"),
+    unlist(lapply(intersect(res$model$strategies$name, res$paths$strategy), function(k) {
+      .pex_html_table(.pex_paths_table(res, k), "lrrrr", caption = paste("Paths of", k))
     })),
     .pex_report_budget(res))
 }

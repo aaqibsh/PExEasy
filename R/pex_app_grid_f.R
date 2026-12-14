@@ -11,15 +11,24 @@
 # settings that use the name; so do the items, events
 # and resources of a simulation, whose renames reach its items, reactions and
 # outcomes. Subgroups carry row ids too, so that their value rows follow a
-# rename or a deletion.
+# rename or a deletion. The nodes of a decision tree carry row ids, so that a
+# rename reaches their values and their branches.
 
-.pex_named_sections <- c("states", "strategies", "cost_categories")
+.pex_named_sections <- c("states", "strategies", "cost_categories", "nodes")
 .pex_formula_name_sections <- c("parameters", "calculations", "tables")
 .pex_des_name_sections <- c("items", "events", "resources")
 .pex_id_sections <- c(.pex_named_sections, .pex_formula_name_sections, .pex_des_name_sections,
                       "subgroups")
 .pex_matrix_sections <- c("transitions", "state_values", "entry_values", "curves",
-                          "initial_shares", "start_values")
+                          "initial_shares", "start_values", "node_probabilities",
+                          "node_payoffs")
+# A decision tree's values are shown in two grids for each strategy: the
+# probabilities of its branches, and the costs and effects at its nodes.
+.pex_tree_grids <- c("node_probabilities", "node_payoffs")
+# The sections with rows for each strategy, which strategies renamed,
+# deleted, added or copied carry.
+.pex_strategy_sections <- c("transitions", "state_values", "entry_values", "curves",
+                            "initial_shares", "start_values", "node_values")
 
 # The formula columns of each section, which renames rewrite.
 .pex_formula_columns <- list(calculations = "expression", transitions = "expression",
@@ -27,19 +36,24 @@
                              curves = "expression", initial_shares = "expression",
                              start_values = "expression", items = "expression",
                              reactions = c("expression", "condition"),
-                             resources = "expression")
+                             resources = "expression", node_values = "expression")
+# The grids that show a section, where they are not the section's own.
+.pex_section_grids <- list(node_values = .pex_tree_grids)
 
 # A column of a grid. A select shows `labels` for its `options` (the values
 # the model stores) when given; a new row takes `initial`, or else the first
 # option. In a list that can grow, a row is left out until it has text or a
-# ticked box, or a choice in a `counts` column other than a new row's.
+# ticked box, or a choice in a `counts` column other than a new row's. A
+# select whose choices are the names in column `names_of` of the grid's own
+# rows follows them in the browser as they are edited (D119).
 .pex_col <- function(key, label, type = "text", options = NULL, labels = NULL,
-                     counts = FALSE, initial = NULL) {
+                     counts = FALSE, initial = NULL, names_of = NULL) {
   out <- list(key = key, label = label, type = type)
   if (!is.null(options)) out$options <- options
   if (!is.null(labels)) out$labels <- labels
   if (counts) out$counts <- TRUE
   if (!is.null(initial)) out$initial <- initial
+  if (!is.null(names_of)) out$names_of <- names_of
   out
 }
 
@@ -62,6 +76,16 @@
                     .pex_col("description", "Description")),
   cost_categories = list(.pex_col("name", "Cost category"),
                          .pex_col("description", "Description")),
+  # A node branches from a saved node, chosen from a list so that its name
+  # cannot be misspelled; the first node has none (D119).
+  nodes = {
+    nodes <- model$nodes$name
+    list(.pex_col("name", "Node"),
+         .pex_col("parent", "Branches from", "select", c("", nodes),
+                  labels = c("(none: the first node)", nodes), initial = c(nodes, "")[1L],
+                  names_of = "name"),
+         .pex_col("description", "Description"))
+  },
   parameters = list(.pex_col("name", "Name"),
                     .pex_col("description", "Description"),
                     .pex_col("value", "Value", "number"),
@@ -78,9 +102,13 @@
   tables = list(.pex_col("name", "Table"),
                 .pex_col("x", "Key (x)", "number"),
                 .pex_col("y", "Value (y)", "number")),
+  # A tree has no time and discounts nothing, so its scenarios change its
+  # parameters and calculations only.
   scenarios = {
     settings <- if (identical(model$type, "des")) {
       c("discount_costs", "discount_effects")
+    } else if (identical(model$type, "decision_tree")) {
+      character(0)
     } else {
       .pex_scenario_settings
     }
@@ -191,15 +219,20 @@
          curves = "curve",
          initial_shares = "share",
          start_values = c(cats, "qaly"),
-         node_values = .pex_tree_value_names(cats))
+         node_values = .pex_tree_value_names(cats),
+         node_probabilities = "probability",
+         node_payoffs = c(cats, "qaly", "ly"))
 }
 
 # The rows of a matrix grid: every state, except that a partitioned survival
 # model has curves for its alive states only. A dead state is shown there
 # only when it has a curve (from a file, or marked dead later), so that the
-# curve can be deleted. A decision tree's values have a row per node.
+# curve can be deleted. A decision tree's values have a row per node, and its
+# probabilities a row per branch (a node with a parent).
 .pex_grid_states <- function(model, section, strategy) {
-  if (section == "node_values") return(model$nodes$name)
+  nodes <- model$nodes
+  if (section %in% c("node_values", "node_payoffs")) return(nodes$name)
+  if (section == "node_probabilities") return(nodes$name[nzchar(nodes$parent)])
   states <- model$states$name
   if (section != "curves") return(states)
   has_curve <- states %in% model$curves$state[model$curves$strategy %in% strategy]
@@ -224,13 +257,17 @@
   states <- .pex_grid_states(model, section, strategy)
   values <- .pex_grid_values(model, section)
   keys <- paste0("k", seq_along(values))
-  first <- switch(section, transitions = "from", node_values = "node", "state")
-  df <- model[[section]]
+  tree <- section %in% c("node_values", .pex_tree_grids)
+  first <- if (tree) "node" else if (section == "transitions") "from" else "state"
+  df <- model[[if (tree) "node_values" else section]]
   df <- df[df$strategy %in% strategy, , drop = FALSE]
   target <- switch(section, transitions = df$to, curves = , initial_shares = rep(values, nrow(df)),
                    df$value)
-  origin <- switch(section, transitions = df$from, node_values = df$node, df$state)
+  origin <- if (tree) df$node else if (section == "transitions") df$from else df$state
   rows <- stats::setNames(data.frame(states), first)
+  if (section == "node_probabilities") {
+    rows$parent <- model$nodes$parent[match(states, model$nodes$name)]
+  }
   for (j in seq_along(values)) {
     col <- rep("", length(states))
     sel <- which(target == values[j] & origin %in% states)
@@ -249,9 +286,15 @@
                      "QALYs at the start"),
     node_values = c("Probability",
                     paste0("Cost: ", values[-c(1L, length(values) - 0:1)], recycle0 = TRUE),
-                    "QALYs", "Life years"))
-  columns <- c(list(.pex_col(first, switch(section, transitions = "From \u2192 to",
-                                           node_values = "Node", "State"), "label")),
+                    "QALYs", "Life years"),
+    node_probabilities = "Probability",
+    node_payoffs = c(paste0("Cost: ", values[-(length(values) - 0:1)], recycle0 = TRUE),
+                     "QALYs", "Life years"))
+  first_label <- if (tree) "Node" else if (section == "transitions") "From \u2192 to" else "State"
+  columns <- c(list(.pex_col(first, first_label, "label")),
+               if (section == "node_probabilities") {
+                 list(.pex_col("parent", "Branches from", "label"))
+               },
                lapply(seq_along(values), function(j) .pex_col(keys[j], labels[j], "formula")))
   list(columns = columns, rows = rows, options = list(add = FALSE),
        context = list(section = section, strategy = if (length(strategy)) strategy else "",
@@ -341,7 +384,7 @@
   old <- model[[section]]$name
   if (is.null(ids)) ids <- stats::setNames(old, paste0("r", seq_along(old)))
   label <- switch(section, states = "State", strategies = "Strategy",
-                  cost_categories = "Cost category")
+                  cost_categories = "Cost category", nodes = "Node")
   new_names <- .pex_text(if (is.null(rows$name)) character(nrow(rows)) else rows$name)
   if (any(!nzchar(new_names))) {
     return(.pex_grid_fail(model, ids, paste(label, "names cannot be empty.")))
@@ -351,9 +394,12 @@
     return(.pex_grid_fail(model, ids, paste0(label, " names must be unique: ",
                                              .pex_q(dup[1L]), " is used more than once.")))
   }
-  # Cost categories share the value column with "utility", so a category
-  # with that name would merge with the utility rows.
-  reserved <- if (section == "cost_categories") intersect(new_names, c("utility", "qaly"))
+  # Cost categories share the value column with "utility" and "qaly" (and, in
+  # a tree, "probability" and "ly"), so a category with such a name would
+  # merge with those rows.
+  reserved <- if (section == "cost_categories") {
+    intersect(new_names, .pex_reserved_categories(model$type))
+  }
   if (length(reserved) > 0L) {
     return(.pex_grid_fail(model, ids, paste0(.pex_q(reserved[1L]), " is a reserved ",
                                              "name; choose another cost category name.")))
@@ -414,10 +460,22 @@
     }
     x$observed <- follow(x$observed, "curve")
     x$calibration_targets <- follow(x$calibration_targets, "state")
+  } else if (section == "nodes") {
+    # A renamed node keeps its values and stays the parent of its branches. A
+    # deleted node's values go, and its branches keep it as their parent, which
+    # the checks report.
+    parent <- .pex_text(if (is.null(rows$parent)) character(nrow(rows)) else rows$parent)
+    own <- parent %in% names(map)
+    parent[own] <- rename(parent[own])
+    rows$parent <- parent
+    nv <- x$node_values
+    nv <- nv[nv$node %in% names(map), , drop = FALSE]
+    nv$node <- rename(nv$node)
+    x$node_values <- nv
   } else if (section == "strategies") {
     source <- if (any(kept)) new_names[kept][1L] else NA_character_
     added <- new_names[!kept]
-    for (sec in .pex_matrix_sections) {
+    for (sec in .pex_strategy_sections) {
       df <- x[[sec]]
       df <- df[df$strategy %in% names(map), , drop = FALSE]
       df$strategy <- rename(df$strategy)
@@ -454,7 +512,7 @@
     iv <- x$analysis_settings$threshold_strategy
     if (isTRUE(iv %in% names(map))) x$analysis_settings$threshold_strategy <- rename(iv)
   } else {
-    for (sec in c("state_values", "entry_values", "start_values")) {
+    for (sec in c("state_values", "entry_values", "start_values", "node_values")) {
       df <- x[[sec]]
       is_cat <- df$value %in% old
       df <- df[!is_cat | df$value %in% names(map), , drop = FALSE]
@@ -538,7 +596,7 @@
         renamed <- .pex_rename_symbols(e, map)
         if (!identical(renamed, e)) {
           x[[sec]][[col]] <- renamed
-          changed <- union(changed, sec)
+          changed <- union(changed, .pex_section_grids[[sec]] %||% sec)
         }
       }
     }
@@ -690,7 +748,8 @@
 
 .pex_grid_set_matrix <- function(model, section, rows, context) {
   values <- .pex_grid_values(model, section)
-  first <- if (section == "transitions") "from" else "state"
+  tree <- section %in% .pex_tree_grids
+  first <- if (tree) "node" else if (section == "transitions") "from" else "state"
   strategy <- unlist(context$strategy)
   states <- .pex_grid_states(model, section, strategy)
   current <- length(strategy) == 1L && strategy %in% model$strategies$name &&
@@ -718,24 +777,35 @@
     curves = ,
     initial_shares = data.frame(strategy = rep(strategy, nrow(cells)), state = cells$origin,
                                 expression = cells$expression),
+    node_probabilities = ,
+    node_payoffs = data.frame(strategy = rep(strategy, nrow(cells)), node = cells$origin,
+                              value = cells$target, expression = cells$expression),
     data.frame(strategy = rep(strategy, nrow(cells)), state = cells$origin,
                value = cells$target, expression = cells$expression))
   x <- unclass(model)
-  old <- x[[section]]
-  x[[section]] <- rbind(old[old$strategy != strategy, , drop = FALSE], new)
+  target <- if (tree) "node_values" else section
+  old <- x[[target]]
+  # A grid replaces its strategy's rows: in a tree, those of the nodes it
+  # lists (the probabilities of a node without a parent stay), either their
+  # probabilities or their other values.
+  replaced <- old$strategy == strategy
+  if (tree) replaced <- replaced & old$node %in% states
+  if (section == "node_probabilities") replaced <- replaced & old$value == "probability"
+  if (section == "node_payoffs") replaced <- replaced & old$value != "probability"
+  x[[target]] <- rbind(old[!replaced, , drop = FALSE], new)
   list(model = .pex_as_model(x), ids = NULL, error = NULL)
 }
 
 # Adds strategy `name` as a copy of strategy `from`: its description and its
-# rows of transitions, state values, values on entry, curves, starting shares
-# and values at the start. Models keep one row per strategy and cell, so the
-# copy has exactly the formulas of `from`.
+# rows of transitions, state values, values on entry, curves, starting
+# shares, values at the start and node values. Models keep one row per
+# strategy and cell, so the copy has exactly the formulas of `from`.
 .pex_copy_strategy <- function(model, from, name) {
   x <- unclass(model)
   source <- x$strategies[x$strategies$name == from, , drop = FALSE]
   source$name <- name
   x$strategies <- rbind(x$strategies, source)
-  for (sec in .pex_matrix_sections) {
+  for (sec in .pex_strategy_sections) {
     d <- x[[sec]][x[[sec]]$strategy %in% from, , drop = FALSE]
     d$strategy <- rep(name, nrow(d))
     x[[sec]] <- rbind(x[[sec]], d)
@@ -743,8 +813,12 @@
   .pex_as_model(x)
 }
 
-# Parses the JSON sent by a grid in the app: list(rows, context, nonce).
+# Parses the JSON sent by a grid in the app: list(rows, context, nonce,
+# version), where the nonce numbers the grid's edits and the version the rows
+# the server last sent it (each NULL when it is not one number).
 .pex_grid_input <- function(json) {
   x <- jsonlite::parse_json(json, simplifyVector = TRUE, simplifyMatrix = FALSE)
-  list(rows = .pex_grid_rows(x[["rows"]]), context = x[["context"]])
+  number <- \(v) if (is.numeric(v) && length(v) == 1L && is.finite(v)) v
+  list(rows = .pex_grid_rows(x[["rows"]]), context = x[["context"]],
+       nonce = number(x[["nonce"]]), version = number(x[["version"]]))
 }

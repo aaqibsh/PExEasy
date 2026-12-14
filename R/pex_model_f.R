@@ -1382,6 +1382,13 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   }
 }
 
+# The names a cost category cannot have: the other values of states share
+# their column, and a tree's values are also its probabilities and life years
+# (D119).
+.pex_reserved_categories <- function(type) {
+  c("utility", "qaly", if (identical(type, "decision_tree")) c("probability", "ly"))
+}
+
 .pex_check_categories <- function(log, model) {
   cc <- model$cost_categories
   if (nrow(cc) == 0L) {
@@ -1390,9 +1397,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     return(invisible())
   }
   .pex_check_names(log, "Costs", "Cost category", cc$name)
-  # A tree's values are also its probabilities and life years (D119).
-  reserved <- c("utility", "qaly", if (model$type == "decision_tree") c("probability", "ly"))
-  for (nm in intersect(cc$name, reserved)) {
+  for (nm in intersect(cc$name, .pex_reserved_categories(model$type))) {
     log$add("error", "Costs", nm, "Cost category ", .pex_q(nm),
             " is a reserved name; choose another.")
   }

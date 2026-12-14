@@ -634,7 +634,42 @@ a value in a way `testServer()` cannot show it:
    columns Node, Probability, QALYs and Life years, with the values
    under their own names, and a cohort model without cost categories
    heads its one-off values "One-off QALYs" and its values at the start
-   "QALYs at the start".
+   "QALYs at the start". (10.30b) The labels' test is added as a new
+   block of 10.30b; the refusal's is moot, since 10.30b opens trees.
+45. (10.30b, a change asked for, as item 20) `test-pex_app_guided_f.R`,
+   "each guided note is placed once and holds text only", lists the
+   names of the guided notes, so notes for a tree's steps would fail it.
+   Proposed notes. "tree", in 3. Tree: "List the nodes in the order of
+   the tree: first the node where everyone starts, such as the attack
+   or the test, then the branches of each node, such as relief and no
+   relief, and the branches of those. A node with branches is a chance
+   node: each person there takes one of its branches. A node without
+   branches ends a path. Check in the diagram that each node branches
+   from the right node." "probabilities", in 6. Probabilities: "For
+   each strategy, give each branch the chance that a person at its node
+   takes it, from a trial or the literature. The branches of a node add
+   up to 1, so write C in one of them. The strategies share the tree;
+   where they differ, such as in the chance of relief with each drug,
+   their probabilities differ." "tree_values", in 7. Costs and effects
+   (shown for trees, as the note on costs and utilities is for models
+   with cycles): "Give each node the costs and effects of the people
+   who reach it: the cost of each strategy's treatment at the first
+   node, the cost of an emergency visit at its node, the QALYs of each
+   outcome. A tree counts each value once, so a value over a period is
+   its total: a day in full health is 1 / 365.25 QALYs." Fix: add
+   "tree", "probabilities" and "tree_values" to the test's list, then
+   the notes and their `.pex_guided()` calls on the pages.
+46. (10.30b walkthrough, tests to add, not failures) Blocks for the
+   grids' new rules (D119), which a probe and the walkthrough check
+   for now. `test-pex_app_grid_f.R`: `.pex_grid_input()` returns
+   `nonce` and `version` when each is one number and `NULL` otherwise;
+   the parent column of the nodes grid has `names_of = "name"`.
+   `test-pex_app_f.R`: a full push carries `version`, which undo raises;
+   a rename of a tree's nodes sent with nonce 7 is answered with only
+   `columns` and `echo = 7`, and the server keeps the edit's row ids
+   and the version; an edit with an earlier version leaves the model
+   as it was; an edit without a version is applied; a refused edit is
+   answered with the rows and a new version.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -14815,3 +14850,273 @@ article left out the Tegaderm tree at the lower rate of infections (34
 numbers), now in its details; (4) roxygen examples over 80
 characters; (5) one-line functions written with `function()`, now
 `\()`. 5.1 item 44 lists the tests to add for (1) and (2).
+
+Design (10.30b). The app opens, builds, edits and runs decision trees,
+in the desktop and the web versions alike: a tree runs in base R, and the
+scan of D113 already covers `R/pex_tree_f.R`. The app is built around
+health states and cycles; a tree has neither, so each part of the app
+takes trees as they are, shows them in a tree's own terms, or is hidden
+for them. Design choices:
+
+(a) Where the tree is entered. Three build steps in the places of the
+other types' steps (`type_pages`): 3. Tree, in place of the health
+states (the nodes and the diagram); 6. Probabilities, in place of the
+transitions (each strategy's branch probabilities, with its diagram);
+and 7. Costs and effects, the cohort models' page of costs and
+utilities, which a tree shares: its cost categories grid serves every
+type, then come each strategy's costs, QALYs and life years at each
+node. The page's title follows the type ("7. Costs and effects" is the
+step the checklist of 10.30a names). One grid for the probabilities and
+the values together, as the report lays them out, was rejected:
+probabilities are best entered beside the diagram, as transitions are,
+and a second cost categories grid on a page of the tree's own would be
+two grids to keep in step.
+
+(b) How a node names its parent: a select of the saved nodes, blank for
+the first node, so that a parent cannot be misspelled. When the names of
+the nodes change, the grid is shown again so that its selects offer
+them, and it keeps the focus on the cell it had, so that typing goes
+on. The order of the rows is the order of the branches in the diagram
+and the paths.
+
+(c) Renames and deletions follow the model's rules (D27): renaming a
+node renames it in the node values and as the parent of its branches;
+deleting a node drops its values, and its branches keep a parent that is
+no longer a node, which the checks name. Strategies renamed, deleted,
+added (from the first strategy's values) or copied (D61), and cost
+categories renamed or deleted, carry the node values as they carry the
+values of states; renaming a parameter or a calculation rewrites the
+node values' formulas. The cost categories grid refuses the names a
+tree reserves (`probability`, `ly`; 10.30a item 3).
+
+(d) Settings. A tree shows the willingness to pay, the currency and the
+comparator; the time, the discount rates and their timing are hidden,
+since a tree has no time and discounts nothing (the values are kept for
+a switch back, as a simulation keeps them). The population of the value
+of information has its own discount rate box; blank, it uses the
+model's rate for costs, which its note states.
+
+(e) Results. A tree has the summary (without the undiscounted columns,
+which are equal), the incremental analysis, a new card Paths (a
+strategy's paths with their probabilities, costs, QALYs and life years:
+the report's table), the budget impact (costs counted in the year
+people start, as the card says) and the costs by category. The cards
+that need time or states are hidden: the trace, survival and observed
+survival, calibration, the results by time horizon, by health state and
+by cycle.
+
+(f) Sensitivity: unchanged. The one-way, threshold, two-way, scenario,
+subgroup and probabilistic analyses and the value of information run
+trees; the scenarios grid offers a tree its parameters and calculations
+only (10.30a item 4).
+
+(g) A new tree. The new-model dialog offers "Decision tree": the nodes,
+one per line, the first where everyone starts and the others its
+branches, and the strategies; the outline gives the last branch the
+probability C in every strategy and leaves the others blank, which the
+checks point out. The type menu of step 1 offers it too: a model
+switched to a tree keeps its states, transitions and values for a
+switch back, and has no nodes until they are entered (the checks say
+so).
+
+(h) The example menu offers the migraine tree in both versions, and
+`.pex_app_model()` opens trees (the refusal of 10.30a goes).
+
+(i) The guided view. The test of the guided notes lists them (5.1 item
+20), so notes for 3. Tree, 6. Probabilities and a tree's costs and
+effects wait for permission (5.1 item 45); the notes of the start, the
+settings, the strategies, the parameters and the results say what
+applies to a tree, and the note on costs and utilities is shown for
+models with cycles only. Help: a glossary entry for decision trees, C in
+a branch, and `cycle`, `time`, `cycle_in_state`, `time_in_state` and
+`cycle_length` marked as not for trees. The Status panel no longer
+lists the discounting from the end of each cycle as an expert option of
+a tree.
+
+(j) The check of the web version (D117) opens the migraine tree: its
+ICERs, its paths as R gives them, nothing to undo or save, and a one-way
+analysis.
+
+Specification (10.30b).
+
+1. Steps. `type_pages$decision_tree` is `c("tree", "probabilities",
+   "probabilities", "values")`. "3. Tree" (value `tree`): the grid
+   `grid_nodes` and a card Tree diagram with the select `tree_strategy`
+   and the output `tree_diagram`. "6. Probabilities" (value
+   `probabilities`): the select `np_strategy`, the grid
+   `grid_node_probabilities` and a card Tree diagram with the output
+   `np_diagram` (the strategy of `np_strategy`). The page `values` is
+   titled "7. Costs and utilities" in a model with cycles (Markov or
+   partitioned survival) and "7. Costs and effects" in a tree (text that
+   Shiny shows by the type, as `conditionalPanel()` shows blocks); its
+   cost categories grid serves both; the values in each state, on entry
+   and at the start are for models with cycles; a tree has the select
+   `nv_strategy` and the grid `grid_node_payoffs`. Each page has an
+   introduction (`.pex_intro()`).
+2. Grids. `nodes`: Node (text), Branches from (a select of "" and the
+   saved nodes, labeled "(none: the first node)" and the names; a new
+   row takes the first node, or "" when there is none) and Description,
+   with row ids as states have; names may not be empty or repeated
+   ("Node names cannot be empty.", "Node names must be unique: ..."); a
+   rename renames the node in `node_values` and in `parent`; a deletion
+   drops the node's values and leaves its branches' parent as it was.
+   `node_probabilities`: for a strategy, a row per node with a parent,
+   in the order of `nodes`: Node and Branches from (labels) and
+   Probability (formula); an edit replaces the strategy's
+   probabilities. `node_payoffs`: a row per node: Node (label),
+   "Cost: <category>" for each cost category, QALYs and Life years; an
+   edit replaces the strategy's other values. Both refuse an edit made
+   on an older structure, as the other matrix grids do.
+   `.pex_grid_get_matrix(model, "node_values", k)` keeps every value,
+   for the report and the methods.
+3. The model sections that follow strategies (`.pex_strategy_sections`)
+   are the six cohort sections and `node_values`: an added strategy
+   takes the first strategy's node values, and `.pex_copy_strategy()`
+   copies them. Cost categories renamed or deleted rename or drop their
+   node values. `.pex_formula_columns` gains `node_values`, and a rename
+   that rewrites it lists `node_probabilities` and `node_payoffs` as
+   changed. `.pex_reserved_categories(type)` gives the names a cost
+   category cannot have, for the checks and the grid: `utility` and
+   `qaly`, and in a tree `probability` and `ly`. The scenarios grid
+   offers a tree no setting.
+4. `pex-grid.js`: a deletion warning for nodes ("Its probabilities and
+   values are removed from every strategy; the nodes that branch from it
+   keep it as their parent, and 8. Check lists them."); the cost
+   categories' warning says "every strategy", not "every state"; a grid
+   drawn again while one of its cells has the focus gives the focus back
+   to that cell.
+5. Server. `grid_sections` gains `nodes`, `node_probabilities` and
+   `node_payoffs`; `strategy_input` maps the last two to `np_strategy`
+   and `nv_strategy`; the strategy selects gain `np_strategy`,
+   `nv_strategy`, `tree_strategy` and `res_paths_strategy`. The grids
+   shown again after an edit: after the nodes, the two tree grids, and
+   the nodes grid when the names changed; after the strategies, every
+   matrix grid (and the others, as now); after the cost categories,
+   `node_payoffs` too; after the states, the cohort grids only. Outputs:
+   `tree_diagram` and `np_diagram` (`pex_diagram_svg()`), `res_paths`
+   (`.pex_paths_table()`, for `res_paths_strategy`), and `res_summary`
+   without the undiscounted columns for a tree.
+6. UI by type. Helpers `cycles_only()` (Markov or partitioned
+   survival), `tree_only()` and `not_tree()`, besides `cohort_only()`
+   (not a simulation) and `des_only()`. Settings: the Time card and the
+   discount timing for models with cycles; the discount rates not for
+   trees; the card's header "Decision rule" for a tree and "Discounting
+   and decision rule" otherwise; an introduction for trees. Results:
+   Paths after the incremental analysis (trees only; its text,
+   `.pex_paths_note`, shared with the report); the trace, survival,
+   calibration, the results by time horizon and the accordion of results
+   by state and by cycle for models with cycles; the budget card's
+   sentence on when costs count follows the type. Start: a paragraph on
+   trees; the type menu and the new-model dialog offer "Decision tree"
+   in both versions, and the example menu "Migraine: a decision tree
+   (Evans et al.)".
+7. `.pex_skeleton_tree(name, nodes, strategies)`: at least two nodes
+   ("Enter at least two nodes, one per line: the first is where everyone
+   starts and the others are its branches."), not repeated
+   (`.pex_stop_repeated()`), and at least one strategy, not repeated;
+   a tree named `name` (blank: "New tree") whose first node is the root
+   and the others its branches, the last with the probability `C` in
+   every strategy, the first strategy as the comparator, and a
+   description of the next steps. The dialog's text box takes the nodes
+   ("Nodes, one per line (the first is where everyone starts; the
+   others are its branches)", default Treatment, Response, No
+   response); the cycle inputs are for models with cycles.
+8. `.pex_app_model()` refuses only simulations, in the web version.
+9. Help and guided text as in (i). `.pex_expert_options_used()` lists
+   the discount timing for models with cycles only.
+10. The report's paths table comes from `.pex_paths_table(res,
+   strategy)` (a strategy that is not one gives the first) and its text
+   from `.pex_paths_note`; the report does not change.
+11. Web check: `tools/check_pexeasy_web.R` writes the migraine tree's
+   ICERs and the formatted paths of its first strategy; the JS opens the
+   example, compares the ICERs and the Paths table, checks that nothing
+   is left to undo or save, and runs the one-way analysis.
+12. Documentation: NEWS (`pexeasy_app()`), the guide's tree section,
+   D119, CLAUDE.md, the function index; 5.1 item 44 (its test of the
+   labels is added in this batch; that of the refusal is moot) and item
+   45 (the guided notes).
+
+Plan (10.30b). Tests first, new blocks only. `test-pex_app_grid_f.R`:
+the nodes grid (columns, round trip, rename, deletion, refusals), the
+probability and value grids (rows, labels, edits limited to their
+values, the structure check), strategies and cost categories carrying
+node values, the copy, the reserved names, a parameter rename, the
+scenarios grid of a tree, and the labels without cost categories (5.1
+item 44). `test-pex_app_f.R`: the UI's steps, inputs, outputs and
+choices in both versions; `.pex_app_model()`; `.pex_skeleton_tree()`; a
+server with the migraine tree (results, paths and their select, the
+summary's columns, the diagrams); grid edits (a node added and renamed,
+a probability, a cost); the type switch showing and hiding the steps;
+the dialog creating a tree. `test-pex_app_guided_f.R`: the notes' tree
+sentences and a tree's expert options. `test-pex_report_f.R`:
+`.pex_paths_table()`. Then the code: `pex_model_f.R`
+(`.pex_reserved_categories()`), `pex_app_grid_f.R`, `pex-grid.js`,
+`pex_report_f.R` (the paths helpers), `pex_app_f.R` (UI, server,
+outline, help) and `pex_app_guided_f.R`; then a browser walkthrough that
+builds a tree from the dialog, the web check, the docs, the full suite,
+code review and commit.
+
+Plan review (10.30b). Each item has tests: 1, 5, 6, 7 and 8 in
+`test-pex_app_f.R`; 2 and 3 in `test-pex_app_grid_f.R`; 9 in
+`test-pex_app_guided_f.R`; 10 in `test-pex_report_f.R`; 4 and 11 by the
+browser walkthrough and the web check (the JS has no unit tests). The
+frozen tests checked: the guided notes' test lists the notes (hence 5.1
+item 45); `test-pex_tree_f.R` names the step "Build > 7. Costs and
+effects", which now exists; the test of the reports of the inputs when
+a model opens (D118) keeps only the inputs it lists; the test of a
+simulation's build steps checks the steps it names, and the tree's
+steps are hidden for a simulation; `.pex_grid_get_matrix(model,
+"node_values", k)` is unchanged, so the report and methods tests hold.
+Cohort models have no nodes, so their grids, renames and copies give
+what they gave (empty node values), and their matrix grids still replace
+every row of the strategy. The scenarios grid of the other types offers
+what it offered.
+
+Status (10.30b). Decision trees open, build, edit and run in both
+versions. Checks: the 21 new blocks pass; the touched files fail only
+where they failed at 10.30a (HEAD gives the same failures with the
+10.30b code put aside): six blocks of `test-pex_app_f.R`, one of
+`test-pex_app_guided_f.R`, one of `test-pex_report_f.R` and two of
+`test-pex_methods_f.R`, among the 24 known; `test-pex_app_grid_f.R`
+fails only 5.1 item 2. The desktop walkthrough builds the screening
+tree from the dialog: nodes, parents, renames, both grids of values,
+settings, results, paths and a switch to Markov and back, without
+errors in the console. The web check passes with the migraine tree.
+
+The walkthrough found a fault: after a node was renamed with Enter,
+text typed at once in the next row was lost. The server drew the grid
+again to give the column Branches from the new name; the cell that had
+the focus reported its text as it went, into the new rows, and the
+text put back was the old one. Fix (D119): the grid follows renamed
+names itself and the server's answer sends only the columns, so the
+grid is not drawn again; a cell of an earlier drawing reports nothing;
+and every push of a grid's rows is numbered, so that the server refuses
+an edit of rows that a later push has replaced (an edit made while
+Undo's rows, a refused edit's rows or a renamed parameter's formulas
+were on their way would otherwise overwrite them, or be put in the
+wrong rows). The walkthrough and a probe check the new rules (5.1 item
+46). A refused edit is lost, with a message that asks for it again.
+
+Code review (10.30b). Six findings, all fixed. (1) Typed text put back
+after the grid was drawn again could land in another column (a cost
+category added above the values grid moves the columns, whose keys are
+by position) or in another node (siblings that share every other
+value), and be saved there on blur: it is now put back only when the
+columns and the whole row, the cell's saved value included, are
+unchanged. (2) Emptying a node's name, with no description, made the
+row blank, so it was left out of the edit and the server deleted the
+node and its values without the delete button's confirmation (also
+for strategies and cost categories): a blank row the server knows is
+now sent, and its empty name refused. (3) An edit of a tree's
+probabilities deleted the probabilities of the nodes the grid does not
+list (a node without a parent while the tree is rearranged): a tree's
+grids now replace only the rows of the nodes they list. (4) A number
+cell's own focus and blur handlers read the rows of a newer drawing
+and could throw when a push left fewer rows (as old as the grid): they
+now check their drawing. (5) The report captions each strategy's paths
+and `.pex_paths_table()` falls back to the first strategy (as its
+frozen test asks): the report now lists only the strategies that have
+paths. (6) Two one-line functions are written with `\()`. After the
+fixes, the touched test files fail only as before, and the
+walkthrough (with an emptied name refused), a probe of the rule for
+typed text and the web check pass.

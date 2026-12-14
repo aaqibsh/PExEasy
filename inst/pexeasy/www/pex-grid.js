@@ -1,10 +1,14 @@
 // PEx Easy grid: an editable table bound to a Shiny input.
 //
-// The server sends {columns, rows, n, context, options} with
-// session$sendInputMessage(), where rows holds one array per column. After
-// every edit the grid reports {rows, context, nonce} as JSON text, with rows
-// as an array of row objects. Cell text is only ever set through .value and
-// .textContent, never parsed as HTML.
+// The server sends {columns, rows, n, context, options, version} with
+// session$sendInputMessage(), where rows holds one array per column and
+// version numbers the rows sent. After every edit the grid reports {rows,
+// context, nonce, version} as JSON text, with rows as an array of row objects;
+// the server refuses an edit of rows it has replaced since (D119). A message
+// {columns, echo} answers the edit of nonce `echo`: the grid keeps its rows
+// and takes the columns when the message answers its last edit (an answer to
+// an earlier edit is out of date). Cell text is only ever set through .value
+// and .textContent, never parsed as HTML.
 (function () {
   "use strict";
 
@@ -15,9 +19,11 @@
     states: "Its transitions, costs and utilities are removed from every strategy.",
     strategies: "Its transitions, costs and utilities (in a simulation, its own reactions) " +
       "are removed.",
-    cost_categories: "Its costs are removed from every state.",
+    cost_categories: "Its costs are removed from every strategy.",
     events: "Reactions that name it stay, and 8. Check lists them.",
-    items: "Reactions and outcomes that name it stay, and 8. Check lists them."
+    items: "Reactions and outcomes that name it stay, and 8. Check lists them.",
+    nodes: "Its probabilities and values are removed from every strategy; the nodes that " +
+      "branch from it keep it as their parent, and 8. Check lists them."
   };
   var nonce = 0;
 
@@ -72,12 +78,108 @@
     return row;
   }
 
+  // The rows are sent as they were edited, before a linked select follows a
+  // renamed name: the server renames the name in it too.
   function commit(el) {
     var g = el._pex;
-    var rows = g.canAdd ? g.rows.filter(function (r) { return !isBlank(g, r); }) : g.rows;
+    var rows = g.canAdd ? g.rows.filter(function (r) { return !droppable(el, r); }) : g.rows;
+    if (g.hasIds) el._pexKnown = idSet(rows);
     nonce += 1;
-    el._pexValue = JSON.stringify({ rows: rows, context: g.context, nonce: nonce });
+    el._pexSent = nonce;
+    el._pexValue = JSON.stringify({
+      rows: rows, context: g.context, nonce: nonce, version: el._pexVersion
+    });
+    followNames(el, rows);
     $(el).trigger("pexgrid:change");
+  }
+
+  // A blank row is left out of an edit unless the server knows it (a row it
+  // sent, or one sent to it): an emptied name is then refused rather than
+  // taken for a deletion, which only the delete button makes.
+  function droppable(el, r) {
+    return isBlank(el._pex, r) &&
+      !(el._pex.hasIds && el._pexKnown && el._pexKnown[r[".id"]] === true);
+  }
+
+  function idSet(rows) {
+    var ids = {};
+    rows.forEach(function (r) { ids[r[".id"]] = true; });
+    return ids;
+  }
+
+  // A name as the server reads it: without the spaces, tabs and line breaks
+  // around it that R's trimws() removes.
+  function trimName(v) {
+    return text(v).replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+  }
+
+  function sameItems(a, b) {
+    return a.length === b.length && a.every(function (x, k) { return x === b[k]; });
+  }
+
+  // The names in the column that a linked select lists, by row id.
+  function namesById(g, rows) {
+    var key = linkedKey(g);
+    var names = {};
+    if (key !== null) rows.forEach(function (r) { names[r[".id"]] = trimName(r[key]); });
+    return names;
+  }
+
+  function linkedKey(g) {
+    var col = g.columns.filter(function (c) { return c.namesOf !== null; })[0];
+    return g.hasIds && col ? col.namesOf : null;
+  }
+
+  // A select linked to the names of the grid's own rows (the node each node
+  // of a tree branches from, D119) follows them after an edit is sent, as the
+  // server does: a renamed name is renamed in it, its options are its first
+  // option and then the names sent, and a new row takes the first name. An
+  // empty name is no name (the server refuses it). Its cells are refreshed in
+  // place, so that the focus and a click under way stay where they are.
+  function followNames(el, rows) {
+    var g = el._pex;
+    var key = linkedKey(g);
+    if (key === null) return;
+    var was = el._pexNames || {};
+    var now = namesById(g, rows);
+    var renamed = {};
+    var changed = false;
+    rows.forEach(function (r) {
+      var old = was[r[".id"]];
+      var name = now[r[".id"]];
+      if (old !== undefined && old !== "" && name !== "" && old !== name) {
+        renamed[old] = name;
+        changed = true;
+      }
+    });
+    var names = rows.map(function (r) { return now[r[".id"]]; })
+      .filter(function (name) { return name !== ""; });
+    g.columns.forEach(function (c) {
+      if (c.namesOf === null) return;
+      g.rows.forEach(function (r) {
+        if (Object.prototype.hasOwnProperty.call(renamed, r[c.key])) r[c.key] = renamed[r[c.key]];
+      });
+      var options = [c.options[0]].concat(names);
+      if (sameItems(options, c.options)) return;
+      if (c.labels.length === c.options.length) c.labels = [c.labels[0]].concat(names);
+      c.options = options;
+      c.initial = names.length > 0 ? names[0] : options[0];
+      changed = true;
+    });
+    el._pexNames = now;
+    if (changed) refreshSelects(el);
+  }
+
+  // Gives the selects their options again, in place.
+  function refreshSelects(el) {
+    var g = el._pex;
+    g.columns.forEach(function (c, j) {
+      if (c.type !== "select") return;
+      g.rows.forEach(function (row, i) {
+        var node = el.querySelector('[data-row="' + i + '"][data-col="' + j + '"]');
+        if (node) fillSelect(node, c, row[c.key]);
+      });
+    });
   }
 
   // Long numbers are shown with 7 significant digits (and all their integer
@@ -159,7 +261,7 @@
   function deleteRow(el, i) {
     var g = el._pex;
     var row = g.rows[i];
-    var blank = isBlank(g, row);
+    var blank = droppable(el, row);
     var warning = DELETE_WARNING[g.context.section];
     if (!blank && warning && !window.confirm('Delete "' + text(row.name) + '"? ' + warning)) {
       return;
@@ -181,7 +283,31 @@
     return col.labels.length === col.options.length ? col.labels[k] : col.options[k];
   }
 
+  // The options of a select, with their labels. A value that is not one of
+  // them, such as a deleted name, is shown as it is.
+  function fillSelect(node, col, value) {
+    var options = [];
+    if (col.options.indexOf(value) < 0) {
+      var own = document.createElement("option");
+      own.value = value;
+      own.textContent = value;
+      options.push(own);
+    }
+    col.options.forEach(function (o, k) {
+      var opt = document.createElement("option");
+      opt.value = o;
+      opt.textContent = label(col, k);
+      options.push(opt);
+    });
+    node.replaceChildren.apply(node, options);
+    node.value = value;
+  }
+
   function makeCell(el, col, value, i, j) {
+    // The drawing this cell belongs to: when the grid is drawn again, the
+    // browser still reports the text of a cell that had the focus as the
+    // cell goes, but the grid then holds other rows.
+    var drawn = el._pexDraw;
     var node;
     if (col.type === "label") {
       node = document.createElement("span");
@@ -197,21 +323,7 @@
     } else if (col.type === "select") {
       node = document.createElement("select");
       node.className = "form-select form-select-sm";
-      // A value that is not one of the options, such as a deleted name, is
-      // shown as it is.
-      if (col.options.indexOf(value) < 0) {
-        var own = document.createElement("option");
-        own.value = value;
-        own.textContent = value;
-        node.appendChild(own);
-      }
-      col.options.forEach(function (o, k) {
-        var opt = document.createElement("option");
-        opt.value = o;
-        opt.textContent = label(col, k);
-        node.appendChild(opt);
-      });
-      node.value = value;
+      fillSelect(node, col, value);
     } else {
       node = document.createElement("input");
       node.type = "text";
@@ -219,11 +331,23 @@
       node.autocomplete = "off";
       node.spellcheck = col.type === "text";
       node.value = value;
+      // Leaving a cell whose text restoreFocus() put back fires no change
+      // event unless more is typed, so the text is reported here; before the
+      // handlers of a number cell, which show its stored value again.
+      node.addEventListener("blur", function () {
+        if (!node._pexRestored || el._pexDraw !== drawn) return;
+        node._pexRestored = false;
+        if (node.value !== el._pex.rows[i][col.key]) {
+          el._pex.rows[i][col.key] = node.value;
+          commit(el);
+        }
+      });
       if (col.type === "number") {
         node.inputMode = "decimal";
         node.value = shortNumber(value);
         markNumber(node, value);
         node.addEventListener("focus", function () {
+          if (el._pexDraw !== drawn) return;
           var raw = el._pex.rows[i][col.key];
           if (node.value === raw) return;
           node.value = raw;
@@ -232,6 +356,7 @@
           node.select();
         });
         node.addEventListener("blur", function () {
+          if (el._pexDraw !== drawn) return;
           var raw = el._pex.rows[i][col.key];
           node.value = shortNumber(raw);
           markNumber(node, raw);
@@ -246,6 +371,7 @@
     node.dataset.col = j;
     node.setAttribute("aria-label", col.label + ", row " + (i + 1));
     node.addEventListener("change", function () {
+      if (el._pexDraw !== drawn) return;
       el._pex.rows[i][col.key] = col.type === "check" ? node.checked : node.value;
       commit(el);
     });
@@ -253,8 +379,50 @@
     return node;
   }
 
+  // The keys, labels and types of a grid's columns, as one text.
+  function columnsKey(columns) {
+    return JSON.stringify(columns.map(function (c) { return [c.key, c.label, c.type]; }));
+  }
+
+  // The cell that has the focus in a grid, with the text typed in it, its
+  // row and the columns, before the grid is drawn again.
+  function focusedCell(el) {
+    var node = document.activeElement;
+    if (!node || !el._pex || !el.contains(node) || node.dataset.row === undefined) return null;
+    var i = Number(node.dataset.row);
+    return {
+      row: i, col: Number(node.dataset.col), before: el._pex.rows[i],
+      columns: columnsKey(el._pex.columns),
+      typed: node.tagName === "INPUT" && node.type === "text" ? node.value : null
+    };
+  }
+
+  // Gives the focus back to the cell after the server draws the grid again
+  // (after an edit elsewhere, Undo or an edit it refused), with the text
+  // typed there when the columns and the whole row, the cell's saved value
+  // included, are unchanged, so that typing goes on. Otherwise the cell may
+  // now be another row's or column's, and its value is selected instead.
+  function restoreFocus(el, f) {
+    var g = el._pex;
+    var col = g.columns[f.col];
+    var node = el.querySelector('[data-row="' + f.row + '"][data-col="' + f.col + '"]');
+    if (!node || !col) return;
+    var after = g.rows[f.row];
+    var same = !!f.before && !!after && f.columns === columnsKey(g.columns) &&
+      g.columns.every(function (c) { return text(f.before[c.key]) === text(after[c.key]); });
+    node.focus();
+    if (f.typed === null) return;
+    if (same && f.typed !== text(after[col.key])) {
+      node.value = f.typed;
+      node._pexRestored = true;
+    } else {
+      node.select();
+    }
+  }
+
   function draw(el) {
     var g = el._pex;
+    el._pexDraw = (el._pexDraw || 0) + 1;
     var table = document.createElement("table");
     table.className = "pex-grid-table";
     var head = table.createTHead().insertRow();
@@ -324,9 +492,20 @@
           key: c.key, label: text(c.label), type: c.type,
           options: asArray(c.options).map(text), labels: asArray(c.labels).map(text),
           counts: c.counts === true,
-          initial: c.initial === undefined || c.initial === null ? null : text(c.initial)
+          initial: c.initial === undefined || c.initial === null ? null : text(c.initial),
+          namesOf: c.names_of === undefined || c.names_of === null ? null : text(c.names_of)
         };
       });
+      if (data.echo !== undefined && data.echo !== null) {
+        if (el._pex && data.echo === el._pexSent &&
+            JSON.stringify(columns) !== JSON.stringify(el._pex.columns)) {
+          el._pex.columns = columns;
+          refreshSelects(el);
+        }
+        return;
+      }
+      el._pexVersion = data.version;
+      var focus = focusedCell(el);
       var cols = data.rows || {};
       var hasIds = cols[".id"] !== undefined;
       el._pex = {
@@ -336,7 +515,10 @@
         canAdd: !!(data.options && data.options.add),
         hasIds: hasIds
       };
+      el._pexNames = namesById(el._pex, el._pex.rows);
+      el._pexKnown = hasIds ? idSet(el._pex.rows) : null;
       draw(el);
+      if (focus) restoreFocus(el, focus);
     }
   });
   Shiny.inputBindings.register(binding, "pexeasy.grid");
