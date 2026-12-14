@@ -492,3 +492,189 @@ test_that("print shows the kind of cure curves and what a group changes", {
   expect_output(print(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull")),
                 "Survival curves fitted to 686 people", fixed = TRUE)
 })
+
+test_that("pex_fit_survival fits spline curves as flexsurvspline does", {
+  bc <- flexsurv::bc
+  # flexsurvspline(Surv(recyrs, censrec) ~ group, k, scale) at reltol = 1e-14 from PEx Easy's
+  # estimates; its standard errors on the hazard and odds scales (analytic Hessian), and on the
+  # normal scale those of numDeriv's Hessian of its log-likelihood in scaled coordinates.
+  ref <- list(
+    spline_1 = list(
+      knots = c(-1.62323123456644, 0.57090215020011, 1.90639193568454),
+      est = c(-3.09063016334, 2.77410375946, 0.218473243155, 0.834498052395, 1.61208992884),
+      se = c(0.1713856801, 0.2680826276, 0.03779979124, 0.171275833, 0.1641745159),
+      ll = -792.8637978067),
+    spline_odds_2 = list(
+      knots = c(-1.62323123456644, 0.319366116245241, 0.872026365968617, 1.90639193568454),
+      est = c(-3.16899754297, 3.44785479376, 0.487046495159, -0.314453955459, 1.05156163944,
+              2.16252158426),
+      se = c(0.2892522964, 0.5217336654, 0.2951926999, 0.3132821327, 0.2063289472, 0.2094291527),
+      ll = -788.2528512784),
+    spline_normal_1 = list(
+      knots = c(-1.62323123456644, 0.57090215020011, 1.90639193568454),
+      est = c(-2.08124385585, 1.43784049293, 0.0717899062024, 0.649297649747, 1.30969575321),
+      se = c(0.1122701809, 0.1416980203, 0.02259430341, 0.1189638119, 0.1193457148),
+      ll = -785.6232567572))
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = names(ref))
+  expect_named(fits, names(ref))
+  for (d in names(ref)) {
+    x <- fits[[d]]
+    expect_equal(x$curve$knots, ref[[d]]$knots, tolerance = 1e-12, label = d)
+    expect_lt(max(abs(x$parameters$value - ref[[d]]$est)), 1e-6, label = d)
+    expect_lt(max(abs(x$parameters$se / ref[[d]]$se - 1)), 1e-5, label = d)
+    expect_lt(abs(x$statistics$log_likelihood - ref[[d]]$ll), 1e-6, label = d)
+  }
+})
+
+test_that("a spline curve's log-likelihood is that of its own survival formula", {
+  bc <- flexsurv::bc
+  gi <- as.integer(bc$group)
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("spline_2", "spline_odds_2", "spline_normal_2"))
+  for (d in names(fits)) {
+    x <- fits[[d]]
+    ll <- 0
+    for (g in 1:3) {
+      t <- bc$recyrs[gi == g]
+      e <- bc$censrec[gi == g] == 1
+      h <- 1e-5 * t[e]
+      f <- (.pex_fit_survival_values(x, g, t[e] - h) - .pex_fit_survival_values(x, g, t[e] + h)) /
+        (2 * h)
+      ll <- ll + sum(log(f)) + sum(log(.pex_fit_survival_values(x, g, t[!e])))
+    }
+    expect_lt(abs(ll - x$statistics$log_likelihood), 1e-6, label = d)
+  }
+})
+
+test_that("pex_fit_survival places the knots and names a spline curve as flexsurvspline", {
+  vet <- survival::veteran
+  x <- pex_fit_survival(vet, "time", "status", "os", distributions = "spline_3",
+                        unit = "days")$spline_3
+  lt <- log(vet$time[vet$status == 1])
+  knots <- c(min(lt), stats::quantile(lt, c(0.25, 0.5, 0.75), names = FALSE), max(lt))
+  expect_equal(x$curve$knots, knots, tolerance = 1e-14)
+  k <- paste(.pex_num_text(x$curve$knots), collapse = ", ")
+  expect_equal(x$formulas, data.frame(
+    survival = paste0("surv_spline(time * 365.25, c(os_gamma0, os_gamma1, os_gamma2, os_gamma3, ",
+                      "os_gamma4), c(", k, "))"),
+    probability = paste0("tp_spline(time * 365.25, cycle_length * 365.25, c(os_gamma0, ",
+                         "os_gamma1, os_gamma2, os_gamma3, os_gamma4), c(", k, "))")))
+  expect_equal(x$curve$label, "spline, hazard scale, 3 internal knots")
+
+  bc <- flexsurv::bc
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("spline_normal_1", "weibull", "spline_odds_2"))
+  expect_named(fits, c("weibull", "spline_odds_2", "spline_normal_1"))
+  tab <- attr(fits, "table")
+  expect_equal(tab$distribution, c("weibull", "spline_odds_2", "spline_normal_1"))
+  expect_equal(tab$label, c("Weibull", "spline, odds scale, 2 internal knots",
+                            "spline, normal scale, 1 internal knot"))
+  expect_equal(tab$parameters, c(4, 6, 5))
+  x <- fits$spline_odds_2
+  expect_equal(x$parameters$name, c("rfs_gamma0", "rfs_gamma1", "rfs_gamma2", "rfs_gamma3",
+                                    "rfs_groupMedium", "rfs_groupPoor"))
+  expect_equal(x$parameters$description[c(1, 4, 5)],
+               paste0("rfs (spline, odds scale, 2 internal knots): ",
+                      c("gamma0", "gamma3", "coefficient of groupMedium on gamma0")))
+  expect_equal(x$parameters$dist, rep("normal", 6))
+  expect_equal(nrow(x$correlations), 15)
+  k <- paste(.pex_num_text(x$curve$knots), collapse = ", ")
+  expect_equal(x$formulas$survival[2],
+               paste0("surv_spline_odds(time, c(rfs_gamma0 + rfs_groupMedium, rfs_gamma1, ",
+                      "rfs_gamma2, rfs_gamma3), c(", k, "))"))
+  expect_equal(x$curve[c("distribution", "label")],
+               list(distribution = "spline_odds", label = "spline, odds scale, 2 internal knots"))
+})
+
+test_that("the gradient and Hessian of a spline's likelihood are those of its value", {
+  bc <- flexsurv::bc
+  t <- bc$recyrs
+  dat <- list(t = t, lt = log(t), ev = which(bc$censrec == 1), ce = which(bc$censrec == 0))
+  lt <- dat$lt[dat$ev]
+  knots <- c(min(lt), stats::quantile(lt, c(1, 2) / 3, names = FALSE), max(lt))
+  b <- .pex_spline_basis(dat$lt, knots)
+  X <- outer(as.integer(bc$group), 2:3, "==") * 1
+  theta <- c(-3.1, 3.3, 0.4, -0.3, 1, 2.1)
+  for (scale in c("hazard", "odds", "normal")) {
+    lik <- .pex_spline_nll(scale, b$B, b$D, X, dat)
+    h <- 1e-6
+    num_g <- vapply(seq_along(theta), \(i) (lik$value(theta + h * (seq_along(theta) == i)) -
+                                              lik$value(theta - h * (seq_along(theta) == i))) / (2 * h), 1)
+    expect_equal(lik$gradient(theta), num_g, tolerance = 1e-6, label = scale)
+    num_h <- vapply(seq_along(theta), \(i) (lik$gradient(theta + h * (seq_along(theta) == i)) -
+                                              lik$gradient(theta - h * (seq_along(theta) == i))) / (2 * h),
+                    numeric(length(theta)))
+    expect_equal(lik$hessian(theta), num_h, tolerance = 1e-6, label = scale)
+  }
+  # Where s' is not above 0 at an event, the value is infinite.
+  lik <- .pex_spline_nll("hazard", b$B, b$D, X, dat)
+  expect_identical(lik$value(c(-3, -1, 0, 0, 0, 0)), Inf)
+})
+
+test_that("pex_fit_survival lists a spline that rises or whose knots coincide as not converged", {
+  ovarian <- survival::ovarian
+  fits <- pex_fit_survival(ovarian, "futime", "fustat", "os",
+                           distributions = c("spline_1", "spline_5"), unit = "days")
+  expect_named(fits, "spline_1")
+  tab <- summary(fits)
+  expect_equal(tab$converged, c(TRUE, FALSE))
+  expect_equal(tab$note[2], paste("is not a survival curve at its best values: it rises between",
+                                  "148 and 307 days; fewer internal knots may suit the data"))
+  expect_true(is.na(tab$aic[2]))
+
+  ties <- data.frame(t = c(1, 1, 1, 1, 2, 2, 2, 2, 3, 5), e = 1)
+  fits <- pex_fit_survival(ties, "t", "e", "x", distributions = c("weibull", "spline_5"))
+  expect_named(fits, "weibull")
+  tab <- attr(fits, "table")
+  expect_equal(tab$note[2], paste("cannot be fitted: two of its knots coincide, as the data have",
+                                  "too few distinct event times for 5 internal knots"))
+})
+
+test_that("pex_fit_survival refuses unknown spline curves and spline curves with a cure model", {
+  bc <- flexsurv::bc
+  for (d in c("spline_0", "spline_6", "spline", "spline_hazard_1", "spline_odds_1.5")) {
+    expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = d),
+                 paste0("'", d, "' is not a distribution pex_fit_survival() fits: use ",
+                        "'exponential', 'weibull', 'gompertz', 'loglogistic', 'lognormal', ",
+                        "'gamma', 'gengamma', or a spline curve such as 'spline_2', ",
+                        "'spline_odds_2' or 'spline_normal_2' (1 to 5 internal knots)."),
+                 fixed = TRUE)
+  }
+  for (cure in c("mixture", "non_mixture")) {
+    expect_error(pex_fit_survival(bc, "recyrs", "censrec", "rfs",
+                                  distributions = c("weibull", "spline_1"), cure = cure),
+                 "spline curves have no cure model: fit them with cure = \"none\".", fixed = TRUE)
+  }
+})
+
+test_that("the hazard of a spline curve is that of its survival formula", {
+  bc <- flexsurv::bc
+  t <- c(0.05, 0.5, 2, 6, 15)
+  h <- 1e-5 * t
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("spline_2", "spline_odds_1", "spline_normal_3"))
+  for (d in names(fits)) {
+    log_s <- \(u, g) log(.pex_fit_survival_values(fits[[d]], g, u))
+    for (g in 1:3) {
+      expect_equal(.pex_fit_hazard_values(fits[[d]], g, t),
+                   (log_s(t - h, g) - log_s(t + h, g)) / (2 * h), tolerance = 1e-6,
+                   label = paste(d, g))
+    }
+  }
+})
+
+test_that("plot draws spline curves, with dashed and dotted lines past eight curves", {
+  bc <- flexsurv::bc
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c(names(.pex_mle_dists), "spline_1", "spline_odds_1",
+                                             "spline_normal_1"))
+  for (type in c("survival", "hazard")) {
+    text <- pex_drawn_text(function() expect_invisible(plot(fits, max_time = 20, type = type)))
+    for (label in c("spline, hazard scale, 1 internal knot", "spline, odds scale, 1 internal knot",
+                    "spline, normal scale, 1 internal knot")) {
+      expect_match(text, label, fixed = TRUE)
+    }
+    expect_match(text, "\\[ [0-9.]+ [0-9.]+\\] 0 d")
+  }
+})

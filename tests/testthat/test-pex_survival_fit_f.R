@@ -481,3 +481,38 @@ test_that("pex_survival_fit refuses a covariate named cure_fraction in any fit",
                                                                   cure_fraction = 1)),
                "'newdata' cannot have a column named 'cure_fraction'", fixed = TRUE)
 })
+
+test_that("pex_survival_fit labels a spline curve with its knots, as pex_fit_survival does", {
+  cases <- list(list("hazard", 1, "spline"), list("odds", 2, "spline_odds"),
+                list("normal", 1, "spline_normal"))
+  for (case in cases) {
+    n <- case[[2]]
+    fit <- fs_bc_fit("spline", k = n, scale = case[[1]])
+    x <- pex_survival_fit(fit, "rfs")
+    label <- paste0("spline, ", case[[1]], " scale, ", n, " internal knot", if (n > 1) "s")
+    expect_equal(x$curve$label, label)
+    expect_equal(x$curve$knots, unname(fit$knots))
+    expect_equal(x$parameters$description[1], paste0("rfs (", label, "): gamma0"))
+    fitted <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs", group = "group",
+                               distributions = paste0(case[[3]], "_", n))[[1]]
+    expect_identical(fitted$formulas, x$formulas)
+    expect_identical(fitted$parameters[c("name", "description", "dist")],
+                     x$parameters[c("name", "description", "dist")])
+  }
+})
+
+test_that("pex_survival_fit warns of a spline curve whose survival rises", {
+  fit <- fs_bc_fit("spline", k = 1)
+  expect_no_warning(pex_survival_fit(fit, "rfs"))
+  fit$res.t["gamma2", "est"] <- 1
+  expect_warning(pex_survival_fit(fit, "rfs"),
+                 paste("pex_survival_fit(): the curve's survival rises between 0.197 and 1.77",
+                       "years in row 1 of the formulas, where its spline falls, so it is not a",
+                       "survival curve."), fixed = TRUE)
+  one <- flexsurv::flexsurvspline(survival::Surv(rectime, censrec) ~ 1, data = flexsurv::bc,
+                                  k = 1)
+  one$res.t["gamma2", "est"] <- 1
+  expect_warning(pex_survival_fit(one, "rfs", unit = "days"),
+                 "pex_survival_fit(): the curve's survival rises between 72 and 646 days, where",
+                 fixed = TRUE)
+})

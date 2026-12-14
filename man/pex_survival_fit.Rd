@@ -45,8 +45,9 @@ A \code{pex_survival_fit} object, a list with
 \verb{surv_*()} formula), \code{probability} (a \verb{tp_*()} formula) and, for a
 cure model, \code{cure_fraction};
 \item \code{curve}: the \code{name}, \code{distribution}, \code{label}, \code{unit} and \code{clock}; for
-a cure model also \code{cure} (\code{"mixture"} or \code{"non_mixture"}) and \code{link},
-and \code{relative = TRUE} for a fit with background hazards;
+a cure model also \code{cure} (\code{"mixture"} or \code{"non_mixture"}) and \code{link};
+for a spline, \code{knots}, its knots on log time; and \code{relative = TRUE}
+for a fit with background hazards;
 \item \code{statistics}: the number of people \code{n}, the \code{events}, the
 \code{log_likelihood}, \code{aic} and \code{bic} (with the number of people, as
 flexsurv's \code{BIC()}), or \code{NULL} if the fit does not keep them;
@@ -111,6 +112,13 @@ a little below 0 runs until the survival falls below 0, which can be after
 the time horizon. \code{\link[=pex_validate]{pex_validate()}} warns when the cure fraction's
 distribution gives values below 0 in more than 0.1\% of the samples. The
 other links keep the cure fraction between 0 and 1.
+
+A spline fit's formulas write its knots out, and its label gives their
+number, such as "spline, hazard scale, 2 internal knots". Its curve falls
+at each event, as the likelihood needs, but can rise between events, so
+that its survival rises where the spline of log time falls; such a curve
+is not a survival curve, and \code{pex_survival_fit()} warns of the first
+covariate pattern where it does, with the knots around the fall.
 
 A fit with background hazards (flexsurv's \code{bhazard}), such as the hazards
 of a life table, estimates the excess hazard alone: its curve is a relative

@@ -294,6 +294,18 @@
                  "separate curves, fit one group at a time under different names.")),
       shiny::checkboxGroupInput("fit_dists", "Distributions", dist_choices, selected = dists,
                                 inline = TRUE),
+      # Spline curves have no cure model (D112).
+      shiny::conditionalPanel(
+        "input.fit_cure == 'none'",
+        shiny::div(class = "pex-inline",
+                   shiny::checkboxGroupInput("fit_spline_scales", "Spline curves",
+                                             c("Hazard scale" = "spline",
+                                               "Odds scale" = "spline_odds",
+                                               "Normal scale" = "spline_normal"),
+                                             inline = TRUE),
+                   shiny::checkboxGroupInput("fit_spline_knots", "Internal knots",
+                                             as.character(1:5), selected = c("1", "2"),
+                                             inline = TRUE))),
       shiny::div(class = "pex-actions",
                  shiny::actionButton("fit_run", "Fit the curves", class = "btn-primary")),
       shiny::uiOutput("fit_note"),
@@ -316,7 +328,10 @@
                "extrapolation is plausible, not by AIC alone. A cure model's curve levels off",
                "at its cure fraction, the share of people who never have the event; the table",
                "under Add to the model gives each group's cure fraction with its 95% interval.",
-               "The data are not saved with the model; the parameters you add are.")),
+               "A spline curve bends at its knots, placed at quantiles of the event times, to",
+               "follow the data more closely; beyond the last event it carries on as a",
+               "Weibull (hazard scale), log-logistic (odds scale) or lognormal (normal scale)",
+               "curve. The data are not saved with the model; the parameters you add are.")),
     bslib::card(
       bslib::card_header("Add to the model"),
       shiny::p(class = "text-muted",
@@ -540,12 +555,23 @@
     }
     name <- if (is.null(input$fit_name)) "" else trimws(input$fit_name)
     if (!nzchar(name)) return(fail("Name the parameters, for example os for overall survival."))
-    if (length(input$fit_dists) == 0L) return(fail("Choose at least one distribution."))
-    clock <- if (model()$type == "psm" || !chosen(input$fit_clock)) "time" else input$fit_clock
     cure <- if (chosen(input$fit_cure)) input$fit_cure else "none"
+    # Each spline scale ticked, with each number of knots ticked; none with a
+    # cure model, whose page hides them.
+    splines <- character(0)
+    if (cure == "none" && length(input$fit_spline_scales) > 0L) {
+      if (length(input$fit_spline_knots) == 0L) {
+        return(fail("Choose the number of internal knots of the spline curves."))
+      }
+      splines <- as.vector(outer(input$fit_spline_scales, input$fit_spline_knots, paste,
+                                 sep = "_"))
+    }
+    distributions <- c(input$fit_dists, splines)
+    if (length(distributions) == 0L) return(fail("Choose at least one distribution."))
+    clock <- if (model()$type == "psm" || !chosen(input$fit_clock)) "time" else input$fit_clock
     f <- tryCatch(
       shiny::withProgress(message = "Fitting the curves", value = 0.5, {
-        pex_fit_survival(d, time, event, name, group = group, distributions = input$fit_dists,
+        pex_fit_survival(d, time, event, name, group = group, distributions = distributions,
                          unit = input$fit_unit, clock = clock, cure = cure)
       }),
       error = function(e) {

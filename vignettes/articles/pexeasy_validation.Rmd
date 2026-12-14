@@ -102,7 +102,7 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] == "EVPPI and EVSI standard errors")
                     "within 3 Monte Carlo standard errors (see below)"
                   else if (g$check[1] %in% c("flexsurv fit", "flexsurvcure fit",
-                                             "flexsurvcure stop"))
+                                             "flexsurvcure stop", "flexsurvspline fit"))
                     "within the optimizers' tolerance (see below)"
                   else if (g$check[1] %in% c("Guyot published", "Guyot round trip"))
                     "within the reconstruction errors of Guyot et al. (see below)"
@@ -1871,6 +1871,75 @@ cure_stop_tab$Data[duplicated(cure_stop_tab$Data)] <- ""
 knitr::kable(cure_stop_tab, row.names = FALSE, align = "lllr")
 ```
 
+# Spline curves fitted to data
+
+`pex_fit_survival()` also fits Royston-Parmar spline curves (Royston and
+Parmar 2002) with 1 to 5 internal knots, on the hazard, odds and normal
+scales, by maximum likelihood in base R. Each scale with 1, 2 and 3 knots was
+fitted to four sets of data: `bc` by prognostic group; `veteran`, as one
+curve, in days; the deaths in `colon` by treatment, in years; and survival's
+`lung` data, the survival in days of 228 patients with advanced lung cancer
+(Loprinzi et al. 1994), by sex. A group has a coefficient on gamma0, as in
+`flexsurvspline()` with the group in the formula. flexsurvspline fitted each
+curve with a tight tolerance (`reltol = 1e-14`), from its own start and from
+PEx Easy's estimates, and the fit with the higher log-likelihood is the
+reference: from its own start, it stops short of the maximum on the normal
+scale. The knots, on log time, are compared with flexsurvspline's. On the
+hazard and odds scales, the reference standard errors are those of
+flexsurv's analytic Hessian, inverted as it is: the standard errors flexsurv
+reports have passed through Matrix's `nearPD()`, which raises the
+eigenvalues of the covariance below 1e-6 of the largest, and so moves those
+of the `veteran` curve with 3 knots on the hazard scale by 1.1e-5. On the
+normal scale flexsurv has no analytic Hessian, and its Hessian by finite
+differences puts the standard errors up to 0.4% off; the reference standard
+errors are those of the Hessian of flexsurv's log-likelihood, from
+`dsurvspline()` and `psurvspline()`, by numDeriv in coordinates scaled by
+flexsurv's own covariance, in which every direction has a curvature near 1
+(so taken, they agree within 3.2e-9 with flexsurv's analytic Hessian on
+eight curves on the hazard and odds scales):
+
+```{r, echo = FALSE}
+spline_data_of <- function(model) {
+  ifelse(grepl("bc data", model), "bc, by group",
+         ifelse(grepl("colon data", model), "colon, by treatment",
+                ifelse(grepl("lung data", model), "lung, by sex", "veteran, in days")))
+}
+spline_rows <- results[results$check == "flexsurvspline fit", ]
+spline_rows$data <- spline_data_of(spline_rows$model)
+spline_rows$curve <- sub(": .*", "", spline_rows$quantity)
+spline_rows$kind <- sub(".*(knot [0-9]+|estimate|standard error|log-likelihood)$", "\\1",
+                        spline_rows$quantity)
+spline_rows$kind[startsWith(spline_rows$kind, "knot")] <- "knot"
+spline_key <- paste(spline_rows$data, spline_rows$curve)
+spline_tab <- do.call(rbind, lapply(split(spline_rows, factor(spline_key, unique(spline_key))),
+                                    function(g) {
+  kn <- g$kind == "knot"
+  est <- g$kind == "estimate"
+  se <- g$kind == "standard error"
+  ll <- g$kind == "log-likelihood"
+  data.frame(Data = g$data[1], Curve = g$curve[1], Parameters = sum(est),
+             "Knots, largest difference" = dif(max(abs(g$difference[kn]))),
+             "Estimates, largest difference" = dif(max(abs(g$difference[est]))),
+             "Standard errors, largest relative difference" =
+               dif(max(abs(g$difference[se]) / g$reference[se])),
+             "Log-likelihood, PEx Easy minus flexsurv" = dif(g$difference[ll]),
+             check.names = FALSE)
+}))
+spline_tab$Data[duplicated(spline_tab$Data)] <- ""
+knitr::kable(spline_tab, row.names = FALSE, align = "llrrrrr")
+spline_haz <- results[results$check == "flexsurv hazard" &
+                        grepl("spline curves", results$model), ]
+```
+
+PEx Easy's estimates are those of the maximum: each spline's log-likelihood
+has at most one maximum, which its exact gradient and Hessian locate, and no
+fit here has a lower log-likelihood than flexsurvspline's by more than
+`r dif(max(0, -spline_rows$difference[spline_rows$kind == "log-likelihood"]))`.
+The hazards that `plot()` draws for these curves agree with flexsurv's
+`hsurvspline()` at the parameters of each curve: `r nrow(spline_haz)`
+hazards at five times, for each group (largest relative difference
+`r sci(max(spline_haz$relative))`).
+
 # Patient data from published curves
 
 `pex_reconstruct_ipd()` rebuilds patient data from the points read off a
@@ -2938,6 +3007,11 @@ model using R. *PharmacoEconomics*. 2026;44(4):389-408.
 Liu N, Zhou Y, Lee JJ. IPDfromKM: reconstruct individual patient data from
 published Kaplan-Meier survival curves. *BMC Medical Research Methodology*.
 2021;21:111. <https://doi.org/10.1186/s12874-021-01308-8>
+
+Loprinzi CL, Laurie JA, Wieand HS, et al. Prospective evaluation of
+prognostic variables from patient-completed questionnaires. *Journal of
+Clinical Oncology*. 1994;12(3):601-607.
+<https://doi.org/10.1200/JCO.1994.12.3.601>
 
 Moertel CG, Fleming TR, Macdonald JS, et al. Levamisole and fluorouracil for
 adjuvant therapy of resected colon carcinoma. *New England Journal of

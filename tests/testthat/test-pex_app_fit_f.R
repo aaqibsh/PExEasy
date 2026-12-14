@@ -404,3 +404,57 @@ test_that("the fit page fits cure models and puts in the formula of the group ch
                  one$weibull$formulas$survival)
   })
 })
+
+test_that("the fit page offers spline curves in both views", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- as.character(.pex_fit_ui())
+  for (id in c("fit_spline_scales", "fit_spline_knots")) {
+    expect_match(html, paste0("id=\"", id, "\""), fixed = TRUE)
+  }
+  for (choice in c("value=\"spline\"", "value=\"spline_odds\"", "value=\"spline_normal\"",
+                   "name=\"fit_spline_knots\" value=\"1\" checked=\"checked\"",
+                   "name=\"fit_spline_knots\" value=\"2\" checked=\"checked\"",
+                   "name=\"fit_spline_knots\" value=\"5\"/>")) {
+    expect_match(html, choice, fixed = TRUE)
+  }
+  expect_false(grepl("name=\"fit_spline_scales\" value=\"spline\" checked", html, fixed = TRUE))
+  expect_match(html, "data-display-if=\"input.fit_cure == &#39;none&#39;\"", fixed = TRUE)
+  expect_false(grepl("pex-expert", html, fixed = TRUE))
+  expect_match(paste(.pex_guided_text$fit, collapse = " "), "spline", fixed = TRUE)
+})
+
+test_that("the fit page fits each spline scale with each number of knots chosen", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(flexsurv::bc[, c("recyrs", "censrec", "group")], path, row.names = FALSE)
+  bc <- utils::read.csv(path)
+  initial <- pex_example("cancer_psm")
+  shiny::testServer(.pex_server(initial), {
+    session$flushReact()
+    session$setInputs(fit_source = "file", fit_file = list(datapath = path, name = "bc.csv"))
+    session$setInputs(fit_unit = "years", fit_time = "recyrs", fit_event = "censrec",
+                      fit_group = "group", fit_groups = c("Good", "Medium", "Poor"),
+                      fit_name = "rfs", fit_dists = "weibull",
+                      fit_spline_scales = c("spline_odds", "spline"),
+                      fit_spline_knots = c("2", "1"), fit_run = 1)
+    want <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                             distributions = c("weibull", "spline_1", "spline_2", "spline_odds_1",
+                                               "spline_odds_2"))
+    expect_equal(fit_page$fits(), want)
+    expect_match(output$fit_table, "spline, odds scale, 2 internal knots", fixed = TRUE)
+    session$setInputs(fit_dists = character(0), fit_spline_knots = character(0), fit_run = 2)
+    expect_match(output$fit_note$html,
+                 "Choose the number of internal knots of the spline curves.", fixed = TRUE)
+    session$setInputs(fit_spline_scales = character(0), fit_run = 3)
+    expect_match(output$fit_note$html, "Choose at least one distribution.", fixed = TRUE)
+    session$setInputs(fit_dists = "weibull", fit_spline_scales = "spline_normal",
+                      fit_spline_knots = "1", fit_cure = "mixture", fit_run = 4)
+    expect_equal(names(fit_page$fits()), "weibull")
+    expect_equal(attr(fit_page$fits(), "data")$cure, "mixture")
+    session$setInputs(fit_dists = character(0), fit_run = 5)
+    expect_match(output$fit_note$html, "Choose at least one distribution.", fixed = TRUE)
+  })
+})

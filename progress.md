@@ -229,7 +229,9 @@ a value in a way `testServer()` cannot show it:
    encoding = "latin1")`, checked in both locales. (10.3) The new test
    "pex_plot_budget_impact draws a PSA's budget impact with its interval"
    uses the same helper, so it errors the same way in a UTF-8 locale and
-   passes in the C locale (5 expectations); the fix covers it too.
+   passes in the C locale (5 expectations); the fix covers it too. (10.21)
+   So does the new test "plot draws spline curves, with dashed and dotted
+   lines past eight curves" (10 expectations in the C locale).
 9. `test-pex_app_f.R`, "the Changes card lists edits since opening and
    changes from a saved file" (7.40): the test sends its grid edit as
    `jsonlite::toJSON(..., digits = NA)`, which writes numbers with 15
@@ -13323,7 +13325,9 @@ Specification (10.21).
     for `pex_fit_survival()`, `pex_survival_fit()` and the app), D112,
     CLAUDE.md, the function index.
 16. Cross-check: a block after the cure models', as design 13: per fit,
-    the knots, each estimate and standard error, and the log-likelihood.
+    the knots, each estimate and standard error, and the log-likelihood;
+    and each curve's hazard at five times, for each group, against
+    flexsurv's `hsurvspline()`.
 
 Plan (10.21).
 
@@ -13366,3 +13370,46 @@ standard and cure fits keep their code path (`.pex_mle()`'s new arguments
 are optional), so every existing test stands; the reader's label of a
 flexsurvspline fit gains its knots, which no existing test checks; no
 dependency is added.
+
+Status (10.21): done, but for the test fixes of 5.1 (item 8 now also
+names the new plot test). Tests: the twelve new blocks pass (eight of the
+fitter, two of the reader, two of the app page), but for the plot of more
+than eight curves in a UTF-8 locale, which errors in the helper of item 8
+and passes in the C locale. The three files of the changed functions, run
+again after the review's fixes, give only the known failures (items 6, 8
+and 34) and the baseline's warnings; the full suite, run before the
+fixes, adds to the baseline's 37 failing blocks only that plot block,
+with 7,416 expectations passing (7,318 before). Cross-check: 6,054
+numbers, all agree, 963 of them new, the CSV's other rows unchanged. The
+36 fits (four datasets, 1 to 3 knots on each scale) give 558 rows: knots
+identical, estimates within 7.4e-8, log-likelihoods within 2.3e-13 and
+standard errors within 1.4e-8 relative. The other 405 rows are the
+hazards of each curve and group at five times, equal to `hsurvspline()`'s
+within 1.3e-15 relative; spec 16 gained them during the implementation,
+as design 10's hazard is new code. The standard errors' reference on the
+hazard and odds scales is not flexsurv's own, as design 13 had it:
+flexsurv passes the covariance through Matrix's `nearPD()`, which moved
+those of veteran's fit with 3 knots on the hazard scale by 1.1e-5 (the
+covariance's smallest eigenvalue is 5.5e-7 of its largest, below
+`nearPD()`'s 1e-6). The reference is flexsurv's analytic Hessian
+inverted as it is, within 6.0e-10 of PEx Easy's, and D112 says so. The
+guide's chunk fits the veteran trial's standard arm and draws the
+hazards to 3 years. The page in a browser, in both views: the choices
+with 1 and 2 knots ticked, the table and the formulas with the knots, a
+spline placed on a state's curve, no choices with a cure model, the note
+without knots, the guided note; no console errors. The examples,
+`pkgdown::check_pkgdown()`, the guide's knit and the validation article
+pass. Speed (design 14): the fifteen spline curves on `bc` by group take
+0.23 s, the seven standard curves 0.25 s; on `veteran`, the splines take
+0.10 s.
+
+Code review (high): four findings, all fixed. (1) The cross-check left
+out, with a message, a fit that flexsurvspline could not refit from either
+start; such a fit now gives a row that disagrees. (2) The refusal of
+`distributions` that is not text, empty or NA named only the seven
+distributions; it now names the spline curves too (checked). (3)
+`.pex_mle()`'s default gradient, a one-line function, is written with
+`\()` (CLAUDE.md). (4) CLAUDE.md's summary and validation lines now name
+the splines and D112. After the fixes, the cross-check's spline block
+gives the same 963 rows, and the fitter's tests the same results in both
+locales.

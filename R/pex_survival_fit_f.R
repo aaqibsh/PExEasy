@@ -94,6 +94,13 @@
 #' distribution gives values below 0 in more than 0.1% of the samples. The
 #' other links keep the cure fraction between 0 and 1.
 #'
+#' A spline fit's formulas write its knots out, and its label gives their
+#' number, such as "spline, hazard scale, 2 internal knots". Its curve falls
+#' at each event, as the likelihood needs, but can rise between events, so
+#' that its survival rises where the spline of log time falls; such a curve
+#' is not a survival curve, and `pex_survival_fit()` warns of the first
+#' covariate pattern where it does, with the knots around the fall.
+#'
 #' A fit with background hazards (flexsurv's `bhazard`), such as the hazards
 #' of a life table, estimates the excess hazard alone: its curve is a relative
 #' survival curve, to be combined with the population's survival in the
@@ -131,8 +138,9 @@
 #'     `surv_*()` formula), `probability` (a `tp_*()` formula) and, for a
 #'     cure model, `cure_fraction`;
 #'   * `curve`: the `name`, `distribution`, `label`, `unit` and `clock`; for
-#'     a cure model also `cure` (`"mixture"` or `"non_mixture"`) and `link`,
-#'     and `relative = TRUE` for a fit with background hazards;
+#'     a cure model also `cure` (`"mixture"` or `"non_mixture"`) and `link`;
+#'     for a spline, `knots`, its knots on log time; and `relative = TRUE`
+#'     for a fit with background hazards;
 #'   * `statistics`: the number of people `n`, the `events`, the
 #'     `log_likelihood`, `aic` and `bic` (with the number of people, as
 #'     flexsurv's `BIC()`), or `NULL` if the fit does not keep them;
@@ -296,12 +304,30 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     statistics <- list(n = fit$N, events = fit$events, log_likelihood = fit$loglik,
                        aic = fit$AIC, bic = -2 * fit$loglik + fit$npars * log(fit$N))
   }
+  patterns <- .pex_fit_patterns(fit, newdata, coefs, !is.null(cure), fn)
   out <- .pex_fit_curve(list(helper = helper, pars = pars, log_scale = log_scale,
                              estimates = est, opt = opt, cov = v, coefs = coefs,
-                             patterns = .pex_fit_patterns(fit, newdata, coefs, !is.null(cure), fn),
-                             knots = knots,
+                             patterns = patterns, knots = knots,
                              statistics = statistics, cure = cure),
                         name, unit, clock, fn)
+  # A spline that falls between two knots gives a survival that rises there
+  # (D112): each covariate pattern's gammas, with its covariates' effects.
+  if (!is.null(knots)) {
+    gammas <- matrix(est[seq_len(n_par)], nrow(patterns$design), n_par, byrow = TRUE)
+    for (j in seq_along(coefs)) {
+      on <- match(patterns$owner[j], pars)
+      gammas[, on] <- gammas[, on] + patterns$design[, j] * est[n_par + j]
+    }
+    for (i in seq_len(nrow(gammas))) {
+      rise <- .pex_spline_rise(gammas[i, ], knots)
+      if (is.null(rise)) next
+      times <- vapply(exp(rise), \(x) format(signif(x, 3)), "")
+      warning(fn, "(): the curve's survival rises between ", times[1L], " and ", times[2L], " ",
+              unit, if (nrow(gammas) > 1L) paste0(" in row ", i, " of the formulas"),
+              ", where its spline falls, so it is not a survival curve.", call. = FALSE)
+      break
+    }
+  }
   # A relative survival model: flexsurv keeps the background hazards in the
   # model frame.
   bhazard <- fit$data$m[["(bhazard)"]]
@@ -327,8 +353,12 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 
 # A curve's label, such as "Weibull" or, for a cure model, "mixture cure,
 # Weibull".
-.pex_fit_label <- function(helper, cure = NULL) {
+.pex_fit_label <- function(helper, cure = NULL, knots = NULL) {
   label <- .pex_fit_labels[[helper]]
+  if (!is.null(knots)) {
+    n <- length(knots) - 2L
+    label <- paste0(label, ", ", n, " internal knot", if (n != 1L) "s")
+  }
   if (is.null(cure)) return(label)
   paste0(if (cure$mixture) "mixture" else "non-mixture", " cure, ", label)
 }
@@ -420,7 +450,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     refuse(.pex_q(reserved[1L]), " is a reserved name: choose another 'name'.")
   }
 
-  label <- .pex_fit_label(helper, cure)
+  label <- .pex_fit_label(helper, cure, knots)
   on_log <- c(log_scale, rep(FALSE, length(coefs)))
   coef_text <- character(0)
   if (length(coefs) > 0L) {
@@ -496,6 +526,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   row.names(formulas) <- NULL
   out <- list(parameters = parameters, correlations = correlations, formulas = formulas)
   curve <- list(name = name, distribution = helper, label = label, unit = unit, clock = clock)
+  if (!is.null(knots)) curve$knots <- unname(knots)
   if (!is.null(cure)) {
     curve$cure <- if (cure$mixture) "mixture" else "non_mixture"
     curve$link <- cure$link

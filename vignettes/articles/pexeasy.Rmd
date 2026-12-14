@@ -698,6 +698,47 @@ standard error are not reliable, so `pex_fit_survival()` lists such a fit
 without a curve, naming the groups. As for a fit by flexsurvcure, check that
 the cure fractions of the others are plausible.
 
+Where no distribution follows the data's hazard, a spline curve may.
+`"spline_<k>"`, `"spline_odds_<k>"` and `"spline_normal_<k>"` are the
+Royston-Parmar curves (Royston and Parmar 2002) that flexsurv's
+`flexsurvspline()` fits: the log cumulative hazard, the log cumulative odds
+or the probit of the event by each time is a natural cubic spline of log
+time, with k internal knots, from 1 to 5, at quantiles of the log event
+times. The standard arm's hazard falls over the first weeks and rises again
+after about three months:
+
+```{r, fig.width = 7, fig.height = 3.5}
+standard <- vet[vet$arm == "Standard", ]
+spline_fits <- pex_fit_survival(standard, "years", "died", "os",
+                                distributions = c("weibull", "lognormal", "spline_1",
+                                                  "spline_2", "spline_3", "spline_odds_2"))
+summary(spline_fits)[, c("label", "parameters", "aic")]
+plot(spline_fits, distributions = c("weibull", "spline_3", "spline_odds_2"),
+     max_time = 3, type = "hazard")
+```
+
+The spline with three internal knots on the hazard scale has the lowest AIC,
+and its hazard follows the fall and the rise. Each knot adds a parameter and
+a bend, so more knots follow the data more closely, noise included. Beyond
+the last knot, at the last death, a spline is a straight line in log time:
+the curve carries on as a Weibull (hazard scale), log-logistic (odds scale)
+or lognormal (normal scale) curve, with the shape that the last deaths give
+it. Here the hazard of the spline on the hazard scale stays level, while that
+of the spline on the odds scale, which fits nearly as well, keeps falling:
+the extrapolation rests on few deaths, so it needs the same scrutiny as any
+other curve's (Rutherford et al. 2020). The formulas write the knots out:
+
+```{r}
+spline_fits$spline_3$formulas$survival
+```
+
+A spline need only fall at each death, and between deaths one can rise, so
+that it is not a survival curve: `pex_fit_survival()` lists such a fit as not
+converged, and also one whose knots coincide, which happens with few
+distinct times of death. A group changes only the spline's first
+coefficient, `gamma0`: on the hazard scale this is a hazard ratio, constant
+over time, as in `flexsurvspline()`.
+
 ## Curves from published figures
 
 Most trials publish their survival only as Kaplan-Meier curves.
@@ -787,8 +828,10 @@ Step 6a of the app, *Fit survival curves*, does all of this without code. It
 reads a CSV or tab-separated file with one row per person and the names of
 its columns in the first line, or rebuilds each published curve from the
 points and the numbers at risk pasted into two boxes (from a digitizer and a
-spreadsheet, for example). It fits the distributions ticked to the groups
-ticked and lists them by AIC, with a plot of the curves or of their hazards
+spreadsheet, for example). It fits the distributions ticked, and the spline
+curves of each scale ticked with each number of internal knots ticked, to the
+groups ticked and lists them by AIC, with a plot of the curves or of their
+hazards
 to the end of the model's time horizon, or of the groups' log cumulative
 hazards. The curve with the lowest AIC is chosen first, with the
 reminder that the choice also weighs the plot and the extrapolation. The

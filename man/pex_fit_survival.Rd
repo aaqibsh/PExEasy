@@ -41,8 +41,10 @@ names beside it.}
 
 \item{distributions}{Distributions to fit: any of \code{"exponential"},
 \code{"weibull"}, \code{"gompertz"}, \code{"loglogistic"}, \code{"lognormal"}, \code{"gamma"} and
-\code{"gengamma"} (all of them by default). In \code{plot()}, the fitted curves to
-draw (all of them by default).}
+\code{"gengamma"} (all of them by default), and spline curves on the hazard,
+odds or normal scale with 1 to 5 internal knots, such as \code{"spline_2"},
+\code{"spline_odds_2"} or \code{"spline_normal_2"} (2 internal knots). In
+\code{plot()}, the fitted curves to draw (all of them by default).}
 
 \item{unit}{Unit of the times in \code{data}: \code{"years"}, \code{"months"}, \code{"weeks"}
 or \code{"days"}. The formulas convert the model's years to it.}
@@ -91,9 +93,10 @@ hazards, or one panel of the groups' log cumulative hazards, and returns
 \description{
 Fits the standard parametric survival curves to right-censored times by
 maximum likelihood: the exponential, Weibull, Gompertz, log-logistic,
-lognormal, gamma and generalized gamma (NICE DSU TSD 14), or mixture or
-non-mixture cure models built on them. Each fit is a
-curve as from \code{\link[=pex_survival_fit]{pex_survival_fit()}}, with flexsurv's parameters, the
+lognormal, gamma and generalized gamma (NICE DSU TSD 14), mixture or
+non-mixture cure models built on them, or Royston-Parmar spline curves.
+Each fit is a curve as from \code{\link[=pex_survival_fit]{pex_survival_fit()}}, with flexsurv's
+parameters, the
 standard errors and correlations of the estimates, and the formulas of the
 curve for each group, so \code{\link[=pex_add_survival_fit]{pex_add_survival_fit()}} adds it to a model. The
 log-likelihood, AIC and BIC of each fit, and the plots of the fitted
@@ -127,6 +130,30 @@ follow-up seldom tell apart from a hazard that keeps falling: check that it
 is plausible, such as against longer follow-up or the mortality of the
 general population (Rutherford et al. 2020).
 
+A spline curve, \code{"spline_<k>"}, \code{"spline_odds_<k>"} or
+\code{"spline_normal_<k>"}, is a Royston-Parmar curve as flexsurv's
+\code{flexsurvspline()} fits it, with k = 1 to 5 internal knots (Royston and
+Parmar 2002): a natural cubic spline s(x) of log time x is the log
+cumulative hazard (hazard scale), the log cumulative odds of the event
+(odds scale) or minus the probit of survival (normal scale). Its knots are
+flexsurvspline's: the smallest and largest log event time, and the
+quantiles of the log event times at equal steps of probability between
+them, all groups together. Its parameters are flexsurvspline's \code{gamma0},
+\code{gamma1}, ..., and its formulas use \code{\link[=surv_spline]{surv_spline()}} and \code{\link[=tp_spline]{tp_spline()}}, or
+their \verb{_odds} and \verb{_normal} forms, with the knots written in them; the
+curve's \code{curve$knots} holds them. With \code{group}, each group other than the
+first has a coefficient on \code{gamma0}, as flexsurvspline's \code{~ group}: a log
+hazard ratio on the hazard scale, a log odds ratio on the odds scale and a
+shift of the probit on the normal scale. Beyond the last knot, s is a
+straight line in log time, so the curve carries on as a Weibull,
+log-logistic or lognormal curve, whose shape the data near the last knot
+set. Each knot adds a parameter: more knots follow the data more closely
+and may follow their noise. A spline is fitted where it falls at every
+event, but it can rise between events; one that rises at its best values,
+so is not a survival curve, is listed as not converged, as is one whose
+knots coincide, which happens with few distinct event times. Spline curves
+have no cure model.
+
 Where the likelihood keeps rising as a cure fraction falls towards 0, its
 maximum is at the edge of the model, where the estimate and its standard
 error are not reliable. A fit whose best values have a cure fraction below
@@ -136,8 +163,11 @@ cured. Such a fit is stopped once a cure fraction falls below 1e-8.
 
 The fits start from simpler ones (the Weibull, Gompertz and gamma from the
 exponential, the generalized gamma from the best of the Weibull, lognormal
-and gamma, which it contains), so a curve fits at least as well as those
-it contains. Cure models start in the same way from the cure models they
+and gamma, which it contains, and a spline from the Weibull, log-logistic
+or lognormal curve, its curve with no knots), so a curve fits at least as
+well as those it contains. A spline curve's likelihood has at most one
+maximum, which its exact gradient and Hessian find. Cure models start in
+the same way from the cure models they
 contain, and a cure fraction with nothing to start from at the end of its
 group's Kaplan-Meier curve. A curve whose likelihood has no maximum, which
 happens with few events or with a distribution that does not suit the
@@ -162,6 +192,14 @@ cure_fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
                               group = "group", cure = "mixture")
 cure_fits
 cure_fits$lognormal$cure_fraction
+
+# Spline curves with 1 and 2 internal knots on the hazard scale
+splines <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                            group = "group",
+                            distributions = c("weibull", "spline_1",
+                                              "spline_2"))
+summary(splines)
+plot(splines, max_time = 15, type = "hazard")
 }
 \references{
 Amdahl J. flexsurvcure: flexible parametric cure models. R package version
@@ -177,6 +215,11 @@ cure fraction in population-based cancer survival analysis.
 Latimer N. \emph{NICE DSU Technical Support Document 14: survival analysis for
 economic evaluations alongside clinical trials - extrapolation with
 patient-level data}. 2011 (updated 2013).
+
+Royston P, Parmar MKB. Flexible parametric proportional-hazards and
+proportional-odds models for censored survival data, with application to
+prognostic modelling and estimation of treatment effects. \emph{Statistics in
+Medicine}. 2002;21(15):2175-2197.
 
 Rutherford MJ, Lambert PC, Sweeting MJ, et al. \emph{NICE DSU Technical Support
 Document 21: flexible methods for survival analysis}. 2020.

@@ -3704,3 +3704,63 @@ later), **Open** (needs your input before going further).
   Estimating and modeling the cure fraction in population-based cancer
   survival analysis. Biostatistics. 2007;8(3):576-594.
   doi:10.1093/biostatistics/kxl030.
+
+### D112. Spline curves fitted in base R — Adopted **[discuss]**
+- **What:** `pex_fit_survival()` also fits Royston-Parmar spline curves:
+  `distributions` takes "spline_<k>", "spline_odds_<k>" and
+  "spline_normal_<k>", k = 1 to 5 internal knots, on the hazard, odds or
+  normal scale (10.21); the app's page *6a. Fit survival curves* offers
+  them (*Spline curves*, *Internal knots*), so the web version fits them
+  too. A spline curve, fitted or read with `pex_survival_fit()`, is
+  labeled with its number of internal knots ("spline, hazard scale, 2
+  internal knots") and keeps its knots in `curve$knots`; a fit whose
+  curve rises between events, or whose knots coincide, is listed as not
+  converged, and `pex_survival_fit()` warns of a flexsurvspline fit whose
+  curve rises.
+- **Why:** NICE DSU TSD 21 recommends flexible curves where the standard
+  ones do not follow the data's hazard; without this, they needed R and
+  flexsurv, which the app and the web version lack (D75, D77).
+- **How:** the knots are flexsurvspline's (the smallest and largest log
+  event time and the log event times' quantiles between them). The
+  log-likelihood is a sum of terms concave in s and s', which are linear
+  in the estimates, so it has at most one maximum; BFGS with its exact
+  gradient, then Newton steps with its exact Hessian, whose inverse is
+  the covariance. Each scale starts from its spline with no knot, the
+  Weibull, log-logistic or lognormal fit, so a spline fits at least as
+  well. Between knots s' is quadratic, so whether a curve rises is exact
+  from three values per interval. The parameters and formulas are those
+  of `pex_survival_fit()` for the same flexsurvspline fit. Checked
+  against flexsurv 2.4.0 on four datasets, 1 to 3 knots on each scale (36
+  fits): knots identical, estimates within 7.4e-8, log-likelihoods within
+  2.3e-13, standard errors within 1.4e-8 relative, against flexsurv's
+  analytic Hessian inverted as it is (the standard errors flexsurv
+  reports pass through Matrix's `nearPD()`, which moves them by 1.1e-5 in
+  one fit) and, on the normal scale, where flexsurv has none, against
+  numDeriv in coordinates scaled by flexsurv's covariance; the hazards
+  equal `hsurvspline()`'s.
+- **[discuss]:** (1) The names: one call fits several splines of a scale,
+  so the number of knots is in the name; five knots at most keep the
+  app's choice short, and more crowd the event times. No knot is left
+  out, as the spline is then the Weibull, log-logistic or lognormal
+  curve. (2) `pex_survival_fit()`'s label of a flexsurvspline fit gains
+  its knots, so that the same curve gets the same descriptions whether
+  fitted here or with flexsurv. (3) A curve that rises between events at
+  its best values is listed as not converged rather than kept with a
+  warning: it is not a survival curve, and its probability of the event
+  in a cycle where it rises is below 0, which stops a Markov model
+  (ovarian, 5 knots on the hazard scale). (4) A group changes gamma0
+  only, as flexsurvspline's
+  `~ group`: proportional hazards on the hazard scale, proportional odds
+  on the odds scale; groups whose curves differ in shape are fitted
+  apart. (5) The knots are flexsurvspline's defaults, not chosen by the
+  user. (6) Each curve keeps its color by its place among the 22 names,
+  so the palette's eight colors repeat with a dashed and then a dotted
+  line, and the Weibull and the spline with 3 knots on the hazard scale
+  share orange.
+- References: Royston P, Parmar MKB. Flexible parametric
+  proportional-hazards and proportional-odds models for censored survival
+  data, with application to prognostic modelling and estimation of
+  treatment effects. Statistics in Medicine. 2002;21(15):2175-2197.
+  doi:10.1002/sim.1203. Rutherford MJ, Lambert PC, Sweeting MJ, et al.
+  NICE DSU Technical Support Document 21: flexible methods for survival
+  analysis. 2020.

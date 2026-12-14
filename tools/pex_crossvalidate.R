@@ -4550,6 +4550,143 @@ if (has("flexsurvcure", "flexsurv", "survival", "numDeriv")) {
   }
 }
 
+# flexsurv: spline curves fitted to data -----------------------------------------------
+
+if (has("flexsurv", "survival", "numDeriv")) {
+  # pex_fit_survival() fits Royston-Parmar spline curves with 1 to 5 internal
+  # knots on the hazard, odds and normal scales in base R (D112). With 1 to 3
+  # knots on each scale, its knots, estimates, standard errors and
+  # log-likelihoods are compared with flexsurv's flexsurvspline() at a tight
+  # tolerance (reltol 1e-14), fitted from its own start and from PEx Easy's
+  # estimates, the fit with the higher log-likelihood the reference
+  # (flexsurvspline stops short of the maximum on the normal scale from its
+  # own start): on bc by prognostic group, survival's veteran data as one
+  # curve, in days, colon (deaths, in years) by treatment and lung by sex, in
+  # days. A group has a coefficient on gamma0. On the hazard and odds scales,
+  # the reference standard errors are those of flexsurv's analytic Hessian,
+  # inverted as it is: flexsurv's own pass through Matrix's nearPD(), which
+  # raises the eigenvalues of the covariance below 1e-6 of the largest, and
+  # so moves those of veteran's fit with 3 knots on the hazard scale by 1.1e-5
+  # relative. On the normal scale it has no analytic Hessian, and optim's by
+  # finite differences is up to 0.4% off, so the reference standard errors
+  # are those of the Hessian of
+  # flexsurv's log-likelihood (dsurvspline() and psurvspline()) by numDeriv's
+  # Richardson extrapolation, in coordinates scaled by flexsurv's own
+  # numerical covariance (times 1.2), in which every direction has a
+  # curvature near 1: so taken, they agree within 3.2e-9 with flexsurv's
+  # analytic ones on eight hazard and odds fits, where steps relative to each
+  # estimate are up to 2e-3 off. Each curve's hazard at five times, for each
+  # group, is compared with flexsurv's hsurvspline() at PEx Easy's parameters.
+  spline_loglik <- function(b, time, event, gi, knots, scale) {
+    k <- length(knots)
+    gamma <- matrix(b[seq_len(k)], length(time), k, byrow = TRUE)
+    if (length(b) > k) gamma[, 1L] <- gamma[, 1L] + c(0, b[-seq_len(k)])[gi]
+    e <- event == 1
+    sum(flexsurv::dsurvspline(time[e], gamma[e, , drop = FALSE], knots = knots, scale = scale,
+                              log = TRUE)) +
+      sum(flexsurv::psurvspline(time[!e], gamma[!e, , drop = FALSE], knots = knots,
+                                scale = scale, lower.tail = FALSE, log.p = TRUE))
+  }
+  # The Hessian of f at b by numDeriv in the coordinates z with
+  # b + L (z - 1), where V = L L'.
+  scaled_hessian <- function(f, b, V, ...) {
+    L <- t(chol(V))
+    hz <- numDeriv::hessian(\(z) f(b + drop(L %*% (z - 1)), ...), rep(1, length(b)))
+    Li <- solve(L)
+    t(Li) %*% hz %*% Li
+  }
+  colon_deaths <- subset(survival::colon, etype == 2)
+  colon_deaths$years <- colon_deaths$time / 365.25
+  lung_sex <- transform(survival::lung, status = status - 1,
+                        sex = factor(sex, 1:2, c("Male", "Female")))
+  spline_sets <- list(
+    list(label = "Spline curves fitted by PEx Easy to flexsurv's bc data by prognostic group",
+         data = flexsurv::bc, time = "recyrs", event = "censrec", group = "group",
+         unit = "years"),
+    list(label = "Spline curves fitted by PEx Easy to survival's veteran data, in days",
+         data = survival::veteran, time = "time", event = "status", group = NULL,
+         unit = "days"),
+    list(label = paste("Spline curves fitted by PEx Easy to survival's colon data (deaths)",
+                       "by treatment, in years"),
+         data = colon_deaths, time = "years", event = "status", group = "rx", unit = "years"),
+    list(label = "Spline curves fitted by PEx Easy to survival's lung data by sex, in days",
+         data = lung_sex, time = "time", event = "status", group = "sex", unit = "days"))
+  spline_scales <- c(spline = "hazard", spline_odds = "odds", spline_normal = "normal")
+  spline_names <- paste0(rep(names(spline_scales), each = 3L), "_", 1:3)
+  spline_fit_rows <- lapply(spline_sets, function(set) {
+    f <- stats::as.formula(paste0("survival::Surv(", set$time, ", ", set$event, ") ~ ",
+                                  if (is.null(set$group)) "1" else set$group))
+    time <- set$data[[set$time]]
+    event <- set$data[[set$event]]
+    gi <- if (is.null(set$group)) rep(1L, length(time)) else
+      as.integer(factor(set$data[[set$group]]))
+    fits <- pex_fit_survival(set$data, set$time, set$event, "s", group = set$group,
+                             unit = set$unit, distributions = spline_names)
+    table <- attr(fits, "table")
+    t_at <- hazard_times[[set$unit]]
+    levels <- attr(fits, "data")$levels
+    do.call(rbind, lapply(spline_names, function(dist) {
+      k <- as.integer(sub("^.*_", "", dist))
+      scale <- spline_scales[[sub("_[0-9]$", "", dist)]]
+      row <- table[table$distribution == dist, ]
+      if (!row$converged) {
+        return(compare("flexsurvspline fit", version_of("flexsurv"), set$label,
+                       paste0(row$label, ": converged"), "", 0, 1, 0))
+      }
+      x <- fits[[dist]]
+      p <- x$parameters
+      reference_fit <- function(...) {
+        tryCatch(suppressWarnings(flexsurv::flexsurvspline(
+          f, data = set$data, k = k, scale = scale,
+          control = list(reltol = 1e-14, maxit = 10000), ...)), error = function(e) NULL)
+      }
+      candidates <- Filter(Negate(is.null), list(reference_fit(), reference_fit(inits = p$value)))
+      if (length(candidates) == 0L) {
+        # Without a reference, a row that disagrees, so that the gap shows.
+        return(compare("flexsurvspline fit", version_of("flexsurv"), set$label,
+                       paste0(row$label, ": refitted by flexsurvspline"), "", 0, 1, 0))
+      }
+      ref <- candidates[[which.max(vapply(candidates, `[[`, numeric(1), "loglik"))]]
+      b <- unname(ref$res.t[, "est"])
+      knots <- unname(ref$knots)
+      stopifnot(abs(spline_loglik(b, time, event, gi, knots, scale) - ref$loglik) < 1e-8)
+      se_ref <- sqrt(diag(solve(ref$opt$hessian)))
+      if (scale == "normal") {
+        hessian <- scaled_hessian(spline_loglik, b, ref$cov * 1.2, time = time, event = event,
+                                  gi = gi, knots = knots, scale = scale)
+        se_ref <- sqrt(diag(solve(-hessian)))
+      }
+      name <- paste0(row$label, ": ", sub("^s_", "", p$name))
+      fit_rows <- rbind(
+        compare("flexsurvspline fit", version_of("flexsurv"), set$label,
+                paste0(row$label, ": knot ", seq_along(knots)), "", x$curve$knots, knots,
+                1e-12),
+        compare("flexsurvspline fit", version_of("flexsurv"), set$label,
+                paste(name, "estimate"), "", p$value, b, 1e-5),
+        compare("flexsurvspline fit", version_of("flexsurv"), set$label,
+                paste(name, "standard error"), "", p$se, se_ref, 1e-4 * se_ref),
+        compare("flexsurvspline fit", version_of("flexsurv"), set$label,
+                paste0(row$label, ": log-likelihood"), "", x$statistics$log_likelihood,
+                ref$loglik, 1e-6))
+      gamma <- p$value[seq_len(k + 2L)]
+      hazard <- do.call(rbind, lapply(seq_len(max(1L, length(levels))), function(g) {
+        gamma_g <- gamma
+        if (g > 1L) gamma_g[1L] <- gamma_g[1L] + p$value[k + 1L + g]
+        reference <- flexsurv::hsurvspline(t_at, gamma_g, knots = x$curve$knots, scale = scale)
+        compare("flexsurv hazard", version_of("flexsurv"),
+                sub("Spline curves fitted by PEx Easy", "Hazards of the spline curves fitted",
+                    set$label),
+                paste0(row$label, " hazard at ", t_at, " ", set$unit,
+                       if (length(levels) > 0L) paste0(", ", levels[g])), "",
+                .pex_fit_hazard_values(x, g, t_at / .pex_unit_per_year[[set$unit]]),
+                reference, exact(reference))
+      }))
+      rbind(fit_rows, hazard)
+    }))
+  })
+  checks$spline_fitted <- do.call(rbind, spline_fit_rows)
+}
+
 # Guyot's algorithm: patient data from published curves --------------------------------
 
 if (has("IPDfromKM", "survival")) {

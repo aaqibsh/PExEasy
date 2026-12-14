@@ -31,6 +31,13 @@
 .pex_mle_fit_order <- c("exponential", "weibull", "gompertz", "gamma", "lognormal",
                         "loglogistic", "gengamma")
 
+# Royston-Parmar spline curves (D112): the name of the survival helper and the
+# number of internal knots, 1 to 5, and the standard curve that starts each
+# scale's splines, the spline whose coefficients past gamma1 are 0.
+.pex_spline_fits <- paste0(rep(c("spline", "spline_odds", "spline_normal"), each = 5L), "_", 1:5)
+.pex_spline_sources <- c(spline = "weibull", spline_odds = "loglogistic",
+                         spline_normal = "lognormal")
+
 # log(1 + exp(x)) without overflow.
 .pex_log1pexp <- function(x) pmax(x, 0) + log1p(exp(-abs(x)))
 
@@ -170,6 +177,118 @@
   sum(log(-log_theta[e]) + u$f) - sum(expm1(u$S) * log_theta)
 }
 
+# The basis of a Royston-Parmar spline of log time `x` with the given knots,
+# as .pex_spline() and flexsurv build it, and its derivative in x: B has the
+# columns 1, x and v_j(x), D the columns 0, 1 and
+# v_j'(x) = 3 ((x - k_j)_+^2 - l_j (x - k_min)_+^2 - (1 - l_j) (x - k_max)_+^2),
+# so that s = B gamma and s' = D gamma (D112).
+.pex_spline_basis <- function(x, knots) {
+  m <- length(knots)
+  k_min <- knots[1L]
+  k_max <- knots[m]
+  B <- D <- matrix(0, length(x), m)
+  B[, 1L] <- 1
+  B[, 2L] <- x
+  D[, 2L] <- 1
+  above_min <- pmax(x - k_min, 0)
+  above_max <- pmax(x - k_max, 0)
+  for (j in seq_len(m - 2L)) {
+    l <- (k_max - knots[j + 1L]) / (k_max - k_min)
+    above <- pmax(x - knots[j + 1L], 0)
+    B[, j + 2L] <- above^3 - l * above_min^3 - (1 - l) * above_max^3
+    D[, j + 2L] <- 3 * (above^2 - l * above_min^2 - (1 - l) * above_max^2)
+  }
+  list(B = B, D = D)
+}
+
+# The negative log-likelihood of a spline curve on the scale "hazard", "odds"
+# or "normal" (D112), with its gradient and Hessian, as functions of the
+# estimates theta: the gammas, then the groups' coefficients on gamma0 (the
+# columns of X). With s = [B X] theta and s' = D gamma at each person's log
+# time (.pex_spline_basis()), the log-likelihood is the sum over the events
+# of log s' - log t + a(s) and over the censored times of b(s):
+#   hazard: a = s - e^s,             b = -e^s
+#   odds:   a = s - 2 log(1 + e^s),  b = -log(1 + e^s)
+#   normal: a = log phi(s),          b = log Phi(-s)
+# Its gradient and Hessian are sums of the basis rows times 1 / s', a', a'',
+# b' and b''. Each term is concave in s or s', which are linear in theta, so
+# the log-likelihood has at most one maximum. Where s' is not above 0 at an
+# event, the curve has no density there, and the value is infinite.
+.pex_spline_nll <- function(scale, B, D, X, dat) {
+  BX <- cbind(B, X)
+  Be <- BX[dat$ev, , drop = FALSE]
+  Bc <- BX[dat$ce, , drop = FALSE]
+  De <- cbind(D, matrix(0, nrow(D), ncol(X)))[dat$ev, , drop = FALSE]
+  sum_log_t <- sum(dat$lt[dat$ev])
+  # The log-likelihood with s' and the derivatives of a and b, or NULL where
+  # theta is outside the model.
+  terms <- function(theta) {
+    ds <- drop(De %*% theta)
+    if (!all(ds > 0)) return(NULL)
+    se <- drop(Be %*% theta)
+    sc <- drop(Bc %*% theta)
+    r <- switch(
+      scale,
+      hazard = {
+        ee <- exp(se)
+        ec <- exp(sc)
+        list(ll = sum(se - ee) - sum(ec), a1 = 1 - ee, a2 = -ee, b1 = -ec, b2 = -ec)
+      },
+      odds = {
+        pe <- stats::plogis(se)
+        pc <- stats::plogis(sc)
+        list(ll = sum(se - 2 * .pex_log1pexp(se)) - sum(.pex_log1pexp(sc)),
+             a1 = 1 - 2 * pe, a2 = -2 * pe * (1 - pe), b1 = -pc, b2 = -pc * (1 - pc))
+      },
+      normal = {
+        log_s <- stats::pnorm(sc, lower.tail = FALSE, log.p = TRUE)
+        # phi(s) / Phi(-s), the derivative of -log Phi(-s).
+        ratio <- exp(stats::dnorm(sc, log = TRUE) - log_s)
+        list(ll = sum(stats::dnorm(se, log = TRUE)) + sum(log_s), a1 = -se,
+             a2 = rep(-1, length(se)), b1 = -ratio, b2 = -ratio * (ratio - sc))
+      })
+    r$ll <- r$ll + sum(log(ds)) - sum_log_t
+    if (!is.finite(r$ll)) return(NULL)
+    r$ds <- ds
+    r
+  }
+  list(
+    value = function(theta) {
+      r <- terms(theta)
+      if (is.null(r)) Inf else -r$ll
+    },
+    gradient = function(theta) {
+      r <- terms(theta)
+      if (is.null(r)) return(rep(NA_real_, length(theta)))
+      -(colSums(De / r$ds) + colSums(Be * r$a1) + colSums(Bc * r$b1))
+    },
+    hessian = function(theta) {
+      r <- terms(theta)
+      if (is.null(r)) return(matrix(NA_real_, length(theta), length(theta)))
+      crossprod(De / r$ds) - crossprod(Be * r$a2, Be) - crossprod(Bc * r$b2, Bc)
+    })
+}
+
+# Whether a spline's survival rises (D112): the two knots (log time) around
+# the first interval where s' = D gamma falls below 0, or NULL. Between two
+# knots s' is a quadratic in log time, so its least value there is exact from
+# its values at the ends and in the middle; below the first knot and beyond
+# the last it keeps its value there.
+.pex_spline_rise <- function(gamma, knots) {
+  for (a in seq_len(length(knots) - 1L)) {
+    x <- c(knots[a], (knots[a] + knots[a + 1L]) / 2, knots[a + 1L])
+    v <- drop(.pex_spline_basis(x, knots)$D %*% gamma)
+    half <- (x[3L] - x[1L]) / 2
+    # s' = c2 z^2 + c1 z + v[2], z being the distance from the middle.
+    c2 <- (v[1L] - 2 * v[2L] + v[3L]) / (2 * half^2)
+    c1 <- (v[3L] - v[1L]) / (2 * half)
+    least <- min(v)
+    if (c2 > 0 && abs(c1 / (2 * c2)) < half) least <- min(least, v[2L] - c1^2 / (4 * c2))
+    if (least < 0) return(knots[a + 0:1])
+  }
+  NULL
+}
+
 # The gradient of f at x by central differences with steps h.
 .pex_num_gradient <- function(f, x, h) {
   vapply(seq_along(x), function(i) {
@@ -218,22 +337,25 @@
   list(gradient = g, hessian = H, h = h)
 }
 
-# Minimizes the negative log-likelihood `nll` from `start`: BFGS with
-# central-difference gradients, then Newton steps with finite-difference
-# derivatives scaled to each parameter (.pex_num_derivatives()). Once the
-# Newton decrement g' H^-1 g (twice what a Newton step could still gain) is
-# below 1e-14, one more step polishes the estimates: its gain is below what a
+# Minimizes the negative log-likelihood `nll` from `start`: BFGS with the
+# gradient `gr`, then Newton steps with the gradient and the Hessian
+# `hessian`; without them, central-difference gradients and finite-difference
+# derivatives scaled to each parameter (.pex_num_derivatives()). `parscale`,
+# the typical size of each estimate, scales them for BFGS. Once the Newton
+# decrement g' H^-1 g (twice what a Newton step could still gain) is below
+# 1e-14, one more step polishes the estimates: its gain is below what a
 # double can show of the log-likelihood, so it is taken unless the
 # log-likelihood falls by more than rounding (1e-12 relative). The fit
 # converges when the Hessian is positive definite and the decrement is below
 # 1e-8; the covariance of the estimates is then the inverse of the Hessian.
-.pex_mle <- function(nll, start) {
+.pex_mle <- function(nll, start, gr = NULL, hessian = NULL, parscale = NULL) {
   fail <- function(...) list(converged = FALSE, note = paste0("did not converge: ", ...))
   f <- nll(start)
   if (!is.finite(f)) return(fail("the likelihood cannot be computed at the starting values"))
-  gr <- function(theta) .pex_num_gradient(nll, theta, 1e-5 * pmax(1, abs(theta)))
-  opt <- tryCatch(stats::optim(start, nll, gr, method = "BFGS",
-                               control = list(maxit = 1000L, reltol = 1e-12)),
+  if (is.null(gr)) gr <- \(theta) .pex_num_gradient(nll, theta, 1e-5 * pmax(1, abs(theta)))
+  control <- list(maxit = 1000L, reltol = 1e-12)
+  if (!is.null(parscale)) control$parscale <- parscale
+  opt <- tryCatch(stats::optim(start, nll, gr, method = "BFGS", control = control),
                   error = function(e) NULL)
   if (is.null(opt)) return(fail("the optimizer stopped with an error"))
   theta <- opt$par
@@ -244,7 +366,8 @@
   h <- 1e-3 * pmax(1, abs(theta))
   last <- FALSE
   for (iter in 1:21) {
-    d <- .pex_num_derivatives(nll, theta, h, f)
+    d <- if (is.null(hessian)) .pex_num_derivatives(nll, theta, h, f) else
+      list(gradient = gr(theta), hessian = hessian(theta), h = h)
     R <- NULL
     if (!is.null(d) && all(is.finite(d$hessian)) && all(is.finite(d$gradient))) {
       R <- tryCatch(chol(d$hessian), error = function(e) NULL)
@@ -305,9 +428,10 @@
 #'
 #' Fits the standard parametric survival curves to right-censored times by
 #' maximum likelihood: the exponential, Weibull, Gompertz, log-logistic,
-#' lognormal, gamma and generalized gamma (NICE DSU TSD 14), or mixture or
-#' non-mixture cure models built on them. Each fit is a
-#' curve as from [pex_survival_fit()], with flexsurv's parameters, the
+#' lognormal, gamma and generalized gamma (NICE DSU TSD 14), mixture or
+#' non-mixture cure models built on them, or Royston-Parmar spline curves.
+#' Each fit is a curve as from [pex_survival_fit()], with flexsurv's
+#' parameters, the
 #' standard errors and correlations of the estimates, and the formulas of the
 #' curve for each group, so [pex_add_survival_fit()] adds it to a model. The
 #' log-likelihood, AIC and BIC of each fit, and the plots of the fitted
@@ -340,6 +464,30 @@
 #' is plausible, such as against longer follow-up or the mortality of the
 #' general population (Rutherford et al. 2020).
 #'
+#' A spline curve, `"spline_<k>"`, `"spline_odds_<k>"` or
+#' `"spline_normal_<k>"`, is a Royston-Parmar curve as flexsurv's
+#' `flexsurvspline()` fits it, with k = 1 to 5 internal knots (Royston and
+#' Parmar 2002): a natural cubic spline s(x) of log time x is the log
+#' cumulative hazard (hazard scale), the log cumulative odds of the event
+#' (odds scale) or minus the probit of survival (normal scale). Its knots are
+#' flexsurvspline's: the smallest and largest log event time, and the
+#' quantiles of the log event times at equal steps of probability between
+#' them, all groups together. Its parameters are flexsurvspline's `gamma0`,
+#' `gamma1`, ..., and its formulas use [surv_spline()] and [tp_spline()], or
+#' their `_odds` and `_normal` forms, with the knots written in them; the
+#' curve's `curve$knots` holds them. With `group`, each group other than the
+#' first has a coefficient on `gamma0`, as flexsurvspline's `~ group`: a log
+#' hazard ratio on the hazard scale, a log odds ratio on the odds scale and a
+#' shift of the probit on the normal scale. Beyond the last knot, s is a
+#' straight line in log time, so the curve carries on as a Weibull,
+#' log-logistic or lognormal curve, whose shape the data near the last knot
+#' set. Each knot adds a parameter: more knots follow the data more closely
+#' and may follow their noise. A spline is fitted where it falls at every
+#' event, but it can rise between events; one that rises at its best values,
+#' so is not a survival curve, is listed as not converged, as is one whose
+#' knots coincide, which happens with few distinct event times. Spline curves
+#' have no cure model.
+#'
 #' Where the likelihood keeps rising as a cure fraction falls towards 0, its
 #' maximum is at the edge of the model, where the estimate and its standard
 #' error are not reliable. A fit whose best values have a cure fraction below
@@ -349,8 +497,11 @@
 #'
 #' The fits start from simpler ones (the Weibull, Gompertz and gamma from the
 #' exponential, the generalized gamma from the best of the Weibull, lognormal
-#' and gamma, which it contains), so a curve fits at least as well as those
-#' it contains. Cure models start in the same way from the cure models they
+#' and gamma, which it contains, and a spline from the Weibull, log-logistic
+#' or lognormal curve, its curve with no knots), so a curve fits at least as
+#' well as those it contains. A spline curve's likelihood has at most one
+#' maximum, which its exact gradient and Hessian find. Cure models start in
+#' the same way from the cure models they
 #' contain, and a cure fraction with nothing to start from at the end of its
 #' group's Kaplan-Meier curve. A curve whose likelihood has no maximum, which
 #' happens with few events or with a distribution that does not suit the
@@ -371,8 +522,10 @@
 #'   names beside it.
 #' @param distributions Distributions to fit: any of `"exponential"`,
 #'   `"weibull"`, `"gompertz"`, `"loglogistic"`, `"lognormal"`, `"gamma"` and
-#'   `"gengamma"` (all of them by default). In `plot()`, the fitted curves to
-#'   draw (all of them by default).
+#'   `"gengamma"` (all of them by default), and spline curves on the hazard,
+#'   odds or normal scale with 1 to 5 internal knots, such as `"spline_2"`,
+#'   `"spline_odds_2"` or `"spline_normal_2"` (2 internal knots). In
+#'   `plot()`, the fitted curves to draw (all of them by default).
 #' @param unit Unit of the times in `data`: `"years"`, `"months"`, `"weeks"`
 #'   or `"days"`. The formulas convert the model's years to it.
 #' @param clock The curves' clock, as in [pex_survival_fit()].
@@ -426,6 +579,11 @@
 #' economic evaluations alongside clinical trials - extrapolation with
 #' patient-level data*. 2011 (updated 2013).
 #'
+#' Royston P, Parmar MKB. Flexible parametric proportional-hazards and
+#' proportional-odds models for censored survival data, with application to
+#' prognostic modelling and estimation of treatment effects. *Statistics in
+#' Medicine*. 2002;21(15):2175-2197.
+#'
 #' Rutherford MJ, Lambert PC, Sweeting MJ, et al. *NICE DSU Technical Support
 #' Document 21: flexible methods for survival analysis*. 2020.
 #' @export
@@ -448,6 +606,14 @@
 #'                               group = "group", cure = "mixture")
 #' cure_fits
 #' cure_fits$lognormal$cure_fraction
+#'
+#' # Spline curves with 1 and 2 internal knots on the hazard scale
+#' splines <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+#'                             group = "group",
+#'                             distributions = c("weibull", "spline_1",
+#'                                               "spline_2"))
+#' summary(splines)
+#' plot(splines, max_time = 15, type = "hazard")
 pex_fit_survival <- function(data, time, event, name, group = NULL,
                              distributions = names(.pex_mle_dists), unit = "years",
                              clock = "time", cure = "none") {
@@ -516,16 +682,23 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   }
   if (!is.character(distributions) || length(distributions) == 0L || anyNA(distributions)) {
     refuse("'distributions' must name one or more of ",
-           paste(.pex_q(names(.pex_mle_dists)), collapse = ", "), ".")
+           paste(.pex_q(names(.pex_mle_dists)), collapse = ", "), ", or spline curves such ",
+           "as 'spline_2', 'spline_odds_2' or 'spline_normal_2' (1 to 5 internal knots).")
   }
-  unknown <- setdiff(distributions, names(.pex_mle_dists))
+  fit_names <- c(names(.pex_mle_dists), .pex_spline_fits)
+  unknown <- setdiff(distributions, fit_names)
   if (length(unknown) > 0L) {
     refuse(.pex_q(unknown[1L]), " is not a distribution pex_fit_survival() fits: use ",
-           paste(.pex_q(names(.pex_mle_dists)), collapse = ", "), ".")
+           paste(.pex_q(names(.pex_mle_dists)), collapse = ", "), ", or a spline curve such ",
+           "as 'spline_2', 'spline_odds_2' or 'spline_normal_2' (1 to 5 internal knots).")
   }
   twice <- distributions[duplicated(distributions)]
   if (length(twice) > 0L) refuse(.pex_q(twice[1L]), " is listed twice in 'distributions'.")
-  distributions <- intersect(names(.pex_mle_dists), distributions)
+  distributions <- intersect(fit_names, distributions)
+  splines <- intersect(.pex_spline_fits, distributions)
+  if (cure != "none" && length(splines) > 0L) {
+    refuse("spline curves have no cure model: fit them with cure = \"none\".")
+  }
 
   dat <- list(t = t, lt = log(t), ev = which(d == 1), ce = which(d == 0))
   coefs <- if (is.null(levels)) character(0) else paste0(group, levels[-1L])
@@ -534,7 +707,8 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   # time, the others at the censored times.
   s_rows <- if (cure == "non_mixture") seq_len(n) else dat$ce
   # The fits that start the requested ones are fitted too.
-  needed <- distributions
+  spline_helpers <- sub("_[0-9]$", "", splines)
+  needed <- c(distributions, unname(.pex_spline_sources[unique(spline_helpers)]))
   repeat {
     more <- setdiff(unlist(.pex_mle_starts[needed]), needed)
     if (length(more) == 0L) break
@@ -588,14 +762,60 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
     }
     fits[[dist]] <- fit
   }
+  # Royston-Parmar splines (D112), with flexsurvspline's knots: the smallest
+  # and largest log event times, and the log event times' quantiles at equal
+  # steps of probability between them, as flexsurvspline writes them.
+  scales <- c(spline = "hazard", spline_odds = "odds", spline_normal = "normal")
+  X <- if (n_coef > 0L) outer(gi, seq_len(n_coef) + 1L, "==") * 1 else matrix(0, n, 0L)
+  log_events <- dat$lt[dat$ev]
+  for (i in seq_along(splines)) {
+    k <- as.integer(sub("^.*_", "", splines[i]))
+    knots <- c(min(log_events),
+               stats::quantile(log_events, seq(0, 1, length.out = k + 2L)[-c(1L, k + 2L)],
+                               names = FALSE),
+               max(log_events))
+    fit <- list(converged = FALSE,
+                note = paste0("cannot be fitted: two of its knots coincide, as the data have ",
+                              "too few distinct event times for ", k, " internal knot",
+                              if (k > 1L) "s"))
+    if (all(diff(knots) > 0)) {
+      basis <- .pex_spline_basis(dat$lt, knots)
+      lik <- .pex_spline_nll(scales[[spline_helpers[i]]], basis$B, basis$D, X, dat)
+      start <- .pex_spline_start(spline_helpers[i], fits, t, d, gi, n_coef, k)
+      # BFGS works on each estimate times the spread of its basis column, as
+      # the cubic columns of log time in days reach the hundreds.
+      spread <- c(1, 1, apply(basis$B[, -(1:2), drop = FALSE], 2L, stats::sd), rep(1, n_coef))
+      spread[!(spread > 0)] <- 1
+      fit <- .pex_mle(lik$value, start, lik$gradient, lik$hessian, parscale = 1 / spread)
+      rise <- if (fit$converged) .pex_spline_rise(fit$theta[seq_len(k + 2L)], knots)
+      if (!is.null(rise)) {
+        times <- vapply(exp(rise), \(v) format(signif(v, 3)), "")
+        fit <- list(converged = FALSE,
+                    note = paste0("is not a survival curve at its best values: it rises between ",
+                                  times[1L], " and ", times[2L], " ", unit, "; fewer internal ",
+                                  "knots may suit the data"))
+      }
+    }
+    fit$knots <- knots
+    fits[[splines[i]]] <- fit
+  }
 
   cure_spec <- if (cure != "none") list(mixture = cure == "mixture", link = "logistic")
   per_curve <- lapply(distributions, function(dist) {
     fit <- fits[[dist]]
-    spec <- .pex_mle_dists[[dist]]
+    if (dist %in% splines) {
+      helper <- sub("_[0-9]$", "", dist)
+      pars <- paste0("gamma", seq_along(fit$knots) - 1L)
+      spec <- list(pars = pars, log_scale = rep(FALSE, length(pars)), location = "gamma0")
+      label <- .pex_fit_label(helper, NULL, fit$knots)
+    } else {
+      helper <- dist
+      spec <- .pex_mle_dists[[dist]]
+      label <- .pex_fit_label(dist, cure_spec)
+    }
     n_par <- length(spec$pars)
     k <- n_par + n_coef + if (cure != "none") n_coef + 1L else 0L
-    row <- data.frame(distribution = dist, label = .pex_fit_label(dist, cure_spec),
+    row <- data.frame(distribution = dist, label = label,
                       parameters = k, log_likelihood = NA_real_, aic = NA_real_,
                       bic = NA_real_, converged = fit$converged, note = fit$note)
     if (!fit$converged) return(list(row = row, curve = NULL))
@@ -610,9 +830,9 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
                        design = diag(length(levels))[, -1L, drop = FALSE],
                        owner = rep(spec$location, n_coef), column = coefs)
     }
-    est <- list(helper = dist, pars = spec$pars, log_scale = spec$log_scale,
+    est <- list(helper = helper, pars = spec$pars, log_scale = spec$log_scale,
                 estimates = fit$theta, opt = seq_len(k), cov = fit$cov, coefs = coefs,
-                patterns = patterns, knots = NULL, statistics = statistics)
+                patterns = patterns, knots = fit$knots, statistics = statistics)
     if (cure != "none") {
       # In flexsurvcure's order: theta, the base parameters, the coefficients
       # on theta, then those on the location, which pex_survival_fit() reads
@@ -722,6 +942,41 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   c(start, eta[1L], eta[-1L] - eta[1L])
 }
 
+# Starting values of a spline with k internal knots (D112): the gammas, then
+# the groups' coefficients on gamma0. The spline is the standard curve it
+# contains when its gammas past gamma1 are 0. On the hazard scale that is the
+# Weibull, log H = shape (log t - log scale): gamma0 = -shape log(scale),
+# gamma1 = shape, and a coefficient b on log(scale) is -shape b on gamma0; on
+# the odds scale the log-logistic, the same with the log cumulative odds; on
+# the normal scale the lognormal, s = (log t - meanlog) / sdlog:
+# gamma0 = -meanlog / sdlog, gamma1 = 1 / sdlog, and a coefficient b on
+# meanlog is -b / sdlog. Without that fit converged, the exponential's closed
+# form starts the hazard scale (gamma0 = log rate, gamma1 = 1, the groups'
+# log rate ratios), and the mean m and standard deviation sd of the log
+# times the others (gamma0 = -m / sd, gamma1 = 1 / sd).
+.pex_spline_start <- function(helper, fits, t, d, gi, n_coef, k) {
+  from <- fits[[.pex_spline_sources[[helper]]]]
+  if (isTRUE(from$converged)) {
+    w <- from$theta
+    coef <- w[-(1:2)]
+    if (helper == "spline_normal") {
+      sdlog <- exp(w[2L])
+      start <- c(-w[1L] / sdlog, 1 / sdlog, -coef / sdlog)
+    } else {
+      shape <- exp(w[1L])
+      start <- c(-shape * w[2L], shape, -shape * coef)
+    }
+  } else if (helper == "spline") {
+    log_rate <- log(tapply(d, gi, sum) / tapply(t, gi, sum))
+    start <- unname(c(log_rate[1L], 1, log_rate[-1L] - log_rate[1L]))
+  } else {
+    lt <- log(t)
+    spread <- if (length(t) > 1L && stats::sd(lt) > 0) stats::sd(lt) else 1
+    start <- c(-mean(lt) / spread, 1 / spread, rep(0, n_coef))
+  }
+  c(start[1:2], rep(0, k), start[-(1:2)])
+}
+
 #' @rdname pex_fit_survival
 #' @export
 summary.pex_survival_fits <- function(object, ...) {
@@ -804,8 +1059,9 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   if (type == "hazard") times <- times[-1L]
   years <- times / .pex_unit_per_year[[dat$unit]]
   value <- if (type == "survival") .pex_fit_survival_values else .pex_fit_hazard_values
-  # Each distribution keeps its color whichever curves are drawn.
-  k <- match(distributions, names(.pex_mle_dists))
+  # Each curve keeps its color and line type whichever curves are drawn: past
+  # eight, the colors repeat with dashed and then dotted lines.
+  k <- match(distributions, c(names(.pex_mle_dists), .pex_spline_fits))
   labels <- c(if (type == "survival") "Kaplan-Meier" else "Data (events / time at risk)",
               vapply(x[distributions], \(cv) cv$curve$label, ""))
   G <- max(1L, length(dat$levels))
@@ -832,7 +1088,8 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
                  paste("Hazard per", sub("s$", "", dat$unit)))
     }
     for (i in seq_along(curves)) {
-      graphics::lines(times, curves[[i]], col = .pex_series_col(k[i]), lwd = 2)
+      graphics::lines(times, curves[[i]], col = .pex_series_col(k[i]), lty = .pex_series_lty(k[i]),
+                      lwd = 2)
     }
     # The data on top, to the group's last time.
     if (type == "survival") {
@@ -849,7 +1106,7 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
   graphics::plot.new()
   .pex_legend(legend = labels, col = c(.pex_ink[["primary"]], .pex_series_col(k)),
-              lwd = c(1.5, rep(2, length(k))), ncol = lg$ncol)
+              lty = c(1, .pex_series_lty(k)), lwd = c(1.5, rep(2, length(k))), ncol = lg$ncol)
   invisible(x)
 }
 
@@ -933,9 +1190,27 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     NULL
   }
   call <- surv_call(.pex_parse(curve$formulas$survival[row], "plot"))
+  fun <- as.character(call[[1L]])
+  # A spline's coefficients and knots, a column per element of their c()
+  # (D112): h = s'(x) / t times e^s, plogis(s) or phi(s) / Phi(-s).
+  if (startsWith(fun, "surv_spline")) {
+    m <- match.call(get(fun, mode = "function"), call)
+    elements <- function(e) {
+      matrix(vapply(as.list(e)[-1L], value, numeric(length(time))), nrow = length(time))
+    }
+    t <- value(m$time)
+    gamma <- elements(m$gamma)
+    basis <- .pex_spline_basis(log(t), elements(m$knots)[1L, ])
+    s <- rowSums(basis$B * gamma)
+    ds <- rowSums(basis$D * gamma)
+    return(ds / t * switch(fun, surv_spline = exp(s), surv_spline_odds = stats::plogis(s),
+                           surv_spline_normal = exp(stats::dnorm(s, log = TRUE) -
+                                                      stats::pnorm(s, lower.tail = FALSE,
+                                                                   log.p = TRUE))))
+  }
   a <- lapply(as.list(call)[-1L], value)
   t <- a[[1L]]
-  h <- switch(sub("^surv_", "", as.character(call[[1L]])),
+  h <- switch(sub("^surv_", "", fun),
               exponential = a[[2L]],
               weibull = a[[2L]] / a[[3L]] * (t / a[[3L]])^(a[[2L]] - 1),
               gompertz = a[[3L]] * exp(a[[2L]] * t),
