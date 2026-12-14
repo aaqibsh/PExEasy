@@ -971,3 +971,19 @@ test_that("keep_trace keeps the traces of a tracked state run in chunks", {
   expect_equal(.pex_engine(prep, pm, keep_trace = TRUE, max_cells = 1),
                .pex_engine(prep, pm, keep_trace = TRUE))
 })
+
+test_that(".pex_small_digits gives the smallest value of a set two significant digits", {
+  expect_equal(.pex_small_digits(c(7.991, 8.937)), 3)
+  tree <- c(0.0011413, 0.00055106)
+  expect_equal(.pex_small_digits(tree), 5)
+  expect_identical(.pex_fmt_small(tree), c("0.00114", "0.00055"))
+  expect_equal(.pex_small_digits(0.5, 4), 4)
+  expect_equal(.pex_small_digits(0.0006, 4), 5)
+  expect_equal(.pex_small_digits(c(0.5, -0.00001)), 3)
+  expect_equal(.pex_small_digits(c(0.5, -0.006)), 4)
+  expect_equal(.pex_small_digits(c(1e-16, NA, Inf, 0)), 3)
+  expect_identical(.pex_fmt_small(c(NA, 0.0006)), c("-", "0.00060"))
+  expect_identical(.pex_fmt_rows(c(1234.4, 0.0011413, 0.00055106, 7.5), c(0, 3, 3, 3),
+                                 c(NA, "qaly", "qaly", "ly")),
+                   c("1,234", "0.00114", "0.00055", "7.500"))
+})

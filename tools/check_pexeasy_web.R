@@ -75,11 +75,8 @@ main <- function(args) {
   stopifnot(isTRUE(is.finite(seed)))
   sm <- summary(pex_run_psa(hiv, n_sim = n, seed = seed, chunk_size = max(100L, ceiling(n / 20))))
   r <- sm$results
-  interval <- function(m, lo, hi, d) {
-    paste0(.pex_fmt(m, d), " (", .pex_fmt(lo, d), " to ", .pex_fmt(hi, d), ")")
-  }
-  rows <- Map(c, r$strategy, interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
-              interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3),
+  rows <- Map(c, r$strategy, .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
+              .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3, small = TRUE),
               .pex_fmt(sm$prob_cost_effective$prob, 3))
   expected$psa <- list(n = n, seed = seed, rows = unname(rows))
   # The model saved after the PSA: the example with the PSA's number of

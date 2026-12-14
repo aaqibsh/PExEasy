@@ -670,6 +670,15 @@ a value in a way `testServer()` cannot show it:
    and the version; an edit with an earlier version leaves the model
    as it was; an edit without a version is applied; a refused edit is
    answered with the rows and a new version.
+47. (10.31, a change asked for) `test-pex_report_f.R`,
+   ".pex_paths_table lays out a strategy's paths, the first strategy's
+   by default", asks for the paths' QALYs and life years with 4
+   decimals (`.pex_fmt(q$qaly, 4)`), so the migraine tree's QALYs show
+   as 0.0027, 0.0025, -0.0008, 0.0003 and -0.0008. Proposed: the rule
+   of D120 for these two columns, which gives the tree's 5 decimals
+   (0.00274, 0.00246, -0.00082, 0.00027, -0.00082). Fix:
+   `.pex_fmt_small(q$qaly, 4)` and `.pex_fmt_small(q$ly, 4)` in the
+   test, then in `.pex_paths_table()`.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -15120,3 +15129,128 @@ paths. (6) Two one-line functions are written with `\()`. After the
 fixes, the touched test files fail only as before, and the
 walkthrough (with an emptied name refused), a probe of the rule for
 typed text and the web check pass.
+
+### 10.31 Small QALYs shown with enough decimals (D120)
+
+Design (10.31). Tables give QALYs and life years with 3 decimals (4 for
+standard errors, the one-way table's incremental QALYs, the paths and
+each cycle's values), and the summary's sentences give increments with
+3. That suits a lifetime model, whose QALYs are 5 to 25 and increments
+0.04 to 2.5, but not values per event: the migraine tree's QALYs per
+attack, 0.00114 and 0.00055, both show as 0.001, beside an increment of
+0.001 (0.00059) and an ICER of 29,383 from the exact values; its PSA
+shows "0.001 (0.001 to 0.001)" for both strategies and "0.001 (0.000 to
+0.001)" for the increment. The fix gives each set of values that are
+not money (a column, or the increments of the sentences) the decimals
+that show its smallest value with two significant digits, when 3 (or
+4) are too few. A value counts only if it is at least a hundredth of
+the largest of its set: a value near 0 beside larger ones (a PSA
+interval that crosses 0, a scenario that hardly changes the QALYs, the
+last cycles of a lifetime) shows as it does now, rather than giving
+every value of its column 6 decimals; values below 1e-9 are rounding
+errors (two strategies with the same QALYs computed in two ways).
+
+Rejected: significant digits for each value (a column with 7.123 and
+0.00055 mixes decimals and is hard to read down); two significant
+digits for the largest value of a set (the tree's QALYs would show as
+0.0011 and 0.0006); three for the largest (THR's increment of 0.045
+would show as 0.0445, as would every increment below 0.1). Money keeps
+its decimals: the tree's costs per attack, 22.06 and 4.71, show as 22
+and 5, and its increment as 17 beside the ICER from 17.34; whether
+costs below 100 should show cents is a question for the user (D120
+[discuss]).
+
+Specification (10.31).
+1. `.pex_small_digits(x, digits = 3)` gives `digits`, or
+   `1 - floor(log10(m))` when that is larger, where `m` is the smallest
+   absolute value among the finite values of `x` that are at least 1e-9
+   and at least a hundredth of the largest absolute value; with no such
+   value, `digits`. `.pex_fmt_small(x, digits = 3)` is
+   `.pex_fmt(x, .pex_small_digits(x, digits))`. `.pex_fmt_rows(x,
+   digits, set)` formats a column whose rows hold different outcomes:
+   each row with its `digits`, and the rows of each `set` (`NA` for
+   none) with `.pex_small_digits()` of their values together, at least
+   the largest of their `digits`.
+2. Columns of QALYs and life years use `.pex_fmt_small()` with their
+   decimals of now (3, or 4 for standard errors and each cycle's
+   values): the results of each strategy (discounted and not), the
+   comparisons with the comparator, the standard errors of a
+   simulation, the results by health state, each cycle's values, the
+   scenarios, the subgroups (and their runs), in the app, the report
+   and the methods file, and the print methods of results, summaries,
+   scenarios and subgroups. The one-way table's results, when they are
+   incremental QALYs, take the decimals of its three columns of results
+   together (at least 4). A PSA's means and intervals of QALYs take the
+   decimals of the means and bounds of their column together.
+3. Tables whose rows hold different outcomes use `.pex_fmt_rows()`: a
+   simulation's standard errors (QALYs and life years, each a set), its
+   outcomes (costs as now; each other item a set, across strategies)
+   and its repeated runs (QALYs, life years and incremental QALYs, each
+   a set).
+4. The summary's sentences give each increment with the decimals of the
+   comparison's increments together, as the comparison table gives
+   them; the app, the report and the methods file show these sentences.
+5. Unchanged: money (costs, ICERs, net benefits, values of
+   information), probabilities, events per patient, and the paths
+   table, whose frozen test asks for 4 decimals (5.1 item 47 proposes
+   the rule for its QALYs and life years).
+
+Plan (10.31). (a) New test blocks. `test-pex_engine_f.R`: ordinary
+values keep 3 decimals; the tree's QALYs take 5 ("0.00114",
+"0.00055"); the minimum holds; a value below a hundredth of the
+largest, rounding errors, `NA` and `Inf` do not count; `NA` shows as
+"-"; `.pex_fmt_rows()` keeps a cost row's decimals and gives each set
+its own. `test-pex_analysis_f.R`: the tree's summary says "gives
+0.00059 more QALYs" and prints 0.00114, 0.00055 and 0.00059; its PSA
+prints the QALYs with the decimals of their means and bounds; HIV
+prints with 3 decimals as before. `test-pex_report_f.R`: the tree's
+report and methods file show 0.00114 and 0.00059; the results by
+health state of a model with small QALYs take more decimals.
+`test-pex_app_f.R`: the server shows the tree's 0.00114 in the status
+panel and the results, and 0.00059 in the comparisons and the
+sentence; the one-way table gives the tree's incremental QALYs 5
+decimals. `test-pex_subgroups_f.R`: the subgroup tables give small
+increments their decimals. `test-pex_des_f.R`: the repeated runs'
+table gives small QALYs their decimals and keeps costs whole. (b) The
+helpers in `R/pex_engine_f.R` beside `.pex_fmt()`, then each place of
+spec 2 to 4. (c) Checks: the new blocks, the touched test files against
+10.30b's failures, the full suite, the app (the tree's results, PSA and
+DSA) and the web check. (d) NEWS, D120, CLAUDE.md, the function index,
+5.1 item 47.
+
+Plan review (10.31). Spec 1 keeps 3 decimals in the base-case tables
+of every example and test model but the tree (checked by a script over
+`pex_test_two_state()`, `pex_test_three_state()`, `pex_test_psm()` and
+the cohort examples). It changes two tables of ordinary models, both
+for the better: THR's QALYs by state, whose column of differences
+(0.215, -0.0097, -0.161, 0.045) takes 4 decimals, and each cycle's
+values of the cancer model, whose monthly QALYs take 5. The frozen
+tests that read formatted QALYs are the paths table's (unchanged, spec
+5), HIV's results by state and the three-state model's (both keep 3
+decimals by the script); the full suite will show any other. Spec 2 and
+3 cover every `.pex_fmt()` of QALYs or life years in the package (by
+grep), and spec 4 the only other formatting of them (`formatC()` in
+`.pex_interpret()`). The rule is applied when a table is drawn, over a
+handful of numbers, so it costs nothing measurable.
+
+Status (10.31). Done. The seven touched test files run with only
+10.30b's failures (engine 48 tests, analysis 103, subgroups 11, methods
+36, report 50, app 110, des 84), and the full suite has 1,075 tests
+with the same 24 failing blocks as 10.30b's, none new, before and after
+the review's fixes. In the desktop app the migraine tree shows 0.00114
+and 0.00055 in the status panel and the results, 0.00059 in the
+comparisons and the sentence, 0.00029, 0.00089 and 0.00059 in the
+one-way table of incremental QALYs, and "0.00115 (0.00090 to 0.00138)"
+in the table of a PSA of 100 samples, with no errors in the browser's
+console. The web check passes (96.5 s).
+
+Code review (10.31). No correctness problem; four smaller findings. (1)
+A value that rounded to zero showed as -0.000, an older problem that
+more decimals make likelier to meet: `.pex_fmt()` now shows it as 0.
+(2) The web check rebuilt the app's PSA table with QALYs at 3 decimals:
+the app, the print method, the report and the web check now share
+`.pex_fmt_interval()`, which also replaces the budget table's copy. (3)
+THR's results by state show the increment 0.0445 in their column of
+differences, beside 0.045 in the comparison: kept, as the plan review
+accepted, since a column has one number of decimals and needs 4 to show
+-0.0097. (4) One-line local functions now use `\()`.

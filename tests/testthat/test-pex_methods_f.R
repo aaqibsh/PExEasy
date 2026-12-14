@@ -640,3 +640,8 @@ test_that("the methods describe a calibration", {
                "<h2>Calibration</h2>", fixed = TRUE)
   expect_error(pex_methods(m, calibration = list()), "pex_calibrate()", fixed = TRUE)
 })
+
+test_that("the methods give a tree's small QALYs enough decimals", {
+  md <- pex_methods(pex_example("migraine_tree"))
+  for (x in c("0.00114", "0.00055", "gives 0.00059 more QALYs")) expect_match(md, x, fixed = TRUE)
+})

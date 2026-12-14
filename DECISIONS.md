@@ -4234,3 +4234,37 @@ later), **Open** (needs your input before going further).
   2016;14(2):135-149. doi:10.1007/s40258-015-0202-5. Sims A, Fairbairn
   K, Cognigni P. rdecision: decision analytic modelling in health
   economics. R package version 1.3.1.
+
+### D120. Small values with enough decimals — Adopted **[discuss]**
+- **What:** (10.31) Each set of values that are not money (a column of
+  QALYs or life years, an outcome of a simulation across strategies,
+  the increments of the summary's sentences) is shown with its usual
+  decimals (3, or 4 for standard errors and each cycle's values), or
+  with more when its smallest value needs them to show two significant
+  digits. Only the values of at least a hundredth of the largest of the
+  set, and of at least 1e-9, count. Money, probabilities and events per
+  patient keep their decimals.
+- **Why:** a decision tree's QALYs per event are small: the migraine
+  tree's 0.00114 and 0.00055 both showed as 0.001, beside an increment
+  of 0.001 (0.00059) and an ICER of 29,383 from the exact values, and
+  its PSA showed "0.001 (0.001 to 0.001)" for both strategies.
+- **How:** `.pex_small_digits()` gives the decimals of a set,
+  `.pex_fmt_small()` formats a column with them, `.pex_fmt_rows()` a
+  column whose rows hold different outcomes and `.pex_fmt_interval()` a
+  PSA's means with their intervals; the tables of the app, the report,
+  the methods file and the print methods use them. A value that rounds
+  to zero shows as 0, not as -0.000 (`.pex_fmt()`). The
+  threshold keeps a value near 0 beside larger ones (a PSA interval
+  that crosses 0, the last cycles of a lifetime) from giving its whole
+  column 6 decimals; values below 1e-9 are rounding errors. The
+  examples' base-case tables keep 3 decimals, but the tree's; THR's
+  column of differences by state takes 4 (-0.0097 rather than -0.010).
+  Significant digits for each value were rejected (a column would mix
+  decimals), and so was a rule on the largest value of a set (two
+  significant digits show the tree's QALYs as 0.0011 and 0.0006; three
+  change every increment below 0.1).
+- **[discuss]:** (1) Costs keep whole units, so the tree's costs per
+  attack, 22.06 and 4.71, show as 22 and 5, its increment as 17 beside
+  the ICER from 17.34, and its PSA's costs as "22 (22 to 22)": costs
+  whose largest value is below 100 could show cents. (2) The paths
+  table keeps 4 decimals until its frozen test changes (5.1 item 47).

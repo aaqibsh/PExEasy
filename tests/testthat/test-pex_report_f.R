@@ -212,6 +212,13 @@ test_that("the report shows the results by health state", {
   expect_match(html, paste0(">", .pex_fmt(bs$cost[sick_new], 0), "</td>"), fixed = TRUE)
 })
 
+test_that("the report gives small QALYs by health state enough decimals", {
+  skip_if_not_installed("jsonlite")
+  html <- pex_report(pex_test_two_state(utility = "0.001"))
+  expect_match(html, "<td>Alive</td><td class=\"num\">0.0068</td>", fixed = TRUE)
+  expect_match(html, "<td>Dead</td><td class=\"num\">0.0000</td>", fixed = TRUE)
+})
+
 test_that("report numbers are written in full", {
   expect_identical(.pex_report_num(c(1e5, 0.25, NA)), c("100,000", "0.25", ""))
 })
@@ -896,4 +903,18 @@ test_that(".pex_paths_table lays out a strategy's paths, the first strategy's by
   expect_identical(.pex_paths_table(res, NULL), first)
   expect_identical(.pex_paths_table(res, "Unknown"), first)
   expect_match(pex_report(m), paste0("<p>", .pex_paths_note, "</p>"), fixed = TRUE)
+})
+
+test_that("the report gives a tree's small QALYs enough decimals", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("migraine_tree")
+  psa <- pex_run_psa(m, n_sim = 100, seed = 1)
+  html <- pex_report(m, psa = psa)
+  for (x in c("<td class=\"num\">0.00114</td>", "<td class=\"num\">0.00055</td>",
+              "<td class=\"num\">0.00059</td>", "gives 0.00059 more QALYs")) {
+    expect_match(html, x, fixed = TRUE)
+  }
+  r <- summary(psa)$results
+  expect_match(html, paste0(.pex_fmt(r$qaly_mean[1], 5), " (", .pex_fmt(r$qaly_lower[1], 5),
+                            " to ", .pex_fmt(r$qaly_upper[1], 5), ")"), fixed = TRUE)
 })

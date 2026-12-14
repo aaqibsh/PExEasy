@@ -962,8 +962,8 @@ print.pex_results <- function(x, ...) {
   cat("PEx Easy base case:", x$model$name, "\n\n")
   s <- x$summary
   out <- data.frame(Strategy = s$strategy,
-                    Cost = .pex_fmt(s$cost, 0), QALYs = .pex_fmt(s$qaly, 3),
-                    `Life years` = .pex_fmt(s$ly, 3), check.names = FALSE)
+                    Cost = .pex_fmt(s$cost, 0), QALYs = .pex_fmt_small(s$qaly),
+                    `Life years` = .pex_fmt_small(s$ly), check.names = FALSE)
   print(out, row.names = FALSE, right = FALSE)
   if (identical(x$model$type, "des")) {
     cat("\nMeans over ", format(x$model$settings$patients, big.mark = ","),
@@ -978,5 +978,40 @@ print.pex_results <- function(x, ...) {
 }
 
 .pex_fmt <- function(x, digits) {
+  # A value that rounds to zero shows as 0, not as -0.000.
+  x[!is.na(x) & round(x, digits) == 0] <- 0
   ifelse(is.na(x), "-", formatC(x, format = "f", digits = digits, big.mark = ","))
+}
+
+# The decimals for a set of values that are not money, such as a column of
+# QALYs: `digits`, or more when its smallest value needs them to show two
+# significant digits, so that small values that differ do not look the same (a
+# decision tree's QALYs per attack are 0.0011 and 0.0006, D120). Values below a
+# hundredth of the largest, or below 1e-9 (rounding errors), do not count: they
+# show as they would beside the others, rather than give the set 6 decimals.
+.pex_small_digits <- function(x, digits = 3) {
+  a <- abs(x[is.finite(x)])
+  a <- a[a >= max(1e-9, a / 100)]
+  if (length(a) == 0L) return(digits)
+  max(digits, 1 - floor(log10(min(a))))
+}
+
+.pex_fmt_small <- function(x, digits = 3) .pex_fmt(x, .pex_small_digits(x, digits))
+
+# A column whose rows hold different outcomes: each row with its `digits`, and
+# the rows of each `set` (NA for none, as for costs) with the decimals of
+# .pex_small_digits() for their values together.
+.pex_fmt_rows <- function(x, digits, set) {
+  for (s in unique(set[!is.na(set)])) {
+    k <- which(set == s)
+    digits[k] <- .pex_small_digits(x[k], max(digits[k]))
+  }
+  vapply(seq_along(x), \(k) .pex_fmt(x[k], digits[[k]]), "")
+}
+
+# Means with their 95% intervals, "mean (lower to upper)"; with `small`, all
+# three take the decimals of .pex_small_digits() for their values together.
+.pex_fmt_interval <- function(m, lo, hi, digits, small = FALSE) {
+  if (small) digits <- .pex_small_digits(c(m, lo, hi), digits)
+  paste0(.pex_fmt(m, digits), " (", .pex_fmt(lo, digits), " to ", .pex_fmt(hi, digits), ")")
 }

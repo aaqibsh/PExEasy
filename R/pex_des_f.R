@@ -2130,9 +2130,9 @@ summary.pex_replicate <- function(object, comparator = NULL, wtp = NULL, ...) {
 # The summary of repeated runs as a table to show, its numbers formatted.
 .pex_replicate_table <- function(s) {
   d <- .pex_replicate_digits[s$measure]
-  fmt <- function(x, extra = 0) {
-    vapply(seq_along(x), \(k) .pex_fmt(x[k], d[[k]] + extra), "")
-  }
+  # Each outcome that is not money is a set of its own (D120).
+  set <- ifelse(s$measure %in% c("qaly", "ly", "inc_qaly"), s$measure, NA)
+  fmt <- \(x, extra = 0) .pex_fmt_rows(x, d + extra, set)
   data.frame(Patients = format(s$patients, big.mark = ",", trim = TRUE),
              Strategy = s$strategy, Result = unname(.pex_replicate_measures[s$measure]),
              Mean = fmt(s$mean), SD = fmt(s$sd, 1), `CV (%)` = .pex_fmt(s$cv, 1),

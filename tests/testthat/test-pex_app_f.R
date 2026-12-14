@@ -2166,6 +2166,22 @@ test_that("server runs a tree and shows its summary, paths and diagrams", {
   })
 })
 
+test_that("server gives a tree's small QALYs enough decimals", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_example("migraine_tree")), {
+    session$flushReact()
+    expect_match(output$status$html, "<td>0.00114</td>", fixed = TRUE)
+    for (x in c("0.00114", "0.00055")) expect_match(output$res_summary, x, fixed = TRUE)
+    expect_match(output$res_pairwise, "0.00059", fixed = TRUE)
+    expect_match(output$res_incremental, "0.00059", fixed = TRUE)
+    expect_match(output$res_text$html, "gives 0.00059 more QALYs", fixed = TRUE)
+    session$setInputs(dsa_intervention = "Sumatriptan", dsa_outcome = "inc_qaly", run_dsa = 1)
+    for (x in c("0.00029", "0.00089", "0.00059")) expect_match(output$dsa_table, x, fixed = TRUE)
+  })
+})
+
 test_that("server applies edits of a tree's nodes, probabilities and values", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

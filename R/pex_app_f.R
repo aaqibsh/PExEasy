@@ -3248,13 +3248,14 @@ pexeasy_app <- function(model = NULL) {
       sm <- summary_run()
       cur <- model()$settings$currency
       s <- sm$results
+      qaly <- .pex_fmt_small(s$qaly)
       tab <- shiny::tags$table(
         class = "table table-sm pex-status-table",
         shiny::tags$thead(shiny::tags$tr(shiny::tags$th("Strategy"),
                                          shiny::tags$th("Cost"), shiny::tags$th("QALYs"))),
         shiny::tags$tbody(lapply(seq_len(nrow(s)), function(k) {
           shiny::tags$tr(shiny::tags$td(s$strategy[k]), shiny::tags$td(.pex_fmt(s$cost[k], 0)),
-                         shiny::tags$td(.pex_fmt(s$qaly[k], 3)))
+                         shiny::tags$td(qaly[k]))
         })))
       p <- sm$pairwise
       lines <- lapply(seq_len(nrow(p)), function(k) {
@@ -3334,9 +3335,10 @@ pexeasy_app <- function(model = NULL) {
     output$res_summary <- shiny::renderTable({
       s <- need_results()$summary
       out <- data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
-                        QALYs = .pex_fmt(s$qaly, 3), `Life years` = .pex_fmt(s$ly, 3),
+                        QALYs = .pex_fmt_small(s$qaly), `Life years` = .pex_fmt_small(s$ly),
                         `Cost (undiscounted)` = .pex_fmt(s$cost_undisc, 0),
-                        `QALYs (undiscounted)` = .pex_fmt(s$qaly_undisc, 3), check.names = FALSE)
+                        `QALYs (undiscounted)` = .pex_fmt_small(s$qaly_undisc),
+                        check.names = FALSE)
       if (tree_shown()) out[1:4] else out
     }, align = \() if (tree_shown()) "lrrr" else "lrrrrr")
     output$res_paths <- shiny::renderTable({
@@ -3349,7 +3351,7 @@ pexeasy_app <- function(model = NULL) {
       i <- summary_run()$incremental
       data.frame(Strategy = i$strategy, Status = i$status,
                  `Compared with` = ifelse(is.na(i$compared_to), "", i$compared_to),
-                 `Inc. cost` = .pex_fmt(i$inc_cost, 0), `Inc. QALYs` = .pex_fmt(i$inc_effect, 3),
+                 `Inc. cost` = .pex_fmt(i$inc_cost, 0), `Inc. QALYs` = .pex_fmt_small(i$inc_effect),
                  ICER = .pex_fmt(i$icer, 0), check.names = FALSE)
     }, align = "lllrrr", caption = "Efficiency frontier (all strategies)",
     caption.placement = "top")
@@ -3359,7 +3361,7 @@ pexeasy_app <- function(model = NULL) {
       p <- sm$pairwise
       shiny::validate(shiny::need(nrow(p) > 0L, "Add a second strategy to compare."))
       data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
-                 `Inc. QALYs` = .pex_fmt(p$inc_effect, 3), ICER = .pex_fmt(p$icer, 0),
+                 `Inc. QALYs` = .pex_fmt_small(p$inc_effect), ICER = .pex_fmt(p$icer, 0),
                  `Net monetary benefit` = .pex_fmt(p$inmb, 0), check.names = FALSE)
     }, align = "lrrrr", caption = "Compared with the comparator", caption.placement = "top")
     output$res_frontier <- shiny::renderPlot({
@@ -3537,9 +3539,8 @@ pexeasy_app <- function(model = NULL) {
       need_results()
       se <- summary_run()$mc_se
       digits <- c(cost = 0, qaly = 3, ly = 3)[se$measure]
-      fmt_measure <- function(x, extra = 0) {
-        vapply(seq_along(x), \(k) .pex_fmt(x[k], digits[[k]] + extra), "")
-      }
+      set <- ifelse(se$measure == "cost", NA, se$measure)
+      fmt_measure <- \(x, extra = 0) .pex_fmt_rows(x, digits + extra, set)
       data.frame(Strategy = se$strategy,
                  Outcome = unname(c(cost = "Cost", qaly = "QALYs", ly = "Life years")[se$measure]),
                  Mean = fmt_measure(se$mean), `Standard error` = fmt_measure(se$se, 1),
@@ -3558,7 +3559,8 @@ pexeasy_app <- function(model = NULL) {
     output$res_des_outcomes <- shiny::renderTable({
       oc <- need_results()$outcomes
       digits <- ifelse(oc$kind == "cost", 0, 3)
-      fmt <- function(x) vapply(seq_along(x), \(k) .pex_fmt(x[k], digits[k]), "")
+      set <- ifelse(oc$kind == "cost", NA, oc$variable)
+      fmt <- \(x) .pex_fmt_rows(x, digits, set)
       data.frame(Strategy = oc$strategy, Item = oc$variable,
                  Kind = unname(c(cost = "Cost", qaly = "QALYs", other = "Other")[oc$kind]),
                  Counted = unname(c(ongoing = "Over time", instant = "At events",
@@ -3575,7 +3577,7 @@ pexeasy_app <- function(model = NULL) {
       outcome <- input$res_state_outcome %||% "qaly"
       tab <- pex_by_state(need_results(), outcome,
                           discounted = !isFALSE(input$res_state_discounted))
-      tab[-1L] <- lapply(tab[-1L], .pex_fmt, digits = if (outcome == "cost") 0 else 3)
+      tab[-1L] <- lapply(tab[-1L], if (outcome == "cost") \(v) .pex_fmt(v, 0) else .pex_fmt_small)
       names(tab)[1L] <- "Health state"
       tab
     }, align = function() paste0("l", strrep("r", 2L * nrow(model()$strategies) - 1L)))
@@ -3586,9 +3588,9 @@ pexeasy_app <- function(model = NULL) {
       d <- res$cycles[[st]]
       tr <- res$trace[[st]][-1L, , drop = FALSE]
       out <- data.frame(Cycle = d$cycle, `Start (years)` = signif(d$time, 6),
-                        Cost = .pex_fmt(d$cost, 2), QALYs = .pex_fmt(d$qaly, 4),
+                        Cost = .pex_fmt(d$cost, 2), QALYs = .pex_fmt_small(d$qaly, 4),
                         `Discounted cost` = .pex_fmt(d$cost_disc, 2),
-                        `Discounted QALYs` = .pex_fmt(d$qaly_disc, 4), check.names = FALSE)
+                        `Discounted QALYs` = .pex_fmt_small(d$qaly_disc, 4), check.names = FALSE)
       cbind(out, as.data.frame(lapply(as.data.frame(tr), function(v) .pex_fmt(v, 4)),
                                check.names = FALSE))
     })
@@ -3672,7 +3674,12 @@ pexeasy_app <- function(model = NULL) {
     }, res = 96)
     output$dsa_table <- shiny::renderTable({
       t <- dsa_tornado()
-      d <- if (attr(t, "outcome") == "inc_qaly") 4 else 0
+      # Incremental QALYs take the decimals of the three results together (D120).
+      d <- if (attr(t, "outcome") == "inc_qaly") {
+        .pex_small_digits(c(t$low_result, t$high_result, t$base_result), 4)
+      } else {
+        0
+      }
       data.frame(Parameter = t$parameter, Description = t$description,
                  Low = .pex_num_label(t$low_value, 4), High = .pex_num_label(t$high_value, 4),
                  `Result at low` = .pex_fmt(t$low_result, d),
@@ -3807,7 +3814,7 @@ pexeasy_app <- function(model = NULL) {
     output$scen_table <- shiny::renderTable({
       t <- scen_compare()
       data.frame(Scenario = t$scenario, `Inc. cost` = .pex_fmt(t$inc_cost, 0),
-                 `Inc. QALYs` = .pex_fmt(t$inc_qaly, 3), ICER = .pex_fmt(t$icer, 0),
+                 `Inc. QALYs` = .pex_fmt_small(t$inc_qaly), ICER = .pex_fmt(t$icer, 0),
                  INMB = .pex_fmt(t$inmb, 0), `Change in INMB` = .pex_fmt(t$inmb_change, 0),
                  Quadrant = t$quadrant, check.names = FALSE)
     }, align = "lrrrrrl")
@@ -4071,12 +4078,12 @@ pexeasy_app <- function(model = NULL) {
     output$psa_summary <- shiny::renderTable({
       sm <- summary(psa())
       r <- sm$results
-      rng <- function(m, lo, hi, d) paste0(.pex_fmt(m, d), " (", .pex_fmt(lo, d), " to ",
-                                           .pex_fmt(hi, d), ")")
       pr <- sm$prob_cost_effective
       data.frame(Strategy = r$strategy,
-                 `Cost, mean (95% interval)` = rng(r$cost_mean, r$cost_lower, r$cost_upper, 0),
-                 `QALYs, mean (95% interval)` = rng(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3),
+                 `Cost, mean (95% interval)` = .pex_fmt_interval(r$cost_mean, r$cost_lower,
+                                                                 r$cost_upper, 0),
+                 `QALYs, mean (95% interval)` = .pex_fmt_interval(r$qaly_mean, r$qaly_lower,
+                                                                  r$qaly_upper, 3, small = TRUE),
                  `Probability most cost-effective` = .pex_fmt(pr$prob, 3),
                  check.names = FALSE)
     }, caption = "At the model's willingness-to-pay threshold", caption.placement = "top")

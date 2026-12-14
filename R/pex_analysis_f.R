@@ -952,8 +952,10 @@ pex_compare_observed <- function(results) {
 
 .pex_interpret <- function(pairwise, incremental, currency, wtp,
                            effect = "QALY") {
-  money <- function(x) .pex_money(abs(x), currency)
-  eff <- function(x) formatC(abs(x), format = "f", digits = 3)
+  money <- \(x) .pex_money(abs(x), currency)
+  # The decimals of the comparison table's increments (D120).
+  digits <- .pex_small_digits(pairwise$inc_effect)
+  eff <- \(x) formatC(abs(x), format = "f", digits = digits)
   lines <- character(0)
   for (k in seq_len(nrow(pairwise))) {
     p <- pairwise[k, ]
@@ -1023,14 +1025,14 @@ print.pex_summary <- function(x, ...) {
   s <- x$results
   cat(if (isFALSE(x$discounted)) "Results\n" else "Results (discounted)\n")
   print(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
-                   QALYs = .pex_fmt(s$qaly, 3), `Life years` = .pex_fmt(s$ly, 3),
+                   QALYs = .pex_fmt_small(s$qaly), `Life years` = .pex_fmt_small(s$ly),
                    check.names = FALSE), row.names = FALSE, right = FALSE)
   if (nrow(x$pairwise) > 0L) {
     cat("\nCompared with ", x$comparator, " (threshold ", .pex_money(x$wtp, cur),
         " per QALY)\n", sep = "")
     p <- x$pairwise
     print(data.frame(Strategy = p$strategy, `Inc. cost` = .pex_fmt(p$inc_cost, 0),
-                     `Inc. QALYs` = .pex_fmt(p$inc_effect, 3),
+                     `Inc. QALYs` = .pex_fmt_small(p$inc_effect),
                      ICER = .pex_fmt(p$icer, 0), INMB = .pex_fmt(p$inmb, 0),
                      Quadrant = p$quadrant, check.names = FALSE),
           row.names = FALSE, right = FALSE)
@@ -1041,9 +1043,9 @@ print.pex_summary <- function(x, ...) {
     cat("\nMonte Carlo standard errors of the means (the simulated patients are a sample)\n")
     print(data.frame(Strategy = se$strategy[se$measure == "cost"],
                      Cost = .pex_fmt(pick("cost", "se"), 1),
-                     QALYs = .pex_fmt(pick("qaly", "se"), 4),
+                     QALYs = .pex_fmt_small(pick("qaly", "se"), 4),
                      `Inc. cost` = .pex_fmt(pick("cost", "se_difference"), 1),
-                     `Inc. QALYs` = .pex_fmt(pick("qaly", "se_difference"), 4),
+                     `Inc. QALYs` = .pex_fmt_small(pick("qaly", "se_difference"), 4),
                      check.names = FALSE), row.names = FALSE, right = FALSE)
   }
   cat("\nFull incremental analysis\n")
@@ -1417,21 +1419,22 @@ summary.pex_psa <- function(object, comparator = NULL, wtp = NULL, ...) {
 #' @export
 print.pex_psa_summary <- function(x, ...) {
   r <- x$results
-  rng <- function(m, lo, hi, d) paste0(.pex_fmt(m, d), " (", .pex_fmt(lo, d), " to ",
-                                       .pex_fmt(hi, d), ")")
   cat(if (is.null(x$scenario)) "PSA results" else paste0("PSA results of scenario ",
                                                           .pex_q(x$scenario)),
       ", mean (95% interval) over ", x$n_sim, " samples\n", sep = "")
   print(data.frame(Strategy = r$strategy,
-                   Cost = rng(r$cost_mean, r$cost_lower, r$cost_upper, 0),
-                   QALYs = rng(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3),
+                   Cost = .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
+                   QALYs = .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3,
+                                             small = TRUE),
                    check.names = FALSE), row.names = FALSE, right = FALSE)
   if (!is.null(x$pairwise) && nrow(x$pairwise) > 0L) {
     p <- x$pairwise
     cat("\nCompared with ", x$comparator, "\n", sep = "")
     print(data.frame(Strategy = p$strategy,
-                     `Inc. cost` = rng(p$inc_cost_mean, p$inc_cost_lower, p$inc_cost_upper, 0),
-                     `Inc. QALYs` = rng(p$inc_qaly_mean, p$inc_qaly_lower, p$inc_qaly_upper, 3),
+                     `Inc. cost` = .pex_fmt_interval(p$inc_cost_mean, p$inc_cost_lower,
+                                                     p$inc_cost_upper, 0),
+                     `Inc. QALYs` = .pex_fmt_interval(p$inc_qaly_mean, p$inc_qaly_lower,
+                                                      p$inc_qaly_upper, 3, small = TRUE),
                      ICER = .pex_fmt(p$icer, 0),
                      `P(cost-effective)` = .pex_fmt(p$prob_cost_effective, 3),
                      check.names = FALSE), row.names = FALSE, right = FALSE)
@@ -3662,7 +3665,7 @@ print.pex_scenarios <- function(x, ...) {
     d <- cmp[cmp$strategy == st, , drop = FALSE]
     cat("\n", st, "\n", sep = "")
     print(data.frame(Scenario = d$scenario, `Inc. cost` = .pex_fmt(d$inc_cost, 0),
-                     `Inc. QALYs` = .pex_fmt(d$inc_qaly, 3), ICER = .pex_fmt(d$icer, 0),
+                     `Inc. QALYs` = .pex_fmt_small(d$inc_qaly), ICER = .pex_fmt(d$icer, 0),
                      INMB = .pex_fmt(d$inmb, 0), check.names = FALSE),
           row.names = FALSE, right = FALSE)
   }

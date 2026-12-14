@@ -254,7 +254,7 @@ pex_compare_subgroups <- function(x, intervention = NULL, comparator = NULL, wtp
 # show it.
 .pex_subgroup_table <- function(cmp) {
   data.frame(Subgroup = cmp$subgroup, Share = .pex_share(cmp$weight),
-             `Inc. cost` = .pex_fmt(cmp$inc_cost, 0), `Inc. QALYs` = .pex_fmt(cmp$inc_qaly, 3),
+             `Inc. cost` = .pex_fmt(cmp$inc_cost, 0), `Inc. QALYs` = .pex_fmt_small(cmp$inc_qaly),
              ICER = .pex_fmt(cmp$icer, 0), INMB = .pex_fmt(cmp$inmb, 0),
              Quadrant = cmp$quadrant, check.names = FALSE)
 }
@@ -263,8 +263,8 @@ pex_compare_subgroups <- function(x, intervention = NULL, comparator = NULL, wtp
 # for a model with one strategy, which has nothing to compare.
 .pex_subgroup_runs_table <- function(runs) {
   data.frame(Subgroup = runs$subgroup, Share = .pex_share(runs$weight),
-             Cost = .pex_fmt(runs$cost, 0), QALYs = .pex_fmt(runs$qaly, 3),
-             `Life years` = .pex_fmt(runs$ly, 3), check.names = FALSE)
+             Cost = .pex_fmt(runs$cost, 0), QALYs = .pex_fmt_small(runs$qaly),
+             `Life years` = .pex_fmt_small(runs$ly), check.names = FALSE)
 }
 
 #' @export
@@ -284,7 +284,7 @@ print.pex_subgroups <- function(x, ...) {
     cat("\n", st, "\n", sep = "")
     print(data.frame(Subgroup = d$subgroup, Share = .pex_share(d$weight),
                      `Inc. cost` = .pex_fmt(d$inc_cost, 0),
-                     `Inc. QALYs` = .pex_fmt(d$inc_qaly, 3), ICER = .pex_fmt(d$icer, 0),
+                     `Inc. QALYs` = .pex_fmt_small(d$inc_qaly), ICER = .pex_fmt(d$icer, 0),
                      INMB = .pex_fmt(d$inmb, 0), check.names = FALSE),
           row.names = FALSE, right = FALSE)
   }

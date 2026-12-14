@@ -52,6 +52,21 @@ test_that("a model with one strategy has a summary without comparisons", {
   expect_output(print(sm), "Full incremental analysis")
 })
 
+test_that("summary and print give a tree's small QALYs enough decimals", {
+  m <- pex_example("migraine_tree")
+  res <- pex_run(m)
+  sm <- summary(res)
+  expect_match(sm$interpretation[1], "gives 0.00059 more QALYs", fixed = TRUE)
+  for (x in c("0.00114", "0.00055", "0.00059")) expect_output(print(sm), x, fixed = TRUE)
+  expect_output(print(res), "0.00114", fixed = TRUE)
+  sc <- pex_run_scenarios(pex_add_scenarios(m, data.frame(scenario = "Cheaper",
+                                                          input = "c_sumatriptan", value = "10")))
+  expect_output(print(sc), "0.00059", fixed = TRUE)
+  hiv <- summary(pex_run(pex_example("hiv")))
+  expect_match(hiv$interpretation[1], "gives 0.946 more QALYs", fixed = TRUE)
+  expect_output(print(hiv), paste0(.pex_fmt(hiv$results$qaly[1], 3), " "), fixed = TRUE)
+})
+
 test_that("pex_horizon gives the results of every shorter time horizon", {
   for (ex in c("hiv", "thr", "sick_sicker", "sick_sicker_time")) {
     m <- pex_example(ex)
@@ -797,6 +812,17 @@ test_that("PSA summary reports means and intervals", {
   expect_true(all(sm$results$cost_lower <= sm$results$cost_upper))
   expect_equal(sum(sm$prob_cost_effective$prob), 1)
   expect_output(print(sm), "New")
+})
+
+test_that("PSA summary prints small QALYs with the decimals of their means and bounds", {
+  sm <- summary(pex_run_psa(pex_example("migraine_tree"), n_sim = 100, seed = 1))
+  r <- sm$results
+  p <- sm$pairwise
+  rng <- function(m, lo, hi) {
+    paste0(.pex_fmt(m, 5), " (", .pex_fmt(lo, 5), " to ", .pex_fmt(hi, 5), ")")
+  }
+  expect_output(print(sm), rng(r$qaly_mean[1], r$qaly_lower[1], r$qaly_upper[1]), fixed = TRUE)
+  expect_output(print(sm), rng(p$inc_qaly_mean, p$inc_qaly_lower, p$inc_qaly_upper), fixed = TRUE)
 })
 
 test_that("as.data.frame of a PSA gives each sample's parameters and outcomes", {

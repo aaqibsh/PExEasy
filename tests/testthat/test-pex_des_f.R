@@ -1265,6 +1265,15 @@ test_that("pex_replicate runs the base case again with other patients", {
   expect_error(pex_replicate(big, n = 10), "seed")
 })
 
+test_that("the repeated runs' table gives small QALYs enough decimals and keeps costs whole", {
+  s <- data.frame(patients = 100L, strategy = "A", measure = c("cost", "qaly", "inc_qaly"),
+                  mean = c(1234.4, 0.0011413, 0.00059), sd = c(10.24, 0.00012, 0.00002),
+                  cv = c(1, 10.5, 3.4))
+  tab <- .pex_replicate_table(s)
+  expect_identical(tab$Mean, c("1,234", "0.0011", "0.00059"))
+  expect_identical(tab$SD, c("10.2", "0.00012", "0.000020"))
+})
+
 test_that("a simulation leaves the session's options and future plan as they were", {
   m <- pex_test_des()
   before <- options()

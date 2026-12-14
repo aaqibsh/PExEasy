@@ -97,6 +97,20 @@ test_that("pex_compare_subgroups gives the population's ICER from its mean costs
   expect_output(print(sg), "Population +100%")
 })
 
+test_that("the subgroup tables and print give a tree's small QALYs enough decimals", {
+  m <- pex_example("migraine_tree")
+  sg <- pex_run_subgroups(pex_set_subgroups(m, data.frame(p_relief_sumatriptan = c(0.5, 0.6)),
+                                           names = c("Low", "High")))
+  cmp <- pex_compare_subgroups(sg)
+  expect_identical(.pex_subgroup_table(cmp)$`Inc. QALYs`, .pex_fmt(cmp$inc_qaly, 5))
+  expect_output(print(sg), .pex_fmt(cmp$inc_qaly[2], 5), fixed = TRUE)
+  runs <- data.frame(subgroup = c("Low", "High"), weight = c(0.5, 0.5), cost = c(22, 5),
+                     qaly = c(0.00114, 0.00055), ly = c(0.0027, 0.0027))
+  tab <- .pex_subgroup_runs_table(runs)
+  expect_identical(tab$QALYs, c("0.00114", "0.00055"))
+  expect_identical(tab$`Life years`, c("0.0027", "0.0027"))
+})
+
 test_that("print.pex_subgroups shows the first ten warnings", {
   sg <- pex_run_subgroups(pex_test_subgroups())
   sg$checks <- data.frame(subgroup = as.character(1:12), section = "Settings", item = "",
