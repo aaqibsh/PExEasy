@@ -3243,14 +3243,14 @@ pexeasy_app <- function(model = NULL) {
       need_results()
       se <- summary_run()$mc_se
       digits <- c(cost = 0, qaly = 3, ly = 3)[se$measure]
-      fmt <- function(x, extra = 0) {
+      fmt_measure <- function(x, extra = 0) {
         vapply(seq_along(x), \(k) .pex_fmt(x[k], digits[[k]] + extra), "")
       }
       data.frame(Strategy = se$strategy,
                  Outcome = unname(c(cost = "Cost", qaly = "QALYs", ly = "Life years")[se$measure]),
-                 Mean = fmt(se$mean), `Standard error` = fmt(se$se, 1),
-                 `Difference from the comparator` = fmt(se$difference),
-                 `Its standard error` = fmt(se$se_difference, 1), check.names = FALSE)
+                 Mean = fmt_measure(se$mean), `Standard error` = fmt_measure(se$se, 1),
+                 `Difference from the comparator` = fmt_measure(se$difference),
+                 `Its standard error` = fmt_measure(se$se_difference, 1), check.names = FALSE)
     }, align = "llrrrr", caption = "Monte Carlo standard errors (discounted)",
     caption.placement = "top")
     output$res_des_events <- shiny::renderTable({

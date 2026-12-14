@@ -13653,3 +13653,62 @@ over 1. Tests are not changed at this stage, so the blocks stay as
 written; probes of stronger versions pass, and 5.1 item 36 holds them.
 One was the condition that the complement column holds 0: the two calls
 that rely on it now say why it holds. One is already in 5.1 (item 29).
+
+### 10.24 R CMD check after batches 9 and 10
+
+Design (10.24). The package was last checked with R CMD check in 8.4
+(0 errors; 1 warning, from the container's locale; 4 notes). Batches 9
+and 10 have since added patient-level simulations, subgroups,
+calibration, the EVSI and ENBS, cure and spline fits and the web build,
+with their help pages and examples. A check finds what the tests do not:
+help pages that do not match the code, examples that fail, code that
+names a package the DESCRIPTION does not declare, files the build should
+leave out. As in 8.4, the check runs on the built package (`R CMD build`,
+which builds the vignette, then `R CMD check --no-manual --no-tests`),
+with `_R_CHECK_FORCE_SUGGESTS_=false`, since the packages the
+cross-check uses live in scratch libraries; the tests run on their own
+(the full suite of each batch).
+
+Specification (10.24).
+
+1. The check gives no error, and no warning or note from the package's
+   code, help pages or files; what comes from the container (locale,
+   `qpdf`, timestamps, compiler flags, installed size) is listed.
+2. What it finds is fixed in PEx Easy's code and help pages. WARDEN's
+   code and the existing tests stay as they are; what they cause is
+   listed for the user.
+3. A NEWS bullet only for a fix that users see; the function index for
+   any change of code.
+
+Plan (10.24). Build and check; sort what the check reports (the package
+or the container); fix the package's; build and check again; code review
+of the fixes; commit.
+
+Plan review (10.24). Each item of the specification has its step: the
+check (1), the fixes and the list for the user (2), the documentation
+(3). There is nothing to test before the check: its findings decide the
+fixes, and each fix gets a test if it changes what the code does.
+
+Status (10.24). The first check gave 0 errors, 0 warnings and 2 notes.
+One came from the package: ".pex_server : <anonymous>: multiple local
+function definitions for 'fmt' with different formal arguments". The
+Monte Carlo table of a simulation (`output$res_des_mc`) and the table of
+its outcomes (`output$res_des_outcomes`) each defined a local `fmt()`,
+with different arguments; the first is now `fmt_measure()`. The check
+built again gives 0 errors, 0 warnings and 1 note, the installed size
+(11.5 MB: compiled code 6.8, R code 2.0, documents 1.6). It comes from
+the container: its compiler flags keep debug symbols (`-g`), and the
+library stripped of them is 0.5 MB instead of 7.1. Without them the size
+is about 5.2 MB, still above the check's threshold of 5 MB, from the
+R code and WARDEN's vignette (`example_ssd.html`, 1.6 MB); this is for
+the user, as the vignette is WARDEN's. Everything else passes: help
+pages against the code, examples, the vignette, dependencies, files
+(the locale warning of 8.4 is gone, the check running in UTF-8). The
+app tests fail the same 6 blocks as before (5.1); the one that shows the
+Monte Carlo table passes. No NEWS bullet (users see no change); the
+function index is unchanged (no line moved).
+
+Code review (10.24). No defect in the code: the rename covers the
+definition and its four uses, and the other local functions defined
+twice in the app have the same arguments. One note, that this section
+lacked the check's results, is answered by the status above.
