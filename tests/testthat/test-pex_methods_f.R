@@ -375,6 +375,61 @@ test_that("the methods describe the net benefit of each study", {
                "pex_methods(): 'enbs' is for a population of", fixed = TRUE)
 })
 
+test_that("the methods describe the standard errors of the EVPPIs and of the studies", {
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  md <- pex_methods(m, psa = psa, evppi_se = TRUE)
+  for (x in c(paste("The standard error of each EVPPI was estimated as in Strong, Oakley and",
+                    "Brennan (2014), as `voi::evppi()` and `voi::evsi()` do with `se = TRUE`:",
+                    "1,000 sets of each regression's coefficients were drawn from their",
+                    "approximate posterior distribution"),
+              paste("The draws of each estimate started from the same random numbers, those",
+                    "after the PSA's samples following `set.seed()` with the PSA's seed, so that",
+                    "they could be reproduced."),
+              paste("The standard errors show how precisely the samples determine the",
+                    "regressions, not the estimates' bias."))) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_lt(regexpr("The standard error of each EVPPI", md, fixed = TRUE),
+            regexpr("The values of information were per person", md, fixed = TRUE))
+  for (x in c("for its EVSI", "Gaussian process", "Without a seed")) {
+    expect_false(grepl(x, md, fixed = TRUE), label = x)
+  }
+  expect_false(grepl("The standard error of", pex_methods(m, psa = psa), fixed = TRUE))
+  normal <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200,
+                     se = TRUE)
+  md <- pex_methods(m, psa = psa, evsi = normal)
+  expect_match(md, "The standard error of the EVSI of the study was estimated", fixed = TRUE)
+  expect_match(md, paste("those after the PSA's samples (and after a study's data, for its EVSI)",
+                         "following `set.seed()` with the PSA's seed (the study's, for its EVSI)"),
+               fixed = TRUE)
+  expect_match(md, "| Mean of a measurement | `u_successP` | 10, 100 | 0.2 | GBP 2,200 | 1 |",
+               fixed = TRUE)
+  expect_false(grepl("Standard errors |", md, fixed = TRUE))
+  trial <- pex_evsi(psa, c("omrPTHR", "omrRTHR"), "trial_binary", n = c(5, 50), wtp = 2200)
+  md <- pex_methods(m, psa = psa, evsi = list(normal, trial), evppi_se = TRUE)
+  expect_match(md, paste("The standard error of each EVPPI and of the EVSI of the studies so",
+                         "marked in the table was estimated"), fixed = TRUE)
+  expect_match(md, "| GBP 2,200 | 1 | yes |", fixed = TRUE)
+  expect_match(md, "| GBP 2,200 | 1 | no |", fixed = TRUE)
+  md <- pex_methods(m, psa = psa, evsi = list(normal, normal[1, ]), evppi_se = TRUE)
+  expect_match(md, "The standard error of each EVPPI and of the EVSI of each study", fixed = TRUE)
+  free <- pex_run_psa(m, n_sim = 200, seed = NULL)
+  expect_match(pex_methods(m, psa = free, evppi_se = TRUE),
+               "Without a seed, the draws continued the session's random numbers.", fixed = TRUE)
+  pop <- pex_population(1000, 10)
+  md <- pex_methods(m, psa = psa, population = pop,
+                    enbs = pex_enbs(normal, 5000, 12.5, population = pop))
+  expect_match(md, "The standard error of the EVSI of the study was estimated", fixed = TRUE)
+  expect_match(md, "The standard error of an ENBS was that of its population EVSI.", fixed = TRUE)
+  expect_false(grepl("The standard error of an ENBS", pex_methods(
+    m, psa = psa, population = pop,
+    enbs = pex_enbs(pex_evsi(psa, "u_successP", "normal_known", n = 10, sd = 0.2), 5000, 12.5,
+                    population = pop)), fixed = TRUE))
+  expect_error(pex_methods(m, psa = psa, evppi_se = NA),
+               "pex_methods(): 'evppi_se' must be TRUE or FALSE.", fixed = TRUE)
+})
+
 test_that("the model's text is escaped in both formats", {
   m <- pex_test_three_state()
   m$name <- "A *bold* | <b>name</b> $5"

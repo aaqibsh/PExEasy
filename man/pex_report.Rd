@@ -18,7 +18,8 @@ pex_report(
   subgroups = NULL,
   calibration = NULL,
   evsi = NULL,
-  enbs = NULL
+  enbs = NULL,
+  evppi_se = FALSE
 )
 }
 \arguments{
@@ -75,6 +76,13 @@ each size of each study, after the EVSI. A result is refused when its
 EVSI was estimated from another PSA, as for \code{evsi}, or when it is for
 another population or for a population of 1 (a value per person, which
 cannot be weighed against the cost of a study).}
+
+\item{evppi_se}{\code{TRUE} to estimate the EVPPIs of the PSA with their
+standard errors (see \code{\link[=pex_evppi]{pex_evppi()}}), shown in the table and as lines
+across the bars; slower. Their draws follow the PSA's seed; without one,
+they continue the session's random numbers, and the standard errors
+differ from one report to the next. A study's standard errors come with
+its result in \code{evsi} or \code{enbs}.}
 }
 \value{
 The HTML text, invisibly.

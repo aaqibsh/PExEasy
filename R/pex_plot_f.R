@@ -137,15 +137,21 @@
 #' * `pex_plot_evppi()`: EVPPI of each parameter, and of each group of
 #'   parameters in a second color, from [pex_evppi()], per person or for a
 #'   population, with the EVPI (the most any parameter can be worth) as a
-#'   dashed line.
+#'   dashed line. With standard errors (`se = TRUE`), a line across each bar
+#'   spans 1.96 standard errors either side of its EVPPI, not below 0 (none
+#'   for a group of five or more, which has no standard error).
 #' * `pex_plot_evsi()`: the EVSI from [pex_evsi()] against the number of
 #'   people in the study (in each group of a trial), on a log scale, per
 #'   person or for a population, with the EVPPI of the study's parameters
-#'   (its limit for a large study) as a dashed line.
+#'   (its limit for a large study) as a dashed line. With standard errors, a
+#'   band spans 1.96 of them either side of each estimate, not below 0 (a
+#'   bar for a size alone).
 #' * `pex_plot_enbs()`: the population EVSI, the study's cost and the
 #'   expected net benefit of sampling (ENBS) from [pex_enbs()] against the
 #'   number of people in the study (in each group of a trial), on a log scale,
-#'   with the best size circled when its ENBS is above 0.
+#'   with the best size circled when its ENBS is above 0. With standard
+#'   errors, those of the population EVSI (the costs are known), a band spans
+#'   1.96 of them either side of each ENBS.
 #' * `pex_plot_convergence()`: the mean incremental net monetary benefit of
 #'   each strategy against the number of PSA samples, from
 #'   [pex_convergence()], with its 95% Monte Carlo interval as a band. The
@@ -608,6 +614,23 @@ pex_plot_evpi <- function(evpi, currency = NULL) {
   invisible(evpi)
 }
 
+# A band from `lower` to `upper` over `x` in `col` at 15% opacity, as
+# pex_plot_convergence() draws its interval, broken where a bound is missing;
+# a value alone between gaps (or the only one) gets a bar.
+.pex_se_band <- function(x, lower, upper, col) {
+  fill <- grDevices::adjustcolor(col, alpha.f = 0.15)
+  runs <- rle(is.finite(lower) & is.finite(upper))
+  last <- cumsum(runs$lengths)
+  for (r in which(runs$values)) {
+    i <- (last[r] - runs$lengths[r] + 1L):last[r]
+    if (length(i) == 1L) {
+      graphics::segments(x[i], lower[i], x[i], upper[i], col = fill, lwd = 10, lend = "butt")
+    } else {
+      graphics::polygon(c(x[i], rev(x[i])), c(lower[i], rev(upper[i])), col = fill, border = NA)
+    }
+  }
+}
+
 #' @rdname pex_plots
 #' @export
 pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
@@ -631,7 +654,15 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
                    lab_w / graphics::par("csi") + 1.2, 3.5, 1.5))
   on.exit(graphics::par(op))
   hi <- max(evpi, d$evppi)
-  .pex_frame(c(0, if (hi > 0) hi else 1), c(0.5, max(k, 1) + 0.5),
+  # Standard errors (D108): a line over 1.96 of them either side of each
+  # EVPPI, not below 0, which the axis reaches.
+  lower <- upper <- rep(NA_real_, k)
+  if (!is.null(d[["se"]])) {
+    lower <- pmax(0, d$evppi - 1.96 * d$se)
+    upper <- d$evppi + 1.96 * d$se
+  }
+  top <- max(hi, upper, na.rm = TRUE)
+  .pex_frame(c(0, if (top > 0) top else 1), c(0.5, max(k, 1) + 0.5),
              paste("EVPPI at", money, "per QALY"),
              paste0(if (per_person) "EVPPI per person" else "Population EVPPI", cur), "",
              horizontal = TRUE)
@@ -641,13 +672,19 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
                    col = ifelse(group, .pex_pal[2L], .pex_pal[1L]), border = NA)
     graphics::mtext(d$parameter, side = 2, at = y, line = 0.5, las = 1, adj = 1, cex = 0.85,
                     col = .pex_ink[["primary"]])
+    ok <- is.finite(upper)
+    ends <- c(lower[ok], upper[ok])
+    graphics::segments(lower[ok], y[ok], upper[ok], y[ok], col = .pex_ink[["primary"]],
+                       lwd = 1.5)
+    graphics::segments(ends, rep(y[ok], 2L) - 0.12, ends, rep(y[ok], 2L) + 0.12,
+                       col = .pex_ink[["primary"]], lwd = 1.5)
   }
   if (hi > 0) {
     graphics::abline(v = evpi, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
     graphics::mtext(paste("EVPI", .pex_tick_labels(signif(evpi, 4))), side = 3, at = evpi,
                     line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
   } else {
-    graphics::text(0.5, (max(k, 1) + 1) / 2,
+    graphics::text(mean(graphics::par("usr")[1:2]), (max(k, 1) + 1) / 2,
                    if (isTRUE(attr(evppi, "population") == 0)) {
                      "The population is 0, so every value is 0."
                    } else {
@@ -674,11 +711,17 @@ pex_plot_evsi <- function(evsi, currency = NULL) {
   per_person <- is.null(attr(evsi, "population")) || attr(evsi, "population") == 1
   d <- evsi[order(evsi$n), , drop = FALSE]
   hi <- max(evppi, d$evsi)
+  # Standard errors (D108): a band over 1.96 of them either side of each
+  # estimate, not below 0, which the axis reaches.
+  se <- d[["se"]]
+  upper <- if (!is.null(se)) d$evsi + 1.96 * se
   # Room above the EVPPI for its label.
-  .pex_frame(range(d$n), c(0, if (hi > 0) 1.1 * hi else 1), paste("EVSI at", money, "per QALY"),
+  top <- max(1.1 * hi, upper, na.rm = TRUE)
+  .pex_frame(range(d$n), c(0, if (top > 0) top else 1), paste("EVSI at", money, "per QALY"),
              if (identical(attr(evsi, "design"), "trial_binary")) "People per group" else
                "People in the study",
              paste0(if (per_person) "EVSI per person" else "Population EVSI", cur), xlog = TRUE)
+  if (!is.null(se)) .pex_se_band(d$n, pmax(0, d$evsi - 1.96 * se), upper, .pex_pal[1L])
   usr <- graphics::par("usr")
   if (evppi > 0) {
     graphics::abline(h = evppi, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
@@ -716,10 +759,17 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
   money <- if (is.null(currency)) .pex_num_label(attr(enbs, "wtp"), 6) else
     .pex_money(attr(enbs, "wtp"), currency)
   d <- enbs[order(enbs$n), , drop = FALSE]
-  .pex_frame(range(d$n), range(d$evsi, d$cost, d$enbs, 0), paste("ENBS at", money, "per QALY"),
+  # Standard errors, those of the population EVSI (D108): a band over 1.96 of
+  # them either side of each ENBS, which the axis covers.
+  se <- d[["se"]]
+  lower <- if (!is.null(se)) d$enbs - 1.96 * se
+  upper <- if (!is.null(se)) d$enbs + 1.96 * se
+  .pex_frame(range(d$n), range(d$evsi, d$cost, d$enbs, 0, lower, upper, finite = TRUE),
+             paste("ENBS at", money, "per QALY"),
              if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
                "People in the study",
              paste0("Value and cost for the population", cur), xlog = TRUE)
+  if (!is.null(se)) .pex_se_band(d$n, lower, upper, cols[3L])
   graphics::abline(h = 0, col = .pex_ink[["axis"]])
   graphics::lines(d$n, d$evsi, col = cols[1L], lwd = 2)
   graphics::lines(d$n, d$cost, col = cols[2L], lty = 2, lwd = 1.5)

@@ -1358,6 +1358,35 @@ test_that("server estimates the EVPPI of the PSA", {
   })
 })
 
+test_that("server gives the standard errors of the EVPPIs when asked", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true(all(c("evppi_se", "evppi_table") %in% unlist(.pex_ui())))
+  m <- pex_example("hiv")
+  m$settings$wtp <- 6000
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(psa_n = 200, psa_seed = 1, run_psa = 1)
+    expect_null(psa_evppi()$se)
+    expect_match(output$evppi_table, "EVPPI per person", fixed = TRUE)
+    expect_false(grepl("Standard error", output$evppi_table, fixed = TRUE))
+    session$setInputs(evppi_se = TRUE)
+    ref <- pex_evppi(psa(), parameters = evppi_targets()$targets, se = TRUE)
+    expect_identical(psa_evppi(), ref)
+    expect_gt(ref$se[1], 0)
+    expect_match(output$evppi_table, "Standard error", fixed = TRUE)
+    expect_match(output$evppi_table, .pex_fmt(ref$se[1], 2), fixed = TRUE)
+    expect_match(output$psa_evppi_note$html,
+                 "The lines across the bars span 1.96 standard errors", fixed = TRUE)
+    read <- function(path) paste(readLines(path, encoding = "UTF-8"), collapse = "\n")
+    expect_match(read(output$dl_report), "<th class=\"num\">Standard error</th>", fixed = TRUE)
+    expect_match(read(output$dl_methods_md), "The standard error of each EVPPI", fixed = TRUE)
+    session$setInputs(evppi_se = FALSE)
+    expect_null(psa_evppi()$se)
+  })
+})
+
 test_that("server shows the value of information for a population", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -1504,6 +1533,35 @@ test_that("server weighs the value of a study against its costs", {
                  fixed = TRUE)
     html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
     expect_false(grepl("Net benefit of", html, fixed = TRUE))
+  })
+})
+
+test_that("server gives the standard errors of a study's values when asked", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  expect_true("evsi_se" %in% unlist(.pex_ui()))
+  m <- pex_example("thr")
+  m$settings$wtp <- 2200
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(psa_n = 200, psa_seed = 1, run_psa = 1)
+    session$setInputs(evsi_design = "normal_known", evsi_parameter = "u_successP",
+                      evsi_sd = 0.2, evsi_n = "10, 100", evsi_se = TRUE, run_evsi = 1)
+    ref <- pex_evsi(psa(), "u_successP", "normal_known", n = c(10, 100), sd = 0.2, se = TRUE)
+    expect_identical(evsi_current(), ref)
+    expect_match(output$evsi_table, "Standard error", fixed = TRUE)
+    expect_match(output$evsi_note$html, "The band around the line spans 1.96 standard errors",
+                 fixed = TRUE)
+    session$setInputs(voi_people = 1000, voi_years = 10, voi_discount = NA, enbs_setup = 5000,
+                      enbs_per_person = 12.5)
+    expect_match(output$enbs_table, "Standard error", fixed = TRUE)
+    expect_match(output$enbs_note$html, "The band around the ENBS spans 1.96 standard errors",
+                 fixed = TRUE)
+    session$setInputs(evsi_se = FALSE)
+    expect_identical(evsi_current(), ref)
+    session$setInputs(run_evsi = 2)
+    expect_null(evsi_current()$se)
   })
 })
 

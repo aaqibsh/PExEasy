@@ -198,8 +198,10 @@
 }
 
 # The expert-only options a model uses, with where they are, for the Status
-# panel of the guided view. `model` holds its analysis settings.
-.pex_expert_options_used <- function(model) {
+# panel of the guided view. `model` holds its analysis settings; `evppi_se`
+# is the box of the EVPPIs' standard errors, which the report and methods
+# downloads follow and the model does not keep.
+.pex_expert_options_used <- function(model, evppi_se = FALSE) {
   psa <- "(Sensitivity > Probabilistic (PSA))"
   des <- identical(model$type, "des")
   used <- c(
@@ -218,7 +220,8 @@
     },
     if (!is.na(model$analysis_settings$population_people)) {
       paste("a population for the value of information", psa)
-    })
+    },
+    if (evppi_se) paste("standard errors of the value of information by parameter", psa))
   if (is.null(used)) character(0) else used
 }
 

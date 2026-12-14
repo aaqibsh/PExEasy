@@ -297,7 +297,10 @@ a value in a way `testServer()` cannot show it:
    two names to the end of that list. Until then the app's card keeps its
    choices for the session only. The PSA tab's scenario (10.1) would be a
    third name, `psa_scenario` (default `NA`, the base case), kept for the
-   session until then as well.
+   session until then as well. Later batches keep more choices for the
+   session until then: the calibration's method (10.10b), the *Value of a
+   study* card's choices (10.15b), the study's costs (10.16b) and the
+   standard-error boxes, `evppi_se` and `evsi_se` (10.17b).
 14. (9.11, a new test) `test-pex_des_f.R`, "pex_event_effects gives the rows
    WARDEN's extract_from_reactions() reads in the translated code", stops
    with an error in WARDEN's own function: `extract_elements_from_list()`
@@ -11996,4 +11999,213 @@ million fitted values at a time (about 40 MB), not two million. (5) Two
 anonymous functions over several lines use `function()`. (6) The function
 index was regenerated. (7) CLAUDE.md describes the standard errors and
 their cross-check.
+
+
+### 10.17b The standard errors in the app, the report and the methods (D108)
+
+Design (10.17b). 10.17a gives the standard errors in R; the app, the
+report and the methods do not show them yet.
+
+1. App: the cards *Value of information by parameter* and *Value of a
+   study* each get a checkbox *Standard errors (slower)*, off by default,
+   as the standard errors take up to ten times as long as the estimates
+   (0.45 against 0.05 seconds for a parameter of 5,000 samples, 10.17a).
+   Ticking the EVPPI's box estimates the EVPPIs again with them, under a
+   progress message; a study's box takes effect at *Estimate*, like its
+   other choices. The boxes are not saved with the model: a test pins the
+   names of the analysis settings (5.1 item 13).
+2. The EVPPI card gains the table the report has (each EVPPI per person or
+   for the population, as in the plot), with a column *Standard error*
+   when they are asked for. The EVSI table gains the column after the
+   EVSI; the ENBS table has it since 10.17a. With standard errors, each
+   card's note says what they show: how precisely the samples determine
+   the estimate, not how far it may be from the true value.
+3. Plots: a result with standard errors shows them, as
+   `pex_plot_convergence()` shows its interval, without a legend key (the
+   text around the plot explains them). `pex_plot_evppi()` draws a line
+   across each bar, from 1.96 standard errors below the estimate (not
+   below 0) to 1.96 above, with end ticks; `pex_plot_evsi()` a band around
+   the line (not below 0), and `pex_plot_enbs()` a band around the ENBS.
+   The axes include them. A value without a standard error (NA, a group of
+   five or more) has none.
+4. Report: `pex_report(..., evppi_se = FALSE)`, TRUE to estimate the
+   EVPPIs with their standard errors (the table's column and the plot's
+   lines); a study's come with its result in `evsi` or `enbs`. The app
+   passes the EVPPI card's box. A sentence says what they show, in each
+   section that has them.
+5. Methods: `pex_methods(..., evppi_se = FALSE)` likewise. When the EVPPIs
+   or a study have standard errors, a paragraph gives the method (Strong,
+   Oakley and Brennan, 2014, as voi's `evppi()` and `evsi()` with
+   `se = TRUE`), the draws' random numbers and what the standard errors
+   show. When only some studies have them, the table of studies says
+   which. The ENBS's standard errors are those of the population EVSI, the
+   costs being known.
+6. The guide: standard errors in R, in the plots, in the app and in the
+   report.
+7. Speed: nothing more is computed unless asked. With `evppi_se`, the
+   report estimates the EVPPIs again, with their standard errors, which
+   the PSA's seed makes equal to the app's.
+
+Specification (10.17b).
+
+1. `.pex_evppi_table(ev)` (R/pex_report_f.R): the report's table as now
+   (Parameter or group, Description or parameters, EVPPI per person or
+   Population EVPPI, by the attribute `population` and the column
+   `n_parameters`), plus "Standard error" with as many digits as the EVPPI
+   (NA as "-") when `ev` has a column `se`. The report uses it in place of
+   its own table, with one "r" per number column.
+2. `.pex_evsi_table(evsi)`: "Standard error" after the EVSI column,
+   formatted like it, when `evsi` has a column `se`. The report's and the
+   app's EVSI tables align a letter per column.
+3. `pex_plot_evppi()`: with a column `se`, for each bar shown whose
+   standard error is finite, a segment at its height from
+   `max(0, evppi - 1.96 * se)` to `evppi + 1.96 * se`, with ticks of
+   half-height 0.12 at both ends, in `.pex_ink[["primary"]]` with
+   `lwd = 1.5`; the horizontal axis reaches the highest end.
+   `pex_plot_evsi()`: a band from `pmax(0, evsi - 1.96 * se)` to
+   `evsi + 1.96 * se` in the series color at 15% opacity, under the line,
+   drawn by `.pex_se_band()`: a polygon over each run of sizes with a
+   finite standard error, and a bar (a line 10 wide) at a size alone, as
+   when only one size is estimated; the vertical axis reaches the highest
+   end. `pex_plot_enbs()`: the same around the ENBS, from
+   `enbs - 1.96 * se` to `enbs + 1.96 * se`, in the ENBS color; the
+   vertical axis covers it.
+4. `pex_report(..., evppi_se = FALSE)`, the last argument: TRUE or FALSE
+   ("pex_report(): 'evppi_se' must be TRUE or FALSE."), passed to
+   `.pex_report_psa()`, which estimates the EVPPI with `se = evppi_se`.
+   With it, the EVPPI paragraph adds "The standard errors (Strong, Oakley
+   and Brennan, 2014) and the lines across the bars, 1.96 standard errors
+   either side of each estimate, show how precisely the samples determine
+   the estimates, not how far an estimate may be from the true value."
+   Every EVPPI of the report has one: the model's groups have two to four
+   parameters (5.1 item 24), and only a group of five or more, in R, has
+   none. When a study in `evsi` has standard errors, the EVSI's opening
+   paragraph adds "Where given, the standard errors and the band around
+   the line, 1.96 standard errors either side of each estimate, show how
+   precisely the samples determine the estimates, not how far an estimate
+   may be from the true value."; when one in `enbs` has them, the ENBS's
+   adds "The standard errors are those of the population EVSI, as the
+   costs are known; the band around the ENBS spans 1.96 of them either
+   side." Without the PSA's seed, the EVPPIs' draws continue the session's
+   random numbers, as in `pex_evppi()` (said under `evppi_se`).
+5. `pex_methods(..., evppi_se = FALSE)`: checked as in 4 and passed on to
+   `.pex_methods_psa()`. When `evppi_se` is TRUE or a result in `evsi` or
+   `enbs` has a column `se`, `.pex_methods_se()` adds, after the studies
+   and before the population, the paragraph: "The standard error of each
+   EVPPI" and/or "of the EVSI of the study" ("of each study", "of the
+   studies so marked in the table") "was estimated as in Strong, Oakley
+   and Brennan (2014), as `voi::evppi()` and `voi::evsi()` do with
+   `se = TRUE`: 1,000 sets of each regression's coefficients were drawn
+   from their approximate posterior distribution, normal with the fitted
+   coefficients as mean and their covariance given the fit's penalties and
+   residual variance, and the standard error was the standard deviation of
+   the values of information that the sets' fitted values gave. The draws
+   of each estimate started from the same random numbers, those after the
+   PSA's samples (and after a study's data, for its EVSI) following
+   `set.seed()` with the PSA's seed (the study's, for its EVSI), so that
+   they could be reproduced." (the parentheses only with studies; the
+   sentence only when one of their seeds is given); then, when the PSA's
+   seed (with `evppi_se`) or that of a study with standard errors is
+   NULL, "Without a seed, the draws continued the session's random
+   numbers."; then "The standard errors show how precisely the
+   samples determine the regressions, not the estimates' bias." A study
+   given twice (as a value and as a net benefit) is described once, with
+   standard errors when either result has them (`.pex_methods_studies()`).
+   When the studies differ in having standard errors, their table gains a
+   column "Standard errors" ("yes" or "no"). `.pex_methods_enbs()`: when a
+   result has standard errors, "The standard error of an ENBS was that of
+   its population EVSI."
+6. App: `shiny::checkboxInput("evppi_se", "Standard errors (slower)")` in
+   the EVPPI card, before the plot; `psa_evppi()` passes
+   `se = isTRUE(input$evppi_se)`, under
+   `shiny::withProgress(message = "Estimating the standard errors")` when
+   TRUE; `output$evppi_table`, after the note, renders
+   `.pex_evppi_table(voi_evppi())`, aligned "ll" then "r" per number
+   column. The EVPPI note adds, with standard errors, "The lines across
+   the bars span 1.96 standard errors either side of each estimate: how
+   precisely the samples determine it, not how far it may be from the true
+   value." `shiny::checkboxInput("evsi_se", "Standard errors (slower)")`
+   in the EVSI card's row, before *Estimate*; *Estimate* passes
+   `se = isTRUE(input$evsi_se)`. The EVSI note adds, with standard errors,
+   "The band around the line spans 1.96 standard errors either side of
+   each estimate: how precisely the samples determine it, not how far it
+   may be from the true value."; the ENBS note, "The band around the ENBS
+   spans 1.96 standard errors of the population EVSI either side (the
+   costs are known)." The report and the methods downloads pass
+   `evppi_se = isTRUE(input$evppi_se)`, and the guided view's *Status*
+   lists "standard errors of the value of information by parameter
+   (Sensitivity > Probabilistic (PSA))" while the box is ticked
+   (`.pex_expert_options_used(model, evppi_se)`). *Run PSA* refuses a
+   seed that is not a whole number of at most 2,147,483,647 either side
+   of 0, which the standard errors would refuse: "Choose a whole number
+   for the random seed, or leave it empty."
+7. Documentation: `?pex_plots` (the lines and the bands), `?pex_report`
+   and `?pex_methods` (`evppi_se`), NEWS (the app's bullet;
+   `pex_methods()` and `pex_report()`; the plots), D108 (10.17b), the
+   guide, CLAUDE.md, the function index.
+
+Plan (10.17b).
+
+1. Tests, new blocks only: test-pex_report_f.R (the tables, the report's
+   sections and the argument's check), test-pex_methods_f.R (the
+   paragraph, the column, the ENBS sentence, the check), test-pex_plot_f.R
+   (the axes reach the lines and bands; values without standard errors
+   draw), test-pex_app_f.R (`testServer()`: the boxes, tables, notes and
+   the report download) and test-pex_app_guided_f.R (the new inputs are in
+   the expert-only card).
+2. R/pex_report_f.R, R/pex_methods_f.R, R/pex_plot_f.R and R/pex_app_f.R
+   as specified.
+3. Documentation and the guide; the full suite, the examples,
+   `pkgdown::check_pkgdown()`, the guide's knit; a browser walkthrough;
+   the function index; code review; commit.
+
+Plan review (10.17b). Each design point has a specification item and a
+test: the boxes and tables (design 1 and 2; spec 1, 2 and 6; the app's
+tests), the plots (design 3; spec 3; the plot tests), the report (design
+4; spec 4; the report's tests and the app's download), the methods (design
+5; spec 5; the methods' tests) and the documentation (design 6; spec 7).
+Design 7 (speed) is met by computing standard errors only on request. The
+defaults change nothing, so the existing tests of the tables, plots,
+report, methods and app stand, and no dependency is added.
+
+Status (10.17b): done. Tests: the nine new blocks pass in both locales (76
+expectations). Two of them were changed before their first run: the
+report's and the methods' blocks had expected a group of five parameters,
+estimated by Gaussian process regression without a standard error, which
+the model leaves out (its groups have two to four parameters, 5.1 item
+24); the report's block now checks a group of two (`omrPTHR` and
+`omrRTHR`) and the methods' block checks no group, and spec 4 and 5 lost
+their sentences for an EVPPI without a standard error. The full suite
+gives the failures of 10.17a (50 failures and 14 errors, in the same 21
+blocks; 7,001 expectations pass, 76 more), before and after the review's
+fixes. The examples of `pex_plots`, `pex_report()`, `pex_methods()`,
+`pex_evppi()`, `pex_evsi()` and `pex_enbs()` run,
+`pkgdown::check_pkgdown()` finds no problems, the function index matches
+the code, and the guide knits (its new chunk: EVSIs of 12.74, 154.85 and
+197.19 with standard errors of 6.26, 32.34 and 37.76). In a browser
+(expert view; the hip replacement example at GBP 2,200 per QALY; a PSA of
+1,000 samples, seed 12345), the EVPPI box adds the lines across the bars,
+the table's column and the note in 1.5 seconds; the EVSI box, with the
+mean of measurements of `u_successP` (standard deviation 0.2), adds the
+band, the column and the note; the ENBS (1,000 people a year, GBP 5,000
+and GBP 12.50 per person) has its band, column and note; the report and
+the methods downloaded from the app have their sentences and columns; a
+seed of 1.5 is refused and the results stay; the guided view hides the
+cards and its *Status* lists the EVPPI box; no errors in the browser's
+console. Code review (high): five findings. (1) A decimal seed in the
+PSA's box ran (`set.seed()` drops the decimals), and the EVPPIs' standard
+errors then refused the PSA's seed, so the card and every download with
+the box ticked showed an error; *Run PSA* now refuses a seed that is not a
+whole number, with a plain message. (2) The downloads follow the EVPPI box
+in the guided view, where it is hidden; the guided view's *Status* now
+lists it (`.pex_expert_options_used(model, evppi_se)`). (3) Without a
+seed, the methods said the draws followed `set.seed()` with the PSA's seed
+and then that they continued the session's random numbers; the first
+sentence is now written only when a seed was given. The methods' citation
+of `voi::evsi()` with the EVPPIs alone and "the studies so marked" for one
+study marked of two stay, as the tests pin them. (4) Without the PSA's
+seed, the report's standard errors follow the session's random numbers and
+differ from one report to the next, as in `pex_evppi()`; `?pex_report` now
+says so. (5) The app's EVSI table aligned its columns by a single letter;
+it now gives one per column, as spec 2 says.
 

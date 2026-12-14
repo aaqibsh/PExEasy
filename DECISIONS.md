@@ -3505,7 +3505,8 @@ later), **Open** (needs your input before going further).
   fitted net benefits and their value of information; the standard error
   is the standard deviation of the 1,000 values. `pex_enbs()` keeps it,
   for its population, as the standard error of the population EVSI and of
-  the ENBS (10.17a). The app, the report and the methods follow in 10.17b.
+  the ENBS (10.17a). The app, the report and the methods show them
+  (10.17b, below).
 - **Why:** the estimates vary with the PSA samples (D106 [discuss] 1), and
   without a measure of their precision an EVPPI or an EVSI cannot be told
   from noise: with 2,000 samples of the hip replacement model at 2,200 per
@@ -3543,3 +3544,13 @@ later), **Open** (needs your input before going further).
   standard error has a Monte Carlo error of about 2%, more when the values
   are skewed. (4) A study's uncertain costs (D107 [discuss] 2) could now
   use the EVSI's standard error.
+- **10.17b:** the app's cards of the EVPPI and of a study each have a box
+  *Standard errors (slower)*, off by default as they take up to ten times
+  as long; the EVPPI card gains the report's table. Tables give a column
+  *Standard error*; plots draw lines across the EVPPI bars and bands
+  around the EVSI and the ENBS, 1.96 standard errors either side (not
+  below 0 for values of information), as the convergence plot draws its
+  interval. `pex_report()` and `pex_methods()` take `evppi_se` (a study's
+  standard errors come with its result), and the methods give the method
+  and what the standard errors show. The boxes are not saved with the
+  model, as a test pins the analysis settings' names (5.1 item 13).

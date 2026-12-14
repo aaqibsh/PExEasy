@@ -327,6 +327,34 @@ test_that("pex_plot_enbs refuses rows taken from a result and changed values", {
   }
 })
 
+test_that("value of information plots draw the standard errors of their estimates", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  ev <- structure(data.frame(parameter = c("a", "b", "All"), evppi = c(2, 1.5, 1),
+                             n_parameters = c(1, 1, 5), se = c(5, 0.1, NA)),
+                  wtp = 100, evpi = 3, population = 1)
+  expect_invisible(pex_plot_evppi(ev))
+  expect_gte(graphics::par("usr")[2], 2 + 1.96 * 5)
+  ev$se <- NULL
+  pex_plot_evppi(ev)
+  expect_lt(graphics::par("usr")[2], 2 + 1.96 * 5)
+  evsi <- structure(data.frame(n = c(10, 100, 1000), evsi = c(0.5, 1, 1.2), se = c(1, NA, 0.2)),
+                    wtp = 100, evpi = 2, evppi = 1.5, population = 1, design = "binary",
+                    parameters = "a")
+  expect_invisible(pex_plot_evsi(evsi))
+  expect_gte(graphics::par("usr")[4], 0.5 + 1.96)
+  en <- pex_enbs(evsi, 100, 1, population = 1000)
+  expect_invisible(pex_plot_enbs(en))
+  expect_lte(graphics::par("usr")[3], 390 - 1960)
+  expect_gte(graphics::par("usr")[4], 390 + 1960)
+  en$se <- NULL
+  evsi$se <- NULL
+  pex_plot_enbs(en)
+  expect_lt(graphics::par("usr")[4], 390 + 1960)
+  pex_plot_evsi(evsi)
+  expect_lt(graphics::par("usr")[4], 0.5 + 1.96)
+})
+
 test_that("state diagram SVG lists states and escapes text", {
   m <- pex_test_three_state()
   m$states$name[1] <- "Well <&> fine"

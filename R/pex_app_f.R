@@ -1748,8 +1748,10 @@ pexeasy_app <- function(model = NULL) {
                              "of parameters together, would be worth (EVPPI) at the model's",
                              "willingness-to-pay threshold. These are estimates from the PSA",
                              "samples: more samples give more precise values."),
+                    shiny::checkboxInput("evppi_se", "Standard errors (slower)"),
                     .pex_plot_output("psa_evppi", 420),
                     shiny::uiOutput("psa_evppi_note"),
+                    .pex_table_div("evppi_table"),
                     bslib::accordion(
                       open = FALSE,
                       bslib::accordion_panel(
@@ -1801,6 +1803,7 @@ pexeasy_app <- function(model = NULL) {
                                                 "Numbers of people (per group for two groups)",
                                                 "10, 25, 50, 100, 250, 500, 1000",
                                                 width = "20rem", updateOn = "blur"),
+                               shiny::checkboxInput("evsi_se", "Standard errors (slower)"),
                                shiny::actionButton("run_evsi", "Estimate",
                                                    class = "btn-primary pex-btn-inline")),
                     shiny::uiOutput("evsi_note"),
@@ -2934,7 +2937,7 @@ pexeasy_app <- function(model = NULL) {
                            shiny::tags$span(class = "text-muted", paste0("(", cl$step[k], ")")))
           })))
       }
-      used <- .pex_expert_options_used(full_model())
+      used <- .pex_expert_options_used(full_model(), isTRUE(input$evppi_se))
       expert <- if (length(used) > 0L) {
         shiny::div(class = "pex-guided small",
                    paste0("This model uses options of the expert view: ",
@@ -3643,14 +3646,23 @@ pexeasy_app <- function(model = NULL) {
       }
       cores <- if (m$type == "des") chosen_cores(input$psa_cores) else 1L
       if (is.null(cores)) return()
+      # An empty box sets no seed. A seed that is not a whole number would
+      # run, as set.seed() drops its decimals, but the standard errors of the
+      # value of information refuse it.
       seed <- input$psa_seed
+      if (!isTRUE(is.finite(seed))) seed <- NULL
+      if (!is.null(seed) && (seed != round(seed) || abs(seed) > .Machine$integer.max)) {
+        shiny::showNotification("Choose a whole number for the random seed, or leave it empty.",
+                                type = "error")
+        return()
+      }
       # The base case is the empty choice (D92).
       scenario <- input$psa_scenario
       if (!(length(scenario) == 1L && !is.na(scenario) && nzchar(scenario))) scenario <- NULL
       start_analysis(round(n), function() {
         out <- tryCatch(
           shiny::withProgress(message = "Running the PSA", value = 0, {
-            pex_run_psa(m, n_sim = round(n), seed = if (isTRUE(is.finite(seed))) seed else NULL,
+            pex_run_psa(m, n_sim = round(n), seed = seed,
                         chunk_size = max(100L, ceiling(n / 20)),
                         progress = function(done, total) shiny::setProgress(done / total),
                         cores = cores, scenario = scenario)
@@ -3865,15 +3877,31 @@ pexeasy_app <- function(model = NULL) {
       current <- psa_res()$version == results_version()
       .pex_evppi_targets(if (current) model() else p$model, p$n_sim)
     })
-    psa_evppi <- shiny::reactive(pex_evppi(psa(), parameters = evppi_targets()$targets))
+    # With standard errors when the box is ticked (D108), which take longer.
+    psa_evppi <- shiny::reactive({
+      p <- psa()
+      targets <- evppi_targets()$targets
+      if (!isTRUE(input$evppi_se)) return(pex_evppi(p, parameters = targets))
+      shiny::withProgress(pex_evppi(p, parameters = targets, se = TRUE),
+                          message = "Estimating the standard errors")
+    })
     output$psa_evppi_note <- shiny::renderUI({
-      note <- .pex_evppi_note(evppi_targets()$left_out, psa()$n_sim, psa_evppi())
-      if (!is.null(note)) shiny::p(class = "text-muted", note)
+      ev <- psa_evppi()
+      note <- c(.pex_evppi_note(evppi_targets()$left_out, psa()$n_sim, ev),
+                if (!is.null(ev[["se"]])) {
+                  paste("The lines across the bars span 1.96 standard errors either side of",
+                        "each estimate: how precisely the samples determine it, not how far it",
+                        "may be from the true value.")
+                })
+      if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " "))
     })
     voi_evppi <- shiny::reactive(.pex_voi_population(psa_evppi(), "evppi", voi_population()))
     output$psa_evppi <- shiny::renderPlot({
       pex_plot_evppi(voi_evppi(), currency = psa()$model$settings$currency)
     }, res = 96)
+    output$evppi_table <- shiny::renderTable(
+      .pex_evppi_table(voi_evppi()),
+      align = function() if (is.null(psa_evppi()[["se"]])) "llr" else "llrr")
     # The value of a study (D106). The parameters offered follow the PSA and
     # the design; a choice still offered is kept.
     shown_evsi_choices <- NULL
@@ -3923,7 +3951,8 @@ pexeasy_app <- function(model = NULL) {
         return()
       }
       out <- tryCatch(
-        shiny::withProgress(pex_evsi(r$res, pars, design, n, sd = sd),
+        shiny::withProgress(pex_evsi(r$res, pars, design, n, sd = sd,
+                                     se = isTRUE(input$evsi_se)),
                             message = "Estimating the value of the study"),
         error = function(e) {
           shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
@@ -3947,7 +3976,12 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(e)) return(NULL)
       e <- voi_evsi()
       population <- attr(e, "population")
-      note <- .pex_evsi_note(e)
+      note <- c(.pex_evsi_note(e),
+                if (!is.null(e[["se"]])) {
+                  paste("The band around the line spans 1.96 standard errors either side of",
+                        "each estimate: how precisely the samples determine it, not how far it",
+                        "may be from the true value.")
+                })
       cur <- psa()$model$settings$currency
       shiny::tagList(
         shiny::p(paste0("EVSI at ", .pex_money(attr(e, "wtp"), cur), " per QALY of a study of ",
@@ -3955,12 +3989,14 @@ pexeasy_app <- function(model = NULL) {
                         if (length(attr(e, "parameters")) == 1L) "parameter" else "parameters",
                         ": ", .pex_money(attr(e, "evppi"), cur, if (population == 1) 2 else 0),
                         if (population == 1) " per person" else " for the population", ".")),
-        if (!is.null(note)) shiny::p(class = "text-muted", note))
+        if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " ")))
     })
     output$psa_evsi <- shiny::renderPlot({
       pex_plot_evsi(voi_evsi(), currency = psa()$model$settings$currency)
     }, res = 96)
-    output$evsi_table <- shiny::renderTable(.pex_evsi_table(voi_evsi()), align = "rrr")
+    output$evsi_table <- shiny::renderTable(
+      .pex_evsi_table(voi_evsi()),
+      align = function() if (is.null(voi_evsi()[["se"]])) "rrr" else "rrrr")
     # The net benefit of the study shown (D107), for the population under Value
     # of information: the result, or what it still needs.
     enbs_state <- shiny::reactive({
@@ -3996,14 +4032,18 @@ pexeasy_app <- function(model = NULL) {
       en <- enbs_state()$res
       if (is.null(en)) return(NULL)
       cur <- psa()$model$settings$currency
-      note <- .pex_evsi_note(en)
+      note <- c(.pex_evsi_note(en),
+                if (!is.null(en[["se"]])) {
+                  paste("The band around the ENBS spans 1.96 standard errors of the population",
+                        "EVSI either side (the costs are known).")
+                })
       shiny::tagList(
         shiny::p(paste0("ENBS at ", .pex_money(attr(en, "wtp"), cur), " per QALY of a study of ",
                         .pex_evsi_study(en), ", for a population of ",
                         .pex_fmt(attr(en, "population"), 0), " people. ",
                         .pex_enbs_costs_text(en, \(v) .pex_cost_text(v, cur)))),
         shiny::p(paste(.pex_enbs_best_text(en, \(v) .pex_money(v, cur)), collapse = " ")),
-        if (!is.null(note)) shiny::p(class = "text-muted", note))
+        if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " ")))
     })
     output$psa_enbs <- shiny::renderPlot({
       pex_plot_enbs(enbs_shown(), currency = psa()$model$settings$currency)
@@ -4116,7 +4156,7 @@ pexeasy_app <- function(model = NULL) {
                        twoway = fresh(tw_res()), population = voi_population(),
                        replicate = fresh(rep_res()), subgroups = fresh(sg_res()),
                        calibration = current_calibration(), evsi = current_evsi(),
-                       enbs = current_enbs()),
+                       enbs = current_enbs(), evppi_se = isTRUE(input$evppi_se)),
             message = "Writing the report"),
           error = function(e) failed_download(file, "report", e))
       })
@@ -4132,7 +4172,8 @@ pexeasy_app <- function(model = NULL) {
                           twoway = fresh(tw_res()), population = voi_population(),
                           format = format, replicate = fresh(rep_res()),
                           subgroups = fresh(sg_res()), calibration = current_calibration(),
-                          evsi = current_evsi(), enbs = current_enbs()),
+                          evsi = current_evsi(), enbs = current_enbs(),
+                          evppi_se = isTRUE(input$evppi_se)),
               message = "Writing the methods"),
             error = function(e) failed_download(file, "methods", e, html = format == "html"))
         })

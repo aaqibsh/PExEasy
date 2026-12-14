@@ -1308,6 +1308,32 @@ against its costs, for the population under *Value of information*, and
 the report and the methods take the result (the argument `enbs` of
 `pex_report()` and `pex_methods()`).
 
+Each EVPPI and EVSI is an estimate from the samples, and `se = TRUE` gives
+its standard error, as voi's `evppi()` and `evsi()` do: the standard
+deviation of the values of information given by 1,000 draws of each
+regression's coefficients from their posterior distribution (Strong, Oakley
+and Brennan 2014). It shows how precisely the samples determine the
+regression, so more samples make it smaller, but not how far an estimate
+may be from the true value. The draws follow the PSA's seed, so the
+standard errors can be reproduced. The plots draw them 1.96 either side of
+each estimate, as lines across the bars of `pex_plot_evppi()` and as bands
+around the lines of `pex_plot_evsi()` and `pex_plot_enbs()` (whose
+standard errors are those of the population EVSI, the costs being known):
+
+```{r}
+ev_cost_se <- pex_evsi(psa_ss, "c_trtA", "normal_known", n = c(10, 100, 1000),
+                       sd = 5000, se = TRUE)
+ev_cost_se
+pex_plot_evsi(ev_cost_se, currency = "USD")
+```
+
+The standard errors take up to ten times as long as the estimates. In the
+app, the box *Standard errors (slower)* in the cards *Value of information
+by parameter* and *Value of a study* adds them to the plots and the tables,
+and the report and the methods include them: with the argument `evppi_se`
+of `pex_report()` and `pex_methods()` for the EVPPIs, and with the result
+given as `evsi` or `enbs` for a study.
+
 PSA results are averages over random samples, so they have a Monte Carlo
 error, which shrinks as samples are added. `pex_convergence()` gives the
 mean incremental net monetary benefit after each sample with its 95% Monte

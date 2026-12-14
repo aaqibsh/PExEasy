@@ -534,6 +534,38 @@ test_that(".pex_evsi_table gives the EVSI of each size and its share of the EVPP
     `Share of the EVPPI` = c("-", "-"), check.names = FALSE))
 })
 
+test_that(".pex_evppi_table gives each EVPPI and, when it has one, its standard error", {
+  ev <- structure(data.frame(parameter = c("a", "Both"), description = c("Rate", "a, b"),
+                             n_parameters = c(1L, 2L), evppi = c(1.5, 2.25)),
+                  wtp = 100, evpi = 3, population = 1)
+  expect_identical(.pex_evppi_table(ev), data.frame(
+    `Parameter or group` = c("a", "Both"), `Description or parameters` = c("Rate", "a, b"),
+    `EVPPI per person` = c("1.50", "2.25"), check.names = FALSE))
+  ev$se <- c(0.25, NA)
+  expect_identical(.pex_evppi_table(ev), data.frame(
+    `Parameter or group` = c("a", "Both"), `Description or parameters` = c("Rate", "a, b"),
+    `EVPPI per person` = c("1.50", "2.25"), `Standard error` = c("0.25", "-"),
+    check.names = FALSE))
+  one <- ev
+  one$n_parameters <- 1L
+  expect_identical(.pex_evppi_table(.pex_voi_population(one, "evppi", 1000)), data.frame(
+    Parameter = c("a", "Both"), Description = c("Rate", "a, b"),
+    `Population EVPPI` = c("1,500", "2,250"), `Standard error` = c("250", "-"),
+    check.names = FALSE))
+})
+
+test_that(".pex_evsi_table gives the standard error of each size after its EVSI", {
+  ev <- structure(data.frame(n = c(10, 1000), evsi = c(0.3, 1.5), se = c(0.25, NA)),
+                  wtp = 100, evpi = 3, evppi = 2, population = 1, design = "binary",
+                  parameters = "a", sd = NULL, seed = 1)
+  expect_identical(.pex_evsi_table(ev), data.frame(
+    People = c("10", "1,000"), `EVSI per person` = c("0.30", "1.50"),
+    `Standard error` = c("0.25", "-"), `Share of the EVPPI` = c("15%", "75%"),
+    check.names = FALSE))
+  expect_identical(.pex_evsi_table(.pex_voi_population(ev, "evsi", 1000))[["Standard error"]],
+                   c("250", "-"))
+})
+
 test_that("the report shows the net benefit of each study from pex_enbs()", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("thr")
@@ -618,6 +650,65 @@ test_that("the report refuses an ENBS that is not of its PSA and population", {
                  "pex_report(): 'evsi' must be the result of pex_evsi() or a list of them.",
                  fixed = TRUE)
   }
+})
+
+test_that("the report gives the standard errors of the EVPPIs with evppi_se", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  html <- pex_report(m, psa = psa, evppi_se = TRUE)
+  ev <- pex_evppi(psa, se = TRUE)
+  i <- which(ev$parameter == "omrPTHR")
+  expect_match(html, paste0("<th class=\"num\">EVPPI per person</th><th class=\"num\">",
+                            "Standard error</th>"), fixed = TRUE)
+  expect_match(html, paste0("<td class=\"num\">", .pex_fmt(ev$evppi[i], 2), "</td><td ",
+                            "class=\"num\">", .pex_fmt(ev$se[i], 2), "</td></tr>"), fixed = TRUE)
+  expect_match(html, paste("The standard errors (Strong, Oakley and Brennan, 2014) and the lines",
+                           "across the bars, 1.96 standard errors either side of each estimate,",
+                           "show how precisely the samples determine the estimates, not how far",
+                           "an estimate may be from the true value."), fixed = TRUE)
+  expect_false(grepl("Gaussian process", html, fixed = TRUE))
+  plain <- pex_report(m, psa = psa)
+  expect_false(grepl(">Standard error</th>", plain, fixed = TRUE))
+  expect_false(grepl("either side of each estimate", plain, fixed = TRUE))
+  for (bad in list(NA, "yes", c(TRUE, TRUE), 1)) {
+    expect_error(pex_report(m, psa = psa, evppi_se = bad),
+                 "pex_report(): 'evppi_se' must be TRUE or FALSE.", fixed = TRUE)
+  }
+  two <- pex_add_parameter_groups(m, data.frame(group = "Rates",
+                                                parameter = c("omrPTHR", "omrRTHR")))
+  html <- pex_report(two, psa = pex_run_psa(two, n_sim = 200, seed = 1), evppi_se = TRUE)
+  expect_match(html, paste0("<td>Rates</td><td>omrPTHR, omrRTHR</td><td class=\"num\">",
+                            "[0-9.,]+</td><td class=\"num\">[0-9.,]+</td></tr>"))
+})
+
+test_that("the report gives the standard errors of a study and of its net benefit", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  e <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200,
+                se = TRUE)
+  pop <- pex_population(1000, 10)
+  en <- pex_enbs(e, setup_cost = 5000, cost_per_person = 12.5, population = pop)
+  html <- pex_report(m, psa = psa, population = pop, evsi = e, enbs = en)
+  expect_match(html, paste0("<th class=\"num\">Population EVSI</th><th class=\"num\">Standard ",
+                            "error</th><th class=\"num\">Share of the EVPPI</th>"), fixed = TRUE)
+  expect_match(html, paste0(">", .pex_fmt(e$se[2] * pop, 0), "</td>"), fixed = TRUE)
+  expect_match(html, paste("Where given, the standard errors and the band around the line, 1.96",
+                           "standard errors either side of each estimate, show how precisely the",
+                           "samples determine the estimates, not how far an estimate may be from",
+                           "the true value."), fixed = TRUE)
+  expect_match(html, "<th class=\"num\">ENBS</th><th class=\"num\">Standard error</th>",
+               fixed = TRUE)
+  expect_match(html, paste("The standard errors are those of the population EVSI, as the costs",
+                           "are known; the band around the ENBS spans 1.96 of them either side."),
+               fixed = TRUE)
+  plain <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200)
+  html <- pex_report(m, psa = psa, population = pop, evsi = plain,
+                     enbs = pex_enbs(plain, 5000, 12.5, population = pop))
+  expect_false(grepl("Where given", html, fixed = TRUE))
+  expect_false(grepl("The standard errors are those of the population EVSI", html, fixed = TRUE))
+  expect_false(grepl(">Standard error</th>", html, fixed = TRUE))
 })
 
 test_that("the report shows the survival curves and their medians", {

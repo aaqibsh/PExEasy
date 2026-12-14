@@ -80,6 +80,15 @@ test_that("the net benefit of a study card is expert-only and holds its inputs",
                     ids))
 })
 
+test_that("the standard errors' boxes and the EVPPI table are in the expert-only cards", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  marked <- pex_ui_tags(.pex_ui(), pex_has_class("pex-expert"))
+  options <- vapply(marked, shiny::tagGetAttribute, "", "data-pex-option")
+  ids <- unlist(marked[options == "value_of_information"])
+  expect_true(all(c("evppi_se", "evppi_table", "evsi_se") %in% ids))
+})
+
 test_that("the view switch and the welcome dialog are buttons, not inputs", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

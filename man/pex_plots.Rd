@@ -175,15 +175,21 @@ population.
 \item \code{pex_plot_evppi()}: EVPPI of each parameter, and of each group of
 parameters in a second color, from \code{\link[=pex_evppi]{pex_evppi()}}, per person or for a
 population, with the EVPI (the most any parameter can be worth) as a
-dashed line.
+dashed line. With standard errors (\code{se = TRUE}), a line across each bar
+spans 1.96 standard errors either side of its EVPPI, not below 0 (none
+for a group of five or more, which has no standard error).
 \item \code{pex_plot_evsi()}: the EVSI from \code{\link[=pex_evsi]{pex_evsi()}} against the number of
 people in the study (in each group of a trial), on a log scale, per
 person or for a population, with the EVPPI of the study's parameters
-(its limit for a large study) as a dashed line.
+(its limit for a large study) as a dashed line. With standard errors, a
+band spans 1.96 of them either side of each estimate, not below 0 (a
+bar for a size alone).
 \item \code{pex_plot_enbs()}: the population EVSI, the study's cost and the
 expected net benefit of sampling (ENBS) from \code{\link[=pex_enbs]{pex_enbs()}} against the
 number of people in the study (in each group of a trial), on a log scale,
-with the best size circled when its ENBS is above 0.
+with the best size circled when its ENBS is above 0. With standard
+errors, those of the population EVSI (the costs are known), a band spans
+1.96 of them either side of each ENBS.
 \item \code{pex_plot_convergence()}: the mean incremental net monetary benefit of
 each strategy against the number of PSA samples, from
 \code{\link[=pex_convergence]{pex_convergence()}}, with its 95\% Monte Carlo interval as a band. The

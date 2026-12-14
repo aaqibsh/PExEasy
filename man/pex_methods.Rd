@@ -19,7 +19,8 @@ pex_methods(
   subgroups = NULL,
   calibration = NULL,
   evsi = NULL,
-  enbs = NULL
+  enbs = NULL,
+  evppi_se = FALSE
 )
 }
 \arguments{
@@ -71,6 +72,11 @@ as by \code{\link[=pex_report]{pex_report()}}, when its EVSI was estimated from 
 when it is for another population or per person): how the net benefit of
 each study was worked out, with a table of the studies' costs, after the
 EVSI; the study of each is described with those of \code{evsi}.}
+
+\item{evppi_se}{\code{TRUE} when the EVPPIs of the PSA were estimated with their
+standard errors, as by \code{\link[=pex_report]{pex_report()}} with \code{evppi_se = TRUE}: how they
+were estimated is described with those of the studies in \code{evsi} and
+\code{enbs} that have them.}
 }
 \value{
 The text, invisibly when it is written to a file.

@@ -60,6 +60,10 @@
 #'   when it is for another population or per person): how the net benefit of
 #'   each study was worked out, with a table of the studies' costs, after the
 #'   EVSI; the study of each is described with those of `evsi`.
+#' @param evppi_se `TRUE` when the EVPPIs of the PSA were estimated with their
+#'   standard errors, as by [pex_report()] with `evppi_se = TRUE`: how they
+#'   were estimated is described with those of the studies in `evsi` and
+#'   `enbs` that have them.
 #'
 #' @return The text, invisibly when it is written to a file.
 #' @references Husereau D, Drummond M, Augustovski F, et al. Consolidated
@@ -80,9 +84,12 @@
 pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                         wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                         format = NULL, replicate = NULL, subgroups = NULL,
-                        calibration = NULL, evsi = NULL, enbs = NULL) {
+                        calibration = NULL, evsi = NULL, enbs = NULL, evppi_se = FALSE) {
   model <- .pex_read_model(model, "pex_methods")
   .pex_check_population(population, "pex_methods")
+  if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
+    stop("pex_methods(): 'evppi_se' must be TRUE or FALSE.", call. = FALSE)
+  }
   if (is.null(format)) {
     html <- is.character(file) && grepl("\\.html?$", file, ignore.case = TRUE)
     format <- if (html) "html" else "markdown"
@@ -102,7 +109,7 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
               .pex_methods_inputs(model),
               .pex_methods_formulas(model),
               .pex_methods_calibration(calibration, model),
-              .pex_methods_analyses(model, analyses, wtp, population),
+              .pex_methods_analyses(model, analyses, wtp, population, evppi_se),
               .pex_methods_replicate(analyses$replicate),
               .pex_methods_subgroups(analyses$subgroups),
               .pex_methods_budget(model, analyses$psa, analyses$scenarios),
@@ -1182,7 +1189,7 @@ li { margin: 0.2em 0; }"
 }
 
 # How each sensitivity analysis was run, from its own settings.
-.pex_methods_analyses <- function(model, analyses, wtp, population) {
+.pex_methods_analyses <- function(model, analyses, wtp, population, evppi_se = FALSE) {
   out <- list(.pex_doc_h(2, "Sensitivity analyses"))
   # Repeated runs of the base case and subgroups have sections of their own.
   if (all(lengths(analyses[!names(analyses) %in% c("replicate", "subgroups")]) == 0L)) {
@@ -1269,7 +1276,7 @@ li { margin: 0.2em 0; }"
   }
   if (!is.null(analyses$psa)) {
     out <- c(out, .pex_methods_psa(model, analyses$psa, wtp, population, analyses$evsi,
-                                   analyses$enbs))
+                                   analyses$enbs, evppi_se))
   }
   if (model$type == "des") {
     n <- format(s$patients, big.mark = ",")
@@ -1413,8 +1420,10 @@ li { margin: 0.2em 0; }"
 }
 
 # `evsi` lists the values of studies estimated from the PSA (pex_evsi()), and
-# `enbs` their net benefits (pex_enbs()).
-.pex_methods_psa <- function(model, psa, wtp, population, evsi = NULL, enbs = NULL) {
+# `enbs` their net benefits (pex_enbs()); `evppi_se` is TRUE when the EVPPIs
+# have standard errors.
+.pex_methods_psa <- function(model, psa, wtp, population, evsi = NULL, enbs = NULL,
+                             evppi_se = FALSE) {
   s <- model$settings
   money <- function(x) .pex_money(x, s$currency)
   math <- .pex_doc_math
@@ -1589,6 +1598,7 @@ li { margin: 0.2em 0; }"
                              "analysis had ", n_sim, ".", collapse = " "))
          }),
     .pex_methods_evsi(c(evsi, enbs), comparator, money),
+    .pex_methods_se(psa, c(evsi, enbs), evppi_se),
     list(.pex_doc_p(if (population == 1) "The values of information were per person." else
            paste0("The values of information were for a population of ",
                   .pex_fmt(population, 0), " people: the values per person times the ",
@@ -1600,16 +1610,29 @@ li { margin: 0.2em 0; }"
                     "minus 1.96 standard errors).")))
 }
 
-# The value of each study estimated from the PSA by pex_evsi() (D106): the
-# regression, how the statistic of each design used was simulated, the random
-# numbers and a table of the studies. `evsi` may also hold results of
-# pex_enbs() (D107), whose studies are described in the same way; a study
-# given twice is described once. NULL without studies.
-.pex_methods_evsi <- function(evsi, comparator, money) {
-  if (length(evsi) == 0L) return(NULL)
+# The studies of results of pex_evsi() and pex_enbs() (D106, D107), each once
+# (a study given twice, as a value and as a net benefit, has the same sizes,
+# design, parameters, standard deviation, threshold and seed), and whether
+# each has standard errors (in either result, D108).
+.pex_methods_studies <- function(evsi) {
   same <- lapply(evsi, \(e) c(list(e$n), attributes(e)[c("design", "parameters", "sd", "wtp",
                                                           "seed")]))
-  evsi <- evsi[!duplicated(same)]
+  first <- vapply(same, \(x) Position(\(y) identical(x, y), same), integer(1))
+  given <- vapply(evsi, \(e) !is.null(e[["se"]]), logical(1))
+  keep <- which(first == seq_along(evsi))
+  list(studies = evsi[keep], se = vapply(keep, \(k) any(given[first == k]), logical(1)))
+}
+
+# The value of each study estimated from the PSA by pex_evsi() (D106): the
+# regression, how the statistic of each design used was simulated, the random
+# numbers and a table of the studies, which says which have standard errors
+# when only some have them. `evsi` may also hold results of pex_enbs()
+# (D107), whose studies are described in the same way; a study given twice is
+# described once. NULL without studies.
+.pex_methods_evsi <- function(evsi, comparator, money) {
+  if (length(evsi) == 0L) return(NULL)
+  found <- .pex_methods_studies(evsi)
+  evsi <- found$studies
   math <- .pex_doc_math
   code <- .pex_doc_code
   i <- math("i", "<i>i</i>")
@@ -1641,6 +1664,8 @@ li { margin: 0.2em 0; }"
     Threshold = vapply(evsi, \(e) money(attr(e, "wtp")), ""),
     Seed = vapply(seeds, \(x) if (is.null(x)) "none" else format(x, scientific = FALSE), ""),
     check.names = FALSE)
+  some_se <- length(unique(found$se)) > 1L
+  if (some_se) studies[["Standard errors"]] <- ifelse(found$se, "yes", "no")
   k <- nrow(studies)
   c(list(.pex_doc_p("The expected value of sample information (EVSI) of ",
                     if (k == 1L) "the study" else paste("the", k, "studies"), " below was ",
@@ -1701,9 +1726,44 @@ li { margin: 0.2em 0; }"
                       "values in the samples, the net benefit was regressed on the other count ",
                       "separately for each of its values.")
          },
-         .pex_doc_table(studies, "llllrl",
+         .pex_doc_table(studies, if (some_se) "llllrll" else "llllrl",
                         caption = "Studies of the expected value of sample information",
                         code = 2L)))
+}
+
+# How the standard errors of the EVPPIs (when `evppi_se` is TRUE) and of the
+# EVSI of the studies in `evsi` that have them were estimated (D108), as in
+# .pex_methods_evsi() for the studies. NULL when none has them.
+.pex_methods_se <- function(psa, evsi, evppi_se) {
+  found <- .pex_methods_studies(evsi)
+  k <- sum(found$se)
+  if (!evppi_se && k == 0L) return(NULL)
+  studies <- if (k > 0L) {
+    paste("the EVSI of", if (length(found$se) == 1L) "the study" else if (all(found$se))
+      "each study" else "the studies so marked in the table")
+  }
+  # The seeds of the estimates with standard errors: the PSA's for the
+  # EVPPIs, a study's for its EVSI.
+  seeds <- c(if (evppi_se) list(psa$seed), lapply(found$studies[found$se], attr, "seed"))
+  unseeded <- vapply(seeds, is.null, logical(1))
+  code <- .pex_doc_code
+  list(.pex_doc_p(
+    "The standard error of ", paste(c(if (evppi_se) "each EVPPI", studies), collapse = " and of "),
+    " was estimated as in Strong, Oakley and Brennan (2014), as ", code("voi::evppi()"), " and ",
+    code("voi::evsi()"), " do with ", code("se = TRUE"), ": 1,000 sets of each regression's ",
+    "coefficients were drawn from their approximate posterior distribution, normal with the ",
+    "fitted coefficients as mean and their covariance given the fit's penalties and residual ",
+    "variance, and the standard error was the standard deviation of the values of information ",
+    "that the sets' fitted values gave.",
+    if (!all(unseeded)) {
+      list(" The draws of each estimate started from the same random numbers, those after ",
+           "the PSA's samples", if (k > 0L) " (and after a study's data, for its EVSI)",
+           " following ", code("set.seed()"), " with the PSA's seed",
+           if (k > 0L) " (the study's, for its EVSI)", ", so that they could be reproduced.")
+    },
+    if (any(unseeded)) " Without a seed, the draws continued the session's random numbers.",
+    " The standard errors show how precisely the samples determine the regressions, not the ",
+    "estimates' bias."))
 }
 
 # The net benefit of each study from pex_enbs() (D107), for the `population`
@@ -1743,7 +1803,10 @@ li { margin: 0.2em 0; }"
                     "of tied sizes), and the sizes whose ENBS was within 5% of the highest ",
                     "were reported as nearly as good, as the estimates vary with the samples. ",
                     "A study was worth its cost only when its ENBS was above 0. The costs were ",
-                    "taken as known."),
+                    "taken as known.",
+                    if (any(vapply(enbs, \(e) !is.null(e[["se"]]), logical(1)))) {
+                      " The standard error of an ENBS was that of its population EVSI."
+                    }),
          .pex_doc_table(costs, "llrr", caption = "Costs of the studies", code = 2L)))
 }
 

@@ -54,6 +54,12 @@
 #'   EVSI was estimated from another PSA, as for `evsi`, or when it is for
 #'   another population or for a population of 1 (a value per person, which
 #'   cannot be weighed against the cost of a study).
+#' @param evppi_se `TRUE` to estimate the EVPPIs of the PSA with their
+#'   standard errors (see [pex_evppi()]), shown in the table and as lines
+#'   across the bars; slower. Their draws follow the PSA's seed; without one,
+#'   they continue the session's random numbers, and the standard errors
+#'   differ from one report to the next. A study's standard errors come with
+#'   its result in `evsi` or `enbs`.
 #'
 #' @return The HTML text, invisibly.
 #' @seealso [pex_write_json()] and [pex_to_r_script()] to share the model
@@ -68,10 +74,13 @@
 pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = NULL,
                        wtp = NULL, threshold = NULL, twoway = NULL, population = 1,
                        replicate = NULL, subgroups = NULL, calibration = NULL,
-                       evsi = NULL, enbs = NULL) {
+                       evsi = NULL, enbs = NULL, evppi_se = FALSE) {
   model <- .pex_read_model(model, "pex_report")
   .pex_need("jsonlite")
   .pex_check_population(population, "pex_report")
+  if (!isTRUE(evppi_se) && !isFALSE(evppi_se)) {
+    stop("pex_report(): 'evppi_se' must be TRUE or FALSE.", call. = FALSE)
+  }
   analyses <- .pex_check_analyses(model, "pex_report", dsa, scenarios, psa, threshold, twoway,
                                   replicate, subgroups, evsi, enbs, population)
   .pex_check_calibration_result(calibration, model, "pex_report")
@@ -112,7 +121,8 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     if (length(analyses$twoway) > 0L) .pex_report_twoway(analyses$twoway),
     if (!is.null(scenarios)) .pex_report_scenarios(scenarios, others, model),
     if (!is.null(psa)) {
-      .pex_report_psa(psa, model, others, wtp, population, analyses$evsi, analyses$enbs)
+      .pex_report_psa(psa, model, others, wtp, population, analyses$evsi, analyses$enbs,
+                      evppi_se)
     },
     if (!is.null(subgroups)) .pex_report_subgroups(subgroups, others))
   html <- paste(c(
@@ -1324,8 +1334,9 @@ img, svg { max-width: 100%; height: auto; }
 # `model` is the report's: the PSA's model may differ from it only in what
 # changes no result, such as the groups of parameters for the EVPPI. `evsi`
 # lists the values of studies estimated from the PSA, and `enbs` their net
-# benefits.
-.pex_report_psa <- function(psa, model, others, wtp, population, evsi = NULL, enbs = NULL) {
+# benefits; `evppi_se` asks for the standard errors of the EVPPIs.
+.pex_report_psa <- function(psa, model, others, wtp, population, evsi = NULL, enbs = NULL,
+                            evppi_se = FALSE) {
   cur <- model$settings$currency
   sm <- summary(psa)
   r <- sm$results
@@ -1369,17 +1380,14 @@ img, svg { max-width: 100%; height: auto; }
                             paste("Cost-effectiveness plane for", k), height = 5))
   }
   targets <- .pex_evppi_targets(model, psa$n_sim)
-  ev <- pex_evppi(psa, sm$wtp, parameters = targets$targets, population = population)
+  ev <- pex_evppi(psa, sm$wtp, parameters = targets$targets, population = population,
+                  se = evppi_se)
   grouped <- any(ev$n_parameters > 1L)
   loss <- pex_expected_loss(psa, wtp, population)
   per_person <- population == 1
   who <- if (per_person) " per person" else
     paste0(" for a population of ", .pex_fmt(population, 0), " people")
-  evppi_table <- data.frame(Parameter = ev$parameter, Description = ev$description,
-                            EVPPI = .pex_fmt(ev$evppi, if (per_person) 2 else 0))
-  names(evppi_table) <- c(if (grouped) "Parameter or group" else "Parameter",
-                          if (grouped) "Description or parameters" else "Description",
-                          if (per_person) "EVPPI per person" else "Population EVPPI")
+  evppi_table <- .pex_evppi_table(ev)
   note <- .pex_evppi_note(targets$left_out, psa$n_sim, ev)
   c(out,
     "<h3>Acceptability curves</h3>",
@@ -1412,12 +1420,18 @@ img, svg { max-width: 100%; height: auto; }
            if (grouped) ", or in the parameters of a group together (in the second color),",
            " would be worth. The dashed line is the EVPI, the value of removing ",
            "all uncertainty. The values are estimated from the PSA samples by regression ",
-           "(Strong, Oakley and Brennan, 2014) and vary with the samples.</p>"),
+           "(Strong, Oakley and Brennan, 2014) and vary with the samples.",
+           if (evppi_se) {
+             paste(" The standard errors (Strong, Oakley and Brennan, 2014) and the lines",
+                   "across the bars, 1.96 standard errors either side of each estimate, show",
+                   "how precisely the samples determine the estimates, not how far an",
+                   "estimate may be from the true value.")
+           }, "</p>"),
     if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
     .pex_html_plot(function() pex_plot_evppi(ev, currency = cur),
                    "Expected value of partial perfect information by parameter",
                    height = 1.8 + 0.3 * min(nrow(ev), 15L)),
-    .pex_html_table(evppi_table, "llr"),
+    .pex_html_table(evppi_table, paste0("ll", strrep("r", ncol(evppi_table) - 2L))),
     .pex_report_evsi(evsi, population, cur),
     .pex_report_enbs(enbs, population, cur),
     .pex_report_convergence(psa, sm, cur))
@@ -1437,13 +1451,21 @@ img, svg { max-width: 100%; height: auto; }
                   "the EVPPI of the parameters it informs (the dashed line) and rises towards ",
                   "it as the study grows. The values are estimated from the PSA samples by ",
                   "regression (Strong, Oakley, Brennan and Breeze, 2015) and vary with the ",
-                  "samples.</p>"))
+                  "samples.",
+                  if (any(vapply(evsi, \(e) !is.null(e[["se"]]), logical(1)))) {
+                    paste(" Where given, the standard errors and the band around the line,",
+                          "1.96 standard errors either side of each estimate, show how",
+                          "precisely the samples determine the estimates, not how far an",
+                          "estimate may be from the true value.")
+                  }, "</p>"))
   for (k in seq_along(evsi)) {
     e <- evsi[[k]]
     # The values per person, times the report's population.
     e <- .pex_voi_population(e, "evsi", population / attr(e, "population"))
     attr(e, "population") <- population
     note <- .pex_evsi_note(e)
+    # Three columns, four with standard errors.
+    table <- .pex_evsi_table(e)
     out <- c(out,
              if (several) paste0("<h4>Study ", k, "</h4>"),
              paste0("<p>The study: ", .pex_xml(.pex_evsi_study(e)), ", at ",
@@ -1454,7 +1476,7 @@ img, svg { max-width: 100%; height: auto; }
              if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
              .pex_html_plot(\() pex_plot_evsi(e, currency = cur),
                             paste0("Expected value of sample information", who)),
-             .pex_html_table(.pex_evsi_table(e), "rrr"))
+             .pex_html_table(table, strrep("r", ncol(table))))
   }
   out
 }
@@ -1472,7 +1494,12 @@ img, svg { max-width: 100%; height: auto; }
                   "2004). A study is worth its cost only when its ENBS is above 0, and the ",
                   "best of the sizes estimated has the highest ENBS. Sizes with an ENBS within ",
                   "5% of the highest are nearly as good: the EVSI estimates vary with the ",
-                  "samples, and another PSA could make one of them the best.</p>"))
+                  "samples, and another PSA could make one of them the best.",
+                  if (any(vapply(enbs, \(e) !is.null(e[["se"]]), logical(1)))) {
+                    paste(" The standard errors are those of the population EVSI, as the",
+                          "costs are known; the band around the ENBS spans 1.96 of them",
+                          "either side.")
+                  }, "</p>"))
   for (k in seq_along(enbs)) {
     e <- enbs[[k]]
     note <- .pex_evsi_note(e)
@@ -1619,16 +1646,35 @@ img, svg { max-width: 100%; height: auto; }
   if (length(notes) == 0L) NULL else paste(notes, collapse = " ")
 }
 
+# The EVPPI of each parameter or group (from pex_evppi()), as text: per person
+# or for the population, with its standard error ("-" for none) when it has
+# them.
+.pex_evppi_table <- function(ev) {
+  grouped <- any(ev$n_parameters > 1L)
+  digits <- if (attr(ev, "population") == 1) 2L else 0L
+  out <- data.frame(ev$parameter, ev$description, .pex_fmt(ev$evppi, digits))
+  names(out) <- c(if (grouped) "Parameter or group" else "Parameter",
+                  if (grouped) "Description or parameters" else "Description",
+                  if (digits == 2L) "EVPPI per person" else "Population EVPPI")
+  if (!is.null(ev[["se"]])) out[["Standard error"]] <- .pex_fmt(ev[["se"]], digits)
+  out
+}
+
 # The EVSI of each number of people in a study (from pex_evsi()), as text, with
-# its share of the EVPPI of the study's parameters.
+# its standard error ("-" for none) when it has them and its share of the
+# EVPPI of the study's parameters.
 .pex_evsi_table <- function(evsi) {
-  per_person <- attr(evsi, "population") == 1
+  digits <- if (attr(evsi, "population") == 1) 2L else 0L
   evppi <- attr(evsi, "evppi")
-  out <- data.frame(.pex_report_num(evsi$n), .pex_fmt(evsi$evsi, if (per_person) 2 else 0),
-                    if (evppi > 0) paste0(.pex_fmt(100 * evsi$evsi / evppi, 0), "%") else "-")
+  out <- data.frame(.pex_report_num(evsi$n), .pex_fmt(evsi$evsi, digits))
   names(out) <- c(if (attr(evsi, "design") == "trial_binary") "People per group" else "People",
-                  if (per_person) "EVSI per person" else "Population EVSI",
-                  "Share of the EVPPI")
+                  if (digits == 2L) "EVSI per person" else "Population EVSI")
+  if (!is.null(evsi[["se"]])) out[["Standard error"]] <- .pex_fmt(evsi[["se"]], digits)
+  out[["Share of the EVPPI"]] <- if (evppi > 0) {
+    paste0(.pex_fmt(100 * evsi$evsi / evppi, 0), "%")
+  } else {
+    "-"
+  }
   out
 }
 
