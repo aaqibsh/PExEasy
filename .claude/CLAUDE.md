@@ -100,6 +100,7 @@ Write high quality, efficient code as if the code failing could imply human life
 - Engine: m_t = m_{t-1} P_t vectorized over runs; trapezoid/start/end correction; utilities annual x cycle length, costs per cycle; invalid probabilities are errors; tunnels for time in state; a tree sums each node's reach probability x values over runs, no time or discounting, and refuses analyses over time (`.pex_assert_not_tree()`)
 - Formulas: sandboxed (AST whitelist, `emptyenv()`, no `$`/`[[`); `tp_*()` = 1 - S(t + h)/S(t), `surv_*()` = S(t) in flexsurv's parametrizations (`?pex_survival`, D55); splines take `gamma`/`knots` as `c()` (D70); `pex_survival_fit()` reads flexsurv/flexsurvcure fits (D74, D110; identity-link cure fractions outside 0 to 1 warn, D122); `pex_survival_curve()` makes the same curve from published parameters and an optional covariance (D121); `pex_fit_survival()` fits in base R: 7 distributions, cure, splines (D75, D78, D111, D112); `pex_reconstruct_ipd()` (D76)
 - Analyses: frontier (D51), INMB, horizon (D58), by state (D59), survival (D63), observed (D68), DSA, threshold (D49), two-way (D52), scenarios (D47; PSA of one, D92), PSA (Gaussian copula, D53), CEAC, expected loss (D66), EVPI, EVPPI (D50; groups D69; GP D93), EVSI (D106), ENBS (D107, D109), SEs (D108), population (D56), convergence (D57), budget impact (D72, D94, D95), subgroups (D87), calibration (D101)
+- Plots: a plot of curves has a line under it that reads them at the pointer (Shiny's hover, D123): `.pex_readout_plot()` records each panel the plot functions draw (`.pex_readout_panel()`, a no-op outside the recorder) and `.pex_readout_text()` reads the nearest computed point; points and bars are 10.34b
 - Numbers: QALYs and life years too small for 3 decimals get the decimals that give a column's smallest value two significant digits (`.pex_fmt_small()`, `.pex_fmt_rows()`, D120)
 - Save/share: JSON (`jsonlite::parse_json` only; D83), links (D73), R script, CSV, HTML report (no scripts, CSP; D48), methods (D84), changes (D80)
 - Validated: `pexeasy_validation.Rmd` reads `tools/pex_crossvalidate.R`'s CSV (6,356 numbers agree) against WARDEN, heemod, hesim, flexsurv, flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision (trees; scratch library); HIV ICER 6,276, THR 2,199
@@ -138,18 +139,18 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- PEx Easy: test fixes 1-51 await permission (`progress.md` 5.1; 42 and 43 index the tree tests wrongly; 45 adds guided notes for a tree's steps; 47 gives the paths table D120's rule; 48 quiets D122's warnings in a frozen block; 49 tests their other wordings; 50 tests the curve card's added refusals; 51 what 10.32b's review changed)
+- PEx Easy: test fixes 1-52 await permission (`progress.md` 5.1; 42 and 43 index the tree tests wrongly; 45 adds guided notes for a tree's steps; 47 gives the paths table D120's rule; 48 quiets D122's warnings in a frozen block; 49 tests their other wordings; 50 tests the curve card's added refusals; 51 and 52 what the reviews of 10.32b and 10.34a changed)
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45 [discuss])
 - WARDEN's per-patient seeds give dependent, biased draws (D103 [discuss]); 10.12 held for it
 - WARDEN's distribution helpers (D114 [discuss]): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
 - WARDEN's changing curves (D115 [discuss]): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), loops for ever with dt <= 0 (checks refuse it, a `max_time` of Inf, a `start_time` not before it and over a million steps: numbers before the run, other formulas as they run, `.pex_qtimecov_checks`), `max_time` chaining off the grid, `luck_adj()` lengths
 - WARDEN's results summaries (D116 [discuss]): `ceac_des()` gives 0 where a sample's net benefits are all <= 0, PSA ICERs are means of ratios, unclear errors for an unknown arm, failed (NULL) simulations and one threshold, `summary_results_sens()` uses the first analysis's number of simulations, `evpi_des()` repeats rows; PEx Easy does not call them
 - Post-v1: referenced definitions behind the "i" buttons
-- Next: 10.34 (values read off the app's plots by pointing at them, roadmap 6 item 5; Shiny's own hover, no new package)
+- Next: 10.34b (the line under the plots of points and bars: CE plane, frontier, tornado, two-way, scenarios, budget impact, subgroups, EVPPI, repeated runs, calibration)
 - Deferred or awaiting the user: web simulation engine, 9.12b, Sobol, two-way PSA; `[discuss]` items in `DECISIONS.md`
 
 ### Test scenarios not yet completed
 
 - No tests for `run_sim_parallel()` PSA edge cases
 - PEx Easy server: `shiny::testServer()` covers most flows; DSA/PSA buttons and plots only by Playwright walkthroughs
-- The web version: `tools/check_pexeasy_web.R` (D117) covers the start, three examples (one a tree, with its paths), two DSAs, PSA, report, methods, files, a link, a curve made from its parameters (added, then undone) and the refusal of a simulation, with nothing to undo or save after each model opened (D118); not in CI (D117 [discuss]); no unit tests of the JS files
+- The web version: `tools/check_pexeasy_web.R` (D117) covers the start, three examples (one a tree, with its paths), two DSAs, PSA (its CEAC read at the pointer, D123), report, methods, files, a link, a curve made from its parameters (added, then undone) and the refusal of a simulation, with nothing to undo or save after each model opened (D118); not in CI (D117 [discuss]); no unit tests of the JS files

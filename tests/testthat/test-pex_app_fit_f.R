@@ -737,3 +737,43 @@ test_that("the fit page makes cure and spline curves for a partitioned survival 
     expect_match(output$fit_params, "pfs_gamma0", fixed = TRUE)
   })
 })
+
+test_that("the fit page reads its plots at the pointer", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(flexsurv::bc[, c("recyrs", "censrec", "group")], path, row.names = FALSE)
+  shiny::testServer(.pex_server(pex_example("cancer_psm")), {
+    session$flushReact()
+    session$setInputs(fit_source = "file", fit_file = list(datapath = path, name = "bc.csv"))
+    session$setInputs(fit_name = "rfs", fit_unit = "years", fit_time = "recyrs",
+                      fit_event = "censrec", fit_group = "group", fit_groups = "Poor",
+                      fit_dists = c("exponential", "weibull"), fit_run = 1)
+    f <- fit_page$fits()
+    expect_no_error(output$fit_plot)
+    expect_equal(output$fit_plot_readout, "Point at the plot to read its values.")
+    s <- model()$settings
+    max_time <- max(s$n_cycles * s$cycle_length, attr(f, "data")$time)
+    out <- new.env()
+    shiny::plotPNG(function() {
+      out$panels <- .pex_record_readout(function() plot(f, max_time = max_time))
+    }, width = 600, height = 400, res = 72)
+    at <- .pex_readout_position(out$panels[[1]], 5)
+    session$setInputs(fit_plot_hover = at)
+    expect_equal(output$fit_plot_readout, .pex_readout_text(out$panels, at))
+    expect_match(output$fit_plot_readout, "^At 5 years: Kaplan-Meier [0-9.]+%; ")
+
+    session$setInputs(pc_name = "os", pc_dist = "weibull", pc_unit = "months", pc_cure = "none",
+                      pc_weibull_shape = "1.2", pc_weibull_scale = "60", pc_cov = "",
+                      pc_make = 1)
+    expect_no_error(output$pc_plot)
+    session$setInputs(pc_plot_hover = list(x = 0.5, y = 0.5))
+    line <- output$pc_plot_readout
+    expect_match(line, "^At [0-9.,]+ months: Survival [0-9.]+%$")
+    t <- as.numeric(gsub(",", "", sub("^At ([0-9.,]+) months.*", "\\1", line)))
+    survival <- .pex_fit_survival_values(fit_page$curve(), 1L, t / 12)
+    expect_equal(line, paste0("At ", .pex_num_label(t, 4), " months: Survival ",
+                              .pex_readout_value(survival, "percent")))
+  })
+})

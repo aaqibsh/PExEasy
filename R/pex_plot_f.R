@@ -102,6 +102,151 @@
                    text.col = .pex_ink[["primary"]], ...)
 }
 
+# Values read off the app's plots at the pointer (D123) ----------------------------
+#
+# While the app draws a plot, .pex_record_readout() collects a record of each
+# panel the plot functions draw (.pex_readout_panel()), and .pex_readout_text()
+# reads the pointer's position on the image against them. Outside it, the plot
+# functions record nothing.
+
+.pex_readout <- new.env(parent = emptyenv())
+
+.pex_readout_idle <- "Point at the plot to read its values."
+
+# Runs draw(), which draws a plot, and returns the panels its plot functions
+# recorded. With any, it then draws an empty plot over the whole image with
+# both axes from 0 to 1: Shiny reports the pointer's position against the last
+# plot drawn, which is then the position on the image (Shiny's own mapping
+# knows only the last plot region, wrong for a plot of several panels).
+.pex_record_readout <- function(draw) {
+  .pex_readout$panels <- list()
+  on.exit(.pex_readout$panels <- NULL)
+  draw()
+  panels <- .pex_readout$panels
+  if (length(panels) > 0L) {
+    graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+    graphics::plot.new()
+    graphics::plot.window(c(0, 1), c(0, 1), xaxs = "i", yaxs = "i")
+  }
+  panels
+}
+
+# Records the panel just drawn, while .pex_record_readout() runs: its region on
+# the image (the plot region, from 0 to 1 from the bottom left), its axes, its
+# curves (`series`: a list of lists with the curve's name, its x in increasing
+# order and its y, and optionally step = TRUE for a curve drawn as steps and
+# `mark`, TRUE at its points to mark with `mark_text`), the text of a point on
+# its horizontal axis (`x_text`, a function of the point), the format of its
+# values (for .pex_readout_value()) and its name, shown when a plot has several
+# panels. Otherwise it returns at once, without evaluating its arguments.
+.pex_readout_panel <- function(series, x_text, format, name = "", mark_text = "") {
+  if (is.null(.pex_readout$panels)) return(invisible(NULL))
+  .pex_readout$panels[[length(.pex_readout$panels) + 1L]] <- list(
+    region = c(graphics::grconvertX(0:1, "npc", "ndc"), graphics::grconvertY(0:1, "npc", "ndc")),
+    usr = graphics::par("usr"), log = c(x = graphics::par("xlog"), y = graphics::par("ylog")),
+    name = name, series = series, x_text = x_text, format = format, mark_text = mark_text)
+  invisible(NULL)
+}
+
+# The text under a plot for the pointer's position on the image (`hover$x` and
+# `hover$y`, from 0 to 1): in the panel under it, the point of the horizontal
+# axis nearest to it (on the axis's scale) among the points of the curves not
+# drawn as steps (of all of them when all are steps), and each curve's value
+# there; empty without panels.
+.pex_readout_text <- function(panels, hover) {
+  if (length(panels) == 0L) return("")
+  u <- hover$x
+  v <- hover$y
+  if (!is.numeric(u) || !is.numeric(v) || length(u) != 1L || length(v) != 1L ||
+      !is.finite(u) || !is.finite(v)) {
+    return(.pex_readout_idle)
+  }
+  inside <- vapply(panels, function(p) {
+    r <- p$region
+    u >= r[1L] && u <= r[2L] && v >= r[3L] && v <= r[4L]
+  }, logical(1))
+  if (!any(inside)) return(.pex_readout_idle)
+  p <- panels[[which(inside)[1L]]]
+  scale <- if (p$log[["x"]]) log10 else identity
+  at <- p$usr[1L] + (u - p$region[1L]) / (p$region[2L] - p$region[1L]) * diff(p$usr[1:2])
+  steps <- vapply(p$series, \(s) isTRUE(s$step), logical(1))
+  xs <- unlist(lapply(p$series[if (all(steps)) steps else !steps], `[[`, "x"))
+  xs <- xs[is.finite(scale(xs))]
+  if (length(xs) == 0L) return(.pex_readout_idle)
+  x <- xs[which.min(abs(scale(xs) - at))]
+  values <- vapply(p$series, function(s) {
+    y <- .pex_readout_at(s, x, scale)
+    if (!is.finite(y)) return(NA_character_)
+    marked <- isTRUE(s$mark[match(x, s$x)])
+    paste0(s$name, " ", .pex_readout_value(y, p$format),
+           if (marked) paste0(" (", p$mark_text, ")"))
+  }, character(1))
+  values <- values[!is.na(values)]
+  point <- p$x_text(x)
+  if (length(panels) > 1L && nzchar(p$name)) {
+    point <- paste0(p$name, ", ", tolower(substr(point, 1L, 1L)), substring(point, 2L))
+  }
+  paste0(point, ": ", if (length(values) > 0L) paste(values, collapse = "; ") else "no values")
+}
+
+# A curve's value at x: its own; for a curve drawn as steps, its last step's at
+# or before x; or else the line between its points around x, on the axis's
+# `scale`. NA before its first point or after its last.
+.pex_readout_at <- function(s, x, scale) {
+  n <- length(s$x)
+  if (n == 0L || x < s$x[1L] || x > s$x[n]) return(NA_real_)
+  i <- findInterval(x, s$x)
+  if (isTRUE(s$step) || s$x[i] == x) return(s$y[i])
+  w <- (scale(x) - scale(s$x[i])) / (scale(s$x[i + 1L]) - scale(s$x[i]))
+  s$y[i] + w * (s$y[i + 1L] - s$y[i])
+}
+
+# A value read off a plot: a share as a percentage with one decimal (two
+# significant digits below 0.1%), money to the unit (three significant digits
+# below 100), QALYs with three decimals (more for small ones, D120) or another
+# number with four significant digits. A value within 1e-9 of 0 reads as 0, as
+# rounding errors do in D120, not as a long run of zeros (a survival of 1e-60).
+.pex_readout_value <- function(v, format) {
+  if (abs(v) < 1e-9) v <- 0
+  switch(format,
+         percent = paste0(if (v != 0 && abs(v) < 0.001) .pex_num_label(100 * v, 2) else
+           .pex_fmt(100 * v, 1), "%"),
+         money = if (abs(v) >= 100) .pex_fmt(v, 0) else .pex_num_label(v, 3),
+         qaly = .pex_fmt_small(v),
+         .pex_num_label(v, 4))
+}
+
+# "1 year", "2.5 years": a number of things, with `digits` significant digits,
+# singular when it reads 1 (also 0.99996 to 4 digits).
+.pex_readout_n <- function(x, one, many, digits = 4) {
+  n <- .pex_num_label(x, digits)
+  paste(n, if (n == "1") one else many)
+}
+
+# A willingness to pay as the plots' titles write it, with the currency or the
+# number alone without one, but with six significant digits: the curves' points
+# can be less than a unit of money apart (a highest threshold of 50).
+.pex_wtp_label <- function(x, currency) {
+  if (is.null(currency)) return(.pex_num_label(x, 6))
+  paste0(currency, if (nchar(currency) <= 1L) "" else " ", .pex_num_label(x, 6))
+}
+
+# The position on the image of the point (x, y) of a panel, as
+# .pex_readout_text() reads it, with y in the middle of the panel when NULL:
+# for checks of the text (tests, tools/check_pexeasy_web.R).
+.pex_readout_position <- function(panel, x, y = NULL) {
+  r <- panel$region
+  u <- panel$usr
+  if (panel$log[["x"]]) x <- log10(x)
+  fy <- 0.5
+  if (!is.null(y)) {
+    if (panel$log[["y"]]) y <- log10(y)
+    fy <- (y - u[3L]) / (u[4L] - u[3L])
+  }
+  list(x = r[1L] + (x - u[1L]) / (u[2L] - u[1L]) * (r[2L] - r[1L]),
+       y = r[3L] + fy * (r[4L] - r[3L]))
+}
+
 #' Plot PEx Easy results
 #'
 #' Base-graphics plots of model results:
@@ -288,6 +433,8 @@ pex_plot_trace <- function(results, strategy = NULL) {
       graphics::lines(time, tr[, j], col = .pex_series_col(j),
                       lty = .pex_series_lty(j), lwd = 2)
     }
+    .pex_readout_panel(lapply(seq_len(S), \(j) list(name = states[j], x = time, y = tr[, j])),
+                       \(x) paste("At", .pex_readout_n(x, "year", "years")), "percent", name = s)
   }
   if (S > 1L) {
     graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0),
@@ -342,6 +489,9 @@ pex_plot_survival <- function(results, strategy = NULL) {
       at <- ob$q == q & ob$strategy == strategies[i]
       graphics::points(ob$time[at], ob$survival[at], col = .pex_series_col(k[i]), pch = 1)
     }
+    .pex_readout_panel(lapply(seq_len(n), function(i) {
+      list(name = strategies[i], x = time, y = curves[[strategies[i]]][[q + 1L]])
+    }), \(x) paste("At", .pex_readout_n(x, "year", "years")), "percent", name = labels[q])
   }
   if (legend) {
     graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0),
@@ -548,6 +698,12 @@ pex_plot_ceac <- function(ceac, currency = NULL) {
     graphics::lines(d$wtp, d$prob, col = .pex_series_col(k), lty = .pex_series_lty(k),
                     lwd = 2)
   }
+  .pex_readout_panel(lapply(seq_along(strategies), function(k) {
+    d <- ceac[ceac$strategy == strategies[k], , drop = FALSE]
+    d <- d[order(d$wtp), , drop = FALSE]
+    list(name = strategies[k], x = d$wtp, y = d$prob, mark = d$optimal)
+  }), \(x) paste("At", .pex_wtp_label(x, currency), "per QALY"), "percent",
+  mark_text = "optimal on average")
   .pex_legend(legend = keys,
               col = c(.pex_series_col(seq_len(K)), .pex_ink[["grid"]]),
               lty = c(.pex_series_lty(seq_len(K)), 1), lwd = c(rep(2, K), 9),
@@ -589,6 +745,13 @@ pex_plot_expected_loss <- function(loss, currency = NULL, log_y = TRUE) {
     graphics::lines(loss$wtp[d], y[d], col = .pex_series_col(k), lty = .pex_series_lty(k),
                     lwd = 2)
   }
+  # Read as computed, also a loss of 0, which a log axis cannot draw.
+  .pex_readout_panel(lapply(seq_along(strategies), function(k) {
+    d <- which(loss$strategy == strategies[k])
+    d <- d[order(loss$wtp[d])]
+    list(name = strategies[k], x = loss$wtp[d], y = loss$loss[d], mark = loss$optimal[d])
+  }), \(x) paste("At", .pex_wtp_label(x, currency), "per QALY"), "money",
+  mark_text = "optimal on average")
   .pex_legend(legend = keys,
               col = c(.pex_series_col(seq_len(K)), .pex_ink[["grid"]]),
               lty = c(.pex_series_lty(seq_len(K)), 1), lwd = c(rep(2, K), 9),
@@ -614,6 +777,10 @@ pex_plot_evpi <- function(evpi, currency = NULL) {
                     col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.1),
                     border = NA)
   graphics::lines(evpi$wtp, evpi$evpi, col = .pex_pal[1L], lwd = 2)
+  o <- order(evpi$wtp)
+  .pex_readout_panel(list(list(name = if (per_person) "EVPI per person" else "Population EVPI",
+                               x = evpi$wtp[o], y = evpi$evpi[o])),
+                     \(x) paste("At", .pex_wtp_label(x, currency), "per QALY"), "money")
   invisible(evpi)
 }
 
@@ -744,6 +911,11 @@ pex_plot_evsi <- function(evsi, currency = NULL) {
   }
   graphics::lines(d$n, d$evsi, col = .pex_pal[1L], lwd = 2)
   graphics::points(d$n, d$evsi, pch = 19, cex = 0.9, col = .pex_pal[1L])
+  people <- if (identical(attr(evsi, "design"), "trial_binary")) "per group" else "in the study"
+  .pex_readout_panel(list(list(name = if (per_person) "EVSI per person" else "Population EVSI",
+                               x = d$n, y = d$evsi)),
+                     \(x) paste("With", .pex_readout_n(x, "person", "people", 15), people),
+                     "money")
   invisible(evsi)
 }
 
@@ -797,6 +969,12 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
                     line = 0.1, cex = 0.75, col = .pex_ink[["primary"]])
   }
   .pex_legend(legend = keys, col = cols, lty = c(1, 2, 1), lwd = c(2, 1.5, 2), ncol = lg$ncol)
+  people <- if (identical(attr(enbs, "design"), "trial_binary")) "per group" else "in the study"
+  .pex_readout_panel(list(list(name = keys[1L], x = d$n, y = d$evsi),
+                          list(name = keys[2L], x = d$n, y = d$cost),
+                          list(name = keys[3L], x = d$n, y = d$enbs)),
+                     \(x) paste("With", .pex_readout_n(x, "person", "people", 15), people),
+                     "money")
   invisible(enbs)
 }
 
@@ -844,6 +1022,10 @@ pex_plot_convergence <- function(conv, currency = NULL) {
     graphics::lines(d$n, d$inmb, col = .pex_series_col(k[j]), lty = .pex_series_lty(k[j]),
                     lwd = 2)
   }
+  .pex_readout_panel(lapply(seq_along(shown), function(j) {
+    d <- conv[conv$strategy == shown[j], , drop = FALSE]
+    list(name = shown[j], x = d$n, y = d$inmb)
+  }), \(x) paste("After", .pex_readout_n(x, "sample", "samples", 15)), "money")
   if (length(shown) > 1L) {
     .pex_legend(legend = shown, col = .pex_series_col(k), lty = .pex_series_lty(k),
                 lwd = 2, ncol = lg$ncol)
@@ -984,6 +1166,11 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
                     pch = 16, col = .pex_series_col(k[j]), lty = .pex_series_lty(k[j]),
                     lwd = 2)
   }
+  .pex_readout_panel(lapply(seq_along(shown), function(j) {
+    d <- horizon[horizon$strategy == shown[j], , drop = FALSE]
+    list(name = shown[j], x = d$years, y = d[[outcome]])
+  }), \(x) paste("Over", .pex_readout_n(x, "year", "years")),
+  if (outcome == "inc_qaly") "qaly" else "money")
   if (length(shown) > 1L) {
     .pex_legend(legend = shown, col = .pex_series_col(k), lty = .pex_series_lty(k),
                 lwd = 2, ncol = lg$ncol)
@@ -1182,6 +1369,9 @@ pex_plot_threshold <- function(threshold) {
     graphics::points(base$value, base$inmb, pch = 21, cex = 1.6, lwd = 2, col = "white",
                      bg = .pex_ink[["primary"]])
   }
+  .pex_readout_panel(list(list(name = "INMB", x = d$value, y = d$inmb)),
+                     \(x) paste0("When ", threshold$parameter, " is ", .pex_num_label(x, 4)),
+                     "money")
   if (length(keys) > 1L) {
     .pex_legend(legend = keys,
                 col = c(.pex_pal[1L], .pex_ink[["primary"]], .pex_ink[["secondary"]])[keep],

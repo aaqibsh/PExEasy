@@ -8,7 +8,8 @@
 #
 # R computes, from the same sources, what the app should show: the ICERs and
 # PSA samples of two examples, the ICERs, paths and one-way analysis of a
-# decision tree, a PSA's summary with the app's seed, the first line of the
+# decision tree, a PSA's summary with the app's seed and the line under its
+# acceptability curves with the pointer on them, the first line of the
 # methods, the analysis settings of the model saved after the PSA, a survival
 # curve made from its parameters and the refusal of a simulation file.
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
@@ -73,12 +74,25 @@ main <- function(args) {
   n <- 200L
   seed <- hiv$analysis_settings$psa_seed
   stopifnot(isTRUE(is.finite(seed)))
-  sm <- summary(pex_run_psa(hiv, n_sim = n, seed = seed, chunk_size = max(100L, ceiling(n / 20))))
+  psa <- pex_run_psa(hiv, n_sim = n, seed = seed, chunk_size = max(100L, ceiling(n / 20)))
+  sm <- summary(psa)
   r <- sm$results
   rows <- Map(c, r$strategy, .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
               .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3, small = TRUE),
               .pex_fmt(sm$prob_cost_effective$prob, 3))
-  expected$psa <- list(n = n, seed = seed, rows = unname(rows))
+  # The line under its acceptability curves (D123) with the pointer at each
+  # willingness to pay of the curves (wtp_grid() in R/pex_app_f.R, up to the
+  # highest threshold of the example's analysis settings), and away from them.
+  wtp <- seq(0, hiv$analysis_settings$wtp_max, length.out = 101)
+  grDevices::pdf(NULL)
+  panels <- .pex_record_readout(function() {
+    pex_plot_ceac(pex_ceac(psa, wtp), currency = hiv$settings$currency)
+  })
+  grDevices::dev.off()
+  readouts <- vapply(wtp, \(w) .pex_readout_text(panels, .pex_readout_position(panels[[1L]], w)),
+                     character(1))
+  expected$psa <- list(n = n, seed = seed, rows = unname(rows), readouts = readouts,
+                       idle = .pex_readout_idle)
   # The model saved after the PSA: the example with the PSA's number of
   # samples in its analysis settings, stored as the app stores them.
   a <- hiv$analysis_settings

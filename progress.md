@@ -725,6 +725,15 @@ a value in a way `testServer()` cannot show it:
    horizon's refusal, as an error). Proposed: a block for the function's
    refusal and a block of the page with these inputs. Checked by a
    probe: each gives the expected text.
+52. (10.34a, tests to add, not failures) `test-pex_plot_f.R`: what the
+   code review of 10.34a changed, which the frozen blocks do not reach: a
+   value within 1e-9 of 0 read as 0 in its format (a survival of 1e-60
+   as "0.0%", a loss of -1e-12 as "0"; 1.2e-9 still as "0.00000012%"),
+   the singular for a point that reads 1 (0.99996 years as "1 year"),
+   and a willingness to pay of less than a unit of money ("GBP 0.5",
+   "EUR 33,333.3"). Proposed: three expectations each in the block
+   "values read off the plots are formatted by kind". Checked by a
+   probe: each gives the expected text.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -15857,3 +15866,216 @@ had no S(t) beside its boxes: written as `?pex_survival` writes it. (6)
 A two-line anonymous function written with `\()`: written with
 `function() {...}`, as CLAUDE.md asks. 5.1 item 51 proposes tests of (1)
 to (3).
+
+### 10.34 Values read off the plots by pointing at them (D123)
+
+Design. The app's plots are images drawn by R (D25), so their values are
+read roughly, against the gridlines. The tables beside some plots give
+exact numbers, but not, for example, the share of the cohort in each
+state at year 12, the CEAC's probabilities at a willingness to pay, or
+where a fitted curve leaves the Kaplan-Meier curve. The roadmap's item 5
+asks for interactive plots. 10.34 gives each plot a line under it that
+reads the plot at the pointer: the point on the horizontal axis nearest
+to the pointer among those its curves were computed at, and each curve's
+value there, such as "At 12 years: Healthy 45.1%; Sick 30.2%; Dead
+24.7%" under the cohort trace, or "At GBP 30,000 per QALY: A 45.0%; B
+55.0% (optimal on average)" under the CEAC. Away from the plot, the line
+says "Point at the plot to read its values."
+
+Shiny's plot outputs report the pointer's position (`hoverOpts()`), with
+no package added and in the web version too, but Shiny maps the position
+to the axes of the last plot region drawn: wrong for plots of several
+panels (the trace of several strategies, the survival curves of several
+states, fitted curves by group) and for plots whose legend is drawn
+last, over the whole figure. So, while the app draws a plot, the plot
+functions record each panel they draw: its region on the image, its axes
+and its curves' values. The app then draws an empty plot over the whole
+image with axes from 0 to 1, so that Shiny reports the pointer's
+position on the image, which the records turn into a panel and a point
+on its axes. For R users, the plot functions draw the same plots as
+before and record nothing.
+
+10.34a covers the plots of curves along a horizontal axis: the cohort
+trace, the survival curves (page 6's and the Results tab's), the results
+over the time horizon, the threshold analysis, the CEAC, the expected
+loss curves, the EVPI, the EVSI, the ENBS, the convergence of the PSA,
+page 6a's fitted curves (survival, hazard and log(-log) plots) and its
+curve made from its parameters. 10.34b will cover the plots of points
+and bars: the cost-effectiveness plane and the frontier, the tornado
+diagram, the two-way analysis, the scenarios, the subgroups, the budget
+impact, the EVPPI, the replications and the calibration.
+
+Rejected: plotly, ggiraph or another package (D06, D25; and each plot
+drawn twice, once for R and once for the app); a JavaScript tooltip of
+values sent with each plot (two drawings of each plot to keep in step);
+a marker drawn on the image at the point read (each move of the pointer
+would draw the plot again, a round trip to R that in the web version
+waits for webR; D123 [discuss] (1)); values interpolated at the
+pointer's exact position (values the model did not compute: the reading
+snaps to the nearest point computed instead); Shiny's own mapping of the
+pointer to the axes (it knows only the last plot region).
+
+Specification (10.34a).
+
+1. Each plot of 10.34a in the app reports the pointer's position
+   (`<id>_hover`, at most one report per 100 ms, NULL once the pointer
+   leaves the image) and has a line under it (`<id>_readout`, class
+   `pex-readout`): empty while the plot has no panels recorded (an
+   error, or a message in place of the plot); "Point at the plot to read
+   its values." while the pointer is not over a panel; otherwise the
+   text of spec 3. The plots are `res_trace`, `cv_plot`, `res_survival`,
+   `res_horizon`, `th_plot`, `psa_ceac`, `psa_loss`, `psa_evpi`,
+   `psa_evsi`, `psa_enbs`, `psa_conv`, `fit_plot` and `pc_plot`, with
+   their ids, heights and resolutions as before. Both views show the
+   line.
+
+2. While `.pex_record_readout(draw)` runs `draw`, the plot functions
+   record each panel they draw, in order, with `.pex_readout_panel()`:
+   its region (the plot region in normalized device coordinates, from 0
+   to 1 from the bottom left of the image), its axes (`par("usr")`, and
+   whether each is on a log scale), its name (shown when the plot has
+   two panels or more), the text of a point on its horizontal axis, the
+   format of its values, and its curves (each with its name, its points,
+   whether it is drawn as steps, and its marked points, such as where a
+   strategy is optimal on average). Then, if a panel was recorded, it
+   draws an empty plot over the whole image with both axes from 0 to 1,
+   and returns the panels. Outside it, the plot functions record
+   nothing, also after an error in `draw`, and draw what they drew
+   before. The app draws a plot again when it is resized (`execOnResize
+   = TRUE`), so that its panels match the image.
+
+3. `.pex_readout_text(panels, hover)` reads the pointer's position
+   (`hover$x` and `hover$y`, from 0 to 1 over the image) against the
+   panels. In the first panel whose region holds it, the point read is
+   the value on the horizontal axis nearest to the pointer (on the log
+   scale for a log axis) among the points of its curves not drawn as
+   steps, or of all its curves when every curve is drawn as steps. Each
+   curve's value there is its value at that point, or, for a curve drawn
+   as steps, the value of its last step at or before it, or, otherwise,
+   the line between its two points around it; a curve without a value
+   there (before its first point or after its last, or not a number) is
+   left out. The text is the point's text, ": ", and each curve's name
+   and value, separated by "; ", with " (<mark>)" after a marked value,
+   such as "At 12 years: Healthy 45.1%; Sick 30.2%; Dead 24.7%"; in a
+   plot of several panels, the panel's name comes first, followed by a
+   comma and the point's text ("Progression-free, at 5 years: ...");
+   without any curve's value, the point's text and ": no values". Values
+   are percentages with one decimal (two significant digits below 0.1%),
+   money to the unit (three significant digits below 100), QALYs with
+   three decimals (more for small ones, as D120 gives them) or numbers
+   with four significant digits; the points' numbers have four
+   significant digits, counts of people and samples are in full, and a
+   willingness to pay is written as in the title of the EVSI plot.
+   Without panels, the text is empty; without a position, or outside
+   every panel, it is "Point at the plot to read its values."
+
+4. The Markov and Results plots read: the cohort trace, "At 12 years"
+   (the model's cycle times; "At 1 year"), each state's share of the
+   cohort as a percentage, a panel per strategy named by it; the
+   survival curves (`pex_plot_survival()`), a panel per curve named by
+   its label, each strategy's share as a percentage, with the time as in
+   the trace (the observed points are not read in 10.34a); the results
+   over the time horizon, "Over 12 years", each strategy's value of the
+   outcome shown, as money, or QALYs for incremental QALYs; the
+   threshold analysis, "When p_cure is 0.25", "INMB" as money.
+
+5. The PSA's plots read "At GBP 30,000 per QALY" (`.pex_money()` with
+   the model's currency, or the number alone without one) in the CEAC,
+   each strategy's probability of being cost-effective as a percentage,
+   and in the expected loss curves, each strategy's expected loss as
+   money, as computed (also a loss of 0, which a log axis cannot draw),
+   both with " (optimal on average)" after the strategy optimal on
+   average at that willingness to pay; in the EVPI, "EVPI per person"
+   (or "Population EVPI") as money. The EVSI and the ENBS read "With 200
+   people in the study" ("per group" for a trial with two groups; "With
+   1 person"), and "EVSI per person" (or "Population EVSI"), or
+   "Population EVSI", "Study cost" and "ENBS", as money. The convergence
+   reads "After 500 samples" ("After 1 sample") and each strategy's mean
+   INMB as money (the intervals are not read in 10.34a).
+
+6. Page 6a's plots read "At 12 months", in the unit of the data or of
+   the curve's parameters: in a survival plot of fitted curves,
+   "Kaplan-Meier" (as steps) and each curve's survival, as percentages;
+   in a hazard plot, "Data (events / time at risk)" (as steps) and each
+   curve's hazard, as numbers; in either, a panel per group named by it;
+   in a log(-log) plot, each group's cumulative hazard (named by the
+   group, or "Cumulative hazard" without groups; as steps) as numbers;
+   the curve made from its parameters, "Survival" as a percentage.
+
+Plan (10.34a). (a) Tests: in `test-pex_plot_f.R`, the recorder (the
+panels of a trace of two strategies, of survival curves of two states,
+of a CEAC and of an EVSI on a log axis; nothing recorded outside it,
+also after an error; the empty plot over the image) and
+`.pex_readout_text()` at positions worked out from the panels (the
+snapping, a mark, a panel's name, a curve left out, a pointer between
+panels, no position, no panels) and its formats; in
+`test-pex_fit_survival_f.R`, the fitted curves' panels with their
+Kaplan-Meier steps and groups, and the log(-log) plot's; in
+`test-pex_app_f.R`, the plots of spec 1 with their reports and lines,
+and the server's lines under the trace and the CEAC after a run and a
+PSA, at a position worked out from panels recorded on a device of the
+test session's size, with the empty line of a plot replaced by its
+message; in `test-pex_app_fit_f.R`, the lines under the fitted curves
+and the curve made. (b) The recorder, `.pex_readout_panel()`,
+`.pex_readout_text()` and its formats in `R/pex_plot_f.R`; the panels
+recorded by the plot functions of specs 4 to 6
+(`plot.pex_survival_fits()` in `R/pex_fit_survival_f.R`);
+`.pex_plot_output(readout = TRUE)` and the renderer
+`.pex_readout_plot()` in `R/pex_app_f.R`, which both servers use; the
+line's style in `pex.css`. (c) A walkthrough of the desktop app pointing
+at each plot, and a step of the web check that points at the CEAC after
+the PSA, compares the line with R's texts for the same PSA, and leaves
+the plot. (d) The guide, NEWS, D123, D25, the function index, CLAUDE.md.
+
+Plan review (10.34a). Spec 1 is the app block (the plots' reports and
+lines) and the server blocks (the trace's and the CEAC's lines, the line
+away from the plot, the empty line of a message); spec 2 the recorder's
+blocks (the panels, nothing recorded outside the recorder or after an
+error, the empty plot over the image); spec 3 the text's blocks; specs 4
+to 6 the panels' blocks of each plot (names, curves, formats, marks,
+steps, log axes). No existing block changes: the plot functions draw and
+return what they did, and the plots keep their ids, heights and
+resolutions. The cost is, outside the app, a call per panel that returns
+at once, and in the app the records of values the plots already hold
+and, per report of the pointer (ten a second at most), a search over a
+few hundred points; a resized plot is drawn again rather than replayed,
+which computes the CEAC, the EVPI and the expected loss again from the
+PSA, in milliseconds. The web version takes Shiny's own reports of the
+pointer and base R, as D113 needs. The review added the empty line while
+a message replaces the plot, the expected loss read as computed under a
+log axis, the limit of one report per 100 ms, and the numbers of the
+points' texts.
+
+Status (10.34a). Done. The ten new blocks pass: six in
+`test-pex_plot_f.R`, one in `test-pex_fit_survival_f.R`, two in
+`test-pex_app_f.R` and one in `test-pex_app_fit_f.R`. The full suite has
+1,101 tests with the same 24 failing blocks as 10.32b's, none new, and
+134 more expectations, all passing. The fit block first failed: the
+plot's labels are a named vector, which gave the curves' names names;
+the panels take `labels[[i]]` now. A walkthrough of the desktop app in
+Chromium pointed at each of the 13 plots in the expert and guided views
+(the HIV and advanced cancer examples, and flexsurv's `bc` data on page
+6a): each line read the curves at the nearest computed point, as the
+plots show them; a pointer in a margin, between two panels or off the
+plot gave "Point at the plot to read its values."; a narrower window
+read the plot drawn again at its new size; and there were no console
+errors. The web check (D117) passes with its new step: after the PSA,
+two points of the CEAC give two of R's lines for the same PSA, the
+second further right, and moving off the plot gives the line that asks
+to point at it.
+
+Code review (10.34a). One correctness finding and three smaller ones.
+(1) A value too small for its format was written with all its zeros (a
+survival of 1e-60 gave 176 characters): a value within 1e-9 of 0 reads
+as 0 now, as D120 treats rounding errors. (2) A point that reads 1 could
+say "1 years" (0.99996): the singular follows the printed number. (3) A
+willingness to pay was rounded to the unit, so with a highest threshold
+of 50 the point at 0.5 read "GBP 0": it has six significant digits now.
+(4) Two single-line anonymous functions were written with `function()`:
+written with `\()`, as CLAUDE.md asks. 5.1 item 52 proposes tests of (1)
+to (3).
+
+Spec amendments (10.34a). Spec 3: a value within 1e-9 of 0 reads as 0 in
+its format; a point that reads 1 takes the singular; a willingness to
+pay has six significant digits, which is the EVSI title's form for whole
+amounts of money.

@@ -278,7 +278,8 @@ later), **Open** (needs your input before going further).
 ### D25. Base R graphics for plots — Adopted
 - Trace, tornado, CE plane, CEAC, EVPI are base-graphics functions, exported
   so R users get the same plots as the app. **Revisit when:** interactive
-  (hover/zoom) plots are wanted.
+  (hover/zoom) plots are wanted. Revisited by D123: the app reads its
+  plots at the pointer with Shiny's own reports of its position.
 
 ### D26. Deterministic results recompute automatically; PSA and DSA run on demand — Adopted
 - The base case takes milliseconds, so it updates as the model is edited (when
@@ -4344,3 +4345,37 @@ later), **Open** (needs your input before going further).
   that says what to do); warnings of coefficients on flexsurvcure's
   repeated bounds (they can leave every group's cure fraction inside 0
   to 1; flexsurvcure's own to fix).
+
+### D123. Values read off the plots at the pointer — Adopted **[discuss]**
+- **What:** (10.34) a line under the app's plots reads the plot at the
+  pointer: the point on the horizontal axis nearest to it among those
+  the curves were computed at, and each curve's value there ("At 10
+  years: CD4 200-500 5.4%; CD4 below 200 6.6%; AIDS 27.1%; Death 60.9%"
+  on the HIV example's trace); away from the plot, it says how to read
+  it. 10.34a covers the plots of curves; 10.34b will cover those of
+  points and bars.
+- **Why:** the plots are images drawn by R (D25), whose values are read
+  only roughly, against their gridlines; the roadmap's item 5 asks for
+  interactive plots, and D25 was to be revisited when they were wanted.
+- **How:** Shiny's own reports of the pointer's position
+  (`hoverOpts()`), so that no package is added and the web version works
+  the same. While the app draws a plot, the plot functions record each
+  panel they draw (its region on the image, its axes and its curves'
+  values), and the app then draws an empty plot over the whole image
+  with axes from 0 to 1, so that Shiny reports the position on the
+  image, which the records turn into a panel and a point on its axes:
+  Shiny alone maps the pointer to the last plot region drawn, which is
+  wrong for plots of several panels. A resized plot is drawn again, so
+  that its records match the image. R users' plots are unchanged. The
+  values are those computed at the nearest point, not read at the
+  pointer itself; a curve computed at other points is read on the line
+  between its points (as a step for steps), as it is drawn.
+- **Rejected:** plotly, ggiraph or another package (D06; and each plot
+  drawn twice, for R and for the app); a JavaScript tooltip of values
+  sent with each plot (two drawings of each plot to keep in step); a
+  marker drawn on the image at each move of the pointer (a round trip to
+  R per move, slow in the web version).
+- **[discuss]:** (1) Should a JavaScript line mark the point read on the
+  image? (2) Should a click keep a reading in place? (3) Should keyboard
+  users be able to move the reading along the axis (the tables give
+  exact values for most plots)?

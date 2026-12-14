@@ -471,7 +471,7 @@
       shiny::conditionalPanel(
         "input.fit_plot_type != 'cloglog'",
         shiny::checkboxGroupInput("fit_show", "Curves in the plot", character(0), inline = TRUE)),
-      .pex_plot_output("fit_plot", 420),
+      .pex_plot_output("fit_plot", 420, readout = TRUE),
       shiny::p(class = "text-muted",
                "The curves run to the end of the model's time horizon. The hazard is the risk",
                "of the event at each time among those still at risk: in the data, the events",
@@ -559,7 +559,7 @@
       shiny::div(class = "pex-actions",
                  shiny::actionButton("pc_make", "Make the curve", class = "btn-primary")),
       shiny::uiOutput("pc_note"),
-      .pex_plot_output("pc_plot", 360)),
+      .pex_plot_output("pc_plot", 360, readout = TRUE)),
     bslib::card(
       bslib::card_header("Add to the model"),
       shiny::p(class = "text-muted",
@@ -852,7 +852,7 @@
     if (any(nzchar(tab$note))) out$Note <- tab$note
     out
   }, digits = 2, na = "")
-  output$fit_plot <- shiny::renderPlot({
+  .pex_readout_plot(input, output, "fit_plot", function() {
     f <- fits()
     shiny::req(length(f) > 0L)
     shown <- intersect(input$fit_show, names(f))
@@ -861,7 +861,7 @@
     horizon <- s$n_cycles * s$cycle_length * .pex_unit_per_year[[attr(f, "data")$unit]]
     type <- if (chosen(input$fit_plot_type)) input$fit_plot_type else "survival"
     plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time), type = type)
-  })
+  }, res = 72)
 
   # A curve from its parameters (D121): the boxes are read in the order the
   # card shows them, and a curve that cannot be made leaves the one made
@@ -949,7 +949,7 @@
     tryCatch(.pex_fit_note(.pex_curve_made_text(curve, horizon), typed_warnings()),
              error = \(e) .pex_fit_note(error = .pex_curve_message(conditionMessage(e))))
   })
-  output$pc_plot <- shiny::renderPlot({
+  .pex_readout_plot(input, output, "pc_plot", function() {
     curve <- typed()
     horizon <- horizon_years()
     shiny::req(curve, horizon)
@@ -965,7 +965,10 @@
     .pex_frame(range(times), c(0, 1), paste0(cv$name, ": ", cv$label),
                paste0("Time (", cv$unit, ")"), "Survival", ypct = TRUE)
     graphics::lines(times, survival, col = .pex_series_col(1L), lwd = 2)
-  })
+    .pex_readout_panel(list(list(name = "Survival", x = times, y = survival)),
+                       \(x) paste("At", .pex_readout_n(x, sub("s$", "", cv$unit), cv$unit)),
+                       "percent")
+  }, res = 72)
 
   # The curve chosen under Add to the model: the one made from its parameters
   # or a fitted one, or NULL.

@@ -498,3 +498,182 @@ test_that("pex_plot_replicate draws each run of each number of patients", {
   expect_error(pex_plot_replicate(r, strategy = "other"), "other")
   expect_error(pex_plot_replicate(pex_run(m)), "pex_replicate")
 })
+
+test_that("plot functions record their panels only while the app draws them", {
+  res <- pex_run(pex_test_three_state())
+  tr <- res$trace$New
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  pex_plot_trace(res)
+  expect_null(.pex_readout$panels)
+  panels <- .pex_record_readout(function() pex_plot_trace(res))
+  expect_null(.pex_readout$panels)
+  expect_equal(vapply(panels, `[[`, "", "name"), c("Old", "New"))
+  p <- panels[[2]]
+  expect_equal(vapply(p$series, `[[`, "", "name"), c("Healthy", "Sick", "Dead"))
+  expect_equal(p$series[[2]]$x, 0:15)
+  expect_equal(p$series[[2]]$y, tr[, "Sick"])
+  expect_equal(p$format, "percent")
+  expect_equal(c(p$x_text(12), p$x_text(1)), c("At 12 years", "At 1 year"))
+  expect_equal(p$log, c(x = FALSE, y = FALSE))
+  expect_true(panels[[1]]$region[2] < p$region[1])
+  expect_true(all(p$region > 0 & p$region < 1))
+  expect_equal(graphics::par("usr"), c(0, 1, 0, 1))
+  expect_equal(graphics::grconvertX(0:1, "user", "ndc"), c(0, 1))
+  expect_equal(graphics::grconvertY(0:1, "user", "ndc"), c(0, 1))
+  expect_error(.pex_record_readout(function() {
+    pex_plot_trace(res)
+    stop("Drawing failed.")
+  }), "Drawing failed.")
+  expect_null(.pex_readout$panels)
+  expect_equal(.pex_record_readout(function() graphics::plot.new()), list())
+})
+
+test_that(".pex_readout_text reads each curve at the computed point nearest the pointer", {
+  res <- pex_run(pex_test_three_state())
+  tr <- res$trace$Old
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  one <- .pex_record_readout(function() pex_plot_trace(res, "Old"))
+  at <- function(x) .pex_readout_position(one[[1]], x)
+  pct <- function(v) paste0(.pex_fmt(100 * v, 1), "%")
+  year_12 <- paste0("At 12 years: Healthy ", pct(tr[13, 1]), "; Sick ", pct(tr[13, 2]),
+                    "; Dead ", pct(tr[13, 3]))
+  expect_equal(.pex_readout_text(one, at(12)), year_12)
+  expect_equal(.pex_readout_text(one, at(12.4)), year_12)
+  expect_match(.pex_readout_text(one, at(12.6)), "^At 13 years: Healthy ")
+  expect_equal(.pex_readout_text(one, at(-0.5)),
+               "At 0 years: Healthy 90.0%; Sick 10.0%; Dead 0.0%")
+  idle <- "Point at the plot to read its values."
+  expect_equal(.pex_readout_text(one, NULL), idle)
+  expect_equal(.pex_readout_text(one, list(x = 0.01, y = 0.5)), idle)
+  expect_equal(.pex_readout_text(one, list(x = "a", y = 0.5)), idle)
+  expect_equal(.pex_readout_text(list(), list(x = 0.5, y = 0.5)), "")
+  expect_equal(.pex_readout_text(NULL, NULL), "")
+  two <- .pex_record_readout(function() pex_plot_trace(res))
+  expect_match(.pex_readout_text(two, .pex_readout_position(two[[2]], 1)),
+               "^New, at 1 year: Healthy [0-9.]+%; Sick [0-9.]+%; Dead [0-9.]+%$")
+  gap <- list(x = mean(c(two[[1]]$region[2], two[[2]]$region[1])), y = 0.5)
+  expect_equal(.pex_readout_text(two, gap), idle)
+})
+
+test_that(".pex_readout_text reads steps, lines between points, marks and log axes", {
+  panel <- list(region = c(0.1, 0.9, 0.2, 0.8), usr = c(0, 10, 0, 1),
+                log = c(x = FALSE, y = FALSE), name = "", x_text = \(x) paste("At", x),
+                format = "number", mark_text = "best", series = list(
+                  list(name = "Line", x = c(0, 5, 10), y = c(1, 2, 3),
+                       mark = c(FALSE, TRUE, FALSE)),
+                  list(name = "Short", x = c(0, 4), y = c(5, 6)),
+                  list(name = "Steps", x = c(0, 3, 6), y = c(1, 0.5, 0.25), step = TRUE),
+                  list(name = "Gap", x = c(0, 5, 10), y = c(1, NA, 3))))
+  read <- \(p, x) .pex_readout_text(list(p), .pex_readout_position(p, x))
+  expect_equal(read(panel, 4.6), "At 5: Line 2 (best); Steps 0.5")
+  expect_equal(read(panel, 4.4), "At 4: Line 1.8; Short 6; Steps 0.5")
+  expect_equal(read(panel, 0.2), "At 0: Line 1; Short 5; Steps 1; Gap 1")
+  steps <- panel
+  steps$series <- list(list(name = "S1", x = c(1, 4), y = c(0.1, 0.2), step = TRUE),
+                       list(name = "S2", x = c(2, 8), y = c(0.3, 0.4), step = TRUE))
+  expect_equal(read(steps, 3.2), "At 4: S1 0.2; S2 0.3")
+  expect_equal(read(steps, 0.5), "At 1: S1 0.1")
+  empty <- panel
+  empty$series <- list(list(name = "None", x = c(0, 5, 10), y = c(NA, NA, NA)))
+  expect_equal(read(empty, 5), "At 5: no values")
+  logged <- panel
+  logged$usr <- c(0, 3, 0, 1)
+  logged$log <- c(x = TRUE, y = FALSE)
+  logged$series <- list(list(name = "A", x = c(10, 100, 1000), y = c(1, 2, 3)))
+  expect_equal(read(logged, 150), "At 100: A 2")
+  expect_equal(read(logged, 400), "At 1000: A 3")
+})
+
+test_that("values read off the plots are formatted by kind", {
+  expect_equal(.pex_readout_value(0.4512, "percent"), "45.1%")
+  expect_equal(.pex_readout_value(0.00012, "percent"), "0.012%")
+  expect_equal(.pex_readout_value(0, "percent"), "0.0%")
+  expect_equal(.pex_readout_value(1, "percent"), "100.0%")
+  expect_equal(.pex_readout_value(123456.7, "money"), "123,457")
+  expect_equal(.pex_readout_value(-1234.4, "money"), "-1,234")
+  expect_equal(.pex_readout_value(12.345, "money"), "12.3")
+  expect_equal(.pex_readout_value(0.004, "money"), "0.004")
+  expect_equal(.pex_readout_value(1.2341, "qaly"), "1.234")
+  expect_equal(.pex_readout_value(0.00042, "qaly"), "0.00042")
+  expect_equal(.pex_readout_value(0.0123456, "number"), "0.01235")
+  expect_equal(.pex_readout_value(12345.6, "number"), "12,350")
+})
+
+test_that("the CEAC, expected loss curves and EVPI are read at a willingness to pay", {
+  psa <- pex_run_psa(pex_test_three_state(), n_sim = 50, seed = 1)
+  grid <- seq(0, 50000, 5000)
+  ceac <- pex_ceac(psa, grid)
+  loss <- pex_expected_loss(psa, grid)
+  evpi <- pex_evpi(psa, grid)
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  read <- function(draw, wtp) {
+    panels <- .pex_record_readout(draw)
+    .pex_readout_text(panels, .pex_readout_position(panels[[1]], wtp))
+  }
+  rows <- ceac[ceac$wtp == 20000, ]
+  expect_equal(read(function() pex_plot_ceac(ceac, currency = "GBP"), 21000),
+               paste0("At GBP 20,000 per QALY: ",
+                      paste0(rows$strategy, " ", .pex_fmt(100 * rows$prob, 1), "%",
+                             ifelse(rows$optimal, " (optimal on average)", ""), collapse = "; ")))
+  expect_match(read(function() pex_plot_ceac(ceac), 21000), "^At 20,000 per QALY: Old ")
+  rows <- loss[loss$wtp == 0, ]
+  expect_equal(rows$loss[1], 0)
+  expect_equal(read(function() pex_plot_expected_loss(loss), 0),
+               paste0("At 0 per QALY: Old 0 (optimal on average); New ",
+                      .pex_fmt(rows$loss[2], 0)))
+  expect_equal(read(function() pex_plot_evpi(evpi), 30000),
+               paste("At 30,000 per QALY: EVPI per person",
+                     .pex_readout_value(evpi$evpi[evpi$wtp == 30000], "money")))
+})
+
+test_that("survival, horizon, threshold, convergence, EVSI and ENBS plots record their curves", {
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  res <- pex_run(pex_example("cancer_psm"))
+  curves <- pex_plot_survival(res)
+  panels <- .pex_record_readout(function() pex_plot_survival(res))
+  expect_equal(vapply(panels, `[[`, "", "name"), c("Progression-free", "Alive (overall survival)"))
+  os <- vapply(curves, \(cv) cv[["Alive (overall survival)"]][61], 0)
+  expect_equal(.pex_readout_text(panels, .pex_readout_position(panels[[2]], 5)),
+               paste0("Alive (overall survival), at 5 years: Standard care ",
+                      .pex_readout_value(os[[1]], "percent"), "; New drug ",
+                      .pex_readout_value(os[[2]], "percent")))
+  m <- pex_test_three_state()
+  h <- pex_horizon(pex_run(m))
+  p <- .pex_record_readout(function() pex_plot_horizon(h, "inc_qaly"))[[1]]
+  expect_equal(vapply(p$series, `[[`, "", "name"), "New")
+  expect_equal(p$series[[1]]$y, h$inc_qaly[h$strategy == "New"])
+  expect_equal(p$format, "qaly")
+  expect_equal(c(p$x_text(10), p$x_text(1)), c("Over 10 years", "Over 1 year"))
+  expect_equal(.pex_record_readout(function() pex_plot_horizon(h))[[1]]$format, "money")
+  th <- pex_threshold(m, "c_new", "New", range = c(-1e4, 1e5))
+  p <- .pex_record_readout(function() pex_plot_threshold(th))[[1]]
+  expect_equal(p$series[[1]][c("name", "x", "y")],
+               list(name = "INMB", x = th$curve$value, y = th$curve$inmb))
+  expect_equal(p$x_text(0.25), "When c_new is 0.25")
+  psa <- pex_run_psa(m, n_sim = 300, seed = 1)
+  p <- .pex_record_readout(function() pex_plot_convergence(pex_convergence(psa)))[[1]]
+  expect_equal(vapply(p$series, `[[`, "", "name"), "New")
+  expect_equal(c(p$x_text(500), p$x_text(1)), c("After 500 samples", "After 1 sample"))
+  ev <- pex_evsi(psa, "p_SD")
+  panels <- .pex_record_readout(function() pex_plot_evsi(ev))
+  expect_equal(panels[[1]]$log, c(x = TRUE, y = FALSE))
+  expect_equal(.pex_readout_text(panels, .pex_readout_position(panels[[1]], 120)),
+               paste("With 100 people in the study: EVSI per person",
+                     .pex_readout_value(ev$evsi[ev$n == 100], "money")))
+  expect_equal(panels[[1]]$x_text(1), "With 1 person in the study")
+  trial <- pex_evsi(psa, c("p_SD", "u_S"), "trial_binary", population = 1e4)
+  p <- .pex_record_readout(function() pex_plot_evsi(trial))[[1]]
+  expect_equal(p$series[[1]]$name, "Population EVSI")
+  expect_equal(p$x_text(2500), "With 2,500 people per group")
+  en <- pex_enbs(structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5)), wtp = 2200,
+                           evpi = 5, evppi = 3, population = 1, design = "binary",
+                           parameters = "p", seed = 1), 10, 1, 100)
+  p <- .pex_record_readout(function() pex_plot_enbs(en))[[1]]
+  expect_equal(vapply(p$series, `[[`, "", "name"), c("Population EVSI", "Study cost", "ENBS"))
+  expect_equal(p$series[[3]]$y, en$enbs[order(en$n)])
+  expect_equal(p$x_text(20), "With 20 people in the study")
+})

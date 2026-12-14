@@ -1893,7 +1893,16 @@ functions do it in R:
 | Files | *Save and export*; *Share as a link* in the web version | `pex_write_json()`, `pex_read_json()`, `pex_to_json()`, `pex_from_json()`, `pex_analysis_settings()`, `pex_to_link()`, `pex_from_link()`, `pex_to_r_script()`, `pex_report()`, `pex_methods()` |
 
 Each analysis has its plot in the app and in the report (`pex_plot_*()` in
-R). A few things need R, for these reasons:
+R). In the app, a plot of curves has a line under it that reads the curves
+where the pointer is, with the values the model computed at the nearest
+point of the horizontal axis: on the HIV example's cohort trace of
+combination therapy, pointing at 10 years shows *At 10 years: CD4 200-500
+5.4%; CD4 below 200 6.6%; AIDS 27.1%; Death 60.9%*. The plots of curves are
+the cohort trace, survival and results over time (*Results*), a partitioned
+survival model's curves (step 6), the threshold analysis and the PSA's
+curves (*Sensitivity*), and the curves of step 6a.
+
+A few things need R, for these reasons:
 
 - **Fitted flexsurv models** (`pex_survival_fit()`): a fitted model is an R
   object, which a web page cannot receive. Step 6a fits the same

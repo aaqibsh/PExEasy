@@ -921,9 +921,31 @@ pexeasy_app <- function(model = NULL) {
 
 .pex_intro <- function(...) shiny::div(class = "pex-intro", ...)
 
-# Plots keep their height: in a fillable card they would shrink to fit.
-.pex_plot_output <- function(id, height) {
-  shiny::plotOutput(id, height = paste0(height, "px"), fill = FALSE)
+# Plots keep their height: in a fillable card they would shrink to fit. A plot
+# with a readout (D123) reports the pointer's position (`<id>_hover`, at most
+# every 100 ms, NULL once the pointer leaves it) and has a line under it for
+# the values pointed at (`<id>_readout`, filled by .pex_readout_plot()).
+.pex_plot_output <- function(id, height, readout = FALSE) {
+  hover <- if (readout) shiny::hoverOpts(paste0(id, "_hover"), delay = 100, delayType = "throttle")
+  plot <- shiny::plotOutput(id, height = paste0(height, "px"), fill = FALSE, hover = hover)
+  if (!readout) return(plot)
+  shiny::tagList(plot, shiny::textOutput(paste0(id, "_readout"), container = function(...) {
+    shiny::div(class = "pex-readout", ...)
+  }))
+}
+
+# Draws a plot with a readout (D123) into output[[id]] with `draw`, keeping the
+# panels its plot functions record for the line under it, which reads them at
+# each report of the pointer's position. A resized plot is drawn again rather
+# than replayed, so that its panels match the image.
+.pex_readout_plot <- function(input, output, id, draw, res = 96) {
+  panels <- shiny::reactiveVal(NULL)
+  output[[id]] <- shiny::renderPlot({
+    panels(NULL)
+    panels(.pex_record_readout(draw))
+  }, res = res, execOnResize = TRUE)
+  output[[paste0(id, "_readout")]] <- shiny::renderText(
+    .pex_readout_text(panels(), input[[paste0(id, "_hover")]]))
 }
 
 .pex_table_div <- function(id) shiny::div(class = "pex-table", shiny::tableOutput(id))
@@ -1346,7 +1368,7 @@ pexeasy_app <- function(model = NULL) {
         shiny::p(class = "text-muted",
                  "The curves of every strategy over the time horizon. A curve that is above a",
                  "later one is lowered to it, with a warning in 8. Check."),
-        .pex_plot_output("cv_plot", 340))),
+        .pex_plot_output("cv_plot", 340, readout = TRUE))),
     bslib::nav_panel(
       "6. Items", value = "items",
       .pex_intro(shiny::p(
@@ -1550,14 +1572,14 @@ pexeasy_app <- function(model = NULL) {
     cycles_only(bslib::card(
       bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
-      .pex_plot_output("res_trace", 380))),
+      .pex_plot_output("res_trace", 380, readout = TRUE))),
     cycles_only(bslib::card(
       bslib::card_header("Survival"),
       shiny::p(class = "text-muted",
                "The share of the cohort alive (overall survival) of each strategy and, in a",
                "partitioned survival model, the share under each survival curve, as the",
                "model uses them."),
-      .pex_plot_output("res_survival", 380),
+      .pex_plot_output("res_survival", 380, readout = TRUE),
       .pex_table_div("res_survival_table"),
       shiny::p(class = "text-muted small", .pex_survival_note),
       bslib::accordion(
@@ -1621,7 +1643,7 @@ pexeasy_app <- function(model = NULL) {
                "monetary benefit line crosses zero."),
       shiny::selectInput("res_horizon_outcome", "Outcome", outcomes[outcomes != "icer"]),
       shiny::uiOutput("res_horizon_note"),
-      .pex_plot_output("res_horizon", 380))),
+      .pex_plot_output("res_horizon", 380, readout = TRUE))),
     cohort_only(bslib::card(
       bslib::card_header("Budget impact"),
       shiny::p(class = "text-muted",
@@ -1701,7 +1723,7 @@ pexeasy_app <- function(model = NULL) {
                    shiny::actionButton("run_th", "Find threshold",
                                        class = "btn-primary pex-btn-inline")),
         shiny::uiOutput("th_text"),
-        .pex_plot_output("th_plot", 380)))),
+        .pex_plot_output("th_plot", 380, readout = TRUE)))),
     bslib::nav_panel(
       "Two-way", value = "twoway",
       shiny::p(class = "text-muted",
@@ -1830,7 +1852,7 @@ pexeasy_app <- function(model = NULL) {
                     shiny::selectInput("psa_intervention", "Strategy", character(0)),
                     .pex_plot_output("psa_ce", 400)),
         bslib::card(bslib::card_header("Acceptability curves"),
-                    .pex_plot_output("psa_ceac", 480)),
+                    .pex_plot_output("psa_ceac", 480, readout = TRUE)),
         .pex_expert(bslib::card(bslib::card_header("Expected loss"),
                     shiny::p(class = "text-muted",
                              "The net monetary benefit given up, on average over the",
@@ -1840,7 +1862,7 @@ pexeasy_app <- function(model = NULL) {
                              "its loss is the EVPI. Per person or for the population under",
                              "Value of information, on a log scale: a curve that stops has",
                              "reached 0 (the strategy is best in every sample)."),
-                    .pex_plot_output("psa_loss", 440)), "value_of_information"),
+                    .pex_plot_output("psa_loss", 440, readout = TRUE)), "value_of_information"),
         .pex_expert(bslib::card(bslib::card_header("Value of information"),
                     shiny::p(class = "text-muted",
                              "What removing all uncertainty would be worth (EVPI), per",
@@ -1859,7 +1881,7 @@ pexeasy_app <- function(model = NULL) {
                                                    min = 0, step = 0.5, width = "8.5rem",
                                                    updateOn = "blur")),
                     shiny::uiOutput("voi_note"),
-                    .pex_plot_output("psa_evpi", 400)), "value_of_information"),
+                    .pex_plot_output("psa_evpi", 400, readout = TRUE)), "value_of_information"),
         .pex_expert(bslib::card(bslib::card_header("Value of information by parameter"),
                     shiny::p(class = "text-muted",
                              "What removing the uncertainty in one parameter, or in a group",
@@ -1925,7 +1947,7 @@ pexeasy_app <- function(model = NULL) {
                                shiny::actionButton("run_evsi", "Estimate",
                                                    class = "btn-primary pex-btn-inline")),
                     shiny::uiOutput("evsi_note"),
-                    .pex_plot_output("psa_evsi", 400),
+                    .pex_plot_output("psa_evsi", 400, readout = TRUE),
                     .pex_table_div("evsi_table")), "value_of_information"),
         .pex_expert(bslib::card(bslib::card_header("Net benefit of a study"),
                     shiny::p(class = "text-muted",
@@ -1965,7 +1987,7 @@ pexeasy_app <- function(model = NULL) {
                                                    min = 0, step = 10, width = "100%",
                                                    updateOn = "blur")),
                     shiny::uiOutput("enbs_note"),
-                    .pex_plot_output("psa_enbs", 400),
+                    .pex_plot_output("psa_enbs", 400, readout = TRUE),
                     .pex_table_div("enbs_table")), "value_of_information"),
         bslib::card(bslib::card_header("Convergence"),
                     shiny::p(class = "text-muted",
@@ -1974,7 +1996,7 @@ pexeasy_app <- function(model = NULL) {
                              "interval. If the line still drifts at the right, run more",
                              "samples."),
                     shiny::uiOutput("psa_conv_note"),
-                    .pex_plot_output("psa_conv", 400))),
+                    .pex_plot_output("psa_conv", 400, readout = TRUE))),
       # Only for a model with a budget table, once a PSA has run (D94).
       shiny::conditionalPanel(
         "output.psa_has_budget",
@@ -3323,7 +3345,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(m$type == "des", "Only simulations have events."))
       .pex_event_summary(m, input$rx_strategy)
     }, align = "l")
-    output$cv_plot <- shiny::renderPlot(pex_plot_survival(need_results()), res = 96)
+    .pex_readout_plot(input, output, "cv_plot", \() pex_plot_survival(need_results()))
 
     # Results tab
     output$res_text <- shiny::renderUI({
@@ -3369,13 +3391,13 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(nrow(res$summary) > 1L, "Add a second strategy to compare."))
       pex_plot_frontier(res)
     }, res = 96)
-    output$res_trace <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "res_trace", function() {
       res <- need_results()
       st <- input$res_trace_strategy
       shiny::validate(shiny::need(!is.null(st) && st %in% names(res$trace), "Choose a strategy."))
       pex_plot_trace(res, st)
-    }, res = 96)
-    output$res_survival <- shiny::renderPlot(pex_plot_survival(need_results()), res = 96)
+    })
+    .pex_readout_plot(input, output, "res_survival", \() pex_plot_survival(need_results()))
     output$res_survival_table <- shiny::renderTable(
       .pex_survival_table(pex_survival_summary(need_results())), align = "llrrr")
     output$res_observed <- shiny::renderTable({
@@ -3490,10 +3512,10 @@ pexeasy_app <- function(model = NULL) {
       push_grid("parameters")
     })
     res_horizon <- shiny::reactive(pex_horizon(need_results()))
-    output$res_horizon <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "res_horizon", function() {
       pex_plot_horizon(res_horizon(), input$res_horizon_outcome %||% "inmb",
                        currency = model()$settings$currency)
-    }, res = 96)
+    })
     output$res_horizon_note <- shiny::renderUI({
       h <- res_horizon()
       if (length(attr(h, "strategies")) < 2L) return(NULL)
@@ -3722,11 +3744,11 @@ pexeasy_app <- function(model = NULL) {
       r <- th_res()
       if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_threshold_sentence(r$res)))
     })
-    output$th_plot <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "th_plot", function() {
       r <- th_res()
       shiny::validate(shiny::need(!is.null(r), "Press Find threshold."))
       pex_plot_threshold(r$res)
-    }, res = 96)
+    })
 
     # Two-way: blank ends of the ranges take the parameters' DSA values.
     shiny::observeEvent(input$run_tw, {
@@ -4095,10 +4117,10 @@ pexeasy_app <- function(model = NULL) {
                                   "Choose a strategy to compare with the comparator."))
       pex_plot_ce_plane(p, iv)
     }, res = 96)
-    output$psa_ceac <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "psa_ceac", function() {
       p <- psa()
       pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
-    }, res = 96)
+    })
     # The budget impact of the samples, with the budget table and the cost
     # categories as they are now: they change no result, so they may have
     # changed since the PSA ran (D94).
@@ -4181,16 +4203,16 @@ pexeasy_app <- function(model = NULL) {
       }
       shiny::p(v$note, evpi)
     })
-    output$psa_evpi <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "psa_evpi", function() {
       p <- psa()
       pex_plot_evpi(pex_evpi(p, wtp_grid(), voi_population()),
                     currency = p$model$settings$currency)
-    }, res = 96)
-    output$psa_loss <- shiny::renderPlot({
+    })
+    .pex_readout_plot(input, output, "psa_loss", function() {
       p <- psa()
       pex_plot_expected_loss(pex_expected_loss(p, wtp_grid(), voi_population()),
                              currency = p$model$settings$currency)
-    }, res = 96)
+    })
     # The groups come from the current model, so editing them keeps the PSA;
     # a PSA of an earlier version of the model keeps its own parameters and
     # groups.
@@ -4313,9 +4335,9 @@ pexeasy_app <- function(model = NULL) {
                         if (population == 1) " per person" else " for the population", ".")),
         if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " ")))
     })
-    output$psa_evsi <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "psa_evsi", function() {
       pex_plot_evsi(voi_evsi(), currency = psa()$model$settings$currency)
-    }, res = 96)
+    })
     output$evsi_table <- shiny::renderTable(
       .pex_evsi_table(voi_evsi()),
       align = function() if (is.null(voi_evsi()[["se"]])) "rrr" else "rrrr")
@@ -4392,14 +4414,14 @@ pexeasy_app <- function(model = NULL) {
         shiny::p(paste(.pex_enbs_best_text(en, \(v) .pex_money(v, cur)), collapse = " ")),
         if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " ")))
     })
-    output$psa_enbs <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "psa_enbs", function() {
       pex_plot_enbs(enbs_shown(), currency = psa()$model$settings$currency)
-    }, res = 96)
+    })
     output$enbs_table <- shiny::renderTable(.pex_enbs_table(enbs_shown()), align = "r")
     psa_conv <- shiny::reactive(pex_convergence(psa()))
-    output$psa_conv <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "psa_conv", function() {
       pex_plot_convergence(psa_conv(), currency = psa()$model$settings$currency)
-    }, res = 96)
+    })
     output$psa_conv_note <- shiny::renderUI({
       conv <- psa_conv()
       if (nrow(conv) == 0L) return(NULL)

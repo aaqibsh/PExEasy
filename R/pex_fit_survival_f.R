@@ -1095,13 +1095,18 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
     if (type == "survival") {
       km <- .pex_kaplan_meier(dat$time[rows], dat$event[rows])
       surv <- c(1, km$survival)
-      graphics::lines(c(0, km$time, max(dat$time[rows])), c(surv, surv[length(surv)]),
-                      type = "s", col = .pex_ink[["primary"]], lwd = 1.5)
+      data <- list(x = c(0, km$time, max(dat$time[rows])), y = c(surv, surv[length(surv)]))
     } else {
       last <- nrow(steps)
-      graphics::lines(c(steps$start, steps$end[last]), c(steps$hazard, steps$hazard[last]),
-                      type = "s", col = .pex_ink[["primary"]], lwd = 1.5)
+      data <- list(x = c(steps$start, steps$end[last]), y = c(steps$hazard, steps$hazard[last]))
     }
+    graphics::lines(data$x, data$y, type = "s", col = .pex_ink[["primary"]], lwd = 1.5)
+    .pex_readout_panel(c(list(list(name = labels[[1L]], x = data$x, y = data$y, step = TRUE)),
+                         lapply(seq_along(curves), function(i) {
+                           list(name = labels[[i + 1L]], x = times, y = curves[[i]])
+                         })),
+                       \(x) paste("At", .pex_readout_n(x, sub("s$", "", dat$unit), dat$unit)),
+                       if (type == "survival") "percent" else "number", name = main)
   }
   graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
   graphics::plot.new()
@@ -1146,6 +1151,10 @@ plot.pex_survival_fits <- function(x, distributions = names(x), max_time = NULL,
   for (g in seq_len(G)) {
     graphics::lines(steps[[g]]$time, steps[[g]]$H, type = "s", col = col[g], lwd = 1.5)
   }
+  .pex_readout_panel(lapply(seq_len(G), function(g) {
+    list(name = if (G > 1L) dat$levels[g] else "Cumulative hazard", x = steps[[g]]$time,
+         y = steps[[g]]$H, step = TRUE)
+  }), \(x) paste("At", .pex_readout_n(x, sub("s$", "", dat$unit), dat$unit)), "number")
   if (G > 1L) {
     graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
     graphics::plot.new()

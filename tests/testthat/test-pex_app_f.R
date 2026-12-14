@@ -2290,3 +2290,61 @@ test_that("server starts a new tree from the dialog", {
     expect_equal(model()$strategies$name, c("Triptan", "Ergot"))
   })
 })
+
+test_that("plots of curves have a line under them that reads them at the pointer", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- as.character(.pex_ui())
+  ids <- c("res_trace", "cv_plot", "res_survival", "res_horizon", "th_plot", "psa_ceac",
+           "psa_loss", "psa_evpi", "psa_evsi", "psa_enbs", "psa_conv", "fit_plot", "pc_plot")
+  for (id in ids) {
+    expect_match(html, paste0("data-hover-id=\"", id, "_hover\" data-hover-delay=\"100\" ",
+                              "data-hover-delay-type=\"throttle\""), fixed = TRUE, label = id)
+    expect_match(html, paste0("<div class=\"pex-readout shiny-text-output\" id=\"", id,
+                              "_readout\"></div>"), fixed = TRUE, label = id)
+  }
+  expect_match(html, paste0("id=\"res_trace\" class=\"shiny-plot-output\" ",
+                            "style=\"width:100%;height:380px;\""), fixed = TRUE)
+  expect_false(grepl("data-hover-id=\"psa_ce_hover\"", html, fixed = TRUE))
+})
+
+test_that("server reads the cohort trace and the CEAC at the pointer", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  # The panels of a plot drawn as the test session draws it: 600 by 400 pixels.
+  panels_of <- function(draw) {
+    out <- new.env()
+    shiny::plotPNG(function() out$panels <- .pex_record_readout(draw), width = 600, height = 400,
+                   res = 96)
+    out$panels
+  }
+  idle <- "Point at the plot to read its values."
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(res_trace_strategy = "Combination")
+    expect_no_error(output$res_trace)
+    expect_equal(output$res_trace_readout, idle)
+    res <- base_run()$results
+    panels <- panels_of(function() pex_plot_trace(res, "Combination"))
+    at <- .pex_readout_position(panels[[1]], 10)
+    session$setInputs(res_trace_hover = at)
+    expect_equal(output$res_trace_readout, .pex_readout_text(panels, at))
+    expect_match(output$res_trace_readout, "^At 10 years: ")
+    session$setInputs(res_trace_hover = NULL)
+    expect_equal(output$res_trace_readout, idle)
+    session$setInputs(res_trace_strategy = "Nope")
+    expect_error(output$res_trace, "Choose a strategy.", fixed = TRUE)
+    expect_equal(output$res_trace_readout, "")
+
+    session$setInputs(psa_n = 100, psa_seed = 1, run_psa = 1)
+    expect_no_error(output$psa_ceac)
+    ceac <- pex_ceac(psa(), wtp_grid())
+    panels <- panels_of(function() pex_plot_ceac(ceac, currency = "GBP"))
+    at <- .pex_readout_position(panels[[1]], 20000)
+    session$setInputs(psa_ceac_hover = at)
+    expect_equal(output$psa_ceac_readout, .pex_readout_text(panels, at))
+    expect_match(output$psa_ceac_readout,
+                 "^At GBP 20,000 per QALY: Monotherapy [0-9.]+%.*; Combination [0-9.]+%")
+  })
+})

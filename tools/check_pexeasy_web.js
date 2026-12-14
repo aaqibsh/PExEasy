@@ -8,15 +8,15 @@
 // The built app is served on this computer only and opened in headless
 // Chromium, where the check does what a visitor would: it opens three
 // examples, one of them a decision tree, runs the one-way analysis of two of
-// them and a PSA, downloads the report and the methods, saves the model and
-// opens it again, makes a survival curve from its parameters and adds it,
-// opens a simulation file, which the web version refuses, and opens a link
-// in a new page. What the
-// app shows must be what R computes, and opening a model must not ask
-// first once its changes are saved, nor leave a step to undo or a change
-// to save. A console error, a page error or a
-// request to another host fails the check, during a step or in the quiet
-// second after it. The first failure stops the check, with exit status 1.
+// them and a PSA, reads its acceptability curves at the pointer, downloads
+// the report and the methods, saves the model and opens it again, makes a
+// survival curve from its parameters and adds it, opens a simulation file,
+// which the web version refuses, and opens a link in a new page. What the
+// app shows must be what R computes, and opening a model must not ask first
+// once its changes are saved, nor leave a step to undo or a change to save.
+// A console error, a page error or a request to another host fails the
+// check, during a step or in the quiet second after it. The first failure
+// stops the check, with exit status 1.
 //
 // Needs Node.js 18 or later and its Playwright package with Chromium:
 //   npm install -g playwright
@@ -244,6 +244,32 @@ const drawn = (frame, id) => frame.evaluate((id) => {
   return img !== null && img.complete && img.naturalWidth > 0;
 }, id);
 
+// Points at a plot a third and then two thirds of the way across, halfway
+// down, and waits each time until the line under it is one of R's lines
+// (lines, in the order of the horizontal axis), the second further right;
+// then moves the pointer off the plot (above it, or below it at the top of
+// the window) and waits for the line that asks to point at it (D123).
+// Returns the two lines read.
+async function readPlot(page, frame, id, lines, idle) {
+  const image = frame.locator("#" + id + " img");
+  await image.scrollIntoViewIfNeeded({ timeout: STEP_TIMEOUT });
+  const box = await image.boundingBox();
+  if (box === null) fail("the plot " + id + " is not on the page");
+  const read = () => frame.evaluate((id) =>
+    document.getElementById(id + "_readout").innerText.trim(), id);
+  const found = [];
+  for (const across of [1 / 3, 2 / 3]) {
+    const before = found.length === 0 ? -1 : lines.indexOf(found[found.length - 1]);
+    await page.mouse.move(box.x + across * box.width, box.y + box.height / 2);
+    found.push(await waitUntil("one of R's lines under " + id + " after " + show(found),
+                               read, (text) => lines.indexOf(text) > before));
+  }
+  const off = box.y >= 10 ? box.y - 10 : box.y + box.height + 10;
+  await page.mouse.move(box.x + box.width / 2, off);
+  await waitUntil(show(idle) + " under " + id, read, (text) => text === idle);
+  return found;
+}
+
 const modelName = (frame) => frame.evaluate(() => document.getElementById("set_name").value);
 
 // Waits until the model of this name is open. No step leaves changes that
@@ -380,7 +406,9 @@ async function main() {
                       (rows) => same(rows, psa.rows));
       await waitUntil("the plane and the curves", async () =>
         (await drawn(frame, "psa_ce")) && (await drawn(frame, "psa_ceac")), (ok) => ok);
-      return psa.n + " samples, the summary as R's; the plane and the curves drawn";
+      const read = await readPlot(page, frame, "psa_ceac", psa.readouts, psa.idle);
+      return psa.n + " samples, the summary as R's; the plane and the curves drawn; " +
+        "the curves read as R reads them: " + read.join(" | ");
     });
     await run("report and methods", async () => {
       await openTab(frame, "Save and export");

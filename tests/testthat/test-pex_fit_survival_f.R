@@ -678,3 +678,46 @@ test_that("plot draws spline curves, with dashed and dotted lines past eight cur
     expect_match(text, "\\[ [0-9.]+ [0-9.]+\\] 0 d")
   }
 })
+
+test_that("plots of fitted curves record their panels for the app, with the data as steps", {
+  bc <- flexsurv::bc
+  fits <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                           distributions = c("weibull", "lognormal"))
+  labels <- vapply(fits, \(cv) cv$curve$label, "")
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 72)
+  on.exit(grDevices::dev.off())
+  panels <- .pex_record_readout(function() plot(fits, max_time = 10))
+  expect_equal(vapply(panels, `[[`, "", "name"), c("Good", "Medium", "Poor"))
+  p <- panels[[3]]
+  expect_equal(vapply(p$series, `[[`, "", "name"), c("Kaplan-Meier", unname(labels)))
+  expect_equal(vapply(p$series, \(s) isTRUE(s$step), TRUE), c(TRUE, FALSE, FALSE))
+  expect_equal(p$format, "percent")
+  expect_equal(c(p$x_text(5), p$x_text(1)), c("At 5 years", "At 1 year"))
+  times <- seq(0, 10, length.out = 201)
+  expect_equal(p$series[[2]]$x, times)
+  expect_equal(p$series[[2]]$y, .pex_fit_survival_values(fits$weibull, 3L, times))
+  poor <- bc[bc$group == "Poor", ]
+  km <- .pex_kaplan_meier(poor$recyrs, poor$censrec)
+  t5 <- times[101]
+  pct <- \(v) .pex_readout_value(v, "percent")
+  km_5 <- km$survival[max(which(km$time <= t5))]
+  expect_equal(.pex_readout_text(panels, .pex_readout_position(p, 5.01)),
+               paste0("Poor, at 5 years: Kaplan-Meier ", pct(km_5),
+                      "; ", labels[["weibull"]], " ",
+                      pct(.pex_fit_survival_values(fits$weibull, 3L, t5)), "; ",
+                      labels[["lognormal"]], " ",
+                      pct(.pex_fit_survival_values(fits$lognormal, 3L, t5))))
+  p <- .pex_record_readout(function() plot(fits, max_time = 10, type = "hazard"))[[1]]
+  expect_equal(p$series[[1]]$name, "Data (events / time at risk)")
+  expect_true(p$series[[1]]$step)
+  expect_equal(p$format, "number")
+  log_log <- .pex_record_readout(function() plot(fits, type = "cloglog"))
+  expect_length(log_log, 1)
+  expect_equal(log_log[[1]]$log, c(x = TRUE, y = TRUE))
+  expect_equal(vapply(log_log[[1]]$series, `[[`, "", "name"), c("Good", "Medium", "Poor"))
+  expect_true(all(vapply(log_log[[1]]$series, \(s) isTRUE(s$step), TRUE)))
+  one <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", distributions = "weibull")
+  p <- .pex_record_readout(function() plot(one, type = "cloglog"))[[1]]
+  expect_equal(p$series[[1]]$name, "Cumulative hazard")
+  expect_equal(p$x_text(2), "At 2 years")
+})
