@@ -9,8 +9,9 @@
 // Chromium, where the check does what a visitor would: it opens three
 // examples, one of them a decision tree, runs the one-way analysis of two of
 // them and a PSA, downloads the report and the methods, saves the model and
-// opens it again, opens a simulation file, which the web version refuses,
-// and opens a link in a new page. What the
+// opens it again, makes a survival curve from its parameters and adds it,
+// opens a simulation file, which the web version refuses, and opens a link
+// in a new page. What the
 // app shows must be what R computes, and opening a model must not ask
 // first once its changes are saved, nor leave a step to undo or a change
 // to save. A console error, a page error or a
@@ -331,12 +332,12 @@ async function main() {
     fail(root + " has no index.html: build the web version first (tools/build_pexeasy_web.R).");
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
-  for (const key of ["hiv", "thr", "tree", "psa", "simulation_file", "refusal"]) {
+  for (const key of ["hiv", "thr", "tree", "psa", "curve", "simulation_file", "refusal"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
   }
-  const { hiv, thr, tree, psa } = expected;
+  const { hiv, thr, tree, psa, curve } = expected;
   const { chromium } = loadPlaywright();
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
   const t0 = Date.now();
@@ -438,6 +439,38 @@ async function main() {
                       (v) => v === String(thr.psa_samples));
       return (await checkIcers(frame, thr)) + "; its PSA samples; " +
         (await checkUnchanged(frame));
+    });
+    await run("curve from its parameters", async () => {
+      await openTab(frame, "Build", "6a. Fit survival curves");
+      await frame.evaluate((unit) => document.getElementById("pc_unit").selectize.setValue(unit),
+                           curve.unit);
+      await sent(frame, "pc_unit", curve.unit);
+      for (const [id, value] of Object.entries(curve.boxes)) {
+        await frame.fill("#" + id, value);
+        await sent(frame, id, value);
+      }
+      await frame.click("#pc_make");
+      const text = (id) => frame.evaluate((id) => document.getElementById(id).innerText.trim(), id);
+      await waitUntil("R's note " + show(curve.note), () => text("pc_note"),
+                      (note) => note === curve.note);
+      await waitUntil("the plot of the curve", () => drawn(frame, "pc_plot"), (ok) => ok);
+      await waitUntil("R's parameters " + show(curve.parameters), async () =>
+        (await tableRows(frame, "fit_params")).map((row) => [row[0], row[3]]),
+        (rows) => same(rows, curve.parameters));
+      await waitUntil("R's formula " + show(curve.formula), async () =>
+        (await tableRows(frame, "fit_formulas")).map((row) => row[row.length - 1]),
+        (rows) => same(rows, [curve.formula]));
+      await frame.click("#fit_add");
+      await waitUntil("the note " + show(curve.added), () => text("fit_add_note"),
+                      (note) => note === curve.added);
+      // Undo leaves the model as it was opened, so the next one opens
+      // without asking.
+      await frame.click("#undo");
+      await waitUntil("nothing to undo or save", () => frame.evaluate(() => ({
+        undo: document.getElementById("undo").disabled,
+        marked: document.getElementById("dl_json_nav").classList.contains("pex-unsaved")
+      })), (found) => found.undo && !found.marked);
+      return "its note, parameters and formula as R's; added, then undone";
     });
     await run("decision tree", async () => {
       await openExample(frame, "migraine_tree", tree);

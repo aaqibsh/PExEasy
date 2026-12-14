@@ -77,15 +77,16 @@ The parameters are those of flexsurv and of PEx Easy's survival helpers
 (see \link{pex_survival}), each on its own scale: a Weibull's \code{shape} and
 \code{scale}, a Gompertz's \code{shape} and \code{rate}, a generalized gamma's \code{mu},
 \code{sigma} and \code{Q}, and so on. A spline curve has one coefficient per knot,
-\code{gamma0}, \code{gamma1} and so on, and its \code{knots} on log time, as flexsurv's
-\code{flexsurvspline()} gives them. A cure model has a cure fraction \code{theta},
-the share of people who never have the event, between 0 and 1 (0 and 1
-themselves only with the identity link and without \code{cov}). Other
-software and publications may parametrize a distribution otherwise: a
-Weibull fitted with survival's \code{survreg()}, for example, has the flexsurv
-shape \code{1 / fit$scale} and scale \code{exp(coef(fit))}. Covariates are not part
-of the curve: write a treatment effect, such as a hazard ratio, in the
-model's formulas with the curve's parameters.
+\code{gamma0}, \code{gamma1} (above 0, for the curve to start at 1) and so on, and
+its \code{knots} on log time, as flexsurv's \code{flexsurvspline()} gives them. A
+cure model has a cure fraction \code{theta}, the share of people who never
+have the event, between 0 and 1 (0 and 1 themselves only with the
+identity link and without \code{cov}). Other software and publications may
+parametrize a distribution otherwise: a Weibull fitted with survival's
+\code{survreg()}, for example, has the flexsurv shape \code{1 / fit$scale} and
+scale \code{exp(coef(fit))}. Covariates are not part of the curve: write a
+treatment effect, such as a hazard ratio, in the model's formulas with
+the curve's parameters.
 
 \code{cov} is the covariance matrix of the estimates on the scale flexsurv
 estimates them on, as \code{vcov()} of a flexsurv or flexsurvcure fit gives

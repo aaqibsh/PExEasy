@@ -4279,9 +4279,14 @@ later), **Open** (needs your input before going further).
   and cure models. It is the same kind of curve as a fit's
   (`pex_survival_fit()`, `pex_fit_survival()`): `pex_add_survival_fit()`
   adds its parameters and correlations to a model, and its formulas are
-  ready for a partitioned survival model or a Markov model. The app's
-  page 6a gets a form for it (10.32b). This answers D55's question
-  about a form that writes a survival curve's formula.
+  ready for a partitioned survival model or a Markov model. (10.32b)
+  Page 6a's card *A curve from its parameters* makes it in the app: the
+  parameters in boxes beside the distribution's S(t), their unit, a cure
+  model, the clock and a covariance matrix pasted with its names; the
+  curve joins the fitted curves under *Add to the model*, with its
+  median and its survival at the end of the time horizon to compare with
+  the publication. This answers D55's question about a form that writes
+  a survival curve's formula.
 - **Why:** typing a published curve by hand needs the helper's name,
   its parametrization, the conversion to the model's years and, for a
   PSA, the distributions and correlations; mistakes there (the scale of
@@ -4293,17 +4298,27 @@ later), **Open** (needs your input before going further).
   and covariance is that fit's curve, which the cross-check confirms.
   Without a covariance, the parameters are fixed; with one, a cure
   fraction of exactly 0 or 1 is refused, as its normal distribution
-  would draw half the samples beyond it.
+  would draw half the samples beyond it. A spline whose gamma1 is 0 or
+  below is refused, as its survival would not start at 1 and
+  `surv_spline()` refuses it. The card (10.32b) reads each box as one
+  number, or as numbers separated by spaces, refuses a decimal comma
+  rather than guess, and refuses a curve whose survival is not a number
+  before the end of the time horizon; the web check (D117) makes a curve
+  in it and compares its note, parameters and formula with R's.
 - **Rejected:** standard errors without a covariance (a curve's
   parameters are usually strongly correlated, so independent draws
   exaggerate its uncertainty); a covariance of only some parameters (a
   row left out by mistake would leave a parameter fixed unnoticed);
   covariates and hazard ratios (formulas of the user's own with the
-  curve's parameters, such as `apply_hr()`).
+  curve's parameters, such as `apply_hr()`); in the card (10.32b),
+  conversions from other software's parametrizations (the S(t) beside
+  the boxes shows the one it takes) and a covariance matrix without
+  names (the order of its rows would be a trap that nothing shows).
 - **[discuss]:** (1) Should parameters without a covariance get
   independent distributions from standard errors after all? (2) Should
-  the app's form also offer a hazard ratio for another strategy's
-  curve?
+  the app's form also offer a hazard ratio for another strategy's curve?
+  (3) Should the card also take the parameters as other software gives
+  them, such as `survreg()`'s or Stata's?
 
 ### D122. Cure fractions outside 0 to 1 with the identity link — Adopted
 - **What:** (10.33) a cure curve with the identity link warns when a

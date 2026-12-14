@@ -894,6 +894,18 @@ and it refuses numbers written with a decimal comma rather than guess what
 they mean. The data and the fits are not saved with the model; the
 parameters are.
 
+The page's card *A curve from its parameters* makes the curve that
+`pex_survival_curve()` makes, from the parameters a publication gives: their
+name, the distribution, whose survival function is written beside its
+boxes, the unit of time of the parameters, a cure fraction with its link for
+a cure model, or a spline's knots and coefficients, and the covariance matrix
+of the estimates if there is one, pasted with the names of the parameters in
+its first row and first column. Its note gives the curve's median and its
+survival at the end of the time horizon, to check against the publication: a
+curve typed in months as if in years, or in another software's
+parametrization, looks like any other curve. The curve is then the first
+choice under *Add to the model*, and the fitted curves follow it.
+
 ## Kaplan-Meier curves and combined curves
 
 A Kaplan-Meier curve can go into a model as it is, as a lookup table: the
@@ -1867,7 +1879,7 @@ functions do it in R:
 | Standard errors from a confidence interval | 5. Parameters | `pex_se_from_ci()` |
 | Correlations between parameters | 5. Parameters, *Paste a matrix* (expert view) | `pex_set_covariance()` |
 | DSA ranges from the distributions | 5. Parameters | `pex_dsa_fill_ranges()` |
-| Survival curves | 6a. Fit survival curves | `pex_fit_survival()`, `pex_reconstruct_ipd()`, `pex_add_survival_fit()` |
+| Survival curves | 6a. Fit survival curves | `pex_fit_survival()`, `pex_reconstruct_ipd()`, `pex_survival_curve()`, `pex_add_survival_fit()` |
 | What each event of a simulation changes | 7. Reactions and outcomes | `pex_event_effects()` |
 | Resources the patients of a simulation share | 3. Events; *Patients share the resources* in 2. Settings | `pex_model(resources = )`, `pex_settings(constrained = TRUE)` |
 | Checks | *Status*, *Next steps*, *Changes* | `pex_validate()`, `pex_checklist()`, `pex_changes()` |

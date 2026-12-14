@@ -698,6 +698,33 @@ a value in a way `testServer()` cannot show it:
    `.pex_warn_identity_cure()` with such values, as no fit stops at 1,
    where the likelihood of the events is 0. Checked: each gives the
    expected text.
+50. (10.32b, tests to add, not failures) `test-pex_app_fit_f.R`: the
+   refusals of *Make the curve* that spec 2's amendments added, which
+   the frozen blocks do not reach: a generalized gamma with mu 0, sigma
+   1 and Q 1e-300 ("The curve's survival is not a number at some times
+   before the end of the time horizon: check its parameters."), a model
+   whose horizon box is emptied (`set_horizon = NA`; "Set the time
+   horizon of the model first: the note and the plot of the curve run to
+   its end."), each leaving `fit_page$curve()` as it was, and a spline
+   with two knots and one coefficient ("There are 2 knots, so the curve
+   has 2 coefficients, gamma0 and gamma1; 1 is given."). Proposed: a
+   block in a Markov model with these inputs. Checked by a probe: each
+   gives the expected text.
+51. (10.32b, tests to add, not failures) `test-pex_survival_fit_f.R` and
+   `test-pex_app_fit_f.R`: what the code review of 10.32b changed, which
+   the frozen blocks do not reach: `pex_survival_curve()` refusing a
+   spline whose gamma1 is 0 or below ("pex_survival_curve(): 'gamma1'
+   must be above 0 for the curve to start at 1."), which page 6a gives
+   as "Gamma1, the second coefficient, must be above 0 for the curve to
+   start at 1." and leaves `fit_page$curve()` as it was; a median of 100
+   or more in its unit, with three significant digits and no decimal
+   point (an exponential with rate 0.0005 in days: "1390 days (3.80
+   years)"); and the note once the horizon changes (a Weibull with shape
+   1.2 and scale 60 in months, with the horizon set to 30 years: "is
+   0.019% at the end of the time horizon (30 years)") or is emptied (the
+   horizon's refusal, as an error). Proposed: a block for the function's
+   refusal and a block of the page with these inputs. Checked by a
+   probe: each gives the expected text.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9357,7 +9384,9 @@ enough decimals. 10.32 makes survival curves from published
 parameters, the roadmap's item 5 and D55's question: in R (10.32a),
 then in the app (10.32b). 10.33, before 10.32b, warns of cure
 fractions outside 0 to 1 with the identity link, which 10.32a's review
-found read without a word.
+found read without a word. 10.34 gives the rest of the roadmap's item 5,
+interactive plots: the values of the app's plots read by pointing at
+them.
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -15581,3 +15610,250 @@ restored. (6) The untracked files of testthat's problems: not staged, as
 files are staged by name. (7) D122's heading had no blank line before
 it: added. (8) The non-mixture cure block still fails in its own fit:
 5.1 item 34, unchanged.
+
+### 10.32b A curve from its parameters on page 6a (D121)
+
+Design. 10.32a gave R `pex_survival_curve()`, but page 6a only fits
+curves, so in the app a curve whose parameters a publication gives is
+still typed into a formula by hand: the helper's name, the
+parametrization, the conversion of the model's years and, for a PSA, the
+parameters' distributions and correlations (D121). 10.32b gives page 6a
+a card, *A curve from its parameters*, between *Fit* and *Add to the
+model*. It takes the name of the parameters, the distribution, the unit
+of time of the parameters, a cure model with its link and cure fraction,
+the clock of the formulas in a Markov model, and the values of the
+distribution's parameters in boxes of its own, beside its survival
+function S(t) as flexsurv defines it, so that the publication's
+parametrization can be matched against it; optionally also the
+covariance matrix of the estimates, pasted with the parameters' names.
+*Make the curve* calls `pex_survival_curve()`. The curve joins the
+fitted curves under *Add to the model*, first and chosen, where its
+parameters are added and its formula put into the model as a fitted
+curve's are, each in one step that Undo takes back.
+
+A curve typed in the wrong unit, or with a parameter of another
+parametrization, looks like any other curve in its formula. So the note
+under the button says where its survival falls to 50% and what it is at
+the end of the time horizon, to compare with the publication's median
+and figure, and a plot draws it to the end of the horizon; without a
+covariance matrix, the note also says that the parameters are fixed in
+the probabilistic analysis.
+
+Rejected: a third choice in the *Data* card (the *Fit* card would not
+apply to it; a card of its own keeps each card's boxes its own); boxes
+drawn again for each distribution chosen (the values typed would be lost
+each time, and in the web version each change would wait for R; a set of
+boxes per distribution keeps each one's values); one box for `shape =
+1.2, scale = 18` (code, with names to know); a covariance matrix without
+names, in the parameters' order (a trap that nothing would show;
+flexsurv's `vcov()` prints the names); standard errors without a
+covariance matrix (D121); conversions from other software's
+parametrizations, such as `survreg()`'s intercept and log scale or
+Stata's Weibull (many variants, each a trap of its own: the S(t) beside
+the boxes says which one the card takes, and the guide shows
+`survreg()`'s conversion; D121 [discuss] (3)); several curves made at
+once (each is added to the model when made, and the next one replaces
+it); a hazard ratio for another strategy (D121 [discuss] (2)).
+
+Specification (10.32b).
+
+1. Page 6a has a card *A curve from its parameters* between *Fit* and
+   *Add to the model*, the same in both views (none of its boxes is an
+   expert option): *Name of the parameters* (`pc_name`, "os" at first);
+   *Distribution* (`pc_dist`: the eleven of `.pex_fit_labels`, in its
+   order and with its labels, the Weibull at first); *Unit of time of
+   the parameters* (`pc_unit`: "Choose the unit" at first, then years,
+   months, weeks or days); *Time in the formulas* (`pc_clock`, in a
+   Markov model only, with the *Fit* card's choices); *Cure fraction*
+   (`pc_cure`: none, mixture or non-mixture cure model, hidden for a
+   spline) and, with a cure model, *Link* (`pc_link`: logistic,
+   log(-log), probit or identity, logistic at first) and *Cure fraction
+   theta, from 0 to 1* (`pc_theta`); for each distribution but the
+   splines, shown when it is chosen, its S(t) and a box for each
+   parameter (`pc_<distribution>_<parameter>`, such as
+   `pc_weibull_shape`, labeled with the parameter's name); for the three
+   spline scales, shown when one of them is chosen, the scale's S(t),
+   *Knots, on log time* (`pc_spline_knots`) and *Coefficients gamma0,
+   gamma1, ...* (`pc_spline_gammas`); *Covariance matrix of the
+   estimates (optional)* (`pc_cov`), with a note on its names (those of
+   the parameters, theta for the cure fraction) and its scale
+   (flexsurv's, as `vcov()` gives it); *Make the curve* (`pc_make`); its
+   note (`pc_note`) and plot (`pc_plot`). Each S(t) is written with t in
+   the unit of the parameters, as `?pex_survival` writes it: "S(t) =
+   exp(-(t / scale)^shape)" for the Weibull, for example.
+
+2. *Make the curve* checks, in the order of the card, and the note gives
+   the first problem as an error: the name, trimmed ("Name the
+   parameters, for example os for overall survival."); the distribution
+   ("Choose the distribution.", which a page not yet drawn could need);
+   the unit ("Choose the unit of time of the parameters."); with a cure
+   model, theta, then each box of the distribution, read as one number
+   by `.pex_read_number()` ("Type the cure fraction." for theta's empty
+   box, "Type the value of shape." for another's; "The value of shape,
+   '1,2', is not a number: write numbers with a decimal point and no
+   thousands separators." for a comma; "The value of shape, 'abc', is
+   not a number." otherwise), with a minus sign (U+2212, as copied from
+   a PDF) read as "-"; for a spline, whose hidden *Cure fraction* is not
+   read, as splines have no cure model, its knots and then its
+   coefficients, read by `.pex_read_numbers()` as numbers separated by
+   spaces of any kind, semicolons or a comma and a space ("Type the
+   knots, separated by spaces."; "'1,2' in the knots is not a number:
+   write numbers with a decimal point, separated by spaces."; "'abc' in
+   the knots is not a number."), and, with two knots or more, as many
+   coefficients as knots ("There are 4 knots, so the curve has 4
+   coefficients, gamma0 to gamma3; 3 are given."); the covariance
+   matrix, when its box holds text, read by `.pex_parse_matrix()` with
+   its messages. Then `pex_survival_curve()` makes the curve, and its
+   errors and warnings are given in the page's words by
+   `.pex_curve_message()`: without the function's name, with "the cure
+   fraction" for "'theta', the cure fraction,", "the knots" for
+   "'knots'" and "the covariance matrix" for "'cov'", and without ", or
+   leave them unnamed", as the page needs the names.
+
+3. The curve made replaces the one made before. Under *Add to the model*
+   it is the first choice of *Curve* (value "parameters"), labeled with
+   its label and ", from its parameters", such as "Weibull, from its
+   parameters", and is chosen; the fitted curves follow by AIC, and
+   fitting curves again keeps it among the choices, with the best fit
+   chosen (`.pex_curve_choices()`). *Curve* is 20rem wide for these
+   labels. The note says "Made the curve os: Weibull, parameters in
+   months." and then either "Its survival falls to 50% at 44.2 months
+   (3.68 years) and is 2.4% at the end of the time horizon (15 years)."
+   or "Its survival does not fall below 50% by the end of the time
+   horizon (15 years), where it is 60%.", then, without a covariance
+   matrix, "Without a covariance matrix, its parameters are fixed in the
+   probabilistic analysis.", and then the warnings. The median and the
+   survival at the end of the horizon (`.pex_curve_landmarks()`) are
+   those of the curve's survival formula with its parameters at their
+   values, the median found to within 1e-10 times the horizon; the
+   median has three significant digits, in the unit of the parameters
+   and also in years when the unit is another, and percentages have two,
+   those below 0.01% being "less than 0.01%". The plot draws the curve's
+   survival from 0 to the end of the horizon, in the unit of the
+   parameters.
+
+4. *Add to the model* takes the curve as a fitted one: its parameters
+   (no standard error shown for a fixed parameter) and formula in the
+   tables, with its cure fraction without an interval when the interval
+   has no width (the column then "Cure fraction" rather than "Cure
+   fraction (95% interval)" when no row has one); its parameters added,
+   or added with its formula put in, as a fitted curve's. *Group* is
+   hidden while the curve is chosen, as it has none. In a partitioned
+   survival model, a curve made on the time since entering a state is
+   refused with "This curve uses the time since entering a state, which
+   the curves of a partitioned survival model cannot: make it again."
+   With no curve fitted or made, *Add* says "Fit the curves, or make a
+   curve from its parameters, first."; with a choice that is no curve,
+   "Choose a curve."
+
+5. The page's introduction and its guided note mention the card, the
+   guided note with what to check (the parametrization beside the boxes,
+   and the median against the publication's). The curve is not saved,
+   but what is added to the model is, as for fitted curves.
+
+Plan (10.32b). (a) Tests in `test-pex_app_fit_f.R`, after the blocks of
+the spline curves: the card's boxes, S(t) texts and conditions in
+`.pex_fit_ui()`, without expert options, and the guided note;
+`.pex_read_number()`, `.pex_read_numbers()` and `.pex_curve_message()`;
+`.pex_curve_landmarks()` against the Weibull's median and survival in
+closed form, and a cure model that stays above 50%;
+`.pex_curve_choices()`; the server in a Markov model: each refusal of
+spec 2, a Weibull in months equal to `pex_survival_curve()`'s with its
+note, tables and plot, its parameters added and its probability put into
+a transition on the time in the state, Undo, a covariance matrix pasted
+(lognormal parameters with the matrix's standard errors) and one
+refused; in a partitioned survival model: a mixture cure model (the cure
+fraction without an interval, then with one), a cure fraction of 0
+refused with the logistic link, the identity link's warning, a spline
+with too few coefficients and one that rises, and a curve made on the
+time in a state refused. (b) The card, the helpers and the server in
+`R/pex_app_fit_f.R`. (c) A walkthrough of the desktop app in a browser,
+and a step of the web check (D117) that makes a curve and adds its
+parameters, against R's numbers. (d) The guide's section on fitting
+curves in the app and its table of tasks, NEWS, D121, the function
+index, CLAUDE.md.
+
+Plan review (10.32b). Spec 1 is the card's block (each box, the S(t)
+texts, the conditions on the distribution, the cure model and the model
+type, no expert option); spec 2 the readers' blocks and the refusals in
+both server blocks (the unit, the name, an empty box, a comma, the
+spline's counts, a covariance matrix that is not positive definite, a
+cure fraction of 0 with the logistic link); spec 3 the Markov block (the
+curve equal to `pex_survival_curve()`'s, its note), the landmarks' block
+(both sentences) and the choices' block; spec 4 the Markov block (the
+tables, the parameters added, the formula put in, Undo) and the
+partitioned survival block (the cure fraction's column both ways, the
+curve on the time in a state refused); spec 5 the card's block (the
+introduction and the guided note). The page's existing blocks keep
+passing: no box of theirs changes, *Curve* keeps the fitted curves'
+values, and the new choice exists only once a curve is made. The card
+calls the package's own functions, in base R, as the web version needs
+(D113), and its computations are a few evaluations of one formula. The
+review added the order of the checks, which follows the card's layout; a
+spline's hidden *Cure fraction* left unread (a cure model chosen before
+the spline would otherwise refuse the spline for a choice that cannot be
+seen); the note on the covariance matrix's names and scale; and the cure
+fraction's column for several rows.
+
+Spec amendments (10.32b, while implementing). Spec 2 gains two refusals,
+each of which leaves the curve made before: after the unit, a model
+without a time horizon, which the app keeps while the box of the horizon
+is empty ("Set the time horizon of the model first: the note and the
+plot of the curve run to its end."), and, after `pex_survival_curve()`,
+a curve whose survival is not a number at some time of the plot's grid
+("The curve's survival is not a number at some times before the end of
+the time horizon: check its parameters."), such as a generalized gamma
+whose Q is so close to 0 (below about 1e-154) that Q^2 is 0, a limit of
+`surv_gengamma()` that realistic values of Q (1e-10) do not reach. With
+two knots, the count names "gamma0 and gamma1" rather than "gamma0 to
+gamma1". The box of the covariance matrix is read as the others, with a
+PDF's minus signs and spaces made plain. The frozen blocks reach none of
+these: 5.1 item 50.
+
+Spec amendments (10.32b, from the code review). The note, like the plot,
+follows the model's time horizon: changed after the curve is made, it
+gives the survival at the end of the new horizon, and emptied, the
+horizon's refusal as an error. An error of the curve's formula other
+than a survival that is not a number is given in its own words by
+`.pex_curve_message()`. `pex_survival_curve()` refuses a spline whose
+gamma1 is 0 or below ("'gamma1' must be above 0 for the curve to start
+at 1."), as `surv_spline()` refuses it: the curve's formula would fail
+in the model. The page says "gamma1, the second coefficient," for
+'gamma1'. The generalized gamma's S(t) is written beside its boxes as
+`?pex_survival` writes it. 5.1 item 51.
+
+Status (10.32b). Done. `test-pex_app_fit_f.R` runs 23 tests, the seven
+new blocks passing; `test-pex_app_f.R`, `test-pex_app_guided_f.R`,
+`test-pex_app_grid_f.R`, `test-pex_fit_survival_f.R` and
+`test-pex_survival_fit_f.R` have only their known failures, and the full
+suite has 1,091 tests with the same 24 failing blocks as 10.33's, none
+new. A walkthrough of the desktop app in Chromium made Weibull, mixture
+cure, spline and partitioned survival curves with the specified notes,
+choices and boxes, and no console errors. After the review, a second
+walkthrough checked the labels, the generalized gamma's S(t) and median
+(6.44 years, as flexsurv's `qgengamma()`), the note at a new horizon
+once its card is in view (Shiny 1.16 renders an output that is out of
+view when it comes into view) and with the horizon emptied, and the
+refusal of a gamma1 below 0. The web check (D117) passes with its new
+step, which makes a Weibull in months with a covariance matrix, compares
+its note, parameters and formula with R's, adds its parameters and
+undoes it. The web build reused shinylive's cache of webR packages, as
+downloads from repo.r-wasm.org failed through the proxy twice.
+
+Code review (10.32b). Two correctness findings and four smaller ones.
+(1) A median of 100 or more in its unit showed a decimal point and all
+its digits ("1386. days"): it has three significant digits now ("1390
+days"), as spec 3 asks. (2) Any error in working out the note was given
+as a survival that is not a number, which hid its cause, such as
+`surv_spline()`'s refusal of a gamma1 of 0 or below, which
+`pex_survival_curve()` took with only the warning that the curve rises:
+the function refuses such a gamma1 now, and the page gives other errors
+of the formula in their own words (spec amendments). (3) The note kept
+the horizon of the click while the plot followed the model's: the note
+follows it too. (4) Two labels differed from spec 1 ("Unit of the
+parameters", "Link of the cure fraction"): spec 1's now, the unit's box
+16rem wide so that its label fits on one line. (5) The generalized gamma
+had no S(t) beside its boxes: written as `?pex_survival` writes it. (6)
+A two-line anonymous function written with `\()`: written with
+`function() {...}`, as CLAUDE.md asks. 5.1 item 51 proposes tests of (1)
+to (3).

@@ -116,7 +116,12 @@
           "cure plausible. A spline curve follows the data's hazard more closely where no",
           "distribution does, with a parameter for each knot; fewer knots extrapolate more",
           "steadily."),
-    paste("Then add the fit you choose: its parameters, with their uncertainty, go into",
+    paste("If a publication gives a curve's parameters rather than the data, type them",
+          "under A curve from its parameters. Check that its parametrization is the one",
+          "written beside the boxes, and that the median in the note is the",
+          "publication's: a curve typed in months as if in years, or with another",
+          "software's parameters, looks like any other curve."),
+    paste("Then add the curve you choose: its parameters, with their uncertainty, go into",
           "5. Parameters, and its formula into the survival curve or transition of a",
           "strategy.")),
   values = c(

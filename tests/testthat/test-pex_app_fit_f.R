@@ -458,3 +458,282 @@ test_that("the fit page fits each spline scale with each number of knots chosen"
     expect_match(output$fit_note$html, "Choose at least one distribution.", fixed = TRUE)
   })
 })
+
+test_that("the fit page has a card that makes a curve from its parameters, in both views", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- as.character(.pex_fit_ui())
+  expect_match(html, "A curve from its parameters", fixed = TRUE)
+  expect_match(html, "or make a curve from its published parameters", fixed = TRUE)
+  ids <- c("pc_name", "pc_dist", "pc_unit", "pc_clock", "pc_cure", "pc_link", "pc_theta",
+           "pc_exponential_rate", "pc_weibull_shape", "pc_weibull_scale", "pc_weibull_ph_shape",
+           "pc_weibull_ph_scale", "pc_gompertz_shape", "pc_gompertz_rate",
+           "pc_loglogistic_shape", "pc_loglogistic_scale", "pc_lognormal_meanlog",
+           "pc_lognormal_sdlog", "pc_gamma_shape", "pc_gamma_rate", "pc_gengamma_mu",
+           "pc_gengamma_sigma", "pc_gengamma_Q", "pc_spline_knots", "pc_spline_gammas", "pc_cov",
+           "pc_make", "pc_note", "pc_plot")
+  for (id in ids) expect_match(html, paste0("id=\"", id, "\""), fixed = TRUE)
+  for (choice in c("<option value=\"weibull\" selected>Weibull</option>",
+                   "<option value=\"spline_normal\">spline, normal scale</option>",
+                   "<option value=\"\" selected>Choose the unit</option>",
+                   "<option value=\"identity\">Identity</option>")) {
+    expect_match(html, choice, fixed = TRUE)
+  }
+  for (s in c("S(t) = exp(-rate * t)", "S(t) = exp(-(t / scale)^shape)",
+              "S(t) = exp(-scale * t^shape)", "S(t) = 1 / (1 + (t / scale)^shape)",
+              "S(t) = 1 - Phi((log(t) - meanlog) / sdlog)", "S(t) = exp(-exp(s(x)))",
+              "S(t) = 1 / (1 + exp(s(x)))", "S(t) = Phi(-s(x))")) {
+    expect_match(html, s, fixed = TRUE)
+  }
+  conds <- regmatches(html, gregexpr("data-display-if=\"[^\"]*\"", html))[[1L]]
+  conds <- sub("^data-display-if=\"(.*)\"$", "\\1", conds)
+  entities <- c("&#39;" = "'", "&gt;" = ">", "&lt;" = "<", "&quot;" = "\"", "&amp;" = "&")
+  for (k in names(entities)) conds <- gsub(k, entities[[k]], conds, fixed = TRUE)
+  splines <- "['spline', 'spline_odds', 'spline_normal']"
+  for (cond in c("input.pc_dist == 'weibull'", "input.pc_dist == 'gengamma'",
+                 "input.pc_dist == 'spline_odds'", paste0(splines, ".indexOf(input.pc_dist) >= 0"),
+                 paste0(splines, ".indexOf(input.pc_dist) < 0"), "input.pc_cure != 'none'",
+                 "input.fit_use != 'parameters'")) {
+    expect_true(cond %in% conds, label = cond)
+  }
+  expect_false(grepl("pex-expert", html, fixed = TRUE))
+  expect_match(paste(.pex_guided_text$fit, collapse = " "), "A curve from its parameters",
+               fixed = TRUE)
+})
+
+test_that(".pex_read_number and .pex_read_numbers read numbers as typed or copied", {
+  expect_identical(.pex_read_number(" 1.2 ", "the value of shape"), 1.2)
+  expect_identical(.pex_read_number("-2.5e-3", "the value of shape"), -0.0025)
+  expect_identical(.pex_read_number(".5", "the value of shape"), 0.5)
+  expect_identical(.pex_read_number("−0.25", "the value of shape"), -0.25)
+  expect_error(.pex_read_number("", "the value of shape"), "Type the value of shape.",
+               fixed = TRUE)
+  expect_error(.pex_read_number(NULL, "the cure fraction"), "Type the cure fraction.",
+               fixed = TRUE)
+  expect_error(.pex_read_number("1,2", "the value of shape"),
+               paste("The value of shape, '1,2', is not a number: write numbers with a decimal",
+                     "point and no thousands separators."), fixed = TRUE)
+  expect_error(.pex_read_number("0x1A", "the value of shape"),
+               "The value of shape, '0x1A', is not a number.", fixed = TRUE)
+  expect_error(.pex_read_number("1.2 1.3", "the cure fraction"),
+               "The cure fraction, '1.2 1.3', is not a number.", fixed = TRUE)
+  expect_identical(.pex_read_numbers("-1 1;3", "the knots"), c(-1, 1, 3))
+  expect_identical(.pex_read_numbers(" -1, 1, 3 ", "the knots"), c(-1, 1, 3))
+  expect_identical(.pex_read_numbers("−1 1\t3\n", "the knots"), c(-1, 1, 3))
+  expect_error(.pex_read_numbers(" ", "the knots"), "Type the knots, separated by spaces.",
+               fixed = TRUE)
+  expect_error(.pex_read_numbers("-1 1,5 3", "the knots"),
+               paste("'1,5' in the knots is not a number: write numbers with a decimal point,",
+                     "separated by spaces."), fixed = TRUE)
+  expect_error(.pex_read_numbers("-2 x 0.1", "the coefficients"),
+               "'x' in the coefficients is not a number.", fixed = TRUE)
+})
+
+test_that(".pex_curve_message gives the messages of pex_survival_curve in the page's words", {
+  msg <- \(...) .pex_curve_message(tryCatch(pex_survival_curve(...), error = conditionMessage))
+  expect_identical(msg("os", "weibull", shape = 1.2, scale = 18, theta = 0, cure = "mixture"),
+                   paste("The cure fraction must be between 0 and 1, and not 0 or 1 with the",
+                         "logistic link."))
+  expect_identical(msg("os", "spline", gamma0 = -2, gamma1 = 1, knots = c(1, -1)),
+                   "The knots must be at least two finite numbers in increasing order.")
+  named <- \(v, n) matrix(v, 2, 2, dimnames = list(n, n))
+  expect_identical(msg("os", "weibull", shape = 1.2, scale = 18,
+                       cov = named(c(1, 0, 0, 1), c("a", "b"))),
+                   paste("Name the rows and columns of the covariance matrix alike, after the",
+                         "curve's parameters ('shape' and 'scale')."))
+  expect_identical(msg("os", "weibull", shape = 1.2, scale = 18,
+                       cov = named(c(1, 2, 2, 1), c("shape", "scale"))),
+                   paste("The covariance matrix is not positive definite: no parameters can have",
+                         "all of these variances and covariances at once."))
+  expect_identical(.pex_curve_message("pex_survival_curve(): 'shape' must be above 0."),
+                   "'shape' must be above 0.")
+})
+
+test_that(".pex_curve_landmarks gives the median and the survival at the end of the horizon", {
+  x <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 60, unit = "months")
+  got <- .pex_curve_landmarks(x, 15)
+  expect_equal(got$median, 60 * log(2)^(1 / 1.2), tolerance = 1e-9)
+  expect_equal(got$end, exp(-(180 / 60)^1.2), tolerance = 1e-12)
+  y <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 18, theta = 0.6,
+                          cure = "mixture", unit = "months", clock = "time_in_state")
+  got <- .pex_curve_landmarks(y, 15)
+  expect_identical(got$median, NA_real_)
+  expect_equal(got$end, 0.6 + 0.4 * exp(-(180 / 18)^1.2), tolerance = 1e-12)
+})
+
+test_that(".pex_curve_choices puts the curve made first, then the fitted curves by AIC", {
+  curve <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 60, unit = "months")
+  fits <- pex_fit_survival(flexsurv::bc, "recyrs", "censrec", "rfs",
+                           distributions = c("exponential", "weibull"))
+  expect_identical(.pex_curve_choices(NULL, curve),
+                   c("Weibull, from its parameters" = "parameters"))
+  expect_identical(.pex_curve_choices(fits, NULL),
+                   c(Weibull = "weibull", exponential = "exponential"))
+  expect_identical(.pex_curve_choices(fits, curve),
+                   c("Weibull, from its parameters" = "parameters", Weibull = "weibull",
+                     exponential = "exponential"))
+  expect_identical(.pex_curve_choices(NULL, NULL), character(0))
+})
+
+test_that("the fit page makes a curve from its parameters and puts it into a Markov model", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  initial <- pex_test_three_state()
+  shiny::testServer(.pex_server(initial), {
+    session$flushReact()
+    session$setInputs(fit_add = 1)
+    expect_match(output$fit_add_note$html,
+                 "Fit the curves, or make a curve from its parameters, first.", fixed = TRUE)
+    session$setInputs(pc_name = " ", pc_dist = "", pc_unit = "", pc_cure = "none",
+                      pc_weibull_shape = "1.2", pc_weibull_scale = "", pc_cov = "", pc_make = 1)
+    expect_match(output$pc_note$html, "Name the parameters, for example os for overall survival.",
+                 fixed = TRUE)
+    session$setInputs(pc_name = "os", pc_make = 2)
+    expect_match(output$pc_note$html, "Choose the distribution.", fixed = TRUE)
+    session$setInputs(pc_dist = "weibull", pc_make = 3)
+    expect_match(output$pc_note$html, "Choose the unit of time of the parameters.", fixed = TRUE)
+    session$setInputs(pc_unit = "months", pc_make = 4)
+    expect_match(output$pc_note$html, "Type the value of scale.", fixed = TRUE)
+    session$setInputs(pc_weibull_scale = "60,5", pc_make = 5)
+    expect_match(output$pc_note$html, paste("The value of scale, '60,5', is not a number: write",
+                                            "numbers with a decimal point"), fixed = TRUE)
+    session$setInputs(pc_weibull_scale = "6O", pc_make = 6)
+    expect_match(output$pc_note$html, "The value of scale, '6O', is not a number.", fixed = TRUE)
+    expect_null(fit_page$curve())
+
+    session$setInputs(pc_weibull_scale = "60", pc_make = 7)
+    want <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 60, unit = "months")
+    expect_equal(fit_page$curve(), want)
+    note <- output$pc_note$html
+    expect_match(note, "Made the curve os: Weibull, parameters in months.", fixed = TRUE)
+    expect_match(note, paste("Its survival falls to 50% at 44.2 months (3.68 years) and is 2.4%",
+                             "at the end of the time horizon (15 years)."), fixed = TRUE)
+    expect_match(note, paste("Without a covariance matrix, its parameters are fixed in the",
+                             "probabilistic analysis."), fixed = TRUE)
+    expect_no_error(output$pc_plot)
+
+    session$setInputs(fit_use = "weibull", fit_add = 2)
+    expect_match(output$fit_add_note$html, "Choose a curve.", fixed = TRUE)
+    session$setInputs(fit_use = "parameters")
+    expect_match(output$fit_params, "os_scale", fixed = TRUE)
+    expect_match(output$fit_params, "fixed", fixed = TRUE)
+    expect_false(grepl("NA", output$fit_params, fixed = TRUE))
+    expect_match(output$fit_formulas, want$formulas$probability, fixed = TRUE)
+    session$setInputs(fit_add = 3)
+    m <- model()
+    expect_equal(m$parameters$value[match(c("os_shape", "os_scale"), m$parameters$name)],
+                 c(1.2, 60))
+    expect_match(output$fit_add_note$html,
+                 "The model now has the curve's 2 parameters (os_shape, os_scale).", fixed = TRUE)
+    session$setInputs(undo = 1)
+    expect_identical(model(), initial)
+
+    session$setInputs(pc_clock = "time_in_state", pc_make = 8)
+    in_state <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 60, unit = "months",
+                                   clock = "time_in_state")
+    expect_equal(fit_page$curve(), in_state)
+    session$setInputs(fit_strategy = "New", fit_from = "Healthy", fit_to = "Sick", fit_place = 1)
+    tr <- model()$transitions
+    expect_equal(tr$expression[tr$strategy %in% "New" & tr$from == "Healthy" & tr$to == "Sick"],
+                 in_state$formulas$probability)
+    session$setInputs(undo = 2)
+    expect_identical(model(), initial)
+
+    session$setInputs(pc_clock = "time",
+                      pc_cov = "shape scale\nshape 0.004 -0.001\nscale -0.001 0.006", pc_make = 9)
+    v <- matrix(c(0.004, -0.001, -0.001, 0.006), 2, 2,
+                dimnames = list(c("shape", "scale"), c("shape", "scale")))
+    expect_equal(fit_page$curve(),
+                 pex_survival_curve("os", "weibull", shape = 1.2, scale = 60, unit = "months",
+                                    cov = v))
+    expect_equal(fit_page$curve()$parameters$dist, c("lognormal", "lognormal"))
+    expect_false(grepl("Without a covariance matrix", output$pc_note$html, fixed = TRUE))
+    session$setInputs(pc_cov = "shape scale\nshape 0.004 0.006\nscale 0.006 0.004", pc_make = 10)
+    expect_match(output$pc_note$html, "The covariance matrix is not positive definite",
+                 fixed = TRUE)
+    expect_equal(fit_page$curve()$parameters$dist, c("lognormal", "lognormal"))
+
+    session$setInputs(pc_clock = "time_in_state", pc_cov = "", pc_make = 11)
+    session$setInputs(set_type = "psm")
+    session$setInputs(fit_state = "Sick", fit_place = 2)
+    expect_match(output$fit_add_note$html,
+                 paste("This curve uses the time since entering a state, which the curves of a",
+                       "partitioned survival model cannot: make it again."), fixed = TRUE)
+  })
+})
+
+test_that("the fit page makes cure and spline curves for a partitioned survival model", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(flexsurv::bc[, c("recyrs", "censrec", "group")], path, row.names = FALSE)
+  initial <- pex_example("cancer_psm")
+  shiny::testServer(.pex_server(initial), {
+    session$flushReact()
+    session$setInputs(pc_name = "pfs", pc_dist = "weibull", pc_unit = "years",
+                      pc_cure = "mixture", pc_link = "logistic", pc_theta = "",
+                      pc_weibull_shape = "1.2", pc_weibull_scale = "3", pc_cov = "", pc_make = 1)
+    expect_match(output$pc_note$html, "Type the cure fraction.", fixed = TRUE)
+    session$setInputs(pc_theta = "0", pc_make = 2)
+    expect_match(output$pc_note$html,
+                 "The cure fraction must be between 0 and 1, and not 0 or 1 with the logistic link.",
+                 fixed = TRUE)
+    session$setInputs(pc_theta = "0.2", pc_make = 3)
+    expect_equal(fit_page$curve(),
+                 pex_survival_curve("pfs", "weibull", shape = 1.2, scale = 3, theta = 0.2,
+                                    cure = "mixture", unit = "years"))
+    expect_match(output$pc_note$html,
+                 "Made the curve pfs: mixture cure, Weibull, parameters in years.", fixed = TRUE)
+    expect_match(output$pc_note$html, paste("Its survival falls to 50% at 2.95 years and is 20% at",
+                                            "the end of the time horizon (20 years)."), fixed = TRUE)
+    session$setInputs(fit_use = "parameters")
+    expect_match(output$fit_formulas, "Cure fraction", fixed = TRUE)
+    expect_match(output$fit_formulas, "0.200", fixed = TRUE)
+    expect_false(grepl("95% interval", output$fit_formulas, fixed = TRUE))
+
+    session$setInputs(pc_cov = "theta shape scale\ntheta 0.04 0 0\nshape 0 0.01 0\nscale 0 0 0.01",
+                      pc_make = 4)
+    expect_equal(fit_page$curve()$parameters$dist, c("normal", "lognormal", "lognormal"))
+    expect_match(output$fit_formulas, "Cure fraction (95% interval)", fixed = TRUE)
+    expect_match(output$fit_formulas, "0.200 (0.145 to 0.270)", fixed = TRUE)
+
+    session$setInputs(pc_theta = "0.6", pc_cov = "", pc_make = 5)
+    expect_match(output$pc_note$html,
+                 paste("Its survival does not fall below 50% by the end of the time horizon",
+                       "(20 years), where it is 60%."), fixed = TRUE)
+
+    session$setInputs(pc_link = "identity", pc_theta = "0.05",
+                      pc_cov = "theta shape scale\ntheta 0.0009 0 0\nshape 0 0.01 0\nscale 0 0 0.01",
+                      pc_make = 6)
+    expect_equal(fit_page$curve()$curve$link, "identity")
+    expect_match(output$pc_note$html,
+                 paste("With the identity link, the normal distribution of the cure fraction would",
+                       "give values outside 0 to 1, whose curves are not survival curves, in 4.8%",
+                       "of PSA samples"), fixed = TRUE)
+
+    session$setInputs(pc_dist = "spline", pc_clock = "time_in_state", pc_spline_knots = "-1 1 3",
+                      pc_spline_gammas = "-2 0.2", pc_cov = "", pc_make = 7)
+    expect_match(output$pc_note$html,
+                 paste("There are 3 knots, so the curve has 3 coefficients, gamma0 to gamma2;",
+                       "2 are given."),
+                 fixed = TRUE)
+    session$setInputs(pc_spline_gammas = "-2; 1.1; 0.1", pc_make = 8)
+    expect_equal(fit_page$curve(),
+                 suppressWarnings(pex_survival_curve("pfs", "spline", gamma0 = -2, gamma1 = 1.1,
+                                                     gamma2 = 0.1, knots = c(-1, 1, 3),
+                                                     unit = "years")))
+    expect_match(output$pc_note$html, "The curve's survival rises between 2.72 and 20.1 years",
+                 fixed = TRUE)
+
+    session$setInputs(fit_source = "file", fit_file = list(datapath = path, name = "bc.csv"))
+    session$setInputs(fit_unit = "years", fit_time = "recyrs", fit_event = "censrec",
+                      fit_group = "", fit_name = "rfs", fit_dists = "exponential", fit_cure = "none",
+                      fit_run = 1)
+    session$setInputs(fit_use = "exponential")
+    expect_match(output$fit_params, "rfs_rate", fixed = TRUE)
+    session$setInputs(fit_use = "parameters")
+    expect_match(output$fit_params, "pfs_gamma0", fixed = TRUE)
+  })
+})

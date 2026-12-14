@@ -208,16 +208,171 @@
     })
 }
 
+# A curve from its parameters (D121) -------------------------------------------------
+
+# Each distribution's survival function, as ?pex_survival writes it, shown
+# beside its boxes so that a publication's parametrization can be matched
+# against flexsurv's.
+.pex_curve_survival_text <- local({
+  flexsurv <- ", with t in the unit of the parameters, as flexsurv defines it"
+  spline <- paste0(", where s(x) is a natural cubic spline of x = log(t), t in the unit of the ",
+                   "parameters, with the coefficients gamma0, gamma1, ... and the knots on log ",
+                   "time, as flexsurvspline() gives them.")
+  c(exponential = paste0("S(t) = exp(-rate * t)", flexsurv, "."),
+    weibull = paste0("S(t) = exp(-(t / scale)^shape)", flexsurv, "."),
+    weibull_ph = paste0("S(t) = exp(-scale * t^shape)", flexsurv, "."),
+    gompertz = paste0("S(t) = exp(-(rate / shape) * (exp(shape * t) - 1))", flexsurv,
+                      "; the shape can be negative."),
+    loglogistic = paste0("S(t) = 1 / (1 + (t / scale)^shape)", flexsurv, "."),
+    lognormal = paste0("S(t) = 1 - Phi((log(t) - meanlog) / sdlog)", flexsurv, "."),
+    gamma = paste0("S(t) = 1 - pgamma(t, shape, rate)", flexsurv, "."),
+    gengamma = paste0("S(t) = 1 - pgamma(u, 1 / Q^2) when Q > 0, pgamma(u, 1 / Q^2) when Q < 0 ",
+                      "and 1 - Phi(w) when Q = 0, where w = (log(t) - mu) / sigma and u = ",
+                      "exp(Q * w) / Q^2", flexsurv, ": Prentice's generalized gamma, the Weibull ",
+                      "when Q = 1 and the gamma when Q = sigma."),
+    spline = paste0("S(t) = exp(-exp(s(x)))", spline),
+    spline_odds = paste0("S(t) = 1 / (1 + exp(s(x)))", spline),
+    spline_normal = paste0("S(t) = Phi(-s(x))", spline))
+})
+
+# A number as written: R's decimal numbers with an optional exponent, and
+# nothing else (no hexadecimal, Inf or thousands separators).
+.pex_number_pattern <- "^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$"
+
+# Text typed or copied into a box, with the minus sign and the spaces that
+# PDFs use (U+2212; no-break, figure, thin and narrow no-break spaces) made
+# plain. NULL, NA or several values are empty.
+.pex_typed_text <- function(text) {
+  if (length(text) != 1L || is.na(text)) return("")
+  for (space in c("\u00a0", "\u2007", "\u2009", "\u202f")) {
+    text <- gsub(space, " ", text, fixed = TRUE)
+  }
+  trimws(gsub("\u2212", "-", text, fixed = TRUE))
+}
+
+# The number in one box of the card, or an error naming the box (`what`, such
+# as "the value of shape"). A decimal comma is refused rather than guessed.
+.pex_read_number <- function(text, what) {
+  x <- .pex_typed_text(text)
+  if (!nzchar(x)) stop("Type ", what, ".", call. = FALSE)
+  if (!grepl(.pex_number_pattern, x)) {
+    stop(toupper(substr(what, 1L, 1L)), substring(what, 2L), ", ", .pex_q(x), ", is not a number",
+         if (grepl(",", x, fixed = TRUE)) {
+           ": write numbers with a decimal point and no thousands separators"
+         }, ".", call. = FALSE)
+  }
+  as.numeric(x)
+}
+
+# The numbers in one box of the card, separated by spaces, semicolons or a
+# comma and a space, or an error naming the box (`what`, such as "the knots").
+.pex_read_numbers <- function(text, what) {
+  cells <- strsplit(.pex_typed_text(text), "[[:space:]]*;[[:space:]]*|,[[:space:]]+|[[:space:]]+")
+  cells <- cells[[1L]][nzchar(cells[[1L]])]
+  if (length(cells) == 0L) stop("Type ", what, ", separated by spaces.", call. = FALSE)
+  bad <- match(FALSE, grepl(.pex_number_pattern, cells))
+  if (!is.na(bad)) {
+    stop(.pex_q(cells[bad]), " in ", what, " is not a number",
+         if (grepl(",", cells[bad], fixed = TRUE)) {
+           ": write numbers with a decimal point, separated by spaces"
+         }, ".", call. = FALSE)
+  }
+  as.numeric(cells)
+}
+
+# A message of pex_survival_curve(), or of the evaluation of its curve for
+# the note and the plot, in the page's words: its arguments as the card's
+# boxes, without unnamed matrices, which the card does not take.
+.pex_curve_message <- function(msg) {
+  msg <- sub("^plot: ", "", msg)
+  words <- c("'theta', the cure fraction," = "the cure fraction", "'knots'" = "the knots",
+             "'gamma1'" = "gamma1, the second coefficient,", "'cov'" = "the covariance matrix",
+             ", or leave them unnamed" = "")
+  for (w in names(words)) msg <- gsub(w, words[[w]], msg, fixed = TRUE)
+  .pex_fit_message(msg)
+}
+
+# The median of a curve without covariates, in its unit (NA when its survival
+# does not fall below 50% by the end of the horizon), and its survival at the
+# end of the horizon, `horizon` in years. The median is the first time the
+# survival falls below 50% on the plot's grid of times, found to within 1e-10
+# times the horizon. A survival that is not a number is an error in the page's
+# words; other errors of the formula are its own.
+.pex_curve_landmarks <- function(curve, horizon) {
+  per_year <- .pex_unit_per_year[[curve$curve$unit]]
+  survival <- function(t) {
+    tryCatch(.pex_fit_survival_values(curve, 1L, t / per_year), error = function(e) {
+      # .pex_eval()'s refusal of a result that is not a number.
+      if (!startsWith(conditionMessage(e), "plot: the result is not a finite number")) stop(e)
+      stop("The curve's survival is not a number at some times before the end of the time ",
+           "horizon: check its parameters.", call. = FALSE)
+    })
+  }
+  times <- seq(0, horizon * per_year, length.out = 201L)
+  s <- survival(times)
+  k <- match(TRUE, s < 0.5)
+  median <- if (is.na(k)) {
+    NA_real_
+  } else {
+    stats::uniroot(\(t) survival(t) - 0.5, times[c(k - 1L, k)], tol = 1e-10 * times[201L])$root
+  }
+  list(median = median, end = s[201L])
+}
+
+# What the card says of the curve it made: its name, kind and unit, where its
+# survival falls to 50% and what it is at the end of the horizon (`horizon`, in
+# years), and that its parameters are fixed without a covariance matrix.
+.pex_curve_made_text <- function(curve, horizon) {
+  cv <- curve$curve
+  at <- .pex_curve_landmarks(curve, horizon)
+  num <- \(v) sub("[.]$", "", formatC(signif(v, 3), digits = 3, format = "fg", flag = "#"))
+  percent <- \(v) if (100 * v < 0.01) "less than 0.01%" else paste0(format(signif(100 * v, 2)), "%")
+  h <- format(signif(horizon, 3))
+  end <- paste0("the end of the time horizon (", h, if (h == "1") " year)" else " years)")
+  where <- if (is.na(at$median)) {
+    paste0("Its survival does not fall below 50% by ", end, ", where it is ", percent(at$end), ".")
+  } else {
+    median <- paste(num(at$median), cv$unit)
+    if (cv$unit != "years") {
+      median <- paste0(median, " (", num(at$median / .pex_unit_per_year[[cv$unit]]), " years)")
+    }
+    paste0("Its survival falls to 50% at ", median, " and is ", percent(at$end), " at ", end, ".")
+  }
+  paste0("Made the curve ", cv$name, ": ", cv$label, ", parameters in ", cv$unit, ". ", where,
+         if (all(curve$parameters$dist == "fixed")) {
+           " Without a covariance matrix, its parameters are fixed in the probabilistic analysis."
+         })
+}
+
+# The choices of Curve under Add to the model: the curve made from its
+# parameters (value "parameters"), then the fitted curves that converged, by
+# AIC.
+.pex_curve_choices <- function(fits, curve) {
+  choices <- character(0)
+  if (!is.null(curve)) {
+    choices <- stats::setNames("parameters", paste0(curve$curve$label, ", from its parameters"))
+  }
+  if (!is.null(fits)) {
+    tab <- attr(fits, "table")
+    tab <- tab[tab$converged, , drop = FALSE]
+    tab <- tab[order(tab$aic), , drop = FALSE]
+    choices <- c(choices, stats::setNames(tab$distribution, tab$label))
+  }
+  choices
+}
+
 .pex_fit_ui <- function() {
   dists <- names(.pex_mle_dists)
   dist_choices <- stats::setNames(dists, .pex_fit_labels[dists])
+  splines <- c("spline", "spline_odds", "spline_normal")
+  is_spline <- "['spline', 'spline_odds', 'spline_normal'].indexOf(input.pc_dist)"
   bslib::nav_panel(
     "6a. Fit survival curves", value = "fit",
     .pex_intro(shiny::p(
       "Fit parametric survival curves to patient data, or to patient data rebuilt from a",
-      "published Kaplan-Meier curve, and put the curve you choose into the model. Its",
-      "parameters keep their uncertainty, as standard errors and correlations, for the",
-      "probabilistic analysis.")),
+      "published Kaplan-Meier curve, or make a curve from its published parameters, and put",
+      "the curve you choose into the model. Its parameters keep their uncertainty, as",
+      "standard errors and correlations, for the probabilistic analysis.")),
     .pex_guided("fit"),
     bslib::card(
       bslib::card_header("Data"),
@@ -333,14 +488,90 @@
                "Weibull (hazard scale), log-logistic (odds scale) or lognormal (normal scale)",
                "curve. The data are not saved with the model; the parameters you add are.")),
     bslib::card(
+      bslib::card_header("A curve from its parameters"),
+      shiny::p(class = "text-muted",
+               "Make a curve from the parameters a publication gives, such as those of a",
+               "flexsurv fit. Check that the survival function written beside the boxes is the",
+               "publication's, and that the median in the note is the publication's: a curve",
+               "with its parameters in another unit of time, or in another software's",
+               "parametrization, looks like any other curve."),
+      shiny::div(class = "pex-inline",
+                 shiny::textInput("pc_name", "Name of the parameters", "os", width = "12rem"),
+                 shiny::selectInput("pc_dist", "Distribution",
+                                    stats::setNames(names(.pex_fit_labels), .pex_fit_labels),
+                                    selected = "weibull", width = "16rem"),
+                 shiny::selectInput("pc_unit", "Unit of time of the parameters",
+                                    c("Choose the unit" = "", "years", "months", "weeks", "days"),
+                                    width = "16rem"),
+                 shiny::conditionalPanel(
+                   "input.set_type == 'markov'",
+                   shiny::selectInput("pc_clock", "Time in the formulas",
+                                      c("Since the start of the model" = "time",
+                                        "Since entering the state" = "time_in_state"),
+                                      width = "16rem"))),
+      # Spline curves have no cure model (D112).
+      shiny::conditionalPanel(
+        paste(is_spline, "< 0"),
+        shiny::div(class = "pex-inline",
+                   shiny::selectInput("pc_cure", "Cure fraction",
+                                      c("None" = "none", "Mixture cure model" = "mixture",
+                                        "Non-mixture cure model" = "non_mixture"),
+                                      width = "14rem"),
+                   shiny::conditionalPanel(
+                     "input.pc_cure != 'none'",
+                     shiny::div(class = "pex-inline",
+                                shiny::selectInput("pc_link", "Link",
+                                                   c("Logistic" = "logistic",
+                                                     "Log(-log)" = "loglog", "Probit" = "probit",
+                                                     "Identity" = "identity"),
+                                                   width = "12rem"),
+                                shiny::textInput("pc_theta", "Cure fraction theta, from 0 to 1", "",
+                                                 width = "14rem")))),
+        lapply(setdiff(names(.pex_fit_labels), splines), function(d) {
+          pars <- names(formals(get(paste0("surv_", d), mode = "function")))[-1L]
+          shiny::conditionalPanel(
+            paste0("input.pc_dist == '", d, "'"),
+            shiny::p(class = "text-muted", .pex_curve_survival_text[[d]]),
+            shiny::div(class = "pex-inline",
+                       lapply(pars, function(p) {
+                         shiny::textInput(paste0("pc_", d, "_", p), p, "", width = "10rem")
+                       })))
+        })),
+      shiny::conditionalPanel(
+        paste(is_spline, ">= 0"),
+        lapply(splines, function(d) {
+          shiny::conditionalPanel(paste0("input.pc_dist == '", d, "'"),
+                                  shiny::p(class = "text-muted", .pex_curve_survival_text[[d]]))
+        }),
+        shiny::div(class = "pex-inline",
+                   shiny::textInput("pc_spline_knots", "Knots, on log time", "", width = "20rem"),
+                   shiny::textInput("pc_spline_gammas", "Coefficients gamma0, gamma1, ...", "",
+                                    width = "20rem"))),
+      shiny::textAreaInput("pc_cov", "Covariance matrix of the estimates (optional)", "",
+                           rows = 4, width = "100%"),
+      shiny::p(class = "text-muted",
+               "Paste it with the names of the parameters in its first row and first column:",
+               "theta for the cure fraction, and gamma0, gamma1, ... for a spline's",
+               "coefficients. Its scale is flexsurv's, as vcov() of a flexsurv or flexsurvcure",
+               "fit gives it: the log of a positive parameter, such as a Weibull's shape and",
+               "scale, and a cure fraction on the scale of its link. Without it, the parameters",
+               "are fixed in the probabilistic analysis."),
+      shiny::div(class = "pex-actions",
+                 shiny::actionButton("pc_make", "Make the curve", class = "btn-primary")),
+      shiny::uiOutput("pc_note"),
+      .pex_plot_output("pc_plot", 360)),
+    bslib::card(
       bslib::card_header("Add to the model"),
       shiny::p(class = "text-muted",
                "Add a curve's parameters to use them in your own formulas, for example with a",
                "hazard ratio, or put its formula straight into the model. Undo takes back",
                "either."),
       shiny::div(class = "pex-inline",
-                 shiny::selectInput("fit_use", "Curve", character(0), width = "14rem"),
-                 shiny::selectInput("fit_pattern", "Group", character(0), width = "14rem")),
+                 shiny::selectInput("fit_use", "Curve", character(0), width = "20rem"),
+                 # A curve made from its parameters has no groups.
+                 shiny::conditionalPanel(
+                   "input.fit_use != 'parameters'",
+                   shiny::selectInput("fit_pattern", "Group", character(0), width = "14rem"))),
       .pex_table_div("fit_params"),
       .pex_table_div("fit_formulas"),
       shiny::div(class = "pex-actions",
@@ -366,14 +597,22 @@
 # The page's logic. `model`, `set_model()` and `show_model()` are the app's:
 # each change of the model is one set_model() step, after which show_model()
 # shows the model again. Returns the page's state for tests: the file's data,
-# the rebuilt curves and the fits.
+# the rebuilt curves, the fits and the curve made from its parameters.
 .pex_fit_server <- function(input, output, session, model, set_model, show_model) {
   file_data <- shiny::reactiveVal(NULL)
   data_lines <- NULL
   rebuilt <- shiny::reactiveVal(list())
   fits <- shiny::reactiveVal(NULL)
-  notes <- shiny::reactiveValues(file = NULL, rebuild = NULL, fit = NULL, add = NULL)
+  typed <- shiny::reactiveVal(NULL)
+  typed_warnings <- shiny::reactiveVal(character(0))
+  notes <- shiny::reactiveValues(file = NULL, rebuild = NULL, fit = NULL, curve = NULL, add = NULL)
   chosen <- function(x) length(x) == 1L && !is.na(x) && nzchar(x)
+  # The model's time horizon in years, or NULL while it is not set.
+  horizon_years <- function() {
+    s <- model()$settings
+    h <- s$n_cycles * s$cycle_length
+    if (length(h) == 1L && is.finite(h) && h > 0) h
+  }
 
   # A file that cannot be read also removes the one read before, so that no
   # fit uses it unnoticed.
@@ -588,11 +827,13 @@
              format(sum(d[[event]] == 1), big.mark = ","), " events; times in ",
              input$fit_unit, "."),
       paste0("The ", failed$label, " curve ", failed$note, ".", recycle0 = TRUE))
-    ok <- tab[tab$converged, , drop = FALSE]
-    ok <- ok[order(ok$aic), , drop = FALSE]
-    choices <- stats::setNames(ok$distribution, ok$label)
-    shiny::updateSelectInput(session, "fit_use", choices = choices, selected = choices[1L])
-    shiny::updateCheckboxGroupInput(session, "fit_show", choices = choices, selected = choices,
+    # A curve made from its parameters stays the first choice, but the best
+    # fit is chosen.
+    fitted <- .pex_curve_choices(f, NULL)
+    choices <- .pex_curve_choices(f, typed())
+    shiny::updateSelectInput(session, "fit_use", choices = choices,
+                             selected = c(fitted, choices)[1L])
+    shiny::updateCheckboxGroupInput(session, "fit_show", choices = fitted, selected = fitted,
                                     inline = TRUE)
     levels <- attr(f, "data")$levels
     shiny::updateSelectInput(session, "fit_pattern",
@@ -622,18 +863,128 @@
     plot(f, distributions = shown, max_time = max(horizon, attr(f, "data")$time), type = type)
   })
 
+  # A curve from its parameters (D121): the boxes are read in the order the
+  # card shows them, and a curve that cannot be made leaves the one made
+  # before. notes$curve holds the error of the last click, if any; the note
+  # of the curve made follows the time horizon, as its plot does.
+  no_horizon <- paste("Set the time horizon of the model first: the note and the plot of the curve",
+                      "run to its end.")
+  shiny::observeEvent(input$pc_make, {
+    fail <- \(msg) notes$curve <- .pex_fit_note(error = msg)
+    name <- .pex_typed_text(input$pc_name)
+    if (!nzchar(name)) return(fail("Name the parameters, for example os for overall survival."))
+    dist <- input$pc_dist
+    if (!chosen(dist) || !dist %in% names(.pex_fit_labels)) return(fail("Choose the distribution."))
+    if (!chosen(input$pc_unit)) return(fail("Choose the unit of time of the parameters."))
+    horizon <- horizon_years()
+    if (is.null(horizon)) return(fail(no_horizon))
+    spline <- startsWith(dist, "spline")
+    # The page hides the cure fraction of a spline curve, which has none.
+    cure <- if (spline || !chosen(input$pc_cure)) "none" else input$pc_cure
+    link <- if (chosen(input$pc_link)) input$pc_link else "logistic"
+    clock <- if (model()$type == "psm" || !chosen(input$pc_clock)) "time" else input$pc_clock
+    args <- tryCatch({
+      values <- list()
+      knots <- NULL
+      if (cure != "none") values$theta <- .pex_read_number(input$pc_theta, "the cure fraction")
+      if (spline) {
+        knots <- .pex_read_numbers(input$pc_spline_knots, "the knots")
+        gammas <- .pex_read_numbers(input$pc_spline_gammas, "the coefficients")
+        k <- length(knots)
+        if (k >= 2L && length(gammas) != k) {
+          stop("There are ", k, " knots, so the curve has ", k, " coefficients, gamma0 ",
+               if (k == 2L) "and" else "to", " gamma", k - 1L, "; ", length(gammas),
+               if (length(gammas) == 1L) " is" else " are", " given.", call. = FALSE)
+        }
+        values[paste0("gamma", seq_along(gammas) - 1L)] <- as.list(gammas)
+      } else {
+        for (p in names(formals(get(paste0("surv_", dist), mode = "function")))[-1L]) {
+          values[[p]] <- .pex_read_number(input[[paste0("pc_", dist, "_", p)]],
+                                          paste("the value of", p))
+        }
+      }
+      cov_text <- .pex_typed_text(input$pc_cov)
+      list(values = values, knots = knots, cov = if (nzchar(cov_text)) .pex_parse_matrix(cov_text))
+    }, error = function(e) {
+      fail(conditionMessage(e))
+      NULL
+    })
+    if (is.null(args)) return()
+    caught <- character(0)
+    curve <- tryCatch(
+      withCallingHandlers(
+        do.call(pex_survival_curve,
+                c(list(name, dist), args$values,
+                  list(knots = args$knots, cure = cure, link = link, unit = input$pc_unit,
+                       clock = clock, cov = args$cov))),
+        warning = function(w) {
+          caught <<- c(caught, .pex_curve_message(conditionMessage(w)))
+          invokeRestart("muffleWarning")
+        }),
+      error = function(e) {
+        fail(.pex_curve_message(conditionMessage(e)))
+        NULL
+      })
+    if (is.null(curve)) return()
+    # Extreme parameters can give a survival that is not a number, such as
+    # a generalized gamma whose Q is so close to 0 that Q^2 is 0.
+    landmarks <- tryCatch(.pex_curve_landmarks(curve, horizon), error = function(e) {
+      fail(.pex_curve_message(conditionMessage(e)))
+      NULL
+    })
+    if (is.null(landmarks)) return()
+    typed(curve)
+    typed_warnings(caught)
+    notes$curve <- NULL
+    notes$add <- NULL
+    shiny::updateSelectInput(session, "fit_use", choices = .pex_curve_choices(fits(), curve),
+                             selected = "parameters")
+  })
+  output$pc_note <- shiny::renderUI({
+    if (!is.null(notes$curve)) return(notes$curve)
+    curve <- typed()
+    if (is.null(curve)) return(NULL)
+    horizon <- horizon_years()
+    if (is.null(horizon)) return(.pex_fit_note(error = no_horizon))
+    tryCatch(.pex_fit_note(.pex_curve_made_text(curve, horizon), typed_warnings()),
+             error = \(e) .pex_fit_note(error = .pex_curve_message(conditionMessage(e))))
+  })
+  output$pc_plot <- shiny::renderPlot({
+    curve <- typed()
+    horizon <- horizon_years()
+    shiny::req(curve, horizon)
+    cv <- curve$curve
+    per_year <- .pex_unit_per_year[[cv$unit]]
+    times <- seq(0, horizon * per_year, length.out = 201L)
+    # The note says why a survival that is not a number has no plot.
+    survival <- tryCatch(.pex_fit_survival_values(curve, 1L, times / per_year),
+                         error = \(e) NULL)
+    shiny::req(survival)
+    op <- .pex_par()
+    on.exit(graphics::par(op))
+    .pex_frame(range(times), c(0, 1), paste0(cv$name, ": ", cv$label),
+               paste0("Time (", cv$unit, ")"), "Survival", ypct = TRUE)
+    graphics::lines(times, survival, col = .pex_series_col(1L), lwd = 2)
+  })
+
+  # The curve chosen under Add to the model: the one made from its parameters
+  # or a fitted one, or NULL.
+  use_curve <- function() {
+    if (identical(input$fit_use, "parameters")) return(typed())
+    f <- fits()
+    if (is.null(f) || !chosen(input$fit_use) || !input$fit_use %in% names(f)) return(NULL)
+    f[[input$fit_use]]
+  }
   # The curve chosen to add, or NULL with a note.
   chosen_curve <- function() {
-    f <- fits()
-    if (is.null(f)) {
-      notes$add <- .pex_fit_note(error = "Fit the curves first.")
+    if (is.null(fits()) && is.null(typed())) {
+      notes$add <- .pex_fit_note(
+        error = "Fit the curves, or make a curve from its parameters, first.")
       return(NULL)
     }
-    if (!chosen(input$fit_use) || !input$fit_use %in% names(f)) {
-      notes$add <- .pex_fit_note(error = "Choose a fitted curve.")
-      return(NULL)
-    }
-    f[[input$fit_use]]
+    curve <- use_curve()
+    if (is.null(curve)) notes$add <- .pex_fit_note(error = "Choose a curve.")
+    curve
   }
   added_text <- function(curve) {
     p <- curve$parameters$name
@@ -661,9 +1012,10 @@
     if (is.null(curve)) return()
     psm <- model()$type == "psm"
     if (psm && curve$curve$clock != "time") {
-      notes$add <- .pex_fit_note(error = paste(
-        "This curve uses the time since entering a state, which the curves of a partitioned",
-        "survival model cannot: fit it again."))
+      notes$add <- .pex_fit_note(error = paste0(
+        "This curve uses the time since entering a state, which the curves of a partitioned ",
+        "survival model cannot: ",
+        if (identical(curve$curve$source, "parameters")) "make" else "fit", " it again."))
       return()
     }
     fm <- curve$formulas
@@ -694,23 +1046,32 @@
   })
   output$fit_add_note <- shiny::renderUI(notes$add)
   output$fit_params <- shiny::renderTable({
-    f <- fits()
-    if (is.null(f) || !chosen(input$fit_use) || !input$fit_use %in% names(f)) return(NULL)
-    p <- f[[input$fit_use]]$parameters
-    data.frame(Parameter = p$name, Value = format(signif(p$value, 6)),
-               SE = format(signif(p$se, 4)), "PSA distribution" = p$dist, check.names = FALSE)
+    curve <- use_curve()
+    if (is.null(curve)) return(NULL)
+    p <- curve$parameters
+    # A fixed parameter, of a curve made without a covariance matrix, has no SE.
+    se <- rep("", nrow(p))
+    given <- !is.na(p$se)
+    se[given] <- format(signif(p$se[given], 4))
+    data.frame(Parameter = p$name, Value = format(signif(p$value, 6)), SE = se,
+               "PSA distribution" = p$dist, check.names = FALSE)
   })
   output$fit_formulas <- shiny::renderTable({
-    f <- fits()
-    if (is.null(f) || !chosen(input$fit_use) || !input$fit_use %in% names(f)) return(NULL)
-    fm <- f[[input$fit_use]]$formulas
+    curve <- use_curve()
+    if (is.null(curve)) return(NULL)
+    fm <- curve$formulas
     out <- fm[setdiff(names(fm), c("survival", "probability", "cure_fraction"))]
     out$Formula <- if (model()$type == "psm") fm$survival else fm$probability
-    cf <- f[[input$fit_use]]$cure_fraction
+    cf <- curve$cure_fraction
     if (!is.null(cf)) {
       num <- \(v) formatC(v, digits = 3, format = "fg", flag = "#")
-      out[["Cure fraction (95% interval)"]] <- paste0(num(cf$estimate), " (", num(cf$lower),
-                                                      " to ", num(cf$upper), ")")
+      # A fixed cure fraction has no interval.
+      if (any(cf$lower != cf$upper)) {
+        out[["Cure fraction (95% interval)"]] <- paste0(num(cf$estimate), " (", num(cf$lower),
+                                                        " to ", num(cf$upper), ")")
+      } else {
+        out[["Cure fraction"]] <- num(cf$estimate)
+      }
     }
     out
   })
@@ -737,5 +1098,5 @@
                              selected = keep("fit_to", m$states$name))
   })
 
-  list(data = file_data, rebuilt = rebuilt, fits = fits)
+  list(data = file_data, rebuilt = rebuilt, fits = fits, curve = typed)
 }

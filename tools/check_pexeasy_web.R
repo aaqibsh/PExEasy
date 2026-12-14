@@ -9,8 +9,8 @@
 # R computes, from the same sources, what the app should show: the ICERs and
 # PSA samples of two examples, the ICERs, paths and one-way analysis of a
 # decision tree, a PSA's summary with the app's seed, the first line of the
-# methods, the analysis settings of the model saved after the PSA and the
-# refusal of a simulation file.
+# methods, the analysis settings of the model saved after the PSA, a survival
+# curve made from its parameters and the refusal of a simulation file.
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
 # passes, 1 otherwise.
@@ -88,6 +88,24 @@ main <- function(args) {
   saved_file <- file.path(work, "saved.json")
   pex_write_json(saved, saved_file)
   expected$hiv$saved_file <- normalizePath(saved_file)
+
+  # A Weibull curve made on page 6a (A curve from its parameters) while the
+  # THR model is open, with the card's other choices as the page first shows
+  # them: the card's note, each parameter's PSA distribution, the formula and
+  # what adding the parameters says (output$pc_note, output$fit_params,
+  # output$fit_formulas and the fit_add button in R/pex_app_fit_f.R).
+  thr <- pex_example("thr")
+  cov_text <- "shape scale\nshape 0.004 -0.001\nscale -0.001 0.006"
+  curve <- pex_survival_curve("os", "weibull", shape = 1.2, scale = 60, unit = "months",
+                              cov = .pex_parse_matrix(cov_text))
+  p <- curve$parameters
+  expected$curve <- list(
+    unit = "months",
+    boxes = list(pc_weibull_shape = "1.2", pc_weibull_scale = "60", pc_cov = cov_text),
+    note = .pex_curve_made_text(curve, thr$settings$n_cycles * thr$settings$cycle_length),
+    parameters = unname(Map(c, p$name, p$dist)), formula = curve$formulas$probability,
+    added = paste0("The model now has the curve's ", nrow(p), " parameters (",
+                   paste(p$name, collapse = ", "), ") and their correlation."))
 
   simulation_file <- file.path(work, "simulation.json")
   pex_write_json(pex_example("warden_ssd"), simulation_file)

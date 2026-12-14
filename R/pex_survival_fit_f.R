@@ -375,15 +375,16 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' (see [pex_survival]), each on its own scale: a Weibull's `shape` and
 #' `scale`, a Gompertz's `shape` and `rate`, a generalized gamma's `mu`,
 #' `sigma` and `Q`, and so on. A spline curve has one coefficient per knot,
-#' `gamma0`, `gamma1` and so on, and its `knots` on log time, as flexsurv's
-#' `flexsurvspline()` gives them. A cure model has a cure fraction `theta`,
-#' the share of people who never have the event, between 0 and 1 (0 and 1
-#' themselves only with the identity link and without `cov`). Other
-#' software and publications may parametrize a distribution otherwise: a
-#' Weibull fitted with survival's `survreg()`, for example, has the flexsurv
-#' shape `1 / fit$scale` and scale `exp(coef(fit))`. Covariates are not part
-#' of the curve: write a treatment effect, such as a hazard ratio, in the
-#' model's formulas with the curve's parameters.
+#' `gamma0`, `gamma1` (above 0, for the curve to start at 1) and so on, and
+#' its `knots` on log time, as flexsurv's `flexsurvspline()` gives them. A
+#' cure model has a cure fraction `theta`, the share of people who never
+#' have the event, between 0 and 1 (0 and 1 themselves only with the
+#' identity link and without `cov`). Other software and publications may
+#' parametrize a distribution otherwise: a Weibull fitted with survival's
+#' `survreg()`, for example, has the flexsurv shape `1 / fit$scale` and
+#' scale `exp(coef(fit))`. Covariates are not part of the curve: write a
+#' treatment effect, such as a hazard ratio, in the model's formulas with
+#' the curve's parameters.
 #'
 #' `cov` is the covariance matrix of the estimates on the scale flexsurv
 #' estimates them on, as `vcov()` of a flexsurv or flexsurvcure fit gives
@@ -535,6 +536,10 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
       refuse(.pex_q(pars[j]), " must be a single finite number.")
     }
     if (log_scale[j] && x <= 0) refuse(.pex_q(pars[j]), " must be above 0.")
+    # As surv_spline() requires, so that the curve has a value.
+    if (spline && pars[j] == "gamma1" && x <= 0) {
+      refuse("'gamma1' must be above 0 for the curve to start at 1.")
+    }
     # A link other than the identity has no value at a cure fraction of 0 or
     # 1, and a covariance would draw a cure fraction of 0 or 1 beyond it in
     # half the samples (D121).
