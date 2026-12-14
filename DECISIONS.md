@@ -3931,3 +3931,94 @@ later), **Open** (needs your input before going further).
   that use them no longer agree exactly with WARDEN on CRAN; (2) keep
   WARDEN's code and PEx Easy's safeguards as they are; (3) tell WARDEN's
   author, with D103 and D114.
+
+### D116. Problems in WARDEN's results summaries — Open **[discuss]**
+- **What:** WARDEN's summaries of the results of `run_sim()`
+  (`R/results_summary_f.R`) have a test file (10.27), with results built
+  by hand. The summaries of one simulation, the means and intervals of
+  costs and effects over simulations, the long format of the analyses,
+  the EVPI and the print method are right; these are not:
+  1. `ceac_des()` counts a sample only where its largest net benefit is
+     above 0 (`ifelse(max(nmb) > 0, ..., NA)`), and one sample whose net
+     benefits are all 0 or below gives every arm a probability of 0 at
+     that threshold (noted in D86, 9.10). At a threshold of 0 every arm
+     gets 0, where the arm that costs least in every sample should get
+     1: the curve is the probability that each arm has the largest net
+     benefit, whatever its sign. WARDEN's uncertainty article draws its
+     curves from 0, where they start at 0 for both arms, and calls the
+     same curves drawn as steps a frontier, which is one line: the
+     probability of the arm with the largest expected net benefit.
+  2. `summary_results_sim()` and `summary_results_sens()` give as the
+     ICER and ICUR the mean of each simulation's ratio (5,833 for 5,375
+     in the test; 18,083 for 9,873 in a probe whose incremental QALYs
+     cross 0), and as their intervals the percentiles of the ratios.
+     The ratio of the mean incremental costs to the mean incremental
+     effects is the estimate that follows from the theory, and ratios
+     whose denominator can be 0 or change sign have no meaningful mean
+     or percentiles, which is why net benefit is used. The INMB, a mean
+     of differences, is right.
+  3. An arm that is not in the results stops `summary_results_det()`,
+     `summary_results_sim()` and `summary_results_sens()` with "missing
+     value where TRUE/FALSE needed", which does not name it.
+  4. With `continue_on_error = TRUE`, `run_sim()` leaves a failed
+     simulation as NULL: `extract_psa_result()` numbers the simulations
+     after it one lower, and if the first simulation failed,
+     `summary_results_sim()` and `summary_results_sens()` stop with
+     "cannot detect results structure", and `ceac_des()` and
+     `evpi_des()` without `interventions` with an error of dplyr. And
+     `summary_results_sens()` takes the number of simulations of the
+     first analysis for every analysis (`for (sim in
+     1:length(out[[1]]))`): an analysis with more (the first's last
+     simulation failed) has its increments, ICERs and INMB summarized
+     over that number only, silently (dcosts -1,750 for -3,825 in a
+     probe); one with fewer, or whose first simulation failed, stops
+     with "subscript out of bounds".
+  5. `ceac_des()` and `evpi_des()` with a single threshold stop with
+     "Names repair functions can't return `NA` values." (the matrix of
+     net benefits keeps its transposed shape when it has one column).
+  6. `evpi_des()` gives each threshold's EVPI once for each sample and
+     arm (24 rows for 3 thresholds, 4 samples and 2 arms).
+  7. `summary_results_sim()` and `summary_results_sens()` show "NaN (NA;
+     NA)" in the reference arm's column for the ICER, ICUR and INMB (the
+     mean of no values), where `summary_results_det()` shows NA.
+  The increments are the reference arm's over each arm (`arm`, the first
+  arm unless given), and the INMB in an arm's column is the reference's
+  against that arm: a convention, the same in the three summaries, that
+  the tests pin.
+- **Why:** PEx Easy does not call these functions: not its app, not its
+  analyses (`summary()` of a PSA gives the ratio of the mean increments
+  and no interval for it; `pex_ceac()` counts the largest net benefit,
+  above 0 or not; `pex_evpi()` gives one value per threshold), and not
+  its scripts for WARDEN, which print the totals. Users who call them in
+  R, as WARDEN's articles do, get 1, 2, 6 and 7 silently, and so the
+  renumbering and the shorter summaries of 4; the other cases stop with
+  an unclear error.
+- **How:** WARDEN's code stays as it is (D81, D82). The tests of
+  problems 1 to 6 hold what is right and are skipped with the reason
+  "D116 [discuss]"; the test of 2 checks only the point estimate. Tests
+  of 7 and of `summary_results_sens()`'s analyses of other lengths, from
+  the code review, wait for permission (`progress.md` 5.1, item 39). The
+  cross-check compares `ceac_des()` with `pex_ceac()` only where every
+  sample's largest net benefit is above 0 (9.10). References, according
+  to PubMed: Stinnett and Paltiel 1997
+  (https://doi.org/10.1177/0272989X9701700414) on the ratio of means;
+  Briggs and Fenn 1998
+  (https://doi.org/10.1002/(sici)1099-1050(199812)7:8<723::aid-hec392>3.0.co;2-o)
+  and O'Brien and Briggs 2002
+  (https://doi.org/10.1191/0962280202sm304ra) on ratio statistics and
+  net benefit; Fenwick, Claxton and Sculpher 2001
+  (https://doi.org/10.1002/hec.635) on the curves and the frontier of
+  several arms.
+- **[discuss]:** (1) fix them in the included WARDEN code (1: count the
+  largest net benefit whatever its sign; 2: the ratio of the mean
+  increments, with no interval or that of the INMB; 3: name the arm; 4:
+  keep the simulations' numbers, start from the first that ran, and
+  summarize each analysis over its own simulations; 5: keep the
+  matrix's shape; 6: one row per threshold; 7: NA), which changes what
+  WARDEN's articles show (the curves at low thresholds, the ICERs of
+  PSAs); a fix of 1 also changes a running test of PEx Easy that states
+  it (WARDEN's uncertainty article in `test-pex_des_f.R`: `ceac_des()`
+  gives 0 where a sample's net benefits are all 0 or below), which
+  would then compare the curves at every threshold (5.1, item 39); (2)
+  keep WARDEN's code as it is, PEx Easy's analyses being unaffected;
+  (3) tell WARDEN's author, with D103, D114 and D115.

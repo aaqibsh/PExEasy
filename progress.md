@@ -570,6 +570,26 @@ a value in a way `testServer()` cannot show it:
    `local({`. Probes give each message, and the same results for three
    calls with numbers and the same calls with formulas (checked as they
    run).
+39. (10.27, new tests to make stronger, not failures)
+   `test-results_summary_f.R`: the code review found two more of
+   WARDEN's problems (D116): `summary_results_sens()` summarizes every
+   analysis over the first analysis's number of simulations, and the
+   PSA summaries show "NaN (NA; NA)" as the reference arm's ICER, ICUR
+   and INMB; and the skipped test "the summaries name an arm that is
+   not in the results" matches any error with a capital Z. Fix: two
+   blocks skipped with the reason "D116 [discuss]": "summary_results_sens
+   summarizes each analysis over its own simulations" (the values of
+   the second analysis of `list(sims[1:2], sims)` and of `list(sims,
+   sims[1:2])` are those of the first analysis of `list(sims)` and of
+   `list(sims[1:2])`), and "the PSA summaries show NA as the reference
+   arm's ICER, ICUR and INMB" (`summary_results_sim()` and
+   `summary_results_sens()`); the pattern `"\\bZ\\b"` for the arm. If
+   D116's fix of problem 1 is approved, `test-pex_des_f.R`'s block on
+   WARDEN's uncertainty article compares `pex_ceac()` with `ceac_des()`
+   at every threshold, without `positive` and `on`. Probes: the new
+   blocks fail on WARDEN's code (-1,750 for -3,825; "subscript out of
+   bounds"; "NaN (NA; NA)"), and the pattern matches a message that
+   names the arm but not WARDEN's.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9218,8 +9238,9 @@ of sampling, 10.17 the standard errors of the EVPPI and EVSI, 10.18 a
 study's uncertain costs. 10.19 to 10.21 fit cure and spline curves (with
 flexsurvcure, then in base R). 10.22 makes the web version build again,
 10.23 makes the engine's checks of transition rows faster, 10.24 runs R
-CMD check, 10.25 tests WARDEN's distribution helpers (D114), and 10.26
-its helpers for curves that change over time (D115).
+CMD check, 10.25 tests WARDEN's distribution helpers (D114), 10.26 its
+helpers for curves that change over time (D115), and 10.27 its
+summaries of results (D116).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -14043,3 +14064,116 @@ function in `test-RcppExports.R` and the cases the refusal block misses
 are in the tests, frozen after their step: 5.1 item 38. Probes: guarded
 and unguarded calls give identical results (three pairs); a formula
 step of 0 in a condition stops at the event 'check', time 1.
+
+### 10.27 Tests of WARDEN's results summaries (D116)
+
+Design (10.27). `R/results_summary_f.R`, WARDEN's summaries of the
+results of `run_sim()` (`summary_results_det()`,
+`summary_results_sim()`, `summary_results_sens()`,
+`extract_psa_result()`, `ceac_des()`, `evpi_des()` and the print method
+of the results), has no test file of its own (CLAUDE.md): WARDEN's
+tests only check that the first three run without an error. PEx Easy
+does not use them (its summaries, `pex_ceac()` and `pex_evpi()` are its
+own, and its scripts for WARDEN print the totals), but WARDEN's
+included articles show their output, and the cross-check compares
+`ceac_des()` and `evpi_des()` with PEx Easy's. Probes with results built
+by hand found these right: the increments of the reference arm over
+each arm, and the ICER, ICUR and INMB of one simulation; the means and
+95% intervals over simulations, and the same for each analysis in long
+format; the EVPI; the print method. These are not:
+
+1. `ceac_des()` counts a sample only where its largest net benefit is
+   above 0, and one sample whose net benefits are all 0 or below gives
+   every arm a probability of 0 at that threshold. At a threshold of 0,
+   where each net benefit is minus a cost, every arm gets 0, where the
+   arm that costs least in every sample should get 1. WARDEN's
+   uncertainty article draws its curves from a threshold of 0, so they
+   start at 0 for both arms.
+2. `summary_results_sim()` and `summary_results_sens()` give as the
+   ICER and ICUR the mean of each simulation's ratio, not the ratio of
+   the mean incremental costs to the mean incremental effects: 5,833
+   against 5,375 in a probe of two simulations, 18,083 against 9,873 in
+   one whose incremental QALYs cross 0. Their intervals are the
+   percentiles of the ratios, which mean nothing when the incremental
+   effects can be 0 or change sign. The INMB, a mean of differences, is
+   right.
+3. An arm that is not in the results stops the three summaries with
+   "missing value where TRUE/FALSE needed", which does not name it.
+4. With `continue_on_error = TRUE`, `run_sim()` leaves a failed
+   simulation as NULL. `extract_psa_result()` then numbers the
+   simulations after it one lower; when the first simulation failed,
+   `summary_results_sim()` and `summary_results_sens()` stop with
+   "cannot detect results structure", and `ceac_des()` and `evpi_des()`
+   without `interventions` with an error of dplyr.
+5. `ceac_des()` and `evpi_des()` with a single threshold stop with
+   "Names repair functions can't return `NA` values."
+6. `evpi_des()` gives each threshold's EVPI once for each sample and
+   arm (24 rows for 3 thresholds, 4 samples and 2 arms).
+
+The article also names its step plot of the same curves a frontier;
+the frontier is one line, the probability of the arm with the largest
+expected net benefit.
+
+WARDEN's code stays as it is (D81, D82): fixing it is the user's call
+(D116 [discuss]). The tests pin what is right and state what is wrong
+as tests skipped until D116 is decided. PEx Easy's own analyses do not
+have these problems: `pex_ceac()` counts the largest net benefit, above
+0 or not; `summary()` of a PSA gives the ratio of the mean increments,
+with no interval for it; `pex_evpi()` gives one value per threshold.
+
+Specification (10.27).
+
+1. A new test file, `tests/testthat/test-results_summary_f.R`, checks
+   with results built by hand: the values, signs and rounding of
+   `summary_results_det()` (three arms, another reference, another
+   threshold, numeric outputs other than the totals, other outputs left
+   out) and its choice of analysis and simulation; the means and
+   intervals of `summary_results_sim()` and its choice of analysis; the
+   long format of `summary_results_sens()`, against
+   `summary_results_sim()`; `extract_psa_result()`; `ceac_des()` where
+   every sample's largest net benefit is above 0, with another analysis
+   and fewer interventions; `evpi_des()` against the formula; the print
+   method; and the refusals of results of the wrong level. Problems 1
+   to 6 have tests of what is right, skipped with the reason "D116
+   [discuss]". The tests are quick (a second or two in all).
+2. D116 [discuss] lists the problems and the options; CLAUDE.md's test
+   files, its list of untested files and its known bugs; no NEWS bullet
+   (nothing changes for users).
+
+Plan (10.27). (a) Write the test file; run it: the running blocks pass,
+and the skipped blocks fail when run without `skip()` (a probe). (b)
+D116; CLAUDE.md; the status. (c) The full suite (a new file only); code
+review; commit.
+
+Plan review (10.27). Each item has its steps: 1 (a, c), 2 (b). As in
+10.25 and 10.26, the skipped tests carry the expected values, so that
+D116's fix, if the user approves one, is checked by the same tests. The
+skipped ICER test checks only the point estimate: which interval to
+give, if any, is part of the decision. There is no implementation step:
+PEx Easy has nothing to protect, as its app, analyses and scripts do
+not call these functions.
+
+Status (10.27). Done. `test-results_summary_f.R` has 13 blocks: 8 pass
+and 5 are skipped with the reason "D116 [discuss]"; it takes 1.3 s. Run
+without `skip()`, each skipped block fails on WARDEN's code for its
+stated reason, and their expected values agree with a computation by
+hand (the shares and the EVPI at each threshold, the ratios of means).
+Full suite: 1,019 blocks, 38 failing (22 failed, 16 errors), the same
+as before (5.1), none new and none fixed; 7,563 expectations pass
+(7,512 before) and 16 are skipped (11 before).
+
+Code review (10.27). Five findings. (1) `summary_results_sens()` takes
+the first analysis's number of simulations for every analysis: one with
+more (the first's last simulation failed) has its increments, ICERs and
+INMB summarized over fewer simulations, silently, and one with fewer
+stops with "subscript out of bounds"; added to D116's problem 4. (2) A
+running test of PEx Easy states problem 1 (WARDEN's uncertainty article
+in `test-pex_des_f.R`), so a fix of 1 changes it: D116 says so. (3)
+D116's Why said that only 1 and 2 are silent; 6, 7, and the renumbering
+and shorter summaries of 4 are too: corrected. (4) The skipped test of
+an unknown arm matches any error with a capital Z, and (5) the
+reference arm's "NaN (NA; NA)" in the PSA summaries was not noted: now
+D116's problem 7. The tests, frozen after their step, wait in 5.1 item
+39, with new skipped blocks for (1) and (5). Probes: the proposed blocks
+fail on WARDEN's code, and the pattern matches a message that names the
+arm but not WARDEN's.
