@@ -3793,3 +3793,65 @@ later), **Open** (needs your input before going further).
   script downloads, a file saved and opened, a link opened and a
   damaged one refused, and the refusal of a simulation file. Each
   analysis took 1.3 to 5 s in webR.
+
+### D114. Problems in WARDEN's distribution helpers — Open **[discuss]**
+- **What:** WARDEN's helpers that draw random numbers
+  (`R/calculator_f.R`, with `qcond_gompertz()` of its compiled code)
+  have a test file (10.25), against base R, flexsurv and closed forms.
+  Most are right; these are not:
+  1. `draw_tte()` with "norm" or "mvnorm" draws around `coef1 -
+     beta_tx`, and `beta_tx` is 1 unless given: `draw_tte(n, "norm", 10,
+     1)` draws around 9. WARDEN's tests call `draw_tte(1, 'norm', 0,
+     0.1)` for values around 0, comparing the function with itself.
+  2. `beta_tx` acts in opposite directions: 0.5 doubles the median time
+     with "exp", "lnorm" and "gamma" (and lengthens it with "weibullPH"
+     and "gompertz", a hazard ratio) but halves it with "weibull",
+     "llogis" and "gengamma". Its page says "e.g., a HR if used in an
+     exponential".
+  3. With a negative shape (a share never has the event),
+     `rcond_gompertz()` and `qcond_gompertz()` give NaN for that share,
+     where flexsurv gives Inf, and `rcond_gompertz_lu()` draws only
+     among those who have the event, never Inf (82% should be, in the
+     test's curve). With shape 0, the conditional Gompertz functions
+     give NaN, where flexsurv gives the exponential.
+  4. `rbeta_mse()` and `qbeta_mse()` with a standard error of 0 give
+     0.5 whatever the mean; `qgamma_mse()` gives the mean, with the
+     warning "NaNs produced".
+  5. `rdirichlet_prob()` keeps the means of each row, but its draws do
+     not have the standard errors given (0.021 for 0.07 in its own
+     example, whose rows sum to 0.9, 1.2 and 0.9: its columns sum to 1).
+     A Dirichlet distribution cannot match a standard error for every
+     cell, so the argument is an approximation that its page does not
+     state.
+  6. `rpoisgamma()`: with `theta`, the same seed gives other draws (the
+     gamma rates are drawn before the seed is set); without `theta`,
+     `return_ind_rate = TRUE` fails ("object 'rate_par' not found").
+     The skipped test expects each patient's rate, the one given, as
+     `ind_rate` without `theta`: the fix could choose another.
+  7. Help pages: `pcond_gompertz()` returns the probability of the event
+     by the time, not the survival probability its page names;
+     `cond_dirichlet()` returns the conditional means as one vector,
+     not the "List of length 2" its page names.
+- **Why:** PEx Easy's PSA uses `qbeta_mse()` and `qgamma_mse()`, with
+  standard errors above 0 (`pex_validate()` refuses others), which the
+  tests find right. Simulation formulas can call the others. Problems 1
+  and 2 bias results silently in a formula a user would write; 3 (NaN)
+  and 6 stop the simulation or give an error, but `rcond_gompertz_lu()`
+  in 3 is silent; 4 and 5 need inputs that are rare.
+- **How:** WARDEN's code stays as it is (D81, D82). The tests of
+  problems 1, 3, 4 and 6 hold what is right and are skipped with the
+  reason "D114 [discuss]", so that a fix is checked by removing the
+  skips. PEx Easy protects its users from 1 and 2: `pex_validate()`
+  warns about the items and reactions of a simulation that draw from a
+  normal distribution with `draw_tte()` without `beta_tx`, and the help
+  of simulation formulas says what `beta_tx` does for each distribution,
+  with an example of a hazard ratio given to "weibullPH".
+- **[discuss]:** (1) fix them in the included WARDEN code (1, 3, 4 and 6
+  change results; WARDEN's own tests call `draw_tte()`'s normal on both
+  sides of their comparisons, and Gompertz functions only with positive
+  shapes), which loses the exact agreement with WARDEN on CRAN for
+  models that use these functions; (2) keep WARDEN's
+  code and PEx Easy's safeguards as they are; (3) tell WARDEN's author,
+  as WARDEN 2.0.6 itself behaves so (with D103). For 2, a fix would
+  change what `beta_tx` means for some distributions: a decision for
+  WARDEN's author rather than for PEx Easy.

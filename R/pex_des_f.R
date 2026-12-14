@@ -929,6 +929,42 @@
   c(own, unlist(lapply(as.list(e)[-1L], .pex_des_seized)))
 }
 
+# Whether a checked formula draws from a normal distribution with WARDEN's
+# draw_tte() without beta_tx: draw_tte() draws around coef1 minus beta_tx,
+# which is 1 unless it is given (D114). Only a distribution written as a
+# text is known before the run.
+.pex_des_shifted_normal <- function(e) {
+  if (!is.call(e)) return(FALSE)
+  if (identical(e[[1L]], as.name("draw_tte"))) {
+    m <- tryCatch(match.call(.pex_des_seeded$draw_tte, e), error = \(err) NULL)
+    if (!is.null(m) && is.null(m$beta_tx) && is.character(m$dist) &&
+        m$dist %in% c("norm", "mvnorm")) {
+      return(TRUE)
+    }
+  }
+  any(vapply(as.list(e)[-1L], .pex_des_shifted_normal, logical(1)))
+}
+
+# pex_validate()'s warnings about the items and reactions (formula or
+# condition) that draw from a normal distribution with draw_tte() without
+# beta_tx. Calculations and resources cannot call draw_tte().
+.pex_check_des_normal <- function(log, model, comp) {
+  msg <- paste("draw_tte() with a normal distribution (\"norm\" or \"mvnorm\") draws around",
+               "coef1 minus beta_tx, which is 1 when it is not given, so the draws are 1",
+               "lower than coef1. Give beta_tx = 0 to draw around coef1.")
+  it <- model$items
+  for (k in which(vapply(comp$item_expr, .pex_des_shifted_normal, logical(1)))) {
+    log$add("warning", "Items", it$name[k], "Item ", .pex_q(it$name[k]), ": ", msg)
+  }
+  rx <- model$reactions
+  shifted <- vapply(comp$react_expr, .pex_des_shifted_normal, logical(1)) |
+    vapply(comp$cond_expr, .pex_des_shifted_normal, logical(1))
+  for (k in which(shifted)) {
+    log$add("warning", "Reactions", paste("row", k), .pex_des_row_where(rx, k), ": ", msg)
+  }
+  invisible(NULL)
+}
+
 .pex_check_des_structure <- function(model) {
   log <- .pex_new_log()
   .pex_check_settings(log, model)
@@ -962,6 +998,7 @@
             paste(.pex_q(ord$cyclic), collapse = ", "), ".")
   }
   .pex_check_des_resources(log, model, comp)
+  .pex_check_des_normal(log, model, comp)
   if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
     .pex_check_unused(log, model, c(comp$item_expr, comp$react_expr, comp$cond_expr,
                                     comp$resource_expr), deps)

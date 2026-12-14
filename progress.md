@@ -533,6 +533,19 @@ a value in a way `testServer()` cannot show it:
    at cycle 2); two runs over 1 at the same cycle (`pB` 0.75 and 0.8 give
    1.05 and 1.1 at cycle 2). Probes of all three pass, naming PSA sample
    2 each time.
+37. (10.25, new tests to make stronger, not failures)
+   `test-calculator_f.R`: the code review found that no test that runs
+   checks the advice of the new warning, `beta_tx = 0` for "norm" and
+   "mvnorm"; that the skip reason of "rpoisgamma gives the same draws
+   for the same seed, and the rates without theta" names only the seed,
+   though its second expectation is about the failure without `theta`;
+   and that the file also tests `qcond_gompertz()`, of WARDEN's compiled
+   code (CLAUDE.md now says so). Fix: a block comparing `draw_tte(5,
+   "norm", 10, 1, beta_tx = 0, seed = 11)` with `rnorm(5, 10, 1)` after
+   `set.seed(11)`, and "mvnorm" with `MASS::mvrnorm()`; the skip reason
+   "D114 [discuss]: WARDEN's rpoisgamma() draws the rates before the
+   seed is set, and fails without theta". Probes: both comparisons
+   agree, and 100,000 draws with `beta_tx = 0` average 9.998 for 10.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9177,7 +9190,11 @@ remaining vignettes; 10.12 waits for the user (D103: WARDEN's seeds).
 10.13 adds dampack's vignette on deterministic sensitivity analysis,
 10.14 its vignettes on cost-effectiveness and PSA analysis. 10.15 adds
 the expected value of sample information, 10.16 the expected net benefit
-of sampling.
+of sampling, 10.17 the standard errors of the EVPPI and EVSI, 10.18 a
+study's uncertain costs. 10.19 to 10.21 fit cure and spline curves (with
+flexsurvcure, then in base R). 10.22 makes the web version build again,
+10.23 makes the engine's checks of transition rows faster, 10.24 runs R
+CMD check, and 10.25 tests WARDEN's distribution helpers (D114).
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -13712,3 +13729,127 @@ Code review (10.24). No defect in the code: the rename covers the
 definition and its four uses, and the other local functions defined
 twice in the app have the same arguments. One note, that this section
 lacked the check's results, is answered by the status above.
+
+### 10.25 Tests of WARDEN's distribution helpers (D114)
+
+Design (10.25). `R/calculator_f.R`, WARDEN's helpers that draw random
+numbers (`draw_tte()`, `rbeta_mse()`, `rgamma_mse()`, `rdirichlet()`,
+the conditional Gompertz functions, `rpoisgamma()`, ...), has no test
+file of its own (CLAUDE.md). PEx Easy uses `qbeta_mse()` and
+`qgamma_mse()` in every PSA, and lets simulation formulas call the
+others. Probes against base R, flexsurv and closed forms found most of
+them right, and these problems:
+
+1. `draw_tte()` with "norm" or "mvnorm" draws around `coef1 - beta_tx`,
+   and `beta_tx` is 1 unless given, so `draw_tte(n, "norm", 10, 1)`
+   draws around 9 (mean of 100,000 draws 8.998). WARDEN's own tests call
+   `draw_tte(1, 'norm', 0, 0.1)` for values around 0 and compare the
+   function with itself.
+2. `beta_tx` acts in opposite directions: 0.5 doubles the median time
+   with "exp", "lnorm" and "gamma" (and lengthens it with "weibullPH"
+   and "gompertz", as a hazard ratio) but halves it with "weibull",
+   "llogis" and "gengamma". PEx Easy's help says so, but its example
+   names a Weibull's `beta_tx` `hr`.
+3. With a negative shape (a share never has the event),
+   `rcond_gompertz()` and `qcond_gompertz()` give NaN for that share
+   (flexsurv gives Inf), and `rcond_gompertz_lu()` draws only among the
+   patients who have it: never Inf, where 82% should be in the probe.
+   With shape 0, the three conditional Gompertz functions give NaN
+   (flexsurv: the exponential).
+4. `rbeta_mse()` and `qbeta_mse()` with a standard error of 0 give 0.5,
+   whatever the mean; `qgamma_mse()` gives the mean but warns "NaNs
+   produced".
+5. `rdirichlet_prob()` keeps the means of each row, but its draws do not
+   have the standard errors given (0.021 for a cell given 0.07, in its
+   own example), and its example's rows sum to 0.9, 1.2 and 0.9 (its
+   columns sum to 1).
+6. `rpoisgamma()`: with `theta`, the same seed gives other draws (the
+   gamma rates are drawn before the seed is set); without `theta`,
+   `return_ind_rate = TRUE` fails ("object 'rate_par' not found").
+7. Help pages: `pcond_gompertz()` returns the probability of the event
+   by the time, not the survival its page names; `cond_dirichlet()`
+   returns the conditional means as one vector, not the "List of length
+   2" of alpha parameters its page names.
+
+WARDEN's code stays as it is (D81, D82): fixing it is the user's call
+(D114 [discuss]). The tests pin what is right, and state what is wrong
+as tests skipped until D114 is decided, so that the fix is a matter of
+removing the skips. Meanwhile PEx Easy protects its users from the two
+problems that bias results silently in formulas a user would write:
+`pex_validate()` warns about a normal draw of `draw_tte()` without
+`beta_tx` (1), and the help's example of `beta_tx` uses a hazard ratio
+where it is one (2). The others give NaN or an error, which stops the
+simulation (3, 6), or need inputs that PEx Easy refuses or that a user
+rarely gives (4, 5).
+
+Specification (10.25).
+
+1. A new test file, `tests/testthat/test-calculator_f.R`, checks
+   against base R, flexsurv and closed forms: `draw_tte()`'s
+   parametrizations and `beta_tx`; the moments of `rbeta_mse()`,
+   `qbeta_mse()`, `rgamma_mse()` and `qgamma_mse()`, and the gamma's
+   standard error of 0; `rdirichlet()` and the means of
+   `rdirichlet_prob()`; the conditional Gompertz functions with a
+   positive shape; `rpoisgamma()`'s counts; `cond_mvn()` with one known
+   value; `cond_dirichlet()`. Problems 1, 3, 4 and 6 have tests of what
+   is right, skipped with the reason "D114 [discuss]". The tests are
+   quick (seeded, under a few seconds in all).
+2. `pex_validate()` of a simulation warns, for each item or reaction
+   (formula or condition) that calls `draw_tte()` with "norm" or
+   "mvnorm" (a text, by position or by name) and no `beta_tx`: the draws
+   are around `coef1` minus 1, and `beta_tx = 0` draws around `coef1`.
+   A formula that gives `beta_tx`, or another distribution, or a
+   distribution that is not a text, is not warned about. (Calculations
+   and resources take the functions of cohort models, without
+   `draw_tte()`.)
+3. The help of simulation formulas (`.pex_des_formula_help()`) says what
+   `beta_tx` does for "norm" and for "gamma" and "gengamma", and its
+   example uses "weibullPH" with a hazard ratio.
+4. D114 [discuss] lists the problems and the options; a NEWS bullet for
+   the warning; the function index; CLAUDE.md's test files and its list
+   of untested files.
+
+Plan (10.25). (a) Write the test file and the new blocks for the warning
+in `test-pex_des_f.R`; run them: the WARDEN tests pass or skip, the
+warning blocks fail. (b) Add `.pex_des_shifted_normal()` next to
+`.pex_des_draws()` and the warning in `.pex_check_des_resources()`'s
+neighbor, a new `.pex_check_des_normal()` called by
+`.pex_check_des_structure()`; edit the help row. (c) Run the new blocks,
+test-pex_des_f.R, test-pex_model_f.R and the full suite; check that no
+example gets the warning. (d) Code review; documentation; commit.
+
+Plan review (10.25). Each item has its steps: 1 (a), 2 (a, b, c), 3 (b),
+4 (d). The skipped tests carry the expected values, so that D114's fix,
+if the user approves one, is checked by the same tests. The warning
+looks only at literal distributions: a distribution computed in the
+formula cannot be known before the run, and is rare.
+
+Status (10.25). Done. `test-calculator_f.R` has 13 blocks: 9 pass and 4
+are skipped with the reason "D114 [discuss]" (normal draws, a standard
+error of 0, a Gompertz shape of 0 or below, `rpoisgamma()`'s seeds and
+rates); it takes 2.3 s. While it was written, one of its expectations
+failed for want of digits, not for WARDEN: the conditional Gompertz
+probability at 20 years after age 50 is 1 - 2e-12, from which no
+quantile keeps its digits, so the check of `qcond_gompertz()` moved to
+0.5, 2 and 5 years. The new block of `test-pex_des_f.R` failed before
+the warning (no warning) and passes after it; no example model gets the
+warning. `test-pex_des_f.R` fails the same 5 blocks as before (5.1),
+`test-pex_model_f.R` and `test-pex_expr_f.R` pass. Full suite: 995
+blocks, 38 failing (22 failed, 16 errors), none new and none fixed;
+7,474 expectations pass (7,427 before), 6 are skipped. One earlier run
+of four test files together stopped without a summary in
+`test-pex_des_f.R`, after its known failures; the file alone and the
+full suite then ran to the end. Probes: `draw_tte()` with `beta_tx = 0`
+draws as `rnorm()` and `MASS::mvrnorm()` do, around `coef1`. The
+function index now checks WARDEN's files too: 52 of their ranges were
+out of date (WARDEN's code is unchanged; the index was), and so was
+`discrete_resource_clone()`'s.
+
+Code review (10.25). Five findings, none in the warning. The help row
+now names "mvnorm" with "norm", and says that "beta" and "poisgamma"
+ignore `beta_tx`. CLAUDE.md and D114 say that the test file also covers
+`qcond_gompertz()`, of WARDEN's compiled code. The two other findings
+are about the new tests, frozen after their step: a running test of
+`beta_tx = 0`, and a skip reason that names both of `rpoisgamma()`'s
+problems (5.1 item 37; probes agree). D114 says that the expected rates
+without `theta` are the test's choice. The stale index range was fixed.

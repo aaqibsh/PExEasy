@@ -1639,6 +1639,27 @@ test_that("a model with resources warns when it is not constrained, draws in rea
   expect_false(any(grepl("spare", des_checks(only_res, "warning")$message)))
 })
 
+test_that("a normal draw of draw_tte() without beta_tx warns that it is 1 lower than coef1", {
+  m <- pex_test_des()
+  m$items <- rbind(m$items, data.frame(
+    name = c("z1", "z2", "z3", "z4", "z5"), description = "", level = "patient", output = FALSE,
+    expression = c("draw_tte(1, \"norm\", 10, 1)",
+                   "draw_tte(1, coef1 = c(10, 20), coef2 = diag(2), dist = \"mvnorm\")",
+                   "draw_tte(1, \"norm\", 10, 1, beta_tx = 0)", "draw_tte(1, \"lnorm\", 2, 0)",
+                   "draw_tte(1, if (z4 > 1) \"norm\" else \"lnorm\", 2, 0)")))
+  m$reactions <- rbind(m$reactions, data.frame(
+    event = "check", strategy = "", action = "set", target = "c_inst",
+    expression = c("cost_check + draw_tte(1, \"norm\", 0, 1)", "cost_check"),
+    condition = c("", "draw_tte(1, \"norm\", 0, 1) > 0")))
+  expect_identical(nrow(des_checks(m)), 0L)
+  w <- des_checks(m, "warning")
+  hit <- w[grepl("beta_tx", w$message), ]
+  expect_identical(paste(hit$section, hit$item),
+                   c("Items z1", "Items z2", "Reactions row 12", "Reactions row 13"))
+  expect_match(hit$message[1], "^Item 'z1': .*1 lower than coef1.*beta_tx = 0")
+  expect_match(hit$message[3], "^Reactions row 12 \\(event 'check'\\): ")
+})
+
 test_that("resource functions, release and next_event_time() are written for WARDEN's constrained engine", {
   expect_identical(deparse1(.pex_des_rename(quote(n_free(beds) + n_using(beds)))),
                    "beds$n_free() + beds$n_using()")
