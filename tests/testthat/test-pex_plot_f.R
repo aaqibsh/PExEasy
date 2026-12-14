@@ -327,6 +327,19 @@ test_that("pex_plot_enbs refuses rows taken from a result and changed values", {
   }
 })
 
+test_that("pex_plot_enbs draws the bands of a study's uncertain costs", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  ev <- structure(data.frame(n = c(10, 100, 1000), evsi = c(0.5, 1, 1.2)), wtp = 100, evpi = 2,
+                  evppi = 1.5, population = 1, design = "binary", parameters = "a")
+  en <- pex_enbs(ev, 100, 1, population = 1000, cost_per_person_range = c(0.5, 3.5))
+  expect_invisible(pex_plot_enbs(en))
+  expect_gte(graphics::par("usr")[4], en$cost[3] + 1.96 * en$cost_sd[3])
+  expect_lte(graphics::par("usr")[3], en$enbs[3] - 1.96 * en$enbs_sd[3])
+  pex_plot_enbs(pex_enbs(ev, 100, 1, population = 1000))
+  expect_lt(graphics::par("usr")[4], en$cost[3] + 1.96 * en$cost_sd[3])
+})
+
 test_that("value of information plots draw the standard errors of their estimates", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())

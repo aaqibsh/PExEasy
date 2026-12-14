@@ -1565,6 +1565,62 @@ test_that("server gives the standard errors of a study's values when asked", {
   })
 })
 
+test_that("server takes the 95% intervals of a study's costs", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  boxes <- c("enbs_setup_low", "enbs_setup_high", "enbs_per_person_low", "enbs_per_person_high")
+  expect_true(all(boxes %in% unlist(.pex_ui())))
+  m <- pex_example("thr")
+  m$settings$wtp <- 2200
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    session$setInputs(psa_n = 200, psa_seed = 1, run_psa = 1)
+    session$setInputs(evsi_design = "normal_known", evsi_parameter = "u_successP",
+                      evsi_sd = 0.2, evsi_n = "10, 100", run_evsi = 1)
+    session$setInputs(voi_people = 1000, voi_years = 10, voi_discount = NA, enbs_setup = 5000,
+                      enbs_per_person = 12.5, enbs_setup_low = 4000)
+    expect_error(output$psa_enbs,
+                 "Give both ends of the 95% interval of the setup cost, or neither.", fixed = TRUE)
+    session$setInputs(enbs_setup_high = 4500)
+    expect_error(output$psa_enbs,
+                 paste("The 95% interval of the setup cost must run from a cost of 0 or more to",
+                       "one at least as high, and hold the setup cost."), fixed = TRUE)
+    session$setInputs(enbs_setup_low = -1, enbs_setup_high = 7000)
+    expect_error(output$psa_enbs, "The 95% interval of the setup cost must run", fixed = TRUE)
+    session$setInputs(enbs_setup_low = 4000, enbs_per_person_high = 20)
+    expect_error(output$psa_enbs,
+                 "Give both ends of the 95% interval of the cost per person, or neither.",
+                 fixed = TRUE)
+    session$setInputs(enbs_per_person_low = 25)
+    expect_error(output$psa_enbs,
+                 paste("The 95% interval of the cost per person must run from a cost of 0 or",
+                       "more to one at least as high, and hold the cost per person."),
+                 fixed = TRUE)
+    session$setInputs(enbs_per_person_low = 10)
+    ref <- pex_enbs(evsi_current(), 5000, 12.5, population = voi_population(),
+                    setup_cost_range = c(4000, 7000), cost_per_person_range = c(10, 20))
+    expect_identical(enbs_state()$res, ref)
+    note <- output$enbs_note$html
+    expect_match(note, paste("It costs GBP 5,000 (95% interval GBP 4,000 to GBP 7,000) to set up",
+                             "and GBP 12.50 (95% interval GBP 10 to GBP 20) per person."),
+                 fixed = TRUE)
+    expect_match(note, "The probability that a study of", fixed = TRUE)
+    expect_match(note, paste("The bands span 1.96 standard deviations either side of the cost",
+                             "and of the ENBS"), fixed = TRUE)
+    expect_match(output$enbs_table, "Probability worth its cost", fixed = TRUE)
+    expect_match(output$enbs_table, "Standard deviation of the ENBS", fixed = TRUE)
+    html <- paste(readLines(output$dl_report, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "(95% interval GBP 4,000 to GBP 7,000)", fixed = TRUE)
+    md <- paste(readLines(output$dl_methods_md, encoding = "UTF-8"), collapse = "\n")
+    expect_match(md, "| GBP 4,000 to GBP 7,000 | GBP 10 to GBP 20 |", fixed = TRUE)
+    session$setInputs(enbs_setup_low = NA, enbs_setup_high = NA, enbs_per_person_low = NA,
+                      enbs_per_person_high = NA)
+    expect_identical(enbs_state()$res,
+                     pex_enbs(evsi_current(), 5000, 12.5, population = voi_population()))
+  })
+})
+
 test_that("server shows the convergence of the PSA", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

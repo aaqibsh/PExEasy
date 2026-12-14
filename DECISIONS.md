@@ -3554,3 +3554,42 @@ later), **Open** (needs your input before going further).
   standard errors come with its result), and the methods give the method
   and what the standard errors show. The boxes are not saved with the
   model, as a test pins the analysis settings' names (5.1 item 13).
+
+### D109. A study's uncertain costs — Adopted **[discuss]**
+- **What:** `pex_enbs()` takes each of a study's costs as a 95% interval
+  (`setup_cost_range`, `cost_per_person_range`) around the cost given, and
+  then gives, for each size, the standard deviation of the cost and of the
+  ENBS and the probability that the study is worth its cost, that its ENBS
+  is above 0 (10.18). The print, the plot, the app's card *Net benefit of
+  a study*, the report and the methods show them.
+- **Why:** a study's costs are seldom known before it is planned, and a
+  size with a positive ENBS may still have a fair chance of not being
+  worth its cost; voi's `enbs()` gives this probability (D107 [discuss] 2,
+  D108 [discuss] 4).
+- **How:** a cost's standard deviation is its interval's width over 2 x
+  1.96, that of a normal distribution's 95% interval; the cost's standard
+  deviation at a size adds the setup cost's and that of the cost per
+  person times the people in the study (2n for a trial) as independent;
+  the ENBS's adds the population EVSI's standard error, when it has one;
+  the probability is that of a normal distribution above 0. The interval
+  comes apart from the cost, which must lie within it, as a test refuses
+  two numbers for a cost (5.1 rule). A result with known costs is
+  unchanged. A probability is never shown as 100% or 0% unless it is
+  (">99%", "<1%"). Checked against voi's `enbs()`, exact, with each
+  interval widened by 4 / 3.92 for voi's divisor. voi reads the EVSI's
+  standard error from a column `sd` where its `evsi()` names it `se`, so
+  that its own EVSI's standard errors are left out, and multiplies it by
+  the square of the population multiplier, which makes its standard
+  deviation of the ENBS too large by that multiplier (1,000 times for
+  1,000 people); with a population of one both agree.
+- **[discuss]:** (1) The divisor: 3.92 makes the stated interval that of
+  the normal distribution used for the probability; voi's 4 gives standard
+  deviations 2% smaller. (2) Costs are taken as normal, centered on the
+  estimate, even when the interval is not symmetric about it; a gamma or
+  log-normal distribution would suit skewed costs (voi works out
+  log-normal moments but does not use them). (3) The probability mixes the
+  costs' uncertainty with the EVSI's standard error, which measures how
+  precisely the samples determine the regressions, not the EVSI's
+  uncertainty (D108 [discuss] 1), as voi does; without a standard error
+  the EVSI is taken as known. (4) The two costs are taken as independent
+  of each other and of the EVSI.

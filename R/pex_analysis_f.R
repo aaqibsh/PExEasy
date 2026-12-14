@@ -2164,10 +2164,22 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #' smoothing: the best size is the best of those given, so a finer grid of
 #' sizes gives a finer answer. As the EVSI estimates are noisy, the sizes
 #' whose ENBS is within 5% of the highest (voi's `pcut`) are given too: they
-#' are nearly as good, and another PSA could make one of them the best. The
-#' costs are taken as known, so an EVSI with standard errors (`pex_evsi(se =
-#' TRUE)`) gives the ENBS's; voi can also take ranges of costs, with the
-#' EVSI's standard error, to give the probability that the ENBS is above 0.
+#' are nearly as good, and another PSA could make one of them the best.
+#'
+#' A cost is known unless given a 95% interval (`setup_cost_range`,
+#' `cost_per_person_range`). With known costs, an EVSI with standard errors
+#' (`pex_evsi(se = TRUE)`) gives the ENBS's. An uncertain cost is taken as
+#' normal, with a standard deviation of its interval's width over 2 x 1.96
+#' (voi divides by 4, which makes it 2% smaller), and the costs as
+#' independent of each other and of the EVSI's estimate. Only an interval's
+#' width is used, the cost being the mean, so an interval that is far from
+#' symmetric about its cost is not reproduced. The standard
+#' deviation of the ENBS of a size is then the square root of the sum of the
+#' squares of those of the setup cost, of the cost of the people in the study
+#' and of the population EVSI (its standard error, where there is one), and
+#' the probability that a study of that size is worth its cost is that of an
+#' ENBS above 0 under a normal distribution with that standard deviation, as
+#' voi's `enbs()` works them out.
 #'
 #' @param evsi A result of [pex_evsi()].
 #' @param setup_cost The cost of setting up the study, whatever its size: a
@@ -2178,17 +2190,26 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'   [pex_population()]. By default, the population the EVSI was estimated
 #'   for, which must then not be 1 (a value per person); a population given
 #'   with an EVSI for another population rescales it.
+#' @param setup_cost_range,cost_per_person_range Optional 95% intervals of
+#'   the costs, when they are uncertain: each the lower and upper ends, two
+#'   numbers of 0 or more that hold the cost, which stays the estimate.
+#'   `NULL` (the default) for a known cost.
 #'
 #' @return A data frame of class `pex_enbs` with one row per size, in the
 #'   EVSI's order: `n` (as in the EVSI), `people` (`n`, or `2 * n` for a
 #'   trial), `evsi` (for the population), `cost`, `enbs` and, when the EVSI
 #'   has standard errors (`pex_evsi(se = TRUE)`), `se`: the standard error of
-#'   the population EVSI, and of the ENBS as the costs are known. Its
-#'   attributes are `best_n` (the size with the highest ENBS, the smallest of
-#'   tied sizes), `best_enbs`, `near` (the smallest and largest sizes whose
-#'   ENBS is within 5% of the highest), `population`, `setup_cost`,
-#'   `cost_per_person`, and the EVSI's `wtp`, `evpi` and `evppi` (both for
-#'   the population), `design`, `parameters`, `sd` and `seed`.
+#'   the population EVSI (and of the ENBS, when the costs are known). With an
+#'   interval of a cost, also `cost_sd`, the standard deviation of the
+#'   study's cost; `enbs_sd`, that of the ENBS; and `p_worth`, the
+#'   probability that a study of that size is worth its cost (both `NA`
+#'   where the EVSI's standard error is). Its attributes are `best_n` (the
+#'   size with the highest ENBS, the smallest of tied sizes), `best_enbs`,
+#'   `near` (the smallest and largest sizes whose ENBS is within 5% of the
+#'   highest), `population`, `setup_cost`, `cost_per_person`, the intervals
+#'   given (`setup_cost_range`, `cost_per_person_range`), and the EVSI's
+#'   `wtp`, `evpi` and `evppi` (both for the population), `design`,
+#'   `parameters`, `sd` and `seed`.
 #' @references Ades AE, Lu G, Claxton K. Expected value of sample information
 #'   calculations in medical decision modeling. Med Decis Making.
 #'   2004;24(2):207-227. \doi{10.1177/0272989X04263162}
@@ -2203,7 +2224,16 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #'                population = pex_population(40000, years = 10))
 #' en
 #' pex_plot_enbs(en, currency = "GBP")
-pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
+#' # The same costs, uncertain: the probability that each size is worth its
+#' # cost, with bands around the cost and the ENBS
+#' unsure <- pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
+#'                    population = pex_population(40000, years = 10),
+#'                    setup_cost_range = c(60000, 140000),
+#'                    cost_per_person_range = c(300, 700))
+#' unsure
+#' pex_plot_enbs(unsure, currency = "GBP")
+pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL,
+                     setup_cost_range = NULL, cost_per_person_range = NULL) {
   if (!.pex_is_evsi(evsi)) {
     stop("pex_enbs(): 'evsi' must be the result of pex_evsi().", call. = FALSE)
   }
@@ -2213,6 +2243,15 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
   }
   if (!cost_ok(cost_per_person)) {
     stop("pex_enbs(): 'cost_per_person' must be a number of 0 or more.", call. = FALSE)
+  }
+  if (!is.null(setup_cost_range) && !.pex_cost_range_ok(setup_cost_range, setup_cost)) {
+    stop("pex_enbs(): 'setup_cost_range' must be NULL or two numbers of 0 or more, the lower ",
+         "and upper ends of a 95% interval that holds 'setup_cost'.", call. = FALSE)
+  }
+  if (!is.null(cost_per_person_range) &&
+      !.pex_cost_range_ok(cost_per_person_range, cost_per_person)) {
+    stop("pex_enbs(): 'cost_per_person_range' must be NULL or two numbers of 0 or more, the ",
+         "lower and upper ends of a 95% interval that holds 'cost_per_person'.", call. = FALSE)
   }
   if (!is.null(population) && !(is.numeric(population) && length(population) == 1L &&
                                 is.finite(population) && population > 0)) {
@@ -2238,10 +2277,26 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
   out <- data.frame(n = evsi$n, people = people, evsi = value, cost = cost,
                     enbs = value - cost)
   if (!is.null(evsi[["se"]])) out$se <- evsi[["se"]] * scale
+  if (!is.null(setup_cost_range) || !is.null(cost_per_person_range)) {
+    # A cost's 95% interval is taken as a normal distribution's (D109), whose
+    # standard deviation is the width over 2 x 1.96. The ENBS's standard
+    # deviation adds the population EVSI's standard error, where there is
+    # one, and the probability that a study is worth its cost is that of an
+    # ENBS above 0: as voi's enbs() works them out, by the same operations.
+    sd_of <- \(range) if (is.null(range)) 0 else diff(range) / (2 * stats::qnorm(0.975))
+    out$cost_sd <- sqrt(sd_of(setup_cost_range)^2 + people^2 * sd_of(cost_per_person_range)^2)
+    se <- if (is.null(out[["se"]])) 0 else out$se
+    out$enbs_sd <- sqrt(se^2 + out$cost_sd^2)
+    out$p_worth <- stats::pnorm(0, out$enbs, out$enbs_sd, lower.tail = FALSE)
+  }
   best <- .pex_enbs_best(out$n, out$enbs)
   structure(out, class = c("pex_enbs", "data.frame"), best_n = best$n,
             best_enbs = best$enbs, near = best$near, population = population,
             setup_cost = setup_cost, cost_per_person = cost_per_person,
+            setup_cost_range = if (!is.null(setup_cost_range)) as.numeric(setup_cost_range),
+            cost_per_person_range = if (!is.null(cost_per_person_range)) {
+              as.numeric(cost_per_person_range)
+            },
             wtp = attr(evsi, "wtp"), evpi = attr(evsi, "evpi") * scale,
             evppi = attr(evsi, "evppi") * scale, design = design,
             parameters = attr(evsi, "parameters"), sd = attr(evsi, "sd"),
@@ -2257,10 +2312,18 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
        near = range(n[enbs >= best - abs(0.05 * best)]))
 }
 
+# Whether `range` is the 95% interval of a cost (D109): two finite numbers of
+# 0 or more, in order, that hold `cost`.
+.pex_cost_range_ok <- function(range, cost) {
+  is.numeric(range) && length(range) == 2L && all(is.finite(range)) && range[1L] >= 0 &&
+    range[1L] <= cost && cost <= range[2L]
+}
+
 # Whether `x` is a whole result of pex_enbs(): its columns with finite values
 # (standard errors of 0 or more, or NA), sizes of at least 1 (for the plot's
-# log axis) and valid attributes for its print and plot. Changed values print
-# as a data frame.
+# log axis) and valid attributes for its print and plot. The columns of
+# uncertain costs (D109) come together, with at least one cost's interval,
+# and an interval only with them. Changed values print as a data frame.
 .pex_is_enbs <- function(x) {
   columns <- c("n", "evsi", "cost", "enbs")
   one <- \(a) is.numeric(a) && length(a) == 1L && is.finite(a)
@@ -2274,11 +2337,24 @@ pex_enbs <- function(evsi, setup_cost, cost_per_person, population = NULL) {
     return(FALSE)
   }
   k <- if (design == "trial_binary") 2L else 1L
-  is.character(parameters) && length(parameters) == k &&
-    one(attr(x, "wtp")) && one(attr(x, "population")) && attr(x, "population") > 0 &&
-    one(attr(x, "setup_cost")) && attr(x, "setup_cost") >= 0 &&
-    one(attr(x, "cost_per_person")) && attr(x, "cost_per_person") >= 0 &&
-    (design != "normal_known" || (one(attr(x, "sd")) && attr(x, "sd") > 0))
+  if (!(is.character(parameters) && length(parameters) == k &&
+        one(attr(x, "wtp")) && one(attr(x, "population")) && attr(x, "population") > 0 &&
+        one(attr(x, "setup_cost")) && attr(x, "setup_cost") >= 0 &&
+        one(attr(x, "cost_per_person")) && attr(x, "cost_per_person") >= 0 &&
+        (design != "normal_known" || (one(attr(x, "sd")) && attr(x, "sd") > 0)))) {
+    return(FALSE)
+  }
+  costs <- c("setup_cost", "cost_per_person")
+  given <- vapply(costs, \(a) !is.null(attr(x, paste0(a, "_range"))), logical(1))
+  for (a in costs[given]) {
+    if (!.pex_cost_range_ok(attr(x, paste0(a, "_range")), attr(x, a))) return(FALSE)
+  }
+  spread <- c("cost_sd", "enbs_sd", "p_worth") %in% names(x)
+  if (!any(spread)) return(!any(given))
+  p <- x[["p_worth"]]
+  all(spread) && any(given) && is.numeric(x$cost_sd) && all(is.finite(x$cost_sd)) &&
+    all(x$cost_sd >= 0) && is.numeric(x$enbs_sd) && .pex_se_ok(x$enbs_sd) &&
+    is.numeric(p) && all(is.na(p) | (p >= 0 & p <= 1))
 }
 
 #' @export
@@ -2289,8 +2365,8 @@ print.pex_enbs <- function(x, ...) {
   cat("Expected net benefit of sampling (ENBS) at ", .pex_num_label(attr(x, "wtp"), 6),
       " per QALY\nStudy: ", .pex_evsi_study(x), "\nPopulation ",
       .pex_report_num(attr(x, "population")), "; the study costs ",
-      .pex_report_num(attr(x, "setup_cost")), " to set up and ",
-      .pex_report_num(attr(x, "cost_per_person")), " per person",
+      .pex_enbs_cost(x, "setup_cost", .pex_report_num), " to set up and ",
+      .pex_enbs_cost(x, "cost_per_person", .pex_report_num), " per person",
       if (identical(attr(x, "design"), "trial_binary")) " (two groups of each size)", "\n\n",
       sep = "")
   print(.pex_enbs_table(x), row.names = FALSE, right = TRUE)

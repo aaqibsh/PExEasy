@@ -1334,6 +1334,31 @@ and the report and the methods include them: with the argument `evppi_se`
 of `pex_report()` and `pex_methods()` for the EVPPIs, and with the result
 given as `evsi` or `enbs` for a study.
 
+A study's costs are often uncertain too. Given the 95% interval of either
+cost (`setup_cost_range`, `cost_per_person_range`), `pex_enbs()` takes the
+cost as normal, with a standard deviation of the interval's width over 3.92,
+and gives the standard deviation of each size's ENBS, from those of the
+costs and of the population EVSI when it has standard errors, and the
+probability that a study of that size is worth its cost, that its ENBS is
+above 0, as voi's `enbs()` does. With a setup cost between $300,000 and
+$700,000 and $2,000 to $8,000 per patient, every size of the costing study
+is almost surely worth its cost, as the costs' uncertainty is small next to
+its value:
+
+```{r}
+en_unsure <- pex_enbs(ev_cost, setup_cost = 500000, cost_per_person = 5000,
+                      population = pex_population(10000, years = 10),
+                      setup_cost_range = c(300000, 700000),
+                      cost_per_person_range = c(2000, 8000))
+en_unsure
+pex_plot_enbs(en_unsure, currency = "USD")
+```
+
+A probability is shown as ">99%" or "<1%" when it is that close to 1 or 0
+but not exactly so. The plot draws bands 1.96 standard deviations either
+side of the cost and of the ENBS. In the app, the card *Net benefit of a
+study* takes the interval of each cost in the boxes beside it.
+
 PSA results are averages over random samples, so they have a Monte Carlo
 error, which shrinks as samples are added. `pex_convergence()` gives the
 mean incremental net monetary benefit after each sample with its 95% Monte

@@ -4,7 +4,14 @@
 \alias{pex_enbs}
 \title{Expected net benefit of sampling}
 \usage{
-pex_enbs(evsi, setup_cost, cost_per_person, population = NULL)
+pex_enbs(
+  evsi,
+  setup_cost,
+  cost_per_person,
+  population = NULL,
+  setup_cost_range = NULL,
+  cost_per_person_range = NULL
+)
 }
 \arguments{
 \item{evsi}{A result of \code{\link[=pex_evsi]{pex_evsi()}}.}
@@ -19,18 +26,28 @@ groups of a trial): a number of 0 or more.}
 \code{\link[=pex_population]{pex_population()}}. By default, the population the EVSI was estimated
 for, which must then not be 1 (a value per person); a population given
 with an EVSI for another population rescales it.}
+
+\item{setup_cost_range, cost_per_person_range}{Optional 95\% intervals of
+the costs, when they are uncertain: each the lower and upper ends, two
+numbers of 0 or more that hold the cost, which stays the estimate.
+\code{NULL} (the default) for a known cost.}
 }
 \value{
 A data frame of class \code{pex_enbs} with one row per size, in the
 EVSI's order: \code{n} (as in the EVSI), \code{people} (\code{n}, or \code{2 * n} for a
 trial), \code{evsi} (for the population), \code{cost}, \code{enbs} and, when the EVSI
 has standard errors (\code{pex_evsi(se = TRUE)}), \code{se}: the standard error of
-the population EVSI, and of the ENBS as the costs are known. Its
-attributes are \code{best_n} (the size with the highest ENBS, the smallest of
-tied sizes), \code{best_enbs}, \code{near} (the smallest and largest sizes whose
-ENBS is within 5\% of the highest), \code{population}, \code{setup_cost},
-\code{cost_per_person}, and the EVSI's \code{wtp}, \code{evpi} and \code{evppi} (both for
-the population), \code{design}, \code{parameters}, \code{sd} and \code{seed}.
+the population EVSI (and of the ENBS, when the costs are known). With an
+interval of a cost, also \code{cost_sd}, the standard deviation of the
+study's cost; \code{enbs_sd}, that of the ENBS; and \code{p_worth}, the
+probability that a study of that size is worth its cost (both \code{NA}
+where the EVSI's standard error is). Its attributes are \code{best_n} (the
+size with the highest ENBS, the smallest of tied sizes), \code{best_enbs},
+\code{near} (the smallest and largest sizes whose ENBS is within 5\% of the
+highest), \code{population}, \code{setup_cost}, \code{cost_per_person}, the intervals
+given (\code{setup_cost_range}, \code{cost_per_person_range}), and the EVSI's
+\code{wtp}, \code{evpi} and \code{evppi} (both for the population), \code{design},
+\code{parameters}, \code{sd} and \code{seed}.
 }
 \description{
 Weighs the value of a study against its cost for each number of people in
@@ -50,9 +67,22 @@ The ENBS of each size is as in the voi package's \code{enbs()} without
 smoothing: the best size is the best of those given, so a finer grid of
 sizes gives a finer answer. As the EVSI estimates are noisy, the sizes
 whose ENBS is within 5\% of the highest (voi's \code{pcut}) are given too: they
-are nearly as good, and another PSA could make one of them the best. The
-costs are taken as known, so an EVSI with standard errors (\code{pex_evsi(se = TRUE)}) gives the ENBS's; voi can also take ranges of costs, with the
-EVSI's standard error, to give the probability that the ENBS is above 0.
+are nearly as good, and another PSA could make one of them the best.
+
+A cost is known unless given a 95\% interval (\code{setup_cost_range},
+\code{cost_per_person_range}). With known costs, an EVSI with standard errors
+(\code{pex_evsi(se = TRUE)}) gives the ENBS's. An uncertain cost is taken as
+normal, with a standard deviation of its interval's width over 2 x 1.96
+(voi divides by 4, which makes it 2\% smaller), and the costs as
+independent of each other and of the EVSI's estimate. Only an interval's
+width is used, the cost being the mean, so an interval that is far from
+symmetric about its cost is not reproduced. The standard
+deviation of the ENBS of a size is then the square root of the sum of the
+squares of those of the setup cost, of the cost of the people in the study
+and of the population EVSI (its standard error, where there is one), and
+the probability that a study of that size is worth its cost is that of an
+ENBS above 0 under a normal distribution with that standard deviation, as
+voi's \code{enbs()} works them out.
 }
 \examples{
 psa <- pex_run_psa(pex_example("thr"), n_sim = 2000, seed = 1)
@@ -62,6 +92,14 @@ en <- pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
                population = pex_population(40000, years = 10))
 en
 pex_plot_enbs(en, currency = "GBP")
+# The same costs, uncertain: the probability that each size is worth its
+# cost, with bands around the cost and the ENBS
+unsure <- pex_enbs(ev, setup_cost = 100000, cost_per_person = 500,
+                   population = pex_population(40000, years = 10),
+                   setup_cost_range = c(60000, 140000),
+                   cost_per_person_range = c(300, 700))
+unsure
+pex_plot_enbs(unsure, currency = "GBP")
 }
 \references{
 Ades AE, Lu G, Claxton K. Expected value of sample information

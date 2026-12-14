@@ -711,6 +711,60 @@ test_that("the report gives the standard errors of a study and of its net benefi
   expect_false(grepl(">Standard error</th>", html, fixed = TRUE))
 })
 
+test_that("the report gives the costs' intervals and the probability a study is worth its cost", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  e <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200)
+  pop <- pex_population(1000, 10)
+  en <- pex_enbs(e, setup_cost = 5000, cost_per_person = 12.5, population = pop,
+                 setup_cost_range = c(4000, 7000), cost_per_person_range = c(10, 20))
+  html <- pex_report(m, psa = psa, population = pop, evsi = e, enbs = en)
+  expect_match(html, paste("It costs GBP 5,000 (95% interval GBP 4,000 to GBP 7,000) to set up",
+                           "and GBP 12.50 (95% interval GBP 10 to GBP 20) per person.</p>"),
+               fixed = TRUE)
+  expect_match(html, paste("Where a cost is uncertain, its 95% interval gives it a standard",
+                           "deviation of the interval's width over 3.92, as for a normal",
+                           "distribution. The standard deviation of the ENBS of a size is the",
+                           "square root of the sum of the squares of those of the setup cost, of",
+                           "the cost of its people and, where given, of the population EVSI (its",
+                           "standard error); the probability that the size is worth its cost is",
+                           "that of an ENBS above 0 under a normal distribution with that",
+                           "standard deviation, as voi's enbs() works it out. The bands around",
+                           "the cost and the ENBS span 1.96 standard deviations either side."),
+               fixed = TRUE)
+  expect_match(html, paste0("<th class=\"num\">ENBS</th><th class=\"num\">Standard deviation of ",
+                            "the ENBS</th><th class=\"num\">Probability worth its cost</th>"),
+               fixed = TRUE)
+  best <- which.max(en$enbs)
+  expect_match(html, paste0("The probability that a study of ", en$n[best], " people is worth ",
+                            "its cost is ", .pex_xml(.pex_pct(en$p_worth[best])), ".</p>"),
+               fixed = TRUE)
+  expect_false(grepl("as the costs are known", html, fixed = TRUE))
+  ev <- structure(data.frame(n = c(10, 100), evsi = c(0.2, 5), se = c(0.1, 0.5)), wtp = 2200,
+                  evpi = pex_evpi(psa, 2200)$evpi, evppi = 6, population = 1, design = "binary",
+                  parameters = "omrPTHR", seed = 1)
+  ranged <- pex_enbs(ev, 1000, 0, population = pop, setup_cost_range = c(500, 3000))
+  html <- pex_report(m, psa = psa, population = pop, enbs = ranged)
+  expect_match(html, "<td class=\"num\">&gt;99%</td></tr>", fixed = TRUE)
+  expect_match(html, "The probability that a study of 100 people is worth its cost is &gt;99%.",
+               fixed = TRUE)
+  expect_false(grepl("as the costs are known", html, fixed = TRUE))
+  both <- pex_report(m, psa = psa, population = pop,
+                     enbs = list(pex_enbs(ev, 1000, 0, population = pop), ranged))
+  expect_match(both, paste("Where the costs are known, the standard errors are those of the",
+                           "population EVSI and of the ENBS, and the band around the ENBS spans",
+                           "1.96 of them either side. Where a cost is uncertain"), fixed = TRUE)
+  expect_false(grepl("as the costs are known", both, fixed = TRUE))
+})
+
+test_that(".pex_pct shows a probability near 1 or 0 as uncertain unless it is certain", {
+  expect_equal(.pex_pct(c(0, 0.004, 0.01, 0.5, 0.837, 0.99, 0.994, 1, NA)),
+               c("<1%", "<1%", "1%", "50%", "84%", "99%", ">99%", ">99%", "-"))
+  expect_equal(.pex_pct(c(0, 1, 1, 0.5), certain = c(TRUE, TRUE, FALSE, TRUE)),
+               c("0%", "100%", ">99%", "50%"))
+})
+
 test_that("the report shows the survival curves and their medians", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_psm()

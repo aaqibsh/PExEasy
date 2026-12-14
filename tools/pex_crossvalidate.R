@@ -5591,6 +5591,63 @@ if (has("mgcv", "voi")) {
   )
 }
 
+# voi: a study's uncertain costs ---------------------------------------------------
+
+# pex_enbs() with the 95% interval of each cost (D109) gives the standard
+# deviation of the ENBS and the probability that a study is worth its cost
+# as voi's enbs() does. Given three numbers for a cost, voi takes the middle
+# one as the cost and their range over 4 as its standard deviation, where PEx
+# Easy divides an interval's width by 2 x 1.96: voi is given each interval
+# widened about its midpoint by 4 / (2 x 1.96), with the cost as the middle
+# number, and a trial's cost per person doubled, as above. Each ENBS, its
+# standard deviation and the probability that the study is worth its cost,
+# exact: the studies above for their populations, and the Sick-Sicker study
+# with its EVSI's standard errors for a population of 1. voi reads those from
+# a column sd, where its own evsi(se = TRUE) names them se, so that
+# enbs(evsi(..., se = TRUE), ...) leaves them out; and it multiplies them by
+# the square of the population multiplier, which makes its standard
+# deviation of the ENBS too large for any other population.
+if (has("mgcv", "voi")) {
+  uncertain_rows <- function(ev, label, setup, per_person, population) {
+    ours <- pex_enbs(ev, setup[2], per_person[2], population,
+                     setup_cost_range = setup[-2], cost_per_person_range = per_person[-2])
+    widen <- function(x) {
+      half <- 2 * (x[3] - x[1]) / (2 * stats::qnorm(0.975))
+      c((x[1] + x[3]) / 2 - half, x[2], (x[1] + x[3]) / 2 + half)
+    }
+    trial <- attr(ev, "design") == "trial_binary"
+    data <- data.frame(k = attr(ev, "wtp"), n = ev$n, evsi = ev$evsi)
+    if (!is.null(ev[["se"]])) data$sd <- ev$se
+    reference <- voi::enbs(data, costs_setup = widen(setup),
+                           costs_pp = widen(per_person) * if (trial) 2 else 1,
+                           pop = population, time = 1, dis = 0)
+    money <- \(x) format(x, big.mark = ",", scientific = FALSE)
+    interval <- \(x) paste0(money(x[2]), " (", money(x[1]), " to ", money(x[3]), ")")
+    sizes <- format(ours$n, big.mark = ",", trim = TRUE)
+    ref <- c(reference$enbs, reference$sd, reference$pce)
+    compare("ENBS of uncertain costs", voi_source, paste0(label, ", studies with uncertain costs"),
+            paste0("ENBS, WTP ", money(attr(ev, "wtp")), ": ", attr(ev, "design"), " (",
+                   paste(attr(ev, "parameters"), collapse = ", "), "); setup cost ",
+                   interval(setup), ", cost per person ", interval(per_person),
+                   ", population ", money(round(population)),
+                   if (!is.null(ev[["se"]])) ", with the EVSI's standard errors"),
+            c(paste("ENBS,", sizes), paste("SD of the ENBS,", sizes),
+              paste("Probability worth its cost,", sizes)),
+            c(ours$enbs, ours$enbs_sd, ours$p_worth), ref, exact(ref))
+  }
+  ss_cost_se <- pex_evsi(ss_psa, "c_trtA", "normal_known", sd = 5000, se = TRUE)
+  checks$enbs_uncertain <- rbind(
+    uncertain_rows(ss_cost, "Sick-Sicker, PEx Easy PSA (5,000)",
+                   setup = c(2000000, 12000000, 25000000), per_person = c(3000, 5000, 6000),
+                   population = pex_population(10000, years = 10)),
+    uncertain_rows(thr_trial, "Total hip replacement, PEx Easy PSA (5,000)",
+                   setup = c(100000, 600000, 1500000), per_person = c(150, 200, 300),
+                   population = pex_population(40000, years = 10)),
+    uncertain_rows(ss_cost_se, "Sick-Sicker, PEx Easy PSA (5,000)",
+                   setup = c(20, 50, 100), per_person = c(0.5, 1, 2), population = 1)
+  )
+}
+
 # Results ------------------------------------------------------------------------
 
 results <- do.call(rbind, checks)

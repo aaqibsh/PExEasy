@@ -1654,6 +1654,121 @@ test_that("pex_enbs keeps the EVSI's standard error, for its population", {
   expect_false(.pex_is_enbs(en))
 })
 
+test_that("pex_enbs takes the costs' 95% intervals and gives the probability a study is worth it", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5)), wtp = 2200, evpi = 5,
+                  evppi = 3, population = 1, design = "binary", parameters = "p", seed = 1)
+  z <- 2 * stats::qnorm(0.975)
+  en <- pex_enbs(ev, 10, 1, 100, setup_cost_range = c(5, 20), cost_per_person_range = c(0.5, 2))
+  expect_named(en, c("n", "people", "evsi", "cost", "enbs", "cost_sd", "enbs_sd", "p_worth"))
+  expect_equal(en$enbs, c(80, 170, 200))
+  cost_sd <- sqrt((15 / z)^2 + (c(10, 20, 40) * 1.5 / z)^2)
+  expect_equal(en$cost_sd, cost_sd)
+  expect_equal(en$enbs_sd, cost_sd)
+  expect_equal(en$p_worth, stats::pnorm(c(80, 170, 200) / cost_sd))
+  expect_equal(attributes(en)[c("best_n", "setup_cost", "cost_per_person", "setup_cost_range",
+                                "cost_per_person_range")],
+               list(best_n = 40, setup_cost = 10, cost_per_person = 1,
+                    setup_cost_range = c(5, 20), cost_per_person_range = c(0.5, 2)))
+  one <- pex_enbs(ev, 10, 1, 100, cost_per_person_range = c(1, 1.5))
+  expect_equal(one$cost_sd, c(10, 20, 40) * 0.5 / z)
+  expect_null(attr(one, "setup_cost_range"))
+  expect_equal(attr(one, "cost_per_person_range"), c(1, 1.5))
+  expect_true(.pex_is_enbs(one))
+  flat <- pex_enbs(ev, 10, 1, 100, setup_cost_range = c(10, 10))
+  expect_equal(flat$enbs_sd, c(0, 0, 0))
+  expect_equal(flat$p_worth, c(1, 1, 1))
+  expect_equal(pex_enbs(ev, 1000, 1, 100, setup_cost_range = c(1000, 1000))$p_worth, c(0, 0, 0))
+  expect_equal(pex_enbs(ev, 200, 0, 100, setup_cost_range = c(200, 200))$p_worth, c(0, 0, 1))
+  attr(ev, "design") <- "trial_binary"
+  attr(ev, "parameters") <- c("p1", "p2")
+  trial <- pex_enbs(ev, 10, 1, 100, cost_per_person_range = c(0.5, 2))
+  expect_equal(trial$cost_sd, c(20, 40, 80) * 1.5 / z)
+  expect_named(pex_enbs(ev, 10, 1, 100), c("n", "people", "evsi", "cost", "enbs"))
+})
+
+test_that("pex_enbs adds the EVSI's standard error to the costs' standard deviation", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5), se = c(0.5, NA, 0.2)),
+                  wtp = 2200, evpi = 5, evppi = 3, population = 1, design = "binary",
+                  parameters = "p", seed = 7)
+  z <- 2 * stats::qnorm(0.975)
+  en <- pex_enbs(ev, 10, 1, 100, setup_cost_range = c(5, 20))
+  expect_named(en, c("n", "people", "evsi", "cost", "enbs", "se", "cost_sd", "enbs_sd",
+                     "p_worth"))
+  expect_equal(en$se, c(50, NA, 20))
+  expect_equal(en$enbs_sd, c(sqrt(50^2 + (15 / z)^2), NA, sqrt(20^2 + (15 / z)^2)))
+  expect_equal(en$p_worth, c(stats::pnorm(80 / en$enbs_sd[1]), NA,
+                             stats::pnorm(200 / en$enbs_sd[3])))
+  expect_true(.pex_is_enbs(en))
+  expect_equal(attr(en, "best_n"), 40)
+})
+
+test_that("pex_enbs refuses an interval that does not hold its cost", {
+  ev <- structure(data.frame(n = 10, evsi = 1), wtp = 2200, evpi = 5, evppi = 3,
+                  population = 1, design = "binary", parameters = "p", seed = 1)
+  for (bad in list(c(-1, 20), c(20, 5), c(15, 20), c(1, 5), NA, c(NA, 20), "5", c(5, 10, 20),
+                   numeric(0), c(5, Inf), list(5, 20))) {
+    expect_error(pex_enbs(ev, 10, 1, 100, setup_cost_range = bad),
+                 paste("pex_enbs(): 'setup_cost_range' must be NULL or two numbers of 0 or",
+                       "more, the lower and upper ends of a 95% interval that holds",
+                       "'setup_cost'."), fixed = TRUE)
+    expect_error(pex_enbs(ev, 10, 10, 100, cost_per_person_range = bad),
+                 paste("pex_enbs(): 'cost_per_person_range' must be NULL or two numbers of 0",
+                       "or more, the lower and upper ends of a 95% interval that holds",
+                       "'cost_per_person'."), fixed = TRUE)
+  }
+})
+
+test_that("the print of pex_enbs gives the costs' intervals and the best size's probability", {
+  ev <- structure(data.frame(n = c(10, 20, 40), evsi = c(1, 2, 2.5)), wtp = 2200, evpi = 5,
+                  evppi = 3, population = 1, design = "binary", parameters = "p", seed = 1)
+  en <- pex_enbs(ev, 10, 1, 100, setup_cost_range = c(5, 800), cost_per_person_range = c(0.5, 2))
+  out <- paste(capture.output(print(en)), collapse = "\n")
+  expect_match(out, paste("the study costs 10 (95% interval 5 to 800) to set up and 1 (95%",
+                          "interval 0.5 to 2) per person"), fixed = TRUE)
+  expect_match(out, "Standard deviation of the ENBS", fixed = TRUE)
+  expect_match(out, "The probability that a study of 40 people is worth its cost is 84%.",
+               fixed = TRUE)
+  expect_equal(.pex_enbs_table(en)[["Probability worth its cost"]], c("65%", "80%", "84%"))
+  expect_equal(.pex_enbs_table(en)[["Standard deviation of the ENBS"]], c("203", "203", "203"))
+  loss <- pex_enbs(ev, 260, 1, 100, setup_cost_range = c(5, 800))
+  expect_output(print(loss), paste("No size is worth its cost: the highest ENBS, at 40 people,",
+                                   "is -50.\nThe probability that a study of 40 people is worth",
+                                   "its cost is 40%."), fixed = TRUE)
+  sure <- pex_enbs(ev, 10, 1, 100, setup_cost_range = c(10, 10))
+  expect_equal(.pex_enbs_table(sure)[["Probability worth its cost"]], rep("100%", 3))
+  attr(ev, "design") <- "trial_binary"
+  attr(ev, "parameters") <- c("p1", "p2")
+  expect_output(print(pex_enbs(ev, 10, 1, 100, setup_cost_range = c(5, 800))),
+                "The probability that a study of 40 people per group is worth its cost is",
+                fixed = TRUE)
+  ev$se <- c(0.5, 0.25, NA)
+  attr(ev, "design") <- "binary"
+  attr(ev, "parameters") <- "p"
+  gap <- pex_enbs(ev, 10, 1, 100, setup_cost_range = c(5, 800))
+  expect_equal(.pex_enbs_table(gap)[["Probability worth its cost"]][3], "-")
+  expect_false(grepl("The probability that", paste(capture.output(print(gap)), collapse = "\n"),
+                     fixed = TRUE))
+  expect_false(grepl("95% interval", paste(capture.output(print(pex_enbs(ev, 10, 1, 100))),
+                                          collapse = "\n"), fixed = TRUE))
+})
+
+test_that(".pex_is_enbs checks the columns and intervals of uncertain costs", {
+  ev <- structure(data.frame(n = c(10, 20), evsi = c(1, 2)), wtp = 2200, evpi = 5, evppi = 3,
+                  population = 1, design = "binary", parameters = "p", seed = 1)
+  en <- pex_enbs(ev, 10, 1, 100, setup_cost_range = c(5, 20))
+  expect_true(.pex_is_enbs(en))
+  for (change in list(\(x) {x$p_worth[1] <- 2; x}, \(x) {x$cost_sd[1] <- -1; x},
+                      \(x) {x$cost_sd[1] <- NA; x}, \(x) {x$enbs_sd[2] <- -1; x},
+                      \(x) {x$p_worth <- NULL; x},
+                      \(x) {attr(x, "setup_cost_range") <- c(15, 20); x},
+                      \(x) {attr(x, "setup_cost_range") <- NULL; x})) {
+    expect_false(.pex_is_enbs(change(en)))
+  }
+  known <- pex_enbs(ev, 10, 1, 100)
+  attr(known, "cost_per_person_range") <- c(0.5, 2)
+  expect_false(.pex_is_enbs(known))
+})
+
 test_that("DSA runs equal manual runs at each bound", {
   m <- pex_test_three_state()
   dsa <- pex_run_dsa(m)

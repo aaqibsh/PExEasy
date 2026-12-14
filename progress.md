@@ -491,6 +491,15 @@ a value in a way `testServer()` cannot show it:
    Checked: with 5 people both counts take 4 values, and the standard
    error so rebuilt equals `pex_evsi()`'s exactly (2.62803; 2.61628 with
    each value's own variance); its other 11 expectations pass.
+33. (10.18, a new test) `test-pex_methods_f.R`, "the methods describe a
+   study's uncertain costs": its HTML expectation has the setup cost's
+   standard deviation squared as
+   `&sigma;<sub><i>C</i></sub><sup>2</sup>`, but the methods' HTML stacks
+   every subscript and superscript of a symbol, one above the other, as
+   for the other equations (`.pex_html_stack()`), and writes
+   `&sigma;<span class="ss"><sup>2</sup><sub><i>C</i></sub></span>`. Fix:
+   expect that in place of `&sigma;<sub><i>C</i></sub><sup>2</sup>`.
+   Checked: the HTML then matches; its other 15 expectations pass.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -12208,4 +12217,258 @@ seed, the report's standard errors follow the session's random numbers and
 differ from one report to the next, as in `pex_evppi()`; `?pex_report` now
 says so. (5) The app's EVSI table aligned its columns by a single letter;
 it now gives one per column, as spec 2 says.
+
+
+
+### 10.18 A study's uncertain costs (D109)
+
+Design (10.18). `pex_enbs()` takes a study's costs as known numbers
+(D107). They are often uncertain: voi's `enbs()` also takes each cost as a
+95% credible interval and gives the ENBS's standard deviation and the
+probability that the study is worth its cost, that its ENBS is above 0,
+from a normal distribution (D107 [discuss] 2; D108 [discuss] 4). This
+batch adds them in R, the app, the report and the methods, so that no part
+says the costs are known when they are not.
+
+1. Intervals: two new arguments of `pex_enbs()`, after `population` so
+   that calls by position keep working, `setup_cost_range` and
+   `cost_per_person_range`: each NULL (a known cost, as now) or the lower
+   and upper ends of a 95% interval around the cost, which stays the
+   estimate and must lie within it (as in voi's form of three numbers). A
+   test refuses `setup_cost = c(1, 2)` (5.1 rule), and an interval apart
+   from its estimate is clearer than voi's numbers in any order. A cost's
+   standard deviation is its interval's width over 2 x 1.96, the width of
+   a normal distribution's 95% interval in standard deviations; voi
+   divides by 4, which makes it 2% smaller.
+2. At each size, the cost's standard deviation is sqrt(sd_setup^2 +
+   (people x sd_person)^2), people being those in the study (2n for a
+   trial), the two costs independent; the ENBS's is sqrt(SE^2 +
+   cost_sd^2), SE being the population EVSI's standard error (0 without
+   one, as in voi); the probability that the study is worth its cost is
+   that of an ENBS above 0 under a normal distribution with that mean and
+   standard deviation. The best size is the one with the highest ENBS, as
+   now.
+3. The result gains, only when a cost has an interval, the columns
+   `cost_sd`, `enbs_sd` and `p_worth` and the attributes
+   `setup_cost_range` and `cost_per_person_range`. A result with known
+   costs is unchanged, so that the tests of 10.16 and 10.17 stand.
+4. Text: the print, the app's note and the report give each interval after
+   its cost and add the probability that a study of the best size is worth
+   its cost; their tables add the ENBS's standard deviation and the
+   probability of each size. A probability is shown in whole percent, as
+   ">99%" or "<1%" when it is that close to, but not, 1 or 0, so that an
+   uncertain study never reads as certain.
+5. Plot: `pex_plot_enbs()` draws a band 1.96 standard deviations either
+   side of the cost line, and the ENBS's band from its standard deviation
+   in place of the EVSI's standard error.
+6. App: the card *Net benefit of a study* gains four optional boxes, the
+   95% interval of each cost (from, to), each cost and its interval in a
+   row; both blank is a known cost, and the card says what is missing or
+   wrong in place of its results, as now. Its note says what the bands and
+   the probability show; its table already aligns every column to the
+   right. The boxes are not saved with the model (5.1 item 13).
+7. Report: its ENBS section says, when a study has an interval, how the
+   standard deviations and the probability are worked out, and keeps "as
+   the costs are known" for studies whose costs are.
+8. Methods: the table of the studies' costs gives each interval; "The
+   costs were taken as known." is kept when all costs are; otherwise a
+   paragraph and an equation give the cost's and the ENBS's standard
+   deviations and the probability, citing voi.
+9. Validation: voi's `enbs()`, given each interval widened by 4 / (2 x
+   1.96) about its midpoint with the estimate as the middle number, gives
+   the same ENBS, standard deviations and probabilities as PEx Easy,
+   exactly, without the EVSI's standard error, and with it for a
+   population of one. voi reads the EVSI's standard error from a column
+   `sd`, where its `evsi()` names it `se`, so that
+   `enbs(evsi(..., se = TRUE), ...)` leaves it out; and it multiplies it
+   by the square of the population multiplier, so that for 1,000 people
+   its standard deviation of the ENBS is 1,000 times too large (500,000
+   for a standard error of 0.5 per person where it is 707 with costs whose
+   standard deviation is 500).
+10. Speed: a few vector operations, and nothing for known costs.
+
+Specification (10.18).
+
+1. `pex_enbs()` gains `setup_cost_range = NULL` and
+   `cost_per_person_range = NULL` after `population`: each range NULL or a
+   numeric vector of two finite numbers of 0 or more with
+   `range[1] <= cost <= range[2]`, else "pex_enbs(): 'setup_cost_range'
+   must be NULL or two numbers of 0 or more, the lower and upper ends of a
+   95% interval that holds 'setup_cost'." (and for
+   `cost_per_person_range`, naming 'cost_per_person'). A cost's standard
+   deviation is `diff(range) / (2 * stats::qnorm(0.975))`, 0 without a
+   range.
+2. With either range, after the columns of now (`se` included): `cost_sd`,
+   `sqrt(sd_setup^2 + people^2 * sd_person^2)`; `enbs_sd`,
+   `sqrt(se^2 + cost_sd^2)` with `se` 0 without the column and NA where it
+   is NA; `p_worth`, `stats::pnorm(0, enbs, enbs_sd, lower.tail = FALSE)`,
+   which is 1 or 0 as the ENBS is above 0 or not where `enbs_sd` is 0:
+   voi's operations, in its order. The attributes `setup_cost_range` and
+   `cost_per_person_range` hold the ranges given (NULL ones are left out).
+3. `.pex_is_enbs()`: a result with any of the three columns has all three,
+   `cost_sd` finite and at least 0, `enbs_sd` at least 0 or NA, `p_worth`
+   from 0 to 1 or NA, and at least one range attribute; each range
+   attribute is NULL or two finite numbers of 0 or more that hold their
+   cost; a range attribute without the columns is refused.
+4. `.pex_pct(p, certain = FALSE)` (R/pex_report_f.R): whole percents;
+   ">99%" above 0.99 and "<1%" below 0.01, also for 1 and 0, which
+   `pnorm()` gives in floating point beyond about 8.3 standard deviations,
+   unless `certain` (recycled: an ENBS's standard deviation of 0) says
+   they are exact, then "100%" or "0%"; "-" for NA. `.pex_enbs_table()`:
+   with the columns, "Standard deviation of the ENBS" (as the ENBS) and
+   "Probability worth its cost" after the others. `.pex_enbs_cost()`: a
+   cost with its interval, "GBP 5,000 (95% interval GBP 4,000 to GBP
+   7,000)", for `.pex_enbs_costs_text()` ("It costs GBP 5,000 (95%
+   interval GBP 4,000 to GBP 7,000) to set up and GBP 12.50 per person.")
+   and the print's header ("the study costs 10 (95% interval 5 to 20) to
+   set up"). `.pex_enbs_best_text()`: with `p_worth`, a last sentence for
+   the best size, also when no size is worth its cost, "The probability
+   that a study of 250 people is worth its cost is 87%." ("people per
+   group" for a trial), none where it is NA.
+5. `pex_plot_enbs()`: with `cost_sd`, a band from
+   `pmax(0, cost - 1.96 * cost_sd)` to `cost + 1.96 * cost_sd` in the
+   cost's color by `.pex_se_band()`, before the lines; the ENBS's band
+   from `enbs_sd`, or else `se`; the vertical axis covers both.
+6. App: each cost's box gets a row of its own with two
+   `shiny::numericInput()`s for its 95% interval, `enbs_setup_low` and
+   `enbs_setup_high` ("Setup cost, 95% interval: from", "Setup cost, 95%
+   interval: to") and `enbs_per_person_low` and `enbs_per_person_high`
+   ("Cost per person, 95% interval: from", "... to"; blank, min 0, updated
+   on blur), and the card's text adds "If a cost is uncertain, give its
+   95% interval: the card then gives the probability that each size is
+   worth its cost." `enbs_state()`, after the costs' checks: an interval
+   with one end given, "Give both ends of the 95% interval of the setup
+   cost, or neither." ("of the cost per person" for the other); one that
+   `pex_enbs()` would refuse, "The 95% interval of the setup cost must run
+   from a cost of 0 or more to one at least as high, and hold the setup
+   cost." (likewise, "hold the cost per person"); else the ranges go to
+   `pex_enbs()`. The note, with `enbs_sd`, says "The bands span 1.96
+   standard deviations either side of the cost and of the ENBS, from the
+   costs' intervals and the population EVSI's standard errors when given;
+   the probability that a size is worth its cost is that of an ENBS above
+   0 under a normal distribution." in place of the known-costs sentence.
+   The table keeps `align = "r"`, which shiny applies to every column.
+7. `.pex_report_enbs()`: the opening paragraph's sentence "The standard
+   errors are those of the population EVSI, as the costs are known; the
+   band around the ENBS spans 1.96 of them either side." is written when a
+   study has standard errors and known costs and none has an interval;
+   when another has one, it reads "Where the costs are known, the standard
+   errors are those of the population EVSI and of the ENBS, and the band
+   around the ENBS spans 1.96 of them either side." And when a study has
+   an interval, the paragraph adds "Where a cost is uncertain, its 95%
+   interval gives it a standard deviation of the interval's width over
+   3.92, as for a normal distribution. The standard deviation of the ENBS
+   of a size is the square root of the sum of the squares of those of the
+   setup cost, of the cost of its people and, where given, of the
+   population EVSI (its standard error); the probability that the size is
+   worth its cost is that of an ENBS above 0 under a normal distribution
+   with that standard deviation, as voi's enbs() works it out. The bands
+   around the cost and the ENBS span 1.96 standard deviations either
+   side."
+8. `.pex_methods_enbs()`: the costs' table gains "95% interval of the
+   setup cost" and "95% interval of the cost per person" ("GBP 4,000 to
+   GBP 7,000", "-" for a known cost) when a study has an interval; "The
+   costs were taken as known." is then left out, and
+   `.pex_methods_enbs_sd()` adds the paragraph "A cost given as a 95%
+   interval was taken as normal, with a standard deviation of the
+   interval's width over 3.92. The costs and, where it had a standard
+   error, the population EVSI were taken as independent, and the
+   probability that a study was worth its cost was that of an ENBS above 0
+   under a normal distribution, as `voi::enbs()` works it out (Jackson and
+   Heath, 2024):", the equation P(m) = Φ(ENBS(m) / σ(m)), σ(m) = sqrt(N²
+   SE(m)² + σ_C² + (σ_c [k] m)²), and the symbols' list (P(m), Φ, SE(m),
+   σ_C, σ_c). The references add voi's: Jackson C, Heath A. voi: Expected
+   Value of Information. R package version 1.0.3; 2024.
+9. Cross-check (tools/pex_crossvalidate.R, 10.18): the Sick-Sicker EVSI of
+   `c_trtA` and the hip replacement trial, for their populations, with
+   intervals for both costs; voi's `enbs()` given each interval widened
+   about its midpoint by 4 / (2 x 1.96) and the estimate as the middle
+   number (a trial's cost per person doubled): its `enbs`, `sd` and `pce`
+   equal `enbs`, `enbs_sd` and `p_worth`, exactly. The EVSI of `c_trtA`
+   with standard errors for a population of 1, voi given them as a column
+   `sd`, agrees too; the block notes the two quirks of design 9.
+10. Documentation: `?pex_enbs` (the ranges, the columns, an example with
+    intervals), `?pex_plots` (the cost's band), NEWS (the app's bullet;
+    `pex_enbs()`; `pex_plot_enbs()`), D109, the validation article, the
+    guide, CLAUDE.md, the function index.
+
+Plan (10.18).
+
+1. Tests, new blocks only: test-pex_analysis_f.R (the intervals and the
+   columns, with the EVSI's standard error, the refusals, the print,
+   `.pex_is_enbs()`), test-pex_plot_f.R (the bands reach the axis),
+   test-pex_report_f.R (the costs' intervals, the columns, the probability
+   and the sentences), test-pex_methods_f.R (the table, the paragraph and
+   the equation), test-pex_app_f.R (`testServer()`: the boxes, the
+   messages, the note, the table and the report download) and
+   test-pex_app_guided_f.R (the boxes are in the expert-only card).
+2. R/pex_analysis_f.R, R/pex_report_f.R, R/pex_plot_f.R, R/pex_methods_f.R
+   and R/pex_app_f.R as specified.
+3. The cross-check block and a full cross-check; the validation article
+   and the guide; the documentation; the full suite, the examples,
+   `pkgdown::check_pkgdown()`, the guide's knit; a browser walkthrough;
+   the function index; code review; commit.
+
+Plan review (10.18). Each design point has a specification item and a
+test: the intervals and their checks (design 1; spec 1; the analysis
+tests), the standard deviations and the probability (design 2 and 3; spec
+2 and 3; the analysis tests, by hand), the text (design 4; spec 4; the
+print, report and app tests), the plot (design 5; spec 5; the plot test),
+the app (design 6; spec 6; the app's and guided tests), the report (design
+7; spec 7; the report's test), the methods (design 8; spec 8; the methods'
+test) and the validation (design 9; spec 9; the cross-check). The new
+arguments come last and default to NULL, so that every existing call and
+test stands; no dependency is added.
+
+Status (10.18): done, but for the test fix of 5.1 item 33. Tests: the
+eleven new blocks pass in both locales, but for one expectation of the
+methods' block (5.1 item 33: `.pex_html_stack()` stacks the subscript and
+superscript of σ_C², as it does every such pair, where the test expects
+them side by side). The full suite gives the failures of 10.17b and that
+one (51 failures and 14 errors, in 22 blocks; 7,112 expectations pass, 111
+more). The cross-check compares 4,401 numbers, all agreeing: the 63 new
+ones, the ENBS, its standard deviation and the probability that the study
+is worth its cost at seven sizes of three studies, are exact (largest
+relative difference 3.3e-16; probabilities from 1% to 69%). Their rows
+have a model label of their own (`..., studies with uncertain costs`), so
+that the validation article's summary does not merge them with the ENBS
+rows; its new section, *Uncertain costs of a study*, follows *Standard
+errors*, as the third study uses the EVSI's standard errors, and its table
+of conventions gains a row on uncertain costs. The examples of
+`pex_plots`, `pex_report()`, `pex_methods()`, `pex_evppi()`, `pex_evsi()`
+and `pex_enbs()` run, `pkgdown::check_pkgdown()` finds no problems, the
+function index matches the code, the validation article renders and the
+guide knits (its new chunk: a setup cost of $300,000 to $700,000 and
+$2,000 to $8,000 per patient, every size worth its cost with a probability
+above 99%).
+
+In a browser (expert view; the hip replacement example at GBP 2,200 per
+QALY; a PSA of 1,000 samples, seed 12345; the EVSI of the mean of
+measurements of `u_successP`, standard deviation 0.2, with standard
+errors; 1,000 people a year; GBP 5,000 and GBP 12.50 per person): one end
+of an interval, an interval whose upper end is below its lower end and one
+that does not hold its cost give the card's messages in place of its
+results; a setup cost from GBP 4,000 to GBP 7,000 and a cost per person
+from GBP 10 to GBP 20 give the costs with their intervals, the best size's
+probability (>99%), the note and the table's two columns (51% for 10
+people, 86% for 25, 98% for 50); the report and the methods downloaded
+from the app have their sentences, columns, equation and voi's reference;
+blank boxes bring back the results of known costs; the guided view hides
+the card; no errors in the browser's console. The third box of each cost's
+row went to a line of its own in the PSA page's half-width cards; the two
+rows are now grids of three columns (`.pex-cost-row`) that wrap only in
+narrower cards, checked at 1,400 and 800 pixels.
+
+Code review (high): five findings. (1) The methods' block of item 33
+fails; it awaits the user's permission. (2) With uncertain costs, the
+methods said that the standard error of an ENBS was that of its population
+EVSI; the sentence is now written only for studies with known costs, as
+"Where the costs were known, ..." when another study's are uncertain
+(checked for five mixes of studies). (3) An interval far from symmetric
+about its cost becomes a symmetric normal distribution; `?pex_enbs` now
+says that only the interval's width is used, and its example's intervals
+are symmetric (D109 [discuss] 2 stays open). (4) Where the EVSI's standard
+error is NA, so is the probability; `?pex_enbs` says so. (5) The function
+index's lines of `[.pex_enbs`, which its checker skips, were out of date
+(already before this batch); they are now right.
 

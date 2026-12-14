@@ -151,7 +151,9 @@
 #'   number of people in the study (in each group of a trial), on a log scale,
 #'   with the best size circled when its ENBS is above 0. With standard
 #'   errors, those of the population EVSI (the costs are known), a band spans
-#'   1.96 of them either side of each ENBS.
+#'   1.96 of them either side of each ENBS. With uncertain costs, bands span
+#'   1.96 standard deviations either side of the cost, not below 0, and of
+#'   the ENBS.
 #' * `pex_plot_convergence()`: the mean incremental net monetary benefit of
 #'   each strategy against the number of PSA samples, from
 #'   [pex_convergence()], with its 95% Monte Carlo interval as a band. The
@@ -759,17 +761,24 @@ pex_plot_enbs <- function(enbs, currency = NULL) {
   money <- if (is.null(currency)) .pex_num_label(attr(enbs, "wtp"), 6) else
     .pex_money(attr(enbs, "wtp"), currency)
   d <- enbs[order(enbs$n), , drop = FALSE]
-  # Standard errors, those of the population EVSI (D108): a band over 1.96 of
-  # them either side of each ENBS, which the axis covers.
-  se <- d[["se"]]
-  lower <- if (!is.null(se)) d$enbs - 1.96 * se
-  upper <- if (!is.null(se)) d$enbs + 1.96 * se
-  .pex_frame(range(d$n), range(d$evsi, d$cost, d$enbs, 0, lower, upper, finite = TRUE),
+  # A band over 1.96 standard deviations either side of each ENBS, those of
+  # uncertain costs (D109), or else 1.96 standard errors of the population
+  # EVSI (D108); and one around the cost when it is uncertain, from 0 at the
+  # lowest. The axis covers them.
+  spread <- if (!is.null(d[["enbs_sd"]])) d$enbs_sd else d[["se"]]
+  lower <- if (!is.null(spread)) d$enbs - 1.96 * spread
+  upper <- if (!is.null(spread)) d$enbs + 1.96 * spread
+  cost_sd <- d[["cost_sd"]]
+  cost_lower <- if (!is.null(cost_sd)) pmax(0, d$cost - 1.96 * cost_sd)
+  cost_upper <- if (!is.null(cost_sd)) d$cost + 1.96 * cost_sd
+  .pex_frame(range(d$n),
+             range(d$evsi, d$cost, d$enbs, 0, lower, upper, cost_upper, finite = TRUE),
              paste("ENBS at", money, "per QALY"),
              if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
                "People in the study",
              paste0("Value and cost for the population", cur), xlog = TRUE)
-  if (!is.null(se)) .pex_se_band(d$n, lower, upper, cols[3L])
+  if (!is.null(cost_sd)) .pex_se_band(d$n, cost_lower, cost_upper, cols[2L])
+  if (!is.null(spread)) .pex_se_band(d$n, lower, upper, cols[3L])
   graphics::abline(h = 0, col = .pex_ink[["axis"]])
   graphics::lines(d$n, d$evsi, col = cols[1L], lwd = 2)
   graphics::lines(d$n, d$cost, col = cols[2L], lty = 2, lwd = 1.5)

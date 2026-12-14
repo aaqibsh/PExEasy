@@ -2622,6 +2622,69 @@ change the decision, and the regression's estimate is too high. An EVSI
 that falls as the study grows, or exceeds the EVPPI, calls for more samples
 whatever its standard error.
 
+## Uncertain costs of a study
+
+A study's costs are seldom known exactly. Given a 95% interval for its
+setup cost or its cost per person (`setup_cost_range`,
+`cost_per_person_range`), `pex_enbs()` takes the cost as normal, with a
+standard deviation of the interval's width over 2 × 1.96, and gives the
+standard deviation of each size's ENBS, from those of the costs and, where
+it has them, the standard errors of the population EVSI, and the
+probability that a study of that size is worth its cost: that its ENBS is
+above 0 under a normal distribution. voi's `enbs()` works these out in the
+same way from three numbers for each cost, the middle one the cost and
+their range over 4 its standard deviation, so that the same interval gives
+it a standard deviation 2% smaller. The check gives voi each interval
+widened about its midpoint by 4 / (2 × 1.96), with the cost as the middle
+number, and a trial's cost per person doubled, as above. It has three
+studies: the Sick-Sicker study of the cost of treatment A and the hip
+replacement trial, for the populations above, with costs near the value of
+each size; and the same Sick-Sicker study with the standard errors of its
+EVSI (see *Standard errors*), for a population of one.
+
+```{r, echo = FALSE}
+unsure <- results[results$check == "ENBS of uncertain costs", ]
+stopifnot(nrow(unsure) > 0, all(unsure$agree), is_exact(unsure))
+unsure_what <- sub(", [0-9,]+$", "", unsure$strategy)
+unsure_study <- sub("^[^:]*: ", "", unsure$quantity)
+by_study <- split(seq_len(nrow(unsure)), factor(unsure$quantity, unique(unsure$quantity)))
+pct <- function(p) paste0(round(100 * p), "%")
+knitr::kable(do.call(rbind, lapply(by_study, function(i) {
+  p <- unsure$pex[i][unsure_what[i] == "Probability worth its cost"]
+  data.frame(Model = sub(",.*", "", unsure$model[i[1]]),
+             Study = sub(";.*", "", unsure_study[i[1]]),
+             "Costs (95% intervals)" = sub("^[^;]*; ", "", unsure_study[i[1]]),
+             "Probability worth its cost" = paste(pct(min(p)), "to", pct(max(p))),
+             "Largest relative difference" = sci(max(unsure$relative[i])),
+             check.names = FALSE)
+})), row.names = FALSE, align = "lllrr")
+```
+
+All `r nrow(unsure)` numbers are the same with both: each size's ENBS, its
+standard deviation and the probability that the study is worth its cost.
+The third study is for a population of one because of two quirks of voi
+`r sub("^voi ", "", unsure$source[1])`. Its `enbs()` reads the EVSI's standard errors
+from a column `sd`, where its own `evsi(se = TRUE)` names them `se`, so
+that `enbs()` given the results of `evsi()` leaves them out; the check
+gives them to voi as a column `sd`. And it multiplies each standard error
+by the square of the population multiplier, where that of the population
+EVSI is the standard error times the multiplier: for 1,000 people and a
+standard error of 0.5 per person, with costs whose standard deviation is
+500, its standard deviation of the ENBS is 500,000 where it is 707. For a
+population of one, the two are the same.
+
+<details><summary>Every number</summary>
+
+```{r, echo = FALSE}
+knitr::kable(data.frame(Model = sub(",.*", "", unsure$model), Study = unsure_study,
+                        "Size and result" = unsure$strategy, "PEx Easy" = num(unsure$pex),
+                        voi = num(unsure$reference), Difference = dif(unsure$difference),
+                        check.names = FALSE),
+             row.names = FALSE, align = "lllrrr")
+```
+
+</details>
+
 # Why results differ between tools
 
 The same model gives different numbers when tools count or discount the cohort
@@ -2638,6 +2701,7 @@ differently. These are the conventions that had to be matched above:
 | How a study's data are simulated for the EVSI | from uniforms by inverse CDF (`qbinom()`, `qnorm()`), the same for every size of the study and following the PSA's own in its seeded stream; for a trial, when one count takes fewer than five values, the regression on the other count for each of its values | voi: `rbinom()` or `rnorm()` from the session's random numbers, new for each size; its default regression stops with mgcv's error when a count takes fewer distinct values than its five knots |
 | How the standard error of an EVPPI or an EVSI is estimated | with `se = TRUE`: the standard deviation of the values of 1,000 draws of the fitted values from their posterior, from the seed (the PSA's by default) past the PSA's uniforms and the study's, with the session's random numbers restored; none (`NA`) for a group of five or more parameters | voi: the same from `B` draws (1,000 for the EVPPI, 500 for the EVSI) by `mvtnorm::rmvnorm()` from the session's random numbers, for its methods `"gam"`, `"earth"` and `"bart"` |
 | What a study costs | the setup cost plus the cost per person times the people in the study, both groups of a trial | voi: the cost per participant times `n`, the size of one group of a trial |
+| What a study's uncertain costs are | a 95% interval around each cost, taken as normal, with a standard deviation of its width over 2 × 1.96 | voi: three numbers, the middle one the cost and their range over 4 its standard deviation; the standard errors of the EVSI from a column `sd`, each multiplied by the square of the population multiplier |
 | The population a study's value is for | given: from `pex_population()`, each year's people discounted by whole years, the first year not discounted | voi: `pop` people a year over `time` years, discounted continuously: `pop / dis * (1 - exp(-dis * time))`; but with `dis = 0`, `pop` whatever `time` is, rather than `pop * time`, the limit of that formula (the check uses `time = 1`, where the two agree) |
 | How the time in a state is counted | `cycle_in_state`: 1 in the first cycle in the state; `time_in_state` = (`cycle_in_state` − 1) × cycle length | heemod: `state_time`, as `cycle_in_state`; the DARTH tutorial: tunnel states, one per cycle; WARDEN: as the model keeps it (here a count per person) |
 | One-off values when people move | `entry_values`: counted in the cycle in which people arrive and discounted with it | heemod: none (a value can depend on `state_time`, which counts those in the state rather than those arriving); WARDEN: instant rewards, discounted to the moment they happen |

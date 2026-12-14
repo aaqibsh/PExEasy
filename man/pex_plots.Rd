@@ -189,7 +189,9 @@ expected net benefit of sampling (ENBS) from \code{\link[=pex_enbs]{pex_enbs()}}
 number of people in the study (in each group of a trial), on a log scale,
 with the best size circled when its ENBS is above 0. With standard
 errors, those of the population EVSI (the costs are known), a band spans
-1.96 of them either side of each ENBS.
+1.96 of them either side of each ENBS. With uncertain costs, bands span
+1.96 standard deviations either side of the cost, not below 0, and of
+the ENBS.
 \item \code{pex_plot_convergence()}: the mean incremental net monetary benefit of
 each strategy against the number of PSA samples, from
 \code{\link[=pex_convergence]{pex_convergence()}}, with its 95\% Monte Carlo interval as a band. The

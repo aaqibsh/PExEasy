@@ -1487,6 +1487,11 @@ img, svg { max-width: 100%; height: auto; }
   if (length(enbs) == 0L) return(NULL)
   several <- length(enbs) > 1L
   money <- \(v) .pex_money(v, cur)
+  # Studies with uncertain costs (D109), and with standard errors and known
+  # costs, whose sentences differ.
+  uncertain <- any(vapply(enbs, \(e) !is.null(e[["enbs_sd"]]), logical(1)))
+  known_se <- any(vapply(enbs, \(e) !is.null(e[["se"]]) && is.null(e[["enbs_sd"]]),
+                         logical(1)))
   out <- c(paste0("<h3>Net benefit of ", if (several) "studies" else "a study", "</h3>"),
            paste0("<p>The expected net benefit of sampling (ENBS) for a population of ",
                   .pex_fmt(population, 0), " people: the EVSI of each number of people in a ",
@@ -1495,15 +1500,32 @@ img, svg { max-width: 100%; height: auto; }
                   "best of the sizes estimated has the highest ENBS. Sizes with an ENBS within ",
                   "5% of the highest are nearly as good: the EVSI estimates vary with the ",
                   "samples, and another PSA could make one of them the best.",
-                  if (any(vapply(enbs, \(e) !is.null(e[["se"]]), logical(1)))) {
+                  if (known_se && !uncertain) {
                     paste(" The standard errors are those of the population EVSI, as the",
                           "costs are known; the band around the ENBS spans 1.96 of them",
                           "either side.")
+                  } else if (known_se) {
+                    paste(" Where the costs are known, the standard errors are those of the",
+                          "population EVSI and of the ENBS, and the band around the ENBS",
+                          "spans 1.96 of them either side.")
+                  },
+                  if (uncertain) {
+                    paste(" Where a cost is uncertain, its 95% interval gives it a standard",
+                          "deviation of the interval's width over 3.92, as for a normal",
+                          "distribution. The standard deviation of the ENBS of a size is the",
+                          "square root of the sum of the squares of those of the setup cost,",
+                          "of the cost of its people and, where given, of the population EVSI",
+                          "(its standard error); the probability that the size is worth its",
+                          "cost is that of an ENBS above 0 under a normal distribution with",
+                          "that standard deviation, as voi's enbs() works it out. The bands",
+                          "around the cost and the ENBS span 1.96 standard deviations either",
+                          "side.")
                   }, "</p>"))
   for (k in seq_along(enbs)) {
     e <- enbs[[k]]
     note <- .pex_evsi_note(e)
-    # Four columns, five with the EVSI's standard errors.
+    # Four columns, and the EVSI's standard errors and the uncertain costs'
+    # standard deviations and probabilities where there are any.
     table <- .pex_enbs_table(e)
     out <- c(out,
              if (several) paste0("<h4>Study ", k, "</h4>"),
@@ -1681,24 +1703,54 @@ img, svg { max-width: 100%; height: auto; }
 # A cost as text: in the currency, with its cents when it has any.
 .pex_cost_text <- function(x, currency) .pex_money(x, currency, if (x == round(x)) 0L else 2L)
 
+# Probabilities as whole percents, "-" for NA. One above 0.99 or below 0.01
+# is ">99%" or "<1%", even 1 or 0, which pnorm() gives in floating point far
+# from 0, so that an uncertain result never reads as certain; `certain`
+# (recycled) marks those that are exactly 1 or 0, shown as "100%" or "0%".
+.pex_pct <- function(p, certain = FALSE) {
+  certain <- rep_len(certain, length(p))
+  out <- paste0(round(100 * p), "%")
+  out[which(p > 0.99 & !(certain & p == 1))] <- ">99%"
+  out[which(p < 0.01 & !(certain & p == 0))] <- "<1%"
+  out[is.na(p)] <- "-"
+  out
+}
+
+# A cost of a result of pex_enbs(), `a` "setup_cost" or "cost_per_person", by
+# `money()`, with its 95% interval when it has one (D109).
+.pex_enbs_cost <- function(enbs, a, money) {
+  range <- attr(enbs, paste0(a, "_range"))
+  paste0(money(attr(enbs, a)),
+         if (!is.null(range)) {
+           paste0(" (95% interval ", money(range[1L]), " to ", money(range[2L]), ")")
+         })
+}
+
 # The costs of the study of a result of pex_enbs(), as a sentence with
 # `money()` for each cost.
 .pex_enbs_costs_text <- function(enbs, money) {
-  paste0("It costs ", money(attr(enbs, "setup_cost")), " to set up and ",
-         money(attr(enbs, "cost_per_person")), " per person",
+  paste0("It costs ", .pex_enbs_cost(enbs, "setup_cost", money), " to set up and ",
+         .pex_enbs_cost(enbs, "cost_per_person", money), " per person",
          if (identical(attr(enbs, "design"), "trial_binary")) ", in both groups", ".")
 }
 
 # The best size of a result of pex_enbs(), worked out from its rows, and the
 # sizes near it, or that no size is worth its cost: sentences with `money()`
-# for the ENBS.
+# for the ENBS. With uncertain costs (D109), the probability that a study of
+# the best size is worth its cost, unless it is missing.
 .pex_enbs_best_text <- function(enbs, money) {
   people <- if (identical(attr(enbs, "design"), "trial_binary")) "people per group" else "people"
   best <- .pex_enbs_best(enbs$n, enbs$enbs)
   size <- paste(.pex_report_num(best$n), people)
+  i <- which(enbs$n == best$n & enbs$enbs == best$enbs)[1L]
+  p <- enbs[["p_worth"]][i]
+  chance <- if (!is.null(p) && !is.na(p)) {
+    paste0("The probability that a study of ", size, " is worth its cost is ",
+           .pex_pct(p, enbs$enbs_sd[i] == 0), ".")
+  }
   if (best$enbs <= 0) {
-    return(paste0("No size is worth its cost: the highest ENBS, at ", size, ", is ",
-                  money(best$enbs), "."))
+    return(c(paste0("No size is worth its cost: the highest ENBS, at ", size, ", is ",
+                    money(best$enbs), "."), chance))
   }
   c(paste0("The best of these sizes is ", size, " (ENBS ", money(best$enbs), ")."),
     if (best$near[1L] == best$near[2L]) {
@@ -1707,7 +1759,8 @@ img, svg { max-width: 100%; height: auto; }
       paste0("The smallest and largest sizes with an ENBS within 5% of it are ",
              .pex_report_num(best$near[1L]), " and ", .pex_report_num(best$near[2L]), " ",
              people, ".")
-    })
+    },
+    chance)
 }
 
 # The ENBS of each size of a study (from pex_enbs()), as text.
@@ -1717,6 +1770,10 @@ img, svg { max-width: 100%; height: auto; }
   names(out) <- c(if (identical(attr(enbs, "design"), "trial_binary")) "People per group" else
                     "People", "Population EVSI", "Study cost", "ENBS")
   if (!is.null(enbs[["se"]])) out[["Standard error"]] <- .pex_fmt(enbs[["se"]], 0)
+  if (!is.null(enbs[["enbs_sd"]])) {
+    out[["Standard deviation of the ENBS"]] <- .pex_fmt(enbs$enbs_sd, 0)
+    out[["Probability worth its cost"]] <- .pex_pct(enbs$p_worth, enbs$enbs_sd == 0)
+  }
   out
 }
 

@@ -430,6 +430,52 @@ test_that("the methods describe the standard errors of the EVPPIs and of the stu
                "pex_methods(): 'evppi_se' must be TRUE or FALSE.", fixed = TRUE)
 })
 
+test_that("the methods describe a study's uncertain costs", {
+  m <- pex_example("thr")
+  psa <- pex_run_psa(m, n_sim = 200, seed = 1)
+  normal <- pex_evsi(psa, "u_successP", "normal_known", n = c(10, 100), sd = 0.2, wtp = 2200)
+  pop <- pex_population(1000, 10)
+  en <- pex_enbs(normal, 5000, 12.5, population = pop, setup_cost_range = c(4000, 7000))
+  md <- pex_methods(m, psa = psa, population = pop, enbs = en)
+  for (x in c(paste("| Study | Parameters | Cost to set up | Cost per person | 95% interval of",
+                    "the setup cost | 95% interval of the cost per person |"),
+              paste("| Mean of a measurement | `u_successP` | GBP 5,000 | GBP 12.50 | GBP 4,000",
+                    "to GBP 7,000 | - |"),
+              paste("A cost given as a 95% interval was taken as normal, with a standard",
+                    "deviation of the interval's width over 3.92. The costs and, where it had",
+                    "a standard error, the population EVSI were taken as independent, and the",
+                    "probability that a study was worth its cost was that of an ENBS above 0",
+                    "under a normal distribution, as `voi::enbs()` works it out (Jackson and",
+                    "Heath, 2024):"),
+              "P(m) = \\Phi\\left(\\frac{\\mathrm{ENBS}(m)}{\\sigma(m)}\\right)",
+              "\\sigma(m) = \\sqrt{N^2 \\, \\mathrm{SE}(m)^2 + \\sigma_C^2 + (\\sigma_c \\, m)^2}",
+              "= the probability that a study of",
+              "= the standard deviation of the setup cost, 0 when it was known",
+              "= the standard deviation of the cost per person, 0 when it was known",
+              "Jackson C, Heath A. voi: Expected Value of Information.")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_false(grepl("The costs were taken as known.", md, fixed = TRUE))
+  trial <- pex_evsi(psa, c("omrPTHR", "omrRTHR"), "trial_binary", n = c(5, 50), wtp = 2200)
+  md <- pex_methods(m, psa = psa, population = pop,
+                    enbs = list(pex_enbs(normal, 5000, 12.5, population = pop),
+                                pex_enbs(trial, 1000, 20, population = pop,
+                                         cost_per_person_range = c(15, 30))))
+  for (x in c("| GBP 5,000 | GBP 12.50 | - | - |",
+              "| GBP 1,000 | GBP 20 | - | GBP 15 to GBP 30 |", "(\\sigma_c \\, k \\, m)^2")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  html <- pex_methods(m, psa = psa, population = pop, enbs = en, format = "html")
+  expect_match(html, paste("<i>P</i>(<i>m</i>) = &Phi;(ENBS(<i>m</i>) / &sigma;(<i>m</i>)),",
+                           "&emsp; &sigma;(<i>m</i>) = &radic;[<i>N</i><sup>2</sup>",
+                           "SE(<i>m</i>)<sup>2</sup> + &sigma;<sub><i>C</i></sub><sup>2</sup> +",
+                           "(&sigma;<sub><i>c</i></sub> <i>m</i>)<sup>2</sup>]"), fixed = TRUE)
+  known <- pex_methods(m, psa = psa, population = pop,
+                       enbs = pex_enbs(normal, 5000, 12.5, population = pop))
+  expect_false(grepl("Jackson C, Heath A", known, fixed = TRUE))
+  expect_false(grepl("95% interval of the setup cost", known, fixed = TRUE))
+})
+
 test_that("the model's text is escaped in both formats", {
   m <- pex_test_three_state()
   m$name <- "A *bold* | <b>name</b> $5"

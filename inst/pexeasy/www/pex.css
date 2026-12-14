@@ -18,6 +18,20 @@
   margin-bottom: 0.75rem;
 }
 
+/* A cost and the two ends of its 95% interval (D109): three columns that
+   wrap only when the card is too narrow for them. */
+.pex-cost-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  column-gap: 0.75rem;
+  align-items: end;
+  max-width: 45rem;
+}
+
+.pex-cost-row > .shiny-input-container {
+  margin-bottom: 0.75rem;
+}
+
 .pex-btn-inline {
   margin-bottom: 0.75rem;
 }

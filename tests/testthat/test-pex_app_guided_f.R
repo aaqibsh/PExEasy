@@ -89,6 +89,16 @@ test_that("the standard errors' boxes and the EVPPI table are in the expert-only
   expect_true(all(c("evppi_se", "evppi_table", "evsi_se") %in% ids))
 })
 
+test_that("the boxes of the costs' 95% intervals are in the expert-only card", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  marked <- pex_ui_tags(.pex_ui(), pex_has_class("pex-expert"))
+  options <- vapply(marked, shiny::tagGetAttribute, "", "data-pex-option")
+  ids <- unlist(marked[options == "value_of_information"])
+  expect_true(all(c("enbs_setup_low", "enbs_setup_high", "enbs_per_person_low",
+                    "enbs_per_person_high") %in% ids))
+})
+
 test_that("the view switch and the welcome dialog are buttons, not inputs", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

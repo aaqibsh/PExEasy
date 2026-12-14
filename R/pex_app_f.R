@@ -1817,14 +1817,34 @@ pexeasy_app <- function(model = NULL) {
                              "sampling (ENBS) of each number of people. A study is worth",
                              "doing only when its ENBS is above 0, and the best size has the",
                              "highest ENBS; sizes within 5% of it are nearly as good, as the",
-                             "estimates vary with the samples."),
-                    shiny::div(class = "pex-inline",
+                             "estimates vary with the samples. If a cost is uncertain, give its",
+                             "95% interval: the card then gives the probability that each size",
+                             "is worth its cost."),
+                    # Each cost and its 95% interval, blank for a known cost (D109).
+                    shiny::div(class = "pex-cost-row",
                                shiny::numericInput("enbs_setup", "Cost to set up the study",
                                                    NULL, min = 0, step = 1000,
-                                                   width = "14rem", updateOn = "blur"),
+                                                   width = "100%", updateOn = "blur"),
+                               shiny::numericInput("enbs_setup_low",
+                                                   "Setup cost, 95% interval: from", NULL,
+                                                   min = 0, step = 1000, width = "100%",
+                                                   updateOn = "blur"),
+                               shiny::numericInput("enbs_setup_high",
+                                                   "Setup cost, 95% interval: to", NULL,
+                                                   min = 0, step = 1000, width = "100%",
+                                                   updateOn = "blur")),
+                    shiny::div(class = "pex-cost-row",
                                shiny::numericInput("enbs_per_person",
                                                    "Cost per person in the study", NULL,
-                                                   min = 0, step = 10, width = "14rem",
+                                                   min = 0, step = 10, width = "100%",
+                                                   updateOn = "blur"),
+                               shiny::numericInput("enbs_per_person_low",
+                                                   "Cost per person, 95% interval: from", NULL,
+                                                   min = 0, step = 10, width = "100%",
+                                                   updateOn = "blur"),
+                               shiny::numericInput("enbs_per_person_high",
+                                                   "Cost per person, 95% interval: to", NULL,
+                                                   min = 0, step = 10, width = "100%",
                                                    updateOn = "blur")),
                     shiny::uiOutput("enbs_note"),
                     .pex_plot_output("psa_enbs", 400),
@@ -3997,6 +4017,12 @@ pexeasy_app <- function(model = NULL) {
     output$evsi_table <- shiny::renderTable(
       .pex_evsi_table(voi_evsi()),
       align = function() if (is.null(voi_evsi()[["se"]])) "rrr" else "rrrr")
+    # The 95% interval of a cost from its two boxes (D109): NULL when both are
+    # blank, NA when only one is given, else the two ends.
+    cost_interval <- function(low, high) {
+      given <- c(isTRUE(is.finite(low)), isTRUE(is.finite(high)))
+      if (!any(given)) NULL else if (!all(given)) NA else c(low, high)
+    }
     # The net benefit of the study shown (D107), for the population under Value
     # of information: the result, or what it still needs.
     enbs_state <- shiny::reactive({
@@ -4004,6 +4030,8 @@ pexeasy_app <- function(model = NULL) {
       population <- voi_population()
       setup <- input$enbs_setup
       per_person <- input$enbs_per_person
+      setup_range <- cost_interval(input$enbs_setup_low, input$enbs_setup_high)
+      per_person_range <- cost_interval(input$enbs_per_person_low, input$enbs_per_person_high)
       problem <- if (is.null(e)) {
         "Estimate the value of a study first (Value of a study)."
       } else if (length(voi()$problems) > 0L) {
@@ -4018,9 +4046,21 @@ pexeasy_app <- function(model = NULL) {
         "Give the study's costs: to set it up and per person."
       } else if (setup < 0 || per_person < 0) {
         "The costs must be 0 or more."
+      } else if (identical(setup_range, NA)) {
+        "Give both ends of the 95% interval of the setup cost, or neither."
+      } else if (!is.null(setup_range) && !.pex_cost_range_ok(setup_range, setup)) {
+        paste("The 95% interval of the setup cost must run from a cost of 0 or more to one at",
+              "least as high, and hold the setup cost.")
+      } else if (identical(per_person_range, NA)) {
+        "Give both ends of the 95% interval of the cost per person, or neither."
+      } else if (!is.null(per_person_range) &&
+                 !.pex_cost_range_ok(per_person_range, per_person)) {
+        paste("The 95% interval of the cost per person must run from a cost of 0 or more to",
+              "one at least as high, and hold the cost per person.")
       }
       if (!is.null(problem)) return(list(problem = problem))
-      list(res = pex_enbs(e, setup, per_person, population))
+      list(res = pex_enbs(e, setup, per_person, population, setup_cost_range = setup_range,
+                          cost_per_person_range = per_person_range))
     })
     enbs_shown <- shiny::reactive({
       psa()
@@ -4033,7 +4073,12 @@ pexeasy_app <- function(model = NULL) {
       if (is.null(en)) return(NULL)
       cur <- psa()$model$settings$currency
       note <- c(.pex_evsi_note(en),
-                if (!is.null(en[["se"]])) {
+                if (!is.null(en[["enbs_sd"]])) {
+                  paste("The bands span 1.96 standard deviations either side of the cost and of",
+                        "the ENBS, from the costs' intervals and the population EVSI's standard",
+                        "errors when given; the probability that a size is worth its cost is that",
+                        "of an ENBS above 0 under a normal distribution.")
+                } else if (!is.null(en[["se"]])) {
                   paste("The band around the ENBS spans 1.96 standard errors of the population",
                         "EVSI either side (the costs are known).")
                 })

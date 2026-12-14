@@ -1782,6 +1782,19 @@ li { margin: 0.2em 0; }"
     `Cost to set up` = vapply(enbs, cost, "", "setup_cost"),
     `Cost per person` = vapply(enbs, cost, "", "cost_per_person"),
     check.names = FALSE)
+  # The costs' 95% intervals (D109), "-" for a known cost.
+  uncertain <- any(vapply(enbs, \(e) !is.null(e[["enbs_sd"]]), logical(1)))
+  known_se <- any(vapply(enbs, \(e) !is.null(e[["se"]]) && is.null(e[["enbs_sd"]]), logical(1)))
+  if (uncertain) {
+    interval <- function(e, a) {
+      range <- attr(e, paste0(a, "_range"))
+      if (is.null(range)) return("-")
+      paste(.pex_cost_text(range[1L], currency), "to", .pex_cost_text(range[2L], currency))
+    }
+    costs[["95% interval of the setup cost"]] <- vapply(enbs, interval, "", "setup_cost")
+    costs[["95% interval of the cost per person"]] <- vapply(enbs, interval, "",
+                                                              "cost_per_person")
+  }
   c(list(.pex_doc_p("The expected net benefit of sampling (ENBS) of each number of people in ",
                     if (length(enbs) == 1L) "the study" else "each study", " was its EVSI for ",
                     "the population less its cost (Ades, Lu and Claxton, 2004):"),
@@ -1802,12 +1815,49 @@ li { margin: 0.2em 0; }"
     list(.pex_doc_p("The best size was the size estimated with the highest ENBS (the smallest ",
                     "of tied sizes), and the sizes whose ENBS was within 5% of the highest ",
                     "were reported as nearly as good, as the estimates vary with the samples. ",
-                    "A study was worth its cost only when its ENBS was above 0. The costs were ",
-                    "taken as known.",
-                    if (any(vapply(enbs, \(e) !is.null(e[["se"]]), logical(1)))) {
+                    "A study was worth its cost only when its ENBS was above 0.",
+                    if (!uncertain) " The costs were taken as known.",
+                    if (known_se && !uncertain) {
                       " The standard error of an ENBS was that of its population EVSI."
-                    }),
-         .pex_doc_table(costs, "llrr", caption = "Costs of the studies", code = 2L)))
+                    } else if (known_se) {
+                      paste(" Where the costs were known, the standard error of an ENBS was",
+                            "that of its population EVSI.")
+                    })),
+    if (uncertain) .pex_methods_enbs_sd(trial),
+    list(.pex_doc_table(costs, paste0("llrr", if (uncertain) "rr"),
+                        caption = "Costs of the studies", code = 2L)))
+}
+
+# How the standard deviations of uncertain costs and of the ENBS, and the
+# probability that a study was worth its cost, were worked out (D109), with
+# `trial` TRUE when a study is a trial of two groups.
+.pex_methods_enbs_sd <- function(trial) {
+  math <- .pex_doc_math
+  c(list(.pex_doc_p("A cost given as a 95% interval was taken as normal, with a standard ",
+                    "deviation of the interval's width over 3.92. The costs and, where it had ",
+                    "a standard error, the population EVSI were taken as independent, and the ",
+                    "probability that a study was worth its cost was that of an ENBS above 0 ",
+                    "under a normal distribution, as ", .pex_doc_code("voi::enbs()"),
+                    " works it out (Jackson and Heath, 2024):"),
+         .pex_doc_eq(paste0("P(m) = \\Phi\\left(\\frac{\\mathrm{ENBS}(m)}{\\sigma(m)}\\right), ",
+                            "\\qquad \\sigma(m) = \\sqrt{N^2 \\, \\mathrm{SE}(m)^2 + ",
+                            "\\sigma_C^2 + (\\sigma_c", if (trial) " \\, k", " \\, m)^2}"),
+                     paste0("<i>P</i>(<i>m</i>) = &Phi;(ENBS(<i>m</i>) / &sigma;(<i>m</i>)), ",
+                            "&emsp; &sigma;(<i>m</i>) = &radic;[<i>N</i><sup>2</sup> ",
+                            "SE(<i>m</i>)<sup>2</sup> + &sigma;<sub><i>C</i></sub><sup>2</sup> + ",
+                            "(&sigma;<sub><i>c</i></sub>", if (trial) " <i>k</i>",
+                            " <i>m</i>)<sup>2</sup>]"))),
+    .pex_doc_where(
+      list(math("P(m)", "<i>P</i>(<i>m</i>)"), " = the probability that a study of ",
+           math("m", "<i>m</i>"), " people", if (trial) " (in each group of a trial)",
+           " was worth its cost"),
+      list(math("\\Phi", "&Phi;"), " = the standard normal distribution function"),
+      list(math("\\mathrm{SE}(m)", "SE(<i>m</i>)"), " = the standard error of ",
+           math("\\mathrm{EVSI}(m)", "EVSI(<i>m</i>)"), ", 0 where it was not estimated"),
+      list(math("\\sigma_C", "&sigma;<sub><i>C</i></sub>"),
+           " = the standard deviation of the setup cost, 0 when it was known"),
+      list(math("\\sigma_c", "&sigma;<sub><i>c</i></sub>"),
+           " = the standard deviation of the cost per person, 0 when it was known")))
 }
 
 # The scenario of a PSA (D92): its changes and, for its changes of uniform
@@ -1950,6 +2000,9 @@ li { margin: 0.2em 0; }"
                           "updated reporting guidance for health economic evaluations. Value",
                           "Health. 2022;25(1):3-9. "),
                     url("https://doi.org/10.1016/j.jval.2021.11.1351")),
+    jackson = list(paste("Jackson C, Heath A. voi: Expected Value of Information. R package",
+                         "version 1.0.3; 2024. "),
+                   url("https://CRAN.R-project.org/package=voi")),
     rothery = list(paste("Rothery C, Strong M, Koffijberg HE, et al. Value of information",
                          "analytical methods: report 2 of the ISPOR Value of Information",
                          "Analysis Emerging Good Practices Task Force. Value Health.",
@@ -1988,7 +2041,10 @@ li { margin: 0.2em 0; }"
             alarid_nonid = !is.null(calibration) && nrow(calibration$searches) > 1L,
             briggs = !is.null(analyses$replicate),
             elbasha = !des && model$settings$correction == "trapezoid",
-            husereau = TRUE, rothery = voi && population != 1, sanchez = des, strong = voi,
+            husereau = TRUE,
+            jackson = voi && any(vapply(analyses$enbs, \(e) !is.null(e[["enbs_sd"]]),
+                                        logical(1))),
+            rothery = voi && population != 1, sanchez = des, strong = voi,
             strong_evsi = voi && length(c(analyses$evsi, analyses$enbs)) > 0L,
             sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
             vanni = !is.null(calibration), zaric = !is.null(analyses$subgroups))
