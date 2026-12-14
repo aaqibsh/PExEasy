@@ -586,6 +586,71 @@ test_that("a value at the start that is not a number stops the run with its stra
   expect_error(.pex_prepare(timed), "pex_validate()", fixed = TRUE)
 })
 
+pex_test_row_model <- function(to_A = "C", to_B = "pB", to_C = "pC", n_cycles = 4) {
+  pex_model(
+    name = "Rows",
+    settings = pex_settings(n_cycles = n_cycles, comparator = "Old"),
+    states = data.frame(name = c("A", "B", "C"), initial = c(1, 0, 0),
+                        dead = c(FALSE, FALSE, TRUE)),
+    strategies = c("Old", "New"),
+    parameters = data.frame(name = c("pA", "pB", "pC"), value = c(0.8, 0.1, 0.1)),
+    transitions = data.frame(from = c("A", "A", "A", "B", "B", "C"),
+                             to = c("A", "B", "C", "B", "C", "C"),
+                             expression = c(to_A, to_B, to_C, "C", "pC", "1")),
+    state_values = data.frame(state = c("A", "B", "A", "B"),
+                              value = c("cost", "cost", "utility", "utility"),
+                              expression = c("100", "200", "1", "0.5")))
+}
+
+test_that("a transition probability out of range names the first run and state with one", {
+  m <- pex_test_row_model()
+  prep <- .pex_prepare(m)
+  b <- .pex_base_values(m)
+  pm <- rbind(b, b, b)
+  pm[2, c("pB", "pC")] <- c(-0.5, 1.5)
+  pm[3, "pB"] <- 2
+  labels <- c("base case", "PSA sample 2", "PSA sample 3")
+  expect_error(.pex_engine(prep, pm, run_labels = labels), paste0(
+    "Strategy 'Old', transitions from 'A' (all cycles): the probability to 'B' is -0.5, ",
+    "which is not between 0 and 1 (PSA sample 2)."), fixed = TRUE)
+  timed <- pex_test_row_model(to_C = "pC * cycle")
+  pm <- rbind(b, b, b)
+  pm[3, "pC"] <- 0.4
+  expect_error(.pex_engine(.pex_prepare(timed), pm, run_labels = labels), paste0(
+    "Strategy 'Old', transitions from 'A' at cycle 3: the probability to 'C' is 1.2, ",
+    "which is not between 0 and 1 (PSA sample 3)."), fixed = TRUE)
+})
+
+test_that("transition probabilities that sum to more than 1, or not to 1, name the first run", {
+  labels <- c("base case", "PSA sample 2", "PSA sample 3")
+  m <- pex_test_row_model(to_B = "pB + 0.1 * cycle")
+  b <- .pex_base_values(m)
+  pm <- rbind(b, b, b)
+  pm[2:3, "pB"] <- c(0.65, 0.75)
+  expect_error(.pex_engine(.pex_prepare(m), pm, run_labels = labels), paste0(
+    "Strategy 'Old', transitions from 'A' at cycle 2: the probabilities sum to 1.05, which is ",
+    "more than 1, so the complement (C) would be negative (PSA sample 3)."), fixed = TRUE)
+  m <- pex_test_row_model(to_A = "pA")
+  pm <- rbind(b, b, b)
+  pm[2:3, "pA"] <- c(0.6, 0.7)
+  expect_error(.pex_engine(.pex_prepare(m), pm, run_labels = labels), paste0(
+    "Strategy 'Old', transitions from 'A' (all cycles): the probabilities must sum to 1 but sum ",
+    "to 0.8; correct them or use C for one of them (PSA sample 2)."), fixed = TRUE)
+})
+
+test_that("a transition probability just below 0, within the tolerance, runs as 0", {
+  m <- pex_test_row_model()
+  prep <- .pex_prepare(m)
+  b <- .pex_base_values(m)
+  pm <- rbind(b, b)
+  pm[, "pB"] <- c(-1e-10, 0)
+  out <- .pex_engine(prep, pm, keep_trace = TRUE)
+  expect_true(all(out$traces$Old[, , "B"] == 0))
+  expect_true(all(out$traces$New[, , "B"] == 0))
+  expect_equal(out$cost[1, ], out$cost[2, ], tolerance = 1e-9)
+  expect_equal(out$qaly[1, ], out$qaly[2, ], tolerance = 1e-9)
+})
+
 test_that("pex_run refuses models with validation errors", {
   m <- pex_test_two_state()
   m$states$initial <- c(0.5, 0.2)

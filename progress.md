@@ -521,6 +521,18 @@ a value in a way `testServer()` cannot show it:
    fraction of 0, which the new warning of `pex_survival_fit()` (D111)
    rightly says. Fix: wrap that `pex_survival_fit()` call in
    `suppressWarnings()`, or expect the warning with `expect_warning()`.
+36. (10.23, new tests to make stronger, not failures)
+   `test-pex_engine_f.R`, "a transition probability out of range names
+   the first run and state with one" and "transition probabilities that
+   sum to more than 1, or not to 1, name the first run": the code review
+   found that they do not tell the first run from the first state, or
+   from the last run over 1: run 2 is out of range in B, the first state,
+   and one run fails at each cycle that depends on the time. Fix: run 2
+   out of range only in C and run 3 only in B (expect run 2 and C); two
+   runs out of range at the same cycle (`pC` 0.6 and 0.7 give 1.2 and 1.4
+   at cycle 2); two runs over 1 at the same cycle (`pB` 0.75 and 0.8 give
+   1.05 and 1.1 at cycle 2). Probes of all three pass, naming PSA sample
+   2 each time.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -13548,3 +13560,96 @@ used by `.pex_app_model()` and `.pex_warden()` (the app's and the
 guard's tests pass). (6) CLAUDE.md was over its 5k tokens: its project
 part is shorter (19,988 to 11,776 characters), the details being in
 DECISIONS.md and here.
+
+### 10.23 Faster checks of transition rows
+
+Design (10.23). A PSA of 10,000 samples of the hip replacement model
+takes 1.66 s, 61% of it in `.pex_finalize_row()`, which completes and
+checks each row of transition probabilities (runs x states). Each call
+builds three logical matrices of the row's size (the cells below 0 or
+above 1, then the cells below 0 to set to 0), and allocating them, with
+the garbage collection that follows, is most of the time. A row that
+depends on the time is checked at every cycle: 360 calls in that PSA.
+`min()` and `max()` of the row tell whether any cell is out of range
+without allocating; the cells within the tolerance below 0 need setting
+to 0 only when the smallest cell is below 0; the first failing run and
+state are found as now, in the error's branch. In isolation the check
+takes 0.25 s instead of 0.55 to 0.73 s for those 360 calls. Results and
+messages stay the same; no test pins the messages of transition rows
+(only those of starting shares, in test-pex_model_f.R), so new tests pin
+them before the change.
+
+Revised design (10.23). With only that change, the PSA took 1.8 s
+instead of 2.2 s (medians of six runs in turn; single runs vary by up to
+half, with the garbage collection), and with no check at all 1.0 s: the
+rest was the copy R makes of the row at every call, since the function
+changed its argument (`Pi[, comp_j] <- 0`). So `.pex_row_complement()`
+replaces `.pex_finalize_row()`: it only reads the row, checks it and
+returns its complement (NULL without one); the engine writes the
+complement into the row, and sets the cells within the tolerance below 0
+to 0, in place, which copies nothing (seen with `tracemem()`). A row
+that depends on the time has its complement column set to 0 first, as
+it holds the last cycle's complement; the other rows and the starting
+shares have 0 there, since the complement is not evaluated.
+
+Specification (10.23).
+
+1. `.pex_row_complement(Pi, comp_j, ctx)` replaces
+   `.pex_finalize_row()`, for a row whose complement column holds 0: when
+   `min(Pi)` is below `-.pex_tol_cell` or `max(Pi)` above
+   `1 + .pex_tol_cell`, the error of the first run with a cell out of
+   range, at its first such state, as now; the errors of the row sums as
+   now; it returns `pmax(1 - total, 0)`, or NULL without a complement.
+   At its three calls (the rows for all cycles, the starting shares, and
+   the rows that depend on the time, whose complement column is set to 0
+   first), the engine writes the complement into the row and, when the
+   smallest cell is below 0, sets the cells below 0 to 0, in place.
+2. Tests, new blocks (test-pex_engine_f.R): in runs of three states, a
+   probability out of range in two runs names the first run and its
+   first state out of range, in a row for all cycles and in a row that
+   depends on the cycle (`at cycle t`); probabilities above 1 with a
+   complement, and not summing to 1 without one, name the first run; a
+   probability of -1e-10, within the tolerance, runs as 0 (no one moves
+   there; the totals equal those with 0 to 1e-9).
+3. Checks: the engine, model, analysis and subgroup tests; the times of
+   the PSA of the hip replacement, Sick-Sicker by time in state and
+   partitioned survival models; the full cross-check (6,054 numbers).
+4. No NEWS bullet or decision (an internal change); the function index.
+
+Plan (10.23). Tests first (spec 2), run against the current code (they
+pin its behavior, so they pass before and after); spec 1; the checks;
+the index; code review; commit.
+
+Plan review (10.23). The design's one change has a specification item
+(1), tests that fix its behavior before it changes (2) and checks of
+results and speed (3). The tests pass before the change by design: they
+guard behavior a faster check could alter (the run and state named, the
+tolerance), not a new feature. The revision changes how a row is
+completed, not what it holds: the same tests guard it, and the checks
+add a comparison of the committed engine with the new one (identical
+results of the base case, DSA and PSA).
+
+Status (10.23). Done. The three new blocks pass before and after the
+change (8 expectations). `test-pex_engine_f.R` passes all 47 blocks,
+`test-pex_model_f.R` 58 and `test-pex_subgroups_f.R` 10;
+`test-pex_analysis_f.R` and `test-pex_calibrate_f.R` fail only the
+blocks of 5.1 that failed before. The full suite in UTF-8 has the same
+38 failing blocks as before (5.1), none new, with 7,427 expectations
+passing (7,416 before 10.22 and 10.23 added their blocks). The
+committed engine and the new one give identical results (`identical()`)
+for the base case, the DSA and a PSA of 10,000 samples of the five
+cohort examples. A PSA of 10,000 samples, medians of five runs in turn
+(committed, new): hip replacement 1.99 and 1.38 s, Sick-Sicker by time
+in state 5.57 and 5.40 s, the partitioned survival model 2.05 and
+2.05 s, HIV 0.30 and 0.27 s, Sick-Sicker 0.75 and 0.70 s; only rows
+that depend on the time are checked at every cycle, so the hip
+replacement model gains most.
+The full cross-check agrees on all 6,054 numbers, and its CSV is the same
+file as before, byte for byte.
+
+Code review (10.23). Four findings. Two were about the new tests: they
+do not tell the first run from the first state, or from the last run
+over 1. Tests are not changed at this stage, so the blocks stay as
+written; probes of stronger versions pass, and 5.1 item 36 holds them.
+One was the condition that the complement column holds 0: the two calls
+that rely on it now say why it holds. One is already in 5.1 (item 29).

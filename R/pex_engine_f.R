@@ -179,11 +179,16 @@
   stop(head, body, " (", ctx$label(r), ").", call. = FALSE)
 }
 
-# Completes the complement of one row (runs x states) and checks it.
-.pex_finalize_row <- function(Pi, comp_j, ctx) {
-  if (!is.na(comp_j)) Pi[, comp_j] <- 0
-  bad <- Pi < -.pex_tol_cell | Pi > 1 + .pex_tol_cell
-  if (any(bad)) {
+# Checks one row of probabilities (runs x states) whose complement column
+# `comp_j` holds 0, and returns the complement (NULL without one). The caller
+# writes it into the row, and sets the cells within the tolerance below 0 to
+# 0, in place: a function that changed the row would copy it, at every cycle
+# of a PSA for a row that depends on the time. The smallest and largest cells
+# tell whether any is out of range without building a matrix of the row's
+# size.
+.pex_row_complement <- function(Pi, comp_j, ctx) {
+  if (min(Pi) < -.pex_tol_cell || max(Pi) > 1 + .pex_tol_cell) {
+    bad <- Pi < -.pex_tol_cell | Pi > 1 + .pex_tol_cell
     pos <- which(bad, arr.ind = TRUE)
     first <- which.min(pos[, 1L])
     r <- pos[first, 1L]
@@ -191,22 +196,20 @@
     .pex_row_error("prob", ctx, r, j, Pi[r, j])
   }
   total <- rowSums(Pi)
-  if (!is.na(comp_j)) {
-    over <- total > 1 + .pex_tol_row
-    if (any(over)) {
-      r <- which(over)[1L]
-      .pex_row_error("complement", ctx, r, comp_j, total[r])
-    }
-    Pi[, comp_j] <- pmax(1 - total, 0)
-  } else {
+  if (is.na(comp_j)) {
     off <- abs(total - 1) > .pex_tol_row
     if (any(off)) {
       r <- which(off)[1L]
       .pex_row_error("sum", ctx, r, NA, total[r])
     }
+    return(NULL)
   }
-  Pi[Pi < 0] <- 0
-  Pi
+  over <- total > 1 + .pex_tol_row
+  if (any(over)) {
+    r <- which(over)[1L]
+    .pex_row_error("complement", ctx, r, comp_j, total[r])
+  }
+  pmax(1 - total, 0)
 }
 
 .pex_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
@@ -426,9 +429,14 @@
       for (j in st$var_cols[[X]]) cols[[j]] <- Prow[[X]][, j]
       list(first = Prow[[X]][seq_len(R), , drop = FALSE], cols = cols)
     }
+    # The rows that do not depend on the cycle; their complement columns hold
+    # 0, as the complement is not evaluated.
     for (i in which(!st$row_td & !psm)) {
-      Prow[[i]] <- .pex_finalize_row(Prow[[i]], st$comp_col[i],
-                                     row_ctx(i, if (L[i] > 1L) "" else "(all cycles)"))
+      comp_j <- st$comp_col[i]
+      comp <- .pex_row_complement(Prow[[i]], comp_j,
+                                  row_ctx(i, if (L[i] > 1L) "" else "(all cycles)"))
+      if (!is.na(comp_j)) Prow[[i]][, comp_j] <- comp
+      if (min(Prow[[i]]) < 0) Prow[[i]][Prow[[i]] < 0] <- 0
       if (L[i] > 1L) t_row[[i]] <- split_row(i)
     }
 
@@ -511,10 +519,13 @@
       m_prev <- matrix(prep$init, R, S, byrow = TRUE)
     } else {
       m_prev <- matrix(0, R, S)
+      # The complement is not among the cells, so its column holds 0.
       for (cl in st$start$cells) m_prev[, cl$j] <- .pex_eval(cl$expr, env, R, cl$where, label)
-      m_prev <- .pex_finalize_row(m_prev, st$start$comp, list(strategy = st$name, start = TRUE,
-                                                              states = prep$states,
-                                                              label = label))
+      comp_j <- st$start$comp
+      comp <- .pex_row_complement(m_prev, comp_j, list(strategy = st$name, start = TRUE,
+                                                       states = prep$states, label = label))
+      if (!is.na(comp_j)) m_prev[, comp_j] <- comp
+      if (min(m_prev) < 0) m_prev[m_prev < 0] <- 0
     }
     # Values counted once at the start (D98): for each value (QALYs, then the
     # cost categories), runs x states per person, and in `v0` their totals
@@ -617,8 +628,12 @@
             Prow[[cl$i]][, cl$j] <- if (L[cl$i] > 1L) tr_blk[[q]][rows_t, ] else tr_blk[[q]][, ti]
           }
           for (i in which(st$row_td)) {
-            Prow[[i]] <- .pex_finalize_row(Prow[[i]], st$comp_col[i],
-                                           row_ctx(i, paste("at cycle", t)))
+            # The complement column holds the last cycle's complement.
+            comp_j <- st$comp_col[i]
+            if (!is.na(comp_j)) Prow[[i]][, comp_j] <- 0
+            comp <- .pex_row_complement(Prow[[i]], comp_j, row_ctx(i, paste("at cycle", t)))
+            if (!is.na(comp_j)) Prow[[i]][, comp_j] <- comp
+            if (min(Prow[[i]]) < 0) Prow[[i]][Prow[[i]] < 0] <- 0
             if (L[i] > 1L) t_row[[i]] <- split_row(i)
           }
           for (v in seq_along(sv)) {

@@ -137,10 +137,10 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- PEx Easy: test fixes 1-35 await permission (`progress.md` 5.1)
+- PEx Easy: test fixes 1-36 await permission (`progress.md` 5.1)
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45 [discuss])
 - WARDEN's per-patient seeds give dependent, biased draws (D103 [discuss]); 10.12 held for it
-- `progress.md` 8.4 item 11 open; post-v1: referenced definitions behind the "i" buttons
+- Post-v1: referenced definitions behind the "i" buttons
 - Deferred or awaiting the user: web simulation engine, 9.12b, Sobol, two-way PSA; `[discuss]` items in `DECISIONS.md`
 
 ### Test scenarios not yet completed
