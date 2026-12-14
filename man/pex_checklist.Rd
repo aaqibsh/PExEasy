@@ -38,7 +38,9 @@ survival out of a model without survival curves: neither a partitioned
 survival model nor one whose calculations or transitions use a survival
 helper such as \code{tp_weibull()}. In a patient-level simulation, the tasks on
 utilities and costs are to add an outcome of kind \code{"qaly"} and one of kind
-\code{"cost"}, and there is no task on observed survival.
+\code{"cost"}, and there is no task on observed survival. In a decision tree,
+they are to give every strategy QALYs at its nodes and to add a cost at a
+node, and there is no task on observed survival either.
 }
 \examples{
 pex_checklist(pex_example("cancer_psm"))

@@ -363,12 +363,20 @@ li { margin: 0.2em 0; }"
   ran <- names_ran[lengths(analyses[names(names_ran)]) > 0L]
   b <- .pex_budget(model)
   budget <- nrow(b) > 0L && is.null(.pex_budget_problem(model, b))
+  tree <- model$type == "decision_tree"
+  nodes <- model$nodes
+  n_end <- sum(!nodes$name %in% nodes$parent)
   list(
     .pex_doc_h(2, "Key points"),
     .pex_doc_ul(
-      paste0(if (model$type == "psm") "A partitioned survival model" else "A Markov cohort model",
-             " with ", nrow(st), " health state", if (nrow(st) != 1L) "s", " (",
-             .pex_and(st$name), ")",
+      paste0(if (tree) {
+               paste0("A decision tree with ", nrow(nodes), " node", if (nrow(nodes) != 1L) "s",
+                      " (", n_end, " end node", if (n_end != 1L) "s", ")")
+             } else {
+               paste0(if (model$type == "psm") "A partitioned survival model" else
+                        "A Markov cohort model", " with ", nrow(st), " health state",
+                      if (nrow(st) != 1L) "s", " (", .pex_and(st$name), ")")
+             },
              if (length(strategies) == 1L) {
                paste0(" followed 1 strategy: ", strategies, ".")
              } else {
@@ -376,15 +384,24 @@ li { margin: 0.2em 0; }"
                       .pex_and(ifelse(strategies == comparator,
                                       paste(strategies, "(the comparator)"), strategies)), ".")
              }),
-      paste0("The model ran ", .pex_methods_cycles(s), "."),
-      c(trapezoid = paste("People were counted in each cycle with the trapezoidal rule",
+      if (tree) {
+        paste0("Everyone in a strategy started at the root (",
+               nodes$name[!nzchar(nodes$parent)][1L], ") and took one branch at each chance ",
+               "node until an end node. A decision tree has no time: it has no cycles, and its ",
+               "costs, QALYs and life years were counted without discounting.")
+      } else {
+        paste0("The model ran ", .pex_methods_cycles(s), ".")
+      },
+      if (!tree) c(trapezoid = paste("People were counted in each cycle with the trapezoidal rule",
                           "(half-cycle correction): the average of the cohort at the start and",
                           "at the end of the cycle."),
         start = paste("No within-cycle correction was applied: people were counted in the",
                       "state they were in at the start of each cycle."),
         end = paste("No within-cycle correction was applied: people were counted in the",
                     "state they were in at the end of each cycle."))[[s$correction]],
-      if (rc == 0 && re == 0) {
+      if (tree) {
+        NULL
+      } else if (rc == 0 && re == 0) {
         "Costs, QALYs and life years were not discounted."
       } else if (rc == re) {
         paste0("Costs, QALYs and life years were discounted at ", rate(rc), " per year, ",
@@ -415,6 +432,7 @@ li { margin: 0.2em 0; }"
 
 .pex_methods_structure <- function(model) {
   if (model$type == "des") return(.pex_methods_des_structure(model))
+  if (model$type == "decision_tree") return(.pex_methods_tree_structure(model))
   st <- model$states
   N <- model$settings$n_cycles
   dead <- st$name[st$dead]
@@ -466,6 +484,7 @@ li { margin: 0.2em 0; }"
 # The equations of the model's calculations, chosen by its type and settings.
 .pex_methods_calculations <- function(model) {
   if (model$type == "des") return(.pex_methods_des_calculations(model))
+  if (model$type == "decision_tree") return(.pex_methods_tree_calculations(model))
   s <- model$settings
   st <- model$states
   psm <- model$type == "psm"
@@ -936,6 +955,90 @@ li { margin: 0.2em 0; }"
     .pex_methods_comparison(model))
 }
 
+# Decision trees (D119) --------------------------------------------------------------
+
+.pex_methods_tree_structure <- function(model) {
+  nodes <- model$nodes
+  list(.pex_doc_h(2, "Tree"),
+       .pex_doc_p("Everyone in a strategy started at the root, ",
+                  nodes$name[!nzchar(nodes$parent)][1L], ". A node with branches was a chance ",
+                  "node: each person who reached it took one of its branches, with the ",
+                  "probabilities of the strategy under Probabilities and values. A node without ",
+                  "branches was an end node, where a path through the tree ended."),
+       .pex_doc_table(data.frame(Node = nodes$name, Parent = nodes$parent,
+                                 Description = nodes$description), caption = "Nodes"),
+       .pex_doc_table(data.frame(Strategy = model$strategies$name,
+                                 Description = model$strategies$description),
+                      caption = "Strategies"),
+       .pex_doc_table(data.frame(`Cost category` = model$cost_categories$name,
+                                 Description = model$cost_categories$description,
+                                 check.names = FALSE),
+                      caption = "Cost categories"))
+}
+
+.pex_methods_tree_calculations <- function(model) {
+  math <- .pex_doc_math
+  code <- .pex_doc_code
+  eq <- .pex_doc_eq
+  where <- .pex_doc_where
+  nodes <- model$nodes
+  cats <- model$cost_categories$name
+  n <- math("n", "<i>n</i>")
+  c(list(.pex_doc_h(2, "Calculations"),
+         .pex_doc_h(3, "Probabilities of reaching the nodes"),
+         .pex_doc_p("The probability of reaching a node was the product of the probabilities ",
+                    "of the branches on its path from the root:"),
+         eq("\\pi_r = 1, \\qquad \\pi_n = \\pi_{a(n)}\\, p_n",
+            paste0("&pi;<sub><i>r</i></sub> = 1, &emsp; &pi;<sub><i>n</i></sub> = &pi;<sub>",
+                   "<i>a</i>(<i>n</i>)</sub> <i>p</i><sub><i>n</i></sub>"))),
+    where(list(math("r", "<i>r</i>"), " = the root, ", nodes$name[!nzchar(nodes$parent)][1L]),
+          list(math("a(n)", "<i>a</i>(<i>n</i>)"), " = the parent of node ", n),
+          list(math("p_n", "<i>p</i><sub><i>n</i></sub>"), " = the probability of the branch ",
+               "into node ", n, " from its parent in the strategy, from the formulas under ",
+               "Probabilities and values: ", code("C"), " or ", code("#"), " is one minus the ",
+               "other branches of the parent, and a node other than the root without a ",
+               "probability has 0")),
+    list(.pex_doc_p("The probabilities of the branches of each chance node added up to 1, so ",
+                    "the probabilities of reaching the end nodes did too."),
+         .pex_doc_h(3, "Expected values"),
+         .pex_doc_p("The costs, QALYs and life years of a node counted for everyone who ",
+                    "reached it, so the expected values per person of each strategy were:"),
+         eq(paste0("C = \\sum_{n} \\pi_n\\, c_n, \\qquad Q = \\sum_{n} \\pi_n\\, q_n, ",
+                   "\\qquad L = \\sum_{n} \\pi_n\\, l_n"),
+            paste0("<i>C</i> = &sum;<sub><i>n</i></sub> &pi;<sub><i>n</i></sub> <i>c</i><sub>",
+                   "<i>n</i></sub>, &emsp; <i>Q</i> = &sum;<sub><i>n</i></sub> &pi;<sub><i>n",
+                   "</i></sub> <i>q</i><sub><i>n</i></sub>, &emsp; <i>L</i> = &sum;<sub><i>n",
+                   "</i></sub> &pi;<sub><i>n</i></sub> <i>l</i><sub><i>n</i></sub>"))),
+    where(list("the sums run over every node of the tree, the root included"),
+          list(math("c_n", "<i>c</i><sub><i>n</i></sub>"), " = the cost per person who ",
+               "reaches node ", n,
+               if (length(cats) == 0L) ", 0 as the model has no cost categories" else
+                 paste0(", the sum of its cost categories (", .pex_and(cats), ")")),
+          list(math("q_n", "<i>q</i><sub><i>n</i></sub>"), " and ",
+               math("l_n", "<i>l</i><sub><i>n</i></sub>"), " = the QALYs and life years per ",
+               "person who reaches node ", n)),
+    list(.pex_doc_p("Equivalently, each path from the root to an end node had the probability ",
+                    "of reaching its end node and the sums of the values of its nodes, and the ",
+                    "expected values were the sums over the paths of the probability times the ",
+                    "values. A decision tree has no time, so the values were counted without ",
+                    "discounting.")),
+    .pex_methods_comparison(model))
+}
+
+.pex_methods_tree_formulas <- function(model) {
+  code <- .pex_doc_code
+  c(list(.pex_doc_h(2, "Probabilities and values"),
+         .pex_doc_p("The probability of a node is that of the branch into it from its parent; ",
+                    code("C"), " or ", code("#"), " is one minus the other branches of the ",
+                    "parent, and an empty probability is 0. Costs, QALYs and life years are per ",
+                    "person who reaches the node; an empty value is 0.")),
+    lapply(model$strategies$name, function(k) {
+      df <- .pex_formula_table(model, "node_values", k)
+      .pex_doc_table(df, caption = paste0(k, ": probabilities and values"),
+                     code = seq_along(df)[-1L])
+    }))
+}
+
 # The equations of the comparison of strategies and the full incremental
 # analysis, for two or more strategies.
 .pex_methods_comparison <- function(model) {
@@ -1044,6 +1147,7 @@ li { margin: 0.2em 0; }"
 # The formulas of each strategy, as in the report.
 .pex_methods_formulas <- function(model) {
   if (model$type == "des") return(.pex_methods_des_formulas(model))
+  if (model$type == "decision_tree") return(.pex_methods_tree_formulas(model))
   strategies <- model$strategies$name
   ev <- model$entry_values
   table_of <- function(section, k, caption) {
@@ -1333,7 +1437,8 @@ li { margin: 0.2em 0; }"
                  paste0("; each strategy was compared with ", .pex_comparator(model), " at ",
                         .pex_money(s$wtp, s$currency), " per QALY")
                },
-               ". The discounted costs, QALYs and life years per person of the population were ",
+               ". The ", if (model$type != "decision_tree") "discounted ",
+               "costs, QALYs and life years per person of the population were ",
                "the subgroups' means weighted by their shares",
                if (equal) " (equal shares, as no weights were given)", ":"),
     .pex_doc_eq(paste0("\\bar{y} = \\sum_{s=1}^{S} w_s\\, y_s, \\qquad ",
@@ -1898,29 +2003,52 @@ li { margin: 0.2em 0; }"
   y <- math("y", "<i>y</i>")
   j <- math("j", "<i>j</i>")
   raw <- model$budget
-  c(out,
-    list(.pex_doc_p("The budget impact (Sullivan et al., 2014) was the cost of each year, ",
-                    "undiscounted, of the people who started each strategy in that year and in ",
-                    "the years before, with the current mix of treatments and with the new mix. ",
-                    "The people who started in a year followed the model from its start:"),
-         .pex_doc_eq(paste0("B_y = \\sum_{j} \\sum_{x=1}^{y} n_{x,j}\\, \\kappa_{j,\\,y-x+1}, ",
-                            "\\qquad \\mathrm{BI}_y = B^{\\mathrm{new}}_y - B^{\\mathrm{current}}_y"),
-                     paste0("<i>B</i><sub><i>y</i></sub> = &sum;<sub><i>j</i></sub> &sum;<sub>",
-                            "<i>x</i>=1</sub><sup><i>y</i></sup> <i>n</i><sub><i>x</i>,<i>j</i>",
-                            "</sub> &kappa;<sub><i>j</i>,<i>y</i>&minus;<i>x</i>+1</sub>, &emsp; ",
-                            "BI<sub><i>y</i></sub> = <i>B</i><sup>new</sup><sub><i>y</i></sub> ",
-                            "&minus; <i>B</i><sup>current</sup><sub><i>y</i></sub>"))),
-    .pex_doc_where(
-      list(math("n_{x,j}", "<i>n</i><sub><i>x</i>,<i>j</i></sub>"), " = the people starting ",
-           "strategy ", j, " in year ", math("x", "<i>x</i>"), " with one mix (the table below)"),
-      list(math("\\kappa_{j,a}", "&kappa;<sub><i>j</i>,<i>a</i></sub>"), " = the undiscounted ",
-           "cost per person of strategy ", j, " in year ", math("a", "<i>a</i>"), " after ",
-           "starting it: the costs of its cycles in that year, with the within-cycle ",
-           "correction and one-off costs, a cycle across the end of a year shared between the ",
-           "two years in proportion to its time in each"),
-      list(math("B_y", "<i>B</i><sub><i>y</i></sub>"), " = the cost in year ", y, " with one ",
-           "mix, and ", math("\\mathrm{BI}_y", "BI<sub><i>y</i></sub>"), " = the budget impact ",
-           "of year ", y)),
+  bi <- list(math("B_y", "<i>B</i><sub><i>y</i></sub>"), " = the cost in year ", y, " with one ",
+             "mix, and ", math("\\mathrm{BI}_y", "BI<sub><i>y</i></sub>"), " = the budget ",
+             "impact of year ", y)
+  equation <- if (model$type == "decision_tree") {
+    c(list(.pex_doc_p("The budget impact (Sullivan et al., 2014) was the cost of each year of ",
+                      "the people who started each strategy in that year, with the current mix ",
+                      "of treatments and with the new mix. A decision tree has no time, so the ",
+                      "costs of a strategy were counted in the year people start it:"),
+           .pex_doc_eq(paste0("B_y = \\sum_{j} n_{y,j}\\, \\kappa_j, \\qquad \\mathrm{BI}_y = ",
+                              "B^{\\mathrm{new}}_y - B^{\\mathrm{current}}_y"),
+                       paste0("<i>B</i><sub><i>y</i></sub> = &sum;<sub><i>j</i></sub> <i>n</i>",
+                              "<sub><i>y</i>,<i>j</i></sub> &kappa;<sub><i>j</i></sub>, &emsp; ",
+                              "BI<sub><i>y</i></sub> = <i>B</i><sup>new</sup><sub><i>y</i></sub> ",
+                              "&minus; <i>B</i><sup>current</sup><sub><i>y</i></sub>"))),
+      .pex_doc_where(
+        list(math("n_{y,j}", "<i>n</i><sub><i>y</i>,<i>j</i></sub>"), " = the people starting ",
+             "strategy ", j, " in year ", y, " with one mix (the table below)"),
+        list(math("\\kappa_j", "&kappa;<sub><i>j</i></sub>"), " = the cost per person of ",
+             "strategy ", j, ", its expected cost under Calculations"),
+        bi))
+  } else {
+    c(list(.pex_doc_p("The budget impact (Sullivan et al., 2014) was the cost of each year, ",
+                      "undiscounted, of the people who started each strategy in that year and ",
+                      "in the years before, with the current mix of treatments and with the new ",
+                      "mix. The people who started in a year followed the model from its start:"),
+           .pex_doc_eq(paste0("B_y = \\sum_{j} \\sum_{x=1}^{y} n_{x,j}\\, \\kappa_{j,\\,y-x+1}, ",
+                              "\\qquad \\mathrm{BI}_y = B^{\\mathrm{new}}_y - ",
+                              "B^{\\mathrm{current}}_y"),
+                       paste0("<i>B</i><sub><i>y</i></sub> = &sum;<sub><i>j</i></sub> &sum;<sub>",
+                              "<i>x</i>=1</sub><sup><i>y</i></sup> <i>n</i><sub><i>x</i>,<i>j</i>",
+                              "</sub> &kappa;<sub><i>j</i>,<i>y</i>&minus;<i>x</i>+1</sub>, ",
+                              "&emsp; BI<sub><i>y</i></sub> = <i>B</i><sup>new</sup><sub><i>y",
+                              "</i></sub> ",
+                              "&minus; <i>B</i><sup>current</sup><sub><i>y</i></sub>"))),
+      .pex_doc_where(
+        list(math("n_{x,j}", "<i>n</i><sub><i>x</i>,<i>j</i></sub>"), " = the people starting ",
+             "strategy ", j, " in year ", math("x", "<i>x</i>"), " with one mix (the table ",
+             "below)"),
+        list(math("\\kappa_{j,a}", "&kappa;<sub><i>j</i>,<i>a</i></sub>"), " = the ",
+             "undiscounted cost per person of strategy ", j, " in year ", math("a", "<i>a</i>"),
+             " after starting it: the costs of its cycles in that year, with the within-cycle ",
+             "correction and one-off costs, a cycle across the end of a year shared between ",
+             "the two years in proportion to its time in each"),
+        bi))
+  }
+  c(out, equation,
     list(.pex_doc_table(data.frame(Year = .pex_report_num(raw$year), Strategy = raw$strategy,
                                    `People, current mix` = .pex_report_num(raw$current),
                                    `People, new mix` = .pex_report_num(raw$new),
@@ -2040,7 +2168,8 @@ li { margin: 0.2em 0; }"
   used <- c(ades = voi && length(analyses$enbs) > 0L, alarid = voi,
             alarid_nonid = !is.null(calibration) && nrow(calibration$searches) > 1L,
             briggs = !is.null(analyses$replicate),
-            elbasha = !des && model$settings$correction == "trapezoid",
+            elbasha = !model$type %in% c("des", "decision_tree") &&
+              model$settings$correction == "trapezoid",
             husereau = TRUE,
             jackson = voi && any(vapply(analyses$enbs, \(e) !is.null(e[["enbs_sd"]]),
                                         logical(1))),

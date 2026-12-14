@@ -1,0 +1,672 @@
+# PEx Easy decision trees (D119) ------------------------------------------------------
+#
+# A decision tree compares strategies over one episode. Everyone in a strategy
+# starts at the first node of the tree (the root); every other node is reached
+# from its parent with the probability of its branch, and the values of a
+# node count for everyone who reaches it. The strategies share the tree: a row
+# of `node_values` without a strategy applies to every strategy, and a node
+# without a probability in a strategy is 0 there. A strategy's expected value
+# is the sum over the nodes of the share of its cohort that reaches each node
+# times the value there.
+
+# The values a node can have, in the order of `node_values`.
+.pex_tree_value_names <- \(cats) c("probability", cats, "qaly", "ly")
+
+# Rows with nothing in them are dropped.
+.pex_norm_nodes <- function(x) {
+  out <- .pex_named_df(x, "nodes")
+  .pex_rows(out, nzchar(out$name) | nzchar(out$description) | nzchar(out$parent))
+}
+
+# The links between the nodes: each node's parent (its row; 0 for a node
+# without one, NA for an unknown name), the nodes without a parent (`roots`),
+# each node's children in the order of the table, and, with exactly one root,
+# the nodes the root reaches (`walk`), each after its parent and before its
+# younger siblings. A node is visited only from its parent, so the walk ends
+# even when the parents of some nodes lead round in a loop.
+.pex_tree_parts <- function(nodes) {
+  n <- nrow(nodes)
+  parent <- match(nodes$parent, nodes$name)
+  parent[!nzchar(nodes$parent)] <- 0L
+  roots <- which(parent %in% 0L)
+  linked <- which(parent %in% seq_len(n))
+  children <- unname(split(linked, factor(parent[linked], levels = seq_len(n))))
+  walk <- integer(0)
+  if (length(roots) == 1L) {
+    stack <- roots
+    while (length(stack) > 0L) {
+      walk <- c(walk, stack[1L])
+      stack <- c(children[[stack[1L]]], stack[-1L])
+    }
+  }
+  list(parent = parent, roots = roots, children = children, walk = walk)
+}
+
+# The links of a tree that can be used, with its `root`, or NULL: the names
+# are empty or used twice, there is no root or more than one, or some nodes
+# cannot be reached from the root (an unknown parent or a loop).
+.pex_tree <- function(nodes) {
+  if (nrow(nodes) == 0L || !all(nzchar(nodes$name)) || anyDuplicated(nodes$name) > 0L) {
+    return(NULL)
+  }
+  parts <- .pex_tree_parts(nodes)
+  if (length(parts$walk) != nrow(nodes)) return(NULL)
+  c(parts, list(root = parts$roots))
+}
+
+# How the formula of a row of `node_values` is named in messages.
+.pex_tree_where <- function(nv, cats) {
+  v <- nv$value
+  what <- ifelse(v == "probability", "Probability",
+                 ifelse(v == "qaly", "QALYs",
+                        ifelse(v == "ly", "Life years",
+                               paste(ifelse(v %in% cats, "Cost", "Value"), .pex_q(v)))))
+  paste0(what, " of ", .pex_q(nv$node), " (strategy ", .pex_q(nv$strategy), ")")
+}
+
+# Stops the analyses that need time or health states, which a tree has not.
+.pex_assert_not_tree <- function(model, fn, why) {
+  if (identical(model$type, "decision_tree")) {
+    stop(fn, "() is not available for decision trees: ", why, ".", call. = FALSE)
+  }
+}
+
+.pex_tree_no_time <- paste("a decision tree has no time, so its formulas cannot use cycle,",
+                           "time, cycle_length, cycle_in_state or time_in_state, directly",
+                           "or through a calculation.")
+
+# Checks ------------------------------------------------------------------------------
+
+.pex_check_tree_structure <- function(model) {
+  log <- .pex_new_log()
+  .pex_check_settings(log, model)
+  .pex_check_strategies(log, model)
+  .pex_check_categories(log, model)
+  par <- model$parameters$name
+  calc <- model$calculations$name
+  tbl <- unique(model$tables$name)
+  .pex_check_names(log, "Parameters", "Parameter, calculation and table", c(par, calc, tbl))
+  .pex_check_identifiers(log, "Parameters", "Parameter", par)
+  .pex_check_identifiers(log, "Calculations", "Calculation", calc)
+  .pex_check_identifiers(log, "Tables", "Table", tbl)
+  .pex_check_parameters(log, model)
+  .pex_check_correlations(log, model)
+  .pex_check_tables(log, model)
+  .pex_check_tree_nodes(log, model)
+  .pex_check_tree_values(log, model)
+  comp <- .pex_tree_compile(model, log)
+  deps <- lapply(comp$calc_expr, \(e) if (is.null(e)) character() else all.vars(e))
+  ord <- .pex_calc_order(calc, deps)
+  if (length(ord$cyclic) > 0L) {
+    log$add("error", "Calculations", paste(ord$cyclic, collapse = ", "),
+            "These calculations depend on each other in a circular way: ",
+            paste(.pex_q(ord$cyclic), collapse = ", "), ".")
+  } else {
+    .pex_check_tree_time(log, model, comp, deps, ord$order)
+  }
+  .pex_check_tree_missing(log, model)
+  # A formula with an error would hide what it uses.
+  if (!any(vapply(log$rows, `[`, "", 1L) == "error")) {
+    .pex_check_unused(log, model, comp$value_expr, deps)
+  }
+  .pex_check_scenarios(log, model)
+  .pex_check_subgroups(log, model)
+  .pex_check_parameter_groups(log, model)
+  .pex_check_budget(log, model)
+  .pex_log_df(log)
+}
+
+# One root that reaches every node, through parents that are nodes of the
+# tree, and names that can be used.
+.pex_check_tree_nodes <- function(log, model) {
+  nodes <- model$nodes
+  if (nrow(nodes) == 0L) {
+    log$add("error", "Tree", "", "The tree has no nodes: add the first node, where everyone ",
+            "starts, and the chance events that follow it.")
+    return(invisible())
+  }
+  names_ok <- all(nzchar(nodes$name)) && anyDuplicated(nodes$name) == 0L
+  .pex_check_names(log, "Tree", "Node", nodes$name)
+  parts <- .pex_tree_parts(nodes)
+  unknown <- which(is.na(parts$parent))
+  for (k in unknown) {
+    log$add("error", "Tree", nodes$name[k], "Node ", .pex_q(nodes$name[k]), ": its parent ",
+            .pex_q(nodes$parent[k]), " is not a node of the tree.")
+  }
+  roots <- parts$roots
+  if (length(roots) == 0L) {
+    log$add("error", "Tree", "", "No node is the first of the tree: the first node, where ",
+            "everyone starts, has no parent.")
+  } else if (length(roots) > 1L) {
+    log$add("error", "Tree", paste(nodes$name[roots], collapse = ", "), "Nodes ",
+            .pex_and(.pex_q(nodes$name[roots])), " have no parent: only the first node of ",
+            "the tree, where everyone starts, has none.")
+  } else if (length(unknown) == 0L && names_ok) {
+    lost <- setdiff(seq_len(nrow(nodes)), parts$walk)
+    if (length(lost) > 0L) {
+      log$add("error", "Tree", paste(nodes$name[lost], collapse = ", "),
+              if (length(lost) == 1L) "Node " else "Nodes ", .pex_and(.pex_q(nodes$name[lost])),
+              " cannot be reached from the first node ", .pex_q(nodes$name[roots]),
+              ": going from parent to parent leads round in a loop.")
+    }
+  }
+  if (nrow(nodes) == 1L && length(roots) == 1L) {
+    log$add("warning", "Tree", nodes$name, "The tree has one node, so everyone ends where ",
+            "they start: add the chance events that follow it.")
+  }
+}
+
+# Known strategies, nodes and values, one row per strategy, node and value,
+# C only among probabilities and at most once among the branches of a node,
+# and no probability for the root.
+.pex_check_tree_values <- function(log, model) {
+  nv <- model$node_values
+  if (nrow(nv) == 0L) return(invisible())
+  cats <- model$cost_categories$name
+  values <- .pex_tree_value_names(cats)
+  known <- list(strategy = model$strategies$name, node = model$nodes$name)
+  for (col in names(known)) {
+    for (k in which(!nv[[col]] %in% known[[col]])) {
+      log$add("error", "Tree values", nv[[col]][k], "Tree values row ", k, ": unknown ", col,
+              " ", .pex_q(nv[[col]][k]), ".")
+    }
+  }
+  for (k in which(!nv$value %in% values)) {
+    log$add("error", "Tree values", nv$value[k], "Tree values row ", k, ": ",
+            .pex_q(nv$value[k]), " is not a valid value here; use ",
+            paste(.pex_q(values), collapse = ", "), ".")
+  }
+  for (k in which(duplicated(paste(nv$strategy, nv$node, nv$value, sep = "\r")))) {
+    log$add("error", "Tree values", nv$node[k], "There is a duplicate value ",
+            .pex_q(nv$value[k]), " for node ", .pex_q(nv$node[k]), " in strategy ",
+            .pex_q(nv$strategy[k]), ".")
+  }
+  where <- .pex_tree_where(nv, cats)
+  comp <- nv$expression %in% c("C", "#")
+  prob <- nv$value == "probability"
+  for (k in which(comp & !prob)) {
+    log$add("error", "Tree values", where[k], where[k], ": C is for probabilities only, ",
+            "where it is 1 minus the probabilities of the other branches.")
+  }
+  nodes <- model$nodes
+  roots <- nodes$name[!nzchar(nodes$parent)]
+  if (length(roots) == 1L) {
+    for (k in which(prob & nv$node == roots)) {
+      log$add("error", "Tree values", where[k], where[k], ": ", .pex_q(roots), " is the ",
+              "first node, where everyone starts, so it cannot have a probability.")
+    }
+  }
+  parent <- nodes$parent[match(nv$node, nodes$name)]
+  branch <- comp & prob & !is.na(parent) & nzchar(parent)
+  n_comp <- table(paste(nv$strategy, parent, sep = "\r")[branch])
+  for (key in names(n_comp)[n_comp > 1L]) {
+    parts <- strsplit(key, "\r", fixed = TRUE)[[1L]]
+    log$add("error", "Tree values", parts[2L], "The branches of ", .pex_q(parts[2L]),
+            " have more than one complement ('C') in strategy ", .pex_q(parts[1L]),
+            "; use it once.")
+  }
+}
+
+# Parses and checks the formulas of the calculations and of `node_values`
+# (NULL where a formula cannot be read, and for C). The time variables are
+# known names here, so that .pex_check_tree_time() can say why a tree cannot
+# use them.
+.pex_tree_compile <- function(model, log = NULL) {
+  calc <- model$calculations$name
+  symbols <- c(model$parameters$name, calc, .pex_time_vars)
+  tables <- unique(model$tables$name)
+  try_formula <- function(text, where, section) {
+    tryCatch({
+      e <- .pex_parse(text, where)
+      .pex_check_ast(e, symbols, tables, where)
+      e
+    }, error = function(err) {
+      if (!is.null(log)) log$add("error", section, where, conditionMessage(err))
+      NULL
+    })
+  }
+  calc_expr <- lapply(seq_along(calc), function(k) {
+    try_formula(model$calculations$expression[k], paste0("Calculation ", .pex_q(calc[k])),
+                "Calculations")
+  })
+  nv <- model$node_values
+  where <- .pex_tree_where(nv, model$cost_categories$name)
+  comp <- nv$expression %in% c("C", "#")
+  value_expr <- lapply(seq_len(nrow(nv)), function(k) {
+    if (comp[k]) return(NULL)
+    try_formula(nv$expression[k], where[k], "Tree values")
+  })
+  list(calc_expr = calc_expr, value_expr = value_expr, value_where = where, value_comp = comp)
+}
+
+# Calculations and formulas of node values that use the time, directly or
+# through calculations; `order` is a topological order of the calculations.
+.pex_check_tree_time <- function(log, model, comp, deps, order) {
+  calc <- model$calculations$name
+  timed <- .pex_calc_depends(calc, deps, order, .pex_time_vars)
+  for (k in which(timed)) {
+    log$add("error", "Calculations", calc[k], "Calculation ", .pex_q(calc[k]), ": ",
+            .pex_tree_no_time)
+  }
+  for (k in seq_along(comp$value_expr)) {
+    v <- all.vars(comp$value_expr[[k]])
+    if (any(v %in% .pex_time_vars) || any(timed[match(intersect(v, calc), calc)])) {
+      log$add("error", "Tree values", comp$value_where[k], comp$value_where[k], ": ",
+              .pex_tree_no_time)
+    }
+  }
+}
+
+# Nodes other than the root without a probability in some strategies, which
+# makes it 0 there: named once, with those strategies.
+.pex_check_tree_missing <- function(log, model) {
+  nodes <- model$nodes
+  nv <- model$node_values
+  strategies <- model$strategies$name
+  for (nm in unique(nodes$name[nzchar(nodes$name) & nzchar(nodes$parent)])) {
+    lacking <- setdiff(strategies, nv$strategy[nv$value == "probability" & nv$node == nm])
+    if (length(lacking) == 0L) next
+    where <- if (length(lacking) > 1L && length(lacking) == length(strategies)) {
+      "in any strategy"
+    } else {
+      paste0("in ", if (length(lacking) == 1L) "strategy " else "strategies ",
+             paste(.pex_q(lacking), collapse = ", "))
+    }
+    log$add("warning", "Tree values", nm, "Node ", .pex_q(nm), " has no probability ", where,
+            ", which counts as 0; write 0 as its probability if that is intended.")
+  }
+}
+
+# Mistakes found by the base case that leave the model valid: nodes no one
+# reaches in any strategy (the first of them on each path), negative costs
+# and strategies with the same results.
+.pex_tree_diagnostics <- function(log, model, out) {
+  nodes <- model$nodes$name
+  strategies <- model$strategies$name
+  tr <- .pex_tree(model$nodes)
+  reached <- Reduce(`|`, lapply(out$diag, \(d) d$reach > 0))
+  for (i in tr$walk) {
+    if (reached[i] || (tr$parent[i] > 0L && !reached[tr$parent[i]])) next
+    log$add("warning", "Tree", nodes[i], "No one reaches node ", .pex_q(nodes[i]),
+            if (length(strategies) > 1L) " in any strategy",
+            if (length(tr$children[[i]]) > 0L) ", nor the nodes after it",
+            ": check the probabilities on the way to it.")
+  }
+  for (s in strategies) {
+    d <- out$diag[[s]]
+    for (j in which(d$cost_min < 0)) {
+      log$add("warning", "Tree values", nodes[j], "Node ", .pex_q(nodes[j]),
+              " has a negative cost (", signif(d$cost_min[j], 4), ") in strategy ",
+              .pex_q(s), ".")
+    }
+  }
+  .pex_warn_same_strategies(log, strategies, out)
+}
+
+# Engine ------------------------------------------------------------------------------
+
+# What the engine needs, as .pex_prepare() gives it for a cohort model. The
+# checks refuse what is guarded here.
+.pex_tree_prepare <- function(model) {
+  refuse <- function() {
+    stop("The model has errors; run pex_validate() for details.", call. = FALSE)
+  }
+  comp <- .pex_tree_compile(model)
+  tr <- .pex_tree(model$nodes)
+  calc_names <- model$calculations$name
+  calc_order <- .pex_calc_order(calc_names, lapply(comp$calc_expr, all.vars))$order
+  if (is.null(tr) || length(calc_order) != length(calc_names) ||
+      any(vapply(comp$calc_expr, is.null, logical(1)))) {
+    refuse()
+  }
+  nodes <- model$nodes$name
+  strategies <- model$strategies$name
+  cats <- model$cost_categories$name
+  kinds <- c(cats, "qaly", "ly")
+  nv <- model$node_values
+  if (anyDuplicated(paste(nv$strategy, nv$node, nv$value, sep = "\r")) > 0L ||
+      !all(nv$node %in% nodes) || !all(nv$value %in% c("probability", kinds))) {
+    refuse()
+  }
+  has_children <- lengths(tr$children[tr$walk]) > 0L
+  ends <- tr$walk[!has_children]
+  # The nodes from the root to each end node.
+  paths <- lapply(ends, function(j) {
+    p <- j
+    while (tr$parent[p[1L]] > 0L) p <- c(tr$parent[p[1L]], p)
+    p
+  })
+  strat <- lapply(strategies, function(s) {
+    rows <- which(nv$strategy == s)
+    j <- match(nv$node[rows], nodes)
+    # Each node's probability: NULL when it has none (0).
+    prob <- vector("list", length(nodes))
+    for (q in which(nv$value[rows] == "probability")) {
+      k <- rows[q]
+      if (j[q] == tr$root || (is.null(comp$value_expr[[k]]) && !comp$value_comp[k])) refuse()
+      prob[[j[q]]] <- list(expr = comp$value_expr[[k]], where = comp$value_where[k],
+                           comp = comp$value_comp[k])
+    }
+    for (i in tr$walk[has_children]) {
+      if (sum(vapply(prob[tr$children[[i]]], \(p) isTRUE(p$comp), TRUE)) > 1L) refuse()
+    }
+    values <- lapply(kinds, function(v) {
+      lapply(which(nv$value[rows] == v), function(q) {
+        k <- rows[q]
+        if (is.null(comp$value_expr[[k]])) refuse()
+        list(j = j[q], expr = comp$value_expr[[k]], where = comp$value_where[k])
+      })
+    })
+    list(name = s, prob = prob, values = values)
+  })
+  tables <- list()
+  for (nm in unique(model$tables$name)) {
+    rows <- model$tables$name == nm
+    tables[[nm]] <- .pex_table(model$tables$x[rows], model$tables$y[rows], nm)
+  }
+  list(type = model$type, strategies = strategies, K = length(strategies), cats = cats,
+       kinds = kinds, nodes = nodes, root = tr$root, children = tr$children,
+       chance = tr$walk[has_children], ends = ends, paths = paths,
+       path_text = vapply(paths, function(p) {
+         if (length(p) == 1L) nodes[p] else paste(nodes[p[-1L]], collapse = " > ")
+       }, character(1)),
+       par_names = model$parameters$name, calc_names = calc_names,
+       calc_expr = comp$calc_expr, calc_order = calc_order,
+       calc_where = paste0("Calculation ", .pex_q(calc_names)), strat = strat,
+       tables = tables, sandbox = .pex_sandbox())
+}
+
+# Every run of a tree at once (`pm` has a row of parameter values per run),
+# in the form of .pex_engine()'s output. A tree has no time, so its values
+# are not discounted (the undiscounted results are the same), and its costs
+# all count in the first year after starting (`cat_years`, for the budget
+# impact of a PSA). With `keep_cycles` (one run): each strategy's `paths` and
+# what the diagnostics need.
+.pex_tree_engine <- function(prep, pm, run_labels = NULL, keep_cycles = FALSE,
+                             budget_years = 0L) {
+  R <- nrow(pm)
+  K <- prep$K
+  n <- length(prep$nodes)
+  n_cat <- length(prep$cats)
+  cats <- seq_len(n_cat)
+  if (keep_cycles && R != 1L) stop("keep_cycles needs a single run.", call. = FALSE)
+  label <- .pex_label_fun(run_labels)
+  res_mat <- \() matrix(0, R, K, dimnames = list(NULL, prep$strategies))
+  out <- list(cost = res_mat(), qaly = res_mat(), ly = res_mat(),
+              cat_disc = array(0, c(R, n_cat, K)))
+  if (budget_years > 0L) out$cat_years <- array(0, c(R, budget_years, K, n_cat))
+  if (keep_cycles) out$paths <- out$diag <- list()
+  for (s in seq_len(K)) {
+    st <- prep$strat[[s]]
+    env <- new.env(parent = prep$sandbox)
+    for (p in prep$par_names) assign(p, unname(pm[, p]), envir = env)
+    for (tn in names(prep$tables)) assign(tn, prep$tables[[tn]], envir = env)
+    for (k in prep$calc_order) {
+      assign(prep$calc_names[k],
+             .pex_eval(prep$calc_expr[[k]], env, R, prep$calc_where[k], label), envir = env)
+    }
+    # The share of the cohort that reaches each node (runs x nodes), parents
+    # before children; the branches of each chance node are checked as a row
+    # of transitions is.
+    reach <- matrix(0, R, n)
+    reach[, prep$root] <- 1
+    for (i in prep$chance) {
+      ch <- prep$children[[i]]
+      P <- matrix(0, R, length(ch))
+      comp_j <- NA_integer_
+      for (q in seq_along(ch)) {
+        cl <- st$prob[[ch[q]]]
+        if (is.null(cl)) next
+        if (cl$comp) comp_j <- q else P[, q] <- .pex_eval(cl$expr, env, R, cl$where, label)
+      }
+      rest <- .pex_row_complement(P, comp_j, list(tree = TRUE, strategy = st$name,
+                                                  from = prep$nodes[i],
+                                                  states = prep$nodes[ch], label = label))
+      if (!is.null(rest)) P[, comp_j] <- rest
+      P[P < 0] <- 0
+      reach[, ch] <- reach[, i] * P
+    }
+    # The expected value of each cost category, QALYs and life years.
+    totals <- matrix(0, R, length(prep$kinds))
+    node_values <- if (keep_cycles) matrix(0, n, length(prep$kinds))
+    for (v in seq_along(prep$kinds)) {
+      for (cl in st$values[[v]]) {
+        x <- .pex_eval(cl$expr, env, R, cl$where, label)
+        totals[, v] <- totals[, v] + reach[, cl$j] * x
+        if (keep_cycles) node_values[cl$j, v] <- x
+      }
+    }
+    out$cat_disc[, , s] <- totals[, cats, drop = FALSE]
+    out$cost[, s] <- rowSums(totals[, cats, drop = FALSE])
+    out$qaly[, s] <- totals[, n_cat + 1L]
+    out$ly[, s] <- totals[, n_cat + 2L]
+    if (budget_years > 0L) out$cat_years[, 1L, s, ] <- totals[, cats, drop = FALSE]
+    if (keep_cycles) {
+      # The values of the nodes on each path, per person who takes it.
+      on_path <- t(vapply(prep$paths, \(p) colSums(node_values[p, , drop = FALSE]),
+                          numeric(length(prep$kinds))))
+      out$paths[[st$name]] <- data.frame(
+        strategy = rep(st$name, length(prep$ends)), node = prep$nodes[prep$ends],
+        path = prep$path_text, probability = reach[1L, prep$ends],
+        cost = rowSums(on_path[, cats, drop = FALSE]), qaly = on_path[, n_cat + 1L],
+        ly = on_path[, n_cat + 2L], stringsAsFactors = FALSE)
+      cost_min <- if (n_cat > 0L) apply(node_values[, cats, drop = FALSE], 1L, min) else
+        numeric(n)
+      out$diag[[st$name]] <- list(reach = reach[1L, ], cost_min = cost_min)
+    }
+  }
+  out$cost_undisc <- out$cost
+  out$qaly_undisc <- out$qaly
+  out$ly_undisc <- out$ly
+  out$cat_undisc <- out$cat_disc
+  out
+}
+
+# Diagram -----------------------------------------------------------------------------
+
+# Where the diagram draws each node of a tree that can be used (NULL
+# otherwise): its `depth` (0 for the root) and `row`. End nodes are a row
+# apart in the order of the walk; a chance node is level with the middle of
+# its first and last children.
+.pex_tree_layout <- function(nodes) {
+  tr <- .pex_tree(nodes)
+  if (is.null(tr)) return(NULL)
+  n <- nrow(nodes)
+  depth <- numeric(n)
+  for (i in tr$walk[-1L]) depth[i] <- depth[tr$parent[i]] + 1
+  row <- numeric(n)
+  ends <- tr$walk[lengths(tr$children[tr$walk]) == 0L]
+  row[ends] <- seq_along(ends) - 1
+  for (i in rev(tr$walk)) {
+    ch <- tr$children[[i]]
+    if (length(ch) > 0L) row[i] <- (row[ch[1L]] + row[ch[length(ch)]]) / 2
+  }
+  data.frame(name = nodes$name, depth = depth, row = row, stringsAsFactors = FALSE)
+}
+
+# A strategy's tree from left to right (pex_diagram_svg()): a square for the
+# decision, whose branch to the root carries the strategy's name, a circle
+# for each chance node and a triangle for each end node. Each branch has the
+# name of the node it leads to above it and its probability below; it is grey
+# and dashed where the probability is missing or 0. Hovering over a node or
+# its branch shows the node's description and values in the strategy.
+.pex_tree_diagram_svg <- function(model, strategy) {
+  nodes <- model$nodes
+  if (nrow(nodes) == 0L) return(.pex_svg_note("Add nodes to see the tree."))
+  lay <- .pex_tree_layout(nodes)
+  if (is.null(lay)) {
+    return(.pex_svg_note("The tree cannot be drawn until its nodes are fixed: see the checks."))
+  }
+  tr <- .pex_tree(nodes)
+  if (is.na(strategy)) strategy <- ""
+  nv <- model$node_values
+  nv <- nv[nv$strategy == strategy, , drop = FALSE]
+  cats <- model$cost_categories$name
+  find <- function(node, value) {
+    e <- nv$expression[nv$node == node & nv$value == value]
+    if (length(e) == 0L) NA_character_ else e[1L]
+  }
+  dx <- 210
+  dy <- 64
+  x0 <- 150
+  r <- 11
+  x <- x0 + lay$depth * dx
+  y <- lay$row * dy
+  root <- tr$root
+  label <- function(px, py, text, class, n) {
+    sprintf("<text x=\"%.1f\" y=\"%.1f\" class=\"%s\">%s</text>", px, py, class,
+            .pex_svg_text(text, n))
+  }
+  parts <- vapply(seq_len(nrow(nodes)), function(i) {
+    nm <- nodes$name[i]
+    p <- if (i == root) NA_character_ else find(nm, "probability")
+    lines <- c(paste0(nm, if (nzchar(nodes$description[i])) paste0(": ", nodes$description[i])),
+               if (i != root) paste0("Probability: ", if (is.na(p)) "none, so 0" else p))
+    for (v in c(cats, "qaly", "ly")) {
+      e <- find(nm, v)
+      what <- switch(v, qaly = "QALYs", ly = "Life years", paste0("Cost, ", v))
+      if (!is.na(e)) lines <- c(lines, paste0(what, ": ", e))
+    }
+    if (i == root) {
+      branch <- sprintf("<path d=\"M %.1f %.1f L %.1f %.1f\" class=\"br\"/>", 12, y[i],
+                        x[i] - r, y[i])
+      texts <- label((12 + x[i] - r) / 2, y[i] - 7, strategy, "tn", 16L)
+    } else {
+      j <- tr$parent[i]
+      elbow <- x[j] + r + 24
+      grey <- is.na(p) || isTRUE(.pex_number(p) == 0)
+      branch <- sprintf("<path d=\"M %.1f %.1f L %.1f %.1f L %.1f %.1f\" class=\"%s\"/>",
+                        x[j] + r, y[j], elbow, y[i], x[i] - r, y[i], if (grey) "bz" else "br")
+      mid <- (elbow + x[i] - r) / 2
+      texts <- paste0(label(mid, y[i] - 7, nm, "tn", 22L),
+                      if (!is.na(p)) label(mid, y[i] + 17, p, "tp", 24L))
+    }
+    shape <- if (length(tr$children[[i]]) > 0L) {
+      sprintf("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%d\" class=\"cn\"/>", x[i], y[i], r)
+    } else {
+      sprintf("<path d=\"M %.1f %.1f L %.1f %.1f L %.1f %.1f Z\" class=\"en\"/>", x[i] - r,
+              y[i], x[i] + 9, y[i] - 10, x[i] + 9, y[i] + 10)
+    }
+    paste0("<g><title>", .pex_xml(paste(lines, collapse = "\n")), "</title>", branch, texts,
+           shape, "</g>")
+  }, character(1))
+  decision <- sprintf("<rect x=\"%.1f\" y=\"%.1f\" width=\"24\" height=\"24\" class=\"dn\"/>",
+                      -12, y[root] - 12)
+  xr <- c(-36, max(x) + 36)
+  yr <- c(min(y) - 36, max(y) + 36)
+  ink <- .pex_ink
+  line <- paste0("fill:none;stroke:", ink[["secondary"]], ";stroke-width:1.5")
+  style <- paste0(
+    "<style>",
+    ".br{", line, "}",
+    ".bz{fill:none;stroke:", ink[["axis"]], ";stroke-width:1.5;stroke-dasharray:5 4}",
+    ".dn,.cn{fill:#eaf2fc;stroke:", .pex_pal[1L], ";stroke-width:2}",
+    ".en{fill:#f2f2f2;stroke:", ink[["secondary"]], ";stroke-width:2}",
+    ".tn{font:13px system-ui,sans-serif;fill:", ink[["primary"]], ";text-anchor:middle}",
+    ".tp{font:12px system-ui,sans-serif;fill:", ink[["secondary"]], ";text-anchor:middle}",
+    "</style>")
+  paste0(
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"",
+    paste(round(c(xr[1L], yr[1L], diff(xr), diff(yr)), 1), collapse = " "),
+    "\" width=\"", round(diff(xr)), "\" height=\"", round(diff(yr)),
+    "\" role=\"img\" aria-label=\"", .pex_xml(paste("Decision tree for strategy", strategy)),
+    "\">", style, decision, paste(parts, collapse = ""), "</svg>")
+}
+
+# Example -----------------------------------------------------------------------------
+
+# Sumatriptan or caffeine/ergotamine for a migraine attack: Briggs, Claxton
+# and Sculpher's Box 2.3 after Evans et al. (1997), as rdecision's vignette
+# DT01 has it.
+.pex_example_migraine_tree <- function() {
+  s <- "Sumatriptan"
+  ce <- "Caffeine-Ergotamine"
+  src <- "Evans et al. (1997), as in Briggs, Claxton and Sculpher (2006), Box 2.3"
+  # Rows of node_values: strategy (blank for both), node, value and formula.
+  values <- rbind(
+    c(s, "Attack", "drug", "c_sumatriptan"),
+    c(ce, "Attack", "drug", "c_caffeine"),
+    c("", "Attack", "ly", "days / 365.25"),
+    c(s, "Relief", "probability", "p_relief_sumatriptan"),
+    c(ce, "Relief", "probability", "p_relief_caffeine"),
+    c(s, "No recurrence", "probability", "p_no_recurrence_sumatriptan"),
+    c(ce, "No recurrence", "probability", "p_no_recurrence_caffeine"),
+    c("", "No recurrence", "qaly", "u_relief_no_recurrence * days / 365.25"),
+    c("", "Recurrence", "probability", "C"),
+    c(s, "Recurrence", "drug", "c_sumatriptan"),
+    c(ce, "Recurrence", "drug", "c_caffeine"),
+    c("", "Recurrence", "qaly", "u_relief_recurrence * days / 365.25"),
+    c("", "No relief", "probability", "C"),
+    c("", "Endures attack", "probability", "C"),
+    c("", "Endures attack", "qaly", "u_endures * days / 365.25"),
+    c("", "Emergency room", "probability", "p_er"),
+    c("", "Emergency room", "hospital", "c_er"),
+    c("", "Relief in ER", "probability", "C"),
+    c("", "Relief in ER", "qaly", "u_er * days / 365.25"),
+    c("", "Hospitalization", "probability", "p_admitted"),
+    c("", "Hospitalization", "hospital", "c_admission"),
+    c("", "Hospitalization", "qaly", "u_endures * days / 365.25"))
+  pex_model(
+    name = "Migraine: sumatriptan versus caffeine/ergotamine",
+    description = paste(
+      "A decision tree of a migraine attack treated with oral sumatriptan or with",
+      "caffeine/ergotamine (Evans et al. 1997), as in Briggs, Claxton and Sculpher",
+      "(2006), Box 2.3, and rdecision's vignette DT01. Relief may be followed by a",
+      "recurrence, treated with a second dose; without relief, a patient endures the",
+      "attack or goes to the emergency room, where a few are admitted to hospital.",
+      "QALYs are those of the 24 hours of the attack; costs are in Canadian dollars."),
+    type = "decision_tree",
+    settings = pex_settings(currency = "CAD", wtp = 50000, comparator = ce),
+    strategies = data.frame(
+      name = c(s, ce),
+      description = c("Oral sumatriptan 100 mg", "Oral caffeine/ergotamine")),
+    cost_categories = data.frame(name = c("drug", "hospital"),
+                                 description = c("Drugs taken for the attack",
+                                                 "Emergency room and hospital stay")),
+    parameters = data.frame(
+      name = c("c_sumatriptan", "c_caffeine", "c_er", "c_admission",
+               "u_relief_no_recurrence", "u_relief_recurrence", "u_endures", "u_er",
+               "p_relief_sumatriptan", "p_relief_caffeine", "p_no_recurrence_sumatriptan",
+               "p_no_recurrence_caffeine", "p_er", "p_admitted", "days"),
+      description = c(
+        paste("Cost of a dose of sumatriptan;", src),
+        paste("Cost of a dose of caffeine/ergotamine;", src),
+        paste("Cost of a visit to the emergency room;", src),
+        paste("Cost of a stay in hospital;", src),
+        paste("Utility of relief without recurrence;", src),
+        paste("Utility of relief after a recurrence;", src),
+        paste("Utility of enduring the attack, or of a stay in hospital;", src),
+        paste("Utility of relief in the emergency room;", src),
+        paste("Probability of relief with sumatriptan; one-way range from Evans et al.",
+              "(relief 9.1 to 26.8 points above caffeine/ergotamine's); illustrative beta",
+              "distribution with about that 95% interval"),
+        paste("Probability of relief with caffeine/ergotamine;", src),
+        paste("Probability of no recurrence after relief with sumatriptan;", src),
+        paste("Probability of no recurrence after relief with caffeine/ergotamine;", src),
+        paste("Probability of going to the emergency room without relief;", src),
+        paste("Probability of a stay in hospital after the emergency room;", src),
+        "Duration of the attack in days, over which the utilities count"),
+      value = c(16.10, 1.32, 63.16, 1093, 1, 0.9, -0.3, 0.1, 0.558, 0.379, 0.594, 0.703,
+                0.08, 0.002, 1),
+      dist = c(rep("fixed", 8), "beta", rep("fixed", 6)),
+      se = c(rep(NA, 8), 0.045, rep(NA, 6)),
+      dsa_low = c(rep(NA, 8), 0.470, rep(NA, 6)),
+      dsa_high = c(rep(NA, 8), 0.647, rep(NA, 6))),
+    nodes = data.frame(
+      name = c("Attack", "Relief", "No recurrence", "Recurrence", "No relief",
+               "Endures attack", "Emergency room", "Relief in ER", "Hospitalization"),
+      description = c("A migraine attack, treated with the strategy's drug",
+                      "The attack is relieved within 2 hours", "",
+                      "The attack comes back and a second dose relieves it",
+                      "The attack is not relieved", "", "", "Relief in the emergency room",
+                      "A stay in hospital after the emergency room"),
+      parent = c("", "Attack", "Relief", "Relief", "Attack", "No relief", "No relief",
+                 "Emergency room", "Emergency room")),
+    node_values = data.frame(
+      strategy = values[, 1L], node = values[, 2L], value = values[, 3L],
+      expression = values[, 4L]),
+    scenarios = data.frame(
+      scenario = c("Fewer emergency visits", "Cheaper sumatriptan"),
+      input = c("p_er", "c_sumatriptan"), value = c("0.04", "10"))
+  )
+}

@@ -115,6 +115,8 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   model <- .pex_read_model(model, "pex_calibrate")
   .pex_assert_cohort(model, "pex_calibrate",
                      "it runs the model many times, which is slow for a simulation")
+  .pex_assert_not_tree(model, "pex_calibrate",
+                       "a decision tree has no health states whose shares the targets are")
   fn <- "pex_calibrate(): "
   p <- model$parameters
   # Without 'parameters', the model's parameters to calibrate, whose bounds
@@ -837,6 +839,8 @@ pex_compare_targets <- function(results) {
   model <- results$model
   .pex_assert_cohort(model, "pex_compare_targets",
                      "a simulation has no cohort whose shares the targets are")
+  .pex_assert_not_tree(model, "pex_compare_targets",
+                       "a decision tree has no health states whose shares the targets are")
   tg <- model$calibration_targets
   tg <- .pex_rows(tg, is.na(.pex_target_problems(tg, model)))
   weight <- tg$weight

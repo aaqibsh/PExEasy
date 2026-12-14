@@ -259,6 +259,7 @@ pex_plot_trace <- function(results, strategy = NULL) {
   }
   model <- results$model
   .pex_assert_cohort(model, "pex_plot_trace", "a simulation has no cohort trace")
+  .pex_assert_not_tree(model, "pex_plot_trace", "a decision tree has no cohort trace")
   strategies <- if (is.null(strategy)) model$strategies$name else strategy
   bad <- setdiff(strategies, names(results$trace))
   if (length(bad) > 0L) {
@@ -1395,7 +1396,7 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
   out
 }
 
-#' State-transition or event diagram as SVG
+#' State-transition, event or tree diagram as SVG
 #'
 #' Draws the states of a model and the transitions of one strategy: alive
 #' states in rows, dead states below, an arrow for every transition that is
@@ -1418,11 +1419,20 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' and the items it sets. Reactions that name an event or an action the model
 #' does not have are left out.
 #'
+#' For a decision tree it draws the tree of one strategy from left to right:
+#' a square for the decision, with the strategy's name on its branch to the
+#' root, a circle for each chance node and a triangle for each end node. Each
+#' branch has the name of the node it leads to above it and the formula of
+#' its probability below; it is grey and dashed where the probability is
+#' missing or 0. End nodes are a row apart, and a chance node is level with
+#' the middle of its children. Hover over a node to see its description and
+#' its values in the strategy.
+#'
 #' @param model A `pex_model`.
-#' @param strategy Strategy whose transitions or reactions are drawn; the
-#'   first by default. All strategies of a partitioned survival model have
-#'   the same diagram, as do those of a simulation when no reaction is for
-#'   one strategy.
+#' @param strategy Strategy whose transitions, reactions or tree are drawn;
+#'   the first by default. All strategies of a partitioned survival model
+#'   have the same diagram, as do those of a simulation when no reaction is
+#'   for one strategy.
 #'
 #' @return A string with an SVG image, whose `width` and `height` give its
 #'   natural size in pixels (that of its `viewBox`). Arrowheads are drawn
@@ -1436,10 +1446,13 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
 #' svg <- pex_diagram_svg(pex_example("sick_sicker"), strategy = "B")
 #' substr(svg, 1, 60)
 #' events <- pex_diagram_svg(pex_example("warden_ipd"), strategy = "int")
+#' tree <- pex_diagram_svg(pex_example("migraine_tree"),
+#'                         strategy = "Sumatriptan")
 pex_diagram_svg <- function(model, strategy = NULL) {
   model <- .pex_read_model(model, "pex_diagram_svg")
   if (is.null(strategy)) strategy <- model$strategies$name[1L]
   if (model$type == "des") return(.pex_event_diagram_svg(model, strategy))
+  if (model$type == "decision_tree") return(.pex_tree_diagram_svg(model, strategy))
   st <- model$states
   S <- nrow(st)
   if (S == 0L) return(.pex_svg_note("Add health states to see the diagram."))
@@ -1480,10 +1493,12 @@ pex_diagram_svg <- function(model, strategy = NULL) {
   }))
 }
 
-# A grey line of text in place of a diagram.
+# A grey line of text in place of a diagram, at least 300 pixels wide and
+# wider for a longer text.
 .pex_svg_note <- function(text) {
-  paste0("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 60\" width=\"300\" ",
-         "height=\"60\">",
+  w <- max(300, round(20 + 7.5 * nchar(text)))
+  paste0("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ", w, " 60\" width=\"", w,
+         "\" height=\"60\">",
          "<text x=\"10\" y=\"35\" font-family=\"sans-serif\" font-size=\"14\" ",
          "fill=\"#666666\">", .pex_xml(text), "</text></svg>")
 }

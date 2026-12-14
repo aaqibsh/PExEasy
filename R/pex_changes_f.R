@@ -16,7 +16,8 @@
   budget = c("year", "strategy"), calibration_targets = c("strategy", "state", "time"),
   calibration_parameters = "parameter", items = "name", events = "name", resources = "name",
   reactions = c("event", "strategy", "action", "target"), outcomes = "variable",
-  patient_data = c("patient", "variable"))
+  patient_data = c("patient", "variable"), nodes = "name",
+  node_values = c("strategy", "node", "value"))
 
 .pex_change_sections <- c(
   states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
@@ -30,7 +31,7 @@
   calibration_targets = "Calibration targets",
   calibration_parameters = "Parameters to calibrate", items = "Items",
   events = "Events", resources = "Resources", reactions = "Reactions", outcomes = "Outcomes",
-  patient_data = "Patient data")
+  patient_data = "Patient data", nodes = "Tree", node_values = "Tree values")
 
 # The app's names of the columns that are not keys (the value of a scenario
 # or subgroup is named apart, see pex_changes()), and of the settings.
@@ -42,7 +43,7 @@
   correlation = "Correlation", survival = "Survival (0 to 1)",
   current = "People, current mix", new = "People, new mix", level = "Level",
   output = "Kept for each patient", condition = "Condition", kind = "Kind",
-  accrual = "Counted", weight = "Weight (share of the population)")
+  accrual = "Counted", weight = "Weight (share of the population)", parent = "Parent")
 .pex_change_settings <- c(
   cycle_length = "Cycle length (years)", cycle_unit = "Cycle unit",
   n_cycles = "Number of cycles", correction = "Within-cycle correction",
@@ -156,7 +157,7 @@ pex_changes <- function(old, new) {
   }
 
   type_text <- c(markov = "Markov", psm = "Partitioned survival",
-                 des = "Patient-level simulation")
+                 des = "Patient-level simulation", decision_tree = "Decision tree")
   for (f in c("name", "description", "type")) {
     if (!identical(old[[f]], new[[f]])) {
       txt <- if (f == "type") type_text[c(old$type, new$type)] else c(old[[f]], new[[f]])
@@ -233,6 +234,7 @@ pex_changes <- function(old, new) {
                                        "")),
              outcomes = df$variable,
              patient_data = paste0("Patient ", num(df$patient), ", ", df$variable),
+             node_values = paste0(df$node, ": ", df$value, " (", df$strategy, ")"),
              df$name)
     }
     # The fields of whole rows, as "Label: value; ...", blank fields left out.

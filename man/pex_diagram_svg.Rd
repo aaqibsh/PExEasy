@@ -2,17 +2,17 @@
 % Please edit documentation in R/pex_plot_f.R
 \name{pex_diagram_svg}
 \alias{pex_diagram_svg}
-\title{State-transition or event diagram as SVG}
+\title{State-transition, event or tree diagram as SVG}
 \usage{
 pex_diagram_svg(model, strategy = NULL)
 }
 \arguments{
 \item{model}{A \code{pex_model}.}
 
-\item{strategy}{Strategy whose transitions or reactions are drawn; the
-first by default. All strategies of a partitioned survival model have
-the same diagram, as do those of a simulation when no reaction is for
-one strategy.}
+\item{strategy}{Strategy whose transitions, reactions or tree are drawn;
+the first by default. All strategies of a partitioned survival model
+have the same diagram, as do those of a simulation when no reaction is
+for one strategy.}
 }
 \value{
 A string with an SVG image, whose \code{width} and \code{height} give its
@@ -42,11 +42,22 @@ for has a condition. Hover over
 an arrow to see its reactions, and over an event to see its description
 and the items it sets. Reactions that name an event or an action the model
 does not have are left out.
+
+For a decision tree it draws the tree of one strategy from left to right:
+a square for the decision, with the strategy's name on its branch to the
+root, a circle for each chance node and a triangle for each end node. Each
+branch has the name of the node it leads to above it and the formula of
+its probability below; it is grey and dashed where the probability is
+missing or 0. End nodes are a row apart, and a chance node is level with
+the middle of its children. Hover over a node to see its description and
+its values in the strategy.
 }
 \examples{
 svg <- pex_diagram_svg(pex_example("sick_sicker"), strategy = "B")
 substr(svg, 1, 60)
 events <- pex_diagram_svg(pex_example("warden_ipd"), strategy = "int")
+tree <- pex_diagram_svg(pex_example("migraine_tree"),
+                        strategy = "Sumatriptan")
 }
 \seealso{
 \code{\link[=pex_event_effects]{pex_event_effects()}} lists what each event of a simulation

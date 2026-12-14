@@ -6,7 +6,7 @@
                    "scenarios", "subgroups", "subgroup_values", "observed",
                    "parameter_groups", "budget", "calibration_targets",
                    "calibration_parameters", "items", "events", "resources", "reactions",
-                   "outcomes", "patient_data")
+                   "outcomes", "patient_data", "nodes", "node_values")
 
 .pex_need <- function(pkg, fn) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -406,12 +406,15 @@ pex_to_r_script <- function(model, path = NULL) {
     if (is.null(v)) "NULL" else if (length(v) == 1L && is.na(v)) "NA" else
       .pex_r_vector(v, "      ")
   }
-  # The settings of simulations are written only if they are not the
-  # defaults.
+  # The settings of simulations, and those of cycles in a decision tree, are
+  # written only if they are not the defaults.
   s <- model$settings
-  sim_settings <- c("patients", "simulation_seed", "accumulate", "patient_rows",
-                    "patient_weight", "constrained")
-  s <- s[!(names(s) %in% sim_settings & mapply(identical, s, pex_settings()[names(s)]))]
+  optional <- c("patients", "simulation_seed", "accumulate", "patient_rows",
+                "patient_weight", "constrained",
+                if (model$type == "decision_tree") {
+                  c("cycle_length", "cycle_unit", "n_cycles", "discount_timing", "correction")
+                })
+  s <- s[!(names(s) %in% optional & mapply(identical, s, pex_settings()[names(s)]))]
   settings <- paste0("    ", names(s), " = ", vapply(s, value, character(1)))
   # Only the analysis settings that differ from the defaults.
   a <- model$analysis_settings
@@ -514,7 +517,8 @@ pex_to_r_script <- function(model, path = NULL) {
   if (nrow(model$subgroups) > 0L) {
     lines <- c(lines, "# subgroups <- pex_run_subgroups(model)", "# print(subgroups)")
   }
-  if (nrow(model$calibration_targets) > 0L && nrow(model$calibration_parameters) > 0L) {
+  if (model$type != "decision_tree" && nrow(model$calibration_targets) > 0L &&
+      nrow(model$calibration_parameters) > 0L) {
     lines <- c(lines, "# calibration <- pex_calibrate(model)", "# print(calibration)",
                "# pex_plot_calibration(calibration)")
   }
@@ -666,6 +670,16 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   coefficients of the article's workbook and its calibration. The
 #'   article's PSA is left out. The tests reproduce its results exactly with
 #'   its own code.
+#' * `"migraine_tree"`: a decision tree of a migraine attack treated with
+#'   oral sumatriptan or with caffeine/ergotamine (Evans et al. 1997), as in
+#'   Briggs, Claxton and Sculpher (2006), Box 2.3, and rdecision's vignette
+#'   of it: relief, then a recurrence or not; without relief, enduring the
+#'   attack or the emergency room, then relief there or a stay in hospital.
+#'   Drug and hospital costs in Canadian dollars, and QALYs of the day of the
+#'   attack. The probability of relief with sumatriptan has the one-way range
+#'   of Evans et al. and an illustrative beta distribution; the other inputs
+#'   are fixed. The tests reproduce the book's paths and results; the
+#'   validation article compares them with rdecision.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
@@ -713,6 +727,11 @@ pex_to_r_script <- function(model, path = NULL) {
 #' Lin Z, Briggs A. Beyond the states: developing a discrete event simulation
 #' model using R. *PharmacoEconomics*. 2026;44(4):389-408.
 #' \doi{10.1007/s40273-025-01560-6}
+#'
+#' Evans KW, Boan JA, Evans JL, Shuaib A. Economic evaluation of oral
+#' sumatriptan compared with oral caffeine/ergotamine for migraine.
+#' *PharmacoEconomics*. 1997;12(5):565-577.
+#' \doi{10.2165/00019053-199712050-00007}
 #' @export
 #'
 #' @examples
@@ -724,7 +743,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                                  "warden_inputs", "warden_ssd_stream", "warden_ebc",
                                  "warden_uncertainty", "warden_cycles", "warden_no_cycles",
                                  "warden_ipd", "warden_colon", "warden_colon_cycles",
-                                 "warden_ssd_constrained", "warden_scotcvd")) {
+                                 "warden_ssd_constrained", "warden_scotcvd",
+                                 "migraine_tree")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
@@ -744,7 +764,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                   warden_colon = .pex_example_warden_colon(FALSE),
                   warden_colon_cycles = .pex_example_warden_colon(TRUE),
                   warden_ssd_constrained = .pex_example_warden_ssd_constrained(),
-                  warden_scotcvd = .pex_example_warden_scotcvd())
+                  warden_scotcvd = .pex_example_warden_scotcvd(),
+                  migraine_tree = .pex_example_migraine_tree())
   pex_dsa_fill_ranges(model)
 }
 

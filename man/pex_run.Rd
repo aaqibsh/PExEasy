@@ -61,6 +61,18 @@ discount factors: year \code{k} runs from time \code{k - 1} up to \code{k}, so a
 counted at an event at exactly time \code{k} falls in year \code{k + 1}. The years
 add up to \code{summary}.
 
+For a decision tree (\code{type = "decision_tree"}), whose values are not
+discounted (the undiscounted results are the same), \code{by_state},
+\code{trace}, \code{cycles}, \code{cycles_by_category} and \code{start_values} are \code{NULL},
+and the list also holds \code{paths}: a row for each strategy and end node,
+in the order of a walk of the tree that takes each node's children in
+the order of \code{nodes}, with \code{strategy}, \code{node} (the end node), \code{path} (the
+nodes after the first one, joined by \code{" > "}; the first node's name in a
+tree of one node), \code{probability} (of taking the path) and the \code{cost},
+\code{qaly} and \code{ly} of a person who takes it (the sums of the values of the
+nodes on it, the first node's included). A strategy's probabilities add
+up to 1, and the sums of probability times value are its results.
+
 Use \code{\link[=summary]{summary()}} for incremental results.
 }
 \description{

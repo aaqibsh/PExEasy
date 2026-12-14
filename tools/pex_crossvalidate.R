@@ -2,12 +2,12 @@
 # and other HEOR R packages.
 #
 # A development check, not a package test: heemod, hesim, dampack, BCEA, mgcv,
-# voi, flexsurvcure, numDeriv and IPDfromKM are not dependencies of PExEasy,
-# and Guyot's code is read from survHE's source package on CRAN. Each section
-# runs only when its packages are installed. The comparisons are written to
-# vignettes/articles/pexeasy-validation.csv, which the validation article
-# shows; the key reference numbers are also in the package tests. Run from the
-# root of the package:
+# voi, flexsurvcure, numDeriv, IPDfromKM and rdecision are not dependencies of
+# PExEasy, and Guyot's code is read from survHE's source package on CRAN. Each
+# section runs only when its packages are installed. The comparisons are
+# written to vignettes/articles/pexeasy-validation.csv, which the validation
+# article shows; the key reference numbers are also in the package tests. Run
+# from the root of the package:
 #
 #   Rscript tools/pex_crossvalidate.R
 
@@ -22,7 +22,8 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 # (1e-5 for estimates, 0.01% for standard errors, 1e-6 for log-likelihoods;
 # 0.001 for a cure fraction that falls towards 0), and for patient data
 # rebuilt from published curves the reconstruction errors that Guyot et al.
-# (2012) report.
+# (2012) report. A threshold that rdecision finds by bisection is allowed the
+# tolerance of its search, and Evans et al.'s (1997) ICERs 5% (see rdecision).
 compare <- function(check, source, model, quantity, strategy, pex, reference,
                     allowed) {
   data.frame(check = check, source = source, model = model,
@@ -6035,6 +6036,340 @@ if (has("mgcv", "voi")) {
                    population = pex_population(40000, years = 10)),
     uncertain_rows(ss_cost_se, "Sick-Sicker, PEx Easy PSA (5,000)",
                    setup = c(20, 50, 100), per_person = c(0.5, 1, 2), population = 1)
+  )
+}
+
+# rdecision -----------------------------------------------------------------------
+
+# rdecision's vignettes DT00, DT01 and DT02 build decision trees, which PEx
+# Easy builds as trees of its own (D119). Each vignette's code runs unchanged,
+# from rdecision's doc folder, in a child of rdecision's namespace, so that
+# its library() call, skipped, attaches nothing; its drawings go to a null
+# device. rdecision puts a cost on the branch into a node and PEx Easy on the
+# node itself, which is the same. Its results by path are weighted by the
+# probability of the path. Its thresholds are found by bisection to the
+# tolerance each call gives, which is the allowed difference from PEx Easy's.
+if (has("rdecision")) {
+  rdecision_source <- version_of("rdecision")
+  rdecision_vignette <- function(file) {
+    env <- new.env(parent = asNamespace("rdecision"))
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    for (e in parse(system.file("doc", file, package = "rdecision"))) {
+      if (!(is.call(e) && identical(e[[1L]], as.name("library")))) eval(e, env)
+    }
+    env
+  }
+  # Rows of node_values, each c(strategy, node, value, formula); a matrix
+  # gives several rows.
+  tree_values <- function(...) {
+    rows <- rbind(...)
+    data.frame(strategy = rows[, 1L], node = rows[, 2L], value = rows[, 3L],
+               expression = rows[, 4L])
+  }
+
+  # DT00, the tutorial: a diet or an exercise programme, after which those
+  # whose programme fails need a stent, which costs 0.05 QALYs. The vignette
+  # also works out the costs, the ICER and the two values at which both
+  # programmes cost the same (the cost of exercise, and its probability of
+  # success) in closed form, and evaluates the tree with both probabilities
+  # of success at their 2.5% and at their 97.5% quantiles: two scenarios
+  # here. A willingness to pay of 0 makes pex_threshold() find where the
+  # costs are the same.
+  dt00 <- rdecision_vignette("DT00-DecisionTreeTutorial.R")
+  q_diet <- stats::qbeta(c(0.025, 0.975), 12, 56)
+  q_exercise <- stats::qbeta(c(0.025, 0.975), 18, 40)
+  diet <- pex_model(
+    name = "Diet or exercise", type = "decision_tree",
+    settings = pex_settings(comparator = "Diet"), strategies = c("Diet", "Exercise"),
+    parameters = data.frame(name = c("c_diet", "c_exercise", "c_stent", "p_diet", "p_exercise"),
+                            value = c(50, 750, 5000, 12 / 68, 18 / 58)),
+    nodes = data.frame(name = c("Outcome", "Success", "Failure"),
+                       parent = c("", "Outcome", "Outcome")),
+    node_values = tree_values(
+      c("Diet", "Outcome", "cost", "c_diet"), c("Exercise", "Outcome", "cost", "c_exercise"),
+      c("Diet", "Success", "probability", "p_diet"),
+      c("Exercise", "Success", "probability", "p_exercise"), c("", "Success", "qaly", "1"),
+      c("", "Failure", "probability", "C"), c("", "Failure", "cost", "c_stent"),
+      c("", "Failure", "qaly", "0.95")),
+    scenarios = data.frame(
+      scenario = rep(c("2.5% quantiles", "97.5% quantiles"), each = 2),
+      input = c("p_diet", "p_exercise"),
+      value = sprintf("%.17g", c(q_diet[1], q_exercise[1], q_diet[2], q_exercise[2]))))
+  dt00_label <- "Diet or exercise, rdecision's vignette DT00"
+  diet_res <- pex_run(diet)$summary
+  diet_theirs <- dt00$dt$evaluate()
+  diet_theirs <- diet_theirs[match(diet_res$strategy, diet_theirs$Programme), ]
+  diet_runs <- pex_run_scenarios(diet)$runs
+  diet_quantiles <- function(scenario, theirs, quantile) {
+    ours <- diet_runs[diet_runs$scenario == scenario, ]
+    theirs <- theirs[match(ours$strategy, theirs$Programme), ]
+    at <- paste0(", both probabilities of success at their ", quantile, " quantiles")
+    rbind(
+      compare("rdecision", rdecision_source, dt00_label, paste0("cost", at), ours$strategy,
+              ours$cost, theirs$Cost, exact(theirs$Cost)),
+      compare("rdecision", rdecision_source, dt00_label, paste0("QALYs", at), ours$strategy,
+              ours$qaly, theirs$QALY, exact(theirs$QALY)))
+  }
+  diet_same <- c(
+    pex_threshold(diet, "c_exercise", "Exercise", wtp = 0, range = c(0, 5000))$thresholds,
+    pex_threshold(diet, "p_exercise", "Exercise", wtp = 0, range = c(0, 1))$thresholds)
+  same_cost <- c("cost of exercise at which both programmes cost the same",
+                 "probability of success with exercise at which both programmes cost the same")
+  closed_diet <- c(dt00$e_netc_diet, dt00$e_netc_exercise, dt00$e_icer,
+                   dt00$e_cost_threshold, dt00$e_success_threshold)
+  checks$rdecision_dt00 <- rbind(
+    compare("rdecision", rdecision_source, dt00_label, "cost", diet_res$strategy,
+            diet_res$cost, diet_theirs$Cost, exact(diet_theirs$Cost)),
+    compare("rdecision", rdecision_source, dt00_label, "QALYs", diet_res$strategy,
+            diet_res$qaly, diet_theirs$QALY, exact(diet_theirs$QALY)),
+    compare("rdecision", rdecision_source, dt00_label, "ICER per QALY", "Exercise",
+            icer_of(diet_res, "qaly"), dt00$icer, exact(dt00$icer)),
+    diet_quantiles("2.5% quantiles", dt00$rs_025, "2.5%"),
+    diet_quantiles("97.5% quantiles", dt00$rs_975, "97.5%"),
+    compare("rdecision, closed forms", "Closed forms in rdecision's vignette DT00", dt00_label,
+            c("cost", "cost", "ICER per QALY", same_cost), c(diet_res$strategy, rep("Exercise", 3)),
+            c(diet_res$cost, icer_of(diet_res, "qaly"), diet_same), closed_diet,
+            exact(closed_diet)),
+    compare("rdecision threshold", rdecision_source, paste0(dt00_label, ", thresholds"),
+            same_cost, "Exercise", diet_same, c(dt00$cost_threshold, dt00$success_threshold),
+            c(0.1, 0.001))
+  )
+
+  # DT01: Evans et al.'s (1997) migraine tree, pex_example("migraine_tree"),
+  # with the utilities of the 24 hours of an attack. rdecision's leaves A to E
+  # are Sumatriptan's paths, and F to J Caffeine-Ergotamine's, in the order
+  # of `leaf_nodes`. The vignette's one-way analysis sets the probability of
+  # relief with sumatriptan 9.1 and 26.8 points above caffeine/ergotamine's,
+  # the example's DSA low and high values. The vignette's tests, which its
+  # code leaves out, also find the probabilities of relief at which the ICER
+  # is each of Evans et al.'s three ICERs, and draw a tornado diagram of the
+  # ICER with the cost of each drug drawn from a gamma distribution whose
+  # shape is that cost; they are run here on the vignette's tree.
+  dt01 <- rdecision_vignette("DT01-Sumatriptan.R")
+  migraine <- pex_example("migraine_tree")
+  mig <- pex_run(migraine)
+  mig_s <- mig$summary
+  dt01_label <- "Migraine, rdecision's vignette DT01"
+  drugs <- c("Sumatriptan", "Caffeine-Ergotamine")
+  leaf_nodes <- c("No recurrence", "Recurrence", "Endures attack", "Relief in ER",
+                  "Hospitalization")
+  ep <- dt01$ep[order(dt01$ep$Leaf), ]
+  paths <- mig$paths[match(paste(ep$d1, leaf_nodes),
+                           paste(mig$paths$strategy, mig$paths$node)), ]
+  path_of <- paste0("path ", ep$Leaf, " (", paths$path, ")")
+  base <- list(cost = c(dt01$cost_s, dt01$cost_c), qaly = c(dt01$qaly_s, dt01$qaly_c))
+  base <- lapply(base, \(x) x[match(mig_s$strategy, drugs)])
+  # The ICER of Sumatriptan in a run of pex_run_dsa().
+  dsa_icer <- function(runs, parameter, bound) {
+    r <- runs[runs$parameter == parameter & runs$bound == bound, ]
+    r <- r[match(drugs, r$strategy), ]
+    (r$cost[1] - r$cost[2]) / (r$qaly[1] - r$qaly[2])
+  }
+  mig_dsa <- pex_run_dsa(migraine)$runs
+  relief <- mig_dsa[mig_dsa$parameter == "p_relief_sumatriptan" &
+                      mig_dsa$strategy == "Sumatriptan", ]
+  relief <- relief[match(c("low", "high"), relief$bound), ]
+  relief_at <- paste0(", p_relief_sumatriptan = ", relief$value, " (", relief$bound, ")")
+  relief_icer <- c(dsa_icer(mig_dsa, "p_relief_sumatriptan", "low"),
+                   dsa_icer(mig_dsa, "p_relief_sumatriptan", "high"))
+  # The vignette's tests: the thresholds, then the tornado diagram.
+  p_relief <- rdecision::ConstModVar$new("P(relief|sumatriptan)", "P", 0.558)
+  dt01$e7$set_probability(p_relief)
+  evans <- c(29366, 18950, 60839)
+  searched <- list(c(0.5, 0.6), c(0.6, 0.7), c(0.4, 0.5))
+  relief_same <- mapply(function(icer, range) {
+    pex_threshold(migraine, "p_relief_sumatriptan", "Sumatriptan", wtp = icer,
+                  range = range)$thresholds
+  }, evans, searched)
+  relief_theirs <- mapply(function(icer, range) {
+    dt01$dt$threshold(index = list(dt01$e17), ref = list(dt01$e18), outcome = "ICER",
+                      mvd = p_relief$description(), a = range[1], b = range[2],
+                      lambda = icer, tol = 1e-4)
+  }, evans, searched)
+  c_suma <- rdecision::GammaModVar$new("Sumatriptan", "CAD", shape = 16.10, scale = 1)
+  c_caff <- rdecision::GammaModVar$new("Caffeine", "CAD", shape = 1.32, scale = 1)
+  for (e in c("e2", "e17")) dt01[[e]]$set_cost(c_suma)
+  for (e in c("e10", "e18")) dt01[[e]]$set_cost(c_caff)
+  tornado <- dt01$dt$tornado(index = dt01$e17, ref = dt01$e18, outcome = "ICER", draw = FALSE)
+  tornado <- tornado[match(c("Sumatriptan", "Caffeine"), tornado$Description), ]
+  mig_gamma <- migraine
+  k <- match(c("c_sumatriptan", "c_caffeine"), mig_gamma$parameters$name)
+  mig_gamma$parameters$dsa_low[k] <- stats::qgamma(0.025, shape = c(16.10, 1.32))
+  mig_gamma$parameters$dsa_high[k] <- stats::qgamma(0.975, shape = c(16.10, 1.32))
+  gamma_dsa <- pex_run_dsa(mig_gamma)$runs
+  gamma_icer <- c(dsa_icer(gamma_dsa, "c_sumatriptan", "low"),
+                  dsa_icer(gamma_dsa, "c_caffeine", "low"),
+                  dsa_icer(gamma_dsa, "c_sumatriptan", "high"),
+                  dsa_icer(gamma_dsa, "c_caffeine", "high"))
+  gamma_ref <- c(tornado$outcome.min, tornado$outcome.max)
+  gamma_at <- paste0("ICER per QALY, ", c("c_sumatriptan", "c_caffeine"), " at the ",
+                     rep(c("2.5%", "97.5%"), each = 2), " quantile of a gamma distribution",
+                     " with shape ", c("16.1", "1.32"), " and scale 1")
+  dt01_dsa <- paste0(dt01_label, ", one-way analyses")
+  checks$rdecision_dt01 <- rbind(
+    compare("rdecision", rdecision_source, dt01_label, paste("probability of", path_of), ep$d1,
+            paths$probability, ep$Probability, exact(ep$Probability)),
+    compare("rdecision", rdecision_source, dt01_label, paste("cost x probability of", path_of),
+            ep$d1, paths$probability * paths$cost, ep$Cost, exact(ep$Cost)),
+    compare("rdecision", rdecision_source, dt01_label, paste("QALYs x probability of", path_of),
+            ep$d1, paths$probability * paths$qaly, ep$QALY, exact(ep$QALY)),
+    compare("rdecision", rdecision_source, dt01_label, "cost", mig_s$strategy, mig_s$cost,
+            base$cost, exact(base$cost)),
+    compare("rdecision", rdecision_source, dt01_label, "QALYs", mig_s$strategy, mig_s$qaly,
+            base$qaly, exact(base$qaly)),
+    compare("rdecision", rdecision_source, dt01_label, "ICER per QALY", "Sumatriptan",
+            icer_of(mig_s, "qaly"), dt01$icer, exact(dt01$icer)),
+    compare("sensitivity analysis", rdecision_source, dt01_dsa, paste0("cost", relief_at),
+            "Sumatriptan", relief$cost, c(dt01$cost_s_lower, dt01$cost_s_upper),
+            exact(c(dt01$cost_s_lower, dt01$cost_s_upper))),
+    compare("sensitivity analysis", rdecision_source, dt01_dsa, paste0("QALYs", relief_at),
+            "Sumatriptan", relief$qaly, c(dt01$qaly_s_lower, dt01$qaly_s_upper),
+            exact(c(dt01$qaly_s_lower, dt01$qaly_s_upper))),
+    compare("sensitivity analysis", rdecision_source, dt01_dsa,
+            paste0("ICER per QALY", relief_at), "Sumatriptan", relief_icer,
+            c(dt01$icer_lower, dt01$icer_upper), exact(c(dt01$icer_lower, dt01$icer_upper))),
+    compare("sensitivity analysis", rdecision_source, dt01_dsa, gamma_at, "Sumatriptan",
+            gamma_icer, gamma_ref, exact(gamma_ref)),
+    compare("rdecision threshold", rdecision_source, paste0(dt01_label, ", thresholds"),
+            paste0("probability of relief with sumatriptan at which the ICER is ",
+                   format(evans, big.mark = ",")),
+            "Sumatriptan", relief_same, relief_theirs, 1e-4)
+  )
+
+  # DT02: Jenks et al.'s (2016) tree of a chlorhexidine dressing (Tegaderm)
+  # against a standard dressing for a catheter, which counts costs only. A
+  # catheter may cause a bloodstream infection (CRBSI), then a local
+  # infection (LSI), then dermatitis. The vignette's tornado diagram sets each
+  # input at the 2.5% and the 97.5% quantile of its distribution, here its DSA
+  # low and high values, and gives the saving with Tegaderm. Its scenario of a
+  # baseline CRBSI rate of 0.3 per 1,000 catheter days finds the hazard ratio
+  # of CRBSI with Tegaderm and the cost of a CRBSI at which Tegaderm saves
+  # nothing. Each complication's probability is the same on every path of a
+  # strategy, so a strategy's cost is its dressings plus each complication's
+  # probability times its cost, and both thresholds have closed forms. The
+  # paths are compared in that scenario, whose tree the vignette's code ends
+  # with: rdecision's leaves t01 to t14 are Standard's and t31 to t44
+  # Tegaderm's.
+  dt02 <- rdecision_vignette("DT02-Tegaderm.R")
+  gamma_q <- function(mean, sd) {
+    stats::qgamma(c(0.025, 0.975), shape = (mean / sd)^2, scale = sd^2 / mean)
+  }
+  lnorm_q <- function(mean, sd) {
+    s <- sqrt(log(1 + (sd / mean)^2))
+    stats::qlnorm(c(0.025, 0.975), log(mean) - s^2 / 2, s)
+  }
+  hr_sd <- (0.868 - 0.186) / (2 * 1.96)
+  limits <- rbind(gamma_q(1.48, 0.12), gamma_q(0.14, 0.5), stats::qbeta(c(0.025, 0.975), 1, 475),
+                  lnorm_q(0.402, hr_sd), lnorm_q(0.402, hr_sd), lnorm_q(1, 0.5),
+                  gamma_q(9900, 3000), gamma_q(100, 30), gamma_q(6, 3), gamma_q(3, 2),
+                  gamma_q(10, 5))
+  crbsi <- c("CRBSI", "No CRBSI")
+  lsi <- paste0(rep(crbsi, each = 2), ", ", c("LSI", "no LSI"))
+  derm <- paste0(rep(lsi, each = 2), ", ", c("dermatitis", "no dermatitis"))
+  event <- c(crbsi[1], lsi[c(1, 3)], derm[c(1, 3, 5, 7)])
+  of_event <- \(x) x[c(1, 2, 2, 3, 3, 3, 3)]
+  teg <- pex_model(
+    name = "Tegaderm", type = "decision_tree",
+    settings = pex_settings(currency = "GBP", comparator = "Standard"),
+    strategies = c("Standard", "Tegaderm"),
+    parameters = data.frame(
+      name = c("r_crbsi", "r_lsi", "r_derm", "hr_crbsi", "hr_lsi", "rr_derm", "c_crbsi",
+               "c_lsi", "c_derm", "n_dressings", "n_cathdays"),
+      description = c("Baseline CRBSI rate", "Baseline LSI rate", "Baseline dermatitis risk",
+                      "Tegaderm CRBSI HR", "Tegaderm LSI HR", "Tegaderm Dermatitis RR",
+                      "CRBSI cost", "LSI cost", "Dermatitis cost", "No. dressings",
+                      "No. days with catheter"),
+      value = c(1.48, 0.14, 1 / 476, 0.402, 0.402, 1, 9900, 100, 6, 3, 10),
+      dsa_low = limits[, 1], dsa_high = limits[, 2]),
+    calculations = data.frame(
+      name = c("p_crbsi", "p_lsi"),
+      expression = c("r_crbsi * n_cathdays / 1000", "r_lsi * n_cathdays / 1000")),
+    nodes = data.frame(name = c("Dressing", crbsi, lsi, derm),
+                       parent = c("", "Dressing", "Dressing", rep(crbsi, each = 2),
+                                  rep(lsi, each = 2))),
+    node_values = tree_values(
+      c("Standard", "Dressing", "cost", "1.54 * n_dressings"),
+      c("Tegaderm", "Dressing", "cost", "6.26 * n_dressings"),
+      cbind("Standard", event, "probability", of_event(c("p_crbsi", "p_lsi", "r_derm"))),
+      cbind("Tegaderm", event, "probability",
+            of_event(c("p_crbsi * hr_crbsi", "p_lsi * hr_lsi", "r_derm * rr_derm"))),
+      cbind("", event, "cost", of_event(c("c_crbsi", "c_lsi", "c_derm"))),
+      cbind("", setdiff(c(crbsi, lsi, derm), event), "probability", "C")))
+  dt02_label <- "Tegaderm, rdecision's vignette DT02"
+  teg_res <- pex_run(teg)$summary
+  teg_theirs <- dt02$RES[match(teg_res$strategy, dt02$RES$d1), ]
+  teg_dsa <- pex_run_dsa(teg)$runs
+  standard <- teg_dsa[teg_dsa$strategy == "Standard", ]
+  tegaderm <- teg_dsa[teg_dsa$strategy == "Tegaderm", ]
+  to <- dt02$to[match(standard$description, dt02$to$Description), ]
+  to_saving <- ifelse(standard$bound == "low", to$outcome.min, to$outcome.max)
+  teg_low <- teg
+  teg_low$parameters$value[teg_low$parameters$name == "r_crbsi"] <- 0.3
+  low <- pex_run(teg_low)
+  low_theirs <- dt02$DT$evaluate()
+  low_theirs <- low_theirs[match(low$summary$strategy, low_theirs$d1), ]
+  leaves <- c("t01", "t02", "t03", "t04", "t11", "t12", "t13", "t14",
+              "t41", "t42", "t43", "t44", "t31", "t32", "t33", "t34")
+  lp <- dt02$DT$evaluate(by = "path")
+  lp <- lp[match(leaves, lp$Leaf), ]
+  low_paths <- low$paths[match(paste(lp$d1, derm),
+                               paste(low$paths$strategy, low$paths$node)), ]
+  leaf_of <- paste0("path to ", lp$Leaf, " (", low_paths$path, ")")
+  teg_same <- c(
+    pex_threshold(teg_low, "hr_crbsi", "Tegaderm", wtp = 0, range = c(0.1, 0.9))$thresholds,
+    pex_threshold(teg_low, "c_crbsi", "Tegaderm", wtp = 0, range = c(0, 9900))$thresholds)
+  # Tegaderm's extra cost but for its effect on CRBSI: dressings, LSI and
+  # dermatitis.
+  p_crbsi <- 0.3 * 10 / 1000
+  extra <- (6.26 - 1.54) * 3 + 0.14 * 10 / 1000 * (0.402 - 1) * 100 + (1 - 1) / 476 * 6
+  closed_teg <- c(1 - extra / (p_crbsi * 9900), extra / (p_crbsi * (1 - 0.402)))
+  same_saving <- c("hazard ratio of CRBSI with Tegaderm at which both dressings cost the same",
+                   "cost of a CRBSI at which both dressings cost the same")
+  dt02_low <- paste0(dt02_label, ", baseline CRBSI rate 0.3")
+  checks$rdecision_dt02 <- rbind(
+    compare("rdecision", rdecision_source, dt02_label, "cost", teg_res$strategy, teg_res$cost,
+            teg_theirs$Cost, exact(teg_theirs$Cost)),
+    compare("sensitivity analysis", rdecision_source, paste0(dt02_label, ", one-way analyses"),
+            paste0("saving with Tegaderm, ", standard$parameter, " = ", signif(standard$value, 4),
+                   " (", standard$bound, ")"),
+            "Tegaderm", standard$cost - tegaderm$cost, to_saving, exact(to_saving)),
+    compare("rdecision", rdecision_source, dt02_low, paste("probability of", leaf_of), lp$d1,
+            low_paths$probability, lp$Probability, exact(lp$Probability)),
+    compare("rdecision", rdecision_source, dt02_low, paste("cost x probability of", leaf_of),
+            lp$d1, low_paths$probability * low_paths$cost, lp$Cost, exact(lp$Cost)),
+    compare("rdecision", rdecision_source, dt02_low, "cost", low$summary$strategy,
+            low$summary$cost, low_theirs$Cost, exact(low_theirs$Cost)),
+    compare("rdecision threshold", rdecision_source, paste0(dt02_low, ", thresholds"),
+            same_saving, "Tegaderm", teg_same, c(dt02$hr_threshold, dt02$c_crbsi_threshold),
+            c(0.01, 10)),
+    compare("rdecision, closed forms", "Closed forms", paste0(dt02_low, ", thresholds"),
+            same_saving, "Tegaderm", teg_same, closed_teg, exact(closed_teg))
+  )
+
+  # Published numbers: Evans et al.'s ICERs, which a tree of their published
+  # inputs reproduces only within 5%, the tolerance of rdecision's vignette
+  # (the base case is in their abstract; the vignette quotes the others from
+  # their Table VIII); paths A and H of Box 2.3 of Briggs et al. (2006),
+  # with utilities over the attack rather than QALYs, and the hazard ratio
+  # threshold of Jenks et al. (2016), both as the vignettes quote them.
+  box <- paths[match(c("A", "H"), ep$Leaf), ]
+  checks$rdecision_published <- rbind(
+    compare("published, within 5%", "Evans et al. (1997)", "Migraine",
+            paste0("ICER per QALY", c("", paste0(", relief ", c("9.1", "26.8"),
+                                                " points above caffeine/ergotamine's"))),
+            "Sumatriptan", c(icer_of(mig_s, "qaly"), relief_icer), evans[c(1, 3, 2)],
+            0.05 * evans[c(1, 3, 2)]),
+    compare("published", "Briggs et al. (2006)", "Migraine, Box 2.3",
+            paste(c("probability", "cost x probability", "utility x probability"),
+                  rep(c("of path A (relief, no recurrence)", "of path H (no relief, endures)"),
+                      each = 3)),
+            rep(drugs, each = 3),
+            as.vector(rbind(box$probability, box$probability * box$cost,
+                            box$probability * box$qaly * 365.25)),
+            c(0.331, 5.34, 0.33, 0.571, 0.75, -0.17), c(5e-4, 0.005, 0.005, 5e-4, 0.005, 0.005)),
+    compare("published", "Jenks et al. (2016)", "Tegaderm, baseline CRBSI rate 0.3",
+            same_saving[1], "Tegaderm", teg_same[1], 0.53, 0.005)
   )
 }
 

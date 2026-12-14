@@ -3,7 +3,7 @@
 .pex_spec_version <- 1L
 
 .pex_choices <- list(
-  type = c("markov", "psm", "des"),
+  type = c("markov", "psm", "des", "decision_tree"),
   correction = c("trapezoid", "start", "end"),
   discount_timing = c("start", "end"),
   cycle_unit = c("years", "months", "weeks", "days"),
@@ -64,7 +64,9 @@
   reactions = list(event = "", strategy = "", action = "set", target = "", expression = "",
                    condition = ""),
   outcomes = list(variable = "", kind = "cost", accrual = "ongoing", description = ""),
-  patient_data = list(patient = NA_real_, variable = "", value = NA_real_)
+  patient_data = list(patient = NA_real_, variable = "", value = NA_real_),
+  nodes = list(name = "", description = "", parent = ""),
+  node_values = list(strategy = "", node = "", value = "", expression = "")
 )
 
 # Settings a scenario can change (the time horizon is in years), and the name
@@ -515,9 +517,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   [pex_sample_parameters()] for what the correlation means for each
 #'   distribution.
 #' @param type Model type: `"markov"` (Markov cohort model, from
-#'   `transitions`), `"psm"` (partitioned survival model, from `curves`) or
+#'   `transitions`), `"psm"` (partitioned survival model, from `curves`),
 #'   `"des"` (patient-level simulation, from `items`, `events`, `reactions`
-#'   and `outcomes`).
+#'   and `outcomes`) or `"decision_tree"` (decision tree, from `nodes` and
+#'   `node_values`; see Details).
 #' @param curves Data frame with `strategy`, `state`, `expression`: for a
 #'   partitioned survival model, the share of the cohort in each alive state
 #'   or an alive state listed before it, as a formula of `time` (see
@@ -662,12 +665,35 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   resources only in a model with the setting `constrained` of
 #'   [pex_settings()], whose events of all the patients of a strategy are
 #'   processed in time order.
+#' @param nodes For a decision tree, a data frame of its nodes, in the order
+#'   the tree shows them: `name` (unique, at most 60 characters),
+#'   `description` and `parent` (the node it branches from; empty for the
+#'   root, the one node without a parent).
+#' @param node_values For a decision tree, a data frame with `strategy`,
+#'   `node`, `value`, `expression`. `value` is `"probability"` (of the branch
+#'   into the node from its parent; `"C"` or `"#"` is one minus the other
+#'   branches of the parent, at most once among them), a cost category (a cost
+#'   per person who reaches the node), `"qaly"` or `"ly"` (QALYs or life years
+#'   per person who reaches it). Missing values are 0.
 #'
 #' @details In `transitions`, `curves`, `initial_shares`, `state_values`,
-#'   `entry_values` and `start_values`, a row with `strategy` set to `NA` (or
-#'   `""`) is copied to every strategy that does not have its own row for the
-#'   same item. The
-#'   stored model always lists every strategy explicitly.
+#'   `entry_values`, `start_values` and `node_values`, a row with `strategy`
+#'   set to `NA` (or `""`) is copied to every strategy that does not have its
+#'   own row for the same item. The stored model always lists every strategy
+#'   explicitly.
+#'
+#'   In a decision tree, everyone in a strategy starts at the root and takes
+#'   one branch at each chance node (a node with branches), with the
+#'   probabilities of the strategy, until an end node (a node without
+#'   branches). The probability of reaching a node is the product of the
+#'   probabilities on its path, and the costs, QALYs and life years of a
+#'   strategy are the sums over the nodes of that probability times the
+#'   node's values, without discounting: a tree has no time. Its formulas use
+#'   parameters, calculations and tables, but not `cycle`, `time`,
+#'   `cycle_length`, `cycle_in_state` or `time_in_state`, and a tree does not
+#'   use the cycles, states, transitions, observed survival or calibration of
+#'   cohort models. In a tree, `probability` and `ly` cannot name cost
+#'   categories.
 #'
 #'   A model is a list of these tables and can be edited in R, for example
 #'   `m$parameters$value[1] <- 0.2` or `m$settings$n_cycles <- 40`. Every
@@ -740,19 +766,40 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   outcomes = data.frame(variable = c("u", "c"), kind = c("qaly", "cost"))
 #' )
 #' summary(pex_run(des))
+#'
+#' # A decision tree: everyone starts at Start and is cured or not
+#' tree <- pex_model(
+#'   type = "decision_tree",
+#'   strategies = c("Usual care", "New drug"),
+#'   parameters = data.frame(name = c("p_usual", "p_new"),
+#'                           value = c(0.6, 0.75)),
+#'   nodes = data.frame(name = c("Start", "Cured", "Not cured"),
+#'                      parent = c("", "Start", "Start")),
+#'   node_values = data.frame(
+#'     strategy = c("Usual care", "New drug", NA, "Usual care", "New drug",
+#'                  NA, NA, NA),
+#'     node = c("Cured", "Cured", "Not cured", "Start", "Start", "Cured",
+#'              "Not cured", "Start"),
+#'     value = c("probability", "probability", "probability", "cost", "cost",
+#'               "qaly", "qaly", "ly"),
+#'     expression = c("p_usual", "p_new", "C", "100", "900", "0.9", "0.5", "1"))
+#' )
+#' summary(pex_run(tree))
+#' pex_run(tree)$paths
 pex_model <- function(name = "Untitled model", description = "",
                       settings = pex_settings(), states = NULL,
                       strategies = NULL, cost_categories = "cost",
                       parameters = NULL, calculations = NULL, tables = NULL,
                       transitions = NULL, state_values = NULL,
                       entry_values = NULL, scenarios = NULL,
-                      correlations = NULL, type = c("markov", "psm", "des"),
+                      correlations = NULL, type = c("markov", "psm", "des", "decision_tree"),
                       curves = NULL, observed = NULL, parameter_groups = NULL,
                       budget = NULL, analysis_settings = pex_analysis_settings(),
                       items = NULL, events = NULL, reactions = NULL, outcomes = NULL,
                       patient_data = NULL, subgroups = NULL, subgroup_values = NULL,
                       resources = NULL, initial_shares = NULL, start_values = NULL,
-                      calibration_targets = NULL, calibration_parameters = NULL) {
+                      calibration_targets = NULL, calibration_parameters = NULL,
+                      nodes = NULL, node_values = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
@@ -767,7 +814,7 @@ pex_model <- function(name = "Untitled model", description = "",
     reactions = reactions, outcomes = outcomes, patient_data = patient_data,
     subgroups = subgroups, subgroup_values = subgroup_values, resources = resources,
     calibration_targets = calibration_targets,
-    calibration_parameters = calibration_parameters
+    calibration_parameters = calibration_parameters, nodes = nodes, node_values = node_values
   )
   .pex_warn_unknown(x, "pex_model")
   .pex_as_model(x)
@@ -1110,8 +1157,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   type <- if (is.null(x[["type"]])) "markov" else x[["type"]]
   if (!(is.character(type) && length(type) == 1L && type %in% .pex_choices$type)) {
     stop("Model type '", paste(type, collapse = "', '"), "' is not supported; use ",
-         "'markov' (Markov cohort), 'psm' (partitioned survival) or 'des' (patient-level ",
-         "simulation).", call. = FALSE)
+         "'markov' (Markov cohort), 'psm' (partitioned survival), 'des' (patient-level ",
+         "simulation) or 'decision_tree' (decision tree).", call. = FALSE)
   }
   s <- x[["settings"]]
   if (is.null(s)) s <- list()
@@ -1137,6 +1184,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   cats <- if (is.null(x[["cost_categories"]])) "cost" else x[["cost_categories"]]
   cost_categories <- .pex_named_df(cats, "cost_categories")
   value_order <- c("utility", "qaly", cost_categories$name)
+  nodes <- .pex_norm_nodes(x[["nodes"]])
 
   model <- list(
     spec_version = .pex_spec_version,
@@ -1181,7 +1229,12 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     resources = .pex_norm_resources(x[["resources"]]),
     reactions = .pex_norm_reactions(x[["reactions"]]),
     outcomes = .pex_norm_outcomes(x[["outcomes"]]),
-    patient_data = .pex_norm_patient_data(x[["patient_data"]])
+    patient_data = .pex_norm_patient_data(x[["patient_data"]]),
+    nodes = nodes,
+    node_values = .pex_expand(x[["node_values"]], "node_values", c("node", "value"),
+                              strategies$name,
+                              list(node = nodes$name,
+                                   value = .pex_tree_value_names(cost_categories$name)))
   )
   if (is.na(model$name)) model$name <- ""
   structure(model, class = "pex_model")
@@ -1249,13 +1302,15 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 .pex_check_settings <- function(log, model) {
   s <- model$settings
   ok_num <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
-  # A simulation has no cycles (see .pex_check_des_settings()).
-  if (model$type != "des" && (!ok_num(s$cycle_length) || s$cycle_length <= 0)) {
+  # A simulation (see .pex_check_des_settings()) and a decision tree have no
+  # cycles.
+  cohort <- !model$type %in% c("des", "decision_tree")
+  if (cohort && (!ok_num(s$cycle_length) || s$cycle_length <= 0)) {
     log$add("error", "Settings", "cycle_length",
             "Cycle length must be a positive number of years.")
   }
-  if (model$type != "des" && (!ok_num(s$n_cycles) || s$n_cycles != round(s$n_cycles) ||
-                                s$n_cycles < 1 || s$n_cycles > .pex_max_cycles)) {
+  if (cohort && (!ok_num(s$n_cycles) || s$n_cycles != round(s$n_cycles) ||
+                 s$n_cycles < 1 || s$n_cycles > .pex_max_cycles)) {
     log$add("error", "Settings", "n_cycles", "The number of cycles must be a ",
             "whole number between 1 and ", .pex_max_cycles, ".")
   }
@@ -1335,7 +1390,9 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     return(invisible())
   }
   .pex_check_names(log, "Costs", "Cost category", cc$name)
-  for (nm in intersect(cc$name, c("utility", "qaly"))) {
+  # A tree's values are also its probabilities and life years (D119).
+  reserved <- c("utility", "qaly", if (model$type == "decision_tree") c("probability", "ly"))
+  for (nm in intersect(cc$name, reserved)) {
     log$add("error", "Costs", nm, "Cost category ", .pex_q(nm),
             " is a reserved name; choose another.")
   }
@@ -1367,10 +1424,14 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   }
   calc <- model$calculations
   calc_expr <- parse_all(calc$expression)
-  formulas <- c(model$transitions$expression, model$curves$expression,
-                if (model$type == "markov") model$initial_shares$expression,
-                model$state_values$expression, model$entry_values$expression,
-                model$start_values$expression)
+  formulas <- if (model$type == "decision_tree") {
+    model$node_values$expression
+  } else {
+    c(model$transitions$expression, model$curves$expression,
+      if (model$type == "markov") model$initial_shares$expression,
+      model$state_values$expression, model$entry_values$expression,
+      model$start_values$expression)
+  }
   found <- unique(unlist(lapply(c(parse_all(formulas), calc_expr), signed_vars)))
   repeat {
     more <- setdiff(unlist(lapply(calc_expr[calc$name %in% found], all.vars)), found)
@@ -1944,6 +2005,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 
 .pex_check_structure <- function(model) {
   if (model$type == "des") return(.pex_check_des_structure(model))
+  if (model$type == "decision_tree") return(.pex_check_tree_structure(model))
   log <- .pex_new_log()
   .pex_check_settings(log, model)
   .pex_check_states(log, model)
@@ -2030,10 +2092,18 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   par <- model$parameters$name
   calc <- model$calculations$name
   des <- model$type == "des"
+  tree <- model$type == "decision_tree"
   # A simulation's calculations are evaluated once per run, and it has no
-  # cycles.
-  symbols <- c(par, calc, if (!des) .pex_time_vars)
-  settings <- if (des) c("discount_costs", "discount_effects") else .pex_scenario_settings
+  # cycles; a decision tree has no time, and none of the settings a scenario
+  # can change applies to it (D119).
+  symbols <- c(par, calc, if (!des && !tree) .pex_time_vars)
+  settings <- if (des) {
+    c("discount_costs", "discount_effects")
+  } else if (tree) {
+    character(0)
+  } else {
+    .pex_scenario_settings
+  }
   tables <- unique(model$tables$name)
   cycle_length <- model$settings$cycle_length
   if (!(is.finite(cycle_length) && cycle_length > 0)) cycle_length <- NA_real_
@@ -2061,6 +2131,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     if (input %in% settings && input %in% c(par, calc)) {
       return(paste0(lab, .pex_q(input), " is both a setting and a parameter or ",
                     "calculation; rename the parameter or calculation."))
+    }
+    if (!nzchar(kind[k]) && tree) {
+      return(paste0(lab, .pex_q(input), " is not a parameter or calculation (a scenario ",
+                    "cannot change the settings of a decision tree)."))
     }
     if (!nzchar(kind[k])) {
       return(paste0(lab, .pex_q(input), " is not a parameter or calculation, nor a ",
@@ -2158,8 +2232,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   par <- model$parameters$name
   calc <- model$calculations$name
   # A simulation's calculations are evaluated once per run, and it has no
-  # cycles.
-  symbols <- c(par, calc, if (model$type != "des") .pex_time_vars)
+  # cycles; a decision tree has no time.
+  symbols <- c(par, calc, if (!model$type %in% c("des", "decision_tree")) .pex_time_vars)
   tables <- unique(model$tables$name)
   lab <- function(name) paste0("Subgroup ", .pex_q(name), ": ")
   reserved <- c(.pex_base_label, .pex_population_label)
@@ -2424,8 +2498,11 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
 
 # "runs for 12 years, longer than the time horizon of 10 years" when the
 # rows with a usable year go beyond the time horizon, NULL otherwise (also
-# when the horizon is missing, which the checks of the settings report).
+# when the horizon is missing, which the checks of the settings report). A
+# decision tree counts its costs in the year people start, so no budget is
+# too long for it (D119).
 .pex_budget_too_long <- function(model, budget) {
+  if (model$type == "decision_tree") return(NULL)
   year <- budget$year[is.finite(budget$year) & budget$year >= 1 &
                         budget$year == round(budget$year)]
   s <- model$settings
@@ -2534,8 +2611,12 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     }
   }
 
-  # Strategies whose discounted and undiscounted costs, QALYs and life years
-  # all agree, in groups.
+  .pex_warn_same_strategies(log, strategies, out)
+}
+
+# Strategies whose discounted and undiscounted costs, QALYs and life years in
+# the base case (`out`, the engine's output) all agree, in groups.
+.pex_warn_same_strategies <- function(log, strategies, out) {
   tot <- rbind(out$cost[1L, ], out$qaly[1L, ], out$ly[1L, ], out$cost_undisc[1L, ],
                out$qaly_undisc[1L, ], out$ly_undisc[1L, ])
   grouped <- logical(length(strategies))
@@ -2576,7 +2657,9 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     NULL
   })
   if (!is.null(out)) {
-    if (des) .pex_des_diagnostics(log, model, out) else .pex_run_diagnostics(log, model, out)
+    switch(model$type, des = .pex_des_diagnostics(log, model, out),
+           decision_tree = .pex_tree_diagnostics(log, model, out),
+           .pex_run_diagnostics(log, model, out))
   }
   extra <- .pex_log_df(log)
   list(checks = .pex_join_checks(checks, extra), out = out, run_checks = extra)
@@ -2645,7 +2728,9 @@ pex_validate <- function(model) {
 #' survival model nor one whose calculations or transitions use a survival
 #' helper such as `tp_weibull()`. In a patient-level simulation, the tasks on
 #' utilities and costs are to add an outcome of kind `"qaly"` and one of kind
-#' `"cost"`, and there is no task on observed survival.
+#' `"cost"`, and there is no task on observed survival. In a decision tree,
+#' they are to give every strategy QALYs at its nodes and to add a cost at a
+#' node, and there is no task on observed survival either.
 #'
 #' @param model A `pex_model` from [pex_model()].
 #' @param checks The checks of the same model, from [pex_validate()] or the
@@ -2682,6 +2767,7 @@ pex_checklist <- function(model, checks = NULL) {
   named <- given(model$name) && model$name != "Untitled model"
   n_strategies <- nrow(model$strategies)
   des <- model$type == "des"
+  tree <- model$type == "decision_tree"
   outcome_kinds <- model$outcomes$kind[nzchar(model$outcomes$variable)]
 
   p <- model$parameters
@@ -2702,6 +2788,11 @@ pex_checklist <- function(model, checks = NULL) {
                  if (!des) model$start_values)
   costed <- unique(costs$state[costs$value %in% model$cost_categories$name &
                                  given(costs$expression)])
+  # A decision tree's QALYs and costs are values of its nodes (D119).
+  nv <- model$node_values
+  no_qaly <- setdiff(strategies, nv$strategy[nv$value == "qaly" & given(nv$expression)])
+  costed_nodes <- unique(nv$node[nv$value %in% model$cost_categories$name &
+                                   given(nv$expression)])
 
   n_err <- sum(checks$severity == "error")
   n_warn <- sum(checks$severity == "warning")
@@ -2711,7 +2802,7 @@ pex_checklist <- function(model, checks = NULL) {
     e <- tryCatch(.pex_parse(text, "Checklist"), error = function(err) NULL)
     any(all.names(e) %in% helpers)
   }
-  has_curves <- !des && (model$type == "psm" ||
+  has_curves <- !des && !tree && (model$type == "psm" ||
     any(vapply(c(model$calculations$expression, model$transitions$expression), uses_helper,
                logical(1))))
   n_observed <- if (has_curves) sum(is.na(.pex_observed(model)$problem)) else 0L
@@ -2747,6 +2838,11 @@ pex_checklist <- function(model, checks = NULL) {
            if ("qaly" %in% outcome_kinds) "An outcome of kind 'qaly' counts the QALYs." else
              paste("No outcome is of kind 'qaly', so every strategy gives 0 QALYs: add the",
                    "item that holds the utility as an outcome."))
+    } else if (tree) {
+      task("Add QALYs", "Build > 7. Costs and effects", length(no_qaly) == 0L,
+           if (length(no_qaly) == 0L) "Every strategy has QALYs at its nodes." else
+             paste0("Strategies without QALYs at any node, which gives them 0 QALYs: ",
+                    listing(.pex_q(no_qaly)), "."))
     } else {
       task("Give each alive state a utility", "Build > 7. Costs and utilities",
            length(no_utility) == 0L,
@@ -2761,6 +2857,12 @@ pex_checklist <- function(model, checks = NULL) {
                                   "costs.") else
              paste("No outcome is of kind 'cost', so every strategy costs 0: add the items",
                    "that hold the costs as outcomes."))
+    } else if (tree) {
+      task("Add costs", "Build > 7. Costs and effects", length(costed_nodes) > 0L,
+           if (length(costed_nodes) > 0L) paste0(count(length(costed_nodes), "node has",
+                                                       "nodes have"), " costs.") else
+             paste("No node has a cost: add the costs of the nodes, such as the cost of each",
+                   "strategy's drug at the first node."))
     } else {
       task("Add costs", "Build > 7. Costs and utilities", length(costed) > 0L,
            if (length(costed) > 0L) paste0(count(length(costed), "state has", "states have"),
@@ -2868,12 +2970,18 @@ print.pex_model <- function(x, ...) {
   m <- .pex_read_model(x, "print")
   s <- m$settings
   des <- m$type == "des"
+  tree <- m$type == "decision_tree"
   cat("PEx Easy", switch(m$type, psm = "partitioned survival model:",
-                         des = "patient-level simulation:", "Markov model:"),
+                         des = "patient-level simulation:", decision_tree = "decision tree:",
+                         "Markov model:"),
       if (nzchar(m$name)) m$name else "(untitled)", "\n")
   if (nzchar(m$description)) cat(strwrap(m$description, prefix = "  "), sep = "\n")
   if (des) {
     cat("  Events:     ", paste(m$events$name, collapse = ", "), "\n")
+  } else if (tree) {
+    n_end <- sum(!m$nodes$name %in% m$nodes$parent)
+    cat("  Nodes:       ", nrow(m$nodes), " (", n_end, if (n_end == 1L) " end node)" else
+          " end nodes)", "\n", sep = "")
   } else {
     cat("  States:     ", paste(m$states$name, collapse = ", "), "\n")
   }
@@ -2902,7 +3010,7 @@ print.pex_model <- function(x, ...) {
     }
     cat("  Discount:   costs ", 100 * s$discount_costs, "%, effects ",
         100 * s$discount_effects, "% (continuous)\n", sep = "")
-  } else {
+  } else if (!tree) {
     cat("  Cycles:     ", s$n_cycles, " of ", format(s$cycle_length, digits = 4),
         if (identical(s$cycle_length, 1)) " year" else " years",
         " (horizon ", format(s$n_cycles * s$cycle_length, digits = 4), " years)\n",
@@ -2911,7 +3019,7 @@ print.pex_model <- function(x, ...) {
         100 * s$discount_effects, "% (", s$discount_timing, " of cycle); correction: ",
         s$correction, "\n", sep = "")
   }
-  len <- if (des) integer() else .pex_tracked_states(m)
+  len <- if (des || tree) integer() else .pex_tracked_states(m)
   tracked <- which(len > 1L)
   if (length(tracked) > 0L) {
     cat("  Time in state: tracked for ",
@@ -2926,7 +3034,7 @@ print.pex_model <- function(x, ...) {
     cat("  Subgroups:  ", n_sub,
         if (all(.pex_blank_weight(m$subgroups$weight))) "(equal weights)" else "(weighted)", "\n")
   }
-  n_obs <- nrow(m$observed)
+  n_obs <- if (tree) 0L else nrow(m$observed)
   if (n_obs > 0L) {
     cat("  Observed survival: ", n_obs, if (n_obs == 1L) " point" else " points",
         " to compare with the model\n", sep = "")
@@ -2940,7 +3048,7 @@ print.pex_model <- function(x, ...) {
   }
   n_targets <- nrow(m$calibration_targets)
   n_calibrated <- nrow(m$calibration_parameters)
-  if (n_targets + n_calibrated > 0L) {
+  if (!tree && n_targets + n_calibrated > 0L) {
     cat("  Calibration: ", n_targets, if (n_targets == 1L) " target, " else " targets, ",
         n_calibrated, if (n_calibrated == 1L) " parameter" else " parameters",
         " to calibrate\n", sep = "")

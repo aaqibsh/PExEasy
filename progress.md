@@ -612,6 +612,29 @@ a value in a way `testServer()` cannot show it:
    line break and whose description has "\r\n", opened and then
    reported as the browser holds them, gets no step to undo and is not
    marked.
+42. (10.30a, a failure) `test-pex_tree_f.R`, "the diagram draws a
+   strategy's tree from left to right": `lay$row[lay$name %in%
+   c("Respond", "No response", "Start")]` keeps the layout's order
+   (Start, Respond, No response), not the order of the names, so it is
+   `c(2.25, 1, 3.5)`: Respond is level with its children's middle (1),
+   No response with theirs (3.5) and Start with the middle of the two
+   (2.25), as the test means. Fix: `lay$row[match(c("Respond",
+   "No response", "Start"), lay$name)]`, as the line before does.
+43. (10.30a, a failure) `test-pex_tree_f.R`, "a tree's PSA gives each
+   sample the tree's values at its parameters": `pex_ceac()` names its
+   column `prob`, not `probability`, so `pex_ceac(psa, 0)$probability`
+   is `NULL`. A probe finds `prob` 1 for Old at 0, as the test means.
+   Fix: `$prob`.
+44. (10.30a code review, two tests to add, not failures) Blocks for the
+   review's fixes, which probes check for now: `pexeasy_app()` and
+   `.pex_app_model()` refuse `pex_example("migraine_tree")` with
+   "Decision trees are built in R for now: the app cannot open them
+   yet." (10.30b replaces this with the tree's pages);
+   `.pex_formula_table()` of a tree without cost categories has the
+   columns Node, Probability, QALYs and Life years, with the values
+   under their own names, and a cohort model without cost categories
+   heads its one-off values "One-off QALYs" and its values at the start
+   "QALYs at the start".
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -9264,7 +9287,10 @@ CMD check, 10.25 tests WARDEN's distribution helpers (D114), 10.26 its
 helpers for curves that change over time (D115), 10.27 its summaries
 of results (D116), and 10.28 checks the web version automatically
 (D117). 10.29 fixes what that check found: the browser's late reports of
-values the app put in its inputs were taken for edits (D118).
+values the app put in its inputs were taken for edits (D118). 10.30 adds
+decision trees, the roadmap's item 2 after partitioned survival models:
+in R (10.30a), then in the app (10.30b). 10.31 shows small QALYs with
+enough decimals.
 
 ### 10.1 A PSA of a scenario (D92)
 
@@ -14503,3 +14529,289 @@ answering it, as D118 says. (4) A one-line function in the new tests
 is not written with `\()`: 5.1 item 41, with blocks for (1) and (2).
 The suite above, the web check and the back-to-back copy ran after
 the fixes.
+
+### 10.30 Decision trees (D119)
+
+Design (10.30). The roadmap's item 2 (section 6): partitioned survival
+models (D62), then decision trees. A decision tree compares strategies
+over a single episode: everyone in a strategy meets the same chance
+events, each of which splits them with probabilities, and each pathway
+from the start to an end has its costs and effects. A strategy's
+expected values are the sums over its pathways of their probability
+times their values (Briggs, Claxton and Sculpher 2006, chapter 2).
+Trees model acute episodes (Evans et al. 1997: migraine), tests and
+screening, and what happens before a Markov model, whose starting
+shares (D97) and values at the start (D98) can take a tree's outcomes.
+
+How the strategies share the tree. (a) A tree for each strategy, as
+TreeAge, Amua and rdecision draw them: each branch of the decision leads
+to a subtree of its own (TreeAge's clones copy one), so events common to
+the strategies are entered once per strategy. (b) One tree for all the
+strategies, whose probabilities and values may differ by strategy: a row
+without a strategy applies to every strategy, as in the other tables,
+and a branch a strategy does not have has a probability of 0 there. (b)
+is chosen: the published trees PEx Easy reproduces compare strategies on
+the same events (rdecision's three health trees; in a test-and-treat
+tree the strategies differ in who is treated, a probability), the tree
+is edited and drawn once, and its tables follow the cohort models'
+(strategy, node, value and formula, as the values of states). Trees
+whose strategies meet different events need zeros, or (a): D119
+[discuss].
+
+Values sit on nodes. Each node but the first is reached by one branch,
+so a value on a branch is a value on the node it leads to (rdecision
+puts costs on branches: those of the decision's branches are each
+strategy's own cost, a value of the first node here). A value counts
+for everyone who reaches its node: a cost in a cost category, QALYs
+and life years per person, as entered. rdecision's end nodes take a
+utility and a duration (QALYs = utility x days / 365.25); here a
+formula gives the QALYs (a day of utility 0.9 is `0.9 / 365.25`). A
+tree has no cycles and no discounting: a long-term value, such as a
+life expectancy, is entered as it should count (D119 [discuss]).
+
+Probabilities. Each node but the first has the probability of its
+branch: of reaching it from the node before it, its parent. `C` (or
+`#`) is one minus the probabilities of its siblings, as in a row of
+transitions; a node without a probability in a strategy has 0 there,
+with a warning (a 0 written in silences it). The branches of each node
+must add up to 1 in each strategy and run, with the tolerances of the
+transitions.
+
+The engine. A tree has no cycles, so it has an evaluator of its own:
+for each strategy, the probability of reaching each node, parents
+before children, for all runs at once; each value's expected value is
+the sum over the nodes of the probability of reaching the node times
+its value there. It runs behind `.pex_engine()`, so every analysis that
+varies parameters works unchanged: one-way, threshold, two-way,
+scenarios of parameters and calculations, subgroups, the PSA and what
+uses it (CEAC, expected loss, EVPI, EVPPI, EVSI, ENBS, convergence) and
+the population. The budget impact counts a tree's costs in the year
+people start, as the values at the start (D98). What needs time or
+states is refused: results by time horizon or state, the trace,
+survival, observed survival and calibration.
+
+Results. The summary (discounted and undiscounted values are equal),
+the costs by category, and `paths`: for each strategy and end node, the
+nodes on the way, the pathway's probability and its cost, QALYs and
+life years per person who takes it, the table of Briggs et al.'s Box
+2.3 (rdecision's `evaluate(by = "path")` gives the probability times
+each value).
+
+Validation. rdecision 1.3.1 (GPL-3), installed in a scratch library for
+the cross-check only, as heemod, hesim and dampack are: its three
+health vignettes. DT00 (diet or exercise): costs, QALYs and thresholds
+with closed forms. DT01 (sumatriptan or caffeine/ergotamine, Briggs et
+al.'s Box 2.3 after Evans et al. 1997): pathways, costs, QALYs and the
+one-way values of Evans et al.'s Table VIII. DT02 (Tegaderm): a deeper
+tree with costs at chance nodes, and thresholds. `pex_example(
+"migraine_tree")` is DT01's model. According to PubMed, Evans et al.
+report 29,366 Canadian dollars per QALY from the health department's
+perspective (doi:10.2165/00019053-199712050-00007). DT03 (shale gas)
+has decisions after chance events, which (b) cannot draw: D119
+[discuss].
+
+Split. 10.30a: trees in R (sections, checks, engine, results, analyses,
+the diagram, files, the report and the methods, the example, the
+cross-check). 10.30b: the app (the model type, a step for the tree and
+its diagram, the probabilities and the values of each strategy, the
+paths among the results, the guided notes). Until 10.30b, the app does
+not list the type and cannot show a tree.
+
+Specification (10.30a).
+
+1. `type = "decision_tree"`, not `"tree"`, which two existing tests use
+   as a type that does not exist (D119); the error for an unknown type
+   lists it ("'decision_tree' (decision tree)"). Two sections: `nodes`
+   (`name`, `description`,
+   `parent`) and `node_values` (`strategy`, `node`, `value`,
+   `expression`). `nodes` keeps its order, trims text and drops rows
+   with nothing in them. `node_values` is normalized like the values of
+   states (`.pex_expand()`: a row without a strategy applies to every
+   strategy without a row of its own for the node and value; rows
+   without a formula are dropped), ordered by strategy, node (in the
+   order of `nodes`) and value (`probability`, the cost categories,
+   `qaly`, `ly`). Files list both after `patient_data`. Other model
+   types ignore them, and a tree ignores the sections of the others,
+   which a model keeps when its type changes.
+2. The tree: exactly one node has no parent, the root, where everyone
+   in each strategy starts; every other node's parent is a node of the
+   table; the root reaches every node (no loops). Node names are not
+   empty, unique and at most 60 characters. A node with children is a
+   chance node, one without an end node. A tree of one node is valid,
+   with a warning.
+3. `node_values$value`: `"probability"` (of the branch into the node
+   from its parent; not for the root), a cost category (a cost per
+   person who reaches the node), `"qaly"` or `"ly"` (QALYs or life
+   years per person who reaches it). In a tree, `probability` and `ly`
+   are reserved names for cost categories, as `utility` and `qaly` are
+   in every model. `C` or `#` is for probabilities only, at most one
+   among the branches of a node in a strategy.
+4. Formulas use parameters, calculations and tables. A tree has no
+   time: a formula of a tree value, or a calculation, that uses
+   `cycle`, `time`, `cycle_length`, `cycle_in_state` or `time_in_state`,
+   directly or through a calculation, is an error (a calculation is
+   evaluated whether or not a formula uses it). A scenario of a tree
+   cannot change a setting (none applies to a tree).
+5. `pex_validate()`, sections "Tree" and "Tree values". Errors: no
+   nodes; no root, or more than one; an unknown parent; nodes the root
+   does not reach; the names of item 2; an unknown strategy, node or
+   value; a second row for a strategy, node and value; a probability
+   for the root; `C` for a value that is not a probability; a second
+   `C`; a formula that cannot be read or uses unknown names; item 4;
+   the reserved cost categories of item 3 (section "Costs").
+   Warnings: a tree of one node; a node without a probability, named
+   once with the strategies it lacks one in; unused parameters,
+   calculations and tables (D67). Settings: the cycle length and the
+   number of cycles are not checked; the discount rates are (the
+   population of the EVPI uses them), as are the willingness to pay
+   and the comparator. Observed survival and calibration are not
+   checked, as in a simulation; the budget table is.
+6. Runs: in each strategy and run, each probability must be between 0
+   and 1, and the branches of each chance node must add up to 1 (with
+   `C`, the others at most 1), with the transitions' tolerances. The
+   error names the strategy, the chance node, the branch and the run:
+   "Strategy 'A', branches of 'Relief': the probability of 'No
+   recurrence' is 1.2, which is not between 0 and 1 (base case)." A
+   value that is not a finite number is an error, as in a cohort
+   model. Base-case warnings: a node no one reaches in any strategy, a
+   negative cost at a node, strategies with the same results (the
+   cohort models' warning).
+7. Results of `pex_run()`: `summary` (discounted values equal the
+   undiscounted ones), `costs_by_category` and `paths`, a row per
+   strategy and end node, in the order of a walk of the tree that takes
+   children in the order of `nodes`: `strategy`, `node`, `path` (the
+   nodes after the root joined by " > "; the root's name in a tree of
+   one node), `probability`, `cost`, `qaly`, `ly` (per person who takes
+   the path: the sums of the values of its nodes, the root's included).
+   `by_state`, `trace`, `cycles`, `cycles_by_category` and
+   `start_values` are `NULL`. A strategy's paths' probabilities add up
+   to 1, and the sum of probability times value is its result.
+8. Analyses: those that vary parameters run the tree (see Design).
+   `pex_budget_impact()` of a tree's results, PSA or scenarios counts
+   each strategy's costs in the year people start; no budget is longer
+   than a tree's time horizon. `pex_horizon()`, `pex_by_state()`,
+   `pex_plot_trace()`, `pex_survival_summary()`, `pex_plot_survival()`,
+   `pex_compare_observed()`, `pex_calibrate()` and
+   `pex_compare_targets()` refuse a tree and say why (no time, no
+   health states, no cohort trace).
+9. `pex_diagram_svg(model, strategy)` draws a strategy's tree from left
+   to right: a square for the decision, with the strategy's name on its
+   branch to the root; a circle for each chance node; a triangle for
+   each end node. Each branch has its node's name above it and its
+   probability's formula below; it is grey and dashed where the
+   probability is missing or 0. Hovering over a node shows its
+   description and its values in the strategy. End nodes are a row
+   apart; a chance node is level with the middle of its children.
+10. Files: JSON and links keep the sections; the R script writes them
+   and leaves out the calibration; `pex_changes()` lists them ("Tree",
+   by node; "Tree values", by strategy, node and value); the model's
+   print shows the nodes and no cycles.
+11. Report: the settings without cycles or discounting; the nodes
+   (Node, Parent, Description); a diagram per strategy; each
+   strategy's probabilities and values (a row per node); the results
+   without trace, states, survival, targets or horizon; the paths of
+   each strategy. Methods: the key points, structure and equations of a
+   tree (the probability of reaching a node is the product of the
+   probabilities on its path; expected values are sums over the nodes),
+   the tables of formulas, and the budget counted in the year people
+   start. Checklist: the tasks on utilities and costs become "Add
+   QALYs" (a node with QALYs in every strategy) and "Add costs" (a node
+   with a cost), at "Build > 7. Costs and effects".
+12. `pex_example("migraine_tree")`: DT01's model with two cost
+   categories (drug, hospital) and QALYs of one day (`u * days /
+   365.25`, `days` = 1). The probability of relief with sumatriptan has
+   Evans et al.'s range as its one-way range (0.470 to 0.647, relief
+   9.1 to 26.8 points above caffeine/ergotamine's 0.379) and an
+   illustrative beta distribution with about that 95% interval; the
+   other inputs are fixed (rdecision gives no distributions); two
+   illustrative scenarios.
+13. Documentation: `?pex_model` (the sections and a paragraph on
+   trees), `?pex_run` (paths), `?pex_example`, `?pex_diagram_svg`,
+   NEWS, D119, the validation article, CLAUDE.md and the function
+   index. No new exported function, so pkgdown does not change.
+
+Plan (10.30a). Tests first, in a new file `test-pex_tree_f.R`, as a
+simulation's are in `test-pex_des_f.R` (most of the code is in
+`R/pex_tree_f.R`), so that no existing test file changes. Sections and
+checks: normalization (order, rows without a strategy, empty rows);
+each error and warning of items 2 to 5 on small trees; the reserved
+categories; formulas and a calculation using time; a scenario of a
+setting; a tree ignores states and transitions; the print. The
+engine: a tree computed by hand (three levels, two strategies, values
+at the root and a chance node, `C`, a missing probability); its paths
+(probabilities add up to 1, totals); a PSA of a beta probability is
+linear in it; the run errors' wording; the costs kept by year.
+Analyses: one-way, threshold (DT00's closed form), two-way, scenarios,
+subgroups, PSA and EVPI of a tree; the refusals; the budget impact of
+results, a PSA and scenarios (all in year 1). Files: JSON and link
+round trips, the R script (run, same results), the example against
+Box 2.3 (path A 0.331 and 5.34, H 0.571 and 0.75; costs 22.06 and
+4.71; the ICER within 0.1% of 29,366), `pex_changes()`. The diagram
+(shapes, labels, grey branches, hover, one node). The report and the
+methods: the tree sections; the checklist. Then
+`R/pex_tree_f.R` and the touch points: `pex_model_f.R` (choices,
+columns, arguments, normalization, check dispatch, settings, reserved
+categories, scenario and subgroup symbols, help, print, checklist),
+`pex_engine_f.R` (dispatch; row errors with a head for trees),
+`pex_analysis_f.R` (refusals, budget, scenario costs),
+`pex_calibrate_f.R` and `pex_plot_f.R` (refusals, diagram),
+`pex_io_f.R` (sections, example, script), `pex_changes_f.R`,
+`pex_report_f.R`, `pex_methods_f.R`. Then the cross-check blocks and
+the article, the docs, the full suite, code review, commit.
+
+Plan review (10.30a). Every item has its tests, in `test-pex_tree_f.R`:
+1 to 5 with the sections and checks, 6 and 7 with the engine, 8 with the
+analyses, 9 with the diagram, 10 and 12 with the files, 11 with the
+report and the methods. The type is `"decision_tree"` because
+`test-pex_io_f.R` and `test-pex_model_f.R` use `"tree"` as a type that
+does not exist, and stay as they are. Existing models have empty tree
+sections, so their results, reports and methods do not change; their
+JSON gains two empty sections at the end (no test compares JSON text but
+5.1 item 9). `.pex_row_error()` gains a head for trees: the wording for
+transitions and starting shares stays, and existing tests pin it. The
+cohort models' warning on strategies with the same results moves to a
+helper the tree uses too, unchanged. The reserved cost categories of
+item 3 apply to trees only, so no existing model gains an error. The
+scenario analysis keeps a tree's costs as one cycle that is all at the
+start, which the budget of each scenario reads without the cycle length
+(a tree does not check it). The app's grids, renames and steps are
+untouched until 10.30b; the web version sources `R/pex_tree_f.R` with
+the other `pex_*` files, and the scan of D113 covers it (base R only).
+
+Implementation notes (10.30a). The report and the methods lay out each
+strategy's probabilities and values as the cohort sections are laid
+out, with the grid's matrix layout (`.pex_grid_get_matrix()`), which
+now reads `node_values` (a row per node, a column per value); editing
+them in the grid waits for 10.30b. Two frozen tests index wrongly
+(5.1 items 42 and 43); probes check what they mean. Found while
+checking the example: tables give QALYs with 3 decimals, so the
+migraine tree's QALYs per attack (0.0011 and 0.0006) show as 0.001 for
+both strategies, with an increment of 0.001 beside an ICER of 29,383
+computed from the exact values. Enough decimals for small values, in
+every table of results and in the summary's sentence, touches the app,
+the report, the methods and the print methods: batch 10.31, after
+10.30b.
+
+Status (10.30a). Done. The full cross-check compares 6,194 numbers, all
+agreeing: the 6,054 of before, unchanged, and 140 with rdecision 1.3.1
+(84 against its vignettes' trees, 32 one-way results, 7 thresholds
+within the tolerances of its searches, 7 closed forms, 7 published
+numbers and Evans et al.'s 3 ICERs within 5%); the rdecision block run
+alone on the final script agrees too. The full suite (C.UTF-8,
+NOT_CRAN): 1,045 tests, 24 failing blocks, 53 failed expectations and
+16 errors, against 22, 51 and 16 after 10.29; the two new blocks are
+5.1 items 42 and 43, mistakes in the frozen tests; 7,833 expectations
+pass. The web version passes its check (74.5 s). The guide and the
+validation article knit; knitting found that the guide's tree section
+took the name `res`, which a later chunk needs for the HIV model.
+
+Code review (10.30a). Five findings, all fixed: (1) a tree without cost
+categories had the labels of its tables shifted, its QALYs headed as a
+cost (`paste0()` of no categories gives one label; so did a cohort
+model's one-off values and values at the start, an older slip in the
+same lines), now `recycle0 = TRUE`; (2) the app opened trees it cannot
+show: `.pex_app_model()` refuses them until 10.30b; (3) the validation
+article left out the Tegaderm tree at the lower rate of infections (34
+numbers), now in its details; (4) roxygen examples over 80
+characters; (5) one-line functions written with `function()`, now
+`\()`. 5.1 item 44 lists the tests to add for (1) and (2).

@@ -52,10 +52,15 @@ pexeasy_app <- function(model = NULL) {
 }
 
 # The web version has no simulation engine yet: the user deferred it (D86),
-# so it opens no patient-level simulation.
+# so it opens no patient-level simulation. The app has no pages for decision
+# trees yet (10.30b), so it opens none.
 .pex_app_model <- function(model) {
   if (identical(model$type, "des") && isTRUE(getOption("pexeasy.web"))) {
     stop(.pex_des_web_refusal, call. = FALSE)
+  }
+  if (identical(model$type, "decision_tree")) {
+    stop("Decision trees are built in R for now: the app cannot open them yet.",
+         call. = FALSE)
   }
   model
 }

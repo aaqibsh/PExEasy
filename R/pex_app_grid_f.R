@@ -190,14 +190,16 @@
          entry_values = c(cats, "qaly"),
          curves = "curve",
          initial_shares = "share",
-         start_values = c(cats, "qaly"))
+         start_values = c(cats, "qaly"),
+         node_values = .pex_tree_value_names(cats))
 }
 
 # The rows of a matrix grid: every state, except that a partitioned survival
 # model has curves for its alive states only. A dead state is shown there
 # only when it has a curve (from a file, or marked dead later), so that the
-# curve can be deleted.
+# curve can be deleted. A decision tree's values have a row per node.
 .pex_grid_states <- function(model, section, strategy) {
+  if (section == "node_values") return(model$nodes$name)
   states <- model$states$name
   if (section != "curves") return(states)
   has_curve <- states %in% model$curves$state[model$curves$strategy %in% strategy]
@@ -222,12 +224,12 @@
   states <- .pex_grid_states(model, section, strategy)
   values <- .pex_grid_values(model, section)
   keys <- paste0("k", seq_along(values))
-  first <- if (section == "transitions") "from" else "state"
+  first <- switch(section, transitions = "from", node_values = "node", "state")
   df <- model[[section]]
   df <- df[df$strategy %in% strategy, , drop = FALSE]
   target <- switch(section, transitions = df$to, curves = , initial_shares = rep(values, nrow(df)),
                    df$value)
-  origin <- if (section == "transitions") df$from else df$state
+  origin <- switch(section, transitions = df$from, node_values = df$node, df$state)
   rows <- stats::setNames(data.frame(states), first)
   for (j in seq_along(values)) {
     col <- rep("", length(states))
@@ -237,15 +239,19 @@
   }
   labels <- switch(section,
     transitions = values,
-    state_values = c("Utility (per year)", paste0("Cost: ", values[-1L], " (per cycle)")),
-    entry_values = c(paste0("One-off cost: ", values[-length(values)]),
+    state_values = c("Utility (per year)",
+                     paste0("Cost: ", values[-1L], " (per cycle)", recycle0 = TRUE)),
+    entry_values = c(paste0("One-off cost: ", values[-length(values)], recycle0 = TRUE),
                      "One-off QALYs"),
     curves = "Survival curve: share in this state or an earlier one",
     initial_shares = "Share at start",
-    start_values = c(paste0("Cost at the start: ", values[-length(values)]),
-                     "QALYs at the start"))
-  columns <- c(list(.pex_col(first, if (section == "transitions") "From \u2192 to" else "State",
-                             "label")),
+    start_values = c(paste0("Cost at the start: ", values[-length(values)], recycle0 = TRUE),
+                     "QALYs at the start"),
+    node_values = c("Probability",
+                    paste0("Cost: ", values[-c(1L, length(values) - 0:1)], recycle0 = TRUE),
+                    "QALYs", "Life years"))
+  columns <- c(list(.pex_col(first, switch(section, transitions = "From \u2192 to",
+                                           node_values = "Node", "State"), "label")),
                lapply(seq_along(values), function(j) .pex_col(keys[j], labels[j], "formula")))
   list(columns = columns, rows = rows, options = list(add = FALSE),
        context = list(section = section, strategy = if (length(strategy)) strategy else "",

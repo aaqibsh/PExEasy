@@ -19,7 +19,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
 
 PEx Easy builds, checks and runs cost-effectiveness models without writing
 code: Markov models and partitioned survival models and, in the desktop
-version, patient-level simulations. It is a
+version, patient-level simulations; decision trees are built in R for now.
+It is a
 point-and-click app that runs in the browser, and every model it builds is
 also an R object that the functions in this article can run, so analysts who
 prefer code get exactly the same results.
@@ -1195,6 +1196,62 @@ between runs; the report and the methods file include the runs while the
 model is unchanged. An analysis estimated to take more than two minutes asks
 before it starts.
 
+# Decision trees
+
+A decision tree follows everyone in a strategy from its first node, the
+root, through one branch at each chance node, to an end node. It has no
+time: the costs, QALYs and life years of a node count once for everyone who
+reaches it, and nothing is discounted. Trees suit short episodes, such as an
+attack of an illness or a test and what follows it. They are built in R for
+now; the app does not offer them yet.
+
+A tree (`type = "decision_tree"`) has two tables in place of the states,
+transitions and values of a cohort model:
+
+- `nodes`: each node with its `parent`, the node it branches from; the root
+  has none. A node's branches are shown in the order of their rows.
+- `node_values`: for each strategy, or for all with `strategy` empty, the
+  `probability` of the branch into each node, a cost per person who reaches
+  it in each cost category, and its `qaly` and `ly`. `C` is one minus the
+  probabilities of the other branches of the same node.
+
+The example `"migraine_tree"` is the tree of Evans et al. (1997), as in Box
+2.3 of Briggs, Claxton and Sculpher (2006): a migraine attack treated with
+sumatriptan or with caffeine/ergotamine. Relief may be followed by a
+recurrence, treated with a second dose; without relief, a patient endures
+the attack or goes to the emergency room, where a few are admitted to
+hospital:
+
+```{r}
+tr <- pex_example("migraine_tree")
+tr$nodes[, c("name", "parent")]
+head(tr$node_values, 8)
+```
+
+The probability of reaching a node is the product of the probabilities on
+its path, and a strategy's results add up each node's values times that
+probability. `pex_run()` also gives each path from the root to an end node,
+with its probability and the values of a person who takes it:
+
+```{r}
+tr_res <- pex_run(tr)
+tr_res$summary[, c("strategy", "cost", "qaly", "ly")]
+tr_paths <- tr_res$paths
+tr_paths[tr_paths$strategy == "Sumatriptan", c("path", "probability", "cost")]
+```
+
+`pex_diagram_svg()` draws the tree of a strategy from left to right, with the
+probability of each branch, and `pex_validate()` checks the tree: one root
+from which every node can be reached, values for nodes and strategies of the
+model, no formula that uses the cycle or the time, and, as the tree runs,
+probabilities between 0 and 1 that add up to 1 at each chance node. The
+one-way, threshold, two-way, scenario and probabilistic sensitivity
+analyses, the value of information, subgroups, the budget impact (with every
+cost in the year people start) and the report and methods take trees as
+they take cohort models; the analyses over time or by health state refuse
+them. The validation article compares this example and two more trees with
+rdecision, number by number.
+
 # Sensitivity analysis
 
 The one-way analysis sets each parameter with DSA low and high values to each
@@ -1813,6 +1870,10 @@ R). A few things need R, for these reasons:
   one cycle (the last cycle tracked keeps those who stay) and anyone who
   leaves and comes back starts again from cycle 1. The trace shows each
   state's total.
+- Decision trees: the share of a strategy's people who reach a node is the
+  product of the probabilities on its path, checked at each chance node as a
+  row of a transition matrix is. The costs, QALYs and life years add up each
+  node's values times that share, without discounting.
 - The incremental analysis removes dominated and extendedly dominated
   strategies before calculating ICERs along the efficiency frontier.
 
@@ -1823,8 +1884,9 @@ Evaluation* (Briggs, Claxton and Sculpher, 2006); both are part of the
 package tests. The article [PEx Easy: checks against published models and
 other R packages](pexeasy_validation.html) also compares PEx Easy with the
 Sick-Sicker tutorial, WARDEN's discrete event simulation engine, heemod,
-hesim, flexsurv, mgcv, dampack and BCEA, including partitioned survival
-models in heemod and hesim and survival curves fitted to data in flexsurv.
+hesim, flexsurv, mgcv, dampack, BCEA and rdecision, including partitioned
+survival models in heemod and hesim, survival curves fitted to data in
+flexsurv and decision trees in rdecision.
 
 Formulas are evaluated in a restricted environment that only allows
 arithmetic, comparisons and a short list of functions, so a model file cannot

@@ -8,7 +8,8 @@ pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
     "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc",
     "warden_uncertainty", "warden_cycles", "warden_no_cycles", "warden_ipd",
-    "warden_colon", "warden_colon_cycles", "warden_ssd_constrained", "warden_scotcvd")
+    "warden_colon", "warden_colon_cycles", "warden_ssd_constrained", "warden_scotcvd",
+    "migraine_tree")
 )
 }
 \arguments{
@@ -147,6 +148,16 @@ averaged month by month by \code{adj_val()} with \code{vectorized = TRUE}, with 
 coefficients of the article's workbook and its calibration. The
 article's PSA is left out. The tests reproduce its results exactly with
 its own code.
+\item \code{"migraine_tree"}: a decision tree of a migraine attack treated with
+oral sumatriptan or with caffeine/ergotamine (Evans et al. 1997), as in
+Briggs, Claxton and Sculpher (2006), Box 2.3, and rdecision's vignette
+of it: relief, then a recurrence or not; without relief, enduring the
+attack or the emergency room, then relief there or a stay in hospital.
+Drug and hospital costs in Canadian dollars, and QALYs of the day of the
+attack. The probability of relief with sumatriptan has the one-way range
+of Evans et al. and an illustrative beta distribution; the other inputs
+are fixed. The tests reproduce the book's paths and results; the
+validation article compares them with rdecision.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are
@@ -197,4 +208,9 @@ Economics and Health Policy}. 2025;23(6):961-975.
 Lin Z, Briggs A. Beyond the states: developing a discrete event simulation
 model using R. \emph{PharmacoEconomics}. 2026;44(4):389-408.
 \doi{10.1007/s40273-025-01560-6}
+
+Evans KW, Boan JA, Evans JL, Shuaib A. Economic evaluation of oral
+sumatriptan compared with oral caffeine/ergotamine for migraine.
+\emph{PharmacoEconomics}. 1997;12(5):565-577.
+\doi{10.2165/00019053-199712050-00007}
 }

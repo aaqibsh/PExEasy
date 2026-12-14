@@ -19,7 +19,7 @@ pex_model(
   entry_values = NULL,
   scenarios = NULL,
   correlations = NULL,
-  type = c("markov", "psm", "des"),
+  type = c("markov", "psm", "des", "decision_tree"),
   curves = NULL,
   observed = NULL,
   parameter_groups = NULL,
@@ -36,7 +36,9 @@ pex_model(
   initial_shares = NULL,
   start_values = NULL,
   calibration_targets = NULL,
-  calibration_parameters = NULL
+  calibration_parameters = NULL,
+  nodes = NULL,
+  node_values = NULL
 )
 }
 \arguments{
@@ -106,9 +108,10 @@ PSA distribution; parameters in no pair are sampled independently. See
 distribution.}
 
 \item{type}{Model type: \code{"markov"} (Markov cohort model, from
-\code{transitions}), \code{"psm"} (partitioned survival model, from \code{curves}) or
+\code{transitions}), \code{"psm"} (partitioned survival model, from \code{curves}),
 \code{"des"} (patient-level simulation, from \code{items}, \code{events}, \code{reactions}
-and \code{outcomes}).}
+and \code{outcomes}) or \code{"decision_tree"} (decision tree, from \code{nodes} and
+\code{node_values}; see Details).}
 
 \item{curves}{Data frame with \code{strategy}, \code{state}, \code{expression}: for a
 partitioned survival model, the share of the cohort in each alive state
@@ -270,6 +273,18 @@ separated by spaces or semicolons, a search from each; a parameter with
 one start keeps it in every search, and the others have the same
 number). They change no result; \code{\link[=pex_validate]{pex_validate()}} reports rows that
 cannot be used.}
+
+\item{nodes}{For a decision tree, a data frame of its nodes, in the order
+the tree shows them: \code{name} (unique, at most 60 characters),
+\code{description} and \code{parent} (the node it branches from; empty for the
+root, the one node without a parent).}
+
+\item{node_values}{For a decision tree, a data frame with \code{strategy},
+\code{node}, \code{value}, \code{expression}. \code{value} is \code{"probability"} (of the branch
+into the node from its parent; \code{"C"} or \code{"#"} is one minus the other
+branches of the parent, at most once among them), a cost category (a cost
+per person who reaches the node), \code{"qaly"} or \code{"ly"} (QALYs or life years
+per person who reaches it). Missing values are 0.}
 }
 \value{
 An object of class \code{pex_model}.
@@ -396,10 +411,23 @@ names. A simulation does not use states, transitions, curves, state values
 or entry values, which a model keeps when its type changes.
 
 In \code{transitions}, \code{curves}, \code{initial_shares}, \code{state_values},
-\code{entry_values} and \code{start_values}, a row with \code{strategy} set to \code{NA} (or
-\code{""}) is copied to every strategy that does not have its own row for the
-same item. The
-stored model always lists every strategy explicitly.
+\code{entry_values}, \code{start_values} and \code{node_values}, a row with \code{strategy}
+set to \code{NA} (or \code{""}) is copied to every strategy that does not have its
+own row for the same item. The stored model always lists every strategy
+explicitly.
+
+In a decision tree, everyone in a strategy starts at the root and takes
+one branch at each chance node (a node with branches), with the
+probabilities of the strategy, until an end node (a node without
+branches). The probability of reaching a node is the product of the
+probabilities on its path, and the costs, QALYs and life years of a
+strategy are the sums over the nodes of that probability times the
+node's values, without discounting: a tree has no time. Its formulas use
+parameters, calculations and tables, but not \code{cycle}, \code{time},
+\code{cycle_length}, \code{cycle_in_state} or \code{time_in_state}, and a tree does not
+use the cycles, states, transitions, observed survival or calibration of
+cohort models. In a tree, \code{probability} and \code{ly} cannot name cost
+categories.
 
 A model is a list of these tables and can be edited in R, for example
 \code{m$parameters$value[1] <- 0.2} or \code{m$settings$n_cycles <- 40}. Every
@@ -467,6 +495,26 @@ des <- pex_model(
   outcomes = data.frame(variable = c("u", "c"), kind = c("qaly", "cost"))
 )
 summary(pex_run(des))
+
+# A decision tree: everyone starts at Start and is cured or not
+tree <- pex_model(
+  type = "decision_tree",
+  strategies = c("Usual care", "New drug"),
+  parameters = data.frame(name = c("p_usual", "p_new"),
+                          value = c(0.6, 0.75)),
+  nodes = data.frame(name = c("Start", "Cured", "Not cured"),
+                     parent = c("", "Start", "Start")),
+  node_values = data.frame(
+    strategy = c("Usual care", "New drug", NA, "Usual care", "New drug",
+                 NA, NA, NA),
+    node = c("Cured", "Cured", "Not cured", "Start", "Start", "Cured",
+             "Not cured", "Start"),
+    value = c("probability", "probability", "probability", "cost", "cost",
+              "qaly", "qaly", "ly"),
+    expression = c("p_usual", "p_new", "C", "100", "900", "0.9", "0.5", "1"))
+)
+summary(pex_run(tree))
+pex_run(tree)$paths
 }
 \seealso{
 \code{\link[=pex_settings]{pex_settings()}}, \code{\link[=pex_validate]{pex_validate()}}, \code{\link[=pex_run]{pex_run()}}, \code{\link[=pex_example]{pex_example()}},

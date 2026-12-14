@@ -398,7 +398,9 @@ img, svg { max-width: 100%; height: auto; }
   c(list(list(df = data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
                               QALYs = .pex_fmt(s$qaly, 3), `Life years` = .pex_fmt(s$ly, 3),
                               check.names = FALSE),
-              align = "lrrr", caption = paste0("Results (discounted, costs in ", cur, ")"))),
+              align = "lrrr",
+              caption = paste0("Results (", if (!isFALSE(sm$discounted)) "discounted, ",
+                               "costs in ", cur, ")"))),
     if (!is.null(se)) {
       list(list(df = data.frame(Strategy = se$strategy[se$measure == "cost"],
                                 Cost = .pex_fmt(pick("cost", "se"), 1),
@@ -465,6 +467,7 @@ img, svg { max-width: 100%; height: auto; }
 # Settings, structure, inputs and every formula of the model.
 .pex_report_model <- function(model) {
   if (model$type == "des") return(.pex_report_des_model(model))
+  if (model$type == "decision_tree") return(.pex_report_tree_model(model))
   s <- model$settings
   pct <- function(r) paste0(format(signif(100 * r, 6)), "% per year")
   psm <- model$type == "psm"
@@ -556,12 +559,13 @@ img, svg { max-width: 100%; height: auto; }
 }
 
 # The parameters, correlations, groups of parameters, calculations and lookup
-# tables, and, for a cohort model, the observed survival and the budget table.
+# tables; the budget table, but for a simulation; and, for a cohort model, the
+# observed survival and the calibration.
 .pex_report_inputs <- function(model) {
   p <- model$parameters
   calcs <- model$calculations
   tables <- model$tables
-  des <- model$type == "des"
+  cohort <- !model$type %in% c("des", "decision_tree")
   c("<h2>Inputs</h2>",
     .pex_html_table(data.frame(Name = p$name, Description = p$description,
                                Value = .pex_report_num(p$value), Distribution = p$dist,
@@ -597,7 +601,7 @@ img, svg { max-width: 100%; height: auto; }
                         "rr", caption = paste("Lookup table", nm))
       }))
     },
-    if (nrow(model$observed) > 0L && !des) {
+    if (nrow(model$observed) > 0L && cohort) {
       ob <- model$observed
       .pex_html_table(data.frame(Strategy = ob$strategy, Curve = ob$curve,
                                  `Time (years)` = .pex_report_num(ob$time),
@@ -605,7 +609,7 @@ img, svg { max-width: 100%; height: auto; }
                       "llrr", caption = paste("Observed survival, to compare with the model",
                                               "(it changes no result)"))
     },
-    if (nrow(model$budget) > 0L && !des) {
+    if (nrow(model$budget) > 0L && model$type != "des") {
       b <- model$budget
       .pex_html_table(data.frame(Year = .pex_report_num(b$year), Strategy = b$strategy,
                                  `People, current mix` = .pex_report_num(b$current),
@@ -614,7 +618,7 @@ img, svg { max-width: 100%; height: auto; }
                       "rlrr", caption = paste("People starting each strategy each year, for the",
                                               "budget impact (it changes no result)"))
     },
-    if (nrow(model$calibration_targets) > 0L && !des) {
+    if (nrow(model$calibration_targets) > 0L && cohort) {
       ct <- model$calibration_targets
       .pex_html_table(data.frame(Strategy = ct$strategy, State = ct$state,
                                  `Time (years)` = .pex_report_num(ct$time),
@@ -622,7 +626,7 @@ img, svg { max-width: 100%; height: auto; }
                                  Weight = .pex_report_num(ct$weight), check.names = FALSE),
                       "llrrr", caption = "Calibration targets (they change no result)")
     },
-    if (nrow(model$calibration_parameters) > 0L && !des) {
+    if (nrow(model$calibration_parameters) > 0L && cohort) {
       cp <- model$calibration_parameters
       .pex_html_table(data.frame(Parameter = cp$parameter,
                                  `Lower bound` = .pex_report_num(cp$lower),
@@ -822,6 +826,80 @@ img, svg { max-width: 100%; height: auto; }
                     "llr", caption = "Events per patient", code = 2L))
 }
 
+# Decision trees (D119) --------------------------------------------------------------
+
+.pex_report_tree_model <- function(model) {
+  s <- model$settings
+  nodes <- model$nodes
+  strategies <- model$strategies$name
+  settings <- data.frame(Setting = c("Model type", "Willingness to pay per QALY", "Comparator"),
+                         Value = c("Decision tree", .pex_money(s$wtp, s$currency),
+                                   .pex_comparator(model)))
+  c("<h2>Settings</h2>",
+    .pex_html_table(settings),
+    "<h2>Tree</h2>",
+    paste0("<p>", .pex_xml(.pex_tree_note(model)), "</p>"),
+    .pex_html_table(data.frame(Node = nodes$name, Parent = nodes$parent,
+                               Description = nodes$description), caption = "Nodes"),
+    .pex_html_table(data.frame(Strategy = strategies,
+                               Description = model$strategies$description),
+                    caption = "Strategies"),
+    .pex_html_table(data.frame(`Cost category` = model$cost_categories$name,
+                               Description = model$cost_categories$description,
+                               check.names = FALSE),
+                    caption = "Cost categories"),
+    unlist(lapply(strategies, function(k) {
+      c(paste0("<h3>Tree diagram: ", .pex_xml(k), "</h3>"),
+        paste0("<div class=\"diagram\">", pex_diagram_svg(model, strategy = k), "</div>"))
+    })),
+    .pex_report_inputs(model),
+    "<h2>Probabilities and values</h2>",
+    paste0("<p>", .pex_xml(.pex_tree_values_note), "</p>"),
+    unlist(lapply(strategies, function(k) {
+      df <- .pex_formula_table(model, "node_values", k)
+      .pex_html_table(df, caption = paste0(k, ": probabilities and values"),
+                      code = seq_along(df)[-1L])
+    })))
+}
+
+# How people go through a tree, in the report and the app.
+.pex_tree_note <- function(model) {
+  nodes <- model$nodes
+  paste0("Everyone in a strategy starts at the root, ", nodes$name[!nzchar(nodes$parent)][1L],
+         ". At each chance node (a node with branches), each person takes one of its ",
+         "branches, with the probabilities of the strategy, until an end node (a node ",
+         "without branches). The costs, QALYs and life years of a node count for everyone ",
+         "who reaches it. A decision tree has no time, so nothing is discounted.")
+}
+
+# How to read the tables of a tree's formulas, in the report and the app.
+.pex_tree_values_note <- paste(
+  "The probability of a node is that of the branch into it from its parent; C or # is one",
+  "minus the other branches of the parent, and an empty probability is 0. Costs, QALYs and",
+  "life years are per person who reaches the node; an empty value is 0.")
+
+.pex_report_tree_results <- function(res) {
+  cc <- res$costs_by_category
+  p <- res$paths
+  c("<h2>Results</h2>",
+    .pex_html_table(data.frame(Strategy = cc$strategy, `Cost category` = cc$category,
+                               Cost = .pex_fmt(cc$cost, 0), check.names = FALSE),
+                    "llr", caption = "Costs by category"),
+    "<h3>Paths</h3>",
+    paste0("<p>Each path from the root to an end node, with the probability of taking it and ",
+           "the costs, QALYs and life years of the people who take it (the sums of the values ",
+           "of its nodes). A strategy's results are the sums over its paths of the probability ",
+           "times the values.</p>"),
+    unlist(lapply(res$model$strategies$name, function(k) {
+      q <- p[p$strategy == k, , drop = FALSE]
+      .pex_html_table(data.frame(Path = q$path, Probability = .pex_fmt(q$probability, 4),
+                                 Cost = .pex_fmt(q$cost, 2), QALYs = .pex_fmt(q$qaly, 4),
+                                 `Life years` = .pex_fmt(q$ly, 4), check.names = FALSE),
+                      "lrrrr", caption = paste("Paths of", k))
+    })),
+    .pex_report_budget(res))
+}
+
 # The repeated runs of a simulation: how they were run, the summary of their
 # results and the ICER of each strategy against the comparator in each run
 # (the cost, with one strategy).
@@ -853,6 +931,7 @@ img, svg { max-width: 100%; height: auto; }
 
 .pex_report_results <- function(res) {
   if (res$model$type == "des") return(.pex_report_des_results(res))
+  if (res$model$type == "decision_tree") return(.pex_report_tree_results(res))
   s <- res$summary
   cc <- res$costs_by_category
   c("<h2>Results</h2>",
@@ -1013,6 +1092,11 @@ img, svg { max-width: 100%; height: auto; }
   "and in the years before, with the current mix of treatments and with the new mix. Each",
   "year's people follow the model from its start.")
 
+.pex_budget_tree_note <- paste(
+  "The cost of each year of the people who start each strategy in that year, with the",
+  "current mix of treatments and with the new mix. A decision tree has no time, so all its",
+  "costs are counted in the year people start.")
+
 # The budget impact of the samples of a PSA (D94), as shown in the app, the
 # report and the print method.
 .pex_budget_psa_table <- function(impact) {
@@ -1108,8 +1192,9 @@ img, svg { max-width: 100%; height: auto; }
   }
   bia <- pex_budget_impact(res)
   cur <- model$settings$currency
+  note <- if (model$type == "decision_tree") .pex_budget_tree_note else .pex_budget_note
   c("<h3>Budget impact</h3>",
-    paste0("<p>", .pex_xml(.pex_budget_note), "</p>"),
+    paste0("<p>", .pex_xml(note), "</p>"),
     .pex_html_table(.pex_budget_table(bia), "rrrrr",
                     caption = paste0("Budget impact by year (", cur, ")")),
     .pex_html_plot(function() pex_plot_budget_impact(bia),

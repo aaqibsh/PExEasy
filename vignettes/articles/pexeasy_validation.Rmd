@@ -60,8 +60,9 @@ cea_rows <- grepl("hesim's cost-effectiveness analysis vignette", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
-discrete event simulation engine, against four other R packages for health
-economic evaluation (heemod, hesim, dampack and BCEA); for the expected
+discrete event simulation engine, against five other R packages for health
+economic evaluation (heemod, hesim, dampack, BCEA and, for decision trees,
+rdecision); for the expected
 values of partial perfect and of sample information, against mgcv, which
 fits the regressions in voi, BCEA and dampack, against voi's Gaussian
 process for groups of five or more parameters and against closed forms;
@@ -91,6 +92,9 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
     "Compared with" = g$source[1], "Model" = g$model[1],
     "Numbers" = nrow(g), "Agree" = sum(g$agree),
     "Agreement" = if (g$check[1] == "published") "to the published digits"
+                  else if (g$check[1] == "published, within 5%") "within 5% (see below)"
+                  else if (g$check[1] == "rdecision threshold")
+                    "within rdecision's tolerance (see below)"
                   else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
                   else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
                                              "hesim PSA", "heemod PSA", "flexsurv PSA",
@@ -2068,6 +2072,115 @@ knitr::kable(natural(results[results$check == "Guyot round trip", ], "bc"), row.
              align = "llrrrr")
 ```
 
+# Decision trees
+
+A decision tree has no time. Everyone in a strategy starts at the root,
+takes one branch at each chance node and ends at an end node; a strategy's
+expected cost and QALYs add up the values of the nodes, each weighted by the
+probability of reaching it. rdecision (Sims et al. 2026) builds decision
+trees from nodes and edges. Its three vignettes of decision trees were run
+unchanged, without their plots, and the same trees were built in PEx Easy:
+
+- "Introduction to the construction of decision trees" (DT00): a diet or an
+  exercise programme, after which those whose programme fails need a stent,
+  which costs 0.05 QALYs;
+- "Elementary decision tree (Evans 1997)" (DT01): a migraine attack treated
+  with oral sumatriptan or with caffeine/ergotamine (Evans et al. 1997),
+  PEx Easy's example `pex_example("migraine_tree")`;
+- "Decision tree with PSA (Jenks 2016)" (DT02): a dressing with
+  chlorhexidine (Tegaderm) or a standard dressing for a catheter, which may
+  cause a bloodstream infection, then a local infection, then dermatitis
+  (Jenks et al. 2016). It counts costs only.
+
+rdecision puts a cost on the edge into a node, PEx Easy on the node itself,
+which is the same. rdecision's results by path are weighted by the
+probability of the path, while PEx Easy's `paths` give each path's
+probability and values, so the comparisons multiply them. The results of
+the three trees agree exactly:
+
+```{r, echo = FALSE}
+tree_labels <- paste0(c("Diet or exercise", "Migraine", "Tegaderm"),
+                      ", rdecision's vignette DT0", 0:2)
+tree_low <- paste0(tree_labels[3], ", baseline CRBSI rate 0.3")
+trees <- results[results$check == "rdecision" & results$model %in% c(tree_labels, tree_low), ]
+tree_more <- grepl("of path |quantiles$", trees$quantity) | trees$model == tree_low
+show(trees[!tree_more, ], "rdecision")
+```
+
+So do the probabilities of the ten paths of the migraine tree and their
+costs and QALYs times their probabilities, the diet tree's results with
+both probabilities of success at their 2.5% and at their 97.5% quantiles,
+two scenarios in PEx Easy, and the Tegaderm tree's costs and its 16 paths
+with 0.3 bloodstream infections per 1,000 catheter days, the rate of the
+thresholds below (`r sum(tree_more)` numbers; the largest relative
+difference is `r sci(max(trees$relative[tree_more]))`).
+
+<details><summary>The paths of the migraine tree, the diet tree at the quantiles and the Tegaderm tree at the lower rate</summary>
+
+```{r, echo = FALSE}
+show(trees[tree_more, ], "rdecision")
+```
+
+</details>
+
+The migraine vignette sets the probability of relief with sumatriptan 9.1
+and 26.8 percentage points above caffeine/ergotamine's (0.47 and 0.647), the
+ends of the range Evans et al. report and the example's DSA low and high
+values. Its tests also draw a tornado diagram of the ICER, with the cost of
+each drug at the 2.5% and the 97.5% quantile of a gamma distribution. The
+Tegaderm vignette's tornado diagram sets each of its 11 inputs at the 2.5%
+and the 97.5% quantile of its distribution and shows the saving with
+Tegaderm. `pex_run_dsa()`, with these as the DSA low and high values, gives
+the same numbers:
+
+```{r, echo = FALSE}
+tree_dsa <- results[results$model %in% paste0(tree_labels[2:3], ", one-way analyses"), ]
+show(tree_dsa[startsWith(tree_dsa$model, "Migraine"), ], "rdecision")
+```
+
+<details><summary>The saving with Tegaderm at both ends of each input's range</summary>
+
+```{r, echo = FALSE}
+show(tree_dsa[startsWith(tree_dsa$model, "Tegaderm"), ], "rdecision")
+```
+
+</details>
+
+rdecision's `threshold()` finds by bisection the value of an input at which
+two strategies cost the same, or at which the ICER is a given value, to the
+tolerance of each call. `pex_threshold()` refines the root to 1e-14 of the
+range it searches; a willingness to pay of 0 makes it find where the costs
+are the same. The values agree within rdecision's tolerances:
+
+```{r, echo = FALSE}
+show(results[results$check == "rdecision threshold", ], "rdecision", "Tolerance")
+```
+
+They agree exactly with closed forms: those of the diet vignette, and those
+of the Tegaderm tree, where each complication's probability is the same on
+every path of a strategy, so that a strategy's cost is its dressings plus
+each complication's probability times its cost:
+
+```{r, echo = FALSE}
+show(results[results$check == "rdecision, closed forms", ], "Closed form")
+```
+
+Evans et al. (1997) report an ICER of 29,366 Canadian dollars per QALY from
+the health department's perspective and, as rdecision's vignette quotes
+their Table VIII, ICERs of 60,839 and 18,950 at the ends of the range of
+the relief rate. The tree of their published inputs reproduces them within
+5%, the tolerance of rdecision's vignette. The vignettes also quote two
+paths of Box 2.3 of Briggs et al. (2006), with utilities over the attack
+rather than QALYs, and the threshold hazard ratio of Jenks et al. (2016) in
+the scenario of a lower rate of bloodstream infections, which PEx Easy
+gives to the published digits:
+
+```{r, echo = FALSE}
+tree_published <- results$source %in% c("Evans et al. (1997)", "Jenks et al. (2016)") |
+  results$model == "Migraine, Box 2.3"
+show(results[tree_published, ], "Published", "Allowed")
+```
+
 # Budget impact
 
 A budget impact analysis estimates what adopting a new technology would cost
@@ -2910,6 +3023,7 @@ differently. These are the conventions that had to be matched above:
 | How correlated parameters are sampled | `correlations`: a Gaussian copula, so normal parameters are multivariate normal and other distributions keep their own shape | hesim: `multi_normal_rng()` for normal parameters; heemod: the same Gaussian copula (`define_correlation()`) |
 | Who counts in a year of a budget impact | each year's starters, followed from their own start; costs not discounted | heemod: an open cohort (`define_inflow()`) on one clock, `model_time`, which starts with the first people; with `"life-table"` or `"end"` it also counts people who join at the start of a cycle at the end of the cycle before |
 | How the standard errors of a fitted curve are worked out | from the Hessian of the log-likelihood by finite differences, with a step scaled to each parameter | flexsurv: analytic Hessians for its own distributions; flexsurvcure: optim's Hessian by finite differences with steps of 0.001 |
+| Where a cost of a decision tree sits | on the node, counted for everyone who reaches it; `paths` give each path's probability and values | rdecision: on the edge into the node, which is the same; its results by path are weighted by the probability of the path |
 | How a calibration searches | the sum of the squared differences between the shares and the targets (each times its weight, 1 by default), by `optim()`: Nelder-Mead with its default settings, or Brent's method for one parameter, to a tolerance of 1.5e-8 | heemod: the sum of the squared differences between the values `fn_values` returns (counts in its vignette) and the targets, by the same Nelder-Mead through optimx, or for one parameter by `optimise()`, to its default tolerance of 1.2e-4 |
 
 # Rerunning the checks
@@ -2975,6 +3089,11 @@ tutorial and illustration in colon cancer. *Applied Health Economics and
 Health Policy*. 2025;23(6):961-975.
 <https://doi.org/10.1007/s40258-025-00983-8>
 
+Evans KW, Boan JA, Evans JL, Shuaib A. Economic evaluation of oral
+sumatriptan compared with oral caffeine/ergotamine for migraine.
+*PharmacoEconomics*. 1997;12(5):565-577.
+<https://doi.org/10.2165/00019053-199712050-00007>
+
 Filipović-Pierucci A, Zarca K, Durand-Zaleski I. Markov models for health
 economic evaluation: the R package heemod. arXiv:1702.03252; 2017.
 <https://arxiv.org/abs/1702.03252>
@@ -2996,6 +3115,12 @@ Jackson C. flexsurv: a platform for parametric survival modeling in R.
 
 Jackson C, Heath A. *voi: Expected Value of Information*. R package version
 1.0.3; 2024.
+
+Jenks M, Craig J, Green W, Hewitt N, Arber M, Sims AJ. Tegaderm CHG IV
+securement dressing for central venous and arterial catheter insertion
+sites: a NICE medical technology guidance. *Applied Health Economics and
+Health Policy*. 2016;14(2):135-149.
+<https://doi.org/10.1007/s40258-015-0202-5>
 
 Kalbfleisch JD, Prentice RL. *The Statistical Analysis of Failure Time
 Data*. Wiley; 1980.
@@ -3021,6 +3146,9 @@ Royston P, Parmar MKB. Flexible parametric proportional-hazards and
 proportional-odds models for censored survival data, with application to
 prognostic modelling and estimation of treatment effects. *Statistics in
 Medicine*. 2002;21(15):2175-2197. <https://doi.org/10.1002/sim.1203>
+
+Sims A, Fairbairn K, Cognigni P. *rdecision: Decision Analytic Modelling in
+Health Economics*. R package version 1.3.1; 2026.
 
 Strong M, Oakley JE, Brennan A. Estimating multiparameter partial expected
 value of perfect information from a probabilistic sensitivity analysis

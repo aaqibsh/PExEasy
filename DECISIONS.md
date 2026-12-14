@@ -4161,3 +4161,54 @@ later), **Open** (needs your input before going further).
   the app's own; the browser answers a flush as soon as it applies it,
   and a user acts on a value once it is shown, so this needs an action
   within that instant.
+
+### D119. Decision trees — Adopted **[discuss]**
+- **What:** `type = "decision_tree"` (10.30a in R, 10.30b in the app;
+  two tests written before trees use `"tree"` as a type that does not
+  exist, and the whole name says what the model is): one tree
+  for all the strategies, in `nodes` (name, description, parent), with
+  each node's probability and values in `node_values` (strategy, node,
+  value, formula; a row without a strategy is for every strategy).
+  Everyone in a strategy starts at the root; each other node has the
+  probability of its branch from its parent (`C` for one minus its
+  siblings', a missing one 0, with a warning); costs, QALYs and life
+  years count for everyone who reaches their node. No cycles, no
+  discounting. The results add `paths`: each pathway's probability and
+  its cost, QALYs and life years per person. Every analysis that
+  varies parameters works, and the budget impact counts a tree's costs
+  in the year people start; what needs time or states is refused.
+- **Why:** the roadmap's item 2 (section 6 of progress.md); trees are
+  how acute episodes, tests and screening are modelled, and they are
+  often what happens before a Markov model (D97, D98).
+- **How:** an evaluator of its own behind `.pex_engine()`: the
+  probability of reaching each node, parents first, for all runs at
+  once, and expected values as sums over the nodes. Validated against
+  rdecision 1.3.1 (installed for the cross-check only, as heemod, hesim
+  and dampack): its vignettes DT00, DT01 (Briggs et al.'s Box 2.3,
+  after Evans et al. 1997; `pex_example("migraine_tree")`) and DT02
+  (Jenks et al. 2016), with their one-way analyses and thresholds.
+- **[discuss]:** (1) One tree shared by the strategies, rather than a
+  tree each (TreeAge, Amua, rdecision): strategies that meet different
+  events take a probability of 0 for the branches they lack. (2) QALYs
+  are entered per node, as numbers of QALYs (a day of utility 0.9 is
+  `0.9 / 365.25`), not as a utility and a duration as rdecision's end
+  nodes take them; life years likewise. (3) No discounting or time in a
+  tree: a long-term value is entered as it should count; rdecision can
+  discount an end node's QALYs over its duration. (4) Decisions after
+  chance events (rdecision's DT03) are not drawn: each combination of
+  choices would be a strategy. (5) A node without a probability in a
+  strategy has 0 there, with a warning, as a missing transition is 0.
+  (6) rdecision (GPL-3) is a dev tool for the cross-check, not a
+  dependency.
+- References: Briggs A, Claxton K, Sculpher M. Decision Modelling for
+  Health Economic Evaluation. Oxford University Press; 2006 (chapter
+  2). Evans KW, Boan JA, Evans JL, Shuaib A. Economic evaluation of
+  oral sumatriptan compared with oral caffeine/ergotamine for
+  migraine. PharmacoEconomics. 1997;12(5):565-577.
+  doi:10.2165/00019053-199712050-00007. Jenks M, Craig J, Green W,
+  Hewitt N, Arber M, Sims AJ. Tegaderm CHG IV securement dressing for
+  central venous and arterial catheter insertion sites: a NICE medical
+  technology guidance. Appl Health Econ Health Policy.
+  2016;14(2):135-149. doi:10.1007/s40258-015-0202-5. Sims A, Fairbairn
+  K, Cognigni P. rdecision: decision analytic modelling in health
+  economics. R package version 1.3.1.

@@ -30,6 +30,7 @@
 
 .pex_prepare <- function(model) {
   if (model$type == "des") return(.pex_des_prepare(model))
+  if (model$type == "decision_tree") return(.pex_tree_prepare(model))
   comp <- .pex_compile(model)
   psm <- model$type == "psm"
   states <- model$states$name
@@ -153,12 +154,16 @@
   )
 }
 
-# A row that is not a set of probabilities: the transitions from a state, or
-# a strategy's starting shares when `ctx$start` is TRUE (D97).
+# A row that is not a set of probabilities: the transitions from a state, a
+# strategy's starting shares when `ctx$start` is TRUE (D97), or the branches
+# of a node of a decision tree when `ctx$tree` is TRUE (D119).
 .pex_row_error <- function(kind, ctx, r, j, value) {
   start <- isTRUE(ctx$start)
+  tree <- isTRUE(ctx$tree)
   head <- if (start) {
     paste0("Strategy ", .pex_q(ctx$strategy), ", starting shares: ")
+  } else if (tree) {
+    paste0("Strategy ", .pex_q(ctx$strategy), ", branches of ", .pex_q(ctx$from), ": ")
   } else {
     paste0("Strategy ", .pex_q(ctx$strategy), ", transitions from ",
            .pex_q(ctx$from), if (nzchar(ctx$when)) " ", ctx$when, ": ")
@@ -166,7 +171,8 @@
   what <- if (start) "shares" else "probabilities"
   body <- switch(
     kind,
-    prob = paste0(if (start) "the share starting in " else "the probability to ",
+    prob = paste0(if (start) "the share starting in " else if (tree) "the probability of " else
+                    "the probability to ",
                   .pex_q(ctx$states[j]), " is ", format(value, digits = 6),
                   ", which is not between 0 and 1"),
     complement = paste0("the ", what, " sum to ", format(value, digits = 6),
@@ -217,6 +223,9 @@
                         budget_years = 0L) {
   # One-way and threshold-like runs of a simulation simulate the same patients.
   if (prep$type == "des") return(.pex_des_engine(prep, pm, run_labels))
+  if (prep$type == "decision_tree") {
+    return(.pex_tree_engine(prep, pm, run_labels, keep_cycles, budget_years))
+  }
   R <- nrow(pm)
   S <- prep$S
   K <- prep$K
@@ -833,6 +842,15 @@
     cost_undisc = as.vector(out$cat_undisc[1L, , , drop = FALSE]),
     stringsAsFactors = FALSE
   )
+  # A decision tree has no cycles or states, but paths (D119).
+  if (model$type == "decision_tree") {
+    paths <- do.call(rbind, unname(out$paths[strategies]))
+    rownames(paths) <- NULL
+    return(structure(list(model = model, summary = summary,
+                          costs_by_category = costs_by_category, paths = paths,
+                          checks = checks[checks$severity == "warning", , drop = FALSE]),
+                     class = "pex_results"))
+  }
   # Each strategy's cost per cycle by category, category after category
   # (no rows without categories).
   cycles_by_category <- do.call(rbind, lapply(strategies, function(nm) {
@@ -911,6 +929,18 @@
 #'   discount factors: year `k` runs from time `k - 1` up to `k`, so a value
 #'   counted at an event at exactly time `k` falls in year `k + 1`. The years
 #'   add up to `summary`.
+#'
+#'   For a decision tree (`type = "decision_tree"`), whose values are not
+#'   discounted (the undiscounted results are the same), `by_state`,
+#'   `trace`, `cycles`, `cycles_by_category` and `start_values` are `NULL`,
+#'   and the list also holds `paths`: a row for each strategy and end node,
+#'   in the order of a walk of the tree that takes each node's children in
+#'   the order of `nodes`, with `strategy`, `node` (the end node), `path` (the
+#'   nodes after the first one, joined by `" > "`; the first node's name in a
+#'   tree of one node), `probability` (of taking the path) and the `cost`,
+#'   `qaly` and `ly` of a person who takes it (the sums of the values of the
+#'   nodes on it, the first node's included). A strategy's probabilities add
+#'   up to 1, and the sums of probability times value are its results.
 #'
 #'   Use [summary()] for incremental results.
 #' @seealso [pex_run_dsa()], [pex_run_psa()], [pex_icer()]

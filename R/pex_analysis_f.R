@@ -203,6 +203,7 @@ pex_horizon <- function(results, wtp = NULL, comparator = NULL) {
   }
   model <- results$model
   .pex_assert_cohort(model, "pex_horizon")
+  .pex_assert_not_tree(model, "pex_horizon", "a decision tree has no time")
   strategies <- model$strategies$name
   wtp <- wtp %||% model$settings$wtp
   if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
@@ -434,6 +435,12 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
     }
     kept <- results$costs_by_year[, years, strategies, categories, drop = FALSE]
     pp <- colMeans(kept)
+  } else if (model$type == "decision_tree") {
+    # A tree's costs all count in the year people start (D119).
+    cc <- results$costs_by_category
+    key <- paste(rep(strategies, C), rep(categories, each = K), sep = "\r")
+    pp <- array(0, c(Y, K, C))
+    pp[1L, , ] <- cc$cost_undisc[match(key, paste(cc$strategy, cc$category, sep = "\r"))]
   } else {
     N <- model$settings$n_cycles
     cc <- results$cycles_by_category
@@ -621,7 +628,13 @@ print.pex_budget_impact <- function(x, ...) {
                   note = paste("the budget", too_long)))
     }
     per_cycle <- lapply(strategies, \(k) matrix(costs[, k, categories], nrow = n))
-    pp <- .pex_budget_per_person(.pex_year_shares(n, model$settings$cycle_length, Y), per_cycle,
+    # A decision tree's one "cycle" is all in the year people start (D119).
+    share <- if (model$type == "decision_tree") {
+      matrix(c(1, numeric(Y - 1L)), Y, 1L)
+    } else {
+      .pex_year_shares(n, model$settings$cycle_length, Y)
+    }
+    pp <- .pex_budget_per_person(share, per_cycle,
                                  if (!is.null(start)) start[strategies, categories, drop = FALSE])
     c(lapply(people, \(p) rowSums(.pex_budget_costs(p, pp))), note = NA_character_)
   }, kept, at_start)
@@ -725,6 +738,8 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
   }
   .pex_assert_cohort(results$model, "pex_by_state",
                      "a simulation has events rather than health states")
+  .pex_assert_not_tree(results$model, "pex_by_state",
+                       "a decision tree has nodes rather than health states")
   if (is.null(results$by_state)) {
     stop("pex_by_state(): these results have no values by health state; run the model ",
          "again with pex_run().", call. = FALSE)
@@ -763,6 +778,7 @@ pex_by_state <- function(results, outcome = c("qaly", "ly", "cost"), comparator 
   }
   model <- results$model
   .pex_assert_cohort(model, fn, "it uses the cohort's trace by cycle")
+  .pex_assert_not_tree(model, fn, "a decision tree has no time")
   alive <- !model$states$dead
   J <- sum(alive)
   if (model$type == "psm" && J > 1L) {
@@ -996,6 +1012,8 @@ summary.pex_results <- function(object, comparator = NULL, wtp = NULL, ...) {
                                               model$settings$currency, wtp))
   # A simulation's means come from a sample of patients.
   if (!is.null(object$mc_se)) out$mc_se <- .pex_des_mc_se(model, object$patients, comparator)
+  # A decision tree's values are not discounted (D119).
+  if (identical(model$type, "decision_tree")) out$discounted <- FALSE
   structure(out, class = "pex_summary")
 }
 
@@ -1003,7 +1021,7 @@ summary.pex_results <- function(object, comparator = NULL, wtp = NULL, ...) {
 print.pex_summary <- function(x, ...) {
   cur <- x$currency
   s <- x$results
-  cat("Results (discounted)\n")
+  cat(if (isFALSE(x$discounted)) "Results\n" else "Results (discounted)\n")
   print(data.frame(Strategy = s$strategy, Cost = .pex_fmt(s$cost, 0),
                    QALYs = .pex_fmt(s$qaly, 3), `Life years` = .pex_fmt(s$ly, 3),
                    check.names = FALSE), row.names = FALSE, right = FALSE)
@@ -3534,7 +3552,19 @@ pex_run_scenarios <- function(model, scenarios = NULL) {
   # Each run's undiscounted cost of each cycle, strategy and category, for
   # the budget impact of each scenario (D95).
   categories <- model$cost_categories$name
-  costs_by_cycle <- if (model$type != "des") {
+  # A decision tree's undiscounted costs (strategies x categories), all at
+  # the start, as one cycle (D119).
+  tree_costs <- function(o) {
+    m <- t(matrix(o$cat_undisc, length(categories), length(strategies)))
+    dimnames(m) <- list(strategies, categories)
+    m
+  }
+  costs_by_cycle <- if (model$type == "decision_tree") {
+    stats::setNames(lapply(outs, function(o) {
+      array(tree_costs(o), c(1L, length(strategies), length(categories)),
+            dimnames = list(NULL, strategies, categories))
+    }), labels)
+  } else if (model$type != "des") {
     stats::setNames(lapply(outs, function(o) {
       n <- nrow(o$cycles[[strategies[1L]]])
       costs <- array(0, c(n, length(strategies), length(categories)),
@@ -3545,7 +3575,9 @@ pex_run_scenarios <- function(model, scenarios = NULL) {
   }
   # The costs each run counts once at the start, which its first cycle
   # includes (D98).
-  costs_at_start <- if (model$type != "des") {
+  costs_at_start <- if (model$type == "decision_tree") {
+    stats::setNames(lapply(outs, tree_costs), labels)
+  } else if (model$type != "des") {
     stats::setNames(lapply(outs, function(o) {
       costs <- matrix(0, length(strategies), length(categories),
                       dimnames = list(strategies, categories))
