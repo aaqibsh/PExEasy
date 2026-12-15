@@ -1405,6 +1405,25 @@ standard deviation of the incremental cost of
 `r sprintf("%.4f", without_cor[["qaly"]])` instead of
 `r sprintf("%.4f", with_cor[["qaly"]])`, far outside the limits above.
 
+## Samples of the parameters
+
+Evidence often comes as samples rather than as distributions: the posterior
+samples of a network meta-analysis, or bootstrap samples of a regression.
+hesim takes such samples with `custom()`, and PEx Easy as a set of samples
+(`pex_set_samples()`): in each sample of the PSA, the parameters of a set
+take the values of one of its samples together. hesim drew 2,000 samples of
+the hip replacement model's uncertain parameters from the vignette's
+distributions (`eval_rng()`), and both tools ran a PSA of 2,000 samples on
+them. With as many samples in the PSA as in the set, both take the samples
+in order, so the costs and QALYs of every sample agree, and so do their
+means and the share of the samples in which NP1 is cost-effective. The table
+also gives, for each strategy, the sample whose costs differ most and the
+sample whose QALYs differ most:
+
+```{r, echo = FALSE}
+show(results[results$check == "hesim set of samples", ], "hesim")
+```
+
 ## Multinomial logistic regressions
 
 hesim's vignette "Multinomial logistic regression" fits two regressions with

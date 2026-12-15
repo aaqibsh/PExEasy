@@ -49,7 +49,8 @@ the PSA of that scenario: exactly the PSA of
 scenario changes keeps its distribution and standard error, centered on
 the new value (its mean; its median for lognormal and its mode for
 triangular distributions); a uniform distribution is drawn from its
-minimum to its maximum whatever the value. With the same seed, the other
+minimum to its maximum, and a parameter of a set of samples from its
+samples, whatever the value. With the same seed, the other
 parameters take the same values in every sample as in the base case's
 PSA, so the two analyses differ by the scenario, not by the samples.}
 
@@ -71,9 +72,11 @@ given, with its scenarios), the \code{scenario} (its name, or \code{NULL}),
 \code{checks} (the warnings of the scenario's model that the base case does
 not have, with the parameter warnings about distributions but not those
 about DSA ranges or the calibration; the rounding of its time horizon to
-whole cycles; and its changes of uniform parameters, which the PSA does
-not use: a data frame with \code{section}, \code{item} and \code{message}, without rows
-for the base case), \code{n_sim}, \code{seed}, the sampled parameters \code{params}
+whole cycles; and its changes of uniform parameters and of parameters
+drawn from samples, which the PSA does not use), then, for the base case
+too, the sets of samples smaller than the PSA, whose samples are drawn
+with replacement (section \code{"Samples"}): a data frame with \code{section},
+\code{item} and \code{message}; \code{n_sim}, \code{seed}, the sampled parameters \code{params}
 (samples x parameters), matrices (samples x strategies) \code{cost}, \code{qaly},
 \code{ly} and their undiscounted versions, and \code{costs_by_year}: for a cohort
 model whose budget impact can be computed, each sample's undiscounted

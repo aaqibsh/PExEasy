@@ -8,7 +8,7 @@
   discount_timing = c("start", "end"),
   cycle_unit = c("years", "months", "weeks", "days"),
   dist = c("fixed", "normal", "beta", "gamma", "lognormal", "uniform",
-           "triangular"),
+           "triangular", "samples"),
   accumulate = c("forward", "backward"),
   patient_rows = c("in_order", "with_replacement", "without_replacement"),
   design = c("binary", "trial_binary", "normal_known")
@@ -50,6 +50,7 @@
   subgroups = list(name = "", description = "", weight = NA_real_),
   subgroup_values = list(subgroup = "", input = "", value = ""),
   correlations = list(parameter_1 = "", parameter_2 = "", correlation = NA_real_),
+  samples = list(set = "", sample = NA_real_, parameter = "", value = NA_real_),
   observed = list(strategy = "", curve = "", time = NA_real_, survival = NA_real_),
   parameter_groups = list(group = "", parameter = ""),
   budget = list(year = NA_real_, strategy = "", current = NA_real_, new = NA_real_),
@@ -497,11 +498,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `description`) of cost categories. Defaults to a single category `"cost"`.
 #' @param parameters Data frame of input parameters: `name`, `description`,
 #'   `value` (base case), `dist` (`"fixed"`, `"normal"`, `"beta"`, `"gamma"`,
-#'   `"lognormal"`, `"uniform"` or `"triangular"`), `se` (standard error for
-#'   normal, beta and gamma; standard error on the log scale for lognormal,
-#'   whose `value` is the median), `min` and `max` (uniform and triangular,
-#'   whose mode is `value`), `dsa_low` and `dsa_high` (bounds for
-#'   deterministic sensitivity analysis).
+#'   `"lognormal"`, `"uniform"`, `"triangular"` or `"samples"`, drawn from the
+#'   `samples`), `se` (standard error for normal, beta and gamma; standard
+#'   error on the log scale for lognormal, whose `value` is the median), `min`
+#'   and `max` (uniform and triangular, whose mode is `value`), `dsa_low` and
+#'   `dsa_high` (bounds for deterministic sensitivity analysis).
 #' @param calculations Data frame of calculated parameters: `name`,
 #'   `description`, `expression`. They may be listed in any order.
 #' @param tables Lookup tables used with `lookup(table, x)`, which returns the
@@ -533,6 +534,17 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   PSA distribution; parameters in no pair are sampled independently. See
 #'   [pex_sample_parameters()] for what the correlation means for each
 #'   distribution.
+#' @param samples For the probabilistic analysis, sets of samples of
+#'   parameters, such as the posterior samples of a network meta-analysis,
+#'   in a long data frame: `set` (the set's name), `sample` (1, 2, ...),
+#'   `parameter` and `value`. Each parameter of a set has one value for each
+#'   sample from 1 to the set's last, and a parameter is in one set only. A
+#'   parameter whose `dist` is `"samples"` is drawn from its set: in each
+#'   sample of the PSA, the parameters of a set take one of its samples
+#'   together (see [pex_sample_parameters()]), so they keep their joint
+#'   distribution and cannot be in `correlations`. Their `value` is the base
+#'   case. [pex_set_samples()] puts a table with a column per parameter into
+#'   the model.
 #' @param type Model type: `"markov"` (Markov cohort model, from
 #'   `transitions`), `"psm"` (partitioned survival model, from `curves`),
 #'   `"des"` (patient-level simulation, from `items`, `events`, `reactions`
@@ -824,13 +836,13 @@ pex_model <- function(name = "Untitled model", description = "",
                       patient_data = NULL, subgroups = NULL, subgroup_values = NULL,
                       resources = NULL, initial_shares = NULL, start_values = NULL,
                       calibration_targets = NULL, calibration_parameters = NULL,
-                      nodes = NULL, node_values = NULL) {
+                      nodes = NULL, node_values = NULL, samples = NULL) {
   x <- list(
     spec_version = .pex_spec_version, type = .pex_match_arg(type, "type", "pex_model"),
     name = name, description = description, settings = settings,
     analysis_settings = analysis_settings, states = states,
     strategies = strategies, cost_categories = cost_categories,
-    parameters = parameters, correlations = correlations,
+    parameters = parameters, correlations = correlations, samples = samples,
     calculations = calculations, tables = tables, transitions = transitions,
     curves = curves, initial_shares = initial_shares, state_values = state_values,
     entry_values = entry_values, start_values = start_values, scenarios = scenarios,
@@ -918,6 +930,10 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     stop(.pex_q(parameters[dist == "fixed"][1L]), " has no PSA distribution (it is fixed): ",
          "give it one first.", call. = FALSE)
   }
+  if (any(dist == "samples")) {
+    stop(.pex_q(parameters[dist == "samples"][1L]), " is drawn from its samples, which give ",
+         "its spread and correlations: give it another distribution first.", call. = FALSE)
+  }
   j <- match(TRUE, dist %in% c("uniform", "triangular"))
   if (type == "covariance" && !is.na(j)) {
     stop(.pex_q(parameters[j]), " has a ", dist[j], " distribution, which is set by its ",
@@ -974,6 +990,131 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
                           data.frame(parameter_1 = parameters[pairs[kept, 1L]],
                                      parameter_2 = parameters[pairs[kept, 2L]],
                                      correlation = rho[kept]))
+  .pex_as_model(x)
+}
+
+#' Put a set of samples of parameters into a model
+#'
+#' Puts a table of samples, with a row per sample and a column per
+#' parameter, into the model as a set for the probabilistic analysis: the
+#' posterior samples of a network meta-analysis (its CODA output, say), the
+#' bootstrap samples of a regression or the samples of a Bayesian model. The
+#' parameters of the set are then drawn from it: in each sample of the PSA
+#' they take one of its samples together, so they keep their joint
+#' distribution, with its skewness and any dependence between them (see
+#' [pex_sample_parameters()]).
+#'
+#' The parameters of the columns get the distribution `"samples"`, and their
+#' correlations with other parameters are removed: the samples give them. A
+#' set of the same name is replaced where it is among the sets, which are
+#' drawn in their order, and its parameters that the new set does not have
+#' become fixed. The parameters keep their values, the base case, unless
+#' `value` asks for the means or medians of their samples; their standard
+#' errors, minimums and maximums are not used. [pex_dsa_fill_ranges()] takes
+#' their DSA ranges from the samples.
+#'
+#' @param model A `pex_model`.
+#' @param samples A data frame or matrix of finite numbers with a row per
+#'   sample and a column per parameter, named by the parameters of the model
+#'   (each once, none of them in another set of the model); or `NULL` to
+#'   remove the set and make its parameters fixed.
+#' @param set The name of the set.
+#' @param value `"keep"` keeps the values of the parameters; `"mean"` and
+#'   `"median"` set them to the means or medians of their samples.
+#'
+#' @return The model with the set.
+#' @seealso [pex_model()] (its `samples`), [pex_sample_parameters()]
+#' @export
+#'
+#' @examples
+#' # 2,000 samples of the relative risk of the combination therapy, as an
+#' # NMA might give them
+#' set.seed(1)
+#' nma <- data.frame(rr_comb = exp(rnorm(2000, log(0.509), 0.17)))
+#' m <- pex_set_samples(pex_example("hiv"), nma, "NMA", value = "median")
+#' m$parameters[m$parameters$name == "rr_comb", c("name", "value", "dist")]
+#' summary(pex_sample_parameters(m, n_sim = 1000, seed = 1)[, "rr_comb"])
+pex_set_samples <- function(model, samples, set = "Samples",
+                            value = c("keep", "mean", "median")) {
+  model <- .pex_read_model(model, "pex_set_samples")
+  value <- match.arg(value)
+  if (!is.character(set) || length(set) != 1L || is.na(set) || !nzchar(set)) {
+    stop("'set' must be the name of the set: one text value, not empty.", call. = FALSE)
+  }
+  x <- unclass(model)
+  old <- x$samples
+  had <- unique(old$parameter[old$set == set])
+  if (is.null(samples)) {
+    if (!set %in% old$set) {
+      stop("The model has no set ", .pex_q(set), " to remove.", call. = FALSE)
+    }
+    x$samples <- .pex_rows(old, old$set != set)
+    p <- x$parameters
+    p$dist[p$name %in% had & p$dist == "samples"] <- "fixed"
+    x$parameters <- p
+    return(.pex_as_model(x))
+  }
+  empty <- function(x) {
+    if (nrow(x) == 0L || ncol(x) == 0L) {
+      stop("'samples' has no samples: give at least one row and one column.", call. = FALSE)
+    }
+  }
+  if (is.data.frame(samples)) {
+    # as.matrix() turns a data frame without rows or columns into NA.
+    empty(samples)
+    j <- match(FALSE, vapply(samples, is.numeric, TRUE))
+    if (!is.na(j)) {
+      stop("Column ", .pex_q(names(samples)[j]), " of 'samples' must hold numbers.",
+           call. = FALSE)
+    }
+    samples <- as.matrix(samples)
+  }
+  if (!is.matrix(samples) || !is.numeric(samples)) {
+    stop("'samples' must be a data frame or matrix of numbers, with a column per parameter, ",
+         "or NULL to remove the set.", call. = FALSE)
+  }
+  empty(samples)
+  pars <- colnames(samples)
+  if (is.null(pars)) {
+    stop("'samples' needs column names: the names of the parameters.", call. = FALSE)
+  }
+  if (anyDuplicated(pars)) {
+    stop(.pex_q(pars[anyDuplicated(pars)]), " is given more than once.", call. = FALSE)
+  }
+  k <- match(pars, x$parameters$name)
+  if (anyNA(k)) {
+    stop(.pex_q(pars[is.na(k)][1L]), " is not a parameter of the model.", call. = FALSE)
+  }
+  bad <- which(!is.finite(samples), arr.ind = TRUE)
+  if (nrow(bad) > 0L) {
+    bad <- bad[order(bad[, "col"], bad[, "row"]), , drop = FALSE]
+    stop("Column ", .pex_q(pars[bad[1L, "col"]]), " of 'samples' has a value that is not a ",
+         "finite number (row ", bad[1L, "row"], ").", call. = FALSE)
+  }
+  others <- old$set != set & old$parameter %in% pars
+  if (any(others)) {
+    r <- which(others)[1L]
+    stop(.pex_q(old$parameter[r]), " is in the set ", .pex_q(old$set[r]), ": remove it from ",
+         "that set first.", call. = FALSE)
+  }
+  n <- nrow(samples)
+  rows <- data.frame(set = set, sample = rep(seq_len(n), length(pars)),
+                     parameter = rep(pars, each = n), value = as.vector(samples))
+  # The set keeps its place among the sets, which are drawn in their order.
+  at <- match(set, old$set)
+  if (is.na(at)) at <- nrow(old) + 1L
+  keep <- old$set != set
+  before <- keep & seq_len(nrow(old)) < at
+  x$samples <- rbind(.pex_rows(old, before), rows, .pex_rows(old, keep & !before))
+  p <- x$parameters
+  p$dist[p$name %in% setdiff(had, pars) & p$dist == "samples"] <- "fixed"
+  p$dist[k] <- "samples"
+  if (value != "keep") {
+    p$value[k] <- unname(apply(samples, 2L, if (value == "mean") mean else stats::median))
+  }
+  x$parameters <- p
+  cr <- x$correlations
+  x$correlations <- .pex_rows(cr, !(cr$parameter_1 %in% pars | cr$parameter_2 %in% pars))
   .pex_as_model(x)
 }
 
@@ -1119,6 +1260,12 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   out
 }
 
+.pex_norm_samples <- function(x) {
+  out <- .pex_df(x, "samples")
+  .pex_rows(out, nzchar(out$set) | !is.na(out$sample) | nzchar(out$parameter) |
+              !is.na(out$value))
+}
+
 .pex_norm_parameter_groups <- function(x) {
   out <- .pex_df(x, "parameter_groups")
   .pex_rows(out, nzchar(out$group) | nzchar(out$parameter))
@@ -1223,6 +1370,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     cost_categories = cost_categories,
     parameters = .pex_norm_parameters(x[["parameters"]]),
     correlations = .pex_norm_correlations(x[["correlations"]]),
+    samples = .pex_norm_samples(x[["samples"]]),
     calculations = .pex_df(x[["calculations"]], "calculations"),
     tables = .pex_norm_tables(x[["tables"]]),
     transitions = .pex_expand(x[["transitions"]], "transitions", c("from", "to"),
@@ -1555,7 +1703,8 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
                   "triangular distribution) must be between min and max.")
         }
       },
-      fixed = NULL
+      fixed = ,
+      samples = NULL
     )
     has_lo <- is.finite(p$dsa_low[k])
     has_hi <- is.finite(p$dsa_high[k])
@@ -1568,6 +1717,96 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
               "the DSA range.")
     }
   }
+  .pex_check_samples(log, model)
+}
+
+# The sets of samples for the PSA (D127) and the parameters drawn from them.
+# The problems of rows come first, one message per kind (and per unknown
+# parameter) at its first row; while there are any, the checks of the sets
+# wait. Each parameter of a set then has one value for each sample from 1 to
+# the set's last, is in one set only and, if drawn from it, has its value
+# within the range of its samples.
+.pex_check_samples <- function(log, model) {
+  p <- model$parameters
+  sm <- model$samples
+  drawn <- p$name[p$dist == "samples"]
+  for (nm in setdiff(drawn, sm$parameter)) {
+    log$add("error", "Parameters", nm, "Parameter ", .pex_q(nm), ": a samples distribution ",
+            "needs its samples in the samples table.")
+  }
+  if (nrow(sm) == 0L) return(invisible(NULL))
+  sec <- "Samples"
+  num <- \(x) format(x, scientific = FALSE, trim = TRUE)
+  key <- paste(sm$set, sm$parameter, sep = "\r")
+  first <- which(!duplicated(key))
+  # Samples that the PSA does not use, of the parameters with another
+  # distribution.
+  k <- match(sm$parameter[first], p$name)
+  unused <- first[!is.na(k) & nzchar(sm$set[first]) & p$dist[k] != "samples"]
+  for (r in unused) {
+    log$add("warning", sec, sm$parameter[r], "Samples: set ", .pex_q(sm$set[r]),
+            " has samples of ", .pex_q(sm$parameter[r]), ", whose distribution is ",
+            p$dist[match(sm$parameter[r], p$name)], ", so the PSA does not use them.")
+  }
+  row_error <- function(rows, ...) {
+    more <- length(rows) - 1L
+    log$add("error", sec, "", "Samples row ", rows[1L],
+            if (more > 0L) {
+              paste0(" (and ", formatC(more, format = "d", big.mark = ","), " more ",
+                     if (more == 1L) "row" else "rows", ")")
+            }, ": ", ...)
+  }
+  bad <- list(
+    which(!nzchar(sm$set)),
+    which(!is.finite(sm$sample) | sm$sample < 1 | sm$sample != round(sm$sample)),
+    which(!nzchar(sm$parameter)))
+  rules <- c("give the name of its set.", "the sample must be a whole number of 1 or more.",
+             "choose a parameter.")
+  for (j in seq_along(bad)) if (length(bad[[j]]) > 0L) row_error(bad[[j]], rules[j])
+  unknown <- nzchar(sm$parameter) & !sm$parameter %in% p$name
+  for (nm in unique(sm$parameter[unknown])) {
+    row_error(which(sm$parameter == nm), .pex_q(nm), " is not a parameter of the model.")
+  }
+  values <- which(!is.finite(sm$value))
+  if (length(values) > 0L) row_error(values, "the value must be a finite number.")
+  if (any(lengths(bad) > 0L) || any(unknown) || length(values) > 0L) {
+    return(invisible(NULL))
+  }
+  sets <- split(sm$set[first], sm$parameter[first])
+  several <- names(sets)[lengths(sets) > 1L]
+  for (nm in several) {
+    log$add("error", sec, nm, "Samples: ", .pex_q(nm), " is in more than one set (",
+            .pex_and(.pex_q(sets[[nm]])), "): a parameter can be in one set only.")
+  }
+  last <- tapply(sm$sample, sm$set, max)
+  for (g in split(seq_len(nrow(sm)), factor(key, levels = key[first]))) {
+    s <- sm$sample[g]
+    set <- sm$set[g[1L]]
+    nm <- sm$parameter[g[1L]]
+    d <- anyDuplicated(s)
+    if (d > 0L) {
+      log$add("error", sec, nm, "Samples: set ", .pex_q(set), " gives sample ", num(s[d]),
+              " of ", .pex_q(nm), " more than once (rows ", .pex_and(g[s == s[d]]), ").")
+    } else if (length(s) < last[[set]]) {
+      u <- sort(s)
+      missing <- match(FALSE, u == seq_along(u))
+      if (is.na(missing)) missing <- length(u) + 1L
+      log$add("error", sec, nm, "Samples: set ", .pex_q(set), " has no value of ", .pex_q(nm),
+              " for sample ", num(missing), ".")
+    }
+  }
+  lo <- tapply(sm$value, sm$parameter, min)
+  hi <- tapply(sm$value, sm$parameter, max)
+  for (k in which(p$dist == "samples" & p$name %in% sm$parameter & !p$name %in% several)) {
+    nm <- p$name[k]
+    v <- p$value[k]
+    if (is.finite(v) && (v < lo[[nm]] || v > hi[[nm]])) {
+      log$add("warning", "Parameters", nm, "Parameter ", .pex_q(nm), ": the value (",
+              .pex_num_label(v, 6), ") is outside the range of its samples (",
+              .pex_num_label(lo[[nm]], 6), " to ", .pex_num_label(hi[[nm]], 6), ").")
+    }
+  }
+  invisible(NULL)
 }
 
 # Correlations between parameters for the PSA (D53). The rows are checked
@@ -1578,6 +1817,7 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
   if (nrow(cr) == 0L) return(invisible(NULL))
   par <- model$parameters
   uncertain <- par$name[par$dist != "fixed"]
+  drawn <- par$name[par$dist == "samples"]
   a <- cr$parameter_1
   b <- cr$parameter_2
   repeated <- duplicated(paste(pmin(a, b), pmax(a, b), sep = "\r"))
@@ -1594,6 +1834,9 @@ pex_set_covariance <- function(model, matrix, parameters = rownames(matrix),
     } else if (!all(c(a[k], b[k]) %in% uncertain)) {
       paste0(lab, .pex_q(setdiff(c(a[k], b[k]), uncertain)[1L]), " has no PSA ",
              "distribution (it is fixed), so it cannot be correlated.")
+    } else if (any(c(a[k], b[k]) %in% drawn)) {
+      paste0(lab, .pex_q(intersect(c(a[k], b[k]), drawn)[1L]), " is drawn from its samples, ",
+             "which give its correlations, so it cannot be correlated here.")
     } else if (!is.finite(cr$correlation[k]) || abs(cr$correlation[k]) >= 1) {
       paste0(lab, "the correlation must be a number between -1 and 1, not -1 or 1 ",
              "themselves.")

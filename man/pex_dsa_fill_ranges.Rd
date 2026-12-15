@@ -19,8 +19,10 @@ The model with updated \code{dsa_low} and \code{dsa_high}.
 }
 \description{
 Sets \code{dsa_low} and \code{dsa_high} to the lower and upper quantiles of each
-parameter's distribution (by default the 2.5\% and 97.5\% quantiles).
-Parameters with a \code{"fixed"} distribution are left unchanged.
+parameter's distribution (by default the 2.5\% and 97.5\% quantiles), or
+of its samples for a parameter drawn from a set of samples (R's default
+quantiles, \code{\link[stats:quantile]{stats::quantile()}} type 7). Parameters with a \code{"fixed"}
+distribution are left unchanged.
 }
 \examples{
 m <- pex_dsa_fill_ranges(pex_example("hiv"))

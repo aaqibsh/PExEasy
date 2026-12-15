@@ -257,6 +257,26 @@ test_that("values at the start survive JSON, links and the R script, and older f
   expect_equal(pex_from_json(old), pex_test_three_state())
 })
 
+test_that("sets of samples survive JSON, links and the R script, and older files open", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_set_samples(pex_test_three_state(),
+                       data.frame(hr_new = c(0.5, 0.61, 0.7), u_S = c(0.55, 0.6, 2 / 3)),
+                       "NMA 2024")
+  expect_equal(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  expect_match(pex_to_json(m, pretty = FALSE), "\"correlations\":\\{[^}]*\\},\"samples\":")
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(any(grepl("samples = data.frame(", lines, fixed = TRUE)))
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_equal(env$model, m)
+  expect_false(grepl("samples = data.frame(", pex_to_r_script(pex_test_three_state()),
+                     fixed = TRUE))
+  old <- sub(",\"samples\":\\{[^}]*\\}", "", pex_to_json(pex_test_three_state(), pretty = FALSE))
+  expect_false(grepl("\"samples\"", old, fixed = TRUE))
+  expect_equal(pex_from_json(old), pex_test_three_state())
+})
+
 test_that("parameter groups survive JSON and the R script, and older files open", {
   skip_if_not_installed("jsonlite")
   m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(

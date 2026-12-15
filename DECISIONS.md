@@ -4570,3 +4570,51 @@ later), **Open** (needs your input before going further).
   and TRUE as 1. Checking the parameters of every draw would cost about
   1 µs a draw in every model. Keep R's behaviour, or check the
   parameters of draws of one number?
+
+### D127. Sets of samples for the PSA — Adopted **[discuss]**
+- **What:** (10.41a) a model holds sets of samples in a new section
+  `samples` (`set`, `sample`, `parameter`, `value`), long like the
+  patient data, and a parameter with the new distribution "samples" is
+  drawn from the one set that has it. In each sample of the PSA, the
+  parameters of a set take the values of one of its samples together;
+  sets are drawn independently of each other and of the other
+  parameters. Which samples, as hesim's `custom()` takes them: a set
+  with as many samples as the PSA gives each sample of the PSA the
+  sample with the same number, a larger one samples drawn without
+  replacement and a smaller one samples drawn with replacement, which
+  the PSA's `checks` say. `pex_set_samples()` puts a table with a column
+  per parameter into the model. The base case, the one-way analyses and
+  the scenarios use the parameter's value and DSA range, and
+  `pex_dsa_fill_ranges()` takes the quantiles of its samples. The
+  checks: each row's set, sample, parameter and value; a parameter in
+  one set only, with a value for each sample; no correlations of a set's
+  parameters; and warnings of samples that the PSA does not use and of a
+  value outside the range of its samples.
+- **Why:** evidence often comes as samples: the posterior samples of a
+  network meta-analysis, bootstrap samples of a regression. Summarized
+  by means, standard errors and a Gaussian copula (D53, D65), they lose
+  the skewness of each parameter and any dependence that is not linear.
+  hesim takes samples with `custom()`, and BCEA and voi work from
+  samples.
+- **How:** the sets draw after the other parameters' uniform numbers and
+  copula, so the other parameters take the values they take without the
+  sets. The rows come from `runif()` (the first N of `order(runif(n))`,
+  `ceiling(n * runif(N))`), not from `sample.int()` as in hesim, whose
+  rejection sampling draws a number of random numbers that cannot be
+  known beforehand: the EVPPI's standard errors and the EVSI skip the
+  PSA's random numbers (D106, D108), the sets' n or N included. A set of
+  another size than the PSA therefore takes the same kind of samples as
+  hesim, but not the same ones at the same seed. Cross-check: hesim's
+  hip replacement PSA on the same 2,000 samples gives the same costs and
+  QALYs in every sample (differences below 1e-12).
+- **Rejected:** a wide table per set (files, links, scripts and the list
+  of changes treat a long section as any other); a distribution fitted
+  to the samples (it loses their joint shape); the sets in the copula;
+  `sample.int()` (above).
+- **[discuss]:** (1) the base case keeps the parameter's value, as
+  `pex_set_samples(value = "keep")` does by default; `"mean"` or
+  `"median"` sets it from the samples. Should the mean be the default?
+  (2) In the PSA of a scenario, a scenario's value of a set's parameter
+  does not move its samples, and the PSA says so, as for a uniform
+  parameter (D92). Should the samples be shifted so that their mean is
+  the scenario's value instead?

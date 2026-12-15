@@ -971,6 +971,165 @@ test_that("pex_set_covariance explains matrices it cannot use", {
   expect_error(pex_set_covariance(list(), V), "pex_model")
 })
 
+test_that("pex_set_samples adds, replaces and removes a set of samples", {
+  m <- pex_add_correlations(pex_test_three_state(), data.frame(
+    parameter_1 = c("hr_new", "u_H"), parameter_2 = c("base_rate", "u_S"),
+    correlation = c(0.3, 0.5)))
+  draws <- data.frame(hr_new = c(0.5, 0.6, 0.8), p_SD = c(0.1, 0.12, 0.08))
+  m1 <- pex_set_samples(m, draws, "NMA")
+  expect_equal(m1$samples, data.frame(set = "NMA", sample = rep(1:3, 2),
+                                      parameter = rep(c("hr_new", "p_SD"), each = 3),
+                                      value = c(0.5, 0.6, 0.8, 0.1, 0.12, 0.08)))
+  expect_equal(m1$parameters$dist, c("gamma", "samples", "samples", "fixed", "beta", "beta"))
+  cols <- c("value", "se", "dsa_low", "dsa_high")
+  expect_equal(m1$parameters[cols], m$parameters[cols])
+  expect_equal(m1$correlations, m$correlations[2, ], ignore_attr = TRUE)
+  expect_equal(pex_validate(m1)$message, pex_validate(m)$message)
+  expect_equal(pex_set_samples(m, as.matrix(draws), "NMA"), m1)
+  expect_equal(pex_set_samples(m, draws)$samples$set, rep("Samples", 6))
+  expect_equal(pex_set_samples(m, draws, "NMA", value = "mean")$parameters$value[2:3],
+               unname(colMeans(draws)))
+  expect_equal(pex_set_samples(m, draws, "NMA", value = "median")$parameters$value[2:3],
+               c(0.6, 0.1))
+
+  m2 <- pex_set_samples(m1, data.frame(u_S = c(0.5, 0.7)), "Utility")
+  expect_equal(nrow(m2$correlations), 0)
+  m3 <- pex_set_samples(m2, data.frame(hr_new = c(0.55, 0.65)), "NMA")
+  expect_equal(m3$samples$set, c("NMA", "NMA", "Utility", "Utility"))
+  expect_equal(m3$samples$value, c(0.55, 0.65, 0.5, 0.7))
+  expect_equal(m3$parameters$dist, c("gamma", "samples", "fixed", "fixed", "beta", "samples"))
+  m4 <- pex_set_samples(m3, NULL, "NMA")
+  expect_equal(m4$samples$set, c("Utility", "Utility"))
+  expect_equal(m4$parameters$dist, c("gamma", "fixed", "fixed", "fixed", "beta", "samples"))
+  expect_equal(m4$parameters$value, m$parameters$value)
+  expect_equal(nrow(pex_set_samples(m4, NULL, "Utility")$samples), 0)
+})
+
+test_that("pex_set_samples explains tables it cannot use", {
+  m <- pex_set_samples(pex_test_three_state(), data.frame(u_S = c(0.5, 0.7)), "Utility")
+  draws <- data.frame(hr_new = c(0.5, 0.6), p_SD = c(0.1, 0.12))
+  for (bad in list("", NA_character_, c("A", "B"), 1)) {
+    expect_error(pex_set_samples(m, draws, bad), "'set' must be the name of the set",
+                 fixed = TRUE)
+  }
+  for (bad in list("a", list(hr_new = 1), matrix("a", 1, 1, dimnames = list(NULL, "hr_new")))) {
+    expect_error(pex_set_samples(m, bad), "'samples' must be a data frame or matrix of numbers",
+                 fixed = TRUE)
+  }
+  expect_error(pex_set_samples(m, data.frame(hr_new = c("a", "b"))),
+               "Column 'hr_new' of 'samples' must hold numbers.", fixed = TRUE)
+  expect_error(pex_set_samples(m, unname(as.matrix(draws))), "'samples' needs column names",
+               fixed = TRUE)
+  expect_error(pex_set_samples(m, draws[0, ]), "'samples' has no samples", fixed = TRUE)
+  expect_error(pex_set_samples(m, draws[, 0]), "'samples' has no samples", fixed = TRUE)
+  expect_error(pex_set_samples(m, cbind(draws, hr_new = 0.4)),
+               "'hr_new' is given more than once.", fixed = TRUE)
+  expect_error(pex_set_samples(m, data.frame(nope = 1)), "'nope' is not a parameter of the model.",
+               fixed = TRUE)
+  bad <- draws
+  for (v in c(NA, -Inf)) {
+    bad$p_SD[2] <- v
+    expect_error(pex_set_samples(m, bad), paste0("Column 'p_SD' of 'samples' has a value that ",
+                                                 "is not a finite number (row 2)."), fixed = TRUE)
+  }
+  expect_error(pex_set_samples(m, data.frame(u_S = 0.6), "Other"),
+               "'u_S' is in the set 'Utility': remove it from that set first.", fixed = TRUE)
+  expect_error(pex_set_samples(m, NULL, "NMA"), "The model has no set 'NMA' to remove.",
+               fixed = TRUE)
+  expect_error(pex_set_samples(m, draws, value = "mode"), "should be one of")
+  expect_error(pex_set_samples(list(), draws), "pex_model")
+})
+
+test_that("pex_set_covariance refuses a parameter drawn from samples", {
+  m <- pex_set_samples(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.7)), "NMA")
+  V <- diag(c(0.01, 0.0016))
+  dimnames(V) <- rep(list(c("hr_new", "base_rate")), 2)
+  expect_error(pex_set_covariance(m, V),
+               paste0("'hr_new' is drawn from its samples, which give its spread and ",
+                      "correlations: give it another distribution first."), fixed = TRUE)
+})
+
+test_that("pex_validate checks the sets of samples and the parameters drawn from them", {
+  m <- pex_set_samples(pex_test_three_state(),
+                       data.frame(hr_new = c(0.5, 0.6, 0.8), p_SD = c(0.1, 0.12, 0.08)), "NMA")
+  base <- pex_validate(m)$message
+  problems <- function(model) {
+    chk <- pex_validate(model)
+    chk <- chk[!chk$message %in% base, ]
+    paste(chk$severity, chk$section, chk$message, sep = " | ")
+  }
+  rows <- function(samples) {
+    x <- unclass(m)
+    x$samples <- samples
+    .pex_as_model(x)
+  }
+  s <- m$samples
+  t <- s
+  t$set[c(2, 5)] <- ""
+  expect_equal(problems(rows(t)),
+               "error | Samples | Samples row 2 (and 1 more row): give the name of its set.")
+  t <- s
+  t$sample[3:5] <- c(0.5, NA, 0)
+  expect_equal(problems(rows(t)), paste0("error | Samples | Samples row 3 (and 2 more rows): ",
+                                         "the sample must be a whole number of 1 or more."))
+  t <- s
+  t$parameter[c(1, 4, 5)] <- c("nope", "", "nope")
+  expect_equal(problems(rows(t)),
+               c("error | Samples | Samples row 4: choose a parameter.",
+                 paste0("error | Samples | Samples row 1 (and 1 more row): 'nope' is not a ",
+                        "parameter of the model.")))
+  t <- s
+  t$value[6] <- Inf
+  expect_equal(problems(rows(t)),
+               "error | Samples | Samples row 6: the value must be a finite number.")
+  t <- rbind(s, data.frame(set = "B", sample = 1:3, parameter = "hr_new", value = 0.6))
+  expect_equal(problems(rows(t)), paste0("error | Samples | Samples: 'hr_new' is in more than ",
+                                         "one set ('NMA' and 'B'): a parameter can be in one ",
+                                         "set only."))
+  expect_equal(problems(rows(s[-2, ])),
+               "error | Samples | Samples: set 'NMA' has no value of 'hr_new' for sample 2.")
+  expect_equal(problems(rows(rbind(s, s[3, ]))),
+               paste0("error | Samples | Samples: set 'NMA' gives sample 3 of 'hr_new' more ",
+                      "than once (rows 3 and 7)."))
+  t <- s
+  t$sample[6] <- 4
+  expect_equal(problems(rows(t)),
+               c("error | Samples | Samples: set 'NMA' has no value of 'hr_new' for sample 4.",
+                 "error | Samples | Samples: set 'NMA' has no value of 'p_SD' for sample 3."))
+
+  t <- m
+  t$parameters$dist[1] <- "samples"
+  expect_equal(problems(t), paste0("error | Parameters | Parameter 'base_rate': a samples ",
+                                   "distribution needs its samples in the samples table."))
+  t <- m
+  t$parameters$dist[2] <- "lognormal"
+  expect_equal(problems(t), paste0("warning | Samples | Samples: set 'NMA' has samples of ",
+                                   "'hr_new', whose distribution is lognormal, so the PSA does ",
+                                   "not use them."))
+  t <- m
+  t$parameters$value[2] <- 0.4
+  expect_equal(problems(t), paste0("warning | Parameters | Parameter 'hr_new': the value (0.4) ",
+                                   "is outside the range of its samples (0.5 to 0.8)."))
+  t <- m
+  t$parameters[2, c("se", "min", "max")] <- list(NA, 3, 1)
+  expect_equal(problems(t), character())
+  t <- pex_add_correlations(m, data.frame(parameter_1 = "u_H", parameter_2 = "hr_new",
+                                          correlation = 0.2))
+  expect_equal(problems(t), paste0("error | Parameters | Correlation of 'u_H' and 'hr_new': ",
+                                   "'hr_new' is drawn from its samples, which give its ",
+                                   "correlations, so it cannot be correlated here."))
+  t <- m
+  t$parameters$dist[1] <- "weibull"
+  expect_match(problems(t), paste0("Use one of: fixed, normal, beta, gamma, lognormal, ",
+                                   "uniform, triangular, samples."), fixed = TRUE)
+  for (ex in c("migraine_tree", "warden_ssd")) {
+    t <- pex_example(ex)
+    t$parameters$dist[1] <- "samples"
+    expect_match(pex_validate(t)$message, "a samples distribution needs its samples",
+                 all = FALSE, info = ex)
+  }
+})
+
 test_that("pex_validate reports scenario rows that cannot be used as warnings", {
   scenario_warnings <- function(model) {
     chk <- pex_validate(model)

@@ -1097,7 +1097,7 @@ li { margin: 0.2em 0; }"
          .pex_doc_p("Formulas are written in R notation."),
          .pex_doc_table(data.frame(Name = p$name, Description = p$description,
                                    Value = .pex_report_num(p$value), Distribution = p$dist,
-                                   Uncertainty = .pex_uncertainty_text(p),
+                                   Uncertainty = .pex_uncertainty_text(p, model$samples),
                                    `DSA low` = .pex_report_num(p$dsa_low),
                                    `DSA high` = .pex_report_num(p$dsa_high), check.names = FALSE),
                         "llrllrr", caption = "Parameters", code = 1L)),
@@ -1108,6 +1108,15 @@ li { margin: 0.2em 0; }"
                                      check.names = FALSE),
                           "llr", caption = "Correlations between parameters (probabilistic analysis)",
                           code = 1:2))
+    },
+    if (nrow(model$samples) > 0L) {
+      st <- .pex_samples_summary(model)
+      list(.pex_doc_table(data.frame(Set = st$set, Parameter = st$parameter,
+                                     Samples = .pex_report_num(st$n),
+                                     Mean = .pex_report_num(st$mean),
+                                     `2.5%` = .pex_report_num(st$lower),
+                                     `97.5%` = .pex_report_num(st$upper), check.names = FALSE),
+                          "llrrrr", caption = "Samples for the PSA", code = 2L))
     },
     if (nrow(pg) > 0L) {
       groups <- .pex_parameter_groups(model)$groups
@@ -1539,6 +1548,8 @@ li { margin: 0.2em 0; }"
   several <- nrow(model$strategies) > 1L
   p <- psa$model$parameters
   k <- sum(p$dist != "fixed")
+  named <- any(!p$dist %in% c("fixed", "samples"))
+  sizes <- .pex_samples_sizes(psa$model)
   n_sim <- format(psa$n_sim, big.mark = ",")
   i <- math("i", "<i>i</i>")
   j <- math("j", "<i>j</i>")
@@ -1570,20 +1581,50 @@ li { margin: 0.2em 0; }"
                     if (is.null(psa$seed)) "without a seed" else
                       list("with seed ", format(psa$seed, scientific = FALSE), " (",
                            code("set.seed()"), " in R)"),
-                    ", and ran the model once with each sample. Each value was drawn by inverse ",
-                    "transform sampling, from a uniform random number:"),
-         eq("x^{(i)}_p = F_p^{-1}\\left(u^{(i)}_p\\right), \\qquad u^{(i)}_p \\sim \\mathrm{U}(0, 1)",
-            paste0("<i>x</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub> = <i>F</i><sub><i>p</i></sub>",
-                   "<sup>&minus;1</sup>(<i>u</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub>), &emsp; ",
-                   "<i>u</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub> ~ U(0, 1)"))),
-    where(list(math("x^{(i)}_p", "<i>x</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub>"),
-               " = the value of parameter ", math("p", "<i>p</i>"), " in sample ", i),
-          list(math("F_p^{-1}", "<i>F</i><sub><i>p</i></sub><sup>&minus;1</sup>"),
-               " = the quantile function of its distribution")),
+                    ", and ran the model once with each sample.",
+                    if (named) {
+                      list(" Each value ", if (length(sizes) > 0L) {
+                        "of a parameter with a named distribution "
+                      }, "was drawn by inverse transform sampling, from a uniform random number:")
+                    })),
+    if (named) {
+      c(list(eq(paste0("x^{(i)}_p = F_p^{-1}\\left(u^{(i)}_p\\right), \\qquad ",
+                       "u^{(i)}_p \\sim \\mathrm{U}(0, 1)"),
+                paste0("<i>x</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub> = <i>F</i><sub><i>p</i>",
+                       "</sub><sup>&minus;1</sup>(<i>u</i><sup>(<i>i</i>)</sup><sub><i>p</i>",
+                       "</sub>), &emsp; <i>u</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub> ~ ",
+                       "U(0, 1)"))),
+        where(list(math("x^{(i)}_p", "<i>x</i><sup>(<i>i</i>)</sup><sub><i>p</i></sub>"),
+                   " = the value of parameter ", math("p", "<i>p</i>"), " in sample ", i),
+              list(math("F_p^{-1}", "<i>F</i><sub><i>p</i></sub><sup>&minus;1</sup>"),
+                   " = the quantile function of its distribution")))
+    },
     if (length(used) > 0L) {
       list(.pex_doc_p("With ", mu, " the value of a parameter and ", sigma, " its SE, the ",
                       "distributions were:"),
            do.call(.pex_doc_ul, dists[used]))
+    },
+    if (length(sizes) > 0L) {
+      N <- psa$n_sim
+      num <- \(x) formatC(x, format = "d", big.mark = ",")
+      list(.pex_doc_p("The parameters of a set of samples (Samples for the PSA, under Inputs) ",
+                      "took the values of one of its samples together, so they kept the ",
+                      "correlations of the samples. The samples of each set were taken as the ",
+                      code("custom()"), " distribution of the hesim package takes them:"),
+           do.call(.pex_doc_ul, lapply(names(sizes), function(set) {
+             n <- sizes[[set]]
+             paste0(set, " (", num(n), " samples, ",
+                    if (n < N) {
+                      paste0("fewer than the PSA's ", num(N), "): samples drawn at random with ",
+                             "replacement, so some were used more than once.")
+                    } else if (n > N) {
+                      paste0("more than the PSA's ", num(N), "): ", num(N), " of its samples ",
+                             "drawn at random without replacement.")
+                    } else {
+                      paste0("as many as the PSA): each sample of the PSA took the sample of ",
+                             "the set with the same number.")
+                    })
+           })))
     })
   cr <- psa$model$correlations
   if (nrow(cr) > 0L) {
@@ -1966,7 +2007,8 @@ li { margin: 0.2em 0; }"
 }
 
 # The scenario of a PSA (D92): its changes and, for its changes of uniform
-# parameters, that the samples did not use them. NULL for the base case.
+# parameters and of parameters drawn from sets of samples (D127), that the
+# samples did not use them. NULL for the base case.
 .pex_methods_psa_scenario <- function(psa) {
   if (is.null(psa$scenario)) return(NULL)
   code <- .pex_doc_code
@@ -1975,6 +2017,7 @@ li { margin: 0.2em 0; }"
   rows <- sc[sc$scenario == psa$scenario, , drop = FALSE]
   ch <- .pex_scenario_changes(psa$model)
   uniform <- .pex_uniform_changes(psa$model, ch[ch$scenario == psa$scenario, , drop = FALSE])
+  drawn <- .pex_samples_changes(psa$model, ch[ch$scenario == psa$scenario, , drop = FALSE])
   c(list(.pex_doc_p("The probabilistic sensitivity analysis was of a scenario, ", psa$scenario,
                     ": the base case with the changes below. A parameter whose value the ",
                     "scenario changed kept its distribution and standard error, centered on ",
@@ -1987,6 +2030,13 @@ li { margin: 0.2em 0; }"
         list(if (i > 1L) " ", "The scenario's value of ", code(uniform$parameter[i]), " (",
              num(uniform$value[i]), ") was not used: its uniform distribution was drawn from ",
              num(uniform$min[i]), " to ", num(uniform$max[i]), " whatever its value.")
+      })))
+    },
+    if (nrow(drawn) > 0L) {
+      list(.pex_doc_p(lapply(seq_len(nrow(drawn)), function(i) {
+        list(if (i > 1L) " ", "The scenario's value of ", code(drawn$parameter[i]), " (",
+             num(drawn$value[i]), ") was not used: it was drawn from the samples of the set ",
+             drawn$set[i], " whatever its value.")
       })))
     })
 }

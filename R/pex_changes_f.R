@@ -5,7 +5,8 @@
 # either order.
 .pex_change_keys <- list(
   states = "name", strategies = "name", cost_categories = "name", parameters = "name",
-  correlations = c("parameter_1", "parameter_2"), calculations = "name",
+  correlations = c("parameter_1", "parameter_2"), samples = c("set", "sample", "parameter"),
+  calculations = "name",
   tables = c("name", "x"), transitions = c("strategy", "from", "to"),
   curves = c("strategy", "state"), initial_shares = c("strategy", "state"),
   state_values = c("strategy", "state", "value"),
@@ -21,7 +22,8 @@
 
 .pex_change_sections <- c(
   states = "Health states", strategies = "Strategies", cost_categories = "Cost categories",
-  parameters = "Parameters", correlations = "Correlations", calculations = "Calculations",
+  parameters = "Parameters", correlations = "Correlations", samples = "Samples",
+  calculations = "Calculations",
   tables = "Tables", transitions = "Transitions", curves = "Survival curves",
   initial_shares = "Starting shares", state_values = "Values in each state",
   entry_values = "One-off values on entry", start_values = "Values at the start",
@@ -106,7 +108,8 @@
 #' state and value of a value in a state or on entry; the scenario and input
 #' of a scenario row; the name of a subgroup, and the subgroup and input of
 #' its values; the pair of parameters of a correlation, in either
-#' order; the strategy, curve and time of an observed point; the group and
+#' order; the set, sample and parameter of a sample of a set; the strategy,
+#' curve and time of an observed point; the group and
 #' parameter of a parameter group; the year and strategy of a budget row;
 #' the name of an item, an event or a resource; the event, strategy, action
 #' and target of a reaction; and the item of an outcome. A renamed row is
@@ -223,6 +226,7 @@ pex_changes <- function(old, new) {
              scenarios = paste0(df$scenario, ": ", df$input),
              subgroup_values = paste0(df$subgroup, ": ", df$input),
              correlations = paste(df$parameter_1, "and", df$parameter_2),
+             samples = paste0("Set ", df$set, ", sample ", num(df$sample), ", ", df$parameter),
              observed = paste0(df$strategy, ", ", df$curve, ", ", num(df$time)),
              parameter_groups = paste0(df$group, ": ", df$parameter),
              budget = paste0("Year ", num(df$year), ", ", df$strategy),

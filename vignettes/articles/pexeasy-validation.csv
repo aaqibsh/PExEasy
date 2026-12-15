@@ -2054,6 +2054,15 @@
 "hesim PSA","hesim 0.5.8","THR, PSA with correlated coefficients (5,000 samples each)","SD of the incremental cost","NP1",34.8108342090756,34.828957105441,-0.0181228963654121,1.90458812011149,TRUE
 "hesim PSA","hesim 0.5.8","THR, PSA with correlated coefficients (5,000 samples each)","SD of the incremental QALYs","NP1",0.0169650497900148,0.0167410439996777,0.000224005790337191,0.000863003441828612,TRUE
 "hesim PSA","hesim 0.5.8","THR, PSA with correlated coefficients (5,000 samples each)","probability cost-effective, WTP 2,200","NP1",0.4574,0.4554,0.00199999999999995,0.0298856645233128,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","mean cost","Standard",514.586395373883,514.586395373883,0,0.000000514586395373883,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","mean cost","NP1",613.237792804147,613.237792804147,0,0.000000613237792804147,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","mean QALYs","Standard",14.6592035997829,14.6592035997829,0,0.0000000146592035997829,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","mean QALYs","NP1",14.7035712946442,14.7035712946442,-1.77635683940025e-15,0.0000000147035712946442,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","cost of the sample that differs most","Standard",547.168415721801,547.1684157218,0.000000000000795807864051312,0.0000005471684157218,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","cost of the sample that differs most","NP1",600.418982278437,600.418982278436,0.00000000000102318153949454,0.000000600418982278436,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","QALYs of the sample that differs most","Standard",13.5921572770954,13.5921572770953,0.0000000000000195399252334028,0.0000000135921572770953,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","QALYs of the sample that differs most","NP1",15.1778763246955,15.1778763246955,-0.0000000000000195399252334028,0.0000000151778763246955,TRUE
+"hesim set of samples","hesim 0.5.8","THR, PSA of one set of 2,000 samples (custom())","probability cost-effective, WTP 2,200","NP1",0.455,0.455,0,0.000000001,TRUE
 "hesim","hesim 0.5.8","Healthy-Sick-Dead, hesim's multinomial logistic regression vignette, patient 1","share at year 0 in Healthy","Reference",1,1,0,0.000000001,TRUE
 "hesim","hesim 0.5.8","Healthy-Sick-Dead, hesim's multinomial logistic regression vignette, patient 1","share at year 1 in Healthy","Reference",0.377811496935905,0.377811496935905,5.55111512312578e-17,0.000000001,TRUE
 "hesim","hesim 0.5.8","Healthy-Sick-Dead, hesim's multinomial logistic regression vignette, patient 1","share at year 2 in Healthy","Reference",0.142741527216949,0.142741527216949,5.55111512312578e-17,0.000000001,TRUE

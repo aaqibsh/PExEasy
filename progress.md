@@ -826,6 +826,16 @@ a value in a way `testServer()` cannot show it:
    it would look for "numeric\\(0\\) \\(next_event_time\\(\\) gives
    no time at a patient's last event, and Inf when the events left never
    happen\\)\\.$"; a probe with that change passes.
+60. (10.41a, a failure of the new test) `test-pex_model_f.R`: in
+   "pex_validate checks the sets of samples and the parameters drawn
+   from them", the expectation after `t$parameters$value[2] <- 0.4`
+   compares every message that the base model does not give, but a lower
+   `hr_new` also changes the base model's warning of the time horizon
+   (Settings: the share of the cohort of strategy 'New' still alive at
+   the end), so that warning is new too. With permission, `problems()`
+   would also leave out the Settings section
+   (`chk <- chk[!chk$message %in% base & chk$section != "Settings", ]`);
+   a probe with that change passes all 16 expectations.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -17724,3 +17734,222 @@ package's R code. Nothing to fix, so no NEWS bullet and no change of
 code; the function index is unchanged.
 
 Code review (10.40). No change of code to review.
+
+### 10.41 Samples for the PSA (D127)
+
+Design (10.41). Evidence often comes as samples rather than as a mean and
+a standard error: the posterior samples of a network meta-analysis (the
+relative effects of several treatments, correlated with each other),
+bootstrap samples of a regression, the samples of a Bayesian survival
+model. Submissions to NICE usually take an NMA's samples into the PSA as
+they are. PEx Easy draws each parameter from a named distribution (D17),
+with correlations by a Gaussian copula (D53, D65), so a set of samples
+has to be summarized by means, standard errors and correlations, which
+loses the skewness of each parameter and any dependence that is not
+linear. hesim takes samples with `custom()` (a matrix with a column per
+parameter), and BCEA and voi work from samples. 10.41 lets a model hold
+sets of samples and draw parameters from them: 10.41a in R, 10.41b in
+the app.
+
+- A set of samples is a table with a row per sample and a column per
+  parameter. The model holds the sets in a section `samples` (`set`,
+  `sample`, `parameter`, `value`), long like the patient data (9.9), so
+  that files, scripts, links and the list of changes treat it as any
+  section. A parameter with the distribution "samples" is drawn from the
+  one set that has it.
+- In each sample of the PSA, the parameters of a set take the same
+  sample (row) of the set, which keeps their joint distribution; sets are
+  drawn independently of each other and of the other parameters. Which
+  rows, as hesim's `custom()`: a set with as many samples as the PSA
+  gives sample i of the PSA its sample i; a larger set gives samples
+  drawn at random without replacement; a smaller one, samples drawn with
+  replacement, and the PSA's checks say that some are used more than
+  once.
+- The sets draw their random numbers after the other parameters' uniform
+  numbers, so with the same seed the other parameters take the values
+  they take in the model with the sets' parameters fixed; a set with as
+  many samples as the PSA draws none. The EVPPI's standard errors and
+  the EVSI, which skip the PSA's random numbers (D106, D108), skip the
+  sets' draws too.
+- The base case and the one-way analyses use the parameter's value and
+  DSA range, as for any parameter: the value is the user's choice (the
+  mean or median of the samples, or a published estimate).
+  `pex_dsa_fill_ranges()` takes the samples' quantiles. A value outside
+  the range of its samples gives a warning, and so do samples of a
+  parameter whose distribution is not "samples" (unused).
+- `pex_set_samples(model, samples, set, value)` puts a table (a data
+  frame or matrix with a column per parameter, such as an NMA's CODA
+  output) into the model as a set, replacing a set of that name, gives
+  its parameters the distribution "samples", removes their correlations
+  (the set gives them) and, if asked, sets their values to the means or
+  medians of their samples; `samples = NULL` removes the set and makes
+  its parameters fixed. The app will call it (10.41b).
+- A parameter of a set cannot be in the correlations. A scenario's value
+  of such a parameter does not move its samples: the PSA of the scenario
+  says so, as for a uniform parameter (D92).
+- Report: the parameters' table names each one's set and its number of
+  samples, and a table of the sets gives each parameter's number of
+  samples, mean and 2.5% and 97.5% quantiles. Methods: the rule of the
+  rows, after the inverse transform sampling of the other parameters.
+- Cross-check: hesim's hip replacement model (10.11) with its uncertain
+  parameters drawn from one set of hesim's own draws (`eval_rng()`, 2,000
+  samples). hesim runs the PSA with `custom()` on that table, and PEx
+  Easy's THR example with the table as a set; with 2,000 PSA samples
+  both take the rows in order, so the results agree sample by sample.
+- Not changed: the one-way analyses (values only), the copula (the sets
+  give their own correlations), Latin hypercube and Sobol points (held).
+
+Specification (10.41a).
+
+1. `pex_model(samples = )`: a data frame `set` (text), `sample` (a whole
+   number from 1), `parameter` (a parameter's name) and `value` (a
+   number); empty rows are dropped. Files (JSON), R scripts and links
+   (with their limit) keep it as any section; `pex_changes()` names its
+   rows "Set 'NMA', sample 3, hr_b".
+2. The distribution "samples". Checks (`pex_validate()`; errors unless
+   said):
+   a. A samples row with no set name, a sample that is not a whole
+      number of 1 or more, a parameter that is not one of the model's,
+      or a value that is not a finite number: "Samples row k: ...".
+   b. A parameter in two sets: "Samples: 'p' is in two sets, 'A' and
+      'B'."
+   c. Each parameter of a set has one value for each sample from 1 to
+      the set's last: "Samples: set 'NMA' has no value of 'p' for sample
+      17." and "Samples: set 'NMA' gives sample 3 of 'p' twice (rows 5
+      and 9)."
+   d. "Parameter 'p': a samples distribution needs its samples in the
+      samples table."
+   e. Warning: "Samples: set 'NMA' has samples of 'p', whose
+      distribution is normal, so the PSA does not use them."
+   f. Warning: "Parameter 'p': the value (v) is outside the range of its
+      samples (a to b)."
+   g. "Correlation of 'a' and 'b': 'a' is drawn from its samples, which
+      give its correlations, so it cannot be correlated here."
+   The SE, minimum and maximum of a samples parameter are not used, as
+   for a fixed parameter.
+3. `pex_sample_parameters()`: a samples parameter takes no uniform
+   column. After the other parameters' uniforms (and the copula), each
+   set, in the order of its first row in the table, with n samples takes
+   rows 1 to n when the PSA has n samples, `order(runif(n))` cut to the
+   PSA's samples when it has fewer, and `ceiling(n * runif(N))` when it
+   has more (N); its parameters take the values of those rows.
+4. `pex_run_psa()`: a set with fewer samples than the PSA adds a row to
+   the PSA's `checks` (section "Samples", item the set): "Set 'x' has n
+   samples, fewer than the PSA's N, so they are drawn with replacement
+   and some are used more than once." In the PSA of a scenario, a
+   scenario's value of a samples parameter adds: "Parameter 'p': its
+   samples are drawn from the set 'x' whatever its value, so the PSA
+   does not use the scenario's value (v)."
+5. The standard errors of the EVPPI and the EVSI skip the sets' draws
+   too: n for a set larger than the PSA, N for a smaller one. Models
+   without sets draw what they drew.
+6. `pex_dsa_fill_ranges()`: a samples parameter's range is the
+   quantiles of its samples (R's default, type 7) at the level's ends.
+7. `pex_set_samples(model, samples, set = "Samples", value = c("keep",
+   "mean", "median"))`: `samples` a data frame or matrix of finite
+   numbers, with a row per sample and a column per parameter, named by
+   the parameters of the model (each once, none in another set); or
+   NULL to remove the set (which must exist) and make its parameters
+   fixed. Errors in plain words name the column or the set.
+8. `pex_report()`: a samples parameter's uncertainty reads "set 'x', n
+   samples", and the inputs get a table "Samples for the PSA" (Set,
+   Parameter, Samples, Mean, 2.5%, 97.5%). `pex_methods()`: the PSA's
+   paragraph adds how the sets were drawn (the rule of item 3).
+9. Tests, next to similar blocks: the section and checks
+   (`test-pex_model_f.R`), `pex_set_samples()`, the draws (rows in
+   order, without and with replacement, a set's parameters on one row,
+   other parameters unchanged by the seed), the PSA's checks, the
+   scenario's warning, the DSA ranges, the EVSI's draws
+   (`test-pex_analysis_f.R`), files and scripts (`test-pex_io_f.R`),
+   changes (`test-pex_changes_f.R`), report and methods.
+10. Cross-check (hesim), the validation article, `?pex_model`,
+   `?pex_set_samples` (reference index), NEWS, D127, the guide, the
+   function index, CLAUDE.md.
+
+Plan (10.41a). (a) Write the test blocks; run them: they fail. (b)
+`R/pex_model_f.R`: the section's columns and the distribution,
+`pex_model()`'s argument and normalizer, `.pex_check_samples()` (called
+by `.pex_check_parameters()`, so that every model type and
+`pex_sample_parameters()` check the sets), the correlations' refusal,
+`pex_set_samples()`. (c) `R/pex_analysis_f.R`: the sets' rows and draws
+(`.pex_samples_rows()`, `.pex_samples_draws()`) in
+`pex_sample_parameters()`; the PSA's checks and the scenario's warning;
+the skips of the EVPPI's standard errors and the EVSI;
+`pex_dsa_fill_ranges()`. (d) `.pex_sections`, the changes' keys and
+names, the report's text and table, the methods' paragraph. (e) The
+cross-check block and the article's section; run the hesim sections.
+(f) roxygen and re-document, `_pkgdown.yml`, NEWS, D127, the guide,
+the index, CLAUDE.md; the full suite against 10.39's; code review;
+commit and push.
+
+Plan review (10.41a). Each item of the specification has its steps: 1
+(b, d), 2 (b), 3 (c), 4 (c), 5 (c), 6 (c), 7 (b), 8 (d), 9 (a), 10 (e,
+f). Frozen tests: no test lists all sections or the distributions in a
+message; models without sets keep their samples, seeds and checks, so
+the PSAs, EVPPIs and EVSIs of the tests and the cross-check do not
+change; the parameters' columns do not change. The web version builds
+from `R/pex_*.R` and names no new package. 10.41b, the app: until then
+the parameters' grid offers "samples", whose check says what it needs.
+
+Spec amendments (10.41a, from reading the code before the tests).
+
+1. The PSA's `checks` had rows for the PSA of a scenario only. A set with
+   fewer samples than the PSA adds its row (section "Samples") to the PSA
+   of the base case too. `print()` of the PSA's summary lists those rows
+   under "Samples for the PSA", apart from the scenario's warnings; the
+   report says them under the PSA. The app shows them in 10.41b; until
+   then only the PSA of a scenario shows them, with its warnings.
+2. In the PSA of a scenario, warning 2f of the scenario's model is left
+   out, as those about DSA ranges are: item 4's warning says more.
+3. `pex_set_covariance()` refuses a parameter drawn from samples, as it
+   refuses a fixed one: "'p' is drawn from its samples, which give its
+   spread and correlations: give it another distribution first."
+4. `pex_set_samples()` keeps a replaced set where it was in the table, so
+   that the other sets' draws do not change, and makes fixed the
+   parameters of the old set that the new one does not have.
+5. The methods' inputs show the table of the sets, as the report's do.
+6. `pex_changes()` names the rows "Set NMA, sample 3, hr_b", without
+   quotes, as it names the rows of the patient data.
+7. Messages. 2a gives one message per kind of problem (per unknown
+   parameter for that kind), at its first row: "Samples row 2 (and 3
+   more rows): give the name of its set." (or "the sample must be a whole
+   number of 1 or more.", "choose a parameter.", "'x' is not a parameter
+   of the model.", "the value must be a finite number."); with such
+   errors, 2b, 2c and 2f wait. 2b: "Samples: 'p' is in more than one set
+   ('A' and 'B'): a parameter can be in one set only." 2c gives one
+   message per parameter of a set, its repeated sample first. Sections:
+   "Samples" for 2a, 2b, 2c and 2e, "Parameters" for 2d, 2f and 2g.
+8. 2c lists every row of a repeated sample: "Samples: set 'NMA' gives
+   sample 3 of 'p' more than once (rows 3 and 7)."
+9. The report's uncertainty of a samples parameter reads "3 samples of
+   set NMA". Its PSA part says that the parameters of a set took the
+   values of one of its samples together, followed by amendment 1's rows.
+10. The methods: with sets, the sentence on inverse transform sampling
+   reads "Each value of a parameter with a named distribution was
+   drawn"; with every uncertain parameter in a set, it and its equation
+   are left out. After the distributions, a paragraph names hesim's
+   `custom()` and gives a bullet per set: "NMA (3 samples, fewer than the
+   PSA's 5): samples drawn at random with replacement, so some were used
+   more than once.", "Utility (8 samples, more than the PSA's 5): 5 of
+   its samples drawn at random without replacement." or "Deaths (5
+   samples, as many as the PSA): each sample of the PSA took the sample
+   of the set with the same number."
+
+Code review (10.41a). Five findings, all fixed and checked with probes.
+(1) The PSA's row for a small set formatted the sets' counts together
+("Set 'A' has  5 samples" beside a set of 50) and wrote 100,000 as
+"1e+05", as did the methods: each count is now written on its own with
+`formatC()`, as are the report's "n samples of set" and the check's "and
+n more rows". (2) A sample given three or more times named two of its
+rows: all are named ("rows 2, 56 and 57"), as amendment 8 says. (3) The
+sets were drawn in the order of the first rows of their drawn
+parameters, so making another parameter of a set "samples" could reorder
+the draws: they now follow the sets' first rows in the table, as item 3
+says. (4) A parameter renamed in the app's grid kept its old name in the
+samples, which then gave two errors: the samples follow the rename
+(`.pex_grid_set_formula_names()`; no grid to show again). (5) The
+methods of a scenario's PSA said that a parameter the scenario changes
+was centered on its new value, also when it is drawn from a set: they
+now say, as for a uniform parameter, that the scenario's value was not
+used. No test covers (4) and (5); 10.41b's tests of the app will cover
+the rename.

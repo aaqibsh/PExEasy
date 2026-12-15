@@ -450,12 +450,33 @@ img, svg { max-width: 100%; height: auto; }
   out
 }
 
-# The uncertainty of each parameter of `p` (the parameters table) in words.
-.pex_uncertainty_text <- function(p) {
+# The uncertainty of each parameter of `p` (the parameters table) in words;
+# `samples` is the model's sets of samples (D127).
+.pex_uncertainty_text <- function(p, samples) {
+  k <- match(p$name, samples$parameter)
+  n <- tabulate(match(samples$parameter, p$name), nrow(p))
+  sets <- paste(formatC(n, format = "d", big.mark = ","), "samples of set", samples$set[k])
   ifelse(p$dist %in% c("normal", "beta", "gamma"), paste("SE", .pex_report_num(p$se)),
          ifelse(p$dist == "lognormal", paste("SE", .pex_report_num(p$se), "(log scale)"),
                 ifelse(p$dist %in% c("uniform", "triangular"),
-                       paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)), "")))
+                       paste(.pex_report_num(p$min), "to", .pex_report_num(p$max)),
+                       ifelse(p$dist == "samples" & !is.na(k), sets, ""))))
+}
+
+# Each parameter of each set of samples of a model (D127), in the order of
+# the table: its set, its number of samples `n`, their mean and their 2.5%
+# and 97.5% quantiles (R's default, type 7).
+.pex_samples_summary <- function(model) {
+  sm <- model$samples
+  key <- factor(paste(sm$set, sm$parameter, sep = "\r"),
+                levels = unique(paste(sm$set, sm$parameter, sep = "\r")))
+  first <- match(levels(key), as.character(key))
+  stats <- vapply(split(sm$value, key), function(v) {
+    c(length(v), mean(v), stats::quantile(v, c(0.025, 0.975), names = FALSE))
+  }, numeric(4))
+  data.frame(set = sm$set[first], parameter = sm$parameter[first], n = stats[1L, ],
+             mean = stats[2L, ], lower = stats[3L, ], upper = stats[4L, ],
+             stringsAsFactors = FALSE, row.names = NULL)
 }
 
 # The formulas of one section and strategy, laid out as in the app.
@@ -569,7 +590,7 @@ img, svg { max-width: 100%; height: auto; }
   c("<h2>Inputs</h2>",
     .pex_html_table(data.frame(Name = p$name, Description = p$description,
                                Value = .pex_report_num(p$value), Distribution = p$dist,
-                               Uncertainty = .pex_uncertainty_text(p),
+                               Uncertainty = .pex_uncertainty_text(p, model$samples),
                                `DSA low` = .pex_report_num(p$dsa_low),
                                `DSA high` = .pex_report_num(p$dsa_high),
                                check.names = FALSE),
@@ -581,6 +602,14 @@ img, svg { max-width: 100%; height: auto; }
                                  Correlation = .pex_report_num(cr$correlation),
                                  check.names = FALSE),
                       "llr", caption = "Correlations between parameters (probabilistic analysis)")
+    },
+    if (nrow(model$samples) > 0L) {
+      st <- .pex_samples_summary(model)
+      .pex_html_table(data.frame(Set = st$set, Parameter = st$parameter,
+                                 Samples = .pex_report_num(st$n), Mean = .pex_report_num(st$mean),
+                                 `2.5%` = .pex_report_num(st$lower),
+                                 `97.5%` = .pex_report_num(st$upper), check.names = FALSE),
+                      "llrrrr", caption = "Samples for the PSA")
     },
     if (nrow(model$parameter_groups) > 0L) {
       pg <- model$parameter_groups
@@ -1442,6 +1471,7 @@ img, svg { max-width: 100%; height: auto; }
            paste0("<p>", format(psa$n_sim, big.mark = ","), " samples of the parameters ",
                   "with a distribution, drawn ", seed, ". Intervals are the 2.5th and ",
                   "97.5th percentiles of the samples.</p>"),
+           .pex_report_psa_sets(psa),
            .pex_html_table(data.frame(
              Strategy = r$strategy,
              `Cost, mean (95% interval)` = .pex_fmt_interval(r$cost_mean, r$cost_lower,
@@ -1634,11 +1664,23 @@ img, svg { max-width: 100%; height: auto; }
   out
 }
 
+# How the parameters of the sets of samples were drawn (D127), with the sets
+# that had fewer samples than the PSA; NULL without sets.
+.pex_report_psa_sets <- function(psa) {
+  if (!any(psa$model$parameters$dist == "samples")) return(NULL)
+  few <- psa$checks$message[psa$checks$section == "Samples"]
+  paste0("<p>", .pex_xml(paste(c(
+    paste("In each sample, the parameters of a set of samples (Samples for the PSA, under",
+          "Inputs) took the values of one of its samples together."), few),
+    collapse = " ")), "</p>")
+}
+
 # The scenario of a PSA (D92): its changes and the warnings of its model.
 .pex_report_psa_scenario <- function(psa) {
   sc <- psa$model$scenarios
   rows <- sc[sc$scenario == psa$scenario, , drop = FALSE]
   chk <- psa$checks
+  chk <- chk[chk$section != "Samples", , drop = FALSE]
   c(paste0("<p>This analysis is of a scenario, ", .pex_xml(psa$scenario), ": the base case ",
            "with the changes listed here. A parameter whose value the scenario changes keeps ",
            "its distribution and standard error, centered on the new value (its mean; its ",

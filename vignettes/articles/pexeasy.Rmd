@@ -1438,6 +1438,35 @@ parameter in the sample and each strategy's discounted costs, QALYs and life
 years. The app's PSA tab downloads the same table as a CSV file
 (*Download samples*), for checks or plots in other software.
 
+Some evidence comes as samples rather than as a mean and a standard error:
+the posterior samples of a network meta-analysis, or bootstrap samples of a
+regression. `pex_set_samples()` puts such a table, with a row per sample and
+a column per parameter, into the model as a set, and its parameters take the
+distribution "samples". In each sample of the PSA, the parameters of a set
+take the values of one of its samples together, which keeps their joint
+distribution, skewed or correlated as it may be. A set with as many samples
+as the PSA gives each sample of the PSA the sample with the same number; a
+larger one gives samples drawn at random without replacement, and a smaller
+one samples drawn with replacement, which `psa$checks` points out. Here 500
+illustrative samples of the relative risk of combination therapy, as a
+network meta-analysis might give them, replace its lognormal distribution,
+and the base case takes their median:
+
+```{r}
+set.seed(2)
+nma <- data.frame(rr_comb = exp(rnorm(500, log(0.509), 0.17)))
+m_nma <- pex_set_samples(m, nma, "NMA", value = "median")
+psa_nma <- pex_run_psa(m_nma, n_sim = 1000, seed = 1)
+psa_nma$checks$message
+```
+
+The other parameters keep the values they take in `psa`, which has the same
+seed. The base case and the one-way analyses use the parameter's value and
+DSA range, which `pex_dsa_fill_ranges()` can set to the quantiles of its
+samples. `pex_validate()` checks the sets, and `pex_report()` and
+`pex_methods()` list them with each parameter's number of samples, mean and
+interval.
+
 The acceptability curves say how often each strategy has the highest net
 benefit, not how much is lost when it does not. The expected loss curves of
 `pex_expected_loss()` (Alarid-Escudero et al. 2019) give the net monetary
@@ -1964,6 +1993,9 @@ A few things need R, for these reasons:
   object, which a web page cannot receive. Step 6a fits the same
   distributions to patient data or to published curves, and a model built
   in R with `pex_add_survival_fit()` opens in the app.
+- **Sets of samples** (`pex_set_samples()`): the app's PSA draws the
+  parameters of a model's sets and its files keep them, but for now only R
+  puts a new set into a model.
 - **The model of one scenario** (`pex_apply_scenario()`), for its one-way,
   threshold or two-way analyses: the app runs each scenario and the PSA of
   one; for the other analyses, make the scenario's values the base case.

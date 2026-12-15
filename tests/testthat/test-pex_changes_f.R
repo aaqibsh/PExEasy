@@ -190,6 +190,16 @@ test_that("pex_changes names the rows of patient data by patient and variable", 
   expect_identical(c(ch$old, ch$new), c("20", "25"))
 })
 
+test_that("pex_changes names the samples of a set by set, sample and parameter", {
+  old <- pex_set_samples(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.6)), "NMA")
+  new <- old
+  new$samples$value[2] <- 0.65
+  ch <- pex_changes(old, new)
+  expect_identical(ch$section, "Samples")
+  expect_identical(ch$item, "Set NMA, sample 2, hr_new")
+  expect_identical(c(ch$old, ch$new), c("0.6", "0.65"))
+})
+
 test_that("pex_changes names the settings that draw patients from the patient data", {
   old <- pex_test_des()
   new <- old

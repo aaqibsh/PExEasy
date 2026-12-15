@@ -74,6 +74,7 @@ reference:
       - pex_conversions
       - pex_se_from_ci
       - pex_set_covariance
+      - pex_set_samples
       - pex_survival
       - pex_fit_survival
       - pex_reconstruct_ipd

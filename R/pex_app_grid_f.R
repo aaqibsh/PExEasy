@@ -569,8 +569,9 @@
 # rewrites the formulas that use the old name, those of a simulation's items
 # and reactions included. Scenarios and subgroups follow renamed parameters
 # and calculations, and their calculation formulas are rewritten too;
-# correlations and parameter groups follow renamed parameters. `changed`
-# lists the sections that were rewritten, so the app can show them again.
+# correlations, parameter groups, calibration parameters and sets of samples
+# (D127) follow renamed parameters. `changed` lists the sections with grids
+# that were rewritten, so the app can show them again.
 .pex_grid_set_formula_names <- function(model, section, rows, ids) {
   old <- model[[section]]$name
   if (is.null(ids)) ids <- stats::setNames(old, sprintf("r%d", seq_along(old)))
@@ -635,6 +636,11 @@
       hit <- cp$parameter %in% names(map)
       x$calibration_parameters$parameter[hit] <- unname(map[cp$parameter[hit]])
       changed <- c(changed, "calibration_parameters")
+    }
+    sm <- x$samples
+    if (section == "parameters" && any(sm$parameter %in% names(map))) {
+      hit <- sm$parameter %in% names(map)
+      x$samples$parameter[hit] <- unname(map[sm$parameter[hit]])
     }
     if (section == "parameters") {
       for (field in c("threshold_parameter", "twoway_x", "twoway_y")) {

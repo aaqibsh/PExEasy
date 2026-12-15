@@ -1170,6 +1170,19 @@ pex_se_from_ci <- function(lower, upper, dist, level = 0.95) {
 #' \eqn{\rho}. Each parameter keeps its own distribution, and parameters
 #' without correlations get the same samples as in a model without any.
 #'
+#' Parameters with the distribution `"samples"` take no uniform number: they
+#' are drawn from their sets of samples (the `samples` of [pex_model()], see
+#' [pex_set_samples()]), after the uniform numbers of the other parameters,
+#' so that these take the values they would take with those parameters
+#' fixed. In each sample, the parameters of a set take the values of one of
+#' its samples together, which keeps their joint distribution; the sets are
+#' drawn independently, in the order of their first rows, with the rule of
+#' hesim's `custom()` distribution: a set with as many samples as `n_sim`
+#' gives sample i its sample i; a larger set, the first `n_sim` of its
+#' samples in a random order (`order(runif(n))`, without replacement); a
+#' smaller one, samples drawn with replacement (`ceiling(n * runif(n_sim))`
+#' for a set of `n` samples).
+#'
 #' @param model A `pex_model`.
 #' @param n_sim Number of samples.
 #' @param seed Random seed. If not `NULL`, [set.seed()] is called with it, so
@@ -1191,7 +1204,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
   p <- model$parameters
   out <- matrix(rep(p$value, each = n_sim), n_sim, nrow(p),
                 dimnames = list(NULL, p$name))
-  unc <- which(p$dist != "fixed")
+  unc <- which(!p$dist %in% c("fixed", "samples"))
   if (!is.null(seed)) set.seed(seed)
   u <- matrix(stats::runif(n_sim * length(unc)), n_sim, length(unc))
   r <- .pex_correlation_matrix(model)
@@ -1208,7 +1221,59 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
     k <- unc[q]
     out[, k] <- .pex_quantile(p[k, ], u[, q])
   }
+  for (set in .pex_samples_sets(model)) {
+    out[, colnames(set$values)] <- set$values[.pex_samples_rows(set$n, n_sim), , drop = FALSE]
+  }
   out
+}
+
+# The number of samples of each set of a model (D127) from which parameters
+# are drawn, named by set, in the order of the sets' first rows in the table
+# (whichever parameters are drawn). Only for samples that pass
+# .pex_check_samples().
+.pex_samples_sizes <- function(model) {
+  sm <- model$samples
+  p <- model$parameters
+  drawn <- .pex_rows(sm, sm$parameter %in% p$name[p$dist == "samples"])
+  if (nrow(drawn) == 0L) return(stats::setNames(numeric(), character()))
+  n <- tapply(drawn$sample, drawn$set, max)
+  sets <- intersect(unique(sm$set), names(n))
+  stats::setNames(as.vector(n[sets]), sets)
+}
+
+# The sets of .pex_samples_sizes(), each a list of its `name`, its number of
+# samples `n` and its `values`, a matrix with a row per sample and a column
+# per parameter drawn from it.
+.pex_samples_sets <- function(model) {
+  sizes <- .pex_samples_sizes(model)
+  sm <- model$samples
+  p <- model$parameters
+  sm <- .pex_rows(sm, sm$parameter %in% p$name[p$dist == "samples"])
+  lapply(names(sizes), function(set) {
+    rows <- sm$set == set
+    pars <- unique(sm$parameter[rows])
+    values <- matrix(NA_real_, sizes[[set]], length(pars), dimnames = list(NULL, pars))
+    values[cbind(sm$sample[rows], match(sm$parameter[rows], pars))] <- sm$value[rows]
+    list(name = set, n = sizes[[set]], values = values)
+  })
+}
+
+# The rows of a set of n samples that the N samples of a PSA take, as hesim's
+# custom() takes them: in order when there are as many, the first N of a
+# random order when there are more, and drawn with replacement when there are
+# fewer. runif() gives numbers strictly between 0 and 1, so the rows drawn
+# with replacement are 1 to n.
+.pex_samples_rows <- function(n, N) {
+  if (n == N) return(seq_len(n))
+  if (n > N) return(order(stats::runif(n))[seq_len(N)])
+  ceiling(n * stats::runif(N))
+}
+
+# The uniform numbers that .pex_samples_rows() draws for the sets of a model
+# in a PSA of N samples.
+.pex_samples_draws <- function(model, N) {
+  n <- .pex_samples_sizes(model)
+  sum(n[n > N]) + N * sum(n < N)
 }
 
 #' Run a probabilistic sensitivity analysis
@@ -1239,7 +1304,8 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   scenario changes keeps its distribution and standard error, centered on
 #'   the new value (its mean; its median for lognormal and its mode for
 #'   triangular distributions); a uniform distribution is drawn from its
-#'   minimum to its maximum whatever the value. With the same seed, the other
+#'   minimum to its maximum, and a parameter of a set of samples from its
+#'   samples, whatever the value. With the same seed, the other
 #'   parameters take the same values in every sample as in the base case's
 #'   PSA, so the two analyses differ by the scenario, not by the samples.
 #'
@@ -1251,9 +1317,11 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   `checks` (the warnings of the scenario's model that the base case does
 #'   not have, with the parameter warnings about distributions but not those
 #'   about DSA ranges or the calibration; the rounding of its time horizon to
-#'   whole cycles; and its changes of uniform parameters, which the PSA does
-#'   not use: a data frame with `section`, `item` and `message`, without rows
-#'   for the base case), `n_sim`, `seed`, the sampled parameters `params`
+#'   whole cycles; and its changes of uniform parameters and of parameters
+#'   drawn from samples, which the PSA does not use), then, for the base case
+#'   too, the sets of samples smaller than the PSA, whose samples are drawn
+#'   with replacement (section `"Samples"`): a data frame with `section`,
+#'   `item` and `message`; `n_sim`, `seed`, the sampled parameters `params`
 #'   (samples x parameters), matrices (samples x strategies) `cost`, `qaly`,
 #'   `ly` and their undiscounted versions, and `costs_by_year`: for a cohort
 #'   model whose budget impact can be computed, each sample's undiscounted
@@ -1310,9 +1378,32 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
                          .pex_num_label(uniform$value, 6), ")."),
         stringsAsFactors = FALSE))
     }
+    drawn <- .pex_samples_changes(model, rows)
+    if (nrow(drawn) > 0L) {
+      checks <- rbind(checks, data.frame(
+        section = "Parameters", item = drawn$parameter,
+        message = paste0("Parameter ", .pex_q(drawn$parameter), ": its samples are drawn ",
+                         "from the set ", .pex_q(drawn$set), " whatever its value, so the ",
+                         "PSA does not use the scenario's value (",
+                         .pex_num_label(drawn$value, 6), ")."),
+        stringsAsFactors = FALSE))
+    }
   }
   pm <- pex_sample_parameters(run_model, n_sim, seed)
   n_sim <- nrow(pm)
+  sizes <- .pex_samples_sizes(run_model)
+  few <- sizes[sizes < n_sim]
+  if (length(few) > 0L) {
+    checks <- rbind(checks, data.frame(
+      section = "Samples", item = names(few),
+      message = paste0("Set ", .pex_q(names(few)), " has ",
+                       formatC(unname(few), format = "d", big.mark = ","),
+                       " samples, fewer than the PSA's ",
+                       formatC(n_sim, format = "d", big.mark = ","),
+                       ", so they are drawn with replacement and some are used more than ",
+                       "once."),
+      stringsAsFactors = FALSE))
+  }
   prep <- .pex_prepare(run_model)
   costs_by_year <- NULL
   if (model$type == "des") {
@@ -1443,9 +1534,15 @@ print.pex_psa_summary <- function(x, ...) {
       " per QALY:\n", sep = "")
   pr <- x$prob_cost_effective
   cat(paste0("  ", pr$strategy, ": ", .pex_fmt(pr$prob, 3), collapse = "\n"), "\n")
-  if (!is.null(x$checks) && nrow(x$checks) > 0L) {
+  chk <- x$checks
+  sets <- chk$section == "Samples"
+  if (any(!sets)) {
     cat("\nWarnings of the scenario's model\n")
-    cat(paste0("  - ", x$checks$message), sep = "\n")
+    cat(paste0("  - ", chk$message[!sets]), sep = "\n")
+  }
+  if (any(sets)) {
+    cat("\nSamples for the PSA\n")
+    cat(paste0("  - ", chk$message[sets]), sep = "\n")
   }
   invisible(x)
 }
@@ -1828,13 +1925,14 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
   ic <- match(.pex_comparator(model), psa$strategies)
   inb <- nmb[, -ic, drop = FALSE] - nmb[, ic]
   # With a seed, the draws of each standard error start again from one state,
-  # past the PSA's uniforms, so that they depend neither on the other
-  # estimates nor on the PSA's samples.
+  # past the PSA's uniforms and the draws of its sets of samples, so that they
+  # depend neither on the other estimates nor on the PSA's samples.
   start <- NULL
   if (se && !is.null(seed)) {
     restore <- .pex_keep_random()
     on.exit(restore(), add = TRUE)
-    start <- .pex_seed_past(seed, nrow(psa$params) * ncol(psa$params))
+    start <- .pex_seed_past(seed, nrow(psa$params) * ncol(psa$params) +
+                              .pex_samples_draws(model, nrow(psa$params)))
   }
   values <- vapply(seq_along(groups), function(i) {
     xs <- psa$params[, groups[[i]], drop = FALSE]
@@ -2082,9 +2180,10 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   if (!is.null(seed)) {
     restore <- .pex_keep_random()
     on.exit(restore(), add = TRUE)
-    # The PSA drew one uniform per sample and uncertain parameter; skipping as
-    # many leaves the study's uniforms independent of the parameters' values.
-    .pex_seed_past(seed, n_sim * ncol(psa$params))
+    # The PSA drew one uniform per sample and uncertain parameter, and the
+    # draws of its sets of samples; skipping as many leaves the study's
+    # uniforms independent of the parameters' values.
+    .pex_seed_past(seed, n_sim * ncol(psa$params) + .pex_samples_draws(model, n_sim))
   }
   u <- matrix(stats::runif(n_sim * m), n_sim, m)
   # The draws of the standard errors start here again for each size, past the
@@ -3016,8 +3115,10 @@ pex_tornado <- function(dsa, intervention, comparator = NULL,
 #' Fill missing DSA ranges from the PSA distributions
 #'
 #' Sets `dsa_low` and `dsa_high` to the lower and upper quantiles of each
-#' parameter's distribution (by default the 2.5% and 97.5% quantiles).
-#' Parameters with a `"fixed"` distribution are left unchanged.
+#' parameter's distribution (by default the 2.5% and 97.5% quantiles), or
+#' of its samples for a parameter drawn from a set of samples (R's default
+#' quantiles, [stats::quantile()] type 7). Parameters with a `"fixed"`
+#' distribution are left unchanged.
 #'
 #' @param model A `pex_model`.
 #' @param level Width of the interval, between 0 and 1.
@@ -3037,8 +3138,14 @@ pex_dsa_fill_ranges <- function(model, level = 0.95, overwrite = FALSE) {
   }
   p <- model$parameters
   a <- (1 - level) / 2
+  sm <- model$samples
   for (k in which(p$dist != "fixed")) {
-    q <- suppressWarnings(.pex_quantile(p[k, ], c(a, 1 - a)))
+    q <- if (p$dist[k] == "samples") {
+      v <- sm$value[sm$parameter == p$name[k] & is.finite(sm$value)]
+      stats::quantile(v, c(a, 1 - a), names = FALSE)
+    } else {
+      suppressWarnings(.pex_quantile(p[k, ], c(a, 1 - a)))
+    }
     if (any(!is.finite(q))) next
     if (overwrite || !is.finite(p$dsa_low[k])) p$dsa_low[k] <- q[1L]
     if (overwrite || !is.finite(p$dsa_high[k])) p$dsa_high[k] <- q[2L]
@@ -3444,12 +3551,14 @@ pex_apply_scenario <- function(model, scenario) {
 # message. Parameter warnings concern the PSA and the DSA: the scenario
 # analysis leaves them out (`parameters = FALSE`), and the PSA of a scenario
 # keeps those about distributions, leaving out the two about DSA ranges
-# (from .pex_check_parameters()). Those about the calibration, which runs on
-# the base case alone, are left out.
+# (from .pex_check_parameters()) and the one about a value outside the range
+# of its samples, which the PSA's own warning replaces (D127). Those about
+# the calibration, which runs on the base case alone, are left out.
 .pex_scenario_warnings <- function(checks, base_keys, rows, parameters) {
   in_parameters <- checks$section == "Parameters"
-  dsa <- "DSA needs both a low and a high value|the base value is outside the DSA range"
-  left_out <- if (parameters) in_parameters & grepl(dsa, checks$message) else in_parameters
+  unused <- paste0("DSA needs both a low and a high value|the base value is outside the DSA ",
+                   "range|is outside the range of its samples")
+  left_out <- if (parameters) in_parameters & grepl(unused, checks$message) else in_parameters
   left_out <- left_out | checks$section %in% .pex_calibration_sections
   w <- checks[checks$severity == "warning" & !left_out &
                 !.pex_warning_key(checks$message) %in% base_keys, , drop = FALSE]
@@ -3468,6 +3577,18 @@ pex_apply_scenario <- function(model, scenario) {
   uniform <- p$dist == "uniform"
   data.frame(parameter = rows$input[uniform], value = rows$number[uniform],
              min = p$min[uniform], max = p$max[uniform], stringsAsFactors = FALSE)
+}
+
+# The changes of a scenario (`rows`) to parameters drawn from a set of samples
+# (D127), which a PSA draws from their samples whatever their value, with the
+# set of each.
+.pex_samples_changes <- function(model, rows) {
+  rows <- rows[rows$kind == "parameter", , drop = FALSE]
+  p <- model$parameters[match(rows$input, model$parameters$name), , drop = FALSE]
+  drawn <- p$dist == "samples"
+  sm <- model$samples
+  data.frame(parameter = rows$input[drawn], value = rows$number[drawn],
+             set = sm$set[match(rows$input[drawn], sm$parameter)], stringsAsFactors = FALSE)
 }
 
 #' Run a scenario analysis

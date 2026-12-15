@@ -284,6 +284,27 @@ test_that("the PSA's paragraph follows its seed, correlations and groups", {
   expect_match(md, "The group Rates (3 parameters) was left out", fixed = TRUE)
 })
 
+test_that("the methods say how the parameters of each set were drawn from its samples", {
+  m <- pex_set_samples(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.6, 0.7)), "NMA")
+  m <- pex_set_samples(m, data.frame(u_S = seq(0.5, 0.7, length.out = 8)), "Utility")
+  m <- pex_set_samples(m, data.frame(p_SD = c(0.08, 0.09, 0.1, 0.11, 0.12)), "Deaths")
+  md <- pex_methods(m, psa = pex_run_psa(m, n_sim = 5, seed = 1))
+  for (x in c("Samples for the PSA",
+              paste("Each value of a parameter with a named distribution was drawn by inverse",
+                    "transform sampling"),
+              paste("NMA (3 samples, fewer than the PSA's 5): samples drawn at random with",
+                    "replacement, so some were used more than once."),
+              paste("Utility (8 samples, more than the PSA's 5): 5 of its samples drawn at",
+                    "random without replacement."),
+              paste("Deaths (5 samples, as many as the PSA): each sample of the PSA took the",
+                    "sample of the set with the same number."))) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  plain <- pex_methods(pex_test_three_state(),
+                       psa = pex_run_psa(pex_test_three_state(), n_sim = 5, seed = 1))
+  expect_false(grepl("named distribution", plain, fixed = TRUE))
+})
+
 test_that("the groups table lists the parameters the EVPPI uses", {
   m <- pex_add_parameter_groups(pex_test_three_state(), data.frame(
     group = "Mixed", parameter = c("c_new", "u_H", "u_S")))

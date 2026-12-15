@@ -38,6 +38,19 @@ distributions between their normal scores, whose rank (Spearman)
 correlation is \eqn{6 \arcsin(\rho / 2) / \pi}, within 0.02 of
 \eqn{\rho}. Each parameter keeps its own distribution, and parameters
 without correlations get the same samples as in a model without any.
+
+Parameters with the distribution \code{"samples"} take no uniform number: they
+are drawn from their sets of samples (the \code{samples} of \code{\link[=pex_model]{pex_model()}}, see
+\code{\link[=pex_set_samples]{pex_set_samples()}}), after the uniform numbers of the other parameters,
+so that these take the values they would take with those parameters
+fixed. In each sample, the parameters of a set take the values of one of
+its samples together, which keeps their joint distribution; the sets are
+drawn independently, in the order of their first rows, with the rule of
+hesim's \code{custom()} distribution: a set with as many samples as \code{n_sim}
+gives sample i its sample i; a larger set, the first \code{n_sim} of its
+samples in a random order (\code{order(runif(n))}, without replacement); a
+smaller one, samples drawn with replacement (\code{ceiling(n * runif(n_sim))}
+for a set of \code{n} samples).
 }
 \examples{
 head(pex_sample_parameters(pex_example("hiv"), n_sim = 5, seed = 1))

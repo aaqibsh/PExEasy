@@ -763,6 +763,94 @@ test_that("correlated parameters keep their distributions and the others their s
   expect_error(pex_run_psa(bad, n_sim = 10), "not consistent")
 })
 
+test_that("the parameters of a set take one of its samples together, after the others' uniforms", {
+  m <- pex_test_three_state()
+  draws <- data.frame(hr_new = seq(0.5, 0.75, by = 0.05), u_S = seq(0.55, 0.65, by = 0.02))
+  ms <- pex_set_samples(m, draws, "NMA")
+  fixed <- m
+  fixed$parameters$dist[fixed$parameters$name %in% names(draws)] <- "fixed"
+  others <- c("base_rate", "p_SD", "c_new", "u_H")
+  set <- c("hr_new", "u_S")
+  same <- pex_sample_parameters(ms, n_sim = 6, seed = 9)
+  after <- .Random.seed
+  expect_equal(unname(same[, set]), unname(as.matrix(draws)))
+  expect_identical(same[, others], pex_sample_parameters(fixed, n_sim = 6, seed = 9)[, others])
+  set.seed(9)
+  stats::runif(6 * 3)
+  expect_identical(after, .Random.seed)
+
+  fewer <- pex_sample_parameters(ms, n_sim = 4, seed = 9)
+  set.seed(9)
+  stats::runif(4 * 3)
+  rows <- order(stats::runif(6))[1:4]
+  expect_equal(unname(fewer[, set]), unname(as.matrix(draws[rows, ])))
+  expect_identical(fewer[, others], pex_sample_parameters(fixed, n_sim = 4, seed = 9)[, others])
+
+  more <- pex_sample_parameters(ms, n_sim = 10, seed = 9)
+  set.seed(9)
+  stats::runif(10 * 3)
+  rows <- ceiling(6 * stats::runif(10))
+  expect_equal(unname(more[, set]), unname(as.matrix(draws[rows, ])))
+
+  two <- pex_set_samples(ms, data.frame(p_SD = c(0.08, 0.1, 0.12)), "Other")
+  s2 <- pex_sample_parameters(two, n_sim = 4, seed = 9)
+  set.seed(9)
+  stats::runif(4 * 2)
+  first <- order(stats::runif(6))[1:4]
+  second <- ceiling(3 * stats::runif(4))
+  expect_equal(unname(s2[, "hr_new"]), draws$hr_new[first])
+  expect_equal(unname(s2[, "p_SD"]), c(0.08, 0.1, 0.12)[second])
+
+  cr <- data.frame(parameter_1 = "base_rate", parameter_2 = "p_SD", correlation = 0.6)
+  expect_identical(pex_sample_parameters(pex_add_correlations(ms, cr), 6, seed = 9)[, others],
+                   pex_sample_parameters(pex_add_correlations(fixed, cr), 6, seed = 9)[, others])
+})
+
+test_that("a PSA runs the model at the sets' samples and says when a set repeats samples", {
+  ms <- pex_set_samples(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.6, 0.7)), "NMA")
+  psa <- pex_run_psa(ms, n_sim = 5, seed = 2)
+  expect_identical(psa$params, pex_sample_parameters(ms, n_sim = 5, seed = 2))
+  m_5 <- ms
+  m_5$parameters$value <- unname(psa$params[5, ms$parameters$name])
+  expect_equal(unname(psa$cost[5, ]), pex_run(m_5)$summary$cost)
+  expect_equal(psa$checks, data.frame(
+    section = "Samples", item = "NMA",
+    message = paste0("Set 'NMA' has 3 samples, fewer than the PSA's 5, so they are drawn with ",
+                     "replacement and some are used more than once.")))
+  out <- capture.output(print(summary(psa)))
+  expect_equal(out[match("Samples for the PSA", out) + 1L], paste0("  - ", psa$checks$message))
+  expect_false(any(grepl("Warnings of the scenario", out, fixed = TRUE)))
+  expect_equal(nrow(pex_run_psa(ms, n_sim = 3, seed = 2)$checks), 0)
+})
+
+test_that("the PSA of a scenario says it does not use the scenario's value of a set's parameter", {
+  ms <- pex_set_samples(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.6, 0.7)), "NMA")
+  ms <- pex_add_scenarios(ms, data.frame(scenario = "Low", input = c("hr_new", "u_H"),
+                                         value = c("0.4", "0.88")))
+  psa <- pex_run_psa(ms, n_sim = 3, seed = 2, scenario = "Low")
+  expect_equal(psa$checks, data.frame(
+    section = "Parameters", item = "hr_new",
+    message = paste0("Parameter 'hr_new': its samples are drawn from the set 'NMA' whatever ",
+                     "its value, so the PSA does not use the scenario's value (0.4).")))
+  expect_identical(psa$params[, "hr_new"], c(0.5, 0.6, 0.7))
+  expect_identical(psa$params[, "base_rate"],
+                   pex_run_psa(ms, n_sim = 3, seed = 2)$params[, "base_rate"])
+  out <- capture.output(print(summary(psa)))
+  expect_true("Warnings of the scenario's model" %in% out)
+  expect_false("Samples for the PSA" %in% out)
+})
+
+test_that("pex_dsa_fill_ranges takes the quantiles of a parameter's samples", {
+  draws <- data.frame(hr_new = c(0.3, 0.5, 0.6, 0.65, 0.9, 0.62, 0.58))
+  m <- pex_set_samples(pex_test_three_state(), draws, "NMA")
+  k <- match("hr_new", m$parameters$name)
+  f <- pex_dsa_fill_ranges(m, overwrite = TRUE)$parameters
+  expect_equal(c(f$dsa_low[k], f$dsa_high[k]), unname(quantile(draws$hr_new, c(0.025, 0.975))))
+  f <- pex_dsa_fill_ranges(m, level = 0.8, overwrite = TRUE)$parameters
+  expect_equal(c(f$dsa_low[k], f$dsa_high[k]), unname(quantile(draws$hr_new, c(0.1, 0.9))))
+  expect_equal(pex_dsa_fill_ranges(m)$parameters, m$parameters)
+})
+
 test_that("the hip replacement coefficients have their published covariance", {
   m <- pex_example("thr")
   V <- pex_thr_vcov()
@@ -1414,6 +1502,35 @@ test_that("pex_evsi draws the study after the PSA's uniforms, the same for every
   rm(".Random.seed", envir = globalenv())
   pex_evsi(psa, "p_B", "binary", n = 10)
   expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+})
+
+test_that("pex_evsi and the EVPPI's standard errors skip the sets' draws too", {
+  lin <- pex_test_linear()
+  set.seed(1)
+  big <- pex_set_samples(lin, data.frame(p_A = stats::rbeta(3000, 25, 58)), "Trial")
+  small <- pex_set_samples(lin, data.frame(p_A = stats::rbeta(500, 25, 58)), "Trial")
+  psa <- pex_run_psa(big, n_sim = 2000, seed = 7)
+  ev <- pex_evsi(psa, c("p_A", "p_B"), "trial_binary", n = 2)
+  set.seed(7)
+  stats::runif(2000 * 4 + 3000)
+  u <- matrix(stats::runif(2000 * 2), 2000, 2)
+  count_a <- stats::qbinom(u[, 1], 2, psa$params[, "p_A"])
+  count_b <- stats::qbinom(u[, 2], 2, psa$params[, "p_B"])
+  inb <- 20000 * (psa$qaly[, 2] - psa$qaly[, 1]) - (psa$cost[, 2] - psa$cost[, 1])
+  fit <- stats::ave(inb, count_a, count_b)
+  expect_equal(ev$evsi, mean(pmax(fit, 0)) - max(mean(inb), 0), tolerance = 1e-12)
+
+  past <- .pex_seed_past
+  skips <- numeric()
+  local_mocked_bindings(.pex_seed_past = function(seed, skip) {
+    skips <<- c(skips, skip)
+    past(seed, skip)
+  })
+  pex_evppi(psa, parameters = "p_A", se = TRUE)
+  pex_evppi(pex_run_psa(small, n_sim = 2000, seed = 7), parameters = "p_A", se = TRUE)
+  pex_evppi(pex_run_psa(lin, n_sim = 2000, seed = 7), parameters = "p_A", se = TRUE)
+  pex_evsi(psa, "p_A", "binary", n = 10)
+  expect_equal(skips, c(2000 * 4 + 3000, 2000 * 4 + 2000, 2000 * 4, 2000 * 4 + 3000))
 })
 
 test_that("pex_evsi regresses on the other count for each value of a count with few values", {

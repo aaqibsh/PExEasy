@@ -3475,18 +3475,22 @@ if (has("hesim", "data.table")) {
          u = fixed(u_mean), c_med = fixed(c_med_mean),
          c_Standard = c_Standard, c_NP1 = c_NP1)
   }, n = 1))
+  # The vignette's distributions, for n samples.
+  thr_rng <- function(n) {
+    define_rng({
+      list(omrPTHR = beta_rng(shape1 = omrPTHR_shape1, shape2 = omrPTHR_shape2),
+           rr_coef = multi_normal_rng(mu = rr_coef, Sigma = rr_vcov),
+           mr_female = fixed(mr_female),
+           omrRTHR = beta_rng(shape1 = omrRTHR_shape1, shape2 = omrRTHR_shape2),
+           rrr = beta_rng(shape1 = rrr_shape1, shape2 = rrr_shape2),
+           u = beta_rng(mean = u_mean, sd = u_se),
+           c_med = gamma_rng(mean = c_med_mean, sd = c_med_se),
+           c_Standard = c_Standard, c_NP1 = c_NP1)
+    }, n = n)
+  }
   n_psa <- 5000
   set.seed(12345)
-  ref <- thr_run(define_rng({
-    list(omrPTHR = beta_rng(shape1 = omrPTHR_shape1, shape2 = omrPTHR_shape2),
-         rr_coef = multi_normal_rng(mu = rr_coef, Sigma = rr_vcov),
-         mr_female = fixed(mr_female),
-         omrRTHR = beta_rng(shape1 = omrRTHR_shape1, shape2 = omrRTHR_shape2),
-         rrr = beta_rng(shape1 = rrr_shape1, shape2 = rrr_shape2),
-         u = beta_rng(mean = u_mean, sd = u_se),
-         c_med = gamma_rng(mean = c_med_mean, sd = c_med_se),
-         c_Standard = c_Standard, c_NP1 = c_NP1)
-  }, n = n_psa))
+  ref <- thr_run(thr_rng(n_psa))
   ours <- pex_run_psa(pex_example("thr"), n_sim = n_psa, seed = 12345)
   # Each statistic with its standard error: means, standard deviations (by
   # the delta method, from the fourth central moment) and a probability.
@@ -3524,6 +3528,53 @@ if (has("hesim", "data.table")) {
             c("Standard", "NP1", "Standard", "NP1", "NP1", "NP1", "NP1"),
             a[, 1], b[, 1], 3 * sqrt(a[, 2]^2 + b[, 2]^2))
   )
+
+  # A set of samples (D127): 2,000 samples of the uncertain parameters drawn
+  # by hesim from the vignette's distributions, which hesim takes with
+  # custom() and PEx Easy as a set of samples of its example. With as many PSA
+  # samples as the set has, both take the samples in order, so each sample's
+  # costs and QALYs agree.
+  n_set <- 2000
+  set.seed(2027)
+  set_draws <- eval_rng(thr_rng(n_set), params = thr_params)
+  set_table <- data.frame(
+    omrPTHR = set_draws$omrPTHR, omrRTHR = set_draws$omrRTHR, rrr = set_draws$rrr,
+    cons = set_draws$rr_coef$cons, ageC = set_draws$rr_coef$age,
+    maleC = set_draws$rr_coef$male, lngamma = set_draws$rr_coef$lngamma,
+    lnrrNP1 = set_draws$rr_coef$np1, u_successP = set_draws$u$SuccessP,
+    u_revisionTHR = set_draws$u$Revision, u_successR = set_draws$u$SuccessR,
+    c_revisionTHR = set_draws$c_med$Revision)
+  set_ref <- thr_run(define_rng({
+    list(omrPTHR = custom(draws$omrPTHR), rr_coef = custom(as.matrix(draws$rr_coef)),
+         mr_female = fixed(mr_female), omrRTHR = custom(draws$omrRTHR),
+         rrr = custom(draws$rrr), u = custom(as.matrix(draws$u)),
+         c_med = custom(as.matrix(draws$c_med)), c_Standard = c_Standard, c_NP1 = c_NP1)
+  }, n = n_set, draws = set_draws))
+  set_ours <- pex_run_psa(pex_set_samples(pex_example("thr"), set_table, "hesim"),
+                          n_sim = n_set, seed = 1)
+  # The sample of each strategy whose costs (or QALYs) differ most, and the
+  # share of the samples in which NP1 is cost-effective.
+  set_worst <- function(ours, theirs) {
+    k <- cbind(apply(abs(ours - theirs), 2, which.max), 1:2)
+    list(ours = ours[k], theirs = theirs[k])
+  }
+  set_ce <- function(psa) {
+    mean(2200 * (psa$qaly[, 2] - psa$qaly[, 1]) - (psa$cost[, 2] - psa$cost[, 1]) > 0)
+  }
+  worst_cost <- set_worst(set_ours$cost, set_ref$cost)
+  worst_qaly <- set_worst(set_ours$qaly, set_ref$qaly)
+  set_hesim <- c(colMeans(set_ref$cost), colMeans(set_ref$qaly), worst_cost$theirs,
+                 worst_qaly$theirs, set_ce(set_ref))
+  checks$hesim_thr_set <- compare(
+    "hesim set of samples", version_of("hesim"),
+    "THR, PSA of one set of 2,000 samples (custom())",
+    c("mean cost", "mean cost", "mean QALYs", "mean QALYs",
+      rep(c("cost of the sample that differs most", "QALYs of the sample that differs most"),
+          each = 2), "probability cost-effective, WTP 2,200"),
+    c(rep(c("Standard", "NP1"), 4), "NP1"),
+    c(colMeans(set_ours$cost), colMeans(set_ours$qaly), worst_cost$ours, worst_qaly$ours,
+      set_ce(set_ours)),
+    set_hesim, exact(set_hesim))
 }
 
 # hesim: multinomial logistic regressions -------------------------------------------

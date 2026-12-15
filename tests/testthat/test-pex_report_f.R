@@ -232,6 +232,21 @@ test_that("the report lists the correlations between parameters", {
                      fixed = TRUE))
 })
 
+test_that("the report shows the sets of samples and says which the PSA repeated", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_set_samples(pex_test_three_state(), data.frame(hr_new = c(0.5, 0.6, 0.7),
+                                                          u_S = c(0.5, 0.6, 0.64)), "NMA")
+  html <- pex_report(m, psa = pex_run_psa(m, n_sim = 5, seed = 1))
+  expect_match(html, "<td>samples</td><td>3 samples of set NMA</td>", fixed = TRUE)
+  expect_match(html, "<caption>Samples for the PSA</caption>", fixed = TRUE)
+  expect_match(html, paste0("<tr><td>NMA</td><td>hr_new</td><td class=\"num\">3</td>",
+                            "<td class=\"num\">0.6</td><td class=\"num\">0.505</td>",
+                            "<td class=\"num\">0.695</td></tr>"), fixed = TRUE)
+  expect_match(html, paste0("Set &#39;NMA&#39; has 3 samples, fewer than the PSA&#39;s 5, so ",
+                            "they are drawn with replacement"), fixed = TRUE)
+  expect_false(grepl("Samples for the PSA", pex_report(pex_test_three_state()), fixed = TRUE))
+})
+
 test_that("the report shows which states track the time in them", {
   skip_if_not_installed("jsonlite")
   html <- pex_report(pex_example("sick_sicker_time"))

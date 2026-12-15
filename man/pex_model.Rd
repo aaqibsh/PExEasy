@@ -38,7 +38,8 @@ pex_model(
   calibration_targets = NULL,
   calibration_parameters = NULL,
   nodes = NULL,
-  node_values = NULL
+  node_values = NULL,
+  samples = NULL
 )
 }
 \arguments{
@@ -63,11 +64,11 @@ horizon).}
 
 \item{parameters}{Data frame of input parameters: \code{name}, \code{description},
 \code{value} (base case), \code{dist} (\code{"fixed"}, \code{"normal"}, \code{"beta"}, \code{"gamma"},
-\code{"lognormal"}, \code{"uniform"} or \code{"triangular"}), \code{se} (standard error for
-normal, beta and gamma; standard error on the log scale for lognormal,
-whose \code{value} is the median), \code{min} and \code{max} (uniform and triangular,
-whose mode is \code{value}), \code{dsa_low} and \code{dsa_high} (bounds for
-deterministic sensitivity analysis).}
+\code{"lognormal"}, \code{"uniform"}, \code{"triangular"} or \code{"samples"}, drawn from the
+\code{samples}), \code{se} (standard error for normal, beta and gamma; standard
+error on the log scale for lognormal, whose \code{value} is the median), \code{min}
+and \code{max} (uniform and triangular, whose mode is \code{value}), \code{dsa_low} and
+\code{dsa_high} (bounds for deterministic sensitivity analysis).}
 
 \item{calculations}{Data frame of calculated parameters: \code{name},
 \code{description}, \code{expression}. They may be listed in any order.}
@@ -293,6 +294,18 @@ into the node from its parent; \code{"C"} or \code{"#"} is one minus the other
 branches of the parent, at most once among them), a cost category (a cost
 per person who reaches the node), \code{"qaly"} or \code{"ly"} (QALYs or life years
 per person who reaches it). Missing values are 0.}
+
+\item{samples}{For the probabilistic analysis, sets of samples of
+parameters, such as the posterior samples of a network meta-analysis,
+in a long data frame: \code{set} (the set's name), \code{sample} (1, 2, ...),
+\code{parameter} and \code{value}. Each parameter of a set has one value for each
+sample from 1 to the set's last, and a parameter is in one set only. A
+parameter whose \code{dist} is \code{"samples"} is drawn from its set: in each
+sample of the PSA, the parameters of a set take one of its samples
+together (see \code{\link[=pex_sample_parameters]{pex_sample_parameters()}}), so they keep their joint
+distribution and cannot be in \code{correlations}. Their \code{value} is the base
+case. \code{\link[=pex_set_samples]{pex_set_samples()}} puts a table with a column per parameter into
+the model.}
 }
 \value{
 An object of class \code{pex_model}.
