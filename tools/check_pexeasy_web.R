@@ -12,7 +12,8 @@
 # decision tree, a PSA's summary with the app's seed and the line under its
 # acceptability curves with the pointer on them, the first line of the
 # methods, the analysis settings of the model saved after the PSA, a survival
-# curve made from its parameters and the refusal of a simulation file.
+# curve made from its parameters, a set of samples read from a file with the
+# PSA that draws it, and the refusal of a simulation file.
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
 # passes, 1 otherwise.
@@ -137,6 +138,43 @@ main <- function(args) {
     parameters = unname(Map(c, p$name, p$dist)), formula = curve$formulas$probability,
     added = paste0("The model now has the curve's ", nrow(p), " parameters (",
                    paste(p$name, collapse = ", "), ") and their correlation."))
+
+  # A set of THR's utilities read from a file on 5. Parameters (Samples for
+  # the PSA) while the THR model is open, with the base case at the means of
+  # the samples, then the PSA with the example's analysis settings: the
+  # file's note, the note of the set added, the table of the sets, the PSA's
+  # summary and its note on the set (R/pex_app_samples_f.R, and
+  # output$psa_summary and output$psa_note in R/pex_app_f.R).
+  set.seed(1)
+  k <- 300L
+  samples_file <- file.path(work, "utilities.csv")
+  utils::write.csv(data.frame(draw = seq_len(k), u_successP = stats::rbeta(k, 120, 21),
+                              u_successR = stats::rbeta(k, 87, 29)),
+                   samples_file, row.names = FALSE)
+  x <- .pex_read_data_file(samples_file, min_columns = 1L)
+  lines <- which(grepl("[^[:space:]]", .pex_file_lines(samples_file)))[-1L]
+  cols <- .pex_samples_columns(x, lines, thr$parameters$name)
+  with_set <- pex_set_samples(thr, cols$samples, "utilities", "mean")
+  st <- .pex_samples_summary(with_set)
+  num <- \(v) .pex_num_label(v, 4)
+  a <- thr$analysis_settings
+  stopifnot(isTRUE(is.finite(a$psa_seed)))
+  set_psa <- pex_run_psa(with_set, n_sim = a$psa_samples, seed = a$psa_seed,
+                         chunk_size = max(100L, ceiling(a$psa_samples / 20)))
+  sm <- summary(set_psa)
+  r <- sm$results
+  expected$samples <- list(
+    file = normalizePath(samples_file),
+    file_note = .pex_samples_file_note(x, lines, basename(samples_file), thr$parameters$name),
+    added = .pex_samples_added("utilities", colnames(cols$samples), k, "mean", FALSE),
+    table = unname(Map(c, st$set, st$parameter, formatC(st$n, format = "d", big.mark = ","),
+                       num(st$mean), num(st$lower), num(st$upper))),
+    psa_rows = unname(Map(c, r$strategy,
+                          .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
+                          .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3,
+                                            small = TRUE),
+                          .pex_fmt(sm$prob_cost_effective$prob, 3))),
+    psa_note = I(set_psa$checks$message[set_psa$checks$section == "Samples"]))
 
   simulation_file <- file.path(work, "simulation.json")
   pex_write_json(pex_example("warden_ssd"), simulation_file)

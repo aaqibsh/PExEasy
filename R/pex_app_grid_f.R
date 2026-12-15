@@ -125,8 +125,11 @@
                          .pex_col("input", "Change", "select",
                                   unique(c(model$parameters$name, model$calculations$name))),
                          .pex_col("value", "Value in the subgroup", "formula")),
+  # The parameters of sets of samples have the correlations of their samples
+  # (D127).
   correlations = {
-    uncertain <- model$parameters$name[model$parameters$dist != "fixed"]
+    p <- model$parameters
+    uncertain <- p$name[!p$dist %in% c("fixed", "samples")]
     list(.pex_col("parameter_1", "Parameter", "select", uncertain),
          .pex_col("parameter_2", "Correlated with", "select", uncertain),
          .pex_col("correlation", "Correlation", "number"))
@@ -570,8 +573,9 @@
 # and reactions included. Scenarios and subgroups follow renamed parameters
 # and calculations, and their calculation formulas are rewritten too;
 # correlations, parameter groups, calibration parameters and sets of samples
-# (D127) follow renamed parameters. `changed` lists the sections with grids
-# that were rewritten, so the app can show them again.
+# (D127) follow renamed parameters, and the samples of a deleted parameter
+# go. `changed` lists the sections with grids that were rewritten, so the app
+# can show them again.
 .pex_grid_set_formula_names <- function(model, section, rows, ids) {
   old <- model[[section]]$name
   if (is.null(ids)) ids <- stats::setNames(old, sprintf("r%d", seq_along(old)))
@@ -648,6 +652,12 @@
         if (isTRUE(v %in% names(map))) x$analysis_settings[[field]] <- unname(map[[v]])
       }
     }
+  }
+  # A deleted parameter's row takes its samples, unless a row still has its
+  # name; a set left without parameters is gone.
+  if (section == "parameters") {
+    gone <- x$samples$parameter %in% setdiff(setdiff(old, was), new_names)
+    if (any(gone)) x$samples <- .pex_rows(x$samples, !gone)
   }
   list(model = .pex_as_model(x), ids = stats::setNames(new_names, row_ids),
        error = NULL, changed = changed)

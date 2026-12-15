@@ -72,6 +72,15 @@ test_that(".pex_read_data_file names what it cannot read", {
                "Every column needs a name of its own in the first line of the file.", fixed = TRUE)
 })
 
+test_that(".pex_read_data_file reads one column when asked to", {
+  path <- tempfile(fileext = ".csv")
+  writeLines(c("hr", "0.8", "", "0.9 "), path)
+  expect_equal(.pex_read_data_file(path, min_columns = 1L), data.frame(hr = c(0.8, 0.9)))
+  expect_error(.pex_read_data_file(path), "The file has only one column", fixed = TRUE)
+  writeLines(c("hr,", "0.8,", "0.9,"), path)
+  expect_equal(.pex_read_data_file(path, min_columns = 1L), data.frame(hr = c(0.8, 0.9)))
+})
+
 test_that(".pex_read_data_file reads Latin-1 and keeps numbers written with commas as text", {
   path <- tempfile(fileext = ".csv")
   writeLines(c("time;event", "1,5;1", "2;0"), path)

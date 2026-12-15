@@ -301,6 +301,43 @@ test_that("correlations grid offers the uncertain parameters and follows renames
   expect_false(any(pex_validate(out$model)$severity == "error"))
 })
 
+test_that("the correlations grid leaves out parameters drawn from samples", {
+  m <- pex_set_samples(pex_example("thr"), data.frame(u_successP = c(0.8, 0.85, 0.9)), "U")
+  g <- .pex_grid_get(m, "correlations")
+  uncertain <- m$parameters$name[!m$parameters$dist %in% c("fixed", "samples")]
+  expect_equal(g$columns[[1]]$options, uncertain)
+  expect_equal(g$columns[[2]]$options, uncertain)
+  expect_false("u_successP" %in% uncertain)
+})
+
+test_that("the samples of a set follow a renamed parameter and leave with a deleted one", {
+  m <- pex_set_samples(pex_example("thr"),
+                       data.frame(u_successP = c(0.8, 0.85), u_successR = c(0.7, 0.75)), "U")
+  g <- .pex_grid_get(m, "parameters")
+  rows <- g$rows
+  rows$name[rows$name == "u_successP"] <- "u_primary"
+  out <- .pex_grid_set(m, "parameters", rows, ids = grid_ids(g))$model
+  expect_identical(out$samples$parameter, rep(c("u_primary", "u_successR"), each = 2L))
+  expect_false(any(pex_validate(out)$section == "Samples"))
+  g <- .pex_grid_get(out, "parameters")
+  out2 <- .pex_grid_set(out, "parameters", g$rows[g$rows$name != "u_primary", ],
+                        ids = grid_ids(g))$model
+  expect_identical(out2$samples$parameter, rep("u_successR", 2L))
+  expect_identical(out2$samples$value, c(0.7, 0.75))
+  expect_false(any(pex_validate(out2)$section == "Samples"))
+  g <- .pex_grid_get(out2, "parameters")
+  out3 <- .pex_grid_set(out2, "parameters", g$rows[g$rows$name != "u_successR", ],
+                        ids = grid_ids(g))$model
+  expect_identical(nrow(out3$samples), 0L)
+  # A parameter deleted and added again in one edit keeps its samples.
+  g <- .pex_grid_get(out2, "parameters")
+  rows <- g$rows[c(setdiff(seq_len(nrow(g$rows)), which(g$rows$name == "u_successR")),
+                   which(g$rows$name == "u_successR")), ]
+  rows$.id[nrow(rows)] <- "new"
+  out4 <- .pex_grid_set(out2, "parameters", rows, ids = grid_ids(g))$model
+  expect_identical(out4$samples, out2$samples)
+})
+
 test_that("parameter grid coerces numbers and keeps blanks as NA", {
   m <- pex_test_three_state()
   g <- .pex_grid_get(m, "parameters")

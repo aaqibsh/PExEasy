@@ -199,7 +199,8 @@
   option = c("discount_timing", "correlations", "value_of_information", "r_script",
              "accumulate"),
   reason = c("a convention; the default, from the start of the cycle, is the usual one",
-             "they come from the covariance matrix of a regression",
+             paste("they come from the covariance matrix of a regression or the samples",
+                   "of a Bayesian analysis"),
              paste("they inform decisions about further research, after the standard",
                    "results of the PSA"),
              "for R users",
@@ -234,6 +235,7 @@
     if (nrow(model$correlations) > 0L) {
       "correlations between parameters (Build > 5. Parameters)"
     },
+    if (nrow(model$samples) > 0L) "sets of samples for the PSA (Build > 5. Parameters)",
     if (nrow(model$parameter_groups) > 0L) {
       paste("groups of parameters for the value of information", psa)
     },

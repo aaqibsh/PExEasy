@@ -635,6 +635,12 @@ pexeasy_app <- function(model = NULL) {
     "Parameters whose uncertainty is linked, such as the coefficients of one",
     "regression. The PSA draws them together, with the correlations given in",
     "Build > 5. Parameters, instead of independently."),
+  "Set of samples" = paste(
+    "Samples of several parameters from one analysis, such as the posterior",
+    "samples of a network meta-analysis, with a row per sample. In each sample",
+    "of the PSA, the parameters of a set take the values of one of its samples",
+    "together, which keeps their correlations. Build > 5. Parameters adds a set",
+    "from a file (expert view)."),
   "Standard error from a confidence interval" = paste(
     "Published values usually come with a 95% confidence interval. The",
     "standard error is about the interval's width divided by 3.92 (2 x 1.96);",
@@ -1351,7 +1357,8 @@ pexeasy_app <- function(model = NULL) {
                    "divided by the product of their SEs:", shiny::em("Paste a matrix"),
                    "fills them in."),
           .pex_grid_div("grid_correlations"),
-          shiny::actionButton("mx_open", "Paste a matrix")), "correlations"))),
+          shiny::actionButton("mx_open", "Paste a matrix")), "correlations"),
+        .pex_samples_panel())),
     bslib::nav_panel(
       "6. Transitions", value = "transitions",
       .pex_intro(shiny::p(
@@ -3036,6 +3043,8 @@ pexeasy_app <- function(model = NULL) {
     # Build a model step by step: a Markov model from questions in plain words
     # (D124).
     wizard <- .pex_wizard_server(input, output, session, replace_model)
+    # Sets of samples for the PSA (D127).
+    .pex_samples_server(input, output, session, model, set_model, push_grid)
     # Standard errors and correlations from a pasted matrix (D65).
     mx_error <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$mx_open, {
@@ -4109,19 +4118,27 @@ pexeasy_app <- function(model = NULL) {
       if (!is.numeric(hi) || !is.finite(hi) || hi <= 0) hi <- 100000
       seq(0, hi, length.out = 101)
     })
+    # The scenario's warnings, then the sets of samples smaller than the PSA
+    # (D127), of the base case or a scenario.
     output$psa_note <- shiny::renderUI({
       r <- psa_res()
       p <- if (!is.null(r)) r$res
+      chk <- p$checks
+      sets <- chk$section == "Samples"
       shiny::tagList(
         stale_note(r),
         if (!is.null(p$scenario)) {
           shiny::div(class = "alert alert-light py-2",
                      paste0("This PSA is of the scenario ", p$scenario, ": the base case with ",
                             "its changes (Sensitivity > Scenarios)."),
-                     if (nrow(p$checks) > 0L) {
+                     if (any(!sets)) {
                        shiny::tagList("Warnings of the scenario's model:",
-                                      shiny::tags$ul(lapply(p$checks$message, shiny::tags$li)))
+                                      shiny::tags$ul(lapply(chk$message[!sets], shiny::tags$li)))
                      })
+        },
+        if (any(sets)) {
+          shiny::div(class = "alert alert-light py-2", "Samples for the PSA:",
+                     shiny::tags$ul(lapply(chk$message[sets], shiny::tags$li)))
         })
     })
     output$psa_summary <- shiny::renderTable({

@@ -11,7 +11,8 @@
 // them, reads a tornado diagram at the pointer, runs a PSA, reads its
 // acceptability curves at the pointer, downloads
 // the report and the methods, saves the model and opens it again, makes a
-// survival curve from its parameters and adds it, opens a simulation file,
+// survival curve from its parameters and adds it, adds a set of samples
+// from a file and runs the PSA that draws it, opens a simulation file,
 // which the web version refuses, and opens a link in a new page. What the
 // app shows must be what R computes, and opening a model must not ask first
 // once its changes are saved, nor leave a step to undo or a change to save.
@@ -361,12 +362,13 @@ async function main() {
     fail(root + " has no index.html: build the web version first (tools/build_pexeasy_web.R).");
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
-  for (const key of ["hiv", "thr", "tree", "psa", "curve", "simulation_file", "refusal"]) {
+  for (const key of ["hiv", "thr", "tree", "psa", "curve", "samples", "simulation_file",
+                     "refusal"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
   }
-  const { hiv, thr, tree, psa, curve } = expected;
+  const { hiv, thr, tree, psa, curve, samples } = expected;
   const { chromium } = loadPlaywright();
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
   const t0 = Date.now();
@@ -505,6 +507,38 @@ async function main() {
         marked: document.getElementById("dl_json_nav").classList.contains("pex-unsaved")
       })), (found) => found.undo && !found.marked);
       return "its note, parameters and formula as R's; added, then undone";
+    });
+    await run("set of samples", async () => {
+      await openTab(frame, "Build", "5. Parameters");
+      const text = (id) => frame.evaluate((id) => document.getElementById(id).innerText.trim(), id);
+      // The panel's outputs show once it is open.
+      await frame.click("button.accordion-button:has-text('Samples for the PSA')");
+      await frame.setInputFiles("#smp_file", samples.file);
+      await waitUntil("R's note " + show(samples.file_note), () => text("smp_file_note"),
+                      (note) => note === samples.file_note);
+      await frame.check("input[name='smp_value'][value='mean']");
+      await sent(frame, "smp_value", "mean");
+      await frame.click("#smp_add");
+      await waitUntil("R's note " + show(samples.added), () => text("smp_note"),
+                      (note) => note === samples.added);
+      await waitUntil("R's table " + show(samples.table), () => tableRows(frame, "smp_table"),
+                      (rows) => same(rows, samples.table));
+      await openTab(frame, "Sensitivity", "Probabilistic (PSA)");
+      await frame.click("#run_psa");
+      await waitUntil("R's summary " + show(samples.psa_rows),
+                      () => tableRows(frame, "psa_summary"),
+                      (rows) => same(rows, samples.psa_rows));
+      await waitUntil("R's note " + show(samples.psa_note), () => text("psa_note"),
+                      (note) => samples.psa_note.every((line) => note.includes(line)));
+      // Undo leaves the model as it was opened, so the next one opens
+      // without asking.
+      await frame.click("#undo");
+      await waitUntil("nothing to undo or save", () => frame.evaluate(() => ({
+        undo: document.getElementById("undo").disabled,
+        marked: document.getElementById("dl_json_nav").classList.contains("pex-unsaved")
+      })), (found) => found.undo && !found.marked);
+      return "the file's note, the set and its table as R's; the PSA's summary and note as " +
+        "R's; undone";
     });
     await run("decision tree", async () => {
       await openExample(frame, "migraine_tree", tree);

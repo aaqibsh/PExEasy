@@ -1465,7 +1465,10 @@ seed. The base case and the one-way analyses use the parameter's value and
 DSA range, which `pex_dsa_fill_ranges()` can set to the quantiles of its
 samples. `pex_validate()` checks the sets, and `pex_report()` and
 `pex_methods()` list them with each parameter's number of samples, mean and
-interval.
+interval. In the app, *Samples for the PSA* under 5. Parameters (expert
+view) adds a set from a CSV or text file whose columns are named after the
+parameters, and removes one; the PSA tab lists the sets smaller than the
+PSA.
 
 The acceptability curves say how often each strategy has the highest net
 benefit, not how much is lost when it does not. The expected loss curves of
@@ -1957,6 +1960,7 @@ functions do it in R:
 | Build a model | *Build*, steps 1 to 8, with diagrams of the states, events or tree | `pex_model()`, `pex_settings()`, `pex_example()`, `pex_diagram_svg()` |
 | Standard errors from a confidence interval | 5. Parameters | `pex_se_from_ci()` |
 | Correlations between parameters | 5. Parameters, *Paste a matrix* (expert view) | `pex_set_covariance()` |
+| Sets of samples for the PSA | 5. Parameters, *Samples for the PSA* (expert view) | `pex_set_samples()` |
 | DSA ranges from the distributions | 5. Parameters | `pex_dsa_fill_ranges()` |
 | Survival curves | 6a. Fit survival curves | `pex_fit_survival()`, `pex_reconstruct_ipd()`, `pex_survival_curve()`, `pex_add_survival_fit()` |
 | What each event of a simulation changes | 7. Reactions and outcomes | `pex_event_effects()` |
@@ -1993,9 +1997,6 @@ A few things need R, for these reasons:
   object, which a web page cannot receive. Step 6a fits the same
   distributions to patient data or to published curves, and a model built
   in R with `pex_add_survival_fit()` opens in the app.
-- **Sets of samples** (`pex_set_samples()`): the app's PSA draws the
-  parameters of a model's sets and its files keep them, but for now only R
-  puts a new set into a model.
 - **The model of one scenario** (`pex_apply_scenario()`), for its one-way,
   threshold or two-way analyses: the app runs each scenario and the PSA of
   one; for the other analyses, make the scenario's values the base case.

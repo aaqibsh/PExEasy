@@ -4589,7 +4589,21 @@ later), **Open** (needs your input before going further).
   checks: each row's set, sample, parameter and value; a parameter in
   one set only, with a value for each sample; no correlations of a set's
   parameters; and warnings of samples that the PSA does not use and of a
-  value outside the range of its samples.
+  value outside the range of its samples. (10.41b) The app's 5.
+  Parameters has a panel *Samples for the PSA*, hidden in the guided view
+  with the correlations (it takes their option, so the list of options
+  stays as it is): it adds a set from a CSV or text file whose columns
+  are named after parameters, other columns left out and a value that is
+  not a number named by its line (in a file of one column, a blank line
+  between values too), and removes a set; each is one change that Undo
+  takes back. A set that replaces one names the parameters it no longer
+  has, which become fixed. The correlations' grid no longer offers the
+  parameters of sets, a parameter deleted in the parameters' grid takes
+  its samples with it, and the PSA tab lists the sets smaller than the
+  PSA, apart from a scenario's warnings. A set can have a million rows:
+  the model's reading and checks look at the names of its sets and
+  parameters first, and the panel follows the samples only when they
+  change.
 - **Why:** evidence often comes as samples: the posterior samples of a
   network meta-analysis, bootstrap samples of a regression. Summarized
   by means, standard errors and a Gaussian copula (D53, D65), they lose

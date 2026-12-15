@@ -836,6 +836,13 @@ a value in a way `testServer()` cannot show it:
    would also leave out the Settings section
    (`chk <- chk[!chk$message %in% base & chk$section != "Settings", ]`);
    a probe with that change passes all 16 expectations.
+61. (10.41b, a failure of the new test) `test-pex_app_samples_f.R`: "the
+   samples panel is in the expert view's parameters page" calls
+   `pex_ui_tags()` and `pex_has_class()`, which only
+   `test-pex_app_guided_f.R` defines, so the block stops with "could not
+   find function". With permission, the block would move to
+   `test-pex_app_guided_f.R`, next to the other blocks of the expert
+   view; a probe that runs its body after that file's helpers passes.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -17953,3 +17960,186 @@ was centered on its new value, also when it is drawn from a set: they
 now say, as for a uniform parameter, that the scenario's value was not
 used. No test covers (4) and (5); 10.41b's tests of the app will cover
 the rename.
+
+Design (10.41b). The app adds and removes sets of samples; until now only
+R could put one into a model (10.41a), though the app's PSA drew them.
+
+- The expert view's 5. Parameters gets a panel *Samples for the PSA (for
+  example of a network meta-analysis)*, after the correlations, which says
+  what a set is and how the PSA draws it; that the parameters of a set
+  take the distribution "samples" and lose their correlations; and that
+  the base case and the one-way analyses use each parameter's value and
+  DSA range. Then a table of the sets, as the report's (Set, Parameter,
+  Samples, Mean, 2.5%, 97.5%), or a line that the model has none.
+- Adding a set: a file of samples (CSV, TSV or text with a row per sample
+  and a column per parameter, the names in its first line, read as page
+  6a reads patient data, one column being enough). Its note says how many
+  rows and columns were read, which columns are named after parameters
+  and which are left out because no parameter has their names. Then the
+  set's name (blank: the file's name without its extension), the values
+  of its parameters in the base case (kept, or the samples' means or
+  medians) and *Add the set*: `pex_set_samples()`, one change that Undo
+  takes back. A set with the name of one in the table replaces it. The
+  columns taken are checked first, so that a message names the file's
+  line.
+- Removing a set: the set and *Remove the set*: its parameters become
+  fixed; one change that Undo takes back.
+- The correlations' grid no longer offers the parameters of sets, which
+  10.41a refuses there. Deleting a parameter in the parameters' grid
+  removes its samples from its set, as renaming it renames them (10.41a's
+  review); a set left without parameters is gone.
+- The PSA tab shows the PSA's "Samples" rows (a set smaller than the
+  PSA), of the base case or a scenario, apart from the scenario's
+  warnings, as `print()` does.
+- The guided view hides the panel, as it hides the correlations: the
+  panel takes the correlations' option, whose reason names the samples
+  too, so the list of the expert view's options stays as it is. The
+  guided view's Status lists "sets of samples for the PSA (Build > 5.
+  Parameters)" when the model has any.
+- Help: a glossary entry *Set of samples*. The guide: a row of the table
+  of the app and R replaces the bullet that only R adds a set, and the
+  PSA section says where the app adds one.
+- The web version has the panel too. Its check (D117) adds a set of
+  THR's utilities from a file, runs the PSA, compares the table, the
+  note and the PSA's summary with R's, and takes the set back with Undo.
+
+Specification (10.41b).
+
+1. `.pex_read_data_file(path, min_columns = 2L)`: the samples' file
+   passes `min_columns = 1L`, so one column is read (sep "" when the
+   first line has no tab, semicolon or comma); with 2 the refusal of one
+   column stays as it is.
+2. `R/pex_app_samples_f.R`: `.pex_samples_panel()`, the panel (in
+   `.pex_expert(..., "correlations")`): text; `smp_table`; `smp_file`
+   (fileInput, accept .csv, .tsv, .txt) and `smp_file_note`; `smp_set`
+   (text, placeholder "Blank: the file's name"); `smp_value` (radio:
+   "Keep their values" keep, "The means of their samples" mean, "The
+   medians of their samples" median); `smp_add`; `smp_note`;
+   `smp_remove_set` (select of the sets) and `smp_remove`.
+3. `.pex_samples_columns(x, lines, parameters)`: `x` the file's data,
+   `lines` the file's line of each row, `parameters` the model's names.
+   Returns a list with `samples` (a matrix of the columns named after
+   parameters, in the file's order) and `left_out` (the other names), or
+   stops: "No column of the file is named after a parameter of the model:
+   name the columns after the parameters of the table above, such as
+   'p'." (the first parameter; "..., in 5. Parameters." when there are
+   none); "Column 'p' of the file has no value on line 7."; "Column 'p'
+   of the file has 'abc' on line 7, which is not a number: write numbers
+   with a point for decimals, such as 0.85."; "Column 'p' of the file has
+   'Inf' on line 7, which is not a finite number." Text cells are kept as
+   they are in the file (`.pex_read_data_file()` reads a column with text
+   as text, so "abc" and "0,85" are seen as written).
+4. `.pex_samples_file_note(x, file_name, parameters)`: "500 samples
+   (rows) and 3 columns read from nma.csv. Columns taken: hr_b and hr_c.
+   Left out, as no parameter has this name: d." ("these names" for
+   several; no such sentence when all are taken; with none taken, item
+   3's first message, as an error).
+5. Server, `.pex_samples_server(input, output, session, model, set_model,
+   push_grid)`: reads the file on upload (a file that cannot be read
+   removes the one read before; its note is the error); the note follows
+   the parameters. *Add the set*: "Choose a file of samples first." with
+   no file; the set's name is `smp_set` trimmed, or the file's name
+   without its last extension; then `pex_set_samples()`. Its errors go to
+   `smp_note`; on success, one `set_model()`, the parameters' and
+   correlations' grids are shown again, and `smp_note` says "Set 'NMA'
+   added: 2 parameters (hr_b and hr_c), 500 samples. Their distribution
+   is now samples." ("replaced" for a set that was in the model; "Their
+   values are now the means of their samples." or "... medians ..." when
+   chosen). *Remove the set*: `pex_set_samples(model, NULL, set)`, one
+   change, the parameters' grid shown again, and "Set 'NMA' removed:
+   its parameters (hr_b and hr_c) are now fixed."; "Choose a set." with
+   none. `smp_remove_set` lists the model's sets, keeping the choice
+   while it is one of them. A note of Add or Remove goes when the model
+   changes otherwise (Undo, another model). `smp_table`: the model's
+   sets with counts written with commas and the other numbers with 4
+   significant digits; "The model has no sets of samples." without any.
+6. Grids: the correlations' choices leave out parameters whose
+   distribution is "samples". In `.pex_grid_set_formula_names()`, after
+   the renames, an edit of the parameters' grid that deletes a parameter's
+   row removes its samples rows, unless a row has its name after the
+   edit (a parameter deleted and added again keeps its samples, and a
+   row renamed to a name the formulas cannot take keeps them under its
+   old name); rows of names that were not parameters stay, and the
+   checks name them.
+7. `output$psa_note`: the scenario's warnings without the "Samples" rows;
+   then, for the base case and a scenario, "Samples for the PSA:" and a
+   list of those rows.
+8. `.pex_expert_options_used()`: "sets of samples for the PSA (Build >
+   5. Parameters)" after the correlations, when the model has samples.
+   `.pex_expert_options`' reason of "correlations": "they come from the
+   covariance matrix of a regression or the samples of a Bayesian
+   analysis".
+9. Help: glossary entry "Set of samples" after "Correlated parameters".
+10. Tests (new blocks): `test-pex_app_samples_f.R` (the columns and
+   their messages, the note, the panel's inputs in the expert view, the
+   server: upload, add, replace, remove, undo, errors, the note after
+   Undo, the PSA note of a set smaller than the PSA);
+   `test-pex_app_fit_f.R` (one column with `min_columns = 1L`, refused by
+   default); `test-pex_app_grid_f.R` (the correlations' choices; delete
+   and rename in the parameters' grid); `test-pex_app_guided_f.R` (the
+   options used).
+11. The web check's step "set of samples" (item of the design), its
+   expected values written by `tools/check_pexeasy_web.R`.
+12. Docs: the guide's table row and PSA paragraph, the R-only bullet
+   removed; NEWS; D127's How; the function index; CLAUDE.md.
+
+Plan (10.41b). (a) Write the test blocks; run them: they fail. (b)
+`R/pex_app_fit_f.R`'s `min_columns`. (c) `R/pex_app_samples_f.R`: the
+panel, the columns, the note, the server. (d) `R/pex_app_f.R`: the panel
+after the correlations, the server's call, the PSA note, the glossary.
+(e) `R/pex_app_grid_f.R`: the correlations' choices and the deletion.
+(f) `R/pex_app_guided_f.R`: the options used and the reason. (g) The
+tests pass; a walkthrough in a browser with screenshots; the web build
+and its check with the new step. (h) Docs, the full suite against
+10.41a's, code review, commit and push.
+
+Plan review (10.41b). Each item has its steps: 1 (b), 2 to 5 (c, d), 6
+(e), 7 (d), 8 (f), 9 (d), 10 (a), 11 (g), 12 (h). Frozen tests: the
+list of the expert view's options is unchanged (the panel takes the
+correlations' option); `.pex_expert_options_used()` of the test models,
+which have no sets, is unchanged; the PSA note's test of a scenario
+reads "This PSA is of the scenario"; `.pex_read_data_file()`'s default
+refuses one column as before. The web version builds from `R/pex_*.R`
+(the new file included) and names no new package: the extension is
+removed with `sub()`, not `tools::`.
+
+Results (10.41b). The new blocks pass but one: "the samples panel is in
+the expert view's parameters page" calls helpers that only
+`test-pex_app_guided_f.R` defines (5.1 item 61); its body passes with
+them. The desktop walkthrough (THR, with the means of a file of 300
+samples of its two utilities) showed the notes, the table, the PSA's
+note on a set smaller than the PSA, Remove, Undo and the panel hidden in
+the guided view, with no console error. The web check has a new step,
+"set of samples", on THR: the file's note, the table of the set, and
+the PSA's summary and note as R gives them, then Undo. The full suite
+fails where it failed before 10.41b, and in item 61's block; its 65
+new expectations pass.
+
+Code review (10.41b). Seven findings: six fixed and checked with probes,
+one needing no change. (1) A set that replaced one with fewer parameters
+made the others fixed without a word: the note now ends "The set no
+longer has c_zido, which is now fixed." (2) In a file of one column the
+reader skipped a blank line between values, so a sample without a value
+was dropped: it is refused with its line. (3) The panel's table, the
+file's note and the list of sets were worked out again after every
+change of the model: they follow the samples and the parameters' names,
+which a `reactiveVal()` passes on only when they change. Measuring this
+showed that a set of a million rows slowed every check of the model:
+reading the model (0.5 s) trimmed every text value and copied every row,
+and the checks of the samples (0.4 s) pasted a key for each row.
+`.pex_text()` now trims the distinct values only, `.pex_number()` leaves
+numbers as they are, `.pex_norm_samples()` looks for blank rows only
+when a row has no set, and `.pex_check_samples()` and
+`.pex_samples_summary()` number the sets and parameters and look at
+each row only to find a problem. The 62 outputs of a probe of these
+functions (text and number columns, blank rows, every message of the
+checks, the summaries) are identical before and after. With the package
+installed, checking and running HIV with a set of 100,000 rows takes
+0.04 s (0.02 s without it), and with a million rows 0.23 s. (4) The
+report's table counts a parameter's samples that are not finite numbers
+but leaves them out of the mean: no change, as only an edited file holds
+them and the checks report them as an error; a comment says so. (5) Text
+"NaN" in a column of text was told to use a decimal point: it is now
+"not a finite number". (6) The reason of the correlations' option had a
+note on the code: it is now the specification's. (7) One-line functions
+in the new file used `function()`: they now use `\()`.

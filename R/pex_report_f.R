@@ -465,14 +465,21 @@ img, svg { max-width: 100%; height: auto; }
 
 # Each parameter of each set of samples of a model (D127), in the order of
 # the table: its set, its number of samples `n`, their mean and their 2.5%
-# and 97.5% quantiles (R's default, type 7).
+# and 97.5% quantiles (R's default, type 7). A value that is not a finite
+# number, which only an edited file can hold and the checks report as an
+# error, is left out of the mean and quantiles (NA when no value is left).
 .pex_samples_summary <- function(model) {
   sm <- model$samples
-  key <- factor(paste(sm$set, sm$parameter, sep = "\r"),
-                levels = unique(paste(sm$set, sm$parameter, sep = "\r")))
-  first <- match(levels(key), as.character(key))
-  stats <- vapply(split(sm$value, key), function(v) {
-    c(length(v), mean(v), stats::quantile(v, c(0.025, 0.975), names = FALSE))
+  # Sets and parameters as numbers, as a set can have a million rows: a
+  # (set, parameter) pair is one key, in the order of its first row.
+  set_names <- unique(sm$set)
+  par_names <- unique(sm$parameter)
+  key <- (match(sm$set, set_names) - 1) * length(par_names) + match(sm$parameter, par_names)
+  first <- which(!duplicated(key))
+  stats <- vapply(split(sm$value, match(key, key[first])), function(v) {
+    f <- v[is.finite(v)]
+    if (length(f) == 0L) return(c(length(v), NA, NA, NA))
+    c(length(v), mean(f), stats::quantile(f, c(0.025, 0.975), names = FALSE))
   }, numeric(4))
   data.frame(set = sm$set[first], parameter = sm$parameter[first], n = stats[1L, ],
              mean = stats[2L, ], lower = stats[3L, ], upper = stats[4L, ],

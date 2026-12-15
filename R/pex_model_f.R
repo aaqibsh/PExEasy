@@ -1124,15 +1124,20 @@ pex_set_samples <- function(model, samples, set = "Samples",
   if (length(x) == 0L) return(character(0))
   if (is.factor(x)) x <- as.character(x)
   x <- as.character(x)
-  x[is.na(x)] <- ""
-  trimws(x)
+  if (anyNA(x)) x[is.na(x)] <- ""
+  # trimws() of the distinct values only: the long columns of a model, the
+  # sets and parameters of its samples, repeat a few names.
+  u <- unique(x)
+  trimmed <- trimws(u)
+  if (identical(trimmed, u)) x else trimmed[match(x, u)]
 }
 
 .pex_number <- function(x) {
   if (is.factor(x)) x <- as.character(x)
-  if (is.character(x)) x <- trimws(x)
-  out <- suppressWarnings(as.numeric(x))
-  out[!is.finite(out) & !is.na(out) & is.character(x)] <- NA_real_
+  if (!is.character(x)) return(suppressWarnings(as.numeric(x)))
+  out <- suppressWarnings(as.numeric(trimws(x)))
+  # Text such as "Inf" is not a number of the model.
+  out[!is.finite(out) & !is.na(out)] <- NA_real_
   out
 }
 
@@ -1262,6 +1267,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
 
 .pex_norm_samples <- function(x) {
   out <- .pex_df(x, "samples")
+  # A set can have a million rows: a blank row has no set, so the other
+  # columns are looked at only when a row has none.
+  if (all(nzchar(out$set))) return(out)
   .pex_rows(out, nzchar(out$set) | !is.na(out$sample) | nzchar(out$parameter) |
               !is.na(out$value))
 }
@@ -1729,15 +1737,22 @@ pex_set_samples <- function(model, samples, set = "Samples",
 .pex_check_samples <- function(log, model) {
   p <- model$parameters
   sm <- model$samples
+  # A set can have a million rows: the checks look at the names of the sets
+  # and parameters first, and at each row only to find a problem.
+  set_names <- unique(sm$set)
+  par_names <- unique(sm$parameter)
   drawn <- p$name[p$dist == "samples"]
-  for (nm in setdiff(drawn, sm$parameter)) {
+  for (nm in setdiff(drawn, par_names)) {
     log$add("error", "Parameters", nm, "Parameter ", .pex_q(nm), ": a samples distribution ",
             "needs its samples in the samples table.")
   }
   if (nrow(sm) == 0L) return(invisible(NULL))
   sec <- "Samples"
   num <- \(x) format(x, scientific = FALSE, trim = TRUE)
-  key <- paste(sm$set, sm$parameter, sep = "\r")
+  # A (set, parameter) pair is one key, numbered by its first row.
+  set_id <- match(sm$set, set_names)
+  par_id <- match(sm$parameter, par_names)
+  key <- (set_id - 1) * length(par_names) + par_id
   first <- which(!duplicated(key))
   # Samples that the PSA does not use, of the parameters with another
   # distribution.
@@ -1756,20 +1771,23 @@ pex_set_samples <- function(model, samples, set = "Samples",
                      if (more == 1L) "row" else "rows", ")")
             }, ": ", ...)
   }
+  s <- sm$sample
+  r <- range(s)
+  whole <- all(is.finite(r)) && r[1L] >= 1 && all(s == round(s))
   bad <- list(
-    which(!nzchar(sm$set)),
-    which(!is.finite(sm$sample) | sm$sample < 1 | sm$sample != round(sm$sample)),
-    which(!nzchar(sm$parameter)))
+    if (all(nzchar(set_names))) integer(0) else which(!nzchar(sm$set)),
+    if (whole) integer(0) else which(!is.finite(s) | s < 1 | s != round(s)),
+    if (all(nzchar(par_names))) integer(0) else which(!nzchar(sm$parameter)))
   rules <- c("give the name of its set.", "the sample must be a whole number of 1 or more.",
              "choose a parameter.")
   for (j in seq_along(bad)) if (length(bad[[j]]) > 0L) row_error(bad[[j]], rules[j])
-  unknown <- nzchar(sm$parameter) & !sm$parameter %in% p$name
-  for (nm in unique(sm$parameter[unknown])) {
+  unknown <- par_names[nzchar(par_names) & !par_names %in% p$name]
+  for (nm in unknown) {
     row_error(which(sm$parameter == nm), .pex_q(nm), " is not a parameter of the model.")
   }
-  values <- which(!is.finite(sm$value))
+  values <- if (all(is.finite(range(sm$value)))) integer(0) else which(!is.finite(sm$value))
   if (length(values) > 0L) row_error(values, "the value must be a finite number.")
-  if (any(lengths(bad) > 0L) || any(unknown) || length(values) > 0L) {
+  if (any(lengths(bad) > 0L) || length(unknown) > 0L || length(values) > 0L) {
     return(invisible(NULL))
   }
   sets <- split(sm$set[first], sm$parameter[first])
@@ -1778,8 +1796,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
     log$add("error", sec, nm, "Samples: ", .pex_q(nm), " is in more than one set (",
             .pex_and(.pex_q(sets[[nm]])), "): a parameter can be in one set only.")
   }
-  last <- tapply(sm$sample, sm$set, max)
-  for (g in split(seq_len(nrow(sm)), factor(key, levels = key[first]))) {
+  # Each set's last sample, and each key's rows in the order of the keys.
+  last <- vapply(split(sm$sample, set_id), max, 0)
+  for (g in split(seq_len(nrow(sm)), match(key, key[first]))) {
     s <- sm$sample[g]
     set <- sm$set[g[1L]]
     nm <- sm$parameter[g[1L]]
@@ -1787,7 +1806,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
     if (d > 0L) {
       log$add("error", sec, nm, "Samples: set ", .pex_q(set), " gives sample ", num(s[d]),
               " of ", .pex_q(nm), " more than once (rows ", .pex_and(g[s == s[d]]), ").")
-    } else if (length(s) < last[[set]]) {
+    } else if (length(s) < last[[set_id[g[1L]]]]) {
       u <- sort(s)
       missing <- match(FALSE, u == seq_along(u))
       if (is.na(missing)) missing <- length(u) + 1L
@@ -1795,8 +1814,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
               " for sample ", num(missing), ".")
     }
   }
-  lo <- tapply(sm$value, sm$parameter, min)
-  hi <- tapply(sm$value, sm$parameter, max)
+  by_parameter <- split(sm$value, par_id)
+  lo <- stats::setNames(vapply(by_parameter, min, 0), par_names)
+  hi <- stats::setNames(vapply(by_parameter, max, 0), par_names)
   for (k in which(p$dist == "samples" & p$name %in% sm$parameter & !p$name %in% several)) {
     nm <- p$name[k]
     v <- p$value[k]

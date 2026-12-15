@@ -77,8 +77,10 @@
 # quoted text, blank or NA values as missing. Blank lines are skipped, so row k
 # of the data is line `which(grepl("[^[:space:]]", .pex_file_lines(path)))[k +
 # 1]` of the file. An unnamed column at the end with no values (from
-# separators at the ends of the lines) is dropped.
-.pex_read_data_file <- function(path) {
+# separators at the ends of the lines) is dropped. Fewer than `min_columns`
+# columns are refused: a file with one column is usually one whose separator
+# was not recognized, but a set of samples can have one parameter.
+.pex_read_data_file <- function(path, min_columns = 2L) {
   refuse <- function(...) stop(..., call. = FALSE)
   lines <- .pex_file_lines(path)
   filled <- which(grepl("[^[:space:]]", lines))
@@ -113,8 +115,12 @@
   # The names are checked before the columns are taken: `[` would make
   # repeated names unique.
   keep <- nzchar(names(x)) | !vapply(x, \(v) all(is.na(v)), logical(1))
-  if (sum(keep) < 2L) {
-    refuse("The file has only one column: separate the columns with commas, semicolons or tabs.")
+  if (sum(keep) < min_columns) {
+    if (min_columns > 1L) {
+      refuse("The file has only one column: separate the columns with commas, semicolons or ",
+             "tabs.")
+    }
+    refuse("The file has no column with a name in its first line.")
   }
   if (!all(nzchar(names(x)[keep])) || anyDuplicated(names(x)[keep])) {
     refuse("Every column needs a name of its own in the first line of the file.")

@@ -137,6 +137,16 @@ test_that(".pex_expert_options_used lists the expert options a model uses", {
                    "values that accrue over time counted backward (Build > 2. Settings)")
 })
 
+test_that(".pex_expert_options_used lists sets of samples", {
+  m <- pex_set_samples(pex_test_three_state(), data.frame(u_H = c(0.8, 0.9)), "U")
+  expect_identical(.pex_expert_options_used(m),
+                   "sets of samples for the PSA (Build > 5. Parameters)")
+  m <- pex_set_samples(pex_example("thr"), data.frame(u_successP = c(0.8, 0.85)), "U")
+  expect_identical(.pex_expert_options_used(m), c(
+    "correlations between parameters (Build > 5. Parameters)",
+    "sets of samples for the PSA (Build > 5. Parameters)"))
+})
+
 test_that("the guided note on events says when a simulation needs resources", {
   note <- .pex_guided_text$events
   expect_true(any(grepl("seize()", note, fixed = TRUE) &
