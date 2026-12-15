@@ -677,3 +677,275 @@ test_that("survival, horizon, threshold, convergence, EVSI and ENBS plots record
   expect_equal(p$series[[3]]$y, en$enbs[order(en$n)])
   expect_equal(p$x_text(20), "With 20 people in the study")
 })
+
+test_that("plots of points and bars record their items only while the app draws them", {
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  draw <- function(...) {
+    graphics::par(mar = c(0, 0, 0, 0))
+    graphics::plot.new()
+    graphics::plot.window(c(0, 10), c(0, 10), xaxs = "i", yaxs = "i")
+    .pex_readout_items(...)
+  }
+  expect_null(draw(stop("not evaluated")))
+  expect_null(.pex_readout$panels)
+  calls <- 0L
+  text <- function(i) {
+    calls <<- calls + 1L
+    paste("Item", i)
+  }
+  panels <- .pex_record_readout(function() {
+    draw(text, x = c(2, 6, 6), y = c(2, 5, 5), radius = 0.3, idle = "Point at an item.")
+  })
+  expect_null(.pex_readout$panels)
+  expect_equal(panels[[1]]$din, c(6.25, 400 / 96))
+  read <- \(x, y) .pex_readout_text(panels, .pex_readout_position(panels[[1]], x, y))
+  expect_equal(read(2.2, 2.3), "Item 1")
+  expect_equal(calls, 1L)
+  expect_equal(read(6, 5), "Item 2")
+  expect_equal(read(6.4, 5), "Item 2")
+  expect_equal(read(6.6, 5), "Point at an item.")
+  expect_equal(read(6, 5.6), "Item 2")
+  expect_equal(read(6, 5.8), "Point at an item.")
+  expect_equal(read(6.3, 5.4), "Item 2")
+  expect_equal(read(6.4, 5.5), "Point at an item.")
+  expect_equal(.pex_readout_text(panels, list(x = 0.5, y = 1.2)),
+               "Point at the plot to read its values.")
+  rows <- .pex_record_readout(function() draw(text, y = c(9, 6, 3)))
+  expect_equal(.pex_readout_position(rows[[1]], y = 7)$x, 0.5)
+  expect_equal(.pex_readout_text(rows, .pex_readout_position(rows[[1]], y = 7)), "Item 2")
+  expect_equal(.pex_readout_text(rows, .pex_readout_position(rows[[1]], 0.1, 4.4)), "Item 3")
+  columns <- .pex_record_readout(function() draw(text, x = 1:4))
+  expect_equal(.pex_readout_text(columns, .pex_readout_position(columns[[1]], 2.4, 9)), "Item 2")
+  expect_equal(.pex_readout_text(columns, .pex_readout_position(columns[[1]], 3.6)), "Item 4")
+})
+
+test_that("a panel drawn later is read first, and a curve can have values only at its points", {
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  frame <- function() {
+    graphics::par(mar = c(0, 0, 0, 0))
+    graphics::plot.new()
+    graphics::plot.window(c(0, 10), c(0, 10), xaxs = "i", yaxs = "i")
+  }
+  panels <- .pex_record_readout(function() {
+    frame()
+    .pex_readout_items(\(i) paste("Under", i), x = c(2, 5), y = c(2, 5))
+    .pex_readout_items(\(i) paste("Over", i), x = 5, y = 5, radius = 0.2)
+  })
+  read <- \(p, x, y) .pex_readout_text(p, .pex_readout_position(p[[1]], x, y))
+  expect_equal(read(panels, 5, 5), "Over 1")
+  expect_equal(read(panels, 5.5, 5), "Under 2")
+  expect_equal(read(panels, 2, 2), "Under 1")
+  idle <- function(under, over) {
+    .pex_record_readout(function() {
+      frame()
+      .pex_readout_items(\(i) "Under", x = 2, y = 2, radius = 0.1, idle = under)
+      .pex_readout_items(\(i) "Over", x = 5, y = 5, radius = 0.1, idle = over)
+    })
+  }
+  expect_equal(read(idle("A", "B"), 8, 8), "B")
+  expect_equal(read(idle("A", NULL), 8, 8), "A")
+  expect_equal(read(idle(NULL, NULL), 8, 8), "Point at the plot to read its values.")
+  curves <- list(list(region = c(0.1, 0.9, 0.2, 0.8), usr = c(0, 10, 0, 1),
+                      log = c(x = FALSE, y = FALSE), name = "", x_text = \(x) paste("At", x),
+                      format = "number", mark_text = "", series = list(
+                        list(name = "Line", x = c(0, 4, 8), y = c(1, 2, 3)),
+                        list(name = "Target", x = 5, y = 7, exact = TRUE))))
+  expect_equal(read(curves, 5.2), "At 5: Line 2.25; Target 7")
+  expect_equal(read(curves, 4.2), "At 4: Line 2")
+  for (format in c("percent", "money", "qaly", "number")) {
+    for (v in c(NA, NaN, Inf)) {
+      expect_equal(.pex_readout_value(v, format), "not defined", label = format)
+    }
+  }
+})
+
+test_that("the plane, the frontier and the two-way analysis are read at their points", {
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  m <- pex_test_three_state()
+  psa <- pex_run_psa(m, n_sim = 50, seed = 1)
+  panels <- .pex_record_readout(function() pex_plot_ce_plane(psa, "New", wtp = 20000))
+  expect_length(panels, 2)
+  dq <- psa$qaly[, "New"] - psa$qaly[, "Old"]
+  dc <- psa$cost[, "New"] - psa$cost[, "Old"]
+  values <- function(q, c) {
+    paste0("incremental QALYs ", .pex_readout_value(q, "qaly"), "; incremental cost ",
+           .pex_readout_value(c, "money"), "; INMB ", .pex_readout_value(20000 * q - c, "money"))
+  }
+  expect_equal(.pex_readout_text(panels, .pex_readout_position(panels[[2]], mean(dq), mean(dc))),
+               paste0("Mean of 50 samples: ", values(mean(dq), mean(dc))))
+  pos <- .pex_readout_position(panels[[1]], dq, dc)
+  din <- graphics::par("din")
+  far <- which.max(((pos$x - mean(pos$x)) * din[1])^2 + ((pos$y - mean(pos$y)) * din[2])^2)
+  expect_equal(.pex_readout_text(panels, list(x = pos$x[far], y = pos$y[far])),
+               paste0("Sample ", far, ": ", values(dq[far], dc[far])))
+  r <- panels[[1]]$region
+  corners <- expand.grid(x = r[1:2], y = r[3:4])
+  gap <- vapply(1:4, function(j) {
+    min(sqrt(((pos$x - corners$x[j]) * din[1])^2 + ((pos$y - corners$y[j]) * din[2])^2))
+  }, 0)
+  j <- which.max(gap)
+  expect_gt(gap[j], 0.15)
+  expect_equal(.pex_readout_text(panels, list(x = corners$x[j], y = corners$y[j])),
+               "Point at a sample or at the mean to read its values.")
+
+  res <- pex_run(pex_example("sick_sicker"))
+  panels <- .pex_record_readout(function() pex_plot_frontier(res))
+  fr <- pex_icer(res$summary$cost, res$summary$qaly, res$summary$strategy)
+  read <- function(p, s, fr, dx = 0) {
+    k <- match(s, fr$strategy)
+    .pex_readout_text(p, .pex_readout_position(p[[1]], fr$effect[k] + dx, fr$cost[k]))
+  }
+  head_of <- function(s, fr) {
+    k <- match(s, fr$strategy)
+    paste0(s, ": QALYs ", .pex_readout_value(fr$effect[k], "qaly"), "; cost ",
+           .pex_readout_value(fr$cost[k], "money"), "; ")
+  }
+  expect_equal(read(panels, "SoC", fr), paste0(head_of("SoC", fr), "lowest cost on the frontier"))
+  expect_equal(read(panels, "AB", fr, -0.01),
+               paste0(head_of("AB", fr), "on the frontier, ICER ",
+                      .pex_readout_value(fr$icer[fr$strategy == "AB"], "money"), " against B"))
+  expect_equal(read(panels, "A", fr), paste0(head_of("A", fr), "dominated by B: it costs at ",
+                                             "least as much and is no more effective"))
+  mixed <- res
+  mixed$summary <- data.frame(strategy = c("A", "B", "C", "D", "E", "F"),
+                              cost = c(0, 10000, 30000, 25000, 35000, 10000),
+                              qaly = c(0, 1, 1.5, 1.2, 1.4, 1))
+  panels <- .pex_record_readout(function() pex_plot_frontier(mixed))
+  fr <- pex_icer(mixed$summary$cost, mixed$summary$qaly, mixed$summary$strategy)
+  expect_equal(read(panels, "B", fr),
+               "B, F: QALYs 1.000; cost 10,000; on the frontier, ICER 10,000 against A")
+  expect_equal(read(panels, "D", fr),
+               "D: QALYs 1.200; cost 25,000; extendedly dominated by a mix of B and C")
+
+  tw <- pex_twoway(m, "c_new", "hr_new", x_range = c(0, 20000), y_range = c(0.5, 1), n = 5)
+  panels <- .pex_record_readout(function() pex_plot_twoway(tw))
+  nmb <- tw$wtp * tw$qaly - tw$cost
+  best <- which.max(nmb[7, ])
+  expect_equal(.pex_readout_text(panels, .pex_readout_position(panels[[1]], 5000 + 1500,
+                                                               0.625 - 0.0375)),
+               paste0("Net monetary benefit when c_new is 5,000 and hr_new is 0.625: ",
+                      paste0(c("Old", "New"), " ", vapply(nmb[7, ], .pex_readout_value, "",
+                                                          format = "money"),
+                             ifelse(1:2 == best, " (optimal)", ""), collapse = "; ")))
+})
+
+test_that("the tornado diagram, the EVPPI, the scenarios and the subgroups are read at bars", {
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  row <- \(p, k, i) .pex_readout_text(p, .pex_readout_position(p[[1]], y = k - i + 1))
+  money <- \(v) .pex_readout_value(v, "money")
+  m <- pex_test_three_state()
+  dsa <- pex_run_dsa(m)
+  t <- pex_tornado(dsa, "New", wtp = 20000)
+  panels <- .pex_record_readout(function() pex_plot_tornado(t))
+  d <- t[is.finite(t$low_result) | is.finite(t$high_result), ]
+  expect_equal(row(panels, nrow(d), 2),
+               paste0(d$parameter[2], ": INMB ", money(d$low_result[2]), " at ",
+                      .pex_num_label(d$low_value[2], 6), " and ", money(d$high_result[2]), " at ",
+                      .pex_num_label(d$high_value[2], 6), " (base case ", money(d$base_result[2]),
+                      ")"))
+  icer <- pex_tornado(dsa, "New", outcome = "icer")
+  icer$low_result[1] <- NA
+  panels <- .pex_record_readout(function() pex_plot_tornado(icer))
+  expect_match(row(panels, nrow(icer), 1),
+               paste0("^", icer$parameter[1], ": ICER not defined at [0-9.]+ and [0-9,.-]+ at ",
+                      "[0-9.]+ \\(base case [0-9,.-]+\\)$"))
+  qaly <- pex_tornado(dsa, "New", outcome = "inc_qaly")
+  panels <- .pex_record_readout(function() pex_plot_tornado(qaly))
+  expect_match(row(panels, nrow(qaly), 1), "^[a-zA-Z_]+: incremental QALYs [0-9.-]+ at ")
+
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 1)
+  ev <- pex_evppi(psa, parameters = list("rr_comb", Costs = c("c_med_A", "c_med_B")), se = TRUE)
+  panels <- .pex_record_readout(function() pex_plot_evppi(ev))
+  texts <- vapply(1:2, \(i) row(panels, 2, i), "")
+  expected <- paste0(ifelse(ev$n_parameters > 1, "Costs (group of 2 parameters)", "rr_comb"),
+                     ": EVPPI per person ", vapply(ev$evppi, money, ""), " (standard error ",
+                     vapply(ev$se, money, ""), ")")
+  expect_equal(texts, expected)
+  population <- pex_evppi(psa, parameters = "rr_comb", population = 1e4)
+  panels <- .pex_record_readout(function() pex_plot_evppi(population))
+  expect_equal(row(panels, 1, 1), paste("rr_comb: Population EVPPI", money(population$evppi)))
+
+  sc <- pex_add_scenarios(pex_example("sick_sicker"), data.frame(
+    scenario = "No discounting", input = c("discount_costs", "discount_effects"), value = "0"))
+  cmp <- pex_compare_scenarios(pex_run_scenarios(sc), "B")
+  panels <- .pex_record_readout(function() pex_plot_scenarios(cmp))
+  expect_equal(row(panels, 2, 1), paste("Base case: INMB", money(cmp$inmb[1])))
+  expect_equal(row(panels, 2, 2), paste("No discounting: INMB", money(cmp$inmb[2])))
+  odd <- cmp[c(1, 2, 2), ]
+  odd$icer[2] <- NA
+  odd$quadrant[2] <- "dominant (less or equally costly, more effective)"
+  odd$quadrant[3] <- "less costly, less effective"
+  panels <- .pex_record_readout(function() pex_plot_scenarios(odd, outcome = "icer"))
+  expect_equal(row(panels, 3, 2), "No discounting: ICER not defined (dominant)")
+  expect_equal(row(panels, 3, 3),
+               paste0("No discounting: ICER ", money(odd$icer[3]), " (saving per QALY lost)"))
+
+  few <- pex_set_subgroups(m, data.frame(hr_new = c(0.5, 0.8)), names = c("Frail", "Fit"),
+                           weights = c(1, 3))
+  cmp <- pex_compare_subgroups(pex_run_subgroups(few))
+  panels <- .pex_record_readout(function() pex_plot_subgroups(cmp))
+  d <- cmp[cmp$subgroup != "Base case", ]
+  expect_equal(row(panels, 3, 1), paste0("Frail (25% of the population): INMB ", money(d$inmb[1])))
+  expect_equal(row(panels, 3, 3), paste("Population: INMB", money(d$inmb[3])))
+  many <- pex_set_subgroups(m, data.frame(hr_new = seq(0.3, 1.2, length.out = 31)))
+  cmp <- pex_compare_subgroups(pex_run_subgroups(many))
+  panels <- .pex_record_readout(function() pex_plot_subgroups(cmp))
+  d <- cmp[!cmp$subgroup %in% c("Base case", "Population"), ]
+  v <- stats::median(d$inmb)
+  text <- .pex_readout_text(panels, .pex_readout_position(panels[[1]], v))
+  expect_match(text, paste0("^INMB from [0-9,.-]+ to [0-9,.-]+: [0-9]+ subgroups?, [0-9.]+% ",
+                           "of the population$"))
+  n <- as.numeric(gsub(",", "", regmatches(text, gregexpr("-?[0-9][0-9,.]*", text))[[1]]))
+  inside <- d$inmb >= n[1] & d$inmb < n[2]
+  expect_true(n[1] <= v && v <= n[2])
+  expect_equal(n[3], sum(inside))
+  expect_equal(sub(".*, ", "", sub(" of the population$", "", text)),
+               .pex_share(sum(d$weight[inside])))
+})
+
+test_that("the budget impact and the repeated runs are read at their years and groups", {
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  money <- \(v) .pex_readout_value(v, "money")
+  read <- \(p, x) .pex_readout_text(p, .pex_readout_position(p[[1]], x))
+  bia <- pex_budget_impact(pex_run(pex_test_budget()))
+  panels <- .pex_record_readout(function() pex_plot_budget_impact(bia))
+  y <- bia$years
+  expect_equal(read(panels, 2.3), paste0("Year 2: current mix ", money(y$cost_current[2]),
+                                         "; new mix ", money(y$cost_new[2]), "; budget impact ",
+                                         money(y$impact[2])))
+  psa <- pex_budget_impact(pex_run_psa(pex_test_budget_psa(), n_sim = 40, seed = 3))
+  panels <- .pex_record_readout(function() pex_plot_budget_impact(psa))
+  y <- psa$years
+  expect_equal(read(panels, 0.8), paste0("Year 1: mean budget impact ", money(y$impact[1]),
+                                         " (95% interval ", money(y$impact_lower[1]), " to ",
+                                         money(y$impact_upper[1]), ")"))
+  m <- pex_add_scenarios(pex_test_budget(), data.frame(
+    scenario = c("Riskier", "Short"), input = c("p_A", "time_horizon"), value = c("0.3", "2")))
+  sc <- pex_budget_impact(pex_run_scenarios(m))
+  panels <- .pex_record_readout(function() pex_plot_budget_impact(sc))
+  v <- sc$totals$total_impact
+  k <- length(v)
+  texts <- vapply(seq_len(k), \(i) .pex_readout_text(panels, .pex_readout_position(
+    panels[[1]], y = k - i + 1)), "")
+  expect_equal(texts, paste0(sc$totals$scenario, ": ", ifelse(is.na(v), "not computed", paste(
+    "total budget impact", vapply(v, \(x) if (is.na(x)) "" else money(x), "")))))
+  expect_true("Short: not computed" %in% texts)
+
+  r <- pex_replicate(pex_example("warden_ssd"), n = 3, patients = c(10, 20))
+  panels <- .pex_record_readout(function() pex_plot_replicate(r, "inc_cost"))
+  s <- summary(r)
+  s <- s[s$strategy == "int" & s$measure == "inc_cost", ]
+  expect_equal(read(panels, 2.2), paste0("20 patients per run (3 runs): mean ", money(s$mean[2]),
+                                         "; SD ", money(s$sd[2]), "; CV ",
+                                         .pex_readout_value(s$cv[2] / 100, "percent")))
+  panels <- .pex_record_readout(function() pex_plot_replicate(r, "ly", strategy = "noint"))
+  s <- summary(r)
+  s <- s[s$strategy == "noint" & s$measure == "ly", ]
+  expect_match(read(panels, 0.9), paste0("^10 patients per run \\(3 runs\\): mean ",
+                                         .pex_readout_value(s$mean[1], "qaly"), "; SD "))
+})

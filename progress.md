@@ -735,6 +735,33 @@ a value in a way `testServer()` cannot show it:
    "values read off the plots are formatted by kind". Checked by a
    probe: each gives the expected text.
 
+53. (10.34b, a test to change, not a failure) `test-pex_app_f.R`: the
+   frozen 10.34a block "plots of curves have a line under them that
+   reads them at the pointer" ends with
+   `expect_false(grepl("data-hover-id=\"psa_ce_hover\"", html, fixed =
+   TRUE))` (line 2308), written when only plots of curves were to be
+   read. 10.34b's `pex_plot_ce_plane()` already records its samples and
+   its mean, read as specification 4 says, but the app cannot show the
+   line under the plane while that expectation stands. Proposed: drop
+   the expectation; then `psa_ce` takes `.pex_plot_output("psa_ce", 400,
+   readout = TRUE)` and `.pex_readout_plot()` (two lines of
+   `R/pex_app_f.R`), with a new expectation in the 10.34b block "plots
+   of points and bars have a line under them that reads them at the
+   pointer" that its hover and line are on the page.
+
+54. (10.34b, tests to add, not failures) `test-pex_plot_f.R`: 10.34b's
+   walkthrough found that a share from 0.1% to 1% read with one
+   significant digit, fewer than a share below 0.1% (the THR example's
+   calibration target of 0.25% read "0.2%"). A share now takes two
+   significant digits while these read below 1%: 0.25% reads "0.25%",
+   0.95% "0.95%", and 0.999% "1.0%", as 1% does. Proposed: three
+   expectations in the 10.34a block "values read off the plots are
+   formatted by kind": `.pex_readout_value(0.0025, "percent")` is
+   "0.25%", `.pex_readout_value(0.0095, "percent")` "0.95%" and
+   `.pex_readout_value(0.00999, "percent")` "1.0%". Checked by a probe:
+   each gives the expected text, and the block's four expectations of
+   shares still hold.
+
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
 value inside `ifelse()`, negative coefficients included ("NaNs produced"),
@@ -16079,3 +16106,248 @@ Spec amendments (10.34a). Spec 3: a value within 1e-9 of 0 reads as 0 in
 its format; a point that reads 1 takes the singular; a willingness to
 pay has six significant digits, which is the EVSI title's form for whole
 amounts of money.
+
+### 10.34b The line under the plots of points and bars (D123)
+
+Design. 10.34a gave the plots of curves a line that reads them at the
+pointer. 10.34b gives the same line to the app's plots of points and
+bars: the efficiency frontier, the two-way analysis, the tornado
+diagram, the EVPPI, the scenarios, the subgroups, the budget impact (of
+the base case, of a PSA and of each scenario), the repeated runs of a
+simulation and the calibration plot, and records the points of the
+cost-effectiveness plane. These plots have no horizontal axis along
+which to read values, so the line reads the item nearest the pointer:
+"Combination: QALYs 8.937; cost 50,602; on the frontier, ICER 6,276
+against Monotherapy" on the HIV example's frontier, or "rr_comb: INMB
+17,947 at 0.364951 and 6,107 at 0.709906 (base case 12,985)" on its
+tornado diagram.
+
+The plot functions record a second kind of panel: its items (points,
+bars or groups of points), each with its position on the horizontal
+axis, on the vertical axis or on both, and its text, written only when
+it is read. A bar chart reads the bar nearest the pointer along its
+axis, so that pointing anywhere in a bar's row reads it. A plot of
+points reads the point nearest the pointer on the image, measured in
+inches: wherever the pointer is on the frontier and the two-way analysis
+(a few points, or a grid that covers the plot), and on the
+cost-effectiveness plane only near a point, so that pointing at empty
+space does not read a sample far away: within 0.12 inch of the mean,
+which is drawn over the samples and read first (the mean's disc has a
+radius of about 0.1 inch), or else within 0.15 inch of a sample (a
+sample's dot has a radius of about 0.04 inch). A panel recorded later
+lies on top: the line reads the last panel under the pointer that has
+something to read. The calibration plot is a plot of curves, whose
+targets are curves with values only at their own times.
+
+The 10.34a block of the app's plots says that the cost-effectiveness
+plane has no line (its last expectation, on `psa_ce`), and a test
+changes only with permission. So the plane's points are recorded and
+tested in R, and the app's plane gets its line once that expectation may
+go (5.1 item 53): two lines of the app then, and a test.
+
+Rejected: reading a bar from its label in the margin (a panel is its
+plot region, as for curves, and a bar's row reads it anywhere in the
+plot); the two-way analysis read between the model's runs (the map
+colors a finer grid interpolated between them; the line reads the runs,
+as D123 reads computed points); a distance within which the frontier's
+strategies and the two-way's runs are read (a few points, or a grid that
+covers the plot); each of the repeated runs (the plot's lines and the
+table give each number of patients' mean, standard deviation and
+coefficient of variation; the runs show their spread); the coordinates
+under the pointer on the cost-effectiveness plane (not values the model
+computed).
+
+Specification (10.34b).
+
+1. The plots `res_frontier`, `res_cal_plot`, `res_budget_plot`,
+   `dsa_plot`, `tw_plot`, `scen_plot`, `scen_budget_plot`, `sg_plot`,
+   `psa_budget_plot`, `psa_evppi` and `res_rep_plot` report the
+   pointer's position and have a line under them, as in spec 1 of
+   10.34a, with their ids, heights and resolutions as before:
+   `scen_budget_plot` and `sg_plot` keep heights that follow their
+   number of bars (`height = "auto"` in the page, a function in the
+   server). `psa_ce` keeps its plot without a line until 5.1 item 53.
+
+2. While `.pex_record_readout()` runs, `.pex_readout_items(text, x =
+   NULL, y = NULL, radius = Inf, idle = NULL)` records a panel of items
+   as `.pex_readout_panel()` records a panel of curves: its region and
+   axes, the size of the image in inches (`par("din")`), the items'
+   positions on the horizontal axis (`x`), on the vertical axis (`y`) or
+   on both, the text of an item (`text`, a function of its index), the
+   distance in inches within which an item is read (`radius`) and the
+   text while none is (`idle`). Outside it, it returns at once, without
+   evaluating its arguments. `.pex_readout_position()` puts a missing
+   `x` in the middle of the panel, as it does a missing `y`.
+
+3. `.pex_readout_text()` reads the panels whose region holds the pointer
+   from the last recorded to the first, and the first that reads
+   something gives the text. A panel of curves reads as in spec 3 of
+   10.34a. A panel of items reads the item nearest the pointer, measured
+   in inches along the axes its items have positions on, if it lies
+   within `radius` (ties go to the first item): the item's text, written
+   for it alone. When no panel reads anything, the text is the `idle`
+   text of the last panel under the pointer that has one, or "Point at
+   the plot to read its values." A curve of a panel of curves can have
+   values only at its own points (`exact = TRUE`): its points count
+   among those the point read is chosen from, and it is read where the
+   point read is one of them and left out elsewhere. A value that is not
+   a number reads "not defined", in every format.
+
+4. The plots of points read: the cost-effectiveness plane
+   (`pex_plot_ce_plane()`), within 0.12 inch of the mean, "Mean of 1,000
+   samples: incremental QALYs 0.123; incremental cost 4,567; INMB
+   1,234", with the INMB at the plot's threshold, or else, within 0.15
+   inch of a sample, "Sample 523: incremental QALYs 0.101; incremental
+   cost 3,900; INMB 1,150", or else "Point at a sample or at the mean to
+   read its values."; the frontier (`pex_plot_frontier()`), the nearest
+   point, with the names of the strategies at it (those with the same
+   costs and QALYs share it) joined by ", ", its QALYs and cost, and the
+   status of the first: "lowest cost on the frontier" for the reference,
+   "on the frontier, ICER 6,276 against Monotherapy" (the HIV example's
+   "Combination: QALYs 8.937; cost 50,602; on the frontier, ICER 6,276
+   against Monotherapy"), or the note of `pex_icer()` for a dominated or
+   extendedly dominated strategy ("dominated by B: it costs at least as
+   much and is no more effective", "extendedly dominated by a mix of A
+   and C"); the two-way analysis (`pex_plot_twoway()`), the nearest of
+   the model's n x n runs, "Net monetary benefit when c_trtA is 15,000
+   and c_trtB is 3,000: SoC 120,345; A 118,000; B 121,456 (optimal); AB
+   119,900", each strategy's net monetary benefit at the plot's
+   threshold, "(optimal)" after the highest (ties to the first, as on
+   the map), and the parameters' values with four significant digits.
+
+5. The plots of bars read the bar or group nearest the pointer along its
+   axis: the tornado diagram, "rr_comb: INMB 17,947 at 0.364951 and
+   6,107 at 0.709906 (base case 12,985)", with the outcome as "INMB",
+   "ICER", "incremental cost" or "incremental QALYs", the parameter's
+   values with six significant digits, and "not defined" for a result
+   that is not a number; the EVPPI, "rr_comb: EVPPI per person 1,234
+   (standard error 56)" ("Population EVPPI"; " (group of 3 parameters)"
+   after a group's label; no brackets without a standard error); the
+   scenarios and up to 30 subgroups, "No discounting: INMB 1,234", with
+   a subgroup's share of the population after its name ("Frail (25% of
+   the population): INMB 19,009"), "(saving per QALY lost)" after the
+   ICER of a strategy less costly and less effective, and, for a value
+   that is not a number, "not defined" and the plot's note ("ICER not
+   defined (dominant)"); above 30 subgroups, a bin of the histogram,
+   "INMB from 1,000 to 2,000: 4 subgroups, 12.3% of the population" ("1
+   subgroup"; "no subgroups"), with the outcome as "INMB", "ICER",
+   "Incremental cost" or "Incremental QALYs" and the bin's ends with six
+   significant digits; the total budget impact of each scenario,
+   "Riskier: total budget impact 86,400" or "Short: not computed"; the
+   budget impact of each year, "Year 3: current mix 1,234,567; new mix
+   1,345,678; budget impact 111,111"; a PSA's, "Year 3: mean budget
+   impact 111,111 (95% interval 90,000 to 130,000)"; the repeated runs,
+   "1,000 patients per run (3 runs): mean 12,345; SD 1,234; CV 10.0%",
+   the values of the plot's lines and of the table. Values are money, or
+   QALYs (D120's decimals) for QALYs and life years, as in 10.34a;
+   shares of the population are written as in the subgroups' table.
+
+6. The calibration plot (`pex_plot_calibration()`) reads as a plot of
+   curves, a panel per state with targets, named by it: "At 5 years"
+   (the model's cycle times and the targets' times), and for each
+   strategy shown, its share of the cohort in the state (at the
+   calibrated values, or in the base case), "<strategy> at the start"
+   for a calibration's start, and "Target for <strategy>" at a target's
+   time, as percentages.
+
+Plan (10.34b). (a) Tests: in `test-pex_plot_f.R`, the records of items
+(nothing outside the recorder, the positions, the size of the image, the
+radius and the idle text) and `.pex_readout_text()` on panels made by
+hand (a scatter within and beyond its radius, two panels on top of each
+other, bars along each axis, a tie, a text written once per reading, an
+exact curve, "not defined"); the plane, the frontier and the two-way
+analysis read at positions worked out from their panels; the tornado
+diagram, the EVPPI, the scenarios, the subgroups (bars and histogram),
+the budget impact (base case, PSA and scenarios) and the repeated runs
+read at their bars. In `test-pex_calibrate_f.R`, the calibration plot's
+panels, read at a target's time and between targets. In
+`test-pex_app_f.R`, the eleven plots' reports and lines in the page, and
+the server's lines under the frontier and the tornado diagram at
+positions worked out from panels drawn at the test session's size. (b)
+`.pex_readout_items()`, a recorder shared with `.pex_readout_panel()`,
+the reading of items and of exact curves, and "not defined" in
+`R/pex_plot_f.R`; the records of the plots of specs 4 to 6 (the
+calibration plot's in `R/pex_calibrate_f.R`); `.pex_plot_output()` with
+a height of "auto", `.pex_readout_plot()` passing its other arguments to
+`renderPlot()`, and the eleven outputs. (c) A walkthrough of the desktop
+app pointing at each of the eleven plots in both views, and a step of
+the web check that points at the tornado diagram a third and two thirds
+of the way down after its DSA and compares the lines with R's texts (the
+check's reading of a plot takes a direction). (d) The guide, NEWS, D123,
+the function index, CLAUDE.md and 5.1 item 53.
+
+Plan review (10.34b). Spec 1 is the app's page block and its server
+block; spec 2 the records' block; spec 3 the blocks of panels made by
+hand; specs 4 to 6 each plot's block. No existing block changes, and
+none fails: the plane's line, which would fail the 10.34a block, waits
+for 5.1 item 53. The plot functions draw and return what they did, and
+record nothing outside the app. In the app, a report of the pointer
+measures its distance to each item of a panel in vectors: at most the
+samples of a PSA or the two-way's 101 x 101 runs. A record keeps only
+what its texts need: the two-way's texts are made by a function apart
+from the plot's, whose frame holds the finer grid of the map (1.3 MB
+with four strategies). The review added the idle text of the plane, the
+ties, the exact curves of the calibration targets, the shares of the
+subgroups, and "not defined", which 10.34a's callers avoided by leaving
+such values out (`.pex_readout_value()` stopped on them).
+
+Status (10.34b). Done. The eight new blocks pass: five in
+`test-pex_plot_f.R`, one in `test-pex_calibrate_f.R` and two in
+`test-pex_app_f.R`. The full suite has 1,109 tests with the same failing
+blocks as 10.34a's, none new, and 109 more expectations, all passing.
+One new block first failed: its helper passes its own missing argument
+on to `.pex_readout_position()`, which now takes a missing coordinate,
+as well as NULL, as the middle of the panel. A walkthrough of the
+desktop app in Chromium, in the expert view and then the guided view,
+moved the pointer over a grid on each of the 11 plots (the HIV example,
+a copy of it with three subgroups, the hip replacement example and
+WARDEN's Sick-Sicker simulation). Each line read the item nearest the
+pointer as the plot shows it: a bar anywhere in its row (the tornado's
+13 bars, the budget impact's 5 years, the 4 scenarios and their budgets,
+the subgroups with their shares), the two-way's runs at the grid's
+values ("when rr_comb is 0.41 and c_med_A is 9,340"), the frontier's two
+strategies and the repeated runs' two groups. The pointer off a plot
+gave "Point at the plot to read its values."; the plane had no line, as
+item 53 holds; and there were no console errors. The walkthrough found
+that a share from 0.1% to 1% read with one significant digit (the hip
+replacement example's calibration target of 0.25% as "0.2%"): a share
+now takes two significant digits while these read below 1% (spec
+amendment; 5.1 item 54 proposes its tests). The web check (D117) passes
+with its new step: after the one-way analysis, points a third and two
+thirds of the way down the tornado diagram give two of R's lines for its
+bars, the second lower, and moving off the plot gives the line that asks
+to point at it.
+
+Code review (10.34b). One correctness finding and six smaller ones. (1)
+A calibration target was read only at a time equal to its own, so a
+target at 0.3 years, next to the cycle time 3 x 0.1
+(0.30000000000000004), was left out with the pointer on one side of it:
+a curve with values only at its points is now read at a point within a
+rounding error (relative, 1e-9). (2) The line stays empty under a plot
+that shows only a message (repeated runs not defined in any run, or an
+EVPPI with no parameters): kept, as 10.34a's line is empty while a
+message replaces a plot. (3) The frontier grouped strategies with the
+same costs and QALYs by their printed values (15 significant digits),
+while `pex_icer()` compares them exactly: the names and the line now
+group them exactly, so strategies apart only beyond the 15th digit keep
+their own statuses. (4) The repeated runs' line gives a CV below 1% with
+two significant digits ("0.52%") where the label over the group gives
+one decimal ("0.5%"): kept, as every share read off a plot follows one
+rule, which 10.34b's block expects. (5) The new rule for shares had no
+test and no specification: it is in the amendments below, and 5.1 item
+54 proposes its tests. (6) A two-line anonymous function written with
+`\()`: written with `function() {...}`, as CLAUDE.md asks. (7) A resized
+two-way plot is drawn again, its map interpolated anew: 0.04 to 0.06
+seconds for 51 x 51 runs of four strategies, so kept. Probes: a target
+at 0.3 reads on both sides of it; strategies apart in the 17th digit
+read "on the frontier" and "dominated by B"; the plane's mean reads as
+before.
+
+Spec amendments (10.34b). Spec 3: a share reads as a percentage with one
+decimal, or with two significant digits while these read below 1% (0.25%
+as "0.25%", 0.999% as "1.0%"), in every plot's line (10.34a's rule gave
+two significant digits only below 0.1%); a curve with values only at its
+points is read at a point within a rounding error of the point read;
+`.pex_readout_position()` takes a missing coordinate, as well as NULL,
+as the middle of the panel. Spec 4: the frontier groups strategies whose
+costs and QALYs are exactly equal, as `pex_icer()` does.

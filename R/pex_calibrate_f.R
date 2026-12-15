@@ -928,6 +928,17 @@ pex_plot_calibration <- function(x) {
       graphics::points(targets$time[at], targets$share[at], pch = 21, cex = 1.4, lwd = 1.5,
                        col = "white", bg = .pex_series_col(match(g, all_strategies)))
     }
+    # The line under the plot in the app (D123): each strategy's shares, at
+    # the start of a calibration, and its targets, read only at their times.
+    .pex_readout_panel(do.call(c, lapply(lines_here, function(g) {
+      at <- here & targets$strategy == g
+      c(list(list(name = g, x = time, y = traces[[g]][, st])),
+        if (!is.null(start)) {
+          list(list(name = paste(g, "at the start"), x = time, y = start[[g]][, st]))
+        },
+        list(list(name = paste("Target for", g), x = targets$time[at], y = targets$share[at],
+                  exact = TRUE)))
+    })), \(x) paste("At", .pex_readout_n(x, "year", "years")), "percent", name = st)
   }
   graphics::par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
   graphics::plot.new()

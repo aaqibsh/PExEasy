@@ -1900,7 +1900,13 @@ combination therapy, pointing at 10 years shows *At 10 years: CD4 200-500
 5.4%; CD4 below 200 6.6%; AIDS 27.1%; Death 60.9%*. The plots of curves are
 the cohort trace, survival and results over time (*Results*), a partitioned
 survival model's curves (step 6), the threshold analysis and the PSA's
-curves (*Sensitivity*), and the curves of step 6a.
+curves (*Sensitivity*), and the curves of step 6a. Plots of points and bars
+read the point or bar nearest the pointer instead: on the HIV example's
+efficiency frontier, pointing at combination therapy shows *Combination:
+QALYs 8.937; cost 50,602; on the frontier, ICER 6,276 against
+Monotherapy*, and a bar of the tornado diagram gives the result at the
+parameter's low and high values. Every other plot of the app has this line
+but the cost-effectiveness plane.
 
 A few things need R, for these reasons:
 

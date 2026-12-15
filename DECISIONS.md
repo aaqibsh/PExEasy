@@ -4352,8 +4352,11 @@ later), **Open** (needs your input before going further).
   the curves were computed at, and each curve's value there ("At 10
   years: CD4 200-500 5.4%; CD4 below 200 6.6%; AIDS 27.1%; Death 60.9%"
   on the HIV example's trace); away from the plot, it says how to read
-  it. 10.34a covers the plots of curves; 10.34b will cover those of
-  points and bars.
+  it. 10.34a covers the plots of curves; 10.34b those of points and
+  bars, which read the item nearest the pointer ("Combination: QALYs
+  8.937; cost 50,602; on the frontier, ICER 6,276 against Monotherapy"
+  on the HIV example's frontier); the cost-effectiveness plane's line
+  waits for a test to change (5.1 item 53).
 - **Why:** the plots are images drawn by R (D25), whose values are read
   only roughly, against their gridlines; the roadmap's item 5 asks for
   interactive plots, and D25 was to be revisited when they were wanted.
@@ -4369,7 +4372,13 @@ later), **Open** (needs your input before going further).
   that its records match the image. R users' plots are unchanged. The
   values are those computed at the nearest point, not read at the
   pointer itself; a curve computed at other points is read on the line
-  between its points (as a step for steps), as it is drawn.
+  between its points (as a step for steps), as it is drawn. Plots of
+  points and bars (10.34b) record their items, each with a position on
+  one axis or both and a text written when it is read: a bar is read
+  anywhere in its row, and a point nearest the pointer on the image (on
+  the cost-effectiveness plane, only within 0.15 inch of a sample, or
+  0.12 inch of the mean drawn over them); a panel recorded later lies on
+  top.
 - **Rejected:** plotly, ggiraph or another package (D06; and each plot
   drawn twice, for R and for the app); a JavaScript tooltip of values
   sent with each plot (two drawings of each plot to keep in step); a
@@ -4378,4 +4387,6 @@ later), **Open** (needs your input before going further).
 - **[discuss]:** (1) Should a JavaScript line mark the point read on the
   image? (2) Should a click keep a reading in place? (3) Should keyboard
   users be able to move the reading along the axis (the tables give
-  exact values for most plots)?
+  exact values for most plots)? (4) Should the cost-effectiveness plane
+  read the shares of the samples in each quadrant and under the
+  threshold, rather than single samples?

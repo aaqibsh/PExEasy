@@ -921,13 +921,15 @@ pexeasy_app <- function(model = NULL) {
 
 .pex_intro <- function(...) shiny::div(class = "pex-intro", ...)
 
-# Plots keep their height: in a fillable card they would shrink to fit. A plot
-# with a readout (D123) reports the pointer's position (`<id>_hover`, at most
-# every 100 ms, NULL once the pointer leaves it) and has a line under it for
-# the values pointed at (`<id>_readout`, filled by .pex_readout_plot()).
+# Plots keep their height (in pixels, or "auto" for one the server gives): in
+# a fillable card they would shrink to fit. A plot with a readout (D123)
+# reports the pointer's position (`<id>_hover`, at most every 100 ms, NULL
+# once the pointer leaves it) and has a line under it for the values pointed
+# at (`<id>_readout`, filled by .pex_readout_plot()).
 .pex_plot_output <- function(id, height, readout = FALSE) {
   hover <- if (readout) shiny::hoverOpts(paste0(id, "_hover"), delay = 100, delayType = "throttle")
-  plot <- shiny::plotOutput(id, height = paste0(height, "px"), fill = FALSE, hover = hover)
+  plot <- shiny::plotOutput(id, height = if (is.numeric(height)) paste0(height, "px") else height,
+                            fill = FALSE, hover = hover)
   if (!readout) return(plot)
   shiny::tagList(plot, shiny::textOutput(paste0(id, "_readout"), container = function(...) {
     shiny::div(class = "pex-readout", ...)
@@ -937,13 +939,14 @@ pexeasy_app <- function(model = NULL) {
 # Draws a plot with a readout (D123) into output[[id]] with `draw`, keeping the
 # panels its plot functions record for the line under it, which reads them at
 # each report of the pointer's position. A resized plot is drawn again rather
-# than replayed, so that its panels match the image.
-.pex_readout_plot <- function(input, output, id, draw, res = 96) {
+# than replayed, so that its panels match the image. Other arguments (`...`,
+# such as a height) go to renderPlot().
+.pex_readout_plot <- function(input, output, id, draw, res = 96, ...) {
   panels <- shiny::reactiveVal(NULL)
   output[[id]] <- shiny::renderPlot({
     panels(NULL)
     panels(.pex_record_readout(draw))
-  }, res = res, execOnResize = TRUE)
+  }, res = res, execOnResize = TRUE, ...)
   output[[paste0(id, "_readout")]] <- shiny::renderText(
     .pex_readout_text(panels(), input[[paste0(id, "_hover")]]))
 }
@@ -1523,7 +1526,7 @@ pexeasy_app <- function(model = NULL) {
                                    type_text(tree, "Total costs and effects")),
                 .pex_table_div("res_summary")),
     bslib::card(bslib::card_header("Incremental analysis"),
-                .pex_plot_output("res_frontier", 380),
+                .pex_plot_output("res_frontier", 380, readout = TRUE),
                 .pex_table_div("res_incremental"), .pex_table_div("res_pairwise")),
     tree_only(bslib::card(
       bslib::card_header("Paths"),
@@ -1568,7 +1571,7 @@ pexeasy_app <- function(model = NULL) {
                                       "QALYs" = "qaly", "Life years" = "ly"),
                                     width = "18rem"),
                  shiny::selectInput("rep_strategy", "Strategy", character(0), width = "14rem")),
-      .pex_plot_output("res_rep_plot", 380))),
+      .pex_plot_output("res_rep_plot", 380, readout = TRUE))),
     cycles_only(bslib::card(
       bslib::card_header("Cohort trace"),
       shiny::selectInput("res_trace_strategy", "Strategy", character(0)),
@@ -1612,7 +1615,7 @@ pexeasy_app <- function(model = NULL) {
       .pex_grid_div("grid_calibration_targets"),
       .pex_table_div("res_targets"),
       shiny::uiOutput("res_targets_sum"),
-      .pex_plot_output("res_cal_plot", 380),
+      .pex_plot_output("res_cal_plot", 380, readout = TRUE),
       shiny::h5(class = "mt-4", "Parameters to calibrate"),
       shiny::p(class = "text-muted",
                "The parameters whose values the calibration searches for, with optional",
@@ -1663,7 +1666,7 @@ pexeasy_app <- function(model = NULL) {
         shiny::checkboxGroupInput("budget_categories", "Cost categories to include",
                                   choices = character(0), inline = TRUE)),
       .pex_table_div("res_budget"),
-      .pex_plot_output("res_budget_plot", 380),
+      .pex_plot_output("res_budget_plot", 380, readout = TRUE),
       bslib::accordion(
         open = FALSE,
         bslib::accordion_panel("By strategy", .pex_table_div("res_budget_strategy")),
@@ -1702,7 +1705,7 @@ pexeasy_app <- function(model = NULL) {
                  shiny::selectInput("dsa_outcome", "Outcome", outcomes, width = "20rem"),
                  shiny::actionButton("run_dsa", "Run DSA", class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("dsa_note"),
-      .pex_plot_output("dsa_plot", 480),
+      .pex_plot_output("dsa_plot", 480, readout = TRUE),
       .pex_table_div("dsa_table"),
       cohort_only(bslib::card(
         bslib::card_header("Threshold"),
@@ -1752,7 +1755,7 @@ pexeasy_app <- function(model = NULL) {
                  shiny::actionButton("run_tw", "Run two-way",
                                      class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("tw_text"),
-      .pex_plot_output("tw_plot", 520)),
+      .pex_plot_output("tw_plot", 520, readout = TRUE)),
     bslib::nav_panel(
       "Scenarios",
       shiny::p(class = "text-muted",
@@ -1772,7 +1775,7 @@ pexeasy_app <- function(model = NULL) {
                  shiny::actionButton("run_scen", "Run scenarios",
                                      class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("scen_note"),
-      .pex_plot_output("scen_plot", 400),
+      .pex_plot_output("scen_plot", 400, readout = TRUE),
       .pex_table_div("scen_table"),
       # Only for a model with a budget table, once the scenarios have run (D95).
       shiny::conditionalPanel(
@@ -1786,7 +1789,7 @@ pexeasy_app <- function(model = NULL) {
                    "the budget, and its change is from the base case's."),
           .pex_table_div("scen_budget"),
           shiny::uiOutput("scen_budget_notes"),
-          shiny::plotOutput("scen_budget_plot", height = "auto", fill = FALSE)))),
+          .pex_plot_output("scen_budget_plot", "auto", readout = TRUE)))),
     bslib::nav_panel(
       "Subgroups", value = "subgroups",
       shiny::p(class = "text-muted",
@@ -1811,7 +1814,7 @@ pexeasy_app <- function(model = NULL) {
                                      class = "btn-primary pex-btn-inline")),
       shiny::uiOutput("sg_note"),
       # The plot's height follows the number of subgroups.
-      shiny::plotOutput("sg_plot", height = "auto", fill = FALSE),
+      .pex_plot_output("sg_plot", "auto", readout = TRUE),
       .pex_table_div("sg_table"),
       .pex_table_div("sg_runs")),
     bslib::nav_panel(
@@ -1889,7 +1892,7 @@ pexeasy_app <- function(model = NULL) {
                              "willingness-to-pay threshold. These are estimates from the PSA",
                              "samples: more samples give more precise values."),
                     shiny::checkboxInput("evppi_se", "Standard errors (slower)"),
-                    .pex_plot_output("psa_evppi", 420),
+                    .pex_plot_output("psa_evppi", 420, readout = TRUE),
                     shiny::uiOutput("psa_evppi_note"),
                     .pex_table_div("evppi_table"),
                     bslib::accordion(
@@ -2008,7 +2011,7 @@ pexeasy_app <- function(model = NULL) {
                    "there. The table gives the means over the samples, their 95% intervals",
                    "and the share of samples in which the new mix costs more."),
           .pex_table_div("psa_budget"),
-          .pex_plot_output("psa_budget_plot", 360)))))
+          .pex_plot_output("psa_budget_plot", 360, readout = TRUE)))))
 
   # Only the web version can make links that open the model (D73).
   share <- if (isTRUE(getOption("pexeasy.web"))) list(
@@ -3386,11 +3389,11 @@ pexeasy_app <- function(model = NULL) {
                  `Inc. QALYs` = .pex_fmt_small(p$inc_effect), ICER = .pex_fmt(p$icer, 0),
                  `Net monetary benefit` = .pex_fmt(p$inmb, 0), check.names = FALSE)
     }, align = "lrrrr", caption = "Compared with the comparator", caption.placement = "top")
-    output$res_frontier <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "res_frontier", function() {
       res <- need_results()
       shiny::validate(shiny::need(nrow(res$summary) > 1L, "Add a second strategy to compare."))
       pex_plot_frontier(res)
-    }, res = 96)
+    })
     .pex_readout_plot(input, output, "res_trace", function() {
       res <- need_results()
       st <- input$res_trace_strategy
@@ -3436,14 +3439,14 @@ pexeasy_app <- function(model = NULL) {
       isTRUE(cal_current()) && !.pex_uses_calibration(cal_res()$res, model())
     }
     shiny::outputOptions(output, "cal_can_use", suspendWhenHidden = FALSE)
-    output$res_cal_plot <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "res_cal_plot", function() {
       r <- cal_res()
       if (isTRUE(cal_current())) return(pex_plot_calibration(r$res))
       shiny::validate(shiny::need(!is.null(targets_cmp()), paste(
         "Enter calibration targets that the model can be compared with to see its shares",
         "over time.")))
       pex_plot_calibration(need_results())
-    }, res = 96)
+    })
     shiny::observeEvent(input$run_cal, {
       m <- model()
       method <- input$cal_method
@@ -3541,7 +3544,7 @@ pexeasy_app <- function(model = NULL) {
                })
     })
     output$res_budget <- shiny::renderTable(.pex_budget_table(budget_run()), align = "rrrrr")
-    output$res_budget_plot <- shiny::renderPlot(pex_plot_budget_impact(budget_run()), res = 96)
+    .pex_readout_plot(input, output, "res_budget_plot", \() pex_plot_budget_impact(budget_run()))
     output$res_budget_strategy <- shiny::renderTable(.pex_budget_strategy_table(budget_run()),
                                                      align = "rlrrrr")
     output$res_budget_category <- shiny::renderTable(.pex_budget_category_table(budget_run()),
@@ -3691,9 +3694,9 @@ pexeasy_app <- function(model = NULL) {
       pex_tornado(r$res, iv, outcome = input$dsa_outcome)
     })
     output$dsa_note <- shiny::renderUI(stale_note(dsa_res()))
-    output$dsa_plot <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "dsa_plot", function() {
       pex_plot_tornado(dsa_tornado(), currency = dsa_res()$res$model$settings$currency)
-    }, res = 96)
+    })
     output$dsa_table <- shiny::renderTable({
       t <- dsa_tornado()
       # Incremental QALYs take the decimals of the three results together (D120).
@@ -3793,11 +3796,11 @@ pexeasy_app <- function(model = NULL) {
       r <- tw_res()
       if (!is.null(r)) shiny::tagList(stale_note(r), shiny::p(.pex_twoway_sentence(r$res)))
     })
-    output$tw_plot <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "tw_plot", function() {
       r <- tw_res()
       shiny::validate(shiny::need(!is.null(r), "Press Run two-way."))
       pex_plot_twoway(r$res)
-    }, res = 96)
+    })
 
     # Scenarios
     shiny::observeEvent(input$run_scen, {
@@ -3829,10 +3832,10 @@ pexeasy_app <- function(model = NULL) {
                                                   ch$message), shiny::tags$li)))
         })
     })
-    output$scen_plot <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "scen_plot", function() {
       pex_plot_scenarios(scen_compare(), outcome = input$scen_outcome,
                          currency = scen_res()$res$model$settings$currency)
-    }, res = 96)
+    })
     output$scen_table <- shiny::renderTable({
       t <- scen_compare()
       data.frame(Scenario = t$scenario, `Inc. cost` = .pex_fmt(t$inc_cost, 0),
@@ -3872,8 +3875,8 @@ pexeasy_app <- function(model = NULL) {
       }
     })
     # As tall as the report's plot: a bar for each run.
-    output$scen_budget_plot <- shiny::renderPlot(
-      pex_plot_budget_impact(scen_budget()), res = 96,
+    .pex_readout_plot(
+      input, output, "scen_budget_plot", \() pex_plot_budget_impact(scen_budget()),
       height = function() {
         r <- scen_res()
         runs <- if (is.null(r)) 4L else length(unique(r$res$runs$scenario))
@@ -3969,10 +3972,10 @@ pexeasy_app <- function(model = NULL) {
       n <- if (is.null(r)) 0L else nrow(r$res$model$subgroups)
       if (n > 30L) 460 else max(400, 140 + 26 * (n + 1))
     }
-    output$sg_plot <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "sg_plot", function() {
       pex_plot_subgroups(sg_compare(), outcome = input$sg_outcome,
                          currency = sg_res()$res$model$settings$currency)
-    }, res = 96, height = sg_plot_height)
+    }, height = sg_plot_height)
     output$sg_table <- shiny::renderTable(.pex_subgroup_table(sg_compare()), align = "llrrrrl")
     output$sg_runs <- shiny::renderTable({
       r <- sg_res()
@@ -4063,7 +4066,7 @@ pexeasy_app <- function(model = NULL) {
     output$rep_note <- shiny::renderUI(stale_note(rep_res()))
     output$res_rep_table <- shiny::renderTable(.pex_replicate_table(summary(replicate_run())),
                                                align = "lllrrr")
-    output$res_rep_plot <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "res_rep_plot", function() {
       r <- replicate_run()
       strategy <- input$rep_strategy
       outcome <- input$rep_outcome
@@ -4076,7 +4079,7 @@ pexeasy_app <- function(model = NULL) {
         paste0("The comparator, ", comparator, ", has no incremental results: choose another ",
                "strategy, or its cost, QALYs or life years.")))
       pex_plot_replicate(r, outcome, strategy)
-    }, res = 96)
+    })
     wtp_grid <- shiny::reactive({
       hi <- input$psa_wtp_max
       if (!is.numeric(hi) || !is.finite(hi) || hi <= 0) hi <- 100000
@@ -4143,7 +4146,7 @@ pexeasy_app <- function(model = NULL) {
     })
     output$psa_budget <- shiny::renderTable(.pex_budget_psa_table(psa_budget()),
                                             align = "rrrrrr")
-    output$psa_budget_plot <- shiny::renderPlot(pex_plot_budget_impact(psa_budget()), res = 96)
+    .pex_readout_plot(input, output, "psa_budget_plot", \() pex_plot_budget_impact(psa_budget()))
     # Value of information for the people the decision affects (D56). A blank
     # number of people gives values per person.
     voi <- shiny::reactive({
@@ -4240,9 +4243,9 @@ pexeasy_app <- function(model = NULL) {
       if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " "))
     })
     voi_evppi <- shiny::reactive(.pex_voi_population(psa_evppi(), "evppi", voi_population()))
-    output$psa_evppi <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "psa_evppi", function() {
       pex_plot_evppi(voi_evppi(), currency = psa()$model$settings$currency)
-    }, res = 96)
+    })
     output$evppi_table <- shiny::renderTable(
       .pex_evppi_table(voi_evppi()),
       align = function() if (is.null(psa_evppi()[["se"]])) "llr" else "llrr")

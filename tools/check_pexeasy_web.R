@@ -7,7 +7,8 @@
 # example docs/app.
 #
 # R computes, from the same sources, what the app should show: the ICERs and
-# PSA samples of two examples, the ICERs, paths and one-way analysis of a
+# PSA samples of two examples, the line under the first's tornado diagram
+# with the pointer on its bars, the ICERs, paths and one-way analysis of a
 # decision tree, a PSA's summary with the app's seed and the line under its
 # acceptability curves with the pointer on them, the first line of the
 # methods, the analysis settings of the model saved after the PSA, a survival
@@ -67,6 +68,22 @@ main <- function(args) {
   methods_file <- file.path(work, "methods.md")
   pex_methods(hiv, methods_file, format = "markdown")
   expected$hiv$methods_title <- readLines(methods_file, n = 1L, encoding = "UTF-8")
+  # The line under the tornado diagram of the app's first one-way analysis
+  # (D123), of the first strategy other than the comparator and the net
+  # monetary benefit (the first choices of input$dsa_intervention and
+  # input$dsa_outcome in R/pex_app_f.R), with the pointer on each bar from the
+  # top, and away from them. I() keeps a single bar a list in the file.
+  tornado <- pex_tornado(pex_run_dsa(hiv), setdiff(hiv$strategies$name, .pex_comparator(hiv))[1L],
+                         outcome = "inmb")
+  grDevices::pdf(NULL)
+  panels <- .pex_record_readout(function() {
+    pex_plot_tornado(tornado, currency = hiv$settings$currency)
+  })
+  grDevices::dev.off()
+  bars <- sort(panels[[1L]]$items$y, decreasing = TRUE)
+  read <- \(y) .pex_readout_text(panels, .pex_readout_position(panels[[1L]], y = y))
+  expected$hiv$tornado <- list(readouts = I(vapply(bars, read, character(1))),
+                               idle = .pex_readout_idle)
 
   # The app's PSA of 200 samples, with the seed in the example's analysis
   # settings, and its summary as the app shows it (the Run PSA button and

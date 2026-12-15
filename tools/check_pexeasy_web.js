@@ -8,7 +8,8 @@
 // The built app is served on this computer only and opened in headless
 // Chromium, where the check does what a visitor would: it opens three
 // examples, one of them a decision tree, runs the one-way analysis of two of
-// them and a PSA, reads its acceptability curves at the pointer, downloads
+// them, reads a tornado diagram at the pointer, runs a PSA, reads its
+// acceptability curves at the pointer, downloads
 // the report and the methods, saves the model and opens it again, makes a
 // survival curve from its parameters and adds it, opens a simulation file,
 // which the web version refuses, and opens a link in a new page. What the
@@ -245,12 +246,13 @@ const drawn = (frame, id) => frame.evaluate((id) => {
 }, id);
 
 // Points at a plot a third and then two thirds of the way across, halfway
-// down, and waits each time until the line under it is one of R's lines
-// (lines, in the order of the horizontal axis), the second further right;
-// then moves the pointer off the plot (above it, or below it at the top of
-// the window) and waits for the line that asks to point at it (D123).
-// Returns the two lines read.
-async function readPlot(page, frame, id, lines, idle) {
+// down (with `down`, a third and then two thirds of the way down, halfway
+// across), and waits each time until the line under it is one of R's lines
+// (lines, in the order of the horizontal axis, or from the top), the second
+// further right (or further down); then moves the pointer off the plot
+// (above it, or below it at the top of the window) and waits for the line
+// that asks to point at it (D123). Returns the two lines read.
+async function readPlot(page, frame, id, lines, idle, down = false) {
   const image = frame.locator("#" + id + " img");
   await image.scrollIntoViewIfNeeded({ timeout: STEP_TIMEOUT });
   const box = await image.boundingBox();
@@ -258,9 +260,10 @@ async function readPlot(page, frame, id, lines, idle) {
   const read = () => frame.evaluate((id) =>
     document.getElementById(id + "_readout").innerText.trim(), id);
   const found = [];
-  for (const across of [1 / 3, 2 / 3]) {
+  for (const along of [1 / 3, 2 / 3]) {
     const before = found.length === 0 ? -1 : lines.indexOf(found[found.length - 1]);
-    await page.mouse.move(box.x + across * box.width, box.y + box.height / 2);
+    await page.mouse.move(box.x + (down ? 0.5 : along) * box.width,
+                          box.y + (down ? along : 0.5) * box.height);
     found.push(await waitUntil("one of R's lines under " + id + " after " + show(found),
                                read, (text) => lines.indexOf(text) > before));
   }
@@ -391,7 +394,10 @@ async function main() {
       const rows = await waitUntil("the table and the tornado diagram", async () =>
         (await drawn(frame, "dsa_plot")) ? (await tableRows(frame, "dsa_table")).length : 0,
         (n) => n > 0);
-      return rows + " parameters; the tornado diagram drawn";
+      const read = await readPlot(page, frame, "dsa_plot", hiv.tornado.readouts,
+                                  hiv.tornado.idle, true);
+      return rows + " parameters; the tornado diagram drawn and read as R reads it: " +
+        read.join(" | ");
     });
     await run("PSA", async () => {
       await openTab(frame, "Sensitivity", "Probabilistic (PSA)");

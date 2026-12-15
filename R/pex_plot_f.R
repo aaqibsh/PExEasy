@@ -131,28 +131,52 @@
   panels
 }
 
-# Records the panel just drawn, while .pex_record_readout() runs: its region on
-# the image (the plot region, from 0 to 1 from the bottom left), its axes, its
-# curves (`series`: a list of lists with the curve's name, its x in increasing
-# order and its y, and optionally step = TRUE for a curve drawn as steps and
-# `mark`, TRUE at its points to mark with `mark_text`), the text of a point on
-# its horizontal axis (`x_text`, a function of the point), the format of its
-# values (for .pex_readout_value()) and its name, shown when a plot has several
-# panels. Otherwise it returns at once, without evaluating its arguments.
-.pex_readout_panel <- function(series, x_text, format, name = "", mark_text = "") {
-  if (is.null(.pex_readout$panels)) return(invisible(NULL))
-  .pex_readout$panels[[length(.pex_readout$panels) + 1L]] <- list(
-    region = c(graphics::grconvertX(0:1, "npc", "ndc"), graphics::grconvertY(0:1, "npc", "ndc")),
-    usr = graphics::par("usr"), log = c(x = graphics::par("xlog"), y = graphics::par("ylog")),
-    name = name, series = series, x_text = x_text, format = format, mark_text = mark_text)
+# Records the panel just drawn, while .pex_record_readout() runs: `record`
+# with the panel's region on the image (its plot region, from 0 to 1 from the
+# bottom left), its axes and the size of the image in inches.
+.pex_readout_add <- function(record) {
+  record$region <- c(graphics::grconvertX(0:1, "npc", "ndc"),
+                     graphics::grconvertY(0:1, "npc", "ndc"))
+  record$usr <- graphics::par("usr")
+  record$log <- c(x = graphics::par("xlog"), y = graphics::par("ylog"))
+  record$din <- graphics::par("din")
+  .pex_readout$panels[[length(.pex_readout$panels) + 1L]] <- record
   invisible(NULL)
 }
 
+# Records a panel of curves just drawn, while .pex_record_readout() runs: its
+# curves (`series`: a list of lists with the curve's name, its x in increasing
+# order and its y, and optionally step = TRUE for a curve drawn as steps,
+# exact = TRUE for one with values only at its points, and `mark`, TRUE at
+# its points to mark with `mark_text`), the text of a point on its horizontal
+# axis (`x_text`, a function of the point), the format of its values (for
+# .pex_readout_value()) and its name, shown when a plot has several panels.
+# Otherwise it returns at once, without evaluating its arguments.
+.pex_readout_panel <- function(series, x_text, format, name = "", mark_text = "") {
+  if (is.null(.pex_readout$panels)) return(invisible(NULL))
+  .pex_readout_add(list(name = name, series = series, x_text = x_text, format = format,
+                        mark_text = mark_text))
+}
+
+# Records a panel of items (points, bars or groups of points) just drawn,
+# while .pex_record_readout() runs: the items' positions on the horizontal
+# axis (`x`), on the vertical axis (`y`) or on both, the text of an item
+# (`text`, a function of its index), the distance in inches within which an
+# item is read (`radius`) and the text while none is (`idle`; NULL for
+# .pex_readout_idle). Otherwise it returns at once, without evaluating its
+# arguments.
+.pex_readout_items <- function(text, x = NULL, y = NULL, radius = Inf, idle = NULL) {
+  if (is.null(.pex_readout$panels)) return(invisible(NULL))
+  .pex_readout_add(list(name = "", items = list(x = x, y = y, text = text, radius = radius),
+                        idle = idle))
+}
+
 # The text under a plot for the pointer's position on the image (`hover$x` and
-# `hover$y`, from 0 to 1): in the panel under it, the point of the horizontal
-# axis nearest to it (on the axis's scale) among the points of the curves not
-# drawn as steps (of all of them when all are steps), and each curve's value
-# there; empty without panels.
+# `hover$y`, from 0 to 1), read off the panels under it from the last one
+# drawn, which lies on top: the first that reads something gives the text (a
+# panel of items reads nothing when no item is within its reach). Without
+# any, the idle text of the last panel under it that has one, or
+# .pex_readout_idle; empty without panels.
 .pex_readout_text <- function(panels, hover) {
   if (length(panels) == 0L) return("")
   u <- hover$x
@@ -165,8 +189,22 @@
     r <- p$region
     u >= r[1L] && u <= r[2L] && v >= r[3L] && v <= r[4L]
   }, logical(1))
-  if (!any(inside)) return(.pex_readout_idle)
-  p <- panels[[which(inside)[1L]]]
+  idle <- NULL
+  for (p in rev(panels[inside])) {
+    if (is.null(p$items)) return(.pex_readout_curves(p, u, length(panels) > 1L))
+    text <- .pex_readout_item(p, u, v)
+    if (!is.null(text)) return(text)
+    if (is.null(idle)) idle <- p$idle
+  }
+  idle %||% .pex_readout_idle
+}
+
+# A panel of curves read at the position `u` across the image: the point of
+# its horizontal axis nearest to it (on the axis's scale) among the points of
+# the curves not drawn as steps (of all of them when all are steps), and each
+# curve's value there; with the panel's name first when the plot has
+# `several` panels.
+.pex_readout_curves <- function(p, u, several) {
   scale <- if (p$log[["x"]]) log10 else identity
   at <- p$usr[1L] + (u - p$region[1L]) / (p$region[2L] - p$region[1L]) * diff(p$usr[1:2])
   steps <- vapply(p$series, \(s) isTRUE(s$step), logical(1))
@@ -183,16 +221,37 @@
   }, character(1))
   values <- values[!is.na(values)]
   point <- p$x_text(x)
-  if (length(panels) > 1L && nzchar(p$name)) {
+  if (several && nzchar(p$name)) {
     point <- paste0(p$name, ", ", tolower(substr(point, 1L, 1L)), substring(point, 2L))
   }
   paste0(point, ": ", if (length(values) > 0L) paste(values, collapse = "; ") else "no values")
 }
 
-# A curve's value at x: its own; for a curve drawn as steps, its last step's at
-# or before x; or else the line between its points around x, on the axis's
-# `scale`. NA before its first point or after its last.
+# The text of the item of a panel of items nearest the position (u, v) on the
+# image, measured in inches along the axes its items have positions on, or
+# NULL when none lies within its reach; ties go to the first item.
+.pex_readout_item <- function(p, u, v) {
+  it <- p$items
+  d2 <- 0
+  if (!is.null(it$x)) d2 <- d2 + ((.pex_readout_ndc(p, it$x, "x") - u) * p$din[1L])^2
+  if (!is.null(it$y)) d2 <- d2 + ((.pex_readout_ndc(p, it$y, "y") - v) * p$din[2L])^2
+  if (!any(is.finite(d2))) return(NULL)
+  i <- which.min(d2)
+  if (d2[i] > it$radius^2) return(NULL)
+  it$text(i)
+}
+
+# A curve's value at x: for a curve with values only at its points, its value
+# at a point within a rounding error of x (a target at 0.3 years is read at
+# the cycle time 3 * 0.1, which is 0.30000000000000004); for a curve drawn as
+# steps, its last step's at or before x; or else the line between its points
+# around x, on the axis's `scale`. NA before its first point or after its
+# last, or away from its points.
 .pex_readout_at <- function(s, x, scale) {
+  if (isTRUE(s$exact)) {
+    i <- which(abs(s$x - x) <= 1e-9 * max(1, abs(x)))[1L]
+    return(if (is.na(i)) NA_real_ else s$y[i])
+  }
   n <- length(s$x)
   if (n == 0L || x < s$x[1L] || x > s$x[n]) return(NA_real_)
   i <- findInterval(x, s$x)
@@ -201,16 +260,21 @@
   s$y[i] + w * (s$y[i + 1L] - s$y[i])
 }
 
-# A value read off a plot: a share as a percentage with one decimal (two
-# significant digits below 0.1%), money to the unit (three significant digits
-# below 100), QALYs with three decimals (more for small ones, D120) or another
-# number with four significant digits. A value within 1e-9 of 0 reads as 0, as
-# rounding errors do in D120, not as a long run of zeros (a survival of 1e-60).
+# A value read off a plot: a share as a percentage with one decimal (with two
+# significant digits when these read below 1%, so that 0.25% does not read
+# 0.2%, while 0.999% reads 1.0% as 1% does), money to the unit (three
+# significant digits below 100), QALYs with three decimals (more for small
+# ones, D120) or another number with four significant digits. A value within
+# 1e-9 of 0 reads as 0, as rounding errors do in D120, not as a long run of
+# zeros (a survival of 1e-60), and a value that is not a number reads "not
+# defined".
 .pex_readout_value <- function(v, format) {
+  if (!is.finite(v)) return("not defined")
   if (abs(v) < 1e-9) v <- 0
+  p <- 100 * v
   switch(format,
-         percent = paste0(if (v != 0 && abs(v) < 0.001) .pex_num_label(100 * v, 2) else
-           .pex_fmt(100 * v, 1), "%"),
+         percent = paste0(if (p != 0 && abs(signif(p, 2)) < 1) .pex_num_label(p, 2) else
+           .pex_fmt(p, 1), "%"),
          money = if (abs(v) >= 100) .pex_fmt(v, 0) else .pex_num_label(v, 3),
          qaly = .pex_fmt_small(v),
          .pex_num_label(v, 4))
@@ -231,20 +295,25 @@
   paste0(currency, if (nchar(currency) <= 1L) "" else " ", .pex_num_label(x, 6))
 }
 
+# Positions on the image (from 0 to 1) of the values `at` on a panel's axis
+# ("x" or "y").
+.pex_readout_ndc <- function(panel, at, axis) {
+  k <- if (axis == "x") 1:2 else 3:4
+  if (panel$log[[axis]]) at <- log10(at)
+  r <- panel$region[k]
+  u <- panel$usr[k]
+  r[1L] + (at - u[1L]) / (u[2L] - u[1L]) * (r[2L] - r[1L])
+}
+
 # The position on the image of the point (x, y) of a panel, as
-# .pex_readout_text() reads it, with y in the middle of the panel when NULL:
-# for checks of the text (tests, tools/check_pexeasy_web.R).
-.pex_readout_position <- function(panel, x, y = NULL) {
-  r <- panel$region
-  u <- panel$usr
-  if (panel$log[["x"]]) x <- log10(x)
-  fy <- 0.5
-  if (!is.null(y)) {
-    if (panel$log[["y"]]) y <- log10(y)
-    fy <- (y - u[3L]) / (u[4L] - u[3L])
-  }
-  list(x = r[1L] + (x - u[1L]) / (u[2L] - u[1L]) * (r[2L] - r[1L]),
-       y = r[3L] + fy * (r[4L] - r[3L]))
+# .pex_readout_text() reads it, with a coordinate that is missing (also when a
+# caller passes on its own missing argument) or NULL in the middle of the
+# panel: for checks of the text (tests, tools/check_pexeasy_web.R).
+.pex_readout_position <- function(panel, x = NULL, y = NULL) {
+  if (missing(x)) x <- NULL
+  if (missing(y)) y <- NULL
+  list(x = if (is.null(x)) mean(panel$region[1:2]) else .pex_readout_ndc(panel, x, "x"),
+       y = if (is.null(y)) mean(panel$region[3:4]) else .pex_readout_ndc(panel, y, "y"))
 }
 
 #' Plot PEx Easy results
@@ -560,6 +629,13 @@ pex_plot_tornado <- function(tornado, n = 15L, currency = NULL) {
   graphics::abline(v = base, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
   graphics::mtext(paste("Base case", .pex_tick_labels(signif(base, 4))), side = 3,
                   at = base, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
+  kind <- if (outcome == "inc_qaly") "qaly" else "money"
+  .pex_readout_items(function(i) {
+    at <- \(result, value) paste(.pex_readout_value(result, kind), "at", .pex_num_label(value, 6))
+    paste0(d$parameter[i], ": ", .pex_readout_outcomes[[outcome]], " ",
+           at(d$low_result[i], d$low_value[i]), " and ", at(d$high_result[i], d$high_value[i]),
+           " (base case ", .pex_readout_value(base, kind), ")")
+  }, y = y)
   .pex_legend(legend = keys, fill = .pex_pal[1:2], border = NA, ncol = lg$ncol)
   invisible(tornado)
 }
@@ -599,6 +675,19 @@ pex_plot_ce_plane <- function(psa, intervention, comparator = NULL, wtp = NULL) 
                    col = grDevices::adjustcolor(.pex_pal[1L], alpha.f = 0.35))
   graphics::points(mean(dq), mean(dc), pch = 21, cex = 1.6, lwd = 2, col = "white",
                    bg = .pex_ink[["primary"]])
+  # Read near a point only (D123): a sample's dot has a radius of about 0.04
+  # inch and the mean's disc, drawn over them and read first, about 0.1 inch.
+  values <- function(q, c) {
+    paste0("incremental QALYs ", .pex_readout_value(q, "qaly"), "; incremental cost ",
+           .pex_readout_value(c, "money"), "; INMB ", .pex_readout_value(wtp * q - c, "money"))
+  }
+  idle <- "Point at a sample or at the mean to read its values."
+  .pex_readout_items(\(i) paste0("Sample ", i, ": ", values(dq[i], dc[i])), dq, dc,
+                     radius = 0.15, idle = idle)
+  .pex_readout_items(function(i) {
+    paste0("Mean of ", .pex_readout_n(length(dq), "sample", "samples", 15), ": ",
+           values(mean(dq), mean(dc)))
+  }, mean(dq), mean(dc), radius = 0.12, idle = idle)
   .pex_legend(legend = keys,
               col = c(.pex_pal[1L], .pex_ink[["primary"]], .pex_ink[["secondary"]]),
               pch = c(16, 16, NA), pt.cex = c(0.8, 1.5, 1), lty = c(NA, NA, 2),
@@ -618,13 +707,17 @@ pex_plot_frontier <- function(results) {
   few <- nrow(fr) <= length(.pex_pal)
   ink <- .pex_ink[["primary"]]
   col <- if (few) .pex_series_col(match(fr$strategy, s$strategy)) else rep(ink, nrow(fr))
-  # One name per point (strategies with the same costs and QALYs share it),
-  # below and right of the points on the frontier, which rises to the right
-  # with nothing below it, and left of the others, which have the frontier to
+  # One name per point (strategies with the same costs and QALYs, which
+  # pex_icer() marks identical after the first, share it, in `group`), below
+  # and right of the points on the frontier, which rises to the right with
+  # nothing below it, and left of the others, which have the frontier to
   # their right.
-  at <- paste(fr$cost, fr$effect)
-  first <- !duplicated(at) & (few | on)
-  labels <- vapply(at[first], \(a) paste(fr$strategy[at == a], collapse = ", "), "")
+  group <- vapply(seq_len(nrow(fr)), function(k) {
+    which(fr$cost == fr$cost[k] & fr$effect == fr$effect[k])[1L]
+  }, 1L)
+  lead <- group == seq_along(group)
+  first <- lead & (few | on)
+  labels <- vapply(which(first), \(k) paste(fr$strategy[group == k], collapse = ", "), "")
   x <- fr$effect[first]
   y <- fr$cost[first]
   below <- on[first]
@@ -663,6 +756,20 @@ pex_plot_frontier <- function(results) {
     graphics::text(x[!below] - gap * ux, y[!below], labels[!below], adj = c(1, 0.5),
                    cex = 0.8, col = ink, xpd = NA)
   }
+  pos <- which(lead)
+  .pex_readout_items(function(i) {
+    k <- pos[i]
+    note <- sub("\\.$", "", fr$note[k])
+    status <- switch(fr$status[k],
+                     reference = "lowest cost on the frontier",
+                     frontier = paste("on the frontier, ICER",
+                                      .pex_readout_value(fr$icer[k], "money"), "against",
+                                      fr$compared_to[k]),
+                     paste0(tolower(substr(note, 1L, 1L)), substring(note, 2L)))
+    paste0(paste(fr$strategy[group == k], collapse = ", "), ": QALYs ",
+           .pex_readout_value(fr$effect[k], "qaly"), "; cost ",
+           .pex_readout_value(fr$cost[k], "money"), "; ", status)
+  }, fr$effect[pos], fr$cost[pos])
   .pex_legend(legend = keys, col = c(if (line) ink, "white", if (open) ink),
               pch = c(if (line) NA, 21, if (open) 21),
               pt.bg = c(if (line) NA, ink, if (open) "white"),
@@ -848,6 +955,14 @@ pex_plot_evppi <- function(evppi, n = 15L, currency = NULL) {
                        lwd = 1.5)
     graphics::segments(ends, rep(y[ok], 2L) - 0.12, ends, rep(y[ok], 2L) + 0.12,
                        col = .pex_ink[["primary"]], lwd = 1.5)
+    .pex_readout_items(function(i) {
+      se <- d[["se"]][i]
+      paste0(d$parameter[i], if (group[i]) paste0(" (group of ", d$n_parameters[i], " parameters)"),
+             ": ", if (per_person) "EVPPI per person " else "Population EVPPI ",
+             .pex_readout_value(d$evppi[i], "money"),
+             if (isTRUE(is.finite(se))) paste0(" (standard error ", .pex_readout_value(se, "money"),
+                                               ")"))
+    }, y = y)
   }
   if (hi > 0) {
     graphics::abline(v = evpi, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
@@ -1118,6 +1233,13 @@ pex_plot_replicate <- function(replicate, outcome = "icer", strategy = NULL, com
   cv <- ifelse(is.na(s$cv), "-", paste0(.pex_fmt(s$cv, 1), "%"))
   graphics::text(groups, usr[4L], paste("CV", cv), adj = c(0.5, 1.3), cex = 0.8,
                  col = .pex_ink[["secondary"]])
+  kind <- if (outcome %in% c("qaly", "inc_qaly", "ly")) "qaly" else "money"
+  .pex_readout_items(function(i) {
+    paste0(.pex_readout_n(patients[i], "patient", "patients", 15), " per run (",
+           .pex_readout_n(replicate$n, "run", "runs", 15), "): mean ",
+           .pex_readout_value(s$mean[i], kind), "; SD ", .pex_readout_value(s$sd[i], kind),
+           "; CV ", .pex_readout_value(s$cv[i] / 100, "percent"))
+  }, x = groups)
   invisible(out)
 }
 
@@ -1188,11 +1310,15 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
          inc_qaly = "Incremental QALYs")
 }
 
+.pex_readout_outcomes <- c(inmb = "INMB", icer = "ICER", inc_cost = "incremental cost",
+                           inc_qaly = "incremental QALYs")
+
 # One horizontal bar per row of a comparison of one strategy, drawn from
 # zero and labeled with `labels`; the reference row (the base case of
 # scenarios, the population of subgroups) is gray and marked by a dashed line
-# named `reference`.
-.pex_outcome_bars <- function(d, labels, is_ref, reference, outcome, currency) {
+# named `reference`. The line under the plot (D123) reads a row with its
+# `share` of the population after its label, unless it is "".
+.pex_outcome_bars <- function(d, labels, is_ref, reference, outcome, currency, share = NULL) {
   v <- d[[outcome]]
   ok <- is.finite(v)
   # A row without a bar names its quadrant, and an ICER of a strategy that is
@@ -1202,15 +1328,23 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
   if (outcome == "icer") {
     note[ok & d$quadrant == "less costly, less effective"] <- "saving per QALY lost"
   }
+  kind <- if (outcome == "inc_qaly") "qaly" else "money"
+  text <- function(i) {
+    paste0(labels[i], if (!is.null(share) && nzchar(share[i])) {
+      paste0(" (", share[i], " of the population)")
+    }, ": ", .pex_readout_outcomes[[outcome]], " ", .pex_readout_value(v[i], kind),
+    if (nzchar(note[i])) paste0(" (", note[i], ")"))
+  }
   .pex_bars(v, labels, is_ref, reference, note, paste0(d$strategy[1L], " versus ",
                                                        d$comparator[1L]),
-            .pex_outcome_label(outcome, currency))
+            .pex_outcome_label(outcome, currency), text)
 }
 
 # Horizontal bars of the values `v`, labeled `labels`, with the reference's
 # (`is_ref`) in grey and a dashed line named `reference` at its value; a
-# `note` is written after its bar, or at 0 for a value that is not finite.
-.pex_bars <- function(v, labels, is_ref, reference, note, main, xlab) {
+# `note` is written after its bar, or at 0 for a value that is not finite. The
+# line under the plot reads a bar's row with `text`, a function of its index.
+.pex_bars <- function(v, labels, is_ref, reference, note, main, xlab, text) {
   k <- length(v)
   ok <- is.finite(v)
   lab_w <- max(graphics::strwidth(labels, units = "inches", cex = 0.85))
@@ -1243,6 +1377,7 @@ pex_plot_horizon <- function(horizon, outcome = c("inmb", "inc_cost", "inc_qaly"
     graphics::mtext(paste(reference, .pex_tick_labels(signif(ref, 4))), side = 3,
                     at = ref, line = 0.1, cex = 0.75, col = .pex_ink[["secondary"]])
   }
+  .pex_readout_items(text, y = y)
 }
 
 #' @rdname pex_plots
@@ -1282,7 +1417,8 @@ pex_plot_subgroups <- function(comparison, outcome = c("inmb", "icer", "inc_cost
   d <- comparison[comparison$subgroup != .pex_base_label, , drop = FALSE]
   is_pop <- d$subgroup == .pex_population_label
   if (sum(!is_pop) <= 30L) {
-    .pex_outcome_bars(d, d$subgroup, is_pop, "Population", outcome, currency)
+    .pex_outcome_bars(d, d$subgroup, is_pop, "Population", outcome, currency,
+                      share = ifelse(is_pop, "", .pex_share(d$weight)))
     return(invisible(comparison))
   }
   # Above 30 subgroups the bars could not be labeled: the share of the
@@ -1310,6 +1446,16 @@ pex_plot_subgroups <- function(comparison, outcome = c("inmb", "icer", "inc_cost
   # White borders leave a gap between neighboring bars.
   graphics::rect(breaks[-length(breaks)], 0, breaks[-1L], share, border = "white", lwd = 2,
                  col = .pex_pal[1L])
+  count <- tabulate(bin, length(share))
+  name <- .pex_readout_outcomes[[outcome]]
+  .pex_readout_items(function(i) {
+    paste0(toupper(substr(name, 1L, 1L)), substring(name, 2L), " from ",
+           .pex_num_label(breaks[i], 6), " to ", .pex_num_label(breaks[i + 1L], 6), ": ",
+           if (count[i] == 0L) "no subgroups" else {
+             paste0(count[i], if (count[i] == 1L) " subgroup, " else " subgroups, ",
+                    .pex_share(share[i]), " of the population")
+           })
+  }, x = (breaks[-1L] + breaks[-length(breaks)]) / 2)
   if (pop_shown) {
     graphics::abline(v = pop, lty = 2, lwd = 1.5, col = .pex_ink[["secondary"]])
     graphics::mtext(paste("Population", .pex_tick_labels(signif(pop, 4))), side = 3, at = pop,
@@ -1466,12 +1612,29 @@ pex_plot_twoway <- function(twoway) {
     graphics::points(tw$base$x, tw$base$y, pch = 21, cex = 1.6, lwd = 2, col = "white",
                      bg = ink)
   }
+  .pex_readout_items(.pex_twoway_readout(tw), tw$grid$x, tw$grid$y)
   .pex_legend(legend = keys, pch = c(rep(22, length(shown)), if (base_shown) 21),
               pt.bg = c(tint[shown], if (base_shown) ink),
               col = c(.pex_series_col(shown), if (base_shown) "white"),
               pt.cex = c(rep(2, length(shown)), if (base_shown) 1.5), pt.lwd = 1.5,
               ncol = lg$ncol)
   invisible(twoway)
+}
+
+# The text of each run of a two-way analysis under its plot (D123): each
+# strategy's net monetary benefit there, the highest marked as on the map. A
+# function apart from pex_plot_twoway(), whose frame holds the finer grid of
+# the map, so that the plot's record keeps only the analysis.
+.pex_twoway_readout <- function(tw) {
+  nmb <- tw$wtp * tw$qaly - tw$cost
+  function(i) {
+    best <- .pex_nmb_best(nmb[i, , drop = FALSE])
+    values <- vapply(nmb[i, ], .pex_readout_value, "", format = "money")
+    paste0("Net monetary benefit when ", tw$x, " is ", .pex_num_label(tw$grid$x[i], 4), " and ",
+           tw$y, " is ", .pex_num_label(tw$grid$y[i], 4), ": ",
+           paste0(colnames(nmb), " ", values, ifelse(seq_along(values) == best, " (optimal)", ""),
+                  collapse = "; "))
+  }
 }
 
 #' @rdname pex_plots
@@ -1509,6 +1672,11 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
                  border = NA)
   graphics::rect(y$year + gap, 0, y$year + gap + width, y$cost_new, col = cols[2L],
                  border = NA)
+  .pex_readout_items(function(i) {
+    paste0("Year ", y$year[i], ": current mix ", .pex_readout_value(y$cost_current[i], "money"),
+           "; new mix ", .pex_readout_value(y$cost_new[i], "money"), "; budget impact ",
+           .pex_readout_value(y$impact[i], "money"))
+  }, x = y$year)
   label <- paste0(ifelse(y$impact > 0, "+", ""), .pex_num_label(y$impact, 3))
   fits <- max(graphics::strwidth(label, cex = 0.75)) < 0.95
   if (fits) {
@@ -1539,6 +1707,11 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
   graphics::abline(h = 0, col = .pex_ink[["axis"]])
   width <- 0.3
   graphics::rect(y$year - width, 0, y$year + width, y$impact, col = .pex_pal[1L], border = NA)
+  .pex_readout_items(function(i) {
+    paste0("Year ", y$year[i], ": mean budget impact ", .pex_readout_value(y$impact[i], "money"),
+           " (95% interval ", .pex_readout_value(y$impact_lower[i], "money"), " to ",
+           .pex_readout_value(y$impact_upper[i], "money"), ")")
+  }, x = y$year)
   # Whiskers as segments: arrows() warns about an interval of length 0.
   cap <- 0.08
   graphics::segments(c(y$year, y$year - cap, y$year - cap), c(y$impact_lower, y$impact_lower,
@@ -1564,7 +1737,11 @@ pex_plot_budget_impact <- function(impact, currency = NULL) {
   .pex_bars(v, totals$scenario, totals$scenario == .pex_base_label, "Base case",
             ifelse(is.na(v), "not computed", ""),
             paste0("Total budget impact over ", years, if (years == 1L) " year" else " years"),
-            paste0("Total budget impact (", currency, ")"))
+            paste0("Total budget impact (", currency, ")"), function(i) {
+              paste0(totals$scenario[i], ": ", if (is.na(v[i])) "not computed" else {
+                paste("total budget impact", .pex_readout_value(v[i], "money"))
+              })
+            })
   totals
 }
 

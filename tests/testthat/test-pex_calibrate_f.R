@@ -286,3 +286,27 @@ test_that("pex_plot_calibration draws the targets over the model's shares", {
   expect_error(pex_plot_calibration(pex_run(pex_test_calibration())), "no calibration targets")
   expect_error(pex_plot_calibration(m), "pex_run() or pex_calibrate()", fixed = TRUE)
 })
+
+test_that("the calibration plot is read at the model's times and at its targets'", {
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 400, res = 96)
+  on.exit(grDevices::dev.off())
+  m <- pex_add_calibration(pex_test_calibration(), targets = rbind(
+    pex_two_targets, data.frame(strategy = "A", state = "Alive", time = 2.5, share = 0.8)))
+  res <- pex_run(m)
+  panels <- .pex_record_readout(function() pex_plot_calibration(res))
+  expect_equal(vapply(panels, `[[`, "", "name"), c("Alive", "Dead"))
+  read <- \(p, j, x) .pex_readout_text(p, .pex_readout_position(p[[j]], x))
+  pct <- \(v) .pex_readout_value(v, "percent")
+  tr <- res$trace
+  expect_equal(read(panels, 2, 3.2), paste0("Dead, at 3 years: A ", pct(tr$A[4, "Dead"]), "; B ",
+                                           pct(tr$B[4, "Dead"]), "; Target for B 60.0%"))
+  expect_equal(read(panels, 2, 4), paste0("Dead, at 4 years: A ", pct(tr$A[5, "Dead"]), "; B ",
+                                         pct(tr$B[5, "Dead"])))
+  expect_equal(read(panels, 1, 2.4), paste0("Alive, at 2.5 years: A ",
+                                           pct(mean(tr$A[3:4, "Alive"])), "; Target for A 80.0%"))
+  cal <- pex_calibrate(m, c("p_a", "p_b"))
+  panels <- .pex_record_readout(function() pex_plot_calibration(cal))
+  expect_match(read(panels, 2, 5), paste0("^Dead, at 5 years: A [0-9.]+%; A at the start ",
+                                         "[0-9.]+%; Target for A 50.0%; B [0-9.]+%; B at the ",
+                                         "start [0-9.]+%$"))
+})

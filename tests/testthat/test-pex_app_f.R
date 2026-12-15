@@ -2348,3 +2348,60 @@ test_that("server reads the cohort trace and the CEAC at the pointer", {
                  "^At GBP 20,000 per QALY: Monotherapy [0-9.]+%.*; Combination [0-9.]+%")
   })
 })
+
+test_that("plots of points and bars have a line under them that reads them at the pointer", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- as.character(.pex_ui())
+  ids <- c("res_frontier", "res_cal_plot", "res_budget_plot", "dsa_plot", "tw_plot", "scen_plot",
+           "scen_budget_plot", "sg_plot", "psa_budget_plot", "psa_evppi", "res_rep_plot")
+  for (id in ids) {
+    expect_match(html, paste0("data-hover-id=\"", id, "_hover\" data-hover-delay=\"100\" ",
+                              "data-hover-delay-type=\"throttle\""), fixed = TRUE, label = id)
+    expect_match(html, paste0("<div class=\"pex-readout shiny-text-output\" id=\"", id,
+                              "_readout\"></div>"), fixed = TRUE, label = id)
+  }
+  for (id in c("sg_plot", "scen_budget_plot")) {
+    expect_match(html, paste0("id=\"", id, "\" class=\"shiny-plot-output\" ",
+                              "style=\"width:100%;height:auto;\""), fixed = TRUE, label = id)
+  }
+  expect_match(html, paste0("id=\"dsa_plot\" class=\"shiny-plot-output\" ",
+                            "style=\"width:100%;height:480px;\""), fixed = TRUE)
+})
+
+test_that("server reads the frontier and the tornado diagram at the pointer", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  panels_of <- function(draw) {
+    out <- new.env()
+    shiny::plotPNG(function() out$panels <- .pex_record_readout(draw), width = 600, height = 400,
+                   res = 96)
+    out$panels
+  }
+  shiny::testServer(.pex_server(pex_example("sick_sicker")), {
+    session$flushReact()
+    expect_no_error(output$res_frontier)
+    expect_equal(output$res_frontier_readout, "Point at the plot to read its values.")
+    res <- base_run()$results
+    fr <- pex_icer(res$summary$cost, res$summary$qaly, res$summary$strategy)
+    panels <- panels_of(function() pex_plot_frontier(res))
+    at <- .pex_readout_position(panels[[1]], fr$effect[fr$strategy == "A"],
+                                fr$cost[fr$strategy == "A"])
+    session$setInputs(res_frontier_hover = at)
+    expect_equal(output$res_frontier_readout, .pex_readout_text(panels, at))
+    expect_match(output$res_frontier_readout, "^A: QALYs [0-9.]+; cost [0-9,]+; dominated by B: ")
+
+    session$setInputs(dsa_intervention = "B", dsa_outcome = "inmb", run_dsa = 1)
+    expect_no_error(output$dsa_plot)
+    t <- dsa_tornado()
+    panels <- panels_of(function() pex_plot_tornado(t, currency = model()$settings$currency))
+    k <- nrow(utils::head(t[is.finite(t$low_result) | is.finite(t$high_result), ], 15))
+    at <- .pex_readout_position(panels[[1]], y = k)
+    session$setInputs(dsa_plot_hover = at)
+    expect_equal(output$dsa_plot_readout, .pex_readout_text(panels, at))
+    expect_match(output$dsa_plot_readout, paste0("^", t$parameter[1], ": INMB "))
+    session$setInputs(dsa_plot_hover = NULL)
+    expect_equal(output$dsa_plot_readout, "Point at the plot to read its values.")
+  })
+})
