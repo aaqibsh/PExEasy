@@ -313,19 +313,10 @@
 
 .pex_grid_fail <- function(model, ids, msg) list(model = model, ids = ids, error = msg)
 
-# A blank SE, min, max, DSA low, DSA high or limit on the time in a state
-# means "not given", so text that is not a number there would silently
-# switch it off, and text in a time or survival of observed survival, in the
-# budget table or in a calibration target would leave its row out (or stop
-# the budget impact or the calibration) with only a warning: such edits are
-# refused, as is text in a subgroup's or a target's weight, where a blank
-# means equal weights, and in the bounds of a parameter to calibrate, where a
-# blank means none. Other number cells keep the text as a missing value,
-# which the checks report as an error.
-.pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high", "max_cycle_in_state",
-                           "time", "survival", "year", "current", "new", "patient", "weight",
-                           "share", "lower", "upper")
-
+# Edits of text that is not a number in the columns whose blank means "not
+# given" (.pex_optional_numbers) are refused, in the words of the grid's
+# labels. Other number cells keep the text as a missing value, which the
+# checks report as an error.
 .pex_grid_bad_number <- function(section, rows) {
   for (col in .pex_grid_columns(section)) {
     if (!col$key %in% .pex_optional_numbers || is.null(rows[[col$key]])) next

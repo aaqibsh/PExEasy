@@ -109,6 +109,47 @@ pex_to_json <- function(model, pretty = TRUE) {
   as.data.frame(x, stringsAsFactors = FALSE, optional = TRUE, fix.empty.names = FALSE)
 }
 
+# jsonlite reads an array whose strings are all "NA", "NaN", "Inf" or "-Inf"
+# (with nulls) as R's missing, undefined and infinite values, and a missing
+# value of text is a blank: an expression written "NA", an error, would come
+# back as no value (D134). Such columns of text, of the sections `x` written
+# as objects of columns, are read again from `json` as written: null as
+# missing, any other value as its text. The budget categories, names of cost
+# categories that can be "NA", are read again when they are not text and the
+# file wrote each as text or null; numbers are left for
+# pex_analysis_settings() to refuse. Other files are parsed once.
+.pex_json_text <- function(x, json) {
+  redo <- lapply(.pex_sections, function(sec) {
+    cols <- .pex_cols[[sec]]
+    nms <- intersect(names(x[[sec]]), names(cols)[vapply(cols, is.character, TRUE)])
+    nms[vapply(nms, \(nm) !is.character(x[[sec]][[nm]]) && anyNA(x[[sec]][[nm]]), TRUE)]
+  })
+  names(redo) <- .pex_sections
+  redo <- redo[lengths(redo) > 0L]
+  a <- x[["analysis_settings"]]
+  cats <- if (is.list(a)) a[["budget_categories"]]
+  redo_cats <- length(cats) > 0L && is.atomic(cats) && !is.character(cats)
+  if (length(redo) == 0L && !redo_cats) return(x)
+  written <- jsonlite::parse_json(json, simplifyVector = FALSE)
+  if (redo_cats) {
+    cats <- written[["analysis_settings"]][["budget_categories"]]
+    if (is.list(cats) && all(vapply(cats, \(v) is.null(v) || is.character(v), TRUE))) {
+      x[["analysis_settings"]][["budget_categories"]] <-
+        vapply(cats, \(v) if (is.null(v)) NA_character_ else v, "")
+    }
+  }
+  for (sec in names(redo)) {
+    columns <- written[[sec]]
+    if (is.null(names(columns))) next # an array of rows, which jsonlite made a table
+    for (nm in redo[[sec]]) {
+      x[[sec]][[nm]] <- vapply(columns[[nm]], function(v) {
+        if (is.null(v)) NA_character_ else as.character(v)
+      }, "")
+    }
+  }
+  x
+}
+
 #' @rdname pex_to_json
 #' @export
 pex_from_json <- function(json) {
@@ -119,15 +160,32 @@ pex_from_json <- function(json) {
   .pex_model_from_json(paste(json, collapse = "\n"), "pex_from_json")
 }
 
+# A byte order mark, which some editors write at the start of a file: R's
+# readLines() drops it in a UTF-8 locale, and jsonlite warns of it. The mark
+# says the text is UTF-8. Its three bytes are found and dropped as bytes:
+# startsWith() does not find it in text not marked as UTF-8 when the locale
+# is not UTF-8, and substring() would stop on later bytes that are not
+# UTF-8, which jsonlite names.
+.pex_drop_bom <- function(json) {
+  if (!grepl("^\\xEF\\xBB\\xBF", json, perl = TRUE, useBytes = TRUE)) return(json)
+  json <- sub("^\\xEF\\xBB\\xBF", "", json, perl = TRUE, useBytes = TRUE)
+  Encoding(json) <- "UTF-8"
+  json
+}
+
 # JSON text to a model. `fn` is the function the user called, which the
 # warning about names that are not part of a model names.
 .pex_model_from_json <- function(json, fn) {
+  json <- .pex_drop_bom(json)
   # parse_json() only parses text; jsonlite::fromJSON() would also treat a
   # string as a file path or URL.
   x <- tryCatch(
     jsonlite::parse_json(json, simplifyVector = TRUE, simplifyMatrix = FALSE),
     error = function(e) {
-      stop("The text is not valid JSON: ", conditionMessage(e), call. = FALSE)
+      # jsonlite quotes the text near the fault, which can be bytes that are
+      # not UTF-8: these are shown as <ff>, so that the message is text.
+      stop("The text is not valid JSON: ",
+           iconv(conditionMessage(e), "UTF-8", "UTF-8", sub = "byte"), call. = FALSE)
     }
   )
   if (!is.list(x) || is.null(names(x)) || is.null(x[["spec_version"]]) ||
@@ -136,6 +194,7 @@ pex_from_json <- function(json) {
          call. = FALSE)
   }
   for (sec in .pex_sections) x[[sec]] <- .pex_json_df(x[[sec]], sec)
+  x <- .pex_json_text(x, json)
   x[["format"]] <- NULL # the label of the file, not part of the model
   # A blank box of the app is a missing value, which JSON writes as null and
   # reads back as NULL: put the missing value back, of the setting's type,
@@ -170,7 +229,26 @@ pex_write_json <- function(model, path) {
 #' @rdname pex_to_json
 #' @export
 pex_read_json <- function(path) {
-  pex_from_json(readLines(path, warn = FALSE, encoding = "UTF-8"))
+  .pex_need("jsonlite", "pex_read_json")
+  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
+    stop("pex_read_json(): 'path' must be the path of a file, as one piece of text.",
+         call. = FALSE)
+  }
+  if (dir.exists(path)) {
+    stop("pex_read_json(): '", path, "' is a folder, not a file.", call. = FALSE)
+  }
+  # R's warnings ("cannot open file ...") would come before the message.
+  lines <- tryCatch(suppressWarnings(readLines(path, warn = FALSE, encoding = "UTF-8")),
+                    error = function(e) {
+                      stop("pex_read_json(): ",
+                           if (file.exists(path)) "the file cannot be read."
+                           else paste0("there is no file at '", path, "'."), call. = FALSE)
+                    })
+  json <- .pex_drop_bom(paste(lines, collapse = "\n"))
+  if (!grepl("[^ \t\r\n]", json, perl = TRUE, useBytes = TRUE)) {
+    stop("pex_read_json(): the file is empty, so it holds no model.", call. = FALSE)
+  }
+  .pex_model_from_json(json, "pex_read_json")
 }
 
 # Links -----------------------------------------------------------------------------

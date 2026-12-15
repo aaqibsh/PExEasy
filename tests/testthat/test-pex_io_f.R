@@ -38,6 +38,128 @@ test_that("pex_from_json warns about names that are not part of a model", {
   expect_no_warning(pex_from_json(pex_to_json(m)))
 })
 
+test_that("pex_read_json says plainly why it cannot read a file", {
+  skip_if_not_installed("jsonlite")
+  for (path in list(NA, NA_character_, "", c("a.json", "b.json"), 1, NULL)) {
+    expect_error(pex_read_json(path),
+                 "pex_read_json(): 'path' must be the path of a file, as one piece of text.",
+                 fixed = TRUE)
+  }
+  dir <- tempfile()
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  expect_error(pex_read_json(dir), paste0("pex_read_json(): '", dir, "' is a folder, not a file."),
+               fixed = TRUE)
+  none <- file.path(dir, "none.json")
+  err <- tryCatch(pex_read_json(none), warning = \(w) w, error = \(e) e)
+  expect_s3_class(err, "error")
+  expect_identical(conditionMessage(err),
+                   paste0("pex_read_json(): there is no file at '", none, "'."))
+  empty <- file.path(dir, "empty.json")
+  file.create(empty)
+  expect_error(pex_read_json(empty), "pex_read_json(): the file is empty, so it holds no model.",
+               fixed = TRUE)
+  writeLines(c("", "  ", "\t"), empty)
+  expect_error(pex_read_json(empty), "pex_read_json(): the file is empty, so it holds no model.",
+               fixed = TRUE)
+  m <- pex_example("hiv")
+  writeLines(sub('"spec_version"', '"notes": "draft", "spec_version"', pex_to_json(m),
+                 fixed = TRUE), empty)
+  expect_warning(read <- pex_read_json(empty), "pex_read_json\\(\\): .*element 'notes'")
+  expect_identical(read, m)
+})
+
+test_that("pex_from_json drops a byte order mark at the start of the text", {
+  skip_if_not_installed("jsonlite")
+  skip_if_not(l10n_info()[["UTF-8"]])
+  m <- pex_example("hiv")
+  expect_no_warning(read <- pex_from_json(paste0("﻿", pex_to_json(m))))
+  expect_identical(read, m)
+})
+
+test_that("a byte order mark is dropped before text that is not UTF-8 and before nothing", {
+  skip_if_not_installed("jsonlite")
+  json <- rawToChar(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw('{"spec_version": 1, "name": "'),
+                      as.raw(0xff), charToRaw('"}')))
+  expect_error(pex_from_json(json), "The text is not valid JSON: lexical error:", fixed = TRUE)
+  Encoding(json) <- "UTF-8"
+  expect_error(pex_from_json(json), "The text is not valid JSON: lexical error:", fixed = TRUE)
+  f <- tempfile(fileext = ".json")
+  writeBin(as.raw(c(0xef, 0xbb, 0xbf, 0x0a, 0x20, 0x0a)), f)
+  expect_error(pex_read_json(f), "pex_read_json(): the file is empty, so it holds no model.",
+               fixed = TRUE)
+  unlink(f)
+})
+
+test_that("the format's version of a file must be one number", {
+  skip_if_not_installed("jsonlite")
+  json <- pex_to_json(pex_example("hiv"))
+  version <- function(v) sub('"spec_version": 1', paste0('"spec_version": ', v), json, fixed = TRUE)
+  for (v in c('"1"', "true", "[1, 1]", "{}", '"newest"')) {
+    expect_error(pex_from_json(version(v)), paste0("The model's 'spec_version' must be one ",
+                                                   "number, the version of PEx Easy's model ",
+                                                   "format (1)."), fixed = TRUE, info = v)
+  }
+  expect_error(pex_from_json(version(2)), "newer PEx Easy format (spec_version 2)", fixed = TRUE)
+})
+
+test_that("text written as NA, NaN or Inf comes back as written from files and links", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  m$state_values$expression <- "NA"
+  m$parameters$description <- rep(c("NaN", "-Inf"), length.out = nrow(m$parameters))
+  m$strategies$description <- "Inf"
+  m <- .pex_as_model(m)
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  expect_true(any(grepl("NA is not allowed", pex_validate(pex_from_json(pex_to_json(m)))$message)))
+  one <- pex_model(states = c("A", "B"), strategies = "S",
+                   state_values = data.frame(state = "A", value = "cost", expression = "NA"))
+  expect_identical(pex_from_json(pex_to_json(one))$state_values$expression, "NA")
+  json <- paste0('{"spec_version": 1, "type": "markov", "states": {"name": ["A", "B"], ',
+                 '"description": [null, "NA"]}}')
+  expect_identical(pex_from_json(json)$states$description, c("", "NA"))
+})
+
+test_that("budget categories named NA, NaN or Inf come back from files and links", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  for (cats in list("NA", "NaN", "Inf", c("NA", "-Inf"))) {
+    m$analysis_settings$budget_categories <- cats
+    expect_identical(pex_from_json(pex_to_json(m))$analysis_settings$budget_categories, cats)
+    expect_identical(
+      pex_from_link(pex_to_link(m, "https://example.org/app/"))$analysis_settings$budget_categories,
+      cats)
+  }
+  json <- pex_to_json(m)
+  for (cats in c("[1]", "[null]", "[true]")) {
+    expect_error(pex_from_json(sub('"budget_categories": \\[[^]]*\\]',
+                                   paste0('"budget_categories": ', cats), json)),
+                 "'budget_categories' must be the names of cost categories", fixed = TRUE)
+  }
+})
+
+test_that("files and links refuse text that is not a number where a blank means not given", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("sick_sicker_time")
+  json <- pex_to_json(m)
+  se <- sub('"se": [0.01,0.0274,', '"se": [0.01,"1,5",', json, fixed = TRUE)
+  msg <- paste("Column 'se' of 'parameters', row 2 ('r_HS1'): '1,5' is not a number. Use a point",
+               "for decimals and no thousands separators, for example 1500.5.")
+  expect_error(pex_from_json(se), msg, fixed = TRUE)
+  expect_error(pex_from_link(.pex_link_encode(se)), msg, fixed = TRUE)
+  limit <- function(values) {
+    sub('"max_cycle_in_state": [null,null,null,null]',
+        paste0('"max_cycle_in_state": [', values, "]"), json, fixed = TRUE)
+  }
+  expect_error(pex_from_json(limit('null,"three",null,null')),
+               "Column 'max_cycle_in_state' of 'states', row 2 ('Sick'): 'three' is not a number.",
+               fixed = TRUE)
+  expect_identical(pex_from_json(limit('null,"NA"," ",""')), m)
+  expect_identical(pex_from_json(limit('null," 3 ",null,null'))$states$max_cycle_in_state,
+                   c(NA, 3, NA, NA))
+})
+
 test_that("a model file with two columns of one name is refused, and an unnamed one warned of", {
   skip_if_not_installed("jsonlite")
   m <- pex_model(states = c("A", "B"), parameters = data.frame(name = c("a", "b"), value = 1:2))

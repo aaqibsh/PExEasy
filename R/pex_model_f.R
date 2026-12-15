@@ -160,7 +160,8 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   cycle_unit <- .pex_match_arg(cycle_unit, "cycle_unit")
   accumulate <- .pex_match_arg(accumulate, "accumulate")
   patient_rows <- .pex_match_arg(patient_rows, "patient_rows")
-  if (length(patient_weight) != 1L || !(is.na(patient_weight) || is.character(patient_weight))) {
+  if (length(patient_weight) != 1L || !is.atomic(patient_weight) ||
+      !(is.na(patient_weight) || is.character(patient_weight))) {
     stop("pex_settings(): 'patient_weight' must be NA or the name of a variable of the ",
          "patient data.", call. = FALSE)
   }
@@ -181,7 +182,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   if (!is.character(currency) || length(currency) != 1L) {
     stop("pex_settings(): 'currency' must be a single string.", call. = FALSE)
   }
-  if (length(comparator) != 1L) {
+  if (length(comparator) != 1L || !is.atomic(comparator)) {
     stop("pex_settings(): 'comparator' must be a single strategy name or NA.",
          call. = FALSE)
   }
@@ -1223,6 +1224,40 @@ pex_set_samples <- function(model, samples, set = "Samples",
   out
 }
 
+# A blank SE, min, max, DSA low, DSA high or limit on the time in a state
+# means "not given", so text that is not a number there would silently
+# switch it off, and text in a time or survival of observed survival, in the
+# budget table or in a calibration target would leave its row out (or stop
+# the budget impact or the calibration) with only a warning: such text is
+# refused, by the app's grids (.pex_grid_bad_number()) and in files, links
+# and models given in R (.pex_optional_number(), D134), as is text in a
+# subgroup's or a target's weight, where a blank means equal weights, and in
+# the bounds of a parameter to calibrate, where a blank means none. Other
+# number cells keep the text as a missing value, which the checks report as
+# an error.
+.pex_optional_numbers <- c("se", "min", "max", "dsa_low", "dsa_high", "max_cycle_in_state",
+                           "time", "survival", "year", "current", "new", "patient", "weight",
+                           "share", "lower", "upper")
+
+# Column `column` of `section` as numbers, where a blank means "not given":
+# text that is neither blank, "NA" nor a number is refused, with its row and
+# the row's name (`names`, the section's names as given, when there are as
+# many). Only the values that read as missing are looked at.
+.pex_optional_number <- function(v, column, section, names) {
+  out <- .pex_number(v)
+  if (!is.character(v) && !is.factor(v)) return(out)
+  miss <- which(is.na(out))
+  text <- trimws(as.character(v[miss]))
+  bad <- miss[!is.na(text) & nzchar(text) & text != "NA"]
+  if (length(bad) == 0L) return(out)
+  k <- bad[1L]
+  name <- if (length(names) == length(v)) .pex_text(names[k]) else ""
+  stop("Column '", column, "' of '", section, "', row ", k,
+       if (nzchar(name)) paste0(" (", .pex_q(name), ")"), ": ",
+       .pex_q(trimws(as.character(v[k]))), " is not a number. Use a point for decimals and no ",
+       "thousands separators, for example 1500.5.", call. = FALSE)
+}
+
 # A section as a data frame of its columns, each of the type of its default.
 # A section given as a list of columns is read as a data frame is, by the
 # columns of the section's names: an element NULL is no column, as in
@@ -1233,7 +1268,13 @@ pex_set_samples <- function(model, samples, set = "Samples",
 .pex_df <- function(x, section) {
   cols <- .pex_cols[[section]]
   if (is.null(x)) x <- list()
-  if (!is.list(x)) x <- as.data.frame(x, stringsAsFactors = FALSE)
+  if (!is.list(x)) {
+    # A function, environment, formula or symbol is not data.
+    if (!is.atomic(x)) {
+      stop("'", section, "' must be a table: a data frame or a list of columns.", call. = FALSE)
+    }
+    x <- as.data.frame(x, stringsAsFactors = FALSE)
+  }
   n <- if (is.data.frame(x)) nrow(x)
   from_list <- is.null(n)
   # The columns in a plain list, which [[ reads faster than a data frame.
@@ -1256,12 +1297,17 @@ pex_set_samples <- function(model, samples, set = "Samples",
     }
   }
   if (from_list) n <- .pex_list_rows(x[given], section)
+  # A subgroup's weight that is not a number is marked for the checks
+  # (.pex_norm_subgroups()) rather than refused.
+  optional <- if (section != "subgroups") intersect(names(cols), .pex_optional_numbers)
+  names_given <- if ("name" %in% given) x[["name"]]
   out <- lapply(names(cols), function(nm) {
     default <- cols[[nm]]
     v <- if (nm %in% given) x[[nm]] else rep(default, n)
     if (from_list && length(v) == 1L) v <- rep(v, n)
     v <- if (is.character(default)) .pex_text(v)
          else if (is.logical(default)) .pex_flag(v)
+         else if (nm %in% optional) .pex_optional_number(v, nm, section, names_given)
          else .pex_number(v)
     # A guard: a data frame built by hand can hold a column of another length.
     if (length(v) != n) {
@@ -1504,34 +1550,51 @@ pex_set_samples <- function(model, samples, set = "Samples",
 .pex_as_model <- function(x) {
   if (!is.list(x)) stop("A PEx Easy model must be a list.", call. = FALSE)
   version <- if (is.null(x[["spec_version"]])) .pex_spec_version else x[["spec_version"]]
-  if (!is.numeric(version) || length(version) != 1L || version > .pex_spec_version) {
+  if (!is.numeric(version) || length(version) != 1L || is.na(version)) {
+    stop("The model's 'spec_version' must be one number, the version of PEx Easy's model ",
+         "format (", .pex_spec_version, ").", call. = FALSE)
+  }
+  if (version > .pex_spec_version) {
     stop("This model was saved with a newer PEx Easy format (spec_version ",
          format(version), "); update PExEasy to open it.", call. = FALSE)
   }
   type <- if (is.null(x[["type"]])) "markov" else x[["type"]]
   if (!(is.character(type) && length(type) == 1L && type %in% .pex_choices$type)) {
-    stop("Model type '", paste(type, collapse = "', '"), "' is not supported; use ",
+    stop(if (is.character(type)) paste0("Model type '", paste(type, collapse = "', '"),
+                                        "' is not supported; use ")
+         else "The model's type must be written as text: use ",
          "'markov' (Markov cohort), 'psm' (partitioned survival), 'des' (patient-level ",
          "simulation) or 'decision_tree' (decision tree).", call. = FALSE)
   }
-  s <- x[["settings"]]
-  if (is.null(s)) s <- list()
-  if (!is.list(s)) {
-    stop("The model's settings must be a list, such as one made by pex_settings().",
-         call. = FALSE)
+  # The name and description: the first value of a vector, as text; none, or
+  # an empty list (JSON's []), is a blank. An environment, which has no
+  # length, is not text.
+  label <- function(v, what) {
+    if (is.null(v) || (length(v) == 0L && (is.atomic(v) || is.list(v)))) return("")
+    if (!is.atomic(v)) stop("The model's ", what, " must be text.", call. = FALSE)
+    .pex_text(v)[1L]
   }
-  defaults <- pex_settings()
-  s <- utils::modifyList(defaults, s[intersect(names(s), names(defaults))])
-  settings <- do.call(pex_settings, s)
-  a <- x[["analysis_settings"]]
-  if (is.null(a)) a <- list()
-  if (!is.list(a)) {
-    stop("The model's analysis settings must be a list, such as one made by ",
-         "pex_analysis_settings().", call. = FALSE)
+  # The settings are given to pex_settings() and pex_analysis_settings() as
+  # values (quote = TRUE: a symbol is not evaluated), and their messages name
+  # the model's settings, which a file, a link or the app's user did not give
+  # to these functions.
+  settings_of <- function(given, fn, what) {
+    if (is.null(given)) given <- list()
+    if (!is.list(given)) {
+      stop("The model's ", what, " must be a list, such as one made by ", fn, "().",
+           call. = FALSE)
+    }
+    f <- match.fun(fn)
+    defaults <- f()
+    given <- utils::modifyList(defaults, given[intersect(names(given), names(defaults))])
+    tryCatch(do.call(f, given, quote = TRUE), error = function(e) {
+      stop(sub(paste0("^", fn, "\\(\\): "), paste0("The model's ", what, ": "),
+               conditionMessage(e)), call. = FALSE)
+    })
   }
-  defaults <- pex_analysis_settings()
-  a <- utils::modifyList(defaults, a[intersect(names(a), names(defaults))])
-  analysis_settings <- do.call(pex_analysis_settings, a)
+  settings <- settings_of(x[["settings"]], "pex_settings", "settings")
+  analysis_settings <- settings_of(x[["analysis_settings"]], "pex_analysis_settings",
+                                   "analysis settings")
 
   states <- .pex_norm_states(x[["states"]])
   strategies <- .pex_named_df(x[["strategies"]], "strategies")
@@ -1543,8 +1606,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
   model <- list(
     spec_version = .pex_spec_version,
     type = type,
-    name = .pex_text(if (is.null(x[["name"]])) "" else x[["name"]])[1L],
-    description = .pex_text(if (is.null(x[["description"]])) "" else x[["description"]])[1L],
+    name = label(x[["name"]], "name"),
+    description = label(x[["description"]], "description"),
     settings = settings,
     analysis_settings = analysis_settings,
     states = states,
@@ -1591,7 +1654,6 @@ pex_set_samples <- function(model, samples, set = "Samples",
                               list(node = nodes$name,
                                    value = .pex_tree_value_names(cost_categories$name)))
   )
-  if (is.na(model$name)) model$name <- ""
   structure(model, class = "pex_model")
 }
 

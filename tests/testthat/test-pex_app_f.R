@@ -1181,6 +1181,27 @@ test_that("server opens a file with names it ignores and keeps the warning in th
   })
 })
 
+test_that("server says plainly why it cannot open a model file and keeps the model", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path))
+  file.create(path)
+  shown <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) {
+    shown <<- c(shown, as.character(ui))
+    invisible("note")
+  }, .package = "shiny")
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(open_file = list(datapath = path, name = "empty.json"))
+    expect_identical(model(), pex_example("hiv"))
+  })
+  expect_identical(tail(shown, 1),
+                   "This file could not be opened: the file is empty, so it holds no model.")
+})
+
 test_that("the web version shares the model as a link and opens the model in a link", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

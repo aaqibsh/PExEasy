@@ -418,6 +418,96 @@ test_that("a model edited in R into a shape it cannot have is refused in plain w
   expect_error(pex_run(bad), "The model's settings must be a list", fixed = TRUE)
 })
 
+test_that("sections of a model given in R that are not tables are refused plainly", {
+  x <- unclass(pex_example("hiv"))
+  odd <- list(function() 1, new.env(), ~x, quote(x), expression(1))
+  for (sec in c("states", "parameters", "tables", "transitions", "scenarios", "subgroups",
+                "samples", "nodes")) {
+    for (v in odd) {
+      y <- x
+      y[[sec]] <- v
+      expect_error(.pex_as_model(y), paste0("'", sec, "' must be a table: a data frame or a ",
+                                            "list of columns."), fixed = TRUE, info = sec)
+    }
+  }
+  bad <- pex_example("hiv")
+  bad$strategies <- new.env()
+  expect_error(pex_run(bad), "'strategies' must be a table", fixed = TRUE)
+})
+
+test_that("the version, type, name, description and settings of a model given in R are plain", {
+  x <- unclass(pex_example("hiv"))
+  refused <- function(y, msg) {
+    err <- tryCatch(.pex_as_model(y), warning = \(w) w, error = \(e) e)
+    expect_s3_class(err, "error")
+    expect_identical(conditionMessage(err), msg)
+  }
+  version <- paste0("The model's 'spec_version' must be one number, the version of PEx Easy's ",
+                    "model format (1).")
+  for (v in list(NA_real_, NA, "1", c(1, 1), function() 1)) {
+    refused(replace(x, "spec_version", list(v)), version)
+  }
+  type <- paste0("The model's type must be written as text: use 'markov' (Markov cohort), 'psm' ",
+                 "(partitioned survival), 'des' (patient-level simulation) or 'decision_tree' ",
+                 "(decision tree).")
+  for (v in list(function() 1, new.env(), list("markov"))) {
+    refused(replace(x, "type", list(v)), type)
+  }
+  refused(replace(x, "name", list(function() 1)), "The model's name must be text.")
+  refused(replace(x, "description", list(new.env())), "The model's description must be text.")
+  expect_identical(.pex_as_model(replace(x, "name", list(list())))$name, "")
+  setting <- function(nm, v, analysis = FALSE) {
+    y <- x
+    if (analysis) y$analysis_settings[nm] <- list(v) else y$settings[nm] <- list(v)
+    y
+  }
+  refused(setting("comparator", function() 1),
+          "The model's settings: 'comparator' must be a single strategy name or NA.")
+  refused(setting("wtp", "abc"), "The model's settings: 'wtp' must be a single number.")
+  refused(setting("wtp", quote(abc)), "The model's settings: 'wtp' must be a single number.")
+  refused(setting("psa_samples", "abc", analysis = TRUE),
+          "The model's analysis settings: 'psa_samples' must be a single number or NA.")
+  err <- tryCatch(pex_settings(patient_weight = function() 1), warning = \(w) w, error = \(e) e)
+  expect_identical(conditionMessage(err), paste0("pex_settings(): 'patient_weight' must be NA or ",
+                                                 "the name of a variable of the patient data."))
+  err <- tryCatch(pex_settings(comparator = function() 1), warning = \(w) w, error = \(e) e)
+  expect_identical(conditionMessage(err),
+                   "pex_settings(): 'comparator' must be a single strategy name or NA.")
+})
+
+test_that("a model type that is not text is refused as such, not as an unknown type", {
+  x <- unclass(pex_example("hiv"))
+  for (v in list(factor("markov"), 1, TRUE)) {
+    expect_error(.pex_as_model(replace(x, "type", list(v))),
+                 "The model's type must be written as text: use 'markov'", fixed = TRUE)
+  }
+  expect_error(.pex_as_model(replace(x, "type", list("cohort"))),
+               "Model type 'cohort' is not supported; use 'markov'", fixed = TRUE)
+})
+
+test_that("text that is not a number is refused where a blank means not given, in R too", {
+  x0 <- unclass(pex_example("sick_sicker_time"))
+  x <- x0
+  x$parameters$se <- as.character(x$parameters$se)
+  x$parameters$se[2] <- "1,5"
+  expect_error(.pex_as_model(x), paste("Column 'se' of 'parameters', row 2 ('r_HS1'): '1,5' is",
+                                       "not a number. Use a point for decimals and no thousands",
+                                       "separators, for example 1500.5."), fixed = TRUE)
+  x$parameters$se[2] <- " NA "
+  x$parameters$min <- ""
+  read <- .pex_as_model(x)
+  expect_identical(read$parameters$se[1:2], c(0.01, NA))
+  expect_true(all(is.na(read$parameters$min)))
+  x <- x0
+  x$states <- list(name = c("A", "B"), max_cycle_in_state = c("3", "three"))
+  expect_error(.pex_as_model(x), paste("Column 'max_cycle_in_state' of 'states', row 2 ('B'):",
+                                       "'three' is not a number."), fixed = TRUE)
+  x <- x0
+  x$budget <- data.frame(year = factor(c("1", "x")), strategy = "SoC", current = 1, new = 2)
+  expect_error(.pex_as_model(x), "Column 'year' of 'budget', row 2: 'x' is not a number.",
+               fixed = TRUE)
+})
+
 test_that("built-in examples validate without errors", {
   for (ex in c("hiv", "thr", "sick_sicker")) {
     chk <- pex_validate(pex_example(ex))

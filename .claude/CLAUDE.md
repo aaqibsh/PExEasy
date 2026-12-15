@@ -139,8 +139,8 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- PEx Easy: test fixes 1-66 await permission (`progress.md` 5.1, with why; 2 is the known grid round-trip failure)
-- Next (10.53): plain messages for malformed model files, links and models given in R
+- PEx Easy: test fixes 1-67 await permission (`progress.md` 5.1, with why; 2 is the known grid round-trip failure)
+- Next (10.54): text of unknown encoding read and written as UTF-8 in non-UTF-8 locales
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45 [discuss])
 - WARDEN's per-patient seeds give dependent, biased draws (D103 [discuss]); 10.12 held for it
 - WARDEN's distribution helpers (D114 [discuss]): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds

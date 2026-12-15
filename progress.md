@@ -894,6 +894,11 @@ a value in a way `testServer()` cannot show it:
    no warnings of `obs_time`, as its items read the list with
    `[[1]]`. 10.48's blocks of `unlist()` test the same with items that
    hold the list.
+67. (10.53, a test that reads unclearly) `test-pex_io_f.R`: "pex_from_json
+   drops a byte order mark at the start of the text" writes the mark as
+   the character itself, which editors do not show, so the line reads
+   `paste0("", pex_to_json(m))`. With permission, `"\ufeff"`, the same
+   text. The block passes as written.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -20281,3 +20286,213 @@ examples' results as before (HIV 6,276, THR 2,199, the tree 29,383).
 
 Next (10.53): plain messages for malformed model files, links and
 models given in R.
+
+### 10.53 Malformed model files, links and models given in R (D134)
+
+Design (10.53). Damaged copies of the examples' files and links (24,321
+files from eight examples, each section, column, value and setting
+replaced by odd JSON) and models given in R (11,278, with functions,
+environments, formulas, symbols and vectors in each place) were opened
+and, where they opened, checked and run. Every damaged file or link is
+refused in PEx Easy's own words, its checks name the row and say what
+to do, and no run fails with R's wording, except for these:
+
+- Reading the file: `pex_read_json()` gives R's messages for a missing
+  file, a folder and a path that is not one text ("cannot open the
+  connection", "invalid 'description' argument"), and for an empty file
+  the message of `pex_from_json()`, which the user did not call. In the
+  app: "This file could not be opened: pex_from_json(): 'json' must be
+  text."
+- A byte order mark at the start of text given to `pex_from_json()`
+  (R's `readLines()` drops it in a UTF-8 locale) opens the model with
+  jsonlite's warning "JSON string contains (illegal) UTF8
+  byte-order-mark!".
+- The format's version: text such as "1", true and several numbers are
+  "saved with a newer PEx Easy format"; a missing number given in R is
+  R's "missing value where TRUE/FALSE needed".
+- Text columns: jsonlite reads an array whose strings are all "NA",
+  "NaN", "Inf" or "-Inf" as R's missing, undefined and infinite values,
+  and a missing value of text is a blank. A model whose state values are
+  all written "NA" has 18 errors ("NA is not allowed"); saved and opened
+  again it has none, as a blank value is no value. In a section of one
+  row, one such cell is enough.
+- Columns of numbers whose blank means "not given" (the SE, bounds and
+  DSA range of a parameter, the most cycles in a state, observed times
+  and survival, the budget table, calibration targets and bounds, the
+  patient numbers of patient data): the grid refuses text that is not a
+  number there (`.pex_optional_numbers`), files, links and R do not, and
+  read it as a blank. A gamma parameter's SE "1,5" gives "a gamma
+  distribution needs a standard error greater than 0"; a bound is
+  dropped without a word; the most cycles in Sick written "three" in
+  sick_sicker_time is dropped and changes the results (Standard of
+  care's cost 137,686 and A's ICER 130,503 with a limit of 3; 138,047
+  and 131,104 without).
+- Models given in R: a section that is a function, environment,
+  formula, symbol or expression gives "cannot coerce class '"function"'
+  to a data.frame"; a type, name or description that is a function or
+  environment "cannot coerce type 'closure' to vector of type
+  'character'"; a comparator or patient weight that is a function the
+  warning "is.na() applied to non-(list or vector)" and R's error. The
+  settings' messages name `pex_settings()` and `pex_analysis_settings()`,
+  which a user of a file, a link or the app did not call, and a symbol
+  among the settings is evaluated by `do.call()` ("object 'x' not
+  found").
+
+Specification (10.53).
+
+1. `pex_read_json(path)`: a `path` that is not one text (NA or blank
+   included): "pex_read_json(): 'path' must be the path of a file, as
+   one piece of text."; a folder: "pex_read_json(): '<path>' is a
+   folder, not a file."; a file that cannot be read, with R's warnings
+   muffled: "pex_read_json(): there is no file at '<path>'." when there
+   is none, else "pex_read_json(): the file cannot be read."; a file of
+   no text, or of spaces and line ends only: "pex_read_json(): the file
+   is empty, so it holds no model.". The warning about names that are
+   not part of a model names `pex_read_json()`. The app's message for a
+   file drops the "pex_read_json(): " that starts these, as its message
+   for a link drops "pex_from_link(): ".
+2. `.pex_model_from_json()`: a byte order mark at the start of the text
+   is dropped before the text is parsed.
+3. `.pex_as_model()`: a `spec_version` that is not one number, or is a
+   missing one: "The model's 'spec_version' must be one number, the
+   version of PEx Easy's model format (1)."; a number above 1 keeps its
+   message.
+4. Text read as written: a column of a file or link, in a section
+   written as an object of columns, whose default is text (`.pex_cols`)
+   and which jsonlite returns as other than text with a missing or
+   undefined value is read again from the text without simplification,
+   each value as its text and null as missing. Such files are parsed
+   twice; others once, as now.
+5. `.pex_df()`: in a column of numbers whose blank means "not given"
+   (`.pex_optional_numbers`), text that is neither blank, "NA" nor a
+   number (`.pex_number()`) is refused: "Column 'se' of 'parameters',
+   row 2 ('n_AB'): '1,5' is not a number. Use a point for decimals and
+   no thousands separators, for example 1500.5." (the row's name when
+   the section has a name column). A subgroup's weight keeps its marker
+   (NaN), which the checks report (9.16a).
+6. Models given in R:
+   a. `.pex_df()`: a section that is neither a list nor a vector or
+      matrix: "'<section>' must be a table: a data frame or a list of
+      columns."
+   b. `.pex_as_model()`: a type that is not a vector: "The model's type
+      must be written as text: use 'markov' (Markov cohort), ..."; a
+      name or description that is neither empty nor a vector: "The
+      model's name must be text." ("description" for the other).
+   c. `pex_settings()`: a comparator or patient weight that is not a
+      vector gives its message, with no warning from `is.na()`.
+   d. `.pex_as_model()`: the messages of the settings start "The
+      model's settings: " and "The model's analysis settings: " in place
+      of "pex_settings(): " and "pex_analysis_settings(): ", and the
+      settings are given to these functions as values (`do.call(quote =
+      TRUE)`), so a symbol is refused as not a number.
+7. `.pex_optional_numbers` moves to pex_model_f.R, beside `.pex_df()`.
+8. A NEWS bullet; D134; the function index; CLAUDE.md.
+
+Not changed: JSON's messages for broken syntax and deep nesting, caught
+and plain enough; true and false in a column of numbers (1 and 0, as R
+reads them); a number written as the text "Inf" in a file (read as
+jsonlite reads it, infinite, which the checks report where it is not
+allowed, or as a bound, where it means none, as a blank does); sections
+written as arrays of rows, which jsonlite reads as tables; "NaN" as a
+budget category (not a valid name, which the checks report); a name
+given as several texts (the first is kept); the messages of
+`pex_from_json()` for NA or blank text.
+
+Plan (10.53). New test blocks first: test-pex_io_f.R (the messages of
+`pex_read_json()`; a byte order mark; `spec_version`; text columns of
+"NA", "NaN" and "Inf" through files and links; text that is not a
+number in optional columns of a file and a link), test-pex_model_f.R
+(sections, type, name, description and settings that are not data;
+optional columns given in R) and test-pex_app_f.R (an empty file in the
+app: its message, captured with `local_mocked_bindings()`, and the model
+unchanged). Then R/pex_io_f.R, R/pex_model_f.R, R/pex_app_grid_f.R and
+R/pex_app_f.R; the fuzz harness again (no R wording expected, except
+JSON's syntax messages); the full suite; the documents; a code review;
+a commit.
+
+Plan review (10.53). Specification 1: the read_json and app tests; 2:
+the byte order mark test (skipped outside a UTF-8 locale, where R
+cannot hold the mark as text); 3: the version test; 4: the round trips,
+including a section of one row and a hand-written column of "NA" and
+null; 5: files, links and R, with a subgroup's weight left to its
+existing tests; 6: the tests of values that are not data; 7: the
+function index; 8: the documents step. Speed: normal files are parsed
+once, as before, and the new checks look at the class of each column;
+text is examined only in optional columns given as text, and only where
+it reads as missing. The existing tests stay as they are: "PEx Easy",
+"version", "type" and "JSON" of the read test, the subgroups' "25%" and
+`c(" 1 ", "NA")` weights and the budget's text years ("1") are kept by
+items 1 to 6.
+
+Design amendment (10.53). The harness again, with the change: 18,494
+models given in R (now from all eight examples), 24,321 files, and the
+links, texts and files of a third harness, were each opened or refused
+in PEx Easy's words, and their checks and runs ended without R's
+wording. One model was saved and did not open again: the budget
+categories, the one setting written as an array, come back from
+jsonlite as R's values when all are written "NA", "NaN", "Inf" or
+"-Inf", and `pex_analysis_settings()` refuses a value that is not text.
+A cost category can have such a name (the checks refuse only blank,
+repeated, long and reserved names; "Not changed" above wrongly calls
+"NaN" an invalid one), so a model whose budget counts a category named
+"NA" was saved but not opened again: "The model's analysis settings:
+'budget_categories' must be the names of cost categories, or NULL for
+all of them."
+
+Specification amendment (10.53). 4b. Budget categories of a file or
+link that jsonlite returns as other than text are read again from the
+text when each is written as text or null: each as its text and null as
+missing, which `pex_analysis_settings()` refuses as before. Numbers and
+true or false are refused as before.
+
+Plan amendment (10.53). A new block in test-pex_io_f.R beside the
+round trips of text (the four names through a file and a link; numbers,
+null and true refused), then `.pex_json_text()`. Plan review: the
+budget categories are parsed again only when they came back as other
+than text, so other files are still parsed once.
+
+Tests and implementation (10.53). Ten new blocks: six in
+test-pex_io_f.R, three in test-pex_model_f.R and one in
+test-pex_app_f.R. Before the change each failed for what it tests:
+R's messages for a missing file, a folder and a path that is not text;
+jsonlite's warning for the byte order mark; "newer format" for a
+version written as text; "NA" text lost; "1,5" and "three" read as
+blanks; R's coercion errors, `is.na()`'s warning and "object 'x' not
+found" for values that are not data; the budget's names refused. After
+it all ten pass, in C.UTF-8 and in the C locale, where the byte order
+mark's block is skipped. The ASCII check found the mark written as the
+character itself in `.pex_model_from_json()`, now `"\ufeff"`, and in
+the new test (5.1 item 67, which passes as written).
+
+Code review (10.53). 3 findings: (1) text that starts with a byte order
+mark and holds bytes that are not UTF-8 stopped on R's "invalid
+multibyte string, element 1" from `substring()`; (2) outside UTF-8
+locales a file of only the mark was called broken JSON rather than
+empty; (3) a type given as a factor read "Model type 'markov' is not
+supported; use 'markov' ..." (there before this batch). Fixes, each with
+a new block that failed first (test-pex_io_f.R: "a byte order mark is
+dropped before text that is not UTF-8 and before nothing";
+test-pex_model_f.R: "a model type that is not text is refused as such,
+not as an unknown type"): `.pex_drop_bom()` finds and drops the mark as
+bytes and marks the rest UTF-8, before `pex_read_json()` looks for an
+empty file and in `.pex_model_from_json()`; the type's message is chosen
+by `is.character()`. The first fix showed two more faults. In the C
+locale `startsWith()` does not find the mark in text that is not marked
+as UTF-8, such as text made with `rawToChar()`, so the mark was not
+dropped there (jsonlite warned and read on). And jsonlite's message
+quotes the bytes that are not UTF-8, so the message itself was not
+text, which testthat cannot match and the app cannot send: such bytes
+are now shown as <ff> (`iconv(sub = "byte")`).
+Both blocks pass in C.UTF-8 and in C; test-pex_io_f.R and
+test-pex_model_f.R pass but for the known 5.1 block; the third harness
+gives the same messages in both locales.
+
+Status (10.53). Done. Full suite before the review's fixes: 38 files,
+1,231 blocks, 37 failing, the same 37 as before (5.1); after them, the
+two files they touch as above.
+
+Next (10.54): text of unknown encoding read and written as UTF-8 when
+R's locale is not UTF-8. In the C locale, text typed in R, or JSON given
+to `pex_from_json()` without an encoding, loses its accents ("Café"
+becomes "Caf<c3><a9>"), as jsonlite reads such text as ASCII; the app's
+text, marked UTF-8, is kept.

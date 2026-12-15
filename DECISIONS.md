@@ -5032,3 +5032,70 @@ later), **Open** (needs your input before going further).
   (it is rare, and "not a number" says what to do); reading the columns
   of a file as text only (the fit page and the tests rely on whole
   numbers and TRUE and FALSE as `read.table()` makes them).
+
+### D134. Plain messages for malformed models — Adopted **[discuss]**
+- **What:** (10.53) a model file, link or model given in R that cannot
+  be read is refused in PEx Easy's words, and nothing in it is lost or
+  changed without a word: `pex_read_json()` says when its path is not
+  one text, is a folder, holds no file or an empty one, or cannot be
+  read; a byte order mark at the start of JSON text is dropped; the
+  format's version must be one number; a column of text holding only the
+  strings "NA", "NaN", "Inf" or "-Inf" is read as written, as are budget
+  categories so named; text that is not a number in a column of numbers
+  whose blank means "not given" is refused, as the app's grids refuse
+  it; a section, type, name, description, comparator or patient weight
+  that is not data (a function, environment, formula or symbol) is
+  refused; the settings' messages say "The model's settings" rather than
+  name a function the user did not call.
+- **Why:** damaged copies of the examples' files and links (24,321) and
+  models given in R (11,278; 18,494 from all eight examples after the
+  change), opened, checked and run, were refused in PEx Easy's words
+  except in these places, where R's messages ("cannot open the
+  connection", "cannot coerce type 'closure' to vector of type
+  'character'", "missing value where TRUE/FALSE needed") or jsonlite's
+  warning were shown. Two changed models silently: jsonlite reads the
+  strings "NA" as missing values, so a model whose state values were all
+  "NA" (18 errors) had none once saved and opened again; and text such
+  as "three" for the most cycles in a state was read as no limit, which
+  changed the results of sick_sicker_time (A's ICER 130,503 with a limit
+  of 3, 131,104 without), where the grid refuses it. After the change,
+  the harness found a model that was saved but did not open again: its
+  budget counted a cost category named "NA", a name the checks allow,
+  and jsonlite read the one setting written as an array as a missing
+  value, which `pex_analysis_settings()` refuses.
+- **How:** `pex_read_json()` checks its path and reads the file in a
+  `tryCatch()`. `.pex_drop_bom()` finds and drops the mark as bytes, in
+  any locale and whatever bytes follow, before `pex_read_json()` looks
+  for an empty file and again in `.pex_model_from_json()`, whose message
+  for broken JSON shows bytes that are not UTF-8 as <ff>.
+  `.pex_json_text()` parses the text again without simplification only
+  when a text column of a section written as an object of columns came
+  back from jsonlite as other than text with a missing or undefined
+  value, and takes that column's values as their text; budget categories
+  that came back as other than text, written each as text or null, are
+  read again likewise (numbers are left for `pex_analysis_settings()` to
+  refuse). `.pex_df()` refuses values that are neither lists nor
+  vectors, and text in the columns of `.pex_optional_numbers` that is
+  neither blank, "NA" nor a number, naming the column, section, row and
+  the row's name. `.pex_as_model()` checks the version, type, name and
+  description, gives the settings to `pex_settings()` and
+  `pex_analysis_settings()` as values and starts their messages "The
+  model's settings: ". The app's message for a file drops
+  "pex_read_json(): ".
+- **Not changed:** JSON's messages for broken syntax and deep nesting;
+  true and false in a column of numbers (1 and 0); a number written as
+  the text "Inf" in a file (infinite, as jsonlite reads it); sections
+  written as arrays of rows (read as tables by jsonlite, and not read
+  again); a subgroup's weight that is not a number, still marked for
+  the checks (9.16a). `pex_read_json()` no longer takes a connection,
+  which its help never offered.
+- **To discuss:** (1) A file or link that opened before with text such
+  as "n/a" or "1,5" in an SE, a bound, a DSA range, the most cycles in
+  a state or the budget table, read as a blank, is now refused with the
+  column, row and value to fix. Opening it with a warning that names
+  each such cell would be more comfortable, but would leave the values
+  out without the user's word, as before.
+- **Rejected:** reading every file twice, or without jsonlite's
+  simplification (slower for files with large sets of samples, for the
+  rare columns of "NA"); a message of its own for each damaged place
+  (the fuzz found the existing ones plain).

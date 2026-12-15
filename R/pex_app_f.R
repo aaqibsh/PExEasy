@@ -3127,7 +3127,8 @@ pexeasy_app <- function(model = NULL) {
         })
       }
       tryCatch(read(), error = function(e) {
-        shiny::showNotification(paste("This file could not be opened:", conditionMessage(e)),
+        shiny::showNotification(paste("This file could not be opened:",
+                                      sub("^pex_read_json\\(\\): ", "", conditionMessage(e))),
                                 type = "error", duration = 10)
         NULL
       })
