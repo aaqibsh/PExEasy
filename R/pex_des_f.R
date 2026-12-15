@@ -65,6 +65,23 @@
   adj_val = function(from, to, by, value, discount, vectorized) NULL
 )
 .pex_des_time_args <- list(qtimecov = c("a", "b"), adj_val = "value")
+# WARDEN's compiled helpers that formulas can call, with their arguments as
+# WARDEN takes them (those without a default are needed). They take numbers,
+# and luck_adj()'s condq TRUE or FALSE: Rcpp stops on text with an unclear
+# message (or R aborts in a debug build) and takes TRUE as 1 and condq = NA as
+# TRUE (D125). Values written in a formula are checked before the run, others
+# as it runs (.pex_compiled_checked()).
+.pex_des_compiled <- list(
+  luck_adj = \(prevsurv, cursurv, luck, condq = TRUE) NULL,
+  qcond_exp = \(rnd, rate) NULL,
+  qcond_weibull = \(rnd, shape, scale, lower_bound = 0) NULL,
+  qcond_weibullPH = \(rnd, shape, scale, lower_bound = 0) NULL,
+  qcond_llogis = \(rnd, shape, scale, lower_bound = 0) NULL,
+  qcond_gompertz = \(rnd, shape, rate, lower_bound = 0) NULL,
+  qcond_lnorm = \(rnd, meanlog, sdlog, lower_bound, s_obs) NULL,
+  qcond_norm = \(rnd, mean, sd, lower_bound, s_obs) NULL,
+  qcond_gamma = \(rnd, shape, rate, lower_bound, s_obs) NULL
+)
 # The parameters a and b of qtimecov() for each of WARDEN's distributions:
 # what each is and the values it takes, "any" number, "positive" (above 0) or
 # "nonnegative" (0 or more), all finite. A rate or scale that multiplies the
@@ -718,6 +735,32 @@
         }
         return(invisible(NULL))
       }
+      if (fname %in% names(.pex_des_compiled)) {
+        template <- .pex_des_compiled[[fname]]
+        m <- tryCatch(match.call(template, e),
+                      error = \(err) fail(fname, "(): ", conditionMessage(err)))
+        a <- as.list(m)[-1L]
+        if (any(vapply(a, is_missing, logical(1)))) fail("a function argument is missing.")
+        f <- formals(template)
+        absent <- setdiff(names(f)[vapply(f, is_missing, logical(1))], names(a))
+        if (length(absent) > 0L) fail(fname, "() needs its argument '", absent[1L], "'.")
+        # Values written in the formula are checked here, others as they run.
+        for (nm in names(a)) {
+          v <- a[[nm]]
+          written <- is.numeric(v) || is.character(v) || is.logical(v) ||
+            !is.null(.pex_number_value(v))
+          if (nm == "condq" && written && !isTRUE(v) && !isFALSE(v)) {
+            fail(fname, "(): condq must be TRUE or FALSE, not ",
+                 deparse(v, nlines = 1L, control = NULL), ".")
+          }
+          if (nm != "condq" && (is.character(v) || is.logical(v))) {
+            fail(fname, "(): ", nm, " must be a number or numbers, not ",
+                 deparse(v, nlines = 1L, control = NULL), ".")
+          }
+          walk(v)
+        }
+        return(invisible(NULL))
+      }
       if (fname %in% names(.pex_des_timed)) {
         m <- tryCatch(match.call(.pex_des_timed[[fname]], e),
                       error = \(err) fail(fname, "(): ", conditionMessage(err)))
@@ -952,12 +995,17 @@
       names(.pex_des_builtins)
     })
     where <- .pex_des_row_where(rx, k)
+    timed <- rx$action[k] %in% c("schedule", "change_time")
     check <- function(text, part) {
       attempt("Reactions", paste("row", k), {
         w <- paste0(where, ", ", part)
         e <- .pex_parse(text, w)
         .pex_check_des_ast(e, symbols, ev, w, !at_start, streams, patient_vars, resources)
         check_strategies(e, w)
+        if (part == "formula" && timed && (is.character(e) || is.logical(e))) {
+          stop(w, ": ", .pex_des_time_rule(rx$target[k], rx$action[k] == "change_time"),
+               deparse(e, nlines = 1L, control = NULL), ".", call. = FALSE)
+        }
         e
       })
     }
@@ -1286,6 +1334,112 @@
   if (length(values) == 0L) block else call("local", block)
 }
 
+# The rule of an event's time (D125): WARDEN's queue takes one number, and
+# text stops its compiled code with an unclear message (or R aborts in a debug
+# build), TRUE is time 1, and two values or a name make an unknown event.
+# `!x` as code that the script writes and reads back unchanged: deparse()
+# writes brackets around an x joined by && or ||, which read back as a call of
+# `(`, so the brackets are made part of the code (else the script writes its
+# numbers with 17 digits, to read back exactly).
+.pex_des_not <- function(x) {
+  joined <- is.call(x) && (identical(x[[1L]], as.name("&&")) || identical(x[[1L]], as.name("||")))
+  call("!", if (joined) call("(", x) else x)
+}
+
+.pex_des_time_rule <- function(event, new = FALSE) {
+  paste0("the ", if (new) "new ", "time of event ", .pex_q(event),
+         " must be one number, or Inf if it does not happen, not ")
+}
+
+# Whether a translated time is WARDEN's time plus or minus a finite number,
+# such as `curtime + 1`, the cycles of most models: one number, as WARDEN's
+# time is one number (finite as it runs the events, and Inf after an end row).
+.pex_des_time_plain <- function(e) {
+  now <- as.name("curtime")
+  finite <- function(x) {
+    v <- .pex_number_value(x)
+    !is.null(v) && is.finite(v)
+  }
+  is.call(e) && length(e) == 3L &&
+    (identical(e[[1L]], as.name("+")) || identical(e[[1L]], as.name("-"))) &&
+    ((identical(e[[2L]], now) && finite(e[[3L]])) || (finite(e[[2L]]) && identical(e[[3L]], now)))
+}
+
+# A time of `event` checked as it runs, from the translated formula `e` of its
+# row (a number is checked before the run, and a plain time needs no check:
+# NULL at the start, `e` in a reaction). At the start, the check of the
+# event's name after the row. In a reaction, the value passed to WARDEN: the
+# formula's value without its name, which WARDEN would paste to the event's,
+# or a stop. A formula other than a name is evaluated once, by
+# evalq(check, list(.value = formula)), which binds its value without an
+# assignment, so WARDEN's reading of the rows (extract_from_reactions()) finds
+# the same rows; it takes about 1.9 us, with() 3.2 us. `new` for a change of
+# time.
+.pex_des_time_checked <- function(e, event, at_start = FALSE, new = FALSE) {
+  if (!is.null(.pex_number_value(e)) || .pex_des_time_plain(e)) return(if (!at_start) e)
+  v <- if (at_start) as.name(event) else if (is.name(e)) e else as.name(".value")
+  ok <- bquote(is.numeric(.(v)) && length(.(v)) == 1L && !is.na(.(v)))
+  fail <- call("stop", .pex_des_time_rule(event, new),
+               call("deparse", v, nlines = 1L, control = NULL), ".", call. = FALSE)
+  if (at_start) return(call("if", .pex_des_not(ok), fail))
+  checked <- call("if", ok, call("unname", v), fail)
+  if (is.name(e)) checked else call("evalq", checked, call("list", .value = e))
+}
+
+# The translated code `e` with the checks of the arguments of WARDEN's
+# compiled helpers as they run (D125): numbers, and luck_adj()'s condq TRUE or
+# FALSE. The conditional quantiles check the lengths of their numbers, but
+# luck_adj() reads prevsurv and cursurv as long as luck, past the end of a
+# shorter vector, so each must have one value or as many as luck. Arguments
+# given by names are checked before the call, in a block; those given by
+# other formulas are evaluated once, by evalq() (no assignment, as for times),
+# in the order of the helper's arguments, which is the order in which its
+# call evaluates them. Values written in the formula keep their plain code:
+# they are checked before the run.
+.pex_compiled_checked <- function(e) {
+  if (!is.call(e)) return(e)
+  for (j in seq_along(e)) {
+    if (is.call(e[[j]])) e[[j]] <- .pex_compiled_checked(e[[j]])
+  }
+  fn <- e[[1L]]
+  if (!is.symbol(fn) || !as.character(fn) %in% names(.pex_des_compiled)) return(e)
+  fname <- as.character(fn)
+  a <- as.list(match.call(.pex_des_compiled[[fname]], e))[-1L]
+  values <- checks <- list()
+  for (nm in names(a)) {
+    v <- a[[nm]]
+    if (is.logical(v) || !is.null(.pex_number_value(v))) next
+    if (!is.name(v)) {
+      values[[paste0(".", nm)]] <- v
+      v <- a[[nm]] <- as.name(paste0(".", nm))
+    }
+    if (nm == "condq") {
+      ok <- bquote(is.logical(.(v)) && length(.(v)) == 1L && !is.na(.(v)))
+      rule <- " must be TRUE or FALSE, not "
+    } else {
+      ok <- bquote(is.numeric(.(v)))
+      rule <- " must be a number or numbers, not "
+    }
+    checks[[nm]] <- call("if", .pex_des_not(ok), call(
+      "stop", paste0(fname, "(): ", nm, rule), call("deparse", v, nlines = 1L, control = NULL),
+      ".", call. = FALSE))
+  }
+  # After the loop, which binds a luck given by a formula to .luck.
+  for (nm in if (fname == "luck_adj") c("prevsurv", "cursurv")) {
+    v <- a[[nm]]
+    if (!is.null(.pex_number_value(v))) next
+    checks[[paste(nm, "length")]] <- bquote(
+      if (length(.(v)) != 1L && length(.(v)) != length(.(a$luck))) {
+        stop(.(paste0("luck_adj(): ", nm, " must have one value or as many as luck (")),
+             length(.(a$luck)), "), not ", length(.(v)), ".", call. = FALSE)
+      })
+  }
+  if (length(checks) == 0L) return(e)
+  checked <- as.call(c(list(as.name("{")), unname(checks), list(as.call(c(list(fn), a)))))
+  if (length(values) == 0L) return(checked)
+  call("evalq", checked, as.call(c(list(as.name("list")), values)))
+}
+
 # In a constrained model the patients of a strategy share one event queue,
 # whose next event can be another patient's, so next_event_time() reads the
 # patient's own with WARDEN's next_event_pt(): the translated code with
@@ -1316,7 +1470,7 @@
   strategies <- model$strategies$name
   block <- function(statements) as.call(c(list(as.name("{")), statements))
   assign_to <- function(name, value) call("<-", as.name(name), value)
-  translate <- function(e) .pex_qtimecov_checked(.pex_des_rename(e))
+  translate <- function(e) .pex_compiled_checked(.pex_qtimecov_checked(.pex_des_rename(e)))
   item_block <- function(level) {
     rows <- which(it$level == level)
     if (length(rows) == 0L) return(NULL)
@@ -1327,16 +1481,15 @@
   statement <- function(k, with_strategy) {
     e <- if (is.null(comp$react_expr[[k]])) NULL else translate(comp$react_expr[[k]])
     target <- rx$target[k]
+    at_start <- !nzchar(rx$event[k])
+    event_time <- function(new) {
+      time <- .pex_des_time_checked(e, target, new = new)
+      as.call(c(list(as.name("c")), stats::setNames(list(time), target)))
+    }
     s <- switch(rx$action[k],
       set = assign_to(target, e),
-      schedule = if (nzchar(rx$event[k])) {
-        call("new_event", as.call(c(list(as.name("c")), stats::setNames(list(e), target))))
-      } else {
-        assign_to(target, e)
-      },
-      change_time = call("modify_event",
-                         as.call(c(list(as.name("c")), stats::setNames(list(e), target))),
-                         create_if_missing = FALSE),
+      schedule = if (at_start) assign_to(target, e) else call("new_event", event_time(FALSE)),
+      change_time = call("modify_event", event_time(TRUE), create_if_missing = FALSE),
       remove = call("remove_event", target),
       end = quote(curtime <- Inf),
       set_random_n = call("<-", call("$", as.name(target), as.name("random_n")), e),
@@ -1345,6 +1498,12 @@
       } else {
         call("release", as.name(target))
       })
+    # A time scheduled at the start is checked after its row, in a block that
+    # the start's block takes apart where the row has no condition.
+    if (at_start && rx$action[k] == "schedule") {
+      time_check <- .pex_des_time_checked(e, target, at_start = TRUE)
+      if (!is.null(time_check)) s <- block(list(s, time_check))
+    }
     cond <- if (is.null(comp$cond_expr[[k]])) NULL else translate(comp$cond_expr[[k]])
     strategy <- if (with_strategy && nzchar(rx$strategy[k])) {
       call("==", as.name("arm"), rx$strategy[k])
@@ -1354,16 +1513,22 @@
     }
     if (is.null(test)) s else call("if", test, s)
   }
-  # Outcomes must be numbers: WARDEN's totals would leave out a missing value.
+  # Outcomes must be one number each: WARDEN's totals would leave out a
+  # missing value, and its compiled discounting stops on text with an unclear
+  # message (D125). TRUE counts as 1.
   values <- oc$variable
-  outcome_check <- if (length(values) > 0L) {
-    total <- Reduce(\(a, b) call("+", a, b), lapply(values, as.name))
+  outcome_check <- reads <- list()
+  if (length(values) > 0L) {
+    vars <- lapply(values, as.name)
+    tests <- lapply(vars, \(v) list(bquote(length(.(v)) == 1L), bquote(is.finite(.(v)))))
+    ok <- Reduce(\(x, y) call("&&", x, y), unlist(tests, recursive = FALSE))
     parts <- unlist(lapply(seq_along(values), function(j) {
-      list(paste0(if (j == 1L) "an outcome is missing or not a number: " else ", ",
-                  values[j], " = "), as.name(values[j]))
+      list(paste0(if (j == 1L) "an outcome is missing or not one number: " else ", ",
+                  values[j], " = "), call("deparse", vars[[j]], nlines = 1L, control = NULL))
     }), recursive = FALSE)
-    list(call("if", call("!", call("is.finite", total)),
-              as.call(c(list(as.name("stop")), parts))))
+    outcome_check <- list(call("if", .pex_des_not(ok),
+                               as.call(c(list(as.name("stop")), parts, call. = FALSE))))
+    reads <- list(values)
   }
   # The cycles of an outcome counted per cycle, from items whose formula is
   # not a number (numbers are checked before the run).
@@ -1377,20 +1542,30 @@
       if (is.na(j) || !is.null(.pex_plain_number(it$expression[j]))) next
       ok <- call("&&", bquote(is.numeric(.(as.name(nm))) && length(.(as.name(nm))) == 1L),
                  do.call(substitute, list(cycle_tests[[part]], list(x = as.name(nm)))))
-      outcome_check <- c(outcome_check, list(call("if", call("!", ok), call(
+      outcome_check <- c(outcome_check, list(call("if", .pex_des_not(ok), call(
         "stop", sub("^Outcome ", "outcome ", .pex_cycle_rule(oc$variable[k], part))))))
+      reads <- c(reads, list(nm))
     }
+  }
+  # The start has every check; an event, those of the values its rows set.
+  # Formulas cannot assign, and WARDEN only sets instant outcomes to 0 before
+  # each event, so the other values are those checked before.
+  checks_of <- function(rows) {
+    sets <- rx$target[rows[rx$action[rows] == "set"]]
+    outcome_check[vapply(reads, \(v) any(v %in% sets), logical(1))]
   }
   # A patient without an event would be left out of WARDEN's averages.
   event_check <- call("if", call("all", call("is.infinite", as.call(c(
     list(as.name("c")), lapply(events, as.name))))),
     call("stop", paste("no event of this patient has a finite time; schedule an event",
                        "that every patient has, such as death")))
+  in_block <- function(st) if (identical(st[[1L]], as.name("{"))) as.list(st)[-1L] else list(st)
   init <- lapply(strategies, function(s) {
     rows <- which(!nzchar(rx$event) & rx$strategy %in% c("", s))
-    list(expr = block(c(lapply(rows, statement, with_strategy = FALSE), list(event_check),
-                        outcome_check)),
-         evts = events, other_inp = NULL)
+    statements <- unlist(lapply(lapply(rows, statement, with_strategy = FALSE), in_block),
+                         recursive = FALSE)
+    list(expr = block(c(statements, list(event_check), outcome_check)), evts = events,
+         other_inp = NULL)
   })
   names(init) <- strategies
   # A patient's simulation ends after the other rows of the event, which see
@@ -1408,12 +1583,12 @@
         s[[3L]] <- quote(.pex_end <- TRUE)
         s
       })
-      return(list(react = block(c(list(quote(.pex_end <- FALSE)), flagged, outcome_check,
+      return(list(react = block(c(list(quote(.pex_end <- FALSE)), flagged, checks_of(rows),
                                   list(quote(if (.pex_end) curtime <- Inf))))))
     }
     first <- setdiff(rows, last)
     list(react = block(c(lapply(first, statement, with_strategy = TRUE),
-                         if (length(rows) > 0L) outcome_check,
+                         checks_of(rows),
                          lapply(last, statement, with_strategy = TRUE))))
   })
   names(react) <- events

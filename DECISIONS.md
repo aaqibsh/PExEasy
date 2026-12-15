@@ -3965,8 +3965,7 @@ later), **Open** (needs your input before going further).
   the run of `warden_no_cycles`, 39% with dt = 0.1), and several values
   stop the run with R's message. Text that reaches WARDEN's other
   compiled functions (a time scheduled as text, `qcond_exp()`,
-  `luck_adj()`) still gives the error of 7, or aborts R in a debug
-  build.
+  `luck_adj()`) is refused in PEx Easy's words since 10.38 (D125).
 - **[discuss]:** (1) fix them in the included WARDEN code (1: one line;
   3: a last step that ends at `max_time`; 4: refuse a dt of 0 or below;
   5: check the lengths as the conditional quantiles do; 7: check the
@@ -4486,3 +4485,40 @@ later), **Open** (needs your input before going further).
   the doubling of the risk every 8 years; (4) a range for each number,
   so that the probabilistic analysis can run at once; (5) answers
   changed in place in the review rather than through Back.
+
+### D125. Values checked before WARDEN's compiled code — Adopted
+- **What:** (10.38) a simulation's event times must be one number (Inf
+  for an event that does not happen); the arguments of WARDEN's
+  `luck_adj()` and conditional quantiles (`qcond_exp()` and the others)
+  numbers, with `condq` TRUE or FALSE and no argument missing or
+  unknown, and `luck_adj()`'s `prevsurv` and `cursurv` one value or as
+  many as `luck` (the conditional quantiles check their lengths, but
+  `luck_adj()` reads past the end of a shorter vector); each outcome one
+  finite value, a number or TRUE or FALSE.
+  Values written in a formula are refused before the run, others as the
+  run goes, in words that name the event, function and argument, or
+  outcomes, and the value. A reaction's time is passed without its name.
+- **Why:** text that reaches WARDEN's compiled code gives Rcpp's "Not
+  compatible with requested type", or aborts R where the package is
+  built for debugging (D115, 7); two values of a time become the events
+  death1 and death2, which a change of time ignores without a word, and
+  a time with a name the same; TRUE is time 1; `condq = NA` is TRUE; and
+  PEx Easy's own check of the outcomes stopped on text and several
+  values in R's words.
+- **How:** base-R checks in the translated code, which the script for
+  WARDEN keeps. A value given by a formula other than a name is
+  evaluated once, in the order the code evaluated it, and bound by
+  `evalq(check, list(...))`, not assigned, so WARDEN's reading of the
+  rows (`extract_from_reactions()`) lists the same rows. WARDEN's time
+  plus or minus a number (`time + 1`, the cycles of most models) is one
+  number and is not checked; the outcomes are checked at the start and
+  after the rows of an event that set one, as formulas cannot assign.
+  With 1,000 or 2,000 patients, `warden_ssd`, `warden_ssd_stream` and
+  `warden_ebc` use 6% to 7% more time, and `warden_cycles`, which checks
+  `luck_adj()`'s values and a change of time every year, 17%.
+- **Rejected:** keeping the value in a variable of the patient or of
+  `local()` (WARDEN's reading lists it as an item the model does not
+  have); a function applied to the value (WARDEN's reading stops on its
+  argument); `with()`, which takes 3.2 µs where `evalq()` takes 1.9 µs;
+  turning text into numbers (a time written as text would be taken);
+  checks in WARDEN's code (D81, D82).

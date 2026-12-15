@@ -795,6 +795,27 @@ a value in a way `testServer()` cannot show it:
    life$parameters$name)` with `expect_match(life$description, "aged
    60")`.
 
+57. (10.38, a failure of the new test) `test-pex_des_f.R`: in "times,
+   compiled helpers' arguments and outcomes are checked before WARDEN's
+   code", `expect_match(script, "with(list(.value = max(curtime + 3,
+   curtime))", fixed = TRUE)` fails: the script has the check, but R's
+   `deparse()` breaks its lines at 70 characters, and since amendment 3
+   the value is bound by `evalq(check, list(.value = ...))`. With
+   permission, it would match `"list(.value = max(curtime + 3,
+   curtime))"` in `gsub("\\s+", " ", script)`, which joins the lines.
+
+58. (10.38, a frozen test that the checks of times break)
+   `test-pex_des_f.R`: in "resource functions, release and
+   next_event_time() are written for WARDEN's constrained engine", two
+   `expect_match()` calls look for `next_event_pt()$time - 1` and
+   `next_event()$time - 1` in the deparsed reactions of `beds_model()`.
+   Its change of time is now checked as it runs (`evalq(check,
+   list(.value = next_event_pt()$time - 1))`), and `deparse()` breaks
+   that line after `- ` at 60 characters, so both fail though the
+   translation is right. Any check before the formula pushes it past
+   column 60. With permission, they would look for the same text in the
+   code with its lines joined by `gsub("\\s+", " ", ...)`.
+
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
 value inside `ifelse()`, negative coefficients included ("NaNs produced"),
@@ -17161,3 +17182,275 @@ named with their states joined by a space, which names with spaces can
 confuse: they are joined by "\r", as elsewhere. After the fixes, the
 copy with item 55's changes passes all 14 blocks, and the frozen file
 fails the same 3.
+
+### 10.38 Values checked before WARDEN's compiled code
+
+Design (10.38). D115 ends with text that reaches WARDEN's other compiled
+functions, which gives Rcpp's "Not compatible with requested type:
+[type=character; target=double].", or aborts R where the package is
+built as `devtools::load_all()` builds it. Probes list where a
+simulation formula's value reaches compiled code and what it does there
+(`warden_ssd`, `warden_ssd_stream`, `warden_ssd_constrained` and
+`warden_no_cycles` with 20 patients, one formula changed at a time, each
+in its own R process, as an abort ends it).
+
+1. Event times, which go to WARDEN's queue (`new_event_cpp()`,
+   `modify_event_cpp()`) from a start row (`death <- e`, whose values
+   WARDEN unlists), a `schedule` (`new_event(c(death = e))`) or a
+   `change_time` (`modify_event(c(death = e), create_if_missing =
+   FALSE)`). Text (`paste0(time_death)`) aborts R in all three. Two
+   values are named death1 and death2: at the start and in a schedule
+   the run stops with "Unknown event type: death1"; in a change of time
+   `modify_event()` changes no event and the run goes on without a word
+   (life years 18.09 for 15.43). TRUE is taken as time 1: at the start
+   every patient dies at 1 without a word (life years 0.98); in a
+   schedule the run stops with "Time of event 'sick': 1 is smaller than
+   the time of previous event". No value (`seq_len(0)`) stops at the
+   next event with "Event not found for this patient". NA stops with the
+   queue's own words ("Event time for 'death' is NA or NaN; event times
+   must be finite or Inf"). In a reaction, a number with a name (`c(a =
+   5)`) is named death.a, so it is an unknown event, or changes no event
+   without a word, as two values do; WARDEN unnames the start's times.
+
+2. WARDEN's compiled helpers that formulas can call, `luck_adj()` and
+   the conditional quantiles `qcond_exp()`, `qcond_weibull()`,
+   `qcond_weibullPH()`, `qcond_llogis()`, `qcond_gompertz()`,
+   `qcond_lnorm()`, `qcond_norm()` and `qcond_gamma()`, take numbers
+   (Rcpp's NumericVector), and `luck_adj()`'s `condq` TRUE or FALSE.
+   Text or no value (`c()`, NULL) aborts R; `condq = NA` is taken as
+   TRUE without a word, and two values stop with Rcpp's "Expecting a
+   single value: [extent=2]."; a logical is taken as a number (TRUE as
+   1); vectors of other lengths stop with WARDEN's "Input vectors must
+   have length 1 or equal to 'rnd'". `qtimecov()` is checked since
+   10.36. `rpoisgamma()`, `draw_tte()`, `adj_val()`, `shared_add()` and
+   a random stream's number (`set_random_n`) are R code: text stops with
+   R's words ("non-numeric argument to binary operator"), and two values
+   go on without a word in `shared_add()` and `set_random_n`.
+   `get_event()`, `has_event()`, removals and resources take names,
+   which the checks before the run already hold to.
+
+3. Outcomes, which WARDEN discounts in compiled code. PEx Easy checks
+   them after each event's rows with `if (!is.finite(q_default +
+   c_default))`, which stops on text with R's "non-numeric argument to
+   binary operator" and on two values with "the condition has length >
+   1" (no value: "argument is of length zero"). TRUE is taken as 1, as R
+   takes it, which can count the patients with an event.
+
+The rules, from what WARDEN does with each value. An event time is one
+number: numeric, of length 1, not NA or NaN; Inf for an event that does
+not happen (a time before the current one is WARDEN's to refuse, in its
+own words). The arguments of `luck_adj()` and the conditional quantiles
+are numbers (numeric; their lengths are WARDEN's to check), and `condq`
+is TRUE or FALSE. An outcome is one finite value, a number or TRUE or
+FALSE. A logical time or argument is refused, as TRUE as a time, rate or
+luck is a mistake; a logical outcome is not, as it can be a count.
+
+Where the checks go, as in 10.36: values written in the formula are
+checked before the run, other formulas as they run, by base-R code in
+the translated code, which `pex_to_r_script()` writes as it is (its
+script runs with WARDEN alone, so it cannot call PEx Easy's functions).
+Before the run, `pex_validate()` refuses at the reactions row a time
+written as text, TRUE, FALSE or NA; and in `luck_adj()` and the
+conditional quantiles an argument written as text, TRUE, FALSE or NA, a
+`condq` written as anything but TRUE or FALSE, a missing argument
+(`qcond_lnorm()`, `qcond_norm()` and `qcond_gamma()` have no default for
+`lower_bound` and `s_obs`) and an unknown one. As the run goes: a start
+row's time is checked by its event's name after the row; a reaction's
+time given by a name is checked where it is passed, and one given by
+another formula is evaluated once, by `with(list(.value = formula),
+...)`, checked and passed; a reaction's time loses its name
+(`unname()`). A helper's arguments given by names are checked before the
+call, in a block; those given by other formulas are evaluated once, in
+the order of WARDEN's arguments (the order in which the call evaluates
+them), by `with(list(.rnd = ..., .rate = ...), ...)`, then checked with
+the names. Times and arguments written as numbers keep their plain code.
+
+Why `with()`. WARDEN's reading of the rows
+(`extract_elements_from_list()`, which the frozen comparison with
+`pex_event_effects()` runs on seven examples before it stops at
+`warden_no_cycles`, 10.36) lists every assignment in a reaction, even in
+the body of a function or in `local()`, and stops on a function whose
+argument has no default. `with()` binds the value without an assignment,
+so WARDEN reads the same rows, and the event's row is not inside an
+`if`. Probes: `modify_event(c(death = with(list(.value = max(1, 2)), if
+(is.numeric(.value)) unname(.value) else stop("x"))))` reads as the row
+death, an event, not conditional; `local({ .a <- 1; .a })` adds the item
+.a; `(function(v) if (is.numeric(v)) v else stop("x"))(max(1, 2))` stops
+WARDEN's reading.
+
+Messages: "the time of event 'death' must be one number, or Inf if it
+does not happen, not "12.5"." ("the new time of event" for a change of
+time); "qcond_exp(): rate must be a number or numbers, not "0.1".";
+"luck_adj(): condq must be TRUE or FALSE, not NA."; "an outcome is
+missing or not one number: q_default = "0.5", c_default = 100" (every
+outcome, as now). Each value is written by `deparse(x, nlines = 1L,
+control = NULL)`: NA for every kind of missing value, text in quotes,
+several values as c(...), cut at the end of the first line (about 60
+characters) when there are many, and no names or attributes. The run's
+error adds the run, strategy, patient and event, as for other errors of
+a run.
+
+Cost, per event, where WARDEN takes about 90 µs (`warden_ssd`, 2,000
+patients and two strategies: 1.46 s, four events or fewer per patient):
+the outcomes' check 2.5 µs for 1.0 µs now (two outcomes;
+`all(is.finite(c(...)))` with `all(lengths(list(...)) == 1L)`, which is
+exact where values of lengths 0 and 2 would add up to two); a time given
+by a name 2 µs and by another formula 6 µs (`with()`); a helper's
+argument given by a name about 0.3 µs, by other formulas 6 µs a call.
+
+Not changed (follow-ups): the values that WARDEN's R code takes
+(`set_random_n`, `shared_add()`, `adj_val()`'s value, `rpoisgamma()`,
+`draw_tte()`) keep R's words, and two values still go on in
+`shared_add()` and `set_random_n`; WARDEN's reading of the rows stops on
+`qtimecov()`'s `function(.time)`, the way WARDEN's own article writes
+it.
+
+Specification (10.38).
+
+1. A simulation's event times must be one number (Inf for an event that
+   does not happen). Before the run, `pex_validate()` refuses at the
+   reactions row a `schedule` or `change_time` whose formula is text,
+   TRUE, FALSE or NA: "Reactions row 3 (at the start), formula: the time
+   of event 'death' must be one number, or Inf if it does not happen,
+   not "5"." As the run goes, a time given by another formula that is
+   not one number stops the run with the same words ("the new time of
+   event" for a change of time), the run, strategy, patient and event
+   before them.
+
+2. A reaction's time is passed without its name, so a number with a name
+   schedules or moves its event. Times written as numbers keep their
+   plain code (`new_event(c(death = 5))`).
+
+3. The arguments of `luck_adj()` and of the conditional quantiles must
+   be numbers, and `condq` TRUE or FALSE. `.pex_des_compiled` holds
+   their arguments as WARDEN's functions take them (those without a
+   default are needed). Before the run, `pex_validate()` refuses at the
+   item or reactions row an argument written as text, TRUE, FALSE or NA
+   ("qcond_exp(): rate must be a number or numbers, not "0.1"."), a
+   `condq` written as anything but TRUE or FALSE ("luck_adj(): condq
+   must be TRUE or FALSE, not NA."), a missing argument ("qcond_lnorm()
+   needs its argument 'lower_bound'.") and an unknown one (R's words
+   after "qcond_exp(): "). As the run goes, an argument given by another
+   formula stops the run with the same words before WARDEN's function is
+   called.
+
+4. Each outcome must be one finite value, a number or TRUE or FALSE,
+   after each event's rows and at the start; otherwise the run stops
+   with "an outcome is missing or not one number: " and every outcome
+   with its value.
+
+5. The checks add no assignment to the translated code (values given by
+   formulas other than names are bound by `with()`), so WARDEN's reading
+   of the rows gives the same rows as before for every example. The
+   checks are base R, and `pex_to_r_script()` writes them. The values
+   are written by `deparse(x, nlines = 1L, control = NULL)`. A draw in a
+   time or an argument is drawn once, in the same order, so the results
+   of a model that keeps the rules do not change.
+
+6. `?pex_model` (reactions and outcomes) and the help rows of the
+   conditional quantiles and `luck_adj()` give the rules.
+
+7. Tests, one block in `test-pex_des_f.R` after 10.36's: times that are
+   text, two values, TRUE, no value or NA stop with the message at the
+   start, in a schedule and in a change of time; times written as text,
+   TRUE or NA are refused before the run; a time with a name moves its
+   event; arguments of `qcond_exp()` and `luck_adj()` written as text or
+   TRUE, a `condq` of NA, a missing and an unknown argument are refused
+   before the run; arguments given by formulas that are text or NULL
+   stop as the run goes; a draw as an argument gives the same time as
+   before; outcomes that are text, two values or no value stop with the
+   message, and TRUE goes on; WARDEN's reading of a checked row gives
+   its event alone; the script has the checks.
+
+8. NEWS, a bullet of its own; D125, and D115's How; the function index;
+   CLAUDE.md.
+
+Plan (10.38). (a) Write the block; run it: it fails at the checks. (b)
+In `R/pex_des_f.R`: `.pex_des_compiled`; in `.pex_check_des_ast()`, a
+branch for its functions (arguments, numbers written in the formula,
+then the walk); in `.pex_des_compile()`, the times written as text,
+TRUE, FALSE or NA; `.pex_des_time_checked(e, event, new)`, the checked
+value of a reaction's time, and the check of a start row's time;
+`.pex_compiled_checked(e)`, the pass that adds the checks of the
+helpers' arguments, applied with 10.36's in `translate()`; in
+`.pex_des_prepare()`, the start's and reactions' times through them (a
+row of several statements under its condition, flattened into its block
+when it has none) and the new outcome check. (c) Help rows and roxygen;
+re-document. (d) Run the block, `test-pex_des_f.R` against its baseline
+(block by block, with the frozen comparison of WARDEN's reading),
+`test-RcppExports.R`, `test-pex_io_f.R`, `test-pex_model_f.R` and
+`test-pex_app_f.R`, then the full suite against its baseline; the
+simulation blocks of the cross-check (the numbers do not change); time
+`warden_ssd`. (e) Code review; NEWS, D125, D115, index, CLAUDE.md,
+progress; commit and push.
+
+Plan review (10.38). Each item has its steps: 1 (a, b), 2 (b), 3 (a, b),
+4 (a, b), 5 (b, d), 6 (c), 7 (a), 8 (e). The frozen tests: the script of
+`pex_test_des()` must hold no ".pex_" (its times are numbers, so it has
+no check of a time, and the outcomes' check names no variable); the
+comparison of WARDEN's reading covers `warden_ssd` (a change of time
+given by a formula), `warden_ssd_stream` (`luck_adj()` with formulas)
+and `warden_cycles` (`qcond_exp()` and `luck_adj()` with names), whose
+rows must not change; the block of WARDEN's IPD article expects "NA" in
+the error of a row given NA, which the refusal before the run writes;
+10.36's block matches parts of the translated start, to which the checks
+of times add lines. The checks evaluate each value once, in the order
+the code did, and return it as it is (unnamed in reactions, as the
+start's times already are), so the frozen comparisons with WARDEN's
+articles keep their numbers. The web version runs no simulation and
+names no new package.
+
+Spec amendments (10.38). The timing of step (d) found `warden_cycles`
+29% slower and `warden_ebc` 12% slower with the checks as specified,
+where most events change no outcome and move an event by a cycle. Four
+amendments, which keep every check that can catch a value:
+
+1. A time that is WARDEN's time plus or minus a finite number written in
+   the formula (`time + 1`) is one number, as WARDEN's time is one
+   number (finite as it runs the events, and Inf after an end row), so
+   it is not checked (spec 1).
+2. Outcomes are checked at the start and after the rows of an event
+   that set an outcome or a cycle item; each outcome by its length, then
+   `is.finite()` (spec 4). Formulas cannot assign, and WARDEN only sets
+   instant outcomes to 0 before each event, so the outcomes of an event
+   that sets none are those checked before.
+3. Values of formulas are bound by `evalq(check, list(.value = ...))`,
+   not `with()` (spec 5): 1.9 µs for 3.2 µs, and WARDEN's reading of the
+   rows is the same.
+4. `!` of conditions joined by `&&` carries its brackets as code
+   (`.pex_des_not()`): `deparse()` writes them, and they read back as a
+   call of `(`, so `pex_to_r_script()` wrote numbers with 17 digits
+   (`log(0.20000000000000001)`) to read back exactly. 9.18a's checks of
+   cycle items given by formulas had the same effect, and use it too.
+
+Status (10.38). Done. The new block failed 33 of its expectations
+before the implementation (9 passed) and fails 1 of 43 after it: the
+script's line that it looks for is broken by `deparse()` (5.1 item 57).
+`test-pex_des_f.R` fails the same blocks as before and the frozen block
+of WARDEN's constrained engine, whose two lines are broken the same way
+(item 58); with the changes of items 57 and 58 (probes), both match.
+Full suite: 1,127 blocks (1,126 before), 29 failing (27 before, and
+items 57 and 58), 16 of them with errors, none fixed; 8,771 expectations
+pass (8,731 before) and 16 are skipped. The 13 simulation examples give
+the same summary and patients as before, and the cross-check's sections
+up to `warden_timed` (970 numbers, with the PSA on two cores) the same
+numbers as the validation CSV.
+Time with 1,000 or 2,000 patients (CPU, median of 8 runs in alternating
+order after a Markov model's run; the container's speed varies by up to
+20% between batches): `warden_ssd` 0.92 s to 0.98 s (+6.9%),
+`warden_ssd_stream` 0.97 s to 1.05 s (+7.4%), `warden_ebc` 1.28 s to
+1.36 s (+6.3%) and `warden_cycles` 2.25 s to 2.62 s (+16.6%), which
+checks `luck_adj()`'s values and a change of time every year. pkgdown
+finds no problems.
+
+Code review (10.38). Four findings. (1) A value of length 0 for
+`luck_adj()`'s `prevsurv` or `cursurv` (such as `x[x > 5]`) passed the
+check that it is a number, and `luck_adj()` read past the end of the
+vector (R aborts where it is built with bounds checks); a longer one was
+cut without a word: each must have one value or as many as `luck`,
+checked after the binding (the conditional quantiles check their lengths
+themselves). (2) CLAUDE.md still listed the clear messages as the next
+step and 56 test fixes: it lists 10.38's follow-ups and 58. (3) The
+roxygen of `?pex_model`'s reactions did not say what `condq` must be: it
+says `TRUE` or `FALSE`. (4) `in_block` is written with `function`: no
+change, as it is a named helper, as are its neighbors.

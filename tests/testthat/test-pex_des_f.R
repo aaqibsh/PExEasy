@@ -1785,6 +1785,104 @@ test_that("qtimecov()'s luck, a and b are checked before the run and as it runs"
                           "Inf, not \"0\\.05\" when at is 0\\."))
 })
 
+test_that("times, compiled helpers' arguments and outcomes are checked before WARDEN's code", {
+  m <- pex_test_des()
+  it <- m$items
+  it[4, ] <- it[3, ]
+  it$name[4] <- "t_text"
+  it$expression[4] <- "paste0(4)"
+  m$items <- it
+  row <- function(k, f) {
+    m$reactions$expression[k] <- f
+    m
+  }
+  r <- m$reactions
+  r[12, ] <- r[4, ]
+  r$action[12] <- "schedule"
+  r$target[12] <- "check2"
+  sched <- function(f) {
+    r$expression[12] <- f
+    m$reactions <- r
+    m
+  }
+  rule <- "must be one number, or Inf if it does not happen, not "
+  start <- c("paste0(5)" = "\"5\"", "c(5, 6)" = "c\\(5, 6\\)", "5 > 1" = "TRUE",
+             "c()" = "NULL", "if (patients > 0) NA else 5" = "NA", "t_text" = "\"4\"")
+  for (f in names(start)) {
+    expect_des_check(row(3, f), "Run", paste0("at the start\\): the time of event 'death' ", rule,
+                                              start[[f]], "\\.$"))
+  }
+  for (f in c("\"5\"", "TRUE", "NA")) {
+    expect_des_check(row(3, f), "Reactions", paste0(
+      "^Reactions row 3 \\(at the start\\), formula: the time of event 'death' ", rule,
+      if (f == "\"5\"") "\"5\"" else f, "\\.$"))
+  }
+  expect_des_check(sched("paste0(time + 1)"), "Run",
+                   paste0("event 'check', time 1\\): the time of event 'check2' ", rule, "\"2\""))
+  expect_des_check(sched("c(time + 1, time + 2)"), "Run", paste0(rule, "c\\(2, 3\\)\\.$"))
+  changed <- c("paste0(time + 3)" = "\"4\"", "c(time + 3, 50)" = "c\\(4, 50\\)",
+               "time > 0" = "TRUE", "t_text" = "\"4\"")
+  for (f in names(changed)) {
+    expect_des_check(row(6, f), "Run", paste0("strategy 'B', patient 1, event 'check', time 1\\): ",
+                                              "the new time of event 'death' ", rule,
+                                              changed[[f]], "\\.$"))
+  }
+  base <- pex_run(m)$summary
+  for (f in c("c(a = time + 3)", "time + 3")) {
+    expect_identical(nrow(des_checks(row(6, f))), 0L, info = f)
+    expect_equal(pex_run(row(6, f))$summary$ly_undisc, base$ly_undisc, info = f)
+  }
+  expect_equal(pex_run(sched("c(a = time + 1)"))$summary$cost_undisc,
+               pex_run(sched("time + 1"))$summary$cost_undisc)
+  numbers <- "must be a number or numbers, not "
+  refused <- c(
+    "5 + qcond_exp(0.5, \"0.1\")" = paste0("qcond_exp\\(\\): rate ", numbers, "\"0\\.1\"\\.$"),
+    "5 + qcond_exp(TRUE, 0.1)" = paste0("qcond_exp\\(\\): rnd ", numbers, "TRUE\\.$"),
+    "5 + qcond_weibull(0.5, 2, NA, 0)" = paste0("qcond_weibull\\(\\): scale ", numbers, "NA"),
+    "5 + qcond_lnorm(0.5, 1, 0.5)" = "qcond_lnorm\\(\\) needs its argument 'lower_bound'\\.$",
+    "5 + qcond_exp(0.5, 0.1, 2)" = "qcond_exp\\(\\): unused argument",
+    "5 + luck_adj(1, 0.9, 0.5, condq = NA)" = "luck_adj\\(\\): condq must be TRUE or FALSE, not NA",
+    "5 + luck_adj(1, 0.9, 0.5, condq = 1)" = "luck_adj\\(\\): condq must be TRUE or FALSE, not 1")
+  for (f in names(refused)) expect_des_check(row(3, f), "Reactions", refused[[f]])
+  as_run <- c(
+    "5 + qcond_exp(0.5, paste0(0.1))" = paste0("qcond_exp\\(\\): rate ", numbers, "\"0\\.1\"\\.$"),
+    "5 + qcond_exp(c(), 0.1)" = paste0("qcond_exp\\(\\): rnd ", numbers, "NULL\\.$"),
+    "5 + qcond_exp(0.5, t_text)" = paste0("qcond_exp\\(\\): rate ", numbers, "\"4\"\\.$"),
+    "5 + luck_adj(1, 0.9, 0.5, condq = c(TRUE, FALSE))" =
+      "luck_adj\\(\\): condq must be TRUE or FALSE, not c\\(TRUE, FALSE\\)\\.$")
+  for (f in names(as_run)) expect_des_check(row(3, f), "Run", as_run[[f]])
+  expect_identical(nrow(des_checks(row(3, "5 + luck_adj(1, 0.9, 0.5, condq = patients > 1)"))),
+                   0L)
+  drawn <- pex_run(row(3, "1 + qcond_exp(runif(1), 1 / cost_check)"))$summary
+  by_hand <- pex_run(row(3, "1 + -log1p(-runif(1)) / (1 / cost_check)"))$summary
+  expect_equal(drawn$ly_undisc, by_hand$ly_undisc)
+  outcome <- c("paste0(cost_check)" = "\"50\"", "c(cost_check, 1)" = "c\\(50, 1\\)",
+               "cost_check[0]" = "numeric\\(0\\)")
+  for (f in names(outcome)) {
+    expect_des_check(row(4, f), "Run", paste0(
+      "an outcome is missing or not one number: c_on = 100, c_inst = ", outcome[[f]],
+      ", q_on = 1$"))
+  }
+  expect_identical(nrow(des_checks(row(4, "cost_check > 0"))), 0L)
+  read <- function(model) {
+    prep <- .pex_des_prepare(model)
+    at_start <- lapply(prep$init, \(s) extract_elements_from_list(ast_as_list(s$expr)))
+    rows <- as.data.frame(extract_from_reactions(prep$react))
+    list(lapply(at_start, \(d) d[, c("name", "type", "conditional_flag")]),
+         rows[, c("event", "name", "type", "conditional_flag")])
+  }
+  checked <- row(6, "max(time + 3, time)")
+  checked$reactions$expression[3] <- "1 + qcond_exp(runif(1), 1 / cost_check)"
+  expect_identical(read(checked), read(m))
+  script <- pex_to_r_script(checked)
+  expect_match(script, "with(list(.value = max(curtime + 3, curtime))", fixed = TRUE)
+  expect_match(script, "the new time of event 'death' must be one number", fixed = TRUE)
+  expect_match(script, "qcond_exp(): rnd must be a number or numbers", fixed = TRUE)
+  expect_false(grepl(".pex_", script, fixed = TRUE))
+  expect_match(paste(deparse(.pex_des_prepare(m)$react$check$react), collapse = " "),
+               "modify_event(c(death = 4), create_if_missing = FALSE)", fixed = TRUE)
+})
+
 test_that("resource functions, release and next_event_time() are written for WARDEN's constrained engine", {
   expect_identical(deparse1(.pex_des_rename(quote(n_free(beds) + n_using(beds)))),
                    "beds$n_free() + beds$n_using()")

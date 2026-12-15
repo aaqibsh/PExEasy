@@ -614,7 +614,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `target` (the item, event, stream or resource), `expression` (the
 #'   formula) and `condition` (a formula; the row applies only when it is
 #'   `TRUE`). At the start only `"set"`, `"schedule"` and `"set_random_n"`
-#'   can be used.
+#'   can be used. An event's time is one number (`Inf` if it does not
+#'   happen), and the arguments of WARDEN's `luck_adj()` and conditional
+#'   quantiles (`qcond_exp()` and the others) are numbers (those of
+#'   `luck_adj()`'s `prevsurv` and `cursurv` one or as many as its `luck`),
+#'   and `condq` is `TRUE` or `FALSE`: a value that breaks these rules is
+#'   refused before the run where it is written in the formula, and
+#'   otherwise stops the run with a message (in items too).
 #' @param outcomes For a simulation, a data frame of the items that are
 #'   results: `variable` (an item at the patient or patient-and-strategy
 #'   level), `kind` (`"cost"`, `"qaly"` or `"other"`), `accrual`
@@ -627,7 +633,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   years), `<name>_cycle_starttime` (when the first starts) and
 #'   `<name>_max_cycles` (how many; `Inf` for no limit), which are a year,
 #'   from time 0 and no limit when there is no such item) and
-#'   `description`. Ongoing values are discounted continuously, \eqn{v
+#'   `description`. Each outcome must be one number (`TRUE` counts as 1)
+#'   after the rows of the start and of each event, or the run stops with a
+#'   message. Ongoing values are discounted continuously, \eqn{v
 #'   (e^{-\rho t_1} - e^{-\rho t_2}) / \rho}{v (exp(-rho t1) - exp(-rho
 #'   t2)) / rho} between times \eqn{t_1}{t1} and \eqn{t_2}{t2} with \eqn{\rho
 #'   = \log(1 + r)}{rho = log(1 + r)}, instant values as \eqn{v (1 +

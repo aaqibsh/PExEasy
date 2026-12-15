@@ -177,7 +177,13 @@ luck adjustment; \code{"release"} a unit of a resource, see \code{resources}),
 \code{target} (the item, event, stream or resource), \code{expression} (the
 formula) and \code{condition} (a formula; the row applies only when it is
 \code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and \code{"set_random_n"}
-can be used.}
+can be used. An event's time is one number (\code{Inf} if it does not
+happen), and the arguments of WARDEN's \code{luck_adj()} and conditional
+quantiles (\code{qcond_exp()} and the others) are numbers (those of
+\code{luck_adj()}'s \code{prevsurv} and \code{cursurv} one or as many as its \code{luck}),
+and \code{condq} is \code{TRUE} or \code{FALSE}: a value that breaks these rules is
+refused before the run where it is written in the formula, and
+otherwise stops the run with a message (in items too).}
 
 \item{outcomes}{For a simulation, a data frame of the items that are
 results: \code{variable} (an item at the patient or patient-and-strategy
@@ -191,7 +197,9 @@ named after the outcome as in WARDEN, \verb{<name>_cycle_l} (the length in
 years), \verb{<name>_cycle_starttime} (when the first starts) and
 \verb{<name>_max_cycles} (how many; \code{Inf} for no limit), which are a year,
 from time 0 and no limit when there is no such item) and
-\code{description}. Ongoing values are discounted continuously, \eqn{v
+\code{description}. Each outcome must be one number (\code{TRUE} counts as 1)
+after the rows of the start and of each event, or the run stops with a
+message. Ongoing values are discounted continuously, \eqn{v
   (e^{-\rho t_1} - e^{-\rho t_2}) / \rho}{v (exp(-rho t1) - exp(-rho
   t2)) / rho} between times \eqn{t_1}{t1} and \eqn{t_2}{t2} with \eqn{\rho
   = \log(1 + r)}{rho = log(1 + r)}, instant values as \eqn{v (1 +
