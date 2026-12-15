@@ -20087,3 +20087,52 @@ of rdecision's part ran again (101 seconds): its 140 earlier rows are
 the CSV's, the 83 new ones agree and replaced the first version's.
 
 Next (10.51): R CMD check after 10.41 to 10.50.
+
+### 10.51 R CMD check after 10.41 to 10.50
+
+Design (10.51). The package was last checked with R CMD check in 10.40
+(0 errors, 0 warnings, 1 note from the container: the installed size).
+Batches 10.41 to 10.50 have since added sets of PSA samples (in R and
+the app), the digitizer and its tracing of curves, waning effects and
+curves built per cycle, clearer messages for table columns, sections
+given as lists of columns, checks of `draw_tte()`'s and of poisgamma's
+arguments, the example of recurrent events and rdecision's Markov
+vignettes in the cross-check, with their help pages, examples and app
+files. As in 10.40, the check runs on the built package (`R CMD build`,
+which builds WARDEN's vignette, then `R CMD check --no-manual
+--no-tests`) with `_R_CHECK_FORCE_SUGGESTS_=false`, as the cross-check's
+packages live in scratch libraries; the tests ran in 10.49's full suite
+(1,210 blocks, the 37 failing ones those of 5.1), and 10.50 changed no
+package code.
+
+Specification (10.51).
+
+1. The check gives no error, and no warning or note from the package's
+   code, help pages or files; what comes from the container (locale,
+   `qpdf`, timestamps, compiler flags, installed size) is listed.
+2. What it finds is fixed in PEx Easy's code and help pages. WARDEN's
+   code and the existing tests stay as they are; what they cause is
+   listed for the user.
+3. A NEWS bullet only for a fix that users see; the function index for
+   any change of code.
+
+Plan (10.51). Build and check; sort what the check reports (the package
+or the container); fix the package's; build and check again; code review
+of the fixes; commit.
+
+Plan review (10.51). Each item of the specification has its step: the
+check (1), the fixes and the list for the user (2), the documentation
+(3). There is nothing to test before the check: its findings decide the
+fixes, and each fix gets a test if it changes what the code does.
+
+Status (10.51). Done. The check gives 0 errors, 0 warnings and 1 note,
+the installed size (12.0 MB: compiled code 6.8, R code 2.4, documents
+1.6; 11.8 MB in 10.40), which comes from the container's compiler flags
+(debug symbols), as in 10.24 and 10.40. Everything else passes: help
+pages against the code, examples, WARDEN's vignette, dependencies, files
+and the package's R code. Nothing to fix, so no NEWS bullet and no
+change of code; the function index is unchanged.
+
+Code review (10.51). No change of code to review.
+
+Next (10.52): text read as a number only in decimal notation.
