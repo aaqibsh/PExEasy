@@ -182,6 +182,37 @@ test_that("pex_model() warns about the columns and settings it ignores", {
   expect_no_warning(pex_model(tables = list(t1 = data.frame(x = 1:2, y = 3:4))))
 })
 
+test_that("pex_model() says which table of a list it cannot read", {
+  expect_error(pex_model(tables = list(lt = data.frame(age = 60:62, q = c(0.01, 0.02, 0.03)))),
+               paste("pex_model(): table 'lt' of 'tables' must be a data frame with columns",
+                     "'x' and 'y'; it has columns 'age' and 'q'."), fixed = TRUE)
+  expect_error(pex_model(tables = list(lt = data.frame(xx = 1:2, yy = 3:4))),
+               "it has columns 'xx' and 'yy'.", fixed = TRUE)
+  expect_error(pex_model(tables = list(a = data.frame(x = 1, y = 2), lt = c(x = 0.1, y = 0.2))),
+               paste0("^pex_model\\(\\): table 'lt' of 'tables' must be a data frame with ",
+                      "columns 'x' and 'y'\\.$"))
+  expect_error(pex_model(tables = list(lt = list(x = 60:62, y = c(0.01, 0.02)))),
+               "pex_model(): table 'lt' of 'tables' has 3 values of 'x' and 2 of 'y'.",
+               fixed = TRUE)
+  expect_error(pex_model(tables = list(lt = data.frame(x = numeric(), y = numeric()))),
+               "pex_model(): table 'lt' of 'tables' has no rows.", fixed = TRUE)
+  two <- list(a = data.frame(x = 1, y = 2), a = data.frame(x = 3, y = 4))
+  expect_error(pex_model(tables = two),
+               "pex_model(): 'tables' given as a list has more than one table named 'a'.",
+               fixed = TRUE)
+  m <- pex_model(tables = list(lt = cbind(x = 1:2, y = c(0.5, 0.25)), b = list(x = 3, y = 4)))
+  expect_equal(m$tables$name, c("lt", "lt", "b"))
+  expect_equal(m$tables$x, c(1, 2, 3))
+  expect_equal(m$tables$y, c(0.5, 0.25, 4))
+})
+
+test_that("pex_model() warns about the other columns of a table of a list", {
+  expect_warning(m <- pex_model(tables = list(lt = data.frame(x = 1:2, y = 3:4, sex = "F"))),
+                 paste0("pex_model(): these names are not part of a PEx Easy model and are ",
+                        "ignored: column 'sex' of table 'lt'."), fixed = TRUE)
+  expect_equal(m$tables$y, c(3, 4))
+})
+
 test_that("pex_model keeps a budget table without its blank rows and it changes no result", {
   m <- pex_test_budget()
   expect_equal(nrow(m$budget), 6)
@@ -770,6 +801,32 @@ test_that("pex_validate does not warn about normal parameters inside plogis() an
   chk <- pex_validate(m)
   expect_false(any(chk$severity == "error"))
   expect_equal(chk$item[grepl("below 0", chk$message)], "u")
+})
+
+test_that("pex_validate does not warn about normal parameters as waning_hr()'s start or time", {
+  m <- pex_model(
+    name = "Waning", type = "psm", settings = pex_settings(n_cycles = 5),
+    states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = c("hr_new", "lag", "wane_start", "wane_years", "u"),
+                            value = c(0.7, 0.1, 0.5, 2, 0.7), dist = "normal",
+                            se = c(0.4, 0.2, 0.5, 1.5, 0.3)),
+    calculations = data.frame(name = "hr_t",
+                              expression = "waning_hr(hr_new, time + lag, wane_start, wane_years)"),
+    curves = data.frame(strategy = c("A", "B"), state = "Alive",
+                        expression = c("surv_weibull(time, 1.2, 3)",
+                                       paste("surv_from_tp(apply_hr(tp_weibull(time, cycle_length,",
+                                             "1.2, 3), hr_t))"))),
+    state_values = data.frame(state = "Alive", value = "utility", expression = "u"))
+  below <- \(chk) sort(chk$item[grepl("below 0", chk$message)])
+  expect_equal(below(pex_validate(m)), c("hr_new", "u", "wane_years"))
+  # The web version runs the PEx Easy sources alone, without WARDEN's waning_hr().
+  files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$", full.names = TRUE)
+  skip_if(length(files) == 0, "package sources not available")
+  web <- new.env(parent = as.environment("package:stats"))
+  for (f in files) sys.source(f, envir = web)
+  expect_false(exists("waning_hr", envir = web, mode = "function"))
+  expect_equal(below(web$pex_validate(m)), c("hr_new", "u", "wane_years"))
 })
 
 test_that("the examples have none of the warnings about common mistakes", {

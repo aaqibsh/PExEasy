@@ -18876,3 +18876,113 @@ value of the numbers it is given (a tree's cost times
 `waning_hr(0.5, 2, 1, 2)` falls by a quarter). (4) The methods block
 expects HTML that `.pex_html_stack()` stacks: a test bug, 5.1 item 62.
 (5) One-line anonymous functions written with `function()`: fixed.
+
+### 10.44 Tables given in a list; waning_hr()'s signed arguments
+
+Design (10.44). The two problems found in 10.43. (1) `pex_model()`
+takes `tables` as a long data frame or as a named list of tables, each
+with columns `x` and `y`. A table of the list without both columns
+stops with R's "arguments imply differing number of rows: 1, 0", as do
+a table with no rows, a vector, an unnamed matrix and `x` and `y` of
+different lengths given as a list. R's `$` matches names partially, so
+a table with columns `xx` and `yy`, or `x_age` and `y_rate`, is read
+without a word; other columns are dropped silently, where the long form
+warns about them; and a list with two tables of one name reads the
+first twice and loses the second. Each table of a list is now read by
+its columns' exact names, and each of these cases gets a message that
+names the table. (2) `pex_validate()` warns of a normal parameter that
+can fall below 0 unless a negative value is valid where the parameter
+is used (`.pex_signed_parameters()`). `waning_hr()`'s `start` and
+`time_on_tx` can be any number, but `.pex_signed_args` does not list
+them. The function also matches each call against the function that
+its name finds from the package: in the web version, built from
+`R/pex_*.R` alone, `waning_hr` names no function there (WARDEN's is in
+`R/utilities.R`), so the match must use the function the formula
+calls, the sandbox's. A sandbox takes 84 us to build, once per check;
+`pex_validate()` of the cancer example takes 152 ms.
+
+Specification (10.44).
+
+1. `.pex_norm_tables()`: each table of a named list is a data frame, a
+   list or a matrix whose columns are named exactly `x` and `y`. If
+   not: "pex_model(): table 'lt' of 'tables' must be a data frame with
+   columns 'x' and 'y'; it has columns 'age' and 'q'." (the part after
+   the semicolon only when the table has named columns). With `x` and
+   `y` of different lengths: "pex_model(): table 'lt' of 'tables' has 3
+   values of 'x' and 2 of 'y'." With none: "pex_model(): table 'lt' of
+   'tables' has no rows." A list with more than one table of a name:
+   "pex_model(): 'tables' given as a list has more than one table
+   named 'a'." Tables with `x` and `y` are kept as before.
+2. `.pex_warn_unknown()`: for a list of tables, the columns other than
+   `x` and `y` of each table that has both are named in the warning
+   about names that are ignored, as "column 'z' of table 'lt'", where
+   the long form's are "column 'z' of 'tables'". Tables that item 1
+   refuses get no warning, only the error.
+3. `.pex_signed_args` gains `waning_hr = c("time_on_tx", "start")`, and
+   `.pex_signed_parameters()` matches each call against the function of
+   that name in `.pex_sandbox()`, so the exemption holds without
+   WARDEN's function. `base_hr` and `duration`, which cannot be
+   negative, keep the warning.
+4. Documentation: `?pex_validate` lists `waning_hr()`'s `start` and
+   `time_on_tx` among the places where a negative value is valid; NEWS
+   (a bullet for `pex_model()`); the index; progress.
+
+Plan (10.44). (a) Write the test blocks (model: the messages of item 1
+and the warning of item 2; the exemption of item 3, in the package and
+from the sources alone, as the web version runs them); run them: they
+fail. (b) `R/pex_model_f.R`: `.pex_norm_tables()`,
+`.pex_warn_unknown()`, `.pex_signed_parameters()` and the roxygen of
+`pex_validate()`; `R/pex_expr_f.R`: `.pex_signed_args`. (c)
+Re-document; NEWS; the index; the full suite against 10.43's; code
+review; commit and push.
+
+Plan review (10.44). Each item has its steps: 1 to 3 (a, b), 4 (b, c).
+Callers: `.pex_norm_tables()` is called by `.pex_as_model()` alone;
+files and links turn each section into a data frame before it
+(`.pex_json_df()`), so only tables given in a list in R take the new
+path. The repository's tables given in a list (a test of the engine, a
+test of `pex_model()`, the cross-check's curves built cycle by cycle)
+all have columns named `x` and `y`. The test of `pex_model()` that
+expects no warning for `list(t1 = data.frame(x = 1:2, y = 3:4))` keeps
+passing. `.pex_signed_parameters()` gets the same functions from the
+sandbox as from the package for every other name of
+`.pex_signed_args`.
+
+Results (10.44). Before the implementation the three new blocks of the
+model's tests failed: R's error for the table without `x` and `y`, no
+warning for the other columns, and the warning for `lag` and
+`wane_start` in the package and from the sources alone. After it they
+pass (66 blocks, 602 expectations), the file's only failure being the
+baseline's 5.1 item 60; the formulas' tests (27 blocks) and the files'
+(29 blocks) pass. A table of a list is read by `t[["x"]]` (`t[, "x"]`
+for a matrix), so a column `xx` is no longer taken for `x`; the same
+helper, `.pex_table_cols()`, gives the column names to the reading and
+to the warning. `.pex_signed_parameters()` builds a sandbox once per
+call (84 us) and matches each call against its functions.
+
+The full suite (38 files, 1,177 tests, 9,323 expectations) fails as
+10.43's did, in the same 32 blocks; the three new blocks pass.
+
+Code review (10.44). Six findings. (1) A table that
+`.pex_norm_tables()` refuses for its lengths, its rows or its name got
+the warning about its other columns before the error, against item 2:
+fixed, `.pex_warn_unknown()` names the other columns of a list of
+tables only when `.pex_norm_tables()` reads the list (a probe: an
+error alone for unequal lengths, no rows, two tables of one name and a
+table without a name; the warning alone for tables that are read).
+(2) `.pex_signed_parameters()` reads the cohort sections alone, so a
+simulation's parameter used only inside `exp()` in an event gets the
+warning: real, older than 10.44, for the next batch. (3) The long form
+given as a list of columns (`list(name = ..., x = ..., y = ...)`) is
+taken for a list of tables, whose message then calls the column
+`name` a table: real, older, for the next batch. (4) A table of a list
+with two columns named `x` is built from the first, and the second is
+dropped without a word: real, for the next batch. (5) A table whose
+`x` is a list passes, and `data.frame()` splits it, leaving `x` empty:
+real, for the next batch. (6) The NEWS bullet names no issue in
+parentheses: no change, no issue or decision relates to it, as for
+bullets such as the first of `pex_model()`.
+
+Found on the way, for the next batch (each needs a test): findings 2
+to 5 of the review, and a test that a refused table gets no warning
+(finding 1, fixed).
