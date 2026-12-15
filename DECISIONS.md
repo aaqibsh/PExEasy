@@ -4647,7 +4647,12 @@ later), **Open** (needs your input before going further).
   under the figure gives the time and survival at the pointer once the
   axes are set, as under the app's plots (D123), and the figure zooms
   from 25% to 800%. A new figure starts afresh, with *Set the axes*
-  chosen. (10.42b) a click traces a curve by its colour.
+  chosen. (10.42b) In *Trace a curve*, a click on a curve follows it by
+  its color across the figure, both ways, and adds both ends of each of
+  its drops, as one change that *Undo* takes back; the part of the
+  figure a trace looks at shows as a dashed box. The note gives the
+  times traced and the drops and points added, and, where the trace
+  lost the curve, what to do.
 - **Why:** reading the points with another program, such as
   WebPlotDigitizer, was the one step of fitting survival curves that
   left PEx Easy, and the slowest for occasional users: setting the axes,
@@ -4670,13 +4675,61 @@ later), **Open** (needs your input before going further).
   axes are refused, with what to do, when a click is missing, a
   value is not a number, the two values of an axis are the same, a
   survival is outside 0 to 100, the clicks on an axis are under 10
-  pixels apart or the axes are at less than 80 degrees.
+  pixels apart or the axes are at less than 80 degrees. (10.42b) The
+  browser reads the pixels of the dashed box, from the axes to 10% past
+  the second time and 3% above the top of survival, and sends R the
+  runs of rows of the curve's color in each of its columns: the color
+  within 3 pixels of the click farthest from the box's most common one,
+  and the pixels within half the distance between the two. R follows
+  the runs column by column. A run up to 2 pixels longer than the
+  line's width gives the curve's level; a longer one is a drop when the
+  curve goes on at its bottom and a mark of censoring when it goes on
+  at the same level. Gaps of a few columns, as where another curve
+  crosses on top, are crossed, and so are the parts of a drop that
+  another curve's line crosses. The levels are made to go down only
+  (isotonic regression), each run of equal levels is a step, and a step
+  ends at its drop. A trace starts at the level of the run clicked or,
+  on a long one, at the nearest short run beside it, as a mark may stand
+  on one side of the line (Stata's ticks). A last drop out of the bottom
+  of the box ends at survival 0 where the time axis lies at survival 0,
+  within 2 pixels. A figure turned by more than half a degree, as the
+  time axis is set, is refused, with what to do: a turned flat crosses
+  rows of pixels, which read as drops of a pixel (from 0.2 degrees on;
+  the levels stay within half a pixel, but at 2 degrees the trace
+  stops). A trace is sent only in *Trace a curve*, as the browser's
+  choice says, and R takes none in another mode. A point traced within
+  a pixel of another is left out, so that a second trace adds nothing.
+  On R's figures of two arms
+  of 81 and 95 events, in R's look, with a transparent background and
+  in ggplot2's (gray panel, white grid), the rebuilt data's curves were
+  within 0.006 of the true ones on average, with the true numbers of
+  events (D76's rebuild, from one click per arm).
 - **Rejected:** the image sent to R (the desktop version would send it
   to the server, and R would need a package to decode it, which the
   browser does already); a map that takes the axes as horizontal and
   vertical (a slanted scan reads wrong); reading the axes' labels by
-  themselves (it needs text recognition).
+  themselves (it needs text recognition). (10.42b) Finding a curve by
+  its color alone, over the whole figure (its legend, marks and labels
+  join it); following the pixels that touch (another curve on top cuts
+  it in two). Curves in dashes, or of one color, are not traced well:
+  a dashed drop stops the trace, and a trace may follow another curve
+  of its color where they meet; their points are clicked. A tighter
+  tolerance for black beside gray: an anti-aliased black line's edges
+  are gray, so thin black lines would be lost, and on R's figure of a
+  black arm beside a gray40, gray50 or gray60 one, both traced as well
+  as colored arms; the case is named in the help instead.
 - **[discuss]:** (1) the 2% margins of points moved onto the axes; (2)
   the figure, the axes and the points are not saved with the model, as
   page 6a's data and fits are not (D77): should the points be saved, so
-  that a reading can be checked later?
+  that a reading can be checked later? (3) After the axes, *Click
+  points* is chosen, as in 10.42a: choosing *Trace a curve* would change
+  what a 10.42a test block expects. (4) The note counts as "already
+  there" the points within a pixel of another point of the same trace,
+  as at a drop of less than a pixel: "within a pixel of another" would
+  be clearer, and would change what a 10.42b block expects. (5) The
+  color's tolerance, half the distance between the curve's color and
+  the background's, and the contrast needed, 48 of 441. (6) Turned
+  figures, as scanned pages often are, could be traced by taking out
+  the turn the axes give before the levels are made to go down, with a
+  rule that merges steps of less than a pixel; (7) the half a degree
+  allowed, which a time axis clicked 4 pixels off over 500 exceeds.

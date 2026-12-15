@@ -18344,66 +18344,117 @@ Specification (10.42a).
 
 Specification (10.42b).
 
-1. `dg_mode` gains "Trace a curve" (trace), after *Set the axes*; when
-   the fourth click gives a map, *Trace a curve* is chosen.
+1. `dg_mode` gains *Trace a curve* (trace), after *Set the axes*. When
+   the axes become usable, *Click points* is chosen as before (the
+   server block of 10.42a expects it), and *Trace a curve* is one click
+   away.
 2. `.pex_dg_region(map, axes, image)`: the pixels a trace looks at, as
    c(x0, y0, x1, y1), first and last column and row, counted from 0:
-   from 3 pixels right of the survival axis's clicks (the larger x) to
-   10% of the time clicks' distance past the larger of their x (at most
-   the last column), and from 3% of the survival clicks' distance above
-   the higher of them (at least 0) to 3 pixels above the time axis's
-   clicks (the lower one). Stops: "Tracing needs the time axis across
-   the figure, from left to right, and the survival axis up it: click
-   the points of this figure instead." when time does not go mostly
-   right or survival does not go up; "The axes leave too small a part of
-   the figure to trace: set them again." under 20 by 20 pixels.
-3. The browser, in *Trace a curve*, with a region from R: the curve's
-   colour is the pixel within 3 pixels of the click farthest from the
-   background (the image's most common colour); a pixel is the curve's
-   when its distance from that colour is at most half the distance
-   between the curve's colour and the background's. It sends
-   `dg_trace` = {x, y, runs}: for each column of the region, the curve's
-   runs of rows as [top, bottom, top, bottom, ...] (rows from 0, both
-   ends in the run). Without a region, the click goes as `dg_click`.
+   from the column 3 pixels right of the survival axis's clicks (the
+   larger x) to the one 10% of the time clicks' distance past the
+   larger of their x (at most the last column), and from the row 3% of
+   the survival axis's height from 0 to its top (1, or 100 for
+   percentages) above the higher of the survival clicks and the axis's
+   top (at least row 0) to the row 3 pixels above the time axis's
+   clicks (the lower one; at most the last row). Stops: "Tracing needs
+   the time axis across the figure, from left to right, and the
+   survival axis up it: click the points of this figure instead." when
+   time does not go mostly right or survival does not go up; "Tracing
+   needs an upright figure, and the time axis as set is turned by 0.55
+   degrees. If the figure is upright, zoom in and set the axes again;
+   else click the points of this figure." when the time axis is turned
+   by more than half a degree (two decimals under 1 degree, one from
+   1); "The axes leave too small a part of the figure to trace: set
+   them again." under 20 by 20 pixels.
+3. The browser, in *Trace a curve* with a region from R, draws the
+   region's pixels on a canvas filled with white, so that transparent
+   pixels read as the page shows them. The background is the region's
+   most common color (counted on at most about 250,000 of its pixels,
+   spread evenly). The curve's color is the pixel within 3 pixels of
+   the click farthest from the background, if at least 48 from it, and
+   else there is none (distances between colors are Euclidean, with
+   red, green and blue from 0 to 255). A pixel is the curve's when its
+   distance from that color is at most half the distance between the
+   curve's color and the background's. The browser sends `dg_trace` =
+   {x, y, runs}: for each column of the region, the curve's runs of
+   rows as [top, bottom, top, bottom, ...] (rows from 0, both ends in
+   the run), none without a color. Without a region, or with another
+   mode chosen in the page, the click goes as `dg_click`.
 4. `.pex_dg_trace(runs, region, click)`: the step function traced, in
    pixels, as a list: `steps`, a data frame of `x0`, `x1` (its first and
    last columns' centres) and `y` (its level), from left to right, and
    `stopped`, c(left, right): TRUE where the trace stopped at a gap
-   rather than at the region's edge. Stops:
+   rather than at the region's edge, and `foot`: the centre of the
+   first and last columns of the last long run that, going right, met
+   the level (its top at most `w` above it) and reached the region's
+   last row, with no short run after it, or NA. `runs` may hold numbers
+   or lists of numbers, as Shiny gives them. Stops:
    - "The figure's pixels could not be read: choose the image again."
-     (runs not as described: a count other than the region's width, an
-     odd count, rows outside the region or not increasing);
+     (runs not as described: a count other than the region's width, a
+     column of other than whole numbers in pairs, rows outside the
+     region or not increasing);
+   - "Click the curve inside the dashed box: tracing looks only there."
+     (a click outside the region);
    - "There is no curve at the click: click on the curve's line." (no run
      within 4 rows of the click in its column);
-   - "Click on a flat part of the curve, not on a drop or a mark." (the
-     run at the click is longer than the line and no short run within it
-     lies in the 5 columns on each side).
-   The line's width `w` is the median length of the runs nearest the
-   click row (within 4 rows) in its column and the 5 on each side, from
-   1 to 20; a run is long when longer than `w + 2`; a gap of up to
-   `max(5, round(0.03 * width))` columns is crossed. From the click's
-   column, the trace goes right, and left as right on the figure turned
-   over: in each column it takes the run within `w` of the current level
-   (nearest it), else, after a long run that went below it in the last
-   gap's span of columns, the run within `w` of that run's bottom less
-   `w / 2` (a drop); a short run's centre is the level of its column. The
-   levels are made non-decreasing in rows (`stats::isoreg()`); each run
-   of equal fitted levels is a step.
-5. `.pex_dg_steps_points(steps, map)`: the points of a step function:
-   the first step's start, both ends of each drop at the column half way
-   between two steps, and the last step's end, as pixels. Steps that end
-   before time 0 are left out, a step reaching past time 0 starting at
-   time 0.
-6. Server: `dg_trace`, with an image: no map, the region's or the
-   trace's error is the note; else the traced points that are not within
-   1 pixel of a point already there are added (saved for *Undo*); the
-   note: "Traced the curve from time 0 to 62.3: 57 drops, 116 points
-   added." Then "It stopped at time 4.1 going left, where the curve is
-   hidden or broken: click the curve before that time to trace on, or
-   click its points." ("going right", "after that time"). The message to
-   the browser gains `region`, drawn as a dashed box in *Trace a curve*.
-   The prompt: "Click a curve to trace it: its points are added to the
-   12 points."; without a map: "Set the axes first: tracing needs them."
+   - "Click on a flat part of the curve, not on a drop or a mark." (no
+     column of the trace has a short run).
+   The line's width `w` is the median length of the runs in the click's
+   column and the 5 on each side, from 1 to 20; a run is long when
+   longer than `w + 2`. The trace starts at the level of the run
+   nearest the click in its column: its centre if short; if long, of
+   the short runs in that column and the 5 on each side that reach
+   within `w` of its rows, the centre that most of them share within a
+   row (the line's, not a fragment of a mark's), at the nearest of them
+   (by columns, then by rows from the click), as a mark may stand on
+   one side of the line; or its centre if there is none. On a drop,
+   both ways take the run for a drop. A gap of up
+   to `max(5, round(0.03 * width))` columns is crossed. From the
+   start's column, the trace goes right, and left as right on the
+   figure turned over. In each column it takes, of the runs within `w`
+   of the current level, one not above it by more than half a pixel if
+   there is one (the curve goes down only), the nearest; with none,
+   while a drop is pending, of the runs from the level to `w` below the
+   drop, the nearest the drop. A short run's centre is the level of its
+   column. A long run within `w` of the level, or within `2 * w + 2` of
+   a pending drop, whose bottom less `w / 2` lies more than `w` below
+   the level and below the pending drop, makes that the drop (the
+   lowest of them), pending for the gap's span of columns: drops side
+   by side, as in a steep part, and the parts of a drop that another
+   curve's line crosses, take the drop on. The levels are made
+   non-decreasing in rows (`stats::isoreg()`); each run of equal fitted
+   levels is a step.
+5. `.pex_dg_steps_points(steps, map, foot = NA)`: the points of a step
+   function: the first step's start, both ends of each drop, and the
+   last step's end, as pixels. A step ends at its drop, half way between
+   its last column and the next step's first, as the columns of a drop
+   have no level. Steps that end at or before time 0 are left out, a
+   step reaching past time 0 starting at time 0. With `foot`, the last
+   step ends there, and a last point at survival 0 is under it.
+6. Server: `dg_trace`, with an image and *Trace a curve* chosen (else
+   it is ignored): the map's, the region's or the trace's error is the
+   note; else the traced points are added in order,
+   each unless within 1 pixel of a point there or added before it (one
+   change, for *Undo*; none when no point is added). The note,
+   `.pex_dg_trace_note(traced, added, stopped, map)`: "Traced the curve
+   from time 0.2 to 49.6: 3 drops, 7 points added (1 already there).",
+   with times rounded to one decimal fewer than the box's; then, when it
+   stopped at a gap going left below 98% of the top: "It stopped at time
+   6.8 going left, where the curve is hidden or broken: click the curve
+   before that time to trace on, or click its points."; and when it
+   stopped at a gap going right: "If the curve goes on after time 49.6,
+   click it there to trace on, or click its points." The trace's foot
+   counts where the time axis lies at survival 0 within 2 pixels (the
+   map's `time_axis`, the survival at the first time's click): then the
+   trace did not stop going right. Drops are counted as the points less
+   one, halved and rounded down. A `dg_click` in *Trace a curve* (the
+   browser had no region) notes the map's or the region's error, or,
+   with a region the browser had not yet drawn, "Click the curve again,
+   inside the dashed box: tracing looks only there." The message to the
+   browser gains `region` in *Trace a
+   curve* when the region can be traced, drawn as a dashed box. The
+   prompt in *Trace a curve*: "Click a curve to trace it: 12 points."
+   (no points, 1 point), or the map's or the region's error.
 
 Plan (10.42a). (a) Write the test blocks in
 `tests/testthat/test-pex_app_digitize_f.R`; run them: they fail. (b)
@@ -18494,3 +18545,112 @@ time typed chose *Click points*; a figure 4,000 pixels wide opened at
 the box was refused. The digitizer's blocks and the fit file pass again,
 the app file fails only where it failed at 10.41b, and the web check
 passes (101 s).
+
+Plan review (10.42b). Each item has its steps: 1, 2 and 4 to 6 (b), 3
+(c). The test blocks (a) cover items 1, 2 and 4 to 6 in R, on step
+functions drawn in a matrix (a mark of censoring, drops, a gap of 5
+columns, a bump made level by the isotonic regression, a start on a
+drop, a stop at a gap each way); item 3 is reached only in a browser,
+by the walkthrough (e) and the web check (f). A scratch version of the
+R side gave every value the blocks expect, worked out by hand first.
+The review changed the specification above. (1) *Click points* stays
+the mode chosen when the axes are set: the 10.42a server block expects
+it (choosing *Trace a curve* is D128 [discuss] (3)). (2) The region's
+top reaches the survival axis's top, 1 or 100, even when the higher
+click's survival is lower, so that the curve above it is traced. (3)
+The background is the region's most common color, not the image's: a
+ggplot2 panel is gray within white margins. Transparent pixels read as
+on white, a click near nothing at least 48 from the background (of 441
+at most) finds no curve, and at most about 250,000 pixels are counted.
+(4) The line's width is the median of all the runs in the 11 columns,
+not of those nearest the click, which near a drop are the drop's; a
+click outside the region has its own stop, and the start beside a drop
+is defined. (5) Each traced point is added unless within 1 pixel of a
+point there or added before it: a step one column wide gives the same
+point twice. (6) The note's times have one decimal fewer than the box,
+a pixel's size. A stop going left is told only below 98% of the top: a
+curve hidden at its start under another, both at 1, needs nothing
+more, as the rebuild starts every curve at (0, 1). A stop going right
+is told as a condition, since a curve ends at its last follow-up. (7)
+The prompt in *Trace a curve*, and a click there without a region,
+give the map's or the region's error, which say what to do, in place
+of "Set the axes first: tracing needs them." (8) Shiny gives the runs
+as lists of numbers (`simplifyVector = FALSE`), which the trace takes
+as well as numbers.
+
+Results (10.42b). The six new blocks pass (152 expectations in the
+file's 12 blocks) with no change to them. The desktop walkthrough traced
+both arms of R's figure of two arms (81 and 95 events, marks of
+censoring, a legend) drawn three ways: in R's look, on a transparent
+background, and in ggplot2's (a gray panel, white grid lines, its
+colors, lines 1.4 wide). It changed items 4 and 5 above. (1) A click on
+a long run started at the nearest short run beside it, which on one arm
+was a pixel of a mark that led nowhere, so the trace stopped at time 32
+going left: it starts at the centre of the run clicked. (2) A step ended
+at its last column, so the first step, at survival 1, whose end the
+first drop's columns took, ended before time 0 and was left out: a step
+ends at its drop. (3) On ggplot2's figure, the arm whose early drops are
+steep stopped at time 5.9 going left: runs of a pixel at the drops'
+corners, above the level, were taken for the curve, and drops side by
+side, beside the bar of a mark that kept the level, left the curve
+behind. A run above the level is taken only when no other is in reach,
+and a long run in reach of a pending drop takes the drop on. (4) The
+web check's figure, planned with two arms that cross, showed that a
+drop crossed by another curve's line, in two parts, stopped the trace:
+a pending drop takes on a long run within `2 * w + 2` of it, and with
+the level lost the trace takes, from the level down, the run nearest the
+drop, as a mark at a drop's foot makes the drop too long. With these,
+each arm traces from survival 1, or from where it goes under the other
+arm (time 0.3, survival 0.999), to the figure's edge, with 57 to 78
+drops of the 81 and 95 (drops less than a pixel apart are one). D76's
+rebuild, from the points of one click per arm and the numbers at risk,
+gives 81 and 96 events for 81 and 95, medians within 0.6 months, and
+curves within 0.0036 to 0.0059 of the true ones on average (0.067 at
+most); a click on a drop traces as well. The trace takes 0.04 s in R,
+and a click about a second in all. The browser's runs equal those of a
+separate reading in Python (PIL) in all 701 columns of the six arms. The
+dashed box showed at 92% and 200%; a click beside the curve and one
+outside the box were noted, Undo took a trace back, *Click points* had
+no box, and no console error showed. On curves drawn in a matrix, marks
+on flats and at drops' feet, lines of 1 to 4 pixels and crossings
+traced to the half pixel; a dashed curve stops at its first drop, which
+D128 tells. A first trace counts as "already there" its points within a
+pixel of others of the same trace (16 of 116 on R's figure): D128
+[discuss] (4). The web check's new step, "figure traced", chooses a BMP
+figure that R draws pixel by pixel (two arms that cross at drops and
+flats, two marks of censoring), sets its axes, chooses *Trace a curve*,
+checks the dashed box, clicks the arm underneath with a real click, and
+checks that the browser's runs are R's pixels and that the note, the
+prompt, the points drawn, the box, *Percentages* and Put's note are R's;
+R first checks that clicks within 2 pixels of the place trace the same.
+The web check passes (104 s).
+
+Code review (10.42b). Six findings, all fixed. (1) A figure turned by a
+fraction of a degree traced its flats as steps of a pixel, with rises
+between them (R's figure turned by 0.2 degrees: 1 false drop; 0.5: 4;
+1: 16), and stopped at 2 degrees: `.pex_dg_region()` refuses a time
+axis turned by more than half a degree, saying what to do (item 2); an
+upright figure's axes clicked 3 pixels off over 540 pass. Tracing
+turned figures is D128 [discuss] (6) and (7). (2) A black curve's
+tolerance takes in mid-gray: on R's figure of a black arm beside a
+gray40, gray50 or gray60 one, both arms traced as colored ones do
+(0.0042 and 0.006 from the true curves on average, the true events); a
+tighter tolerance would lose thin black lines, whose edges are gray, so
+the help, NEWS, the guided note and D128 name the case. (3) A click on
+a one-sided tick (Stata's) more than three line widths tall started off
+the line, and the walk away from the tick stopped with a wrong note
+(ticks of 10 and 16 pixels: stopped at 8.3 going left, or 7.9 going
+right): a long run clicked starts at the level most short runs beside
+it share (item 4), as a fragment of a mark beside it, which the
+walkthrough's first rule took (its finding (1)), is alone at its level;
+ticks of 6 to 16 pixels, up or down, trace as from the flat, and R's
+figures as before. (4) A click just after another mode was chosen could
+arrive as a trace: the browser sends a trace only with *Trace a curve*
+chosen, R ignores one in another mode, and a click in *Trace a curve*
+before its box came says to click again (items 3 and 6; checked with
+real clicks in the desktop app). (5) A last drop to a time axis at
+survival 0, with no gap below it, went out of the box and was lost, and
+the note's advice to click there was refused: the trace gives the
+drop's `foot`, which ends at survival 0 where the time axis lies at 0
+(items 4 to 6; a mark at the end just above 0, or a curve ending at
+0.3, gives none). (6) British spellings in the new text: US ones.

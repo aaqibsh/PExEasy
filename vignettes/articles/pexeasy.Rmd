@@ -960,6 +960,19 @@ tell. A point just outside the axes is moved onto them, and a point at time
 the top, is refused and shown in red. Zoomed in, up to 800%, each pixel of
 the figure shows as a square, for drops close together.
 
+*Trace a curve* reads a curve by its color. Once the axes are set, a dashed
+box shows the part of the figure it looks at, and a click on the curve there
+follows it both ways, across marks of censoring and where other curves cross
+it, and adds both ends of each drop, as one change that *Undo* takes back. A
+last drop to the time axis, where that axis lies at survival 0, ends at
+survival 0. The note gives the times traced and the drops and points added;
+where the trace lost the curve, as where it is hidden under another, it says
+where to click to trace on. Tracing needs an upright figure, within half a
+degree: a scanned page turned further is read by clicking its points. So is
+a curve drawn in dashes, or in the color of another curve. The points traced
+are worth checking against the curve, zoomed in, above all where it meets a
+curve of a close color, such as black beside gray.
+
 The page's card *A curve from its parameters* makes the curve that
 `pex_survival_curve()` makes, from the parameters a publication gives: their
 name, the distribution, whose survival function is written beside its

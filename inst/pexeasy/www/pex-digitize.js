@@ -1,7 +1,8 @@
 // PEx Easy: the digitizer of page 6a, which reads a Kaplan-Meier curve off
 // its figure (D128). The figure stays in the browser: this script shows it,
-// sends R the positions clicked, in the image's pixels, and draws what R
-// sends back. Both the desktop and the web version load it.
+// sends R the positions clicked, in the image's pixels, and to trace a
+// curve the runs of its color in each column, and draws what R sends back.
+// Both the desktop and the web version load it.
 (function () {
   "use strict";
 
@@ -12,10 +13,20 @@
   var TYPE_NAMES = "a PNG, JPEG, GIF, WebP or BMP image";
   var SVG = "http://www.w3.org/2000/svg";
   var LABELS = ["T1", "T2", "S1", "S2"];
+  // A trace finds the background among at most this many pixels, and takes
+  // as the curve's color one this far from it at least (of 441, the
+  // largest distance between two colors), so that a click beside the
+  // curve, on the background or a faint grid line, finds no curve.
+  var MAX_COUNTED = 250000;
+  var MIN_CONTRAST = 48;
 
-  var image = null; // the figure shown: width, height and its object URL
+  // The figure shown: width, height, its object URL and the image loaded.
+  var image = null;
   var zoom = 1;
-  var drawn = { axes: [], points: [], bad: null, map: null }; // as R sent it
+  var nothing = function () {
+    return { axes: [], points: [], bad: null, map: null, region: null };
+  };
+  var drawn = nothing(); // as R sent it
 
   function parts() {
     var root = document.querySelector(".pex-digitizer");
@@ -64,8 +75,8 @@
       var p = parts();
       if (!p) return;
       if (image) URL.revokeObjectURL(image.url);
-      image = { width: width, height: height, url: url };
-      drawn = { axes: [], points: [], bad: null, map: null };
+      image = { width: width, height: height, url: url, element: img };
+      drawn = nothing();
       p.img.src = url;
       p.root.classList.add("pex-dg-has-image");
       say("");
@@ -132,6 +143,13 @@
     var unit = 1 / zoom;
     svg.setAttribute("viewBox", "0 0 " + image.width + " " + image.height);
     while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var region = drawn.region;
+    if (region) {
+      svg.appendChild(svgElement("rect", {
+        x: region[0], y: region[1], width: region[2] - region[0] + 1,
+        height: region[3] - region[1] + 1, "class": "pex-dg-region"
+      }));
+    }
     drawn.axes.forEach(function (a, i) {
       if (!a) return;
       var size = 8 * unit;
@@ -179,12 +197,91 @@
       fixed(m.m[2] * dx + m.m[3] * dy, m.digits[1]);
   }
 
+  // The squared distance between the color of the pixel at `i` and `color`.
+  function distance2(data, i, color) {
+    var r = data[i] - color[0];
+    var g = data[i + 1] - color[1];
+    var b = data[i + 2] - color[2];
+    return r * r + g * g + b * b;
+  }
+
+  // For a trace from a click, the runs of the curve's color in each column
+  // of the region R sent, as [top, bottom, top, bottom, ...] in the image's
+  // rows (both ends in the run). The region is drawn on white, as the page
+  // shows it. The background is its most common color, the curve's color
+  // the pixel within 3 pixels of the click farthest from it, and a pixel is
+  // the curve's when nearer that color than half the way to the
+  // background. R follows the curve in the runs.
+  function curveRuns(point) {
+    var region = drawn.region;
+    var width = region[2] - region[0] + 1;
+    var height = region[3] - region[1] + 1;
+    var runs = [];
+    var x, y, i;
+    for (x = 0; x < width; x++) runs.push([]);
+    var canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    var context = canvas.getContext("2d", { willReadFrequently: true });
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image.element, region[0], region[1], width, height, 0, 0, width, height);
+    var data = context.getImageData(0, 0, width, height).data;
+
+    var stride = Math.max(1, Math.ceil(Math.sqrt(width * height / MAX_COUNTED)));
+    var counts = new Map();
+    var most = 0;
+    var background = [255, 255, 255];
+    for (y = 0; y < height; y += stride) {
+      for (x = 0; x < width; x += stride) {
+        i = (y * width + x) * 4;
+        var key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+        var n = (counts.get(key) || 0) + 1;
+        counts.set(key, n);
+        if (n > most) {
+          most = n;
+          background = [data[i], data[i + 1], data[i + 2]];
+        }
+      }
+    }
+
+    var cx = Math.floor(point.x) - region[0];
+    var cy = Math.floor(point.y) - region[1];
+    var far = -1;
+    var color = null;
+    for (y = Math.max(0, cy - 3); y <= Math.min(height - 1, cy + 3); y++) {
+      for (x = Math.max(0, cx - 3); x <= Math.min(width - 1, cx + 3); x++) {
+        i = (y * width + x) * 4;
+        var d = distance2(data, i, background);
+        if (d > far) {
+          far = d;
+          color = [data[i], data[i + 1], data[i + 2]];
+        }
+      }
+    }
+    if (far < MIN_CONTRAST * MIN_CONTRAST) return runs;
+    var limit = far / 4; // half the distance to the background, squared
+    for (x = 0; x < width; x++) {
+      var top = -1;
+      for (y = 0; y <= height; y++) {
+        var on = y < height && distance2(data, (y * width + x) * 4, color) <= limit;
+        if (on && top < 0) top = y;
+        if (!on && top >= 0) {
+          runs[x].push(top + region[1], y - 1 + region[1]);
+          top = -1;
+        }
+      }
+    }
+    return runs;
+  }
+
   window.Shiny.addCustomMessageHandler("pex-digitize", function (message) {
     drawn = {
       axes: message.axes || [],
       points: message.points || [],
       bad: typeof message.bad === "number" ? message.bad : null,
-      map: message.map || null
+      map: message.map || null,
+      region: message.region || null
     };
     draw();
   });
@@ -213,6 +310,14 @@
     var stage = event.target.closest(".pex-dg-stage");
     if (!stage || !image) return;
     var point = imagePoint(event, stage);
+    // R sends a region only in Trace a curve, with axes that allow a trace;
+    // a click once another mode is chosen, before R answers, is a click.
+    var mode = document.querySelector("input[name='dg_mode']:checked");
+    if (drawn.region && mode && mode.value === "trace") {
+      window.Shiny.setInputValue("dg_trace", { x: point.x, y: point.y, runs: curveRuns(point) },
+                                 { priority: "event" });
+      return;
+    }
     window.Shiny.setInputValue("dg_click", { x: point.x, y: point.y, r: 8 / zoom },
                                { priority: "event" });
   });

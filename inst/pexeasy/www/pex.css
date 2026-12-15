@@ -593,6 +593,14 @@ html:not(.pex-view-guided) .pex-guided {
   stroke-width: 1.5px;
 }
 
+/* In Trace a curve, the part of the figure a trace looks at. */
+.pex-dg-region {
+  fill: none;
+  stroke: #475569;
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+}
+
 .pex-dg-prompt {
   min-height: 1.5rem;
   margin-bottom: 0.5rem;

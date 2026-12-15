@@ -11,8 +11,9 @@
 // them, reads a tornado diagram at the pointer, runs a PSA, reads its
 // acceptability curves at the pointer, downloads the report and the methods,
 // saves the model and opens it again, makes a survival curve from its
-// parameters and adds it, reads points off a Kaplan-Meier figure, adds a set
-// of samples from a file and runs the PSA that draws it, opens a simulation
+// parameters and adds it, reads points off a Kaplan-Meier figure, traces a
+// curve of another by its color, adds a set of samples from a file and runs
+// the PSA that draws it, opens a simulation
 // file, which the web version refuses, and opens a link in a new page. What
 // the app shows must be what R computes, and opening a model must not ask
 // first once its changes are saved, nor leave a step to undo or a change to
@@ -362,13 +363,13 @@ async function main() {
     fail(root + " has no index.html: build the web version first (tools/build_pexeasy_web.R).");
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
-  for (const key of ["hiv", "thr", "tree", "psa", "curve", "figure", "samples",
+  for (const key of ["hiv", "thr", "tree", "psa", "curve", "figure", "traced", "samples",
                      "simulation_file", "refusal"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
   }
-  const { hiv, thr, tree, psa, curve, figure, samples } = expected;
+  const { hiv, thr, tree, psa, curve, figure, traced, samples } = expected;
   const { chromium } = loadPlaywright();
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
   const t0 = Date.now();
@@ -586,6 +587,85 @@ async function main() {
       }
       return "the figure chosen; its axes and " + n + " points drawn; a click within a pixel, " +
         "undone; the pointer read (" + line + "); the box and the note as R's";
+    });
+    await run("figure traced", async () => {
+      const text = (id) => frame.evaluate((id) => document.getElementById(id).innerText.trim(), id);
+      const count = (selector) => frame.evaluate((s) => document.querySelectorAll(s).length,
+                                                 selector);
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"),
+                                           frame.click("[data-pex-dg='choose']")]);
+      await chooser.setFiles(traced.file);
+      await waitUntil("R's prompt " + show(figure.prompt), () => text("dg_prompt"),
+                      (prompt) => prompt === figure.prompt);
+      for (const [id, value] of Object.entries(traced.boxes)) {
+        await frame.fill("#" + id, value);
+        await sent(frame, id, value);
+      }
+      for (let i = 0; i < traced.axes.length; i++) {
+        await frame.evaluate((xy) => window.Shiny.setInputValue(
+          "dg_click", { x: xy[0], y: xy[1], r: 8 }, { priority: "event" }), traced.axes[i]);
+        await waitUntil((i + 1) + " of the axes' clicks drawn", () => count("path.pex-dg-axis"),
+                        (k) => k === i + 1);
+      }
+      await waitUntil("Click points chosen", () => frame.evaluate(() =>
+        document.querySelector("input[name='dg_mode']:checked").value), (v) => v === "add");
+      await frame.check("input[name='dg_mode'][value='trace']");
+      await sent(frame, "dg_mode", "trace");
+      await waitUntil("R's prompt " + show("Click a curve to trace it: no points."),
+                      () => text("dg_prompt"),
+                      (prompt) => prompt === "Click a curve to trace it: no points.");
+      await waitUntil("the dashed box of R's region " + show(traced.region), () =>
+        frame.evaluate(() => {
+          const r = document.querySelector("rect.pex-dg-region");
+          if (r === null) return null;
+          const n = (a) => Number(r.getAttribute(a));
+          return [n("x"), n("y"), n("x") + n("width") - 1, n("y") + n("height") - 1];
+        }), (region) => same(region, traced.region));
+      // A real click on the curve: the page reads the pixels of its color
+      // in the region and sends them with the click.
+      const zoom = await frame.evaluate(() => {
+        const img = document.querySelector(".pex-dg-img");
+        window.pexCheckSet = window.Shiny.setInputValue;
+        window.pexCheckTrace = null;
+        window.Shiny.setInputValue = function (name, value) {
+          if (name === "dg_trace") window.pexCheckTrace = JSON.parse(JSON.stringify(value));
+          return window.pexCheckSet.apply(this, arguments);
+        };
+        return img.getBoundingClientRect().width / img.naturalWidth;
+      });
+      await frame.locator(".pex-dg-img").click({
+        position: { x: traced.click[0] * zoom, y: traced.click[1] * zoom }, timeout: STEP_TIMEOUT
+      });
+      await waitUntil("R's note " + show(traced.note), () => text("dg_note"),
+                      (note) => note === traced.note);
+      const got = await frame.evaluate(() => {
+        window.Shiny.setInputValue = window.pexCheckSet;
+        return window.pexCheckTrace;
+      });
+      if (got === null || [got.x, got.y].some((v, i) => Math.abs(v - traced.click[i]) > 1 / zoom)) {
+        fail("expected a trace from a click at " + show(traced.click) + " of the figure; R got " +
+             show(got === null ? null : [got.x, got.y]));
+      }
+      if (!same(got.runs, traced.runs)) {
+        const k = got.runs.findIndex((r, i) => !same(r, traced.runs[i]));
+        fail("expected the runs of the curve's color that R drew; column " + k + " of the " +
+             "region has " + show(got.runs[k]) + " for " + show(traced.runs[k]));
+      }
+      await waitUntil("R's prompt " + show(traced.prompt), () => text("dg_prompt"),
+                      (prompt) => prompt === traced.prompt);
+      await waitUntil(traced.points + " points drawn", () => count("circle.pex-dg-point"),
+                      (k) => k === traced.points);
+      await frame.click("#dg_put");
+      await waitUntil("R's box " + show(traced.box), () => frame.inputValue("#rb_points"),
+                      (box) => box === traced.box);
+      await waitUntil("R's note " + show(traced.put_note), () => text("dg_note"),
+                      (note) => note === traced.put_note);
+      if ((await frame.isChecked("#rb_percent")) !== traced.percent) {
+        fail("expected Percentages " + (traced.percent ? "ticked" : "unticked"));
+      }
+      return "the figure's axes set and Trace a curve chosen; the curve clicked, its pixels " +
+        "read as R drew them, and " + traced.points + " points added; the box and the notes " +
+        "as R's";
     });
     await run("set of samples", async () => {
       await openTab(frame, "Build", "5. Parameters");

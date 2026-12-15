@@ -24,11 +24,11 @@
     shiny::p(class = "text-muted",
              "Choose the figure's image, drop it on the box below or paste a screenshot of",
              "it. Set the axes: click the time axis at the two times typed below, then the",
-             "survival axis at the two survivals. Then click the curve at both ends of each",
-             "drop, and put the points in the box."),
+             "survival axis at the two survivals. Then trace the curve with one click, or",
+             "click it at both ends of each drop, and put its points in the box."),
     shiny::radioButtons("dg_mode", NULL,
-                        c("Set the axes" = "axes", "Click points" = "add",
-                          "Remove points" = "remove"), inline = TRUE),
+                        c("Set the axes" = "axes", "Trace a curve" = "trace",
+                          "Click points" = "add", "Remove points" = "remove"), inline = TRUE),
     shiny::div(class = "pex-inline",
                number("dg_t1", "First time", "0"), number("dg_t2", "Second time", ""),
                number("dg_s1", "First survival", "0"),
@@ -65,7 +65,7 @@
 # `a` holds the pixels per unit of time and of survival (columns), `origin`
 # the pixel of time 0 and survival 0, `pixel` a pixel's size on each axis
 # (along it), `digits` one decimal more than that, `top` 100 for survival in
-# percentages.
+# percentages, `time_axis` the survival where the time axis lies.
 .pex_dg_map <- function(axes, values) {
   missing <- which(!stats::complete.cases(axes))
   if (length(missing) > 0L) {
@@ -111,7 +111,8 @@
   per_pixel <- unname(c(abs(v[2L] - v[1L]), abs(v[4L] - v[3L])) / pixels)
   list(a = a, inverse = inverse, origin = axes[1L, ] - as.vector(a %*% c(v[1L], axis_survival)),
        pixel = per_pixel, digits = pmax(0, pmin(10, ceiling(-log10(per_pixel)) + 1)),
-       top = if (max(v[3:4]) > 1) 100 else 1, time_range = abs(v[2L] - v[1L]))
+       top = if (max(v[3:4]) > 1) 100 else 1, time_range = abs(v[2L] - v[1L]),
+       time_axis = axis_survival)
 }
 
 # The time and survival (a matrix of two columns) of points in pixels.
@@ -198,6 +199,265 @@
          })
 }
 
+# The pixels a trace looks at, inside the axes: c(x0, y0, x1, y1), the first
+# and last column and row, counted from 0. It starts 3 pixels right of the
+# survival axis and ends 3 pixels above the time axis, so that the axes'
+# lines are left out, and it reaches 10% past the second time and 3% above
+# the top of survival, where a curve can still be. Tracing goes along the
+# columns, so time must go right and survival up, and the figure must be
+# upright within half a degree: the flats of a turned figure cross rows of
+# pixels, which would read as drops of a pixel.
+.pex_dg_region <- function(map, axes, image) {
+  time <- map$a[, 1L]
+  survival <- map$a[, 2L]
+  if (time[1L] <= abs(time[2L]) || -survival[2L] <= abs(survival[1L])) {
+    stop("Tracing needs the time axis across the figure, from left to right, and the survival ",
+         "axis up it: click the points of this figure instead.", call. = FALSE)
+  }
+  turn <- abs(atan(time[2L] / time[1L])) * 180 / pi
+  if (turn > 0.5) {
+    stop("Tracing needs an upright figure, and the time axis as set is turned by ",
+         formatC(turn, format = "f", digits = if (turn < 1) 2L else 1L), " degrees. If the ",
+         "figure is upright, zoom in and set the axes again; else click the points of this ",
+         "figure.", call. = FALSE)
+  }
+  # The survival axis at its top, 1 or 100, which may be above its clicks.
+  top <- axes[3L, 2L] + survival[2L] * (map$top - .pex_dg_values(map, axes[3L, ])[2L])
+  time_pixels <- sqrt(sum((axes[2L, ] - axes[1L, ])^2))
+  x0 <- floor(max(axes[3:4, 1L]) + 3)
+  x1 <- min(image[1L] - 1, floor(max(axes[1:2, 1L]) + 0.1 * time_pixels))
+  y0 <- max(0, floor(min(axes[3:4, 2L], top) - 0.03 * abs(survival[2L]) * map$top))
+  y1 <- min(image[2L] - 1, floor(max(axes[1:2, 2L]) - 3))
+  if (x1 - x0 + 1 < 20 || y1 - y0 + 1 < 20) {
+    stop("The axes leave too small a part of the figure to trace: set them again.", call. = FALSE)
+  }
+  c(x0, y0, x1, y1)
+}
+
+# The step function of a curve traced from a click, in pixels. `runs` holds,
+# for each column of the region, the rows of the curve's color as
+# c(top, bottom, top, bottom, ...), from the browser; a run covers its rows
+# from `top` to `bottom + 1`. From the click, the trace follows the run at
+# the curve's level column by column, right and then left: a run longer than
+# the line is a drop when the curve goes on at its bottom, and a mark of
+# censoring when it goes on at the same level. Gaps of a few columns, as
+# where another curve crosses on top, are crossed, and so are those in a
+# drop where another curve's line crosses it. The levels are made to go
+# down only (up in rows) by isotonic regression, and each run of equal
+# levels is a step: `steps` holds its first and last columns' centres and
+# its level, and `stopped` (left, right) is TRUE where the trace lost the
+# curve rather than reaching the region's edge. `foot` is the x of the
+# drop where the curve, going right, last left the region through its
+# bottom row, as a drop to the time axis does (NA if it did not).
+.pex_dg_trace <- function(runs, region, click) {
+  width <- region[3L] - region[1L] + 1
+  unread <- function() {
+    stop("The figure's pixels could not be read: choose the image again.", call. = FALSE)
+  }
+  if (!is.list(runs) || length(runs) != width) unread()
+  tops <- bottoms <- vector("list", width)
+  for (k in seq_len(width)) {
+    r <- unlist(runs[[k]])
+    if (is.null(r)) r <- numeric(0)
+    if (!is.numeric(r) || anyNA(r) || length(r) %% 2L == 1L || any(r != round(r)) ||
+        any(r < region[2L] | r > region[4L])) {
+      unread()
+    }
+    ends <- matrix(r, nrow = 2L)
+    if (any(diff(r) < 0) || any(ends[1L, -1L] == ends[2L, -ncol(ends)])) unread()
+    tops[[k]] <- ends[1L, ]
+    bottoms[[k]] <- ends[2L, ]
+  }
+
+  x <- click[1L]
+  y <- click[2L]
+  if (x < region[1L] || x >= region[3L] + 1 || y < region[2L] || y >= region[4L] + 1) {
+    stop("Click the curve inside the dashed box: tracing looks only there.", call. = FALSE)
+  }
+  kc <- floor(x) - region[1L] + 1
+  t <- tops[[kc]]
+  b <- bottoms[[kc]]
+  away <- pmax(0, t - y, y - (b + 1))
+  if (length(t) == 0L || min(away) > 4) {
+    stop("There is no curve at the click: click on the curve's line.", call. = FALSE)
+  }
+  # The line's width: the runs of the curve's flat parts, which are most
+  # of those near the click, even beside a drop.
+  near <- max(1, kc - 5):min(width, kc + 5)
+  w <- stats::median(unlist(lapply(near, \(k) bottoms[[k]] - tops[[k]] + 1)))
+  w <- min(20, max(1, w))
+  short <- \(t, b) b - t + 1 <= w + 2
+  # The trace starts at the level of the run clicked, its centre if short.
+  # A long run is a drop or a mark of censoring, which may stand on one
+  # side of the line, as a tick: the trace starts at the level that most
+  # of the short runs beside it that reach its rows share, within a row,
+  # as the line's does and a fragment of a mark's does not (the nearest
+  # such run), or at its centre if there is none. On a drop, both ways
+  # take it for a drop and go on at its ends.
+  i <- which.min(away)
+  level <- (t[i] + b[i] + 1) / 2
+  if (!short(t[i], b[i])) {
+    beside <- do.call(rbind, lapply(near, function(k) {
+      on <- short(tops[[k]], bottoms[[k]]) & tops[[k]] <= b[i] + 1 + w &
+        bottoms[[k]] + 1 >= t[i] - w
+      if (any(on)) cbind(abs(k - kc), (tops[[k]][on] + bottoms[[k]][on] + 1) / 2)
+    }))
+    if (!is.null(beside)) {
+      shared <- vapply(beside[, 2L], \(at) sum(abs(beside[, 2L] - at) <= 1), 0)
+      level <- beside[order(-shared, beside[, 1L], abs(beside[, 2L] - y))[1L], 2L]
+    }
+  }
+
+  most_gap <- max(5, round(0.03 * width))
+  # One way along the columns, with rows growing down the figure: the level
+  # of each column on a short run (NA elsewhere), up to the last column with
+  # a run of the curve. `drop` is where a long run that went below the level
+  # ends, where the curve may go on. `foot` holds the first and last columns
+  # of a long run from the level down to row `edge` that no short run
+  # followed: the curve left the region there.
+  follow <- function(tops, bottoms, level, edge) {
+    n <- length(tops)
+    levels <- rep(NA_real_, n)
+    drop <- NA_real_
+    since_drop <- 0L
+    gap <- 0L
+    last <- 0L
+    foot <- c(NA_integer_, NA_integer_)
+    for (k in seq_len(n)) {
+      if (!is.na(drop)) {
+        since_drop <- since_drop + 1L
+        if (since_drop > most_gap) drop <- NA_real_
+      }
+      t <- tops[[k]]
+      b <- bottoms[[k]]
+      within <- \(at, reach) which(t <= at + reach & b + 1 >= at - reach)
+      at <- level
+      hit <- within(level, w)
+      if (length(hit) == 0L && !is.na(drop)) {
+        # The curve goes on between the level and the drop: at the drop, or
+        # above it where a mark at the drop's foot made the drop too long.
+        at <- drop
+        hit <- which(t <= drop + w & b + 1 >= level - w)
+        if (length(hit) > 0L) drop <- NA_real_
+      }
+      if (length(hit) == 0L) {
+        gap <- gap + 1L
+        if (gap > most_gap) {
+          return(list(levels = levels[seq_len(last)], stopped = TRUE, foot = foot))
+        }
+        next
+      }
+      # The curve only goes down the figure as walked: a run above the level
+      # is taken only when no other is within reach, as at a flat's noise.
+      centres <- (t[hit] + b[hit] + 1) / 2
+      j <- hit[order(centres < at - 0.5, abs(centres - at))[1L]]
+      gap <- 0L
+      last <- k
+      if (short(t[j], b[j])) {
+        level <- (t[j] + b[j] + 1) / 2
+        levels[k] <- level
+        foot <- c(NA_integer_, NA_integer_)
+      }
+      # A long run within reach of the level, or of a drop already seen,
+      # that goes below them: the curve may go on at its bottom. Drops side
+      # by side, as in a steep part, take the drop on to the lowest, and so
+      # does the rest of a drop that another curve's line crosses.
+      reach <- unique(c(hit, within(level, w), if (!is.na(drop)) within(drop, 2 * w + 2)))
+      reach <- reach[!short(t[reach], b[reach])]
+      if (any(b[reach] == edge & t[reach] >= level - w)) {
+        foot <- c(if (anyNA(foot)) k else foot[1L], k)
+      }
+      ends <- b[reach] + 1 - w / 2
+      ends <- ends[ends > max(level + w, drop, na.rm = TRUE)]
+      if (length(ends) > 0L) {
+        drop <- max(ends)
+        since_drop <- 0L
+      }
+    }
+    list(levels = levels[seq_len(last)], stopped = FALSE, foot = foot)
+  }
+  right <- follow(tops[kc:width], bottoms[kc:width], level, region[4L])
+  # Going left is going right on the figure turned over: row r becomes -r - 1.
+  left <- follow(lapply(bottoms[kc:1], \(b) rev(-b - 1)), lapply(tops[kc:1], \(t) rev(-t - 1)),
+                 -level, Inf)
+  n_left <- length(left$levels)
+  columns <- c(kc - rev(seq_len(n_left - 1L)), kc + seq_along(right$levels) - 1L)
+  levels <- c(rev(-left$levels[-1L]), right$levels)
+  found <- !is.na(levels)
+  if (!any(found)) {
+    stop("Click on a flat part of the curve, not on a drop or a mark.", call. = FALSE)
+  }
+  centres <- region[1L] + columns[found] - 0.5
+  fitted <- stats::isoreg(centres, levels[found])$yf
+  step <- cumsum(c(TRUE, diff(fitted) != 0))
+  list(steps = data.frame(x0 = as.vector(tapply(centres, step, min)),
+                          x1 = as.vector(tapply(centres, step, max)),
+                          y = fitted[!duplicated(step)]),
+       stopped = c(left$stopped, right$stopped),
+       foot = if (anyNA(right$foot)) NA_real_ else region[1L] + kc + mean(right$foot) - 1.5)
+}
+
+# The points of a traced step function, in pixels: the first step's start,
+# both ends of each drop, half way between two steps, and the last step's
+# end. A step ends at its drop: steps that end at or before time 0 are left
+# out, and a step reaching past time 0 starts there. `foot` is the x of a
+# last drop to survival 0, as `.pex_dg_trace()` gives it, or NA: the last
+# step ends there, and a last point at survival 0 is under it.
+.pex_dg_steps_points <- function(steps, map, foot = NA_real_) {
+  m <- map$inverse
+  o <- map$origin
+  time_at <- \(x, y) m[1L, 1L] * (x - o[1L]) + m[1L, 2L] * (y - o[2L])
+  k <- nrow(steps)
+  drop <- (steps$x1[-k] + steps$x0[-1L]) / 2
+  start <- c(steps$x0[1L], drop)
+  end <- c(drop, if (is.na(foot)) steps$x1[k] else foot)
+  level <- steps$y
+  kept <- time_at(end, level) > 0
+  start <- start[kept]
+  end <- end[kept]
+  level <- level[kept]
+  k <- length(level)
+  if (k == 0L) return(matrix(numeric(0), 0L, 2L))
+  if (time_at(start[1L], level[1L]) < 0) {
+    start[1L] <- o[1L] - m[1L, 2L] * (level[1L] - o[2L]) / m[1L, 1L]
+  }
+  points <- cbind(c(start[1L], rep(end[-k], each = 2L), end[k]),
+                  c(level[1L], as.vector(rbind(level[-k], level[-1L])), level[k]))
+  if (is.na(foot)) return(points)
+  a <- map$a
+  rbind(points, c(foot, o[2L] + a[2L, 1L] * (foot - o[1L]) / a[1L, 1L]))
+}
+
+# The note of a trace: `traced` holds the points traced (pixels, as
+# `.pex_dg_steps_points()` gives them), of which `added` were added, and
+# `stopped` where the trace lost the curve (left, right). A curve lost going
+# left at its top needs nothing more: the rebuild starts every curve at
+# survival 1. Going right, the curve may simply have ended. The points are
+# the first, both ends of each drop and the last, which may be the foot of a
+# drop to survival 0.
+.pex_dg_trace_note <- function(traced, added, stopped, map) {
+  values <- .pex_dg_values(map, traced)
+  n <- nrow(values)
+  at <- \(x) format(round(max(0, x), max(0, map$digits[1L] - 1)))
+  counted <- function(n, one, many) {
+    if (n == 0L) paste("no", many) else if (n == 1L) paste("1", one) else paste(n, many)
+  }
+  there <- n - added
+  paste0("Traced the curve from time ", at(values[1L, 1L]), " to ", at(values[n, 1L]), ": ",
+         counted((n - 1L) %/% 2L, "drop", "drops"), ", ", counted(added, "point", "points"),
+         " added",
+         if (there > 0L) paste0(" (", there, " already there)"), ".",
+         if (stopped[1L] && values[1L, 2L] < 0.98 * map$top) {
+           paste0(" It stopped at time ", at(values[1L, 1L]), " going left, where the curve is ",
+                  "hidden or broken: click the curve before that time to trace on, or click its ",
+                  "points.")
+         },
+         if (stopped[2L]) {
+           paste0(" If the curve goes on after time ", at(values[n, 1L]), ", click it there to ",
+                  "trace on, or click its points.")
+         })
+}
+
 # A click from the browser: its x and y within the image, and `r`, the
 # pixels of the image within reach of it (8 when not a positive number).
 # NULL for anything else, as the values come from the browser.
@@ -246,6 +506,11 @@
     tryCatch(.pex_dg_map(axes, values()), error = \(e) conditionMessage(e))
   }
   map <- shiny::reactive(map_of(state()$axes))
+  # The region a trace looks at, or the map's or the region's error as text.
+  region_of <- function(s, m) {
+    if (is.character(m)) return(m)
+    tryCatch(.pex_dg_region(m, s$axes, s$image), error = \(e) conditionMessage(e))
+  }
 
   shiny::observeEvent(input$dg_image, {
     size <- .pex_dg_size(input$dg_image)
@@ -286,7 +551,51 @@
       }
       change(points = s$points[-which.min(reach), , drop = FALSE], undo = saved(s), bad = NULL)
       note(NULL)
+    } else if (identical(mode, "trace")) {
+      # The browser sends a click in place of a trace when it has no region:
+      # when the axes do not allow one, or before the region it was sent.
+      region <- region_of(s, map())
+      note(.pex_fit_note(error = if (is.character(region)) region else {
+        "Click the curve again, inside the dashed box: tracing looks only there."
+      }))
     }
+  })
+
+  # A trace from the runs of the curve's color that the browser read in the
+  # region: its points are added, as one change, but those within a pixel
+  # of a point there. A drop out of the region's bottom is a drop to
+  # survival 0 where the time axis lies at 0, within 2 pixels.
+  shiny::observeEvent(input$dg_trace, {
+    s <- state()
+    if (is.null(s$image) || !identical(input$dg_mode, "trace")) return()
+    click <- .pex_dg_click(input$dg_trace, s$image)
+    if (is.null(click)) return()
+    m <- map()
+    region <- region_of(s, m)
+    trace <- if (is.character(region)) region else {
+      tryCatch(.pex_dg_trace(input$dg_trace$runs, region, click$xy),
+               error = \(e) conditionMessage(e))
+    }
+    if (is.character(trace)) {
+      note(.pex_fit_note(error = trace))
+      return()
+    }
+    foot <- if (abs(m$time_axis) <= 2 * m$pixel[2L]) trace$foot else NA_real_
+    traced <- .pex_dg_steps_points(trace$steps, m, foot)
+    if (nrow(traced) == 0L) {
+      note(.pex_fit_note(error = paste("The line traced ends before time 0: click on the",
+                                       "curve's line, after time 0.")))
+      return()
+    }
+    points <- s$points
+    for (i in seq_len(nrow(traced))) {
+      reach <- (points[, 1L] - traced[i, 1L])^2 + (points[, 2L] - traced[i, 2L])^2
+      if (length(reach) == 0L || min(reach) > 1) points <- rbind(points, traced[i, ])
+    }
+    added <- nrow(points) - nrow(s$points)
+    if (added > 0L) change(points = points, undo = saved(s), bad = NULL)
+    stopped <- trace$stopped & c(TRUE, is.na(foot))
+    note(.pex_fit_note(.pex_dg_trace_note(traced, added, stopped, m)))
   })
 
   shiny::observeEvent(input$dg_undo, {
@@ -336,6 +645,11 @@
       return(paste0("Click the curve at both ends of each drop: ", points, "."))
     }
     if (identical(mode, "remove")) return(paste0("Click a point to remove it: ", points, "."))
+    if (identical(mode, "trace")) {
+      region <- region_of(s, map())
+      if (is.character(region)) return(region)
+      return(paste0("Click a curve to trace it: ", points, "."))
+    }
     if (s$next_axis <= 4L) return(paste0("Click ", .pex_dg_clicks[s$next_axis], "."))
     m <- map()
     if (is.character(m)) return(m)
@@ -356,17 +670,20 @@
   })
 
   # What the browser draws: the axes' clicks, the points, the refused point
-  # (counted from 0) and the map for the line under the figure.
+  # (counted from 0), the map for the line under the figure and, to trace a
+  # curve, the region a trace looks at, whose pixels the browser reads.
   shiny::observe({
     s <- state()
     m <- map()
+    region <- if (identical(input$dg_mode, "trace")) region_of(s, m)
     session$sendCustomMessage("pex-digitize", list(
       axes = lapply(1:4, \(i) if (anyNA(s$axes[i, ])) NULL else s$axes[i, ]),
       points = s$points,
       bad = if (is.null(s$bad)) NULL else s$bad - 1L,
       map = if (is.character(m)) NULL else {
         list(m = as.vector(t(m$inverse)), o = m$origin, digits = m$digits)
-      }))
+      },
+      region = if (is.numeric(region)) region))
   })
 
   list(state = state)

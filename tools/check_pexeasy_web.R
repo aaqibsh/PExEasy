@@ -12,9 +12,9 @@
 # decision tree, a PSA's summary with the app's seed and the line under its
 # acceptability curves with the pointer on them, the first line of the
 # methods, the analysis settings of the model saved after the PSA, a survival
-# curve made from its parameters, the points read off a Kaplan-Meier figure, a
-# set of samples read from a file with the PSA that draws it, and the refusal
-# of a simulation file.
+# curve made from its parameters, the points read off a Kaplan-Meier figure,
+# the curve traced on another by its color, a set of samples read from a file
+# with the PSA that draws it, and the refusal of a simulation file.
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
 # passes, 1 otherwise.
@@ -23,6 +23,99 @@
 # building, and Node.js 18 or later with its Playwright package and Chromium:
 #   npm install -g playwright
 #   npx playwright install chromium
+
+# An image (rows, columns, red, green and blue from 0 to 255) as a BMP file of
+# 24 bits a pixel, its rows from the bottom up, each padded to 4 bytes.
+write_bmp <- function(image, file) {
+  h <- dim(image)[1L]
+  w <- dim(image)[2L]
+  pad <- (4L - (3L * w) %% 4L) %% 4L
+  size <- (3L * w + pad) * h
+  con <- file(file, "wb")
+  on.exit(close(con))
+  writeBin(charToRaw("BM"), con)
+  writeBin(c(54L + size, 0L, 54L, 40L, w, h), con, size = 4L, endian = "little")
+  writeBin(c(1L, 24L), con, size = 2L, endian = "little")
+  writeBin(c(0L, size, 2835L, 2835L, 0L, 0L), con, size = 4L, endian = "little")
+  for (r in h:1L) {
+    writeBin(as.raw(c(rbind(image[r, , 3L], image[r, , 2L], image[r, , 1L]), integer(pad))), con)
+  }
+}
+
+# A Kaplan-Meier figure of two arms drawn pixel by pixel in three colors,
+# written to `file`, and what the app shows when the arm drawn first, under
+# the other, is traced from a click on it (Trace a curve): the other arm
+# crosses it on top, at its drops and its flats, and two marks of censoring
+# stand on it. The colors are crisp, so the browser reads the traced arm's
+# pixels as R draws them, and R checks that a click landing within 2 pixels
+# of its place traces the same.
+trace_figure <- function(file) {
+  x_at <- \(time) 70 + 9 * time
+  y_at <- \(survival) 370 - 320 * survival
+  paint <- function(image, rows, cols, color) {
+    for (k in 1:3) image[rows + 1L, cols + 1L, k] <- color[k]
+    image
+  }
+  # A line 2 pixels wide: each flat on the 2 rows above its survival's
+  # pixel edge, each drop on the 2 columns before its time's.
+  arm <- function(image, drops, levels, color, marks = numeric(0)) {
+    times <- c(0, drops, 60)
+    rows <- \(survival) floor(y_at(survival)) - 1:0
+    for (i in seq_along(levels)) {
+      cols <- floor(x_at(times[i])):(floor(x_at(times[i + 1L])) - 1)
+      image <- paint(image, rows(levels[i]), cols, color)
+    }
+    for (i in seq_along(drops)) {
+      rows_down <- min(rows(levels[i])):max(rows(levels[i + 1L]))
+      image <- paint(image, rows_down, floor(x_at(drops[i])) - 1:0, color)
+    }
+    for (time in marks) {
+      row <- floor(y_at(levels[findInterval(time, times)]))
+      image <- paint(image, row + -6:5, floor(x_at(time)) + 0:1, color)
+    }
+    image
+  }
+  red <- c(214L, 39L, 40L)
+  image <- array(255L, c(420L, 640L, 3L))
+  image <- paint(image, 40:381, 60L, c(0L, 0L, 0L))
+  image <- paint(image, 381L, 60:620, c(0L, 0L, 0L))
+  image <- arm(image, c(5, 12, 20, 33, 47), c(1, 0.9, 0.75, 0.6, 0.42, 0.3), red, c(28, 52))
+  image <- arm(image, c(3, 10, 25, 40), c(1, 0.95, 0.85, 0.5, 0.35), c(31L, 119L, 180L))
+  write_bmp(image, file)
+
+  axes <- rbind(c(x_at(0), 381.5), c(x_at(60), 381.5), c(60.5, y_at(0)), c(60.5, y_at(1)))
+  map <- .pex_dg_map(axes, list("0", "60", "0", "1"))
+  region <- .pex_dg_region(map, axes, dim(image)[2:1])
+  is_red <- image[, , 1L] == red[1L] & image[, , 2L] == red[2L] & image[, , 3L] == red[3L]
+  runs <- lapply(region[1L]:region[3L], function(col) {
+    rows <- which(is_red[region[2L]:region[4L] + 1L, col + 1L]) + region[2L] - 1L
+    if (length(rows) == 0L) return(integer(0))
+    breaks <- diff(rows) > 1L
+    as.vector(rbind(rows[c(TRUE, breaks)], rows[c(breaks, TRUE)]))
+  })
+  click <- c(x_at(8) + 0.5, y_at(0.9))
+  trace <- .pex_dg_trace(runs, region, click)
+  for (dx in -2:2) for (dy in -2:2) {
+    if (!identical(.pex_dg_trace(runs, region, click + c(dx, dy)), trace)) {
+      stop("The trace of the BMP figure changes with where its click lands.", call. = FALSE)
+    }
+  }
+  # The points added as the app adds them: those within a pixel of a point
+  # added before are left out.
+  traced <- .pex_dg_steps_points(trace$steps, map)
+  points <- traced[0L, , drop = FALSE]
+  for (i in seq_len(nrow(traced))) {
+    reach <- (points[, 1L] - traced[i, 1L])^2 + (points[, 2L] - traced[i, 2L])^2
+    if (length(reach) == 0L || min(reach) > 1) points <- rbind(points, traced[i, ])
+  }
+  box <- .pex_dg_box(points, map)
+  list(file = normalizePath(file), boxes = list(dg_t2 = "60"),
+       axes = lapply(1:4, \(i) axes[i, ]), region = region, click = click, runs = runs,
+       note = .pex_dg_trace_note(traced, nrow(points), trace$stopped, map),
+       prompt = paste0("Click a curve to trace it: ", nrow(points), " points."),
+       points = nrow(points), box = box$text, percent = box$percent,
+       put_note = .pex_dg_put_note(box))
+}
 
 main <- function(args) {
   if (!file.exists("DESCRIPTION") || !file.exists(file.path("tools", "check_pexeasy_web.js"))) {
@@ -204,6 +297,7 @@ main <- function(args) {
     boxes = list(dg_t2 = "60"), axes = rows(axes), points = rows(points),
     pointer = pointer[1L, ], digits = map$digits, box = box$text, percent = box$percent,
     note = .pex_dg_put_note(box))
+  expected$traced <- trace_figure(file.path(work, "km.bmp"))
 
   simulation_file <- file.path(work, "simulation.json")
   pex_write_json(pex_example("warden_ssd"), simulation_file)
