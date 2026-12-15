@@ -4938,3 +4938,51 @@ later), **Open** (needs your input before going further).
   version with tunnel states for the counts; `rpoisgamma()`'s own `seed`,
   which is set after the rate is drawn (D114); seeds from 1 to a million,
   with which a run of more than a million patients would stop.
+
+### D132. rdecision's Markov models — Adopted **[discuss]**
+- **What:** (10.50) the cross-check runs rdecision's three vignettes of
+  Markov cohort models (SM00, SM01, SM02) and builds the same models in
+  PEx Easy: Sonnenberg and Beck's (1993) prosthetic heart valve, the HIV
+  model of Chancellor et al. (1997) as Briggs et al. (2006) give it, and
+  Dong and Buxton's (2006) total knee replacement. 83 numbers: 29 exact
+  against rdecision's runs, 18 PSA moments within 3 standard errors of
+  the difference (against rdecision's PSAs and the 1,000 runs of Briggs
+  et al.'s workbook), and 36 published numbers, 10 to the published
+  digits and 26 within the tolerances of the vignettes' tests.
+- **Why:** the validation compared rdecision's decision trees only
+  (D119); its Markov vignettes add three published models, transition
+  costs, a half-cycle correction with discounting at the middle of the
+  cycle and Dirichlet rows in a PSA, each counted differently from the
+  other packages compared.
+- **How:** `rdecision_vignette()` runs each vignette's code from
+  rdecision's doc folder, can replace a named line, and keeps the first
+  value of variables the code later reuses. rdecision counts at the end
+  of each cycle and discounts at the end: PEx Easy's "end" and "end".
+  Where it corrects half cycles (on by default for the cohort, the costs
+  and the QALYs), it averages the start and the end of the cycle and
+  discounts at the middle: two PEx Easy runs when it corrects some
+  values only, and the QALYs of SM02 times (1 + r)^(h/2). Briggs et
+  al.'s workbook corrects half cycles for the costs too, unlike the
+  vignette, so its runs are compared with PEx Easy's "trapezoid" run for
+  both the costs and the life years. Transition costs are
+  `entry_values`. Dirichlet rows are gamma counts divided by their row's
+  total, as in the HIV example (D17). The PSAs run without a seed in the
+  vignettes: the block sets one, and SM02 runs 2,000 times instead of
+  250.
+- **To discuss:** (1) SM01 computes the combination's probability from
+  A to AIDS with the transitions from AIDS (`RR * nAC / nC`, ICER 6,264)
+  where its PSA and Briggs et al. use those from A (6,276.9, Briggs et
+  al.'s 6,276); the cross-check runs it with `nA`. Whether to tell
+  rdecision's authors is yours to decide; nothing was sent. (2) The
+  published numbers of Sonnenberg and Beck's cycles 23 and 24 (the
+  cumulative utility 23,752, against 23,749.2 and 23,749.5 from both
+  packages) and of Dong and Buxton's Table 4 are compared within the
+  vignettes' tolerances, as no rounding or discounting convention tried
+  reproduces them. (3) PEx Easy has no discounting at the middle of a
+  cycle, which rdecision's half-cycle correction uses; a
+  `discount_timing = "middle"` would give it without the factor. (4) A
+  Dirichlet type (D17) would spare the gamma counts and their totals.
+- **Rejected:** SM01 as it stands (its ICER is not the published one,
+  and its own PSA does otherwise); 250 runs of SM02 (standard errors
+  three times as wide); comparing SM01's published numbers again (the
+  HIV example is compared with Briggs et al.'s already).

@@ -23,7 +23,9 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 # 0.001 for a cure fraction that falls towards 0), and for patient data
 # rebuilt from published curves the reconstruction errors that Guyot et al.
 # (2012) report. A threshold that rdecision finds by bisection is allowed the
-# tolerance of its search, and Evans et al.'s (1997) ICERs 5% (see rdecision).
+# tolerance of its search, Evans et al.'s (1997) ICERs 5%, and the published
+# numbers that rdecision's Markov vignettes test with wider tolerances than
+# their digits those tolerances (see rdecision).
 compare <- function(check, source, model, quantity, strategy, pex, reference,
                     allowed) {
   data.frame(check = check, source = source, model = model,
@@ -6401,19 +6403,40 @@ if (has("mgcv", "voi")) {
 # Easy builds as trees of its own (D119). Each vignette's code runs unchanged,
 # from rdecision's doc folder, in a child of rdecision's namespace, so that
 # its library() call, skipped, attaches nothing; its drawings go to a null
-# device. rdecision puts a cost on the branch into a node and PEx Easy on the
-# node itself, which is the same. Its results by path are weighted by the
-# probability of the path. Its thresholds are found by bisection to the
-# tolerance each call gives, which is the allowed difference from PEx Easy's.
+# device, and its diagrams, drawn with DiagrammeR, are skipped. rdecision puts
+# a cost on the branch into a node and PEx Easy on the node itself, which is
+# the same. Its results by path are weighted by the probability of the path.
+# Its thresholds are found by bisection to the tolerance each call gives,
+# which is the allowed difference from PEx Easy's.
 if (has("rdecision")) {
   rdecision_source <- version_of("rdecision")
-  rdecision_vignette <- function(file) {
+  # `replace` names lines of a vignette's code (as deparse() gives them) and
+  # the code that runs in their place; each must be in the vignette. The
+  # first value the code gives each variable in `first` is kept in the list
+  # `.first`, for code that later uses the same name for another value; each
+  # must be assigned.
+  rdecision_vignette <- function(file, replace = list(), first = character()) {
     env <- new.env(parent = asNamespace("rdecision"))
+    kept <- list()
     grDevices::pdf(NULL)
     on.exit(grDevices::dev.off())
     for (e in parse(system.file("doc", file, package = "rdecision"))) {
-      if (!(is.call(e) && identical(e[[1L]], as.name("library")))) eval(e, env)
+      code <- paste(deparse(e), collapse = "\n")
+      if (code %in% names(replace)) {
+        e <- replace[[code]]
+        replace[[code]] <- NULL
+      }
+      if ((is.call(e) && identical(e[[1L]], as.name("library"))) ||
+          grepl("DiagrammeR::", code, fixed = TRUE)) next
+      eval(e, env)
+      for (v in setdiff(intersect(first, ls(env)), names(kept))) kept[[v]] <- env[[v]]
     }
+    if (length(replace) > 0L) stop("Not in ", file, ": ", names(replace)[1L], call. = FALSE)
+    unassigned <- setdiff(first, names(kept))
+    if (length(unassigned) > 0L) {
+      stop("Not assigned in ", file, ": ", unassigned[1L], call. = FALSE)
+    }
+    env$.first <- kept
     env
   }
   # Rows of node_values, each c(strategy, node, value, formula); a matrix
@@ -6726,6 +6749,312 @@ if (has("rdecision")) {
             c(0.331, 5.34, 0.33, 0.571, 0.75, -0.17), c(5e-4, 0.005, 0.005, 5e-4, 0.005, 0.005)),
     compare("published", "Jenks et al. (2016)", "Tegaderm, baseline CRBSI rate 0.3",
             same_saving[1], "Tegaderm", teg_same[1], 0.53, 0.005)
+  )
+
+
+  # rdecision's vignettes SM00, SM01 and SM02 build Markov cohort models (its
+  # semi-Markov models), which PEx Easy builds as models of its own (D132).
+  # rdecision counts the cohort at the end of each cycle and discounts each
+  # cycle at its end: PEx Easy's correction and discount_timing "end". The
+  # numbers agree exactly, but for the PSAs, whose means and standard
+  # deviations of the differences agree within three standard errors of the
+  # difference, and the published numbers, which the vignettes' tests quote
+  # with tolerances.
+  # Each strategy's mean cost and effect and the standard deviations of the
+  # differences, each with its standard error (that of a standard deviation
+  # by the delta method, from the fourth central moment).
+  psa_moments <- function(cost, effect) {
+    mean_se <- function(x) c(mean(x), stats::sd(x) / sqrt(length(x)))
+    sd_se <- function(x) {
+      s <- stats::sd(x)
+      c(s, sqrt((mean((x - mean(x))^4) - s^4) / length(x)) / (2 * s))
+    }
+    rbind(mean_se(cost[, 1]), mean_se(cost[, 2]), mean_se(effect[, 1]), mean_se(effect[, 2]),
+          sd_se(cost[, 2] - cost[, 1]), sd_se(effect[, 2] - effect[, 1]))
+  }
+  psa_rows <- function(source, model, strategies, effect, ours, theirs) {
+    compare("rdecision PSA", source, model,
+            c("mean cost", "mean cost", paste("mean", effect), paste("mean", effect),
+              "SD of the incremental cost", paste("SD of the incremental", effect)),
+            strategies[c(1, 2, 1, 2, 2, 2)], ours[, 1], theirs[, 1],
+            3 * sqrt(ours[, 2]^2 + theirs[, 2]^2))
+  }
+  # A series by cycle, by its value where PEx Easy and rdecision differ most
+  # for the allowed difference.
+  worst_cycle <- function(model, quantity, strategy, pex, theirs) {
+    k <- which.max(abs(pex - theirs) / exact(theirs))
+    compare("rdecision", rdecision_source, model,
+            paste0(quantity, ", by cycle k = 1 to ", length(pex),
+                   " (largest relative difference at k = ", k, ")"),
+            strategy, pex[k], theirs[k], exact(theirs[k]))
+  }
+
+  # SM00: Sonnenberg and Beck's (1993) prosthetic heart valve: 10,000 people
+  # start in Well, 25 yearly cycles, no discounting. The vignette's tests
+  # quote their Table 2: the people in each state, the utility of the cycle
+  # (the "cycle sum") and the "cumulative utility", as whole numbers. Cycles
+  # 1 and 2 are compared here to the published digits; cycles 23 and 24
+  # within the tolerances of the tests of cycle 23: 1, but 5 for the
+  # cumulative utility, 23,752 after both (the test of cycle 24's utility
+  # takes it per person, which sets no limit).
+  sm00 <- rdecision_vignette("SM00-PHV.R")
+  phv_states <- c("Well", "Disabled", "Dead")
+  phv <- pex_model(
+    name = "Prosthetic heart valve",
+    settings = pex_settings(cycle_length = 1, n_cycles = 25, discount_costs = 0,
+                            discount_effects = 0, discount_timing = "end", correction = "end"),
+    states = data.frame(name = phv_states, initial = c(1, 0, 0), dead = c(FALSE, FALSE, TRUE)),
+    strategies = "Prosthetic valve",
+    parameters = data.frame(name = c("p_disabled", "p_dead_well", "p_dead_disabled", "u_disabled"),
+                            value = c(0.2, 0.2, 0.4, 0.7)),
+    transitions = data.frame(
+      from = c("Well", "Well", "Well", "Disabled", "Disabled", "Dead"),
+      to = c("Well", "Disabled", "Dead", "Disabled", "Dead", "Dead"),
+      expression = c("C", "p_disabled", "p_dead_well", "C", "p_dead_disabled", "1")),
+    state_values = data.frame(state = c("Well", "Disabled"), value = "utility",
+                              expression = c("1", "u_disabled")))
+  phv_res <- pex_run(phv)
+  phv_qaly <- phv_res$cycles[[1L]]$qaly
+  phv_ours <- cbind(phv_res$trace[[1L]][-1L, phv_states] * 10000, "cycle sum" = phv_qaly * 10000,
+                    "cumulative utility" = cumsum(phv_qaly) * 10000)
+  phv_label <- "Prosthetic heart valve, rdecision's vignette SM00"
+  sb <- data.frame(
+    cycle = rep(c(1, 2, 23, 24), each = 5),
+    what = colnames(phv_ours),
+    value = c(6000, 2000, 2000, 7400, 7400, 3600, 2400, 4000, 5280, 12680,
+              0, 1, 9999, 0, 23752, 0, 0, 10000, 0, 23752),
+    allowed = c(rep(0.5, 10), rep(c(1, 1, 1, 1, 5), 2)))
+  sb_rows <- function(check, cycles) {
+    r <- sb[sb$cycle %in% cycles, ]
+    compare(check, "Sonnenberg and Beck (1993)",
+            paste0("Prosthetic heart valve, 10,000 people, cycles ", cycles[1], " and ", cycles[2]),
+            paste0(r$what, ", cycle ", r$cycle), "Prosthetic valve",
+            phv_ours[cbind(r$cycle, match(r$what, colnames(phv_ours)))], r$value, r$allowed)
+  }
+  checks$rdecision_sm00 <- rbind(
+    do.call(rbind, lapply(phv_states, function(s) {
+      worst_cycle(phv_label, paste("people in", s, "(of 10,000)"), "Prosthetic valve",
+                  phv_ours[, s], sm00$mt[[s]][-1L])
+    })),
+    worst_cycle(phv_label, "QALYs of the cycle", "Prosthetic valve", phv_qaly, sm00$mt$QALY[-1L]),
+    compare("rdecision", rdecision_source, phv_label, "QALYs", "Prosthetic valve",
+            phv_res$summary$qaly, sum(sm00$mt$QALY), exact(sum(sm00$mt$QALY))),
+    sb_rows("published", c(1, 2)),
+    sb_rows("published, within rdecision's tolerances", c(23, 24))
+  )
+
+  # SM01: the HIV model of Chancellor et al. (1997), as in Briggs et al.
+  # (2006) and PEx Easy's example "hiv": 20 yearly cycles, costs discounted
+  # at 6%, life years. The vignette's lamivudine costs 2,087 a year (the
+  # example's 2,086.5), and each state's direct medical and community care
+  # costs are two gamma parameters with standard errors equal to their means
+  # (shape 1), whose sum the example has as one. Its probability from A to
+  # AIDS with combination therapy divides the transitions from A to AIDS by
+  # those from AIDS (`pAC <- RR * nAC / nC`); it runs here with those from
+  # A, as in Briggs et al. and in its own PSA. It runs the model without and
+  # with a half-cycle correction, which it applies to the cohort and the life
+  # years but not to the costs: PEx Easy's correction "trapezoid" for the
+  # life years and "end" for the costs. Its PSA (1,000 runs) draws the
+  # relative risk from a lognormal distribution given by its mean, 0.509,
+  # and standard deviation (LN7); PEx Easy's lognormal takes the median,
+  # exp(log(mean) - s2 / 2), and the standard deviation of the logarithm,
+  # sqrt(s2), with s2 = log(1 + (sd / mean)^2). The vignette shows the 1,000
+  # runs of Briggs et al.'s workbook next to it (rdecision's data
+  # BriggsEx47, rounded to 0.01 life years and whole pounds but the first),
+  # which correct half cycles for the costs too: they are compared with PEx
+  # Easy's example as it is, whose relative risk has the median 0.509, with
+  # the correction "trapezoid" and the costs in two parts.
+  set.seed(2026)
+  sm01 <- rdecision_vignette(
+    "SM01-HIV.R", replace = list("pAC <- RR * nAC/nC" = quote(pAC <- RR * nAC / nA)),
+    first = c("dmca", "dmcb", "dmcc", "ccca", "cccb", "cccc", "cLam", "RR", "el.mono",
+              "cost.mono", "el.comb", "cost.comb", "icer"))
+  hiv_first <- sm01$.first
+  hiv_two_part <- function(correction, rr = NULL, c_lami = NULL) {
+    m <- pex_example("hiv")
+    m$settings$correction <- correction
+    p <- m$parameters
+    if (!is.null(rr)) p[p$name == "rr_comb", c("value", "se")] <- as.list(rr)
+    if (!is.null(c_lami)) p$value[p$name == "c_lami"] <- c_lami
+    part <- p[rep(match("c_med_A", p$name), 6L), ]
+    part$name <- paste0("c_", c("dm", "cc"), "_", rep(c("A", "B", "C"), each = 2L))
+    part$description <- paste(c("Direct medical", "Community care"), "costs in state",
+                              rep(c("A", "B", "C"), each = 2L), "per year")
+    part$value <- part$se <- unname(unlist(hiv_first[c("dmca", "ccca", "dmcb", "cccb", "dmcc",
+                                                       "cccc")]))
+    part$dsa_low <- part$dsa_high <- NA
+    m$parameters <- rbind(p[!startsWith(p$name, "c_med_"), ], part)
+    m$state_values$expression <- sub("^c_med_([ABC])$", "c_dm_\\1 + c_cc_\\1",
+                                     m$state_values$expression)
+    pex_dsa_fill_ranges(m)
+  }
+  rr_s2 <- log(1 + (sm01$RR$SD() / sm01$RR$mean())^2)
+  rr_lognormal <- c(sm01$RR$mean() * exp(-rr_s2 / 2), sqrt(rr_s2))
+  hiv_end <- pex_run(hiv_two_part("end", c(hiv_first$RR, rr_lognormal[2]),
+                                  hiv_first$cLam))$summary
+  hiv_trap <- pex_run(hiv_two_part("trapezoid", c(hiv_first$RR, rr_lognormal[2]),
+                                   hiv_first$cLam))$summary
+  hiv_label <- "HIV, rdecision's vignette SM01"
+  hiv_theirs <- c(hiv_first$el.mono, hiv_first$el.comb, hiv_first$cost.mono, hiv_first$cost.comb,
+                  hiv_first$icer, sm01$el.mono.hcc, sm01$el.comb.hcc, sm01$icer.hcc)
+  hiv_ours <- c(hiv_end$ly, hiv_end$cost, icer_of(hiv_end, "ly"), hiv_trap$ly,
+                (hiv_end$cost[2] - hiv_end$cost[1]) / (hiv_trap$ly[2] - hiv_trap$ly[1]))
+  # PEx Easy's PSAs of 10,000 samples, the same with either correction.
+  sm01_psa <- function(correction, rr = NULL, c_lami = NULL) {
+    pex_run_psa(hiv_two_part(correction, rr, c_lami), n_sim = 10000, seed = 2027)
+  }
+  sm01_trap <- sm01_psa("trapezoid", rr_lognormal, hiv_first$cLam)
+  sm01_end <- sm01_psa("end", rr_lognormal, hiv_first$cLam)
+  workbook_trap <- sm01_psa("trapezoid")
+  briggs <- new.env()
+  utils::data("BriggsEx47", package = "rdecision", envir = briggs)
+  briggs <- briggs$BriggsEx47
+  hiv_psa_label <- "PSA (1,000 runs; PEx Easy 10,000 samples)"
+  checks$rdecision_sm01 <- rbind(
+    compare("rdecision", rdecision_source, hiv_label,
+            c("life years", "life years", "cost", "cost", "ICER per life year",
+              "life years, half-cycle correction", "life years, half-cycle correction",
+              "ICER per life year, half-cycle correction of the life years"),
+            c(hiv_end$strategy, hiv_end$strategy, "Combination", hiv_end$strategy, "Combination"),
+            hiv_ours, hiv_theirs, exact(hiv_theirs)),
+    psa_rows(rdecision_source, paste0(hiv_label, ", ", hiv_psa_label), hiv_end$strategy,
+             "life years", psa_moments(sm01_end$cost, sm01_trap$ly),
+             psa_moments(sm01$psa[, c("cost.mono", "cost.comb")],
+                         sm01$psa[, c("el.mono", "el.comb")])),
+    psa_rows("Briggs et al. (2006), their workbook's runs (rdecision's BriggsEx47)",
+             paste0("HIV, ", hiv_psa_label), hiv_end$strategy, "life years",
+             psa_moments(workbook_trap$cost, workbook_trap$ly),
+             psa_moments(cbind(briggs$Mono.Cost, briggs$Comb.Cost),
+                         cbind(briggs$Mono.LYs, briggs$Comb.LYs)))
+  )
+
+  # SM02: Dong and Buxton's (2006) total knee replacement with conventional
+  # or computer-assisted surgery (CAS): 1,000 people over 120 monthly cycles,
+  # costs and QALYs discounted at 3.5%. rdecision puts the cost of each
+  # operation on the transitions into the states that are operations
+  # (complex and simple revision, other treatments), and that of the first
+  # operation on the transitions out of its state, A, which everyone leaves
+  # in the first cycle. PEx Easy puts them in `entry_values`: the first
+  # operation's on entering B, C and D in the first cycle. CAS costs 235 more
+  # per operation but other treatments, and takes 34% off each probability
+  # of a transition into serious complications (B), which goes to the rest
+  # of the row (the complement). The vignette counts the QALYs with its
+  # default half-cycle correction, which also discounts each cycle at its
+  # middle, (1 + r)^-(t - 1/2)h: PEx Easy's correction "trapezoid", which
+  # discounts at the end, times (1 + r)^(h/2). Its PSA draws each row of
+  # transition probabilities from a Dirichlet distribution with parameters
+  # 1,000 times the probabilities, which PEx Easy draws as gamma counts
+  # divided by their row's total; the utilities from beta distributions
+  # given by their means and "sample sizes" nu; the costs from gamma
+  # distributions with standard deviations from published ranges (that of
+  # CAS 4 times the first operation's, relative to the costs); and the
+  # effect of CAS from a lognormal distribution with median 0.34 and
+  # standard deviation of the logarithm log(1.25). It runs here 2,000 times
+  # rather than 250, for a closer comparison. Dong and Buxton's Table 4, as
+  # the vignette's tests quote it, sums each month's people in a state, in
+  # percent of the cohort; the tests take its numbers within 0.2 percentage
+  # points, 100 pounds and 0.25 QALYs a person, and the differences within
+  # 50 pounds and 0.005 QALYs. Their test of the QALYs with CAS sets a
+  # relative tolerance of 250, which is no limit; here it is 0.25 too.
+  set.seed(2026)
+  sm02 <- rdecision_vignette("SM02-TKR.R", replace = list("nruns <- 250L" = quote(nruns <- 2000L)))
+  tkr_ids <- names(sm02$states)
+  tkr_p <- sm02$Pt
+  dimnames(tkr_p) <- list(tkr_ids, tkr_ids)
+  tkr_comp <- is.na(tkr_p)
+  tkr_p[tkr_comp] <- (1 - rowSums(tkr_p, na.rm = TRUE))[row(tkr_p)[tkr_comp]]
+  tkr_cell <- which(tkr_p > 0, arr.ind = TRUE)
+  tkr_cell <- tkr_cell[order(tkr_cell[, 1L], tkr_cell[, 2L]), ]
+  tkr_from <- tkr_ids[tkr_cell[, 1L]]
+  tkr_to <- tkr_ids[tkr_cell[, 2L]]
+  tkr_drawn <- tkr_from != "I"
+  tkr_g <- paste0("g_", tkr_from, tkr_to)[tkr_drawn]
+  tkr_count <- 1000 * tkr_p[tkr_cell][tkr_drawn]
+  tkr_tr <- ifelse(tkr_comp[tkr_cell], "C", paste0("g_", tkr_from, tkr_to, " / tot_", tkr_from))
+  tkr_tr[!tkr_drawn] <- "1"
+  tkr_u <- vapply(tkr_ids[1:8], \(s) sm02[[paste0("utility_", s)]], 0)
+  tkr_nu <- vapply(tkr_ids[1:8], \(s) sm02[[paste0("utility_", s, "_nu")]], 0)
+  tkr_cost <- vapply(c("A", "E", "F", "G"), \(s) sm02[[paste0("cost_", s)]], 0)
+  tkr_cost_sd <- vapply(c("A", "E", "F", "G"), \(s) sm02[[paste0("cost_", s, "_stdev")]], 0)
+  tkr_strategies <- c("Conventional", "Computer-assisted")
+  tkr_entry <- c(rep("ifelse(cycle == 1, c_A, 0)", 3), "c_E", "c_F", "c_G")
+  tkr <- pex_model(
+    name = "Total knee replacement",
+    settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120, discount_costs = 0.035,
+                            discount_effects = 0.035, discount_timing = "end",
+                            correction = "end", currency = "GBP", comparator = "Conventional"),
+    states = data.frame(name = tkr_ids, description = unname(sm02$states),
+                        initial = c(1, rep(0, 8)), dead = c(rep(FALSE, 8), TRUE)),
+    strategies = tkr_strategies, cost_categories = "operations",
+    parameters = data.frame(
+      name = c(tkr_g, paste0("u_", tkr_ids[1:8]), paste0("c_", names(tkr_cost)), "c_CAS",
+               "cas_effect"),
+      value = unname(c(tkr_count, tkr_u, tkr_cost, sm02$cost_CAS, sm02$CAS_effect_mean)),
+      dist = c(rep("gamma", length(tkr_g)), rep("beta", 8), rep("gamma", 5), "lognormal"),
+      se = unname(c(sqrt(tkr_count), sqrt(tkr_u * (1 - tkr_u) / (tkr_nu + 1)), tkr_cost_sd,
+                    sm02$cost_CAS_stdev, log(sm02$CAS_effect_sd)))),
+    calculations = data.frame(
+      name = paste0("tot_", tkr_ids[1:8]),
+      expression = vapply(tkr_ids[1:8], function(s) {
+        paste(tkr_g[tkr_from[tkr_drawn] == s], collapse = " + ")
+      }, "", USE.NAMES = FALSE)),
+    transitions = data.frame(
+      strategy = rep(tkr_strategies, each = length(tkr_tr)), from = tkr_from, to = tkr_to,
+      expression = c(tkr_tr, ifelse(tkr_to == "B", paste0(tkr_tr, " * (1 - cas_effect)"),
+                                    tkr_tr))),
+    state_values = data.frame(state = tkr_ids[1:8], value = "utility",
+                              expression = paste0("u_", tkr_ids[1:8])),
+    entry_values = data.frame(
+      strategy = rep(tkr_strategies, each = 6), state = c("B", "C", "D", "E", "F", "G"),
+      value = "operations",
+      expression = c(tkr_entry, sub("c_([AEF])", "(c_\\1 + c_CAS)", tkr_entry))))
+  tkr_trapezoid <- tkr
+  tkr_trapezoid$settings$correction <- "trapezoid"
+  tkr_middle <- (1 + tkr$settings$discount_effects)^(tkr$settings$cycle_length / 2)
+  tkr_end <- pex_run(tkr)
+  tkr_qaly <- pex_run(tkr_trapezoid)$summary$qaly * tkr_middle
+  # Table 4 after 10 years: each month's people in B, C, E and F added up and
+  # those dead, in percent of the cohort, and the cost and QALYs per person.
+  table4_pex <- function(k) {
+    shares <- tkr_end$trace[[k]] * 100
+    c(colSums(shares[, c("B", "C", "E", "F")]), shares[121L, "I"], tkr_end$summary$cost[k],
+      tkr_qaly[k])
+  }
+  table4_rdecision <- function(trace) {
+    c(colSums(trace[, sm02$states[c("B", "C", "E", "F")]]) / 10,
+      trace[121L, sm02$states[["I"]]] / 10, sum(trace$Cost), sum(trace$QALY))
+  }
+  tkr_ours <- c(table4_pex(1L), table4_pex(2L))
+  tkr_theirs <- c(table4_rdecision(sm02$SMM_base_10years),
+                  table4_rdecision(sm02$SMM_CAS_10years))
+  tkr_ours <- c(tkr_ours, tkr_ours[13:14] - tkr_ours[6:7])
+  tkr_theirs <- c(tkr_theirs, tkr_theirs[13:14] - tkr_theirs[6:7])
+  tkr_what <- c(paste0("cumulative ", c("serious complication", "minor complication",
+                                        "complex revision", "simple revision", "death"), " (%)"),
+                "cost", "QALYs")
+  tkr_what <- c(tkr_what, tkr_what, "incremental cost", "incremental QALYs")
+  tkr_by <- c(rep(tkr_strategies, each = 7), rep(tkr_strategies[2], 2))
+  cost_col <- grep("^Discounted costs", colnames(sm02$t4_CS))
+  tkr_psa_of <- function(col) {
+    cbind(sm02$t4_CS_PSA[10L, col, ], sm02$t4_CAS_PSA[10L, col, ]) / 1000
+  }
+  tkr_psa_end <- pex_run_psa(tkr, n_sim = 10000, seed = 2027)
+  tkr_psa_trapezoid <- pex_run_psa(tkr_trapezoid, n_sim = 10000, seed = 2027)
+  checks$rdecision_sm02 <- rbind(
+    compare("rdecision", rdecision_source,
+            "Knee replacement, rdecision's vignette SM02, after 10 years", tkr_what, tkr_by,
+            tkr_ours, tkr_theirs, exact(tkr_theirs)),
+    compare("published, within rdecision's tolerances", "Dong and Buxton (2006)",
+            "Knee replacement, Table 4 after 10 years", tkr_what, tkr_by, tkr_ours,
+            c(87.32, 135.87, 5.13, 2.55, 37.10, 7791.2889, 5.5264,
+              58.14, 136.52, 3.56, 1.89, 37.06, 7208.6714, 5.5412, -583, 0.0164),
+            c(rep(c(0.2, 0.2, 0.2, 0.2, 0.2, 100, 0.25), 2), 50, 0.005)),
+    psa_rows(rdecision_source,
+             paste("Knee replacement, rdecision's vignette SM02, PSA",
+                   "(2,000 runs; PEx Easy 10,000 samples)"),
+             tkr_strategies, "QALYs",
+             psa_moments(tkr_psa_end$cost, tkr_psa_trapezoid$qaly * tkr_middle),
+             psa_moments(tkr_psa_of(cost_col), tkr_psa_of("Discounted QALYs")))
   )
 }
 

@@ -19943,3 +19943,147 @@ the order of `.pex_example_warden_ssd_constrained()`'s entry.
 
 Next (10.50): rdecision's semi-Markov vignettes SM00 to SM02 in the
 cross-check.
+
+### 10.50 rdecision's semi-Markov vignettes (D132)
+
+Design (10.50). rdecision's vignettes SM00, SM01 and SM02 build Markov
+cohort models, which rdecision calls semi-Markov models; the
+cross-check has compared its decision trees since 10.30a (D119). SM00
+is Sonnenberg and Beck's (1993) prosthetic heart valve: three states,
+10,000 people, 25 yearly cycles, no discounting; its tests quote the
+paper's Table 2. SM01 is the HIV model of Chancellor et al. (1997) as
+Briggs et al. (2006) give it, PEx Easy's example "hiv": life years and
+costs without and with a half-cycle correction, the ICER, a PSA of
+1,000 runs, and the 1,000 runs of Briggs et al.'s workbook
+(rdecision's data `BriggsEx47`). SM02 is Dong and Buxton's (2006)
+total knee replacement with conventional or computer-assisted surgery
+(CAS): nine states, 120 monthly cycles, the costs of operations on
+transitions, discounting at 3.5%, their Table 4 after 10 years, and a
+PSA of 250 runs whose rows of transition probabilities are Dirichlet
+draws. Probes of each vignette found:
+
+1. rdecision counts the cohort at the end of each cycle and discounts
+   at the end, PEx Easy's correction and `discount_timing` "end": SM00
+   agrees to 6e-15.
+2. Its half-cycle correction (`cycles()`'s `hcc.pop`, `hcc.cost` and
+   `hcc.QALY`, all TRUE by default) averages the cohort at the start
+   and the end of a cycle and discounts at the middle. SM01 applies it
+   to the cohort and the life years (undiscounted) but not the costs:
+   PEx Easy's "trapezoid" for the life years and "end" for the costs,
+   two runs, exact. SM02 turns it off for the cohort and the costs but
+   leaves `hcc.QALY` on: its QALYs are PEx Easy's "trapezoid" QALYs,
+   discounted at the end, times (1 + r)^(h/2), exact. PEx Easy has no
+   discounting at the middle of a cycle.
+3. SM01's probability from A to AIDS with combination therapy is
+   `RR * nAC / nC`, the transitions from A to AIDS divided by those
+   from AIDS; its PSA and Briggs et al. divide by those from A, `nA`.
+   Its ICER is 6,264.0, and 6,276.9 with `nA` (Briggs et al.'s 6,276,
+   the example's). The vignette's test of the combination's life years
+   (8.937 within 0.02) passes either way. The cross-check runs it with
+   `nA`.
+4. SM01's PSA draws the relative risk from rdecision's lognormal "LN7",
+   given by its mean, 0.509, and standard deviation; PEx Easy's
+   lognormal takes the median and the standard deviation of the
+   logarithm, converted for the comparison. Briggs et al.'s workbook
+   runs agree more closely with a median of 0.509, the example's, than
+   with a mean: their incremental life years are 0.3 standard errors of
+   the difference from PEx Easy's with the median, 2.8 with the mean.
+5. The example's medical costs are single gamma parameters with a
+   standard error equal to the mean, a documented approximation of two
+   such costs (direct medical and community care), which the vignette
+   and the workbook draw separately. The block splits them in a copy of
+   the example; the example stays as it is.
+6. SM02's costs of operations are PEx Easy's `entry_values`: that of
+   the first operation on entering B, C and D in the first cycle (all
+   leave A then), the others on entering E, F and G.
+7. SM02's Dirichlet rows are gamma counts (shape 1,000 p, scale 1)
+   divided by their row's total, which is a Dirichlet draw.
+8. Neither PSA sets a seed: the block sets one before each vignette,
+   and SM02 runs 2,000 times instead of 250. PEx Easy's PSAs (10,000
+   samples) agree within 3 standard errors of the difference: each
+   strategy's mean cost and effect and the standard deviations of the
+   incremental cost and effect.
+9. Sonnenberg and Beck's Table 2 rounds to whole people. Cycles 1 and 2
+   agree to the published digits; in cycles 23 and 24 the cycle's
+   utility is 0.5 away (1 allowed by the vignette's tests) and the
+   cumulative utility, 23,752 in the paper, is 23,749.2 and 23,749.5
+   (5 allowed); no rounding of the cycles tried gives 23,752. Dong and
+   Buxton's Table 4 agrees within the vignette's tolerances (0.2
+   percentage points, 100 pounds and 0.25 QALYs a person, and 50 pounds
+   and 0.005 QALYs for the differences); the vignette notes that its
+   costs and QALYs do not match the paper's exactly, and no
+   discounting convention tried reproduces them.
+
+Specification (10.50):
+
+1. `rdecision_vignette()` gains `replace`, lines of a vignette's code
+   with the code to run in their place (an error if a line is not in
+   the vignette), and `first`, the first value the code gives each
+   named variable, for names it later reuses for other values.
+2. A block at the end of rdecision's part of the cross-check, 83 rows:
+   - SM00: the people in each state and the QALYs of each cycle, each
+     by its cycle of largest difference, and the total QALYs, exact
+     (5); Table 2 in cycles 1 and 2 (check "published", 10) and 23
+     and 24 ("published, within rdecision's tolerances", 10);
+   - SM01: the life years, costs and ICER, without and with the
+     half-cycle correction, exact (8); the PSA's mean cost and life
+     years of each strategy and the standard deviations of the
+     differences, against rdecision's PSA and against the workbook's
+     runs (check "rdecision PSA", 12);
+   - SM02: Table 4's five columns, the cost and QALYs of each strategy
+     and the differences, exact (16), and against Dong and Buxton
+     within the vignette's tolerances (16); the PSA (6).
+3. The validation article: a section after "Decision trees" with a
+   table for each vignette; the overview's agreement for the two new
+   checks; rows in "Why results differ between tools"; the
+   references; the introduction's list of packages.
+4. D132; the article's bullet in NEWS; CLAUDE.md; progress.
+
+Plan (10.50): the helper's arguments; the block, run with the rest of
+rdecision's part, whose 140 earlier rows must be unchanged; the 83
+rows appended to the CSV as a full run writes them; the article and
+its render; D132 and the documentation; the line and ASCII checks;
+code review; commit.
+
+Plan review: each point of the specification has a step. No package
+code changes, so no tests, as in 10.13 and 10.14. The block runs in
+about 75 seconds.
+
+Status (10.50): done. No package code changed, so no tests were run. The
+whole of rdecision's part of the cross-check ran (105 seconds): its 140
+earlier rows are those of the CSV (one label written with `scipen = 10`,
+which BCEA leaves set in a full run, as the CSV was written), and the 83
+new rows agree: 29 exact, 18 PSA moments within 3 standard errors (the
+largest |z| 1.50, SM02's mean QALYs with conventional surgery), 10 to the
+published digits and 26 within the vignettes' tolerances. The rows were
+appended as a full run writes them: the CSV holds 6,665 numbers and its
+diff adds only these rows. The article renders, with the section, its
+five tables and the overview's new lines ("within 3 standard errors",
+"within the tolerances of rdecision's tests"). The line and ASCII
+checks are clean but for two lines of R code in the article (82 and 85
+characters, under the limit of 100 for code) and the table rows of
+"Why results differ between tools", which cannot be wrapped.
+
+Code review (10.50). Six findings, all fixed: (1, important) Briggs et
+al.'s workbook corrects half cycles for the costs too, and its runs were
+compared with costs counted at the end of each cycle, 1.88 and 1.85
+standard errors below its means; with the "trapezoid" run's costs they
+are 0.23 and 0.24 away, and the article, the script's comment and D132
+say so (the design above keeps its wording); (2) `rdecision_vignette()`
+now stops when a name in `first` is never assigned, as it does for
+`replace`; (3) `worst_cycle()` picked the cycle of largest absolute
+difference, while `exact()` is relative: it now picks the largest
+relative difference, and its label says so (WARDEN's part has a helper
+with the same pattern, before this batch, left as it is, as changing it
+would change that part's rows); (4) the knee vignette's test of the
+QALYs with CAS sets a relative tolerance of 250, no limit, and the heart
+valve vignette's test of cycle 24's utility takes it per person: the
+article and the comments say that the cross-check uses 0.25 and the
+tolerances of cycle 23; (5) the script's header names the new check's
+tolerances; (6) `rr_mean`, the median and the standard deviation of the
+logarithm, is now `rr_lognormal`, and the PSA helper `sm01_psa()` (its
+name `hiv_psa` was a variable of BCEA's part). After the fixes the whole
+of rdecision's part ran again (101 seconds): its 140 earlier rows are
+the CSV's, the 83 new ones agree and replaced the first version's.
+
+Next (10.51): R CMD check after 10.41 to 10.50.

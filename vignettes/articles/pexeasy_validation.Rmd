@@ -61,10 +61,9 @@ cea_rows <- grepl("hesim's cost-effectiveness analysis vignette", results$model)
 
 PEx Easy is checked against published analyses, against WARDEN's own
 discrete event simulation engine, against five other R packages for health
-economic evaluation (heemod, hesim, dampack, BCEA and, for decision trees,
-rdecision); for the expected
-values of partial perfect and of sample information, against mgcv, which
-fits the regressions in voi, BCEA and dampack, against voi's Gaussian
+economic evaluation (heemod, hesim, dampack, BCEA and rdecision); for the
+expected values of partial perfect and of sample information, against mgcv,
+which fits the regressions in voi, BCEA and dampack, against voi's Gaussian
 process for groups of five or more parameters and against closed forms;
 and, for survival curves fitted to data, read from fitted models or made
 from published parameters, against flexsurv, flexsurvcure and survival. Patient data
@@ -95,10 +94,12 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] == "published, within 5%") "within 5% (see below)"
                   else if (g$check[1] == "rdecision threshold")
                     "within rdecision's tolerance (see below)"
+                  else if (g$check[1] == "published, within rdecision's tolerances")
+                    "within the tolerances of rdecision's tests (see below)"
                   else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
                   else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
                                              "hesim PSA", "heemod PSA", "flexsurv PSA",
-                                             "flexsurvcure PSA",
+                                             "flexsurvcure PSA", "rdecision PSA",
                                              "WARDEN simulation, closed forms",
                                              "WARDEN simulation, other packages",
                                              "EVSI, closed forms"))
@@ -2326,6 +2327,126 @@ tree_published <- results$source %in% c("Evans et al. (1997)", "Jenks et al. (20
 show(results[tree_published, ], "Published", "Allowed")
 ```
 
+# Markov models in rdecision
+
+rdecision also builds Markov cohort models, which it calls semi-Markov
+models, from states and transitions with their costs and utilities. Its
+three vignettes of such models were run, without their diagrams, and the
+same models were built in PEx Easy:
+
+- "Introduction to the construction of Markov models" (SM00): the
+  prosthetic heart valve of Sonnenberg and Beck (1993), with 10,000 people
+  in three states (Well, Disabled and Dead) over 25 yearly cycles, without
+  discounting;
+- "Elementary Semi-Markov Model (Chancellor 1997)" (SM01): the HIV model of
+  Chancellor et al. (1997) as Briggs et al. (2006) give it, PEx Easy's
+  example `pex_example("hiv")`, with each state's costs of direct medical
+  and of community care as two inputs and lamivudine at 2,087 a year
+  rather than 2,086.5;
+- "Markov model with probabilistic sensitivity analysis" (SM02): total knee
+  replacement with conventional or computer-assisted surgery (CAS), the
+  model of Dong and Buxton (2006), with nine states over 120 monthly cycles
+  and costs and QALYs discounted at 3.5% a year.
+
+rdecision counts the cohort at the end of each cycle and discounts each
+cycle at its end, as PEx Easy does with `correction = "end"` and
+`discount_timing = "end"`. Its half-cycle correction (the arguments
+`hcc.pop`, `hcc.cost` and `hcc.QALY` of `cycles()`, each `TRUE` by
+default) counts the mean of the cohort at the start and at the end of a
+cycle, as `correction = "trapezoid"` does, and discounts the cycle at its
+middle, which PEx Easy does not do. The HIV vignette corrects the cohort
+and the life years, which are not discounted, but not the costs, so PEx
+Easy's numbers come from two runs: `"end"` for the costs and `"trapezoid"`
+for the life years. The knee vignette corrects only the QALYs, which are
+therefore PEx Easy's `"trapezoid"` QALYs, discounted at the end of each
+cycle, times 1.035^1/24^, the discount of half a month. rdecision puts the
+cost of an operation on the transitions into the state of the operation,
+PEx Easy in `entry_values`, counted in the cycle of the transition. With
+these, the results agree exactly:
+
+```{r, echo = FALSE}
+sm_rows <- results$check == "rdecision" &
+  grepl("rdecision's vignette SM0", results$model)
+show(results[sm_rows, ], "rdecision")
+```
+
+The HIV vignette's probability of moving from state A to AIDS with
+combination therapy divides the transitions observed from A to AIDS by
+those observed from AIDS (`pAC <- RR * nAC / nC`), where its PSA and
+Briggs et al. (2006) divide by those from A. It was run here with those
+from A (`nA`), which gives Briggs et al.'s ICER of 6,276 per life year
+gained; as it stands, the vignette gives 6,264. Its test of the life years
+with combination therapy passes either way.
+
+Sonnenberg and Beck's Table 2, as the heart valve vignette's tests quote
+it, gives the people in each state, the utility of the cycle (the "cycle
+sum") and the cumulative utility as whole numbers. PEx Easy gives cycles 1
+and 2 to the published digits, and cycles 23 and 24 within the tolerances
+of the vignette's tests of cycle 23: 1, and 5 for the cumulative utility,
+which the paper gives as 23,752 after both cycles, where rdecision's model
+and PEx Easy's give 23,749.2 and 23,749.5 (the test of the utility of cycle
+24 takes it per person, which sets no limit):
+
+```{r, echo = FALSE}
+show(results[results$source == "Sonnenberg and Beck (1993)", ], "Published",
+     "Allowed")
+```
+
+Dong and Buxton's Table 4, as the knee vignette's tests quote it, gives
+after 10 years the cumulative percentages of serious and minor
+complications and of complex and simple revisions, which add up each
+month's people in the state, the percentage dead, and the costs and QALYs
+per 1,000 people, here per person. The vignette notes that its costs and
+QALYs do not match the paper's exactly; its tests allow 0.2 percentage
+points, 100 pounds and 0.25 QALYs a person (with CAS, a relative tolerance
+of 250 sets no limit on the QALYs; here it is 0.25 too), and 50 pounds and
+0.005 QALYs for the differences between the strategies, within which PEx
+Easy's numbers agree:
+
+```{r, echo = FALSE}
+show(results[results$source == "Dong and Buxton (2006)", ], "Published",
+     "Allowed")
+```
+
+Both vignettes then run a PSA without setting a seed: the HIV vignette
+1,000 times, and the knee vignette 250 times, here 2,000. The HIV vignette
+draws the relative risk of progression with combination therapy from
+rdecision's lognormal distribution given by its mean, 0.509, and its
+standard deviation; PEx Easy's lognormal is given by its median and the
+standard deviation of its logarithm, so the comparison converts one to the
+other. Both vignettes draw each row of transition probabilities from a
+Dirichlet distribution: the HIV vignette's parameters are the counts of
+observed transitions, as in PEx Easy's example, and the knee vignette's
+are the probabilities times 1,000. PEx Easy has no Dirichlet distribution,
+but draws one as gamma counts divided by the total of their row: each count
+a gamma parameter with the Dirichlet's parameter as its mean and the square
+root of it as its standard error, which make its shape that parameter and
+its scale 1. With 10,000 samples in PEx Easy, each strategy's mean cost and
+effect and the standard deviations of the incremental cost and effect agree
+within three standard errors of their difference:
+
+```{r, echo = FALSE}
+sm_psa <- results$check == "rdecision PSA"
+show(results[sm_psa & grepl("rdecision's vignette", results$model), ],
+     "rdecision", "Allowed (3 SE)")
+```
+
+The HIV vignette also shows the 1,000 runs of the workbook of Briggs et al.
+(2006), rdecision's data `BriggsEx47`, rounded to 0.01 life years and whole
+pounds but for the first run. The workbook corrects half cycles for the
+costs as well as the life years: with the costs counted at the end of each
+cycle, as in the vignette, PEx Easy's mean costs are 1.9 standard errors of
+the difference below the workbook's, and 0.2 with
+`correction = "trapezoid"`. PEx Easy's example as it is, whose relative risk
+has the median 0.509, with that correction and its medical costs drawn as
+two inputs each, as in the vignette, agrees with the workbook's runs within
+three standard errors:
+
+```{r, echo = FALSE}
+show(results[sm_psa & startsWith(results$source, "Briggs"), ],
+     "Briggs et al.", "Allowed (3 SE)")
+```
+
 # Budget impact
 
 A budget impact analysis estimates what adopting a new technology would cost
@@ -3152,8 +3273,8 @@ differently. These are the conventions that had to be matched above:
 
 | Convention | PEx Easy | Elsewhere |
 |---|---|---|
-| When in the cycle the cohort is counted | `correction`: `"trapezoid"` (default), `"start"` or `"end"` | heemod: `method = "life-table"`, `"beginning"` or `"end"`; hesim: `integrate_method`; the DARTH tutorial: its own weights at the cycle boundaries; WARDEN: continuously, between events; dampack's sensitivity analysis vignette: at the end of each cycle, and for life years at time 0 too |
-| When a cycle is discounted | `discount_timing`: `"start"` (default) or `"end"`, by exact time | heemod: by whole periods unless `linear = TRUE`; hesim and the DARTH tutorial: at each counted point; WARDEN: continuously |
+| When in the cycle the cohort is counted | `correction`: `"trapezoid"` (default), `"start"` or `"end"` | heemod: `method = "life-table"`, `"beginning"` or `"end"`; hesim: `integrate_method`; the DARTH tutorial: its own weights at the cycle boundaries; WARDEN: continuously, between events; dampack's sensitivity analysis vignette: at the end of each cycle, and for life years at time 0 too; rdecision: at the end of each cycle, or with the half-cycle correction of `cycles()` (`hcc.pop`, `hcc.cost` and `hcc.QALY`, each on by default) the mean of the start and the end |
+| When a cycle is discounted | `discount_timing`: `"start"` (default) or `"end"`, by exact time | heemod: by whole periods unless `linear = TRUE`; hesim and the DARTH tutorial: at each counted point; WARDEN: continuously; rdecision: at the end of each cycle, or at its middle with the half-cycle correction |
 | How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
 | Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |
 | How the EVPPI regression is fitted | a cubic regression spline with 10 knots, or the straight line if its GCV score is lower; GCV with a factor of 1.4 | mgcv: as set in `gam()`; voi: a cubic regression spline with five knots, GCV without the factor |
@@ -3164,8 +3285,10 @@ differently. These are the conventions that had to be matched above:
 | What a study's uncertain costs are | a 95% interval around each cost, taken as normal, with a standard deviation of its width over 2 × 1.96 | voi: three numbers, the middle one the cost and their range over 4 its standard deviation; the standard errors of the EVSI from a column `sd`, each multiplied by the square of the population multiplier |
 | The population a study's value is for | given: from `pex_population()`, each year's people discounted by whole years, the first year not discounted | voi: `pop` people a year over `time` years, discounted continuously: `pop / dis * (1 - exp(-dis * time))`; but with `dis = 0`, `pop` whatever `time` is, rather than `pop * time`, the limit of that formula (the check uses `time = 1`, where the two agree) |
 | How the time in a state is counted | `cycle_in_state`: 1 in the first cycle in the state; `time_in_state` = (`cycle_in_state` − 1) × cycle length | heemod: `state_time`, as `cycle_in_state`; the DARTH tutorial: tunnel states, one per cycle; WARDEN: as the model keeps it (here a count per person) |
-| One-off values when people move | `entry_values`: counted in the cycle in which people arrive and discounted with it | heemod: none (a value can depend on `state_time`, which counts those in the state rather than those arriving); WARDEN: instant rewards, discounted to the moment they happen |
+| One-off values when people move | `entry_values`: counted in the cycle in which people arrive and discounted with it | heemod: none (a value can depend on `state_time`, which counts those in the state rather than those arriving); WARDEN: instant rewards, discounted to the moment they happen; rdecision: costs on transitions, counted in the cycle of the transition and discounted with it |
 | How correlated parameters are sampled | `correlations`: a Gaussian copula, so normal parameters are multivariate normal and other distributions keep their own shape | hesim: `multi_normal_rng()` for normal parameters; heemod: the same Gaussian copula (`define_correlation()`) |
+| How a lognormal input is given | its median (`value`) and the standard deviation of its logarithm (`se`) | rdecision: `LogNormModVar` in one of seven parametrizations, which its HIV vignette gives by the mean and standard deviation ("LN7") |
+| How a row of transition probabilities is drawn | gamma counts, each divided by the total of its row (PEx Easy has no Dirichlet distribution) | rdecision: a `DirichletDistribution` of counts, or one from `dirichletify()` with the probabilities times a population as its parameters |
 | Who counts in a year of a budget impact | each year's starters, followed from their own start; costs not discounted | heemod: an open cohort (`define_inflow()`) on one clock, `model_time`, which starts with the first people; with `"life-table"` or `"end"` it also counts people who join at the start of a cycle at the end of the cycle before |
 | How the standard errors of a fitted curve are worked out | from the Hessian of the log-likelihood by finite differences, with a step scaled to each parameter | flexsurv: analytic Hessians for its own distributions; flexsurvcure: optim's Hessian by finite differences with steps of 0.001 |
 | Where a cost of a decision tree sits | on the node, counted for everyone who reaches it; `paths` give each path's probability and values | rdecision: on the edge into the node, which is the same; its results by path are weighted by the probability of the path |
@@ -3234,6 +3357,12 @@ tutorial and illustration in colon cancer. *Applied Health Economics and
 Health Policy*. 2025;23(6):961-975.
 <https://doi.org/10.1007/s40258-025-00983-8>
 
+Dong H, Buxton M. Early assessment of the likely cost-effectiveness of a new
+technology: a Markov model with probabilistic sensitivity analysis of
+computer-assisted total knee replacement. *International Journal of
+Technology Assessment in Health Care*. 2006;22(2):191-202.
+<https://doi.org/10.1017/S0266462306051014>
+
 Evans KW, Boan JA, Evans JL, Shuaib A. Economic evaluation of oral
 sumatriptan compared with oral caffeine/ergotamine for migraine.
 *PharmacoEconomics*. 1997;12(5):565-577.
@@ -3294,6 +3423,10 @@ Medicine*. 2002;21(15):2175-2197. <https://doi.org/10.1002/sim.1203>
 
 Sims A, Fairbairn K, Cognigni P. *rdecision: Decision Analytic Modelling in
 Health Economics*. R package version 1.3.1; 2026.
+
+Sonnenberg FA, Beck JR. Markov models in medical decision making: a practical
+guide. *Medical Decision Making*. 1993;13(4):322-338.
+<https://doi.org/10.1177/0272989X9301300409>
 
 Strong M, Oakley JE, Brennan A. Estimating multiparameter partial expected
 value of perfect information from a probabilistic sensitivity analysis
