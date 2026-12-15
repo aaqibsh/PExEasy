@@ -19159,3 +19159,148 @@ columns lose their column `initial`, which `.pex_norm_states()` keeps
 only from a data frame: the first state is given all the cohort
 without a word (a probe: `initial = c(0, 1)` read as 1 and 0, also in
 a model edited in R).
+
+### 10.46 Sections given as lists of columns
+
+Design (10.46). A section can be given in R as a list of columns, to
+`pex_model()` or in a model edited in R, which every function that
+takes a model reads as `pex_model()` does (D71). `.pex_df()` turns the
+list into a data frame with `as.data.frame()`, which (1) repeats a
+column whose values fit the rows a whole number of times:
+`list(name = c("a", "b", "c", "d"), value = c(1, 2))` gives the values
+1, 2, 1, 2 without a word; (2) counts the rows of columns that the
+model ignores: `list(name = c("a", "b"), notes = 1:4)` gives the four
+parameters a, b, a and b, with the warning that `notes` is ignored;
+(3) splits a column that is a list, a data frame or a matrix of more
+columns into columns of other names, so the column is read as missing
+values without a word; (4) stops at an element `NULL`, which
+`data.frame()` drops, and at columns of unequal lengths, with R's
+"arguments imply differing number of rows: 3, 2". (5) A section with
+two columns of one name, in a list or in a data frame (`cbind()` gives
+one: `cbind(m$parameters, value = v)`), is read from the first, and
+the second is dropped without a word. (6) States given as a list lose
+their column `initial`, which `.pex_norm_states()` keeps only from a
+data frame: the first state takes the whole cohort. (7) A data frame's
+column that is a list is read when each element holds one value, and
+otherwise stops with R's message ("'list' object cannot be coerced to
+type 'double'"), as a JSON file's table of records with an array in a
+cell does. The app's grids and PEx Easy's files give data frames and
+lists of vectors, never lists in a column. A list of columns is read
+as a table is: by its columns' exact names, each holding one value per
+row or one value for all rows, the columns of other names left out
+(the warning names them) and counting no rows, and an element `NULL`
+no column, as in `data.frame()`.
+
+Specification (10.46).
+
+1. A section given as a list that is not a data frame is read by the
+   columns of its section's names; an element `NULL` is no column, and
+   elements of other names are left out and count no rows
+   (`.pex_warn_unknown()` names them, as now). A list whose elements
+   (other than `NULL`) have no names: "'parameters' given as a list
+   must name its columns."
+2. Each column a section reads, in a list or a data frame, is a vector
+   of values (`.pex_is_column()`: atomic, in a vector, one dimension
+   or a matrix of one column). A list, a data frame or a matrix of
+   more columns: "Column 'value' of 'parameters' must hold one value
+   per row.", the message of a data frame's matrix column now.
+3. In a list, the rows are as many as the longest column has values; a
+   column of one value is that value in every row. A column of another
+   number of values, none included: "Columns 'name' and 'value' of
+   'parameters' have 4 and 2 values: give each column one value per
+   row, or one value for all rows." (the first longest column, then
+   the first column of another length that is not 1). Columns all
+   empty give no rows, as now.
+4. Two columns of one name among those a section reads, in a list or a
+   data frame: "'parameters' has more than one column named 'value'."
+5. `.pex_norm_states()` keeps `initial` from a list as from a data
+   frame; the first state takes the whole cohort only when `initial`
+   is not given (states given as names, or a section without it).
+6. Tests (model): items 1 to 5, each in a list, and items 2 and 4 in a
+   data frame (a list column; `cbind()`); a model edited in R with its
+   states as a list keeps `initial` in `pex_run()`'s trace.
+7. Documentation: `?pex_model` (a table can be a list of columns);
+   NEWS (`pex_model()`); D71 (lists of columns); the index; progress;
+   CLAUDE.md.
+
+Plan (10.46). (a) Write the test blocks in `test-pex_model_f.R` after
+"a table of a list that pex_model() refuses gets no warning about its
+other columns"; run them: they fail. (b) `R/pex_model_f.R`:
+`.pex_df()` reads a list of columns by its own code (names, `NULL`,
+the shape of each column, the lengths), checks the columns of a data
+frame (shape, names), and `.pex_norm_states()` tests `initial` with
+`is.list()`; the roxygen of `pex_model()`. (c) Re-document; NEWS; D71;
+the index; the full suite against 10.45's; code review; commit and
+push.
+
+Plan review (10.46). Each item has its steps: 1 to 5 (a, b), 6 (a), 7
+(b, c). `.pex_df()` is the one reader of sections (`pex_model()`,
+`.pex_read_model()`, the files after `.pex_json_df()`, the grids'
+edits, `.pex_expand()` and the simulations' and trees' sections), so
+the rules hold for each. `.pex_json_df()` refuses lists in a file's
+columns of a section given as a list, and gives data frames, so files
+are read as before but for a table of records with an array in a
+cell, refused in plain words where it stopped with R's message. The
+grids parse rows of single values (`.pex_grid_rows()`). The checks of
+a data frame are on its names and on each column read, a few
+microseconds for a section of any size. A list whose names are all
+unknown gives no rows where it gave rows of blanks: both are refused
+by the checks or warned about, and the warning names the columns. The
+scenarios' and subgroups' values given as numbers in a list are made
+text before `.pex_df()`, as now.
+
+Results (10.46). Before the implementation the four new blocks of the
+model's tests failed, with the baseline's 5.1 item 60 (74 blocks, 5
+failed). After it they pass (74 blocks, 635 expectations), the file's
+only failure being item 60; the files' tests (29 blocks), the
+engine's (51), the formulas' (27) and the subgroups' (11) pass, and the
+grids' and the trees' fail only in the baseline's blocks (5.1 item 2;
+the trees' PSA and diagram). The 19 examples read back identical with
+`.pex_read_model()`. Reading the HIV model takes 3.48 ms (the median
+of five runs) where it took 3.45 (a first version, which read each
+column through two `[[.data.frame` calls, took 4.1 ms; the columns are
+now read from a plain list), and `.pex_df()` of its parameters 0.131
+ms where it took 0.149. The full suite before the review's fixes (38
+files, 1,185 tests, 9,356 expectations) failed as 10.45's did, in the
+same 32 blocks, and after them in the same blocks.
+
+Code review (10.46). Six findings. (1) Sections given by names (states,
+strategies, cost categories, events, nodes) given as a matrix of text,
+as `cbind(name = c("A", "B"), initial = c(0.4, 0.6))` gives, became one
+name a cell (four states A, B, 0.4 and 0.6), older than this batch:
+fixed, text in a vector or in a matrix of one column holds names and a
+matrix of more columns is read by its columns, as a data frame is, and
+`.pex_norm_states()` keeps such a matrix's `initial` (a probe: two
+states with 0.4 and 0.6; `matrix(c("A", "B"))` still two names). (2) A
+subgroup weight of text that is not a number, given once for all
+subgroups (`weight = "25%"`) or in a matrix of text, was read as blank,
+which means equal weights, older than this batch: fixed, the one value
+is repeated first and a matrix's column `weight` is read too, so each
+becomes NaN, which the checks report (a probe: NaN for each; "0.25" is
+0.25, and a weight of 2 given once is 2 for all). (3) Tables in the
+long form given as a list of columns with `name = NULL` were taken for
+a list of tables: fixed, the list is the long form when its element
+`name`, `x` or `y` is a column (a probe: `list(name = NULL, x = 1:2, y
+= 1:2)` is the long form; a list of a data frame is not). (4) A list
+with an element without a name was read without it, after a warning
+about a column '' that did not say why: fixed, refused ("'parameters'
+given as a list must name its columns."), after the warning, which
+`.pex_warn_unknown()` gives first. (5) One value was repeated into
+every row of a data frame too, which holds such a column only when it
+is built by hand: fixed, only from a list; a data frame built by hand
+with a column of one value is refused, as before this batch. (6) A
+model file with two columns of one name was read with the second named
+`value.1` by `as.data.frame()` and ignored with a warning: fixed,
+`.pex_json_df()` keeps the file's names as written (`optional =
+TRUE`), so `.pex_df()` refuses them ("'parameters' has more than one
+column named 'value'."), and a column of an empty name, which was named
+after its values ('3:4'), keeps its name, '' in the warning
+(`fix.empty.names = FALSE`).
+
+Found on the way, for the next batch (each needs a test): the six
+fixes above; `.pex_warn_unknown()` does not name the unknown columns of
+a section given as a matrix (a probe: `cbind(name = ..., value = ...,
+SE = ...)` as parameters gives no warning about `SE`); and `"poisgamma"`
+of `draw_tte()`, as `rpoisgamma()`, gives a list that holds the
+patient's times, which no formula can read (`[[` is not allowed, and
+`sum()`, `min()` and `as.numeric()` stop on a list).

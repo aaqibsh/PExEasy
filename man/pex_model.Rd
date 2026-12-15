@@ -508,6 +508,11 @@ become numbers, and a row added with a blank strategy is copied to the
 strategies without their own row. Names that are not part of a model (a
 misspelled element, setting or column, such as \code{m$settings$horizon} or a
 column \code{SE}) are ignored with a warning, by \code{pex_model()} too.
+
+Each table can also be a list of its columns, such as \code{list(name = c("a", "b"), value = c(0.1, 0.2))}, read as the data frame of the same columns.
+Each column holds one value per row, or one value for all rows; an
+element \code{NULL} is no column, as in \code{\link[=data.frame]{data.frame()}}, and two columns of one
+name, in a list or a data frame, are refused.
 }
 \examples{
 m <- pex_model(

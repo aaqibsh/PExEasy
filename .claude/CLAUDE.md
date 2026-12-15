@@ -140,7 +140,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
 - PEx Easy: test fixes 1-62 await permission (`progress.md` 5.1 says what each changes and why; 2 is the known grid round-trip failure; the baseline's other failures are listed there)
-- Next (10.46): 10.45's found on the way (`progress.md`): lists of columns (a list column, states' `initial` lost); `draw_tte()`'s `dist` unchecked
+- Next (10.47): `draw_tte()`'s `dist` and coefficients checked before the run (`progress.md` 10.46)
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45 [discuss])
 - WARDEN's per-patient seeds give dependent, biased draws (D103 [discuss]); 10.12 held for it
 - WARDEN's distribution helpers (D114 [discuss]): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds

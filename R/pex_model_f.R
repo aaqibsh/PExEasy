@@ -773,6 +773,12 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   misspelled element, setting or column, such as `m$settings$horizon` or a
 #'   column `SE`) are ignored with a warning, by `pex_model()` too.
 #'
+#'   Each table can also be a list of its columns, such as `list(name = c("a",
+#'   "b"), value = c(0.1, 0.2))`, read as the data frame of the same columns.
+#'   Each column holds one value per row, or one value for all rows; an
+#'   element `NULL` is no column, as in [data.frame()], and two columns of one
+#'   name, in a list or a data frame, are refused.
+#'
 #' @return An object of class `pex_model`.
 #' @seealso [pex_settings()], [pex_validate()], [pex_run()], [pex_example()],
 #'   [run_pexeasy()]
@@ -1180,21 +1186,47 @@ pex_set_samples <- function(model, samples, set = "Samples",
   out
 }
 
+# A section as a data frame of its columns, each of the type of its default.
+# A section given as a list of columns is read as a data frame is, by the
+# columns of the section's names: an element NULL is no column, as in
+# data.frame(), and the elements of other names, which .pex_warn_unknown()
+# names, count no rows. A column of one value is that value in every row,
+# where as.data.frame() would repeat any column that fits the rows a whole
+# number of times, and count the rows of the columns that are ignored.
 .pex_df <- function(x, section) {
   cols <- .pex_cols[[section]]
-  if (is.null(x) || (is.list(x) && !is.data.frame(x) && length(x) == 0L)) {
-    x <- list()
-  } else if (!is.data.frame(x)) {
-    x <- as.data.frame(x, stringsAsFactors = FALSE)
+  if (is.null(x)) x <- list()
+  if (!is.list(x)) x <- as.data.frame(x, stringsAsFactors = FALSE)
+  n <- if (is.data.frame(x)) nrow(x)
+  from_list <- is.null(n)
+  # The columns in a plain list, which [[ reads faster than a data frame.
+  x <- unclass(x)
+  if (from_list) {
+    x <- x[!vapply(x, is.null, TRUE)]
+    nms <- names(x)
+    if (length(x) > 0L && (is.null(nms) || anyNA(nms) || !all(nzchar(nms)))) {
+      stop("'", section, "' given as a list must name its columns.", call. = FALSE)
+    }
   }
-  n <- if (is.data.frame(x)) nrow(x) else 0L
+  given <- names(x)[names(x) %in% names(cols)]
+  twice <- given[duplicated(given)]
+  if (length(twice) > 0L) {
+    stop("'", section, "' has more than one column named '", twice[1L], "'.", call. = FALSE)
+  }
+  for (nm in given) {
+    if (!.pex_is_column(x[[nm]])) {
+      stop("Column '", nm, "' of '", section, "' must hold one value per row.", call. = FALSE)
+    }
+  }
+  if (from_list) n <- .pex_list_rows(x[given], section)
   out <- lapply(names(cols), function(nm) {
     default <- cols[[nm]]
-    v <- if (nm %in% names(x)) x[[nm]] else rep(default, n)
+    v <- if (nm %in% given) x[[nm]] else rep(default, n)
+    if (from_list && length(v) == 1L) v <- rep(v, n)
     v <- if (is.character(default)) .pex_text(v)
          else if (is.logical(default)) .pex_flag(v)
          else .pex_number(v)
-    # A matrix column of an edited data frame, say, has more values than rows.
+    # A guard: a data frame built by hand can hold a column of another length.
     if (length(v) != n) {
       stop("Column '", nm, "' of '", section, "' must hold one value per row.", call. = FALSE)
     }
@@ -1204,19 +1236,39 @@ pex_set_samples <- function(model, samples, set = "Samples",
   list2DF(out)
 }
 
+# The number of rows of a section given as a list of its columns `x`: the
+# most values a column has. Every other column has as many, or one.
+.pex_list_rows <- function(x, section) {
+  if (length(x) == 0L) return(0L)
+  lens <- lengths(x)
+  n <- max(lens)
+  bad <- which(lens != n & lens != 1L)
+  if (length(bad) > 0L) {
+    stop("Columns '", names(x)[which.max(lens)], "' and '", names(x)[bad[1L]], "' of '",
+         section, "' have ", n, " and ", lens[bad[1L]], " values: give each column one value ",
+         "per row, or one value for all rows.", call. = FALSE)
+  }
+  n
+}
+
 # Rows `i` (logical or integer) of a data frame, numbered from 1; much faster
 # than df[i, , drop = FALSE] for the small sections of a model.
 .pex_rows <- function(df, i) list2DF(lapply(df, \(col) col[i]))
 
 .pex_named_df <- function(x, section) {
-  if (is.character(x) || is.factor(x)) {
+  # Text in a vector, or in a matrix of one column, holds names; a matrix of
+  # more columns is read by its columns, as a data frame is.
+  if ((is.character(x) || is.factor(x)) && .pex_is_column(x)) {
     x <- data.frame(name = as.character(x), stringsAsFactors = FALSE)
   }
   .pex_df(x, section)
 }
 
+# The first state takes the whole cohort when the shares are not given, as
+# when the states are given by their names.
 .pex_norm_states <- function(x) {
-  had_initial <- is.data.frame(x) && "initial" %in% names(x)
+  had_initial <- if (is.list(x)) !is.null(x[["initial"]])
+                 else is.matrix(x) && ncol(x) > 1L && "initial" %in% colnames(x)
   out <- .pex_named_df(x, "states")
   if (!had_initial && nrow(out) > 0L) {
     out$initial <- c(1, rep(0, nrow(out) - 1L))
@@ -1244,10 +1296,12 @@ pex_set_samples <- function(model, samples, set = "Samples",
 }
 
 # Whether `x`, tables given in a list, is the long form given as a list of
-# columns, as every section can be: its element `name` holds the tables'
-# names, where a list of tables would hold a table named `name` (a data
-# frame, a list or a matrix of columns).
-.pex_tables_as_columns <- function(x) .pex_is_column(x[["name"]])
+# columns, as every section can be: its element `name`, `x` or `y` is a
+# column, where a list of tables would hold tables of those names (data
+# frames, lists or matrices of columns).
+.pex_tables_as_columns <- function(x) {
+  any(vapply(c("name", "x", "y"), \(nm) .pex_is_column(x[[nm]]), TRUE))
+}
 
 # Tables given as a named list become the long form. Each table is read by
 # its columns' exact names: R's `$` would take a column `xx` for `x`.
@@ -1310,6 +1364,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
   # A weight given as text that is not a number (such as "25%") becomes NaN,
   # which the checks report, rather than a blank weight (equal weights).
   w <- if (is.list(x)) x[["weight"]]
+       else if (is.matrix(x) && "weight" %in% colnames(x)) x[, "weight"]
+  if (length(w) == 1L) w <- rep(w, nrow(out))
   if ((is.character(w) || is.factor(w)) && length(w) == nrow(out)) {
     w <- trimws(as.character(w))
     out$weight[is.na(out$weight) & !is.na(w) & nzchar(w) & toupper(w) != "NA"] <- NaN

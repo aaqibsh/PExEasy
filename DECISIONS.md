@@ -1600,6 +1600,30 @@ later), **Open** (needs your input before going further).
   through it too, and a model normalized half-way through a series of edits
   (rows dropped, reordered) would surprise; reading at the entry points
   catches every way of editing.
+- **Lists of columns (10.46):** a section given as a list of its columns
+  is read as a data frame is, by the columns of its section's names, and
+  no longer by `as.data.frame()`, which repeated a column into rows it
+  fits a whole number of times (two values for four parameters became 1,
+  2, 1, 2), counted the rows of columns that are then ignored, split a
+  column that is a list, a data frame or a matrix into columns of other
+  names (the column read as missing values) and stopped at an element
+  `NULL`. Each column holds one value per row, or one value for all
+  rows, as `data.frame()` repeats one; an element `NULL` is no column, as
+  in `data.frame()`; a list without names, a column of another length,
+  a column that is not a vector of values and two columns of one name (in
+  a list or a data frame, as `cbind()` gives) are refused in plain words.
+  States given as a list keep their `initial` shares. After the code
+  review: one value is repeated into every row only from a list (a data
+  frame built by hand with a column of one value is still refused); a
+  list element without a name is refused, where it was dropped with a
+  warning; tables in the long form are told from a list of tables by a
+  column `name`, `x` or `y`; a matrix of text with more than one column
+  is read by its columns in the sections given by names (states,
+  strategies, cost categories, events, nodes), where each cell became a
+  name; a subgroup weight of text that is not a number is marked NaN when
+  given once or in a matrix too; and model files keep their columns'
+  names as written (`optional = TRUE`, `fix.empty.names = FALSE`), so two
+  columns of one name are refused there as well.
 
 ### D72. Budget impact analysis — Adopted **[discuss]**
 

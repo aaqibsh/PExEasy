@@ -245,6 +245,59 @@ test_that("a table of a list that pex_model() refuses gets no warning about its 
     "pex_model(): table 'lt' of 'tables' has 3 values of 'x' and 2 of 'y'.", fixed = TRUE))
 })
 
+test_that("pex_model() reads a list of columns by its own columns, one value for all rows", {
+  m <- pex_model(parameters = list(name = c("a", "b", "c"), value = 1, dist = NULL))
+  expect_equal(m$parameters$value, c(1, 1, 1))
+  expect_equal(m$parameters$dist, rep("fixed", 3))
+  m <- pex_model(parameters = list(name = c("a", "b"), value = matrix(1:2, 2),
+                                   se = tapply(c(0.1, 0.2), c("x", "y"), sum)))
+  expect_equal(m$parameters$value, c(1, 2))
+  expect_equal(m$parameters$se, c(0.1, 0.2))
+  expect_warning(m <- pex_model(parameters = list(name = c("a", "b"), notes = 1:4)),
+                 "ignored: column 'notes' of 'parameters'.", fixed = TRUE)
+  expect_equal(m$parameters$name, c("a", "b"))
+  expect_warning(m <- pex_model(parameters = list(name = c("a", "b"), value = 1:2, extra = NULL)),
+                 "ignored: column 'extra' of 'parameters'.", fixed = TRUE)
+  expect_equal(m$parameters$value, c(1, 2))
+  expect_equal(nrow(pex_model(parameters = list(name = character(), value = numeric()))$parameters),
+               0)
+})
+
+test_that("pex_model() refuses a list of columns of other lengths, unnamed or with a list column", {
+  expect_error(pex_model(parameters = list(name = c("a", "b", "c", "d"), value = c(1, 2))),
+               paste0("Columns 'name' and 'value' of 'parameters' have 4 and 2 values: give each ",
+                      "column one value per row, or one value for all rows."), fixed = TRUE)
+  expect_error(pex_model(parameters = list(name = c("a", "b"), value = numeric())),
+               "Columns 'name' and 'value' of 'parameters' have 2 and 0 values", fixed = TRUE)
+  expect_error(pex_model(parameters = list(c("a", "b"), c(1, 2))),
+               "'parameters' given as a list must name its columns.", fixed = TRUE)
+  for (v in list(list(1, 2), cbind(1:2, 3:4), data.frame(v = 1:2))) {
+    expect_error(pex_model(parameters = list(name = c("a", "b"), value = v)),
+                 "Column 'value' of 'parameters' must hold one value per row.", fixed = TRUE)
+  }
+})
+
+test_that("pex_model() refuses two columns of one name and a data frame's column of lists", {
+  expect_error(pex_model(parameters = list(name = c("a", "b"), value = 1:2, value = 3:4)),
+               "'parameters' has more than one column named 'value'.", fixed = TRUE)
+  d <- cbind(data.frame(name = c("a", "b"), value = c(1, 2)), value = c(5, 6))
+  expect_error(pex_model(parameters = d),
+               "'parameters' has more than one column named 'value'.", fixed = TRUE)
+  d <- data.frame(name = c("a", "b"))
+  d$value <- list(1:2, 3)
+  expect_error(pex_model(parameters = d),
+               "Column 'value' of 'parameters' must hold one value per row.", fixed = TRUE)
+})
+
+test_that("states given as a list of columns keep their initial shares", {
+  s <- list(name = c("Alive", "Dead"), initial = c(0.5, 0.5), dead = c(FALSE, TRUE))
+  expect_equal(pex_model(states = s)$states$initial, c(0.5, 0.5))
+  m <- pex_test_two_state(n_cycles = 2)
+  m$states <- as.list(m$states)
+  m$states$initial <- c(0.4, 0.6)
+  expect_equal(unname(pex_run(m)$trace$Base[1, ]), c(0.4, 0.6))
+})
+
 test_that("pex_model keeps a budget table without its blank rows and it changes no result", {
   m <- pex_test_budget()
   expect_equal(nrow(m$budget), 6)

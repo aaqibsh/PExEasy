@@ -103,7 +103,10 @@ pex_to_json <- function(model, pretty = TRUE) {
     stop("The '", section, "' section of the file is not a table with ",
          "columns of equal length.", call. = FALSE)
   }
-  as.data.frame(x, stringsAsFactors = FALSE)
+  # The file's names as they are: two columns of one name, which .pex_df()
+  # refuses, where check.names would name one 'value.1', and a column of an
+  # empty name, which would be named after its values.
+  as.data.frame(x, stringsAsFactors = FALSE, optional = TRUE, fix.empty.names = FALSE)
 }
 
 #' @rdname pex_to_json
