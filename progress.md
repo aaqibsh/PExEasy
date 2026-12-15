@@ -17681,3 +17681,46 @@ there; the message keeps the true words, and the test's change waits for
 permission (5.1 item 59). (2) The function index, NEWS, D126 and
 CLAUDE.md were not yet updated: they are. (3) The design and the
 specification said NULL, and "yet for the patient": amendments 1 and 2.
+
+### 10.40 R CMD check after 10.25 to 10.39
+
+Design (10.40). The package was last checked with R CMD check in 10.24
+(0 errors, 0 warnings, 1 note from the container: the installed size).
+Batches 10.25 to 10.39 have since added WARDEN's helpers' tests,
+decision trees, small QALYs' decimals, curves from published
+parameters, plot readouts, the wizard and the checks of simulation
+values, with their help pages, examples and app files. As in 10.24, the
+check runs on the built package (`R CMD build`, which builds WARDEN's
+vignette, then `R CMD check --no-manual --no-tests`) with
+`_R_CHECK_FORCE_SUGGESTS_=false`, as the cross-check's packages live in
+scratch libraries; the tests ran in 10.39's full suite.
+
+Specification (10.40).
+
+1. The check gives no error, and no warning or note from the package's
+   code, help pages or files; what comes from the container (locale,
+   `qpdf`, timestamps, compiler flags, installed size) is listed.
+2. What it finds is fixed in PEx Easy's code and help pages. WARDEN's
+   code and the existing tests stay as they are; what they cause is
+   listed for the user.
+3. A NEWS bullet only for a fix that users see; the function index for
+   any change of code.
+
+Plan (10.40). Build and check; sort what the check reports (the package
+or the container); fix the package's; build and check again; code review
+of the fixes; commit.
+
+Plan review (10.40). Each item of the specification has its step: the
+check (1), the fixes and the list for the user (2), the documentation
+(3). There is nothing to test before the check: its findings decide the
+fixes, and each fix gets a test if it changes what the code does.
+
+Status (10.40). Done. The check gives 0 errors, 0 warnings and 1 note,
+the installed size (11.8 MB: compiled code 6.8, R code 2.2, documents
+1.6; 11.5 MB in 10.24), which comes from the container's compiler flags
+(debug symbols), as in 10.24. Everything else passes: help pages against
+the code, examples, WARDEN's vignette, dependencies, files and the
+package's R code. Nothing to fix, so no NEWS bullet and no change of
+code; the function index is unchanged.
+
+Code review (10.40). No change of code to review.
