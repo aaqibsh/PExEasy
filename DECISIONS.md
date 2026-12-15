@@ -2382,7 +2382,8 @@ later), **Open** (needs your input before going further).
   simulations, each name the model's or a built-in one (`strategy`,
   `time`, `previous_time`, `patient`, `patients`, `run`, which become
   WARDEN's `arm`, `curtime`, `prevtime`, `i`, `npats`, `simulation`). No
-  `function`, `::`, `$` or `[[` in phase 1.
+  `function`, `::`, `$` or `[[` in phase 1 (`unlist()` reads a list
+  since 10.48, and `[[` is D130's [discuss] (1)).
 - **Runs:** the base case, each one-way run and each scenario are one
   `run_sim()` each with the model's seed, so they simulate the same
   patients (WARDEN reseeds every run alike); the PSA is one `run_sim()`
@@ -4836,3 +4837,57 @@ later), **Open** (needs your input before going further).
   approval. (3) `waning_hr()` in the formulas of simulations (WARDEN's
   own, with D126's checks of its values). (4) The name `surv_from_tp()`.
   (5) A built-in life table (D124's (3)).
+
+### D130. The times of "poisgamma" in formulas — Adopted **[discuss]**
+- **What:** (10.48) the formulas of a simulation's items, reactions and
+  conditions can use `unlist()`, so an item can hold the times of a
+  patient's recurring events: `unlist(draw_tte(1, "poisgamma", 0.5,
+  obs_time = 20))` (or `rpoisgamma()`) gives the times of the events up
+  to `obs_time`, a vector of numbers, none when no event happens before
+  it. The names of resources and random streams stay refused in it, and
+  cohort models, trees and calculations keep refusing it. An outcome
+  that a reaction sets to a list stops the run in PEx Easy's words ("an
+  outcome is missing or not one number"), and `pex_validate()` warns of
+  a "poisgamma" draw and of `rpoisgamma()` without `obs_time`. After the
+  code review: `rpoisgamma()`'s `return_ind_rate` and `return_df`, which
+  make it return the rates or a table with the times, are refused before
+  the run, as in `draw_tte()` (10.47), with a call that R cannot match;
+  and an item kept for each patient must be one number, TRUE, FALSE or
+  NA at the start and after the rows that set it, or the run stops at
+  that patient with its value.
+- **Why:** WARDEN's "poisgamma" gives a list with one vector of times
+  per draw. Before 10.48 an item could hold the list, and no formula
+  could read it (`[[` and `unlist()` were refused, `sum()` and
+  `as.numeric()` stop on a list); the list as an outcome stopped the run
+  in R's words ("default method not implemented for type 'list'"); and
+  `obs_time` is 1 when it is not given, so a draw in a model of a
+  lifetime gave the first year's events without a word. `unlist()` would
+  have joined the rates or a table's columns to the times without a
+  word, and an item of times kept for each patient stopped the run at
+  its end in data.table's words ("Some items of .SDcols are not column
+  names").
+- **How:** `unlist()` joins the list of `.pex_des_funs`, which
+  `.pex_check_des_ast()` checks as any function. The check of the
+  outcomes after each event tests `is.atomic()` before `is.finite()`
+  (about 0.2 µs an outcome, for the outcomes the event's rows set);
+  `qtimecov()`'s check of `a` and `b`, which runs at every step, keeps
+  `is.finite()` alone, as the same test would add about 0.2 µs a step.
+  The warnings are D114's and D115's kind: a default of WARDEN that a
+  formula can avoid. The time of an event given a list keeps its
+  message, whose value shows the list. WARDEN checks the outcomes of the
+  first patient at the start and stops on several values in its words
+  first. The kept items are checked with the outcomes, one test of each
+  at the start and after the rows that set it.
+- **Rejected:** a function of PEx Easy's own for the times (one more name
+  to learn); taking the first vector of the list in the translation (the
+  script would no longer be the formula written); a hint in the message
+  of an event's time (code in every check of the script).
+- **[discuss]:** (1) `[[`, as WARDEN's users write
+  `draw_tte(1, "poisgamma", 0.5, obs_time = 20)[[1]]`: D86 left `[[` out
+  of phase 1 with `$`, and its test refuses `c(1, 2)[[1]]` (progress.md
+  5.1 item 66). A formula names only the model's values and the built-in
+  names, all data, and the names that hold environments (resources and
+  streams) are refused outside their functions, so `[[` would reach
+  nothing that `[` does not. `unlist()` joins the times of several draws
+  (more than one at once), where `[[` picks one. Allow `[[` in
+  simulation formulas?

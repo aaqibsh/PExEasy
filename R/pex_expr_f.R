@@ -160,10 +160,11 @@
 # The functions of patient-level simulations' formulas (D86), which WARDEN
 # evaluates for one patient at a time, so min() and max() are R's own. An
 # item can have the name of a base function, such as c: R skips values that
-# are not functions when it looks up the function of a call.
+# are not functions when it looks up the function of a call. unlist() gives
+# the values of a list, such as the times "poisgamma" draws (D130).
 .pex_des_funs <- c(
   .pex_operators, "&&", "||", "%in%", "if", "[", ":", .pex_math_funs,
-  "is.na", "is.finite", "as.numeric", "as.integer",
+  "is.na", "is.finite", "as.numeric", "as.integer", "unlist",
   "c", "rep", "seq", "seq_len", "length", "sum", "mean", "cumsum", "cumprod", "prod", "rev",
   "which.min", "which.max", "findInterval", "any", "all",
   "matrix", "nrow", "ncol", "t", "diag", "%*%", "sample", "sample.int", "draw_n",

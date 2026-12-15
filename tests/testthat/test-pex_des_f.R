@@ -1810,6 +1810,208 @@ test_that("draw_tte()'s arguments that pex_validate() lets be negative come from
   }
 })
 
+# Exacerbations at the times a Poisson process, or a Poisson-gamma one,
+# draws for each patient up to year 4, the end; each costs 1.
+recurrent_model <- function(draw) {
+  pex_model(
+    type = "des", name = "Recurrent events",
+    settings = pex_settings(discount_costs = 0, discount_effects = 0, patients = 200L),
+    strategies = c("A", "B"),
+    items = data.frame(name = c("times", "n", "c_exac"),
+                       level = c("patient", "patient_strategy", "patient_strategy"),
+                       expression = c(draw, "0", "0")),
+    events = data.frame(name = c("exacerbation", "end")),
+    reactions = data.frame(
+      event = c("", "", "exacerbation", "exacerbation", "exacerbation", "end"),
+      action = c("schedule", "schedule", "set", "set", "schedule", "end"),
+      target = c("exacerbation", "end", "n", "c_exac", "exacerbation", ""),
+      expression = c("c(times, Inf)[1]", "4", "n + 1", "1", "c(times, Inf)[n + 1]", "")),
+    outcomes = data.frame(variable = "c_exac", kind = "cost", accrual = "instant"))
+}
+
+test_that("[[ reads the list of times that \"poisgamma\" draws for a patient", {
+  m <- recurrent_model("draw_tte(1, \"poisgamma\", 0.5, obs_time = 4)[[1]]")
+  expect_identical(nrow(des_checks(m)), 0L)
+  r <- pex_run(m)
+  count <- r$patients$cost_undisc
+  expect_identical(sum(count), sum(r$events$count[r$events$event == "exacerbation"]))
+  expect_equal(mean(count), 0.5 * 4, tolerance = 0.1)
+  same <- pex_run(recurrent_model("rpoisgamma(1, 0.5, obs_time = 4)[[1]]"))
+  expect_identical(same$patients$cost_undisc, count)
+  mixed <- pex_run(recurrent_model("draw_tte(1, \"poisgamma\", 0.5, 2, obs_time = 4)[[1]]"))
+  same <- pex_run(recurrent_model("rpoisgamma(1, 0.5, 2, obs_time = 4)[[1]]"))
+  expect_identical(same$patients$cost_undisc, mixed$patients$cost_undisc)
+  expect_equal(mean(mixed$patients$cost_undisc), 0.5 * 4, tolerance = 0.1)
+  expect_gt(var(mixed$patients$cost_undisc), var(count))
+})
+
+test_that("[[ takes names, and is refused where [ is and outside simulations", {
+  m <- pex_test_des()
+  m$items$expression[1] <- "c(low = cost_on / 2, high = 2 * cost_on)[[\"high\"]]"
+  expect_identical(nrow(des_checks(m)), 0L)
+  m2 <- pex_test_des()
+  m2$items$expression[1] <- "2 * cost_on"
+  expect_identical(pex_run(m)$patients, pex_run(m2)$patients)
+  m$reactions$expression[3] <- "c(5, 6)[[]]"
+  expect_des_check(m, "Reactions", "formula: a function argument is missing\\.$")
+  s <- pex_test_des_stream()
+  s$reactions$expression[5] <- "cost_check + s[[1]]"
+  expect_des_check(s, "Reactions", "draw_n\\(s\\) or random_n\\(s\\)")
+  b <- beds_model()
+  b$reactions$expression[1] <- "t_ill + beds[[1]]"
+  expect_des_check(b, "Reactions", "the resource 'beds' is used through its functions")
+  m <- pex_test_des()
+  m$calculations <- data.frame(name = "x2", expression = "c(1, 2)[[2]]")
+  expect_des_check(m, "Calculations", "'\\[\\[' is not allowed in formulas")
+})
+
+test_that("an outcome given a list stops the run in plain words", {
+  m <- pex_test_des()
+  m$reactions$expression[4] <- "rpoisgamma(1, 2, obs_time = 10)"
+  expect_des_check(m, "Run", "an outcome is missing or not one number: .*c_inst = list\\(c\\(")
+})
+
+test_that("a \"poisgamma\" draw without obs_time warns that it draws the first year's events", {
+  m <- pex_test_des()
+  m$items <- rbind(m$items, data.frame(
+    name = c("z1", "z2", "z3", "z4"), description = "", level = "patient", output = FALSE,
+    expression = c("draw_tte(1, \"poisgamma\", 0.5)[[1]]", "rpoisgamma(1, 0.5, 2)[[1]]",
+                   "draw_tte(1, \"poisgamma\", 0.5, obs_time = 1)[[1]]",
+                   "rpoisgamma(1, 0.5, 2, 10)[[1]]")))
+  m$reactions$condition[4] <- "length(draw_tte(1, \"poisgamma\", 0.5, 2)[[1]]) > 0"
+  expect_identical(nrow(des_checks(m)), 0L)
+  w <- des_checks(m, "warning")$message
+  rest <- paste("gives the times of the events up to obs_time, which is 1 when it is not given,",
+                "so the events after the first year are left out. Give obs_time, such as",
+                "obs_time = 1 for one year or obs_time = 100 for a lifetime.")
+  expect_setequal(w[grepl("obs_time", w)], c(
+    paste("Item 'z1': draw_tte() with \"poisgamma\"", rest),
+    paste("Item 'z2': rpoisgamma()", rest),
+    paste("Reactions row 4 (event 'check'): draw_tte() with \"poisgamma\"", rest)))
+})
+
+test_that("draw_tte()'s arguments given twice, seeds set.seed() cannot take and dots are refused", {
+  m <- pex_test_des()
+  with_row3 <- function(f) {
+    m$reactions$expression[3] <- f
+    m
+  }
+  refused <- c(
+    "draw_tte(1, \"poisgamma\", 0.5, obs_time = 1, obs_time = \"a\")" =
+      "formula: draw_tte\\(\\): the argument 'obs_time' is given more than once\\.$",
+    "draw_tte(1, \"exp\", -1, seed = 3e9)" = paste0(
+      "draw_tte\\(\\): seed must be a number from -2147483647 to 2147483647, which ",
+      "set\\.seed\\(\\) takes, not 3e\\+09\\.$"),
+    "draw_tte(1, \"exp\", -1, seed = \"a\")" =
+      "draw_tte\\(\\): seed must be a finite number, not \"a\"\\.$",
+    "draw_tte(1, \"beta\", 2, 3, beta_txx = 1)" = paste0(
+      "draw_tte\\(\\): the distribution 'beta' takes no argument 'beta_txx'; it takes coef1, ",
+      "coef2 and seed\\.$"),
+    "draw_tte(1, \"beta\", 2, 3, beta = 0.5)" =
+      "the distribution 'beta' does not use beta_tx; remove 'beta'\\.$",
+    "draw_tte(1, \"poisgamma\", 0.5, b = 2)" =
+      "the distribution 'poisgamma' does not use beta_tx; remove 'b'\\.$",
+    "draw_tte(1, \"mvnorm\", 3, 1, beta_tx = 0, empirical = TRUE)" = paste0(
+      "draw_tte\\(\\): empirical = TRUE gives times whose mean and covariance are exactly ",
+      "coef1 and coef2, which one time cannot have \\(it gives NaN\\); draw two or more, or ",
+      "remove empirical\\.$"),
+    "draw_tte(1, \"exp\", ...)" = "formula: unknown name '\\.\\.\\.'\\.$",
+    "qtimecov(0.4, 0.1, ...)" = "formula: unknown name '\\.\\.\\.'\\.$",
+    "adj_val(0, 4, by = 1, ..1)" = "formula: unknown name '\\.\\.1'\\.$",
+    "qcond_exp(0.4, ...)" = "formula: unknown name '\\.\\.\\.'\\.$")
+  for (f in names(refused)) expect_des_check(with_row3(f), "Reactions", refused[[f]])
+  m$items <- rbind(m$items, data.frame(
+    name = "z1", description = "", level = "patient", output = FALSE,
+    expression = "draw_tte(2, \"mvnorm\", 3, 1, beta_tx = 0, empirical = TRUE)"))
+  expect_identical(nrow(des_checks(m)), 0L)
+})
+
+test_that("unlist() reads the times that \"poisgamma\" draws for a patient", {
+  m <- recurrent_model("unlist(draw_tte(1, \"poisgamma\", 0.5, obs_time = 4))")
+  expect_identical(nrow(des_checks(m)), 0L)
+  r <- pex_run(m)
+  count <- r$patients$cost_undisc
+  expect_equal(sum(count), sum(r$events$count[r$events$event == "exacerbation"]))
+  expect_equal(mean(count), 0.5 * 4, tolerance = 0.1)
+  same <- pex_run(recurrent_model("unlist(rpoisgamma(1, 0.5, obs_time = 4))"))
+  expect_identical(same$patients$cost_undisc, count)
+  mixed <- pex_run(recurrent_model("unlist(draw_tte(1, \"poisgamma\", 0.5, 2, obs_time = 4))"))
+  same <- pex_run(recurrent_model("unlist(rpoisgamma(1, 0.5, 2, obs_time = 4))"))
+  expect_identical(same$patients$cost_undisc, mixed$patients$cost_undisc)
+  expect_equal(mean(mixed$patients$cost_undisc), 0.5 * 4, tolerance = 0.1)
+  expect_gt(var(mixed$patients$cost_undisc), var(count))
+})
+
+test_that("unlist() keeps the refusals of streams and resources, and only simulations take it", {
+  s <- pex_test_des_stream()
+  s$reactions$expression[5] <- "cost_check + unlist(s)"
+  expect_des_check(s, "Reactions", "draw_n\\(s\\) or random_n\\(s\\)")
+  b <- beds_model()
+  b$reactions$expression[1] <- "t_ill + unlist(beds)"
+  expect_des_check(b, "Reactions", "the resource 'beds' is used through its functions")
+  m <- pex_test_des()
+  m$calculations <- data.frame(name = "x2", expression = "unlist(2)")
+  expect_des_check(m, "Calculations", "'unlist' is not allowed in formulas")
+})
+
+test_that("a \"poisgamma\" draw without obs_time warns, in items that hold its list", {
+  m <- pex_test_des()
+  m$items <- rbind(m$items, data.frame(
+    name = c("z1", "z2", "z3", "z4"), description = "", level = "patient", output = FALSE,
+    expression = c("draw_tte(1, \"poisgamma\", 0.5)", "rpoisgamma(1, 0.5, 2)",
+                   "draw_tte(1, \"poisgamma\", 0.5, obs_time = 1)", "rpoisgamma(1, 0.5, 2, 10)")))
+  m$reactions$condition[4] <- "length(unlist(draw_tte(1, \"poisgamma\", 0.5, 2))) > 0"
+  expect_identical(nrow(des_checks(m)), 0L)
+  w <- des_checks(m, "warning")$message
+  expect_identical(sum(grepl("obs_time", w)), 3L)
+  expect_match(w, "^Item 'z1': draw_tte\\(\\) with \"poisgamma\" gives the times", all = FALSE)
+  expect_match(w, "^Item 'z2': rpoisgamma\\(\\) gives the times", all = FALSE)
+  expect_match(w, "^Reactions row 4 \\(event 'check'\\): draw_tte\\(\\) with \"poisgamma\"",
+               all = FALSE)
+})
+
+test_that("rpoisgamma()'s return_ind_rate and return_df are refused before the run", {
+  m <- recurrent_model("unlist(rpoisgamma(1, 0.5, 2, obs_time = 4, return_ind_rate = TRUE))")
+  expect_des_check(m, "Items", paste0("rpoisgamma\\(\\): return_ind_rate makes it return more ",
+                                      "than the times; remove it\\.$"))
+  m$items$expression[1] <- "unlist(rpoisgamma(1, 0.5, obs_time = 4, return_df = FALSE))"
+  expect_des_check(m, "Items", "rpoisgamma\\(\\): return_df makes it return more")
+  m$items$expression[1] <- "unlist(rpoisgamma(1, 0.5, 2, 4, 50, 1, TRUE))"
+  expect_des_check(m, "Items", "rpoisgamma\\(\\): return_ind_rate makes it return more")
+  m$items$expression[1] <- "unlist(rpoisgamma(1, 0.5, obs_time = 4, return_i = TRUE))"
+  expect_des_check(m, "Items", "rpoisgamma\\(\\): return_ind_rate makes it return more")
+  m$items$expression[1] <- "unlist(rpoisgamma(1, 0.5, obs_time = 4, rate2 = 1))"
+  expect_des_check(m, "Items", "rpoisgamma\\(\\): unused argument \\(rate2 = 1\\)")
+  m$items$expression[1] <- "unlist(rpoisgamma(1, 0.5, 2, obs_time = 4, t_reps = 50))"
+  expect_identical(nrow(des_checks(m)), 0L)
+})
+
+test_that("an item kept for each patient stops the run where it is not one number", {
+  draw <- "unlist(draw_tte(1, \"poisgamma\", 0.5, obs_time = 4))"
+  m <- recurrent_model(draw)
+  m$items$output[1] <- TRUE
+  expect_des_check(m, "Run", paste0("patient [0-9]+, at the start\\): item 'times' is kept for ",
+                                    "each patient, so it must be one number, not "))
+  m <- recurrent_model(draw)
+  m$items <- rbind(m$items, data.frame(name = "left", description = "",
+                                       level = "patient_strategy", expression = "0",
+                                       output = TRUE))
+  m$reactions <- rbind(m$reactions, data.frame(
+    event = "exacerbation", strategy = "", action = "set", target = "left",
+    expression = "times[times > time]", condition = ""))
+  expect_des_check(m, "Run", paste0("event 'exacerbation', time [^)]+\\): item 'left' is kept ",
+                                    "for each patient, so it must be one number, not "))
+  m <- recurrent_model(draw)
+  m$items <- rbind(m$items, data.frame(name = "first", description = "", level = "patient",
+                                       expression = "c(times, NA)[1]", output = TRUE))
+  expect_identical(nrow(des_checks(m)), 0L)
+  r <- pex_run(m)
+  none <- r$patients$cost_undisc == 0
+  expect_true(any(none))
+  expect_true(all(is.na(r$patients$first[none])))
+  expect_true(all(r$patients$first[!none] > 0 & r$patients$first[!none] <= 4))
+})
+
 test_that("qtimecov() warns of a distribution other than \"exp\" with dt above 0.1, refuses dt or max_time of 0", {
   m <- pex_test_des()
   m$items <- rbind(m$items, data.frame(

@@ -874,6 +874,26 @@ a value in a way `testServer()` cannot show it:
    review, the checks refuse it; they pass the first). With
    permission, the two would be the formulas of items, the second with
    `n_chosen = 2`; a probe finds no error then.
+65. (10.48, a bug of the new test) `test-pex_des_f.R`: "[[ reads the
+   list of times that "poisgamma" draws for a patient" compares the
+   sum of the patients' costs, a double, with the sum of the counts of
+   `exacerbation`, an integer, by `expect_identical()`, which fails
+   for 806 and 806L although each cost of 1 is one event. With
+   permission, `expect_equal()`. The block also waits for item 66.
+66. (10.48, a decision a test contradicts) `[[` in simulation formulas
+   is held as D130's [discuss] (1). D86's block "simulation formulas
+   allow only the listed functions" (L100) lists `"c(1, 2)[[1]]"` among
+   the formulas refused. With permission, that formula would leave the
+   list, `"[["` would join `.pex_des_funs`, and 10.48's three blocks
+   written for it would pass as written (item 65 aside). Until then
+   they fail: "[[ reads the list of times that "poisgamma" draws for a
+   patient" and "[[ takes names, and is refused where [ is and outside
+   simulations" on "'[[' is not allowed in formulas" at the item they
+   change, and "a "poisgamma" draw without obs_time warns that it draws
+   the first year's events" on 5 errors where it expects none, and on
+   no warnings of `obs_time`, as its items read the list with
+   `[[1]]`. 10.48's blocks of `unlist()` test the same with items that
+   hold the list.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -19523,3 +19543,215 @@ fixes: the five test files fail in the same blocks, the two draw_tte
 blocks at the same four calls, and the 19 examples give the same
 checks as with HEAD's code. Tests of the fixes: in a later batch's
 test step.
+
+### 10.48 Lists in simulation formulas: the times of "poisgamma"
+
+Design (10.48). "poisgamma" draws of WARDEN's `draw_tte()` and
+`rpoisgamma()` give a list with one vector of times per draw: the
+times of a patient's recurring events (exacerbations, admissions) up
+to `obs_time`. Probes find: (1) an item holding the list passes
+`pex_validate()` without a word, and no formula can read it: `[[` is
+refused ("'[[' is not allowed in formulas"), `times[1]` is again a
+list, `sum()`, `min()` and `as.numeric()` stop on a list, and
+`unlist()` is refused; (2) the list as an event's time stops the trial
+run with "the time of event 'death' must be one number, or Inf if it
+does not happen, not list(c(0.41, 2.01, 6.73, ..."; (3) the list as an
+outcome stops the run in R's words, "default method not implemented
+for type 'list'", as the check of the outcomes calls `is.finite()` on
+it; (4) the times are those up to `obs_time`, which is 1 when it is
+not given, so a draw without it in a model of a lifetime gives the
+events of the first year only, without a word.
+
+`[[` is allowed in simulation formulas, as `[` is: `x[[1]]` is the
+first value of a list, `x[["name"]]` the value of that name, and
+`draw_tte(1, "poisgamma", 0.5, obs_time = 20)[[1]]` the times of the
+patient's events, a vector of numbers (none when no event happens
+before `obs_time`). D86 left `[[` out of phase 1 with `$`: a formula
+can name only the model's values and the built-in names, all data
+(numbers, text, TRUE or FALSE, vectors, matrices and lists), and the
+two kinds of names that hold environments, resources and random
+streams, are refused unless they are passed to their functions, so
+`[[` reaches nothing that `[` does not. Cohort models' formulas and
+the calculations, which PEx Easy evaluates for all runs at once in its
+sandbox, keep refusing it. Rejected: `unlist()`, which joins the times
+of several draws and, for `rpoisgamma(..., return_ind_rate = TRUE)`,
+the times with the rates; a function of PEx Easy's own for the times
+(one more name to learn, where WARDEN's users write `[[1]]`); taking
+the first vector of the list in the translation (the script would no
+longer be the formula written).
+
+The check of the outcomes tests that a value is a plain value
+(`is.atomic()`) before `is.finite()`, so a list stops the run in
+PEx Easy's words ("an outcome is missing or not one number: c_inst =
+list(...)"); it runs after each event, for the outcomes its rows set,
+and costs about 0.2 us an outcome. The check of `qtimecov()`'s `a` and
+`b`, which runs at every step, keeps `is.finite()` alone: the same
+test would add about 0.2 us a step (0.6 to 0.85 us in a probe), and
+a list there stops the run in R's words, as several values do; its
+comment, which says that formulas give no lists, is corrected.
+`pex_validate()` warns of a "poisgamma" draw without `obs_time`, as it
+warns of WARDEN's other defaults that a formula can avoid (D114,
+D115). The time of an event that is given a list keeps its message,
+whose deparsed value shows the list: a hint would be code in every
+check of the script.
+
+Specification (10.48).
+
+1. The formulas of a simulation's items, reactions and conditions can
+   use `[[`, which `.pex_check_des_ast()` checks as any function of
+   the list: `x[[k]]`, `x[["name"]]`, and `m[[i, j]]` of a matrix.
+   `x[[]]` is refused ("a function argument is missing."), and so are
+   the names of resources and random streams ("the resource 'beds' is
+   used through its functions, such as n_free(beds) or seize(beds).").
+   The formulas of cohort models, trees and calculations keep refusing
+   it.
+2. The check of the outcomes after each event takes a value that is
+   not a plain value as not one number: "an outcome is missing or not
+   one number: c_inst = list(c(0.41, 2.01))".
+3. `pex_validate()` warns of `draw_tte()` with "poisgamma" written in
+   the formula and of `rpoisgamma()`, each without `obs_time`, at the
+   item's or the reaction's row: "draw_tte() with "poisgamma" gives
+   the times of the events up to obs_time, which is 1 when it is not
+   given, so the events after the first year are left out. Give
+   obs_time, such as obs_time = 1 for one year or obs_time = 100 for a
+   lifetime." (`rpoisgamma()` for `rpoisgamma()`).
+4. The comment of `.pex_qtimecov_check()` says that a list stops the
+   run in R's words.
+5. Tests (simulations): (a) a model whose patients' item holds
+   `draw_tte(1, "poisgamma", 0.5, obs_time = 4)[[1]]`, whose event
+   `exacerbation` is scheduled at `c(times, Inf)[1]` at the start and
+   at `c(times, Inf)[n + 1]` after each, and whose instant cost of 1
+   counts them: no errors, each patient's undiscounted cost the same
+   as with `rpoisgamma(1, 0.5, obs_time = 4)[[1]]` (`draw_tte()` calls
+   it with the same numbers), and a mean count near 0.5 x 4; the same
+   with theta 2; (b) `[[` with a name; (c) the refusals of item 1;
+   (d) item 2; (e) item 3, and no warning with `obs_time`; (f)
+   10.47's review fixes 1 to 3 and 5 to 7 (draw_tte(), and `...` in
+   `qtimecov()`, `adj_val()` and a compiled helper). (Model) fix 4, a
+   matrix with some columns without names.
+6. Documentation: the formula reference (`x[[i]]` with `x[i]`, and
+   "poisgamma" in the row of `draw_tte()`); `?pex_model`; NEWS; D130
+   (new) and a pointer in D86; the index; progress; CLAUDE.md.
+7. Found on the way: `print()` of `pex_validate()`'s checks with some
+   of their columns (`ch[ch$severity == "error", c("section",
+   "message")]`) printed "0 errors and 0 warnings:" and no rows, as it
+   reads the column `severity`; without its three columns it prints
+   the rows as a data frame. Test (model).
+
+Plan (10.48). (a) Test blocks in `test-pex_des_f.R` after "draw_tte()'s
+arguments that pex_validate() lets be negative come from its table"
+(items 1 to 3, 5a to 5f's simulations), and in `test-pex_model_f.R`
+after 10.47's block of matrices (fix 4). Run them: they fail, except
+those of 10.47's fixes, which are in. (b) `R/pex_expr_f.R`: "[[" in
+`.pex_des_funs`. `R/pex_des_f.R`: `is.atomic()` in the outcome check;
+two warnings in `.pex_check_des_calls()`; the comment of
+`.pex_qtimecov_check()`. `R/pex_model_f.R`: `print.pex_checks()`
+without its columns. (c) The formula reference; roxygen and
+re-document; NEWS; D130 and D86; the index; CLAUDE.md; the full suite
+against 10.47's; code review; commit and push.
+
+Plan review (10.48). Each item has its steps: 1 (a, b), 2 (a, b), 3
+(a, b), 4 (b), 5 (a), 6 (c), 7 (a, b). `[[` is one name more in the
+list that `.pex_check_des_ast()` checks, so a formula's check costs
+nothing more; the translation and WARDEN's reading of the rows
+(`extract_from_reactions()`) treat it as any call, and renames
+(`.pex_rename_symbols()`) leave its text indexes alone. The outcome
+check's one more test runs only for the outcomes an event's rows set.
+No example uses `[[`, "poisgamma" or `rpoisgamma()`, so `pex_validate()`
+of the 19 examples must give the same checks as before, and the suite
+the same failures as 10.47's. 5.1 items 63 and 64 stay as they are
+(they need permission); the new blocks draw the times in items.
+
+Amendment 1 (10.48). The green run found that `[[` breaks the block
+"simulation formulas allow only the listed functions" (D86's phase 1),
+which expects `c(1, 2)[[1]]` to be refused: a test of a decision, not
+a test bug. As for 5.1 item 56, a change that a test contradicts waits
+for your permission: `[[` is held as D130's [discuss] (1), with the
+change of that block as 5.1 item 66, and formulas read the list with
+`unlist()`, which no test refuses: `unlist(draw_tte(1, "poisgamma",
+0.5, obs_time = 20))` is the times of the patient's events (of one
+draw; it joins the times of several). Item 1 becomes: the formulas of
+a simulation's items, reactions and conditions can use `unlist()`, the
+names of resources and random streams stay refused in it, and the
+formulas of cohort models, trees and calculations keep refusing it.
+The three blocks written for `[[` ("[[ reads the list of times ...",
+"[[ takes names ...", and "a "poisgamma" draw without obs_time ...",
+whose items read the list with `[[1]]`) fail until then (5.1 item
+66), and one expectation of the first compares a sum of costs, a
+double, with a count of events, an integer, by `expect_identical()`
+(5.1 item 65). New blocks test the amended item 1 and item 3 with
+items that hold the list.
+
+Results (10.48), first part. The 19 examples give the same checks as
+at 10.47's commit. The full suite: 38 files, 1,204 blocks (10 new),
+37 failing: 10.47's 34 and the three `[[` blocks (5.1 items 65, 66).
+
+Code review (10.48). Four findings: (1, important) with `unlist()`, a
+formula reads what `rpoisgamma(..., return_ind_rate = TRUE)` returns,
+the times and the patient's rate, which `draw_tte()` refuses for
+"poisgamma" and no check refuses in `rpoisgamma()` (with no theta, R
+stops: "object 'rate_par' not found"), or with `return_df = TRUE` the
+columns of a table; (2, pre-existing) an item kept for each patient
+(`output = TRUE`) whose length changes from patient to patient, as an
+item of times does, stops the run at the last patient with
+data.table's "Some items of .SDcols are not column names: [times]",
+not PEx Easy's message; (3, nit) NEWS and D130 say an outcome given a
+list stops with PEx Easy's message, but WARDEN checks the outcomes of
+the first patient at the start first, and stops on several values in
+its words; (4, nit) the NEWS bullet of `print()` names no issue.
+Fixes: 1 and 2 as Amendment 2; 3 in NEWS and D130; 4 needs none (no
+issue or decision is related, as for many other bullets).
+
+Amendment 2 (10.48), from the code review.
+
+8. A call of `rpoisgamma()` in a simulation's formula is matched to
+   WARDEN's arguments before the run, as `draw_tte()`'s is (positions
+   and shortened names count). `return_ind_rate` and `return_df`,
+   which make it return more than the times (a list of the times and
+   the rates, or a table), are refused at the row, whatever their
+   value: "rpoisgamma(): return_ind_rate makes it return more than
+   the times; remove it."; a call that R cannot match, such as one with
+   an argument it does not take, is refused in R's words before the
+   run ("rpoisgamma(): unused argument (rate2 = 1)"), where it stopped
+   the run.
+9. An item kept for each patient is checked as the outcomes are: at
+   the start of each patient in each strategy and after the rows of an
+   event that set it, it must be one value that is a number, TRUE,
+   FALSE or NA (TRUE counts as 1, and a missing value stays missing,
+   as before). Otherwise the run stops at that patient: "item 'times'
+   is kept for each patient, so it must be one number, not c(0.41,
+   2.01)." The check after the run stays.
+10. Tests (simulations): (a) item 8: a draw with `return_ind_rate =
+    TRUE`, with `return_df = FALSE`, with `return_ind_rate` given by
+    position and by a shortened name, and with an argument
+    `rpoisgamma()` does not take, each refused; without them, no
+    error; (b) item 9: an item of times kept stops at the start, an
+    item set by a reaction to the times left stops at the event, and
+    an item kept that is the first time or NA passes, with NA where a
+    patient has no event.
+
+Plan (Amendment 2). (a) The two blocks after 10.48's blocks of
+`unlist()` in `test-pex_des_f.R`; red run. (b) `.pex_check_des_ast()`:
+an `rpoisgamma()` branch before the whitelist, which matches the call
+and refuses the two names; `.pex_des_prepare()`: a check of each kept
+item, with the outcome checks, read by `checks_of()`. (c) NEWS, D130,
+the index; green run of the file, then the suite and the examples
+again. Review: the check of a kept item costs one test of each kept
+item at the start of each patient and after the rows that set it; no
+example keeps an item whose value is not one number, so their results
+and checks stay the same.
+
+Results (10.48). The two blocks of Amendment 2 failed on the refusals
+and the messages they test, then passed. `test-pex_des_f.R`: 101
+blocks, the same 13 failing (10.47's 10 and the three `[[` blocks);
+`test-pex_model_f.R` 80 (item 60), `test-pex_expr_f.R` 27. The 19
+examples give the same checks as at 10.47's commit. The full suite:
+38 files, 1,206 blocks, the same 37 failing as before Amendment 2.
+Messages: "item 'times' is kept for each patient, so it must be one
+number, not c(0.409218782819227, 2.0099433114189)." at the start, and
+"... event 'exacerbation', time 2.01): item 'left' ... not
+numeric(0)." after a reaction; "rpoisgamma(): return_ind_rate makes it
+return more than the times; remove it."; a shortened name that fits
+both is refused in R's words ("argument 4 matches multiple formal
+arguments"). Next (10.49): an example of recurrent events with a
+closed-form check of its counts and costs.

@@ -179,8 +179,9 @@
 # it, .time, if `at_time`. It runs at each step, where each function it calls
 # is looked up through WARDEN's environments, so it calls only is.finite(),
 # which is FALSE for text (which would stop WARDEN's compiled code, or abort R
-# where it is built for debugging), NA, NaN and Inf; formulas give no lists or
-# factors, and several values stop the run with R's message or WARDEN's.
+# where it is built for debugging), NA, NaN and Inf. A list, such as the times
+# of "poisgamma" (D130), and several values stop the run with R's message or
+# WARDEN's: a test of a list would add about 0.2 us to every step.
 .pex_qtimecov_check <- function(dist, par, at_time) {
   p <- .pex_qtimecov_pars[[dist]][[par]]
   ok <- quote(is.finite(.pex_value))
@@ -1003,6 +1004,18 @@
         for (v in a) walk(v)
         return(invisible(NULL))
       }
+      if (fname == "rpoisgamma") {
+        # These make it return the rates or a table with the times, which a
+        # formula cannot tell from the times once unlist() joins them (D130).
+        if (any(vapply(as.list(e)[-1L], is_missing, logical(1)))) {
+          fail("a function argument is missing.")
+        }
+        given <- names(as.list(match_args(.pex_des_seeded$rpoisgamma, e, fname)))
+        more <- intersect(given, c("return_ind_rate", "return_df"))
+        if (length(more) > 0L) {
+          fail("rpoisgamma(): ", more[1L], " makes it return more than the times; remove it.")
+        }
+      }
       if (!fname %in% .pex_des_funs) {
         fail("'", fname, "' is not allowed in formulas. See the formula reference for ",
              "the functions you can use.")
@@ -1300,8 +1313,10 @@
 # (formula or condition); calculations and resources cannot call them.
 # draw_tte() with a normal distribution draws around coef1 minus beta_tx,
 # which is 1 unless it is given (D114). qtimecov() with a distribution other
-# than "exp" gives times that are off, more so with a larger dt (D115). Only
-# a distribution and a dt written in the formula are known before the run.
+# than "exp" gives times that are off, more so with a larger dt (D115).
+# "poisgamma" draws the times of the events up to obs_time, 1 unless it is
+# given (D130). Only a distribution, a dt and an obs_time written in the
+# formula are known before the run.
 .pex_check_des_calls <- function(log, model, comp) {
   warn <- function(fname, template, pick, msg) {
     found <- \(e) .pex_des_has_call(e, fname, template, pick)
@@ -1330,6 +1345,14 @@
              "that are slightly off, later where the hazard rises and earlier where it",
              "falls: about 1% of the mean time with dt = 1, and 20 to 100 times less with",
              "dt = 0.1 (the default)."))
+  one_year <- paste("gives the times of the events up to obs_time, which is 1 when it is not",
+                    "given, so the events after the first year are left out. Give obs_time,",
+                    "such as obs_time = 1 for one year or obs_time = 100 for a lifetime.")
+  warn("draw_tte", .pex_des_seeded$draw_tte,
+       \(m) identical(m[["dist"]], "poisgamma") && is.null(m[["obs_time"]]),
+       paste("draw_tte() with \"poisgamma\"", one_year))
+  warn("rpoisgamma", .pex_des_seeded$rpoisgamma, \(m) is.null(m[["obs_time"]]),
+       paste("rpoisgamma()", one_year))
   invisible(NULL)
 }
 
@@ -1787,12 +1810,15 @@
   }
   # Outcomes must be one number each: WARDEN's totals would leave out a
   # missing value, and its compiled discounting stops on text with an unclear
-  # message (D125). TRUE counts as 1.
+  # message (D125). TRUE counts as 1. A list, such as the times "poisgamma"
+  # draws, is not one number: is.finite() would stop on it in R's words.
   values <- oc$variable
   outcome_check <- reads <- list()
   if (length(values) > 0L) {
     vars <- lapply(values, as.name)
-    tests <- lapply(vars, \(v) list(bquote(length(.(v)) == 1L), bquote(is.finite(.(v)))))
+    tests <- lapply(vars, function(v) {
+      list(bquote(length(.(v)) == 1L), bquote(is.atomic(.(v))), bquote(is.finite(.(v))))
+    })
     ok <- Reduce(\(x, y) call("&&", x, y), unlist(tests, recursive = FALSE))
     parts <- unlist(lapply(seq_along(values), function(j) {
       list(paste0(if (j == 1L) "an outcome is missing or not one number: " else ", ",
@@ -1818,6 +1844,18 @@
         "stop", sub("^Outcome ", "outcome ", .pex_cycle_rule(oc$variable[k], part))))))
       reads <- c(reads, list(nm))
     }
+  }
+  # An item kept for each patient must be one value, as WARDEN's table of the
+  # patients' values otherwise stops at the end of the run in data.table's
+  # words. TRUE counts as 1, and NA stays a missing value.
+  for (nm in it$name[it$output]) {
+    v <- as.name(nm)
+    ok <- bquote(length(.(v)) == 1L && (is.numeric(.(v)) || is.logical(.(v))))
+    outcome_check <- c(outcome_check, list(call("if", .pex_des_not(ok), as.call(c(
+      list(as.name("stop"), paste0("item ", .pex_q(nm), " is kept for each patient, so it ",
+                                   "must be one number, not "),
+           call("deparse", v, nlines = 1L, control = NULL), "."), call. = FALSE)))))
+    reads <- c(reads, list(nm))
   }
   # The start has every check; an event, those of the values its rows set.
   # Formulas cannot assign, and WARDEN only sets instant outcomes to 0 before

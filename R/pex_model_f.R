@@ -468,16 +468,21 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' schedule for every strategy its row is for (`Inf` when none of those rows
 #' applied). Besides the functions of other formulas, simulation formulas can
 #' use text in quotes, `if (...) a else b`, `&&`, `||`, `x[k]`, `c()`,
-#' `rep()`, `seq()`, `sum()`, `length()`, random numbers such as `rexp()`
-#' and `runif()`, quantile and distribution functions such as `qexp()`,
-#' WARDEN's [draw_tte()] and, in reactions to events, `get_event("name")`
-#' (the time an event is scheduled for), `has_event("name")` and
-#' `next_event_time()` (the time of the patient's next event; an error in
-#' the reaction to the last one, such as death). A call of `draw_tte()` is
-#' checked before the run: its distribution, the coefficients the
-#' distribution needs and uses, the arguments after `coef3`, which take
-#' their full names (`beta_tx`, `seed`), and the numbers written in the
-#' formula. WARDEN's
+#' `rep()`, `seq()`, `sum()`, `length()`, `unlist()`, random numbers such as
+#' `rexp()` and `runif()`, quantile and distribution functions such as
+#' `qexp()`, WARDEN's [draw_tte()] and, in reactions to events,
+#' `get_event("name")` (the time an event is scheduled for),
+#' `has_event("name")` and `next_event_time()` (the time of the patient's
+#' next event; an error in the reaction to the last one, such as death). A
+#' call of `draw_tte()` is checked before the run: its distribution, the
+#' coefficients the distribution needs and uses, the arguments after
+#' `coef3`, which take their full names (`beta_tx`, `seed`), and the numbers
+#' written in the formula. `"poisgamma"` (and WARDEN's [rpoisgamma()]) draws
+#' the times of a patient's recurring events up to `obs_time`, 1 unless it
+#' is given, as a list, whose times `unlist()` reads (`return_ind_rate` and
+#' `return_df`, which make it return more, are refused):
+#' `unlist(draw_tte(1, "poisgamma", rate, obs_time = 100))`; [pex_validate()]
+#' warns of a draw without `obs_time`. WARDEN's
 #' `qtimecov(luck, a, b, dist, dt, max_time, start_time)` gives the time to an
 #' event whose distribution's parameters `a` and `b` are formulas in which `at`
 #' is the time: the rate of `"exp"` (no `b`); the shape and rate of `"gamma"`;
@@ -641,13 +646,15 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   `"patient_strategy"`, the default: each patient's own in each strategy),
 #'   `expression` (a formula; random numbers drawn at the patient levels
 #'   differ between patients) and `output` (`TRUE` keeps each patient's last
-#'   value in the results). An item whose formula is `random_stream(n)` is a
-#'   stream of n random numbers for each patient, used in formulas through
-#'   `draw_n(stream)` (the next number) and `random_n(stream)` (the last one
-#'   drawn or set, which must come first). A stream made for each patient is
-#'   shared by the strategies, which draw from it in turn, and one made for each
-#'   patient in each strategy holds other numbers in each strategy: numbers the
-#'   strategies should share are drawn in items at the patient level, such as
+#'   value in the results; such an item must be one number, `TRUE`, `FALSE`
+#'   or `NA`, which the run checks). An item whose formula is
+#'   `random_stream(n)` is a stream of n random numbers for each patient,
+#'   used in formulas through `draw_n(stream)` (the next number) and
+#'   `random_n(stream)` (the last one drawn or set, which must come
+#'   first). A stream made for each patient is shared by the strategies,
+#'   which draw from it in turn, and one made for each patient in each
+#'   strategy holds other numbers in each strategy: numbers the strategies
+#'   should share are drawn in items at the patient level, such as
 #'   `runif(1)`.
 #' @param events For a simulation, the names of the events (two characters
 #'   or more), or a data frame with `name` and `description`. When events
@@ -3568,6 +3575,9 @@ print.pex_model <- function(x, ...) {
 
 #' @export
 print.pex_checks <- function(x, ...) {
+  # Checks with some of their columns, such as ch[, c("section", "message")],
+  # print as the data frame they are.
+  if (!all(c("severity", "section", "message") %in% names(x))) return(NextMethod())
   if (nrow(x) == 0L) {
     cat("No problems found.\n")
     return(invisible(x))

@@ -337,6 +337,13 @@ test_that("pex_model() names the unknown columns of a section given as a matrix"
   expect_no_warning(pex_model(states = cbind(name = c("A", "B"), initial = c(1, 0))))
 })
 
+test_that("pex_model() names the columns without names of a matrix whose others have names", {
+  p <- cbind(name = c("a", "b"), value = c(1, 2), c(0.1, 0.2))
+  expect_warning(m <- pex_model(parameters = p),
+                 "ignored: columns without names of 'parameters'.", fixed = TRUE)
+  expect_equal(m$parameters$value, c(1, 2))
+})
+
 test_that("pex_model keeps a budget table without its blank rows and it changes no result", {
   m <- pex_test_budget()
   expect_equal(nrow(m$budget), 6)
@@ -1629,4 +1636,11 @@ test_that("pex_checklist asks for observed survival in models with survival curv
 test_that("print methods run", {
   expect_output(print(pex_test_three_state()), "Three-state")
   expect_output(print(pex_validate(pex_test_three_state())), "No problems|error|warning")
+})
+
+test_that("checks printed with some of their columns show their rows", {
+  ch <- pex_validate(pex_test_des())
+  expect_output(print(ch[, c("section", "message")]), "the first event of 1 of 1 patients",
+                fixed = TRUE)
+  expect_false(any(grepl("0 errors", capture.output(print(ch[, c("section", "message")])))))
 })
