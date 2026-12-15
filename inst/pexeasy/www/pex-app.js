@@ -1,5 +1,6 @@
-// PEx Easy: the view (D85), and the mark of unsaved changes (D83). Both the
-// desktop and the web version load this script, in the page's head.
+// PEx Easy: the view (D85), the mark of unsaved changes (D83) and the number
+// boxes of Build a model step by step (D124). Both the desktop and the web
+// version load this script, in the page's head.
 (function () {
   "use strict";
 
@@ -103,6 +104,34 @@
   window.Shiny.addCustomMessageHandler("pex-sync", function (n) {
     window.Shiny.setInputValue("pex_sync", n, { priority: "event" });
   });
+
+  // The number boxes of Build a model step by step (D124). A box whose text
+  // is not a number, such as "10%", has no value in the browser, so Shiny's
+  // own binding would report it as blank, which the dialog reads as 0; this
+  // binding reports the text instead, and the dialog refuses it. Its priority
+  // puts it before Shiny's own.
+  var numberBox = new window.Shiny.InputBinding();
+  window.jQuery.extend(numberBox, {
+    find: function (scope) {
+      return window.jQuery(scope).find("input.pex-wz-number");
+    },
+    getValue: function (el) {
+      if (el.validity && el.validity.badInput) return "not a number";
+      var text = el.value.trim();
+      return text === "" ? null : Number(text);
+    },
+    subscribe: function (el, callback) {
+      window.jQuery(el).on("input.pexWizard", function () { callback(true); });
+      window.jQuery(el).on("change.pexWizard", function () { callback(false); });
+    },
+    unsubscribe: function (el) {
+      window.jQuery(el).off(".pexWizard");
+    },
+    getRatePolicy: function () {
+      return { policy: "debounce", delay: 250 };
+    }
+  });
+  window.Shiny.inputBindings.register(numberBox, "pexeasy.wizardNumber", 10);
 
   // Browsers show their own question and ignore any text of the page's.
   window.addEventListener("beforeunload", function (event) {

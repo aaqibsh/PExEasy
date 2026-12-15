@@ -4433,3 +4433,56 @@ later), **Open** (needs your input before going further).
   exact values for most plots)? (4) Should the cost-effectiveness plane
   read the shares of the samples in each quadrant and under the
   threshold, rather than single samples?
+
+### D124. Models built from plain questions — Adopted **[discuss]**
+
+- **What:** *Build a model step by step* on the Start page opens a
+  dialog of eight steps for researchers without training in health
+  economics (tier 2, roadmap 6.1): the question and strategies; the
+  health states, from a common shape; the people's age, death from other
+  causes, the time horizon and the cycle; the moves between states as
+  numbers of 100 people a year; what each strategy changes, as hazard
+  ratios; the yearly costs; the quality of life; and a review, *Is this
+  sensible?*, which runs the model and shows what it implies (years
+  lived, when half have died, the share alive at the end, years in each
+  state, costs) above prompts on unusual answers. *Create* opens a
+  Markov model whose parameters hold the questions and answers, and
+  whose formulas convert them.
+- **Why:** tier-2 users know their decision, the course of the disease
+  and numbers from studies, but not the vocabulary of models; D64's
+  dialog gave them an outline without values. Asking for numbers in the
+  form studies report them (per year, out of 100, hazard ratios) and
+  showing what they imply lets them build and check a model they can
+  read and an expert can review.
+- **How:** conventions get defaults and evidence does not: names, a
+  yearly cycle, a lifetime horizon and the app's discounting, threshold
+  and currency are filled in, while moves, effects, costs and qualities
+  of life start blank. The yearly numbers are converted to the cycle in
+  the formulas (`rescale_prob(p, 1, cycle_length)`), so that a later
+  change of the cycle length keeps them right; a hazard ratio multiplies
+  its move's rate (`apply_hr()`); death from other causes comes first
+  and doubles every 8 years of age (Finch, Pike and Witten 1990,
+  doi:10.1126/science.2392680), and step 4's deaths are then those of
+  the disease. Next refuses answers that cannot make a model (moves
+  above 100 of 100, also after an effect; a quality of life above 1;
+  negative numbers); the review only asks about the rest. Number boxes
+  are named by their states and strategies, so that a number never moves
+  to another state when the list changes. Parameter names keep the
+  lower-case letters and digits of the names, after a table of the
+  code's own takes the accents off (the same in every locale). Costs a
+  year are counted per cycle (`c_<state> * cycle_length`). Shiny's number
+  boxes report text that is not a number as a blank box, which would
+  count as 0: a binding of `pex-app.js` reports the text, and Next
+  refuses it. *Create* opens the model as D64's dialog does: the app
+  asks first if the current model has unsaved changes, and the model
+  starts its own history, so Undo does not bring back the one before.
+- **Rejected:** illustrative numbers in the boxes (they would be left in
+  models without a word); a wizard for every model type at once; country
+  presets (D64's open question).
+- **[discuss]:** (1) partitioned survival models, trees and simulations
+  from questions; (2) presets of the currency, discount rates and
+  threshold by country; (3) life tables by age and sex (for example the
+  United Nations' World Population Prospects, CC BY 3.0 IGO) in place of
+  the doubling of the risk every 8 years; (4) a range for each number,
+  so that the probabilistic analysis can run at once; (5) answers
+  changed in place in the review rather than through Back.

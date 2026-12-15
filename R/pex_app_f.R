@@ -1143,6 +1143,8 @@ pexeasy_app <- function(model = NULL) {
           shiny::actionButton("load_example", "Open example", class = "btn-primary"),
           shiny::p(class = "pex-or", "or"),
           shiny::actionButton("new_model", "Start a new model"),
+          shiny::actionButton("wz_open", "Build a model step by step",
+                              title = "Questions in plain words, for those new to these models"),
           shiny::p(class = "pex-or", "or"),
           shiny::fileInput("open_file", "Open a saved model (.json)", accept = ".json",
                            width = "100%")))),
@@ -3023,6 +3025,9 @@ pexeasy_app <- function(model = NULL) {
       if (!is.null(m)) replace_model(m)
     })
     shiny::observeEvent(input$nm_template, replace_model(.pex_new_model()))
+    # Build a model step by step: a Markov model from questions in plain words
+    # (D124).
+    wizard <- .pex_wizard_server(input, output, session, replace_model)
     # Standard errors and correlations from a pasted matrix (D65).
     mx_error <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$mx_open, {

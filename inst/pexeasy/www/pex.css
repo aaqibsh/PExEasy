@@ -452,3 +452,30 @@ html:not(.pex-view-guided) .pex-guided {
 .pex-view-switch {
   padding: 0.25rem 0.5rem;
 }
+
+/* Build a model step by step (D124) */
+
+.pex-wizard-table caption {
+  caption-side: top;
+  color: #555555;
+}
+
+.pex-wizard-table th,
+.pex-wizard-table td {
+  vertical-align: middle;
+}
+
+.pex-wizard-table input.pex-wz-number {
+  min-width: 6rem;
+}
+
+/* Text that is not a number; the dialog refuses it at Next. */
+.pex-wz-number:invalid {
+  border-color: #b02a37;
+}
+
+/* Shiny shows a conditional panel as display: contents, so the buttons it
+   holds in the dialog's footer take the footer's spacing themselves. */
+.modal-footer .shiny-panel-conditional > .btn {
+  margin: calc(var(--bs-modal-footer-gap, 0.5rem) * 0.5);
+}

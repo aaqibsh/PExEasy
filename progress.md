@@ -762,6 +762,39 @@ a value in a way `testServer()` cannot show it:
    each gives the expected text, and the block's four expectations of
    shares still hold.
 
+55. (10.37, failures of the new tests) `test-pex_app_wizard_f.R`:
+   three new blocks expect a row with no strategy for a move whose
+   formula is the same in every strategy, as the builder passes it to
+   `pex_model()`; but `pex_model()` stores a row for each strategy
+   (`.pex_expand()`), so such rows never reach the model. In
+   ".pex_wizard_model builds a Markov model from yearly numbers",
+   `expect_equal(nrow(tr), 7L)` should be 12L, and the keys
+   "NA|Healthy|Dead",
+   "NA|Healthy|Healthy", "NA|Sick|Sick", "NA|Sick|Dead" and
+   "NA|Dead|Dead" should start with "Statin|". In "death from other
+   causes doubles every 8 years and comes before the disease",
+   `get(NA, "Healthy", "Dead")` should be `get("Statin", "Healthy",
+   "Dead")` and `c("q_other", "q_other")` should be `rep("q_other", 4)`.
+   In "the wizard takes moves back to an earlier state", the expected
+   expression should be `rep("rescale_prob(p_sick_healthy, 1,
+   cycle_length)", 2)`. Checked by a probe: with these changes, all 14
+   blocks of the file pass (168 expectations).
+
+56. (10.37, a change of what a test expects) `test-pex_app_wizard_f.R`:
+   in "death from other causes doubles every 8 years and comes before
+   the disease", the model of an age without death from other causes
+   (`wizard_answers(age = 60, horizon = "lifetime")`) is expected to
+   have the parameter `age_start` (spec 2). No formula uses it then, so
+   the Status panel warns that "Parameter 'age_start' does not change
+   the results" for an answer the user gave (10.37 code review, finding
+   4). With permission, the builder would add `age_start` only with
+   death from other causes and name the age at the start in the model's
+   description (a lifetime horizon still counts from it), and the
+   block's `expect_equal(life$parameters$value[life$parameters$name ==
+   "age_start"], 60)` would become `expect_false("age_start" %in%
+   life$parameters$name)` with `expect_match(life$description, "aged
+   60")`.
+
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
 value inside `ifelse()`, negative coefficients included ("NaNs produced"),
@@ -16773,3 +16806,358 @@ after which WARDEN stops the run ("Expecting a single value"): skipped,
 as the block is frozen; D115 and amendment 2 say that several values
 stop the run with R's message or WARDEN's. (5) NEWS and D115 gave 37%
 for dt = 0.1, where the medians give 39% (4.9 s to 6.8 s): fixed.
+
+### 10.37 A model built from questions in plain words (roadmap 6.1)
+
+Design (10.37). Roadmap 6.1 asks for a guided wizard for tier 2,
+researchers without training in health economics: a model built from
+questions, with defaults and explanations at each step and "is this
+sensible?" prompts. D28 deferred it; D64's dialog was a first step (the
+user's own states and strategies, without values), and its [discuss]
+asked whether the dialog should also ask the questions that guide the
+next steps, such as whether the risk of death depends on age. D85 keeps
+one app: a part with inputs is in both views, and the views differ only
+in text.
+
+A tier-2 user knows the decision (the options to compare), the course of
+the disease in words, the people (their age) and numbers from studies:
+how many of 100 people get worse or die within a year, a hazard ratio
+from a trial, costs per year, quality of life measured in a study. They
+do not know Markov models, cycles, transition probabilities, half-cycle
+corrections, discounting, QALYs or thresholds. The wizard asks for what
+they know, in the words of their sources, and fills in the conventions
+with defaults that it names.
+
+*Build a model step by step* on the Start page, in both views, opens a
+dialog of eight steps, each with a short explanation and Back and Next
+buttons; Next checks the step's answers and names what to change. It
+builds a Markov model, the most common type (trees, partitioned survival
+models and simulations keep D64's dialog; [discuss] 1):
+
+1. Your question: the name of the model and the strategies, the first
+   what is done today.
+
+2. Health states: a common shape (alive or dead; healthy, sick and dead;
+   stages of a disease that gets worse; before and after a cancer
+   progresses) fills a list of states that can be edited, from the best
+   to the worst, the last one death; and where everyone starts.
+
+3. People and time: the age at the start (optional); whether people also
+   die of other causes, more often as they age, with the number of 100
+   people of that age who die of other causes within a year (from a life
+   table); for how long (their lifetime, to age 100, or a number of
+   years); and how often people can change state (each year, 6 months, 3
+   months or month: the cycle).
+
+4. Moves between states: "Of 100 people in Healthy at the start of a
+   year, how many are Sick a year later? How many have died?" A table
+   with a row for each living state and a box for each other state; a
+   blank box is 0, and the others stay.
+
+5. What each strategy changes: for each strategy after the first and
+   each move of step 4, a hazard ratio (blank: no change).
+
+6. Costs: the yearly cost of care in each living state; each strategy's
+   own yearly cost in each living state (a drug, a test); the currency;
+   the discount rate.
+
+7. Quality of life: from 0 (as bad as dead) to 1 (full health) in each
+   living state; the threshold per QALY.
+
+8. Is this sensible? The model is built and run, and the dialog shows
+   what it implies for each strategy (the years lived on average, and in
+   full health; when half of the people have died; the share alive at
+   the end; the years in each state; the average cost) above prompts on
+   answers that are allowed but unusual. *Create* opens the model, as
+   one change that can be undone; the app asks first if the current
+   model has unsaved edits, as for D64's dialog.
+
+Rules:
+
+1. Conventions get defaults, evidence does not. The names of the
+   strategies and states start as D64's, the cycle is a year, the
+   horizon a lifetime, and discounting (3.5%), threshold (20,000) and
+   currency (GBP) are the app's ([discuss] 2). The numbers that come
+   from studies start empty: a blank move is 0, a blank effect 1 and a
+   blank cost 0, and each quality of life must be entered.
+
+2. The numbers are per year, as studies report them, whatever the cycle:
+   the model converts them (`rescale_prob(p, 1, cycle_length)`), so its
+   formulas stay right if the cycle length is changed later. A hazard
+   ratio multiplies the rate of its move (`apply_hr()`), as trials
+   report it. Death from other causes comes first, and the moves of step
+   4 apply to those who did not die of other causes, so that step 4's
+   deaths are those of the disease; the yearly risk of death from other
+   causes doubles every 8 years of age (Gompertz's law of mortality:
+   about 8 years in people, Finch, Pike and Witten 1990,
+   doi:10.1126/science.2392680; [discuss] 3).
+
+3. Each number is a parameter whose description holds the question and
+   the answer; the conversions are calculations and transitions that an
+   expert can read and edit. Every parameter is fixed: the review says
+   where to give the standard errors that a probabilistic analysis needs
+   ([discuss] 4).
+
+4. Next refuses answers that cannot make a model: moves from a state
+   that add up to more than 100, also after a strategy's effects; a
+   quality of life above 1; a negative number of people, cost or hazard
+   ratio; and D64's (names, horizon, number of cycles). Prompts ask
+   about answers that are allowed but unusual: nobody dies; a state that
+   nobody reaches or nobody leaves; a quality of life below 0, or higher
+   in a later (worse) state; a hazard ratio above 1; a strategy after
+   the first that changes nothing and costs nothing; no cost in a living
+   state; more than 5% of people alive at the end; a cycle in which half
+   or more of the people in a state leave it; a single strategy.
+
+Where: a new file `R/pex_app_wizard_f.R` with
+`.pex_wizard_model(answers)`, which builds the model from a list of
+answers or stops with a message that names the step,
+`.pex_wizard_review()`, which gives the facts and prompts of step 8, and
+the dialog's interface and server parts; tests in
+`test-pex_app_wizard_f.R`.
+
+[discuss]: (1) Markov models only in this batch: should the wizard also
+build partitioned survival models (step 4 would ask for the share alive
+and progression-free at a few times, and fit curves through them),
+decision trees and simulations? (2) Presets by country for the currency,
+discount rates and threshold, D64's open question: the wizard keeps the
+app's defaults and explains them. (3) The doubling of the risk of death
+from other causes every 8 years approximates a life table; should the
+package include life tables by age and sex (for example the United
+Nations' World Population Prospects, CC BY 3.0 IGO)? (4) Should the
+wizard ask for a range for each number, so that the probabilistic
+analysis can run at once? (5) Should the review let answers be changed
+in place, rather than through Back?
+
+Specification (10.37).
+
+1. `.pex_wizard_model(answers)` builds the model from a list of answers,
+   or stops with a message that starts with the step ("Step 4. Moves:
+   ..."). The answers: `name`; `strategies` (the first the comparator);
+   `states` (from the best to the worst, the last death); `start` (a
+   living state); `age` (NA or 0 to below 100); `other_death` (NA, or
+   the number of 100 people of that age who die of other causes within a
+   year, 0 to 100; it needs the age); `horizon` ("lifetime", to age 100,
+   which needs the age, or a number of years); `cycle` ("year", "6
+   months", "3 months" or "month"); `moves` (from, to, number of 100 a
+   year); `effects` (strategy, from, to, hazard ratio); `state_costs`
+   and `utilities` (named by living state); `strategy_costs` (strategy,
+   state, yearly cost); `currency`, `discount` (% a year) and `wtp`. A
+   missing move or cost is 0 and a missing hazard ratio 1; each living
+   state needs its quality of life.
+
+2. The model is a Markov model. Settings: the cycle (1, 0.5, 0.25 or
+   1/12 of a year, shown in years or months), the horizon in whole
+   cycles (rounded, as D64 rounds; from 1 to 10,000 cycles), the
+   discount rate for costs and effects, the threshold, the currency and
+   the comparator; the rest are the defaults. Everyone starts in
+   `start`. Cost categories: "care" and, if a strategy has a cost,
+   "treatment". Parameters, all fixed, each with the question and the
+   answer in its description: `age_start`; `p_other_death` and
+   `other_death_doubling` (8); `p_<from>_<to>` for each move above 0 (a
+   probability: the number over 100); `hr_<strategy>_<from>_<to>` for
+   each hazard ratio other than 1 on such a move; `c_<state>` for each
+   living state (0 if blank); `c_<strategy>_<state>` for each strategy's
+   cost above 0; `u_<state>`. Names are made of the lower-case ASCII
+   letters and digits of the states and strategies, other characters
+   becoming "_", unique within each kind (a suffix "_2" for a repeat; a
+   name with no such character becomes "state1", "strategy2" and so on).
+
+3. Transitions, with `m` a move's probability in a cycle,
+   `rescale_prob(p_<from>_<to>, 1, cycle_length)`, or with a strategy's
+   hazard ratio `rescale_prob(apply_hr(p, hr), 1, cycle_length)`:
+   without death from other causes, each move is `m` and staying `C`;
+   with it, the calculations `age = age_start + time` and `q_other =
+   rescale_prob(apply_hr(p_other_death, 2^((age - age_start) /
+   other_death_doubling)), 1, cycle_length)` give the death from other
+   causes in the cycle, a move to a living state is `(1 - q_other) * m`,
+   death is `q_other + (1 - q_other) * m` (`q_other` if the disease
+   kills nobody in that state) and staying is `C`. Death stays death
+   (`1`). A move with the same formula in every strategy has one row for
+   all of them; the others have a row per strategy. State values:
+   `u_<state>` and the care cost `c_<state>` in each living state for
+   all strategies, and each strategy's cost `c_<strategy>_<state>` in
+   "treatment".
+
+4. The checks of each step, in the builder and at Next: 1, at least one
+   strategy, each named once; 2, at least two states, each named once,
+   and a living start; 3, an age from 0 to below 100 or none, death from
+   other causes from 0 to 100 of 100 and with an age, a lifetime with an
+   age, a number of years above 0, and the cycles of D64; 4, numbers of
+   0 or more, each for one move from a living state to another state,
+   that add up to 100 or less from each state; 5, hazard ratios of 0 or
+   more, each for a strategy after the first and a move of step 4, with
+   which each strategy's moves from a state still add up to 100 or less;
+   6, costs of 0 or more and a discount rate of 0 or more and below 100
+   (as `pex_validate()` takes); 7, qualities of life of 1 or less in
+   every living state and a threshold of 0 or more. Costs and qualities
+   of life are named by living states, and strategy costs by strategies
+   and living states. Every number must be finite.
+
+5. `.pex_wizard_review(model, results)` gives the facts and the prompts
+   of step 8. Facts, for each strategy, undiscounted: the years lived on
+   average and in full health; the year by which half of the people have
+   died (linear between the ends of cycles), or that more than half are
+   alive at the end; the share alive at the end; the years in each
+   living state; the average cost with its currency. Prompts, each
+   naming the step to change: a single strategy; nobody dies; a living
+   state from which nobody dies (without death from other causes); a
+   state nobody reaches; a living state nobody leaves; a quality of life
+   below 0, or higher than that of an earlier state; a hazard ratio
+   above 1, or of 0; a strategy after the first that changes no move and
+   costs nothing; a living state without a cost of care; more than 5%
+   alive at the end; a state that half or more of its people leave in a
+   cycle.
+
+6. The dialog, in both views and both versions: *Build a model step by
+   step* (`wz_open`) on the Start page, after *Start a new model*. A
+   large modal holds the eight steps as a hidden tabset (`wz_step`),
+   each with a heading, an explanation and its inputs; the footer has
+   Cancel, Back (from step 2), Next (to step 7) and Create (step 8).
+   Next checks the step (the message under it, `wz_error`) and moves on;
+   step 8 builds and runs the model and shows the facts and prompts, or
+   the builder's message; Create opens the model with `replace_model()`,
+   which asks first if the current model has unsaved edits. Inputs:
+   `wz_name`, `wz_strategies`; `wz_shape` (four shapes; `wz_states`
+   follows it until edited), `wz_start`; `wz_age`, `wz_other`,
+   `wz_other_death`, `wz_horizon_kind`, `wz_horizon`, `wz_cycle`; and
+   tables of number boxes whose ids hold the names in hexadecimal
+   (`.pex_wizard_id()`), so that a value follows its state or strategy
+   when others are added, removed or moved, and a renamed one starts
+   blank: moves `wz_mv_<from>_<to>`, hazard ratios
+   `wz_hr_<strategy>_<from>_<to>` (for moves above 0), costs
+   `wz_c_<state>` and `wz_sc_<strategy>_<state>`, qualities of life
+   `wz_u_<state>`; then `wz_currency`, `wz_discount`, `wz_wtp`. Each box
+   has its question as its accessible name. `.pex_wizard_answers(get)`
+   reads the answers through `get(id)`.
+
+7. The guided note of the Start page names the dialog. The help (the
+   guide's Start section) describes it; NEWS has a bullet; D124 records
+   the decision.
+
+8. Tests, in a new `test-pex_app_wizard_f.R`: the model of a three-state
+   answer set (its sections, a run whose trace matches the matrices
+   worked by hand); monthly cycles that give the yearly model's survival
+   at whole years; death from other causes against its closed form; a
+   hazard ratio; costs by category; names with spaces and punctuation; a
+   move back to an earlier state; the messages of each step; the facts
+   and each prompt; the ids; the reading of the answers; the server's
+   way through the dialog (a refused step, Back, Create) and the button
+   and note in the interface.
+
+Plan (10.37).
+
+1. `R/pex_app_wizard_f.R`: `.pex_wizard_shapes` (the four shapes);
+   `.pex_wizard_cycles` (each cycle's length and unit);
+   `.pex_wizard_id()`; `.pex_wizard_key()` (parameter names);
+   `.pex_wizard_check(answers, step)` (the message of a step, or NULL;
+   the builder runs steps 1 to 7); `.pex_wizard_model()`;
+   `.pex_wizard_review()`; `.pex_wizard_answers()`;
+   `.pex_wizard_number()` (a number box with its accessible name);
+   `.pex_wizard_ui()` (the modal); `.pex_wizard_server(input, output,
+   session, replace_model)`, returning its `error` and `review` for the
+   tests. 2. `R/pex_app_f.R`: the button in the *Start from* card;
+   `.pex_wizard_server()` called in `.pex_server()` beside the D64
+   dialog. `R/pex_app_guided_f.R`: the start note. 3. The web version
+   builds from `R/pex_*.R`, so the new file is in it; it uses shiny,
+   base R and the model's functions only. 4. Tests first (8), run to
+   fail; then the code; then the files of the app, the guided view and
+   the wizard, a walkthrough in the browser (desktop and web), the docs
+   (guide, NEWS, D124, index, CLAUDE.md), the full suite, and the code
+   review.
+
+Plan review (10.37). Against the specification: every step's inputs,
+checks and messages are in 1, 4 and 6; the formulas of 3 reduce to the
+user's yearly numbers with a yearly cycle (`rescale_prob(p, 1, 1) = p`),
+and their sums from a state stay 1 or less for any cycle of a year or
+less (each `1 - (1 - p)^h` grows with `h`, so the sums are at most those
+of the yearly numbers, which step 4 or 5 keeps at 100 or less; death
+from other causes takes its share first). Numbers follow their names
+(6), so that inserting a state cannot put a number on the wrong move.
+Nothing is added to the model's format, the engine or the files, so the
+report, methods, R script, links and changes work on the model as on any
+other. D85's rules hold: the dialog is in both views, and the guided
+view adds only text. No package is added. The frozen test of the guided
+notes fixes the set of their names, so the start note names the dialog
+and no note is added; the dialog's text is in both views, as D64's is.
+The builder refuses answers that name a state or strategy that is not
+there (a move from death, an effect of the comparator or on a move of 0,
+a cost of death), which the dialog cannot send but R code could.
+
+Spec amendments (10.37).
+
+1. *Create* opens the model with `replace_model()`, as spec 6 says and
+   as D64's dialog and the examples do: the app asks first if the
+   current model has unsaved changes, and the model starts its own
+   history. The design's "as one change that can be undone" was wrong:
+   Undo does not bring back the model before it.
+
+2. Costs a year are counted per cycle, as the engine counts costs: the
+   state values multiply `c_<state>` and `c_<strategy>_<state>` by
+   `cycle_length` (spec 3 left out the factor; the engine itself
+   multiplies qualities of life by the cycle length).
+
+3. Names (spec 2): a table of the code's own (`.pex_wizard_latin1`)
+   first takes the accents off the letters of U+00C0 to U+00FF ("Été"
+   gives `u_ete`, not `u_t`; × and ÷ are dropped), the same in every
+   locale, where `iconv()`'s transliteration depends on the platform.
+   Keys have at most 20 characters, and the parameter names are then
+   made unique within 60 (`.pex_max_name_chars`).
+
+4. Shiny's number boxes report text that is not a number (such as "1e")
+   as a blank box, which the dialog would take as 0 or as left out: a
+   binding of `pex-app.js` (`pexeasy.wizardNumber`, for the boxes of
+   class `pex-wz-number`) reports the text, which Next refuses with the
+   message of a number, and such a box has a red border.
+
+5. The footer's Back, Next and Create sit in conditional panels, which
+   Shiny shows as `display: contents`, so the buttons touched: a rule of
+   `pex.css` gives them the footer's spacing.
+
+6. A move with the same formula in every strategy has one row without a
+   strategy in the builder (spec 3), which `pex_model()` stores as a row
+   per strategy, as for every model. Three frozen blocks expect the rows
+   without a strategy: 5.1 item 55 proposes their fix.
+
+7. The model's description says how it was built: where everyone starts,
+   the horizon, the cycle, the doubling of the risk of death from other
+   causes, where the answers are and the next step (the uncertainty of
+   each parameter).
+
+Status (10.37). Done. The new file `test-pex_app_wizard_f.R` failed
+before the implementation (all 14 blocks) and passes 11 of them after
+it; the other 3 expect transition rows without a strategy, which
+`pex_model()` stores for each strategy (5.1 item 55; with its changes,
+all 14 pass, 168 expectations). `test-pex_app_f.R` fails the same 6
+blocks as before, `test-pex_app_guided_f.R` the same 1 and
+`test-pex_app_grid_f.R` the same 1 (5.1). Full suite: 1,126 blocks
+(1,112 before), 27 failing (24 before, and item 55's 3), 16 of them with
+errors, none fixed; 8,731 expectations pass (8,568 before) and 16 are
+skipped. A walkthrough in Chromium, of the desktop app and of the web
+version built with Shinylive, went through every step: no strategy and a
+strategy given twice refused; the states following the shape; a blank
+age refused with death from other causes; "1e" in a box refused, with a
+red border; moves that add up to 110 refused; Back keeping the moves; a
+quality of life of 1.2 refused; the review's facts; Cancel and opening
+again keeping the answers; Create opening the model "Statin"; no console
+errors. The web check (D117) passes, and pkgdown finds no problems.
+
+Code review (10.37). Six findings. (1) A single move just above 100
+(100.00000001) passed step 4's allowance for rounding, and a hazard
+ratio on it then stopped the session at step 5, where `apply_hr()`
+refused a probability above 1 inside the observer: step 4 refuses a
+number above 100, and Next shows an error that the checks did not
+foresee as the step's message. (2) With exactly half of the people alive
+at the end, the review said that more than half were: it now says that
+half have died by the end. (3) With a lifetime horizon, the prompt on
+the people alive at the end suggested a lifetime horizon: it now points
+to death from other causes and the moves to death. (4) With an age but
+no death from other causes, no formula uses `age_start`, and the Status
+panel says so: skipped, as spec 2 and a frozen block keep it (5.1 item
+56). (5) The prompt on a state that half or more of its people leave in
+a cycle left out death from other causes: it counts the first cycle's,
+the lowest of all cycles. (6) The hazard ratios were ordered by moves
+named with their states joined by a space, which names with spaces can
+confuse: they are joined by "\r", as elsewhere. After the fixes, the
+copy with item 55's changes passes all 14 blocks, and the frozen file
+fails the same 3.
