@@ -1181,12 +1181,38 @@ pex_set_samples <- function(model, samples, set = "Samples",
   if (identical(trimmed, u)) x else trimmed[match(x, u)]
 }
 
-.pex_number <- function(x) {
+# A number as written: R's decimal numbers with an optional exponent, and
+# nothing else (no hexadecimal, Inf or thousands separators). The grids of the
+# app mark their cells by the same pattern (NUMBER in pex-grid.js).
+.pex_number_pattern <- "^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$"
+
+# The same with the spaces, tabs and line ends that trimws() trims around a
+# number, a quarter of the time of trimming the text first.
+.pex_number_padded <- paste0("^[ \t\r\n]*", gsub("^\\^|\\$$", "", .pex_number_pattern),
+                             "[ \t\r\n]*$")
+
+# Text read as a number only when written in decimal notation, as the grids
+# show it (D133): R's as.numeric() also reads "0x1A" as 26 and "1e" as 1.
+# R's names of infinite and undefined values ("Inf", "-infinity", "NaN") are
+# read as as.numeric() reads them, and any other text is NA; values that are
+# not text are as.numeric()'s.
+.pex_as_number <- function(x) {
   if (is.factor(x)) x <- as.character(x)
-  if (!is.character(x)) return(suppressWarnings(as.numeric(x)))
-  out <- suppressWarnings(as.numeric(trimws(x)))
+  out <- suppressWarnings(as.numeric(x))
+  if (!is.character(x)) return(out)
+  read <- which(!is.na(out) | is.nan(out))
+  # Bytes: text with any other character is not a number, whatever its encoding.
+  odd <- read[!grepl(.pex_number_padded, x[read], perl = TRUE, useBytes = TRUE)]
+  named <- !is.finite(out[odd]) & grepl("^[ \t\r\n]*[-+]?(nan|inf(inity)?)[ \t\r\n]*$", x[odd],
+                                        ignore.case = TRUE, perl = TRUE, useBytes = TRUE)
+  out[odd[!named]] <- NA_real_
+  out
+}
+
+.pex_number <- function(x) {
+  out <- .pex_as_number(x)
   # Text such as "Inf" is not a number of the model.
-  out[!is.finite(out) & !is.na(out)] <- NA_real_
+  if (is.character(x) || is.factor(x)) out[!is.finite(out) & !is.na(out)] <- NA_real_
   out
 }
 

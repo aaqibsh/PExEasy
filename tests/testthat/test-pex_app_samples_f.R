@@ -41,6 +41,22 @@ test_that(".pex_samples_columns names the line of the file of a value that is no
                fixed = TRUE)
 })
 
+test_that(".pex_samples_columns refuses text that R alone reads as a number", {
+  cols <- function(v) {
+    .pex_samples_columns(data.frame(a = 1:3, p = v, stringsAsFactors = FALSE), c(2L, 4L, 5L), "p")
+  }
+  expect_error(cols(c("0.5", "1e", "0.7")),
+               paste("Column 'p' of the file has '1e' on line 4, which is not a number: write",
+                     "numbers with a point for decimals, such as 0.85."), fixed = TRUE)
+  expect_error(cols(c("0x1A", "1", "2")),
+               "Column 'p' of the file has '0x1A' on line 2, which is not a number", fixed = TRUE)
+  path <- tempfile(fileext = ".csv")
+  writeLines(c("p,q", "0.5,1", "0x1A,2"), path)
+  x <- .pex_read_data_file(path, min_columns = 1L)
+  expect_error(.pex_samples_columns(x, 2:3, c("p", "q")),
+               "Column 'p' of the file has '0x1A' on line 3, which is not a number", fixed = TRUE)
+})
+
 test_that("the note on a file of samples says what is taken and what is left out", {
   x <- data.frame(draw = 1:1500, rr_comb = 0.5, c_zido = 2000, junk = 1)
   expect_identical(.pex_samples_file_note(x, seq_len(1500) + 1L, "nma.csv",

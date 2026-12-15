@@ -60,6 +60,21 @@ test_that("a blank share is zero, text is missing, and optional numbers refuse t
   expect_identical(out$model, m)
 })
 
+test_that("the grids read numbers as the browser marks them, in decimal notation only", {
+  m <- pex_test_three_state()
+  p <- .pex_grid_get(m, "parameters")$rows
+  p$dsa_low[1] <- "1e"
+  out <- .pex_grid_set(m, "parameters", p)
+  expect_match(out$error, "DSA low in row 1 \\('base_rate'\\): '1e' is not a number")
+  p <- .pex_grid_get(m, "parameters")$rows
+  p$value[4] <- "0x1A"
+  m2 <- .pex_grid_set(m, "parameters", p)$model
+  expect_true(is.na(m2$parameters$value[4]))
+  js <- readLines(system.file("pexeasy", "www", "pex-grid.js", package = "PExEasy"))
+  number <- sub("^ *var NUMBER = /(.*)/;$", "\\1", grep("var NUMBER = ", js, value = TRUE))
+  expect_identical(number, .pex_number_pattern)
+})
+
 test_that("states grid keeps the time limit of a state and refuses text there", {
   m <- pex_example("sick_sicker_time")
   g <- .pex_grid_get(m, "states")

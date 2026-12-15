@@ -4986,3 +4986,49 @@ later), **Open** (needs your input before going further).
   and its own PSA does otherwise); 250 runs of SM02 (standard errors
   three times as wide); comparing SM01's published numbers again (the
   HIV example is compared with Briggs et al.'s already).
+
+### D133. Numbers only in decimal notation — Adopted **[discuss]**
+- **What:** (10.52) text is read as a number only in decimal notation:
+  an optional sign, digits with an optional point (or a point and
+  digits), and an optional e or E with a whole number, as the app's
+  grid, the fit card and the digitizer already required. R's names of
+  infinite and undefined values ("Inf", "NaN") are still read as such,
+  and refused where they were. This holds for a model's tables (from the
+  app, files, links or R), the values of scenarios and subgroups, the
+  files of patient data and of samples, and the text pasted into the
+  app.
+- **Why:** R's `as.numeric()` also reads "1e", "1e+" and "1e-" as 1 and
+  hexadecimal text such as "0x1A" (26) as numbers. The grid marked such
+  a cell "Not a number", yet the model ran with the number, so a cost
+  typed as "1e" on the way to "1e5" counted as 1. D37 says a red cell is
+  a missing value that keeps the model from running.
+- **How:** `.pex_as_number()` reads text as `as.numeric()` does when
+  the text matches `.pex_number_pattern`, keeps the values that are not
+  finite, and gives NA for other text; `.pex_number()` and the readers
+  of files and pasted text use it. A column of a file that `read.table()`
+  would make numbers but that holds such text stays text, as one with
+  "abc" does, and is refused by what reads it. The grid's pattern is the
+  same text as R's (a test compares them), and it also marks a number
+  too large to be finite, which the server refuses. The grid trims a
+  number cell as `trimws()` does (spaces, tabs and line ends) when it
+  marks, shows or pastes it, not as JavaScript's `trim()`, which also
+  drops no-break spaces that R refuses. Pasted points keep their rule
+  for a header, a first line in which R reads no number, so "1e 1e"
+  there is refused, not dropped. Text that R reads as infinite is so
+  only in decimal notation ("1e999") or as R's names ("Inf",
+  "-infinity", "NaN"): "0x1p9999" is not a number.
+- **Not changed:** formulas are R code (D21): "0x1A" is R's hexadecimal
+  constant there and "1e" a syntax error. `pex_settings()` takes numbers
+  only. A decision tree's diagram greys a branch whose probability is
+  written as the number 0, now in decimal notation: "0x0", like "1 - 1"
+  before, is computed as 0 but not greyed.
+- **To discuss:** (1) The minus sign and the no-break spaces of PDFs,
+  which the boxes of the fit card and the digitizer read, are refused in
+  the grid, files and other pasted text: reading them everywhere would
+  be more comfortable, but would turn text copied from a PDF into
+  numbers without a word.
+- **Rejected:** marking hexadecimal text and "1e" as numbers in the grid
+  (a typing slip would count as 1); a message of its own for such text
+  (it is rare, and "not a number" says what to do); reading the columns
+  of a file as text only (the fit page and the tests rely on whole
+  numbers and TRUE and FALSE as `read.table()` makes them).

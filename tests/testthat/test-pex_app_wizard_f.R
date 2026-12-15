@@ -323,6 +323,18 @@ test_that(".pex_wizard_answers reads the dialog's boxes, and blank ones as nothi
   expect_s3_class(.pex_wizard_model(a), "pex_model")
 })
 
+test_that(".pex_wizard_answers takes text that R alone reads as a number as not a number", {
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nDead", wz_age = "1e",
+                 wz_horizon_kind = "lifetime", wz_discount = "0x1A", wz_wtp = "30000",
+                 wz_other = FALSE)
+  inputs[[.pex_wizard_id("wz_mv", "Well", "Dead")]] <- "1e"
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_true(is.nan(a$age))
+  expect_true(is.nan(a$discount))
+  expect_identical(a$wtp, 30000)
+  expect_true(is.nan(a$moves$number))
+})
+
 test_that("a number box of the dialog has its question as its accessible name", {
   skip_if_not_installed("shiny")
   box <- as.character(.pex_wizard_number("wz_x", 5, "Of 100 people in Healthy"))

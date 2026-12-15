@@ -20136,3 +20136,148 @@ change of code; the function index is unchanged.
 Code review (10.51). No change of code to review.
 
 Next (10.52): text read as a number only in decimal notation.
+
+### 10.52 Text read as a number only in decimal notation (D133)
+
+Design (10.52). The app's grid marks a number cell red, "Not a number",
+unless its text is in decimal notation: an optional sign, digits with an
+optional point (or a point and digits), and an optional e or E with a
+whole number (`NUMBER` in pex-grid.js; `.pex_number_pattern` in R, which
+the fit card and the digitizer use). The server reads the same text with
+`as.numeric()`, which also reads hexadecimal text ("0x1A" is 26) and an
+exponent without digits ("1e", "1e+" and "1e-" are 1, "2.5e" is 2.5). So
+a cell the grid marks red can hold a number of the model: a cost typed
+as "1e" on the way to "1e5" (100,000) is 1, the model runs, and the cell
+stays red, where D37 says that a red cell is a missing value and that
+the model does not run until it is fixed. The same reading serves the
+values of scenarios and subgroups (stored as text), the files the app
+reads (patient data on 6a, sets of samples on 5) and the text pasted
+into it: the points and numbers at risk of a curve (6a), a covariance
+matrix (5), the starts of a calibration, and the numbers of patients of
+repeated runs or of people in a study.
+
+One reader, `.pex_as_number()`, reads text as R does when it is in
+decimal notation, keeps R's names of infinite and undefined values
+("Inf", "NaN"), which the callers refuse in their own words ("not a
+finite number"), and gives NA for any other text, which the callers
+refuse as not a number. `.pex_number()`, which reads a model's tables,
+uses it, and so do the other readers. A column of a file that
+`read.table()` would make numbers but that holds such text stays text,
+as one with "abc" does. The grid's pattern is written as R's, and a
+package test compares the two; the grid also marks a number too large to
+be finite ("1e999"), which the server refuses.
+
+Not changed: formulas, which are R code (D21), where "0x1A" is R's
+hexadecimal constant and "1e" a syntax error; `pex_settings()` and
+`pex_analysis_settings()`, which take numbers only; the boxes of the fit
+card and of the digitizer, which already read with the pattern and also
+take the minus sign and spaces of PDFs (`.pex_typed_text()`).
+
+Specification (10.52).
+
+1. `.pex_as_number(x)`: text trimmed as `trimws()` trims it; in decimal
+   notation, its number as `as.numeric()` reads it; R's names of
+   infinite and undefined values as `as.numeric()` reads them; any other
+   text NA. Values that are not text: `as.numeric()`.
+2. `.pex_number()`: `.pex_as_number()`, then NA for values that are not
+   finite, as now. So the tables of a model (from the app, files, links
+   or R), the values of scenarios and subgroups, the grid's refusal of an
+   optional cell and the weights of pasted subgroups.
+3. `.pex_read_data_file()`: the columns as `read.table()` makes them
+   (whole numbers, numbers, TRUE and FALSE, text), except that a column
+   `read.table()` would make numbers holding a value `.pex_as_number()`
+   does not read stays text.
+4. `.pex_samples_columns()`, `.pex_read_pasted()`, `.pex_parse_matrix()`,
+   `.pex_parse_patients()`, `.pex_parse_starts()` and the wizard's dialog
+   read text with `.pex_as_number()`; their messages stay as they are.
+5. The grid: `NUMBER` written as `.pex_number_pattern`, and a value whose
+   `Number()` is not finite marked as not a number; a test checks that
+   the two patterns are the same text.
+6. `.pex_number_pattern` moves to pex_model_f.R, beside the readers.
+7. A NEWS bullet; D133; the function index; CLAUDE.md.
+
+Plan (10.52). New test blocks first: test-pex_model_f.R (the readers;
+a model whose parameter value is "1e" or whose scenario value is "0x1A"
+has a check error, not the value 1 or 26), test-pex_app_fit_f.R (the
+columns of `.pex_read_data_file()`, `.pex_read_pasted()`),
+test-pex_app_samples_f.R (`.pex_samples_columns()`, a file),
+test-pex_app_f.R (`.pex_parse_matrix()`, `.pex_parse_patients()`),
+test-pex_calibrate_f.R (`.pex_parse_starts()`), test-pex_app_wizard_f.R
+(`.pex_wizard_answers()`) and test-pex_app_grid_f.R (an optional cell
+"1e" refused; the grid's pattern). Then the code, the grid's script, a
+browser check of the grid (cells "1e" and "1e999" marked, the model
+refusing both), the full suite, the documents, a code review, a commit.
+
+Plan review (10.52). Specification 1 and 2: tests of the readers and of
+a model; 3: the file test; 4: a test for each reader; 5: the pattern
+test and the browser check; 6: the function index; 7: the documents
+step. Speed: `.pex_as_number()` runs the pattern only on text whose
+number is finite, and values given as numbers skip it, so models given
+in R and a PSA's samples are read as before; 100,000 cells of text are
+measured once (a few milliseconds expected). The existing tests of these
+readers stay as they are: the samples test's "Inf" keeps its message,
+hence R's names of infinite values in 1, and the files test's whole
+numbers keep their type, hence `read.table()`'s types in 3.
+
+Amendment (10.52), made while implementing, with its tests written
+before the code: `.pex_read_pasted()` keeps its rule for a header on R's
+own reading (a first line in which `as.numeric()` reads no number), so a
+first line "1e 1e" is refused as not a number rather than dropped as a
+header; and the grid trims a cell as `trimws()` trims it (spaces, tabs
+and line ends), where JavaScript's `trim()` also drops no-break spaces,
+which R refuses. Speed: `.pex_as_number()` matches the pattern with the
+spaces `trimws()` trims around it (`.pex_number_padded`), by PCRE on
+bytes, on the values `as.numeric()` reads as finite: 100,000 cells of
+text take 20 ms (`as.numeric()` alone 6 ms; trimming first and R's
+default regular expressions 62 ms), a column of a file 28 ms, and a
+small column of a model 13 microseconds.
+
+Tests and implementation (10.52). Ten new blocks (test-pex_model_f.R 2,
+test-pex_app_fit_f.R 2, test-pex_app_samples_f.R, test-pex_app_f.R 2,
+test-pex_calibrate_f.R, test-pex_app_wizard_f.R, test-pex_app_grid_f.R)
+failed before the code for the reason they test ("1e" read as 1, "0x1A"
+as 26) and pass after it. `.pex_read_data_file()` gives the same data
+frames as before for five files of whole numbers, numbers, TRUE and
+FALSE, text, blanks, NA, quotes, "NaN", "Inf", complex numbers and each
+separator. Browser check of the desktop app: the parameters grid marks
+"1e", "1e+", "0x1A", "1e999", "Inf" and a no-break space before 2, and
+not " 2 ", "1e5", "2.", ".5" or "-3e-2"; a value of "1e" gives the
+check "Parameter 'n_AA': the value is missing or not a number" (before:
+no problem, and the value 1); "1e" in DSA low is refused with its
+message and the cell put back; no errors in the console.
+
+Review-fix tests (10.52), written before the fixes: test-pex_model_f.R
+gains ".pex_as_number reads as infinite or undefined only R's names and
+decimal notation": R's names in any case, with a sign and the spaces
+`trimws()` trims, and "1e999" are infinite or undefined as R reads them;
+"0x1p9999", "Inf" with a form feed, "infinit" and "0x1p-9999" are not
+numbers, and a number of people "0x1p9999" is "not a number". It failed
+before the fix ("0x1p9999" was Inf) and passes after it.
+
+Code review (10.52). Four findings: (1, important) `.pex_as_number()`
+kept text R reads as infinite in any notation, so "0x1p9999" was Inf,
+which the callers refuse as not finite rather than as not a number; (2,
+important) the grid trimmed the numbers it pastes and those it shortens
+for display with JavaScript's `trim()`, which also drops no-break
+spaces: a pasted number with one became a number, where typed it was
+marked as not one, and a long value with one was shown shortened; (3)
+a decision tree's diagram greys a branch whose probability is the
+number 0 (`.pex_number(p) == 0`), now in decimal notation only, so
+"0x0" is computed as 0 but its branch is not greyed; (4) CLAUDE.md did
+not mention D133. Fixes: 1, text is infinite or undefined only in
+decimal notation ("1e999") or as R's names ("Inf", "-infinity", "NaN"),
+with the test above; 2, `trimR()` in `pasteValue()` and
+`shortNumber()`, checked in the browser (a block pasted into SE with
+such a cell is refused, "' 2' is not a number", and undone; pasted into
+Value, the cells keep their text and are marked, and the long one is
+shown in full; no console errors); 3 needs no change, as the diagram
+already left a formula of value 0, such as "1 - 1", in black, and D133
+says so under Not changed; 4, the Numbers line and the next item.
+
+Status (10.52). Done. Full suite after the fixes: 1,221 blocks, the 37
+failing ones those of 5.1 with the same failures as before 10.52.
+Web check after the fixes: all checks passed in 100.5 s, with the
+examples' results as before (HIV 6,276, THR 2,199, the tree 29,383).
+
+Next (10.53): plain messages for malformed model files, links and
+models given in R.

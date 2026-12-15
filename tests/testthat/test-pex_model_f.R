@@ -150,6 +150,37 @@ test_that("functions that take a model read a model edited in R as pex_model() d
   expect_error(pex_run(unclass(m)), "must be a pex_model")
 })
 
+test_that(".pex_as_number and .pex_number read text only in decimal notation", {
+  x <- c("1", " -2.5 ", "+.5", "3.", "1e5", "2E-3", "0x1A", "1e", "1e+", "1e-", "2.5e", "1,5",
+         "abc", "", NA, "Inf", "-Inf", "NaN", "1e999")
+  expect_identical(.pex_as_number(x),
+                   c(1, -2.5, 0.5, 3, 1e5, 2e-3, rep(NA, 9), Inf, -Inf, NaN, Inf))
+  expect_identical(.pex_number(x), c(1, -2.5, 0.5, 3, 1e5, 2e-3, rep(NA, 11), NaN, NA))
+  expect_identical(.pex_as_number(c(2L, NA)), c(2, NA))
+  expect_identical(.pex_number(factor(c("0.5", "0x1A"))), c(0.5, NA))
+})
+
+test_that("text that R alone reads as a number is not a value of the model", {
+  m <- pex_test_three_state()
+  for (v in c("1e", "0x1A")) {
+    edited <- m
+    edited$parameters$value <- as.character(edited$parameters$value)
+    edited$parameters$value[4] <- v
+    expect_true(is.na(.pex_read_model(edited, "test")$parameters$value[4]), info = v)
+    expect_true(has_check(edited, "'c_new': the value is missing or not a number"), info = v)
+  }
+  sc <- pex_add_scenarios(m, data.frame(scenario = "Cheap", input = "c_new", value = "0x1A"))
+  expect_true(has_check(sc, "the value of 'c_new' \\('0x1A'\\) is not a number", "warning"))
+})
+
+test_that(".pex_as_number reads as infinite or undefined only R's names and decimal notation", {
+  x <- c("Inf", " -inf ", "+Infinity", "nan", "-NaN", "1e999", "-1e999", "0x1p9999", "Inf\f",
+         "infinit", "0x1p-9999")
+  expect_identical(.pex_as_number(x), c(Inf, -Inf, Inf, NaN, NaN, Inf, -Inf, NA, NA, NA, NA))
+  expect_error(.pex_parse_patients("0x1p9999", 1, "people", 1e6),
+               "Numbers of people: \"0x1p9999\" is not a number.", fixed = TRUE)
+})
+
 test_that("functions that take a model warn once about names they ignore", {
   m <- pex_test_three_state()
   odd <- m

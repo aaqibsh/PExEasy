@@ -312,7 +312,7 @@ pexeasy_app <- function(model = NULL) {
              paste("are", n, "rows"), ": a square matrix has as many numbers in each row as ",
            "there are rows.", call. = FALSE)
     }
-    x <- suppressWarnings(as.numeric(v))
+    x <- .pex_as_number(v)
     bad <- match(TRUE, !is.finite(x))
     if (!is.na(bad)) {
       stop(if (nzchar(v[bad])) {
@@ -1065,7 +1065,7 @@ pexeasy_app <- function(model = NULL) {
   }
   parts <- strsplit(text, "[,;[:space:]]+")[[1L]]
   parts <- parts[nzchar(parts)]
-  x <- suppressWarnings(as.numeric(parts))
+  x <- .pex_as_number(parts)
   if (anyNA(x)) {
     stop("Numbers of ", what, ": \"", parts[is.na(x)][1L], "\" is not a number.",
          call. = FALSE)

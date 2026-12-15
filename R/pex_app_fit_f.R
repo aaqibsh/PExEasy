@@ -35,8 +35,11 @@
     if (all(lengths(cells) == 2L)) break
   }
   if (!all(lengths(cells) == 2L)) cells <- split(seps[1L])
-  is_number <- function(x) is.finite(suppressWarnings(as.numeric(x)))
-  if (length(cells) > 0L && !any(is_number(cells[[1L]]))) {
+  # A first line R reads no number in is a header; the lines of data are read
+  # in decimal notation only (D133), so a mistyped number is refused, not
+  # taken for a header.
+  is_number <- function(x) is.finite(.pex_as_number(x))
+  if (length(cells) > 0L && !any(is.finite(suppressWarnings(as.numeric(cells[[1L]]))))) {
     cells <- cells[-1L]
     line_no <- line_no[-1L]
   }
@@ -74,7 +77,9 @@
 # A file with one row per person and the column names in its first line. The
 # columns are separated by tabs, semicolons or commas, whichever the first line
 # has outside quotes, in that order, else by spaces. Read with R's own reader:
-# quoted text, blank or NA values as missing. Blank lines are skipped, so row k
+# quoted text, blank or NA values as missing, and the columns of the types it
+# makes, but kept as text when a value is a number only as R reads it, such as
+# "1e" (.pex_file_column(), D133). Blank lines are skipped, so row k
 # of the data is line `which(grepl("[^[:space:]]", .pex_file_lines(path)))[k +
 # 1]` of the file. An unnamed column at the end with no values (from
 # separators at the ends of the lines) is dropped. Fewer than `min_columns`
@@ -111,7 +116,7 @@
   }
   x <- utils::read.table(text = lines[filled], header = TRUE, sep = sep, quote = "\"", dec = ".",
                          na.strings = c("", "NA"), comment.char = "", check.names = FALSE,
-                         stringsAsFactors = FALSE, strip.white = TRUE)
+                         stringsAsFactors = FALSE, strip.white = TRUE, colClasses = "character")
   # The names are checked before the columns are taken: `[` would make
   # repeated names unique.
   keep <- nzchar(names(x)) | !vapply(x, \(v) all(is.na(v)), logical(1))
@@ -125,7 +130,22 @@
   if (!all(nzchar(names(x)[keep])) || anyDuplicated(names(x)[keep])) {
     refuse("Every column needs a name of its own in the first line of the file.")
   }
-  x[keep]
+  x <- x[keep]
+  x[] <- lapply(x, .pex_file_column)
+  x
+}
+
+# A column of a file read as text, of the type read.table() would make it
+# (whole numbers, numbers, TRUE and FALSE, or text), except that a column of
+# numbers with a value that is a number only as R reads it, such as "1e" or
+# "0x1A", stays text (D133).
+.pex_file_column <- function(v) {
+  out <- utils::type.convert(v, as.is = TRUE, na.strings = character(0))
+  if (is.numeric(out)) {
+    num <- .pex_as_number(v)
+    if (any(is.na(num) & !is.nan(num) & !is.na(v))) return(v)
+  }
+  out
 }
 
 # Puts `expression` into strategy `strategy` of the model: as the curve of
@@ -240,10 +260,6 @@
     spline_odds = paste0("S(t) = 1 / (1 + exp(s(x)))", spline),
     spline_normal = paste0("S(t) = Phi(-s(x))", spline))
 })
-
-# A number as written: R's decimal numbers with an optional exponent, and
-# nothing else (no hexadecimal, Inf or thousands separators).
-.pex_number_pattern <- "^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$"
 
 # Text typed or copied into a box, with the minus sign and the spaces that
 # PDFs use (U+2212; no-break, figure, thin and narrow no-break spaces) made

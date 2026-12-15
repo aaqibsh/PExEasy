@@ -67,7 +67,7 @@
     num <- if (is.numeric(v)) {
       as.numeric(v)
     } else if (is.character(v)) {
-      suppressWarnings(as.numeric(v))
+      .pex_as_number(v)
     } else {
       rep(NA_real_, length(v))
     }

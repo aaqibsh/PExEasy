@@ -550,7 +550,7 @@ pex_calibrate <- function(model, parameters = NULL, targets = NULL, start = NULL
   if (!nzchar(text)) return(numeric(0))
   if (grepl(",", text, fixed = TRUE)) return(NULL)
   parts <- strsplit(text, "[;[:space:]]+")[[1L]]
-  x <- suppressWarnings(as.numeric(parts[nzchar(parts)]))
+  x <- .pex_as_number(parts[nzchar(parts)])
   if (length(x) == 0L || !all(is.finite(x))) NULL else x
 }
 

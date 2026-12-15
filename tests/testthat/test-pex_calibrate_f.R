@@ -239,6 +239,17 @@ test_that("pex_calibrate explains what is missing or wrong in the model's sectio
                "the weight must be a number of at least 0")
 })
 
+test_that("the starts of a parameter to calibrate are numbers in decimal notation", {
+  expect_equal(.pex_parse_starts("0.1; 2e-1"), c(0.1, 0.2))
+  expect_null(.pex_parse_starts("0.1 1e"))
+  expect_null(.pex_parse_starts("0x1A"))
+  m <- pex_add_calibration(pex_test_calibration(), targets = pex_two_targets,
+                           parameters = data.frame(parameter = "p_a", lower = NA, upper = NA,
+                                                   start = "1e"))
+  expect_error(pex_calibrate(m),
+               "row 1: the starts must be numbers separated by spaces or semicolons")
+})
+
 test_that("pex_calibrate keeps its warnings and the traces at the start and the calibrated values", {
   m <- pex_test_calibration()
   t1 <- data.frame(strategy = "A", state = "Dead", time = 5, share = 0.5)

@@ -270,6 +270,13 @@ test_that(".pex_parse_matrix reads a matrix pasted from a spreadsheet, R or a CS
   expect_error(.pex_parse_matrix("a b\na 1 2\nc 3 4"), "same parameters")
 })
 
+test_that(".pex_parse_matrix refuses text that R alone reads as a number", {
+  expect_error(.pex_parse_matrix("a b\na 1 1e\nb 1e 4"), "'1e' in the row of 'a' is not a number",
+               fixed = TRUE)
+  expect_error(.pex_parse_matrix("a b\na 0x1 0\nb 0 1"), "'0x1' in the row of 'a' is not a number",
+               fixed = TRUE)
+})
+
 test_that(".pex_read_subgroups reads a pasted table with names, weights and inputs", {
   x <- .pex_read_subgroups("Name\tWeight\thr_new\tp_HS\nFrail\t1\t0.5\tp_HS * 2\nFit\t3\t0.8\tp_HS\n")
   expect_equal(x$names, c("Frail", "Fit"))
@@ -1888,6 +1895,13 @@ test_that(".pex_parse_patients reads the numbers of people of a study", {
                "Numbers of people: each must be a whole number from 1 to 1,000,000.",
                fixed = TRUE)
   expect_error(.pex_parse_patients("0", 1, "people", 1e6), "from 1 to 1,000,000", fixed = TRUE)
+})
+
+test_that(".pex_parse_patients refuses text that R alone reads as a number", {
+  expect_error(.pex_parse_patients("100 0x10", 1, "people", 1e6),
+               "Numbers of people: \"0x10\" is not a number.", fixed = TRUE)
+  expect_error(.pex_parse_patients("1e", 1, "people", 1e6),
+               "Numbers of people: \"1e\" is not a number.", fixed = TRUE)
 })
 
 test_that("server makes repeated runs of a simulation and puts them in the report", {

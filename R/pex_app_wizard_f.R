@@ -715,7 +715,7 @@
   number <- function(x) {
     if (is.null(x) || length(x) != 1L) return(NULL)
     if (is.character(x)) {
-      x <- suppressWarnings(as.numeric(x))
+      x <- .pex_as_number(x)
       return(if (is.na(x)) NaN else x)
     }
     if (is.na(x) && !is.nan(x)) NULL else as.numeric(x)

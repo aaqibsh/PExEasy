@@ -32,6 +32,17 @@ test_that(".pex_read_pasted names the line it cannot read", {
                fixed = TRUE)
 })
 
+test_that(".pex_read_pasted refuses text that R alone reads as a number", {
+  number <- paste("is not a number. Write numbers with a decimal point and no thousands",
+                  "separators.")
+  expect_error(.pex_read_pasted("0 1\n2 1e", "points"),
+               paste("Line 2 of the points: '1e'", number), fixed = TRUE)
+  expect_error(.pex_read_pasted("1e 1e\n2 0.9", "points"),
+               paste("Line 1 of the points: '1e'", number), fixed = TRUE)
+  expect_error(.pex_read_pasted("0 120\n0x6 98", "at_risk"),
+               paste("Line 2 of the numbers at risk: '0x6'", number), fixed = TRUE)
+})
+
 test_that(".pex_read_data_file reads files separated by commas, semicolons or tabs", {
   want <- data.frame(id = 1:3, arm = c("A, high", "B", NA), years = c(1.5, 2, NA),
                      died = c(1L, 0L, 1L))
@@ -90,6 +101,18 @@ test_that(".pex_read_data_file reads Latin-1 and keeps numbers written with comm
   x <- .pex_read_data_file(path)
   expect_named(x, c("time", "arm"))
   expect_identical(charToRaw(x$arm[2]), as.raw(c(0x42, 0xc3, 0xa9)))
+})
+
+test_that(".pex_read_data_file keeps as text a column with a value only R reads as a number", {
+  path <- tempfile(fileext = ".csv")
+  writeLines(c("time,event,arm,flag,size", "1e,1,0x1A,TRUE,1", "2,0,7,FALSE,2.5",
+               "3,1e,8,TRUE,Inf"), path)
+  x <- .pex_read_data_file(path)
+  expect_identical(x$time, c("1e", "2", "3"))
+  expect_identical(x$event, c("1", "0", "1e"))
+  expect_identical(x$arm, c("0x1A", "7", "8"))
+  expect_identical(x$flag, c(TRUE, FALSE, TRUE))
+  expect_identical(x$size, c(1, 2.5, Inf))
 })
 
 test_that("the page's messages name the line pasted or the line of the file", {

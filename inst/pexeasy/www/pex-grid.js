@@ -12,7 +12,9 @@
 (function () {
   "use strict";
 
-  var NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+  // Numbers in decimal notation only, the pattern by which R reads the cells
+  // (.pex_number_pattern in pex_model_f.R, D133).
+  var NUMBER = /^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$/;
   var NUMBER_HELP = "Not a number. Use digits, a point for decimals and e for " +
     "powers of ten, for example 0.05, 1500 or 3e-05.";
   var DELETE_WARNING = {
@@ -182,10 +184,17 @@
     });
   }
 
+  // Text trimmed as R's trimws() trims it (spaces, tabs and line ends), so a
+  // number cell is read here as R reads it: JavaScript's trim() also drops
+  // no-break spaces, which R refuses (D133).
+  function trimR(t) {
+    return t.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+  }
+
   // Long numbers are shown with 7 significant digits (and all their integer
   // digits) until the cell is edited; the exact text is kept and sent back.
   function shortNumber(t) {
-    var s = t.trim();
+    var s = trimR(t);
     if (s.length <= 9 || !NUMBER.test(s)) return t;
     var x = Number(s);
     if (!isFinite(x) || x === 0) return t;
@@ -194,9 +203,11 @@
     return short.length < s.length ? short : t;
   }
 
+  // A cell is marked as R reads it, finite ("1e999" is too large to be a
+  // number).
   function markNumber(node, raw) {
-    var t = raw.trim();
-    var bad = t !== "" && !NUMBER.test(t);
+    var t = trimR(raw);
+    var bad = t !== "" && !(NUMBER.test(t) && isFinite(Number(t)));
     node.classList.toggle("pex-invalid", bad);
     node.title = bad ? NUMBER_HELP : node.value !== raw ? "Exact value: " + raw : "";
   }
@@ -209,6 +220,7 @@
   }
 
   function pasteValue(col, value) {
+    if (col.type === "number") return trimR(value);
     var t = value.trim();
     if (col.type === "check") return /^(true|yes|y|x|1)$/i.test(t);
     if (col.type === "select") {
