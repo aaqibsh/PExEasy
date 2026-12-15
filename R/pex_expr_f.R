@@ -35,14 +35,39 @@
                       "surv_spline", "surv_spline_odds", "surv_spline_normal")
 
 # Arguments of the formulas' functions that can be negative (see
-# .pex_signed_parameters()): the survival helpers' and the times of
-# waning_hr().
+# .pex_signed_parameters()): the survival helpers', the times of waning_hr(),
+# and the values and the mean or location of pnorm() and plogis(), which
+# cohort formulas give their values alone.
 .pex_signed_args <- c(
   stats::setNames(rep(list("gamma"), length(.pex_spline_funs)), .pex_spline_funs),
   list(tp_gompertz = "shape", surv_gompertz = "shape",
        tp_lognormal = "meanlog", surv_lognormal = "meanlog",
        tp_gengamma = c("mu", "Q"), surv_gengamma = c("mu", "Q"),
-       waning_hr = c("time_on_tx", "start"))
+       waning_hr = c("time_on_tx", "start"),
+       pnorm = c("q", "mean"), plogis = c("q", "location"))
+)
+# The same for the functions that only simulation formulas have: the means
+# and locations of the normal, lognormal and logistic distributions, a
+# Gompertz shape and the generalized gamma's mu and Q (flexsurv's), and
+# mvrnorm()'s mu. WARDEN's conditional Gompertz helpers are left out: for a
+# shape of 0 or below they give NaN, or draw only among the patients who
+# have the event (D114). draw_tte()'s depend on its distribution, as do
+# qtimecov()'s (.pex_qtimecov_pars).
+.pex_des_signed_args <- list(
+  qnorm = "mean", rnorm = "mean", qcond_norm = "mean", qlogis = "location",
+  rlogis = "location", plnorm = "meanlog", qlnorm = "meanlog", rlnorm = "meanlog",
+  qcond_lnorm = "meanlog", pgompertz = "shape", qgompertz = "shape", rgompertz = "shape",
+  pgengamma = c("mu", "Q"), qgengamma = c("mu", "Q"), rgengamma = c("mu", "Q"), mvrnorm = "mu"
+)
+# draw_tte()'s arguments that can be negative for each distribution (see
+# R/calculator_f.R): the coefficients on the log scale, a mean, a Gompertz
+# shape and the generalized gamma's Q, and beta_tx where it is subtracted
+# from the mean (D114). "beta" and "poisgamma" take values above 0 alone.
+.pex_draw_tte_signed <- list(
+  exp = "coef1", norm = c("coef1", "beta_tx"), mvnorm = c("coef1", "beta_tx"),
+  lnorm = c("coef1", "coef2"), weibullPH = c("coef1", "coef2"), weibull = c("coef1", "coef2"),
+  llogis = c("coef1", "coef2"), gamma = c("coef1", "coef2"), gompertz = c("coef1", "coef2"),
+  gengamma = c("coef1", "coef2", "coef3")
 )
 
 # waning_hr() is WARDEN's hazard ratio that wanes, for formulas; surv_from_tp()

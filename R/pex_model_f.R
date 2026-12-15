@@ -1235,10 +1235,24 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # or a matrix; NULL for anything else, such as a vector.
 .pex_table_cols <- function(t) if (is.matrix(t)) colnames(t) else if (is.list(t)) names(t)
 
+# Whether `v` can be a column, as data frames take one: atomic values in a
+# vector, in one dimension (as tapply() gives) or in a matrix of one column;
+# not a list, a data frame or a matrix of more columns.
+.pex_is_column <- function(v) {
+  d <- dim(v)
+  !is.null(v) && is.atomic(v) && (length(d) <= 1L || (length(d) == 2L && d[2L] == 1L))
+}
+
+# Whether `x`, tables given in a list, is the long form given as a list of
+# columns, as every section can be: its element `name` holds the tables'
+# names, where a list of tables would hold a table named `name` (a data
+# frame, a list or a matrix of columns).
+.pex_tables_as_columns <- function(x) .pex_is_column(x[["name"]])
+
 # Tables given as a named list become the long form. Each table is read by
 # its columns' exact names: R's `$` would take a column `xx` for `x`.
 .pex_norm_tables <- function(x) {
-  if (is.list(x) && !is.data.frame(x) && length(x) > 0L) {
+  if (is.list(x) && !is.data.frame(x) && length(x) > 0L && !.pex_tables_as_columns(x)) {
     nms <- names(x)
     if (is.null(nms) || any(is.na(nms) | nms == "")) {
       stop("pex_model(): 'tables' given as a list must be named.", call. = FALSE)
@@ -1257,14 +1271,23 @@ pex_set_samples <- function(model, samples, set = "Samples",
              if (length(cols) > 0L) paste0("; it has columns ", .pex_and(.pex_q(cols))), ".",
              call. = FALSE)
       }
-      tx <- if (is.matrix(t)) t[, "x"] else t[["x"]]
-      ty <- if (is.matrix(t)) t[, "y"] else t[["y"]]
-      if (length(tx) != length(ty)) {
-        stop(where, " has ", length(tx), " values of 'x' and ", length(ty), " of 'y'.",
+      twice <- intersect(c("x", "y"), cols[duplicated(cols)])
+      if (length(twice) > 0L) {
+        stop(where, " has more than one column named ", .pex_q(twice[1L]), ".", call. = FALSE)
+      }
+      xy <- if (is.matrix(t)) list(x = t[, "x"], y = t[, "y"]) else list(x = t[["x"]], y = t[["y"]])
+      bad <- names(xy)[!vapply(xy, .pex_is_column, TRUE)]
+      if (length(bad) > 0L) {
+        stop("pex_model(): column ", .pex_q(bad[1L]), " of table ", .pex_q(nm),
+             " of 'tables' must hold one value per row.", call. = FALSE)
+      }
+      xy <- lapply(xy, as.vector)
+      if (length(xy$x) != length(xy$y)) {
+        stop(where, " has ", length(xy$x), " values of 'x' and ", length(xy$y), " of 'y'.",
              call. = FALSE)
       }
-      if (length(tx) == 0L) stop(where, " has no rows.", call. = FALSE)
-      data.frame(name = nm, x = tx, y = ty, stringsAsFactors = FALSE)
+      if (length(xy$x) == 0L) stop(where, " has no rows.", call. = FALSE)
+      data.frame(name = nm, x = xy$x, y = xy$y, stringsAsFactors = FALSE)
     }))
   }
   .pex_df(x, "tables")
@@ -1642,47 +1665,88 @@ pex_set_samples <- function(model, samples, set = "Samples",
   }
 }
 
-# Parameters used, directly or through calculations, where a negative value
-# is valid: inside exp(), plogis() or pnorm(), or in an argument of
+# Parameters used where a negative value is valid, directly or through the
+# formulas that give names their values (calculations, and a simulation's
+# items and the reactions that set them): inside exp(), as the value or the
+# mean or location of pnorm() or plogis(), or in an argument of
 # .pex_signed_args (a spline curve's coefficients, a Gompertz shape, a
 # lognormal meanlog, a generalized gamma's mu and Q, waning_hr()'s start and
-# time on treatment). The warning about normal distributions below 0 does not
+# time on treatment) or, in simulations, of .pex_des_signed_args, and in
+# those of draw_tte() and qtimecov() that take any number for the
+# distribution. The warning about normal distributions below 0 does not
 # apply to them (D67, D70, D74, D110, D129).
 .pex_signed_parameters <- function(model) {
-  # Calls are matched against the functions the formulas call, the
-  # sandbox's: the web version has no WARDEN waning_hr(), for one.
+  # Calls are matched against the functions the formulas call: the
+  # sandbox's (the web version has no WARDEN waning_hr(), for one), then
+  # WARDEN's templates, as the checks of simulations match them, then the
+  # functions of stats, MASS and flexsurv, by name: only the desktop runs
+  # simulations.
   sandbox <- .pex_sandbox()
-  parse_all <- function(text) {
-    lapply(text, \(x) tryCatch(.pex_parse(x, ""), error = \(err) NULL))
+  templates <- c(.pex_des_compiled, .pex_des_seeded, .pex_des_timed)
+  function_of <- function(fn) {
+    f <- get0(fn, envir = sandbox, mode = "function", inherits = FALSE)
+    if (is.null(f)) f <- templates[[fn]]
+    if (is.null(f)) {
+      pkg <- if (fn %in% .pex_des_stats_funs) "stats"
+             else if (fn == "mvrnorm") "MASS"
+             else "flexsurv"
+      f <- getExportedValue(pkg, fn)
+    }
+    f
+  }
+  signed_args <- c(.pex_signed_args, .pex_des_signed_args)
+  matched <- c(names(signed_args), "draw_tte", "qtimecov")
+  # The arguments of `m`, a call of `fn` matched to its arguments, that take
+  # any number. qtimecov()'s distribution is "exp" unless given.
+  args_of <- function(fn, m) {
+    if (!fn %in% c("draw_tte", "qtimecov")) return(signed_args[[fn]])
+    dist <- m[["dist"]]
+    if (fn == "qtimecov" && is.null(dist)) dist <- "exp"
+    if (!is.character(dist) || length(dist) != 1L) return(NULL)
+    if (fn == "draw_tte") return(.pex_draw_tte_signed[[dist]])
+    pars <- .pex_qtimecov_pars[[dist]]
+    names(pars)[vapply(pars, \(p) p[[2L]] == "any", TRUE)]
   }
   signed_vars <- function(e) {
     if (!is.call(e)) return(character())
-    found <- character()
-    fn <- e[[1L]]
-    if (is.symbol(fn) && as.character(fn) %in% c("exp", .pex_stats_funs)) {
-      found <- all.vars(e)
-    } else if (is.symbol(fn) && as.character(fn) %in% names(.pex_signed_args)) {
-      m <- tryCatch(match.call(get(as.character(fn), envir = sandbox), e),
-                    error = \(err) NULL)
-      if (!is.null(m)) {
-        found <- unlist(lapply(.pex_signed_args[[as.character(fn)]], \(arg) all.vars(m[[arg]])))
-      }
+    fn <- if (is.symbol(e[[1L]])) as.character(e[[1L]]) else ""
+    found <- if (fn == "exp") {
+      all.vars(e)
+    } else if (fn %in% matched) {
+      m <- tryCatch(match.call(function_of(fn), e), error = \(err) NULL)
+      if (!is.null(m)) unlist(lapply(args_of(fn, m), \(arg) all.vars(m[[arg]])))
     }
     c(found, unlist(lapply(as.list(e)[-1L], signed_vars)))
   }
+  parse_all <- function(text) {
+    lapply(text, \(x) tryCatch(.pex_parse(x, ""), error = \(err) NULL))
+  }
   calc <- model$calculations
   calc_expr <- parse_all(calc$expression)
-  formulas <- if (model$type == "decision_tree") {
-    model$node_values$expression
+  value_names <- calc$name
+  value_expr <- calc_expr
+  if (model$type == "des") {
+    rx <- model$reactions
+    sets <- rx$action == "set"
+    item_expr <- parse_all(model$items$expression)
+    react_expr <- parse_all(rx$expression)
+    formulas <- c(item_expr, parse_all(model$resources$expression), react_expr,
+                  parse_all(rx$condition))
+    value_names <- c(value_names, model$items$name, rx$target[sets])
+    value_expr <- c(value_expr, item_expr, react_expr[sets])
   } else {
-    c(model$transitions$expression, model$curves$expression,
-      if (model$type == "markov") model$initial_shares$expression,
-      model$state_values$expression, model$entry_values$expression,
-      model$start_values$expression)
+    formulas <- parse_all(if (model$type == "decision_tree") {
+      model$node_values$expression
+    } else {
+      c(model$transitions$expression, model$curves$expression,
+        if (model$type == "markov") model$initial_shares$expression,
+        model$state_values$expression, model$entry_values$expression,
+        model$start_values$expression)
+    })
   }
-  found <- unique(unlist(lapply(c(parse_all(formulas), calc_expr), signed_vars)))
+  found <- unique(unlist(lapply(c(formulas, calc_expr), signed_vars)))
   repeat {
-    more <- setdiff(unlist(lapply(calc_expr[calc$name %in% found], all.vars)), found)
+    more <- setdiff(unlist(lapply(value_expr[value_names %in% found], all.vars)), found)
     if (length(more) == 0L) break
     found <- c(found, more)
   }
@@ -3040,13 +3104,20 @@ pex_set_samples <- function(model, samples, set = "Samples",
 #' a utility of 0, a state no one is ever in, strategies that give the same
 #' costs, QALYs and life years, and a parameter above 0 whose normal
 #' distribution gives values below 0 in more than 0.1% of PSA samples (except
-#' parameters used, directly or through calculations, where a negative value
-#' is valid: inside `exp()`, `plogis()` or `pnorm()`, in the coefficients of
-#' a spline curve, as a Gompertz shape, a lognormal's `meanlog`, a
-#' generalized gamma's `mu` or `Q`, or `waning_hr()`'s `start` or
-#' `time_on_tx`). Rows of observed survival that cannot be used (an unknown
-#' strategy or curve, a missing or negative time, a survival outside 0 to 1)
-#' are warnings too, as the data change no result; they are left out.
+#' parameters used where a negative value is valid, directly or through
+#' calculations: inside `exp()`, as the value or the mean or location of
+#' `pnorm()` or `plogis()`, in the coefficients of a spline curve, as a
+#' Gompertz shape, a lognormal's `meanlog`, a generalized gamma's `mu` or `Q`,
+#' or `waning_hr()`'s `start` or `time_on_tx`; in simulations, also through
+#' items and the reactions that set them, as the mean or location of a
+#' normal, lognormal or logistic distribution, flexsurv's Gompertz shape or
+#' generalized gamma `mu` or `Q`, `mvrnorm()`'s `mu`, a coefficient of
+#' `draw_tte()` that can be negative for its distribution, or `qtimecov()`'s
+#' mean or `meanlog`; not as the shape of WARDEN's conditional Gompertz
+#' functions, which do not handle a shape of 0 or below). Rows of observed
+#' survival that cannot be used (an unknown strategy or curve, a missing or
+#' negative time, a survival outside 0 to 1) are warnings too, as the data
+#' change no result; they are left out.
 #'
 #' @param model A `pex_model` from [pex_model()].
 #'
@@ -3283,7 +3354,7 @@ pex_checklist <- function(model, checks = NULL) {
   # refuses gets its error alone).
   for (sec in .pex_sections) {
     v <- x[[sec]]
-    if (is.data.frame(v) || (is.list(v) && sec != "tables")) {
+    if (is.data.frame(v) || (is.list(v) && (sec != "tables" || .pex_tables_as_columns(v)))) {
       unknown <- c(unknown, name_list("column ", names(v), names(.pex_cols[[sec]]),
                                       paste0(" of ", .pex_q(sec))))
     } else if (is.list(v) && !is.null(tryCatch(.pex_norm_tables(v), error = \(err) NULL))) {

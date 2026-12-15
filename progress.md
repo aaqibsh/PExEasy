@@ -18986,3 +18986,176 @@ bullets such as the first of `pex_model()`.
 Found on the way, for the next batch (each needs a test): findings 2
 to 5 of the review, and a test that a refused table gets no warning
 (finding 1, fixed).
+
+### 10.45 Four problems found by 10.44's review
+
+Design (10.45). (1) `pex_validate()` warns of a normal parameter that
+can fall below 0 unless a negative value is valid where the parameter
+is used, but for a simulation `.pex_signed_parameters()` reads only the
+calculations: a parameter used in items, resources or reactions gets
+the warning wherever it is. Simulation formulas also have functions of
+their own with arguments that can be negative: the means and locations
+of the normal, lognormal and logistic distributions (stats' `qnorm()`,
+`rlnorm()`, `qlogis()` and the others; WARDEN's `qcond_norm()` and
+`qcond_lnorm()`), a Gompertz shape and the generalized gamma's `mu` and
+`Q` (flexsurv's), `mvrnorm()`'s `mu`, `draw_tte()`'s coefficients,
+which by distribution are on the log scale, a mean, a Gompertz shape or
+a `Q` (`R/calculator_f.R`), with `beta_tx` where it is subtracted from
+the mean (D114), and `qtimecov()`'s `a` where `.pex_qtimecov_pars` says
+it takes any number (a mean or a meanlog). WARDEN's conditional
+Gompertz helpers keep the warning: for a shape of 0 or below they give
+NaN, or draw only among the patients who have the event (D114, problem
+3). So do a uniform's bounds and the quantile of a distribution of
+times. Items take their values from formulas, as calculations do, and
+so do the items that reactions set: a parameter that reaches one of
+these places through them is exempt, as through calculations.
+`pnorm()` and `plogis()` exempt all their values, which in cohort
+formulas are one, `q`, but in simulations include an SD; they now
+exempt `q` and the mean or location. Calls are matched against the
+functions the formulas call: the sandbox's (calculations, cohorts,
+trees, and `exp()`, `pnorm()` and `plogis()` anywhere), WARDEN's
+templates, as the checks of simulations match them, and the functions
+of stats, MASS and flexsurv, found by name, as `future`'s are (the web
+version runs no simulation). (2) A named list of the columns `name`,
+`x` and `y` is taken for a list of tables ("table 'name' of 'tables'
+must be a data frame ..."), where every other section reads a list of
+columns as its long form. (3) A table of a list with two columns named
+`x` (or `y`) is read from the first, and the second is dropped without
+a word. (4) A table whose `x` or `y` is a list passes with `x` missing
+(NA), and a matrix column of a data frame gets "has 4 values of 'x'
+and 2 of 'y'" for its two rows. (5) 10.44's fix of its finding 1 has
+no test.
+
+Specification (10.45).
+
+1. `.pex_signed_parameters()` reads, for a simulation, the formulas of
+   its items, resources and reactions (formulas and conditions) with
+   its calculations. A name takes the values of the formulas of a
+   calculation, of an item and of the reactions that set the item: a
+   parameter in them is exempt when the name is.
+2. A negative value is valid in all the values of `exp()`; in `q` and
+   `mean` of `pnorm()` and `q` and `location` of `plogis()`; in
+   `.pex_signed_args` as before; and in simulation formulas
+   (`.pex_des_signed_args`) in `mean` of `qnorm()`, `rnorm()` and
+   `qcond_norm()`, `location` of `qlogis()` and `rlogis()`, `meanlog`
+   of `plnorm()`, `qlnorm()`, `rlnorm()` and `qcond_lnorm()`, `shape`
+   of `pgompertz()`, `qgompertz()` and `rgompertz()`, `mu` and `Q` of
+   `pgengamma()`, `qgengamma()` and `rgengamma()`, and `mu` of
+   `mvrnorm()`. In `draw_tte()` (`.pex_draw_tte_signed`): `coef1` for
+   "exp"; `coef1` and `beta_tx` for "norm" and "mvnorm"; `coef1` and
+   `coef2` for "lnorm", "weibullPH", "weibull", "llogis", "gamma" and
+   "gompertz"; the three coefficients for "gengamma"; none for "beta"
+   and "poisgamma", or where `dist` is not written as text. In
+   `qtimecov()`: the parameters `.pex_qtimecov_pars` gives as "any" for
+   its `dist` ("exp" when not given), `a` for "lnorm" and "norm".
+3. Each call is matched against the function of its name in the
+   sandbox; if there is none, against WARDEN's template of it
+   (`.pex_des_compiled`, `.pex_des_seeded`, `.pex_des_timed`); if none,
+   against the function of stats (`.pex_des_stats_funs`), MASS
+   (`mvrnorm()`) or flexsurv, by `getExportedValue()`. A call that
+   cannot be matched exempts nothing.
+4. `.pex_norm_tables()`: a list whose elements all have a name and are
+   all vectors (atomic, without dimensions), one of them `name`, is the
+   long form given as a list of columns, read as the other sections'
+   lists of columns are; `.pex_warn_unknown()` names its other columns
+   as "column 'z' of 'tables'". Other lists are lists of tables.
+5. A table of a list with more than one column named `x` or `y`:
+   "pex_model(): table 'lt' of 'tables' has more than one column named
+   'x'." (`x` if both are).
+6. A table of a list whose `x` or `y` is not a vector (a list, a matrix
+   or a data frame): "pex_model(): column 'x' of table 'lt' of 'tables'
+   must hold one value per row.", as the long form's "Column 'x' of
+   'tables' must hold one value per row.".
+7. Tests: the exemptions of items 1 to 3 in a simulation, with places
+   that keep the warning (an SD, a rate, WARDEN's conditional Gompertz
+   shape, `qtimecov()`'s SD); items 4 to 6; and that a table
+   `.pex_norm_tables()` refuses gets its error without the warning
+   about its other columns (10.44's finding 1).
+8. Documentation: `?pex_validate` (the places of simulation formulas);
+   NEWS (a bullet for `pex_model()`, one for `pex_validate()`); the
+   index; progress; CLAUDE.md.
+
+Plan (10.45). (a) Write the test blocks (model: a simulation with a
+normal parameter in each kind of place; the long form as a list of
+columns; the two new messages; the error alone); run them: they fail.
+(b) `R/pex_expr_f.R`: `.pex_signed_args` gains `pnorm()` and
+`plogis()`; `.pex_des_signed_args` and `.pex_draw_tte_signed` are new.
+`R/pex_model_f.R`: `.pex_signed_parameters()`, `.pex_norm_tables()`,
+`.pex_warn_unknown()`, a helper that tells a list of columns, and the
+roxygen of `pex_validate()`. (c) Re-document; NEWS; the index; the full
+suite against 10.44's; code review; commit and push.
+
+Plan review (10.45). Each item has its steps: 1 to 6 (a, b), 7 (a), 8
+(b, c). `.pex_signed_parameters()` is called by
+`.pex_check_parameters()` alone, once per check, when a normal
+parameter can fall below 0; simulation formulas are parsed by
+`.pex_parse()`, as `.pex_des_compile()` parses them. In cohort formulas
+`pnorm()` and `plogis()` take `q` alone (`.pex_check_ast()`), and the
+sandbox's are stats', so nothing changes there. The functions of stats
+come from `getExportedValue("stats", ...)`, so that an object of the
+session with one of their names cannot take their place (the
+translation calls `stats::f` for the same reason). flexsurv and MASS
+are in Imports; the web version refuses to open a simulation, and a
+call it could not match would exempt nothing. The web sources' scan
+(`test-pex_app_f.R`) flags `::` and calls such as `library()`, not
+`getExportedValue()`. No example has a normal parameter that can fall
+below 0 (a probe of all 19), so none changes. A list of columns of
+unequal lengths stops in `as.data.frame()` with R's message, as for
+every section: older than this batch, and left as it is.
+
+Results (10.45). Before the implementation three of the four new
+blocks of the model's tests failed: the list of columns taken for a
+list of tables, a second column `x` dropped and a list as `x` read as
+missing values (a matrix `y` got "has 2 values of 'x' and 4 of 'y'"),
+and the warning about all 17 parameters of the simulation; the block
+for 10.44's finding 1 already passed. After it they pass (70 blocks,
+615 expectations), the file's only failure being the baseline's 5.1
+item 60; the formulas' tests (27 blocks) and the files' (29) pass, and
+the simulations' fail in the baseline's 8 blocks alone. A probe of
+`.pex_signed_parameters()`: a `dist` given by an item, `draw_tte()`'s
+"beta", a call it cannot match and WARDEN's conditional Gompertz shape
+exempt nothing; `qtimecov()` without `dist` (the rate of "exp")
+nothing; "lnorm" its `a`; "gengamma" its three coefficients; "norm"
+with `beta_tx` its `coef1` and `beta_tx`, not the SD; `mvrnorm()` its
+`mu`. It takes 0.45 ms for a small simulation and 11 ms for
+`warden_scotcvd`. No example's warnings change. The full suite (38
+files, 1,181 tests, 9,336 expectations) fails as 10.44's did, in the
+same 32 blocks; the four new blocks pass.
+
+Code review (10.45). Five findings. (1) A table of a list whose `x` or
+`y` is a one-dimensional array (as `tapply()` gives) or a matrix of one
+column was refused as not holding one value per row, where a data frame
+takes it as a column: fixed, such values are columns and lose their
+dimensions (a probe: both read, and a factor's values read as numbers).
+(2) The long form given as a list of columns was told by all its
+elements being columns, so one with an element `NULL`, a list or a
+one-dimensional array was again taken for a list of tables: fixed, the
+list is the long form when its element `name` is a column, where a list
+of tables would hold a table named `name` (a data frame, a list or a
+matrix of columns). Its other elements are then read as every
+section's: a probe found that an element `NULL` stops in
+`as.data.frame()` with R's message, after the warning that names it,
+and that a list is split into columns, leaving `x` missing, which the
+checks then refuse ("keys and values must be finite numbers"): older
+than this batch, for the next. (3) `mvrnorm()`'s `Sigma`, and `coef2`
+of `draw_tte()`'s "mvnorm", keep the warning though a covariance can
+be negative: not changed, as a formula does not say which values of
+the matrix are covariances and which are variances, which cannot be
+negative, and a warning the user can read past is kept over one that
+is missed. (4) CLAUDE.md was not updated: fixed. (5) The NEWS bullets
+name no issue in parentheses: the bullet of `pex_validate()`'s
+warnings now names D67; no issue or decision relates to the tables'
+bullet, as in 10.44. After the fixes the model's tests fail only in
+5.1 item 60, and the formulas', the files' and the engine's pass.
+
+Found on the way, for the next batch (each needs a test): a list of
+columns whose column is a list, in any section, is split by
+`as.data.frame()` and the column read as missing values without a
+word, and an element `NULL` stops with R's message (finding 2's
+probe); `draw_tte()`'s distribution, written as text, is not checked
+before the run, so a misspelling stops the run with WARDEN's message,
+where `qtimecov()`'s is checked (10.36); and states given as a list of
+columns lose their column `initial`, which `.pex_norm_states()` keeps
+only from a data frame: the first state is given all the cohort
+without a word (a probe: `initial = c(0, 1)` read as 1 and 0, also in
+a model edited in R).

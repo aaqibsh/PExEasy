@@ -213,6 +213,38 @@ test_that("pex_model() warns about the other columns of a table of a list", {
   expect_equal(m$tables$y, c(3, 4))
 })
 
+test_that("pex_model() reads tables given as a list of columns as the long form", {
+  cols <- list(name = c("lt", "lt", "b"), x = c(1, 2, 3), y = c(0.5, 0.25, 4))
+  expect_equal(pex_model(tables = cols)$tables, pex_model(tables = as.data.frame(cols))$tables)
+  expect_equal(pex_model(tables = cols)$tables$x, c(1, 2, 3))
+  expect_warning(pex_model(tables = c(cols, list(z = 1:3))),
+                 "ignored: column 'z' of 'tables'.", fixed = TRUE)
+})
+
+test_that("pex_model() refuses a table of a list with two columns x or one that is not a vector", {
+  expect_error(pex_model(tables = list(lt = list(x = 1:2, x = 3:4, y = c(0.5, 0.25)))),
+               "pex_model(): table 'lt' of 'tables' has more than one column named 'x'.",
+               fixed = TRUE)
+  expect_error(pex_model(tables = list(lt = cbind(x = 1:2, y = 3:4, y = 5:6))),
+               "pex_model(): table 'lt' of 'tables' has more than one column named 'y'.",
+               fixed = TRUE)
+  expect_error(pex_model(tables = list(lt = list(x = list(1, 2), y = c(0.5, 0.25)))),
+               "pex_model(): column 'x' of table 'lt' of 'tables' must hold one value per row.",
+               fixed = TRUE)
+  expect_error(pex_model(tables = list(lt = data.frame(x = 1:2, y = I(matrix(1:4, 2))))),
+               "pex_model(): column 'y' of table 'lt' of 'tables' must hold one value per row.",
+               fixed = TRUE)
+})
+
+test_that("a table of a list that pex_model() refuses gets no warning about its other columns", {
+  expect_no_warning(expect_error(
+    pex_model(tables = list(lt = data.frame(x = 1:2, y = 3:4, sex = "F")[0, ])),
+    "pex_model(): table 'lt' of 'tables' has no rows.", fixed = TRUE))
+  expect_no_warning(expect_error(
+    pex_model(tables = list(lt = list(x = 1:3, y = 1:2, sex = "F"))),
+    "pex_model(): table 'lt' of 'tables' has 3 values of 'x' and 2 of 'y'.", fixed = TRUE))
+})
+
 test_that("pex_model keeps a budget table without its blank rows and it changes no result", {
   m <- pex_test_budget()
   expect_equal(nrow(m$budget), 6)
@@ -827,6 +859,35 @@ test_that("pex_validate does not warn about normal parameters as waning_hr()'s s
   for (f in files) sys.source(f, envir = web)
   expect_false(exists("waning_hr", envir = web, mode = "function"))
   expect_equal(below(web$pex_validate(m)), c("hr_new", "u", "wane_years"))
+})
+
+test_that("pex_validate does not warn about normal parameters where simulations take any number", {
+  pars <- c("lsh", "lsc", "mu_n", "sd_n", "m_q", "s_q", "g_sh", "g_rt", "cg_sh", "gg_mu", "gg_q",
+            "z", "s_p", "p_b", "p_lr", "qt_m", "qt_s")
+  m <- pex_model(
+    type = "des", name = "Signed", settings = pex_settings(patients = 10L),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = pars, value = 0.5, dist = "normal", se = 1),
+    items = data.frame(
+      name = c("b_item", "lr", "t_w", "t_n", "u_q", "g_t", "c_x"), level = "patient_strategy",
+      expression = c("p_b", "1", "draw_tte(1, \"weibull\", lsh, lsc)",
+                     "draw_tte(1, \"norm\", mu_n, sd_n, beta_tx = 0)", "qnorm(0.5, m_q, s_q)",
+                     "qgompertz(0.5, g_sh, g_rt) + qcond_gompertz(0.5, cg_sh, 1)", "0")),
+    events = data.frame(name = c("progression", "death")),
+    reactions = data.frame(
+      event = c("", "", "progression", "progression", "death"),
+      action = c("schedule", "schedule", "set", "change_time", "end"),
+      target = c("progression", "death", "lr", "death", ""),
+      expression = c("t_w + rlnorm(1, b_item, 0.5)",
+                     "5 + t_n + u_q + g_t + qgengamma(0.5, gg_mu, 1, gg_q)", "p_lr",
+                     paste("time + draw_tte(1, \"exp\", lr) +",
+                           "qtimecov(0.5, a = qt_m, b = qt_s, dist = \"norm\")"), ""),
+      condition = c("", "", "pnorm(z, 0, s_p) > 0.5", "", "")),
+    outcomes = data.frame(variable = "c_x", kind = "cost", accrual = "instant"))
+  chk <- pex_validate(m)
+  expect_false(any(chk$severity == "error"))
+  expect_equal(sort(chk$item[grepl("below 0", chk$message)]),
+               c("cg_sh", "g_rt", "qt_s", "s_p", "s_q", "sd_n"))
 })
 
 test_that("the examples have none of the warnings about common mistakes", {
