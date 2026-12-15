@@ -154,10 +154,10 @@ differ between patients) and \code{output} (\code{TRUE} keeps each patient's las
 value in the results). An item whose formula is \code{random_stream(n)} is a
 stream of n random numbers for each patient, used in formulas through
 \code{draw_n(stream)} (the next number) and \code{random_n(stream)} (the last one
-drawn). A stream made for each patient is shared by the strategies,
-which draw from it in turn, and one made for each patient in each
-strategy holds other numbers in each strategy: numbers the strategies
-should share are drawn in items at the patient level, such as
+drawn or set, which must come first). A stream made for each patient is
+shared by the strategies, which draw from it in turn, and one made for each
+patient in each strategy holds other numbers in each strategy: numbers the
+strategies should share are drawn in items at the patient level, such as
 \code{runif(1)}.}
 
 \item{events}{For a simulation, the names of the events (two characters
@@ -176,14 +176,14 @@ of the event, though its condition is tested where the row is;
 luck adjustment; \code{"release"} a unit of a resource, see \code{resources}),
 \code{target} (the item, event, stream or resource), \code{expression} (the
 formula) and \code{condition} (a formula; the row applies only when it is
-\code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and \code{"set_random_n"}
-can be used. An event's time is one number (\code{Inf} if it does not
-happen), and the arguments of WARDEN's \code{luck_adj()} and conditional
-quantiles (\code{qcond_exp()} and the others) are numbers (those of
-\code{luck_adj()}'s \code{prevsurv} and \code{cursurv} one or as many as its \code{luck}),
-and \code{condq} is \code{TRUE} or \code{FALSE}: a value that breaks these rules is
-refused before the run where it is written in the formula, and
-otherwise stops the run with a message (in items too).}
+\code{TRUE}). At the start only \code{"set"}, \code{"schedule"} and \code{"set_random_n"} can
+be used. An event's time is one number (\code{Inf} if it does not happen), the
+number \code{"set_random_n"} sets is one from 0 to 1, and the arguments of
+WARDEN's \code{luck_adj()} and conditional quantiles (\code{qcond_exp()} and the
+others) are numbers (those of \code{luck_adj()}'s \code{prevsurv} and \code{cursurv} one
+or as many as its \code{luck}), and \code{condq} is \code{TRUE} or \code{FALSE}: a value that
+breaks these rules is refused before the run where it is written in the
+formula, and otherwise stops the run with a message (in items too).}
 
 \item{outcomes}{For a simulation, a data frame of the items that are
 results: \code{variable} (an item at the patient or patient-and-strategy
@@ -248,13 +248,13 @@ event the next patient in the queue then has, at the same time; a
 patient who holds no unit leaves the queue), \code{had_to_queue(r)} (1 if
 the patient queued for it, 0 if not) and \code{queue_time(r)} (the time the
 patient has queued: missing if never, the whole wait once served) read
-the patient's use of it, and \code{shared_add(s, x)} adds \code{x} to a shared
-value and gives the new value. Any formula of an item or a reaction can
-read \code{n_free(r)}, \code{n_using(r)}, \code{utilization(r)} (the share of units in
-use), \code{queue_size(r)} and \code{shared_value(s)}. The patients share the
-resources only in a model with the setting \code{constrained} of
-\code{\link[=pex_settings]{pex_settings()}}, whose events of all the patients of a strategy are
-processed in time order.}
+the patient's use of it, and \code{shared_add(s, x)} adds \code{x} (one finite
+number, or \code{TRUE} or \code{FALSE}) to a shared value and gives the new value.
+Any formula of an item or a reaction can read \code{n_free(r)}, \code{n_using(r)},
+\code{utilization(r)} (the share of units in use), \code{queue_size(r)} and
+\code{shared_value(s)}. The patients share the resources only in a model with
+the setting \code{constrained} of \code{\link[=pex_settings]{pex_settings()}}, whose events of all the
+patients of a strategy are processed in time order.}
 
 \item{initial_shares}{Data frame with \code{strategy}, \code{state}, \code{expression}:
 for a Markov model, the share of the cohort that starts in each state in
@@ -421,10 +421,13 @@ the others are slightly off, less with a smaller \code{dt}.
 \code{adj_val(from, to, by, value, discount, vectorized)} gives the average of the
 formula \code{value} of the time \code{at}, evaluated every \code{by} years from \code{from} to
 \code{to} and weighted by the discounting at the rate \code{discount}, such as the
-built-in \code{discount_effects} (or \code{discount_costs}); with \code{vectorized = TRUE},
-\code{value} is evaluated once for all the times, which is faster, and must give
-one value for each time (\code{ifelse()} rather than \code{if}, \code{pmin()} rather than
-\code{min()}), without missing values. \code{patient_value("name")}
+built-in \code{discount_effects} (or \code{discount_costs}): \code{from} and \code{to} must each
+be one finite number (\code{next_event_time()} gives no time at a patient's last
+event), \code{by} a number above 0 and \code{discount} a rate of 0 or more and below 1,
+checked before the run, or as it runs; with \code{vectorized = TRUE}, \code{value} is
+evaluated once for all the times, which is faster, and must give one value
+for each time (\code{ifelse()} rather than \code{if}, \code{pmin()} rather than \code{min()}),
+without missing values. \code{patient_value("name")}
 is the patient's value in \code{patient_data}, \code{paste0()} joins values as text
 (as in WARDEN's seeds made from the patient and the run) and \code{NA} is a
 missing value, such as the time of an event that has not happened yet; an

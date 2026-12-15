@@ -816,6 +816,17 @@ a value in a way `testServer()` cannot show it:
    column 60. With permission, they would look for the same text in the
    code with its lines joined by `gsub("\\s+", " ", ...)`.
 
+59. (10.39, a failure of the new test) `test-pex_des_f.R`: in "a random
+   stream's number, a shared value's amount and adj_val()'s values are
+   checked", the expectation for `adj_val()` at a patient's last event
+   (`next_event_time()` as `to` in row 10) looks for "not NULL \\(at a
+   patient's last event, next_event_time\\(\\) gives NULL, or Inf if
+   the events left never happen\\)\\.$", but WARDEN gives `numeric(0)`
+   there, and the message says so (10.39, amendment 1). With permission,
+   it would look for "numeric\\(0\\) \\(next_event_time\\(\\) gives
+   no time at a patient's last event, and Inf when the events left never
+   happen\\)\\.$"; a probe with that change passes.
+
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
 value inside `ifelse()`, negative coefficients included ("NaNs produced"),
@@ -17454,3 +17465,219 @@ step and 56 test fixes: it lists 10.38's follow-ups and 58. (3) The
 roxygen of `?pex_model`'s reactions did not say what `condq` must be: it
 says `TRUE` or `FALSE`. (4) `in_block` is written with `function`: no
 change, as it is a named helper, as are its neighbors.
+
+### 10.39 Values checked in WARDEN's R helpers and random streams
+
+Design (10.39). 10.38 left the values that WARDEN's R code takes with
+R's words (D125, follow-ups). Probes (`warden_ssd_stream`,
+`warden_ssd_constrained`, `warden_no_cycles` and `warden_ssd` with 20
+patients, one formula changed at a time, each in its own R process):
+
+1. A random stream's last number (`set_random_n`, which `random_n()`
+   reads): two values (`c(0.2, 0.3)`), TRUE and no value go on without a
+   word, with other results: the change of time `max(time,
+   qnorm(random_n(s), 8, 2))` takes the larger of two quantiles, TRUE is
+   the quantile 1 (an infinite time, so the patient stops at the event),
+   and no value gives `max(time)`, death at once. Text stops in qnorm()
+   with R's "Non-numeric argument to mathematical function"; a number
+   above 1 or below 0, and NA, give a time that is NaN or NA, which
+   10.38's check of times refuses in words about the time. `random_n()`
+   before the stream's first number for the patient gives no value, with
+   the same effects.
+2. `shared_add(s, x)` adds x to a value that the patients of a strategy
+   share: two values, NA, Inf and no value go on without a word, and
+   every later patient reads the spoiled value; text stops with R's
+   "non-numeric argument to binary operator". TRUE adds 1, which counts
+   patients.
+3. `adj_val(from, to, by, value, discount)`: the discount goes to
+   WARDEN's compiled `disc_ongoing_v()`, so text (`"0.035"`, even written
+   in the formula) aborts R where the package is built as
+   `devtools::load_all()` builds it; two values stop with R's "'length =
+   2' in coercion to 'logical(1)'", no value with "missing value where
+   TRUE/FALSE needed", and a negative rate gives a missing outcome, which
+   10.38's check refuses in words about the outcome. A step `by` below 0
+   runs and gives other numbers without a word (QALYs 7.058 and 7.074 for
+   7.068 with steps -1 and -2: the times run past `to`, and the weights
+   add up to more than the interval); 0 stops with seq()'s "'to' must be
+   a finite number", Inf with "missing value where TRUE/FALSE needed",
+   text and two values in R's words. `from` and `to`: text, two values and
+   NA stop in R's words, Inf with seq()'s "'to' must be a finite number";
+   at a patient's last event `next_event_time()` gives no value (NULL),
+   which stops with "argument is of length zero". The value at each time
+   is held by WARDEN's `vapply()` to one number (TRUE counts as 1, the
+   share of the time a condition holds); NA stops with WARDEN's "NA value
+   encountered during evaluation at time", other mistakes in R's words.
+4. `draw_tte()`, `rpoisgamma()` and R's draws: text stops in R's words;
+   several values of a parameter for one draw (`draw_tte(1, "exp", coef1
+   = c(a, b))`, as `rexp(1, c(0.1, 0.2))`) use the first without a word,
+   as R's r*() functions do, and TRUE is 1.
+
+The rules, from what each value is: a stream's last number is a uniform
+number, one number from 0 to 1; an amount added to a shared value one
+finite number, or TRUE or FALSE (a count), so that the shared value,
+which starts as one finite number (9.18a), stays one; `adj_val()`'s
+`from` and `to` are times, one finite number each; `by` a step of time,
+one finite number above 0; `discount` a discount rate, one number of 0
+or more and below 1, as the settings' rates. `random_n()` reads the
+stream's last number for the patient, which must have been drawn or
+set. `to` before `from` stays WARDEN's to refuse ("curtime - nexttime is
+negative (negative duration)"): the check of `to` cannot read `from`
+without evaluating it out of WARDEN's order.
+
+Where the checks go, as in 10.38: values written in the formula are
+refused before the run, at the row; other formulas are checked as the
+run goes by base-R code in the translated code, which `pex_to_r_script()`
+writes. A stream's last number given by a formula is bound by `evalq()`
+and checked before it is set, and an amount the same, as `shared_incr()`'s
+argument. `adj_val()`'s arguments stay arguments: each becomes its
+checked value, `evalq(if (ok) .value else stop(...), list(.value =
+formula))`, which WARDEN evaluates where it evaluated the formula, so the
+order (to, from, discount, by) and the arguments WARDEN skips (discount
+and by when `to` is `from`) stay as they were; a probe gives identical
+values and the same order. `time` and WARDEN's time plus or minus a
+number, `discount_costs` and `discount_effects` (the settings' rates)
+and numbers are not checked as the run goes. `random_n(s)` becomes
+`if (length(s$random_n) == 1L) s$random_n else stop(...)`: once drawn
+or set, a stream's last number is one number, so only its length is
+checked.
+
+Messages: "the last number drawn from the random stream 'rnd_stream_b'
+must be one number from 0 to 1, not c(0.2, 0.3)."; "random_n(s): no
+number has been drawn from the random stream 's' yet for the patient;
+draw_n(s) draws one."; "shared_add(): the amount added to 'counter' must
+be one finite number, or TRUE or FALSE, not NA."; "adj_val(): to must be
+one finite number, not NULL."; "adj_val(): by, the step of time, must be
+one finite number above 0, not -1."; "adj_val(): discount must be a
+discount rate, one number of 0 or more and below 1, such as
+discount_effects, not "0.035"." (for TRUE or FALSE written, as now, with
+"(write vectorized = TRUE with its name)").
+
+Cost: a check bound by `evalq()` takes about 1.9 µs (10.38) and a length
+check about 0.4 µs; in the examples, `warden_ssd_stream` checks a
+stream's number in its rows with a condition, and `warden_no_cycles` and
+`warden_scotcvd` check `to` (and Scottish CVD's step, 1/12, a formula)
+in each call of `adj_val()`, which evaluates its value at each step.
+
+Not changed: `adj_val()`'s value (WARDEN holds it to one number at each
+time, in its words); several values of a parameter for one draw, in R's
+draws and WARDEN's `draw_tte()` and `rpoisgamma()`, which use the first:
+checking every draw's parameters costs about 1 µs a draw in every model
+(D126 [discuss]); WARDEN's `extract_from_reactions()` on
+`function(.time)` (WARDEN's code; 5.1 item 14).
+
+Specification (10.39).
+
+1. `set_random_n`: the formula must give one number from 0 to 1. Before
+   the run, `pex_validate()` refuses at the reactions row a formula
+   written as text, TRUE, FALSE, NA or a number outside 0 to 1:
+   "Reactions row 7 (event 'sicker'), formula: the last number drawn from
+   the random stream 'rnd_stream_b' must be one number from 0 to 1, not
+   1.5." As the run goes, another formula that gives no such number stops
+   the run with the same words, the run, strategy, patient and event
+   before them.
+2. `random_n(s)` before a number of the stream has been drawn or set for
+   the patient stops the run: "random_n(s): no number has been drawn from
+   the random stream 's' yet for the patient; draw_n(s) draws one."
+3. `shared_add(s, x)`: x must be one finite number, or TRUE or FALSE.
+   Before the run, x written as text, NA, Inf or -Inf is refused at the
+   row: "shared_add(): the amount added to 'counter' must be one finite
+   number, or TRUE or FALSE, not NA." As the run goes, another formula
+   that gives no such value stops the run with the same words.
+4. `adj_val(from, to, by, value, discount)`: `from` and `to` must each be
+   one finite number, `by` one finite number above 0, and `discount`, when
+   given, one number of 0 or more and below 1. Before the run, values
+   written as text, TRUE, FALSE or NA, or numbers that break these rules,
+   are refused at the row ("adj_val(): by, the step of time, must be one
+   finite number above 0, not 0."; a discount written as TRUE or FALSE
+   keeps its hint). As the run goes, other formulas that break them stop
+   the run with the same words, where and when WARDEN evaluates them.
+5. The checks add no assignment to the translated code, so WARDEN's
+   reading of the rows gives the same rows; they evaluate each value
+   once, in the same order, and return it as it is, so the results of a
+   model that keeps the rules do not change. They are base R, which
+   `pex_to_r_script()` writes; values are written by `deparse(x, nlines =
+   1L, control = NULL)`.
+6. `?pex_model` (reactions and resources) and the help rows of
+   `random_stream()`, `adj_val()` and `shared_value()` give the rules.
+7. Tests, one block in `test-pex_des_f.R` after 10.38's: the refusals of
+   1, 3 and 4 before the run; their stops as the run goes, with 2's, TRUE
+   as an amount going on, and `adj_val()` at a patient's last event; a
+   discount given as text stops with the message (no abort); WARDEN's
+   reading of the checked rows gives their rows alone; the script has the
+   checks.
+8. NEWS, a bullet of its own; D126; the function index; CLAUDE.md.
+
+Plan (10.39). (a) Write the block; run it in its own R process (text
+that reaches `disc_ongoing_v()` aborts R before the implementation): it
+fails at the checks. (b) In `R/pex_des_f.R`: the rules as conditions on
+`.value` with their words; a helper that writes the check of a value
+(by name, or bound by `evalq()`); in `.pex_check_des_ast()`,
+`adj_val()`'s and `shared_add()`'s values written in the formula; in
+`.pex_des_compile()`, a `set_random_n` formula written as a value; a
+pass in `translate()` for `adj_val()`'s arguments, `shared_incr()`'s
+amount and the reads of `random_n()`; in `statement()`, the checked
+value of `set_random_n`. (c) Help rows and roxygen; re-document. (d) Run
+the block, `test-pex_des_f.R` against its baseline (block by block),
+then the full suite against its baseline; the simulation sections of
+the cross-check (the numbers do not change); time `warden_ssd_stream`
+and `warden_scotcvd`. (e) Code review; NEWS, D126, index, CLAUDE.md,
+progress; commit and push.
+
+Plan review (10.39). Each item has its steps: 1 (a, b), 2 (a, b), 3 (a,
+b), 4 (a, b), 5 (b, d), 6 (c), 7 (a), 8 (e). The frozen tests:
+`.pex_des_rename()` keeps its output (a frozen block compares its
+renaming of `adj_val()` and `random_n()`), so the checks are a pass of
+their own; the script of `pex_test_des()` holds no ".pex_"; the numbers
+of the stream article (`warden_ssd_stream`), the avoiding-cycles article
+(`warden_no_cycles`, whose `to` is checked) and the Scottish CVD article
+(whose step 1/12 is a formula, checked as it runs) stay identical; the
+script of `warden_ssd_stream` keeps "rnd_stream_b$random_n <- ";
+`pex_test_des_stream()`'s 0.25 keeps the rule; the refusal of a discount
+written as TRUE or FALSE keeps its first words, which a frozen block
+matches. The comparison of WARDEN's reading covers `warden_ssd_stream`
+(`set_random_n` and `random_n()`), whose rows must not change. The web
+version runs no simulation and names no new package.
+
+Spec amendments (10.39).
+
+1. At a patient's last event `next_event_time()` gives `numeric(0)`
+   (WARDEN's empty queue gives an empty time), not NULL as the design
+   said (item 3 and the messages). A `to` given by `next_event_time()`
+   that is not one finite number stops the run with "adj_val(): to must
+   be one finite number, not numeric(0) (next_event_time() gives no time
+   at a patient's last event, and Inf when the events left never
+   happen)." The block expects NULL (5.1 item 59).
+2. Spec 2's message ends "from the random stream 's' for the patient
+   yet; draw_n(s) draws one."
+3. The rules and their words are one list, `.pex_des_value_rules`, read
+   by the refusals before the run (`.pex_des_refusal()`) and by the
+   checks as it runs (`.pex_des_value_checked()`).
+4. WARDEN's previous time (`previous_time`) is not checked as `from` or
+   `to`, as its time is not: it is the time of the event before, one
+   finite number.
+
+Status (10.39). Done. The new block failed 28 of its expectations before
+the implementation, then aborted R where a discount given as text
+reached `disc_ongoing_v()`, as the design found; after it, it fails 1 of
+58: at a patient's last event the message names `numeric(0)`, where the
+block expects NULL (amendment 1, 5.1 item 59; a probe with the change
+passes). `test-pex_des_f.R` fails the same blocks as before, block by
+block. Full suite: 1,128 blocks (1,127 before), 30 failing (29 before,
+and item 59), 16 of them with errors, none fixed; 8,828 expectations
+pass (8,771 before) and 16 are skipped. The cross-check's sections up to
+`warden_timed` (970 numbers, with the PSA on two cores) give the same
+numbers as the validation CSV.
+Time (CPU, median of 5 runs each in alternating order, on an idle
+machine): `warden_ssd_stream` with 1,000 patients 0.560 s to 0.551 s
+(-1.6%, within the noise), `warden_no_cycles` with 500 0.456 s to
+0.470 s (+3.1%) and `warden_scotcvd` with 200 0.602 s to 0.631 s
+(+4.8%): it checks `to` and the step, 1/12, a formula, in four calls of
+`adj_val()` at each event. pkgdown finds no problems.
+
+Code review (10.39). Three findings. (1) The message at a patient's last
+event: the block looks for "not NULL (at a patient's last event,
+next_event_time() gives NULL, ...)", but WARDEN gives `numeric(0)`
+there; the message keeps the true words, and the test's change waits for
+permission (5.1 item 59). (2) The function index, NEWS, D126 and
+CLAUDE.md were not yet updated: they are. (3) The design and the
+specification said NULL, and "yet for the patient": amendments 1 and 2.

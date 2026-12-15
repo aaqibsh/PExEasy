@@ -82,6 +82,41 @@
   qcond_norm = \(rnd, mean, sd, lower_bound, s_obs) NULL,
   qcond_gamma = \(rnd, shape, rate, lower_bound, s_obs) NULL
 )
+# The values that WARDEN's R helpers take, and a random stream's last number
+# (D126): the condition each value, .value, must meet, and the words that
+# refuse it, before the value (%s is the name of the stream or shared value).
+# A random stream's last number is a uniform number, which quantile functions
+# take from 0 to 1, and an amount added to a shared value keeps it one finite
+# number (TRUE counts 1). adj_val()'s from and to are times and by a step of
+# time, which seq() takes, stopping with an unclear message on Inf and going
+# past to with a step below 0; discount is a rate, as the settings' rates,
+# which WARDEN's compiled discounting takes (text stops it, or aborts R where
+# it is built for debugging). Values written in a formula are checked before
+# the run, others as it runs (.pex_helpers_checked()).
+.pex_des_value_rules <- list(
+  random_n = list(
+    ok = quote(is.numeric(.value) && length(.value) == 1L && !is.na(.value) && .value >= 0 &&
+                 .value <= 1),
+    words = paste0("the last number drawn from the random stream '%s' must be one number from ",
+                   "0 to 1, not ")),
+  amount = list(
+    ok = quote((is.numeric(.value) || is.logical(.value)) && length(.value) == 1L &&
+                 is.finite(.value)),
+    words = paste0("shared_add(): the amount added to '%s' must be one finite number, or TRUE ",
+                   "or FALSE, not ")),
+  from = list(ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value)),
+              words = "adj_val(): from must be one finite number, not "),
+  to = list(ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value)),
+            words = "adj_val(): to must be one finite number, not "),
+  by = list(ok = quote(is.numeric(.value) && length(.value) == 1L && is.finite(.value) &&
+                         .value > 0),
+            words = "adj_val(): by, the step of time, must be one finite number above 0, not "),
+  discount = list(
+    ok = quote(is.numeric(.value) && length(.value) == 1L && !is.na(.value) && .value >= 0 &&
+                 .value < 1),
+    words = paste0("adj_val(): discount must be a discount rate, one number of 0 or more and ",
+                   "below 1, such as discount_effects, not "))
+)
 # The parameters a and b of qtimecov() for each of WARDEN's distributions:
 # what each is and the values it takes, "any" number, "positive" (above 0) or
 # "nonnegative" (0 or more), all finite. A rate or scale that multiplies the
@@ -687,7 +722,11 @@
         if (resources[[nm]] != kind) {
           fail(fname, "() takes the name of ", what, ", and '", nm, "' is not ", what, ".")
         }
-        if (fname == "shared_add") walk(a[[2L]])
+        if (fname == "shared_add") {
+          problem <- .pex_des_refusal(a[[2L]], "amount", nm)
+          if (!is.null(problem)) fail(problem, ".")
+          walk(a[[2L]])
+        }
         return(invisible(NULL))
       }
       if (fname == "random_stream") {
@@ -796,9 +835,16 @@
           if (!is.null(steps)) refuse(.pex_qtimecov_checks, steps)
           a$dist <- NULL
         }
-        if (fname == "adj_val" && is.logical(a$discount)) {
-          fail("adj_val(): discount must be a discount rate, such as discount_effects, not ",
-               "TRUE or FALSE (write vectorized = TRUE with its name).")
+        if (fname == "adj_val") {
+          for (what in intersect(c("from", "to", "by", "discount"), names(a))) {
+            problem <- .pex_des_refusal(a[[what]], what)
+            if (is.null(problem)) next
+            # A discount of TRUE or FALSE is likely vectorized given without its name.
+            v <- a[[what]]
+            fail(problem, if (what == "discount" && (isTRUE(v) || isFALSE(v))) {
+              paste0(" (write vectorized = ", v, " with its name)")
+            }, ".")
+          }
         }
         if (fname == "adj_val" && !is.null(a$vectorized)) {
           v <- a$vectorized
@@ -1005,6 +1051,10 @@
         if (part == "formula" && timed && (is.character(e) || is.logical(e))) {
           stop(w, ": ", .pex_des_time_rule(rx$target[k], rx$action[k] == "change_time"),
                deparse(e, nlines = 1L, control = NULL), ".", call. = FALSE)
+        }
+        if (part == "formula" && rx$action[k] == "set_random_n") {
+          problem <- .pex_des_refusal(e, "random_n", rx$target[k])
+          if (!is.null(problem)) stop(w, ": ", problem, ".", call. = FALSE)
         }
         e
       })
@@ -1440,6 +1490,83 @@
   call("evalq", checked, as.call(c(list(as.name("list")), values)))
 }
 
+# Whether a parsed formula is a value written in it: a number, minus a
+# number, text, TRUE, FALSE or NA.
+.pex_des_written <- function(e) {
+  is.numeric(e) || is.character(e) || is.logical(e) || !is.null(.pex_number_value(e))
+}
+
+# The refusal, without its full stop, of a value written in a formula, `e`,
+# that breaks the rule `what` of .pex_des_value_rules (`name` is the stream or
+# shared value), or NULL: for a value that keeps it, and for other formulas,
+# which are checked as they run.
+.pex_des_refusal <- function(e, what, name = "") {
+  if (!.pex_des_written(e)) return(NULL)
+  v <- if (is.null(.pex_number_value(e))) e else .pex_number_value(e)
+  rule <- .pex_des_value_rules[[what]]
+  if (eval(rule$ok, list(.value = v), baseenv())) return(NULL)
+  paste0(sub("%s", name, rule$words, fixed = TRUE), deparse(v, nlines = 1L, control = NULL))
+}
+
+# The translated formula `e` checked as it runs by the rule `what` of
+# .pex_des_value_rules (`name` is the stream or shared value): code that gives
+# the formula's value if it keeps the rule, and otherwise stops with the
+# rule's words, the value and `end`. A name is checked as it is; another
+# formula is evaluated once, by evalq(), as a time is
+# (.pex_des_time_checked()).
+.pex_des_value_checked <- function(e, what, name = "", end = ".") {
+  rule <- .pex_des_value_rules[[what]]
+  v <- if (is.name(e)) e else as.name(".value")
+  checked <- call("if", do.call(substitute, list(rule$ok, list(.value = v))), v,
+                  call("stop", sub("%s", name, rule$words, fixed = TRUE),
+                       call("deparse", v, nlines = 1L, control = NULL), end, call. = FALSE))
+  if (is.name(e)) checked else call("evalq", checked, call("list", .value = e))
+}
+
+# The translated code `e` with the checks of the values that WARDEN's R
+# helpers take, as they run (D126): adj_val()'s from, to, by and discount,
+# each an argument that adj_val() evaluates where it evaluated the formula,
+# so that WARDEN's order, and the values it leaves alone (by and discount
+# when to is from), stay as they were; the amount shared_incr() adds; and
+# each read of a random stream's last number, which is one number once drawn
+# or set. Values written in the formula are checked before the run, and
+# WARDEN's time and previous time, the time plus or minus a number and the
+# settings' discount rates need no check.
+.pex_helpers_checked <- function(e) {
+  if (!is.call(e)) return(e)
+  if (identical(e[[1L]], as.name("$")) && identical(e[[3L]], as.name("random_n"))) {
+    s <- as.character(e[[2L]])
+    return(call("if", call("==", call("length", e), 1L), e, call(
+      "stop", paste0("random_n(", s, "): no number has been drawn from the random stream ",
+                     .pex_q(s), " for the patient yet; draw_n(", s, ") draws one."),
+      call. = FALSE)))
+  }
+  for (j in seq_along(e)) {
+    if (is.call(e[[j]])) e[[j]] <- .pex_helpers_checked(e[[j]])
+  }
+  if (identical(e[[1L]], as.name("shared_incr")) && !.pex_des_written(e[[3L]])) {
+    e[[3L]] <- .pex_des_value_checked(e[[3L]], "amount", as.character(e[[2L]]))
+  }
+  if (!identical(e[[1L]], as.name("adj_val"))) return(e)
+  for (what in c("from", "to", "by", "discount")) {
+    j <- switch(what, from = 2L, to = 3L, what)
+    v <- e[[j]]
+    if (is.null(v) || .pex_des_written(v)) next
+    name <- if (is.name(v)) as.character(v) else ""
+    if (what %in% c("from", "to") &&
+        (name %in% c("curtime", "prevtime") || .pex_des_time_plain(v))) next
+    if (what == "discount" && name %in% c("drc", "drq")) next
+    end <- if (identical(v, quote(next_event()$time))) {
+      paste0(" (next_event_time() gives no time at a patient's last event, and Inf when the ",
+             "events left never happen).")
+    } else {
+      "."
+    }
+    e[[j]] <- .pex_des_value_checked(v, what, end = end)
+  }
+  e
+}
+
 # In a constrained model the patients of a strategy share one event queue,
 # whose next event can be another patient's, so next_event_time() reads the
 # patient's own with WARDEN's next_event_pt(): the translated code with
@@ -1470,7 +1597,10 @@
   strategies <- model$strategies$name
   block <- function(statements) as.call(c(list(as.name("{")), statements))
   assign_to <- function(name, value) call("<-", as.name(name), value)
-  translate <- function(e) .pex_compiled_checked(.pex_qtimecov_checked(.pex_des_rename(e)))
+  translate <- function(e) {
+    .pex_des_rename(e) |> .pex_qtimecov_checked() |> .pex_helpers_checked() |>
+      .pex_compiled_checked()
+  }
   item_block <- function(level) {
     rows <- which(it$level == level)
     if (length(rows) == 0L) return(NULL)
@@ -1492,7 +1622,10 @@
       change_time = call("modify_event", event_time(TRUE), create_if_missing = FALSE),
       remove = call("remove_event", target),
       end = quote(curtime <- Inf),
-      set_random_n = call("<-", call("$", as.name(target), as.name("random_n")), e),
+      set_random_n = {
+        number <- if (.pex_des_written(e)) e else .pex_des_value_checked(e, "random_n", target)
+        call("<-", call("$", as.name(target), as.name("random_n")), number)
+      },
       release = if (nzchar(rx$expression[k])) {
         call("release", as.name(target), resume_event = rx$expression[k])
       } else {

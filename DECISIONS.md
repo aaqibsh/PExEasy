@@ -4522,3 +4522,51 @@ later), **Open** (needs your input before going further).
   argument); `with()`, which takes 3.2 µs where `evalq()` takes 1.9 µs;
   turning text into numbers (a time written as text would be taken);
   checks in WARDEN's code (D81, D82).
+
+### D126. Values checked before WARDEN's helpers — Adopted **[discuss]**
+- **What:** (10.39) the number the action `set_random_n` sets must be
+  one number from 0 to 1; `random_n(s)` stops the run when no number
+  has been drawn from or set for the stream; the amount `shared_add(s,
+  x)` adds must be one finite number, or TRUE or FALSE (a count); and
+  `adj_val()`'s `from` and `to` one finite number each, `by` one finite
+  number above 0 and `discount` one number of 0 or more and below 1,
+  the settings' rule. Values written in a formula are refused before
+  the run at their row, others stop the run with the value; for a `to`
+  given by `next_event_time()`, the message adds that it gives no time
+  at a patient's last event (WARDEN's `numeric(0)`) and Inf when the
+  events left never happen.
+- **Why:** probes with 20 patients: text as `adj_val()`'s discount
+  reaches WARDEN's compiled `disc_ongoing_v()` and aborts R where the
+  package is built for debugging; a step below 0 goes past `to` and
+  gives other numbers without a word (QALYs 7.058 and 7.074 for 7.068);
+  two values, TRUE or no value as a stream's number go on without a
+  word, with other results; two values, NA, Inf or no value added to a
+  shared value spoil it for every later patient; the other mistakes
+  stopped in R's or seq()'s words, such as "argument is of length zero"
+  at a patient's last event.
+- **How:** as D125, base-R checks in the translated code, which the
+  script for WARDEN keeps; a formula other than a name is bound by
+  `evalq()`, not assigned, so WARDEN's reading of the rows is the same.
+  `adj_val()`'s arguments become their checked values, which
+  `adj_val()` evaluates where it evaluated the formulas, so its order
+  (to, from, discount, by) and the values it leaves alone (by and
+  discount when `to` is `from`) stay as they were. WARDEN's time and
+  previous time, the time plus or minus a number, the settings'
+  discount rates and values written in the formula are not checked as
+  the run goes. One list holds the rules and their words, used before
+  the run and as it runs. Time (CPU, median of 5 runs): 0.56 s and
+  0.55 s for `warden_ssd_stream`, 0.456 s and 0.470 s (+3%) for
+  `warden_no_cycles`, and 0.60 s and 0.63 s (+5%) for `warden_scotcvd`,
+  which checks `to` and its step, 1/12, in four calls of `adj_val()` at
+  each event.
+- **Rejected:** checking `adj_val()`'s value (WARDEN's `vapply()` holds
+  it to one number at each time, in its words); `to` before `from`
+  (WARDEN's "negative duration"; the check of `to` would have to
+  evaluate `from` out of WARDEN's order); writing `numeric(0)` as NULL
+  in the message; checks in WARDEN's code (D81, D82).
+- **[discuss]:** R's draws (`rexp()` and the others) and WARDEN's
+  `draw_tte()` and `rpoisgamma()` take several values of a parameter for
+  one draw and use the first without a word (`rexp(1, c(0.1, 0.2))`),
+  and TRUE as 1. Checking the parameters of every draw would cost about
+  1 µs a draw in every model. Keep R's behaviour, or check the
+  parameters of draws of one number?

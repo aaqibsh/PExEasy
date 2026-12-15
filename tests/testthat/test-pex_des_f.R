@@ -1883,6 +1883,115 @@ test_that("times, compiled helpers' arguments and outcomes are checked before WA
                "modify_event(c(death = 4), create_if_missing = FALSE)", fixed = TRUE)
 })
 
+test_that("a random stream's number, a shared value's amount and adj_val()'s values are checked", {
+  row <- function(m, k, f) {
+    m$reactions$expression[k] <- f
+    m
+  }
+  st <- pex_test_des_stream()
+  drawn <- "the last number drawn from the random stream 's' must be one number from 0 to 1, not "
+  written <- c("1.5" = "1\\.5", "-0.2" = "-0\\.2", "\"0.5\"" = "\"0\\.5\"", "TRUE" = "TRUE",
+               "NA" = "NA")
+  for (f in names(written)) {
+    expect_des_check(row(st, 4, f), "Reactions", paste0(
+      "^Reactions row 4 \\(event 'check'\\), formula: ", drawn, written[[f]], "\\.$"))
+  }
+  for (f in c("0", "1")) expect_identical(nrow(des_checks(row(st, 4, f))), 0L, info = f)
+  as_run <- c("c(0.2, 0.3)" = "c\\(0\\.2, 0\\.3\\)", "cost_check > 0" = "TRUE",
+              "cost_check[0]" = "numeric\\(0\\)", "paste0(0.5)" = "\"0\\.5\"", "1 + 0.5" = "1\\.5",
+              "cost_check" = "50")
+  for (f in names(as_run)) {
+    expect_des_check(row(st, 4, f), "Run", paste0(
+      "\\(base case, strategy 'A', patient 1, event 'check', time 1\\): ", drawn, as_run[[f]],
+      "\\.$"))
+  }
+  unset <- st
+  unset$reactions <- st$reactions[-4, ]
+  rownames(unset$reactions) <- NULL
+  expect_des_check(unset, "Run", paste0(
+    "event 'check', time 1\\): random_n\\(s\\): no number has been drawn from the random ",
+    "stream 's' for the patient yet; draw_n\\(s\\) draws one\\.$"))
+  beds <- beds_model()
+  amount <- paste0("shared_add\\(\\): the amount added to 'count' must be one finite number, ",
+                   "or TRUE or FALSE, not ")
+  for (x in c("NA", "Inf", "-Inf", "\"1\"")) {
+    expect_des_check(row(beds, 4, paste0("shared_add(count, ", x, ")")), "Reactions",
+                     paste0("^Reactions row 4 \\(event 'ill'\\), formula: ", amount, x, "\\.$"))
+  }
+  stops <- c("c(1, 2)" = "c\\(1, 2\\)", "waited" = "NA", "paste0(1)" = "\"1\"",
+             "t_ill / 0" = "Inf", "n_seen[0]" = "numeric\\(0\\)")
+  for (x in names(stops)) {
+    expect_des_check(row(beds, 4, paste0("shared_add(count, ", x, ")")), "Run",
+                     paste0("event 'ill', time 1\\): ", amount, stops[[x]], "\\.$"))
+  }
+  counted <- row(beds, 4, "shared_add(count, TRUE)")
+  expect_identical(nrow(des_checks(counted)), 0L)
+  expect_equal(pex_run(counted)$patients, pex_run(beds)$patients)
+  m <- pex_test_des()
+  adj <- function(args, k = 4) row(m, k, paste0("adj_val(", args, ")"))
+  from <- "adj_val\\(\\): from must be one finite number, not "
+  to <- "adj_val\\(\\): to must be one finite number, not "
+  step <- "adj_val\\(\\): by, the step of time, must be one finite number above 0, not "
+  rate <- paste0("adj_val\\(\\): discount must be a discount rate, one number of 0 or more and ",
+                 "below 1, such as discount_effects, not ")
+  before <- c(
+    "\"1\", 3, 1, cost_check" = paste0(from, "\"1\""),
+    "time, NA, 1, cost_check" = paste0(to, "NA"),
+    "time, Inf, 1, cost_check" = paste0(to, "Inf"),
+    "time, 3, 0, cost_check" = paste0(step, "0"),
+    "time, 3, -1, cost_check" = paste0(step, "-1"),
+    "time, 3, Inf, cost_check" = paste0(step, "Inf"),
+    "time, 3, TRUE, cost_check" = paste0(step, "TRUE"),
+    "time, 3, 1, cost_check, \"0.035\"" = paste0(rate, "\"0\\.035\""),
+    "time, 3, 1, cost_check, 1" = paste0(rate, "1"),
+    "time, 3, 1, cost_check, -0.1" = paste0(rate, "-0\\.1"),
+    "time, 3, 1, cost_check, NA" = paste0(rate, "NA"),
+    "time, 3, 1, cost_check, TRUE" =
+      paste0(rate, "TRUE \\(write vectorized = TRUE with its name\\)"))
+  for (f in names(before)) {
+    expect_des_check(adj(f), "Reactions", paste0("^Reactions row 4 \\(event 'check'\\), formula: ",
+                                                 before[[f]], "\\.$"))
+  }
+  for (f in c("time, 3, 0.5, cost_check, 0", "-1, 3, 1, cost_check, 0.99")) {
+    expect_identical(nrow(des_checks(adj(f))), 0L, info = f)
+  }
+  as_run <- c(
+    "time, paste0(3), 1, cost_check" = paste0(to, "\"3\""),
+    "time, c(2, 3), 1, cost_check" = paste0(to, "c\\(2, 3\\)"),
+    "time, cost_check / 0, 1, cost_check" = paste0(to, "Inf"),
+    "c(time, 0), 3, 1, cost_check" = paste0(from, "c\\(1, 0\\)"),
+    "time, 3, 1 - cost_check, cost_check" = paste0(step, "-49"),
+    "time, 3, 0 * cost_check, cost_check" = paste0(step, "0"),
+    "time, 3, 1, cost_check, paste0(0.035)" = paste0(rate, "\"0\\.035\""),
+    "time, 3, 1, cost_check, cost_check / 10" = paste0(rate, "5"),
+    "time, 3, 1, cost_check, discount_costs + 1" = paste0(rate, "1"))
+  for (f in names(as_run)) {
+    expect_des_check(adj(f), "Run", paste0("event 'check', time 1\\): ", as_run[[f]], "\\.$"))
+  }
+  expect_des_check(adj("time, next_event_time(), 1, cost_check", k = 10), "Run", paste0(
+    "event 'death', time 5\\): ", to, "NULL \\(at a patient's last event, next_event_time\\(\\) ",
+    "gives NULL, or Inf if the events left never happen\\)\\.$"))
+  # As WARDEN, the checks leave by and discount alone when to is from.
+  expect_identical(nrow(des_checks(adj("time, time + 0, 1 - cost_check, cost_check, paste0(1)"))),
+                   0L)
+  checked <- row(row(st, 4, "0.5 / 2"), 5, paste(
+    "adj_val(time + 0 * cost_check, 2 + 1, 2 - 1, cost_check, discount_costs * 1) +",
+    "4 * random_n(s)"))
+  expect_identical(nrow(des_checks(checked)), 0L)
+  expect_identical(pex_run(checked)$summary, pex_run(st)$summary)
+  read <- function(model) {
+    rows <- as.data.frame(extract_from_reactions(.pex_des_prepare(model)$react))
+    rows[, c("event", "name", "type", "conditional_flag")]
+  }
+  expect_identical(read(checked), read(st))
+  expect_identical(read(row(beds, 4, "shared_add(count, 2 - 1)")), read(beds))
+  script <- pex_to_r_script(checked)
+  expect_match(script, "must be one number from 0 to 1, not ", fixed = TRUE)
+  expect_match(script, "no number has been drawn from the random stream 's'", fixed = TRUE)
+  expect_match(script, "adj_val(): by, the step of time, must be", fixed = TRUE)
+  expect_false(grepl(".pex_", script, fixed = TRUE))
+})
+
 test_that("resource functions, release and next_event_time() are written for WARDEN's constrained engine", {
   expect_identical(deparse1(.pex_des_rename(quote(n_free(beds) + n_using(beds)))),
                    "beds$n_free() + beds$n_using()")

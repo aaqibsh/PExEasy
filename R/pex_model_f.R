@@ -466,10 +466,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `adj_val(from, to, by, value, discount, vectorized)` gives the average of the
 #' formula `value` of the time `at`, evaluated every `by` years from `from` to
 #' `to` and weighted by the discounting at the rate `discount`, such as the
-#' built-in `discount_effects` (or `discount_costs`); with `vectorized = TRUE`,
-#' `value` is evaluated once for all the times, which is faster, and must give
-#' one value for each time (`ifelse()` rather than `if`, `pmin()` rather than
-#' `min()`), without missing values. `patient_value("name")`
+#' built-in `discount_effects` (or `discount_costs`): `from` and `to` must each
+#' be one finite number (`next_event_time()` gives no time at a patient's last
+#' event), `by` a number above 0 and `discount` a rate of 0 or more and below 1,
+#' checked before the run, or as it runs; with `vectorized = TRUE`, `value` is
+#' evaluated once for all the times, which is faster, and must give one value
+#' for each time (`ifelse()` rather than `if`, `pmin()` rather than `min()`),
+#' without missing values. `patient_value("name")`
 #' is the patient's value in `patient_data`, `paste0()` joins values as text
 #' (as in WARDEN's seeds made from the patient and the run) and `NA` is a
 #' missing value, such as the time of an event that has not happened yet; an
@@ -593,10 +596,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   value in the results). An item whose formula is `random_stream(n)` is a
 #'   stream of n random numbers for each patient, used in formulas through
 #'   `draw_n(stream)` (the next number) and `random_n(stream)` (the last one
-#'   drawn). A stream made for each patient is shared by the strategies,
-#'   which draw from it in turn, and one made for each patient in each
-#'   strategy holds other numbers in each strategy: numbers the strategies
-#'   should share are drawn in items at the patient level, such as
+#'   drawn or set, which must come first). A stream made for each patient is
+#'   shared by the strategies, which draw from it in turn, and one made for each
+#'   patient in each strategy holds other numbers in each strategy: numbers the
+#'   strategies should share are drawn in items at the patient level, such as
 #'   `runif(1)`.
 #' @param events For a simulation, the names of the events (two characters
 #'   or more), or a data frame with `name` and `description`. When events
@@ -613,14 +616,14 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   luck adjustment; `"release"` a unit of a resource, see `resources`),
 #'   `target` (the item, event, stream or resource), `expression` (the
 #'   formula) and `condition` (a formula; the row applies only when it is
-#'   `TRUE`). At the start only `"set"`, `"schedule"` and `"set_random_n"`
-#'   can be used. An event's time is one number (`Inf` if it does not
-#'   happen), and the arguments of WARDEN's `luck_adj()` and conditional
-#'   quantiles (`qcond_exp()` and the others) are numbers (those of
-#'   `luck_adj()`'s `prevsurv` and `cursurv` one or as many as its `luck`),
-#'   and `condq` is `TRUE` or `FALSE`: a value that breaks these rules is
-#'   refused before the run where it is written in the formula, and
-#'   otherwise stops the run with a message (in items too).
+#'   `TRUE`). At the start only `"set"`, `"schedule"` and `"set_random_n"` can
+#'   be used. An event's time is one number (`Inf` if it does not happen), the
+#'   number `"set_random_n"` sets is one from 0 to 1, and the arguments of
+#'   WARDEN's `luck_adj()` and conditional quantiles (`qcond_exp()` and the
+#'   others) are numbers (those of `luck_adj()`'s `prevsurv` and `cursurv` one
+#'   or as many as its `luck`), and `condq` is `TRUE` or `FALSE`: a value that
+#'   breaks these rules is refused before the run where it is written in the
+#'   formula, and otherwise stops the run with a message (in items too).
 #' @param outcomes For a simulation, a data frame of the items that are
 #'   results: `variable` (an item at the patient or patient-and-strategy
 #'   level), `kind` (`"cost"`, `"qaly"` or `"other"`), `accrual`
@@ -680,13 +683,13 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   patient who holds no unit leaves the queue), `had_to_queue(r)` (1 if
 #'   the patient queued for it, 0 if not) and `queue_time(r)` (the time the
 #'   patient has queued: missing if never, the whole wait once served) read
-#'   the patient's use of it, and `shared_add(s, x)` adds `x` to a shared
-#'   value and gives the new value. Any formula of an item or a reaction can
-#'   read `n_free(r)`, `n_using(r)`, `utilization(r)` (the share of units in
-#'   use), `queue_size(r)` and `shared_value(s)`. The patients share the
-#'   resources only in a model with the setting `constrained` of
-#'   [pex_settings()], whose events of all the patients of a strategy are
-#'   processed in time order.
+#'   the patient's use of it, and `shared_add(s, x)` adds `x` (one finite
+#'   number, or `TRUE` or `FALSE`) to a shared value and gives the new value.
+#'   Any formula of an item or a reaction can read `n_free(r)`, `n_using(r)`,
+#'   `utilization(r)` (the share of units in use), `queue_size(r)` and
+#'   `shared_value(s)`. The patients share the resources only in a model with
+#'   the setting `constrained` of [pex_settings()], whose events of all the
+#'   patients of a strategy are processed in time order.
 #' @param nodes For a decision tree, a data frame of its nodes, in the order
 #'   the tree shows them: `name` (unique, at most 60 characters),
 #'   `description` and `parent` (the node it branches from; empty for the
