@@ -4534,3 +4534,95 @@ pex_event_effects <- function(model) {
                           accrual = "ongoing", description = c("Costs", "QALYs"))
   )
 }
+
+# An illustrative simulation of recurring events with made-up inputs (D131):
+# each patient's exacerbations come at the patient's own rate, from a gamma
+# distribution, drawn at the start with WARDEN's "poisgamma". Each patient's
+# draws are the same in both strategies: the seed of the draw (draw_tte()'s
+# seed is set before the rate is drawn), the time of death from other causes
+# and the number of the first fatal exacerbation. They are run items, one
+# value per patient from the run's stream, as patient items would take
+# WARDEN's per-patient seeds (D103); the seeds come without replacement from
+# 1 to R's largest integer, so each of any number of patients has its own.
+# rnbinom() gives NA for a probability of 0, so then no exacerbation is
+# fatal; that probability has no PSA distribution, as a scenario's value of
+# 0 must fit it, and a one-way range.
+.pex_example_exacerbations <- function() {
+  pv <- c(rate_exac = 0.8, theta_exac = 1.5, rr_exac = 0.75, p_fatal = 0.02, mortality = 0.04,
+          u_base = 0.75, qaly_exac = 0.02, c_care = 1200, c_drug = 500, c_exac = 1500,
+          horizon = 10)
+  new <- "strategy == \"new_treatment\""
+  pex_model(
+    type = "des",
+    name = "Exacerbations: recurring events (illustrative)",
+    description = paste(
+      "An illustrative simulation with made-up inputs: over 10 years, each patient's",
+      "exacerbations come at the patient's own rate, drawn from a gamma distribution, so",
+      "some patients have many more than others. The new treatment lowers the rate by a",
+      "quarter. Each exacerbation costs 1,500, loses 0.02 QALYs and is fatal with",
+      "probability 0.02, and patients also die of other causes. Each patient's draws are",
+      "the same in both strategies."),
+    settings = pex_settings(discount_costs = 0.035, discount_effects = 0.035,
+                            comparator = "usual_care", patients = 1000L),
+    strategies = data.frame(name = c("usual_care", "new_treatment"),
+                            description = c("Usual care", "New treatment")),
+    parameters = data.frame(
+      name = names(pv),
+      description = c("Exacerbations per year with usual care (the mean of the patients' rates)",
+                      paste("Shape of the gamma distribution of the patients' rates (the",
+                            "smaller, the more they differ)"),
+                      "Rate ratio of exacerbations with the new treatment",
+                      "Probability that an exacerbation is fatal",
+                      "Rate of death from other causes, per year", "Utility",
+                      "QALYs lost per exacerbation", "Cost of care per year",
+                      "Cost of the new treatment per year", "Cost per exacerbation",
+                      "Time horizon, years"),
+      value = unname(pv),
+      dist = c("gamma", "gamma", "lognormal", "fixed", "fixed", "beta", "gamma", "gamma",
+               "fixed", "gamma", "fixed"),
+      se = c(0.08, 0.3, 0.1, NA, NA, 0.03, 0.005, 120, NA, 300, NA),
+      dsa_low = c(NA, NA, NA, 0.01, rep(NA, 7L)), dsa_high = c(NA, NA, NA, 0.03, rep(NA, 7L))),
+    items = data.frame(
+      name = c("time_death", "fatal_exac", "seed_exac", "times", "n_exac", "q", "c_year",
+               "q_exac", "c_event"),
+      description = c("Each patient's time to death from other causes",
+                      "Each patient's first fatal exacerbation (1 is the first)",
+                      "Seed of each patient's exacerbations",
+                      "Times of the patient's exacerbations", "Exacerbations so far", "Utility",
+                      "Cost per year", "QALYs lost at an exacerbation",
+                      "Cost of an exacerbation"),
+      level = c("run", "run", "run", rep("patient_strategy", 6L)),
+      expression = c(
+        "rexp(patients, mortality)",
+        paste("if (p_fatal > 0) rnbinom(patients, size = 1, prob = p_fatal) + 1 else",
+              "rep(Inf, patients)"),
+        "sample.int(2147483647, patients)",
+        paste0("unlist(draw_tte(1, \"poisgamma\", coef1 = rate_exac * (if (", new,
+               ") rr_exac else 1), coef2 = theta_exac, obs_time = horizon, ",
+               "seed = seed_exac[patient]))"),
+        "0", "u_base", paste0("c_care + (if (", new, ") c_drug else 0)"), "0", "0"),
+      output = c(rep(FALSE, 4L), TRUE, rep(FALSE, 4L))),
+    events = data.frame(name = c("start", "exacerbation", "death", "horizon_end"),
+                        description = c("Start", "Exacerbation", "Death",
+                                        "End of the time horizon")),
+    reactions = data.frame(
+      event = c(rep("", 4L), rep("exacerbation", 5L), "death", "horizon_end"),
+      action = c(rep("schedule", 4L), rep("set", 3L), "schedule", "schedule", "end", "end"),
+      target = c("start", "exacerbation", "death", "horizon_end", "n_exac", "c_event",
+                 "q_exac", "death", "exacerbation", "", ""),
+      expression = c("0", "c(times, Inf)[1]", "time_death[patient]", "horizon", "n_exac + 1",
+                     "c_exac", "-qaly_exac", "time", "c(times, Inf)[n_exac + 1]", "", ""),
+      condition = c(rep("", 7L), "n_exac == fatal_exac[patient]", "", "", "")),
+    outcomes = data.frame(variable = c("q", "c_year", "q_exac", "c_event"),
+                          kind = c("qaly", "cost", "qaly", "cost"),
+                          accrual = c("ongoing", "ongoing", "instant", "instant"),
+                          description = c("QALYs", "Costs of care and treatment",
+                                          "QALYs lost at exacerbations",
+                                          "Costs of exacerbations")),
+    scenarios = data.frame(
+      scenario = c("More exacerbations (1.2 a year)", "Smaller effect (rate ratio 0.85)",
+                   "No fatal exacerbations"),
+      input = c("rate_exac", "rr_exac", "p_fatal"),
+      value = c(1.2, 0.85, 0))
+  )
+}

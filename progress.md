@@ -19755,3 +19755,191 @@ return more than the times; remove it."; a shortened name that fits
 both is refused in R's words ("argument 4 matches multiple formal
 arguments"). Next (10.49): an example of recurrent events with a
 closed-form check of its counts and costs.
+
+### 10.49 An example of recurrent events: exacerbations
+
+Design (10.49). 10.48 made the times of WARDEN's "poisgamma" draws
+readable in formulas, and no example uses them. Recurring events, such
+as the exacerbations of chronic obstructive pulmonary disease or
+asthma, are where a patient-level simulation is most natural: a cohort
+model counts them with a rate per state, or tunnel states, and loses
+the differences between patients, whose rates vary (a negative
+binomial count is a Poisson count whose rate follows a gamma
+distribution). `pex_example("exacerbations")` is an illustrative
+simulation with made-up inputs, as `"cancer_psm"` is, over 10 years:
+each patient's exacerbations come at the patient's own rate, from a
+gamma distribution with mean 0.8 a year and shape 1.5, drawn at the
+start with `unlist(draw_tte(1, "poisgamma", ...))`; the new treatment
+multiplies the rate by 0.75; each exacerbation costs 1,500, loses
+0.02 QALYs and is fatal with probability 0.02; patients die of other
+causes at a rate of 0.04 a year. The utility is 0.75, care costs
+1,200 a year and the new treatment 500 a year more; discounting at
+3.5%. Probes: the validation finds no problem once an event at time 0
+starts the accumulation; with 1,000 patients the run takes 2.0 s, the
+ICER is about 18,700 (exact 16,734); 20,000 patients take 30 s.
+
+The strategies share each patient's draws (common random numbers), so
+their difference is precise: with 2,000 patients the standard error
+of the incremental QALYs is 0.006, against 0.043 for each strategy's.
+They share the seed of the "poisgamma" draw (`draw_tte()`'s `seed`,
+set before the rate and the times are drawn; `rpoisgamma()`'s own
+`seed` is set after the rate, D114), the time of death from other
+causes and the number of the exacerbation that is fatal (1 plus a
+geometric draw, `rnbinom(size = 1)`). The new treatment's times are
+then those of usual care stretched by 1/0.75, so no patient has more
+exacerbations or a shorter life with it. These draws are run items,
+one value per patient from the run's stream, as in WARDEN's
+`example_ssd`: patient items take WARDEN's per-patient seeds, whose
+first numbers are dependent and some biased (D103), and so would a
+`runif()` in a reaction for the fatal exacerbation, which would also
+differ between the strategies.
+
+Exact expected values. Given a patient's rate l, the hazard of death
+is h = mu + l p, the expected time alive A(h) = (1 - exp(-h H)) / h,
+discounted A(h + rho) with rho = log(1.035) (WARDEN discounts
+continuously, and values at events as (1 + r)^-t). Exacerbations come
+at rate l while the patient is alive, the fatal one counted, so their
+expected number is l A(h), discounted l A(h + rho), which give the
+costs and QALYs. Pairs of exacerbations at s < t come at rate
+l^2 (1 - p) S(t), so E[N^2 | l] = l A(h) + 2 l^2 (1 - p) B(h), with
+B(h) = (1 - exp(-h H) (1 + h H)) / h^2 (with p = 0, the negative
+binomial's variance). Each value is averaged over the gamma
+distribution of l with `integrate()`. WARDEN draws at most the 99.99%
+quantile of each count (`t_reps`), which leaves out at most 0.0006
+exacerbations a patient, 1.4% of the standard error with 20,000
+patients. Probes: three seeds with 20,000 patients, each strategy's
+life years, QALYs, costs (discounted and not), count and its variance,
+and the three differences, are within 1.8 standard errors; the
+example's 1,000 patients within 1.7.
+
+Rejected: a published model's inputs (the example shows recurring
+events, and the exact values check them all); exacerbations that are
+never fatal (the gamma distribution would then change no mean, and the
+patients' differences would show only in the variance); a cohort
+version with tunnel states for the counts.
+
+Specification (10.49).
+
+1. `pex_example("exacerbations")`: a simulation of 1,000 patients
+   (seed 1; comparator `usual_care`; threshold 20,000) with the
+   strategies `usual_care` and `new_treatment`; parameters
+   `rate_exac` 0.8 (gamma, SE 0.08), `theta_exac` 1.5 (gamma, SE 0.3),
+   `rr_exac` 0.75 (lognormal, SE 0.1 of the log), `p_fatal` 0.02
+   (beta, SE 0.005), `mortality` 0.04, `u_base` 0.75 (beta, SE 0.03),
+   `qaly_exac` 0.02 (gamma, SE 0.005), `c_care` 1,200 (gamma, SE
+   120), `c_drug` 500, `c_exac` 1,500 (gamma, SE 300) and `horizon`
+   10, the others fixed, with the one-way ranges `pex_example()` fills
+   in; run items `time_death`, `fatal_exac` and `seed_exac`; patient
+   and strategy items `times`, `n_exac` (kept for each patient), `q`,
+   `c_year`, `q_exac` and `c_event`; events `start`, `exacerbation`,
+   `death` and `horizon_end`; outcomes `q` and `c_year` over time,
+   `q_exac` and `c_event` at events; scenarios "More exacerbations
+   (1.2 a year)", "Smaller effect (rate ratio 0.85)" and "No fatal
+   exacerbations". `pex_validate()` finds no problem.
+2. With the new treatment no patient has more exacerbations or a
+   shorter life than with usual care, and some have fewer.
+3. Each strategy's mean life years (discounted and not), QALYs, costs
+   and exacerbations are within 3 standard errors of their exact
+   values.
+4. The app's Start lists the example in the desktop app ("Exacerbations:
+   recurring events (illustrative simulation)"), not on the web.
+5. `?pex_example` describes it; a NEWS bullet; D131.
+6. The cross-check compares 20,000 patients with the exact values:
+   each strategy's six values and the three differences (paired
+   standard errors), 15 numbers within 3 standard errors; the
+   validation article explains them in "Closed forms".
+
+Plan (10.49). (a) Tests in `test-pex_des_f.R` after the Scottish CVD
+blocks: no problem, and 300 patients' paired counts and life years
+(the life years to 1e-9, as the times add up in a different order);
+the means of the example's 1,000 patients against the exact values;
+in `test-pex_app_f.R` after the Scottish CVD block, the desktop and
+web lists. Red run. (b) `.pex_example_exacerbations()` in
+`R/pex_des_f.R` after `.pex_example_warden_scotcvd()`; its name in
+`pex_example()`, with a bullet; the desktop list in `.pex_ui()`.
+Green run. (c) The cross-check block after the years of the
+exponential model, its rows put into the CSV where a full run writes
+them (the script's header and the block, as in 10.43); in the article,
+the table of the other closed forms and a subsection with its own
+table. (d) NEWS, D131, the index, CLAUDE.md, re-document. (e) The
+examples' checks against 10.48's commit, the full suite against
+10.48's, line checks, code review, commit and push.
+
+Plan review (10.49). Each item of the specification has its test or
+check: 1 to 3 the tests of (a), 4 the app test, 5 the documents, 6
+the cross-check. Risks: (1) a test against exact values is
+deterministic with the seed, and the probes show the example within
+1.7 standard errors; (2) the run items draw `patients` values in each
+run, so a PSA or `pex_replicate()` draws new patients, as in
+`"warden_ssd"`, and `sample.int(1000000, patients)` allows a million
+patients; (3) the formulas compare `strategy` with the strategies'
+names, as WARDEN's examples do, so a renamed strategy needs its
+formulas changed; (4) the article's overview groups rows by source
+and model, so the new rows form their own line, "within 3 standard
+errors", under the check of the closed forms.
+
+Amendment 1 (10.49). A probe of the scenario "No fatal exacerbations"
+stops the run: `rnbinom()` gives NA for a probability of 0, so the
+reaction's condition is NA ("missing value where TRUE/FALSE needed").
+The run item is `if (p_fatal > 0) rnbinom(patients, size = 1, prob =
+p_fatal) + 1 else rep(Inf, patients)`: with a probability of 0, no
+exacerbation is fatal. Test (d), in `test-pex_des_f.R` after (a) and
+(b): with `p_fatal` 0 and 100 patients, each patient's life years are
+the same in both strategies, as only deaths from other causes and the
+horizon end a life, and some patients have fewer exacerbations with
+the new treatment.
+
+Amendment 2 (10.49). The green run of (d), and a probe of the
+scenarios, are refused: "Parameter 'p_fatal': a beta distribution
+needs a value strictly between 0 and 1", as a scenario's value must
+fit the parameter's distribution (a PSA of a scenario draws around it,
+D92). `p_fatal` is fixed, as `mortality` and `c_drug` are, with a
+one-way range of 0.01 to 0.03 that `pex_example()` keeps (it fills
+only missing ranges), so the scenario "No fatal exacerbations" runs
+and the one-way analysis still varies it; the PSA varies the other
+inputs.
+
+Amendment 3 (10.49). The code review found that the run item
+`seed_exac`, `sample.int(1000000, patients)`, stops a run of more than
+a million patients with R's error ("cannot take a sample larger than
+the population"), and neither `pex_settings()`, the app's box of
+patients nor `pex_replicate()` refuses so many. The seeds now come
+without replacement from 1 to R's largest integer,
+`sample.int(2147483647, patients)`, the largest seed `draw_tte()`
+takes: each of any number of patients has its own, and two million
+seeds take 0.17 s. The draws change, so the cross-check's 15 rows are
+written again in place, as (c) wrote them (all within 0.96 standard
+errors, before 1.74), and the tests of (a), (b) and (d) pass
+unchanged.
+
+Results (10.49). Red run: the blocks of (a), (b) and (d) and the app
+block failed for the right reasons (no example "exacerbations"; the
+desktop list without it). Green run: the four blocks pass, and pass
+again after Amendment 3; `test-pex_des_f.R` fails the same 13 blocks
+as at 10.48, and `test-pex_app_f.R` the same 6. The examples' checks
+are those of 10.48's code (20 examples; "exacerbations" finds no
+problem). Cross-check: 15 rows, each within 3 standard errors (the
+largest 0.96); the CSV holds 6,582 numbers and its diff adds only
+these rows. The article renders, with the subsection, its table and
+the overview's line "Recurring exacerbations ... 15 15 within 3
+standard errors". Full suite: 1,210 blocks, 37 failing, the files and
+counts of 10.48's run (1,206 blocks). The line, roxygen and ASCII
+checks are clean, and the index has no mismatch.
+
+Code review (10.49). Six findings, all fixed: (1, important) seeds
+drawn from 1 to a million stop a run of more than a million patients
+(Amendment 3); (2) the help page said the counts follow a negative
+binomial distribution, which holds only without deaths; it now says
+so; (3) the help page's sentence on the one-way ranges now names
+`p_fatal`'s range as an exception; (4) WARDEN draws at most the 99.99%
+quantile of the strategy's count without deaths (61 with usual care,
+47 with the new treatment), not of each patient's count, so the new
+treatment's times are those of usual care stretched by 1/0.75 up to
+its 47th: the help page, the article, the script's comment and D131
+say so (the design above keeps its wording); (5) CLAUDE.md named
+10.50, which this section did not: the line below; (6, before this
+batch) the index's range of the example builders (now L794-1235) and
+the order of `.pex_example_warden_ssd_constrained()`'s entry.
+
+Next (10.50): rdecision's semi-Markov vignettes SM00 to SM02 in the
+cross-check.

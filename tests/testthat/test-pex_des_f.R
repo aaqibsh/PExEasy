@@ -2597,3 +2597,61 @@ test_that("the WARDEN script of the Scottish CVD example gives its results", {
   expect_identical(unname(env$results[[1]][[1]]$total_costs), s$cost)
   expect_identical(unname(env$results[[1]][[1]]$total_qalys), s$qaly)
 })
+
+test_that("the example of exacerbations gives each patient the same draws in both strategies", {
+  m <- pex_example("exacerbations")
+  expect_identical(nrow(des_checks(m)), 0L)
+  expect_identical(nrow(des_checks(m, "warning")), 0L)
+  expect_identical(m$settings$patients, 1000L)
+  expect_identical(m$settings$comparator, "usual_care")
+  expect_identical(m$events$name, c("start", "exacerbation", "death", "horizon_end"))
+  expect_identical(unique(m$scenarios$scenario),
+                   c("More exacerbations (1.2 a year)", "Smaller effect (rate ratio 0.85)",
+                     "No fatal exacerbations"))
+  m$settings$patients <- 300L
+  p <- pex_run(m)$patients
+  a <- p[p$strategy == "usual_care", ]
+  b <- p[p$strategy == "new_treatment", ]
+  expect_identical(b$patient, a$patient)
+  expect_true(all(b$n_exac <= a$n_exac))
+  expect_true(any(b$n_exac < a$n_exac))
+  expect_true(all(b$ly_undisc - a$ly_undisc > -1e-9))
+})
+
+test_that("the example of exacerbations agrees with its exact expected values", {
+  m <- pex_example("exacerbations")
+  p <- pex_run(m)$patients
+  v <- stats::setNames(m$parameters$value, m$parameters$name)
+  rho <- log(1.035)
+  alive <- function(h) -expm1(-h * v[["horizon"]]) / h
+  h <- function(l) v[["mortality"]] + l * v[["p_fatal"]]
+  for (s in c("usual_care", "new_treatment")) {
+    new <- s == "new_treatment"
+    rate <- v[["rate_exac"]] * if (new) v[["rr_exac"]] else 1
+    c_year <- v[["c_care"]] + if (new) v[["c_drug"]] else 0
+    over <- function(f) {
+      stats::integrate(\(l) f(l) * stats::dgamma(l, v[["theta_exac"]], v[["theta_exac"]] / rate),
+                       0, Inf, rel.tol = 1e-10)$value
+    }
+    exact <- c(ly_undisc = over(\(l) alive(h(l))), ly = over(\(l) alive(h(l) + rho)),
+               qaly = over(\(l) (v[["u_base"]] - v[["qaly_exac"]] * l) * alive(h(l) + rho)),
+               cost = over(\(l) (c_year + v[["c_exac"]] * l) * alive(h(l) + rho)),
+               n_exac = over(\(l) l * alive(h(l))))
+    x <- p[p$strategy == s, ]
+    for (k in names(exact)) {
+      expect_lt(abs(mean(x[[k]]) - exact[[k]]), 3 * stats::sd(x[[k]]) / sqrt(nrow(x)),
+                label = paste(s, k))
+    }
+  }
+})
+
+test_that("the example of exacerbations runs without fatal exacerbations", {
+  m <- pex_example("exacerbations")
+  m$settings$patients <- 100L
+  m$parameters$value[m$parameters$name == "p_fatal"] <- 0
+  p <- pex_run(m)$patients
+  a <- p[p$strategy == "usual_care", ]
+  b <- p[p$strategy == "new_treatment", ]
+  expect_equal(b$ly_undisc, a$ly_undisc, tolerance = 1e-9)
+  expect_true(any(b$n_exac < a$n_exac))
+})

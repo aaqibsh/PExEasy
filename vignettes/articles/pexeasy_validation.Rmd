@@ -1216,12 +1216,42 @@ the cost at death falls in the year of death, and the share of patients
 alive at time t is exp(−0.08t):
 
 ```{r, echo = FALSE}
-show(results[results$check == "WARDEN simulation, closed forms", ], "Exact",
-     allowed = "Allowed (3 SE)")
+closed <- results$check == "WARDEN simulation, closed forms"
+recurring <- startsWith(results$model, "Recurring exacerbations")
+show(results[closed & !recurring, ], "Exact", allowed = "Allowed (3 SE)")
 ```
 
 The cost at death checks one-off outcomes, which are counted at the event
 that sets them and discounted to its time.
+
+### Recurring events
+
+`pex_example("exacerbations")` draws each patient's exacerbations at the
+start, at the patient's own rate l, from a gamma distribution with mean 0.8
+a year (0.6 with the new treatment) and shape 1.5 (WARDEN's "poisgamma"
+draws). Each exacerbation is fatal with probability p = 0.02, and patients
+die of other causes at rate μ = 0.04, over H = 10 years. Given l, the hazard
+of death is h = μ + lp, so the expected time alive is
+A(h) = (1 − exp(−hH))/h, discounted A(h + ρ). Exacerbations come at rate l
+while the patient is alive, the fatal one counted, so their expected number
+is l A(h), discounted l A(h + ρ), which give the costs and QALYs. Pairs of
+exacerbations at times s < t come at rate l²(1 − p)exp(−ht), so the count's
+expected square is l A(h) + 2l²(1 − p)B(h), with
+B(h) = (1 − exp(−hH)(1 + hH))/h². The exact values average these over the
+gamma distribution of l by numerical integration. Both strategies use each
+patient's draws (common random numbers), so the differences between them,
+whose standard errors come from the patients' paired results, are far more
+precise than either strategy's means. With 20,000 patients, every number is
+within three standard errors of its exact value:
+
+```{r, echo = FALSE}
+show(results[closed & recurring, ], "Exact", allowed = "Allowed (3 SE)")
+```
+
+WARDEN draws at most the 99.99% quantile of the count of exacerbations
+without deaths, 61 with usual care and 47 with the new treatment, which
+leaves out fewer than 0.001 exacerbations a patient, well within these
+standard errors.
 
 ## A multi-state model: flexsurv and hesim
 

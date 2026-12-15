@@ -4891,3 +4891,50 @@ later), **Open** (needs your input before going further).
   nothing that `[` does not. `unlist()` joins the times of several draws
   (more than one at once), where `[[` picks one. Allow `[[` in
   simulation formulas?
+
+### D131. An example of recurring events — Adopted
+- **What:** (10.49) `pex_example("exacerbations")`: an illustrative
+  simulation, with made-up inputs, of a chronic disease with
+  exacerbations over 10 years. Each patient's exacerbations come at the
+  patient's own rate, from a gamma distribution (mean 0.8 a year, shape
+  1.5), drawn at the start with `unlist(draw_tte(1, "poisgamma",
+  ...))`; the new treatment multiplies the rate by 0.75; each
+  exacerbation costs 1,500, loses 0.02 QALYs and is fatal with
+  probability 0.02, and patients die of other causes at 0.04 a year.
+  The strategies share each patient's draws. Three scenarios, one
+  without fatal exacerbations. The tests and the cross-check compare its
+  results with their exact expected values: 15 numbers with 20,000
+  patients, each within three standard errors (the largest 0.96).
+- **Why:** recurring events are where a patient-level simulation is
+  most natural, and 10.48 made the times of "poisgamma" readable, which
+  no example used. As exacerbations can be fatal, patients who have
+  many die sooner, so the differences between patients change the
+  means, which a cohort model with the mean rate misses. The exact
+  values check the draws, the counts, the values counted at events and
+  over time, and the discounting.
+- **How:** run items draw, for all patients from the run's stream, the
+  time of death from other causes, the number of the first fatal
+  exacerbation (1 plus `rnbinom(size = 1)`, or `Inf` when the probability
+  is 0, for which `rnbinom()` gives NA) and the seed of each patient's
+  draw (`draw_tte()` sets it before the rate and the times are drawn),
+  without replacement from 1 to R's largest integer, so that each of any
+  number of patients has its own. Patient items take WARDEN's per-patient
+  seeds, whose first numbers are dependent (D103), and so would a
+  `runif()` in a reaction, which would also differ between the strategies.
+  The new treatment's times are those of usual care stretched by 1/0.75,
+  up to the 47 that WARDEN draws at most with it, so no patient has more
+  exacerbations or a shorter life with it, and the differences are
+  precise: the standard error of the incremental QALYs is about an eighth
+  of each strategy's. The probability of a fatal exacerbation is fixed,
+  with a one-way range of 0.01 to 0.03, as a scenario's value of 0 must
+  fit the parameter's distribution. WARDEN draws at most the 99.99%
+  quantile of the count without deaths (61 times with usual care, 47 with
+  the new treatment), which leaves out fewer than 0.001 exacerbations a
+  patient. If D103 gives the engine a stream per patient, these draws can
+  become patient items.
+- **Rejected:** a published model's inputs (the example shows recurring
+  events, and the exact values check all of them); exacerbations that are
+  never fatal (the gamma distribution would then change no mean); a cohort
+  version with tunnel states for the counts; `rpoisgamma()`'s own `seed`,
+  which is set after the rate is drawn (D114); seeds from 1 to a million,
+  with which a run of more than a million patients would stop.

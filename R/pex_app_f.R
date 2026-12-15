@@ -1118,7 +1118,9 @@ pexeasy_app <- function(model = NULL) {
                       "Shared beds: a resource constrained simulation (WARDEN's example)" =
                         "warden_ssd_constrained",
                       "Scottish CVD model of Lin and Briggs (WARDEN's example)" =
-                        "warden_scotcvd")
+                        "warden_scotcvd",
+                      "Exacerbations: recurring events (illustrative simulation)" =
+                        "exacerbations")
                   })
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",

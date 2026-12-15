@@ -2035,6 +2035,15 @@ test_that("Start lists the Scottish CVD example in the desktop app only", {
   expect_false(grepl("warden_scotcvd", as.character(.pex_ui()), fixed = TRUE))
 })
 
+test_that("Start lists the example of exacerbations in the desktop app only", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_match(as.character(.pex_ui()), "value=\"exacerbations\"", fixed = TRUE)
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_false(grepl("value=\"exacerbations\"", as.character(.pex_ui()), fixed = TRUE))
+})
+
 test_that("server sets whether the patients share the resources and renames a resource", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

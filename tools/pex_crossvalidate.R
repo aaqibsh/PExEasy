@@ -1725,6 +1725,87 @@ checks$des_closed_years <- do.call(rbind, lapply(c(1, 5, 10, 20), function(k) {
   )
 }))
 
+# pex_example("exacerbations") with 20,000 patients (D131): exacerbations
+# come at each patient's own rate l, drawn from a gamma distribution
+# (WARDEN's "poisgamma"), each is fatal with probability p, and patients die
+# of other causes at rate mu, over H = 10 years. Given l, the hazard of death
+# is h = mu + l p, so the expected time alive is A(h) = (1 - exp(-h H)) / h,
+# discounted A(h + rho). Exacerbations come at rate l while the patient is
+# alive, the fatal one counted, so their expected number is l A(h),
+# discounted l A(h + rho); pairs of them at s < t come at rate
+# l^2 (1 - p) exp(-h t), so the count's expected square is
+# l A(h) + 2 l^2 (1 - p) B(h), with B(h) = (1 - exp(-h H) (1 + h H)) / h^2.
+# The expected values average these over the gamma distribution of l by
+# numerical integration. The strategies share each patient's draws, so the
+# standard errors of the differences come from the patients' paired
+# results. WARDEN draws at most the 99.99% quantile of the count without
+# deaths (61 times with usual care, 47 with the new treatment), which leaves
+# out fewer than 0.001 exacerbations a patient.
+exac <- pex_example("exacerbations")
+exac_n <- 20000L
+exac$settings$patients <- exac_n
+exac_p <- pex_run(exac)$patients
+exac_v <- stats::setNames(exac$parameters$value, exac$parameters$name)
+exac_source <- paste0("Expected value of the model's distribution, ",
+                      format(exac_n, big.mark = ","), " patients")
+exac_label <- "Recurring exacerbations, pex_example(\"exacerbations\")"
+exac_exact <- function(strategy) {
+  new <- strategy == "new_treatment"
+  rate <- exac_v[["rate_exac"]] * if (new) exac_v[["rr_exac"]] else 1
+  c_year <- exac_v[["c_care"]] + if (new) exac_v[["c_drug"]] else 0
+  theta <- exac_v[["theta_exac"]]
+  p <- exac_v[["p_fatal"]]
+  H <- exac_v[["horizon"]]
+  A <- function(h) -expm1(-h * H) / h
+  B <- function(h) (1 - exp(-h * H) * (1 + h * H)) / h^2
+  h <- function(l) exac_v[["mortality"]] + l * p
+  over <- function(f) {
+    stats::integrate(\(l) f(l) * stats::dgamma(l, shape = theta, rate = theta / rate), 0, Inf,
+                     rel.tol = 1e-12)$value
+  }
+  n1 <- over(\(l) l * A(h(l)))
+  c(ly_undisc = over(\(l) A(h(l))), ly = over(\(l) A(h(l) + rho)),
+    qaly = over(\(l) (exac_v[["u_base"]] - exac_v[["qaly_exac"]] * l) * A(h(l) + rho)),
+    cost = over(\(l) (c_year + exac_v[["c_exac"]] * l) * A(h(l) + rho)),
+    n_exac = n1,
+    n_exac_var = over(\(l) l * A(h(l)) + 2 * l^2 * (1 - p) * B(h(l))) - n1^2)
+}
+exac_quantities <- c(ly_undisc = "life years, undiscounted", ly = "life years, discounted",
+                     qaly = "QALYs, discounted", cost = "cost, discounted",
+                     n_exac = "exacerbations per patient")
+# Each strategy's means and the variance of its counts, whose standard error
+# is sqrt((m4 - s^4) / n), with the fourth central moment m4.
+exac_rows <- function(strategy) {
+  x <- exac_p[exac_p$strategy == strategy, ]
+  ex <- exac_exact(strategy)
+  y <- x$n_exac
+  m4 <- mean((y - mean(y))^4)
+  rbind(
+    compare("WARDEN simulation, closed forms", exac_source, exac_label,
+            unname(exac_quantities), strategy,
+            vapply(names(exac_quantities), \(k) mean(x[[k]]), numeric(1)),
+            ex[names(exac_quantities)],
+            vapply(names(exac_quantities), \(k) 3 * stats::sd(x[[k]]) / sqrt(exac_n),
+                   numeric(1))),
+    compare("WARDEN simulation, closed forms", exac_source, exac_label,
+            "variance of the exacerbations per patient", strategy, stats::var(y),
+            ex[["n_exac_var"]], 3 * sqrt((m4 - stats::var(y)^2) / exac_n))
+  )
+}
+exac_usual <- exac_p[exac_p$strategy == "usual_care", ]
+exac_new <- exac_p[exac_p$strategy == "new_treatment", ]
+stopifnot(identical(exac_usual$patient, exac_new$patient))
+exac_diff <- exac_exact("new_treatment") - exac_exact("usual_care")
+exac_inc <- c("cost", "qaly", "n_exac")
+exac_d <- lapply(exac_inc, \(k) exac_new[[k]] - exac_usual[[k]])
+checks$des_closed_recurrent <- rbind(
+  exac_rows("usual_care"), exac_rows("new_treatment"),
+  compare("WARDEN simulation, closed forms", exac_source, exac_label,
+          paste("incremental", exac_quantities[exac_inc]), "new_treatment vs usual_care",
+          vapply(exac_d, mean, numeric(1)), exac_diff[exac_inc],
+          vapply(exac_d, \(d) 3 * stats::sd(d) / sqrt(exac_n), numeric(1)))
+)
+
 # An illness-death model in continuous time: from Healthy to Sick and to Dead,
 # and from Sick to Dead, with Weibull hazards in the time since the start
 # (clock forward; R's shape and scale), the competing times drawn at the

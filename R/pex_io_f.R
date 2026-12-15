@@ -683,6 +683,23 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   of Evans et al. and an illustrative beta distribution; the other inputs
 #'   are fixed. The tests reproduce the book's paths and results; the
 #'   validation article compares them with rdecision.
+#' * `"exacerbations"`: an illustrative simulation, with made-up inputs, of a
+#'   chronic disease with exacerbations, such as chronic obstructive
+#'   pulmonary disease, over 10 years. Each patient's exacerbations come at
+#'   the patient's own rate, from a gamma distribution, so that without
+#'   deaths their counts would follow a negative binomial distribution; they
+#'   are drawn at the start with `unlist(draw_tte(1, "poisgamma", ...))`, and
+#'   the new treatment multiplies the rate by 0.75. Each exacerbation costs
+#'   1,500, loses 0.02 QALYs and is fatal with probability 0.02, and patients
+#'   also die of other causes. The strategies share each patient's draws (the
+#'   seed of the exacerbations, the time of death from other causes and the
+#'   first fatal exacerbation, which run items draw for all patients), so the
+#'   new treatment's times are those of usual care stretched by 1/0.75, up to
+#'   the 47 that WARDEN draws at most with it (61 with usual care). The
+#'   probability of a fatal exacerbation has a one-way range of 0.01 to 0.03
+#'   and no PSA distribution, so that a scenario can set it to 0. The tests
+#'   and the validation article compare its results with their exact
+#'   expected values.
 #'
 #' The probabilistic distributions of the HIV and Sick-Sicker examples are
 #' illustrative approximations of the published ones (with the published
@@ -690,7 +707,8 @@ pex_to_r_script <- function(model, path = NULL) {
 #' example has those of hesim's version of the model, including the
 #' correlations between its regression coefficients. DSA ranges are the 95%
 #' intervals of the distributions, except those of WARDEN's example, which
-#' are the vignette's.
+#' are the vignette's, and that of the probability of a fatal exacerbation in
+#' `"exacerbations"`.
 #' Each example also has a few illustrative scenarios for
 #' [pex_run_scenarios()], which are not part of the publications.
 #'
@@ -747,7 +765,7 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                                  "warden_uncertainty", "warden_cycles", "warden_no_cycles",
                                  "warden_ipd", "warden_colon", "warden_colon_cycles",
                                  "warden_ssd_constrained", "warden_scotcvd",
-                                 "migraine_tree")) {
+                                 "migraine_tree", "exacerbations")) {
   name <- match.arg(name)
   model <- switch(name,
                   hiv = .pex_example_hiv(),
@@ -768,7 +786,8 @@ pex_example <- function(name = c("hiv", "thr", "sick_sicker", "sick_sicker_time"
                   warden_colon_cycles = .pex_example_warden_colon(TRUE),
                   warden_ssd_constrained = .pex_example_warden_ssd_constrained(),
                   warden_scotcvd = .pex_example_warden_scotcvd(),
-                  migraine_tree = .pex_example_migraine_tree())
+                  migraine_tree = .pex_example_migraine_tree(),
+                  exacerbations = .pex_example_exacerbations())
   pex_dsa_fill_ranges(model)
 }
 

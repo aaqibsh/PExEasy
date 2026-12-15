@@ -9,7 +9,7 @@ pex_example(
     "warden_markov", "warden_inputs", "warden_ssd_stream", "warden_ebc",
     "warden_uncertainty", "warden_cycles", "warden_no_cycles", "warden_ipd",
     "warden_colon", "warden_colon_cycles", "warden_ssd_constrained", "warden_scotcvd",
-    "migraine_tree")
+    "migraine_tree", "exacerbations")
 )
 }
 \arguments{
@@ -158,6 +158,23 @@ attack. The probability of relief with sumatriptan has the one-way range
 of Evans et al. and an illustrative beta distribution; the other inputs
 are fixed. The tests reproduce the book's paths and results; the
 validation article compares them with rdecision.
+\item \code{"exacerbations"}: an illustrative simulation, with made-up inputs, of a
+chronic disease with exacerbations, such as chronic obstructive
+pulmonary disease, over 10 years. Each patient's exacerbations come at
+the patient's own rate, from a gamma distribution, so that without
+deaths their counts would follow a negative binomial distribution; they
+are drawn at the start with \code{unlist(draw_tte(1, "poisgamma", ...))}, and
+the new treatment multiplies the rate by 0.75. Each exacerbation costs
+1,500, loses 0.02 QALYs and is fatal with probability 0.02, and patients
+also die of other causes. The strategies share each patient's draws (the
+seed of the exacerbations, the time of death from other causes and the
+first fatal exacerbation, which run items draw for all patients), so the
+new treatment's times are those of usual care stretched by 1/0.75, up to
+the 47 that WARDEN draws at most with it (61 with usual care). The
+probability of a fatal exacerbation has a one-way range of 0.01 to 0.03
+and no PSA distribution, so that a scenario can set it to 0. The tests
+and the validation article compare its results with their exact
+expected values.
 }
 
 The probabilistic distributions of the HIV and Sick-Sicker examples are
@@ -166,7 +183,8 @@ correlation of 0.5 between the two Weibull parameters); the hip replacement
 example has those of hesim's version of the model, including the
 correlations between its regression coefficients. DSA ranges are the 95\%
 intervals of the distributions, except those of WARDEN's example, which
-are the vignette's.
+are the vignette's, and that of the probability of a fatal exacerbation in
+\code{"exacerbations"}.
 Each example also has a few illustrative scenarios for
 \code{\link[=pex_run_scenarios]{pex_run_scenarios()}}, which are not part of the publications.
 }
