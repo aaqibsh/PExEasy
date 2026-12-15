@@ -65,7 +65,8 @@
   adj_val = function(from, to, by, value, discount, vectorized) NULL
 )
 .pex_des_time_args <- list(qtimecov = c("a", "b"), adj_val = "value")
-.pex_qtimecov_dists <- c("exp", "gamma", "lnorm", "norm", "weibull", "llogis", "gompertz")
+.pex_qtimecov_dists <- c("exp", "gamma", "lnorm", "norm", "weibull", "weibullPH", "llogis",
+                         "gompertz")
 
 # qtimecov() takes steps of dt from start_time until the event comes within
 # a step or the time reaches max_time, both times of the simulation like

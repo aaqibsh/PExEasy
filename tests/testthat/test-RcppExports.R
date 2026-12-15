@@ -76,6 +76,21 @@ test_that("qtimecov() with \"exp\" gives the exact time, with a rate that change
   expect_equal(qtimecov(0.6, rate, dist = "exp", start_time = 2)$tte, 2 + qexp(0.6, 0.2))
 })
 
+test_that("qtimecov() with \"weibullPH\" gives flexsurv's times where it is exact", {
+  u <- c(0.05, 0.5, 0.95)
+  expect_equal(vapply(u, \(l) qtimecov(l, \(.time) 1, \(.time) 0.2, "weibullPH", dt = 0.5)$tte, 1),
+               qexp(u, 0.2))
+  stepped <- \(.time) 0.1 + 0.05 * floor(.time)
+  expect_equal(vapply(u, \(l) qtimecov(l, \(.time) 1, stepped, "weibullPH", dt = 1)$tte, 1),
+               vapply(u, \(l) qtimecov(l, stepped, dist = "exp", dt = 1)$tte, 1))
+  first <- function(l, start) {
+    qtimecov(l, \(.time) 1.5, \(.time) 0.05, "weibullPH", dt = 50, start_time = start)$tte
+  }
+  expect_equal(vapply(u, first, 1, start = 0), flexsurv::qweibullPH(u, 1.5, 0.05))
+  s2 <- flexsurv::pweibullPH(2, 1.5, 0.05, lower.tail = FALSE)
+  expect_equal(vapply(u, first, 1, start = 2), flexsurv::qweibullPH(1 - (1 - u) * s2, 1.5, 0.05))
+})
+
 test_that("qtimecov() gives max_time for a later event, and chains two calls at max_time", {
   slow <- \(.time) 0.01
   expect_identical(qtimecov(0.9, slow, dist = "exp")$tte, 100)

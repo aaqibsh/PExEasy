@@ -16351,3 +16351,136 @@ points is read at a point within a rounding error of the point read;
 `.pex_readout_position()` takes a missing coordinate, as well as NULL,
 as the middle of the panel. Spec 4: the frontier groups strategies whose
 costs and QALYs are exactly equal, as `pex_icer()` does.
+
+### 10.35 The Weibull curve of proportional hazards in qtimecov()
+
+Design (10.35). WARDEN's `qtimecov()` takes the distribution "weibullPH"
+(`src/condq.cpp`: `sf_weibullPH()`, the survival exp(-scale ×
+time^shape), and `qcond_weibullPH_s()`), flexsurv's parametrization of
+the Weibull curve of proportional hazards (`pweibullPH(q, shape,
+scale)`: the cumulative hazard is scale × time^shape), although its help
+lists only seven distributions. PEx Easy's checks of simulation formulas
+refuse it (`.pex_qtimecov_dists`; finding 5 of 10.26's code review, left
+for a batch with its own tests). It is the curve whose scale a hazard
+ratio multiplies, so a covariate that changes over time enters as `b *
+exp(beta * x)` with `x` a formula of `at`, which is what `qtimecov()` is
+for; WARDEN's `draw_tte()` and PEx Easy's `surv_weibull_ph()` and
+`tp_weibull_ph()` take the same parametrization.
+
+Probes of WARDEN's `qtimecov()` with "weibullPH": with shape 1, the time
+is `qexp()`'s at any dt (to 1e-14), and with a scale that changes at the
+steps of dt, the time of "exp" with that rate (to 1e-15); within the
+first step of dt, the time is flexsurv's `qweibullPH()` (to 1e-15), and
+from a start time, the quantile of the curve given no event before it.
+Elsewhere it is off as the other distributions but "exp" are (D115,
+problem 1): shape 1.5 and scale 0.05, dt = 1: up to +0.197 years (luck
+0.2); the default dt of 0.1: below 0.001. `pex_validate()`'s warning
+about a distribution other than "exp" with dt above 0.1 covers it as it
+is.
+
+PEx Easy's help lists the distributions without saying what `a` and `b`
+are for each. For "weibullPH", whose scale multiplies the cumulative
+hazard (not the Weibull's scale in years), the help must say so; the
+help row of `qtimecov()` and `?pex_model` say what `a` and `b` are for
+every distribution, as R's and flexsurv's functions name them (the
+probes and the D115 tests of `test-RcppExports.R` confirm each order).
+
+Found while probing (not new, WARDEN's): `qtimecov()` does not check its
+parameters. A negative rate of "exp", or a negative scale of "weibull",
+gives a time before the start (-5.1 years), on which WARDEN's engine
+stops ("smaller than the time of previous event"), as it stops on the
+NaN that R's own quantile functions give for such values. But a negative
+scale of "weibullPH" gives a time after the start (0.34 years for the
+luck 0.4) with its luck at the bound 0.999999999, a shape of 0 gives
+`max_time` and a negative shape the start time, without a word. Left for
+10.36, with its own design: the checks of `qtimecov()`'s parameters for
+every distribution, as D115 checks its steps.
+
+Specification (10.35).
+
+1. The checks of simulation formulas take `qtimecov(..., dist =
+   "weibullPH")`, with `b` as every distribution but "exp" needs, and
+   name it in the refusal of an unknown distribution; the translation
+   passes it to WARDEN as written; `pex_validate()` warns of it with a
+   dt above 0.1, as of the other distributions but "exp". 2. The help
+   row of `qtimecov()` in the app and `?pex_model` say what `a` and `b`
+   are: the rate of "exp" (no `b`); the shape and rate of "gamma"; the
+   mean and standard deviation of the log of the time for "lnorm"; the
+   mean and standard deviation of "norm"; the shape and scale of
+   "weibull" and "llogis"; the shape and scale of "weibullPH", whose
+   cumulative hazard is `b` × time^`a` (flexsurv's), so a hazard ratio
+   multiplies `b`; the shape and rate of "gompertz". 3. Tests: in
+   `test-RcppExports.R`, a block that pins WARDEN's "weibullPH" where
+   its times are exact: shape 1 against `qexp()` with dt = 0.5; shape 1
+   with a scale that changes at the steps of dt against "exp" with that
+   rate; the first step against flexsurv's `qweibullPH()`, from time 0
+   and from a start time. In `test-pex_des_f.R`, a block: the
+   translation; a simulation whose death time comes from "weibullPH"
+   passes the checks, gets the warning and runs, its life years from
+   flexsurv's quantile (within the first step); without `b` it is
+   refused, and the refusal of an unknown distribution names
+   "weibullPH". 4. A NEWS bullet; the function index (lines only);
+   CLAUDE.md's next step.
+
+Plan (10.35). (a) Write the two blocks, next to the tests of
+`qtimecov()` in each file; run them: the WARDEN block passes, the PEx
+Easy block fails at the checks. (b) Add "weibullPH" to
+`.pex_qtimecov_dists` after "weibull", WARDEN's order; write the help
+row in `R/pex_app_f.R` and the roxygen of `?pex_model`; re-document. (c)
+Run the two blocks, `test-pex_des_f.R`, `test-RcppExports.R`,
+`test-pex_model_f.R` and `test-pex_app_f.R`, then the full suite against
+the baseline. (d) Code review; NEWS, index, CLAUDE.md, progress; commit
+and push.
+
+Plan review (10.35). Each item has its steps: 1 (a, b, c), 2 (b), 3 (a,
+c), 4 (d). The PEx Easy block reads the life years of the fixed-time
+model, whose ongoing outcomes count from its first event at time 1, as
+its other runs do: life years are the death time minus 1 for strategy A,
+and 3 for B, whose death moves to 4 at that event. Its death time is
+within `qtimecov()`'s first step (dt = 10), where WARDEN's time is the
+curve's own quantile whatever D115 decides; that dt above 0.1 also gives
+the warning. The web version does not run simulations, and the help row
+changes only its text. No example uses `qtimecov()` with another
+distribution, so no example or cross-check changes.
+
+Status (10.35). Done. The new block of `test-RcppExports.R` passed
+before the implementation, as planned (WARDEN's `qtimecov()` takes
+"weibullPH"; WARDEN's own `test-input_f.R` also runs it, with dt = 0.01,
+within 1%); the new block of `test-pex_des_f.R` failed at the checks
+("dist must be one of ...") and passes after it. `test-pex_des_f.R`
+fails the same 5 blocks as before and `test-pex_app_f.R` the same 6
+(5.1); `test-RcppExports.R` has 11 blocks (6 pass, 5 skipped);
+`test-pex_model_f.R` and `test-pex_expr_f.R` pass. Full suite: 1,111
+blocks (1,109 before), the same 24 failing, 16 of them with errors, none
+new and none fixed; 8,539 expectations pass (8,529 before) and 16 are
+skipped. pkgdown: no problems.
+
+Code review (10.35). Four findings. (1) A "weibullPH" with a negative
+scale gives a time after the start with its luck at the bound, and a
+shape of 0 or below gives `max_time` or the start time, without a word,
+where the checks refused "weibullPH" before: skipped here, as checks
+need their own tests. 10.36 checks the parameters of every distribution
+(probes find such silent times for each: an infinite rate of "exp" gives
+0, a rate of 0 of "gamma" `max_time`, a standard deviation of 0 of
+"norm" the mean plus dt); meanwhile the help and NEWS say that rates,
+scales, standard deviations and shapes must be above 0, but not a
+Gompertz shape. (2) The app's help row put the list of parameters after
+"checked every dt years from start_time:", so it read as a list of what
+is checked: the list follows "at:", and a sentence of its own says that
+`qtimecov()` evaluates `a` and `b` every dt years. The roxygen's
+sentence that carried on to `adj_val()` had lost its verb with the new
+sentence before it ("They are checked ..., and `adj_val()` the
+average"): it now has its own ("gives the average"). (3) testthat's
+files of failed tests (`tests/testthat/_problems/`,
+`testthat-problems.rds`) were in neither `.gitignore` nor
+`.Rbuildignore`: both ignore them now (they were never staged). (4)
+WARDEN's `?qtimecov` lists seven distributions (not new; WARDEN's help
+stays as it is, D81): `?pex_model` says that WARDEN's help does not list
+"weibullPH", which it takes.
+
+Spec amendments (10.35). Spec 2: the help also says that rates, scales,
+standard deviations and shapes must be above 0, but not the shape of
+"gompertz" (finding 1), and `?pex_model` that WARDEN's help of
+`qtimecov()` does not list "weibullPH" (finding 4); the help says that
+`qtimecov()` evaluates `a` and `b` every dt years, where it said
+"checked".

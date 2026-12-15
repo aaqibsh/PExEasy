@@ -22,3 +22,5 @@
 ^data/CVDparameters\.xlsx$
 ^DECISIONS\.md$
 ^progress\.md$
+^tests/testthat/_problems$
+^tests/testthat/testthat-problems\.rds$

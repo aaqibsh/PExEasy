@@ -389,19 +389,27 @@ WARDEN's \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events, \code{
 \code{next_event_time()} (the time of the patient's next event; an error in
 the reaction to the last one, such as death). WARDEN's
 \code{qtimecov(luck, a, b, dist, dt, max_time, start_time)} gives the time to an
-event whose distribution's parameters \code{a} and \code{b} (\code{b} for every
-distribution but \code{"exp"}) are formulas in which \code{at} is the time,
-checked every \code{dt} years from \code{start_time} (\code{max_time} and \code{start_time}
-are times of the simulation, like \code{time}: a time after \code{max_time} comes
-back as \code{max_time} if \code{max_time} is at least \code{dt} after \code{start_time}; only
-\code{"exp"} gives exact times, the others are slightly off, less with a
-smaller \code{dt}), and
-\code{adj_val(from, to, by, value, discount, vectorized)} the average of the
+event whose distribution's parameters \code{a} and \code{b} are formulas in which
+\code{at} is the time: the rate of \code{"exp"} (no \code{b}); the shape and rate of
+\code{"gamma"}; the mean and standard deviation of the log of the time for
+\code{"lnorm"}; the mean and standard deviation of \code{"norm"}; the shape and scale
+of \code{"weibull"} and \code{"llogis"}; the shape and scale of \code{"weibullPH"}, whose
+cumulative hazard is \code{b} times the time to the power \code{a} (flexsurv's), so a
+hazard ratio multiplies \code{b}; the shape and rate of \code{"gompertz"} (rates,
+scales, standard deviations and shapes above 0, but a Gompertz shape can be
+any number; WARDEN's own help of \code{\link[=qtimecov]{qtimecov()}} does not list \code{"weibullPH"},
+which it takes). \code{qtimecov()} evaluates \code{a} and \code{b} every \code{dt} years from
+\code{start_time} (\code{max_time} and \code{start_time} are times of the simulation, like
+\code{time}: a time after \code{max_time} comes back as \code{max_time} if \code{max_time} is
+at least \code{dt} after \code{start_time}; only \code{"exp"} gives exact times, the
+others are slightly off, less with a smaller \code{dt}).
+\code{adj_val(from, to, by, value, discount, vectorized)} gives the average of the
 formula \code{value} of the time \code{at}, evaluated every \code{by} years from \code{from} to
 \code{to} and weighted by the discounting at the rate \code{discount}, such as the
-built-in \code{discount_effects} (or \code{discount_costs}); with \code{vectorized = TRUE}, \code{value} is evaluated once for all the times, which is faster, and
-must give one value for each time (\code{ifelse()} rather than \code{if}, \code{pmin()}
-rather than \code{min()}), without missing values. \code{patient_value("name")}
+built-in \code{discount_effects} (or \code{discount_costs}); with \code{vectorized = TRUE},
+\code{value} is evaluated once for all the times, which is faster, and must give
+one value for each time (\code{ifelse()} rather than \code{if}, \code{pmin()} rather than
+\code{min()}), without missing values. \code{patient_value("name")}
 is the patient's value in \code{patient_data}, \code{paste0()} joins values as text
 (as in WARDEN's seeds made from the patient and the run) and \code{NA} is a
 missing value, such as the time of an event that has not happened yet; an

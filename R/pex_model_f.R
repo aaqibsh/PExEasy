@@ -442,20 +442,27 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `next_event_time()` (the time of the patient's next event; an error in
 #' the reaction to the last one, such as death). WARDEN's
 #' `qtimecov(luck, a, b, dist, dt, max_time, start_time)` gives the time to an
-#' event whose distribution's parameters `a` and `b` (`b` for every
-#' distribution but `"exp"`) are formulas in which `at` is the time,
-#' checked every `dt` years from `start_time` (`max_time` and `start_time`
-#' are times of the simulation, like `time`: a time after `max_time` comes
-#' back as `max_time` if `max_time` is at least `dt` after `start_time`; only
-#' `"exp"` gives exact times, the others are slightly off, less with a
-#' smaller `dt`), and
-#' `adj_val(from, to, by, value, discount, vectorized)` the average of the
+#' event whose distribution's parameters `a` and `b` are formulas in which
+#' `at` is the time: the rate of `"exp"` (no `b`); the shape and rate of
+#' `"gamma"`; the mean and standard deviation of the log of the time for
+#' `"lnorm"`; the mean and standard deviation of `"norm"`; the shape and scale
+#' of `"weibull"` and `"llogis"`; the shape and scale of `"weibullPH"`, whose
+#' cumulative hazard is `b` times the time to the power `a` (flexsurv's), so a
+#' hazard ratio multiplies `b`; the shape and rate of `"gompertz"` (rates,
+#' scales, standard deviations and shapes above 0, but a Gompertz shape can be
+#' any number; WARDEN's own help of [qtimecov()] does not list `"weibullPH"`,
+#' which it takes). `qtimecov()` evaluates `a` and `b` every `dt` years from
+#' `start_time` (`max_time` and `start_time` are times of the simulation, like
+#' `time`: a time after `max_time` comes back as `max_time` if `max_time` is
+#' at least `dt` after `start_time`; only `"exp"` gives exact times, the
+#' others are slightly off, less with a smaller `dt`).
+#' `adj_val(from, to, by, value, discount, vectorized)` gives the average of the
 #' formula `value` of the time `at`, evaluated every `by` years from `from` to
 #' `to` and weighted by the discounting at the rate `discount`, such as the
-#' built-in `discount_effects` (or `discount_costs`); with `vectorized =
-#' TRUE`, `value` is evaluated once for all the times, which is faster, and
-#' must give one value for each time (`ifelse()` rather than `if`, `pmin()`
-#' rather than `min()`), without missing values. `patient_value("name")`
+#' built-in `discount_effects` (or `discount_costs`); with `vectorized = TRUE`,
+#' `value` is evaluated once for all the times, which is faster, and must give
+#' one value for each time (`ifelse()` rather than `if`, `pmin()` rather than
+#' `min()`), without missing values. `patient_value("name")`
 #' is the patient's value in `patient_data`, `paste0()` joins values as text
 #' (as in WARDEN's seeds made from the patient and the run) and `NA` is a
 #' missing value, such as the time of an event that has not happened yet; an

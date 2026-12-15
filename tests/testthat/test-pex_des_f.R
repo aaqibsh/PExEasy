@@ -1700,6 +1700,26 @@ test_that("qtimecov() warns of a distribution other than \"exp\" with dt above 0
   }
 })
 
+test_that("qtimecov() takes \"weibullPH\", whose b multiplies the cumulative hazard", {
+  expect_identical(
+    deparse1(.pex_des_rename(quote(qtimecov(luck, 1.5, 0.05 * hr^at, dist = "weibullPH")))),
+    paste0("qtimecov(luck = luck, a_fun = function(.time) 1.5, b_fun = function(.time) 0.05 * ",
+           "hr^.time, dist = \"weibullPH\")$tte"))
+  m <- pex_test_des()
+  # Within its first step of dt, qtimecov() gives the curve's own quantile.
+  m$reactions$expression[3] <- "qtimecov(0.4, 1.5, 0.05, dist = \"weibullPH\", dt = 10)"
+  expect_identical(nrow(des_checks(m)), 0L)
+  w <- des_checks(m, "warning")
+  hit <- w[grepl("qtimecov", w$message), ]
+  expect_identical(paste(hit$section, hit$item), "Reactions row 3")
+  expect_equal(pex_run(m)$summary$ly_undisc, c((-log(0.6) / 0.05)^(1 / 1.5) - 1, 3))
+  bad <- m
+  bad$reactions$expression[3] <- "qtimecov(0.4, 1.5, dist = \"weibullPH\")"
+  expect_des_check(bad, "Reactions", "'weibullPH' needs its second parameter, b")
+  bad$reactions$expression[3] <- "qtimecov(0.4, 1.5, 0.05, dist = \"weibullph\")"
+  expect_des_check(bad, "Reactions", "'weibull', 'weibullPH', 'llogis'")
+})
+
 test_that("resource functions, release and next_event_time() are written for WARDEN's constrained engine", {
   expect_identical(deparse1(.pex_des_rename(quote(n_free(beds) + n_using(beds)))),
                    "beds$n_free() + beds$n_using()")
