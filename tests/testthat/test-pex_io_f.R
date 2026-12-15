@@ -38,6 +38,19 @@ test_that("pex_from_json warns about names that are not part of a model", {
   expect_no_warning(pex_from_json(pex_to_json(m)))
 })
 
+test_that("a model file with two columns of one name is refused, and an unnamed one warned of", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_model(states = c("A", "B"), parameters = data.frame(name = c("a", "b"), value = 1:2))
+  json <- pex_to_json(m)
+  twice <- sub("\"value\": [1,2],", "\"value\": [1,2], \"value\": [3,4],", json, fixed = TRUE)
+  expect_error(pex_from_json(twice), "'parameters' has more than one column named 'value'.",
+               fixed = TRUE)
+  blank <- sub("\"value\": [1,2],", "\"value\": [1,2], \"\": [3,4],", json, fixed = TRUE)
+  expect_warning(read <- pex_from_json(blank), "ignored: column '' of 'parameters'.",
+                 fixed = TRUE)
+  expect_identical(read, m)
+})
+
 test_that("a model survives a link, which holds only URL-safe characters", {
   skip_if_not_installed("jsonlite")
   for (ex in c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm")) {

@@ -145,6 +145,19 @@ test_that("weights given as text that is not a number are not taken for blank we
   expect_equal(.pex_as_model(x)$subgroups$weight, c(1, NA))
 })
 
+test_that("a weight of text given once for all subgroups or in a matrix is not taken for blank", {
+  x <- unclass(pex_test_three_state())
+  x$subgroup_values <- data.frame(subgroup = c("S", "T"), input = "hr_new", value = c("0.5", "0.7"))
+  x$subgroups <- list(name = c("S", "T"), weight = "25%")
+  expect_true(all(is.nan(.pex_as_model(x)$subgroups$weight)))
+  x$subgroups <- cbind(name = c("S", "T"), weight = c("25%", "75%"))
+  expect_true(all(is.nan(.pex_as_model(x)$subgroups$weight)))
+  x$subgroups <- cbind(name = c("S", "T"), weight = c("1", "3"))
+  expect_equal(.pex_as_model(x)$subgroups$weight, c(1, 3))
+  x$subgroups <- list(name = c("S", "T"), weight = 2)
+  expect_equal(.pex_as_model(x)$subgroups$weight, c(2, 2))
+})
+
 test_that("a model with one strategy runs its subgroups", {
   x <- unclass(pex_test_three_state())
   x$strategies <- x$strategies[1, , drop = FALSE]

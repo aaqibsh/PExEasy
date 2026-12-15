@@ -657,6 +657,127 @@
   if (is.numeric(e)) e else NULL
 }
 
+# The refusal of a call of WARDEN's draw_tte(), from its arguments `a` as
+# match.call() gives them, or NULL: the arguments it needs; a distribution
+# written in the formula that is not one of WARDEN's; the coefficients and
+# beta_tx the distribution needs and those it does not use, which WARDEN
+# ignores; the other arguments, which WARDEN passes to the draws of "mvnorm"
+# and "poisgamma", stop those of "lnorm" and "norm" and are dropped without a
+# word by the others; and the values written in the formula that the draw
+# does not take (.pex_draw_tte_dists). The arguments after `...` are matched
+# by their full names only, so a shorter name or a value without a name never
+# reaches beta_tx or seed, whatever the distribution. A distribution given by
+# a formula is checked by WARDEN as the run goes, and the arguments that
+# depend on it are then not checked; nor are values given by formulas (D126).
+.pex_draw_tte_refusal <- function(a) {
+  for (nm in c("n_chosen", "dist")) {
+    if (is.null(a[[nm]])) return(paste0("draw_tte() needs its argument ", .pex_q(nm), "."))
+  }
+  dist <- a$dist
+  known <- .pex_des_written(dist)
+  dists <- names(.pex_draw_tte_dists)
+  if (known && !(is.character(dist) && dist %in% dists)) {
+    return(paste0("draw_tte(): dist must be one of ", paste(.pex_q(dists), collapse = ", "),
+                  ", in quotes."))
+  }
+  d <- if (known) .pex_draw_tte_dists[[dist]]
+  if (known) {
+    the <- paste0("draw_tte(): the distribution ", .pex_q(dist))
+    for (cf in c("coef1", "coef2", "coef3")) {
+      used <- cf %in% names(d$coef)
+      if (used && is.null(a[[cf]]) && !cf %in% d$optional) {
+        return(paste0(the, " needs ", cf, " (", d$coef[[cf]][1L], ")."))
+      }
+      if (!used && !is.null(a[[cf]])) return(paste0(the, " has no ", cf, "; remove it."))
+    }
+    if (is.na(d$beta_tx) && !is.null(a[["beta_tx"]])) {
+      return(paste0(the, " does not use beta_tx; remove it."))
+    }
+  }
+  # The names after `...`, as given: R matches the arguments before it, so a
+  # name given twice there is the only one match.call() does not refuse.
+  more <- names(a)[!names(a) %in% names(formals(.pex_des_seeded$draw_tte))]
+  short <- more[nzchar(more) & (startsWith("beta_tx", more) | startsWith("seed", more))]
+  if (length(short) > 0L) {
+    to_beta <- startsWith("beta_tx", short[1L])
+    if (known && to_beta && is.na(d$beta_tx)) {
+      return(paste0(the, " does not use beta_tx; remove ", .pex_q(short[1L]), "."))
+    }
+    return(paste0("draw_tte(): write ", if (to_beta) "beta_tx" else "seed", " in full, not ",
+                  .pex_q(short[1L]), ": the arguments after coef3 are matched by their full ",
+                  "names."))
+  }
+  if (!all(nzchar(more))) {
+    return("draw_tte(): name the arguments after coef3, such as beta_tx = 0.8.")
+  }
+  if (anyDuplicated(more) > 0L) {
+    return(paste0("draw_tte(): the argument ", .pex_q(more[duplicated(more)][1L]),
+                  " is given more than once."))
+  }
+  if (known) {
+    for (nm in more) {
+      if (dist == "poisgamma" && nm %in% c("return_ind_rate", "return_df")) {
+        return(paste0("draw_tte(): ", nm, " makes 'poisgamma' return more than times; remove it."))
+      }
+      if (!nm %in% names(d$more)) {
+        takes <- c(names(d$coef), if (!is.na(d$beta_tx)) "beta_tx", "seed", names(d$more))
+        return(paste0(the, " takes no argument ", .pex_q(nm), "; it takes ", .pex_and(takes), "."))
+      }
+    }
+  }
+  # The values written in the formula, each by the kind of value it takes.
+  kinds <- c(n_chosen = "count", seed = "seed")
+  if (known) {
+    kinds <- c(kinds, vapply(d$coef, \(p) p[[2L]], ""),
+               if (!is.na(d$beta_tx)) c(beta_tx = d$beta_tx), d$more)
+  }
+  for (nm in intersect(names(kinds), names(a))) {
+    e <- a[[nm]]
+    if (!.pex_des_written(e)) next
+    v <- if (is.null(.pex_number_value(e))) e else .pex_number_value(e)
+    number <- is.numeric(v) && is.finite(v)
+    kind <- kinds[[nm]]
+    ok <- switch(kind,
+                 any = number,
+                 seed = number && abs(v) <= .Machine$integer.max,
+                 positive = number && v > 0,
+                 nonnegative = number && v >= 0,
+                 whole = number && v >= 0 && v == round(v),
+                 count = number && v >= 1 && v == round(v),
+                 flag = is.logical(v) && !is.na(v))
+    if (ok) next
+    what <- if (nm == "n_chosen") {
+      "n_chosen, the number of times drawn,"
+    } else if (nm %in% names(d$coef)) {
+      paste0(nm, " (", d$coef[[nm]][1L], ")")
+    } else {
+      nm
+    }
+    return(paste0(if (nm %in% c("n_chosen", "seed")) "draw_tte(): "
+                  else paste0("draw_tte() with ", .pex_q(dist), ": "),
+                  what, " must be ", switch(kind,
+                    any = "a number between -Inf and Inf",
+                    positive = "a number above 0 and below Inf",
+                    nonnegative = "a number of 0 or more and below Inf",
+                    whole = "a whole number of 0 or more",
+                    count = "a whole number of 1 or more",
+                    flag = "TRUE or FALSE",
+                    seed = if (number) {
+                      "a number from -2147483647 to 2147483647, which set.seed() takes"
+                    } else {
+                      "a finite number"
+                    }),
+                  ", not ", deparse(v, nlines = 1L, control = NULL), "."))
+  }
+  if (known && dist == "mvnorm" && isTRUE(a[["empirical"]]) &&
+      isTRUE(.pex_number_value(a[["n_chosen"]]) == 1)) {
+    return(paste0("draw_tte(): empirical = TRUE gives times whose mean and covariance are ",
+                  "exactly coef1 and coef2, which one time cannot have (it gives NaN); draw ",
+                  "two or more, or remove empirical."))
+  }
+  NULL
+}
+
 # A formula of an item or a reaction against the whitelist of simulations:
 # `symbols` are the names it may use, `events` the events get_event() and
 # has_event() may name, `in_reaction` whether those two may be used, and
@@ -670,6 +791,15 @@
                                resources = character()) {
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)
   is_missing <- function(a) is.symbol(a) && !nzchar(as.character(a))
+  # A call matched to its function's arguments, or its refusal in R's words;
+  # `...` and `..1`, which no formula has, are refused first, as match.call()
+  # would look for the dots of a function.
+  match_args <- function(template, e, fname) {
+    dots <- Filter(\(x) is.symbol(x) && grepl("^[.][.]([.]|[0-9]+)$", as.character(x)),
+                   as.list(e)[-1L])
+    if (length(dots) > 0L) fail("unknown name '", as.character(dots[[1L]]), "'.")
+    tryCatch(match.call(template, e), error = \(err) fail(fname, "(): ", conditionMessage(err)))
+  }
   walk <- function(e) {
     if (is.numeric(e)) {
       # Inf is WARDEN's time of an event that does not happen.
@@ -776,8 +906,7 @@
       }
       if (fname %in% names(.pex_des_compiled)) {
         template <- .pex_des_compiled[[fname]]
-        m <- tryCatch(match.call(template, e),
-                      error = \(err) fail(fname, "(): ", conditionMessage(err)))
+        m <- match_args(template, e, fname)
         a <- as.list(m)[-1L]
         if (any(vapply(a, is_missing, logical(1)))) fail("a function argument is missing.")
         f <- formals(template)
@@ -801,8 +930,7 @@
         return(invisible(NULL))
       }
       if (fname %in% names(.pex_des_timed)) {
-        m <- tryCatch(match.call(.pex_des_timed[[fname]], e),
-                      error = \(err) fail(fname, "(): ", conditionMessage(err)))
+        m <- match_args(.pex_des_timed[[fname]], e, fname)
         a <- as.list(m)[-1L]
         needed <- if (fname == "qtimecov") c("luck", "a") else c("from", "to", "by", "value")
         absent <- setdiff(needed, names(a))
@@ -862,6 +990,17 @@
             walk(a[[nm]])
           }
         }
+        return(invisible(NULL))
+      }
+      if (fname == "draw_tte") {
+        if (any(vapply(as.list(e)[-1L], is_missing, logical(1)))) {
+          fail("a function argument is missing.")
+        }
+        m <- match_args(.pex_des_seeded$draw_tte, e, fname)
+        a <- as.list(m)[-1L]
+        problem <- .pex_draw_tte_refusal(a)
+        if (!is.null(problem)) fail(problem)
+        for (v in a) walk(v)
         return(invisible(NULL))
       }
       if (!fname %in% .pex_des_funs) {

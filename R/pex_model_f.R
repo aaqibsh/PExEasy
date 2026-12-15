@@ -473,7 +473,11 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' WARDEN's [draw_tte()] and, in reactions to events, `get_event("name")`
 #' (the time an event is scheduled for), `has_event("name")` and
 #' `next_event_time()` (the time of the patient's next event; an error in
-#' the reaction to the last one, such as death). WARDEN's
+#' the reaction to the last one, such as death). A call of `draw_tte()` is
+#' checked before the run: its distribution, the coefficients the
+#' distribution needs and uses, the arguments after `coef3`, which take
+#' their full names (`beta_tx`, `seed`), and the numbers written in the
+#' formula. WARDEN's
 #' `qtimecov(luck, a, b, dist, dt, max_time, start_time)` gives the time to an
 #' event whose distribution's parameters `a` and `b` are formulas in which `at`
 #' is the time: the rate of `"exp"` (no `b`); the shape and rate of `"gamma"`;
@@ -3407,10 +3411,27 @@ pex_checklist <- function(model, checks = NULL) {
   # A section can be a data frame or a list of columns; tables can also be a
   # list of tables, whose names are their own: then the columns other than x
   # and y of each table, when .pex_norm_tables() can read the list (a list it
-  # refuses gets its error alone).
+  # refuses gets its error alone). A matrix is read by its columns, as a data
+  # frame is, except text in one column, which holds the names of the
+  # sections read by their names (.pex_named_df()).
   for (sec in .pex_sections) {
     v <- x[[sec]]
-    if (is.data.frame(v) || (is.list(v) && (sec != "tables" || .pex_tables_as_columns(v)))) {
+    if (is.matrix(v)) {
+      if (ncol(v) == 0L || (ncol(v) == 1L && is.character(v) &&
+                            sec %in% c("states", "strategies", "cost_categories", "events",
+                                       "nodes"))) {
+        next
+      }
+      cn <- colnames(v)
+      named <- !is.na(cn) & nzchar(cn)
+      unknown <- c(unknown,
+                   name_list("column ", cn[named], names(.pex_cols[[sec]]),
+                             paste0(" of ", .pex_q(sec))),
+                   if (is.null(cn) || !all(named)) {
+                     paste0("columns without names of ", .pex_q(sec))
+                   })
+    } else if (is.data.frame(v) ||
+               (is.list(v) && (sec != "tables" || .pex_tables_as_columns(v)))) {
       unknown <- c(unknown, name_list("column ", names(v), names(.pex_cols[[sec]]),
                                       paste0(" of ", .pex_q(sec))))
     } else if (is.list(v) && !is.null(tryCatch(.pex_norm_tables(v), error = \(err) NULL))) {

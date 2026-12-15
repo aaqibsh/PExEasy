@@ -440,7 +440,11 @@ and \code{runif()}, quantile and distribution functions such as \code{qexp()},
 WARDEN's \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events, \code{get_event("name")}
 (the time an event is scheduled for), \code{has_event("name")} and
 \code{next_event_time()} (the time of the patient's next event; an error in
-the reaction to the last one, such as death). WARDEN's
+the reaction to the last one, such as death). A call of \code{draw_tte()} is
+checked before the run: its distribution, the coefficients the
+distribution needs and uses, the arguments after \code{coef3}, which take
+their full names (\code{beta_tx}, \code{seed}), and the numbers written in the
+formula. WARDEN's
 \code{qtimecov(luck, a, b, dist, dt, max_time, start_time)} gives the time to an
 event whose distribution's parameters \code{a} and \code{b} are formulas in which \code{at}
 is the time: the rate of \code{"exp"} (no \code{b}); the shape and rate of \code{"gamma"};

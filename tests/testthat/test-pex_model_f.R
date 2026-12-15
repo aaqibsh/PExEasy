@@ -298,6 +298,45 @@ test_that("states given as a list of columns keep their initial shares", {
   expect_equal(unname(pex_run(m)$trace$Base[1, ]), c(0.4, 0.6))
 })
 
+test_that("states and strategies given as a matrix of text are read by its columns", {
+  m <- pex_model(states = cbind(name = c("A", "B"), initial = c(0.4, 0.6)),
+                 strategies = cbind(name = c("x", "y"), description = c("one", "two")))
+  expect_identical(m$states$name, c("A", "B"))
+  expect_equal(m$states$initial, c(0.4, 0.6))
+  expect_identical(m$strategies$description, c("one", "two"))
+  m <- pex_model(states = matrix(c("A", "B")))
+  expect_identical(m$states$name, c("A", "B"))
+  expect_equal(m$states$initial, c(1, 0))
+})
+
+test_that("tables in the long form are told by name, x or y, and a list names all its columns", {
+  t <- pex_model(tables = list(name = NULL, x = 1:2, y = c(0.5, 0.7)))$tables
+  expect_identical(t$name, c("", ""))
+  expect_equal(t$y, c(0.5, 0.7))
+  expect_identical(pex_model(tables = list(x = data.frame(x = 1:2, y = 3:4)))$tables$name,
+                   c("x", "x"))
+  expect_warning(expect_error(pex_model(parameters = list(name = c("a", "b"), c(0.1, 0.2))),
+                              "'parameters' given as a list must name its columns.", fixed = TRUE),
+                 "column '' of 'parameters'", fixed = TRUE)
+})
+
+test_that("a data frame built with a column of one value for two rows is refused", {
+  d <- structure(list(name = c("a", "b"), value = 0.5), class = "data.frame", row.names = 1:2)
+  expect_error(pex_model(parameters = d),
+               "Column 'value' of 'parameters' must hold one value per row.", fixed = TRUE)
+})
+
+test_that("pex_model() names the unknown columns of a section given as a matrix", {
+  p <- cbind(name = c("a", "b"), value = c(1, 2), SE = c(0.1, 0.2))
+  expect_warning(m <- pex_model(parameters = p), "ignored: column 'SE' of 'parameters'.",
+                 fixed = TRUE)
+  expect_equal(m$parameters$value, c(1, 2))
+  expect_warning(pex_model(parameters = matrix(1:4, 2)),
+                 "ignored: columns without names of 'parameters'.", fixed = TRUE)
+  expect_no_warning(pex_model(states = matrix(c("A", "B"), dimnames = list(NULL, "state"))))
+  expect_no_warning(pex_model(states = cbind(name = c("A", "B"), initial = c(1, 0))))
+})
+
 test_that("pex_model keeps a budget table without its blank rows and it changes no result", {
   m <- pex_test_budget()
   expect_equal(nrow(m$budget), 6)

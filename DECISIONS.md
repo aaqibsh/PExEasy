@@ -1624,6 +1624,13 @@ later), **Open** (needs your input before going further).
   given once or in a matrix too; and model files keep their columns'
   names as written (`optional = TRUE`, `fix.empty.names = FALSE`), so two
   columns of one name are refused there as well.
+- **Matrices (10.47):** the warning about names that are ignored names
+  the columns of a section given as a matrix that are not part of a
+  model, as those of a data frame ("column 'SE' of 'parameters'"), and a
+  matrix without column names ("columns without names of
+  'parameters'"), which `as.data.frame()` names V1, V2 and so on; text
+  in one column is the names of the sections given by names, whatever
+  its column's name, and is not named.
 
 ### D72. Budget impact analysis — Adopted **[discuss]**
 
@@ -4588,6 +4595,35 @@ later), **Open** (needs your input before going further).
   (WARDEN's "negative duration"; the check of `to` would have to
   evaluate `from` out of WARDEN's order); writing `numeric(0)` as NULL
   in the message; checks in WARDEN's code (D81, D82).
+- **draw_tte() (10.47):** a call of `draw_tte()` is matched to WARDEN's
+  arguments and refused at its row, before the run, where WARDEN
+  ignores, drops or misreads what it is given: a distribution in quotes
+  that is not one of the twelve; a coefficient the distribution needs
+  and is not given (NA times, or R's "argument "Q" is missing") or one
+  it does not use, and `beta_tx` for "beta" and "poisgamma", which do
+  not use it (ignored); a name after `...` other than those the draw
+  takes, `tol` and `empirical` for "mvnorm", `obs_time` and `t_reps`
+  for "poisgamma" (`beta = 0.8` was dropped by eight distributions,
+  and stopped "lnorm" and "norm" in R's words), `return_ind_rate` and
+  `return_df` (they make "poisgamma" return more than times) and values
+  without names there; and the values written in the formula, each by
+  the numbers its argument takes (`n_chosen` 0 gave no time, text
+  stopped R's draws, TRUE was taken as 1, an SD below 0 gave NaN). One
+  table, `.pex_draw_tte_dists`, says what each distribution's
+  coefficients are and take, and `pex_validate()`'s list of the
+  arguments that can be negative comes from it. A distribution given
+  by a formula is WARDEN's to check as the run goes, and the arguments
+  that depend on it are then not checked; values given by formulas are
+  not checked (the [discuss] below). Rejected: the distribution only in
+  quotes, as `qtimecov()` takes it (its checks of `a` and `b` run at
+  each step and need it; `draw_tte()`'s draw once, and WARDEN names the
+  twelve); checking `beta_tx` against the direction each distribution
+  gives it (D114). After the code review: a name after `...` given
+  twice is refused (R stopped the run); a written seed must be one that
+  `set.seed()` takes; `empirical = TRUE` with one time written, which
+  gives NaN, is refused; a shortened `beta_tx` for "beta" and
+  "poisgamma" is told to go; and `...` is an unknown name before any
+  call is matched, as it was before `draw_tte()` was matched.
 - **[discuss]:** R's draws (`rexp()` and the others) and WARDEN's
   `draw_tte()` and `rpoisgamma()` take several values of a parameter for
   one draw and use the first without a word (`rexp(1, c(0.1, 0.2))`),

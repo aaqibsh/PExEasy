@@ -1669,6 +1669,147 @@ test_that("a normal draw of draw_tte() without beta_tx warns that it is 1 lower 
   expect_match(hit$message[3], "^Reactions row 12 \\(event 'check'\\): ")
 })
 
+test_that("draw_tte()'s distribution and coefficients are checked before the run", {
+  m <- pex_test_des()
+  with_row3 <- function(f) {
+    m$reactions$expression[3] <- f
+    m
+  }
+  refused <- c(
+    "draw_tte(1, \"Weibull\", 0.2, 1)" = paste0(
+      "draw_tte\\(\\): dist must be one of 'lnorm', 'norm', 'mvnorm', 'weibullPH', 'weibull', ",
+      "'llogis', 'gompertz', 'gengamma', 'gamma', 'exp', 'beta', 'poisgamma', in quotes\\.$"),
+    "draw_tte(1, 2, 0.2, 1)" = "draw_tte\\(\\): dist must be one of 'lnorm'",
+    "draw_tte(1, dist = \"exp\", coef = 1)" =
+      "draw_tte\\(\\): argument 3 matches multiple formal arguments",
+    "draw_tte(1, coef1 = 0.2)" = "draw_tte\\(\\) needs its argument 'dist'\\.$",
+    "draw_tte(dist = \"exp\", coef1 = 0.2)" = "draw_tte\\(\\) needs its argument 'n_chosen'\\.$",
+    "draw_tte(1, \"weibull\", 0.2)" =
+      "draw_tte\\(\\): the distribution 'weibull' needs coef2 \\(the log of the scale\\)\\.$",
+    "draw_tte(1, \"exp\")" = "the distribution 'exp' needs coef1 \\(the log of the rate\\)\\.$",
+    "draw_tte(1, \"gengamma\", 1, 0.2)" = "the distribution 'gengamma' needs coef3 \\(Q\\)\\.$",
+    "draw_tte(1, \"beta\", coef2 = 3)" = "the distribution 'beta' needs coef1 \\(shape1\\)\\.$",
+    "draw_tte(1, \"exp\", -1, 0.5)" =
+      "draw_tte\\(\\): the distribution 'exp' has no coef2; remove it\\.$",
+    "draw_tte(1, \"weibull\", 0.2, 1, 3)" =
+      "the distribution 'weibull' has no coef3; remove it\\.$",
+    "draw_tte(1, \"beta\", 2, 3, beta_tx = 0.5)" =
+      "draw_tte\\(\\): the distribution 'beta' does not use beta_tx; remove it\\.$",
+    "draw_tte(1, \"poisgamma\", 0.5, beta_tx = 2)" =
+      "the distribution 'poisgamma' does not use beta_tx; remove it\\.$",
+    "draw_tte(1, \"exp\", \"-1\")" = paste0(
+      "draw_tte\\(\\) with 'exp': coef1 \\(the log of the rate\\) must be a number between -Inf ",
+      "and Inf, not \"-1\"\\.$"),
+    "draw_tte(1, \"exp\", TRUE)" = "'exp': coef1 \\(the log of the rate\\) .* not TRUE\\.$",
+    "draw_tte(1, \"lnorm\", Inf, 0)" =
+      "'lnorm': coef1 \\(the mean of the log of the time\\) .* not Inf\\.$",
+    "draw_tte(1, \"norm\", 3, -1, beta_tx = 0)" = paste0(
+      "draw_tte\\(\\) with 'norm': coef2 \\(the SD\\) must be a number of 0 or more and below ",
+      "Inf, not -1\\.$"),
+    "draw_tte(1, \"mvnorm\", 3, -1, beta_tx = 0)" =
+      "'mvnorm': coef2 \\(the covariance matrix\\) must be a number of 0 or more",
+    "draw_tte(1, \"beta\", 2, -3)" = "'beta': coef2 \\(shape2\\) must be a number of 0 or more",
+    "draw_tte(1, \"poisgamma\", -0.5)" =
+      "'poisgamma': coef1 \\(the rate of events\\) must be a number of 0 or more",
+    "draw_tte(1, \"poisgamma\", 0.5, 0)" = paste0(
+      "'poisgamma': coef2 \\(theta, the shape of the gamma mixture\\) must be a number above 0 ",
+      "and below Inf, not 0\\.$"),
+    "draw_tte(1, \"exp\", -1, beta_tx = 0)" =
+      "draw_tte\\(\\) with 'exp': beta_tx must be a number above 0 and below Inf, not 0\\.$",
+    "draw_tte(1, \"weibull\", 0.2, 1, beta_tx = -0.7)" =
+      "'weibull': beta_tx must be a number above 0",
+    "draw_tte(1, \"norm\", 3, 1, beta_tx = NA)" =
+      "'norm': beta_tx must be a number between -Inf and Inf, not NA\\.$")
+  for (f in names(refused)) expect_des_check(with_row3(f), "Reactions", refused[[f]])
+  for (f in c("draw_tte(1, \"exp\", -1)", "draw_tte(1, dist = \"exp\", coef1 = -1, beta_tx = 0.7)",
+              "draw_tte(1, \"lnorm\", 1, -0.5, beta_tx = 2)",
+              "draw_tte(1, \"norm\", 3, 0, beta_tx = -1)",
+              "draw_tte(1, \"mvnorm\", 3, 1, beta_tx = 0)", "draw_tte(1, \"weibullPH\", 0.2, 1)",
+              "draw_tte(1, \"weibull\", -0.2, -1, beta_tx = 1.5)",
+              "draw_tte(1, \"llogis\", 0.3, 1)", "draw_tte(1, \"gompertz\", -0.1, -2)",
+              "draw_tte(1, \"gengamma\", 1, -0.2, -0.5)", "draw_tte(1, \"gamma\", 0.3, -1)",
+              "draw_tte(1, \"beta\", 0, 2)", "draw_tte(1, \"poisgamma\", 0)",
+              "draw_tte(1, \"poisgamma\", 0.5, 2)",
+              "draw_tte(1, \"exp\", cost_check, beta_tx = cost_on / 100)",
+              "draw_tte(1, if (cost_check > 10) \"exp\" else \"weibull\", -1, 0.2)")) {
+    expect_identical(nrow(des_checks(with_row3(f))), 0L, info = f)
+  }
+  m$items <- rbind(m$items, data.frame(name = "z1", description = "", level = "patient",
+                                       output = FALSE, expression = "draw_tte(1, \"exp\")"))
+  expect_des_check(m, "Items", "^Item 'z1': draw_tte\\(\\): the distribution 'exp' needs coef1")
+})
+
+test_that("draw_tte()'s other arguments, n_chosen and seed are checked before the run", {
+  m <- pex_test_des()
+  with_row3 <- function(f) {
+    m$reactions$expression[3] <- f
+    m
+  }
+  refused <- c(
+    "draw_tte(1, \"exp\", -1, beta = 0.5)" = paste0(
+      "draw_tte\\(\\): write beta_tx in full, not 'beta': the arguments after coef3 are matched ",
+      "by their full names\\.$"),
+    "draw_tte(1, if (cost_check > 1) \"exp\" else \"gamma\", -1, 0.2, beta = 0.5)" =
+      "write beta_tx in full, not 'beta'",
+    "draw_tte(1, \"exp\", -1, se = 3)" = "write seed in full, not 'se'",
+    "draw_tte(1, \"exp\", -1, hr = 0.5)" = paste0(
+      "draw_tte\\(\\): the distribution 'exp' takes no argument 'hr'; it takes coef1, beta_tx ",
+      "and seed\\.$"),
+    "draw_tte(1, \"lnorm\", 1, 0, tol = 1)" = paste0(
+      "the distribution 'lnorm' takes no argument 'tol'; it takes coef1, coef2, beta_tx and ",
+      "seed\\.$"),
+    "draw_tte(1, \"poisgamma\", 0.5, 2, obs = 5)" = paste0(
+      "the distribution 'poisgamma' takes no argument 'obs'; it takes coef1, coef2, seed, ",
+      "obs_time and t_reps\\.$"),
+    "draw_tte(1, \"poisgamma\", 0.5, obs_time = 5, return_ind_rate = FALSE)" =
+      "draw_tte\\(\\): return_ind_rate makes 'poisgamma' return more than times; remove it\\.$",
+    "draw_tte(1, \"poisgamma\", 0.5, return_df = TRUE)" =
+      "return_df makes 'poisgamma' return more than times",
+    "draw_tte(1, \"gengamma\", 1, 0.2, 0.5, 0.8)" =
+      "draw_tte\\(\\): name the arguments after coef3, such as beta_tx = 0\\.8\\.$",
+    "draw_tte(0, \"exp\", -1)" = paste0(
+      "draw_tte\\(\\): n_chosen, the number of times drawn, must be a whole number of 1 or more, ",
+      "not 0\\.$"),
+    "draw_tte(1.5, \"exp\", -1)" = "n_chosen, the number of times drawn, .* not 1\\.5\\.$",
+    "draw_tte(\"1\", if (cost_check > 1) \"exp\" else \"gamma\", -1, 0.2)" =
+      "n_chosen, the number of times drawn, .* not \"1\"\\.$",
+    "draw_tte(1, \"exp\", -1, seed = \"a\")" =
+      "draw_tte\\(\\): seed must be a finite number, not \"a\"\\.$",
+    "draw_tte(1, \"mvnorm\", 3, 1, beta_tx = 0, tol = -1)" =
+      "draw_tte\\(\\) with 'mvnorm': tol must be a number of 0 or more and below Inf, not -1\\.$",
+    "draw_tte(1, \"mvnorm\", 3, 1, beta_tx = 0, empirical = 1)" =
+      "draw_tte\\(\\) with 'mvnorm': empirical must be TRUE or FALSE, not 1\\.$",
+    "draw_tte(1, \"poisgamma\", 0.5, obs_time = 0)" =
+      "'poisgamma': obs_time must be a number above 0 and below Inf, not 0\\.$",
+    "draw_tte(1, \"poisgamma\", 0.5, t_reps = 2.5)" =
+      "'poisgamma': t_reps must be a whole number of 0 or more, not 2\\.5\\.$")
+  for (f in names(refused)) expect_des_check(with_row3(f), "Reactions", refused[[f]])
+  for (f in c("draw_tte(1, \"exp\", -1, seed = 5)", "draw_tte(n_chosen = 1, \"exp\", -1)",
+              "draw_tte(1, \"mvnorm\", 3, 1, beta_tx = 0, tol = 1e-6, empirical = TRUE)",
+              "draw_tte(1, \"poisgamma\", 0.5, obs_time = 5, t_reps = 0)",
+              "draw_tte(1, if (cost_check > 1) \"exp\" else \"gamma\", -1, 0.2, hr = 0.5)",
+              "draw_tte(1, \"exp\", -1, seed = patient)")) {
+    expect_identical(nrow(des_checks(with_row3(f))), 0L, info = f)
+  }
+  m$reactions$condition[4] <- "draw_tte(1, \"exp\", -1, hr = 0.5) > 0.2"
+  expect_des_check(m, "Reactions", paste0(
+    "^Reactions row 4 \\(event 'check'\\), condition: draw_tte\\(\\): the distribution 'exp' ",
+    "takes no argument 'hr'"))
+})
+
+test_that("draw_tte()'s arguments that pex_validate() lets be negative come from its table", {
+  old <- list(exp = "coef1", norm = c("coef1", "beta_tx"), mvnorm = c("coef1", "beta_tx"),
+              lnorm = c("coef1", "coef2"), weibullPH = c("coef1", "coef2"),
+              weibull = c("coef1", "coef2"), llogis = c("coef1", "coef2"),
+              gamma = c("coef1", "coef2"), gompertz = c("coef1", "coef2"),
+              gengamma = c("coef1", "coef2", "coef3"))
+  expect_setequal(names(.pex_draw_tte_dists), c(names(old), "beta", "poisgamma"))
+  for (d in names(.pex_draw_tte_dists)) {
+    expect_identical(sort(as.character(.pex_draw_tte_signed[[d]])), sort(as.character(old[[d]])),
+                     info = d)
+  }
+})
+
 test_that("qtimecov() warns of a distribution other than \"exp\" with dt above 0.1, refuses dt or max_time of 0", {
   m <- pex_test_des()
   m$items <- rbind(m$items, data.frame(

@@ -59,16 +59,57 @@
   qcond_lnorm = "meanlog", pgompertz = "shape", qgompertz = "shape", rgompertz = "shape",
   pgengamma = c("mu", "Q"), qgengamma = c("mu", "Q"), rgengamma = c("mu", "Q"), mvrnorm = "mu"
 )
-# draw_tte()'s arguments that can be negative for each distribution (see
-# R/calculator_f.R): the coefficients on the log scale, a mean, a Gompertz
-# shape and the generalized gamma's Q, and beta_tx where it is subtracted
-# from the mean (D114). "beta" and "poisgamma" take values above 0 alone.
-.pex_draw_tte_signed <- list(
-  exp = "coef1", norm = c("coef1", "beta_tx"), mvnorm = c("coef1", "beta_tx"),
-  lnorm = c("coef1", "coef2"), weibullPH = c("coef1", "coef2"), weibull = c("coef1", "coef2"),
-  llogis = c("coef1", "coef2"), gamma = c("coef1", "coef2"), gompertz = c("coef1", "coef2"),
-  gengamma = c("coef1", "coef2", "coef3")
-)
+# draw_tte()'s distributions, as WARDEN draws them (R/calculator_f.R): what
+# each coefficient a distribution uses is and the numbers it takes, "any",
+# "positive" (above 0) or "nonnegative" (0 or more), all finite, and those it
+# can do without ("poisgamma" without theta is a Poisson process); the numbers
+# beta_tx takes, or NA where the draw does not use it ("norm" and "mvnorm"
+# subtract it from the mean, the others take its log); and the other
+# arguments the draw takes through `...`, which the other draws drop without
+# a word, with the values each takes ("flag" TRUE or FALSE, "whole" a whole
+# number of 0 or more). The checks of simulations' formulas
+# (.pex_draw_tte_refusal()) and pex_validate()'s warnings read it.
+.pex_draw_tte_dists <- local({
+  shape_scale <- list(coef1 = c("the log of the shape", "any"),
+                      coef2 = c("the log of the scale", "any"))
+  list(
+    lnorm = list(coef = list(coef1 = c("the mean of the log of the time", "any"),
+                             coef2 = c("the log of the SD of the log of the time", "any")),
+                 beta_tx = "positive"),
+    norm = list(coef = list(coef1 = c("the mean", "any"), coef2 = c("the SD", "nonnegative")),
+                beta_tx = "any"),
+    mvnorm = list(coef = list(coef1 = c("the means", "any"),
+                              coef2 = c("the covariance matrix", "nonnegative")),
+                  beta_tx = "any", more = c(tol = "nonnegative", empirical = "flag")),
+    weibullPH = list(coef = shape_scale, beta_tx = "positive"),
+    weibull = list(coef = shape_scale, beta_tx = "positive"),
+    llogis = list(coef = shape_scale, beta_tx = "positive"),
+    gompertz = list(coef = list(coef1 = c("the shape", "any"),
+                                coef2 = c("the log of the rate", "any")),
+                    beta_tx = "positive"),
+    gengamma = list(coef = list(coef1 = c("mu", "any"), coef2 = c("the log of sigma", "any"),
+                                coef3 = c("Q", "any")),
+                    beta_tx = "positive"),
+    gamma = list(coef = list(coef1 = c("the log of the shape", "any"),
+                             coef2 = c("the log of the rate", "any")),
+                 beta_tx = "positive"),
+    exp = list(coef = list(coef1 = c("the log of the rate", "any")), beta_tx = "positive"),
+    beta = list(coef = list(coef1 = c("shape1", "nonnegative"), coef2 = c("shape2", "nonnegative")),
+                beta_tx = NA),
+    poisgamma = list(coef = list(coef1 = c("the rate of events", "nonnegative"),
+                                 coef2 = c("theta, the shape of the gamma mixture", "positive")),
+                     optional = "coef2", beta_tx = NA,
+                     more = c(obs_time = "positive", t_reps = "whole"))
+  )
+})
+# draw_tte()'s arguments that can be negative for each distribution: the
+# coefficients that take any number (on the log scale, a mean, a Gompertz
+# shape, the generalized gamma's Q) and beta_tx where it is subtracted from
+# the mean (D114).
+.pex_draw_tte_signed <- lapply(.pex_draw_tte_dists, function(d) {
+  c(names(d$coef)[vapply(d$coef, \(p) p[[2L]] == "any", TRUE)],
+    if (identical(d$beta_tx, "any")) "beta_tx")
+})
 
 # waning_hr() is WARDEN's hazard ratio that wanes, for formulas; surv_from_tp()
 # builds a curve of a partitioned survival model cycle by cycle, and only

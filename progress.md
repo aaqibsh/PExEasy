@@ -852,6 +852,28 @@ a value in a way `testServer()` cannot show it:
    `<span class="ss"><sup><i>t</i></sup><sub><i>u</i>=1</sub></span>`.
    With permission, the expectation would take the stacked form; a
    probe with it passes, with the block's other expectations.
+63. (10.47, a failure of the new test) `test-pex_des_f.R`:
+   "draw_tte()'s distribution and coefficients are checked before the
+   run" expects no error for `draw_tte(1, "poisgamma", 0)` and
+   `draw_tte(1, "poisgamma", 0.5, 2)` in reaction row 3, which
+   schedules an event at the time the formula gives; but "poisgamma"
+   draws a list of times (10.48), which `pex_validate()`'s trial run
+   refuses as an event's time ("must be one number, or Inf if it does
+   not happen, not list(numeric(0))"). 10.47's checks pass both. With
+   permission, the two calls would be checked as the formulas of items
+   that no other formula uses, as the block before it does; a probe
+   finds no error then.
+64. (10.47, a failure of the new test) `test-pex_des_f.R`:
+   "draw_tte()'s other arguments, n_chosen and seed are checked before
+   the run" expects no error in reaction row 3 for
+   `draw_tte(1, "poisgamma", 0.5, obs_time = 5, t_reps = 0)`, a list
+   of times (item 63), and for `draw_tte(1, "mvnorm", 3, 1, beta_tx =
+   0, tol = 1e-6, empirical = TRUE)`, whose one time is NaN:
+   `mvrnorm()` with `empirical = TRUE` scales the draws to the mean and
+   covariance given, which one draw cannot have (since 10.47's code
+   review, the checks refuse it; they pass the first). With
+   permission, the two would be the formulas of items, the second with
+   `n_chosen = 2`; a probe finds no error then.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -19304,3 +19326,200 @@ SE = ...)` as parameters gives no warning about `SE`); and `"poisgamma"`
 of `draw_tte()`, as `rpoisgamma()`, gives a list that holds the
 patient's times, which no formula can read (`[[` is not allowed, and
 `sum()`, `min()` and `as.numeric()` stop on a list).
+
+### 10.47 draw_tte()'s arguments checked before the run
+
+Design (10.47). A simulation's formula can call WARDEN's `draw_tte()`,
+which is only walked by `.pex_check_des_ast()` as any function of the
+list, so probes find: (1) a distribution in quotes that is not one of
+WARDEN's twelve ("Weibull") stops the run with WARDEN's message, after
+the translation, where `qtimecov()`'s is refused at its row; (2) a
+coefficient left out gives NA times with R's warnings ("weibull"
+without `coef2`, "exp" without `coef1`), or stops with R's words
+("gengamma" without `coef3`: "argument "Q" is missing, with no
+default"); (3) a coefficient the distribution does not use (`coef2` of
+"exp", `coef3` of all but "gengamma") and `beta_tx` of "beta" and
+"poisgamma" are ignored without a word (`beta_tx = 5` changes nothing);
+(4) WARDEN's arguments after `...` are matched by their full names
+only, so `beta = 2` for `beta_tx = 2` is dropped without a word by the
+eight distributions whose draws take nothing more ("exp" draws 0.83
+with or without it) and stops "lnorm" and "norm" with R's "unused
+argument (beta = 2)"; "mvnorm" passes `tol` and `empirical` to
+`mvrnorm()`, and "poisgamma" `obs_time`, `t_reps`, `return_ind_rate`
+and `return_df` to `rpoisgamma()`, the last two making it return the
+rates too, or a table; (5) values written in the formula: text stops
+with R's "non-numeric argument to binary operator", TRUE is taken as
+1, an SD of "norm" below 0 gives NaN with a warning, and `n_chosen = 0`
+gives no time (`numeric(0)`), which WARDEN cannot schedule.
+
+The checks follow `qtimecov()`'s (10.36) and the compiled helpers'
+(10.38): `draw_tte()` is matched to WARDEN's arguments, and what the
+formula writes is refused at its row, before the run. One table,
+`.pex_draw_tte_dists` in `R/pex_expr_f.R`, says for each distribution
+what its coefficients are and the numbers each takes, whether it uses
+`beta_tx` and the numbers it takes, and the other arguments its draw
+takes; `.pex_draw_tte_signed` (the arguments `pex_validate()` lets be
+negative, 10.45) is drawn from it, so the two cannot disagree. A
+distribution given by a formula (an item) is checked by WARDEN as the
+run goes, and the arguments that depend on it are then not checked.
+Values given by formulas are not checked as the run goes: R's draws
+give NaN with a warning or stop in R's words, and a check would cost
+every draw (D126 [discuss]). Rejected: the distribution only in
+quotes, as `qtimecov()` takes it (it needs the distribution to build
+the checks of `a` and `b` that run at each step; `draw_tte()` builds
+none, and WARDEN's own message names the twelve); checking `beta_tx`
+against the direction each distribution gives it (D114 [discuss]).
+
+The batch also takes 10.46's found on the way: tests of its review's
+six fixes, and the unknown columns of a section given as a matrix,
+which `.pex_warn_unknown()` does not name. `"poisgamma"`'s list of
+times, which no formula can read, is left for its own batch (10.48).
+
+Specification (10.47).
+
+1. A call of `draw_tte()` in an item, a reaction or a condition is
+   matched to WARDEN's arguments (`n_chosen`, `dist`, `coef1` to
+   `coef3`, `...`, `beta_tx`, `seed`) as R matches them; one R cannot
+   match is refused in R's words ("draw_tte(): argument 3 matches
+   multiple formal arguments"), and `n_chosen` and `dist` are needed:
+   "draw_tte() needs its argument 'dist'."
+2. A distribution written in the formula is one of the twelve, in
+   quotes: "draw_tte(): dist must be one of 'lnorm', 'norm', 'mvnorm',
+   'weibullPH', 'weibull', 'llogis', 'gompertz', 'gengamma', 'gamma',
+   'exp', 'beta', 'poisgamma', in quotes." One given by another formula
+   is left to WARDEN, and items 3 to 6 then check only what does not
+   depend on it: the names of item 5 that begin `beta_tx` or `seed` and
+   the values without names, and the values of `n_chosen` and `seed`.
+3. Each distribution's coefficients, what each is and the numbers it
+   takes (any, above 0, or 0 or more, all finite): "lnorm" the mean of
+   the log of the time and the log of its SD (any); "norm" the mean
+   (any) and the SD (0 or more); "mvnorm" the means (any) and the
+   covariance matrix (0 or more, written as one number); "weibullPH",
+   "weibull" and "llogis" the log of the shape and of the scale (any);
+   "gompertz" the shape and the log of the rate (any); "gengamma" mu,
+   the log of sigma and Q (any); "gamma" the log of the shape and of
+   the rate (any); "exp" the log of the rate (any); "beta" shape1 and
+   shape2 (0 or more); "poisgamma" the rate of events (0 or more) and
+   theta, the shape of the gamma mixture (above 0), which can be left
+   out for a Poisson process. A coefficient needed and not given:
+   "draw_tte(): the distribution 'weibull' needs coef2 (the log of the
+   scale)."; one it does not use: "draw_tte(): the distribution 'exp'
+   has no coef2; remove it."
+4. `beta_tx`: any number for "norm" and "mvnorm", which subtract it
+   from the mean; above 0 for the eight that take its log; not used by
+   "beta" and "poisgamma": "draw_tte(): the distribution 'beta' does
+   not use beta_tx; remove it."
+5. Other arguments: "mvnorm" takes `tol` (0 or more) and `empirical`
+   (TRUE or FALSE), "poisgamma" `obs_time` (above 0) and `t_reps` (a
+   whole number of 0 or more). A name that begins `beta_tx` or `seed`,
+   for any distribution: "draw_tte(): write beta_tx in full, not
+   'beta': the arguments after coef3 are matched by their full
+   names."; "poisgamma"'s `return_ind_rate` and `return_df`:
+   "draw_tte(): return_ind_rate makes 'poisgamma' return more than
+   times; remove it."; any other name: "draw_tte(): the distribution
+   'exp' takes no argument 'hr'; it takes coef1, beta_tx and seed.";
+   values without names after `coef3`: "draw_tte(): name the arguments
+   after coef3, such as beta_tx = 0.8."
+6. Values written in the formula (a number, minus a number, text, TRUE,
+   FALSE or NA) are refused where the argument does not take them:
+   `n_chosen` "draw_tte(): n_chosen, the number of times drawn, must be
+   a whole number of 1 or more, not 0."; a coefficient, `beta_tx` or
+   another argument of item 5 "draw_tte() with 'norm': coef2 (the SD)
+   must be a number of 0 or more and below Inf, not -1." (the words of
+   `qtimecov()`'s checks; "TRUE or FALSE" for `empirical`); `seed`
+   "draw_tte(): seed must be a finite number, not "a"." Values given by
+   other formulas are not checked (D126 [discuss]).
+7. `.pex_draw_tte_signed` is drawn from the table: the coefficients
+   and `beta_tx` that take any number, the lists of now.
+8. `.pex_warn_unknown()` names the unknown columns of a section given
+   as a matrix, as a data frame's ("column 'SE' of 'parameters'"),
+   but for text in one column, read as names; a matrix without column
+   names: "columns without names of 'parameters'".
+9. Tests (simulations): items 1 to 6 at an item's and a reaction's row,
+   and formulas of WARDEN's articles and the examples that pass; item
+   7 by the lists themselves. (Model, subgroups, files) 10.46's review
+   fixes 1 to 6 and item 8.
+10. Documentation: the formula reference's row of `draw_tte()` (its
+   arguments checked, coef3 for "gengamma"); NEWS (`pex_validate()`);
+   D126 (a bullet for `draw_tte()`); D71 (matrices); the index;
+   progress; CLAUDE.md.
+
+Plan (10.47). (a) Test blocks: in `test-pex_des_f.R` after "a normal
+draw of draw_tte() without beta_tx warns that it is 1 lower than
+coef1" (items 1 to 7); in `test-pex_model_f.R` after 10.46's blocks
+(fixes 1, 3, 4 and 5, item 8); in `test-pex_subgroups_f.R` after
+"weights given as text that is not a number are not taken for blank
+weights" (fix 2); in `test-pex_io_f.R` after "pex_from_json warns
+about names that are not part of a model" (fix 6). Run them: they
+fail. (b) `R/pex_expr_f.R`:
+the table `.pex_draw_tte_dists` and `.pex_draw_tte_signed` from it.
+`R/pex_des_f.R`: in `.pex_check_des_ast()`, `draw_tte()` matched and
+checked by a helper that gives the refusal, or NULL, from the matched
+arguments, then its arguments walked. `R/pex_model_f.R`:
+`.pex_warn_unknown()` reads a matrix's column names. (c) The formula
+reference's row; NEWS; D126; D71; the index; the full suite against
+10.46's; code review; commit and push.
+
+Plan review (10.47). Each item has its steps: 1 to 6 (a, b), 7 (a,
+b), 8 (a, b), 9 (a), 10 (c). The checks run once per formula when the
+model is checked, not as the run goes, so a run costs nothing more.
+The calls of the examples pass: "exp" with `coef1` and `beta_tx`
+(`warden_ssd` and its variants), "lnorm" with two coefficients and
+`beta_tx` of 1.2 or a parameter (`warden_ebc` and its PSA), and
+"weibull" and "exp" with their coefficients (`warden_colon`); so do
+those of the tests (the block of "norm" draws gives every coefficient
+its distribution needs; `draw_tte(1, seed = patient)` is only renamed,
+never checked). `pex_validate()` of the 19 examples must give the same
+checks as before. The table replaces the literal lists of
+`.pex_draw_tte_signed`, which 10.45's tests of `pex_validate()`'s
+warnings keep in check, with a test of the lists themselves. The
+matrix's unknown columns are those `as.data.frame()` would leave out
+of the section: text in one column is names for the sections
+`.pex_named_df()` reads (states, strategies, cost categories, events,
+nodes), so those are not named.
+
+Results (10.47). The test step's red run: the three new blocks of
+simulations and the block of matrices failed, the blocks of 10.46's
+fixes passed (the fixes were in before them). After the
+implementation: `test-pex_model_f.R` 78 blocks, 1 failing (5.1 item
+60); `test-pex_io_f.R` 30, `test-pex_subgroups_f.R` 12 and
+`test-pex_expr_f.R` 27 blocks, none failing; `test-pex_des_f.R` 91
+blocks, 10 failing: the 8 of the baseline and the two new blocks of
+items 1 to 6, each for calls that a reaction's row 3, the time of an
+event, cannot take (5.1 items 63 and 64: "poisgamma" draws a list of
+times, and "mvnorm" with `empirical = TRUE` gives NaN for one time);
+10.47's checks pass the four calls, and so does `pex_validate()` with
+them in items. The table's block passes. `pex_validate()` of the 19
+examples gives the same checks as with HEAD's code, swapped into the
+package in one process. Item 2 now says what a distribution given by a
+formula leaves checked: the values without names after `coef3` are
+refused for it too, as they never reach `beta_tx` or `seed`. Time: the
+refusal takes 33 us for `draw_tte(1, "lnorm", coef1, coef2, beta_tx =
+1.2)` and the check of the whole formula 67 us, once when the model is
+checked; the run is unchanged.
+
+Code review (10.47). Seven findings, all fixed: (1) an argument after
+`coef3` given twice (`obs_time = 1, obs_time = "a"`) passed, its second
+value unchecked, and stopped the run in R's words ("formal argument
+"obs_time" matched by multiple actual arguments"): the names after
+`...` are kept as given and one given twice is refused ("the argument
+'obs_time' is given more than once"); (2) a written seed that
+`set.seed()` cannot take (`3e9`) passed: refused, "a number from
+-2147483647 to 2147483647, which set.seed() takes" ("a finite number"
+stays for values that are not numbers); (3) `a$beta_tx` matched
+`beta_txx` partially: `a[["beta_tx"]]`; (4) a matrix with some columns
+without names warned of "column ''": those are "columns without names
+of 'states'"; (5) `...` in `draw_tte()`, `qtimecov()`, `adj_val()` or
+a compiled helper gave R's "... used in a situation where it does not
+exist", as `match.call()` looked for it: `...` and `..1` are refused
+as unknown names before the call is matched, as the walk refused them
+before; (6) `beta = 0.5` for "beta" or "poisgamma" was told to be
+written in full, then refused as unused: "does not use beta_tx; remove
+'beta'"; (7) `draw_tte(1, "mvnorm", ..., empirical = TRUE)` gave NaN at
+every draw, as `mvrnorm()` scales the draws to the mean and covariance
+given, which one time cannot have: refused when both are written (the
+first found on the way of the implementation, with (1)). After the
+fixes: the five test files fail in the same blocks, the two draw_tte
+blocks at the same four calls, and the 19 examples give the same
+checks as with HEAD's code. Tests of the fixes: in a later batch's
+test step.
