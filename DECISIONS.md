@@ -3905,6 +3905,29 @@ later), **Open** (needs your input before going further).
   6. WARDEN's tests of `qtimecov()` use dt = 0.001 to 0.01, where the
      error of 1 is tiny, with a tolerance of 1%; the block "30x faster"
      compares `qtimecov()` with itself.
+  7. `qtimecov()` takes any luck and any values of `a` and `b` (10.36's
+     probes). Some give, without a word, a time the curve does not give:
+     a rate of Inf of "exp" gives the start time; a shape of 0 of
+     "gamma" the start time and a rate of 0 `max_time`; a standard
+     deviation of 0 of "lnorm" or "norm" about the median plus dt; a
+     shape of -1 of "weibull", "weibullPH" or "llogis" the start time; a
+     negative scale of "weibullPH" a time after the start, with its luck
+     at the bound. Others give a time before the start or NaN, on which
+     the engine stops in its own words. A Gompertz shape of 0, which R
+     and flexsurv take, gives NaN for every luck, and a negative one NaN
+     for the luck of the patients whom the curve never reaches. Text or
+     a list gives "Not compatible with requested type", and aborts R
+     where the package is built with `-UNDEBUG`, as
+     `devtools::load_all()` builds it; a logical or a factor is taken as
+     a number. A luck below 0 gives a time before the start, and one of
+     1 or above `max_time`, but a finite time for "gompertz".
+  8. The times of the steps are sums of dt (`time += dt`, as in 3): with
+     dt = 0.1 they fall below whole years 1, 5 to 18 and 76 to 100,
+     reach 19 exactly and fall above 2 to 4 and 20 to 75, so a formula
+     that changes at a whole year can change a step late or early, and
+     even "exp" is off (`floor(at)` changes at 5.1: 7.654 for 7.554,
+     with a rate of 0 before year 5 and 0.2 after it and luck 0.4); a dt
+     of 1, 0.5 or 0.25 adds up exactly.
   With a normal curve, `qtimecov()` takes the luck as conditional on
   survival to `start_time` (0): its time is that of the normal
   truncated at 0, not the plain quantile; the skipped test expects it.
@@ -3912,8 +3935,10 @@ later), **Open** (needs your input before going further).
   example `warden_no_cycles` calls `qtimecov()` with "exp", which is
   exact. A user's formula with another distribution and a yearly dt (as
   the help's example of "exp" suggests) would bias the times silently
-  (1); a dt of 0 would freeze the app (4). PEx Easy keeps only the time
-  of `qtimecov()`, so its formulas cannot chain two calls (3).
+  (1); a dt of 0 would freeze the app (4); a value outside a curve's
+  range would give a wrong time without a word, and text a crash in
+  development (7). PEx Easy keeps only the time of `qtimecov()`, so its
+  formulas cannot chain two calls (3).
 - **How:** WARDEN's code stays as it is (D81, D82). The tests of
   problems 1, 3, 4 and 5 hold what is right and are skipped with the
   reason "D115 [discuss]". PEx Easy's checks refuse a `qtimecov()`
@@ -3926,14 +3951,32 @@ later), **Open** (needs your input before going further).
   with a distribution other than "exp" and a `dt` above 0.1, or a `dt`
   that is not a number. The help says that a later time comes back as
   `max_time` if `max_time` is at least dt after `start_time`, and that
-  only "exp" is exact.
+  only "exp" is exact, where `a` and `b` change at the steps (8). PEx
+  Easy also checks `qtimecov()`'s luck (0 or more and below 1) and its
+  `a` and `b`: one finite number each; the means of "lnorm" and "norm"
+  any; the rates of "exp" and "gompertz" and the scale of "weibullPH" 0
+  or more (a hazard of 0 until the formula changes it); the others above
+  0, a Gompertz shape too (7). Numbers are checked before the run, other
+  formulas as they run: the luck, and `a` or `b` given by a name, at
+  each call, other formulas of `a` and `b` at each step, in the
+  functions WARDEN calls (10.36). The check of a step calls only
+  `is.finite()` and compares, as each function it calls is looked up
+  through WARDEN's environments; it adds about 1 µs to the step (7% to
+  the run of `warden_no_cycles`, 39% with dt = 0.1), and several values
+  stop the run with R's message. Text that reaches WARDEN's other
+  compiled functions (a time scheduled as text, `qcond_exp()`,
+  `luck_adj()`) still gives the error of 7, or aborts R in a debug
+  build.
 - **[discuss]:** (1) fix them in the included WARDEN code (1: one line;
   3: a last step that ends at `max_time`; 4: refuse a dt of 0 or below;
-  5: check the lengths as the conditional quantiles do), which changes
-  `qtimecov()`'s times for distributions other than "exp", so models
-  that use them no longer agree exactly with WARDEN on CRAN; (2) keep
-  WARDEN's code and PEx Easy's safeguards as they are; (3) tell WARDEN's
-  author, with D103 and D114.
+  5: check the lengths as the conditional quantiles do; 7: check the
+  values, and take a Gompertz shape of 0 or below; 8: steps of
+  `start_time` + k × dt), which changes `qtimecov()`'s times for
+  distributions other than "exp", so models that use them no longer
+  agree exactly with WARDEN on CRAN; (2) keep WARDEN's code and PEx
+  Easy's safeguards as they are; (3) tell WARDEN's author, with D103 and
+  D114; (4) for 8 without changing WARDEN, PEx Easy rounds the time it
+  passes to the formulas of `a` and `b` (to 1e-9 years).
 
 ### D116. Problems in WARDEN's results summaries — Open **[discuss]**
 - **What:** WARDEN's summaries of the results of `run_sim()`

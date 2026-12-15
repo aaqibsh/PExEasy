@@ -65,16 +65,34 @@
   adj_val = function(from, to, by, value, discount, vectorized) NULL
 )
 .pex_des_time_args <- list(qtimecov = c("a", "b"), adj_val = "value")
-.pex_qtimecov_dists <- c("exp", "gamma", "lnorm", "norm", "weibull", "weibullPH", "llogis",
-                         "gompertz")
+# The parameters a and b of qtimecov() for each of WARDEN's distributions:
+# what each is and the values it takes, "any" number, "positive" (above 0) or
+# "nonnegative" (0 or more), all finite. A rate or scale that multiplies the
+# hazard can be 0, a hazard of 0 until a formula of `at` changes it. For other
+# values WARDEN gives a time the curve does not give, or none, and it gives
+# none for a Gompertz shape of 0 or below, which R takes (D115).
+.pex_qtimecov_pars <- list(
+  exp = list(a = c("the rate", "nonnegative")),
+  gamma = list(a = c("the shape", "positive"), b = c("the rate", "positive")),
+  lnorm = list(a = c("the mean of the log of the time", "any"),
+               b = c("the SD of the log of the time", "positive")),
+  norm = list(a = c("the mean", "any"), b = c("the SD", "positive")),
+  weibull = list(a = c("the shape", "positive"), b = c("the scale", "positive")),
+  weibullPH = list(a = c("the shape", "positive"), b = c("the scale", "nonnegative")),
+  llogis = list(a = c("the shape", "positive"), b = c("the scale", "positive")),
+  gompertz = list(a = c("the shape", "positive"), b = c("the rate", "nonnegative"))
+)
+.pex_qtimecov_dists <- names(.pex_qtimecov_pars)
 
 # qtimecov() takes steps of dt from start_time until the event comes within
 # a step or the time reaches max_time, both times of the simulation like
 # curtime. The steps never end with a dt of 0 or below, and may not with a
 # max_time of Inf; a million steps take about half a second, for each call;
 # and a start_time not before max_time can give a time in the past (D115).
-# The checks of the values .dt, .max_time and .start_time: of the numbers
-# written in a formula before the run, of other formulas as they run.
+# The checks of the values .dt, .max_time and .start_time, and of the luck,
+# .luck, a probability below 1 (1 is a time after any max_time): of the
+# numbers written in a formula before the run, of other formulas as they run,
+# and of the luck at each call (.pex_qtimecov_checked()).
 .pex_qtimecov_checks <- quote({
   if (!(is.numeric(.dt) && length(.dt) == 1L && !is.na(.dt) && .dt > 0)) {
     stop("qtimecov(): dt must be a number of years above 0, not ", deparse1(.dt), ".",
@@ -95,6 +113,48 @@
          "which can take hours; give a larger dt or a smaller max_time.", call. = FALSE)
   }
 })
+.pex_qtimecov_luck_check <- quote(
+  if (!(is.numeric(.luck) && length(.luck) == 1L && !is.na(.luck) && .luck >= 0 &&
+        .luck < 1)) {
+    stop("qtimecov(): luck must be a number of 0 or more and below 1, not ", deparse1(.luck),
+         ".", call. = FALSE)
+  }
+)
+
+# The check of a value .pex_value of qtimecov()'s parameter `par` ("a" or "b")
+# of the distribution `dist`, as code that returns the value if it is a number
+# of its kind and stops otherwise, naming the time at which WARDEN evaluated
+# it, .time, if `at_time`. It runs at each step, where each function it calls
+# is looked up through WARDEN's environments, so it calls only is.finite(),
+# which is FALSE for text (which would stop WARDEN's compiled code, or abort R
+# where it is built for debugging), NA, NaN and Inf; formulas give no lists or
+# factors, and several values stop the run with R's message or WARDEN's.
+.pex_qtimecov_check <- function(dist, par, at_time) {
+  p <- .pex_qtimecov_pars[[dist]][[par]]
+  ok <- quote(is.finite(.pex_value))
+  range <- "between -Inf and Inf"
+  if (p[2L] == "positive") {
+    ok <- call("&&", ok, quote(.pex_value > 0))
+    range <- "above 0 and below Inf"
+  } else if (p[2L] == "nonnegative") {
+    ok <- call("&&", ok, quote(.pex_value >= 0))
+    range <- "of 0 or more and below Inf"
+  }
+  start <- paste0("qtimecov() with ", .pex_q(dist), ": ", par, " (", p[1L], ") must be a number ",
+                  range, ", not ")
+  end <- if (dist == "gompertz" && par == "a") {
+    paste(". WARDEN's qtimecov() gives no time for a Gompertz shape of 0 or below; for 0, use",
+          "\"exp\" with the same rate.")
+  } else {
+    "."
+  }
+  stop_call <- if (at_time) {
+    bquote(stop(.(start), deparse1(.pex_value), " when at is ", .time, .(end), call. = FALSE))
+  } else {
+    bquote(stop(.(start), deparse1(.pex_value), .(end), call. = FALSE))
+  }
+  call("if", ok, quote(.pex_value), stop_call)
+}
 
 # The values of qtimecov()'s steps for its checks, with WARDEN's defaults for
 # those not given, or NULL if one is given by a formula other than a number.
@@ -678,13 +738,19 @@
           if (dist == "exp" && !is.null(a$b)) {
             fail("qtimecov(): the distribution \"exp\" has one parameter, a; remove b.")
           }
-          # Steps written as numbers are checked here, others as they run.
-          steps <- .pex_qtimecov_steps(a)
-          if (!is.null(steps)) {
-            problem <- tryCatch(eval(.pex_qtimecov_checks, steps, baseenv()),
-                                error = conditionMessage)
+          # Values written as numbers are checked here, others as they run.
+          refuse <- function(check, values) {
+            problem <- tryCatch(eval(check, values, baseenv()), error = conditionMessage)
             if (is.character(problem)) fail(problem)
           }
+          luck <- .pex_number_value(a$luck)
+          if (!is.null(luck)) refuse(.pex_qtimecov_luck_check, list(.luck = luck))
+          for (par in intersect(c("a", "b"), names(a))) {
+            v <- .pex_number_value(a[[par]])
+            if (!is.null(v)) refuse(.pex_qtimecov_check(dist, par, FALSE), list(.pex_value = v))
+          }
+          steps <- .pex_qtimecov_steps(a)
+          if (!is.null(steps)) refuse(.pex_qtimecov_checks, steps)
           a$dist <- NULL
         }
         if (fname == "adj_val" && is.logical(a$discount)) {
@@ -1118,8 +1184,8 @@
 # qtimecov() and adj_val() as WARDEN takes them, from a checked formula: a
 # formula of time becomes a function of `.time` for qtimecov(), whose value
 # is the time to the event, and an expression of `.time` for adj_val().
-# qtimecov()'s steps given by formulas other than numbers are checked as
-# they run (.pex_qtimecov_checks).
+# qtimecov()'s values are checked as they run by .pex_qtimecov_checked(),
+# which .pex_des_prepare() applies to the translated code.
 # With vectorized = TRUE, WARDEN evaluates adj_val()'s value once for all the
 # times, and would average a value of another length recycled (or stop with
 # an unclear message) and keep a missing value, which it stops on time by
@@ -1163,22 +1229,61 @@
   for (nm in c("dist", "dt", "max_time", "start_time")) {
     if (!is.null(a[[nm]])) out[[nm]] <- .pex_des_rename(a[[nm]])
   }
-  if (!is.null(.pex_qtimecov_steps(a))) return(call("$", as.call(out), as.name("tte")))
-  # Steps given by other formulas are checked as they run, in a local
-  # environment that keeps the luck and the steps (WARDEN's defaults for
-  # those not given), each evaluated once and in the order qtimecov()
-  # evaluates them.
-  values <- list(.luck = out$luck)
-  out$luck <- as.name(".luck")
-  defaults <- .pex_qtimecov_steps(list())
-  for (nm in names(defaults)) {
-    arg <- substring(nm, 2L)
-    values[[nm]] <- if (is.null(out[[arg]])) defaults[[nm]] else out[[arg]]
-    out[[arg]] <- as.name(nm)
+  call("$", as.call(out), as.name("tte"))
+}
+
+# The translated code `e` with the checks of qtimecov()'s values as they run
+# (D115). The luck is checked before each call, a and b given by a name other
+# than .time (a value that cannot change during the call) too, and the steps
+# (WARDEN's defaults for those not given) where one is a formula other than a
+# number; a luck or steps given by such formulas are evaluated once, in a
+# local environment and in the order qtimecov() evaluates them. Other formulas
+# of a and b are checked at each step by the functions of .time that WARDEN
+# calls, which evaluate the formula once and return its value. Steps, a and b
+# given by numbers keep their plain code: numbers are checked before the run.
+.pex_qtimecov_checked <- function(e) {
+  if (!is.call(e)) return(e)
+  for (j in seq_along(e)) {
+    if (is.call(e[[j]])) e[[j]] <- .pex_qtimecov_checked(e[[j]])
   }
-  keep <- Map(\(nm, e) call("<-", as.name(nm), e), names(values), values)
-  call("local", as.call(c(list(as.name("{")), unname(keep), as.list(.pex_qtimecov_checks)[-1L],
-                          list(call("$", as.call(out), as.name("tte"))))))
+  if (!identical(e[[1L]], as.name("qtimecov"))) return(e)
+  a <- as.list(e)
+  dist <- if (is.null(a$dist)) "exp" else a$dist
+  named <- list()
+  for (par in c("a", "b")) {
+    fun <- paste0(par, "_fun")
+    if (is.null(a[[fun]])) next
+    value <- a[[fun]][[3L]]
+    if (!is.null(.pex_number_value(value))) next
+    if (is.name(value) && !identical(value, as.name(".time"))) {
+      named[[par]] <- do.call(substitute, list(.pex_qtimecov_check(dist, par, FALSE),
+                                               list(.pex_value = value)))
+    } else {
+      a[[fun]][[3L]] <- bquote({
+        .pex_value <- .(value)
+        .(.pex_qtimecov_check(dist, par, TRUE))
+      })
+    }
+  }
+  values <- list()
+  if (!is.name(a$luck) && is.null(.pex_number_value(a$luck))) {
+    values$.luck <- a$luck
+    a$luck <- as.name(".luck")
+  }
+  checks <- c(list(do.call(substitute, list(.pex_qtimecov_luck_check, list(.luck = a$luck)))),
+              unname(named))
+  if (is.null(.pex_qtimecov_steps(a))) {
+    defaults <- .pex_qtimecov_steps(list())
+    for (nm in names(defaults)) {
+      arg <- substring(nm, 2L)
+      values[[nm]] <- if (is.null(a[[arg]])) defaults[[nm]] else a[[arg]]
+      a[[arg]] <- as.name(nm)
+    }
+    checks <- c(checks, as.list(.pex_qtimecov_checks)[-1L])
+  }
+  keep <- Map(\(nm, v) call("<-", as.name(nm), v), names(values), values)
+  block <- as.call(c(list(as.name("{")), unname(keep), checks, list(as.call(a))))
+  if (length(values) == 0L) block else call("local", block)
 }
 
 # In a constrained model the patients of a strategy share one event queue,
@@ -1211,15 +1316,16 @@
   strategies <- model$strategies$name
   block <- function(statements) as.call(c(list(as.name("{")), statements))
   assign_to <- function(name, value) call("<-", as.name(name), value)
+  translate <- function(e) .pex_qtimecov_checked(.pex_des_rename(e))
   item_block <- function(level) {
     rows <- which(it$level == level)
     if (length(rows) == 0L) return(NULL)
-    block(lapply(rows, \(k) assign_to(it$name[k], .pex_des_rename(comp$item_expr[[k]]))))
+    block(lapply(rows, \(k) assign_to(it$name[k], translate(comp$item_expr[[k]]))))
   }
   # A row of the reactions as code: its action, under its condition and, in
   # a reaction to an event, its strategy (the start has a block per strategy).
   statement <- function(k, with_strategy) {
-    e <- if (is.null(comp$react_expr[[k]])) NULL else .pex_des_rename(comp$react_expr[[k]])
+    e <- if (is.null(comp$react_expr[[k]])) NULL else translate(comp$react_expr[[k]])
     target <- rx$target[k]
     s <- switch(rx$action[k],
       set = assign_to(target, e),
@@ -1239,7 +1345,7 @@
       } else {
         call("release", as.name(target))
       })
-    cond <- if (is.null(comp$cond_expr[[k]])) NULL else .pex_des_rename(comp$cond_expr[[k]])
+    cond <- if (is.null(comp$cond_expr[[k]])) NULL else translate(comp$cond_expr[[k]])
     strategy <- if (with_strategy && nzchar(rx$strategy[k])) {
       call("==", as.name("arm"), rx$strategy[k])
     }

@@ -1720,6 +1720,71 @@ test_that("qtimecov() takes \"weibullPH\", whose b multiplies the cumulative haz
   expect_des_check(bad, "Reactions", "'weibull', 'weibullPH', 'llogis'")
 })
 
+test_that("qtimecov()'s luck, a and b are checked before the run and as it runs", {
+  m <- pex_test_des()
+  with_row3 <- function(f) {
+    m$reactions$expression[3] <- f
+    m
+  }
+  refused <- c(
+    "qtimecov(0.4, -0.1)" =
+      "'exp': a \\(the rate\\) must be a number of 0 or more and below Inf, not -0\\.1\\.$",
+    "qtimecov(0.4, Inf)" = "'exp': a \\(the rate\\) .* not Inf\\.$",
+    "qtimecov(0.4, 0, 0.2, dist = \"gamma\")" =
+      "'gamma': a \\(the shape\\) must be a number above 0 and below Inf, not 0\\.$",
+    "qtimecov(0.4, 2, 0, dist = \"gamma\")" = "'gamma': b \\(the rate\\) must be a number above 0",
+    "qtimecov(0.4, Inf, 0.7, dist = \"lnorm\")" = paste0(
+      "'lnorm': a \\(the mean of the log of the time\\) must be a number between -Inf and Inf, ",
+      "not Inf\\.$"),
+    "qtimecov(0.4, 2, 0, dist = \"lnorm\")" =
+      "'lnorm': b \\(the SD of the log of the time\\) must be a number above 0",
+    "qtimecov(0.4, 10, -3, dist = \"norm\")" =
+      "'norm': b \\(the SD\\) must be a number above 0 and below Inf, not -3\\.$",
+    "qtimecov(0.4, 0, 8, dist = \"weibull\")" =
+      "'weibull': a \\(the shape\\) must be a number above 0",
+    "qtimecov(0.4, 1.5, Inf, dist = \"weibull\")" =
+      "'weibull': b \\(the scale\\) must be a number above 0",
+    "qtimecov(0.4, -1, 0.05, dist = \"weibullPH\")" =
+      "'weibullPH': a \\(the shape\\) must be a number above 0",
+    "qtimecov(0.4, 1.5, -0.05, dist = \"weibullPH\")" =
+      "'weibullPH': b \\(the scale\\) must be a number of 0 or more and below Inf, not -0\\.05\\.$",
+    "qtimecov(0.4, 2, 0, dist = \"llogis\")" =
+      "'llogis': b \\(the scale\\) must be a number above 0",
+    "qtimecov(0.4, 0, 0.05, dist = \"gompertz\")" = paste0(
+      "'gompertz': a \\(the shape\\) must be a number above 0 and below Inf, not 0\\. WARDEN's ",
+      "qtimecov\\(\\) gives no time for a Gompertz shape of 0 or below; for 0, use \"exp\" with ",
+      "the same rate\\.$"),
+    "qtimecov(0.4, 0.1, -0.05, dist = \"gompertz\")" =
+      "'gompertz': b \\(the rate\\) must be a number of 0 or more",
+    "qtimecov(1.5, 0.1)" =
+      "qtimecov\\(\\): luck must be a number of 0 or more and below 1, not 1\\.5\\.$",
+    "qtimecov(-0.1, 0.1)" = "luck must be a number of 0 or more and below 1, not -0\\.1\\.$")
+  for (f in names(refused)) expect_des_check(with_row3(f), "Reactions", refused[[f]])
+  for (f in c("qtimecov(0, 0.1)", "qtimecov(0.4, 0)", "qtimecov(0.4, 1.5, 0, dist = \"weibullPH\")",
+              "qtimecov(0.4, 0.1, 0, dist = \"gompertz\")",
+              "qtimecov(0.4, -1, 3, dist = \"norm\")")) {
+    expect_identical(nrow(des_checks(with_row3(f))), 0L, info = f)
+  }
+  expect_des_check(with_row3("qtimecov(0.4, 0.1 - 0.05 * at, dt = 1)"), "Run", paste0(
+    "'exp': a \\(the rate\\) must be a number of 0 or more and below Inf, not -0\\.05 when at is ",
+    "3\\."))
+  expect_des_check(with_row3("qtimecov(0.5 + 1, 0.1)"), "Run",
+                   "qtimecov\\(\\): luck must be a number of 0 or more and below 1, not 1\\.5\\.")
+  later <- with_row3("qtimecov(0.4, 0.2 * (at >= 5), dt = 1)")
+  expect_identical(nrow(des_checks(later)), 0L)
+  expect_equal(pex_run(later)$summary$ly_undisc, c(5 + qexp(0.4, 0.2) - 1, 3))
+  mixed <- with_row3("qtimecov(0.4, 1.5, 0.05 + 0 * at, dist = \"weibullPH\", dt = 10)")
+  code <- paste(deparse(.pex_des_prepare(mixed)$init[[1]]$expr), collapse = " ")
+  expect_match(code, "a_fun = function(.time) 1.5,", fixed = TRUE)
+  expect_match(code, ".pex_value <- 0.05 + 0 * .time", fixed = TRUE)
+  expect_match(pex_to_r_script(mixed), "luck must be a number of 0 or more and below 1",
+               fixed = TRUE)
+  # Text would make WARDEN's compiled code stop, or R abort in a debug build.
+  expect_des_check(with_row3("qtimecov(0.4, 1.5, paste0(\"0.05\"), dist = \"weibullPH\")"), "Run",
+                   paste0("'weibullPH': b \\(the scale\\) must be a number of 0 or more and below ",
+                          "Inf, not \"0\\.05\" when at is 0\\."))
+})
+
 test_that("resource functions, release and next_event_time() are written for WARDEN's constrained engine", {
   expect_identical(deparse1(.pex_des_rename(quote(n_free(beds) + n_using(beds)))),
                    "beds$n_free() + beds$n_using()")

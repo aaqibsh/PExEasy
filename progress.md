@@ -16484,3 +16484,292 @@ standard deviations and shapes must be above 0, but not the shape of
 `qtimecov()` does not list "weibullPH" (finding 4); the help says that
 `qtimecov()` evaluates `a` and `b` every dt years, where it said
 "checked".
+
+### 10.36 Checks of the values that qtimecov() takes
+
+Design (10.36). WARDEN's `qtimecov()` takes any luck and any values of
+its parameters `a` and `b` (10.35's code review, finding 1). Probes of
+each distribution (luck 0.4, the other parameter valid, `max_time` 100)
+sort the values in three groups.
+
+1. Values that give, without a word, a time the curve does not give: a
+   rate of Inf of "exp" gives the start time; a shape of 0 of "gamma"
+   the start time and a rate of 0 `max_time`; a standard deviation of 0
+   of "lnorm" or "norm" the median plus about dt (7.49 for exp(2) =
+   7.39, 10.1 for 10) and one of Inf the start time or `max_time`; a
+   mean of Inf of either `max_time`; a shape of -1 of "weibull",
+   "weibullPH" or "llogis" the start time and a shape of Inf a finite
+   time (8.1, 1.1, 6.1); a scale of Inf of "weibull" or "llogis"
+   `max_time` and of "weibullPH" the start time; a negative scale of
+   "weibullPH" 0.47, its luck at the bound 0.999999999; a rate of Inf of
+   "gompertz" the start time.
+
+2. Values that give a time before the start or NaN, on which WARDEN's
+   engine stops with its own words ("smaller than the time of previous
+   event", "NA or NaN") where the time is an event's: a negative rate of
+   "exp"; a shape or rate of "gamma" below 0 or of Inf; a negative
+   standard deviation of "lnorm" or "norm"; a shape of 0 and a scale of
+   0 or below of "weibull"; a scale of 0 or below of "llogis"; a shape
+   of Inf or a negative rate of "gompertz". A time that sets an item
+   instead goes on without a word.
+
+3. Values that are not one number: text or a list gives WARDEN's
+   compiled code the error "Not compatible with requested type:
+   [type=character; target=double]." where the package is built as `R
+   CMD INSTALL` builds it; where it is built with `-UNDEBUG`, as
+   `devtools::load_all()` builds it for the tests, R aborts (a minimal
+   Rcpp function built here with those flags aborts the same way,
+   without them it gives the error). A logical or a factor is taken as a
+   number (TRUE as 1, a factor as its code); a value of another length
+   gives Rcpp's "Expecting a single value: [extent=2]."; NA gives NA.
+
+A Gompertz shape of 0, which R and flexsurv take (the exponential
+curve), gives NaN for every luck, and a negative shape, a curve that
+levels off so that a share of patients never has the event, gives NaN
+for the luck of those patients (shape -0.1, rate 0.05: luck 0.5 and
+0.9), whose time is after any `max_time`. The luck: below 0 gives a time
+before the start ("exp", "gompertz") or one step of dt ("weibullPH"); 1
+or above gives `max_time`, but after its first step "gompertz" moves the
+luck to 0.999999999, so its time is finite (30.8 with `max_time` 50);
+text, a list or NA as above.
+
+The rule for each value, from the curve's definition and what WARDEN
+does: one number (numeric, of length 1), finite (not NA, NaN or Inf),
+and: "exp", a (the rate) 0 or more; "gamma", a (the shape) and b (the
+rate) above 0; "lnorm", a (the mean of the log of the time) any, b (the
+SD of the log of the time) above 0; "norm", a (the mean) any, b (the SD)
+above 0; "weibull" and "llogis", a (the shape) and b (the scale) above
+0; "weibullPH", a (the shape) above 0, b (the scale) 0 or more;
+"gompertz", a (the shape) above 0, b (the rate) 0 or more. The luck: 0
+or more and below 1.
+
+A rate or scale that multiplies the hazard (the rates of "exp" and
+"gompertz", the scale of "weibullPH") can be 0: a hazard of 0 until the
+formula changes it, a way to start a risk later. Probes: with the rate
+`0.2 * (at >= 5)`, "exp" with dt = 1 gives 5 plus `qexp()`'s time
+exactly; "weibullPH" and "gompertz" with b of 0 before 5 give the
+curve's time from 5 within D115's error (dt = 0.01, luck 0.1: 5.6195 for
+5.6100 and 6.2116 for 6.2028); a rate of 0 to the end gives `max_time`,
+as any later time does. A Gompertz shape must be above 0, though R takes
+any: WARDEN gives no time for 0 or below (D115 [discuss]); for 0, "exp"
+with the same rate is the same curve. The luck must be below 1 (WARDEN's
+help: "between 0 and 1"): 1 is a time after any `max_time`.
+
+Where the checks go. Numbers written in the formula
+(`.pex_number_value()`: a number or minus a number) are checked before
+the run by `.pex_check_des_ast()`, as D115's steps are. Other formulas
+are checked as they run: the luck once for each call, with the steps,
+which the translated code evaluates once in a local environment, in the
+order `qtimecov()` evaluates them, and checks before it calls
+`qtimecov()` (D115's code, which did so only when a step was a formula,
+now does so for every call); `a` and `b` at each step, in the function
+of `.time` that WARDEN calls, which evaluates the formula once, checks
+its value and returns it. A parameter given by a number keeps its plain
+function, without a check at each step.
+
+The checks are added to the translated code by a pass over it in
+`.pex_des_prepare()`, `.pex_qtimecov_checked()`, applied to the items,
+reactions and conditions after `.pex_des_rename()`. `.pex_des_rename()`
+keeps the translation of `qtimecov()` without checks, which frozen tests
+pin (the first two expectations of 9.8's block and the first of
+10.35's), and gives the local environment of the steps to the pass (no
+test pins it). The checks are base R, so the script of
+`pex_to_r_script()` runs them as they are. Their messages name the
+distribution, the parameter, its rule, the value and, as they run, the
+time at which WARDEN evaluated it (`at`); `.pex_des_call()` adds the
+run, strategy, patient and event.
+
+Cost. One call of `qtimecov()` with 1,000 steps took 0.50 ms with a
+plain function and 0.87 ms with the check of its value, on an idle
+machine: about 0.37 µs a step. `warden_no_cycles` (5,000 patients, two
+strategies, "exp" with dt = 1 from the start) ran in 3.39 s (median of
+three runs) before.
+
+WARDEN's reading of the items that a reaction changes
+(`extract_elements_from_list()`) counts assignments inside functions, so
+the checked value's name (`.pex_value`, the name of `adj_val()`'s check)
+is added where a formula of `a` or `b` is. The frozen comparison of
+`pex_event_effects()` with WARDEN's reading already stops with an error
+at the start of `warden_no_cycles`, the only example that calls
+`qtimecov()`, whose `function(.time)` WARDEN's reading cannot take: that
+failure is unchanged.
+
+Found while probing (WARDEN's; not changed here, recorded in D115
+[discuss]): (a) the times of the steps are sums of dt (`time += dt`), so
+ten steps of 0.1 make 0.99999999999999989 and a formula that changes at
+a whole year (`floor(at)`, `at >= 5`) changes one step late: even "exp"
+is off, with a rate of 0 before year 5 and 0.2 after it and luck 0.4,
+7.654 with dt = 0.1 for 7.554 (dt = 1, 0.5 or 0.25 add up exactly);
+WARDEN could take the steps as `start_time + k * dt`, or PEx Easy could
+round the time it passes to the formulas. (b) Text or a list that
+reaches another of WARDEN's compiled functions gives the same error, or
+aborts R in a build with `-UNDEBUG`: a time scheduled as text
+(`paste0("5")`), `qcond_exp(luck, "a")`, `luck_adj()`. Clear messages
+for scheduled times that are not numbers would need a check in the
+translated reactions, which adds names that WARDEN's reading lists: left
+for a later batch with its own design.
+
+Specification (10.36).
+
+1. The values of `qtimecov()` must meet the rules above;
+   `.pex_qtimecov_pars` holds each distribution's parameters, their
+   names and rules ("any", "positive" or "nonnegative"), and
+   `.pex_qtimecov_dists` is its names, in the same order as now.
+
+2. Before the run, `pex_validate()` refuses, at the item or reactions
+   row, a `qtimecov()` whose luck, `a` or `b` is a number written in the
+   formula that breaks its rule: "qtimecov() with 'weibullPH': b (the
+   scale) must be a number of 0 or more and below Inf, not -1."
+   ("between -Inf and Inf" for a rule of "any", "above 0 and below Inf"
+   for "positive"), and "qtimecov(): luck must be a number of 0 or more
+   and below 1, not 1.5."; for a Gompertz shape it adds " WARDEN's
+   qtimecov() gives no time for a Gompertz shape of 0 or below; for 0,
+   use "exp" with the same rate.".
+
+3. As the run goes, with other formulas, the luck is checked once for
+   each call, before `qtimecov()`, and `a` and `b` at each step where
+   WARDEN evaluates them; a value that breaks its rule stops the run
+   with the same message, the value written by `deparse1()`, and, for
+   `a` and `b`, the time: "..., not -0.01 when at is 3.". The run's
+   error names the run, strategy, patient and event, as other errors of
+   a run do.
+
+4. A parameter given by a number has no check at each step. The code of
+   `pex_to_r_script()` has the checks. The times of a model that meets
+   the rules do not change (`warden_no_cycles` reproduces WARDEN's
+   article exactly, as before).
+
+5. The help row of `qtimecov()` in the app and `?pex_model` give the
+   rules, in place of 10.35's "rates, scales, SDs and shapes above 0,
+   but a Gompertz shape can be any number", and say that only "exp"
+   gives exact times, and only where `a` and `b` change at the steps: a
+   change at a whole year needs a dt of 1, 0.5 or 0.25 (with dt = 0.1
+   the steps add up to slightly less than each whole year, so
+   `floor(at)` changes a step late).
+
+6. Tests, one block in `test-pex_des_f.R` after 10.35's: numbers that
+   break a rule are refused before the run (each distribution, each kind
+   of rule, the Gompertz shape with WARDEN's words, the luck); the
+   values at the bounds pass (a rate of "exp" of 0, a scale of
+   "weibullPH" of 0, a negative mean of "norm"); formulas are checked as
+   they run (a rate that falls below 0 stops at the time it does, a
+   value that is text and a luck of 1.5 given by formulas stop before
+   WARDEN sees them); a hazard of 0 before year 5 gives 5 plus
+   `qexp()`'s time; a parameter given by a number keeps its plain
+   function; the code of `pex_to_r_script()` has the checks.
+
+7. NEWS: 10.35's bullet loses its sentence on the rules, and a bullet of
+   its own says what is checked (D115). D115: problems 7 (the values)
+   and 8 (the sums of dt), what PEx Easy checks under How, and (b)
+   above. The function index; CLAUDE.md's next step; the speed of
+   `warden_no_cycles`.
+
+Plan (10.36). (a) Write the block; run it: it fails at the checks. (b)
+In `R/pex_des_f.R`: `.pex_qtimecov_pars` and `.pex_qtimecov_dists` from
+it; `.pex_qtimecov_luck_check`; `.pex_qtimecov_check(dist, par,
+at_time)`, the code of the check of one parameter; in
+`.pex_check_des_ast()`, the checks of numbers (luck, `a`, `b`, then the
+steps, as now) through one local helper; `.pex_qtimecov_checked()`;
+`.pex_des_rename_timed()` without the local environment;
+`.pex_des_prepare()` applies the pass where it renames. (c) Help row and
+roxygen; re-document. (d) Run the block, `test-pex_des_f.R`,
+`test-RcppExports.R`, `test-pex_model_f.R`, `test-pex_io_f.R` and
+`test-pex_app_f.R`, then the full suite against the baseline; time
+`warden_no_cycles`. (e) Code review; NEWS, D115, index, CLAUDE.md,
+progress; commit and push.
+
+Plan review (10.36). Each item has its steps: 1 (b), 2 (a, b), 3 (a, b),
+4 (a, b, d), 5 (c), 6 (a), 7 (e). The values in the frozen tests meet
+the rules: the D115 block's "weibull" (1.5, 8 and 8 + at), "gamma" (2,
+0.2), "exp" (0.1 + 0.01 × floor(at)), "norm" (10, 3) and "lnorm" (2,
+0.7); 9.8's "exp" and "weibull" (at, 2), whose second has a shape of
+`at`, 0 at the start, in a translation that is only deparsed, not run;
+10.35's "weibullPH" (1.5, 0.05); `warden_no_cycles`'s rate, above 0. The
+checks return each value as it is, so no time changes; the local
+environment evaluates the luck before the steps, as R evaluates
+`qtimecov()`'s arguments. The web version runs no simulation and names
+no new package (base R only). The block's run-time cases call the
+translated code through `pex_validate()`, which runs the base case, or
+evaluate `.pex_qtimecov_checked()`'s code directly, without a simulation
+where the run would add nothing.
+
+Spec amendments (10.36).
+
+1. The steps are checked as the run goes only where one is a formula
+   other than a number, as D115's code did, not at every call: numbers
+   are checked before the run. The luck is checked before every call, a
+   name or a number in place, another formula once in a local
+   environment. `local()` and the checks of numbers cost 8.8 µs a call
+   (10,000 calls of `warden_no_cycles`'s formula: 0.37 s with them, 0.28
+   s without), and the frozen block expects the luck's check in the
+   script of a luck of 0.4.
+
+2. The check of `a` and `b` at each step calls only `is.finite()` and
+   compares (`is.finite(.pex_value) && .pex_value >= 0`), without
+   `is.numeric()` and `length()`: the formulas run under three hashed
+   environments and two function frames of WARDEN's before PExEasy's
+   namespace, and each function they call is looked up through them.
+   `warden_no_cycles` took 3.45 s before 10.36 (medians of three rounds
+   of three runs), 3.87 s with the full check and 3.69 s with this one;
+   with dt = 0.1, 4.9 s before and 6.8 s with it, about 1.1 µs a step.
+   `is.finite()` is FALSE for text, NA, NaN and Inf, which stop with the
+   message; formulas give no lists or factors (no function of the
+   whitelist makes them, and the patient data are numbers), and several
+   values stop the run with R's message ("'length = 2' in coercion to
+   'logical(1)'") or WARDEN's ("Expecting a single value"). Logical
+   values count as 1 and 0, as in R's arithmetic.
+
+3. The step functions keep the value in a statement of its own (`{
+   .pex_value <- f; if (...) .pex_value else stop(...) }`). The
+   assignment inside the condition was 0.4 s faster with dt = 0.1, but
+   the frozen block matches the assignment in the deparsed code, where
+   `deparse()` breaks the longer line inside it. Step functions compiled
+   by R's JIT (a body with a loop, whose compiled code R shares between
+   the closures) were slower: 7.7 s with dt = 0.1. The design's cost
+   (0.37 µs a step) was measured outside WARDEN's environments.
+
+4. The design and spec 5 said that with dt = 0.1 the sums of the steps
+   fall short of each whole year; they fall below years 1, 5 to 18 and
+   76 to 100, reach 19 exactly and fall above 2 to 4 and 20 to 75 (R's
+   sums of 0.1, as WARDEN's `time += dt` adds them). A change at a whole
+   year can therefore come a step late (`floor(at)` changes at 5.1, not
+   5) or early (`at > 2` is true at the step of 2). The help,
+   `?pex_model`, NEWS and D115's problem 8 say so (code review, finding
+   1).
+
+5. `a` or `b` given by a name other than `.time` (a parameter, a
+   calculation or an item, whose value cannot change during the call) is
+   checked once before each call, after the luck, in the words of the
+   check of a number, and its function stays plain (`function(.time)
+   arm_rate`); `warden_no_cycles` with `qtimecov(luck, arm_rate, ...)`
+   gives the same results as with `arm_rate + 0 * at`, and a negative
+   rate stops it with the message. Other formulas without `at` keep the
+   check at each step: a check before the call would evaluate them once
+   more, which changes the random numbers that a draw in them takes
+   (code review, finding 2). The help, `?pex_model` and NEWS say "a
+   finite number" where they said "a number below Inf" (finding 3).
+
+Status (10.36). Done. The new block of `test-pex_des_f.R` failed before
+the implementation (20 expectations failed, 8 passed) and passes after
+it (29). `test-pex_des_f.R` fails the same 5 blocks as before and
+`test-pex_app_f.R` the same 6 (5.1); `test-RcppExports.R` has 11 blocks
+(6 pass, 5 skipped); `test-pex_io_f.R`, `test-pex_model_f.R` and
+`test-pex_expr_f.R` pass. Full suite: 1,112 blocks (1,111 before), the
+same 24 failing, 16 of them with errors, none new and none fixed; 8,568
+expectations pass (8,539 before) and 16 are skipped. pkgdown: no
+problems.
+
+Code review (10.36). Five findings. (1) The help, `?pex_model`, NEWS,
+D115's problem 8 and spec 5 said that with dt = 0.1 the steps add up to
+slightly less than each whole year, where they fall below some years and
+above others: fixed (amendment 4). (2) `a` or `b` given by a name was
+checked at each step, though its value cannot change during the call: it
+is checked once before the call (amendment 5). (3) "A number below Inf"
+let the means of "lnorm" and "norm" read as if -Inf were taken, which
+the checks refuse: the help, `?pex_model` and NEWS say "a finite
+number". (4) No test gives `a` or `b` two values; R 4.3 and later stop
+them at `&&` with R's message, and R 4.1 and 4.2 check the first value,
+after which WARDEN stops the run ("Expecting a single value"): skipped,
+as the block is frozen; D115 and amendment 2 say that several values
+stop the run with R's message or WARDEN's. (5) NEWS and D115 gave 37%
+for dt = 0.1, where the medians give 39% (4.9 s to 6.8 s): fixed.

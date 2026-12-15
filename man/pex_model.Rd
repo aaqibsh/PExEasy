@@ -389,20 +389,27 @@ WARDEN's \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events, \code{
 \code{next_event_time()} (the time of the patient's next event; an error in
 the reaction to the last one, such as death). WARDEN's
 \code{qtimecov(luck, a, b, dist, dt, max_time, start_time)} gives the time to an
-event whose distribution's parameters \code{a} and \code{b} are formulas in which
-\code{at} is the time: the rate of \code{"exp"} (no \code{b}); the shape and rate of
-\code{"gamma"}; the mean and standard deviation of the log of the time for
-\code{"lnorm"}; the mean and standard deviation of \code{"norm"}; the shape and scale
-of \code{"weibull"} and \code{"llogis"}; the shape and scale of \code{"weibullPH"}, whose
-cumulative hazard is \code{b} times the time to the power \code{a} (flexsurv's), so a
-hazard ratio multiplies \code{b}; the shape and rate of \code{"gompertz"} (rates,
-scales, standard deviations and shapes above 0, but a Gompertz shape can be
-any number; WARDEN's own help of \code{\link[=qtimecov]{qtimecov()}} does not list \code{"weibullPH"},
-which it takes). \code{qtimecov()} evaluates \code{a} and \code{b} every \code{dt} years from
+event whose distribution's parameters \code{a} and \code{b} are formulas in which \code{at}
+is the time: the rate of \code{"exp"} (no \code{b}); the shape and rate of \code{"gamma"};
+the mean and standard deviation of the log of the time for \code{"lnorm"}; the
+mean and standard deviation of \code{"norm"}; the shape and scale of \code{"weibull"}
+and \code{"llogis"}; the shape and scale of \code{"weibullPH"}, whose cumulative hazard
+is \code{b} times the time to the power \code{a} (flexsurv's), so a hazard ratio
+multiplies \code{b}; the shape and rate of \code{"gompertz"} (WARDEN's own help of
+\code{\link[=qtimecov]{qtimecov()}} does not list \code{"weibullPH"}, which it takes). Each value must be
+a finite number: the means of \code{"lnorm"} and \code{"norm"} can be any finite
+number; the rates of \code{"exp"} and \code{"gompertz"} and the scale of \code{"weibullPH"}
+can be 0 (no hazard until the formula changes it); the others must be above
+0, a Gompertz shape too (WARDEN gives no time for a shape of 0 or below), and
+\code{luck} must be 0 or more and below 1. They are checked before the run, or as
+it runs. \code{qtimecov()} evaluates \code{a} and \code{b} every \code{dt} years from
 \code{start_time} (\code{max_time} and \code{start_time} are times of the simulation, like
-\code{time}: a time after \code{max_time} comes back as \code{max_time} if \code{max_time} is
-at least \code{dt} after \code{start_time}; only \code{"exp"} gives exact times, the
-others are slightly off, less with a smaller \code{dt}).
+\code{time}: a time after \code{max_time} comes back as \code{max_time} if \code{max_time} is at
+least \code{dt} after \code{start_time}). Only \code{"exp"} gives exact times, where \code{a} and
+\code{b} change at the steps: with \code{dt = 0.1} the sums of the steps drift off
+whole years, so a change at a whole year can come a step late (\code{floor(at)}
+changes at 5.1, not 5) or early (a \code{dt} of 1, 0.5 or 0.25 adds up exactly);
+the others are slightly off, less with a smaller \code{dt}.
 \code{adj_val(from, to, by, value, discount, vectorized)} gives the average of the
 formula \code{value} of the time \code{at}, evaluated every \code{by} years from \code{from} to
 \code{to} and weighted by the discounting at the rate \code{discount}, such as the

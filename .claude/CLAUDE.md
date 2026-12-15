@@ -143,10 +143,10 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45 [discuss])
 - WARDEN's per-patient seeds give dependent, biased draws (D103 [discuss]); 10.12 held for it
 - WARDEN's distribution helpers (D114 [discuss]): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
-- WARDEN's changing curves (D115 [discuss]): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), loops for ever with dt <= 0 (checks refuse it, a `max_time` of Inf, a `start_time` not before it and over a million steps: numbers before the run, other formulas as they run, `.pex_qtimecov_checks`), `max_time` chaining off the grid, `luck_adj()` lengths
+- WARDEN's changing curves (D115 [discuss]): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), loops for ever with dt <= 0 (checks refuse it, a `max_time` of Inf, a `start_time` not before it and over a million steps: numbers before the run, other formulas as they run, `.pex_qtimecov_checks`), takes any luck, `a` and `b` (checked since 10.36 by `.pex_qtimecov_pars` rules: about 1 us a step), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid, `luck_adj()` lengths
 - WARDEN's results summaries (D116 [discuss]): `ceac_des()` gives 0 where a sample's net benefits are all <= 0, PSA ICERs are means of ratios, unclear errors for an unknown arm, failed (NULL) simulations and one threshold, `summary_results_sens()` uses the first analysis's number of simulations, `evpi_des()` repeats rows; PEx Easy does not call them
 - Post-v1: referenced definitions behind the "i" buttons
-- Next: 10.36 (checks of `qtimecov()`'s parameters for every distribution: WARDEN gives some bad values a wrong time without a word, found in 10.35, which added `weibullPH`), then roadmap 6.1 (a question-driven wizard for tier 2)
+- Next: roadmap 6.1 (a question-driven wizard for tier 2); later, clear messages where text reaches WARDEN's other compiled functions (a time scheduled as text; D115 How)
 - Deferred or awaiting the user: web simulation engine, 9.12b, Sobol, two-way PSA; `[discuss]` items in `DECISIONS.md`
 
 ### Test scenarios not yet completed
