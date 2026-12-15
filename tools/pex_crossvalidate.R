@@ -3316,6 +3316,114 @@ if (has("heemod")) {
   )
 }
 
+# Waning effects and curves built cycle by cycle ---------------------------------
+
+# The formulas' waning_hr() takes the values of all runs and cycles at once;
+# WARDEN's takes one time. Each value over a grid of times that has the start
+# (year 2) and the end (year 5) of the waning on it, for the three types and
+# hazard ratios below and above 1, is WARDEN's to the last bit.
+checks$warden_waning <- local({
+  grid <- expand.grid(time = c(-1, 0, 1, 2, 2.5, 3.2, 4.999, 5, 5.001, 7, 40),
+                      base_hr = c(0.4, 0.8, 1.25, 2))
+  env <- new.env(parent = .pex_sandbox())
+  env$time <- grid$time
+  env$hr <- grid$base_hr
+  do.call(rbind, lapply(c("linear", "exponential", "instant"), function(type) {
+    formula <- paste0('waning_hr(hr, time, 2, 3, "', type, '")')
+    ours <- .pex_eval(.pex_parse(formula, "Waning"), env, nrow(grid), "Waning")
+    theirs <- mapply(waning_hr, grid$base_hr, grid$time,
+                     MoreArgs = list(start = 2, duration = 3, type = type))
+    compare("WARDEN function", "WARDEN 2.0.6 waning_hr()",
+            "A hazard ratio that wanes from year 2 to year 5",
+            paste0("hazard ratio ", grid$base_hr, " at year ", grid$time), type,
+            ours, theirs, 0)
+  }))
+})
+
+# A curve built cycle by cycle with surv_from_tp(), as the curve of the alive
+# state of a two-state partitioned survival model with quarterly cycles: its
+# value at each cycle boundary, read off the model's trace.
+built_curve <- function(expression, n_cycles, tables = list(), calculations = NULL) {
+  m <- pex_model(
+    name = "Curve built cycle by cycle", type = "psm",
+    settings = pex_settings(cycle_length = 0.25, n_cycles = n_cycles,
+                            discount_costs = 0, discount_effects = 0),
+    states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+    strategies = "All", tables = tables, calculations = calculations,
+    curves = data.frame(strategy = NA, state = "Alive", expression = expression),
+    state_values = data.frame(state = "Alive", value = "utility", expression = "1"))
+  pex_run(m)$trace[["All"]][, "Alive"]
+}
+
+# A hazard kept at or above that of the general population: a Weibull curve
+# whose hazard falls (shape 0.7, scale 6), for people aged 70 whose yearly
+# probability of death at age 70 + k is 0.025 * 1.1^k (a lookup table), over
+# 30 years. The population's hazard is the higher from year 14 on. The
+# reference multiplies the survival cycle by cycle in R.
+checks$curve_floor <- local({
+  life_table <- data.frame(x = 70:100, y = 0.025 * 1.1^(0:30))
+  ours <- built_curve(
+    "surv_from_tp(max(tp_weibull(time, cycle_length, 0.7, 6), p_gp))", 120,
+    tables = list(life_table = life_table),
+    calculations = data.frame(
+      name = "p_gp", description = "",
+      expression = "rescale_prob(lookup(life_table, 70 + floor(time)), 1, cycle_length)"))
+  S <- function(t) stats::pweibull(t, 0.7, 6, lower.tail = FALSE)
+  theirs <- numeric(120)
+  surv <- 1
+  for (u in 1:120) {
+    t <- (u - 1) * 0.25
+    p_curve <- 1 - S(t + 0.25) / S(t)
+    p_population <- 1 - (1 - life_table$y[floor(t) + 1])^0.25
+    surv <- surv * (1 - max(p_curve, p_population))
+    theirs[u] <- surv
+  }
+  years <- 1:30
+  compare("R loop", "The survival multiplied cycle by cycle in R",
+          "Curves built cycle by cycle, quarterly cycles",
+          paste0("survival at year ", years, ", Weibull (0.7, 6) with the hazard of a ",
+                 "population aged 70 as a floor"), "All",
+          ours[4 * years + 1], theirs[4 * years], exact(theirs[4 * years]))
+})
+
+# heemod's join() of a Weibull curve with a hazard ratio of 0.6 and the curve
+# without it, at year 3, is a curve whose effect stops at year 3: in PEx Easy,
+# surv_from_tp() of the probabilities with waning_hr(0.6, ..., 3, 0,
+# "instant") as the hazard ratio, read at the middle of each cycle. heemod's
+# add_hazards() of a Weibull and a Gompertz curve is surv_from_tp() of the
+# probability of leaving the curve by either. Survival every half year over
+# 10 years.
+if (has("heemod")) {
+  checks$heemod_built <- local({
+    w <- heemod::define_surv_dist("weibull", shape = 1.3, scale = 4)
+    g <- heemod::define_surv_dist("gompertz", shape = 0.1, rate = 0.05)
+    # apply_hr(), join() and add_hazards() keep the names of the curves and look
+    # them up later in the global environment; do.call() hands them the curves.
+    joined <- do.call(heemod::join, list(do.call(heemod::apply_hr, list(w, 0.6)), w, at = 3))
+    added <- do.call(heemod::add_hazards, list(w, g))
+    # compute_surv() takes every cycle from the first one given.
+    at <- seq(2, 40, by = 2)
+    theirs <- function(d) {
+      heemod::compute_surv(d, time = 0:40, cycle_length = 0.25, type = "survival")[at + 1]
+    }
+    ours_joined <- built_curve(paste0(
+      "surv_from_tp(apply_hr(tp_weibull(time, cycle_length, 1.3, 4), ",
+      "waning_hr(0.6, time + cycle_length / 2, 3, 0, \"instant\")))"), 40)
+    ours_added <- built_curve(paste0(
+      "surv_from_tp(1 - (1 - tp_weibull(time, cycle_length, 1.3, 4)) * ",
+      "(1 - tp_gompertz(time, cycle_length, 0.1, 0.05)))"), 40)
+    rbind(
+      compare("heemod", version_of("heemod"), "Curves built cycle by cycle, quarterly cycles",
+              paste0("survival at year ", at / 4, ", Weibull (1.3, 4) with a hazard ratio ",
+                     "of 0.6 until year 3 (join())"), "All",
+              ours_joined[at + 1], theirs(joined), exact(theirs(joined))),
+      compare("heemod", version_of("heemod"), "Curves built cycle by cycle, quarterly cycles",
+              paste0("survival at year ", at / 4, ", Weibull (1.3, 4) and Gompertz (0.1, ",
+                     "0.05) hazards added (add_hazards())"), "All",
+              ours_added[at + 1], theirs(added), exact(theirs(added))))
+  })
+}
+
 # hesim --------------------------------------------------------------------------
 
 # Values of the first sample by state (rows) and strategy (columns), in the

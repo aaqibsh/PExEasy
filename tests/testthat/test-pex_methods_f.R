@@ -96,6 +96,22 @@ test_that("the methods of a partitioned survival model follow its curves", {
   }
 })
 
+test_that("the methods say how a curve built cycle by cycle was computed, when one is", {
+  m <- pex_example("cancer_psm")
+  expect_false(grepl("surv_from_tp", pex_methods(m), fixed = TRUE))
+  os_new <- m$curves$strategy == "New drug" & m$curves$state == "Progressed"
+  m$curves$expression[os_new] <- paste0(
+    "surv_from_tp(apply_hr(tp_weibull(time, cycle_length, os_shape, os_scale), ",
+    "waning_hr(hr_os, time + cycle_length / 2, 5, 0, \"instant\")))")
+  md <- pex_methods(m)
+  for (x in c("The curve of Progressed (strategy New drug) was built cycle by cycle",
+              "`surv_from_tp(p)`", "\\prod_{u=1}^{t} (1 - p_u)")) {
+    expect_match(md, x, fixed = TRUE)
+  }
+  expect_match(pex_methods(m, format = "html"),
+               "&prod;<sub><i>u</i>=1</sub><sup><i>t</i></sup>", fixed = TRUE)
+})
+
 test_that("a model with one strategy has no comparison", {
   md <- pex_methods(pex_test_two_state())
   expect_match(md, "followed 1 strategy: Base.", fixed = TRUE)

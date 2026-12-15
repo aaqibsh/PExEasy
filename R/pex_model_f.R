@@ -362,6 +362,17 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' time variables `cycle` (1, 2, ...), `time` (years at the start of the
 #' cycle) and `cycle_length` (years).
 #'
+#' `waning_hr(base_hr, time_on_tx, start, duration, type = "linear")` is a
+#' hazard ratio that wanes, as WARDEN's [waning_hr()]: `base_hr` until
+#' `start`, then moving to 1, which it reaches at `start + duration`,
+#' linearly (`"linear"`), linearly on the log scale (`"exponential"`) or at
+#' once at `start` (`"instant"`); the type, in quotes, is the only text
+#' formulas take. In a cycle, read it at the middle of the cycle, as in
+#' `apply_hr(p, waning_hr(hr, time + cycle_length / 2, 3, 2))`: an effect
+#' that stops at year 3 then stops in the cycle that starts at year 3, and a
+#' linear waning takes about the cycle's mean hazard ratio. Read at `time`,
+#' the start of the cycle, an effect lasts a cycle longer.
+#'
 #' The transitions from a state and its state values can also depend on the
 #' time spent in the state: `cycle_in_state` is 1 in the first cycle in the
 #' state, 2 in the second, and so on, and `time_in_state` is
@@ -407,7 +418,28 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' `surv_*()` functions give such curves. The curves are evaluated at the
 #' start (`time` 0) and at the end of each cycle, where `cycle` is the number
 #' of cycles completed; a curve above the curve of a later state is lowered
-#' to it, with a warning, so that no share is negative. Values are evaluated per cycle, as in
+#' to it, with a warning, so that no share is negative.
+#'
+#' A curve can also be built cycle by cycle with `surv_from_tp(p)`, which is
+#' 1 at time 0 and, at the end of cycle t, the product of `1 - p` over the
+#' cycles 1 to t. `p`, the probability of leaving the curve in a cycle, is
+#' evaluated as transitions are: in each cycle, with `cycle` the cycle and
+#' `time` the years at its start. Built from a curve's own probabilities, it
+#' is the curve: `surv_from_tp(tp_weibull(time, cycle_length, shape, scale))`
+#' is `surv_weibull(time, shape, scale)` at every cycle boundary, and with
+#' `apply_hr()` the curve to the power of the hazard ratio. The rest of the
+#' formula is evaluated at the cycle boundaries, so
+#' `surv_from_tp(max(tp_weibull(time, cycle_length, shape, scale), p_gp))`
+#' keeps the hazard at or above that of the general population (`p_gp`, a
+#' cycle's probability of death, for example from a life table read with
+#' `lookup()` and made a cycle's with [rescale_prob()]),
+#' `surv_weibull(time, shape, scale) * surv_from_tp(p_gp)` adds it (relative
+#' survival) and `min(surv_weibull(time, shape, scale), surv_from_tp(p_gp))`
+#' caps the curve at the population's survival; `waning_hr()` in `p` lets a
+#' treatment's effect wane. Only the curves of a partitioned survival model
+#' can use `surv_from_tp()`, and a `p` below 0 or above 1 stops the run.
+#'
+#' Values are evaluated per cycle, as in
 #' a Markov model. The model needs exactly one dead state; values on entry
 #' are possible only for it (they count the new deaths: the curves do not say
 #' who enters the other states), and no formula can use `cycle_in_state` or
@@ -1921,10 +1953,10 @@ pex_set_samples <- function(model, samples, set = "Samples",
   calc <- model$calculations$name
   tbl <- unique(model$tables$name)
   symbols <- c(par, calc, .pex_time_vars)
-  try_formula <- function(text, where, section, item) {
+  try_formula <- function(text, where, section, item, curve = FALSE) {
     tryCatch({
       e <- .pex_parse(text, where)
-      .pex_check_ast(e, symbols, tbl, where)
+      .pex_check_ast(e, symbols, tbl, where, curve = curve)
       e
     }, error = function(err) {
       if (!is.null(log)) log$add("error", section, item, conditionMessage(err))
@@ -1947,7 +1979,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
   cv_where <- paste0("Curve of ", .pex_q(cv$state), " (strategy ", .pex_q(cv$strategy), ")")
   cv_expr <- lapply(seq_len(nrow(cv)), function(k) {
     if (!psm) return(NULL)
-    try_formula(cv$expression[k], cv_where[k], "Survival curves", cv_where[k])
+    try_formula(cv$expression[k], cv_where[k], "Survival curves", cv_where[k], curve = TRUE)
   })
   # The starting shares of strategies (D97), used by Markov models only.
   ini <- model$initial_shares

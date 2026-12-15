@@ -1631,6 +1631,73 @@ knitr::kable(data.frame(Quantity = sp_psa_rows$quantity, Strategy = sp_psa_rows$
              row.names = FALSE, align = "llrrrr")
 ```
 
+# Waning effects and curves built cycle by cycle
+
+Two adjustments are routine in survival models: the hazard of death is kept
+at or above that of the general population of the same age, and a
+treatment's effect wanes after some years. `waning_hr()` is WARDEN's hazard
+ratio that wanes, to 1 from `start` to `start + duration`, linearly,
+linearly on the log scale or at once. WARDEN's function takes one time; the
+formulas' version takes the values of all runs and cycles at once. Over a
+grid of times that has the start (year 2) and the end (year 5) of the
+waning on it, for base hazard ratios of 0.4, 0.8, 1.25 and 2, each of its
+`r sum(results$source == "WARDEN 2.0.6 waning_hr()")` values is WARDEN's;
+the largest difference is
+`r max(abs(results$difference[results$source == "WARDEN 2.0.6 waning_hr()"]))`.
+The values for a base hazard ratio of 0.4:
+
+```{r, echo = FALSE}
+wn <- results[results$source == "WARDEN 2.0.6 waning_hr()", ]
+wn <- wn[startsWith(wn$quantity, "hazard ratio 0.4 "), ]
+wn_tab <- data.frame(Year = unique(sub("^.* at year ", "", wn$quantity)))
+for (k in unique(wn$strategy)) wn_tab[[k]] <- num(wn$pex[wn$strategy == k])
+knitr::kable(wn_tab, row.names = FALSE, align = "rrrr")
+```
+
+The curves of a partitioned survival model are formulas of the time alone,
+so neither adjustment can be written in them directly: the survival under a
+floor on the hazard, or under a hazard ratio that changes over time, is the
+product of the cycles' conditional survivals. `surv_from_tp(p)` builds a
+curve cycle by cycle from *p*, the probability of leaving the curve in a
+cycle, evaluated as the transitions of a Markov model are: 1 at the start
+and, at the end of cycle *t*, (1 − *p*~1~) (1 − *p*~2~) ...
+(1 − *p*~*t*~). Three curves were built in the curve of a two-state model
+with quarterly cycles and read at the cycle boundaries:
+
+- a Weibull curve whose hazard falls (shape 0.7, scale 6), for people aged
+  70 whose yearly probability of death at age 70 + *k* is 0.025 × 1.1^*k*^,
+  `surv_from_tp(max(tp_weibull(time, cycle_length, 0.7, 6), p_gp))`, with
+  `p_gp` read from a lookup table and made a quarter's probability with
+  `rescale_prob()`; the population's hazard is the higher from year 14.
+  The reference multiplies the survival cycle by cycle in R;
+- heemod's `join()` of a Weibull curve with a hazard ratio of 0.6
+  (`apply_hr()`) and the curve without it, at year 3, against the curve
+  whose hazard ratio stops at year 3, read at the middle of each cycle:
+  `surv_from_tp(apply_hr(tp_weibull(time, cycle_length, 1.3, 4),
+  waning_hr(0.6, time + cycle_length / 2, 3, 0, "instant")))`;
+- heemod's `add_hazards()` of a Weibull and a Gompertz curve against
+  `surv_from_tp()` of the probability of leaving by either,
+  `1 - (1 - tp_weibull(...)) * (1 - tp_gompertz(...))`.
+
+```{r, echo = FALSE}
+bc <- results[startsWith(results$model, "Curves built cycle by cycle"), ]
+bc_curve <- sub("^survival at year [0-9.]+, ", "", bc$quantity)
+bc_groups <- split(bc, factor(bc_curve, unique(bc_curve)))
+bc_tab <- do.call(rbind, lapply(names(bc_groups), function(k) {
+  g <- bc_groups[[k]]
+  year_10 <- startsWith(g$quantity, "survival at year 10,")
+  data.frame(Curve = k, "Compared with" = g$source[1], Numbers = nrow(g),
+             "Survival at year 10" = num(g$pex[year_10]),
+             "Largest relative difference" = sci(max(g$relative)),
+             check.names = FALSE)
+}))
+knitr::kable(bc_tab, row.names = FALSE, align = "llrrr")
+```
+
+Read at the start of each cycle, `time`, the hazard ratio of the second
+curve would last a cycle longer, to year 3.25, and heemod's curve would not
+be matched.
+
 # Curves from fitted models
 
 `pex_survival_fit()` reads a curve fitted with flexsurv and writes PEx Easy

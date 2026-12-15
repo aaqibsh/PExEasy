@@ -481,6 +481,39 @@ li { margin: 0.2em 0; }"
                         caption = "Cost categories")))
 }
 
+# The curves of a partitioned survival model built cycle by cycle with
+# surv_from_tp() (D129): a paragraph and an equation, or NULL if none is.
+.pex_methods_built <- function(model) {
+  cv <- model$curves
+  uses <- vapply(cv$expression, \(x) "surv_from_tp" %in% all.names(.pex_parse(x, "Curve")),
+                 TRUE, USE.NAMES = FALSE)
+  if (!any(uses)) return(NULL)
+  math <- .pex_doc_math
+  code <- .pex_doc_code
+  t <- math("t", "<i>t</i>")
+  u <- math("u", "<i>u</i>")
+  one <- sum(uses) == 1L
+  c(list(.pex_doc_p(if (one) "The curve of " else "The curves of ",
+                    .pex_and(paste0(cv$state[uses], " (strategy ", cv$strategy[uses], ")")),
+                    if (one) " was" else " were", " built cycle by cycle with ",
+                    code("surv_from_tp(p)"), ": a survival that is 1 at the start and, at the ",
+                    "end of cycle ", t, ", the product of the probabilities of staying on the ",
+                    "curve in the cycles up to it, each 1 minus ", code("p"), ", the ",
+                    "probability of leaving the curve in a cycle. In each cycle ", u, ", ",
+                    code("p"), " was evaluated as the transitions of a Markov model are, with ",
+                    code("cycle"), " = ", u, " and ", code("time"), " = ",
+                    math("(u - 1) h", "(<i>u</i> &minus; 1)<i>h</i>"), "; the rest of the ",
+                    "curve's formula was evaluated at the end of the cycle:"),
+         .pex_doc_eq("\\Pi_t = \\prod_{u=1}^{t} (1 - p_u), \\qquad \\Pi_0 = 1",
+                     paste0("&Pi;<sub><i>t</i></sub> = &prod;<sub><i>u</i>=1</sub><sup><i>t</i>",
+                            "</sup> (1 &minus; <i>p</i><sub><i>u</i></sub>), &emsp; ",
+                            "&Pi;<sub>0</sub> = 1"))),
+    .pex_doc_where(list(math("\\Pi_t", "&Pi;<sub><i>t</i></sub>"), " = the value of ",
+                        code("surv_from_tp(p)"), " at the end of cycle ", t),
+                   list(math("p_u", "<i>p</i><sub><i>u</i></sub>"), " = the value of ",
+                        code("p"), " in cycle ", u, ", which must be between 0 and 1")))
+}
+
 # The equations of the model's calculations, chosen by its type and settings.
 .pex_methods_calculations <- function(model) {
   if (model$type == "des") return(.pex_methods_des_calculations(model))
@@ -541,7 +574,8 @@ li { margin: 0.2em 0; }"
                       "and one-off values, as in a Markov model, ", code("cycle"), " is ", t,
                       " and ", code("time"), " is ",
                       math("(t - 1) h", "(<i>t</i> &minus; 1)<i>h</i>"), ", the years from the ",
-                      "start of the model to the start of the cycle.")))
+                      "start of the model to the start of the cycle.")),
+      .pex_methods_built(model))
   } else {
     c(list(.pex_doc_h(3, "Cohort trace"),
            .pex_doc_p("The cohort moved between the health states once in each cycle:"),

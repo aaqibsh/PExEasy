@@ -28,6 +28,25 @@
   function(i) run_labels[i]
 }
 
+# A curve's formula with each surv_from_tp(p) replaced by the name
+# "surv_from_tp <i>", which no input can have, and its probabilities p in the
+# order of the names (D129). The checks allow one p and no surv_from_tp()
+# inside it.
+.pex_split_products <- function(expr) {
+  probs <- list()
+  swap <- function(e) {
+    if (!is.call(e)) return(e)
+    if (identical(e[[1L]], as.name("surv_from_tp"))) {
+      probs[[length(probs) + 1L]] <<- e[[2L]]
+      return(as.name(paste("surv_from_tp", length(probs))))
+    }
+    for (i in seq_along(e)[-1L]) e[[i]] <- swap(e[[i]])
+    e
+  }
+  expr <- swap(expr)
+  list(expr = expr, probs = probs)
+}
+
 .pex_prepare <- function(model) {
   if (model$type == "des") return(.pex_des_prepare(model))
   if (model$type == "decision_tree") return(.pex_tree_prepare(model))
@@ -49,6 +68,12 @@
   calc_sd <- .pex_calc_depends(calc_names, calc_vars, calc_order, .pex_state_vars)
   depends <- function(vars, on, calc_dep) {
     any(vars %in% on) || any(calc_dep[match(intersect(vars, calc_names), calc_names)])
+  }
+  # The calculations that formulas use, directly or through others.
+  calcs_used <- function(exprs) {
+    used <- calc_names %in% unlist(lapply(exprs, all.vars))
+    for (k in rev(calc_order)) if (used[k]) used[calc_names %in% calc_vars[[k]]] <- TRUE
+    used
   }
 
   cell <- function(expr, where, ...) {
@@ -120,18 +145,23 @@
       stop("The model has errors; run pex_validate() for details.", call. = FALSE)
     }
     # The curves of a partitioned survival model, in the order of the alive
-    # states.
+    # states; `products` are the probabilities of the curve's surv_from_tp()
+    # calls (D129).
     curves <- if (psm) {
       cv <- model$curves
       lapply(which(!model$states$dead), function(j) {
         k <- which(cv$strategy == s & cv$state == states[j])
-        cell(comp$cv_expr[[k]], comp$cv_where[k], j = j)
+        sp <- .pex_split_products(comp$cv_expr[[k]])
+        cell(sp$expr, comp$cv_where[k], j = j, products = sp$probs)
       })
     }
+    # The calculations that the probabilities of the products use.
+    product_calcs <- calcs_used(unlist(lapply(curves, `[[`, "products"), recursive = FALSE))
     list(name = s, cells = cells, comp_col = comp_col, row_td = row_td,
          targets = targets, var_cols = var_cols, state_td = state_td,
          sv = sv, ev = ev, has_entry = any(lengths(ev) > 0L), any_td = any_td,
-         start = start, bv = bv, has_bv = any(lengths(bv) > 0L), curves = curves)
+         start = start, bv = bv, has_bv = any(lengths(bv) > 0L), curves = curves,
+         product_calcs = product_calcs)
   })
   tables <- list()
   for (nm in unique(model$tables$name)) {
@@ -449,27 +479,70 @@
       if (L[i] > 1L) t_row[[i]] <- split_row(i)
     }
 
-    # The curves of a partitioned survival model at the cycle boundaries
-    # `ends` (cycles completed), runs x boundaries each; the calculations that
-    # depend on the time are evaluated again at those times.
-    curves_at <- function(ends) {
-      n <- R * length(ends)
+    # An environment for the runs at the cycles `cyc` and the years `time`
+    # (both run-fastest), with the calculations `calcs`, of those that depend
+    # on the time, evaluated again there.
+    at_times <- function(cyc, time, lab, calcs = calc_block) {
       e <- new.env(parent = env)
+      assign("cycle", cyc, envir = e)
+      assign("time", time, envir = e)
+      for (k in calcs) {
+        assign(prep$calc_names[k],
+               .pex_eval(prep$calc_expr[[k]], e, length(cyc), prep$calc_where[k], lab,
+                         n_runs = R),
+               envir = e)
+      }
+      e
+    }
+    # The curves of a partitioned survival model at the cycle boundaries
+    # `ends` (cycles completed), runs x boundaries each. A curve built cycle
+    # by cycle takes its products from `built` (see built_block()); at time 0
+    # they are 1.
+    curves_at <- function(ends, built = NULL) {
+      n <- R * length(ends)
       cyc_end <- rep(ends, each = R)
-      assign("cycle", cyc_end, envir = e)
-      assign("time", cyc_end * h, envir = e)
       lab <- function(idx) {
         paste0(label((idx - 1L) %% R + 1L), ", at year ", signif(cyc_end[idx] * h, 6))
       }
-      for (k in calc_block) {
-        assign(prep$calc_names[k],
-               .pex_eval(prep$calc_expr[[k]], e, n, prep$calc_where[k], lab, n_runs = R),
-               envir = e)
-      }
-      lapply(st$curves, function(cl) {
+      e <- at_times(cyc_end, cyc_end * h, lab)
+      lapply(seq_along(st$curves), function(q) {
+        cl <- st$curves[[q]]
+        for (i in seq_along(cl$products)) {
+          assign(paste("surv_from_tp", i), if (is.null(built)) 1 else as.vector(built[[q]][[i]]),
+                 envir = e)
+        }
         matrix(.pex_eval(cl$expr, e, n, cl$where, lab, n_runs = R), R, length(ends))
       })
     }
+    # The products of the curves built cycle by cycle (D129) at the ends of
+    # the cycles `tb` of a block, runs x cycles each, from `last`, the
+    # products at the end of the cycle before. Each probability is evaluated
+    # as the transitions of a Markov model are, at the start of its cycle.
+    built_block <- function(tb, last) {
+      nb <- length(tb)
+      cyc <- rep(tb, each = R)
+      lab <- \(idx) paste0(label((idx - 1L) %% R + 1L), ", cycle ", cyc[idx])
+      e <- at_times(cyc, (cyc - 1) * h, lab, calc_block[st$product_calcs[calc_block]])
+      lapply(seq_along(st$curves), function(q) {
+        cl <- st$curves[[q]]
+        lapply(seq_along(cl$products), function(i) {
+          p <- .pex_eval(cl$products[[i]], e, R * nb, cl$where, lab, n_runs = R)
+          if (min(p) < -.pex_tol_cell || max(p) > 1 + .pex_tol_cell) {
+            k <- which(p < -.pex_tol_cell | p > 1 + .pex_tol_cell)[1L]
+            stop(cl$where, ": the probability in surv_from_tp() is ", format(p[k], digits = 6),
+                 ", which is not between 0 and 1 (", lab(k), ").", call. = FALSE)
+          }
+          surv <- matrix(1 - pmin(pmax(p, 0), 1), R, nb)
+          now <- last[[q]][[i]]
+          for (ti in seq_len(nb)) {
+            now <- now * surv[, ti]
+            surv[, ti] <- now
+          }
+          surv
+        })
+      })
+    }
+    built_curves <- psm && any(vapply(st$curves, \(cl) length(cl$products) > 0L, TRUE))
 
     # Values: utility then cost categories (sv); QALYs on entry then cost
     # categories (ev); runs x states, except a value of a tunnel that changes
@@ -520,6 +593,8 @@
     }
 
     if (psm) {
+      # The products of the curves built cycle by cycle, 1 at the start.
+      last <- lapply(st$curves, \(cl) rep(list(rep(1, R)), length(cl$products)))
       sh <- psm_shares(do.call(cbind, curves_at(0L)), NULL, 0, st$curves)
       m_prev <- sh$m
       C_prev <- sh$C
@@ -626,7 +701,14 @@
         ev_blk <- lapply(ev, function(x) lapply(x$td, function(cl) block_of(cl, cl$j, FALSE)))
       }
 
-      if (psm) cv_blk <- curves_at(tb)
+      if (psm) {
+        built <- NULL
+        if (built_curves) {
+          built <- built_block(tb, last)
+          last <- lapply(built, \(x) lapply(x, \(surv) surv[, nb]))
+        }
+        cv_blk <- curves_at(tb, built)
+      }
 
       for (ti in seq_len(nb)) {
         t <- tb[ti]

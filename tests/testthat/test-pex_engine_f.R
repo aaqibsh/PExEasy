@@ -942,6 +942,115 @@ test_that("spline curves give the same survival in Markov and partitioned surviv
                tolerance = 1e-12)
 })
 
+test_that("surv_from_tp() of a curve's own probabilities is the curve, to the power of a hazard ratio", {
+  make <- function(pf_a, os, pf_b) {
+    pex_model(
+      name = "Curves", type = "psm",
+      settings = pex_settings(cycle_length = 0.25, n_cycles = 40, discount_costs = 0,
+                              discount_effects = 0),
+      states = data.frame(name = c("PF", "PD", "Dead"), dead = c(FALSE, FALSE, TRUE)),
+      strategies = c("A", "B"),
+      parameters = data.frame(name = c("a", "b", "c", "d", "hr"),
+                              value = c(1.3, 4, 1.1, 12, 0.6),
+                              dist = c("gamma", "gamma", "gamma", "gamma", "lognormal"),
+                              se = c(0.1, 0.4, 0.05, 1, 0.1)),
+      curves = data.frame(strategy = c("A", NA, "B"), state = c("PF", "PD", "PF"),
+                          expression = c(pf_a, os, pf_b)),
+      state_values = data.frame(state = c("PF", "PF", "PD", "PD"),
+                                value = c("utility", "cost", "utility", "cost"),
+                                expression = c("0.8", "1000", "0.5", "3000")))
+  }
+  direct <- make("surv_weibull(time, a, b)", "surv_weibull(time, c, d)",
+                 "surv_weibull(time, a, b)^hr")
+  built <- make("surv_from_tp(tp_weibull(time, cycle_length, a, b))",
+                "surv_from_tp(p = tp_weibull(time, cycle_length, c, d))",
+                "surv_from_tp(apply_hr(tp_weibull(time, cycle_length, a, b), hr))")
+  expect_false(any(pex_validate(built)$severity == "error"))
+  res_d <- pex_run(direct)
+  res_b <- pex_run(built)
+  for (s in c("A", "B")) expect_equal(res_b$trace[[s]], res_d$trace[[s]], tolerance = 1e-12)
+  expect_equal(res_b$summary, res_d$summary, tolerance = 1e-12)
+  expect_equal(pex_run_psa(built, n_sim = 5, seed = 2)$qaly,
+               pex_run_psa(direct, n_sim = 5, seed = 2)$qaly, tolerance = 1e-12)
+})
+
+test_that("surv_from_tp() gives a floor, a cap, relative survival and a waning effect as loops do", {
+  h <- 0.25
+  n <- 40
+  m <- pex_model(
+    name = "Population mortality and waning", type = "psm",
+    settings = pex_settings(cycle_length = h, n_cycles = n, discount_costs = 0,
+                            discount_effects = 0),
+    states = data.frame(name = c("PF", "PD", "Dead"), dead = c(FALSE, FALSE, TRUE)),
+    strategies = c("A", "B"),
+    parameters = data.frame(name = c("a", "b", "c", "d", "hr"),
+                            value = c(1.05, 4, 1.1, 12, 0.6),
+                            dist = c("gamma", "gamma", "gamma", "gamma", "lognormal"),
+                            se = c(0.05, 0.3, 0.05, 1, 0.1)),
+    tables = list(lt = data.frame(x = 60:70, y = 0.05 * 1.25^(0:10))),
+    calculations = data.frame(
+      name = "p_gp", description = "",
+      expression = "rescale_prob(lookup(lt, 60 + floor(time)), 1, cycle_length)"),
+    curves = data.frame(
+      strategy = c("A", "A", "B", "B"), state = c("PF", "PD", "PF", "PD"),
+      expression = c("surv_from_tp(max(tp_weibull(time, cycle_length, a, b), p_gp))",
+                     "min(surv_loglogistic(time, 1.5, 6), surv_from_tp(p_gp))",
+                     paste0("surv_from_tp(apply_hr(tp_weibull(time, cycle_length, a, b), ",
+                            "waning_hr(hr, time + cycle_length / 2, 2, 3)))"),
+                     "surv_weibull(time, c, d) * surv_from_tp(p_gp)")),
+    state_values = data.frame(state = c("PF", "PF", "PD", "PD"),
+                              value = c("utility", "cost", "utility", "cost"),
+                              expression = c("0.8", "1000", "0.5", "3000")))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  start <- (0:(n - 1)) * h
+  ends <- (0:n) * h
+  build <- function(p) cumprod(c(1, 1 - p))
+  p_gp <- rescale_prob(0.05 * 1.25^floor(start), 1, h)
+  gp <- build(p_gp)
+  wane <- vapply(start + h / 2, \(x) waning_hr(0.6, x, 2, 3), 0)
+  curves <- list(A = cbind(build(pmax(tp_weibull(start, h, 1.05, 4), p_gp)),
+                           pmin(surv_loglogistic(ends, 1.5, 6), gp)),
+                 B = cbind(build(1 - (1 - tp_weibull(start, h, 1.05, 4))^wane),
+                           surv_weibull(ends, 1.1, 12) * gp))
+  res <- pex_run(m)
+  for (s in c("A", "B")) {
+    pf <- pmin(curves[[s]][, 1], curves[[s]][, 2])
+    os <- curves[[s]][, 2]
+    expect_equal(unname(res$trace[[s]]), cbind(pf, os - pf, 1 - os, deparse.level = 0),
+                 tolerance = 1e-12, info = s)
+  }
+  psa <- pex_run_psa(m, n_sim = 4, seed = 3)
+  for (i in 1:4) {
+    mi <- m
+    mi$parameters$value <- unname(psa$params[i, m$parameters$name])
+    s <- pex_run(mi)$summary
+    expect_equal(unname(psa$cost[i, ]), s$cost, tolerance = 1e-12)
+    expect_equal(unname(psa$qaly[i, ]), s$qaly, tolerance = 1e-12)
+  }
+  # 12,500 runs take the cycles four at a time: the products go on from block to block.
+  prep <- .pex_prepare(m)
+  out <- .pex_engine(prep, psa$params[rep(1:4, length.out = 12500), prep$par_names])
+  expect_equal(unname(out$qaly[1:4, ]), unname(psa$qaly), tolerance = 1e-12)
+  expect_equal(unname(out$cost[12497:12500, ]), unname(psa$cost), tolerance = 1e-12)
+})
+
+test_that("surv_from_tp() stops at a cycle whose probability is not between 0 and 1", {
+  m <- pex_test_psm()
+  pf_a <- m$curves$strategy == "A" & m$curves$state == "PF"
+  m$curves$expression[pf_a] <- "surv_from_tp(0.2 * cycle + 0.6)"
+  expect_error(pex_run(m), paste("Curve of 'PF' (strategy 'A'): the probability in",
+                                 "surv_from_tp() is 1.2, which is not between 0 and 1",
+                                 "(base case, cycle 3)."), fixed = TRUE)
+  m$curves$expression[pf_a] <- "surv_from_tp(0.15 - 0.1 * time)"
+  expect_error(pex_run(m), paste("the probability in surv_from_tp() is -0.05, which is not",
+                                 "between 0 and 1 (base case, cycle 3)."), fixed = TRUE)
+  m$curves$expression[pf_a] <- "surv_from_tp(0.1 + 0 / (cycle - 2))"
+  expect_error(pex_run(m), paste("Curve of 'PF' (strategy 'A'): the result is not a finite",
+                                 "number (NaN) for base case, cycle 2."), fixed = TRUE)
+  m$curves$expression[pf_a] <- "surv_from_tp(ifelse(cycle == 2, 1 + 1e-12, 0.1))"
+  expect_equal(unname(pex_run(m)$trace$A[, "PF"]), c(1, 0.9, 0, 0))
+})
+
 test_that("keep_trace gives the shares at each cycle boundary for every run", {
   models <- list(pex_test_three_state(), pex_example("sick_sicker_time"), pex_test_psm())
   changed <- c("base_rate", "r_S1S2_scale", "r_pfs")

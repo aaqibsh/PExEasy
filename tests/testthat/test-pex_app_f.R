@@ -381,6 +381,14 @@ test_that("the app offers partitioned survival models and their survival functio
   expect_true(all(c("set_type", "cv_strategy", "grid_curves") %in% unlist(.pex_ui())))
 })
 
+test_that("help lists the waning hazard ratio and the curves built cycle by cycle", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "waning_hr(base_hr, time_on_tx, start, duration, type)", fixed = TRUE)
+  expect_match(ui, "surv_from_tp(p)", fixed = TRUE)
+})
+
 test_that("server edits the curves and switches the model type", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

@@ -1071,6 +1071,83 @@ heemod's own example models count 365 days in a year (`cycle_length =
 this way with 365, every curve, probability and model of heemod's survival
 vignette agrees exactly with heemod's (see the validation article).
 
+## General population mortality and waning effects
+
+Two adjustments are routine in the survival models of technology
+appraisals. The hazard of death is kept at or above that of the general
+population of the same age, so that an extrapolated curve never promises
+more than the population's survival; and scenarios let a treatment's effect
+wane after some years, gradually or at once. In a Markov model both are
+formulas of a cycle's transition: `max(p_os, p_gp)`, with `p_gp` the
+population's probability of death from a life table, and `apply_hr(p, hr)`
+with a hazard ratio that changes with `time`. `waning_hr(base_hr,
+time_on_tx, start, duration, type)`, WARDEN's hazard ratio that wanes, gives
+that ratio: `base_hr` until `start`, then 1 from `start + duration`, reached
+linearly (`"linear"`, the default), linearly on the log scale
+(`"exponential"`) or at once at `start` (`"instant"`).
+
+Read it at the middle of the cycle, `time + cycle_length / 2`: an effect
+that stops at year 3 then stops in the cycle that starts at year 3, and a
+linear waning takes about the cycle's mean hazard ratio. Read at `time`, the
+start of the cycle, the effect lasts a cycle longer.
+
+The curves of a partitioned survival model are formulas of the time alone,
+S(t), while the survival under a floor on the hazard, or under a hazard
+ratio that changes over time, is the product of the cycles' conditional
+survivals and depends on the whole curve up to t. `surv_from_tp(p)` builds
+such a curve cycle by cycle from `p`, the probability of leaving the curve in
+a cycle: 1 at the start and, at the end of cycle t, the product of 1 - p
+over the cycles so far. `p` is evaluated as the transitions of a Markov
+model are, with `time` the years at the start of each cycle, so the `tp_`
+functions, `apply_hr()` and `waning_hr()` work in it as in transitions.
+Built from a curve's own probabilities it is the curve itself:
+`surv_from_tp(tp_weibull(time, cycle_length, shape, scale))` is
+`surv_weibull(time, shape, scale)` at every cycle boundary, and with
+`apply_hr(..., hr)` it is `surv_weibull(time, shape, scale)^hr`. The rest of
+a curve's formula is evaluated at the cycle boundaries, as usual, so
+`surv_from_tp()` combines with the other functions: `surv_weibull(time,
+shape, scale) * surv_from_tp(p_gp)` adds the population's hazard to a
+relative survival curve, and `min(surv_weibull(time, shape, scale),
+surv_from_tp(p_gp))` caps a curve at the population's survival.
+
+The `"cancer_psm"` example, for people aged 60, with overall survival kept
+at or above the population's in both strategies, and the new drug's effect
+on overall survival waning linearly from year 3 to year 5. The life table
+here is made up, the yearly probability of death at age 60 + k being
+0.008 × 1.09^k^; a model takes the country's life table, often by sex, from
+its statistics office, as a lookup table read with `lookup()` and made a
+cycle's probability with `rescale_prob()`:
+
+```{r}
+gp <- psm
+gp$tables <- data.frame(name = "life_table", x = 60:100,
+                        y = pmin(1, 0.008 * 1.09^(0:40)))
+gp$calculations <- data.frame(
+  name = "p_gp", description = "General population's probability of death",
+  expression = paste("rescale_prob(lookup(life_table, 60 + floor(time)), 1,",
+                     "cycle_length)"))
+p_os <- "tp_weibull(time, cycle_length, os_shape, os_scale)"
+waning <- "waning_hr(hr_os, time + cycle_length / 2, 3, 2)"
+os <- gp$curves$state == "Progressed"
+gp$curves$expression[os] <- c(
+  sprintf("surv_from_tp(max(%s, p_gp))", p_os),
+  sprintf("surv_from_tp(max(apply_hr(%s, %s), p_gp))", p_os, waning))
+summary(pex_run(gp))
+```
+
+The waning lowers the new drug's QALYs and, as fewer people live with
+progressed disease, its costs. The floor changes nothing here: in advanced
+cancer the curves' probability of death in a month (1.4% or more in either
+strategy) stays far above the population's (0.35% or less at the ages of
+the model). It matters
+for curves with long tails extrapolated over a lifetime, such as
+log-normal, log-logistic, cure or spline curves. `surv_from_tp()` can be
+used only in the curves of a partitioned survival model, and a run stops at
+a cycle whose `p` is not between 0 and 1. The methods file says how each
+curve built this way was computed. The validation article compares such
+curves with heemod's `join()` and `add_hazards()` and with a loop over the
+cycles in R, and `waning_hr()` with WARDEN's, value by value.
+
 ## Calibration
 
 Some inputs cannot be measured directly, such as the natural history of a

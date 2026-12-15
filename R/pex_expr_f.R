@@ -43,9 +43,19 @@
        tp_gengamma = c("mu", "Q"), surv_gengamma = c("mu", "Q"))
 )
 
+# waning_hr() is WARDEN's hazard ratio that wanes, for formulas; surv_from_tp()
+# builds a curve of a partitioned survival model cycle by cycle, and only
+# curves can use it (D129).
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
-                  "apply_or", "lookup", .pex_survival_funs, .pex_curve_funs)
+                  "apply_or", "waning_hr", "lookup", .pex_survival_funs, .pex_curve_funs,
+                  "surv_from_tp")
+
+.pex_waning_types <- c("linear", "exponential", "instant")
+
+.pex_surv_from_tp_only <- paste(
+  "surv_from_tp() builds a survival curve cycle by cycle, so it can only be used in the",
+  "survival curves of a partitioned survival model.")
 
 .pex_time_vars <- c("cycle", "time", "cycle_length", "cycle_in_state", "time_in_state")
 
@@ -230,6 +240,41 @@ apply_or <- function(prob, or) {
   out[prob == 1] <- 1
   out
 }
+
+# WARDEN's waning_hr() (R/utilities.R) for formulas (D129): the arguments are
+# recycled to the longest and each element gets WARDEN's value, by the same
+# arithmetic. `base_hr` holds until `start`, then moves to 1, which it reaches
+# at `start + duration`: linearly, linearly on the log scale ("exponential")
+# or at once ("instant").
+.pex_waning_hr <- function(base_hr, time_on_tx, start, duration, type = "linear") {
+  if (!is.character(type) || length(type) != 1L || !type %in% .pex_waning_types) {
+    stop('waning_hr(): type must be "linear", "exponential" or "instant".', call. = FALSE)
+  }
+  .pex_check_num(base_hr, "base_hr", "waning_hr", lower = 0,
+                 lower_open = type == "exponential")
+  .pex_check_num(time_on_tx, "time_on_tx", "waning_hr")
+  .pex_check_num(start, "start", "waning_hr")
+  .pex_check_num(duration, "duration", "waning_hr", lower = 0)
+  n <- max(length(base_hr), length(time_on_tx), length(start), length(duration))
+  base_hr <- rep_len(base_hr, n)
+  time_on_tx <- rep_len(time_on_tx, n)
+  start <- rep_len(start, n)
+  duration <- rep_len(duration, n)
+  out <- rep(1, n)
+  before <- time_on_tx <= start
+  out[before] <- base_hr[before]
+  if (type != "instant") {
+    w <- !before & time_on_tx < start + duration
+    frac <- (time_on_tx[w] - start[w]) / duration[w]
+    b <- base_hr[w]
+    out[w] <- if (type == "linear") b + frac * (1 - b) else b * exp(frac * log(1 / b))
+  }
+  out
+}
+
+# The engine replaces surv_from_tp() in the curves (D129); a formula that
+# reaches this one is not a curve.
+.pex_surv_from_tp <- function(p) stop(.pex_surv_from_tp_only, call. = FALSE)
 
 # Survival curves (exported) ----------------------------------------------------
 
@@ -811,6 +856,8 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$apply_hr <- apply_hr
   env$apply_rr <- apply_rr
   env$apply_or <- apply_or
+  env$waning_hr <- .pex_waning_hr
+  env$surv_from_tp <- .pex_surv_from_tp
   env$plogis <- stats::plogis
   env$pnorm <- stats::pnorm
   env$tp_exponential <- tp_exponential
@@ -1002,7 +1049,9 @@ surv_spline_normal <- function(time, gamma, knots) {
   pd[str[keep], , drop = FALSE]
 }
 
-.pex_check_ast <- function(expr, symbols, tables, where) {
+# `curve` is TRUE for the curves of a partitioned survival model, the only
+# formulas that can use surv_from_tp() (D129).
+.pex_check_ast <- function(expr, symbols, tables, where, curve = FALSE) {
   allowed_calls <- c(.pex_operators, .pex_math_funs, .pex_stats_funs, .pex_he_funs)
   fail <- function(...) stop(where, ": ", ..., call. = FALSE)
   walk <- function(e) {
@@ -1061,6 +1110,30 @@ surv_spline_normal <- function(time, gamma, knots) {
         if (length(args) != 1L || !is.null(names(args))) {
           fail(fname, "() takes one value, such as ",
                if (fname == "plogis") "plogis(b0 + b1 * age)" else "pnorm(z)", ".")
+        }
+        walk(args[[1L]])
+      } else if (fname == "waning_hr") {
+        # Four values, and a type in quotes, the only text formulas take.
+        m <- tryCatch(as.list(match.call(.pex_waning_hr, e))[-1L], error = \(err) NULL)
+        if (is.null(m)) fail("waning_hr(): an argument is unknown, extra or given twice.")
+        values <- c("base_hr", "time_on_tx", "start", "duration")
+        for (nm in values) {
+          if (is.null(m[[nm]])) fail("waning_hr() needs its argument '", nm, "'.")
+        }
+        type <- m[["type"]]
+        if (!is.null(type) &&
+            !(is.character(type) && length(type) == 1L && type %in% .pex_waning_types)) {
+          fail('waning_hr(): type must be "linear", "exponential" or "instant", in quotes.')
+        }
+        for (nm in values) walk(m[[nm]])
+      } else if (fname == "surv_from_tp") {
+        if (!curve) fail(.pex_surv_from_tp_only)
+        if (length(args) != 1L || !(is.null(names(args)) || identical(names(args), "p"))) {
+          fail("surv_from_tp() takes one value, the probability of leaving the curve in a ",
+               "cycle, such as surv_from_tp(tp_weibull(time, cycle_length, shape, scale)).")
+        }
+        if ("surv_from_tp" %in% all.names(args[[1L]])) {
+          fail("surv_from_tp() cannot hold another surv_from_tp().")
         }
         walk(args[[1L]])
       } else {

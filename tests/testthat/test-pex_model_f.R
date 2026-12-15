@@ -530,6 +530,23 @@ test_that("pex_validate flags partitioned survival structure errors", {
   expect_true(has_check(m, "time_in_state"))
 })
 
+test_that("pex_validate refuses surv_from_tp() outside the curves of a partitioned survival model", {
+  only <- paste("surv_from_tp\\(\\) builds a survival curve cycle by cycle, so it can only",
+                "be used in the survival curves of a partitioned survival model")
+  m <- pex_test_psm()
+  m$curves$expression[1] <- "surv_from_tp(rate_to_prob(r_pfs, cycle_length))"
+  expect_false(any(pex_validate(m)$severity == "error"))
+  m$calculations <- data.frame(name = "s", description = "", expression = "surv_from_tp(0.1)")
+  m <- .pex_as_model(m)
+  expect_true(has_check(m, paste0("Calculation 's': ", only)))
+  m <- pex_test_psm()
+  pf_utility <- m$state_values$state == "PF" & m$state_values$value == "utility"
+  m$state_values$expression[pf_utility] <- "0.8 * surv_from_tp(0.1)"
+  expect_true(has_check(m, paste0("Utility of 'PF' \\(strategy 'A'\\): ", only)))
+  expect_true(has_check(pex_test_two_state(p = "1 - surv_from_tp(0.1)"),
+                        paste0("Transition 'Alive' -> 'Dead' \\(strategy 'Base'\\): ", only)))
+})
+
 test_that("pex_validate flags invalid probabilities at run time", {
   m <- pex_test_two_state(p = "1.2")
   expect_true(has_check(m, "between 0 and 1"))

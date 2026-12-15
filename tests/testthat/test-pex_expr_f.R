@@ -30,6 +30,52 @@ test_that("rate and probability helpers reject invalid inputs", {
   expect_error(rate_to_prob(NA_real_), "rate")
 })
 
+test_that("waning_hr() in formulas gives WARDEN's waning_hr() for each run and cycle", {
+  env <- new.env(parent = .pex_sandbox())
+  times <- c(-1, 0, 1.5, 2, 2.25, 3.5, 4.999, 5, 6, 40)
+  n <- 3L * length(times)
+  env$time <- rep(times, each = 3)
+  env$hr <- c(0.6, 1.4, 0.25)
+  env$s <- c(1, 2, 3)
+  hr_all <- rep(env$hr, length(times))
+  s_all <- rep(env$s, length(times))
+  ev <- function(f) .pex_eval(.pex_parse(f, "t"), env, n, "t", n_runs = 3L)
+  for (type in c("linear", "exponential", "instant")) {
+    for (duration in c(3, 0)) {
+      f <- sprintf('waning_hr(hr, time, 2, %s, "%s")', duration, type)
+      want <- vapply(seq_len(n), \(i) waning_hr(hr_all[i], env$time[i], 2, duration, type), 0)
+      expect_identical(ev(f), want, info = f)
+    }
+  }
+  expect_identical(ev("waning_hr(hr, time, 2, 3)"), ev('waning_hr(hr, time, 2, 3, "linear")'))
+  want <- vapply(seq_len(n), function(i) {
+    waning_hr(hr_all[i], env$time[i], s_all[i], s_all[i] / 2, "exponential")
+  }, 0)
+  expect_identical(ev("waning_hr(start = s, duration = s / 2, time_on_tx = time,
+                                  base_hr = hr, type = 'exponential')"), want)
+})
+
+test_that("waning_hr() in formulas refuses values it cannot wane", {
+  env <- new.env(parent = .pex_sandbox())
+  env$hr <- c(0.5, -0.1)
+  env$zero <- c(0.5, 0)
+  env$time <- 1
+  ev <- function(f) .pex_eval(.pex_parse(f, "t"), env, 2L, "t")
+  expect_error(ev("waning_hr(hr, time, 0, 2)"),
+               "t: waning_hr(): 'base_hr' must be in [0, Inf], but -0.1 was given.", fixed = TRUE)
+  expect_identical(ev("waning_hr(zero, time, 0, 2)"), c(0.75, 0.5))
+  expect_error(ev('waning_hr(zero, time, 0, 2, "exponential")'),
+               "waning_hr(): 'base_hr' must be in (0, Inf], but 0 was given.", fixed = TRUE)
+  expect_error(ev("waning_hr(0.5, time, 0, -1)"),
+               "waning_hr(): 'duration' must be in [0, Inf], but -1 was given.", fixed = TRUE)
+  expect_error(ev("waning_hr(0.5, log(-1), 0, 2)"),
+               "waning_hr(): 'time_on_tx' must be a number.", fixed = TRUE)
+  expect_error(ev("waning_hr(0.5, time, 0 / 0, 2)"), "waning_hr(): 'start' must be a number.",
+               fixed = TRUE)
+  expect_error(ev('waning_hr(0.5, time, 0, 2, "step")'),
+               't: waning_hr(): type must be "linear", "exponential" or "instant".', fixed = TRUE)
+})
+
 test_that("survival helpers give 1 - S(t + h) / S(t) of stats and flexsurv", {
   t <- c(0, 0.5, 1, 7.25, 30, 60)
   for (h in c(1, 1 / 12)) {
@@ -344,6 +390,76 @@ test_that("plogis() and pnorm() give probabilities from logits and probits, of o
                  info = f)
   }
   expect_true(all(c("plogis", "pnorm") %in% .pex_reserved_names()))
+})
+
+test_that("the formula checker allows waning_hr() with its four values and a type in quotes", {
+  syms <- c("hr", "time", "cycle_length", "t0")
+  ok <- c("waning_hr(hr, time, 3, 2)",
+          'waning_hr(hr, time + cycle_length / 2, t0, 2, "exponential")',
+          "waning_hr(hr, time, 3, 0, type = 'instant')",
+          "waning_hr(start = t0, duration = 1, base_hr = hr, time_on_tx = time)",
+          'apply_hr(0.1, waning_hr(hr, time, 3, 2, "linear"))')
+  for (f in ok) {
+    expect_silent(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"))
+  }
+  types <- 'waning_hr\\(\\): type must be "linear", "exponential" or "instant", in quotes'
+  refused <- c('waning_hr(hr, time, 3, 2, "step")' = types,
+               'waning_hr(hr, time, 3, 2, "Linear")' = types,
+               "waning_hr(hr, time, 3, 2, linear)" = types,
+               "waning_hr(hr, time, 3, 2, t0)" = types,
+               'waning_hr(hr, time, 3, 2, c("linear"))' = types,
+               "waning_hr(hr, time, 3)" = "waning_hr\\(\\) needs its argument 'duration'",
+               "waning_hr(hr, time, duration = 2)" = "waning_hr\\(\\) needs its argument 'start'",
+               "waning_hr(time_on_tx = time, start = 3, duration = 2)" =
+                 "waning_hr\\(\\) needs its argument 'base_hr'",
+               'waning_hr(hr, time, 3, 2, "linear", 1)' =
+                 "waning_hr\\(\\): an argument is unknown, extra or given twice",
+               'waning_hr(hr, time, 3, 2, kind = "linear")' = "unknown, extra or given twice",
+               "waning_hr(hr, time, start = 3, start = 2)" = "unknown, extra or given twice",
+               'waning_hr(hr, "time", 3, 2)' = "text values and other constants are not allowed",
+               "waning_hr(x, time, 3, 2)" = "unknown name 'x'",
+               'hr + "linear"' = "text values and other constants are not allowed")
+  for (f in names(refused)) {
+    expect_error(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"), refused[[f]],
+                 info = f)
+  }
+})
+
+test_that("surv_from_tp() is allowed only in curves, around one probability", {
+  syms <- c("time", "cycle_length", "a", "b", "p_gp", "hr")
+  ok <- c("surv_from_tp(tp_weibull(time, cycle_length, a, b))",
+          "surv_from_tp(p = max(tp_weibull(time, cycle_length, a, b), p_gp))",
+          "surv_weibull(time, a, b) * surv_from_tp(p_gp)",
+          "min(surv_weibull(time, a, b), surv_from_tp(p_gp))",
+          paste0("surv_from_tp(apply_hr(tp_weibull(time, cycle_length, a, b), ",
+                 "waning_hr(hr, time + cycle_length / 2, 3, 2)))"))
+  only <- paste("t: surv_from_tp() builds a survival curve cycle by cycle, so it can only be",
+                "used in the survival curves of a partitioned survival model.")
+  for (f in ok) {
+    expect_silent(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t", curve = TRUE))
+    expect_error(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"), only,
+                 fixed = TRUE)
+  }
+  one <- paste0("surv_from_tp\\(\\) takes one value, the probability of leaving the curve ",
+                "in a cycle, such as surv_from_tp\\(tp_weibull\\(time, cycle_length, shape, ",
+                "scale\\)\\)")
+  refused <- c("surv_from_tp()" = one,
+               "surv_from_tp(p_gp, 0.1)" = one,
+               "surv_from_tp(q = p_gp)" = one,
+               "surv_from_tp(surv_from_tp(p_gp))" =
+                 "surv_from_tp\\(\\) cannot hold another surv_from_tp\\(\\)",
+               "surv_from_tp(max(p_gp, 1 - surv_from_tp(p_gp)))" = "cannot hold another",
+               "surv_from_tp(x)" = "unknown name 'x'",
+               'surv_from_tp("p_gp")' = "text values and other constants are not allowed")
+  for (f in names(refused)) {
+    expect_error(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t", curve = TRUE),
+                 refused[[f]], info = f)
+  }
+  env <- new.env(parent = .pex_sandbox())
+  env$p <- 0.1
+  expect_error(.pex_eval(.pex_parse("surv_from_tp(p)", "t"), env, 1L, "t"),
+               only, fixed = TRUE)
+  expect_true(all(c("waning_hr", "surv_from_tp") %in% .pex_reserved_names()))
 })
 
 test_that(".pex_eval rejects non-finite and wrongly sized results", {

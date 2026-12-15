@@ -4733,3 +4733,46 @@ later), **Open** (needs your input before going further).
   the turn the axes give before the levels are made to go down, with a
   rule that merges steps of less than a pixel; (7) the half a degree
   allowed, which a time axis clicked 4 pixels off over 500 exceeds.
+
+### D129. Waning effects, curves built per cycle — Adopted **[discuss]**
+- **What:** (10.43) `waning_hr()` in the formulas of Markov and
+  partitioned survival models: WARDEN's hazard ratio that wanes,
+  `base_hr` until `start`, then to 1 at `start + duration`, linearly,
+  linearly on the log scale ("exponential") or at once ("instant"), with
+  WARDEN's arguments and values, for all runs and cycles at once.
+  `surv_from_tp(p)` in the curves of a partitioned survival model: the
+  survival built cycle by cycle from p, the probability of leaving the
+  curve in a cycle, evaluated as transitions are (`time` at the start of
+  the cycle), and combined with the rest of the curve's formula.
+- **Why:** survival models in technology appraisals, above all in
+  oncology, keep the hazard of death at or above that of the general
+  population and test effects that wane after some years. A curve given
+  as S(t) can do neither: both need the product of the cycles'
+  conditional survivals. Markov models could write both, but no function
+  gave the waning.
+- **How:** the engine replaces each `surv_from_tp()` of a curve by a name
+  bound to the running products of its argument, which is evaluated in
+  each cycle of a block with the calculations at the cycle's start; the
+  rest of the formula is evaluated at the boundaries, as before. A
+  probability outside 0 to 1 stops the run, naming the curve, the run
+  and the cycle. Built from a curve's own probabilities, the product
+  telescopes back to the curve, so a floor or a waning changes a curve
+  only where it applies. The waning repeats WARDEN's arithmetic, so each
+  value is WARDEN's, and checks its arguments in plain words; WARDEN's
+  function takes one time (`if`), which formulas cannot use. `type` is
+  the one text formulas take, checked when the model is.
+- **Rejected:** a column of the curves table marking a curve as given per
+  cycle (a change of the sections, files and grids, and no way to combine
+  a part built per cycle with S(t)); a hazard ratio that changes over
+  time applied to S(t) by integrating the hazard (no closed form for most
+  curves, and a numerical integral at every boundary is slow);
+  `S(t)^hr(t)`, which is wrong when the ratio changes, as it reweights
+  the past; a built-in life table (a data license; D124's (3)).
+- **[discuss]:** (1) the documentation advises reading the waning at the
+  middle of a cycle (`time + cycle_length / 2`), so that an effect that
+  stops at year 3 stops in the cycle that starts there; read at `time`,
+  it lasts a cycle longer. (2) WARDEN's own `waning_hr()` could become
+  the vectorized one, a change of WARDEN's code that needs your
+  approval. (3) `waning_hr()` in the formulas of simulations (WARDEN's
+  own, with D126's checks of its values). (4) The name `surv_from_tp()`.
+  (5) A built-in life table (D124's (3)).

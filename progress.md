@@ -843,6 +843,15 @@ a value in a way `testServer()` cannot show it:
    find function". With permission, the block would move to
    `test-pex_app_guided_f.R`, next to the other blocks of the expert
    view; a probe that runs its body after that file's helpers passes.
+62. (10.43, a failure of the new test) `test-pex_methods_f.R`: "the
+   methods say how a curve built cycle by cycle was computed, when one
+   is" expects the product's limits as written,
+   `&prod;<sub><i>u</i>=1</sub><sup><i>t</i></sup>`, but the methods'
+   HTML stacks a subscript followed by a superscript
+   (`.pex_html_stack()`), so the page has `&prod;` followed by
+   `<span class="ss"><sup><i>t</i></sup><sub><i>u</i>=1</sub></span>`.
+   With permission, the expectation would take the stacked form; a
+   probe with it passes, with the block's other expectations.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -18654,3 +18663,216 @@ the note's advice to click there was refused: the trace gives the
 drop's `foot`, which ends at survival 0 where the time axis lies at 0
 (items 4 to 6; a mark at the end just above 0, or a curve ending at
 0.3, gives none). (6) British spellings in the new text: US ones.
+
+### 10.43 Waning effects and curves built cycle by cycle (D129)
+
+Design (10.43). Two adjustments are routine in the survival models of
+technology appraisals, above all in oncology: the hazard of death is
+kept at or above that of the general population of the same age, and
+scenarios let a treatment's effect wane after some years, gradually or
+at once. In a Markov model both are formulas of a cycle's transitions:
+`max(tp_os, p_gp)`, with a life table in a lookup table, and
+`apply_hr(p, hr)` with a hazard ratio that changes with `time`. A
+partitioned survival model gives each curve as S(t), a formula of the
+time alone, and so can have neither: the survival under a floor on the
+hazard, or under a hazard ratio that changes over time, is the product
+of the cycles' conditional survivals, which depends on the whole curve
+up to t. 10.43 adds two functions to the formulas.
+
+- `surv_from_tp(p)`, in the curves of a partitioned survival model,
+  stands for the survival built cycle by cycle from p, the probability
+  of leaving the curve in a cycle: 1 at time 0, then (1 - p_1)(1 -
+  p_2)...(1 - p_t) at the end of cycle t. p is evaluated as the
+  transitions of a Markov model are, in each cycle u with `cycle` = u
+  and `time` = (u - 1)h, the years at the start of the cycle, so that
+  `tp_*()` and `apply_hr()` work in it as in transitions. The rest of
+  the curve's formula is evaluated at the cycle boundaries, as now, so
+  the function combines with the others:
+  `surv_from_tp(max(tp_weibull(...), p_gp))` keeps the hazard at or
+  above the population's; `surv_weibull(time, ...) * surv_from_tp(p_gp)`
+  adds the population's hazard to the curve's (relative survival); and
+  `min(surv_weibull(time, ...), surv_from_tp(p_gp))` caps the curve at
+  the population's survival.
+- Built from a curve's own probabilities, the product telescopes:
+  `surv_from_tp(tp_weibull(time, cycle_length, a, b))` is
+  `surv_weibull(time, a, b)` at every boundary, and with `apply_hr()`
+  it is `surv_weibull(time, a, b)^hr`. A floor or a waning thus changes
+  a curve only where it applies.
+- `waning_hr(base_hr, time_on_tx, start, duration, type = "linear")`
+  is WARDEN's hazard ratio that wanes: `base_hr` until `start`, then to
+  1, which it reaches at `start + duration`, linearly ("linear"),
+  linearly on the log scale ("exponential") or at once at `start`
+  ("instant", whatever the duration). WARDEN's function takes one time;
+  the formulas' version takes the values of all runs and cycles at once
+  and gives WARDEN's value for each, to the last bit. It can be used in
+  every formula of Markov and partitioned survival models; `type` is the
+  one text formulas take.
+- In a cycle, the waning is best read at the middle of the cycle,
+  `waning_hr(hr, time + cycle_length / 2, 3, 2)`: an effect that stops
+  at year 3 then stops in the cycle that starts at year 3, and a linear
+  waning takes about the cycle's mean hazard ratio. Read at `time`, the
+  start of the cycle, an effect lasts a cycle longer; the help says so.
+- Life tables are the user's: a lookup table of the yearly probability
+  of death by age, from the country's statistics office, read with
+  `lookup()` and made a cycle's with `rescale_prob()`. A built-in table
+  waits for D124's (3).
+
+Specification (10.43).
+
+1. `.pex_waning_hr(base_hr, time_on_tx, start, duration, type =
+   "linear")` (`R/pex_expr_f.R`), bound to `waning_hr` in the sandbox:
+   for each element, the arguments recycled to the longest, `base_hr`
+   where `time_on_tx <= start`; otherwise 1 where `time_on_tx >= start +
+   duration` or the type is "instant"; otherwise, with `frac <-
+   (time_on_tx - start) / duration`, `base_hr + frac * (1 - base_hr)`
+   ("linear") or `base_hr * exp(frac * log(1 / base_hr))`
+   ("exponential"): WARDEN's arithmetic, so that each value is
+   identical to WARDEN's. Refused with `.pex_check_num()`'s messages: an
+   argument that is not a number; `base_hr` below 0, or not above 0 with
+   "exponential"; `duration` below 0. `start` and `time_on_tx` can be
+   any number. An unknown type: "waning_hr(): type must be \"linear\",
+   \"exponential\" or \"instant\"."
+2. `.pex_check_ast()` allows `waning_hr` when its call matches its
+   arguments ("waning_hr(): an argument is unknown, extra or given
+   twice."), with the first four given ("waning_hr() needs its argument
+   'x'.") and `type`, if given, one of the three in quotes ("waning_hr():
+   type must be \"linear\", \"exponential\" or \"instant\", in
+   quotes."). Other text stays refused.
+3. `.pex_check_ast()` gains `curve = FALSE`. It allows `surv_from_tp`
+   with one argument, unnamed or named `p` ("surv_from_tp() takes one
+   value, the probability of leaving the curve in a cycle, such as
+   surv_from_tp(tp_weibull(time, cycle_length, shape, scale)).") and no
+   `surv_from_tp()` inside it ("surv_from_tp() cannot hold another
+   surv_from_tp()."), and refuses it unless `curve` is TRUE:
+   "surv_from_tp() builds a survival curve cycle by cycle, so it can
+   only be used in the survival curves of a partitioned survival
+   model." `.pex_compile()` passes TRUE for the curves; every other
+   caller (calculations, transitions, values, starting shares, trees,
+   simulations' calculations, the scenarios' formulas) keeps FALSE, so
+   `pex_validate()` gives the error for the formula's section and row.
+   In the sandbox, `surv_from_tp` stops with that message, should a
+   formula reach it.
+4. The engine (`R/pex_engine_f.R`): in a curve's formula, each
+   `surv_from_tp()` is replaced by a name that no input can have, its
+   argument kept as a formula of its own. At time 0 each is 1. For the
+   cycle boundaries of a block, each argument is evaluated in the
+   block's cycles u (`cycle` = u, `time` = (u - 1)h, the calculations
+   that change with time evaluated at those times), checked, and
+   multiplied into each run's running product: S_u = S_(u-1)(1 - p_u).
+   A value below 0 or above 1, beyond the cells' tolerance, stops the
+   run: "Curve of 'PFS' (strategy 'A'): the probability in
+   surv_from_tp() is 1.2, which is not between 0 and 1 (base case,
+   cycle 3)." The curve's formula is then
+   evaluated at the boundaries with the names bound to the products.
+   Curves without `surv_from_tp()` are evaluated as now.
+5. Documentation: `?pex_model` (the formulas' paragraph names
+   `waning_hr()`, its meaning and the advice to read it at mid-cycle;
+   the partitioned survival paragraph describes `surv_from_tp()`, its
+   three combinations and the telescoping); the app's formula reference
+   (a row for each: after `apply_rr()`/`apply_or()`, and after the
+   `surv_*()` rows); the methods (a paragraph and an equation under
+   "Shares from the survival curves" when a curve of the model has
+   `surv_from_tp()`); the article (a section on general population
+   mortality and waning, on the cancer example); NEWS; D129; the index;
+   CLAUDE.md.
+6. Cross-check (`tools/pex_crossvalidate.R`, a block that runs with
+   heemod): (a) the formulas' `waning_hr()` against WARDEN's, value by
+   value, for the three types over a grid of times that has the ends of
+   the waning on it, with hazard ratios below and above 1 (exact); (b)
+   heemod's `join()` of a Weibull curve with a hazard ratio and the curve
+   without it, at year 3, against a model whose curve stops the effect
+   at year 3 with `waning_hr(..., "instant")` read at mid-cycle (exact
+   at the boundaries); (c) heemod's `add_hazards()` of a Weibull and a
+   Gompertz curve against `surv_from_tp()` of the combined probability
+   (exact); (d) the hazard floor against a loop over the cycles in R
+   (exact). The validation article gets a section.
+
+Plan (10.43). (a) Write the test blocks (expr: `waning_hr()`'s values
+and refusals, the checks of both functions; model: where
+`surv_from_tp()` is refused; engine: the telescoping, the floor, the
+combinations, the waning, calculations at the start of the cycle, PSA
+runs against runs one by one, the refusal of a probability; methods: the
+paragraph; app: the reference's rows); run them: they fail. (b)
+`R/pex_expr_f.R`: `.pex_waning_hr()`, the sandbox, the checks. (c)
+`R/pex_model_f.R`: `curve = TRUE` for the curves. (d)
+`R/pex_engine_f.R`: the split of the curves' formulas and the running
+products. (e) The methods' paragraph and the app's reference. (f) The
+cross-check block and the article's section; the documentation; the
+full suite against 10.42b's; the web check; code review; commit and
+push.
+
+Plan review (10.43). Each item of the specification has its steps: 1
+(b), 2 (b), 3 (b, c), 4 (d), 5 (e, f), 6 (f). Frozen tests: a test of
+the app loops over `.pex_survival_funs` and `.pex_curve_funs` expecting
+"(time, " after each name, so `surv_from_tp` goes in `.pex_he_funs`,
+not in those lists; both names become reserved, and no example or test
+gives an input either name (checked); models without the two functions
+run as before, since their formulas and the engine's paths do not
+change. The web version builds from `R/pex_*.R` and names no new
+package.
+
+Results (10.43). Before the implementation the ten new blocks failed
+(expr 4, model 1, engine 3, methods 1, app 1). After it, the expr
+blocks pass (27 blocks, 290 expectations), the engine's (51 blocks,
+624), the model's but the baseline's 5.1 item 60, and the app's but its
+six baseline failures (115 blocks); the methods block fails on its HTML
+expectation alone, 5.1 item 62. `.pex_waning_hr()` checks the type
+first, then the numbers, and gives each value WARDEN's arithmetic.
+`.pex_split_products()` swaps each `surv_from_tp()` of a curve for the
+name `surv_from_tp k`, which has a space and so no input can have, and
+keeps its argument. For each block of cycles, `built_block()` evaluates
+the arguments cycle by cycle (`cycle` = u, `time` = (u - 1)h, the
+calculations that change with time evaluated again at that time by
+`at_times()`), refuses a probability outside 0 to 1 beyond
+`.pex_tol_cell` with the cycle's label, clamps the rest, and carries
+each run's product from block to block; `curves_at()` binds the names
+to the products, 1 at time 0. A model whose curves have no
+`surv_from_tp()` takes the path it took before. The cross-check block
+compares 202 numbers: the formulas' `waning_hr()` with WARDEN's (132
+values, identical), heemod's `join()` and `add_hazards()` (40 values,
+within 2.2e-16) and the floor with a loop in R (30 values, within
+1.1e-16; the population's hazard is the higher from year 14 on). As in
+10.41a, the rows were inserted into the CSV after heemod's budget
+impact rows, where a full run writes them, by a script that runs the
+script's header and the block; the CSV has 6,567 numbers. The
+validation article has a section with the waning values for a hazard
+ratio of 0.4 and a table of the three curves, and renders. The PEx Easy
+article has a section on the cancer example with the population's
+hazard as a floor of overall survival in both strategies and the new
+drug's effect on it waning from year 3 to year 5: the new drug's QALYs
+go from 1.891 to 1.812, its costs from 55,704 to 52,785 (fewer people
+live with progressed disease) and the ICER from 32,158 to 31,098; the
+floor changes nothing there, the curves' monthly risk of death (1.4% or
+more) being far above the population's (0.35% or less).
+
+Found on the way, for a later batch (each needs a test): (1)
+`pex_model(tables = list(lt = data.frame(age = ..., q = ...)))`, a
+table given in a list with columns other than `x` and `y`, stops with
+R's "arguments imply differing number of rows: 1, 0"; a message that
+names the columns would help. (2) A normal parameter given as
+`waning_hr()`'s `start` or `time_on_tx`, which can be negative, gets
+`pex_validate()`'s warning of normal parameters below 0:
+`.pex_signed_args` should list those two arguments.
+
+The full suite (38 files, 1,174 tests, 9,309 expectations) fails as
+10.42b's did, but for the methods block of 5.1 item 62; the web check
+passes (103 s). In a PSA of 5,000 samples of the cancer example, its
+curves built cycle by cycle take 1.49 s where the same curves given
+directly take 1.05 s (results within 3.1e-15), and with the floor, the
+waning and two calculations that change with time 2.0 s.
+
+Code review (10.43). Five findings. (1) Each block of cycles evaluated
+every calculation that changes with time twice for built curves, also
+those no product uses: fixed, `.pex_prepare()` keeps for each strategy
+the calculations the products use, directly or through others
+(`product_calcs`), and `built_block()` evaluates only those; the
+engine's blocks and the cross-check's 202 numbers agree again. (2) A
+normal parameter given as `waning_hr()`'s `start` or `time_on_tx` gets
+the warning of normal parameters below 0: real, left for the next
+batch with a test (item 2 above). (3) Trees and simulations also take
+`waning_hr()`: no change needed, their formulas run in the same
+sandbox and the function reads no time of its own, so it gives the
+value of the numbers it is given (a tree's cost times
+`waning_hr(0.5, 2, 1, 2)` falls by a quarter). (4) The methods block
+expects HTML that `.pex_html_stack()` stacks: a test bug, 5.1 item 62.
+(5) One-line anonymous functions written with `function()`: fixed.

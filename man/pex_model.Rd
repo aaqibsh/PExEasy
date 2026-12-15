@@ -329,6 +329,17 @@ the helpers in \code{\link[=rate_to_prob]{rate_to_prob()}} and
 time variables \code{cycle} (1, 2, ...), \code{time} (years at the start of the
 cycle) and \code{cycle_length} (years).
 
+\code{waning_hr(base_hr, time_on_tx, start, duration, type = "linear")} is a
+hazard ratio that wanes, as WARDEN's \code{\link[=waning_hr]{waning_hr()}}: \code{base_hr} until
+\code{start}, then moving to 1, which it reaches at \code{start + duration},
+linearly (\code{"linear"}), linearly on the log scale (\code{"exponential"}) or at
+once at \code{start} (\code{"instant"}); the type, in quotes, is the only text
+formulas take. In a cycle, read it at the middle of the cycle, as in
+\code{apply_hr(p, waning_hr(hr, time + cycle_length / 2, 3, 2))}: an effect
+that stops at year 3 then stops in the cycle that starts at year 3, and a
+linear waning takes about the cycle's mean hazard ratio. Read at \code{time},
+the start of the cycle, an effect lasts a cycle longer.
+
 The transitions from a state and its state values can also depend on the
 time spent in the state: \code{cycle_in_state} is 1 in the first cycle in the
 state, 2 in the second, and so on, and \code{time_in_state} is
@@ -374,7 +385,28 @@ progressed is OS - PFS and dead is 1 - OS; \code{\link[=surv_weibull]{surv_weibu
 \verb{surv_*()} functions give such curves. The curves are evaluated at the
 start (\code{time} 0) and at the end of each cycle, where \code{cycle} is the number
 of cycles completed; a curve above the curve of a later state is lowered
-to it, with a warning, so that no share is negative. Values are evaluated per cycle, as in
+to it, with a warning, so that no share is negative.
+
+A curve can also be built cycle by cycle with \code{surv_from_tp(p)}, which is
+1 at time 0 and, at the end of cycle t, the product of \code{1 - p} over the
+cycles 1 to t. \code{p}, the probability of leaving the curve in a cycle, is
+evaluated as transitions are: in each cycle, with \code{cycle} the cycle and
+\code{time} the years at its start. Built from a curve's own probabilities, it
+is the curve: \code{surv_from_tp(tp_weibull(time, cycle_length, shape, scale))}
+is \code{surv_weibull(time, shape, scale)} at every cycle boundary, and with
+\code{apply_hr()} the curve to the power of the hazard ratio. The rest of the
+formula is evaluated at the cycle boundaries, so
+\code{surv_from_tp(max(tp_weibull(time, cycle_length, shape, scale), p_gp))}
+keeps the hazard at or above that of the general population (\code{p_gp}, a
+cycle's probability of death, for example from a life table read with
+\code{lookup()} and made a cycle's with \code{\link[=rescale_prob]{rescale_prob()}}),
+\code{surv_weibull(time, shape, scale) * surv_from_tp(p_gp)} adds it (relative
+survival) and \code{min(surv_weibull(time, shape, scale), surv_from_tp(p_gp))}
+caps the curve at the population's survival; \code{waning_hr()} in \code{p} lets a
+treatment's effect wane. Only the curves of a partitioned survival model
+can use \code{surv_from_tp()}, and a \code{p} below 0 or above 1 stops the run.
+
+Values are evaluated per cycle, as in
 a Markov model. The model needs exactly one dead state; values on entry
 are possible only for it (they count the new deaths: the curves do not say
 who enters the other states), and no formula can use \code{cycle_in_state} or
