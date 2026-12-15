@@ -18143,3 +18143,354 @@ them and the checks report them as an error; a comment says so. (5) Text
 "not a finite number". (6) The reason of the correlations' option had a
 note on the code: it is now the specification's. (7) One-line functions
 in the new file used `function()`: they now use `\()`.
+
+### 10.42 A Kaplan-Meier curve read off its figure (D128)
+
+Design (10.42). The rebuild of patient data (D76) starts from points read
+off a published Kaplan-Meier curve, and page 6a asks for them to be read
+with another program, such as WebPlotDigitizer, and pasted. It is the one
+step of fitting survival curves that leaves PEx Easy, and the slowest for
+users who do not do it often: setting the axes, then clicking both ends
+of each of dozens of drops. 10.42 reads the figure on the page itself:
+the figure is shown, the axes are set by four clicks and the values
+typed for them, the points are clicked, or traced from one click on the
+curve, and they go into the box of points, ready for the rebuild. 10.42a
+gives the figure, the axes, clicked points and the box; 10.42b traces a
+curve by its colour. A prototype traced both arms of a figure drawn by R
+(two curves with marks of censoring, one hiding the other at the start,
+and a legend inside the plot). Rebuilt from the traced points and the
+true numbers at risk, the patient data's Kaplan-Meier curves were within
+0.005 of the true curves on average, with the true numbers of events and
+medians of 22.2 and 16.7 months against the true 22.0 and 16.7.
+
+- The figure never leaves the browser: an image file chosen or dropped
+  on the page, or a screenshot pasted. The browser shows it and sends R
+  only the positions clicked, in the image's pixels, and for a trace the
+  runs of the curve's colour in each column. R keeps the digitizer's
+  state (the axes and the points), works out times and survival, and
+  tells the browser what to draw. The rules are thus in R, tested like
+  the rest of the app, and the same in the desktop and web versions.
+- Axes: four clicks, on the time axis at two times and on the survival
+  axis at two survivals, whose values are typed in four boxes (0, blank,
+  0 and 1 to begin with). As in WebPlotDigitizer, the map from pixels to
+  values is affine, so that a figure scanned at a slant reads right: the
+  clicks on each axis give its direction and scale, and the two axes
+  meet where the figure's axes meet. A fifth click sets the axes anew.
+- Points: a click adds a point; with *Remove points*, a click removes the
+  nearest point within 8 pixels of the screen. *Undo* takes back the last
+  change of the points; *Clear the points* removes them all.
+- Trace (10.42b): a click on the curve picks its colour (the pixel near
+  the click farthest from the figure's background, its most common
+  colour) and traces the curve from there to both sides. In each column,
+  the pixels nearer the curve's colour than the background's form runs.
+  The trace follows the run at the curve's level: a run longer than the
+  line is a drop when the curve goes on at its bottom, and a mark of
+  censoring when it goes on at the same level; gaps (dashes, other
+  curves crossing it) of up to 3% of the width are crossed. The levels
+  are made non-increasing (isotonic regression), and each drop gives a
+  point at each end, as Guyot et al. ask. The trace stops where the curve
+  cannot be followed and says where; another click traces on from there.
+- *Put the points in the box*: the times and survivals in order of time,
+  with one decimal more than a pixel's size, replace the box's text, and
+  *Percentages* is ticked when the survival axis goes above 1. A point
+  outside the axes by less than 2% of their range (a time below 0, a
+  survival below 0 or above 1, or 100) is moved onto them; further out it
+  is refused and shown in red. A point at time 0 has survival 1, the
+  start of every Kaplan-Meier curve.
+- Under the figure, a line gives the time and survival at the pointer
+  once the axes are set, as under the app's plots (D123), to check the
+  axes against the figure's labels. The figure zooms from 25% to 800%,
+  its pixels shown square when enlarged.
+
+Specification (10.42a).
+
+1. `R/pex_app_digitize_f.R`, `.pex_dg_ui()`: a section of the card
+   *Data* for a published curve, after its first paragraph, headed "Read
+   the curve off its figure" (`h5`), with: a paragraph ("Choose the
+   figure's image, drop it on the box below or paste a screenshot of it.
+   Set the axes: click the time axis at the two times typed below, then
+   the survival axis at the two survivals. Then click the curve at both
+   ends of each drop, and put the points in the box."); `dg_mode`, inline
+   radio buttons "Set the axes" (axes), "Click points" (add) and "Remove
+   points" (remove); four text boxes 9rem wide, `dg_t1` "First time"
+   ("0"), `dg_t2` "Second time" (""), `dg_s1` "First survival" ("0"),
+   `dg_s2` "Second survival" ("1"); the prompt `dg_prompt` (text, polite
+   live region); `div.pex-digitizer`: a bar of plain buttons
+   (`type="button"`, `data-pex-dg` "choose", "fit", "out" and "in", and
+   a span for the zoom), the view `div.pex-dg-view` (a scroll box, the
+   place to drop a file) holding `div.pex-dg-stage` with
+   `img.pex-dg-img` and `svg.pex-dg-overlay`, and the pointer line
+   `div.pex-readout.pex-dg-readout`; buttons `dg_undo` "Undo",
+   `dg_clear` "Clear the points" and `dg_put` "Put the points in the
+   box" (primary); the note `dg_note`. No input of type file: Shiny
+   would send its image to the server; the browser makes one when asked.
+2. `.pex_dg_map(axes, values)`: `axes` a 4 x 2 matrix of the clicks in
+   the image's pixels (rows: first and second time, first and second
+   survival; columns x and y, down the image; NA when not clicked) and
+   `values` the four boxes' text. Returns a list: `a` (2 x 2, pixels per
+   unit of time and of survival, by column), `inverse`, `origin` (the
+   pixel of time 0 and survival 0), `digits` (time, survival: one decimal
+   more than a pixel's size, `max(0, min(10, ceiling(-log10(u)) + 1))`
+   with `u` the units per pixel along the axis), `top` (100 when a
+   survival typed is above 1, else 1) and `time_range` (the two times'
+   difference), or stops, in this order:
+   - "Set the axes first: click the time axis at the first time." (the
+     first missing click: "the second time", "the survival axis at the
+     first survival", "... second survival");
+   - `.pex_read_number()`'s message for each box ("the first time", "the
+     second time", "the first survival", "the second survival");
+   - "The first and second times are the same: type two different
+     times, such as the first and last labels of the time axis." (and
+     "survivals", "... of the survival axis");
+   - "Survival goes from 0 to 1, or 0 to 100 for percentages: the second
+     survival, 120, is outside." (a survival below 0 or above 100);
+   - "The two clicks on the time axis are 3 pixels apart: click points
+     further apart, such as its first and last labels." (under 10
+     pixels; likewise for the survival axis);
+   - "The axes as clicked are at 30 degrees to each other, not at right
+     angles: click the time axis at two times and the survival axis at
+     two survivals." (the lines' angle, from 0 to 90 degrees, below 80:
+     the order of the clicks does not matter).
+3. `.pex_dg_values(map, px)`: the time and survival (an n x 2 matrix) of
+   points given in pixels (an n x 2 matrix).
+4. `.pex_dg_box(px, map)`: the text of the box of points. A point whose
+   time is below 0 by less than 2% of `time_range`, or whose survival is
+   below 0 or above `top` by less than 2% of `top`, is moved onto the
+   bound; a point at time 0 then has survival `top`. Values are rounded
+   to `digits`, put in order of time and then of survival from high to
+   low, and repeated lines left out. Returns a list: `text` (lines of
+   time, a tab and survival, with `digits` decimals), `n`, `moved` and
+   `repeated` (counts) and `percent` (`top == 100`). Stops, with the
+   point's row as the condition's `point`:
+   - "There are no points to put in the box: click the curve first."
+     (no `point`);
+   - "A point reads time -3.1, left of time 0: remove it (it is shown in
+     red) or set the axes again." (the first such point);
+   - "A point reads survival 1.08, above 1: ..." ("above 100");
+   - "A point reads survival -0.05, below 0: ...";
+   - "A point at time 0 reads survival 0.8: a Kaplan-Meier curve starts
+     at 1. Remove it (it is shown in red) or set the axes again." (more
+     than 2% of `top` below it; "starts at 100").
+   The values in the messages are rounded to the axis's `digits` and
+   written as R's `format()` writes them.
+5. `.pex_dg_server(input, output, session)`, called by
+   `.pex_fit_server()`, whose list gains `digitizer`: a list with
+   `state`, a reactive of the state (for the tests).
+   - The state: `image` (width and height, or NULL), `axes`, `next_axis`
+     (1 to 4, 5 once all are clicked), `points` (n x 2 pixels), `undo` (a
+     list of earlier points, the last 100), `bad` (the row of a refused
+     point, or NULL).
+   - `dg_image` (list(width, height), from the browser): the state starts
+     afresh (no axes, points, undo or note). Sizes that are not positive
+     whole numbers are ignored.
+   - `dg_click` (list(x, y, r)), ignored without an image, outside it or
+     when x or y is not a finite number (`r`, if not a positive number,
+     is 8):
+     in *Set the axes*, the next click is filled; after the fourth, a
+     click clears the four and is the first. When the fourth click gives
+     a map, *Click points* is chosen. In *Click points*, a point is added;
+     in *Remove points*, the nearest point within `r` pixels of the image
+     is removed, else the note is "No point within reach of the click."
+     Each change of the points saves the points before it for *Undo*.
+   - `dg_undo`: the points before the last change (nothing when none).
+     `dg_clear`: no points (saved for *Undo* when there were some).
+   - `dg_put`: `.pex_dg_box()`. Its text goes into `rb_points` and
+     `percent` into `rb_percent`; the note: "Put 94 points in the box:
+     times 0 to 62.34, survival 0.1563 to 1. Percentages is unticked, as
+     the survival axis goes to 1." ("ticked, as ... goes to 100"), then
+     "3 points just outside the axes were moved onto them." and "2
+     repeated points were left out." when there are such points. A
+     refusal is the note's error, and the point is shown in red until
+     the points or the axes change.
+   - `dg_prompt`: no image: "Choose the figure's image, drop it on the
+     box below or paste a screenshot of it."; *Set the axes*: "Click the
+     time axis at the first time." (... "Click the survival axis at the
+     second survival."), and once all are clicked the map's error or "The
+     axes are set: check them with the pointer, whose time and survival
+     show under the figure. Another click sets them anew."; *Click
+     points*: "Click the curve at both ends of each drop: 12 points.";
+     *Remove points*: "Click a point to remove it: 12 points." ("1 point",
+     "no points").
+   - The browser gets "pex-digitize" whenever any of these changes:
+     `axes` (four of c(x, y) or NULL), `points` (rows c(x, y)), `bad` (the
+     row from 0, or NULL) and `map` (NULL, or `m`, the inverse by rows,
+     `o`, the origin, and `digits`).
+6. `inst/pexeasy/www/pex-digitize.js`, loaded by both versions:
+   - The figure: *Choose a figure* (a file input made when clicked, not
+     in the page), a file dropped on the view, or an image pasted while
+     the section is shown and the focus is not in a text box. It is drawn
+     on white (a transparent figure reads as on paper), shown and sent as
+     `dg_image`. Above 40 million pixels, or unreadable, the pointer line
+     says so and nothing is sent.
+   - Zoom: *Fit* (the view's width, at most 100%), *-* and *+* through
+     25, 33, 50, 67, 100, 150, 200, 300, 400, 600 and 800%; pixels square
+     above 100%.
+   - The overlay: crosses for the axes' clicks, labelled T1, T2, S1 and
+     S2, circles for the points, the refused point in red; sizes kept on
+     screen at any zoom.
+   - A click on the figure: `dg_click` = {x, y, r: 8 / zoom} in the
+     image's pixels (an event, so the same click twice counts twice).
+   - The pointer line: "Time 12.31, survival 0.853" with the map's
+     digits; empty without a map or off the figure.
+7. `.pex_fit_ui()`: the published panel's paragraph begins "Read the
+   curve off its figure below, or with a digitizer such as
+   WebPlotDigitizer, clicking both ends of each drop, and paste the
+   points"; the section follows it. `.pex_ui()` loads
+   `pexeasy/pex-digitize.js`; `pex.css` styles the view.
+8. The guided note `fit` gains: "To read a published curve, show its
+   figure under Read the curve off its figure: set the axes with four
+   clicks, check them with the pointer, then click the curve at both
+   ends of each drop."
+
+Specification (10.42b).
+
+1. `dg_mode` gains "Trace a curve" (trace), after *Set the axes*; when
+   the fourth click gives a map, *Trace a curve* is chosen.
+2. `.pex_dg_region(map, axes, image)`: the pixels a trace looks at, as
+   c(x0, y0, x1, y1), first and last column and row, counted from 0:
+   from 3 pixels right of the survival axis's clicks (the larger x) to
+   10% of the time clicks' distance past the larger of their x (at most
+   the last column), and from 3% of the survival clicks' distance above
+   the higher of them (at least 0) to 3 pixels above the time axis's
+   clicks (the lower one). Stops: "Tracing needs the time axis across
+   the figure, from left to right, and the survival axis up it: click
+   the points of this figure instead." when time does not go mostly
+   right or survival does not go up; "The axes leave too small a part of
+   the figure to trace: set them again." under 20 by 20 pixels.
+3. The browser, in *Trace a curve*, with a region from R: the curve's
+   colour is the pixel within 3 pixels of the click farthest from the
+   background (the image's most common colour); a pixel is the curve's
+   when its distance from that colour is at most half the distance
+   between the curve's colour and the background's. It sends
+   `dg_trace` = {x, y, runs}: for each column of the region, the curve's
+   runs of rows as [top, bottom, top, bottom, ...] (rows from 0, both
+   ends in the run). Without a region, the click goes as `dg_click`.
+4. `.pex_dg_trace(runs, region, click)`: the step function traced, in
+   pixels, as a list: `steps`, a data frame of `x0`, `x1` (its first and
+   last columns' centres) and `y` (its level), from left to right, and
+   `stopped`, c(left, right): TRUE where the trace stopped at a gap
+   rather than at the region's edge. Stops:
+   - "The figure's pixels could not be read: choose the image again."
+     (runs not as described: a count other than the region's width, an
+     odd count, rows outside the region or not increasing);
+   - "There is no curve at the click: click on the curve's line." (no run
+     within 4 rows of the click in its column);
+   - "Click on a flat part of the curve, not on a drop or a mark." (the
+     run at the click is longer than the line and no short run within it
+     lies in the 5 columns on each side).
+   The line's width `w` is the median length of the runs nearest the
+   click row (within 4 rows) in its column and the 5 on each side, from
+   1 to 20; a run is long when longer than `w + 2`; a gap of up to
+   `max(5, round(0.03 * width))` columns is crossed. From the click's
+   column, the trace goes right, and left as right on the figure turned
+   over: in each column it takes the run within `w` of the current level
+   (nearest it), else, after a long run that went below it in the last
+   gap's span of columns, the run within `w` of that run's bottom less
+   `w / 2` (a drop); a short run's centre is the level of its column. The
+   levels are made non-decreasing in rows (`stats::isoreg()`); each run
+   of equal fitted levels is a step.
+5. `.pex_dg_steps_points(steps, map)`: the points of a step function:
+   the first step's start, both ends of each drop at the column half way
+   between two steps, and the last step's end, as pixels. Steps that end
+   before time 0 are left out, a step reaching past time 0 starting at
+   time 0.
+6. Server: `dg_trace`, with an image: no map, the region's or the
+   trace's error is the note; else the traced points that are not within
+   1 pixel of a point already there are added (saved for *Undo*); the
+   note: "Traced the curve from time 0 to 62.3: 57 drops, 116 points
+   added." Then "It stopped at time 4.1 going left, where the curve is
+   hidden or broken: click the curve before that time to trace on, or
+   click its points." ("going right", "after that time"). The message to
+   the browser gains `region`, drawn as a dashed box in *Trace a curve*.
+   The prompt: "Click a curve to trace it: its points are added to the
+   12 points."; without a map: "Set the axes first: tracing needs them."
+
+Plan (10.42a). (a) Write the test blocks in
+`tests/testthat/test-pex_app_digitize_f.R`; run them: they fail. (b)
+`R/pex_app_digitize_f.R`, items 1 to 5. (c) The fit page and the guided
+note (items 7, 8); `.pex_ui()` loads the script. (d) `pex-digitize.js`
+and `pex.css`. (e) Run the new blocks, then the fit, guided and app
+files. (f) A walkthrough in the desktop app with a figure drawn by R:
+choose, zoom, set the axes, read the pointer line at known points, click
+corners of the curve, remove, undo, clear, a point refused, Put and the
+box compared with R's values; paste and drop; no console error. (g) The
+web check gains a step: R's figure, the axes, three points and Put, the
+box as R gives it. (h) NEWS, the guide (page 6a), D128, CLAUDE.md, the
+function index; the full suite; a code review; commit.
+
+Plan (10.42b). (a) Test blocks; they fail. (b) Items 2, 4 to 6 in R; (c)
+item 3 in `pex-digitize.js`. (d) Run the blocks and the files of (e)
+above. (e) The walkthrough traces both arms of R's figure: the rebuilt
+data of each against the truth (the prototype's numbers), and the
+points against those of R's tracer on the browser's runs. (f) The web
+check traces one arm and compares the box with R's. (g) Docs, suite,
+review, commit as in 10.42a.
+
+Plan review (10.42a). Each item has its steps: 1 to 5 (b), 7 and 8 (c),
+6 (d). The test blocks (a) cover items 1 to 5 and 7 and 8 in R; item 6
+and the browser's side of item 5 can be reached only in a browser, by
+the walkthrough (f) and the web check (g). The review found three gaps,
+closed in the specification above: the numbers of a click come from the
+browser, so a click whose x or y is not a finite number is ignored and
+`r` defaults to 8; sizes of an image that are not positive whole
+numbers are ignored; and the angle between the axes is that of their
+lines, from 0 to 90 degrees, so that the order of the clicks on an axis
+does not matter. The image's size limit (40 million pixels) keeps a
+browser tab within its memory: a figure's pixels take 4 bytes each.
+
+Results (10.42a). The six new blocks pass (93 expectations) with no
+change to them. Beyond the specification: a new figure chooses *Set the
+axes* again, as its points need its own axes first; a paste goes to the
+figure unless the focus is in a box of text (a text area, an editable
+element or an input that takes text), so a paste after ticking a radio
+button still takes the screenshot; and the review's findings 2 and 3
+below change items 4 and 5. The desktop walkthrough used R's figure of
+two arms (800 by 560 pixels, marks of censoring, a legend): chosen with
+*Choose a figure*, with no file input added to the page, and shown at
+92%; the axes clicked where R drew them, 4% outside the ranges; the
+pointer read "Time 30.000, survival 0.5000", "Time 0.000, survival
+1.0000" and "Time 60.000, survival 0.0000" at those points; ten points
+at both ends of arm A's first five drops; remove, a click out of reach,
+undo, clear and undo; a point left of time 0 refused, drawn in red, then
+removed; Put, whose box equals R's `.pex_dg_box()` on the positions the
+browser sent (8 points, 2 repeated left out). At 150% the pixels show
+square, the pointer read "Time 29.996, survival 0.4996" at (30, 0.5) and
+a click landed 0.4 pixels of the figure from its target. A paste in a
+box of text stayed the box's; elsewhere it loaded the figure afresh. A
+text file dropped was refused with its message, the figure dropped
+loaded, and no console error showed. The web check's new step, "figure
+read", chooses R's figure, sends the axes and seven points at R's pixels
+as the page sends a click (Chromium puts a real click on a whole pixel
+of the window, so it cannot land on R's pixels), checks that a real
+click reaches R within a pixel of the window and that Undo takes it
+back, reads the pointer with R's decimals, and puts the points: the box,
+*Percentages* and the note are R's. The full suite fails where it failed
+at 10.41b (31 blocks).
+
+Code review (10.42a). Eight findings, all fixed. (1) After a refused
+Put, a Put that succeeded left the point red: each Put marks the point
+it refuses, and no other. (2) The note said that a point was moved onto
+the axes for clicks within a pixel of them, as at the start of nearly
+every curve: `moved` counts the points outside by more than half a
+pixel, and the map keeps a pixel's size on each axis (`pixel`). (3) With
+the second time typed after the four clicks, the mode stayed on *Set the
+axes*, and the next click, meant for the curve, set the axes anew:
+*Click points* is chosen when the axes become usable with their four
+clicks, by the last click or by a box typed after it. (4) *Fit* could go
+below 25% and fitted the width only, so that a tall figure's scroll bar
+could hide its right edge: it fits the width and the view's height,
+between 25% and 100%. (5) An image without a size was called too large,
+and any type of image was taken while the messages named four: PNG,
+JPEG, GIF, WebP and BMP are taken and named, and an image without a size
+"could not be read". (6) A file let go beside the box made the browser
+open it in place of the app: while the digitizer shows, a file let go
+where nothing takes files is refused. (7) Two one-line helpers used
+`function()`: they use `\()`. (8) Clicks 9.6 pixels apart were "10
+pixels apart": the distance is rounded down. The walkthrough, run again,
+showed fixes 1, 3, 4, 5 and 6: a point refused for a first time of -10
+lost its red when Put succeeded with 0; the axes completed by the second
+time typed chose *Click points*; a figure 4,000 pixels wide opened at
+25%; a text file was refused with the new message; a file let go beside
+the box was refused. The digitizer's blocks and the fit file pass again,
+the app file fails only where it failed at 10.41b, and the web check
+passes (101 s).

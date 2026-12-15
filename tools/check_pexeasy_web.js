@@ -9,14 +9,14 @@
 // Chromium, where the check does what a visitor would: it opens three
 // examples, one of them a decision tree, runs the one-way analysis of two of
 // them, reads a tornado diagram at the pointer, runs a PSA, reads its
-// acceptability curves at the pointer, downloads
-// the report and the methods, saves the model and opens it again, makes a
-// survival curve from its parameters and adds it, adds a set of samples
-// from a file and runs the PSA that draws it, opens a simulation file,
-// which the web version refuses, and opens a link in a new page. What the
-// app shows must be what R computes, and opening a model must not ask first
-// once its changes are saved, nor leave a step to undo or a change to save.
-// A console error, a page error or a request to another host fails the
+// acceptability curves at the pointer, downloads the report and the methods,
+// saves the model and opens it again, makes a survival curve from its
+// parameters and adds it, reads points off a Kaplan-Meier figure, adds a set
+// of samples from a file and runs the PSA that draws it, opens a simulation
+// file, which the web version refuses, and opens a link in a new page. What
+// the app shows must be what R computes, and opening a model must not ask
+// first once its changes are saved, nor leave a step to undo or a change to
+// save. A console error, a page error or a request to another host fails the
 // check, during a step or in the quiet second after it. The first failure
 // stops the check, with exit status 1.
 //
@@ -362,13 +362,13 @@ async function main() {
     fail(root + " has no index.html: build the web version first (tools/build_pexeasy_web.R).");
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
-  for (const key of ["hiv", "thr", "tree", "psa", "curve", "samples", "simulation_file",
-                     "refusal"]) {
+  for (const key of ["hiv", "thr", "tree", "psa", "curve", "figure", "samples",
+                     "simulation_file", "refusal"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
   }
-  const { hiv, thr, tree, psa, curve, samples } = expected;
+  const { hiv, thr, tree, psa, curve, figure, samples } = expected;
   const { chromium } = loadPlaywright();
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
   const t0 = Date.now();
@@ -507,6 +507,85 @@ async function main() {
         marked: document.getElementById("dl_json_nav").classList.contains("pex-unsaved")
       })), (found) => found.undo && !found.marked);
       return "its note, parameters and formula as R's; added, then undone";
+    });
+    await run("figure read", async () => {
+      await frame.check("input[name='fit_source'][value='published']");
+      await sent(frame, "fit_source", "published");
+      const text = (id) => frame.evaluate((id) => document.getElementById(id).innerText.trim(), id);
+      const count = (selector) => frame.evaluate((s) => document.querySelectorAll(s).length,
+                                                 selector);
+      // Chosen as a visitor chooses it: the figure stays in the browser.
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"),
+                                           frame.click("[data-pex-dg='choose']")]);
+      await chooser.setFiles(figure.file);
+      await waitUntil("R's prompt " + show(figure.prompt), () => text("dg_prompt"),
+                      (prompt) => prompt === figure.prompt);
+      for (const [id, value] of Object.entries(figure.boxes)) {
+        await frame.fill("#" + id, value);
+        await sent(frame, id, value);
+      }
+      // The axes and points at R's pixels, sent as the page sends a click: a
+      // real click lands on a whole pixel of the window.
+      const click = (xy) => frame.evaluate((xy) => window.Shiny.setInputValue(
+        "dg_click", { x: xy[0], y: xy[1], r: 8 }, { priority: "event" }), xy);
+      for (let i = 0; i < figure.axes.length; i++) {
+        await click(figure.axes[i]);
+        await waitUntil((i + 1) + " of the axes' clicks drawn", () => count("path.pex-dg-axis"),
+                        (k) => k === i + 1);
+      }
+      await waitUntil("Click points chosen", () => frame.evaluate(() =>
+        document.querySelector("input[name='dg_mode']:checked").value), (v) => v === "add");
+      const n = figure.points.length;
+      for (let i = 0; i < n; i++) {
+        await click(figure.points[i]);
+        await waitUntil((i + 1) + " points drawn", () => count("circle.pex-dg-point"),
+                        (k) => k === i + 1);
+      }
+      // A click of the pointer reaches R within a pixel of the window, and
+      // Undo takes it back; the line under the figure reads the pointer with
+      // R's decimals.
+      const zoom = await frame.evaluate(() => {
+        const img = document.querySelector(".pex-dg-img");
+        window.pexCheckSet = window.Shiny.setInputValue;
+        window.pexCheckClick = null;
+        window.Shiny.setInputValue = function (name, value) {
+          if (name === "dg_click") window.pexCheckClick = [value.x, value.y];
+          return window.pexCheckSet.apply(this, arguments);
+        };
+        return img.getBoundingClientRect().width / img.naturalWidth;
+      });
+      const image = frame.locator(".pex-dg-img");
+      const at = { x: figure.pointer[0] * zoom, y: figure.pointer[1] * zoom };
+      await image.click({ position: at, timeout: STEP_TIMEOUT });
+      await waitUntil((n + 1) + " points drawn", () => count("circle.pex-dg-point"),
+                      (k) => k === n + 1);
+      const got = await frame.evaluate(() => {
+        window.Shiny.setInputValue = window.pexCheckSet;
+        return window.pexCheckClick;
+      });
+      if (got === null || got.some((v, i) => Math.abs(v - figure.pointer[i]) > 1 / zoom)) {
+        fail("expected a click at " + show(figure.pointer) + " of the figure; R got " + show(got));
+      }
+      await frame.click("#dg_undo");
+      await waitUntil(n + " points drawn", () => count("circle.pex-dg-point"), (k) => k === n);
+      await image.hover({ position: at, timeout: STEP_TIMEOUT });
+      const number = (d) => (d > 0 ? "-?\\d+\\.\\d{" + d + "}" : "-?\\d+");
+      const reading = new RegExp("^Time " + number(figure.digits[0]) + ", survival " +
+                                 number(figure.digits[1]) + "$");
+      const line = await waitUntil("the pointer read with R's decimals " + show(figure.digits),
+                                   () => frame.evaluate(() =>
+                                     document.querySelector(".pex-dg-readout").innerText.trim()),
+                                   (t) => reading.test(t));
+      await frame.click("#dg_put");
+      await waitUntil("R's box " + show(figure.box), () => frame.inputValue("#rb_points"),
+                      (box) => box === figure.box);
+      await waitUntil("R's note " + show(figure.note), () => text("dg_note"),
+                      (note) => note === figure.note);
+      if ((await frame.isChecked("#rb_percent")) !== figure.percent) {
+        fail("expected Percentages " + (figure.percent ? "ticked" : "unticked"));
+      }
+      return "the figure chosen; its axes and " + n + " points drawn; a click within a pixel, " +
+        "undone; the pointer read (" + line + "); the box and the note as R's";
     });
     await run("set of samples", async () => {
       await openTab(frame, "Build", "5. Parameters");

@@ -408,11 +408,12 @@
       shiny::conditionalPanel(
         "input.fit_source == 'published'",
         shiny::p(class = "text-muted",
-                 "Read the curve with a digitizer such as WebPlotDigitizer, clicking both ends",
-                 "of each drop, and paste the points: time, then survival, one per line. Type",
-                 "the numbers at risk printed under the figure, from time 0, and the total",
-                 "number of events if the paper gives it. Rebuild each curve of the figure under",
-                 "its own name."),
+                 "Read the curve off its figure below, or with a digitizer such as",
+                 "WebPlotDigitizer, clicking both ends of each drop, and paste the points: time,",
+                 "then survival, one per line. Type the numbers at risk printed under the",
+                 "figure, from time 0, and the total number of events if the paper gives it.",
+                 "Rebuild each curve of the figure under its own name."),
+        .pex_dg_ui(),
         shiny::textInput("rb_name", "Name of the curve (for example the arm)", "",
                          width = "24rem"),
         bslib::layout_columns(
@@ -603,7 +604,8 @@
 # The page's logic. `model`, `set_model()` and `show_model()` are the app's:
 # each change of the model is one set_model() step, after which show_model()
 # shows the model again. Returns the page's state for tests: the file's data,
-# the rebuilt curves, the fits and the curve made from its parameters.
+# the rebuilt curves, the fits, the curve made from its parameters and the
+# digitizer's state (D128).
 .pex_fit_server <- function(input, output, session, model, set_model, show_model) {
   file_data <- shiny::reactiveVal(NULL)
   data_lines <- NULL
@@ -1107,5 +1109,6 @@
                              selected = keep("fit_to", m$states$name))
   })
 
-  list(data = file_data, rebuilt = rebuilt, fits = fits, curve = typed)
+  list(data = file_data, rebuilt = rebuilt, fits = fits, curve = typed,
+       digitizer = .pex_dg_server(input, output, session))
 }

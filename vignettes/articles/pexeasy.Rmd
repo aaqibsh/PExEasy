@@ -944,6 +944,22 @@ and it refuses numbers written with a decimal comma rather than guess what
 they mean. The data and the fits are not saved with the model; the
 parameters are.
 
+The points of a published curve can also be read in the app, under *Read
+the curve off its figure*. The figure's image is chosen, dropped on the page
+or pasted as a screenshot, and it stays in the browser, which sends the app
+only the positions clicked. Four clicks set the axes: on the time axis at two
+times and on the survival axis at two survivals, typed in the boxes above
+the figure, such as the first and last labels of each axis. The time and
+survival at the pointer then show under the figure, to check the axes
+against the figure's grid lines; a slanted scan reads right, as the clicks
+give each axis its direction. Clicks at both ends of each drop make the
+points, which *Remove points* and *Undo* take back, and *Put the points in
+the box* writes them in order, rounded to what a pixel of the figure can
+tell. A point just outside the axes is moved onto them, and a point at time
+0 takes survival 1 (or 100); a point further out, or at time 0 well below
+the top, is refused and shown in red. Zoomed in, up to 800%, each pixel of
+the figure shows as a square, for drops close together.
+
 The page's card *A curve from its parameters* makes the curve that
 `pex_survival_curve()` makes, from the parameters a publication gives: their
 name, the distribution, whose survival function is written beside its

@@ -2144,6 +2144,7 @@ pexeasy_app <- function(model = NULL) {
       shiny::tags$link(rel = "stylesheet", href = "pexeasy/pex.css"),
       shiny::tags$script(src = "pexeasy/pex-grid.js"),
       shiny::tags$script(src = "pexeasy/pex-app.js"),
+      shiny::tags$script(src = "pexeasy/pex-digitize.js"),
       # The web version (tools/build_pexeasy_web.R) sets this option.
       if (isTRUE(getOption("pexeasy.web"))) shiny::tags$script(src = "pexeasy/pex-web.js")),
     sidebar = bslib::sidebar(

@@ -4632,3 +4632,51 @@ later), **Open** (needs your input before going further).
   does not move its samples, and the PSA says so, as for a uniform
   parameter (D92). Should the samples be shifted so that their mean is
   the scenario's value instead?
+
+### D128. Kaplan-Meier curves read off figures — Adopted **[discuss]**
+- **What:** (10.42a) page 6a's card *Data*, for a published curve, has a
+  section *Read the curve off its figure*, in both views. The figure's
+  image is chosen, dropped on the page or pasted as a screenshot. Four
+  clicks set the axes, on the time axis at two times and on the survival
+  axis at two survivals typed in four boxes, after which *Click points*
+  is chosen; clicks at both ends of each drop make the points, which
+  *Remove points*, *Undo* and *Clear the points* take back. *Put the
+  points in the box* writes them, in order of time and then of survival
+  from high to low, into the box of points that the rebuild reads (D76),
+  and ticks *Percentages* when the survival axis goes to 100. The line
+  under the figure gives the time and survival at the pointer once the
+  axes are set, as under the app's plots (D123), and the figure zooms
+  from 25% to 800%. A new figure starts afresh, with *Set the axes*
+  chosen. (10.42b) a click traces a curve by its colour.
+- **Why:** reading the points with another program, such as
+  WebPlotDigitizer, was the one step of fitting survival curves that
+  left PEx Easy, and the slowest for occasional users: setting the axes,
+  then clicking both ends of each of dozens of drops.
+- **How:** the figure never leaves the browser: `pex-digitize.js`, which
+  both versions load, shows it and sends R only the positions clicked,
+  in the image's pixels; its file input is made when asked and never put
+  in the page, so Shiny does not bind it and send the image. R keeps the
+  axes and the points, works out times and survival and tells the
+  browser what to draw (`R/pex_app_digitize_f.R`), so the rules are
+  tested like the rest of the app and the same in both versions. As in
+  WebPlotDigitizer, the map from pixels to values is affine: the clicks
+  on each axis give its direction and scale, and the axes meet where the
+  figure's axes meet, so a figure scanned at a slant reads right. Values
+  are rounded to one decimal more than a pixel's size on each axis. A
+  point outside the axes by less than 2% of their range is moved onto
+  them and a point at time 0 takes survival 1 (or 100); a point further
+  out, or at time 0 more than 2% below the top, is refused and shown in
+  red; the note counts the points moved by more than half a pixel. The
+  axes are refused, with what to do, when a click is missing, a
+  value is not a number, the two values of an axis are the same, a
+  survival is outside 0 to 100, the clicks on an axis are under 10
+  pixels apart or the axes are at less than 80 degrees.
+- **Rejected:** the image sent to R (the desktop version would send it
+  to the server, and R would need a package to decode it, which the
+  browser does already); a map that takes the axes as horizontal and
+  vertical (a slanted scan reads wrong); reading the axes' labels by
+  themselves (it needs text recognition).
+- **[discuss]:** (1) the 2% margins of points moved onto the axes; (2)
+  the figure, the axes and the points are not saved with the model, as
+  page 6a's data and fits are not (D77): should the points be saved, so
+  that a reading can be checked later?

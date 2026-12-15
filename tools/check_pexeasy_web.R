@@ -12,8 +12,9 @@
 # decision tree, a PSA's summary with the app's seed and the line under its
 # acceptability curves with the pointer on them, the first line of the
 # methods, the analysis settings of the model saved after the PSA, a survival
-# curve made from its parameters, a set of samples read from a file with the
-# PSA that draws it, and the refusal of a simulation file.
+# curve made from its parameters, the points read off a Kaplan-Meier figure, a
+# set of samples read from a file with the PSA that draws it, and the refusal
+# of a simulation file.
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
 # passes, 1 otherwise.
@@ -175,6 +176,34 @@ main <- function(args) {
                                             small = TRUE),
                           .pex_fmt(sm$prob_cost_effective$prob, 3))),
     psa_note = I(set_psa$checks$message[set_psa$checks$section == "Samples"]))
+
+  # A Kaplan-Meier figure drawn by R and read on page 6a (Read the curve off
+  # its figure, R/pex_app_digitize_f.R): the axes and points clicked where R
+  # drew them, one point just above the survival axis and one twice, then
+  # put in the box: the box's text, Percentages and the note (input$dg_put).
+  # Pixels are rounded to 2 decimals, as the file keeps them. R's axes lie 4%
+  # of each range outside it.
+  if (!capabilities("png")) stop("This R cannot draw PNG files.", call. = FALSE)
+  figure_file <- file.path(work, "km.png")
+  grDevices::png(figure_file, width = 800, height = 560)
+  graphics::plot(NA, xlim = c(0, 60), ylim = c(0, 1), xlab = "Months", ylab = "Survival",
+                 las = 1)
+  graphics::lines(c(0, rep(c(5, 12, 20, 33, 47), each = 2), 60),
+                  rep(c(1, 0.9, 0.75, 0.6, 0.42, 0.3), each = 2), lwd = 2)
+  pixels <- \(time, survival) round(cbind(graphics::grconvertX(time, "user", "device"),
+                                          graphics::grconvertY(survival, "user", "device")), 2)
+  axes <- pixels(c(0, 60, -2.4, -2.4), c(-0.04, -0.04, 0, 1))
+  points <- pixels(c(0, 2.5, 5, 5, 5, 12, 12), c(1, 1.008, 1, 0.9, 0.9, 0.9, 0.75))
+  pointer <- pixels(30, 0.5)
+  grDevices::dev.off()
+  map <- .pex_dg_map(axes, list("0", "60", "0", "1"))
+  box <- .pex_dg_box(points, map)
+  rows <- \(m) lapply(seq_len(nrow(m)), \(i) m[i, ])
+  expected$figure <- list(
+    file = normalizePath(figure_file), prompt = paste0("Click ", .pex_dg_clicks[1L], "."),
+    boxes = list(dg_t2 = "60"), axes = rows(axes), points = rows(points),
+    pointer = pointer[1L, ], digits = map$digits, box = box$text, percent = box$percent,
+    note = .pex_dg_put_note(box))
 
   simulation_file <- file.path(work, "simulation.json")
   pex_write_json(pex_example("warden_ssd"), simulation_file)
