@@ -637,6 +637,32 @@ is not the mean of the curves of people of different ages, so for a varied
 population the mean of the curves of a few subgroups, weighted by their
 sizes, comes closer (Latimer 2011, NICE DSU Technical Support Document 14).
 
+In a Markov model, the probability that `pex_survival_fit()` writes for a
+transition is that of moving in a cycle if the curve were the only way
+out of the state. When a state has two ways out with such probabilities,
+say `p1` to progression and `p2` to death, using both as they are
+overstates the probability of leaving by `p1 * p2` each cycle. The
+probability of leaving is `1 - (1 - p1) * (1 - p2)`, and it can be shared
+between the two in proportion to their cumulative hazards in the cycle,
+`-log(1 - p1)` and `-log(1 - p2)`, with the share of progression as a
+calculation:
+
+```
+share1:          ifelse(p1 >= 1, 1, ifelse(p1 <= 0 | p2 >= 1, 0,
+                   log(1 - p1) / (log(1 - p1) + log(1 - p2))))
+to progression:  (1 - (1 - p1) * (1 - p2)) * share1
+to death:        (1 - (1 - p1) * (1 - p2)) * (1 - share1)
+```
+
+`ifelse()` gives the share its limits where a probability is 0 or 1, as
+at the last age of a life table, where the ratio can be 0/0 or Inf/Inf.
+This is exact when the hazards are constant within the cycle. A cohort
+still moves each person once a cycle at most, so someone who progresses
+and dies in the same cycle counts as progressed until the next: the error
+is of the order of the cycle length, and shorter cycles reduce it. The
+validation article compares such a model with flexsurv's multi-state
+vignette.
+
 ## Cure models
 
 Some people may never have the event, such as those cured by surgery. A

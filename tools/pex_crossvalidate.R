@@ -5046,6 +5046,364 @@ if (has("flexsurv", "survival", "numDeriv")) {
   checks$spline_fitted <- do.call(rbind, spline_fit_rows)
 }
 
+# flexsurv: its vignettes ----------------------------------------------------------
+
+if (has("flexsurv", "survival")) {
+  # The vignettes of flexsurv 2.4.0: the user guide (Jackson 2016), the
+  # supplementary examples, multi-state modelling and standardized survival
+  # measures. A number that depends on the cycles (a median, a mean, a share
+  # in a state) is PEx Easy's with cycles of length h / 2, allowed twice its
+  # change from cycles of length h: for an error of order p >= 1 in the
+  # cycle length, that change is 2^p - 1 times the finer run's error, so at
+  # least that error. A median by straight lines between cycle boundaries
+  # has the error u (1 - u) h^2 c / 2, with u its place in its cycle and c
+  # the curve's curvature over its slope there; halving the cycle moves it
+  # to 2u or 2u - 1, and the change, u h^2 c / 4 or (1 - u) h^2 c / 4, is
+  # again at least the finer run's error. The reference's own error is added
+  # where it has one.
+  checks$flexsurv_vignettes <- local({
+    source <- version_of("flexsurv")
+    years_text <- \(t) paste(t, ifelse(t == 1, "year", "years"))
+    # A partitioned survival model with a strategy per curve of x, named by
+    # the column `by` of its formulas, undiscounted and with a utility of 1,
+    # so that its life years are the time under each curve.
+    curves_model <- function(x, by, h, years) {
+      m <- pex_model(
+        name = "Fitted curves", type = "psm",
+        settings = pex_settings(cycle_length = h, n_cycles = round(years / h),
+                                discount_costs = 0, discount_effects = 0),
+        states = data.frame(name = c("Alive", "Dead"), dead = c(FALSE, TRUE)),
+        strategies = x$formulas[[by]],
+        curves = data.frame(strategy = x$formulas[[by]], state = "Alive",
+                            expression = x$formulas$survival),
+        state_values = data.frame(state = "Alive", value = "utility", expression = "1"))
+      pex_add_survival_fit(m, x)
+    }
+    # f(h) gives the results with cycles of length h: the results with
+    # cycles of h / 2, and twice their change from cycles of h.
+    halving <- function(f, h) {
+      fine <- f(h / 2)
+      list(value = fine, allowed = 2 * abs(f(h) - fine))
+    }
+
+    # The user guide: seven models of the recurrence-free survival in bc by
+    # prognostic group. fs3, sp2 and sp4 have the group's coefficients on an
+    # ancillary parameter too (sigma; gamma1; gamma1 and gamma2).
+    bc <- flexsurv::bc
+    groups <- c("Good", "Medium", "Poor")
+    by_group <- data.frame(group = groups)
+    f <- survival::Surv(recyrs, censrec) ~ group
+    guide <- list(
+      fs1 = flexsurv::flexsurvreg(f, data = bc, dist = "weibull"),
+      fs2 = flexsurv::flexsurvreg(f, data = bc, dist = "gengamma"),
+      fs3 = flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group + sigma(group),
+                                  data = bc, dist = "gengamma"),
+      sp1 = flexsurv::flexsurvspline(f, data = bc, k = 1, scale = "odds"),
+      sp2 = flexsurv::flexsurvspline(survival::Surv(recyrs, censrec) ~ group + gamma1(group),
+                                     data = bc, k = 1, scale = "odds"),
+      sp3 = flexsurv::flexsurvspline(f, data = bc, k = 1, scale = "hazard"),
+      sp4 = flexsurv::flexsurvspline(
+        survival::Surv(recyrs, censrec) ~ group + gamma1(group) + gamma2(group), data = bc,
+        k = 1, scale = "hazard"))
+    guide_labels <- c(fs1 = "Weibull (fs1)", fs2 = "Generalized gamma (fs2)",
+                      fs3 = "Generalized gamma (fs3)", sp1 = "Spline (sp1)",
+                      sp2 = "Spline (sp2)", sp3 = "Spline (sp3)", sp4 = "Spline (sp4)")
+
+    # The guide's table of -2 log-likelihoods, numbers of parameters and
+    # AICs, for the four models that pex_fit_survival() fits (a group on the
+    # location only), within 1e-4: flexsurv's fs2 stops 1.6e-5 short of the
+    # maximum at optim's default tolerance.
+    own <- c(fs1 = "weibull", fs2 = "gengamma", sp1 = "spline_odds_1", sp3 = "spline_1")
+    fitted <- pex_fit_survival(bc, "recyrs", "censrec", "rfs", group = "group",
+                               distributions = unname(own))
+    fit_table <- attr(fitted, "table")
+    table_label <- "The user guide's table of fits to bc, fitted by PEx Easy"
+    table_rows <- lapply(names(own), function(nm) {
+      row <- fit_table[fit_table$distribution == own[[nm]], ]
+      if (!isTRUE(row$converged)) {
+        return(compare("flexsurv user guide fit", source, table_label,
+                       paste0(guide_labels[[nm]], ": converged"), "", 0, 1, 0))
+      }
+      fit <- guide[[nm]]
+      compare("flexsurv user guide fit", source, table_label,
+              paste0(guide_labels[[nm]], ": ", c("-2 log-likelihood", "parameters", "AIC")), "",
+              c(-2 * row$log_likelihood, row$parameters, row$aic),
+              c(-2 * fit$loglik, fit$npars, fit$AIC), c(1e-4, 0, 1e-4))
+    })
+
+    # The curves read by pex_survival_fit(): each group's survival at the
+    # ends of years 1, 2, 5 and 10 in a partitioned survival model, and the
+    # guide's 5-year survival of the baseline group under sp1, which its code
+    # computes without sp1's scale (psurvspline()'s default is the hazard
+    # scale, which gives 0.690 for 0.729): here with scale = "odds".
+    read_times <- c(1, 2, 5, 10)
+    read_label <- "The user guide's curves of bc, read from flexsurv"
+    read_survival <- function(x) {
+      curves <- .pex_survival_curves(pex_run(curves_model(x, "group", 1, max(read_times))),
+                                     "check")
+      vapply(curves, \(cv) cv[match(read_times, cv$time), "Alive (overall survival)"],
+             numeric(length(read_times)))
+    }
+    read_rows <- lapply(c("fs3", "sp1", "sp2", "sp4"), function(nm) {
+      fit <- guide[[nm]]
+      x <- pex_survival_fit(fit, "rfs")
+      ours <- read_survival(x)
+      reference <- summary(fit, newdata = by_group, t = read_times, type = "survival",
+                           ci = FALSE, tidy = TRUE)$est
+      rows <- rbind(
+        compare("flexsurv vignette", source, read_label,
+                paste0(guide_labels[[nm]], ": parameters"), "",
+                sum(x$parameters$dist != "fixed"), fit$npars, 0),
+        compare("flexsurv vignette", source, read_label,
+                rep(paste0(guide_labels[[nm]], ": survival at ", years_text(read_times)),
+                    length(groups)),
+                rep(groups, each = length(read_times)), c(ours), reference, exact(reference)))
+      if (nm == "sp1") {
+        gamma <- fit$res[c("gamma0", "gamma1", "gamma2"), "est"]
+        baseline <- 1 - flexsurv::psurvspline(5, gamma = gamma, knots = fit$knots, scale = "odds")
+        rows <- rbind(rows, compare(
+          "flexsurv vignette", source, read_label,
+          paste("Spline (sp1): 5-year survival of the baseline group,",
+                "1 - psurvspline(5, ..., scale = \"odds\")"),
+          "Good", ours[match(5, read_times), "Good"], baseline, exact(baseline)))
+      }
+      rows
+    })
+
+    # fs1's medians by group, from a partitioned survival model over 20
+    # years with weekly and half-weekly cycles.
+    median_weibull <- \(shape, scale) stats::qweibull(0.5, shape = shape, scale = scale)
+    x <- pex_survival_fit(guide$fs1, "rfs")
+    medians <- function(h) {
+      s <- pex_survival_summary(pex_run(curves_model(x, "group", h, 20)))
+      s$median[match(groups, s$strategy)]
+    }
+    run <- halving(medians, 1 / 52)
+    reference <- summary(guide$fs1, fn = median_weibull, t = 1, newdata = by_group,
+                         ci = FALSE, tidy = TRUE)$est
+    median_rows <- compare("flexsurv cycles", source, "The user guide's medians of fs1",
+                           "Weibull (fs1): median (years)", groups, run$value, reference,
+                           run$allowed + exact(reference))
+
+    # The supplementary examples' fs2, the guide's fs3: its medians and its
+    # restricted means to 100 years, from a partitioned survival model over
+    # 100 years with monthly and half-monthly cycles. flexsurv integrates the
+    # curve with R's integrate() at its default tolerance, whose own estimate
+    # of its error, from the same call with the same parameters, is allowed
+    # too.
+    fit <- guide$fs3
+    x <- pex_survival_fit(fit, "rfs")
+    summaries <- function(h) {
+      s <- pex_survival_summary(pex_run(curves_model(x, "group", h, 100)))
+      s <- s[match(groups, s$strategy), ]
+      c(s$median, s$mean)
+    }
+    run <- halving(summaries, 1 / 12)
+    reference <- c(
+      summary(fit, type = "median", newdata = by_group, ci = FALSE, tidy = TRUE)$est,
+      summary(fit, type = "rmst", t = 100, newdata = by_group, ci = FALSE, tidy = TRUE)$est)
+    integral <- function(what) {
+      function(mu, sigma, Q) {
+        mapply(function(mu, sigma, Q) {
+          stats::integrate(function(end) {
+            (1 - flexsurv::pgengamma(end, mu, sigma, Q)) /
+              (1 - flexsurv::pgengamma(0, mu, sigma, Q))
+          }, 0, 100)[[what]]
+        }, mu, sigma, Q)
+      }
+    }
+    of_groups <- function(fn) {
+      summary(fit, fn = fn, t = 100, newdata = by_group, ci = FALSE, tidy = TRUE)$est
+    }
+    stopifnot(max(abs(of_groups(integral("value")) - reference[4:6])) < 1e-12)
+    examples_rows <- compare(
+      "flexsurv cycles", source,
+      "The supplementary examples' fs2: medians and restricted means",
+      rep(c("Generalized gamma (fs2): median (years)",
+            "Generalized gamma (fs2): restricted mean to 100 years"), each = 3),
+      rep(groups, 2), run$value, reference,
+      run$allowed + c(exact(reference[1:3]), of_groups(integral("abs.error"))))
+
+    # The multi-state vignette: bronchiolitis obliterans syndrome (BOS) after
+    # lung transplants, bosms3, with the states No BOS, BOS and Death, in a
+    # Markov cohort. A cycle's probability of leaving No BOS, 1 - (1 - p1)
+    # (1 - p2) from the probabilities p1 (of BOS) and p2 (of death) of each
+    # transition alone, goes to each by its share of their cumulative
+    # hazards in the cycle, Hk = -log(1 - pk): exact when the hazards are
+    # constant within the cycle. `p` holds the probability formulas of the
+    # transitions No BOS to BOS, No BOS to Death and, unless BOS is
+    # absorbing, BOS to Death, of the curves `fits`.
+    bosms3 <- flexsurv::bosms3
+    bos_states <- c("No BOS", "BOS", "Death")
+    tmat <- rbind(c(NA, 1, 2), c(NA, NA, 3), c(NA, NA, NA))
+    bos_trace <- function(p, fits, h, years, start = "No BOS") {
+      m <- pex_model(
+        name = "Bronchiolitis obliterans syndrome", type = "markov",
+        settings = pex_settings(cycle_length = h, n_cycles = round(years / h),
+                                discount_costs = 0, discount_effects = 0),
+        states = data.frame(name = bos_states, dead = c(FALSE, FALSE, TRUE)),
+        strategies = "Fitted",
+        calculations = data.frame(name = c("p1", "p2", "H1", "H2"), description = "",
+                                  expression = c(p[1:2], "-log(1 - p1)", "-log(1 - p2)")),
+        transitions = data.frame(
+          strategy = "Fitted",
+          from = c("No BOS", "No BOS", "No BOS", "BOS", "BOS", "Death"),
+          to = c("No BOS", "BOS", "Death", "BOS", "Death", "Death"),
+          expression = c("C", "(1 - (1 - p1) * (1 - p2)) * H1 / (H1 + H2)",
+                         "(1 - (1 - p1) * (1 - p2)) * H2 / (H1 + H2)", "C",
+                         if (length(p) == 2L) "0" else p[3], "1")),
+        state_values = data.frame(strategy = "Fitted", state = "No BOS", value = "utility",
+                                  expression = "1"),
+        initial_shares = if (start != "No BOS") {
+          data.frame(strategy = "Fitted", state = bos_states,
+                     expression = ifelse(bos_states == start, "1", "0"))
+        })
+      for (x in fits) m <- pex_add_survival_fit(m, x)
+      pex_run(m)$trace[[1L]]
+    }
+    # The shares of the three states at 5 and 10 years, from each start: a
+    # matrix with a row per time and a column per state.
+    at_5_10 <- \(tr, h) tr[round(c(5, 10) / h) + 1L, , drop = FALSE]
+    share_text <- function(start) {
+      paste0("Starting in ", start, ": share in ", rep(bos_states, each = 2), " at ",
+             c(5, 10), " years")
+    }
+
+    # The clock-forward Weibull model, one fit with the transition as a
+    # covariate of the scale and the shape, against pmatrix.fs(), whose ODE
+    # solver (deSolve's lsoda at its default tolerances of 1e-6) is allowed
+    # 1e-5. A cohort moves each person once a cycle at most, so those who
+    # reach BOS and die within a cycle stay in BOS until the next: the error
+    # is first order in the cycle length.
+    cfwei <- flexsurv::flexsurvreg(
+      survival::Surv(Tstart, Tstop, status) ~ trans + shape(trans), data = bosms3,
+      dist = "weibull")
+    x <- pex_survival_fit(cfwei, "bos")
+    pm <- flexsurv::pmatrix.fs(cfwei, t = c(5, 10), trans = tmat)
+    forward_rows <- lapply(bos_states[1:2], function(start) {
+      run <- halving(\(h) at_5_10(bos_trace(x$formulas$probability, list(x), h, 10, start), h),
+                     1 / 52)
+      i <- match(start, bos_states)
+      reference <- rbind(pm[["5"]][i, ], pm[["10"]][i, ])
+      compare("flexsurv cycles", source,
+              "The multi-state vignette's clock-forward Weibull model (cfwei)",
+              share_text(start), "", c(run$value), c(reference), c(run$allowed) + 1e-5)
+    })
+
+    # The competing risks from No BOS, BOS absorbing: the shares that ever
+    # reach BOS and Death, from two Weibull or two exponential fits, against
+    # pmatrix.fs() at 100,000 years (plus 1e-5) and, for the exponential,
+    # rate12 / (rate12 + rate13). The cohort runs for 200 years, and the
+    # share still in No BOS then is allowed too.
+    tmat_nobos <- rbind("No BOS" = c(NA, 1, 2), "BOS" = c(NA, NA, NA), "Death" = c(NA, NA, NA))
+    nobos_fit <- function(k, dist) {
+      flexsurv::flexsurvreg(survival::Surv(years, status) ~ 1, data = bosms3[bosms3$trans == k, ],
+                            dist = dist)
+    }
+    competing_rows <- lapply(c("weibull", "exponential"), function(dist) {
+      to_bos <- nobos_fit(1, dist)
+      to_death <- nobos_fit(2, dist)
+      both <- flexsurv::fmsm(to_bos, to_death, trans = tmat_nobos)
+      reference <- flexsurv::pmatrix.fs(both, from = 1, t = 100000)["No BOS", c("BOS", "Death")]
+      fits <- list(pex_survival_fit(to_bos, "bos"), pex_survival_fit(to_death, "death"))
+      p <- c(fits[[1L]]$formulas$probability, fits[[2L]]$formulas$probability)
+      run <- halving(\(h) bos_trace(p, fits, h, 200)[round(200 / h) + 1L, ], 1 / 12)
+      left <- run$value[["No BOS"]]
+      label <- if (dist == "weibull") "Weibull" else "Exponential"
+      rows <- compare("flexsurv cycles", source,
+                      "The multi-state vignette's competing risks from No BOS",
+                      paste0(label, ": share that ever reaches ", c("BOS", "Death")), "",
+                      run$value[c("BOS", "Death")], unname(reference),
+                      run$allowed[c("BOS", "Death")] + 1e-5 + left)
+      if (dist == "exponential") {
+        rate <- c(to_bos$res["rate", "est"], to_death$res["rate", "est"])
+        closed <- rate[1L] / sum(rate)
+        rows <- rbind(rows, compare(
+          "flexsurv cycles", source, "The multi-state vignette's competing risks from No BOS",
+          "Exponential: share that ever reaches BOS, rate12 / (rate12 + rate13)", "",
+          run$value[["BOS"]], closed, run$allowed[["BOS"]] + exact(closed) + left))
+      }
+      rows
+    })
+
+    # The clock-reset Weibull model, whose risk of death after BOS counts the
+    # time since BOS (time in state), and which flexsurv simulates
+    # (pmatrix.simfs()). Its exact probabilities, from flexsurv's hazards and
+    # survival of each transition at the fit's estimates (pars.fmsm()): from
+    # No BOS, S1 S2 in No BOS and, in BOS, the integral over the time u of BOS
+    # of h1(u) S1(u) S2(u) S3(t - u), by integrate(), whose reported error is
+    # allowed too; from BOS, S3 in BOS.
+    crwei <- flexsurv::flexsurvreg(survival::Surv(years, status) ~ trans + shape(trans),
+                                   data = bosms3, dist = "weibull")
+    x <- pex_survival_fit(crwei, "bos", clock = "time_in_state")
+    pars <- flexsurv::pars.fmsm(crwei, trans = tmat)
+    surv <- function(k, t) {
+      crwei$dfns$p(t, pars[[k]][1, "shape"], pars[[k]][1, "scale"], lower.tail = FALSE)
+    }
+    hazard <- \(k, t) crwei$dfns$h(t, pars[[k]][1, "shape"], pars[[k]][1, "scale"])
+    exact_shares <- function(start, t) {
+      if (start == "BOS") {
+        return(list(share = c(0, surv(3, t), 1 - surv(3, t)), error = c(0, 0, 0)))
+      }
+      stay <- surv(1, t) * surv(2, t)
+      bos <- stats::integrate(\(u) hazard(1, u) * surv(1, u) * surv(2, u) * surv(3, t - u), 0, t,
+                              rel.tol = 1e-10)
+      list(share = c(stay, bos$value, 1 - stay - bos$value),
+           error = c(0, bos$abs.error, bos$abs.error))
+    }
+    reset_rows <- lapply(bos_states[1:2], function(start) {
+      run <- halving(\(h) at_5_10(bos_trace(x$formulas$probability, list(x), h, 10, start), h),
+                     1 / 52)
+      ref <- lapply(c(5, 10), \(t) exact_shares(start, t))
+      reference <- rbind(ref[[1L]]$share, ref[[2L]]$share)
+      error <- rbind(ref[[1L]]$error, ref[[2L]]$error)
+      compare("flexsurv cycles", paste0(source, "'s hazards, integrated"),
+              "The multi-state vignette's clock-reset Weibull model (crwei)",
+              share_text(start), "", c(run$value), c(reference),
+              c(run$allowed) + c(error) + exact(c(reference)))
+    })
+
+    # The standardized survival vignette: model.weibull.sep, a Weibull with
+    # proportional hazards by group2 (Good against Medium or Poor), the group
+    # on the shape too. With group2 its only covariate, standsurv()'s curve
+    # standardized at a group is that group's curve: survival and restricted
+    # means at 1 to 7 years, from a partitioned survival model over 7 years
+    # (the restricted means are pex_horizon()'s life years).
+    bc2 <- transform(bc, group2 = ifelse(group == "Good", "Good", "Medium/Poor"))
+    sep <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ group2,
+                                 anc = list(shape = ~ group2), data = bc2, dist = "weibullPH")
+    at <- list(list(group2 = "Good"), list(group2 = "Medium/Poor"))
+    x <- pex_survival_fit(sep, "rfs")
+    sep_runs <- function(h) {
+      res <- pex_run(curves_model(x, "group2", h, 7))
+      k <- round((1:7) / h)
+      horizon <- pex_horizon(res)
+      list(survival = vapply(.pex_survival_curves(res, "check"),
+                             \(cv) cv[k + 1L, "Alive (overall survival)"], numeric(7)),
+           life_years = vapply(x$formulas$group2, \(s) horizon$ly[horizon$strategy == s][k],
+                               numeric(7)))
+    }
+    coarse <- sep_runs(1 / 52)
+    fine <- sep_runs(1 / 104)
+    std <- function(type) {
+      s <- flexsurv::standsurv(sep, type = type, at = at, t = 1:7)
+      c(s$at1, s$at2)
+    }
+    sep_label <- "The standardized survival vignette's model.weibull.sep"
+    sep_rows <- rbind(
+      compare("flexsurv vignette", source, paste0(sep_label, ": survival"),
+              rep(paste("survival at", years_text(1:7)), 2), rep(x$formulas$group2, each = 7),
+              c(fine$survival), std("survival"), exact(std("survival"))),
+      compare("flexsurv cycles", source, paste0(sep_label, ": restricted means"),
+              rep(paste("restricted mean to", years_text(1:7)), 2),
+              rep(x$formulas$group2, each = 7), c(fine$life_years), std("rmst"),
+              2 * abs(c(coarse$life_years) - c(fine$life_years)) + exact(std("rmst"))))
+
+    do.call(rbind, c(table_rows, read_rows, list(median_rows, examples_rows), forward_rows,
+                     competing_rows, reset_rows, list(sep_rows)))
+  })
+}
+
 # Guyot's algorithm: patient data from published curves --------------------------------
 
 if (has("IPDfromKM", "survival")) {

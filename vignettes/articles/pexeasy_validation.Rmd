@@ -68,7 +68,8 @@ estimates, against voi's Gaussian process for groups of five or more
 parameters and the estimates of voi's overview and plots vignettes, and
 against closed forms;
 and, for survival curves fitted to data, read from fitted models or made
-from published parameters, against flexsurv, flexsurvcure and survival. Patient data
+from published parameters, against flexsurv, flexsurvcure and survival,
+including the computations of flexsurv's vignettes. Patient data
 rebuilt from published Kaplan-Meier curves are checked against the authors'
 own code of the algorithm and a published trial. This article shows
 every comparison and
@@ -119,6 +120,9 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] %in% c("dampack value of information",
                                              "voi EVPPI curve"))
                     "within 2 standard errors (see below)"
+                  else if (g$check[1] == "flexsurv user guide fit") "within 1e-4 (see below)"
+                  else if (g$check[1] == "flexsurv cycles")
+                    "within twice the change from halving the cycles (see below)"
                   else if (is_exact(g)) "exact"
                   else if (g$check[1] %in% c("EVPPI", "EVPPI of groups", "voi EVPPI"))
                     "within 1% of the EVPPI (see below)"
@@ -2098,6 +2102,251 @@ The hazards that `plot()` draws for these curves agree with flexsurv's
 hazards at five times, for each group (largest relative difference
 `r sci(max(spline_haz$relative))`).
 
+# flexsurv's vignettes
+
+```{r, echo = FALSE}
+fv_of <- \(model) results[results$model == model, ]
+fv_fit <- fv_of("The user guide's table of fits to bc, fitted by PEx Easy")
+fv_read <- fv_of("The user guide's curves of bc, read from flexsurv")
+fv_medians <- fv_of("The user guide's medians of fs1")
+fv_examples <- fv_of("The supplementary examples' fs2: medians and restricted means")
+fv_forward <- fv_of("The multi-state vignette's clock-forward Weibull model (cfwei)")
+fv_competing <- fv_of("The multi-state vignette's competing risks from No BOS")
+fv_reset <- fv_of("The multi-state vignette's clock-reset Weibull model (crwei)")
+fv_sep_surv <- fv_of("The standardized survival vignette's model.weibull.sep: survival")
+fv_sep_rmst <- fv_of("The standardized survival vignette's model.weibull.sep: restricted means")
+stopifnot(nrow(fv_fit) == 12, nrow(fv_read) == 53, nrow(fv_medians) == 3,
+          nrow(fv_examples) == 6, nrow(fv_forward) == 12, nrow(fv_competing) == 5,
+          nrow(fv_reset) == 12, nrow(fv_sep_surv) == 14, nrow(fv_sep_rmst) == 14)
+fv_version <- sub("^flexsurv ", "", fv_fit$source[1])
+fv_part <- \(rows, what) rows[endsWith(rows$quantity, what), ]
+fv_ll <- fv_part(fv_fit, ": -2 log-likelihood")
+fv_fs2 <- fv_ll[startsWith(fv_ll$quantity, "Generalized gamma (fs2)"), ]
+fv_base <- fv_read[grepl("psurvspline", fv_read$quantity), ]
+# A table of compared numbers after the columns of `lead`, with the allowed
+# difference; `reference` heads the reference's column.
+fv_show <- function(lead, rows, reference = "flexsurv") {
+  out <- data.frame(lead, "PEx Easy" = num(rows$pex), Reference = num(rows$reference),
+                    Difference = dif(rows$difference), Allowed = dif(rows$allowed),
+                    check.names = FALSE)
+  names(out)[ncol(lead) + 2] <- reference
+  knitr::kable(out, row.names = FALSE, align = c(rep("l", ncol(lead)), rep("r", 4)))
+}
+# The start, state and years of the multi-state rows, each start once.
+fv_shares <- function(rows) {
+  q <- rows$quantity
+  lead <- data.frame(Start = sub("^Starting in (.*): share .*$", "\\1", q),
+                     State = sub("^.*: share in (.*) at .*$", "\\1", q),
+                     Years = sub("^.* at ([0-9]+) years$", "\\1", q))
+  lead$Start[duplicated(lead$Start)] <- ""
+  lead
+}
+```
+
+flexsurv `r fv_version` has five vignettes: its user guide (Jackson 2016),
+"Supplementary examples of using flexsurv", "Multi-state modelling with
+flexsurv", "Calculating standardized survival measures in flexsurv" and a
+reference of its distributions, which computes nothing. The check repeats,
+on the same data, what PEx Easy can compute of the other four.
+
+A number that depends on the cycles, such as a median, a restricted mean
+or the share of a cohort in a state, is PEx Easy's with cycles of length
+*h*/2, and it is allowed twice its change from cycles of length *h*, plus
+the reference's own error where it has one. If the error is of order *p*
+of at least 1 in the cycle length, that change is 2^*p*^ − 1 times the
+error with the shorter cycles, so the allowance is at least twice that
+error. A median, read off the curve by straight lines between the ends of
+cycles, has an error of order 2 that depends on where the median falls in
+its cycle, and the change from halving the cycles is again at least the
+error with the shorter cycles, wherever it falls.
+
+## The user guide
+
+The guide fits seven models to `bc`, the recurrence-free survival of 686
+women with breast cancer, by prognostic group: a Weibull (fs1), a
+generalized gamma (fs2), the same with the group also on sigma (fs3), a
+spline on the odds scale with one internal knot (sp1), the same with the
+group also on gamma1 (sp2), a spline on the hazard scale with one knot
+(sp3) and the same with the group also on gamma1 and gamma2 (sp4). Of its
+table of their −2 log-likelihoods, numbers of parameters and AICs, the
+four models with the group on the location only are those that
+`pex_fit_survival()` fits itself, and its fits have the same numbers of
+parameters and log-likelihoods at least as high:
+
+```{r, echo = FALSE}
+fv_aic <- fv_part(fv_fit, ": AIC")
+knitr::kable(data.frame(Model = sub(": .*", "", fv_ll$quantity),
+                        Parameters = num(fv_part(fv_fit, ": parameters")$reference),
+                        "-2 log-likelihood, PEx Easy" = num(fv_ll$pex),
+                        "-2 log-likelihood, flexsurv" = num(fv_ll$reference),
+                        "AIC, PEx Easy" = num(fv_aic$pex), "AIC, flexsurv" = num(fv_aic$reference),
+                        Difference = dif(fv_ll$difference), check.names = FALSE),
+             row.names = FALSE, align = "lrrrrrr")
+```
+
+flexsurv's −2 log-likelihood of fs2 is
+`r dif(-fv_fs2$difference)` above PEx Easy's, as its optimizer stops
+short of the maximum at its default tolerance, so each −2 log-likelihood
+and AIC is allowed 1e-4 (the guide prints them to one decimal).
+
+`pex_survival_fit()` reads all seven fits. Curves like fs1, fs2, sp1 and
+sp3 are compared in *Curves from fitted models*; in fs3, sp2 and sp4 the
+group also changes an ancillary parameter, whose coefficients the
+formulas add to it as flexsurv does. These three and sp1 each have the
+fit's number of parameters, and their survival in each group at 1, 2, 5
+and 10 years, in a partitioned survival model with yearly cycles, is
+flexsurv's (`summary(fit, type = "survival")`):
+
+```{r, echo = FALSE}
+fv_on <- c("Generalized gamma (fs3)" = "mu, sigma", "Spline (sp1)" = "gamma0",
+           "Spline (sp2)" = "gamma0, gamma1", "Spline (sp4)" = "gamma0, gamma1, gamma2")
+fv_curve <- sub(": .*", "", fv_read$quantity)
+knitr::kable(do.call(rbind, lapply(split(fv_read, factor(fv_curve, unique(fv_curve))),
+                                   function(g) {
+  curve <- sub(": .*", "", g$quantity[1])
+  at <- grepl(": survival at", g$quantity)
+  data.frame(Curve = curve, "The group changes" = unname(fv_on[curve]),
+             Parameters = num(g$reference[endsWith(g$quantity, ": parameters")]),
+             "Survival values" = sum(at), "Largest difference" = dif(max(abs(g$difference[at]))),
+             check.names = FALSE)
+})), row.names = FALSE, align = "llrrr")
+```
+
+The guide then computes sp1's 5-year survival of the baseline group, Good,
+as `1 - psurvspline(5, gamma = gamma, knots = sp1$knots)`. sp1 is a spline
+on the odds scale, but `psurvspline()` takes the hazard scale unless given
+`scale = "odds"`, so this gives 0.690, the survival of another curve,
+rather than the 0.729 of `summary()`. With the scale given it gives
+`r num(fv_base$reference)`, PEx Easy's survival (difference
+`r dif(fv_base$difference)`).
+
+The guide's medians of fs1 by group, from
+`summary(fs1, fn = median.weibull, t = 1)`, are compared with
+`pex_survival_summary()` of a partitioned survival model over 20 years,
+which reads the median off the curve by straight lines between the ends
+of cycles, here of 1/104 year:
+
+```{r, echo = FALSE}
+fv_show(data.frame(Group = fv_medians$strategy), fv_medians)
+```
+
+## The supplementary examples
+
+The supplementary examples fit the guide's fs3 again, as their fs2, and
+print its medians and its restricted means to 100 years by group
+(`summary(type = "median")` and `summary(type = "rmst", t = 100)`).
+`pex_survival_summary()` gives them from a partitioned survival model over
+100 years with cycles of 1/24 year, the mean by the trapezoid rule.
+flexsurv works out a restricted mean with R's `integrate()` at its default
+tolerance, so each is also allowed the error that `integrate()` reports
+for it:
+
+```{r, echo = FALSE}
+fv_show(data.frame(Group = fv_examples$strategy,
+                   Quantity = ifelse(grepl("median", fv_examples$quantity), "Median (years)",
+                                     "Restricted mean to 100 years")),
+        fv_examples)
+```
+
+## Multi-state models
+
+The multi-state vignette fits `bosms3`, the times to bronchiolitis
+obliterans syndrome (BOS) and to death of people who had lung transplants,
+with three states: No BOS, BOS and Death. In a Markov cohort of PEx Easy,
+the curve of a transition gives the probability of moving in a cycle if
+it were the only way out of the state, as `pex_survival_fit()` writes it.
+No BOS has two ways out, to BOS and to Death, with such probabilities
+*p*~1~ and *p*~2~. The probability of leaving it in a cycle is
+1 − (1 − *p*~1~)(1 − *p*~2~), and the check shares it between the
+two in proportion to their cumulative hazards in the cycle,
+*H*~*k*~ = −log(1 − *p*~*k*~), with `H1` and `H2` as calculations:
+
+```
+No BOS to BOS:    (1 - (1 - p1) * (1 - p2)) * H1 / (H1 + H2)
+No BOS to Death:  (1 - (1 - p1) * (1 - p2)) * H2 / (H1 + H2)
+```
+
+This is exact if the hazards are constant within the cycle. A cohort
+moves each person once a cycle at most, though, so people who reach BOS
+and die in the same cycle stay in BOS until the next: the share in BOS has
+an error of the order of the cycle length, while that in No BOS is exact.
+
+For the clock-forward Weibull model `cfwei`, one fit with the transition
+as a covariate of the scale and the shape, the vignette gives the shares
+in each state 5 and 10 years after starting in No BOS or in BOS, from
+`pmatrix.fs()`. That solves the Kolmogorov forward equations with
+deSolve's `lsoda()` at its default tolerances, and each value is allowed
+1e-5 for it. The cohort runs for 10 years with cycles of 1/104 year:
+
+```{r, echo = FALSE}
+fv_show(fv_shares(fv_forward), fv_forward)
+```
+
+The vignette then makes BOS absorbing, to find the shares of people in No
+BOS who ever reach BOS and Death, from two Weibull and two exponential
+fits, with `pmatrix.fs(t = 100000)`; for the exponential fits the share
+that reaches BOS is also rate12 / (rate12 + rate13). The cohort runs for
+200 years with cycles of 1/24 year, and the share still in No BOS at the
+end is allowed too:
+
+```{r, echo = FALSE}
+fv_q <- fv_competing$quantity
+fv_show(data.frame(Fits = sub(":.*$", "", fv_q),
+                   "Share that ever reaches" = sub("^.*reaches (BOS|Death).*$", "\\1", fv_q),
+                   Reference = ifelse(grepl("rate12", fv_q), "rate12 / (rate12 + rate13)",
+                                      "pmatrix.fs()"), check.names = FALSE),
+        fv_competing, "Reference value")
+```
+
+The clock-reset Weibull model `crwei` counts the time to death after BOS
+from the time of BOS, which PEx Easy's formulas read as the time in the
+state (`pex_survival_fit(crwei, clock = "time_in_state")`). flexsurv
+simulates such models (`pmatrix.simfs()`, which the vignette does not
+run); here the reference is exact, from flexsurv's hazards and survival
+of each transition at the fit's estimates. Starting in No BOS, the share
+in No BOS at time *t* is *S*~1~(*t*) *S*~2~(*t*), and that in BOS is the
+integral over the time *u* of BOS of
+*h*~1~(*u*) *S*~1~(*u*) *S*~2~(*u*) *S*~3~(*t* − *u*), which
+`integrate()` gives to a relative tolerance of 1e-10 and whose reported
+error is allowed too; starting in BOS, the share in BOS is *S*~3~(*t*).
+The cohort runs for 10 years with cycles of 1/104 year:
+
+```{r, echo = FALSE}
+fv_show(fv_shares(fv_reset), fv_reset, "Exact")
+```
+
+## Standardized survival
+
+The standardized survival vignette fits `model.weibull.sep`, a Weibull
+with proportional hazards (`"weibullPH"`) by `group2`, Good against Medium
+or Poor, with the group on the shape too, and shows `standsurv()`'s
+survival, hazard and restricted means for each group. With `group2` the
+only covariate, the curve standardized at a group is that group's curve,
+so PEx Easy's survival at 1 to 7 years in a partitioned survival model is
+`standsurv()`'s (`r nrow(fv_sep_surv)` values, the largest difference
+`r dif(max(abs(fv_sep_surv$difference)))`). The restricted means are the
+model's undiscounted life years at each horizon with a utility of 1
+(`pex_horizon()`), with cycles of 1/104 year:
+
+```{r, echo = FALSE}
+fv_show(data.frame(Group = ifelse(duplicated(fv_sep_rmst$strategy), "", fv_sep_rmst$strategy),
+                   Years = sub("^restricted mean to ([0-9]+) years?$", "\\1",
+                               fv_sep_rmst$quantity)),
+        fv_sep_rmst)
+```
+
+Not compared: the distributions the guide defines itself (from eha, or a
+Weibull given by its hazard functions, whose built-in form *Curves from
+fitted models* reads), most of which it does not run; hazards and hazard
+ratios, as PEx Easy shows hazards only of the curves it fits (compared in
+*Curves fitted to data*); intervals by simulation, by the bootstrap and by
+the delta method; sp3's coefficients against `coxph()`'s; the GBSG2
+example, whose data are in TH.data; right truncation; mixtures of
+multi-state models (`flexsurvmix()`) and mstate; and survival standardized
+over the women's ages, expected survival from a life table and relative
+survival, as PEx Easy's curves are at given values of the covariates and
+`bc` has neither ages nor a life table (the vignette simulates the ages).
+
 # Patient data from published curves
 
 `pex_reconstruct_ipd()` rebuilds patient data from the points read off a
@@ -3771,6 +4020,8 @@ differently. These are the conventions that had to be matched above:
 | How a lognormal input is given | its median (`value`) and the standard deviation of its logarithm (`se`) | rdecision: `LogNormModVar` in one of seven parametrizations, which its HIV vignette gives by the mean and standard deviation ("LN7") |
 | How a row of transition probabilities is drawn | gamma counts, each divided by the total of its row (PEx Easy has no Dirichlet distribution) | rdecision: a `DirichletDistribution` of counts, or one from `dirichletify()` with the probabilities times a population as its parameters |
 | Who counts in a year of a budget impact | each year's starters, followed from their own start; costs not discounted | heemod: an open cohort (`define_inflow()`) on one clock, `model_time`, which starts with the first people; with `"life-table"` or `"end"` it also counts people who join at the start of a cycle at the end of the cycle before |
+| How a curve's median and restricted mean are worked out | from the curve at the ends of cycles: the median by straight lines between them, the mean by the trapezoid rule (`pex_survival_summary()`, and `pex_horizon()`'s life years with the default `correction`) | flexsurv: the quantile function and, for most distributions, `integrate()` of the curve; `standsurv()`: Gauss-Legendre quadrature of 100 points |
+| How people leave a state with two ways out | once a cycle at most; a cycle's probability of leaving can be shared between them by their cumulative hazards (see *flexsurv's vignettes*) | flexsurv: in continuous time, from the Kolmogorov forward equations (`pmatrix.fs()`) or by simulation (`pmatrix.simfs()`) |
 | How the standard errors of a fitted curve are worked out | from the Hessian of the log-likelihood by finite differences, with a step scaled to each parameter | flexsurv: analytic Hessians for its own distributions; flexsurvcure: optim's Hessian by finite differences with steps of 0.001 |
 | Where a cost of a decision tree sits | on the node, counted for everyone who reaches it; `paths` give each path's probability and values | rdecision: on the edge into the node, which is the same; its results by path are weighted by the probability of the path |
 | How a calibration searches | the sum of the squared differences between the shares and the targets (each times its weight, 1 by default), by `optim()`: Nelder-Mead with its default settings, or Brent's method for one parameter, to a tolerance of 1.5e-8 | heemod: the sum of the squared differences between the values `fn_values` returns (counts in its vignette) and the targets, by the same Nelder-Mead through optimx, or for one parameter by `optimise()`, to its default tolerance of 1.2e-4 |

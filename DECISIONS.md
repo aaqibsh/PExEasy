@@ -5430,3 +5430,62 @@ later), **Open** (needs your input before going further).
   over the sizes, in base R, as voi's `enbs(smooth = TRUE)` does with
   mgcv, to find the best size between the sizes computed and through the
   noise of their estimates.
+
+### D141. flexsurv's vignettes — Adopted **[discuss]**
+- **What:** the cross-check repeats what PEx Easy can compute of
+  flexsurv 2.4.0's vignettes, on their own data and fits: the user
+  guide's table of -2 log-likelihoods, numbers of parameters and AICs
+  for the four models that `pex_fit_survival()` fits (fs1, fs2, sp1,
+  sp3); the guide's fs3, sp2 and sp4, whose group also changes an
+  ancillary parameter, and sp1, read by `pex_survival_fit()`, with their
+  survival by group at 1, 2, 5 and 10 years; fs1's medians; the
+  supplementary examples' medians and restricted means to 100 years; the
+  multi-state vignette's clock-forward (`cfwei`) and clock-reset
+  (`crwei`) Weibull models and its competing risks from No BOS, in
+  Markov cohorts; and the standardized survival vignette's survival and
+  restricted means of `model.weibull.sep`. 131 numbers, 7,306 in all.
+  The guide gains a paragraph on two ways out of one state; no code of
+  the package changes.
+- **Why:** the earlier checks read flexsurv's curves at given covariate
+  values and compare PEx Easy's fits, but not covariates on ancillary
+  parameters, medians, restricted means or multi-state models, which the
+  vignettes cover; and a multi-state model shows the error of a cohort
+  that moves each person once a cycle at most.
+- **How:** a number that depends on the cycles is PEx Easy's with cycles
+  of h / 2, allowed twice its change from cycles of h, plus the
+  reference's own error: 1e-5 for `pmatrix.fs()`, whose ODE solver
+  (deSolve's lsoda) runs at its default tolerances of 1e-6, and the
+  error that `integrate()` reports for flexsurv's restricted means. For
+  an error of order p >= 1 the change is 2^p - 1 times the finer error,
+  so the allowance is at least twice it; a median by straight lines
+  between cycle boundaries likewise, wherever it falls in its cycle. The
+  exits from No BOS share a cycle's probability of leaving, 1 - (1 -
+  p1)(1 - p2), in proportion to the cumulative hazards Hk = -log(1 -
+  pk), exact for hazards constant within a cycle; those who reach BOS
+  and die in the same cycle stay in BOS until the next, an error first
+  order in the cycle length (0.0027 at 5 years with monthly cycles for
+  cfwei, 3.3e-4 at a 96th of a year). `crwei`'s reference is exact, from
+  flexsurv's hazards and survival of each transition, the share in BOS
+  by `integrate()` at a relative tolerance of 1e-10, rather than
+  `pmatrix.simfs()`'s simulation. The exact rows have the check
+  "flexsurv vignette", as the article's table of curves read from fitted
+  models takes every row of the check "flexsurv". The guide computes
+  sp1's 5-year survival of the baseline group as `1 - psurvspline(5,
+  gamma = gamma, knots = sp1$knots)`, without sp1's `scale = "odds"`, so
+  on the hazard scale: 0.690, where `summary()` gives 0.729; the check
+  adds the scale. Not compared: the guide's own distributions, hazards
+  and hazard ratios, intervals by simulation, the bootstrap or the delta
+  method, the GBSG2 example (TH.data), right truncation, mixtures
+  (`flexsurvmix()`), mstate, and survival standardized over the women's
+  simulated ages, expected and relative survival. Of the options for the
+  package, (a) none, with the guide's paragraph, is taken, and (b), a
+  helper that writes the formulas of two or more ways out of a state, is
+  the next batch (10.63).
+- **[discuss]:** (1) probabilities that allow two moves in a cycle, such
+  as the matrix exponential of a cycle's transition intensities, which
+  would make the error of models with successive transitions, such as
+  illness-death, second order in the cycle length rather than first; (2)
+  standardized curves in `pex_survival_fit()`: the mean of the curves of
+  the people of a data set, as `standsurv()` gives, for a varied
+  population, where PEx Easy now gives the curve at given values of the
+  covariates.

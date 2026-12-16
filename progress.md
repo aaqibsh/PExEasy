@@ -22035,3 +22035,244 @@ and "Calculating standardized survival measures in flexsurv". Their
 fits, hazards, means and transition probabilities may be compared with
 `pex_fit_survival()`, `pex_survival_fit()` and the engine; the design
 says which.
+
+### 10.62 flexsurv's vignettes (D141)
+
+Design (10.62). flexsurv 2.4.0 has five vignettes: the user guide
+(Jackson 2016), "Supplementary examples of using flexsurv", "Multi-state
+modelling with flexsurv", "Calculating standardized survival measures in
+flexsurv" and a reference of its distributions, which computes nothing.
+The cross-check already compares, on the guide's `bc` data by prognostic
+group, the curves of eight distributions read from flexsurv's fits, PEx
+Easy's own fits of seven distributions and of splines with 1 to 3 knots,
+and a WARDEN simulation of an illness-death model against `pmatrix.fs()`
+and `totlos.fs()`. What the vignettes add, with what a probe gave:
+
+- The user guide fits seven models of `bc` by group: fs1 (Weibull), fs2
+  (generalized gamma), fs3 (fs2 with the group on sigma too), sp1 (a
+  spline on the odds scale, 1 knot), sp2 (sp1 with the group on gamma1),
+  sp3 (on the hazard scale, 1 knot) and sp4 (sp3 with the group on
+  gamma1 and gamma2), with a table of their -2 log-likelihoods, numbers
+  of parameters and AICs; it prints fs1's medians by group
+  (`summary(fs1, fn = median.weibull)`) and sp1's 5-year survival of
+  the baseline group, Good, as `1 - psurvspline(5, ...)`.
+  `pex_fit_survival()` fits fs1, fs2, sp1 and sp3 (a group on the
+  location only) with the table's numbers of parameters and -2
+  log-likelihoods 0 to 1.6e-5 below flexsurv's (its fs2 stops short of
+  the maximum at its default tolerance). `pex_survival_fit()` reads all
+  seven, fs3, sp2 and sp4 with the group's coefficients on ancillary
+  parameters, which no comparison reads yet: their survival at 1, 2, 5
+  and 10 years in a partitioned survival model is flexsurv's.
+- The supplementary examples' fs2 is the guide's fs3; they print its
+  medians and restricted means to 100 years by group (`summary(type =
+  "median")`, `summary(type = "rmst", t = 100)`).
+  `pex_survival_summary()` of a partitioned survival model over 100
+  years gives the median by straight lines between cycle boundaries,
+  within 4.3e-4 years with monthly cycles and 9.3e-5 with half-monthly
+  ones, and the mean by the trapezoid rule, within 2.7e-6 at both:
+  flexsurv's own error, as it integrates the curve with R's
+  `integrate()` at the default tolerance (2.5e-6 from the integral at
+  1e-12; `integrate()` estimates its error at up to 0.0014). fs1's
+  medians likewise (1.5e-4 years monthly, 6.4e-6 at a 48th of a year).
+- The multi-state vignette fits the bronchiolitis obliterans syndrome
+  data `bosms3` (No BOS, BOS, Death): the clock-forward Weibull model
+  `cfwei` (the transition a covariate of scale and shape) with
+  `pmatrix.fs(cfwei, t = c(5, 10))`; the competing risks from No BOS,
+  `pmatrix.fs(t = 100000)` of two Weibull and two exponential fits, the
+  latter rate12 / (rate12 + rate13); the clock-reset model `crwei`,
+  which flexsurv simulates (`pmatrix.simfs()`, not run in the vignette);
+  mixtures (`flexsurvmix()`) and mstate. `pex_survival_fit()` reads them
+  all. A Markov cohort whose exits from No BOS split the cycle's
+  probability of leaving by the shares of the cumulative hazards, (1 -
+  (1 - p1)(1 - p2)) Hk / (H1 + H2) with Hk = -log(1 - pk), gives for
+  cfwei the share in No BOS exactly (7.3e-7 from `pmatrix.fs()`, the
+  error of its ODE solver) and that in BOS within 0.0027 at 5 years with
+  monthly cycles and 3.3e-4 at a 96th of a year: first order in the
+  cycle length, as a cohort moves each person once a cycle at most, so
+  those who reach BOS and die within a cycle stay in BOS until the next;
+  starting in BOS, exactly. The competing risks over 200 years: Weibull
+  within 1.2e-5 (monthly) and 3.4e-6 (half-monthly), exponential exactly
+  (3.8e-15 from the closed form). crwei, with the risk of death after
+  BOS on the time in state, comes within 7.0e-4 (weekly) and 3.5e-4
+  (half-weekly) of its exact probabilities: the probability of BOS at t
+  is the integral over the time of BOS u of h1(u) S1(u) S2(u) S3(t - u),
+  from flexsurv's hazards and survival, which `integrate()` gives to
+  1e-10; `pmatrix.simfs()` with 100,000 people agrees with those within
+  two standard errors.
+- The standardized survival vignette fits `model.weibull.sep`, weibullPH
+  by group2 (Good, Medium/Poor) with the group on the shape too, and
+  plots `standsurv()`'s survival, hazard and restricted means by group2.
+  With group2 the only covariate, each standardized curve is its
+  group's: PEx Easy's survival at 1 to 7 years is exact and its
+  restricted means, `pex_horizon()`'s undiscounted life years at a
+  utility of 1, within 3.9e-6 (weekly cycles) and 1.0e-6 (half-weekly).
+  Its other examples average the curves over the women's simulated ages,
+  and add the expected survival of a life table and a relative survival
+  cure model.
+
+Allowance. A number from cycles (a median, a mean, a share in a state)
+is PEx Easy's at cycles of length h / 2, allowed twice its change from
+cycles of length h. For an error of order p of at least 1 in the cycle
+length, the change is 2^p - 1 times the finer run's error, so at least
+that error, with a margin of 2 or more. A median by straight lines
+between cycle boundaries has the error u (1 - u) h^2 c / 2, with u its
+place in the cycle and c the curve's local curvature over slope; halving
+the cycle moves it to 2u or 2u - 1, and the change is at least the finer
+error wherever u is. The reference's own error is added where it has
+one: 1e-5 for `pmatrix.fs()` (deSolve's lsoda at its default tolerances
+of 1e-6) and the error `integrate()` reports for each integral.
+
+Not compared: the user-defined distributions (fs4, the Makeham, fs6 a
+weibullPH, whose built-in form "Curves from fitted models" reads, fs7,
+custom splines); hazards and fs2's hazard ratio with its `normboot`
+interval, as PEx Easy shows the hazards only of curves it fits (compared
+in "Curves fitted to data"); intervals by simulation (`summary(B =
+10000)`, `standsurv()`'s bootstrap and delta method); sp3's coefficients
+against `coxph()`'s; the GBSG2 example (TH.data is not installed); right
+truncation; mixtures; mstate; `simfinal_fmsm()`; and the standardized,
+expected and relative survival over ages: PEx Easy's curves are at given
+covariate values (see `pex_survival_fit()`), and these need ages and a
+life table that `bc` does not have (the vignette simulates the ages).
+
+Options for the package: (a) none, the cross-check and the article only,
+with a paragraph of the guide on two exits from one state: the formula
+above and the first-order error of one move a cycle; (b) a formula
+helper for those exits, so that a user need not write the formula; (c)
+probabilities that allow two moves in a cycle, such as the matrix
+exponential of a cycle's hazards, which make the error of an
+illness-death model second order; (d) standardized curves, the mean of
+the curves of the people of a data set, in `pex_survival_fit()`. (a) is
+chosen; (b) is the next batch, 10.63; (c) and (d) go to D141 as
+[discuss].
+
+Specification (10.62):
+
+1. A block "flexsurv: its vignettes" in tools/pex_crossvalidate.R after
+   the spline fits' block, under `has("flexsurv", "survival")`, in
+   `local()` (no random numbers), with a partitioned survival model of
+   curves by strategy (cycle length and horizon given, no discounting, a
+   utility of 1) and the allowance from cycles as above.
+2. 12 rows, check "flexsurv user guide fit": the -2 log-likelihood
+   (within 1e-4), number of parameters (exact) and AIC (within 1e-4) of
+   `pex_fit_survival()`'s fs1, fs2, sp1 and sp3 against the vignette's
+   fits.
+3. 53 rows, check "flexsurv", exact: fs3, sp1, sp2 and sp4 read by
+   `pex_survival_fit()`: the number of parameters against `npars` (4),
+   the survival of each group at 1, 2, 5 and 10 years in a partitioned
+   survival model against `summary()` (48), and sp1's survival at 5
+   years in Good against `1 - psurvspline(5, gamma, knots)` (1).
+4. 3 rows, check "flexsurv cycles": fs1's medians by
+   `pex_survival_summary()` over 20 years, cycles of 1/104 year (h =
+   1/52), against `summary(fs1, fn = median.weibull, t = 1)`.
+5. 6 rows, check "flexsurv cycles": the examples' fs2's medians and
+   restricted means to 100 years over 100 years, cycles of 1/24 year (h
+   = 1/12), against `summary(type = "median")` and `summary(type =
+   "rmst", t = 100)`; the means also allowed the error `integrate()`
+   reports for flexsurv's integral, called as flexsurv calls it (the
+   block stops unless the value is `summary()`'s).
+6. 29 rows, check "flexsurv cycles", of Markov cohorts with the exits
+   from No BOS split as above: (a) cfwei over 10 years, cycles of 1/104
+   year, starting in No BOS and in BOS, the shares of the three states
+   at 5 and 10 years against `pmatrix.fs(cfwei, t = c(5, 10))` plus 1e-5
+   (12); (b) the competing risks, BOS absorbing, over 200 years, cycles
+   of 1/24 year: the shares in BOS and Death against `pmatrix.fs(from =
+   1, t = 100000)` of the Weibull and exponential fits plus 1e-5, and
+   the exponential's BOS against rate12 / (rate12 + rate13), each also
+   allowed the share still in No BOS (5); (c) crwei on the time in state
+   over 10 years, cycles of 1/104 year, starting in No BOS and in BOS,
+   against the exact probabilities (S1 S2, the integral by
+   `integrate(rel.tol = 1e-10)` plus its reported error, one minus both;
+   S3 from BOS) (12).
+7. 28 rows: `model.weibull.sep`'s survival at 1 to 7 years by group2
+   (check "flexsurv", exact, 14) and restricted means (check "flexsurv
+   cycles", `pex_horizon()`'s life years, 14), over 7 years with cycles
+   of 1/104 year, against `standsurv(t = 1:7)` with the two groups as
+   `at`.
+8. The validation article: a section "flexsurv's vignettes" after the
+   spline fits' section, with one table per vignette; the summary gives
+   "flexsurv user guide fit" the agreement "within 1e-4 (see below)" and
+   "flexsurv cycles" "within twice the change from halving the cycles
+   (see below)"; the introduction names the vignettes.
+9. The guide's paragraph on two exits from one state (option a); D141;
+   CLAUDE.md's count of numbers; no NEWS bullet and no tests (no code of
+   the package changes).
+
+Plan (10.62): (a) the block in scratch, run on its own with the script's
+head, then into the script; (b) its 131 rows into the CSV after the
+spline fits' rows, before Guyot's; (c) the article's section, knit; (d)
+the guide's paragraph; (e) D141 and CLAUDE.md; (f) the checks of line
+widths, ASCII, the index and pkgdown; code review; commit.
+
+Plan review (10.62): each point of the specification has a step: 1 to 7
+in (a) and (b), 8 in (c), 9 in (d) and (e). The block's `local()` keeps
+its names its own, so a full run gives the other rows unchanged, and it
+draws no random numbers. Every run stays within the engine's 10,000
+cycles (the most, 4,800, over 200 years). The allowance from cycles is
+checked against the probe: each finer error is within the change from
+the coarser run, with a margin of at least 2 (first-order errors) to 6
+(second-order ones); were the two runs to agree by chance while both
+were off, the allowance would shrink to the reference's error and the
+row would fail, not pass. Formulas with `sigma(group)` and
+`gamma1(group)` are flexsurv's specials, which it reads by name without
+being attached; the rows' order in the CSV is the order of `checks`.
+
+Implementation (10.62). The block "flexsurv: its vignettes" after the
+spline fits' block in tools/pex_crossvalidate.R, as specified but for
+two changes: (1) the exact rows have the check "flexsurv vignette", not
+"flexsurv" (specification 3 and 7), as the article's table of curves
+read from fitted models takes every row of the check "flexsurv"; (2)
+sp1's baseline survival is compared with `1 - psurvspline(5, gamma,
+knots, scale = "odds")`: the guide's code omits sp1's scale, so
+`psurvspline()` reads the spline on the hazard scale and gives 0.6897
+rather than 0.7291, the survival of `summary()` and of PEx Easy (a
+quirk of the vignette, not reported upstream). Run on its own (the
+script's head and the block, 10 s), it gave 131 rows, all agreeing,
+with no warnings and the random numbers and folder unchanged: the table
+within 1.6e-5 (0.16 of the allowance, flexsurv's fs2 being 1.6e-5 of -2
+log-likelihood short of the maximum); the curves read, exact (8.9e-16);
+fs1's medians at 0.087 of the allowance; the examples' medians and
+means at 0.34; cfwei at 0.49 (its share in BOS 3.0e-4 from
+`pmatrix.fs()` at 5 years); the competing risks at 0.13; crwei at 0.50
+(3.5e-4); `standsurv()`'s survival exact (5.6e-17) and its restricted
+means at 0.30. The rows went into the CSV after the spline fits' rows,
+before Guyot's (7,306 numbers, all agreeing). The article's section
+"flexsurv's vignettes" follows "Spline curves fitted to data", with the
+allowance, a subsection per vignette, nine tables and what is not
+compared; the summary gives the agreements "within 1e-4" and "within
+twice the change from halving the cycles"; the introduction names the
+vignettes; the table of conventions gains medians and restricted means,
+and two ways out of a state. It knits. The guide's "Curves from fitted
+models" gains the paragraph on two ways out of a state; D141;
+CLAUDE.md's count and next step.
+
+Code review (10.62). 6 findings, all fixed, none in the package's code:
+(1) the guide's split of two ways out failed where a probability is 0 or
+1, as H1 / (H1 + H2) is 0/0 when both are 0 and a calculation -log(1 -
+p) is Inf when p is 1, which PEx Easy refuses (a probe gave both
+errors); the guide now gives the share of the first way out as one
+calculation, `ifelse(p1 >= 1, 1, ifelse(p1 <= 0 | p2 >= 1, 0, log(1 -
+p1) / (log(1 - p1) + log(1 - p2))))`, which the probe ran with
+probabilities of 0 and 1, giving the limits, and the same trace
+elsewhere; (2) the article's gap of fs2's -2 log-likelihood was the
+largest gap of the four fits, fs2's only by chance, and is now fs2's
+own; (3) the table of conventions gave `pex_horizon()`'s life years by
+the trapezoid rule and flexsurv's restricted means by `integrate()`: now
+with the default correction, and for most distributions (an
+exponential's is a closed form); (4) the article left out the hazard
+that the standardized survival vignette shows; (5) single-line functions
+written with `function()` (`median_weibull` in the block, two of the
+article's helpers) now use `\()`, as CLAUDE.md asks; (6) the
+specification's check name and sp1's reference differ from the block:
+recorded above. After the fixes the block gives the same 131 rows and
+the article knits (7,306 numbers, all agreeing).
+
+Status (10.62). Done. No package code changed, only its documentation,
+so the test suite and the web check were not run; the checks of line
+widths, ASCII and the function index pass.
+
+Next (10.63): a helper for the formulas of two or more ways out of a
+state, option (b) of 10.62: from the probability of each way out alone,
+the share of a cycle's probability of leaving that goes to each, by
+their cumulative hazards, with the limits where a probability is 0 or 1;
+the design says whether as a function in formulas, a function of
+`pex_survival_fit()`'s curves, or both.
