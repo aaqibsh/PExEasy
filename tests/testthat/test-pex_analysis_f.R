@@ -937,6 +937,234 @@ test_that("as.data.frame of a PSA keeps a parameter called sample apart from the
   expect_equal(d$sample, unname(psa$params[, "sample"]))
 })
 
+test_that("pex_psa() gives the samples of a model's PSA that PSA's results", {
+  psa <- pex_run_psa(pex_example("hiv"), n_sim = 300, seed = 4)
+  ext <- pex_psa(psa$cost, psa$qaly, psa$params, wtp = 6300, seed = 4)
+  expect_s3_class(ext, "pex_psa")
+  a <- summary(ext)
+  b <- summary(psa, wtp = 6300)
+  ly <- grepl("^ly_", names(a$results))
+  expect_identical(a$results[!ly], b$results[!ly])
+  expect_true(all(is.na(a$results[ly])))
+  same <- c("pairwise", "prob_cost_effective", "comparator", "wtp", "n_sim", "currency",
+            "scenario", "checks")
+  expect_identical(a[same], b[same])
+  wtp <- seq(0, 20000, 2500)
+  expect_identical(pex_ceac(ext, wtp), pex_ceac(psa, wtp))
+  expect_identical(pex_expected_loss(ext, wtp), pex_expected_loss(psa, wtp))
+  expect_identical(pex_evpi(ext, wtp), pex_evpi(psa, wtp))
+  ours <- pex_evppi(ext, se = TRUE)
+  theirs <- pex_evppi(psa, wtp = 6300, se = TRUE)
+  expect_gt(max(ours$evppi), 0)
+  expect_identical(ours[names(ours) != "description"], theirs[names(theirs) != "description"])
+  expect_identical(attributes(ours)[c("wtp", "evpi", "population")],
+                   attributes(theirs)[c("wtp", "evpi", "population")])
+  expect_identical(ours$description, rep("", nrow(ours)))
+  expect_identical(pex_evsi(ext, "rr_comb", "normal_known", n = c(10, 100), sd = 0.2, se = TRUE),
+                   pex_evsi(psa, "rr_comb", "normal_known", n = c(10, 100), sd = 0.2,
+                            wtp = 6300, se = TRUE))
+  expect_identical(pex_convergence(ext), pex_convergence(psa, wtp = 6300))
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_identical(pex_plot_ce_plane(ext, "Combination"),
+                   pex_plot_ce_plane(psa, "Combination", wtp = 6300))
+})
+
+test_that("pex_psa() takes the columns in order and names the strategies", {
+  set.seed(1)
+  cost <- matrix(rnorm(20, 1000, 100), 10, 2)
+  qaly <- matrix(rnorm(20, 5, 1), 10, 2)
+  named <- function(m, names) `colnames<-`(m, names)
+  p <- pex_psa(cost, qaly)
+  expect_identical(p$strategies, c("Strategy 1", "Strategy 2"))
+  expect_identical(p$model$strategies, data.frame(name = p$strategies))
+  expect_identical(unname(p$cost), cost)
+  expect_identical(colnames(p$cost), p$strategies)
+  expect_identical(colnames(p$qaly), p$strategies)
+  expect_identical(pex_psa(named(cost, c("A", "B")), qaly)$strategies, c("A", "B"))
+  expect_identical(pex_psa(cost, named(qaly, c("A", "B")))$strategies, c("A", "B"))
+  spaced <- data.frame(` A ` = cost[, 1], B = cost[, 2], check.names = FALSE)
+  expect_identical(pex_psa(spaced, named(qaly, c("A", "B")))$strategies, c("A", "B"))
+  labeled <- pex_psa(named(cost, c("Cost A", "Cost B")), named(qaly, c("QALY A", "QALY B")),
+                     strategies = c("A", "B"))
+  expect_identical(labeled$strategies, c("A", "B"))
+  expect_identical(unname(labeled$qaly), qaly)
+  expect_identical(pex_psa(named(cost, c("A", "A")), qaly, strategies = c("A", "B"))$strategies,
+                   c("A", "B"))
+  expect_error(pex_psa(named(cost, c("A", "B")), named(qaly, c("B", "A"))),
+               paste("pex_psa(): column 1 of 'cost' is 'A' but column 1 of 'effect' is 'B':",
+                     "give the strategies' names in 'strategies' to take the columns in their",
+                     "order."), fixed = TRUE)
+  expect_error(pex_psa(named(cost, c("B", "A")), qaly, strategies = c("A", "B")),
+               paste("pex_psa(): the columns of 'cost' are the strategies in another order",
+                     "(column 1 is 'B'): put them in the order of 'strategies'."), fixed = TRUE)
+  expect_error(pex_psa(cost, named(qaly, c("B", "A")), strategies = c("A", "B")),
+               "the columns of 'effect' are the strategies in another order", fixed = TRUE)
+  each <- paste("pex_psa(): 'strategies' must name the 2 strategies, one per column of",
+                "'cost', each once.")
+  expect_error(pex_psa(cost, qaly, strategies = "A"), each, fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, strategies = c("A", "A ")), each, fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, strategies = c("A", " ")), each, fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, strategies = c("A", NA)), each, fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, strategies = 1:2), each, fixed = TRUE)
+  columns <- paste("pex_psa(): the columns of 'cost' must have different names, the",
+                   "strategies'; or give them in 'strategies'.")
+  expect_error(pex_psa(named(cost, c("A", "A")), qaly), columns, fixed = TRUE)
+  expect_error(pex_psa(named(cost, c("A", "")), qaly), columns, fixed = TRUE)
+  expect_error(pex_psa(cost, named(qaly, c("B", "B"))),
+               "the columns of 'effect' must have different names", fixed = TRUE)
+})
+
+test_that("pex_psa() says what is wrong with its tables", {
+  cost <- matrix(1:20 + 0.5, 10, 2)
+  qaly <- matrix(1:20 / 10, 10, 2)
+  par <- matrix(1:10 / 20, 10, 1, dimnames = list(NULL, "p"))
+  expect_error(pex_psa(1:10, qaly),
+               paste("pex_psa(): 'cost' must be a data frame or matrix of numbers, with a row",
+                     "per sample and a column per strategy."), fixed = TRUE)
+  expect_error(pex_psa(cost, matrix(letters[1:20], 10, 2)),
+               "pex_psa(): 'effect' must be a data frame or matrix of numbers", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, list(p = 1:10)),
+               paste("pex_psa(): 'parameters' must be a data frame or matrix of numbers, with a",
+                     "row per sample and a column per parameter, or NULL."), fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, matrix(TRUE, 10, 1, dimnames = list(NULL, "p"))),
+               "'parameters' must be a data frame or matrix of numbers", fixed = TRUE)
+  expect_error(pex_psa(data.frame(A = 1:10, B = letters[1:10]), qaly),
+               "pex_psa(): column 'B' of 'cost' must be a column of numbers.", fixed = TRUE)
+  unnamed <- stats::setNames(data.frame(1:10, letters[1:10]), c("A", ""))
+  expect_error(pex_psa(unnamed, qaly), "pex_psa(): column 2 of 'cost' must be a column of numbers.",
+               fixed = TRUE)
+  bad <- cost
+  bad[3, 2] <- NA
+  bad[5, 1] <- Inf
+  expect_error(pex_psa(bad, qaly),
+               paste("pex_psa(): column 1 of 'cost' has a value that is not a finite number",
+                     "(sample 5)."), fixed = TRUE)
+  expect_error(pex_psa(cost, data.frame(A = 1:10, B = c(1:9, NaN))),
+               paste("pex_psa(): column 'B' of 'effect' has a value that is not a finite",
+                     "number (sample 10)."), fixed = TRUE)
+  expect_error(pex_psa(cost[1, , drop = FALSE], qaly[1, , drop = FALSE]),
+               "pex_psa(): a PSA needs two or more samples; 'cost' has 1.", fixed = TRUE)
+  expect_error(pex_psa(data.frame(A = numeric(0), B = numeric(0)), qaly),
+               "pex_psa(): a PSA needs two or more samples; 'cost' has 0.", fixed = TRUE)
+  expect_error(pex_psa(cost[, 1, drop = FALSE], qaly[, 1, drop = FALSE]),
+               "pex_psa(): a PSA compares two or more strategies; 'cost' has 1 column.",
+               fixed = TRUE)
+  expect_error(pex_psa(cost, qaly[, 1, drop = FALSE]),
+               paste("pex_psa(): 'effect' must have a row per sample and a column per",
+                     "strategy, as 'cost' (10 x 2); it has 10 x 1."), fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, par[-1, , drop = FALSE]),
+               paste("pex_psa(): 'parameters' must have a row per sample, as 'cost' (10); it",
+                     "has 9."), fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, cbind(par, 1:10)),
+               "pex_psa(): column 2 of 'parameters' needs a name, the parameter's.", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, unname(par)),
+               "pex_psa(): column 1 of 'parameters' needs a name, the parameter's.", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, cbind(par, `p ` = 1:10)),
+               "pex_psa(): 'p' names more than one column of 'parameters'.", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, wtp = -1), "pex_psa(): 'wtp' must be a number of at least 0.",
+               fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, wtp = NA_real_), "'wtp' must be a number", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, wtp = c(1, 2)), "'wtp' must be a number", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, wtp = "100"), "'wtp' must be a number", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, comparator = "X"),
+               "pex_psa(): the comparator 'X' is not one of the strategies.", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, currency = NA_character_),
+               "pex_psa(): 'currency' must be a single string.", fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, currency = c("A", "B")), "'currency' must be a single string",
+               fixed = TRUE)
+  expect_error(pex_psa(cost, qaly, seed = 1.5),
+               "pex_psa(): 'seed' must be NULL or a whole number", fixed = TRUE)
+})
+
+test_that("pex_psa() keeps the samples, settings and parameters the PSA's functions read", {
+  set.seed(3)
+  n <- 50
+  cost <- data.frame(A = rnorm(n, 100), B = rnorm(n, 150))
+  qaly <- data.frame(A = rnorm(n, 1, 0.1), B = rnorm(n, 1.2, 0.1))
+  pars <- data.frame(`p one` = runif(n), fixed = 2L, check.names = FALSE)
+  p <- pex_psa(cost, qaly, pars, wtp = 500, comparator = "B", currency = "USD", seed = NULL)
+  expect_identical(p$cost, cbind(A = cost$A, B = cost$B))
+  expect_identical(p$qaly, cbind(A = qaly$A, B = qaly$B))
+  expect_identical(p$params, cbind(`p one` = pars[[1]], fixed = 2))
+  expect_identical(p$n_sim, 50L)
+  expect_null(p$seed)
+  for (field in c("scenario", "ly", "cost_undisc", "qaly_undisc", "ly_undisc", "costs_by_year")) {
+    expect_true(field %in% names(p))
+    expect_null(p[[field]])
+  }
+  expect_identical(p$checks, data.frame(section = character(), item = character(),
+                                        message = character()))
+  expect_false(inherits(p$model, "pex_model"))
+  expect_identical(p$model$settings, list(wtp = 500, comparator = "B", currency = "USD"))
+  expect_identical(p$model$parameters,
+                   data.frame(name = c("p one", "fixed"), description = "",
+                              dist = c("samples", "fixed")))
+  expect_identical(nrow(p$model$parameter_groups), 0L)
+  expect_identical(pex_evppi(p)$parameter, "p one")
+  expect_identical(attr(pex_evppi(p), "wtp"), 500)
+  expect_identical(summary(p)$comparator, "B")
+  expect_identical(pex_psa(cost, qaly)$model$settings,
+                   list(wtp = 20000, comparator = NA_character_, currency = "GBP"))
+  expect_identical(pex_psa(cost, qaly)$seed, 12345L)
+  none <- pex_psa(cost, qaly)
+  expect_identical(dim(none$params), c(50L, 0L))
+  expect_identical(nrow(pex_evppi(none)), 0L)
+  expect_identical(names(as.data.frame(none)),
+                   c("sample", "Cost (A)", "Cost (B)", "QALYs (A)", "QALYs (B)"))
+})
+
+test_that("a PSA made from samples has no life years, and its data frame no clashing names", {
+  set.seed(5)
+  n <- 20
+  cost <- data.frame(A = rnorm(n, 100), B = rnorm(n, 150))
+  qaly <- data.frame(A = rnorm(n, 1, 0.1), B = rnorm(n, 1.2, 0.1))
+  p <- pex_psa(cost, qaly, data.frame(sample = runif(n)))
+  d <- as.data.frame(p)
+  expect_identical(names(d), c("Sample number", "sample", "Cost (A)", "Cost (B)", "QALYs (A)",
+                               "QALYs (B)"))
+  expect_identical(d[["Sample number"]], 1:20)
+  expect_identical(d$sample, unname(p$params[, "sample"]))
+  expect_identical(d[["QALYs (B)"]], qaly$B)
+  sm <- summary(p)
+  expect_true(all(is.na(unlist(sm$results[c("ly_mean", "ly_lower", "ly_upper")]))))
+  expect_output(print(sm), "QALYs")
+  clash <- pex_psa(cost, qaly, data.frame(`Cost (A)` = runif(n), check.names = FALSE))
+  expect_error(as.data.frame(clash),
+               paste("as.data.frame(): the parameter 'Cost (A)' has the name of another column;",
+                     "rename it."), fixed = TRUE)
+  both <- pex_psa(cost, qaly, data.frame(sample = runif(n), `Sample number` = runif(n),
+                                         check.names = FALSE))
+  expect_error(as.data.frame(both), "the parameter 'Sample number' has the name of another column",
+               fixed = TRUE)
+})
+
+test_that("a PSA made from samples is named in messages and refused where a model is needed", {
+  set.seed(6)
+  n <- 20
+  p <- pex_psa(matrix(rnorm(2 * n, 100), n, 2), matrix(rnorm(2 * n, 1), n, 2),
+               data.frame(q = runif(n)))
+  expect_error(pex_evppi(p, parameters = "nope"),
+               "pex_evppi(): 'nope' is not a parameter of the PSA.", fixed = TRUE)
+  expect_error(pex_evppi(p, parameters = c("nope", "nada")),
+               "pex_evppi(): 'nope', 'nada' are not parameters of the PSA.", fixed = TRUE)
+  expect_error(pex_evsi(p, "nope", "binary"), "pex_evsi(): 'nope' is not a parameter of the PSA.",
+               fixed = TRUE)
+  expect_error(pex_budget_impact(p),
+               paste("pex_budget_impact(): 'results' is a PSA made from samples by pex_psa(),",
+                     "with no model to compute the budget impact from."), fixed = TRUE)
+  psa <- pex_run_psa(pex_test_three_state(), n_sim = 20, seed = 1)
+  expect_error(pex_evppi(psa, parameters = "nope"), "'nope' is not a parameter of the model.",
+               fixed = TRUE)
+})
+
+test_that("the PSA's functions name both makers of a PSA", {
+  msg <- "'psa' must be a pex_psa object from pex_run_psa() or pex_psa()."
+  expect_error(pex_ceac(data.frame(A = 1:2, B = 3:4), 1000), msg, fixed = TRUE)
+  expect_error(pex_evppi(list()), msg, fixed = TRUE)
+  expect_error(pex_plot_ce_plane(list(), "A"), msg, fixed = TRUE)
+})
+
 test_that("CEAC probabilities sum to one and EVPI is non-negative", {
   psa <- pex_run_psa(pex_test_three_state(), n_sim = 200, seed = 11)
   wtp <- c(0, 5000, 20000, 50000)

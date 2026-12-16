@@ -156,6 +156,10 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       maker <- if (arg == "replicate") "pex_replicate" else paste0("pex_run_", arg)
       stop(fn, "(): '", arg, "' must be the result of ", maker, "().", call. = FALSE)
     }
+    if (arg == "psa" && .pex_psa_from_samples(x)) {
+      stop(fn, "(): 'psa' was made from samples by pex_psa(); give the PSA of this model, ",
+           "from pex_run_psa().", call. = FALSE)
+    }
     if (!.pex_same_results(x$model, model)) {
       stop(fn, "(): '", arg, "' was run on another version of the model; run it again.",
            call. = FALSE)

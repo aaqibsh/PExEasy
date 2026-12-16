@@ -20856,3 +20856,241 @@ Next (10.56): the value of information of a PSA made elsewhere, such as
 in a spreadsheet: the costs, effects and parameter samples read from
 files, for the CEAC, the EVPI, the EVPPI and the EVSI, as the SAVI web
 app offers, in R and in the app.
+
+### 10.56 A PSA made elsewhere (D137)
+
+Design (10.56). Many PSAs are made outside PEx Easy: in a spreadsheet,
+in TreeAge or in another R package. The web tools SAVI and BCEAweb take
+such a PSA's results, uploaded as files, and give its EVPI, EVPPI and
+acceptability curves; their EVSI needs the user to simulate the study's
+data and upload it as more parameters (Tuffaha et al. 2021,
+doi:10.1007/s40258-021-00662-4, a review of the web tools). PEx Easy's
+value of information (D50, D66, D69, D93, D106 to D109) takes only a
+PSA run on a model, though its functions read little of the model: the
+strategies, the settings and the parameters. 10.56 makes a PSA from its
+samples, in R (10.56a) and in the app (10.56b).
+
+- `pex_psa(cost, effect, parameters, ...)` makes a `pex_psa`, the class
+  of `pex_run_psa()`'s result, from a table of each sample's costs of
+  each strategy, one of their effects and one of the parameters' values.
+  `summary()`, `as.data.frame()`, `pex_ceac()`, `pex_expected_loss()`,
+  `pex_evpi()`, `pex_evppi()`, `pex_evsi()` (and with it `pex_enbs()`),
+  `pex_convergence()` and `pex_plot_ce_plane()` take it as they are. It
+  is named as `pex_model()` is, the constructor of its class; dampack's
+  `make_psa_obj()` does the same for dampack's PSAs.
+- The columns are taken in order, as dampack, BCEA, voi and SAVI take
+  them. The strategies are named by `strategies`, else by the columns of
+  the costs (or of the effects), else "Strategy 1", "Strategy 2", ....
+  Two contradictions are refused: tables of costs and effects whose
+  columns have different names, unless `strategies` says the order is
+  meant; and a table whose columns are the strategies of `strategies` in
+  another order.
+- In place of a model, the PSA holds what the PSA's functions read: its
+  strategies; its settings (the threshold, the comparator and the
+  currency, as a model's); and its parameters, a column of the table
+  each, "fixed" when it takes one value in every sample, so that the
+  EVPPI's default estimates those that vary, as it estimates a model's
+  parameters with distributions. Groups are given to `pex_evppi()`.
+  This `model` is not a `pex_model`, which tells the functions that
+  need a model, the report, the methods and the budget impact, to
+  refuse the PSA plainly.
+- The effects are called QALYs in the results, as everywhere in PEx
+  Easy: a PSA of life years is analyzed per life year, though the
+  results say QALYs (D137 (1)). The PSA has no life years (its summary
+  gives NA), undiscounted results or costs by year.
+- Parameters are named as their columns are, spaces and all, unlike a
+  model's, so that a table read from a file keeps its names; only
+  `as.data.frame()` could then give two columns one name, which it
+  refuses.
+- The seed (12345 by default, as `pex_run_psa()`'s) seeds the EVPPI's
+  standard errors and the EVSI's study data, after skipping as many
+  uniform numbers as the PSA has samples times parameters, as for a
+  model's PSA: harmless here, and one rule for both.
+- Validation: the cross-check made PSAs of dampack's and BCEA's samples
+  with helpers of its own (`as_pex_psa()`, `voi_psa()`); `pex_psa()`
+  takes their place and the rows must not change. A test makes a PSA
+  with `pex_psa()` from a model's PSA and compares every result.
+- 10.56b, the app: a page that reads the three tables from CSV files,
+  with the threshold, the comparator, the currency and the population,
+  and shows what the PSA card shows (summary, CE plane, acceptability
+  curves, expected loss, EVPI, EVPPI, EVSI and ENBS), in both views and
+  in the web version. Its design comes with 10.56b.
+
+Specification (10.56a).
+
+1. `pex_psa(cost, effect, parameters = NULL, strategies = NULL,
+   wtp = 20000, comparator = NA, currency = "GBP", seed = 12345L)`,
+   exported, in `R/pex_analysis_f.R` after `print.pex_psa_summary()`.
+   It returns a `pex_psa` with `model`, a list that is not a
+   `pex_model`: `strategies` (a data frame of `name`), `settings`
+   (`wtp`, `comparator`, NA for the first strategy, and `currency`),
+   `parameters` (`name`, `description` "" and `dist`, "fixed" for a
+   column with one value, else "samples") and `parameter_groups` (no
+   rows); `scenario` NULL; `checks` (no rows); `n_sim` (the samples);
+   `seed`; `strategies`; `params` (a matrix of doubles, a column per
+   parameter, none without `parameters`); `cost` and `qaly` (matrices
+   of doubles, a column per strategy, named by them); and `ly`,
+   `cost_undisc`, `qaly_undisc`, `ly_undisc` and `costs_by_year` NULL.
+2. The tables. `cost`, `effect` and `parameters` (unless NULL) are each
+   a data frame or a matrix of numbers, with a row per sample. Errors
+   begin "pex_psa(): ":
+   a. "'cost' must be a data frame or matrix of numbers, with a row per
+      sample and a column per strategy." (`parameters`: "... a column
+      per parameter, or NULL.")
+   b. "column 'A' of 'cost' must be a column of numbers." (a column
+      without a name: "column 2 of 'cost'").
+   c. "column 'A' of 'cost' has a value that is not a finite number
+      (sample 3)."
+   d. "a PSA needs two or more samples; 'cost' has 1." and "a PSA
+      compares two or more strategies; 'cost' has 1 column."
+   e. "'effect' must have a row per sample and a column per strategy,
+      as 'cost' (200 x 3); it has 200 x 2."
+   f. "'parameters' must have a row per sample, as 'cost' (200); it has
+      199."
+   g. The parameters' names, read as a model reads text (trimmed,
+      UTF-8): "column 2 of 'parameters' needs a name, the parameter's."
+      and "'p' names more than one column of 'parameters'."
+3. The strategies, named by `strategies` (text, one per column), else
+   by the column names of `cost`, else of `effect`, else "Strategy 1",
+   "Strategy 2", ...; read as text is read; filled in and different:
+   "'strategies' must name the 3 strategies, one per column of 'cost',
+   each once." (the names of columns: "the columns of 'cost' must have
+   different names, the strategies'; or give them in 'strategies'.").
+   The columns are taken in order. Errors:
+   a. With no `strategies`, when `cost` and `effect` both name their
+      columns and a name differs: "column 1 of 'cost' is 'A' but column
+      1 of 'effect' is 'B': give the strategies' names in 'strategies'
+      to take the columns in their order."
+   b. With `strategies`, a table whose columns are those strategies in
+      another order: "the columns of 'cost' are the strategies in
+      another order (column 1 is 'B'): put them in the order of
+      'strategies'."
+4. The settings: `wtp` a finite number of at least 0 ("'wtp' must be a
+   number of at least 0."); `comparator` NA or one of the strategies
+   (as `summary()` says: "the comparator 'X' is not one of the
+   strategies."); `currency` one text value ("'currency' must be a
+   single string."); `seed` NULL or a whole number (as `pex_evppi()`
+   says).
+5. A PSA without life years: `summary()` gives `ly_mean`, `ly_lower`
+   and `ly_upper` NA, and `as.data.frame()` no life years' columns.
+   `as.data.frame()` also takes a PSA without parameters, which
+   `data.frame()` refused (a matrix of no columns has, for it, no
+   rows), and stops when a parameter's name is that of another column
+   ("sample" is answered by "Sample number", as now):
+   "as.data.frame(): the parameter 'Cost (A)' has the name of another
+   column; rename it."
+6. A PSA whose `model` is not a `pex_model` is refused by
+   `pex_budget_impact()` ("pex_budget_impact(): 'results' is a PSA made
+   from samples by pex_psa(), with no model to compute the budget
+   impact from.") and, before their check of the model's version, by
+   `pex_report()` and `pex_methods()` ("pex_report(): 'psa' was made
+   from samples by pex_psa(); give the PSA of this model, from
+   pex_run_psa().").
+7. `pex_evppi()` and `pex_evsi()` say "is not a parameter of the PSA"
+   ("are not parameters of the PSA") of such a PSA, and "of the model"
+   of a model's, as now.
+8. Docs: `?pex_psa` (the rules, an example of three tables written to
+   CSV files and read back, the review of the web tools);
+   `@param psa` of `pex_ceac()`, `pex_evppi()`, `pex_evsi()`,
+   `pex_convergence()` and `pex_plots` ("from [pex_run_psa()] or
+   [pex_psa()]"); `pex_run_psa()`'s return; `_pkgdown.yml` (after
+   `pex_run_psa`); NEWS; the article (a part "A PSA made elsewhere" at
+   the end of the PSA's, before "Scenario analysis"); D137; the
+   function index; CLAUDE.md.
+9. Cross-check: `pex_psa()` in place of `as_pex_psa()` and `voi_psa()`
+   (with `seed = 1` in dampack's value of information); the rows of
+   dampack's PSA, expected loss and value of information blocks and
+   BCEA's do not change, byte for byte.
+10. Tests: in `test-pex_analysis_f.R` after the PSA's blocks, a PSA
+   made by `pex_psa()` from a model's PSA (its costs, QALYs, parameters,
+   threshold, comparator, currency and seed) gives the same summary but
+   for life years, CEAC, expected loss, EVPI, EVPPI (default targets,
+   standard errors), EVSI (standard errors), convergence and CE plane;
+   the names and their errors (3); the tables' errors (2) and the
+   settings' (4); the fields of item 1, a fixed column, no parameters;
+   item 5; item 7; the budget impact's refusal (6). The report's and
+   the methods' refusals in their files, after their tests of another
+   version of the model.
+
+Plan (10.56a). (a) Write the test blocks; run them: they fail. (b)
+`R/pex_analysis_f.R`: `pex_psa()`, `summary()` and `as.data.frame()`
+without life years, the messages of item 7, the budget impact's
+refusal, the docs of `psa`; `R/pex_report_f.R`: the refusal in
+`.pex_check_analyses()`; `R/pex_plot_f.R`: the docs of `psa`. Run the
+blocks: they pass. (c) The cross-check: the helpers replaced; run the
+four blocks and compare their rows with the CSV's. (d) roxygen,
+re-document, `_pkgdown.yml`, NEWS, the article (knit it), D137, the
+index, CLAUDE.md. (e) The full suite against 10.54's; the web check
+(the web version builds from `R/pex_*.R`). (f) Code review, commit and
+push.
+
+Plan review (10.56a). Each item has its steps: 1 to 7 (b), 8 (d), 9
+(c), 10 (a). Frozen tests: a model's PSA keeps its life years, so its
+summary and data frame do not change; the messages of item 7 do not
+change for a model's PSA; the report's and the methods' checks keep
+their order for a model's PSA, the new refusal coming first only for a
+`model` that is not a `pex_model`; `pex_budget_impact()` refuses before
+reading the model. No function the app calls changes for a model's PSA,
+and the web version names no new package. The cross-check's helpers
+gave the PSA functions what `pex_psa()` gives, but for the parameters'
+descriptions, which no row compares, so its rows can stay byte for
+byte.
+
+Tests (10.56a). Eight blocks: six in `test-pex_analysis_f.R` after the
+PSA's data frame blocks (a model's PSA made again from its samples,
+with every result compared; the strategies and the order of columns;
+the tables' and the settings' errors; the fields, a fixed column and no
+parameters; no life years and clashing names; the messages and the
+budget impact's refusal), one in `test-pex_report_f.R` and one in
+`test-pex_methods_f.R`. Run before the implementation, all eight fail:
+`pex_psa()` did not exist.
+
+Implementation (10.56a). `pex_psa()` reads each table as a matrix of
+doubles without row names (a data frame's columns must be plain
+numbers), checks the shapes, the parameters' names, the strategies and
+the settings in the order of the specification, and builds the PSA; a
+`comparator` of NULL is taken as NA. `.pex_psa_from_samples()` tells
+`pex_evppi()`, `pex_evsi()`, `pex_budget_impact()` and the report's and
+methods' checks that the PSA has no model. `as.data.frame()` builds its
+frame from the tables that have columns and refuses a parameter named
+as another column; `summary()` gives NA life years without them. The
+eight blocks pass. A probe: a PSA of 100,000 samples, five strategies
+and 50 parameters is made in 0.5 s and its data frame in 0.06 s. The
+cross-check's `as_pex_psa()` and `voi_psa()` gave way to `pex_psa()`
+(`seed = 1` in dampack's value of information); its head with dampack's
+and BCEA's parts, run alone, gives 528 rows, all agreeing, which are the
+CSV's rows of the two packages byte for byte. The article's section "A
+PSA made elsewhere" writes `psa_5000`'s tables to CSV files and reads
+them back: its summary and EVPPIs show the numbers of `psa_5000`. The
+validation article says that `pex_psa()` makes the packages' samples
+into PSAs. Both articles knit. A file written by `write.csv()` with its
+row names, R's default, has a first column of sample numbers named "X",
+which `pex_psa()` takes as a strategy; the app's reader (10.56b) is to
+leave such a column out.
+
+Full suite (C.UTF-8): 38 files, 1,252 blocks (10.54's 1,244 with its
+two review blocks, and these eight), 37 failing, the same 37 as before
+(5.1); 17 skipped; 9,834 expectations. `pkgdown::check_pkgdown()`
+finds no problems.
+
+Code review (10.56a). 4 findings: (1) `.pex_assert_psa()` told someone
+who gives a table of samples to use `pex_run_psa()` only: it now names
+`pex_psa()` too, with a new block in `test-pex_analysis_f.R`, "the PSA's
+functions name both makers of a PSA", which failed on the old message
+and passes; (2) `summary()` was not in code font in `?pex_psa`: fixed;
+(3) a comparator of two strategies is refused as "not one of the
+strategies" by `.pex_assert_strategy()`, as `summary()` refused it
+before: left, as it came before this batch; (4) a file written by
+`write.csv()` with its row names has a column of sample numbers that
+`pex_psa()` takes as a strategy: `?pex_psa` says so, and the app's
+reader (10.56b) is to leave the column out. After the fixes the seven
+new blocks of `test-pex_analysis_f.R` pass, `test-pex_analysis_f.R`
+and `test-pex_plot_f.R` fail only in their known 5.1 blocks, and the
+web check passes (133 s).
+
+Status (10.56a). Done.
+
+Next (10.56b): the app's page for a PSA made elsewhere: the three tables
+read from CSV files (a column of row numbers left out), with the
+threshold, the comparator, the currency and the population, and the
+results of the PSA card, in both views and in the web version.

@@ -104,6 +104,7 @@ reference:
       - pex_run_subgroups
       - pex_compare_subgroups
       - pex_run_psa
+      - pex_psa
       - pex_sample_parameters
       - pex_ceac
       - pex_evpi

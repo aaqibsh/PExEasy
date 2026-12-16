@@ -93,7 +93,7 @@ the comparator.}
 \item{currency}{Currency label for axis titles (for the budget impact,
 the model's by default).}
 
-\item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}}.}
+\item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}} or \code{\link[=pex_psa]{pex_psa()}}.}
 
 \item{intervention, comparator}{Strategies compared on the CE plane (the
 comparator also by \code{pex_plot_replicate()}); the comparator defaults to

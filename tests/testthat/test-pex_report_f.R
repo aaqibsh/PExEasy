@@ -188,6 +188,15 @@ test_that("the report names the scenario of a PSA, with its changes and warnings
   expect_error(pex_report(other, psa = psa), "'psa' was run on another version", fixed = TRUE)
 })
 
+test_that("the report refuses a PSA made from samples", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_test_three_state()
+  psa <- pex_run_psa(m, n_sim = 20, seed = 1)
+  expect_error(pex_report(m, psa = pex_psa(psa$cost, psa$qaly, psa$params)),
+               paste("pex_report(): 'psa' was made from samples by pex_psa(); give the PSA of",
+                     "this model, from pex_run_psa()."), fixed = TRUE)
+})
+
 test_that("the report shows the results by time horizon", {
   skip_if_not_installed("jsonlite")
   m <- pex_test_three_state()

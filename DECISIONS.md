@@ -5212,3 +5212,44 @@ later), **Open** (needs your input before going further).
   utilities, and the design "normal_known" already covers a mean
   measured with a known spread (where n0 is that spread's variance over
   the parameter's).
+
+### D137. A PSA made elsewhere — Adopted **[discuss]**
+- **What:** `pex_psa(cost, effect, parameters, strategies, wtp,
+  comparator, currency, seed)` makes a PSA from its samples: tables of
+  each sample's costs and effects of each strategy and of its
+  parameters' values, as a spreadsheet, TreeAge or another R package
+  gives them. The PSA is a `pex_psa`, so every function that analyzes
+  a PSA takes it: the summary, the CE plane, the acceptability curves,
+  the expected loss, the EVPI, the EVPPI (of parameters and of groups,
+  with standard errors), the EVSI and the ENBS, and the convergence.
+  The app reads the tables from files in 10.56b.
+- **Why:** SAVI and BCEAweb post-process a PSA made elsewhere, for the
+  EVPI and EVPPI; their EVSI needs the study's data simulated by the
+  user (Tuffaha et al. 2021, doi:10.1007/s40258-021-00662-4). PEx Easy
+  estimates the EVSI of voi's designs (D106) and the ENBS (D107, D109)
+  from the samples alone, so a PSA made elsewhere gets all of them.
+- **How:** the columns are taken in order, as dampack, BCEA, voi and
+  SAVI take them; the strategies are named by `strategies`, else by the
+  columns of the costs (or of the effects), else "Strategy 1", ....
+  Costs and effects whose columns are named differently are refused
+  unless `strategies` is given, and a table whose columns are the
+  strategies of `strategies` in another order is refused. In place of a
+  model the PSA holds its strategies, settings and parameters (a column
+  with one value is fixed, so the EVPPI's default estimates the others);
+  this `model` is not a `pex_model`, so the report, the methods and the
+  budget impact refuse the PSA plainly. The seed (12345) seeds the
+  EVPPI's standard errors and the EVSI's data, as a model's PSA's does.
+  The cross-check made PSAs of dampack's and BCEA's samples with helpers
+  of its own; `pex_psa()` replaces them, giving the same rows.
+- **Not done:** life years (the summary gives NA), a report of such a
+  PSA, and effects named other than QALYs.
+- **To discuss:** (1) the effects are called QALYs in the results, as
+  everywhere in PEx Easy: SAVI asks for the effects' measure and unit,
+  which every plot and table would have to carry; (2) the columns taken
+  in order, with the two contradictions refused, rather than matched by
+  name, which only named columns allow; (3) the parameters' names as
+  given, spaces and all (a model's are names R can read), so that a
+  file's headers survive, with `as.data.frame()` refusing a name that
+  another column has; (4) at least two samples and two strategies; (5)
+  a report of the value of information of such a PSA, as SAVI and
+  BCEAweb make, perhaps with 10.56b.

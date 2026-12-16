@@ -424,7 +424,7 @@
 #'   the comparator.
 #' @param tornado A data frame from [pex_tornado()].
 #' @param n Maximum number of parameters shown.
-#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
 #' @param intervention,comparator Strategies compared on the CE plane (the
 #'   comparator also by `pex_plot_replicate()`); the comparator defaults to
 #'   the model setting.

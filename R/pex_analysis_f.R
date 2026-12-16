@@ -374,6 +374,10 @@ pex_budget_impact <- function(results, budget = NULL, categories = NULL) {
     stop("pex_budget_impact(): 'results' must come from pex_run() or pex_run_psa(), or be a ",
          "scenario analysis from pex_run_scenarios().", call. = FALSE)
   }
+  if (psa && .pex_psa_from_samples(results)) {
+    stop("pex_budget_impact(): 'results' is a PSA made from samples by pex_psa(), with no ",
+         "model to compute the budget impact from.", call. = FALSE)
+  }
   model <- results$model
   .pex_assert_cohort(model, "pex_budget_impact")
   # The PSA of a scenario ran the scenario's model (D92).
@@ -1309,7 +1313,7 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   parameters take the same values in every sample as in the base case's
 #'   PSA, so the two analyses differ by the scenario, not by the samples.
 #'
-#' @param x A `pex_psa` object from `pex_run_psa()`.
+#' @param x A `pex_psa` object from `pex_run_psa()` or [pex_psa()].
 #' @param row.names,optional Not used; for compatibility with the generic.
 #'
 #' @return An object of class `pex_psa`: a list with the `model` (the model
@@ -1329,13 +1333,14 @@ pex_sample_parameters <- function(model, n_sim, seed = NULL) {
 #'   starting it up to the last year of the budget table (an array of samples
 #'   x years x strategies x cost categories, for [pex_budget_impact()]), and
 #'   `NULL` otherwise. Use [summary()], [pex_ceac()], [pex_evpi()],
-#'   [pex_plot_ce_plane()] and [pex_budget_impact()]. `as.data.frame()` gives
-#'   a data frame with one row per sample: `sample` (its number; `Sample
-#'   number` when a parameter
-#'   is called `sample`), the value of each parameter in the sample (a
-#'   parameter without a distribution keeps its value), then each strategy's
-#'   discounted costs, QALYs and life years, in columns named
-#'   `Cost (<strategy>)`, `QALYs (<strategy>)` and `Life years (<strategy>)`.
+#'   [pex_plot_ce_plane()] and [pex_budget_impact()]. [pex_psa()] makes a
+#'   `pex_psa` from the samples of a PSA made elsewhere. `as.data.frame()`
+#'   gives a data frame with one row per sample: `sample` (its number;
+#'   `Sample number` when a parameter is called `sample`), the value of each
+#'   parameter in the sample (a parameter without a distribution keeps its
+#'   value), then each strategy's discounted costs, QALYs and life years (none
+#'   for a PSA made by [pex_psa()]), in columns named `Cost (<strategy>)`,
+#'   `QALYs (<strategy>)` and `Life years (<strategy>)`.
 #' @export
 #'
 #' @examples
@@ -1448,11 +1453,24 @@ pex_run_psa <- function(model, n_sim = 1000L, seed = 12345L, chunk_size = 5000L,
 as.data.frame.pex_psa <- function(x, row.names = NULL, optional = FALSE, ...) {
   label <- \(what) paste0(what, " (", x$strategies, ")")
   pars <- colnames(x$params)
-  # A parameter may be called "sample", but no parameter's name has a space.
+  # A parameter may be called "sample". A model's parameters have no spaces
+  # in their names, but those of a PSA made from samples (pex_psa()) may
+  # have the name of another column.
   id <- if ("sample" %in% pars) "Sample number" else "sample"
-  out <- data.frame(seq_len(nrow(x$params)), x$params, x$cost, x$qaly, x$ly,
-                    check.names = FALSE)
-  names(out) <- c(id, pars, label("Cost"), label("QALYs"), label("Life years"))
+  others <- c(id, label("Cost"), label("QALYs"), if (!is.null(x$ly)) label("Life years"))
+  clash <- pars[pars %in% others]
+  if (length(clash) > 0L) {
+    stop("as.data.frame(): the parameter ", .pex_q(clash[1L]), " has the name of another ",
+         "column; rename it.", call. = FALSE)
+  }
+  # data.frame() takes a matrix of no columns, the parameters of a PSA
+  # without them, for one of no rows; a PSA made from samples has no life
+  # years.
+  tables <- list(x$params, x$cost, x$qaly, x$ly)
+  tables <- tables[vapply(tables, \(m) !is.null(m) && ncol(m) > 0L, logical(1))]
+  out <- do.call(data.frame, c(list(sample = seq_len(nrow(x$cost))), tables,
+                               list(check.names = FALSE)))
+  names(out) <- c(id, pars, others[-1L])
   out
 }
 
@@ -1475,7 +1493,9 @@ summary.pex_psa <- function(object, comparator = NULL, wtp = NULL, ...) {
   }
   cs <- ci(object$cost)
   qs <- ci(object$qaly)
-  ls <- ci(object$ly)
+  # A PSA made from samples (pex_psa()) has no life years.
+  none <- rep(NA_real_, length(object$strategies))
+  ls <- if (is.null(object$ly)) list(mean = none, lower = none, upper = none) else ci(object$ly)
   results <- data.frame(strategy = object$strategies,
                         cost_mean = cs$mean, cost_lower = cs$lower, cost_upper = cs$upper,
                         qaly_mean = qs$mean, qaly_lower = qs$lower, qaly_upper = qs$upper,
@@ -1547,6 +1567,221 @@ print.pex_psa_summary <- function(x, ...) {
   invisible(x)
 }
 
+#' A PSA made elsewhere
+#'
+#' Makes a probabilistic sensitivity analysis (PSA) from its samples, made
+#' in a spreadsheet, in TreeAge or with another R package: each sample's
+#' costs and effects of each strategy and, for the value of information of
+#' parameters, each sample's values of the parameters. The result is a
+#' `pex_psa`, as [pex_run_psa()] gives, so that [`summary()`][pex_run_psa()],
+#' [pex_ceac()], [pex_expected_loss()], [pex_evpi()], [pex_evppi()],
+#' [pex_evsi()] (and with it [pex_enbs()]), [pex_convergence()] and
+#' [pex_plot_ce_plane()] take it, as the web tools SAVI and BCEAweb take a
+#' PSA's samples (Tuffaha et al. 2021).
+#'
+#' The columns of `cost` and `effect` are the strategies, taken in order, as
+#' dampack, BCEA and voi take them. A file written by [utils::write.csv()]
+#' keeps the row names as a first column unless `row.names = FALSE`: leave
+#' that column out, or it is read as a strategy. The strategies are named by
+#' `strategies`, else by the column names of `cost`, else by those of
+#' `effect`, else "Strategy 1", "Strategy 2" and so on. Without
+#' `strategies`, columns of `cost` and `effect` named differently are
+#' refused, as they may be in different orders: `strategies` takes them in
+#' their order. With `strategies`, a table whose columns are those
+#' strategies in another order is refused.
+#'
+#' The effects are called QALYs in the results: the net benefit is the
+#' threshold times the effects less the costs, so with another measure of
+#' effect, such as life years, the threshold is per unit of it. Each column
+#' of `parameters` is a parameter, named as the column is, spaces included.
+#' One that takes the same value in every sample is fixed, so that
+#' [pex_evppi()] estimates by default the EVPPI of the others; groups of
+#' parameters are given to [pex_evppi()].
+#'
+#' Such a PSA has no model, so [pex_report()], [pex_methods()] and
+#' [pex_budget_impact()] refuse it, and no life years (its summary gives
+#' `NA`), undiscounted results or costs by year.
+#'
+#' @param cost The costs: a data frame or matrix of numbers with a row per
+#'   sample and a column per strategy.
+#' @param effect The effects, usually QALYs, as `cost`: the same samples and
+#'   strategies, in the same order.
+#' @param parameters `NULL`, or the values of the parameters: a data frame
+#'   or matrix of numbers with a row per sample (the samples of `cost`, in
+#'   the same order) and a column per parameter, named by the parameter.
+#' @param strategies The names of the strategies, one per column of `cost`;
+#'   by default the column names of `cost` (or of `effect`).
+#' @param wtp Willingness-to-pay threshold per QALY, the default of the
+#'   functions that analyze the PSA, as a model's setting.
+#' @param comparator The strategy the others are compared with, or `NA` for
+#'   the first.
+#' @param currency Currency label used when displaying results.
+#' @param seed Random seed of the standard errors of [pex_evppi()] and of
+#'   the study's data in [pex_evsi()] (their default `seed`), or `NULL` to
+#'   continue the session's random numbers.
+#'
+#' @return A `pex_psa` object (see [pex_run_psa()]) whose `model` is not a
+#'   model but a list of what the functions that analyze a PSA read:
+#'   `strategies`, `settings` (`wtp`, `comparator` and `currency`),
+#'   `parameters` (`name`, `description` and `dist`, `"fixed"` for a
+#'   parameter with one value and `"samples"` for the others) and
+#'   `parameter_groups` (none). `ly`, the undiscounted results and
+#'   `costs_by_year` are `NULL`.
+#' @references Tuffaha H, Rothery C, Kunst N, Jackson C, Strong M, Birch S.
+#'   A review of web-based tools for value-of-information analysis. Appl
+#'   Health Econ Health Policy. 2021;19(5):645-651.
+#'   \doi{10.1007/s40258-021-00662-4}
+#' @seealso [pex_run_psa()] for the PSA of a model.
+#' @export
+#'
+#' @examples
+#' # A PSA's costs, effects and parameters, as a spreadsheet would write
+#' # them: here those of a PSA of the HIV example.
+#' psa <- pex_run_psa(pex_example("hiv"), n_sim = 500, seed = 1)
+#' files <- tempfile(c("costs", "effects", "parameters"), fileext = ".csv")
+#' utils::write.csv(psa$cost, files[1], row.names = FALSE)
+#' utils::write.csv(psa$qaly, files[2], row.names = FALSE)
+#' utils::write.csv(psa$params, files[3], row.names = FALSE)
+#' made <- pex_psa(utils::read.csv(files[1]), utils::read.csv(files[2]),
+#'                 utils::read.csv(files[3]), wtp = 6300)
+#' summary(made)
+#' pex_evppi(made)
+pex_psa <- function(cost, effect, parameters = NULL, strategies = NULL, wtp = 20000,
+                    comparator = NA, currency = "GBP", seed = 12345L) {
+  fail <- function(...) stop("pex_psa(): ", ..., call. = FALSE)
+  count <- \(n) formatC(n, format = "d", big.mark = ",")
+  # A column named in messages by its name, or by its number when it has none.
+  column <- function(names, j, arg) {
+    name <- if (is.null(names)) "" else trimws(names[j])
+    paste0("column ", if (is.na(name) || !nzchar(name)) j else .pex_q(name), " of '", arg, "'")
+  }
+  # A data frame or matrix of finite numbers as a matrix of doubles with its
+  # column names, if any, and no row names.
+  read_table <- function(x, arg, per) {
+    if (is.data.frame(x)) {
+      plain <- vapply(x, \(v) is.numeric(v) && is.null(dim(v)), logical(1))
+      if (!all(plain)) {
+        fail(column(names(x), which(!plain)[1L], arg), " must be a column of numbers.")
+      }
+      x <- matrix(as.double(unlist(x, use.names = FALSE)), nrow(x), ncol(x),
+                  dimnames = list(NULL, names(x)))
+    } else if (is.matrix(x) && is.numeric(x)) {
+      storage.mode(x) <- "double"
+      dimnames(x) <- list(NULL, colnames(x))
+    } else {
+      fail("'", arg, "' must be a data frame or matrix of numbers, with a row per sample and a ",
+           "column per ", per, ".")
+    }
+    bad <- which(!is.finite(x), arr.ind = TRUE)
+    if (nrow(bad) > 0L) {
+      bad <- bad[order(bad[, "col"], bad[, "row"]), , drop = FALSE]
+      fail(column(colnames(x), bad[1L, "col"], arg), " has a value that is not a finite number ",
+           "(sample ", bad[1L, "row"], ").")
+    }
+    x
+  }
+  cost <- read_table(cost, "cost", "strategy")
+  effect <- read_table(effect, "effect", "strategy")
+  if (!is.null(parameters)) {
+    parameters <- read_table(parameters, "parameters", "parameter, or NULL")
+  }
+  n <- nrow(cost)
+  k <- ncol(cost)
+  if (n < 2L) fail("a PSA needs two or more samples; 'cost' has ", count(n), ".")
+  if (k < 2L) {
+    fail("a PSA compares two or more strategies; 'cost' has ", k, if (k == 1L) " column." else
+      " columns.")
+  }
+  if (!identical(dim(effect), dim(cost))) {
+    size <- \(x) paste(count(nrow(x)), "x", count(ncol(x)))
+    fail("'effect' must have a row per sample and a column per strategy, as 'cost' (",
+         size(cost), "); it has ", size(effect), ".")
+  }
+  if (is.null(parameters)) parameters <- matrix(numeric(0), n, 0L)
+  if (nrow(parameters) != n) {
+    fail("'parameters' must have a row per sample, as 'cost' (", count(n), "); it has ",
+         count(nrow(parameters)), ".")
+  }
+  pars <- .pex_text(colnames(parameters) %||% character(ncol(parameters)))
+  if (!all(nzchar(pars))) {
+    fail("column ", which(!nzchar(pars))[1L], " of 'parameters' needs a name, the parameter's.")
+  }
+  if (anyDuplicated(pars)) {
+    fail(.pex_q(pars[anyDuplicated(pars)]), " names more than one column of 'parameters'.")
+  }
+  if (ncol(parameters) > 0L) colnames(parameters) <- pars
+  # The strategies, whose columns are taken in order (D137).
+  named <- list(cost = colnames(cost), effect = colnames(effect))
+  named <- lapply(named[!vapply(named, is.null, logical(1))], .pex_text)
+  if (is.null(strategies) && length(named) == 0L) {
+    strategies <- paste("Strategy", seq_len(k))
+  } else if (is.null(strategies)) {
+    from <- names(named)[1L]
+    strategies <- named[[from]]
+    if (!all(nzchar(strategies)) || anyDuplicated(strategies)) {
+      fail("the columns of '", from, "' must have different names, the strategies'; or give ",
+           "them in 'strategies'.")
+    }
+    j <- if (length(named) == 2L) match(TRUE, named$effect != strategies) else NA
+    if (!is.na(j)) {
+      fail("column ", j, " of 'cost' is ", .pex_q(strategies[j]), " but column ", j,
+           " of 'effect' is ", .pex_q(named$effect[j]), ": give the strategies' names in ",
+           "'strategies' to take the columns in their order.")
+    }
+  } else {
+    each <- paste0("'strategies' must name the ", k, " strategies, one per column of 'cost', ",
+                   "each once.")
+    if (!(is.character(strategies) || is.factor(strategies)) || length(strategies) != k) {
+      fail(each)
+    }
+    strategies <- .pex_text(strategies)
+    if (!all(nzchar(strategies)) || anyDuplicated(strategies)) fail(each)
+    for (arg in names(named)) {
+      given <- named[[arg]]
+      j <- match(TRUE, given != strategies)
+      if (!is.na(j) && setequal(given, strategies)) {
+        fail("the columns of '", arg, "' are the strategies in another order (column ", j,
+             " is ", .pex_q(given[j]), "): put them in the order of 'strategies'.")
+      }
+    }
+  }
+  if (!is.numeric(wtp) || length(wtp) != 1L || !is.finite(wtp) || wtp < 0) {
+    fail("'wtp' must be a number of at least 0.")
+  }
+  if (is.null(comparator) || (length(comparator) == 1L && is.na(comparator))) {
+    comparator <- NA_character_
+  } else {
+    .pex_assert_strategy(comparator, strategies, "pex_psa", "comparator")
+    comparator <- as.character(comparator)
+  }
+  if (!is.character(currency) || length(currency) != 1L || is.na(currency)) {
+    fail("'currency' must be a single string.")
+  }
+  .pex_check_seed(seed, "pex_psa")
+  dimnames(cost) <- list(NULL, strategies)
+  dimnames(effect) <- list(NULL, strategies)
+  # A parameter with one value in every sample is fixed, so that the EVPPI
+  # by default estimates the others, as a model's with distributions.
+  varies <- vapply(seq_len(ncol(parameters)), \(j) any(parameters[, j] != parameters[1L, j]),
+                   logical(1))
+  model <- list(strategies = data.frame(name = strategies),
+                settings = list(wtp = as.numeric(wtp), comparator = comparator,
+                                currency = .pex_text(currency)),
+                parameters = data.frame(name = pars, description = rep("", length(pars)),
+                                        dist = c("fixed", "samples")[varies + 1L]),
+                parameter_groups = data.frame(group = character(), parameter = character()))
+  checks <- data.frame(section = character(), item = character(), message = character(),
+                       stringsAsFactors = FALSE)
+  structure(list(model = model, scenario = NULL, checks = checks, n_sim = n, seed = seed,
+                 strategies = strategies, params = parameters, cost = cost, qaly = effect,
+                 ly = NULL, cost_undisc = NULL, qaly_undisc = NULL, ly_undisc = NULL,
+                 costs_by_year = NULL),
+            class = "pex_psa")
+}
+
+# Whether a PSA was made from samples by pex_psa(), with no model of its own.
+.pex_psa_from_samples <- function(psa) !inherits(psa$model, "pex_model")
+
 #' Cost-effectiveness acceptability curve
 #'
 #' For each willingness-to-pay threshold, the probability that each strategy
@@ -1554,7 +1789,7 @@ print.pex_psa_summary <- function(x, ...) {
 #' the strategy with the highest *expected* net monetary benefit (the
 #' cost-effectiveness acceptability frontier). Ties go to the first strategy.
 #'
-#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
 #' @param wtp Numeric vector of thresholds.
 #'
 #' @return A data frame with `wtp`, `strategy`, `prob` and `optimal`.
@@ -1729,7 +1964,7 @@ pex_population <- function(per_year, years, discount = 0.035) {
 
 .pex_assert_psa <- function(psa) {
   if (!inherits(psa, "pex_psa")) {
-    stop("'psa' must be a pex_psa object from pex_run_psa().", call. = FALSE)
+    stop("'psa' must be a pex_psa object from pex_run_psa() or pex_psa().", call. = FALSE)
   }
 }
 
@@ -1847,7 +2082,7 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #' session's random number state is restored afterwards. A standard error itself
 #' varies by about 2% with the draws.
 #'
-#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
 #' @param parameters Names of the parameters, one EVPPI each; or a list
 #'   whose elements are a parameter's name or the names of a group of
@@ -1916,7 +2151,7 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
   if (length(unknown) > 0L) {
     stop("pex_evppi(): ", paste(.pex_q(unknown), collapse = ", "),
          if (length(unknown) == 1L) " is not a parameter" else " are not parameters",
-         " of the model.", call. = FALSE)
+         if (.pex_psa_from_samples(psa)) " of the PSA." else " of the model.", call. = FALSE)
   }
   labels <- names(parameters) %||% character(length(groups))
   unnamed <- is.na(labels) | !nzchar(labels)
@@ -2068,7 +2303,7 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
 #' each size start again from the same point of the seeded random numbers, past
 #' the study's uniforms.
 #'
-#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
 #' @param parameters Names of the parameters the study informs: one for
 #'   `"binary"` and `"normal_known"`, two for `"trial_binary"`.
 #' @param design The study: `"binary"`, `"trial_binary"` or
@@ -2147,8 +2382,8 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
   }
   unknown <- setdiff(parameters, model$parameters$name)
   if (length(unknown) > 0L) {
-    stop("pex_evsi(): ", .pex_q(unknown[1L]), " is not a parameter of the model.",
-         call. = FALSE)
+    stop("pex_evsi(): ", .pex_q(unknown[1L]), " is not a parameter of the ",
+         if (.pex_psa_from_samples(psa)) "PSA." else "model.", call. = FALSE)
   }
   if (anyDuplicated(parameters)) {
     stop("pex_evsi(): the two groups of the design 'trial_binary' need different ",
@@ -2525,7 +2760,7 @@ print.pex_enbs <- function(x, ...) {
 #' Carlo error is known, whereas an ICER jumps when the mean incremental
 #' QALYs come near 0.
 #'
-#' @param psa A `pex_psa` object from [pex_run_psa()].
+#' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
 #' @param comparator Strategy the others are compared with; defaults to the
 #'   model's comparator.

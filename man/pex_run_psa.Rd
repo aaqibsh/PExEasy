@@ -54,7 +54,7 @@ samples, whatever the value. With the same seed, the other
 parameters take the same values in every sample as in the base case's
 PSA, so the two analyses differ by the scenario, not by the samples.}
 
-\item{x}{A \code{pex_psa} object from \code{pex_run_psa()}.}
+\item{x}{A \code{pex_psa} object from \code{pex_run_psa()} or \code{\link[=pex_psa]{pex_psa()}}.}
 
 \item{row.names, optional}{Not used; for compatibility with the generic.}
 
@@ -84,12 +84,14 @@ cost per person of each strategy, by cost category, in each year after
 starting it up to the last year of the budget table (an array of samples
 x years x strategies x cost categories, for \code{\link[=pex_budget_impact]{pex_budget_impact()}}), and
 \code{NULL} otherwise. Use \code{\link[=summary]{summary()}}, \code{\link[=pex_ceac]{pex_ceac()}}, \code{\link[=pex_evpi]{pex_evpi()}},
-\code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}} and \code{\link[=pex_budget_impact]{pex_budget_impact()}}. \code{as.data.frame()} gives
-a data frame with one row per sample: \code{sample} (its number; \verb{Sample number} when a parameter
-is called \code{sample}), the value of each parameter in the sample (a
-parameter without a distribution keeps its value), then each strategy's
-discounted costs, QALYs and life years, in columns named
-\verb{Cost (<strategy>)}, \verb{QALYs (<strategy>)} and \verb{Life years (<strategy>)}.
+\code{\link[=pex_plot_ce_plane]{pex_plot_ce_plane()}} and \code{\link[=pex_budget_impact]{pex_budget_impact()}}. \code{\link[=pex_psa]{pex_psa()}} makes a
+\code{pex_psa} from the samples of a PSA made elsewhere. \code{as.data.frame()}
+gives a data frame with one row per sample: \code{sample} (its number;
+\verb{Sample number} when a parameter is called \code{sample}), the value of each
+parameter in the sample (a parameter without a distribution keeps its
+value), then each strategy's discounted costs, QALYs and life years (none
+for a PSA made by \code{\link[=pex_psa]{pex_psa()}}), in columns named \verb{Cost (<strategy>)},
+\verb{QALYs (<strategy>)} and \verb{Life years (<strategy>)}.
 }
 \description{
 Samples all uncertain parameters with \code{\link[=pex_sample_parameters]{pex_sample_parameters()}} and runs

@@ -7,7 +7,7 @@
 pex_convergence(psa, wtp = NULL, comparator = NULL)
 }
 \arguments{
-\item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}}.}
+\item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}} or \code{\link[=pex_psa]{pex_psa()}}.}
 
 \item{wtp}{Willingness-to-pay threshold; defaults to the model setting.}
 

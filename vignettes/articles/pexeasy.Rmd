@@ -1784,6 +1784,48 @@ conv[conv$n %in% c(100, 1000, 5000), ]
 pex_plot_convergence(conv, currency = "GBP")
 ```
 
+## A PSA made elsewhere
+
+Many PSAs are run outside PEx Easy: in a spreadsheet, in TreeAge or with
+another R package. `pex_psa()` makes a PSA from the samples of such a PSA,
+as the web tools SAVI and BCEAweb take them ([Tuffaha et al.
+2021](https://doi.org/10.1007/s40258-021-00662-4)): a table of each sample's
+costs of each strategy, one of their effects and, for the value of
+information of parameters, one of the parameters' values. The result is a
+`pex_psa`, as from `pex_run_psa()`, so `summary()`, `pex_ceac()`,
+`pex_expected_loss()`, `pex_evpi()`, `pex_evppi()`, `pex_evsi()`,
+`pex_convergence()` and `pex_plot_ce_plane()` take it. Here the three
+tables of `psa_5000` are written to CSV files, as other software would
+write them, and read back:
+
+```{r}
+files <- file.path(tempdir(), c("costs.csv", "effects.csv", "parameters.csv"))
+utils::write.csv(psa_5000$cost, files[1], row.names = FALSE)
+utils::write.csv(psa_5000$qaly, files[2], row.names = FALSE)
+utils::write.csv(psa_5000$params, files[3], row.names = FALSE)
+made <- pex_psa(utils::read.csv(files[1]), utils::read.csv(files[2]),
+                utils::read.csv(files[3]), wtp = 20000)
+summary(made)
+ev_made <- pex_evppi(made)
+ev_made[ev_made$evppi > 0, c("parameter", "evppi")]
+```
+
+The results are those of `psa_5000`, but for the life years, which the
+tables do not have. The columns of the costs and of the effects are the
+strategies, taken in order as dampack, BCEA and voi take them, and named
+by the column names of the costs or by `strategies`. Tables of costs and
+effects whose columns have different names are refused, as their orders
+may differ, unless `strategies` names the strategies; so is a table whose
+columns are the strategies of `strategies` in another order. The effects
+are called QALYs in the results: with another measure of effect, such as
+life years, the threshold `wtp` is per unit of it. A parameter that takes
+one value in every sample is fixed, so that `pex_evppi()` estimates by
+default the EVPPI of those that vary, and `pex_evppi()` takes groups of
+parameters as for a model's PSA. Such a PSA has no model, so
+`pex_report()`, `pex_methods()` and `pex_budget_impact()` refuse it. The
+validation article makes the samples of dampack's and BCEA's examples into
+PSAs with `pex_psa()`.
+
 ## Scenario analysis
 
 A scenario is a named set of changes to the base case, such as a shorter time

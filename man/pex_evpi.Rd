@@ -7,7 +7,7 @@
 pex_evpi(psa, wtp, population = 1)
 }
 \arguments{
-\item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}}.}
+\item{psa}{A \code{pex_psa} object from \code{\link[=pex_run_psa]{pex_run_psa()}} or \code{\link[=pex_psa]{pex_psa()}}.}
 
 \item{wtp}{Numeric vector of thresholds.}
 

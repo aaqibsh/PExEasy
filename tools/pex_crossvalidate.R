@@ -5333,27 +5333,8 @@ if (has("IPDfromKM", "survival") && !is.null(survhe)) {
   checks$guyot <- do.call(rbind, c(code_rows, list(random_rows), published_rows, trip_rows))
 }
 
-# PSA samples from other models, in the form pex_ceac() and pex_evpi() read.
-as_pex_psa <- function(cost, effect, strategies) {
-  structure(list(strategies = strategies, cost = as.matrix(cost),
-                 qaly = as.matrix(effect)), class = "pex_psa")
-}
-# The same with the parameters' samples, in the form pex_evppi() and
-# pex_evsi() read: a model holding the strategies (the first the comparator)
-# and the parameters' names, and `seed`, from which pex_evsi() draws the
-# study's data and both functions the draws of their standard errors.
-voi_psa <- function(cost, effect, parameters, strategies, seed = 1) {
-  psa <- as_pex_psa(cost, effect, strategies)
-  colnames(psa$cost) <- colnames(psa$qaly) <- strategies
-  psa$params <- as.matrix(parameters)
-  names <- colnames(psa$params)
-  psa$model <- list(strategies = data.frame(name = strategies),
-                    settings = list(comparator = NA_character_),
-                    parameters = data.frame(name = names, description = names))
-  psa$n_sim <- nrow(psa$params)
-  psa$seed <- seed
-  psa
-}
+# PSA samples from other models are made into PSAs by pex_psa() (D137), the
+# columns in the order of `strategies`.
 ceac_rows <- function(source, model, ours, probability, allowed = 1e-12) {
   compare("CEAC and EVPI", source, model,
           paste0("probability most cost-effective, WTP ",
@@ -5454,7 +5435,7 @@ if (has("dampack")) {
   # dampack's example PSA (3 strategies, 10,000 samples) and a PEx Easy PSA
   # of the Sick-Sicker model, through dampack's ceac() and calc_evpi().
   dampack_psa_rows <- function(model, psa_obj, wtp) {
-    psa <- as_pex_psa(psa_obj$cost, psa_obj$effectiveness, psa_obj$strategies)
+    psa <- pex_psa(psa_obj$cost, psa_obj$effectiveness, strategies = psa_obj$strategies)
     ours <- pex_ceac(psa, wtp)
     theirs <- dampack::ceac(wtp, psa_obj)
     theirs <- theirs[order(theirs$WTP, match(theirs$Strategy, psa_obj$strategies)), ]
@@ -5487,7 +5468,7 @@ if (has("dampack")) {
   # each sample's best strategy with max.col(): the losses can differ in the
   # near-tie samples only, by at most what the EVPI can.
   dampack_loss_rows <- function(model, psa_obj, wtp) {
-    psa <- as_pex_psa(psa_obj$cost, psa_obj$effectiveness, psa_obj$strategies)
+    psa <- pex_psa(psa_obj$cost, psa_obj$effectiveness, strategies = psa_obj$strategies)
     ours <- pex_expected_loss(psa, wtp)
     theirs <- dampack::calc_exp_loss(psa_obj, wtp)
     theirs <- theirs[order(theirs$WTP, match(theirs$Strategy, psa_obj$strategies)), ]
@@ -5721,8 +5702,9 @@ if (has("dampack")) {
   voi_label <- "example_psa, dampack's value of information vignette"
   psa_big <- dampack::make_psa_obj(env$example_psa$cost, env$example_psa$effectiveness,
                                    env$example_psa$parameters, env$example_psa$strategies)
-  ours_psa <- voi_psa(env$example_psa$cost, env$example_psa$effectiveness,
-                      env$example_psa$parameters, env$example_psa$strategies)
+  ours_psa <- pex_psa(env$example_psa$cost, env$example_psa$effectiveness,
+                      env$example_psa$parameters, strategies = env$example_psa$strategies,
+                      seed = 1)
   voi_pars <- c("pFailSurg", "pFailChemo")
   voi_wtp <- c(5e4, 1e5, 2e5, 3e5)
   theirs <- dampack::calc_evppi(psa = psa_big, wtp = voi_wtp, params = voi_pars,
@@ -5769,7 +5751,7 @@ if (has("BCEA")) {
   bcea_rows <- function(model, cost, effect, strategies, wtp) {
     he <- BCEA::bcea(effect, cost, ref = 1, interventions = strategies, k = wtp)
     he <- BCEA::multi.ce(he)
-    psa <- as_pex_psa(cost, effect, strategies)
+    psa <- pex_psa(cost, effect, strategies = strategies)
     ours <- pex_ceac(psa, wtp)
     rbind(
       # p_best_overall: probability that each strategy has the highest net
