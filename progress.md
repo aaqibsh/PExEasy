@@ -20726,3 +20726,133 @@ cross-check. Its EVPI is compared already (D45); its EVPPI of two
 parameters at four willingness-to-pay values by `calc_evppi()` is not,
 and its EVSI takes another method than `pex_evsi()`'s, a Gaussian
 approximation with a prior sample size, which the design weighs.
+
+### 10.55 dampack's vignette "Value of Information" (D136)
+
+Design (10.55). dampack's vignette "Value of Information"
+(dampack 1.0.2.1000) analyzes its example PSA, `example_psa`: 10,000
+samples of the costs and effects of three strategies (chemotherapy,
+radiotherapy and surgery) and of eight parameters. It computes the EVPI
+at 15 thresholds, the EVPPI of the probabilities that surgery and
+chemotherapy fail (`pFailSurg`, `pFailChemo`) at 50,000, 100,000,
+200,000 and 300,000 per QALY, the EVSI of a study of both with 10 to 200
+people at 50,000, and a two-way metamodel of the effect of chemotherapy.
+The EVPI is compared already (D45). Of the rest:
+
+- EVPPI: `calc_evppi()` fits, for each strategy, mgcv's `gam()` of its
+  net monetary benefit less that of the strategy with the highest mean
+  on `s(pFailSurg, k = 3) + s(pFailChemo, k = 3) + ti(pFailSurg,
+  pFailChemo, k = 3)`: thin plate splines of three basis functions and
+  their interaction, by GCV. `pex_evppi()` fits the tensor product of
+  the two parameters' cubic regression splines, five knots each, by GCV
+  with the factor 1.4 (D69). The regressions differ, so the estimates
+  cannot agree exactly; they are compared with the standard error of
+  PEx Easy's estimate (`se = TRUE`, D108), which measures how far the
+  estimate moves with the uncertainty of the regression's fit. In a
+  probe PEx Easy's estimates were 0.30% to 0.42% below dampack's, 0.10
+  to 0.14 standard errors.
+- EVSI: `calc_evsi()` takes the Gaussian approximation of Jalal and
+  Alarid-Escudero (2018, doi:10.1177/0272989X17715627): the EVPPI's
+  regression predicted with each smooth's basis shrunk toward its mean
+  by sqrt(n / (n + n0)), where n0 is the prior's "effective sample
+  size", here 50 for both parameters. `pex_evsi()` simulates the
+  study's data (D106); for two probabilities its design "trial_binary"
+  is a study of n people for each, the numbers of failures binomial.
+  For a beta prior, the posterior mean after n binomial observations
+  varies, before they are seen, by n / (n + a + b) of the prior's
+  variance, so the approximation estimates the same value when n0 is
+  a + b. The samples' a + b, by their means and variances, are 99.6
+  and 101.0, not 50: the vignette's EVSI is that of parameters twice
+  as uncertain as these samples, which no study of these samples has,
+  and it is reported, not compared. dampack's approximation with n0 =
+  a + b by moments is compared with `pex_evsi()`: in a probe they
+  agreed within 0.44 standard errors at all 20 sizes, and the
+  vignette's n0 of 50 lies 3.8 to 6.6 standard errors away.
+- The metamodel: `metamodel()` and its `predict()` (a GAM of the effect
+  of chemotherapy on `pFailChemo` and `cChemo`, predicted on a grid)
+  have no counterpart in PEx Easy (D105): not compared.
+
+PEx Easy's functions take a PSA of one of its models. dampack's samples
+are made into one in the script, as `as_pex_psa()` does for the CEAC: a
+model that holds the strategies (the first, Chemo, the comparator), the
+parameters' names and the seed 1, from which `pex_evsi()` draws the
+study's data and both functions the draws of their standard errors.
+
+Specification (10.55):
+
+1. In dampack's part of the cross-check, after the two-way analysis:
+   `psa_big` made as in the vignette with `make_psa_obj()`, and the same
+   samples as a PEx Easy PSA (`voi_psa()`, next to `as_pex_psa()`).
+2. Four rows of the new check "dampack value of information": the
+   EVPPI per person at the four thresholds, `pex_evppi(se = TRUE)` of
+   the group of the two parameters against `calc_evppi()` with the
+   vignette's arguments; allowed difference two standard errors of PEx
+   Easy's estimate.
+3. Twenty rows of the same check: the EVSI per person at 50,000 of a
+   study with 10 to 200 people (by 10) for each parameter,
+   `pex_evsi("trial_binary", se = TRUE)` against `calc_evsi()` with the
+   vignette's other arguments and n0 each parameter's a + b by
+   moments; allowed difference two standard errors of PEx Easy's
+   estimate.
+4. The validation article: a section "Value of information" in
+   dampack's part with the table and the reasons the vignette's EVSI
+   and metamodel are not compared; the overview's agreement "within 2
+   standard errors (see below)"; the introduction; the table of
+   conventions (dampack's regression of a group, and the EVSI's
+   method); D136; CLAUDE.md's count of numbers; no NEWS bullet (the
+   package does not change).
+
+Plan (10.55): the block; its rows run on their own and put into the CSV
+where a full run writes them, after dampack's two-way analysis, with
+the numbers written as a full run writes them (`scipen = 10`, which
+BCEA leaves set); the article knit; D136; the documentation; commit.
+
+Plan review (10.55): each point of the specification has a step. The
+seed makes PEx Easy's rows reproducible, and dampack's are mgcv's fits,
+which draw no random numbers. Two standard errors are wider than the
+probe's largest difference (0.44 of one), yet the test would catch an
+error in either method: the vignette's prior size of 50 for one of
+about 100 lies 3.8 standard errors away or more. The block takes about
+45 seconds. No package code changes, so no tests change.
+
+Implementation (10.55). `voi_psa()` next to `as_pex_psa()` and the block
+at the end of dampack's part of tools/pex_crossvalidate.R, as specified.
+Run on its own (the script's head and dampack's part, 62 s), the block
+gives 24 rows, all within two standard errors: PEx Easy's EVPPIs are
+0.30% to 0.42% below dampack's (0.10 to 0.14 standard errors), and its
+EVSIs lie above dampack's at some sizes and below at others, within 0.43
+standard errors. The rows went into the CSV after dampack's two-way
+rows, written as a full run writes them: the diff adds 24 lines, the CSV
+holds 6,689 numbers, all agreeing, and dampack's earlier rows from the
+same run equal the CSV's. The block leaves the session's random numbers
+as they were (`pex_evppi()` and `pex_evsi()` restore them, and mgcv
+draws none) and no later block reads its names, so a full run gives the
+other rows unchanged. The design's 3.8 to 5.0 standard errors for the
+vignette's n0 of 50 misread the probe's table: from PEx Easy's estimates
+they are 3.8 to 6.6, corrected in the design and in D136, which now
+gives the check's own differences (0.14 and 0.43 standard errors). The
+article gains the section "Value of information" in dampack's part (the
+EVPPIs and four of the EVSIs, every value in a details block), the
+overview's "within 2 standard errors (see below)", the introduction, two
+rows of the conventions (dampack's regression of a group, and how the
+EVSI is estimated) and the reference of Jalal and Alarid-Escudero
+(2018); it knits.
+
+Code review (10.55). 3 findings, all fixed: (1) the article's claim that
+the check would see a prior sample size off by half rested on figures
+typed from the probe: the script now runs `calc_evsi()` with the
+vignette's n0 of 50 and stops if any of its EVSIs lies within two of PEx
+Easy's standard errors (none does), and the article says so; (2) "twice
+as uncertain", in the script's comment and D136, for a prior with about
+twice the variance: reworded; (3) "with 10 to 200 people" read as a
+total: "for each". After the fixes the block's 24 rows are the CSV's,
+byte for byte, and the article knits.
+
+Status (10.55). Done. No package code changed, so the test suite and the
+web check were not run; the checks of line widths, ASCII and the
+function index pass.
+
+Next (10.56): the value of information of a PSA made elsewhere, such as
+in a spreadsheet: the costs, effects and parameter samples read from
+files, for the CEAC, the EVPI, the EVPPI and the EVSI, as the SAVI web
+app offers, in R and in the app.

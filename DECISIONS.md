@@ -5177,3 +5177,38 @@ later), **Open** (needs your input before going further).
   made it twice as slow as `write.csv()` for 2 million numbers);
   switching the session's locale while writing (it is global, and a
   UTF-8 locale may not exist).
+
+### D136. dampack's EVPPI and EVSI vignette — Adopted **[discuss]**
+- **What:** the cross-check runs dampack's vignette "Value of
+  Information" on its example PSA (three strategies, 10,000 samples):
+  the EVPPI of `pFailSurg` and `pFailChemo` at four thresholds by
+  `calc_evppi()` against `pex_evppi()`, and the EVSI of a study of both
+  at 50,000 per QALY by `calc_evsi()`'s Gaussian approximation against
+  `pex_evsi()`'s design "trial_binary", each within two standard errors
+  of PEx Easy's estimate. 24 numbers; the package does not change.
+- **Why:** with it, every dampack vignette is in the cross-check but
+  "Probabilistic Sensitivity Analysis: Generation" (D104 (3)); the
+  vignette's EVPI is compared already (D45). The two packages estimate
+  the EVPPI with different regressions and the EVSI by different
+  methods, so their agreement within the uncertainty of PEx Easy's
+  regression checks both on another package's solved example.
+- **How:** dampack's samples are made into a PEx Easy PSA in the script,
+  with the seed 1 for the study's data and the standard errors' draws.
+  dampack's approximation shrinks the EVPPI's regression toward its mean
+  by sqrt(n / (n + n0)); for a beta prior and binomial data this is the
+  exact shrinking of the posterior mean's variance when n0 is a + b, so
+  n0 is each parameter's a + b by the samples' moments (99.6 and 101.0).
+  In the check the differences are at most 0.14 (EVPPI) and 0.43 (EVSI)
+  of PEx Easy's standard errors, and the vignette's n0 of 50 lies 3.8 to
+  6.6 of them away, so the test sees a prior sample size off by half.
+- **Not compared:** the vignette's own EVSI (n0 = 50), which is that of
+  parameters with about twice the variance of its samples (the script
+  stops if it lies within two standard errors of PEx Easy's); its
+  metamodel (`metamodel()`, `predict()`), which PEx Easy does not have
+  (D105).
+- **To discuss:** (1) the Gaussian approximation as a design of
+  `pex_evsi()` for any parameter, given its prior sample size: it needs
+  no model of the study's data, but n0 is hard to justify for costs and
+  utilities, and the design "normal_known" already covers a mean
+  measured with a known spread (where n0 is that spread's variance over
+  the parameter's).

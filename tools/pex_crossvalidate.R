@@ -5338,6 +5338,22 @@ as_pex_psa <- function(cost, effect, strategies) {
   structure(list(strategies = strategies, cost = as.matrix(cost),
                  qaly = as.matrix(effect)), class = "pex_psa")
 }
+# The same with the parameters' samples, in the form pex_evppi() and
+# pex_evsi() read: a model holding the strategies (the first the comparator)
+# and the parameters' names, and `seed`, from which pex_evsi() draws the
+# study's data and both functions the draws of their standard errors.
+voi_psa <- function(cost, effect, parameters, strategies, seed = 1) {
+  psa <- as_pex_psa(cost, effect, strategies)
+  colnames(psa$cost) <- colnames(psa$qaly) <- strategies
+  psa$params <- as.matrix(parameters)
+  names <- colnames(psa$params)
+  psa$model <- list(strategies = data.frame(name = strategies),
+                    settings = list(comparator = NA_character_),
+                    parameters = data.frame(name = names, description = names))
+  psa$n_sim <- nrow(psa$params)
+  psa$seed <- seed
+  psa
+}
 ceac_rows <- function(source, model, ours, probability, allowed = 1e-12) {
   compare("CEAC and EVPI", source, model,
           paste0("probability most cost-effective, WTP ",
@@ -5686,6 +5702,64 @@ if (has("dampack")) {
     compare("sensitivity analysis", dampack_source, dsa_twoway,
             "values (of 2,500) with the same optimal strategy", "all",
             sum(tw$grid$optimal == tw_best), 2500, 0))
+
+  # dampack's vignette "Value of Information" on the same example PSA: the
+  # EVPPI of the probabilities that surgery and chemotherapy fail, which
+  # calc_evppi() fits for each strategy by mgcv's s() of each parameter with
+  # k = 3 and their ti() interaction, and pex_evppi() by the tensor product
+  # of their cubic regression splines (D69); and the EVSI of a study of n
+  # people for each, which calc_evsi() approximates by shrinking that
+  # regression toward its mean by sqrt(n / (n + n0)) (Jalal and
+  # Alarid-Escudero 2018) and pex_evsi() estimates from the study's
+  # simulated data ("trial_binary"). For a beta prior and binomial data the
+  # shrinking is exact for the variance of the posterior mean when n0 is the
+  # prior's a + b, here about 100 by the samples' moments; the vignette's n0
+  # of 50, the EVSI of parameters with about twice the variance, is not
+  # compared, but it must lie beyond the allowed difference. The regressions
+  # differ, so each estimate is allowed two of PEx Easy's standard errors
+  # (D108).
+  voi_label <- "example_psa, dampack's value of information vignette"
+  psa_big <- dampack::make_psa_obj(env$example_psa$cost, env$example_psa$effectiveness,
+                                   env$example_psa$parameters, env$example_psa$strategies)
+  ours_psa <- voi_psa(env$example_psa$cost, env$example_psa$effectiveness,
+                      env$example_psa$parameters, env$example_psa$strategies)
+  voi_pars <- c("pFailSurg", "pFailChemo")
+  voi_wtp <- c(5e4, 1e5, 2e5, 3e5)
+  theirs <- dampack::calc_evppi(psa = psa_big, wtp = voi_wtp, params = voi_pars,
+                                outcome = "nmb", type = "gam", k = 3, pop = 1,
+                                progress = FALSE)$df_evppi
+  ours <- do.call(rbind, lapply(voi_wtp, function(w) {
+    pex_evppi(ours_psa, wtp = w, parameters = list(voi_pars), se = TRUE)
+  }))
+  prior_n <- vapply(voi_pars, function(p) {
+    x <- env$example_psa$parameters[[p]]
+    mean(x) * (1 - mean(x)) / stats::var(x) - 1
+  }, numeric(1))
+  voi_n <- seq(10, 200, by = 10)
+  ga <- dampack::calc_evsi(psa = psa_big, wtp = 5e4, params = voi_pars, outcome = "nmb",
+                           k = 3, n = voi_n, n0 = prior_n, pop = 1, progress = FALSE)$df_evsi
+  study <- pex_evsi(ours_psa, voi_pars, "trial_binary", n = voi_n, wtp = 5e4, se = TRUE)
+  vignette_ga <- dampack::calc_evsi(psa = psa_big, wtp = 5e4, params = voi_pars,
+                                    outcome = "nmb", k = 3, n = voi_n, n0 = 50, pop = 1,
+                                    progress = FALSE)$df_evsi
+  if (any(abs(vignette_ga$EVSI[match(study$n, vignette_ga$n)] - study$evsi) <=
+          2 * study$se)) {
+    stop("dampack's EVSI with the vignette's n0 of 50 is within two standard errors of ",
+         "PEx Easy's, so the check cannot tell n0 from a + b.", call. = FALSE)
+  }
+  checks$dampack_voi <- rbind(
+    compare("dampack value of information", dampack_source, voi_label,
+            paste0("EVPPI per person, WTP ",
+                   format(voi_wtp, big.mark = ",", scientific = FALSE, trim = TRUE),
+                   ": pFailSurg, pFailChemo"),
+            ours$parameter, ours$evppi, theirs$EVPPI[match(voi_wtp, theirs$WTP)], 2 * ours$se),
+    compare("dampack value of information", dampack_source, voi_label,
+            paste0("EVSI per person, WTP 50,000: trial_binary (pFailSurg, pFailChemo); ",
+                   "Gaussian approximation, n0 = a + b (",
+                   paste(sprintf("%.1f", prior_n), collapse = ", "), ")"),
+            format(study$n, trim = TRUE), study$evsi, ga$EVSI[match(study$n, ga$n)],
+            2 * study$se)
+  )
 }
 
 # BCEA ---------------------------------------------------------------------------

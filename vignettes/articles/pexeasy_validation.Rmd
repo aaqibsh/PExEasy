@@ -63,8 +63,9 @@ PEx Easy is checked against published analyses, against WARDEN's own
 discrete event simulation engine, against five other R packages for health
 economic evaluation (heemod, hesim, dampack, BCEA and rdecision); for the
 expected values of partial perfect and of sample information, against mgcv,
-which fits the regressions in voi, BCEA and dampack, against voi's Gaussian
-process for groups of five or more parameters and against closed forms;
+which fits the regressions in voi, BCEA and dampack, against dampack's own
+estimates, against voi's Gaussian process for groups of five or more
+parameters and against closed forms;
 and, for survival curves fitted to data, read from fitted models or made
 from published parameters, against flexsurv, flexsurvcure and survival. Patient data
 rebuilt from published Kaplan-Meier curves are checked against the authors'
@@ -113,6 +114,8 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                     "within the reconstruction errors of Guyot et al. (see below)"
                   else if (g$check[1] == "sensitivity analysis grid")
                     "between the same two of dampack's 100 values (see below)"
+                  else if (g$check[1] == "dampack value of information")
+                    "within 2 standard errors (see below)"
                   else if (is_exact(g)) "exact"
                   else if (g$check[1] %in% c("EVPPI", "EVPPI of groups")) "within 1% of the EVPPI (see below)"
                   else if (g$check[1] == "EVSI") "within 1% of the EVSI (see below)"
@@ -2769,6 +2772,99 @@ show(twsa[tw_points, ], "dampack")
 
 </details>
 
+## Value of information
+
+```{r, echo = FALSE}
+voi_rows <- results[results$check == "dampack value of information", ]
+voi_evppi <- startsWith(voi_rows$quantity, "EVPPI")
+voi_se <- voi_rows$allowed / 2
+voi_z <- voi_rows$difference / voi_se
+voi_n0 <- strsplit(sub("^.*n0 = a \\+ b \\((.*)\\)$", "\\1", voi_rows$quantity[!voi_evppi][1]),
+                   ", ")[[1]]
+voi_pct <- 100 * voi_rows$difference[voi_evppi] / voi_rows$reference[voi_evppi]
+stopifnot(length(voi_n0) == 2, all(voi_pct < 0),
+          any(voi_rows$difference[!voi_evppi] > 0), any(voi_rows$difference[!voi_evppi] < 0))
+```
+
+dampack's vignette "Value of Information" analyzes its example PSA,
+`example_psa`: 10,000 samples of the costs and effects of three strategies
+(Chemo, Radio and Surgery) and of eight parameters. These are the samples of
+`example_psa_obj`, whose EVPI at the vignette's 15 thresholds is among the
+checks above. The vignette also estimates the expected value of partial
+perfect information (EVPPI) of the probabilities that surgery and
+chemotherapy fail (`pFailSurg` and `pFailChemo`) at four thresholds, and the
+expected value of sample information (EVSI) of a study of both at 50,000 per
+QALY, with 10 to 200 people for each. `pex_evppi()` and `pex_evsi()`, whose
+methods the next section checks against mgcv, were run on the same samples,
+with the seed 1 for the study's data and for the draws of the standard
+errors.
+
+The two packages fit different regressions. For each strategy, dampack's
+`calc_evppi()` regresses its net benefit less that of the strategy with the
+highest mean on mgcv's spline of each parameter and their interaction
+(`s()` and `ti()`, three basis functions each), and PEx Easy regresses its
+net benefit less that of the comparator on the tensor product of the
+parameters' cubic regression splines, with five knots each. The estimates
+therefore differ by more than rounding. They are compared with the standard
+error of PEx Easy's estimate (`se = TRUE`), which measures how much the
+estimate moves with the uncertainty of its regression's fit, and agree if
+they are within two of them.
+
+For the EVSI, dampack's `calc_evsi()` takes the Gaussian approximation of
+Jalal and Alarid-Escudero (2018): the EVPPI's regression, predicted with each
+parameter's basis shrunk toward its mean by the square root of
+*n* / (*n* + *n*~0~), where *n* is the size of the study and *n*~0~ the
+"effective sample size" of the parameter's prior. `pex_evsi()` simulates the
+study's data instead (see "Sample information" below); its design
+`"trial_binary"` counts the failures among *n* people for each probability.
+For a beta prior with parameters *a* and *b*, the posterior mean after *n*
+binomial observations varies, before they are seen, by
+*n* / (*n* + *a* + *b*) of the prior's variance, so the approximation
+estimates the same EVSI when *n*~0~ is *a* + *b*. For these samples, by their
+means and variances, *a* + *b* is `r voi_n0[1]` for `pFailSurg` and
+`r voi_n0[2]` for `pFailChemo`, and the check sets *n*~0~ to these values:
+
+```{r, echo = FALSE}
+whole <- function(x) format(round(x), big.mark = ",", trim = TRUE)
+voi_what <- ifelse(voi_evppi,
+                   paste("EVPPI,", sub("^.*WTP ([0-9,]+):.*$", "\\1", voi_rows$quantity),
+                         "per QALY"),
+                   paste("EVSI, n =", voi_rows$strategy))
+voi_table <- function(i) {
+  knitr::kable(data.frame(Quantity = voi_what[i], "PEx Easy" = whole(voi_rows$pex[i]),
+                          dampack = whole(voi_rows$reference[i]),
+                          "Standard error" = whole(voi_se[i]),
+                          "Difference (standard errors)" = sprintf("%.2f", voi_z[i]),
+                          check.names = FALSE),
+               row.names = FALSE, align = "lrrrr")
+}
+voi_table(which(voi_evppi | voi_rows$strategy %in% c("10", "50", "100", "200")))
+```
+
+PEx Easy's EVPPIs are `r sprintf("%.2f", -max(voi_pct))`% to
+`r sprintf("%.2f", -min(voi_pct))`% below dampack's, as its regression
+differs, and its EVSIs lie above dampack's at some sizes and below at
+others, within `r sprintf("%.2f", max(abs(voi_z[!voi_evppi])))` standard
+errors.
+
+<details><summary>Every EVPPI and EVSI</summary>
+
+```{r, echo = FALSE}
+voi_table(seq_len(nrow(voi_rows)))
+```
+
+</details>
+
+The vignette itself sets *n*~0~ to 50 for both parameters, which gives the
+EVSI of parameters with about twice the variance of its samples. With dampack
+1.0.2.1000, that EVSI rises from 1,570 with 10 people to 5,182 with 200, 3.8
+to 6.6 of PEx Easy's standard errors above PEx Easy's estimates, so the check
+would see a prior sample size off by half; the script stops if any of these
+values comes within two standard errors. It is not compared, nor is the
+vignette's metamodel (`metamodel()` and its `predict()`, a regression of the
+effect of chemotherapy on `pFailChemo` and `cChemo`), which has no
+counterpart in PEx Easy.
+
 # mgcv: EVPPI and EVSI
 
 `pex_evppi()` estimates the expected value of partial perfect information
@@ -3278,7 +3374,8 @@ differently. These are the conventions that had to be matched above:
 | How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
 | Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |
 | How the EVPPI regression is fitted | a cubic regression spline with 10 knots, or the straight line if its GCV score is lower; GCV with a factor of 1.4 | mgcv: as set in `gam()`; voi: a cubic regression spline with five knots, GCV without the factor |
-| How the EVPPI regression of a group is fitted | the tensor product of the parameters' cubic regression splines, five knots each (four for four parameters); GCV with a factor of 1.4, penalties between 1e-5 and 1e7 times the scale of the data; for five or more parameters, voi's Gaussian process on the first 5,000 samples at most | mgcv: as set in `gam()`, penalties without bounds; voi: the same tensor product with mgcv's knot placement, GCV without the factor; for more than four parameters the same Gaussian process, on every sample |
+| How the EVPPI regression of a group is fitted | the tensor product of the parameters' cubic regression splines, five knots each (four for four parameters); GCV with a factor of 1.4, penalties between 1e-5 and 1e7 times the scale of the data; for five or more parameters, voi's Gaussian process on the first 5,000 samples at most | mgcv: as set in `gam()`, penalties without bounds; voi: the same tensor product with mgcv's knot placement, GCV without the factor; for more than four parameters the same Gaussian process, on every sample; dampack: mgcv's thin plate spline of each parameter and one interaction of all of them (`s()` and `ti()`), `k` basis functions each (at least 3, the number in its vignette), GCV without the factor, of each strategy's net benefit less that of the strategy with the highest mean |
+| How the EVSI is estimated | from simulated data: each sample's study data, summed up in a statistic, and the EVPPI's regressions on it (Strong et al. 2015) | voi: the same, its default; dampack: the Gaussian approximation of Jalal and Alarid-Escudero (2018), the EVPPI's regression with each parameter's basis shrunk toward its mean by the square root of *n* / (*n* + *n*~0~), given each parameter's prior sample size *n*~0~ (*a* + *b* for a beta prior and binomial data) |
 | How a study's data are simulated for the EVSI | from uniforms by inverse CDF (`qbinom()`, `qnorm()`), the same for every size of the study and following the PSA's own in its seeded stream; for a trial, when one count takes fewer than five values, the regression on the other count for each of its values | voi: `rbinom()` or `rnorm()` from the session's random numbers, new for each size; its default regression stops with mgcv's error when a count takes fewer distinct values than its five knots |
 | How the standard error of an EVPPI or an EVSI is estimated | with `se = TRUE`: the standard deviation of the values of 1,000 draws of the fitted values from their posterior, from the seed (the PSA's by default) past the PSA's uniforms and the study's, with the session's random numbers restored; none (`NA`) for a group of five or more parameters | voi: the same from `B` draws (1,000 for the EVPPI, 500 for the EVSI) by `mvtnorm::rmvnorm()` from the session's random numbers, for its methods `"gam"`, `"earth"` and `"bart"` |
 | What a study costs | the setup cost plus the cost per person times the people in the study, both groups of a trial | voi: the cost per participant times `n`, the size of one group of a trial |
@@ -3389,6 +3486,10 @@ Jackson C. flexsurv: a platform for parametric survival modeling in R.
 
 Jackson C, Heath A. *voi: Expected Value of Information*. R package version
 1.0.3; 2024.
+
+Jalal H, Alarid-Escudero F. A Gaussian approximation approach for value of
+information analysis. *Medical Decision Making*. 2018;38(2):174-188.
+<https://doi.org/10.1177/0272989X17715627>
 
 Jenks M, Craig J, Green W, Hewitt N, Arber M, Sims AJ. Tegaderm CHG IV
 securement dressing for central venous and arterial catheter insertion
