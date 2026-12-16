@@ -1826,6 +1826,22 @@ parameters as for a model's PSA. Such a PSA has no model, so
 validation article makes the samples of dampack's and BCEA's examples into
 PSAs with `pex_psa()`.
 
+In the app, the panel *A PSA made elsewhere* of Sensitivity >
+Probabilistic (PSA), in both views, reads the three tables from CSV,
+tab-separated or text files, with names in their first lines. A first
+column of the rows' names is left out, as `write.csv()` and pandas write
+them, or as `write.table()` writes them, with one name fewer in the first
+line; so is a first column that numbers the samples from 1 or 0 in order,
+as TreeAge and spreadsheets number iterations. A note under the files says
+what each gives and what was left out, or what is wrong, with its line. The
+names of the strategies, the comparator, the willingness to pay and the
+currency are those of `pex_psa()`, and the Random seed above is its seed.
+*Use these samples* shows the PSA in the cards of the page, as a PSA of the
+model, until *Run PSA* runs the model's or another model is opened. A blank
+discount rate of the population under *Value of information* is then 0%, as
+the PSA has no model to give one, and the report and the methods leave the
+PSA out.
+
 ## Scenario analysis
 
 A scenario is a named set of changes to the base case, such as a shorter time

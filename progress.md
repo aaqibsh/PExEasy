@@ -21094,3 +21094,246 @@ Next (10.56b): the app's page for a PSA made elsewhere: the three tables
 read from CSV files (a column of row numbers left out), with the
 threshold, the comparator, the currency and the population, and the
 results of the PSA card, in both views and in the web version.
+
+### 10.56b A PSA made elsewhere in the app (D137)
+
+Design (10.56b). The cards of Sensitivity > Probabilistic (PSA) show
+the PSA the app holds: the model's, after Run PSA. Each card reads
+only the PSA, which `pex_psa()` makes from samples alone (10.56a), so
+the cards can show a PSA made elsewhere as they show the model's: a
+panel "A PSA made elsewhere", in both views and closed at first, reads
+the three tables from files and puts the PSA they make in the place of
+the model's, until Run PSA runs the model's or another model is
+opened. A page of its own would repeat the eight cards and their
+server code; SAVI and BCEAweb, too, show an uploaded PSA in the plots
+they give their own (Tuffaha et al. 2021,
+doi:10.1007/s40258-021-00662-4).
+
+- Files: CSV, tab-separated or text files, read as the app reads
+  others (`.pex_read_data_file()`): the costs and the effects (QALYs),
+  a row per sample and a column per strategy, and, optionally, the
+  parameters' values, a column per parameter. A first column that
+  names or numbers the rows is left out: one without a name, as R's
+  `write.csv()` and pandas' `to_csv()` write row names, or as
+  `write.table()` writes them, with one name fewer in the first line;
+  or one whose values number the samples from 0 or 1 in order, as
+  TreeAge and spreadsheets number iterations. A file of one column
+  keeps it. A note under the files says what each gives and what was
+  left out, or what is wrong, naming the line.
+- The other inputs are `pex_psa()`'s: the names of the strategies (one
+  per line; blank: the names of the columns of the costs), the
+  comparator (a select of those names, the first by default), the
+  willingness to pay (20,000) and the currency (GBP). The seed is the
+  card's Random seed, as for the model's PSA. Use these samples calls
+  `pex_psa()`, whose checks are the panel's: its messages are shown in
+  the panel's words ('cost' the file of costs, 'strategies' the names
+  of the strategies, ...). Clear the files empties the file boxes, to
+  read others or to leave out the parameters.
+- The record of the PSA shown, `psa_res()`, has `version` NA for a PSA
+  made elsewhere, which is of no version of the model. So no note says
+  that the model has changed since; the report and the methods leave
+  it out (it is never current); the EVPPI's targets are its own
+  parameters (the groups are the model's, of the model's parameters);
+  the budget impact's card stays hidden; the samples download is
+  `psa_made_elsewhere_samples.csv`; and a blank discount rate of the
+  population is 0% (no model gives a rate), as its note says. The
+  PSA's note says where its samples came from and that the report and
+  the methods leave it out.
+- The CE plane's select lists the strategies of the PSA shown (before
+  any PSA, the model's), not the model's: a PSA made elsewhere has its
+  own, and a model's PSA run before a strategy was renamed keeps its
+  plane, as its other cards do.
+- Not done: groups of parameters for a PSA made elsewhere (the groups
+  grid edits the model's), the PSA in the report and the methods (D137
+  (5)), and the PSA kept in the saved file; R gives the first two.
+
+Specification (10.56b).
+
+1. `.pex_read_data_file(path, min_columns = 2L, row_names = FALSE)`
+   (`R/pex_app_fit_f.R`). With `row_names = TRUE`: lines below the
+   first that all have one value more than the first line names
+   columns start with their row's name, which `read.table()` takes as
+   such; unless the last column then has no value (the lines end with
+   a separator), which is refused as now ("Line 2 of the file has 3
+   values, but its first line names 2 columns."). A first column
+   without a name is left out. The result's attribute `row_names` is
+   TRUE when a column was taken as the rows' names. Without the
+   argument nothing changes.
+2. `.pex_samples_file(path, row_names = FALSE)` (`R/pex_app_samples_f.R`):
+   `.pex_read_data_file(path, min_columns = 1L, row_names)` with the
+   line of the file of each row as attribute `lines`, refusing a blank
+   line between the values of a file of one column ("Column 'p' of the
+   file has no value on line 3."), as the samples panel did; the panel
+   now reads its file with it.
+3. `R/pex_app_external_f.R` (new), the panel of a PSA made elsewhere:
+   a. `.pex_external_file(path)`: the file by `.pex_samples_file(path,
+      row_names = TRUE)`; then a first column of numbers 1 to n or 0 to
+      n - 1 in order (n rows) is left out when the file has another
+      (after the rows' names, when they were left out too); every
+      value a finite number (the refusals of `.pex_samples_columns()`,
+      naming the column and the line). Returns `values` (a matrix of
+      doubles, named columns) and `left`, what was left out: NA for
+      the rows' names, the name of the column of numbers.
+   b. `.pex_external_file_note(file, role)`, `file` holding `values`,
+      `left` and the file's `name`: "Costs: 1,000 samples (rows) and 3
+      columns read from costs.csv: A, B and C." (the first 10 names
+      and "and 4 more" beyond 10), then, when something was left out,
+      " Left out: the first column, without a name (the rows' names)
+      and 'Iteration' (the samples' numbers)."
+   c. `.pex_external_message(msg)`: a message of `pex_psa()` in the
+      panel's words: without "pex_psa(): ", with a capital; 'cost',
+      'effect' and 'parameters' the files of costs, effects and
+      parameters; "in 'strategies'" under Names of the strategies,
+      "'strategies' must name" Names of the strategies must give, "of
+      'strategies'" of the names under Names of the strategies; 'wtp'
+      the willingness to pay; 'seed' the random seed, "NULL" blank.
+   d. `.pex_external_panel()`: an accordion panel "A PSA made
+      elsewhere", not expert-only: its text; `ext_files`, the three
+      file boxes drawn by the server (`ext_cost` "Costs", `ext_effect`
+      "Effects (QALYs)", `ext_parameters` "Parameters (optional)",
+      CSV, text or tab-separated); `ext_files_note`; `ext_strategies`
+      (a text area, read when it loses focus); `ext_comparator`;
+      `ext_wtp` (20000); `ext_currency` ("GBP"); `ext_use` "Use these
+      samples"; `ext_clear` "Clear the files"; `ext_note`. It sits in
+      the PSA page after the row of Run PSA, before the PSA's note.
+   e. `.pex_external_server(input, output, session, psa_res)`: each
+      file read when chosen (its table or its error); the files' note;
+      the comparator's choices, the names given, else the columns of
+      the costs, else of the effects, the choice kept while it is one
+      of them, else the first. Use these samples: "Choose the file of
+      costs and the file of effects first." while one is missing; a
+      file's error ("Costs: ..."); the seed's (`.pex_psa_seed()`); then
+      `pex_psa(cost, effect, parameters, strategies, wtp, comparator,
+      currency, seed)`, a blank comparator NA, a blank name list NULL;
+      its error in the panel's words, or `psa_res(list(res = psa,
+      version = NA_integer_, files = <the files' names>))` and the note
+      "A PSA of 1,000 samples of 3 strategies (A, B and C) and 12
+      parameters, 2 of them fixed (one value in every sample), at GBP
+      20,000 per QALY: its results are below." The note shows while
+      the PSA shown is the one it left. Clear the files: the tables
+      forgotten, the boxes drawn again, the note gone; the PSA shown
+      stays.
+4. `.pex_psa_seed(x)` (`R/pex_app_f.R`): the Random seed box's seed:
+   NULL when blank (not a finite number), the number when whole and
+   at most `.Machine$integer.max` in size, else an error "Choose a
+   whole number for the random seed, or leave it empty.". Run PSA
+   uses it, with the same notification.
+5. The server (`R/pex_app_f.R`): `stale_note()`, `fresh()`, the
+   EVPPI's targets and the samples download compare versions with
+   `isTRUE()`, so that a version NA is never stale nor current;
+   `psa_has_budget` is FALSE for a PSA made from samples; `voi()` takes
+   a blank discount rate as 0 for one, saying "discounted at 0% a
+   year: a PSA made elsewhere has no rate for costs, so give one under
+   Discount rate"; the PSA's note says "This PSA was made elsewhere:
+   its samples were read from costs.csv, effects.csv and
+   parameters.csv (A PSA made elsewhere). The report and the methods
+   describe the model, so they leave it out." (two files when there
+   are no parameters); the samples download is named
+   `psa_made_elsewhere_samples.csv` for it and writes the message of
+   a table that `as.data.frame()` refuses; `psa_intervention` offers
+   the strategies of the PSA shown, else the model's, but for the
+   comparator (`update_strategy_inputs()` no longer sets it); the
+   Value of information card says a blank rate is none for a PSA made
+   elsewhere; the panel's server is called.
+6. The web version builds the panel from `R/pex_*.R`;
+   `tools/check_pexeasy_web.R` and `.js` add a step with THR open: the
+   HIV example's PSA of 200 samples, its costs and QALYs written by
+   `write.csv()` with row names and its parameters by `write.table()`
+   with tabs, read in the panel; the files' note, the note of Use these
+   samples, the summary and the PSA's note as R makes them.
+7. Docs: `?run_pexeasy` (a PSA made elsewhere read from files), the
+   article (the panel, in "A PSA made elsewhere"), NEWS, D137, the
+   function index, CLAUDE.md.
+8. Tests: `test-pex_app_fit_f.R` (item 1, after the reader's blocks);
+   `test-pex_app_samples_f.R` (item 2); `test-pex_app_f.R` (item 4,
+   near the PSA's blocks); `test-pex_app_external_f.R` (new: item 3's
+   reader, notes and messages; the panel in both views; the server: a
+   model's PSA written to files and read back gives `pex_psa()`'s PSA,
+   its note, summary, CE plane select, population, EVPPI targets, no
+   budget card, the report without it, the samples download, Run PSA
+   in its place, the errors, Clear the files).
+
+Plan (10.56b). (a) Write the test blocks; run them: they fail. (b)
+Items 1, 2 and 4, then `R/pex_app_external_f.R`, then the server's
+changes (item 5); run the blocks: they pass. (c) The web check's step
+(item 6); run the web check. (d) Docs (item 7), re-document. (e) The
+full suite against 10.56a's; a browser walkthrough of the panel in
+both views. (f) Code review, commit and push.
+
+Plan review (10.56b). Each item has its step: 1, 2, 4 and 3 in (b),
+5 in (b), 6 in (c), 7 in (d), 8 in (a). Frozen tests: the reader's
+blocks call it without `row_names`; the samples panel's blocks keep
+their notes and errors (the same reader, the same blank-line
+refusal); the guided view's blocks list the same expert-only options,
+as the panel is in both views; the Value of information note of a
+model's PSA and of a scenario's keeps its words; no test or web step
+reads `psa_intervention`'s choices. For a model's PSA every version
+comparison gives what it gave, as versions are whole numbers. The web
+version names no new package: the panel uses shiny, bslib and base R.
+
+Tests (10.56b). Nine blocks: one in `test-pex_app_fit_f.R` after the
+reader's blocks (the rows' names of `write.table()`, `write.csv()` and
+pandas left out, a plain file read as before, a first column without a
+name or values, lines that end with a separator refused, the refusals
+without `row_names`), one in `test-pex_app_samples_f.R` (each row's
+line; a gap in a file of one column refused), one in
+`test-pex_app_f.R` after the PSA's blocks (the seed box), and six in
+the new `test-pex_app_external_f.R` (the reader, the files' notes,
+`pex_psa()`'s messages in the panel's words, the panel in both views,
+and two of the server: the HIV example's PSA written to three files and
+read back, then Run PSA in its place; the errors, names given and Clear
+the files). Run before the implementation, all nine fail: the reader
+had no `row_names`, the other functions and outputs did not exist, and
+the panel's ids were not in the page.
+
+Implementation (10.56b). As specified, with one amendment: a first
+column that numbers the samples is left out only when the file has two
+rows or more, as a file of one row whose first value is 1 or 0 would
+otherwise lose a column of values; `pex_psa()` refuses a PSA of fewer
+than two samples, so its message then counts the file's columns. In the
+reader, lines of the rows' names whose last column has no value are
+refused with the first such line's count, as before. The samples panel
+reads its file with `.pex_samples_file()`; Run PSA reads the seed with
+`.pex_psa_seed()`. The nine blocks pass; the five app files fail only in
+their eight known blocks (5.1). The web check passes with its new step
+(139.9 s): the three files' notes, the note of Use these samples, the
+summary and the PSA's note are R's. Re-documenting changes only
+`?run_pexeasy`.
+
+Full suite (C.UTF-8): 39 files, 1,262 blocks (10.56a's 1,252 with its
+review block, and these nine), 37 failing, the same 37 as before (5.1);
+17 skipped; 9,941 expectations.
+
+Walkthrough (10.56b). The desktop app, in both views, with THR's PSA
+written to three files: the costs by `write.csv()` with its rows'
+names, the effects with a first column "Iteration" that numbers the
+samples, and the parameters separated by tabs. The files' notes said
+what each gives and leaves out; Use these samples showed the summary
+and the PSA's note; the CE plane's box offered NP1 alone; the budget
+impact card was hidden; with 1,000 people the value of information
+note read "discounted at 0% a year: a PSA made elsewhere has no rate
+for costs, so give one under Discount rate"; Clear the files emptied
+the notes and kept the PSA. The guided view showed the panel and hid
+the value of information cards, which are the expert view's. No
+console errors. Two problems went to the code review: the note of an
+error of Use these samples stayed after a new file was chosen, and the
+summary's caption named the model's threshold, where the PSA has its
+own.
+
+Code review (10.56b). Three findings: (1, important) the summary's
+caption and the EVPPI and EVSI cards named the model's
+willingness-to-pay threshold, which a PSA made elsewhere does not use:
+they name the PSA's; (2) the note of an error of Use these samples
+stayed after a file was chosen: choosing a file forgets the note of the
+last Use these samples; (3) `.pex_psa_seed()` stood between a comment
+and the function it describes: it is above the comment. Two new blocks
+in `test-pex_app_external_f.R`, "the PSA's summary and value of
+information cards name the PSA's threshold" and "choosing a file
+forgets the note of the last Use these samples", failed before the
+fixes (4 and 2 of their 5 expectations) and pass after them. The five
+app files then fail only in their eight known blocks (5.1), and the web
+check passes (134.3 s).
+
+Status (10.56b). Done.
+
+Next (10.57): R CMD check after 10.52 to 10.56.

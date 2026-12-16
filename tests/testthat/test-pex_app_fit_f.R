@@ -125,6 +125,35 @@ test_that(".pex_read_data_file keeps as text a column with a value only R reads 
   expect_identical(x$size, c(1, 2.5, Inf))
 })
 
+test_that(".pex_read_data_file leaves out the rows' names when asked to", {
+  read <- function(lines, ...) {
+    path <- tempfile(fileext = ".csv")
+    writeLines(lines, path)
+    .pex_read_data_file(path, ...)
+  }
+  want <- data.frame(A = c(0.5, 0.6), B = c(0.3, 0.4))
+  csv <- c("\"\",\"A\",\"B\"", "\"1\",0.5,0.3", "\"2\",0.6,0.4")
+  table <- c("\"A\" \"B\"", "\"s1\" 0.5 0.3", "\"s2\" 0.6 0.4")
+  pandas <- c(",A,B", "0,0.5,0.3", "1,0.6,0.4")
+  for (lines in list(csv, table, pandas)) {
+    x <- read(lines, min_columns = 1L, row_names = TRUE)
+    expect_identical(attr(x, "row_names"), TRUE)
+    attr(x, "row_names") <- NULL
+    expect_equal(x, want)
+  }
+  plain <- read(c("A,B", "0.5,0.3", "0.6,0.4"), row_names = TRUE)
+  expect_null(attr(plain, "row_names"))
+  expect_equal(plain, want)
+  expect_null(attr(read(c(",A,B", ",0.5,0.3", ",0.6,0.4"), row_names = TRUE), "row_names"))
+  expect_error(read(c("A,B", "1,2,", "3,4,"), row_names = TRUE),
+               "Line 2 of the file has 3 values, but its first line names 2 columns.",
+               fixed = TRUE)
+  expect_error(read(csv), "Every column needs a name of its own in the first line of the file.",
+               fixed = TRUE)
+  expect_error(read(table), "Line 2 of the file has 3 values, but its first line names 2 columns.",
+               fixed = TRUE)
+})
+
 test_that("the page's messages name the line pasted or the line of the file", {
   expect_equal(.pex_fit_message("pex_fit_survival(): row 2 of 'time' is missing.", c(2L, 4L, 5L)),
                "Line 4 of the file: 'time' is missing.")

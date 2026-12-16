@@ -26,7 +26,9 @@ the desktop version, patient-level simulations. It runs in the browser:
 build the model step by step, see the results update as you edit, run
 deterministic and probabilistic sensitivity analyses, and save the model
 with its analysis settings as a JSON file to open again later, or export it
-as an R script.
+as an R script. The page of the probabilistic sensitivity analysis (PSA)
+can also show a PSA made elsewhere, in a spreadsheet, in TreeAge or with
+another R package, read from files of its samples (see \code{\link[=pex_psa]{pex_psa()}}).
 }
 \details{
 \code{run_pexeasy()} starts the app locally. \code{pexeasy_app()} returns the app

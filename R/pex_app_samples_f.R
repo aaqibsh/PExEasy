@@ -43,6 +43,24 @@
     shiny::uiOutput("smp_note")), "correlations")
 }
 
+# A file of samples, read by .pex_read_data_file() with one column allowed,
+# with the line of the file of each row as attribute `lines`. The reader skips
+# blank lines, but in a file of one column a blank line between values is a
+# sample without a value.
+.pex_samples_file <- function(path, row_names = FALSE) {
+  x <- .pex_read_data_file(path, min_columns = 1L, row_names = row_names)
+  filled <- which(grepl("[^[:space:]]", .pex_file_lines(path)))
+  if (ncol(x) == 1L && is.null(attr(x, "row_names"))) {
+    gap <- setdiff(seq(filled[1L], max(filled)), filled)
+    if (length(gap) > 0L) {
+      stop("Column ", .pex_q(names(x)), " of the file has no value on line ", gap[1L], ".",
+           call. = FALSE)
+    }
+  }
+  attr(x, "lines") <- filled[-1L]
+  x
+}
+
 # The columns of a file of samples that are named after parameters, as a
 # matrix (`samples`), and the names of the others (`left_out`). `x` is the
 # file's data from .pex_read_data_file(), `lines` the line of the file of each
@@ -141,22 +159,11 @@
   shiny::observeEvent(input$smp_file, {
     f <- input$smp_file
     outcome(NULL)
-    x <- tryCatch(.pex_read_data_file(f$datapath, min_columns = 1L),
-                  error = \(e) conditionMessage(e))
-    filled <- which(grepl("[^[:space:]]", .pex_file_lines(f$datapath)))
-    if (!is.character(x) && ncol(x) == 1L) {
-      # The file's reader skips blank lines, but in a file of one column a
-      # blank line between values is a sample without a value.
-      gap <- setdiff(seq(filled[1L], max(filled)), filled)
-      if (length(gap) > 0L) {
-        x <- paste0("Column ", .pex_q(names(x)), " of the file has no value on line ", gap[1L],
-                    ".")
-      }
-    }
+    x <- tryCatch(.pex_samples_file(f$datapath), error = \(e) conditionMessage(e))
     upload(if (is.character(x)) {
       list(error = x, name = f$name)
     } else {
-      list(data = x, lines = filled[-1L], name = f$name)
+      list(data = x, lines = attr(x, "lines"), name = f$name)
     })
   })
   # The samples and the parameters' names, which change less often than the

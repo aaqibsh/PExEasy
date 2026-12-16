@@ -5222,7 +5222,9 @@ later), **Open** (needs your input before going further).
   a PSA takes it: the summary, the CE plane, the acceptability curves,
   the expected loss, the EVPI, the EVPPI (of parameters and of groups,
   with standard errors), the EVSI and the ENBS, and the convergence.
-  The app reads the tables from files in 10.56b.
+  In the app (10.56b), the panel "A PSA made elsewhere" of the PSA's
+  page reads the tables from files and shows the PSA in the PSA's
+  cards.
 - **Why:** SAVI and BCEAweb post-process a PSA made elsewhere, for the
   EVPI and EVPPI; their EVSI needs the study's data simulated by the
   user (Tuffaha et al. 2021, doi:10.1007/s40258-021-00662-4). PEx Easy
@@ -5240,9 +5242,19 @@ later), **Open** (needs your input before going further).
   budget impact refuse the PSA plainly. The seed (12345) seeds the
   EVPPI's standard errors and the EVSI's data, as a model's PSA's does.
   The cross-check made PSAs of dampack's and BCEA's samples with helpers
-  of its own; `pex_psa()` replaces them, giving the same rows.
+  of its own; `pex_psa()` replaces them, giving the same rows. The app
+  leaves out a first column that names or numbers the rows (without a
+  name, as `write.csv()` and pandas write row names, or with the values
+  1 to n or 0 to n - 1), calls `pex_psa()` with the panel's inputs and
+  the card's seed, and shows its messages in the panel's words. The PSA
+  takes the model's PSA's place until Run PSA or another model; it is of
+  no version of the model, so it is never stale and the report and the
+  methods leave it out; its EVPPI's targets are its own parameters; a
+  blank discount rate of its population is 0%; and the CE plane's
+  select lists the strategies of the PSA shown.
 - **Not done:** life years (the summary gives NA), a report of such a
-  PSA, and effects named other than QALYs.
+  PSA, effects named other than QALYs, and in the app groups of
+  parameters for such a PSA and the PSA kept in the saved file.
 - **To discuss:** (1) the effects are called QALYs in the results, as
   everywhere in PEx Easy: SAVI asks for the effects' measure and unit,
   which every plot and table would have to carry; (2) the columns taken
@@ -5252,4 +5264,10 @@ later), **Open** (needs your input before going further).
   file's headers survive, with `as.data.frame()` refusing a name that
   another column has; (4) at least two samples and two strategies; (5)
   a report of the value of information of such a PSA, as SAVI and
-  BCEAweb make, perhaps with 10.56b.
+  BCEAweb make, perhaps with 10.56b; (6) in the app, a first column
+  without a name or numbering the samples left out, which would drop a
+  real first column of such values (the note says so); (7) a blank
+  discount rate of the population of 0% for a PSA made elsewhere, as
+  the open model's rate is another model's; (8) the PSA shown in the
+  model's PSA cards, in the model's PSA's place, rather than on a page
+  of its own beside it.

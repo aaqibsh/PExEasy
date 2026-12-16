@@ -74,6 +74,23 @@ test_that("the note on a file of samples says what is taken and what is left out
                "No column of the file is named after a parameter", fixed = TRUE)
 })
 
+test_that(".pex_samples_file gives each row's line and refuses a gap in one column", {
+  path <- tempfile(fileext = ".csv")
+  writeLines(c("draw,p", "1,0.5", "", "2,0.6"), path)
+  x <- .pex_samples_file(path)
+  expect_identical(attr(x, "lines"), c(2L, 4L))
+  expect_equal(x$p, c(0.5, 0.6))
+  writeLines(c("p", "0.5", "", "0.6"), path)
+  expect_error(.pex_samples_file(path), "Column 'p' of the file has no value on line 3.",
+               fixed = TRUE)
+  writeLines(c("\"\",\"p\"", "\"1\",0.5", "\"2\",0.6"), path)
+  expect_error(.pex_samples_file(path), "Every column needs a name of its own", fixed = TRUE)
+  x <- .pex_samples_file(path, row_names = TRUE)
+  expect_identical(names(x), "p")
+  expect_identical(attr(x, "row_names"), TRUE)
+  expect_identical(attr(x, "lines"), 2:3)
+})
+
 test_that("the sentences of the panel name the set, its parameters and their values", {
   expect_identical(.pex_samples_set_name("nma samples.final.csv"), "nma samples.final")
   expect_identical(.pex_samples_set_name("draws"), "draws")

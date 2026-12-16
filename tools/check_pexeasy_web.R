@@ -14,7 +14,8 @@
 # methods, the analysis settings of the model saved after the PSA, a survival
 # curve made from its parameters, the points read off a Kaplan-Meier figure,
 # the curve traced on another by its color, a set of samples read from a file
-# with the PSA that draws it, and the refusal of a simulation file.
+# with the PSA that draws it, a PSA made elsewhere read from files, and the
+# refusal of a simulation file.
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
 # passes, 1 otherwise.
@@ -187,11 +188,15 @@ main <- function(args) {
   seed <- hiv$analysis_settings$psa_seed
   stopifnot(isTRUE(is.finite(seed)))
   psa <- pex_run_psa(hiv, n_sim = n, seed = seed, chunk_size = max(100L, ceiling(n / 20)))
-  sm <- summary(psa)
-  r <- sm$results
-  rows <- Map(c, r$strategy, .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
-              .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3, small = TRUE),
-              .pex_fmt(sm$prob_cost_effective$prob, 3))
+  # A PSA's summary as the app shows it, a row per strategy.
+  summary_rows <- function(p) {
+    sm <- summary(p)
+    r <- sm$results
+    unname(Map(c, r$strategy, .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
+               .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3, small = TRUE),
+               .pex_fmt(sm$prob_cost_effective$prob, 3)))
+  }
+  rows <- summary_rows(psa)
   # The line under its acceptability curves (D123) with the pointer at each
   # willingness to pay of the curves (wtp_grid() in R/pex_app_f.R, up to the
   # highest threshold of the example's analysis settings), and away from them.
@@ -203,7 +208,7 @@ main <- function(args) {
   grDevices::dev.off()
   readouts <- vapply(wtp, \(w) .pex_readout_text(panels, .pex_readout_position(panels[[1L]], w)),
                      character(1))
-  expected$psa <- list(n = n, seed = seed, rows = unname(rows), readouts = readouts,
+  expected$psa <- list(n = n, seed = seed, rows = rows, readouts = readouts,
                        idle = .pex_readout_idle)
   # The model saved after the PSA: the example with the PSA's number of
   # samples in its analysis settings, stored as the app stores them.
@@ -245,8 +250,8 @@ main <- function(args) {
   utils::write.csv(data.frame(draw = seq_len(k), u_successP = stats::rbeta(k, 120, 21),
                               u_successR = stats::rbeta(k, 87, 29)),
                    samples_file, row.names = FALSE)
-  x <- .pex_read_data_file(samples_file, min_columns = 1L)
-  lines <- which(grepl("[^[:space:]]", .pex_file_lines(samples_file)))[-1L]
+  x <- .pex_samples_file(samples_file)
+  lines <- attr(x, "lines")
   cols <- .pex_samples_columns(x, lines, thr$parameters$name)
   with_set <- pex_set_samples(thr, cols$samples, "utilities", "mean")
   st <- .pex_samples_summary(with_set)
@@ -255,20 +260,34 @@ main <- function(args) {
   stopifnot(isTRUE(is.finite(a$psa_seed)))
   set_psa <- pex_run_psa(with_set, n_sim = a$psa_samples, seed = a$psa_seed,
                          chunk_size = max(100L, ceiling(a$psa_samples / 20)))
-  sm <- summary(set_psa)
-  r <- sm$results
   expected$samples <- list(
     file = normalizePath(samples_file),
     file_note = .pex_samples_file_note(x, lines, basename(samples_file), thr$parameters$name),
     added = .pex_samples_added("utilities", colnames(cols$samples), k, "mean", FALSE),
     table = unname(Map(c, st$set, st$parameter, formatC(st$n, format = "d", big.mark = ","),
                        num(st$mean), num(st$lower), num(st$upper))),
-    psa_rows = unname(Map(c, r$strategy,
-                          .pex_fmt_interval(r$cost_mean, r$cost_lower, r$cost_upper, 0),
-                          .pex_fmt_interval(r$qaly_mean, r$qaly_lower, r$qaly_upper, 3,
-                                            small = TRUE),
-                          .pex_fmt(sm$prob_cost_effective$prob, 3))),
+    psa_rows = summary_rows(set_psa),
     psa_note = I(set_psa$checks$message[set_psa$checks$section == "Samples"]))
+
+  # A PSA made elsewhere read from files on the PSA's page (A PSA made
+  # elsewhere) while the THR model is open, with the panel's first choices:
+  # the costs and QALYs of the HIV example's PSA above written by write.csv()
+  # with row names, and its parameters by write.table() with tabs. The files'
+  # notes, the note of Use these samples, the summary and the PSA's note
+  # (R/pex_app_external_f.R, and output$psa_summary and output$psa_note in
+  # R/pex_app_f.R).
+  ext_files <- file.path(work, c("costs.csv", "effects.csv", "parameters.txt"))
+  utils::write.csv(psa$cost, ext_files[1L])
+  utils::write.csv(psa$qaly, ext_files[2L])
+  utils::write.table(psa$params, ext_files[3L], sep = "\t")
+  read <- lapply(ext_files, .pex_external_file)
+  made <- pex_psa(read[[1L]]$values, read[[2L]]$values, read[[3L]]$values,
+                  comparator = colnames(read[[1L]]$values)[1L])
+  notes <- Map(\(f, name, role) .pex_external_file_note(c(f, list(name = name)), role), read,
+               basename(ext_files), c("Costs", "Effects", "Parameters"))
+  expected$external <- list(files = normalizePath(ext_files), files_notes = unname(notes),
+                            note = .pex_external_note(made), rows = summary_rows(made),
+                            psa_note = .pex_external_psa_note(basename(ext_files)))
 
   # A Kaplan-Meier figure drawn by R and read on page 6a (Read the curve off
   # its figure, R/pex_app_digitize_f.R): the axes and points clicked where R

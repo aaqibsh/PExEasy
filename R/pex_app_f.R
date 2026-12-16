@@ -8,7 +8,9 @@
 #' build the model step by step, see the results update as you edit, run
 #' deterministic and probabilistic sensitivity analyses, and save the model
 #' with its analysis settings as a JSON file to open again later, or export it
-#' as an R script.
+#' as an R script. The page of the probabilistic sensitivity analysis (PSA)
+#' can also show a PSA made elsewhere, in a spreadsheet, in TreeAge or with
+#' another R package, read from files of its samples (see [pex_psa()]).
 #'
 #' `run_pexeasy()` starts the app locally. `pexeasy_app()` returns the app
 #' object, for example to deploy it with `inst/pexeasy/app.R`.
@@ -1037,6 +1039,17 @@ pexeasy_app <- function(model = NULL) {
   c("Base case" = "", stats::setNames(s, s))
 }
 
+# The seed of the Random seed box of the PSA's page: NULL when the box is
+# blank. A seed that is not a whole number would run, as set.seed() drops its
+# decimals, but the standard errors of the value of information refuse it.
+.pex_psa_seed <- function(x) {
+  if (!isTRUE(is.finite(x))) return(NULL)
+  if (x != round(x) || abs(x) > .Machine$integer.max) {
+    stop("Choose a whole number for the random seed, or leave it empty.", call. = FALSE)
+  }
+  x
+}
+
 # The file name of the PSA's samples: the model's, then the scenario's when
 # the PSA is of one (letters, digits, - and _ only; "scenario" when nothing
 # is left of it).
@@ -1897,6 +1910,7 @@ pexeasy_app <- function(model = NULL) {
                                      min = 0, step = 10000, width = "16rem",
                                      updateOn = "blur"),
                  shiny::actionButton("run_psa", "Run PSA", class = "btn-primary pex-btn-inline")),
+      .pex_external_panel(),
       shiny::uiOutput("psa_note"),
       .pex_table_div("psa_summary"),
       shiny::div(class = "mb-3",
@@ -1924,7 +1938,8 @@ pexeasy_app <- function(model = NULL) {
                              "person or, with the people treated each year, for everyone",
                              "the decision affects (also used for the EVPPI). A blank",
                              "discount rate uses the model's rate for costs (the",
-                             "scenario's, for the PSA of a scenario)."),
+                             "scenario's, for the PSA of a scenario, and none for a PSA",
+                             "made elsewhere)."),
                     shiny::div(class = "pex-inline",
                                shiny::numericInput("voi_people", "People treated a year",
                                                    NULL, min = 0, step = 100, width = "10.5rem",
@@ -1940,7 +1955,7 @@ pexeasy_app <- function(model = NULL) {
         .pex_expert(bslib::card(bslib::card_header("Value of information by parameter"),
                     shiny::p(class = "text-muted",
                              "What removing the uncertainty in one parameter, or in a group",
-                             "of parameters together, would be worth (EVPPI) at the model's",
+                             "of parameters together, would be worth (EVPPI) at the PSA's",
                              "willingness-to-pay threshold. These are estimates from the PSA",
                              "samples: more samples give more precise values."),
                     shiny::checkboxInput("evppi_se", "Standard errors (slower)"),
@@ -1965,7 +1980,7 @@ pexeasy_app <- function(model = NULL) {
         .pex_expert(bslib::card(bslib::card_header("Value of a study"),
                     shiny::p(class = "text-muted",
                              "What a study of one or two parameters would be worth (EVSI),",
-                             "for each number of people in it, at the model's",
+                             "for each number of people in it, at the PSA's",
                              "willingness-to-pay threshold: per person or for the population",
                              "under Value of information. A study learns less than perfect",
                              "information, so its EVSI lies below the EVPPI of its parameters",
@@ -2517,8 +2532,8 @@ pexeasy_app <- function(model = NULL) {
       }
       comp <- .pex_comparator(m)
       others <- setdiff(s, comp)
-      for (id in c("dsa_intervention", "psa_intervention", "scen_intervention",
-                   "sg_intervention", "th_intervention")) {
+      for (id in c("dsa_intervention", "scen_intervention", "sg_intervention",
+                   "th_intervention")) {
         choose(id, others, others[1L], opening)
       }
       choose("rep_strategy", s, c(others, comp)[1L], opening)
@@ -3680,8 +3695,10 @@ pexeasy_app <- function(model = NULL) {
     })
 
     # DSA
+    # A PSA made elsewhere has version NA: of no version of the model, it is
+    # never stale nor current.
     stale_note <- function(res) {
-      if (!is.null(res) && res$version != results_version()) {
+      if (!is.null(res) && isTRUE(res$version != results_version())) {
         shiny::div(class = "alert alert-warning py-2",
                    "The model has changed since this analysis was run. Run it again to update it.")
       }
@@ -4052,16 +4069,11 @@ pexeasy_app <- function(model = NULL) {
       }
       cores <- if (m$type == "des") chosen_cores(input$psa_cores) else 1L
       if (is.null(cores)) return()
-      # An empty box sets no seed. A seed that is not a whole number would
-      # run, as set.seed() drops its decimals, but the standard errors of the
-      # value of information refuse it.
-      seed <- input$psa_seed
-      if (!isTRUE(is.finite(seed))) seed <- NULL
-      if (!is.null(seed) && (seed != round(seed) || abs(seed) > .Machine$integer.max)) {
-        shiny::showNotification("Choose a whole number for the random seed, or leave it empty.",
-                                type = "error")
-        return()
-      }
+      seed <- tryCatch(.pex_psa_seed(input$psa_seed), error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error")
+        FALSE
+      })
+      if (isFALSE(seed)) return()
       # The base case is the empty choice (D92).
       scenario <- input$psa_scenario
       if (!(length(scenario) == 1L && !is.na(scenario) && nzchar(scenario))) scenario <- NULL
@@ -4094,6 +4106,25 @@ pexeasy_app <- function(model = NULL) {
       shiny::updateSelectizeInput(session, "psa_scenario", choices = choices,
                                   selected = if (isTRUE(current %in% choices)) current else "")
     })
+    # The CE plane's box offers the strategies of the PSA shown, else the
+    # model's, but for the comparator: a PSA made elsewhere has its own, and a
+    # model's PSA keeps those it was run with, as its other cards do.
+    psa_plane_choices <- NULL
+    shiny::observe({
+      r <- psa_res()
+      m <- if (is.null(r)) model() else r$res$model
+      choices <- setdiff(m$strategies$name, .pex_comparator(m))
+      if (identical(choices, psa_plane_choices)) return()
+      psa_plane_choices <<- choices
+      current <- shiny::isolate(input$psa_intervention)
+      shiny::updateSelectInput(session, "psa_intervention", choices = choices,
+                               selected = if (isTRUE(current %in% choices)) {
+                                 current
+                               } else {
+                                 utils::head(choices, 1L)
+                               })
+    })
+    .pex_external_server(input, output, session, psa_res)
 
     # Repeated runs of a simulation (Results > Repeated runs)
     shiny::observeEvent(input$run_rep, {
@@ -4153,6 +4184,9 @@ pexeasy_app <- function(model = NULL) {
       sets <- chk$section == "Samples"
       shiny::tagList(
         stale_note(r),
+        if (!is.null(p) && .pex_psa_from_samples(p)) {
+          shiny::div(class = "alert alert-light py-2", .pex_external_psa_note(r$files))
+        },
         if (!is.null(p$scenario)) {
           shiny::div(class = "alert alert-light py-2",
                      paste0("This PSA is of the scenario ", p$scenario, ": the base case with ",
@@ -4178,7 +4212,7 @@ pexeasy_app <- function(model = NULL) {
                                                                   r$qaly_upper, 3, small = TRUE),
                  `Probability most cost-effective` = .pex_fmt(pr$prob, 3),
                  check.names = FALSE)
-    }, caption = "At the model's willingness-to-pay threshold", caption.placement = "top")
+    }, caption = "At the PSA's willingness-to-pay threshold", caption.placement = "top")
     output$psa_ce <- shiny::renderPlot({
       p <- psa()
       iv <- input$psa_intervention
@@ -4196,8 +4230,8 @@ pexeasy_app <- function(model = NULL) {
     # changed since the PSA ran (D94).
     output$psa_has_budget <- function(...) {
       r <- psa_res()
-      !is.null(r) && r$res$model$type != "des" && model()$type != "des" &&
-        nrow(model()$budget) > 0L
+      !is.null(r) && !.pex_psa_from_samples(r$res) && r$res$model$type != "des" &&
+        model()$type != "des" && nrow(model()$budget) > 0L
     }
     shiny::outputOptions(output, "psa_has_budget", suspendWhenHidden = FALSE)
     psa_budget <- shiny::reactive({
@@ -4227,10 +4261,14 @@ pexeasy_app <- function(model = NULL) {
       rate <- input$voi_discount
       own_rate <- isTRUE(is.finite(rate))
       # The default is the rate for costs of the model the PSA ran: a
-      # scenario's when the PSA is of a scenario (D92).
+      # scenario's when the PSA is of a scenario (D92), and none for a PSA
+      # made elsewhere, which has no model.
       scenario <- psa_res()$res$scenario
+      elsewhere <- !is.null(psa_res()) && .pex_psa_from_samples(psa_res()$res)
       rate <- if (own_rate) {
         rate / 100
+      } else if (elsewhere) {
+        0
       } else if (is.null(scenario)) {
         model()$settings$discount_costs
       } else {
@@ -4252,7 +4290,11 @@ pexeasy_app <- function(model = NULL) {
         "Population: ", .pex_fmt(pop, 0), " people (", .pex_num_label(people, 6),
         " a year for ", years, if (years == 1) " year" else " years", ", discounted at ",
         .pex_num_label(100 * rate, 4), "% a year",
-        if (!own_rate) {
+        if (own_rate) {
+          NULL
+        } else if (elsewhere) {
+          ": a PSA made elsewhere has no rate for costs, so give one under Discount rate"
+        } else {
           paste0(", the ", if (is.null(scenario)) "model" else "scenario", "'s rate for costs")
         }, ")."))
     })
@@ -4288,7 +4330,7 @@ pexeasy_app <- function(model = NULL) {
     # groups.
     evppi_targets <- shiny::reactive({
       p <- psa()
-      current <- psa_res()$version == results_version()
+      current <- isTRUE(psa_res()$version == results_version())
       .pex_evppi_targets(if (current) model() else p$model, p$n_sim)
     })
     # With standard errors when the box is ticked (D108), which take longer.
@@ -4540,16 +4582,23 @@ pexeasy_app <- function(model = NULL) {
     # Each sample's parameters and results, for the PSA of this version of
     # the model only.
     output$dl_psa_samples <- shiny::downloadHandler(
-      filename = \() .pex_psa_samples_file(file_stub(), psa_res()$res$scenario),
+      filename = function() {
+        r <- psa_res()
+        if (!is.null(r) && .pex_psa_from_samples(r$res)) return("psa_made_elsewhere_samples.csv")
+        .pex_psa_samples_file(file_stub(), r$res$scenario)
+      },
       content = function(file) {
         r <- psa_res()
         if (is.null(r)) {
           writeLines("Run the PSA first to download its samples.", file)
-        } else if (r$version != results_version()) {
+        } else if (isTRUE(r$version != results_version())) {
           writeLines(paste("The model has changed since the PSA was run. Run it again to",
                            "download its samples."), file)
         } else {
-          .pex_write_csv(as.data.frame(r$res), file)
+          # A PSA made elsewhere may have a parameter with the name of another
+          # column, which as.data.frame() refuses.
+          out <- tryCatch(as.data.frame(r$res), error = conditionMessage)
+          if (is.character(out)) writeLines(out, file) else .pex_write_csv(out, file)
         }
       })
     output$dl_patients <- shiny::downloadHandler(
@@ -4564,7 +4613,7 @@ pexeasy_app <- function(model = NULL) {
       })
     # Only analyses of the current version of the model go in the report and
     # the methods.
-    fresh <- function(r) if (!is.null(r) && r$version == results_version()) r$res
+    fresh <- function(r) if (!is.null(r) && isTRUE(r$version == results_version())) r$res
     # The value of a study and its net benefit go with their PSA, while that
     # is current.
     current_evsi <- \() if (!is.null(fresh(psa_res()))) evsi_current()

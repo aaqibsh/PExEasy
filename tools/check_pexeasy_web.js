@@ -13,8 +13,9 @@
 // saves the model and opens it again, makes a survival curve from its
 // parameters and adds it, reads points off a Kaplan-Meier figure, traces a
 // curve of another by its color, adds a set of samples from a file and runs
-// the PSA that draws it, opens a simulation
-// file, which the web version refuses, and opens a link in a new page. What
+// the PSA that draws it, reads a PSA made elsewhere from files, opens a
+// simulation file, which the web version refuses, and opens a link in a new
+// page. What
 // the app shows must be what R computes, and opening a model must not ask
 // first once its changes are saved, nor leave a step to undo or a change to
 // save. A console error, a page error or a request to another host fails the
@@ -364,12 +365,12 @@ async function main() {
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
   for (const key of ["hiv", "thr", "tree", "psa", "curve", "figure", "traced", "samples",
-                     "simulation_file", "refusal"]) {
+                     "external", "simulation_file", "refusal"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
   }
-  const { hiv, thr, tree, psa, curve, figure, traced, samples } = expected;
+  const { hiv, thr, tree, psa, curve, figure, traced, samples, external } = expected;
   const { chromium } = loadPlaywright();
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
   const t0 = Date.now();
@@ -698,6 +699,27 @@ async function main() {
       })), (found) => found.undo && !found.marked);
       return "the file's note, the set and its table as R's; the PSA's summary and note as " +
         "R's; undone";
+    });
+    await run("PSA made elsewhere", async () => {
+      await openTab(frame, "Sensitivity", "Probabilistic (PSA)");
+      const text = (id) => frame.evaluate((id) => document.getElementById(id).innerText.trim(), id);
+      // The panel's outputs, the file boxes among them, show once it is open.
+      await frame.click("button.accordion-button:has-text('A PSA made elsewhere')");
+      await frame.waitForSelector("#ext_parameters", { state: "attached", timeout: STEP_TIMEOUT });
+      for (const [i, id] of ["ext_cost", "ext_effect", "ext_parameters"].entries()) {
+        await frame.setInputFiles("#" + id, external.files[i]);
+      }
+      await waitUntil("R's notes " + show(external.files_notes), () => text("ext_files_note"),
+                      (note) => external.files_notes.every((line) => note.includes(line)));
+      await frame.click("#ext_use");
+      await waitUntil("R's note " + show(external.note), () => text("ext_note"),
+                      (note) => note === external.note);
+      await waitUntil("R's summary " + show(external.rows), () => tableRows(frame, "psa_summary"),
+                      (rows) => same(rows, external.rows));
+      await waitUntil("R's note " + show(external.psa_note), () => text("psa_note"),
+                      (note) => note === external.psa_note);
+      return "the three files' notes, the note of Use these samples, the summary and the " +
+        "PSA's note as R's";
     });
     await run("decision tree", async () => {
       await openExample(frame, "migraine_tree", tree);

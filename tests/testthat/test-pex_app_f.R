@@ -1378,6 +1378,17 @@ test_that("server downloads the samples of the PSA of this version of the model"
   })
 })
 
+test_that(".pex_psa_seed reads the random seed box", {
+  expect_null(.pex_psa_seed(NA))
+  expect_null(.pex_psa_seed(NULL))
+  expect_null(.pex_psa_seed(Inf))
+  expect_identical(.pex_psa_seed(12345), 12345)
+  expect_identical(.pex_psa_seed(-3), -3)
+  msg <- "Choose a whole number for the random seed, or leave it empty."
+  expect_error(.pex_psa_seed(1.5), msg, fixed = TRUE)
+  expect_error(.pex_psa_seed(3e9), msg, fixed = TRUE)
+})
+
 test_that("the PSA tab runs the PSA of the scenario chosen", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

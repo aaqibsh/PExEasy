@@ -83,8 +83,12 @@
 # 1]` of the file. An unnamed column at the end with no values (from
 # separators at the ends of the lines) is dropped. Fewer than `min_columns`
 # columns are refused: a file with one column is usually one whose separator
-# was not recognized, but a set of samples can have one parameter.
-.pex_read_data_file <- function(path, min_columns = 2L) {
+# was not recognized, but a set of samples can have one parameter. With
+# `row_names`, a column of the rows' names is left out, and the attribute
+# `row_names` is TRUE: the first value of lines that all have one more value
+# than the first line (as write.table() writes row names), or a first column
+# without a name (as write.csv() and pandas write them).
+.pex_read_data_file <- function(path, min_columns = 2L, row_names = FALSE) {
   refuse <- function(...) stop(..., call. = FALSE)
   lines <- .pex_file_lines(path)
   filled <- which(grepl("[^[:space:]]", lines))
@@ -104,18 +108,36 @@
                                          comment.char = ""),
                      finally = close(con))
   fields <- fields[seq_along(filled)]
-  bad <- which(is.na(fields) | fields != fields[1L])[1L]
+  mismatch <- function(k) {
+    refuse("Line ", filled[k], " of the file has ", fields[k],
+           if (fields[k] == 1L) " value" else " values", ", but its first line names ",
+           fields[1L], if (fields[1L] == 1L) " column." else " columns.")
+  }
+  named_rows <- row_names && isTRUE(all(fields[-1L] == fields[1L] + 1L))
+  # The number of values each line should have.
+  width <- c(fields[1L], rep(fields[1L] + named_rows, length(fields) - 1L))
+  bad <- which(is.na(fields) | fields != width)[1L]
   if (!is.na(bad)) {
     if (is.na(fields[bad])) {
       refuse("Line ", filled[bad], " of the file has a quote that does not close on the same line.")
     }
-    refuse("Line ", filled[bad], " of the file has ", fields[bad],
-           if (fields[bad] == 1L) " value" else " values", ", but its first line names ",
-           fields[1L], " columns.")
+    mismatch(bad)
   }
+  # A header one name short makes read.table() take the first column as the
+  # rows' names; with `row.names = NULL` it keeps it as a column, which is
+  # left out below, so that repeated or missing names stop nothing.
   x <- utils::read.table(text = lines[filled], header = TRUE, sep = sep, quote = "\"", dec = ".",
                          na.strings = c("", "NA"), comment.char = "", check.names = FALSE,
-                         stringsAsFactors = FALSE, strip.white = TRUE, colClasses = "character")
+                         stringsAsFactors = FALSE, strip.white = TRUE, colClasses = "character",
+                         row.names = NULL)
+  if (named_rows) {
+    # Lines that end with a separator have one value more too, an empty one.
+    if (all(is.na(x[[ncol(x)]]))) mismatch(2L)
+    x <- x[-1L]
+  } else if (row_names && !nzchar(names(x)[1L]) && !all(is.na(x[[1L]]))) {
+    x <- x[-1L]
+    named_rows <- TRUE
+  }
   # The names are checked before the columns are taken: `[` would make
   # repeated names unique.
   keep <- nzchar(names(x)) | !vapply(x, \(v) all(is.na(v)), logical(1))
@@ -131,6 +153,7 @@
   }
   x <- x[keep]
   x[] <- lapply(x, .pex_file_column)
+  if (named_rows) attr(x, "row_names") <- TRUE
   x
 }
 
