@@ -21337,3 +21337,53 @@ check passes (134.3 s).
 Status (10.56b). Done.
 
 Next (10.57): R CMD check after 10.52 to 10.56.
+
+### 10.57 R CMD check after 10.52 to 10.56
+
+Design (10.57). The package was last checked with R CMD check in 10.51
+(0 errors, 0 warnings, 1 note from the container: the installed size).
+Batches 10.52 to 10.56 have since read text as a number only in
+decimal notation, given plain messages for malformed model files,
+links and models given in R, read text of unknown encoding in locales
+other than UTF-8, added dampack's value of information vignette to the
+cross-check, and made a PSA of samples drawn elsewhere (`pex_psa()`,
+with its help page, and the app's panel, in a new file). As in 10.51,
+the check runs on the built package (`R CMD build`, which builds
+WARDEN's vignette, then `R CMD check --no-manual --no-tests`) with
+`_R_CHECK_FORCE_SUGGESTS_=false`, as the cross-check's packages live in
+scratch libraries; the tests ran in 10.56b's full suite (1,262 blocks,
+the 37 failing ones those of 5.1).
+
+Specification (10.57). As in 10.51.
+
+1. The check gives no error, and no warning or note from the package's
+   code, help pages or files; what comes from the container (locale,
+   `qpdf`, timestamps, compiler flags, installed size) is listed.
+2. What it finds is fixed in PEx Easy's code and help pages. WARDEN's
+   code and the existing tests stay as they are; what they cause is
+   listed for the user.
+3. A NEWS bullet only for a fix that users see; the function index for
+   any change of code.
+
+Plan (10.57). Build and check; sort what the check reports (the package
+or the container); fix the package's, with a test written first for
+each fix that changes what the code does; build and check again; code
+review of the fixes; commit.
+
+Plan review (10.57). Each item of the specification has its step: the
+check (1), the fixes and the list for the user (2), the documentation
+(3). The check's findings decide the fixes, so no test comes before it.
+
+Status (10.57). Done. The check gives 0 errors, 0 warnings and 1 note,
+the installed size (12.0 MB: compiled code 6.8, R code 2.4, documents
+1.6, as in 10.51), which comes from the container's compiler flags
+(debug symbols), as in 10.24, 10.40 and 10.51. Everything else passes:
+help pages against the code (`?pex_psa` among them), examples, WARDEN's
+vignette, dependencies, files and the package's R code, its new file
+among them. Nothing to fix, so no NEWS bullet and no change of code;
+the function index is unchanged.
+
+Code review (10.57). No change of code to review.
+
+Next (10.58): dampack's vignette "Probabilistic Sensitivity Analysis:
+Generation", the last of its vignettes outside the cross-check.
