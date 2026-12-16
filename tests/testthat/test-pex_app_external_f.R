@@ -118,6 +118,24 @@ test_that("the panel of a PSA made elsewhere is on the PSA page in both views", 
   expect_false(any(panel %in% expert))
 })
 
+test_that("the panel says what its Random seed is the seed of, and when to change it", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- gsub("\\s+", " ", as.character(.pex_external_panel()))
+  expect_match(html, paste("The Random seed above is the seed of the standard errors of the value",
+                           "of information and of the study's data in the EVSI."), fixed = TRUE)
+  expect_match(html, "If the samples were drawn in R, give it a value other than the seed that",
+               fixed = TRUE)
+})
+
+test_that("the panel's note says to set the Random seed before Use these samples", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  html <- gsub("\\s+", " ", as.character(.pex_external_panel()))
+  expect_match(html, "other than the seed that drew them before clicking Use these samples:",
+               fixed = TRUE)
+})
+
 test_that("the panel reads a PSA made elsewhere from files and shows it in the PSA's cards", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

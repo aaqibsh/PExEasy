@@ -1618,7 +1618,11 @@ print.pex_psa_summary <- function(x, ...) {
 #' @param currency Currency label used when displaying results.
 #' @param seed Random seed of the standard errors of [pex_evppi()] and of
 #'   the study's data in [pex_evsi()] (their default `seed`), or `NULL` to
-#'   continue the session's random numbers.
+#'   continue the session's random numbers. If the samples were drawn in R,
+#'   give a seed other than theirs: [pex_evppi()] and [pex_evsi()] start
+#'   their draws past one uniform per sample and parameter, and the samples
+#'   may have taken more (two per draw of [stats::rnorm()], for one), which
+#'   those draws would then reuse.
 #'
 #' @return A `pex_psa` object (see [pex_run_psa()]) whose `model` is not a
 #'   model but a list of what the functions that analyze a PSA read:
@@ -2079,8 +2083,10 @@ pex_population <- function(per_year, years, discount = 0.035) {
 #' parameter or group start again from the same point of the seeded random
 #' numbers, past the PSA's own uniforms, so that a standard error does not
 #' depend on the other estimates and its draws do not depend on the samples; the
-#' session's random number state is restored afterwards. A standard error itself
-#' varies by about 2% with the draws.
+#' session's random number state is restored afterwards. Samples drawn in R and
+#' made a PSA by [pex_psa()] may have taken more uniforms than are skipped (see
+#' its `seed`): the draws are then independent of them only with a seed other
+#' than theirs. A standard error itself varies by about 2% with the draws.
 #'
 #' @param psa A `pex_psa` object from [pex_run_psa()] or [pex_psa()].
 #' @param wtp Willingness-to-pay threshold; defaults to the model setting.
@@ -2277,10 +2283,13 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
 #' `qbinom(u, n, p)` and `theta + sd / sqrt(n) * qnorm(u)`, with the same
 #' uniforms for every `n`, so that the EVSI changes smoothly with the size.
 #' The uniforms follow the PSA's own: after `set.seed(seed)`, as many are
-#' skipped as the PSA has samples times parameters, so the study's data are
-#' independent of the parameters' values, and the session's random number
-#' state is restored afterwards. With `seed = NULL` they continue the
-#' session's random numbers instead.
+#' skipped as the PSA has samples times parameters, plus those that drew the
+#' rows of its sets of samples, so the study's data are independent of the
+#' parameters' values, and the session's random number state is restored
+#' afterwards. With `seed = NULL` they continue the session's random numbers
+#' instead. Samples drawn in R and made a PSA by [pex_psa()] may have taken
+#' more uniforms (two per draw of [stats::rnorm()], for one): the study's
+#' data are then independent of them only with a seed other than theirs.
 #'
 #' As for the EVPPI, the estimates vary with the samples and tend to be too
 #' high, most when few samples change the best strategy or a small study of

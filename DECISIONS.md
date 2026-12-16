@@ -5242,6 +5242,11 @@ later), **Open** (needs your input before going further).
   this `model` is not a `pex_model`, so the report, the methods and the
   budget impact refuse the PSA plainly. The seed (12345) seeds the
   EVPPI's standard errors and the EVSI's data, as a model's PSA's does.
+  Both start past one uniform per sample and parameter; samples drawn
+  in R may have taken more (two per `rnorm()` draw), which those draws
+  would then reuse, so the documentation, the guide and the app's panel
+  ask for a seed other than the samples' (10.60): no seed of PEx Easy's
+  can avoid numbers it does not know were used.
   The cross-check made PSAs of dampack's and BCEA's samples with helpers
   of its own; `pex_psa()` replaces them, giving the same rows. The app
   leaves out a first column that names or numbers the rows (without a
@@ -5339,18 +5344,19 @@ later), **Open** (needs your input before going further).
   numbers that drew p2. The first version did so, until the code review
   found it; its EVSIs differed from voi's by up to 1.4%, and the
   allowance had been widened to two of PEx Easy's standard errors, as
-  for dampack (10.55), which is no longer needed. `pex_psa()`'s
-  documentation does not warn of this; 10.60 adds the note. The closed
-  forms use 100 PSAs, not the 12 planned: the means of the first 12 were
-  all above the exact values, by up to 2 standard errors, as were the
-  same PSAs' EVPIs, and over 100 they are within 0.69 standard errors
-  and 0.65%. Not compared: the vignette's methods that PEx Easy lacks
-  (voi's other EVPPI methods, importance sampling and moment matching
-  for the EVSI, the value of information for estimation), its standard
-  error from 100 draws of voi's own regression, and the EVPPI of the
-  chemotherapy example's 14 parameters by BART, for which voi's Gaussian
-  process, PEx Easy's method, takes six minutes on 1,000 samples (the
-  two agree for 5 and 9 parameters, D93).
+  for dampack (10.55), which is no longer needed. Since 10.60,
+  `pex_psa()`'s documentation, the guide and the app's panel warn of
+  this (D137). The closed forms use 100 PSAs, not the 12 planned: the
+  means of the first 12 were all above the exact values, by up to 2
+  standard errors, as were the same PSAs' EVPIs, and over 100 they are
+  within 0.69 standard errors and 0.65%. Not compared: the vignette's
+  methods that PEx Easy lacks (voi's other EVPPI methods, importance
+  sampling and moment matching for the EVSI, the value of information
+  for estimation), its standard error from 100 draws of voi's own
+  regression, and the EVPPI of the chemotherapy example's 14 parameters
+  by BART, for which voi's Gaussian process, PEx Easy's method, takes
+  six minutes on 1,000 samples (the two agree for 5 and 9 parameters,
+  D93).
 - **[discuss]:** (1) the allowance of 1% against voi's regression, which
   differs from PEx Easy's: the differences are at most 0.35% here, but
   nothing bounds them in general; the comparisons with dampack, whose

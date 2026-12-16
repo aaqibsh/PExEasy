@@ -91,10 +91,13 @@ The statistics come from uniform random numbers by inverse CDF,
 \code{qbinom(u, n, p)} and \code{theta + sd / sqrt(n) * qnorm(u)}, with the same
 uniforms for every \code{n}, so that the EVSI changes smoothly with the size.
 The uniforms follow the PSA's own: after \code{set.seed(seed)}, as many are
-skipped as the PSA has samples times parameters, so the study's data are
-independent of the parameters' values, and the session's random number
-state is restored afterwards. With \code{seed = NULL} they continue the
-session's random numbers instead.
+skipped as the PSA has samples times parameters, plus those that drew the
+rows of its sets of samples, so the study's data are independent of the
+parameters' values, and the session's random number state is restored
+afterwards. With \code{seed = NULL} they continue the session's random numbers
+instead. Samples drawn in R and made a PSA by \code{\link[=pex_psa]{pex_psa()}} may have taken
+more uniforms (two per draw of \code{\link[stats:Normal]{stats::rnorm()}}, for one): the study's
+data are then independent of them only with a seed other than theirs.
 
 As for the EVPPI, the estimates vary with the samples and tend to be too
 high, most when few samples change the best strategy or a small study of

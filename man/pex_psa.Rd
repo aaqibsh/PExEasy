@@ -39,7 +39,11 @@ the first.}
 
 \item{seed}{Random seed of the standard errors of \code{\link[=pex_evppi]{pex_evppi()}} and of
 the study's data in \code{\link[=pex_evsi]{pex_evsi()}} (their default \code{seed}), or \code{NULL} to
-continue the session's random numbers.}
+continue the session's random numbers. If the samples were drawn in R,
+give a seed other than theirs: \code{\link[=pex_evppi]{pex_evppi()}} and \code{\link[=pex_evsi]{pex_evsi()}} start
+their draws past one uniform per sample and parameter, and the samples
+may have taken more (two per draw of \code{\link[stats:Normal]{stats::rnorm()}}, for one), which
+those draws would then reuse.}
 }
 \value{
 A \code{pex_psa} object (see \code{\link[=pex_run_psa]{pex_run_psa()}}) whose \code{model} is not a

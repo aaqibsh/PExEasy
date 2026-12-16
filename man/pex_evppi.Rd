@@ -116,8 +116,10 @@ uncertainty in the PSA has a standard error of 0, and a group of five or more
 parameter or group start again from the same point of the seeded random
 numbers, past the PSA's own uniforms, so that a standard error does not
 depend on the other estimates and its draws do not depend on the samples; the
-session's random number state is restored afterwards. A standard error itself
-varies by about 2\% with the draws.
+session's random number state is restored afterwards. Samples drawn in R and
+made a PSA by \code{\link[=pex_psa]{pex_psa()}} may have taken more uniforms than are skipped (see
+its \code{seed}): the draws are then independent of them only with a seed other
+than theirs. A standard error itself varies by about 2\% with the draws.
 }
 \examples{
 psa <- pex_run_psa(pex_example("hiv"), n_sim = 5000, seed = 1)

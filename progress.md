@@ -21735,3 +21735,103 @@ one that drew the samples, whose random numbers the study's data in
 `pex_evsi()` would otherwise reuse (finding 7 of 10.59). Then (10.61)
 voi's vignette on plots, whose EVPI, EVSI and ENBS of the chemotherapy
 example can be compared with PEx Easy's.
+
+### 10.60 The seed of a PSA made elsewhere
+
+Design (10.60). 10.59's code review (finding 7) found that the seed of
+`pex_psa()`, the default `seed` of `pex_evsi()`'s study data and of the
+standard errors of the value of information, can be the seed that drew
+the samples. `pex_evsi()` draws the study's data from uniforms after
+`set.seed(seed)`, skipping as many as the PSA has samples times
+parameters: those of `pex_run_psa()`'s draws, one per sample and
+parameter, so that for a model's PSA the study's data are independent of
+the parameters. Samples drawn in R otherwise take other numbers of
+uniforms (`rnorm()` two per draw, `rgamma()` and `rbeta()` a varying
+number), so with their seed the study's data can reuse the uniforms that
+drew them: in 10.59's first version the statistic of sample 2i - 1 came
+from the uniform that drew p2 of sample i, and sample 1's from its own.
+The default seed, 12345, is a common one. Samples made in a spreadsheet
+or in TreeAge do not use R's random numbers and are not affected, nor
+are those of `pex_run_psa()` given its own seed, as the skipped uniforms
+are at least those it drew.
+
+Options: (a) say so where the seed is documented and set: `pex_psa()`'s
+`seed`, `pex_evsi()`'s paragraph on its uniforms, the guide and the
+app's panel; (b) also draw the study's data of a PSA made elsewhere from
+numbers that cannot meet the samples', which no seed guarantees, since
+PEx Easy cannot know how the samples were drawn; (c) change the default
+seed, which changes results already made and only moves the coincidence.
+(a) is chosen.
+
+Specification (10.60):
+
+1. `pex_psa()`'s `@param seed` adds: if the samples were drawn in R, a
+   seed other than theirs, as `pex_evsi()` skips only as many uniforms
+   as `pex_run_psa()` draws, and the study's data could otherwise reuse
+   the samples' random numbers.
+2. `pex_evsi()`'s paragraph on its uniforms adds that for a PSA made by
+   `pex_psa()` from samples drawn in R, the study's data are independent
+   of them only with a seed other than theirs.
+3. The guide's paragraph on `pex_psa()` says the same, and its paragraph
+   on the app's panel says so for the Random seed.
+4. The panel's note under its inputs says that the Random seed above is
+   that of the standard errors of the value of information and of the
+   study's data in the EVSI, and to give it a value other than the
+   samples' seed if they were drawn in R. A new test block in
+   test-pex_app_external_f.R checks the note in the panel's HTML.
+5. No NEWS bullet (a small documentation change). The Rd files are
+   re-documented, and the function index follows the lines that move.
+
+Plan (10.60): (a) the test block, run to see it fail; (b) the panel's
+note, the roxygen of `pex_psa()` and `pex_evsi()`,
+`devtools::document()`; (c) the guide; (d) the panel's file of tests,
+`pkgdown::check_pkgdown()`, the format and index checks; (e) code
+review; commit.
+
+Plan review (10.60): each point has a step: 1, 2 and 4 in (a) and (b), 3
+in (c), 5 in (b) and (d). Only text changes, no computation, so the full
+suite is not needed: the panel's file of tests runs whole, and the files
+that test `pex_psa()` and `pex_evsi()` do not read their documentation.
+The web build serves the same panel, whose text the web check does not
+read, so it is not run either.
+
+Implementation (10.60). (a) The block "the panel says what its Random
+seed is the seed of, and when to change it" failed as expected (2
+failures). (b) The panel's note now says that the Random seed above is
+the seed of the standard errors of the value of information and of the
+study's data in the EVSI, and that samples drawn in R need another seed,
+as these draws could otherwise reuse their random numbers. `pex_psa()`'s
+`seed` and `pex_evsi()`'s paragraph on its uniforms say the same; the
+paragraph now also counts the uniforms that drew the rows of the sets of
+samples, which it skips but had left out. Amendment: the standard errors
+of `pex_evppi()` skip the same uniforms, so its details and
+`pex_psa()`'s `seed` name them too. `devtools::document()` changed only
+the Rd files of `pex_psa()`, `pex_evsi()` and `pex_evppi()`. (c) The
+guide's paragraphs on `pex_psa()` and on the panel. (d) The panel's file
+of tests passes, `pkgdown::check_pkgdown()` finds no problems, the
+checks of line widths and ASCII pass and the function index follows the
+lines that moved. A PSA made by `pex_psa()` has no sets of samples, so
+its draws start past exactly one uniform per sample and parameter, fixed
+ones included.
+
+Code review (10.60). 3 findings, all fixed: (1) the app reads the Random
+seed only when Use these samples is clicked, and the cards then use the
+PSA's own seed, so a seed changed afterwards is not used, which the note
+did not say: the note and the guide now say to set it before clicking
+Use these samples, and a new block, seen failing first, checks the note.
+(2) "as `pex_run_psa()` draws" was inexact, as it draws one uniform per
+sample and uncertain parameter, plus those of the rows of its sets of
+samples, and not needed: dropped from the roxygen and the guide. (3)
+D139 said that `pex_psa()`'s documentation does not warn of the reuse:
+it now says that it does since 10.60, and D137 gives the caveat and why
+the documentation, not a new seed, answers it.
+
+Status (10.60). Done. Only text changed (the panel's note, the help, the
+guide and the decisions), so the full suite and the web check were not
+run: the panel's file of tests (10 blocks) passes, as do the checks of
+pkgdown, line widths, ASCII and the function index.
+
+Next (10.61): voi's vignette on plots, whose EVPI of the chemotherapy
+example by willingness to pay, EVSI by the size of the study and ENBS
+with uncertain costs (`enbs()` and `enbs_opt()`) can be compared with
+PEx Easy's.

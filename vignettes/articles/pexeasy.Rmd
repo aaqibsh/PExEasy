@@ -1834,9 +1834,13 @@ life years, the threshold `wtp` is per unit of it. A parameter that takes
 one value in every sample is fixed, so that `pex_evppi()` estimates by
 default the EVPPI of those that vary, and `pex_evppi()` takes groups of
 parameters as for a model's PSA. Such a PSA has no model, so
-`pex_report()`, `pex_methods()` and `pex_budget_impact()` refuse it. The
-validation article makes the samples of dampack's, BCEA's and voi's
-examples into PSAs with `pex_psa()`.
+`pex_report()`, `pex_methods()` and `pex_budget_impact()` refuse it. Its
+`seed` is that of the standard errors of the value of information and of
+the study's data in `pex_evsi()`, drawn past one uniform per sample and
+parameter. Samples drawn in R may have taken more, two per draw of
+`rnorm()` for one, which those draws would then reuse: give `pex_psa()` a
+seed other than theirs. The validation article makes the samples of
+dampack's, BCEA's and voi's examples into PSAs with `pex_psa()`.
 
 In the app, the panel *A PSA made elsewhere* of Sensitivity >
 Probabilistic (PSA), in both views, reads the three tables from CSV,
@@ -1847,7 +1851,9 @@ line; so is a first column that numbers the samples from 1 or 0 in order,
 as TreeAge and spreadsheets number iterations. A note under the files says
 what each gives and what was left out, or what is wrong, with its line. The
 names of the strategies, the comparator, the willingness to pay and the
-currency are those of `pex_psa()`, and the Random seed above is its seed.
+currency are those of `pex_psa()`, and the Random seed above is its seed
+when *Use these samples* is clicked: a note under them asks for one other
+than the seed that drew the samples, if they were drawn in R.
 *Use these samples* shows the PSA in the cards of the page, as a PSA of the
 model, until *Run PSA* runs the model's or another model is opened. A blank
 discount rate of the population under *Value of information* is then 0%, as
