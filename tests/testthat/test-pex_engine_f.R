@@ -507,6 +507,25 @@ test_that("results by health state count a tunnel and the values on entry", {
   expect_equal(res$by_state$ly, tot$ly_state)
 })
 
+test_that("in the C locale a strategy whose name has an accent runs without warnings", {
+  skip_on_os("windows")
+  cafe <- intToUtf8(c(67, 97, 102, 233))
+  m <- pex_test_three_state()
+  for (s in names(m)) {
+    if (is.data.frame(m[[s]]) && "strategy" %in% names(m[[s]])) {
+      m[[s]]$strategy[m[[s]]$strategy %in% "New"] <- cafe
+    }
+  }
+  m$strategies$name[2] <- cafe
+  ref <- pex_run(m)
+  ctype <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", ctype), add = TRUE)
+  Sys.setlocale("LC_CTYPE", "C")
+  expect_no_warning(res <- pex_run(m))
+  expect_identical(res$by_state, ref$by_state)
+  expect_identical(unique(res$by_state$strategy), c("Old", cafe))
+})
+
 test_that("batched runs equal separate runs", {
   m <- pex_test_three_state()
   prep <- .pex_prepare(m)

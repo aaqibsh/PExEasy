@@ -157,7 +157,11 @@ pex_from_json <- function(json) {
   if (!is.character(json) || length(json) == 0L) {
     stop("pex_from_json(): 'json' must be text.", call. = FALSE)
   }
-  .pex_model_from_json(paste(json, collapse = "\n"), "pex_from_json")
+  # In a session whose encoding has no accents paste() writes text of another
+  # encoding as <e9>, so the lines are made UTF-8 first, once the byte order
+  # mark, which says the text is UTF-8, is dropped.
+  json[1L] <- .pex_drop_bom(json[1L])
+  .pex_model_from_json(paste(.pex_utf8(json, guess = FALSE), collapse = "\n"), "pex_from_json")
 }
 
 # A byte order mark, which some editors write at the start of a file: R's
@@ -176,7 +180,9 @@ pex_from_json <- function(json) {
 # JSON text to a model. `fn` is the function the user called, which the
 # warning about names that are not part of a model names.
 .pex_model_from_json <- function(json, fn) {
-  json <- .pex_drop_bom(json)
+  # JSON is UTF-8: text that is neither UTF-8 nor in a session's own encoding
+  # is not guessed, and jsonlite refuses it.
+  json <- .pex_utf8(.pex_drop_bom(json), guess = FALSE)
   # parse_json() only parses text; jsonlite::fromJSON() would also treat a
   # string as a file path or URL.
   x <- tryCatch(
@@ -618,6 +624,31 @@ pex_to_r_script <- function(model, path = NULL) {
                })
   }
   lines
+}
+
+# CSV -------------------------------------------------------------------------------
+
+# A data frame as a CSV file in UTF-8 in any session, as
+# utils::write.csv(x, file, row.names = FALSE) writes it in a UTF-8 session.
+# Its columns are vectors, as the app's tables are: write.csv() writes a
+# matrix column as several, under names that this header does not give.
+# write.csv() writes text in the session's encoding, and the C locale's has
+# no accents (an e with an acute accent is written <U+00E9>), but it writes
+# text of unknown encoding byte for byte: the text is given to it as UTF-8
+# marked unknown, and the names are written here.
+.pex_write_csv <- function(x, file) {
+  quote <- function(v) sprintf("\"%s\"", gsub("\"", "\"\"", .pex_utf8(v), fixed = TRUE))
+  # write.csv() writes "" as the names of a data frame of no columns.
+  header <- if (length(x) > 0L) paste(quote(names(x)), collapse = ",") else "\"\""
+  writeLines(header, file, useBytes = TRUE)
+  text <- vapply(x, \(v) is.character(v) || is.factor(v), logical(1))
+  x[text] <- lapply(x[text], function(v) {
+    v <- .pex_utf8(as.character(v))
+    Encoding(v) <- "unknown"
+    v
+  })
+  utils::write.table(x, file, append = TRUE, sep = ",", dec = ".", qmethod = "double",
+                     row.names = FALSE, col.names = FALSE)
 }
 
 # Example models --------------------------------------------------------------------

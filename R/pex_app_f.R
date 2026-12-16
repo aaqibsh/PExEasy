@@ -4534,7 +4534,7 @@ pexeasy_app <- function(model = NULL) {
         if (is.null(res)) {
           writeLines("The model has errors; fix them to export results.", file)
         } else {
-          utils::write.csv(res$summary, file, row.names = FALSE)
+          .pex_write_csv(res$summary, file)
         }
       })
     # Each sample's parameters and results, for the PSA of this version of
@@ -4549,7 +4549,7 @@ pexeasy_app <- function(model = NULL) {
           writeLines(paste("The model has changed since the PSA was run. Run it again to",
                            "download its samples."), file)
         } else {
-          utils::write.csv(as.data.frame(r$res), file, row.names = FALSE)
+          .pex_write_csv(as.data.frame(r$res), file)
         }
       })
     output$dl_patients <- shiny::downloadHandler(
@@ -4559,7 +4559,7 @@ pexeasy_app <- function(model = NULL) {
         if (is.null(res)) {
           writeLines("The simulation has errors; fix them to export the patient data.", file)
         } else {
-          utils::write.csv(res$patients, file, row.names = FALSE)
+          .pex_write_csv(res$patients, file)
         }
       })
     # Only analyses of the current version of the model go in the report and

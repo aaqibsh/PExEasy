@@ -657,6 +657,9 @@ pex_fit_survival <- function(data, time, event, name, group = NULL,
   gi <- rep(1L, n)
   if (!is.null(group)) {
     g <- column("group", group)
+    # Labels that are not UTF-8, as read from a spreadsheet saved on Windows,
+    # are read by .pex_utf8(); a factor's levels keep their order.
+    if (is.factor(g)) levels(g) <- .pex_utf8(levels(g)) else if (is.character(g)) g <- .pex_utf8(g)
     # The groups' labels are a column of the formulas, beside these.
     if (group %in% c("survival", "probability", "cure_fraction")) {
       refuse("the group column ", .pex_q(group), " has the name of a column that holds the ",

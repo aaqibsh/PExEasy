@@ -508,6 +508,71 @@ test_that("text that is not a number is refused where a blank means not given, i
                fixed = TRUE)
 })
 
+test_that(".pex_utf8 reads text as UTF-8 whatever its source", {
+  cafe <- intToUtf8(c(67, 97, 102, 233))
+  out <- .pex_utf8(c(cafe, iconv(cafe, "UTF-8", "latin1"), rawToChar(charToRaw(cafe)),
+                     rawToChar(as.raw(c(67, 97, 102, 233))), "plain", NA))
+  expect_true(all(out[1:4] == cafe))
+  expect_identical(Encoding(out), c(rep("UTF-8", 4L), "unknown", "unknown"))
+  expect_identical(out[5:6], c("plain", NA))
+  expect_identical(.pex_utf8(character(0)), character(0))
+})
+
+test_that("text of a model that is not UTF-8 is read as Windows-1252, and the model works", {
+  skip_if(isTRUE(l10n_info()[["Latin-1"]]), "a Latin-1 session reads these bytes as its own")
+  bytes <- function(...) rawToChar(as.raw(c(...)))
+  cafe <- intToUtf8(c(67, 97, 102, 233))
+  m <- pex_example("hiv")
+  for (s in names(m)) {
+    if (is.data.frame(m[[s]]) && "strategy" %in% names(m[[s]])) {
+      m[[s]]$strategy[m[[s]]$strategy %in% "Monotherapy"] <- bytes(67, 97, 102, 0xe9)
+    }
+  }
+  m$strategies$name[1] <- bytes(67, 97, 102, 0xe9)
+  m$settings$comparator <- bytes(67, 97, 102, 0xe9)
+  m$settings$currency <- bytes(0x80)
+  m$name <- bytes(0x93, 0x41, 0x92, 0x94)
+  m$parameters$description[1] <- bytes(0x96, 0x20, 0x97)
+  x <- pex_from_json(pex_to_json(m))
+  expect_identical(x$name, intToUtf8(c(0x201c, 0x41, 0x2019, 0x201d)))
+  expect_identical(x$parameters$description[1], intToUtf8(c(0x2013, 0x20, 0x2014)))
+  expect_identical(x$settings$currency, intToUtf8(0x20ac))
+  expect_identical(c(x$strategies$name[1], x$settings$comparator), c(cafe, cafe))
+  expect_identical(pex_run(m)$summary$strategy, c(cafe, "Combination"))
+  a <- pex_analysis_settings(budget_categories = bytes(67, 97, 102, 0xe9),
+                             threshold_strategy = bytes(67, 97, 102, 0xe9))
+  expect_identical(c(a$budget_categories, a$threshold_strategy), c(cafe, cafe))
+  expect_identical(pex_settings(patient_weight = bytes(67, 97, 102, 0xe9))$patient_weight, cafe)
+})
+
+test_that("in the C locale a model's text typed in R keeps its accents", {
+  skip_on_os("windows")
+  skip_if_not_installed("jsonlite")
+  cafe <- intToUtf8(c(67, 97, 102, 233))
+  typed <- rawToChar(charToRaw(cafe))
+  m <- pex_example("hiv")
+  m$name <- typed
+  m$strategies$description[2] <- typed
+  m$settings$currency <- typed
+  ctype <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", ctype), add = TRUE)
+  Sys.setlocale("LC_CTYPE", "C")
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path), add = TRUE)
+  pex_write_json(m, path)
+  for (x in list(pex_from_json(pex_to_json(m)), pex_read_json(path),
+                 pex_from_link(pex_to_link(m, "https://example.org/app/")))) {
+    expect_identical(c(x$name, x$strategies$description[2], x$settings$currency),
+                     rep(cafe, 3L))
+  }
+  expect_true(grepl(cafe, pex_report(m), fixed = TRUE))
+  expect_true(grepl(cafe, pex_methods(m), fixed = TRUE))
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_identical(env$model$name, cafe)
+})
+
 test_that("built-in examples validate without errors", {
   for (ex in c("hiv", "thr", "sick_sicker")) {
     chk <- pex_validate(pex_example(ex))

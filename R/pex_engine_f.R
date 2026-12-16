@@ -955,7 +955,9 @@
     stringsAsFactors = FALSE
   )
   states <- model$states$name
-  bs <- do.call(rbind, out$by_state[strategies])
+  # Unnamed: do.call() makes names symbols, which a session whose encoding has
+  # no accents writes with a warning for each run.
+  bs <- do.call(rbind, unname(out$by_state[strategies]))
   by_state <- data.frame(strategy = rep(strategies, each = length(states)),
                          state = rep(states, K), ly = bs[, 1L], qaly = bs[, 2L],
                          cost = bs[, 3L], ly_undisc = bs[, 4L], qaly_undisc = bs[, 5L],

@@ -524,6 +524,14 @@ Each table can also be a list of its columns, such as \code{list(name = c("a", "
 Each column holds one value per row, or one value for all rows; an
 element \code{NULL} is no column, as in \code{\link[=data.frame]{data.frame()}}, and two columns of one
 name, in a list or a data frame, are refused.
+
+A model's text is kept as UTF-8, so that files, links, reports and the
+app's downloads keep its accents in any locale. Text that R marks as
+Latin-1 is converted. Text of unknown encoding, such as text typed in a
+script or read from a file whose encoding was not given, is read as
+UTF-8 when it is valid UTF-8; otherwise in the session's encoding when
+that is not UTF-8, as R reads it, or else as Windows-1252, the code page
+of spreadsheets saved on Windows. Model files must be UTF-8.
 }
 \examples{
 m <- pex_model(

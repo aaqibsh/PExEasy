@@ -127,6 +127,20 @@ test_that("pex_fit_survival names the groups' coefficients as flexsurv and keeps
                         lower.tail = FALSE))
 })
 
+test_that("pex_fit_survival reads group labels that are not UTF-8, keeping a factor's order", {
+  set.seed(3)
+  arm <- rawToChar(as.raw(c(66, 114, 97, 115, 32, 0xe9)))
+  d <- data.frame(t = rexp(60), e = 1,
+                  arm = factor(rep(c("Z", arm), each = 30L), levels = c("Z", arm)))
+  fits <- pex_fit_survival(d, "t", "e", "os", group = "arm", distributions = "exponential")
+  expect_identical(attr(fits, "data")$levels, c("Z", intToUtf8(c(66, 114, 97, 115, 32, 233))))
+  path <- tempfile(fileext = ".png")
+  on.exit(unlink(path), add = TRUE)
+  grDevices::png(path)
+  expect_no_error(plot(fits))
+  grDevices::dev.off()
+})
+
 test_that("pex_fit_survival refuses data it cannot fit", {
   d <- data.frame(t = c(1, 2, 3, 4), e = c(1, 0, 1, 1), g = c("a", "a", "b", "b"))
   expect_error(pex_fit_survival(list(t = 1), "t", "e", "os"), "'data' must be a data frame")

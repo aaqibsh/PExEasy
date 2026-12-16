@@ -91,6 +91,81 @@ test_that("a byte order mark is dropped before text that is not UTF-8 and before
   unlink(f)
 })
 
+test_that("in the C locale JSON text keeps its accents, and text that is not UTF-8 is refused", {
+  skip_on_os("windows")
+  skip_if_not_installed("jsonlite")
+  cafe <- intToUtf8(c(67, 97, 102, 233))
+  json <- sub("HIV: combination versus monotherapy", cafe, pex_to_json(pex_example("hiv")),
+              fixed = TRUE)
+  latin1 <- iconv(json, "UTF-8", "latin1")
+  ctype <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", ctype), add = TRUE)
+  Sys.setlocale("LC_CTYPE", "C")
+  expect_identical(pex_from_json(rawToChar(charToRaw(json)))$name, cafe)
+  expect_identical(pex_from_json(latin1)$name, cafe)
+  expect_error(pex_from_json(rawToChar(charToRaw(latin1))), "invalid bytes in UTF8 string",
+               fixed = TRUE)
+})
+
+test_that("a Latin-1 session reads JSON in its encoding, unless a byte order mark says UTF-8", {
+  skip_on_os("windows")
+  skip_if_not_installed("jsonlite")
+  ctype <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", ctype), add = TRUE)
+  set <- FALSE
+  for (l in c("en_US.ISO-8859-1", "en_US.ISO8859-1")) {
+    set <- set || nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", l)))
+  }
+  skip_if_not(set && isTRUE(l10n_info()[["Latin-1"]]))
+  cafe <- intToUtf8(c(67, 97, 102, 233))
+  json <- sub("HIV: combination versus monotherapy", cafe, pex_to_json(pex_example("hiv")),
+              fixed = TRUE)
+  native <- rawToChar(charToRaw(iconv(json, "UTF-8", "latin1")))
+  bom <- as.raw(c(0xef, 0xbb, 0xbf))
+  expect_identical(pex_from_json(native)$name, cafe)
+  expect_identical(pex_from_json(rawToChar(c(bom, charToRaw(json))))$name, cafe)
+  expect_error(pex_from_json(rawToChar(c(bom, charToRaw(native)))),
+               "invalid bytes in UTF8 string", fixed = TRUE)
+})
+
+test_that(".pex_write_csv writes as write.csv does, and in UTF-8 in the C locale", {
+  path <- tempfile(fileext = ".csv")
+  ref <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(path, ref)), add = TRUE)
+  bytes <- function(f) readBin(f, "raw", file.size(f))
+  x <- data.frame(a = c(1e5, 1 / 3, NaN, NA, Inf, -1e-300),
+                  b = c("x", NA, "q\"uote", "", "a,b", "NA"),
+                  c = c(TRUE, NA, FALSE, TRUE, TRUE, FALSE),
+                  d = c(1L, NA, 3L, 4L, 5L, .Machine$integer.max),
+                  e = factor(c("u", "v", NA, "u", "v", "u")), stringsAsFactors = FALSE)
+  for (d in list(x, x[0L, ], as.data.frame(matrix(seq_len(250L), 2L)))) {
+    utils::write.csv(d, ref, row.names = FALSE)
+    .pex_write_csv(d, path)
+    expect_identical(bytes(path), bytes(ref))
+  }
+  skip_on_os("windows")
+  ctype <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", ctype), add = TRUE)
+  Sys.setlocale("LC_CTYPE", "C")
+  .pex_write_csv(data.frame(name = c(intToUtf8(c(67, 97, 102, 233)), intToUtf8(0x4e2d)),
+                            cost = c(1.5, 2)), path)
+  expect_identical(bytes(path), c(charToRaw("\"name\",\"cost\"\n\"Caf"), as.raw(c(0xc3, 0xa9)),
+                                  charToRaw("\",1.5\n\""), as.raw(c(0xe4, 0xb8, 0xad)),
+                                  charToRaw("\",2\n")))
+})
+
+test_that(".pex_write_csv writes a data frame of no columns as write.csv does", {
+  path <- tempfile(fileext = ".csv")
+  ref <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(path, ref)), add = TRUE)
+  bytes <- function(f) readBin(f, "raw", file.size(f))
+  for (d in list(data.frame(), data.frame(row.names = 1:3))) {
+    utils::write.csv(d, ref, row.names = FALSE)
+    .pex_write_csv(d, path)
+    expect_identical(bytes(path), bytes(ref))
+  }
+})
+
 test_that("the format's version of a file must be one number", {
   skip_if_not_installed("jsonlite")
   json <- pex_to_json(pex_example("hiv"))

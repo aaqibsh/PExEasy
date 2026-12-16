@@ -195,13 +195,13 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
     discount_timing = discount_timing,
     correction = correction,
     wtp = as.numeric(wtp),
-    currency = currency,
-    comparator = if (is.na(comparator)) NA_character_ else as.character(comparator),
+    currency = .pex_utf8(currency),
+    comparator = if (is.na(comparator)) NA_character_ else .pex_utf8(as.character(comparator)),
     patients = .pex_as_count(patients),
     simulation_seed = .pex_as_count(simulation_seed),
     accumulate = accumulate,
     patient_rows = patient_rows,
-    patient_weight = patient_weight,
+    patient_weight = .pex_utf8(patient_weight),
     constrained = constrained
   )
 }
@@ -301,7 +301,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
     if (length(v) != 1L || !(is.character(v) || (is.logical(v) && is.na(v)))) {
       stop("pex_analysis_settings(): '", arg, "' must be a single name or NA.", call. = FALSE)
     }
-    if (is.na(v) || !nzchar(v)) NA_character_ else as.character(v)
+    if (is.na(v) || !nzchar(v)) NA_character_ else .pex_utf8(as.character(v))
   }
   # A JSON file writes no categories as [], which reads back as list().
   if (is.list(budget_categories) && length(budget_categories) == 0L) {
@@ -330,7 +330,7 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
     population_people = number(population_people, "population_people"),
     population_years = number(population_years, "population_years", count = TRUE),
     population_discount = number(population_discount, "population_discount"),
-    budget_categories = if (!is.null(budget_categories)) unname(budget_categories)
+    budget_categories = if (!is.null(budget_categories)) .pex_utf8(unname(budget_categories))
   )
 }
 
@@ -791,6 +791,14 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #'   element `NULL` is no column, as in [data.frame()], and two columns of one
 #'   name, in a list or a data frame, are refused.
 #'
+#'   A model's text is kept as UTF-8, so that files, links, reports and the
+#'   app's downloads keep its accents in any locale. Text that R marks as
+#'   Latin-1 is converted. Text of unknown encoding, such as text typed in a
+#'   script or read from a file whose encoding was not given, is read as
+#'   UTF-8 when it is valid UTF-8; otherwise in the session's encoding when
+#'   that is not UTF-8, as R reads it, or else as Windows-1252, the code page
+#'   of spreadsheets saved on Windows. Model files must be UTF-8.
+#'
 #' @return An object of class `pex_model`.
 #' @seealso [pex_settings()], [pex_validate()], [pex_run()], [pex_example()],
 #'   [run_pexeasy()]
@@ -1178,8 +1186,38 @@ pex_set_samples <- function(model, samples, set = "Samples",
   # trimws() of the distinct values only: the long columns of a model, the
   # sets and parameters of its samples, repeat a few names.
   u <- unique(x)
-  trimmed <- trimws(u)
-  if (identical(trimmed, u)) x else trimmed[match(x, u)]
+  trimmed <- trimws(.pex_utf8(u))
+  # identical() takes the same characters in two encodings as the same text,
+  # so the marks are compared too.
+  same <- identical(trimmed, u) && identical(Encoding(trimmed), Encoding(u))
+  if (same) x else trimmed[match(x, u)]
+}
+
+# Text as UTF-8, marked so. R marks text as latin1 or UTF-8 when it knows its
+# encoding, and leaves unknown the encoding of text typed in a script, read
+# from a file whose encoding was not given or made from bytes. Text marked
+# latin1 is converted as R converts it, from Windows-1252. Other text that is
+# valid UTF-8 is UTF-8. Text that is not is in the session's encoding when
+# that is not UTF-8 and holds it (R's rule for text of unknown encoding),
+# else in Windows-1252, the code page of files saved on Windows; with
+# guess = FALSE its bytes are left as they are, though marked UTF-8, for the
+# JSON reader to refuse.
+.pex_utf8 <- function(x, guess = TRUE) {
+  latin1 <- Encoding(x) == "latin1"
+  bad <- !latin1 & !validUTF8(x)
+  if (any(bad) && !l10n_info()[["UTF-8"]]) {
+    native <- iconv(x[bad], "", "UTF-8")
+    held <- !is.na(native)
+    x[bad][held] <- native[held]
+    bad[bad] <- !held
+  }
+  if (guess && any(bad)) {
+    Encoding(x[bad]) <- "latin1"
+    latin1 <- latin1 | bad
+  }
+  if (any(latin1)) x[latin1] <- enc2utf8(x[latin1])
+  Encoding(x) <- "UTF-8"
+  x
 }
 
 # A number as written: R's decimal numbers with an optional exponent, and

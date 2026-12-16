@@ -103,6 +103,16 @@ test_that(".pex_read_data_file reads Latin-1 and keeps numbers written with comm
   expect_identical(charToRaw(x$arm[2]), as.raw(c(0x42, 0xc3, 0xa9)))
 })
 
+test_that(".pex_read_data_file reads a Windows spreadsheet's quotes, dashes and euro sign", {
+  skip_if(isTRUE(l10n_info()[["Latin-1"]]), "a Latin-1 session reads these bytes as its own")
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path), add = TRUE)
+  writeBin(c(charToRaw("time,arm\n1,"), as.raw(c(0x93, 0x41, 0x94, 0x20, 0x96, 0x20, 0x80, 0x92)),
+             charToRaw("\n2,B\n")), path)
+  expect_identical(.pex_read_data_file(path)$arm,
+                   c(intToUtf8(c(0x201c, 0x41, 0x201d, 0x20, 0x2013, 0x20, 0x20ac, 0x2019)), "B"))
+})
+
 test_that(".pex_read_data_file keeps as text a column with a value only R reads as a number", {
   path <- tempfile(fileext = ".csv")
   writeLines(c("time,event,arm,flag,size", "1e,1,0x1A,TRUE,1", "2,0,7,FALSE,2.5",

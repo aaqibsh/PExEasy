@@ -637,6 +637,31 @@ test_that("a simulation's downloads and analyses run it when needed, and long an
   })
 })
 
+test_that("server writes its CSV files in UTF-8 in the C locale", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_on_os("windows")
+  cafe <- intToUtf8(c(67, 97, 102, 233))
+  m <- pex_test_three_state()
+  for (s in names(m)) {
+    if (is.data.frame(m[[s]]) && "strategy" %in% names(m[[s]])) {
+      m[[s]]$strategy[m[[s]]$strategy %in% "New"] <- cafe
+    }
+  }
+  m$strategies$name[2] <- cafe
+  ctype <- Sys.getlocale("LC_CTYPE")
+  on.exit(Sys.setlocale("LC_CTYPE", ctype), add = TRUE)
+  Sys.setlocale("LC_CTYPE", "C")
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    lines <- readLines(output$dl_results, encoding = "UTF-8")
+    expect_true(startsWith(lines[3L], paste0("\"", cafe, "\",")))
+    session$setInputs(psa_n = 20, psa_seed = 4, psa_wtp_max = 50000, run_psa = 1)
+    header <- readLines(output$dl_psa_samples, n = 1L, encoding = "UTF-8")
+    expect_true(grepl(paste0("\"Cost (", cafe, ")\""), header, fixed = TRUE))
+  })
+})
+
 test_that(".pex_skeleton_des builds the outline of a simulation", {
   m <- .pex_skeleton_des("Screening", c("start", "death"), c("No screening", "Screening"), 500)
   expect_equal(m$type, "des")

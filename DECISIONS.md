@@ -5099,3 +5099,81 @@ later), **Open** (needs your input before going further).
   simplification (slower for files with large sets of samples, for the
   rare columns of "NA"); a message of its own for each damaged place
   (the fuzz found the existing ones plain).
+
+### D135. Text as UTF-8 in any locale — Adopted **[discuss]**
+- **What:** (10.54) a model's text, given in R, in a file, in a link or
+  in the app, is UTF-8 whatever the session's encoding. Text that R
+  marks as Latin-1 is converted as R converts it (Windows-1252). Text of
+  unknown encoding is read as UTF-8 when it is valid UTF-8, else in the
+  session's encoding when that is not UTF-8 and holds it (R's rule),
+  else as Windows-1252, the code page of spreadsheets saved on Windows.
+  The app's CSV downloads (results, PSA samples, patient data) are UTF-8
+  in any session, byte for byte as before in a UTF-8 session. The app's
+  data files and the group labels of `pex_fit_survival()` are read by
+  the same rule, and a run whose strategies' names have accents no
+  longer warns in the C locale.
+- **Why:** models with accented text (é, ’, €, 中) were saved,
+  opened, shared, given as JSON and written as reports, methods, R scripts
+  and CSV files in sessions whose locale is UTF-8, C (R run with no locale
+  set, as in many containers and scheduled jobs), ISO Latin-1 and
+  Windows-1252. In the C locale, text typed in a UTF-8 script lost its
+  accents ("Café" became "Caf<c3><a9>") wherever it went, JSON text
+  marked as Latin-1 too, and the app wrote "<U+00E9>" in its CSV files; in
+  a Windows-1252 session those files were in Windows-1252 and 中 was
+  written "<U+4E2D>". In a UTF-8 session, text that is not UTF-8, such as
+  a Windows spreadsheet read by `read.csv()` with no encoding, stopped
+  every function given the model ("input string 1 is invalid UTF-8"), and
+  a survival fit with such group labels failed. The app read a data file's
+  line that is not UTF-8 as ISO Latin-1, so a Windows spreadsheet's
+  quotes, dashes and euro sign became invisible control characters. While
+  implementing: `pex_from_json()` joined its lines with `paste()`, which
+  in the C locale writes text marked as Latin-1 as "<e9>"; and each run
+  warned "unable to translate 'Caf<U+00E9>' to native encoding" in the C
+  locale, as `do.call()` made the strategies' names symbols.
+- **How:** `.pex_utf8()` applies the rule; with `guess = FALSE` text
+  that is neither UTF-8 nor in the session's encoding is left as it is.
+  `.pex_text()` passes the distinct values of every text column through
+  it, and keeps the column only when neither text nor marks changed;
+  `pex_settings()` its currency, comparator and patient weight, and
+  `pex_analysis_settings()` its names and budget categories.
+  `pex_from_json()` makes its lines UTF-8 before joining them, and
+  `.pex_model_from_json()` the JSON text of all three readers, without
+  guessing. `.pex_write_csv()` writes the names itself and the rows with
+  `utils::write.table()`, given text as UTF-8 marked unknown, which R
+  writes byte for byte in any session: the file is the one `write.csv()`
+  writes in a UTF-8 session, as fast. `.pex_file_lines()` reads without
+  a declared encoding and drops the byte order mark as bytes. The
+  engine joins the results by state of unnamed strategies.
+- **Not changed:** model files and JSON text that are not UTF-8 are
+  refused, also files in a Latin-1 or Windows-1252 session's encoding
+  (`pex_read_json()` reads files as UTF-8); JSON text in R in such a
+  session's encoding is read. Plots and console messages show what the
+  session's devices and console can (the C locale has no accents). An
+  accented text literal in a formula in the C locale: R's parser writes
+  it "Caf<U+00E9>". Text given to the plot functions, and the names of
+  the columns given to `pex_fit_survival()`. A value that mixes UTF-8
+  with bytes of another encoding is read wholly as Windows-1252, so
+  its UTF-8 accents become two characters each: such text is damaged,
+  and mending it byte by byte would be one more guess.
+- **To discuss:** (1) Model files and links that are not UTF-8 are
+  refused, though they could be read as Windows-1252, as data files
+  are: JSON is UTF-8 by its standard, and a guess could change text
+  without a word. (2) Text of unknown encoding that is valid UTF-8 is
+  read as UTF-8 also in a Latin-1 or Windows-1252 session, where R reads
+  it in the session's encoding: "Ã©" typed there is read as "é". Such
+  pairs are rare in real text, and R's rule would read a UTF-8 file read
+  without its encoding as "Ã©". (3) Data files that are not UTF-8 are
+  read as Windows-1252 rather than ISO Latin-1: the two differ only in
+  bytes 0x80 to 0x9F, control characters in Latin-1 and quotes, dashes
+  and the euro sign in Windows-1252. (4) In the C locale a simulation
+  formula that compares the strategy with a name that has an accent is
+  refused with a message that shows both names alike ("strategy is
+  compared with 'Caf<U+00E9>', which is not a strategy ('Caf<U+00E9>',
+  ...)"); parsing formulas as UTF-8 there would let it run.
+- **Rejected:** `iconv(x, "latin1", "UTF-8")` (ISO Latin-1, so control
+  characters for Windows quotes); `write.csv(fileEncoding = "UTF-8")`,
+  which translates text to the session's encoding first; joining the
+  columns of the CSV file with `sprintf()` (`as.character()` of numbers
+  made it twice as slow as `write.csv()` for 2 million numbers);
+  switching the session's locale while writing (it is global, and a
+  UTF-8 locale may not exist).

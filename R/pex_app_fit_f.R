@@ -64,14 +64,13 @@
 
 # The lines of a text file in UTF-8. The byte-order mark that starts a file
 # saved as "CSV UTF-8" is removed (by its bytes, so in any locale), and a line
-# that is not UTF-8 is read as Latin-1 (a spreadsheet's Windows code page).
+# that is not UTF-8 is read by .pex_utf8(): in the session's encoding when
+# that is not UTF-8 and holds it, else as Windows-1252 (the code page of a
+# spreadsheet saved on Windows).
 .pex_file_lines <- function(path) {
-  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  lines <- readLines(path, warn = FALSE)
   if (length(lines) > 0L) lines[1L] <- sub("^\xef\xbb\xbf", "", lines[1L], useBytes = TRUE)
-  latin1 <- !validUTF8(lines)
-  lines[latin1] <- iconv(lines[latin1], "latin1", "UTF-8")
-  Encoding(lines) <- "UTF-8"
-  lines
+  .pex_utf8(lines)
 }
 
 # A file with one row per person and the column names in its first line. The

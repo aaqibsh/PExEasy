@@ -20496,3 +20496,233 @@ R's locale is not UTF-8. In the C locale, text typed in R, or JSON given
 to `pex_from_json()` without an encoding, loses its accents ("Café"
 becomes "Caf<c3><a9>"), as jsonlite reads such text as ASCII; the app's
 text, marked UTF-8, is kept.
+
+### 10.54 Text read and written as UTF-8 in any locale (D135)
+
+Design (10.54). Models with accented text (é, ’, €, 中) were saved,
+opened, shared as links, given as JSON text and written as reports,
+methods and R scripts, and the app's results, PSA samples and patient
+data were downloaded as CSV. This was done in sessions whose locale is
+UTF-8, C (R run with no locale set, as in many containers and scheduled
+jobs), ISO Latin-1 and Windows-1252 (R 4.1 on Windows), with text typed
+in R, marked by R or read from files of either encoding. Text marked
+UTF-8, as the app's is, and text in a Latin-1 or Windows-1252 session's
+own encoding came through every path, except here:
+
+- In the C locale R leaves text typed in a UTF-8 script unmarked, and
+  jsonlite and `enc2utf8()` write its bytes as <c3><a9>: a model saved,
+  shared as a link, written as a report, methods or an R script, or
+  given to `pex_from_json()` as JSON text loses its accents ("Café"
+  becomes "Caf<c3><a9>"). JSON text marked latin1 is read as bytes too
+  (<e9>).
+- `utils::write.csv()`, with which the app writes its results, PSA
+  samples and patient data, writes text in the session's encoding, even
+  with `fileEncoding = "UTF-8"`: in the C locale the é of the app's own
+  text is written "<U+00E9>"; in a Windows-1252 session the file is in
+  Windows-1252 and 中 is written "<U+4E2D>".
+- In a UTF-8 session, text that is not UTF-8, such as a Windows
+  spreadsheet's CSV read by `read.csv()` with no `fileEncoding`, stops
+  every function given the model with R's "input string 1 is invalid
+  UTF-8" (`trimws()` in `.pex_text()`). A survival fit whose group
+  labels are such text fits, and its plot fails with "invalid string in
+  PangoCairo_Text".
+- The app reads a line of a data file that is not UTF-8 as ISO Latin-1:
+  a Windows spreadsheet's quotes, dashes and euro sign (bytes 0x80 to
+  0x9F: ’ “ ” – — €) become invisible control characters,
+  though the code's comment names the Windows code page; R reads text
+  marked latin1 as Windows-1252.
+
+Specification (10.54).
+
+1. `.pex_utf8(x, guess = TRUE)` returns text as UTF-8, marked so. Text
+   marked latin1 is converted as R converts it (Windows-1252; the bytes
+   it leaves undefined, 0x81, 0x8D, 0x8F, 0x90 and 0x9D, are written
+   <81>). Other text that is valid UTF-8 is marked UTF-8. Other text is
+   read in the session's encoding when that is not UTF-8 and holds it
+   (R's rule for text of unknown encoding), else as Windows-1252 (the
+   code page of spreadsheets saved on Windows); with `guess = FALSE` it
+   is left as it is, marked UTF-8. NA and ASCII text are unchanged.
+2. A model's text, given in R, in a file, in a link or in the app, goes
+   through `.pex_utf8()`: every text column of every section and the
+   model's name and description (`.pex_text()`); the currency,
+   comparator and patient weight of `pex_settings()`; the threshold and
+   two-way names and the budget categories of `pex_analysis_settings()`.
+3. JSON text given to `pex_from_json()`, read by `pex_read_json()` or
+   unpacked from a link goes through `.pex_utf8(guess = FALSE)` once its
+   byte order mark is dropped. JSON must be UTF-8: text that is neither
+   UTF-8 nor in a non-UTF-8 session's encoding is refused as before
+   ("The text is not valid JSON: lexical error: invalid bytes in UTF8
+   string.").
+4. `pex_fit_survival()`: the text of the group column (its values, or a
+   factor's levels in their order) goes through `.pex_utf8()`.
+5. The app's data files (`.pex_file_lines()`, for survival data and sets
+   of samples) are read without a declared encoding, their byte order
+   mark dropped by its bytes, and their lines go through `.pex_utf8()`.
+6. `.pex_write_csv(x, file)` writes a data frame as a CSV file in UTF-8
+   in any session, byte for byte as `utils::write.csv(x, file,
+   row.names = FALSE)` writes it in a UTF-8 session: names and text
+   quoted, with quotes doubled; numbers as `as.character()` writes them
+   (15 significant digits); logicals TRUE and FALSE; missing and
+   undefined values NA, unquoted; factors by their labels. The app's
+   three CSV downloads use it.
+
+Not changed (10.54): model files and JSON text that are not UTF-8 are
+refused (3); plots and console messages in a session whose encoding
+cannot hold a character show what R's devices and console can (the C
+locale has no accents); an accented text literal in a formula in the C
+locale (R's parser writes <U+00E9>; formulas take only ASCII names and
+types); text given to the plot functions (`currency`). Text in a
+non-UTF-8 session's encoding that is also valid UTF-8 is read as UTF-8:
+"Ã©" typed in a Windows-1252 session is read as "é", where R's rule
+reads it in the session's encoding.
+
+Plan (10.54).
+
+- R/pex_model_f.R: `.pex_utf8()` beside `.pex_text()`, which calls it on
+  the distinct values before `trimws()`; the settings' text in
+  `pex_settings()` and `pex_analysis_settings()`.
+- R/pex_io_f.R: `.pex_model_from_json()` passes its text through
+  `.pex_utf8(guess = FALSE)` after `.pex_drop_bom()`. `.pex_write_csv()`
+  joins its columns with `sprintf()`, in groups of at most 99 (R's limit
+  of arguments): for 100,000 rows of 20 columns `paste()` takes 4.3 s,
+  `sprintf()` 0.2 s and `write.csv()` 1.0 s.
+- R/pex_app_f.R: the three `utils::write.csv()` calls become
+  `.pex_write_csv()`.
+- R/pex_app_fit_f.R: `.pex_file_lines()` as in 5.
+- R/pex_fit_survival_f.R: the group column as in 4.
+- Tests, each block failing first. Blocks for the C locale set
+  `LC_CTYPE` to "C" and back (`on.exit()`) and are skipped on Windows.
+  - test-pex_model_f.R: ".pex_utf8 reads text as UTF-8 whatever its
+    source"; "text of a model that is not UTF-8 is read as Windows-1252
+    and the model works" (a UTF-8 session; Latin-1 bytes in the name,
+    description, a strategy's name and description, a parameter's
+    description, the currency, the comparator and a budget category;
+    the model checked, run, saved and opened again with the same text);
+    "in the C locale a model's text typed in R keeps its accents" (the
+    same places as unmarked UTF-8; JSON text, a link, a file, the
+    report, the methods and the R script).
+  - test-pex_io_f.R: "in the C locale JSON text keeps its accents"
+    (unmarked UTF-8 and latin1-marked JSON text; text that is not UTF-8
+    still refused); ".pex_write_csv writes as write.csv does, in UTF-8
+    in any locale" (NaN, NA, Inf, quotes, commas, logicals, factors,
+    integers, 1e5, 1/3, more than 99 columns, no rows; then é and 中 in
+    the C locale).
+  - test-pex_app_f.R: "server writes its CSV files in UTF-8 in the C
+    locale" (a strategy whose name has an accent; the results and PSA
+    samples).
+  - test-pex_app_fit_f.R: ".pex_read_data_file reads a Windows
+    spreadsheet's quotes, dashes and euro sign" (bytes 0x93, 0x94, 0x96,
+    0x80 and 0x92; skipped in a Latin-1 session, whose rule reads them
+    as control characters).
+  - test-pex_fit_survival_f.R: "pex_fit_survival reads group labels that
+    are not UTF-8 as Windows-1252, in a factor's order" (fitted and
+    plotted).
+- Docs: NEWS; D135 [discuss]; a paragraph on text in ?pex_model; the
+  index; CLAUDE.md; this file.
+
+Plan review (10.54). Each part of the specification has its code and a
+block: 1 the unit block; 2 `.pex_text()`, through which every text
+column passes (`.pex_df()`, `label()`, `.pex_named_df()` and the
+tables given as a list all end there), and the settings, with blocks
+in a UTF-8 session and in the C locale; 3 `.pex_model_from_json()`,
+which all three readers call, and the 10.53 block that refuses a byte
+0xff still holds (with `guess = FALSE` such text is left, and refused,
+in UTF-8 and C sessions); 4, 5 and 6 their blocks. The existing
+download blocks read the CSV files back with `read.csv()` and are
+unchanged by 6, which writes the same bytes in a UTF-8 session. Speed:
+`.pex_utf8()` sees only the distinct values of each column, and every
+check is vectorized; `.pex_as_model()` of the largest example is timed
+before and after, and `.pex_write_csv()` must not be slower than
+`write.csv()`. The web build: `l10n_info()`, `iconv()`, `validUTF8()`,
+`Encoding()`, `enc2utf8()` and `sprintf()` are base R, and webR's
+session is UTF-8. Risks: `Encoding<-` copies a vector (distinct values
+only, except the CSV's text columns and a data file's lines); switching
+`LC_CTYPE` inside a test (restored by `on.exit()`; each such block run
+in both locales).
+
+Tests and implementation (10.54). Eight new blocks: three in
+test-pex_model_f.R, two in test-pex_io_f.R and one each in
+test-pex_app_f.R, test-pex_app_fit_f.R and test-pex_fit_survival_f.R.
+Before the change each failed for what it tests: `.pex_utf8()` did not
+exist; Latin-1 bytes stopped the model with "input string 1 is invalid
+UTF-8"; in the C locale the name, a description and the currency came
+back from JSON text, a file and a link as "Caf<c3><a9>", and the
+report, methods and R script lost the accent; JSON text marked as
+Latin-1 came back as "Caf<e9>"; `.pex_write_csv()` did not exist; the
+app's results and PSA samples were written "<U+00E9>"; a data file's
+Windows quotes, dashes and euro sign became control characters; and
+the fit stopped on group labels that are not UTF-8. Three changes from
+the plan:
+- `pex_from_json()` makes its lines UTF-8 before joining them: in the
+  C locale `paste()` wrote JSON text marked as Latin-1 as "<e9>" (the
+  io block failed on it after the planned change).
+- `.pex_write_csv()` writes the names itself and the rows with
+  `utils::write.table()`, given text as UTF-8 marked unknown, which R
+  writes byte for byte in any session. The planned `sprintf()` joins
+  took 1.7 s for 100,000 rows of 20 random numbers, where `write.csv()`
+  takes 0.85 s: `as.character()` of the numbers alone takes 1.2 s (the
+  plan's 0.2 s had timed numbers that R had already written as text).
+  The new writer takes 0.86 s, and its files are those of
+  `write.csv()` for no rows, no columns, one column, 200 columns,
+  dates, times, 1e15, NaN, infinities, quotes, commas and line ends,
+  and the HIV results; in UTF-8, C, Latin-1 and Windows-1252 sessions
+  it writes the same UTF-8 bytes.
+- Amendment: the app block passed with R's warning "unable to
+  translate 'Caf<U+00E9>' to native encoding": the engine joined the
+  results by state with `do.call(rbind, ...)` of a list named by
+  strategy, and `do.call()` makes names symbols, which the C locale
+  cannot write. In the C locale, a sweep of the base case, horizon,
+  budget impact, PSA, CEAC, EVPI, expected loss, EVPPI, convergence,
+  DSA, tornado, threshold, two-way, scenarios, report, methods, R
+  script, checklist, changes and plots of the HIV model with an
+  accented strategy, state and cost category found no other warning
+  but the devices' own. A new block in test-pex_engine_f.R, "in the C
+  locale a strategy whose name has an accent runs without warnings",
+  failed on the warning, then passed with the list unnamed.
+
+Also in this step, after the suite, `pex_from_json()` was put in the
+order of specification 3: it made the lines UTF-8 before it dropped
+the byte order mark of the first, so in a Latin-1 session the mark's
+three bytes became three letters, and JSON text whose mark says UTF-8
+but whose bytes are not was refused for those letters ("invalid char in
+json text") rather than for its bytes. `?pex_model` gains a paragraph on
+text: kept as UTF-8, so that files, links, reports and the app's
+downloads keep their accents in any locale; model files must be UTF-8.
+
+Full suite (C.UTF-8): 38 files, 1,242 blocks, 37 failing, the same 37
+as before (5.1); 16 skipped; 9,726 expectations. Timing: `.pex_text()`
+over the 1,680 text columns of the examples took 10.6 to 11.4 ms before
+and takes 14.5 to 15.0 ms now (about 0.3 ms more for each model read);
+over a column of 300,000 values, 4.6 ms before and 4.4 ms now. The
+analyses read the model once, so a PSA's samples cost nothing more.
+Each new block passes in C.UTF-8 and C sessions.
+
+Code review (10.54). 5 findings: (1) in the C locale a simulation
+formula that compares the strategy with a name that has an accent is
+refused (there before this batch): D135 (4), for the user; (2)
+`.pex_write_csv()` writes its header from the names, and
+`write.table()` writes a matrix column as several columns: its comment
+now says its columns are vectors, as the app's tables are; (3) a value
+that mixes UTF-8 with bytes of another encoding is read wholly as
+Windows-1252: left, and written in D135's Not changed; (4) the comment
+of `.pex_utf8()` said that with `guess = FALSE` such text is left as it
+is, where only its bytes are, marked UTF-8: reworded; (5) no block
+covered a data frame of no columns, or the order in `pex_from_json()`.
+Two new blocks in test-pex_io_f.R: ".pex_write_csv writes a data frame
+of no columns as write.csv does", which failed on a writer without the
+header of such a frame and passes; and "a Latin-1 session reads JSON in
+its encoding, unless a byte order mark says UTF-8", skipped where no
+Latin-1 locale is installed, which failed on the earlier order ("invalid
+char in json text") and passes. test-pex_io_f.R and test-pex_model_f.R
+pass but for the known 5.1 block in C.UTF-8, C and ISO Latin-1
+sessions.
+
+Status (10.54). Done. Full suite before the review's fixes as above;
+after them, the two files they touch as above. The web check passes
+(93 s).
+
+Next (10.55): dampack's vignette "Value of Information" in the
+cross-check. Its EVPI is compared already (D45); its EVPPI of two
+parameters at four willingness-to-pay values by `calc_evppi()` is not,
+and its EVSI takes another method than `pex_evsi()`'s, a Gaussian
+approximation with a prior sample size, which the design weighs.
