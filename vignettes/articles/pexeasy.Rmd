@@ -1733,6 +1733,16 @@ against its costs, for the population under *Value of information*, and
 the report and the methods take the result (the argument `enbs` of
 `pex_report()` and `pex_methods()`).
 
+voi's `enbs()` multiplies its cost per participant by the size of each
+group of a trial, which makes it the cost of two people, discounts the
+population continuously, which gives about 2% fewer people than
+`pex_population()` over 10 years at 3.5%, and takes a quarter of a range
+of costs as its standard deviation. Given the same EVSI, half voi's cost
+per participant, voi's population and voi's ranges narrowed about their
+midpoints to 98% of their width, `pex_enbs()` gives voi's ENBS, its
+standard deviation and the probability that the study is worth its
+cost, as the validation article shows with voi's vignette on plots.
+
 Each EVPPI and EVSI is an estimate from the samples, and `se = TRUE` gives
 its standard error, as voi's `evppi()` and `evsi()` do: the standard
 deviation of the values of information given by 1,000 draws of each

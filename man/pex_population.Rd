@@ -27,7 +27,10 @@ sum over k = 1, ..., years of n[k] / (1 + discount)^(k - 1)}
 where \eqn{n_k}{n[k]} is the number of people treated in year k
 (\code{per_year}). People treated in the first year are not discounted, as
 costs and effects in the first cycle of a model that discounts from the
-start of each cycle.
+start of each cycle. The voi package's \code{pop_voi()} and \code{enbs()} discount
+continuously instead, \code{per_year * (1 - exp(-discount * years)) / discount} for the same number each year: about 2\% fewer people over 10
+years at 3.5\% (388,124 rather than 395,954 for 46,000 a year). Give that
+number as the population to reproduce their results.
 }
 \examples{
 pex_population(1000, years = 10, discount = 0.035)

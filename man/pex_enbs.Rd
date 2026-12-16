@@ -68,6 +68,9 @@ smoothing: the best size is the best of those given, so a finer grid of
 sizes gives a finer answer. As the EVSI estimates are noisy, the sizes
 whose ENBS is within 5\% of the highest (voi's \code{pcut}) are given too: they
 are nearly as good, and another PSA could make one of them the best.
+To reproduce voi's ENBS of a trial, give half its cost per participant,
+which it multiplies by \code{n}, the size of each group, and its population,
+which it discounts continuously (see \code{\link[=pex_population]{pex_population()}}).
 
 A cost is known unless given a 95\% interval (\code{setup_cost_range},
 \code{cost_per_person_range}). With known costs, an EVSI with standard errors

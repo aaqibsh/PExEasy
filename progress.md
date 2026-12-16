@@ -21835,3 +21835,203 @@ Next (10.61): voi's vignette on plots, whose EVPI of the chemotherapy
 example by willingness to pay, EVSI by the size of the study and ENBS
 with uncertain costs (`enbs()` and `enbs_opt()`) can be compared with
 PEx Easy's.
+
+### 10.61 voi's plots vignette (D140)
+
+Design (10.61). voi's vignette "Plots of Value of Information measures"
+(voi 1.0.3) draws, for voi's chemotherapy example, the EVPI by
+willingness to pay from `evpi(chemo_cea_501)` (5,000 samples of the
+costs and effects of two strategies, SoC and Novel, at 501 thresholds of
+0 to 50,000 by 100), the EVPPI of the log odds ratio of side effects
+stored with `chemo_evsi_or`, and that data set's EVSI of a trial with 30
+sizes of 50 to 1,500 people per group, which the vignette plots by
+threshold and by size. It then calls `enbs()` with a setup cost of 5 to
+10 million, a cost per participant of 28,000 to 42,000 (the cost of each
+n, one person per group), 46,000 people a year and 10 years: it prints
+the ENBS, its standard deviation and the probability that the study is
+worth its cost at 20,000, and the highest ENBS, the best size and the
+sizes within 5% of it at 20,000 to 50,000, and plots the ENBS by size,
+the best sizes by threshold with and without smoothing (`enbs_opt()`,
+`enbs(smooth = TRUE)`), and the probability that a trial of 400 is worth
+its cost for populations of 0 to 60,000 and horizons of 0 to 10 years.
+voi's help gives the thresholds of `chemo_cea_501` as 10,000 to 50,000
+and its samples as 10,000 (it holds 5,000), and the vignette gives those
+of `chemo_evsi_or` as 10,000 to 50,000: both run from 0.
+
+voi's data do not hold the samples' parameters, which the EVPPI needs.
+The chemotherapy model comes from the book of Heath, Kunst and Jackson
+(2024), whose code voi installs (`Chemotherapy_Book`): sourcing its
+inputs and model functions, drawing the parameters with its
+`generate_psa_parameters(5000)` after `set.seed(123)`, as its model run
+does, and running its `calculate_costs_effects()` for each sample gives
+`chemo_cea_501`'s effects and costs within 1.1e-14 and 6.8e-13 (1.8 s),
+and voi 1.0.3's `evppi()` on those parameters gives the stored EVPPI
+within 3.2e-12. The book's model run itself cannot be sourced on a
+case-sensitive file system: it names `02_data/01_data_inputs.R`, whose
+file is `01_Data_Inputs.R`. A probe gave:
+
+- The EVPI: `pex_evpi()` of the samples made a PSA by `pex_psa()`
+  (comparator SoC) equals `evpi()` at all 501 thresholds (2.3e-10 at
+  most, where values are near 0).
+- The EVPPI of `logor_side_effects`: voi regresses the incremental costs
+  and effects once each, by mgcv's `te()` of the parameter (a cubic
+  regression spline with five knots) with GCV's penalty, and combines
+  the fits at each threshold; PEx Easy regresses the incremental net
+  benefit at each threshold, with 10 knots and the factor of 1.4. Both
+  are 0 up to 7,000. From 15,000 on they differ by at most 0.27%, but
+  below, where the EVPPI is a small share of the EVPI, by up to 45%
+  (8,000: 0.0198 against 0.0137) and 1.7% at 12,000 and 13,000: the 1%
+  allowed by the other comparisons of the EVPPI fails. With PEx Easy's
+  standard errors (`se = TRUE`) every difference at the 51 thresholds of
+  0 to 50,000 by 1,000 is within 0.63 of them; the block takes 27 s,
+  mostly for the standard errors.
+- The ENBS: PEx Easy cannot estimate `chemo_evsi_or`'s EVSI, by moment
+  matching with JAGS, of a trial whose analysis updates the log odds
+  ratio alone (its design `"trial_binary"` regresses on both groups'
+  counts, valuing what they say of the baseline risk too). Given voi's
+  EVSI in the form `pex_evsi()` returns, a trial of two groups,
+  `pex_enbs()` gives voi's ENBS, standard deviation and probability
+  exactly (2.4e-16, 3.6e-16, 0) and the same best sizes at every
+  threshold, once three conventions are matched: voi's cost per
+  participant is that of each n, two people, so PEx Easy's is half;
+  voi's standard deviation of a cost is its range over 4 and PEx Easy's
+  the width of the 95% interval over 2 x 1.96, so PEx Easy's intervals
+  are narrowed about their midpoints by 0.98; and voi discounts the
+  population continuously, 46,000 (1 - exp(-0.35)) / 0.035 = 388,124,
+  where `pex_population(46000, 10)` sums 10 years discounted from the
+  start of each, 395,954 (2% more), so PEx Easy is given voi's
+  population.
+
+Not compared: the EVSI itself, as above; the smoothed best sizes, which
+mgcv's `gam()` fits to the ENBS by size and PEx Easy does not offer; and
+the probability that a trial of 400 is worth its cost for the grid of
+populations and horizons: the same arithmetic as at 20,000 for other
+populations, and the grid's first row and column, a population or a
+horizon of 0, make a population of 0, which `pex_enbs()` refuses
+(`population` above 0). voi's `pop_voi()` with a discount rate of 0
+returns the EVSI times the population a year, ignoring the horizon; the
+vignette does not reach it.
+
+Options for the package: (a) say in `pex_enbs()`'s documentation that
+voi charges its cost per participant once for each n, two people in a
+trial, and in `pex_population()`'s and the guide's that voi's `enbs()`
+and `pop_voi()` discount the population continuously, with the number
+that reproduces voi's (documentation only, no NEWS); (b) a continuous
+discounting in `pex_population()`; (c) `pex_enbs()` taking an EVSI made
+elsewhere, as `pex_psa()` takes samples; (d) smoothing the ENBS by size
+in base R. (a) is chosen; (b) to (d) change the package's features and
+go to D140 as [discuss].
+
+Specification (10.61):
+
+1. A block "voi: its plots vignette" in tools/pex_crossvalidate.R, after
+   the overview vignette's, under `has("mgcv", "voi")` and the book's
+   folder in voi's installation, in `local()`, which restores the
+   session's random numbers and working folder: the book's files sourced
+   one by one into an environment (its data file read from the book's
+   folder), its parameters drawn after `set.seed(123)` and its model run
+   for each sample; the block stops unless the results are
+   `chemo_cea_501`'s within 1e-9. `pex_psa()` makes the PSA with the
+   default seed, 12345, not the samples' 123.
+2. 51 rows, check "voi EVPI curve", exact: `pex_evpi()` against
+   `evpi(chemo_cea_501)` at 0 to 50,000 by 1,000, the thresholds of the
+   book's model run.
+3. 51 rows, check "voi EVPPI curve": `pex_evppi(se = TRUE)` of
+   `logor_side_effects` against `attr(chemo_evsi_or, "evppi")` at the
+   same thresholds, within two of PEx Easy's standard errors plus 1e-9
+   of voi's value, as dampack's value of information (10.55).
+4. 90 rows, check "voi ENBS", exact: the vignette's `enbs()` call
+   against `pex_enbs()` of voi's EVSI at 20,000, given as a trial
+   (`"trial_binary"`, `p_side_effects_t1` and `p_side_effects_t2`, per
+   person, with voi's EVPI and EVPPI), half voi's cost per participant,
+   the intervals narrowed and voi's population: the ENBS, its standard
+   deviation and the probability that the study is worth its cost, for
+   each of the 30 sizes.
+5. 204 rows, check "voi ENBS", exact: the highest ENBS, the best size
+   and the smallest and largest sizes within 5% of it (`enbs()`'s
+   attribute `enbsmax`) at the 51 thresholds.
+6. The validation article: a section "voi's plots vignette" after the
+   overview vignette's; the summary gives "voi EVPPI curve" the
+   agreement "within 2 standard errors (see below)"; the introduction
+   names the new comparisons; the book in the references.
+7. `pex_enbs()`'s and `pex_population()`'s documentation and the guide
+   as in option (a); D140; CLAUDE.md's count of numbers; no NEWS bullet
+   and no tests (no code of the package changes).
+
+Plan (10.61): (a) the block, run on its own (the script's head and the
+block); (b) its 396 rows into the CSV after the overview vignette's,
+before rdecision's; (c) the article's section, knit; (d) the
+documentation of option (a), re-documented, and the guide; (e) D140 and
+CLAUDE.md; (f) the checks of line widths, ASCII, the index and pkgdown;
+code review; commit.
+
+Plan review (10.61): each point of the specification has a step: 1 to 5
+in (a) and (b), 6 in (c), 7 in (d) and (e). The block's `local()`
+restores the random numbers, which `set.seed(123)` and the book's own
+`set.seed(123)` change, and the working folder, which the book's data
+file needs, on exit even after an error; its names stay its own, so a
+full run gives the other rows unchanged. The book's files are sourced
+into an environment of their own, so their names (`time_horizon`,
+`n_patients`, ...) do not reach the script's. The EVPI and ENBS rows are
+exact (the same formulas on the same numbers); the EVPPI's allowance is
+that of two regressions on the same samples, as for dampack, and holds
+in the probe with a margin of three. The PSA's seed is not the samples',
+so the standard errors' draws do not reuse the samples' random numbers
+(10.60). The package's documentation changes but none of its code, so
+the suite and the web check are not run; `devtools::document()` and
+`pkgdown::check_pkgdown()` are.
+
+Implementation (10.61). The block before rdecision's in
+tools/pex_crossvalidate.R, as specified. Run on its own (the script's
+head and the block, 27 s), it gave 396 rows, all agreeing, and restored
+the session's random numbers and working folder: the book's model gave
+`chemo_cea_501`'s effects within 1.1e-14 and its costs within 6.8e-13;
+the EVPI was voi's at the 51 thresholds (at most 0.0017 of the
+allowance); the EVPPI was within 0.63 of PEx Easy's standard errors
+(0.31 of the allowance), within 0.27% of voi's from 15,000 on and 44.6%
+from it at 8,000 (PEx Easy's 0.0198 against voi's 0.0137); the ENBS, its
+standard deviation and the probability at 20,000, and the best sizes at
+the 51 thresholds, were voi's (at most 1.4e-6 of the allowance). Up to
+14,000 no size is worth its cost; from 15,000 the best size is 300 to
+500 people per group (450 at 20,000, with 250 to 750 within 5%). The
+rows went into the CSV after those of voi's overview vignette (7,175
+numbers, all agreeing). The article's section "voi's plots vignette"
+follows the overview's, with three tables (the EVPPI and the EVPI at
+6,000 to 15,000 and 20,000 to 50,000, with the standard errors; the ENBS
+at 20,000 for the sizes the vignette prints; the best sizes at the
+thresholds it prints) and what is not compared; the summary gives the
+EVPPI's agreement as within 2 standard errors, the introduction names
+the vignette, the table of conventions gives voi's regressions of costs
+and effects, its two numbers of a cost and its population, and the book
+is in the references. It knits. `pex_enbs()`'s and `pex_population()`'s
+documentation and the guide say how to reproduce voi's ENBS
+(re-documented; `pkgdown::check_pkgdown()` finds no problems); D140;
+CLAUDE.md's count and next step.
+
+Code review (10.61). 5 findings, all fixed, none in the package's code:
+(1) the article, D140 and the design above gave the thresholds of 10,000
+to 50,000 that the vignette gives `chemo_evsi_or` to `chemo_cea_501`,
+whose help gives them, with 10,000 samples where it holds 5,000: all
+three now say so; (2) the guide did not say that `pex_enbs()` gives
+voi's ENBS only for the same EVSI, nor that its standard deviation needs
+voi's ranges narrowed: now it does; (3) the article's ranges "narrowed
+... by 1.96 / 2" are now narrowed "to 1.96 / 2, 98%, of their width";
+(4) a garbled phrase in the article's table of conventions; (5) the
+block's restoring of the random numbers warned if it failed before
+`set.seed(123)` in a session without them: it now removes them only if
+they exist (the three other blocks with the same lines set their seed at
+once). After the fixes the block gives the same 396 rows (to the CSV's
+15 digits) and restores the random numbers and the folder, and the
+article knits (7,175 numbers, all agreeing).
+
+Status (10.61). Done. No package code changed, only its documentation,
+so the test suite and the web check were not run; the checks of line
+widths, ASCII and the function index pass.
+
+Next (10.62): flexsurv's vignettes (flexsurv 2.4.0), which the
+cross-check has not compared as vignettes: the user guide (Jackson
+2016), its supplementary examples, "Multi-state modelling with flexsurv"
+and "Calculating standardized survival measures in flexsurv". Their
+fits, hazards, means and transition probabilities may be compared with
+`pex_fit_survival()`, `pex_survival_fit()` and the engine; the design
+says which.

@@ -1910,7 +1910,11 @@ pex_expected_loss <- function(psa, wtp, population = 1) {
 #' where \eqn{n_k}{n[k]} is the number of people treated in year k
 #' (`per_year`). People treated in the first year are not discounted, as
 #' costs and effects in the first cycle of a model that discounts from the
-#' start of each cycle.
+#' start of each cycle. The voi package's `pop_voi()` and `enbs()` discount
+#' continuously instead, `per_year * (1 - exp(-discount * years)) /
+#' discount` for the same number each year: about 2% fewer people over 10
+#' years at 3.5% (388,124 rather than 395,954 for 46,000 a year). Give that
+#' number as the population to reproduce their results.
 #'
 #' @param per_year Number of people who would be treated each year: one
 #'   number, or one per year (to allow for a growing uptake, for example).
@@ -2529,6 +2533,9 @@ pex_evsi <- function(psa, parameters, design = c("binary", "trial_binary", "norm
 #' sizes gives a finer answer. As the EVSI estimates are noisy, the sizes
 #' whose ENBS is within 5% of the highest (voi's `pcut`) are given too: they
 #' are nearly as good, and another PSA could make one of them the best.
+#' To reproduce voi's ENBS of a trial, give half its cost per participant,
+#' which it multiplies by `n`, the size of each group, and its population,
+#' which it discounts continuously (see [pex_population()]).
 #'
 #' A cost is known unless given a 95% interval (`setup_cost_range`,
 #' `cost_per_person_range`). With known costs, an EVSI with standard errors

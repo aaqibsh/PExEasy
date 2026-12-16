@@ -5361,3 +5361,72 @@ later), **Open** (needs your input before going further).
   differs from PEx Easy's: the differences are at most 0.35% here, but
   nothing bounds them in general; the comparisons with dampack, whose
   regression also differs, allow two standard errors (10.55).
+
+
+### D140. voi's plots vignette — Adopted **[discuss]**
+- **What:** the cross-check runs the examples of voi's vignette "Plots
+  of Value of Information measures", on its chemotherapy example. The
+  code of the book of Heath, Kunst and Jackson (2024), which voi
+  installs, remakes the 5,000 samples of `chemo_cea_501` with their
+  parameters; made a PSA by `pex_psa()`, they give voi's EVPI exactly at
+  the 51 thresholds of 0 to 50,000 by 1,000, and the EVPPI of the log
+  odds ratio of side effects within two of PEx Easy's standard errors
+  (at most 0.63 of one); and `pex_enbs()`, given voi's EVSI of
+  `chemo_evsi_or` as that of a trial, gives the vignette's ENBS, its
+  standard deviation, the probability that the study is worth its cost
+  and the best sizes exactly. 396 numbers. `pex_enbs()`'s and
+  `pex_population()`'s documentation and the guide say how to reproduce
+  voi's ENBS; no code of the package changes.
+- **Why:** with the overview (D139) it completes voi's vignettes, and it
+  is the only one that values a study by its net benefit with uncertain
+  costs over a population and a horizon. voi's data do not hold the
+  samples' parameters, which the EVPPI needs; the book's code gives
+  them.
+- **How:** the book's files are sourced one by one into an environment
+  of their own, with its parameters drawn after `set.seed(123)`, as its
+  model run does, which cannot itself be sourced on a case-sensitive
+  file system (it names `01_data_inputs.R`, whose file is
+  `01_Data_Inputs.R`); the block stops unless the samples are voi's
+  within 1e-9 (they are within 6.8e-13), and restores the session's
+  random numbers and working folder. The EVPPI's regressions differ: voi
+  regresses the incremental costs and effects once each, by a spline of
+  five knots with GCV's penalty, and combines the fits at each
+  threshold; PEx Easy regresses the incremental net benefit at each
+  threshold, with 10 knots and the factor of 1.4. From 15,000 on they
+  differ by at most 0.27%, but below, where the EVPPI is a small share
+  of the EVPI, by up to 45% (8,000: PEx Easy's 0.0198 against voi's
+  0.0137), so the 1% allowed against the overview (D139) fails, and the
+  allowance is two of PEx Easy's standard errors, as for dampack
+  (10.55). PEx Easy cannot estimate `chemo_evsi_or`'s EVSI, by moment
+  matching with JAGS, of a trial whose analysis updates the log odds
+  ratio alone; given in the form `pex_evsi()` returns, `pex_enbs()`
+  gives voi's results once three conventions are matched. voi charges
+  its cost per participant once for each n, the size of each group,
+  which in a trial of two groups is the cost of two people, so PEx Easy
+  is given half; voi's standard deviation of a cost is its range over 4
+  and PEx Easy's the width of the 95% interval over 2 x 1.96, so the
+  intervals are narrowed about their midpoints to 98% of their width;
+  and voi discounts the population continuously, 388,124 people for
+  46,000 a year over 10 years at 3.5%, where `pex_population()`
+  discounts each year from its start, 395,954 (2% more), so PEx Easy is
+  given voi's population. Not compared: the EVSI itself; the best sizes
+  smoothed by mgcv's `gam()` (`enbs_opt()`, `enbs(smooth = TRUE)`); and
+  the probability that a trial of 400 is worth its cost at 20,000 over a
+  grid of populations and horizons, the same arithmetic with other
+  populations, where a population or a horizon of 0 makes a population
+  of 0, which `pex_enbs()` refuses. voi's help gives the thresholds of
+  `chemo_cea_501` as 10,000 to 50,000 and its samples as 10,000, and the
+  vignette gives those of `chemo_evsi_or` as 10,000 to 50,000: both run
+  from 0, and `chemo_cea_501` holds 5,000 samples. voi's `pop_voi()`
+  with a discount rate of 0 returns the value per person times the
+  population a year, ignoring the horizon; the vignette does not reach
+  it.
+- **[discuss]:** (1) a continuous discounting of the population in
+  `pex_population()`, as in voi's `pop_voi()` and `enbs()`, whose
+  results now need the population computed by hand; (2) `pex_enbs()`
+  taking an EVSI made elsewhere (voi's moment matching or importance
+  sampling), as `pex_psa()` takes a PSA (D137), which would also make
+  the cross-check's hand-built EVSI unnecessary; (3) smoothing the ENBS
+  over the sizes, in base R, as voi's `enbs(smooth = TRUE)` does with
+  mgcv, to find the best size between the sizes computed and through the
+  noise of their estimates.

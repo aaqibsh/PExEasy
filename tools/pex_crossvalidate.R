@@ -6755,6 +6755,145 @@ if (has("mgcv", "voi")) {
   })
 }
 
+# voi: its plots vignette ---------------------------------------------------------
+
+# voi's vignette "Plots of Value of Information measures" draws the EVPI of
+# voi's chemotherapy example by willingness to pay (chemo_cea_501: 5,000
+# samples, thresholds of 0 to 50,000 by 100), with the EVPPI of the log odds
+# ratio of side effects and the EVSI of a trial of each size that
+# chemo_evsi_or holds, and the trial's ENBS from enbs(). voi's data do not
+# hold the samples' parameters: the code of the book whose example it is
+# (Heath, Kunst and Jackson 2024), which voi installs, draws them after
+# set.seed(123), and the block stops unless the book's model gives
+# chemo_cea_501's costs and effects from them. pex_psa() makes them a PSA
+# with its default seed, 12345, from which the EVPPI's standard errors are
+# drawn: not the samples' 123 (see pex_psa()'s seed). At the 51 thresholds
+# of the book's model run (0 to 50,000 by 1,000) the EVPI is voi's exactly.
+# For the EVPPI voi regresses the incremental costs and effects once each,
+# by a spline with five knots whose penalty GCV chooses without PEx Easy's
+# factor of 1.4, where PEx Easy regresses the net benefit at each threshold;
+# below 15,000, where the EVPPI is a small share of the EVPI, the two differ
+# by a large share of a small value, so each estimate is allowed two of PEx
+# Easy's standard errors, as for dampack's above (plus 1e-9, where both are
+# 0). PEx Easy cannot estimate chemo_evsi_or's EVSI, made by moment matching
+# for a trial whose analysis updates the log odds ratio alone, so pex_enbs()
+# is given it in the form pex_evsi() returns, as a trial of two groups of n
+# people ("trial_binary") with voi's EVPI and EVPPI. voi's cost per
+# participant is the cost of each n, two people, so PEx Easy's cost per
+# person is half; PEx Easy's intervals are narrowed about their midpoints so
+# that their standard deviations, the width over 2 x 1.96, are voi's, the
+# range over 4; and the population is voi's: 46,000 people a year for 10
+# years, discounted continuously at 3.5%, 46,000 (1 - exp(-0.35)) / 0.035.
+# The ENBS, its standard deviation and the probability that the study is
+# worth its cost at 20,000 for each size, and the highest ENBS, its size and
+# the smallest and largest sizes within 5% of it at the 51 thresholds,
+# exact. The session's random numbers and working folder are restored.
+if (has("mgcv", "voi") && nzchar(system.file("Chemotherapy_Book", package = "voi"))) {
+  checks$voi_plots <- local({
+    had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+    old_seed <- if (had_seed) get(".Random.seed", envir = globalenv())
+    old_folder <- getwd()
+    on.exit({
+      setwd(old_folder)
+      if (had_seed) {
+        assign(".Random.seed", old_seed, envir = globalenv())
+      } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+        rm(".Random.seed", envir = globalenv())
+      }
+    })
+    # The book's inputs and model, and its model run's samples. Its data are
+    # read from the book's folder; its model run sources the first file
+    # under a name in lower case, so the files are sourced one by one.
+    book <- new.env()
+    setwd(system.file("Chemotherapy_Book", package = "voi"))
+    for (file in c("02_data/01_Data_Inputs.R", "02_data/02_Assumption_Inputs.R",
+                   "03_R/01_misc_functions.R", "03_R/02_model_functions.R")) {
+      sys.source(file, envir = book)
+    }
+    setwd(old_folder)
+    set.seed(123)
+    samples <- book$generate_psa_parameters(5000)
+    model_args <- names(formals(book$calculate_costs_effects))
+    outputs <- vapply(seq_len(nrow(samples)), function(s) {
+      do.call(book$calculate_costs_effects, as.list(samples[s, model_args]))
+    }, matrix(0, 2, 2))
+    cea <- voi::chemo_cea_501
+    same <- function(x, y) all(abs(x - as.matrix(y)) <= exact(as.matrix(y)))
+    if (!same(t(outputs[1, , ]), cea$e) || !same(t(outputs[2, , ]), cea$c)) {
+      stop("The book's chemotherapy model does not give voi's chemo_cea_501 from the ",
+           "samples drawn after set.seed(123).", call. = FALSE)
+    }
+    psa <- pex_psa(cost = cea$c, effect = cea$e, parameters = samples,
+                   strategies = colnames(cea$e), comparator = colnames(cea$e)[1])
+    money <- \(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+    wtp <- seq(0, 50000, by = 1000)
+    label <- "Chemotherapy, voi's plots vignette (5,000)"
+
+    # The EVPI and the EVPPI of the log odds ratio at each threshold.
+    voi_evpi <- voi::evpi(cea)
+    ref <- voi_evpi$evpi[match(wtp, round(voi_evpi$k))]
+    evpi_rows <- compare("voi EVPI curve", voi_source, label,
+                         paste("EVPI per person, WTP", money(wtp)), "All",
+                         pex_evpi(psa, wtp = wtp)$evpi, ref, exact(ref))
+    ours <- do.call(rbind, lapply(wtp, function(w) {
+      pex_evppi(psa, wtp = w, parameters = "logor_side_effects", se = TRUE)
+    }))
+    voi_evppi <- attr(voi::chemo_evsi_or, "evppi")
+    ref <- voi_evppi$evppi[match(wtp, round(voi_evppi$k))]
+    evppi_rows <- compare("voi EVPPI curve", voi_source, paste0(label, ", EVPPI"),
+                          paste("EVPPI per person, WTP", money(wtp)), "logor_side_effects",
+                          ours$evppi, ref, 2 * ours$se + exact(ref))
+
+    # The vignette's call of enbs(), and pex_enbs() of voi's EVSI.
+    costs_setup <- c(5000000, 10000000)
+    costs_pp <- c(28000, 42000)
+    nbs <- voi::enbs(voi::chemo_evsi_or, costs_setup = costs_setup, costs_pp = costs_pp,
+                     pop = 46000, time = 10)
+    narrow <- \(x) mean(x) + c(-1, 1) * diff(x) / 4 * stats::qnorm(0.975)
+    population <- 46000 * (1 - exp(-0.035 * 10)) / 0.035
+    enbs_at <- function(w) {
+      study <- voi::chemo_evsi_or[round(voi::chemo_evsi_or$k) == w, ]
+      study <- study[order(study$n), ]
+      evsi <- structure(data.frame(n = study$n, evsi = study$evsi), wtp = w,
+                        evpi = voi_evpi$evpi[round(voi_evpi$k) == w],
+                        evppi = voi_evppi$evppi[round(voi_evppi$k) == w], population = 1,
+                        design = "trial_binary",
+                        parameters = c("p_side_effects_t1", "p_side_effects_t2"))
+      pex_enbs(evsi, setup_cost = mean(costs_setup), cost_per_person = mean(costs_pp) / 2,
+               population = population, setup_cost_range = narrow(costs_setup),
+               cost_per_person_range = narrow(costs_pp) / 2)
+    }
+    study <- paste0("trial_binary (p_side_effects_t1, p_side_effects_t2); setup cost ",
+                    money(mean(costs_setup)), " (range ", money(costs_setup[1]), " to ",
+                    money(costs_setup[2]), "), cost per person ", money(mean(costs_pp) / 2),
+                    " (range ", money(costs_pp[1] / 2), " to ", money(costs_pp[2] / 2),
+                    "), population ", money(round(population)))
+    enbs_label <- "Chemotherapy, voi's plots vignette, studies with uncertain costs"
+    ours <- enbs_at(20000)
+    theirs <- nbs[round(nbs$k) == 20000, ]
+    theirs <- theirs[match(ours$n, theirs$n), ]
+    sizes <- money(ours$n)
+    ref <- c(theirs$enbs, theirs$sd, theirs$pce)
+    enbs_rows <- compare("voi ENBS", voi_source, enbs_label,
+                         paste0("ENBS, WTP 20,000: ", study),
+                         c(paste("ENBS,", sizes), paste("SD of the ENBS,", sizes),
+                           paste("Probability worth its cost,", sizes)),
+                         c(ours$enbs, ours$enbs_sd, ours$p_worth), ref, exact(ref))
+    best <- attr(nbs, "enbsmax")
+    best_rows <- do.call(rbind, lapply(wtp, function(w) {
+      ours <- enbs_at(w)
+      theirs <- best[round(best$k) == w, ]
+      ref <- c(theirs$enbsmax, theirs$nmax, theirs$nlower, theirs$nupper)
+      compare("voi ENBS", voi_source, enbs_label, paste0("ENBS, WTP ", money(w), ": ", study),
+              c("Highest ENBS", "Best size", "Smallest size near the best",
+                "Largest size near the best"),
+              c(attr(ours, "best_enbs"), attr(ours, "best_n"), attr(ours, "near")), ref,
+              exact(ref))
+    }))
+    rbind(evpi_rows, evppi_rows, enbs_rows, best_rows)
+  })
+}
+
 # rdecision -----------------------------------------------------------------------
 
 # rdecision's vignettes DT00, DT01 and DT02 build decision trees, which PEx
