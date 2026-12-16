@@ -1835,8 +1835,8 @@ one value in every sample is fixed, so that `pex_evppi()` estimates by
 default the EVPPI of those that vary, and `pex_evppi()` takes groups of
 parameters as for a model's PSA. Such a PSA has no model, so
 `pex_report()`, `pex_methods()` and `pex_budget_impact()` refuse it. The
-validation article makes the samples of dampack's and BCEA's examples into
-PSAs with `pex_psa()`.
+validation article makes the samples of dampack's, BCEA's and voi's
+examples into PSAs with `pex_psa()`.
 
 In the app, the panel *A PSA made elsewhere* of Sensitivity >
 Probabilistic (PSA), in both views, reads the three tables from CSV,

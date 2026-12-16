@@ -103,7 +103,7 @@ Write high quality, efficient code as if the code failing could imply human life
 - Plots: every app plot but the CE plane (5.1 item 53) has a line under it that reads it at the pointer (Shiny's hover, D123): `.pex_readout_plot()` records the panels the plot functions draw (`.pex_readout_panel()`, `.pex_readout_items()`; no-ops outside it) and `.pex_readout_text()` reads the nearest computed point, or the item nearest the pointer
 - Numbers: QALYs and life years too small for 3 decimals get the decimals that give a column's smallest value two significant digits (`.pex_fmt_small()`, `.pex_fmt_rows()`, D120); text is a number only in decimal notation (`.pex_as_number()`, the grid's `NUMBER`, D133)
 - Save/share: JSON (`jsonlite::parse_json` only; D83), links (D73), R script, CSV, HTML report (no scripts, CSP; D48), methods (D84), changes (D80); UTF-8 in any locale (D135)
-- Validated: `pexeasy_validation.Rmd` reads `tools/pex_crossvalidate.R`'s CSV (6,738 numbers agree) against WARDEN, heemod, hesim, flexsurv, flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision (trees, Markov; scratch library); HIV ICER 6,276, THR 2,199
+- Validated: `pexeasy_validation.Rmd` reads `tools/pex_crossvalidate.R`'s CSV (6,779 numbers agree) against WARDEN, heemod, hesim, flexsurv, flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision (trees, Markov; scratch library); HIV ICER 6,276, THR 2,199
 
 WARDEN (included): DES engine, constrained engine (`resource_discrete()`), PSA/DSA/scenarios, `run_sim_parallel()`, `random_stream()`.
 
@@ -140,14 +140,14 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
 - PEx Easy: test fixes 1-67 await permission (`progress.md` 5.1, with why; 2 is the known grid round-trip failure)
-- Next (10.59): voi's overview vignette
+- Next: 10.60 `pex_psa()`'s seed note; 10.61 voi's plots
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45 [discuss])
 - WARDEN's per-patient seeds give dependent, biased draws (D103 [discuss]); 10.12 held for it
 - WARDEN's distribution helpers (D114 [discuss]): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
 - WARDEN's changing curves (D115 [discuss]): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), loops for ever with dt <= 0 (refused, as are a `max_time` of Inf, a `start_time` not before it and over a million steps: numbers before the run, other formulas as they run, `.pex_qtimecov_checks`), takes any luck, `a` and `b` (checked since 10.36, `.pex_qtimecov_pars`), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid, `luck_adj()` lengths (checked since 10.38)
 - WARDEN's results summaries (D116 [discuss]): `ceac_des()` gives 0 where a sample's net benefits are all <= 0, PSA ICERs are means of ratios, unclear errors for an unknown arm, failed (NULL) simulations and one threshold, `summary_results_sens()` uses the first analysis's simulation count, `evpi_des()` repeats rows; PEx Easy does not call them
 - Post-v1: referenced definitions behind the "i" buttons
-- After 10.39 (D126): `rpoisgamma()` and `draw_tte()` still give R's own messages for text; R's draws use the first of several parameter values (D126 [discuss]); WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`
+- After 10.39 (D126): `rpoisgamma()` and `draw_tte()` give R's own messages for text; R's draws use the first of several parameter values (D126 [discuss]); WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`
 - Deferred or awaiting the user: web simulation engine, 9.12b, Sobol, two-way PSA; `[discuss]` items in `DECISIONS.md`
 
 ### Test scenarios not yet completed

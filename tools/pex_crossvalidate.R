@@ -6587,6 +6587,174 @@ if (has("mgcv", "voi")) {
   )
 }
 
+# voi: its overview vignette -------------------------------------------------------
+
+# voi's vignette "voi for Value of Information calculation: package overview"
+# draws 10,000 samples of two independent parameters after set.seed(1): p1,
+# normal with mean 1 and standard deviation 1, and p2, normal with mean 0 and
+# standard deviation 2. The second of two strategies has the net benefit
+# p1 - p2 against the first (outputs_nb), or k p1 - p2 for its effects p1
+# and costs p2 at a willingness to pay k of 1, 2 and 3 (outputs_cea).
+# pex_psa() makes the samples a PSA, the first strategy its comparator. The
+# EVPI is voi's exactly, as is that of voi's chemotherapy example, whose net
+# benefits are its costs and effects at 20,000. The second strategy is
+# optimal on average, so the EVPI's estimate is the samples' mean
+# opportunity loss, within 3 of its standard errors of the exact EVPI (the
+# vignette works it out at k = 1). voi's default regression for one
+# parameter is a cubic regression spline with five knots rather than PEx
+# Easy's 10, its penalty chosen by GCV without the factor of 1.4, so the
+# regressions differ slightly; each EVPPI of the vignette's calls is
+# allowed 1% of voi's (plus 1e-9 of the EVPI), as for mgcv above. voi
+# draws each study's data at random, so for the EVSI it is given
+# PEx Easy's statistics through a data-generating function, as the vignette
+# gives it datagen_normal(), and the same allowance applies. The model's
+# closed forms of the EVPPI and the EVSI agree with the means of 100 PSAs of
+# the vignette's design (seeds 1 to 100) within 3 standard errors. The
+# session's random numbers are restored.
+if (has("mgcv", "voi")) {
+  checks$voi_overview <- local({
+    had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+    old_seed <- if (had_seed) get(".Random.seed", envir = globalenv())
+    on.exit({
+      if (had_seed) assign(".Random.seed", old_seed, envir = globalenv())
+      else rm(".Random.seed", envir = globalenv())
+    })
+    # The vignette's samples, drawn by its code after set.seed(seed), and
+    # PEx Easy's PSA of them. The PSA's seed, that of the study's data in
+    # the EVSI, is 1,000 more: after set.seed() pex_evsi() skips one uniform
+    # per sample and parameter, as PEx Easy's own PSAs draw them, but rnorm()
+    # takes two, so with the samples' seed the study's data would reuse the
+    # random numbers that drew p2.
+    vignette_design <- function(seed) {
+      set.seed(seed)
+      nsam <- 10000
+      inputs <- data.frame(p1 = stats::rnorm(nsam, 1, 1), p2 = stats::rnorm(nsam, 0, 2))
+      list(inputs = inputs,
+           psa = pex_psa(cost = data.frame(t1 = 0, t2 = inputs$p2),
+                         effect = data.frame(t1 = 0, t2 = inputs$p1), parameters = inputs,
+                         strategies = c("t1", "t2"), wtp = 1, comparator = "t1",
+                         seed = 1000 + seed))
+    }
+    vignette <- vignette_design(1)
+    inputs <- vignette$inputs
+    psa <- vignette$psa
+    outputs_nb <- data.frame(t1 = 0, t2 = inputs$p1 - inputs$p2)
+    outputs_cea <- list(e = data.frame(t1 = 0, t2 = inputs$p1),
+                        c = data.frame(t1 = 0, t2 = inputs$p2), k = c(1, 2, 3))
+    k <- outputs_cea$k
+    label <- "Two parameters, voi's overview vignette (10,000)"
+    nb_form <- "net benefit p1 - p2"
+    cea_form <- paste0("WTP ", k, ": effects p1, costs p2")
+
+    # The EVPI, and the vignette's exact EVPI: the net benefit k p1 - p2 is
+    # normal with mean k and standard deviation s = sqrt(k^2 + 4).
+    ours_evpi <- pex_evpi(psa, wtp = k)$evpi
+    chemo <- pex_psa(cost = voi::chemo_cea$c, effect = voi::chemo_cea$e,
+                     parameters = voi::chemo_pars, strategies = colnames(voi::chemo_nb),
+                     wtp = 20000, comparator = colnames(voi::chemo_nb)[1])
+    chemo_ref <- voi::evpi(voi::chemo_nb)
+    s <- sqrt(k^2 + 4)
+    exact_evpi <- k * stats::pnorm(k / s) + s * stats::dnorm(k / s) - k
+    loss_se <- vapply(k, function(w) {
+      nb <- w * inputs$p1 - inputs$p2
+      if (mean(nb) <= 0) {
+        stop("In voi's overview vignette the second strategy is not optimal on average.",
+             call. = FALSE)
+      }
+      stats::sd(pmax(-nb, 0)) / sqrt(length(nb))
+    }, numeric(1))
+    evpi_ref <- c(voi::evpi(outputs_nb), voi::evpi(outputs_cea)$evpi)
+    evpi_rows <- rbind(
+      compare("voi EVPI", voi_source, label, paste("EVPI per person,", c(nb_form, cea_form)),
+              "All", c(ours_evpi[1], ours_evpi), evpi_ref, exact(evpi_ref)),
+      compare("voi EVPI", voi_source, "Chemotherapy, voi's samples (10,000)",
+              "EVPI per person, WTP 20,000", "All", pex_evpi(chemo, wtp = 20000)$evpi,
+              chemo_ref, exact(chemo_ref)),
+      compare("EVPI, closed form", "Exact EVPI (closed form)", label,
+              paste("EVPI per person,", cea_form), "All", ours_evpi, exact_evpi, 3 * loss_se))
+
+    # The EVPPI of the vignette's calls: p1, p2 and both for outputs_nb, and
+    # p1 and both for outputs_cea at each k. voi labels each row with the
+    # parameters joined by commas.
+    groups <- list(p1 = "p1", p2 = "p2", `p1 and p2` = c("p1", "p2"))
+    voi_label <- vapply(groups, paste, "", collapse = ",")
+    evppi_compare <- function(form, chosen, ours, ref) {
+      compare("voi EVPPI", voi_source, paste0(label, ", EVPPI"),
+              paste("EVPPI per person,", form), chosen,
+              ours$evppi[match(chosen, ours$parameter)], ref,
+              0.01 * ref + exact(attr(ours, "evpi")))
+    }
+    voi_nb <- voi::evppi(outputs_nb, inputs, pars = unname(groups))
+    voi_cea <- voi::evppi(outputs_cea, inputs, pars = unname(groups[c(1, 3)]))
+    evppi_rows <- rbind(
+      evppi_compare(nb_form, names(groups), pex_evppi(psa, wtp = 1, parameters = groups),
+                    voi_nb$evppi[match(voi_label, voi_nb$pars)]),
+      do.call(rbind, lapply(seq_along(k), function(i) {
+        chosen <- c("p1", "p1 and p2")
+        evppi_compare(cea_form[i], chosen,
+                      pex_evppi(psa, wtp = k[i], parameters = groups[chosen]),
+                      voi_cea$evppi[match(paste(voi_label[chosen], k[i]),
+                                          paste(voi_cea$pars, voi_cea$k))])
+      })))
+
+    # The EVSI of a study of p1 whose outcome is normal with standard
+    # deviation 1: voi is given PEx Easy's statistic, the mean of n outcomes.
+    datagen <- function(inputs, n = 100) {
+      xbar <- evsi_statistics(psa, "p1", "normal_known", n, 1)[, 1]
+      data.frame(xbar = xbar[seq_len(nrow(inputs))])
+    }
+    sizes <- c(10, 100, 1000)
+    evsi_compare <- function(form, n, ours, ref) {
+      compare("voi EVSI", voi_source, paste0(label, ", studies"),
+              paste0("EVSI per person, ", form, ": normal_known (p1; sd 1)"),
+              format(n, big.mark = ",", trim = TRUE), ours$evsi, ref,
+              0.01 * ref + exact(attr(ours, "evpi")))
+    }
+    voi_evsi_nb <- voi::evsi(outputs_nb, inputs, datagen_fn = datagen, n = sizes)
+    voi_evsi_cea <- voi::evsi(outputs_cea, inputs, datagen_fn = datagen, n = sizes[-1])
+    evsi_rows <- rbind(
+      evsi_compare(nb_form, sizes,
+                   pex_evsi(psa, "p1", "normal_known", n = sizes, sd = 1, wtp = 1),
+                   voi_evsi_nb$evsi[match(sizes, voi_evsi_nb$n)]),
+      do.call(rbind, lapply(seq_along(k), function(i) {
+        ref <- voi_evsi_cea$evsi[match(paste(sizes[-1], k[i]),
+                                       paste(voi_evsi_cea$n, voi_evsi_cea$k))]
+        evsi_compare(cea_form[i], sizes[-1],
+                     pex_evsi(psa, "p1", "normal_known", n = sizes[-1], sd = 1, wtp = k[i]),
+                     ref)
+      })))
+
+    # The closed forms: the EVPPI of p1 is k (Phi(1) + phi(1) - 1), that of
+    # p2 is k Phi(k / 2) + 2 phi(k / 2) - k, and the EVSI of a study of n
+    # people is k (Phi(1 / v) + v phi(1 / v) - 1), where v = sqrt(n / (n + 1))
+    # is the standard deviation of p1's posterior mean (post_sd).
+    post_sd <- sqrt(sizes / (sizes + 1))
+    exact_forms <- unlist(lapply(k, function(w) {
+      c(w * (stats::pnorm(1) + stats::dnorm(1) - 1),
+        w * stats::pnorm(w / 2) + 2 * stats::dnorm(w / 2) - w,
+        w * (stats::pnorm(1 / post_sd) + post_sd * stats::dnorm(1 / post_sd) - 1))
+    }))
+    n_psa <- 100
+    runs <- vapply(seq_len(n_psa), function(seed) {
+      run <- vignette_design(seed)$psa
+      unlist(lapply(k, function(w) {
+        ev <- pex_evppi(run, wtp = w, parameters = c("p1", "p2"))
+        c(ev$evppi[match(c("p1", "p2"), ev$parameter)],
+          pex_evsi(run, "p1", "normal_known", n = sizes, sd = 1, wtp = w)$evsi)
+      }))
+    }, numeric(length(exact_forms)))
+    what <- rep(c("EVPPI", "EVPPI", "EVSI", "EVSI", "EVSI"), length(k))
+    at <- rep(cea_form, each = 5)
+    closed_rows <- compare(
+      "EVPPI and EVSI, closed forms", "Exact EVPPI and EVSI (closed forms)",
+      "Two parameters, voi's overview vignette, 100 PSAs (10,000)",
+      paste0(what, " per person, ", at, ifelse(what == "EVSI", ": normal_known (p1; sd 1)", "")),
+      rep(c("p1", "p2", format(sizes, big.mark = ",", trim = TRUE)), length(k)),
+      rowMeans(runs), exact_forms, 3 * apply(runs, 1, stats::sd) / sqrt(n_psa))
+    rbind(evpi_rows, evppi_rows, evsi_rows, closed_rows[order(what == "EVSI"), ])
+  })
+}
+
 # rdecision -----------------------------------------------------------------------
 
 # rdecision's vignettes DT00, DT01 and DT02 build decision trees, which PEx

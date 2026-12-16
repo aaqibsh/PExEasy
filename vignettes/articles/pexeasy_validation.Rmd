@@ -65,7 +65,8 @@ economic evaluation (heemod, hesim, dampack, BCEA and rdecision); for the
 expected values of partial perfect and of sample information, against mgcv,
 which fits the regressions in voi, BCEA and dampack, against dampack's own
 estimates, against voi's Gaussian process for groups of five or more
-parameters and against closed forms;
+parameters and the estimates of voi's overview vignette, and against
+closed forms;
 and, for survival curves fitted to data, read from fitted models or made
 from published parameters, against flexsurv, flexsurvcure and survival. Patient data
 rebuilt from published Kaplan-Meier curves are checked against the authors'
@@ -103,7 +104,8 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                                              "flexsurvcure PSA", "rdecision PSA",
                                              "WARDEN simulation, closed forms",
                                              "WARDEN simulation, other packages",
-                                             "EVSI, closed forms"))
+                                             "EVSI, closed forms", "EVPI, closed form",
+                                             "EVPPI and EVSI, closed forms"))
                     "within 3 standard errors"
                   else if (g$check[1] == "EVPPI and EVSI standard errors")
                     "within 3 Monte Carlo standard errors (see below)"
@@ -117,8 +119,10 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] == "dampack value of information")
                     "within 2 standard errors (see below)"
                   else if (is_exact(g)) "exact"
-                  else if (g$check[1] %in% c("EVPPI", "EVPPI of groups")) "within 1% of the EVPPI (see below)"
-                  else if (g$check[1] == "EVSI") "within 1% of the EVSI (see below)"
+                  else if (g$check[1] %in% c("EVPPI", "EVPPI of groups", "voi EVPPI"))
+                    "within 1% of the EVPPI (see below)"
+                  else if (g$check[1] %in% c("EVSI", "voi EVSI"))
+                    "within 1% of the EVSI (see below)"
                   else if (g$check[1] == "EVPPI and EVSI posterior")
                     "within 0.1%, exact for straight lines and means (see below)"
                   else "exact, except near-ties (see below)",
@@ -2932,7 +2936,7 @@ vignette's metamodel (`metamodel()` and its `predict()`, a regression of the
 effect of chemotherapy on `pFailChemo` and `cChemo`), which has no
 counterpart in PEx Easy.
 
-# mgcv: EVPPI and EVSI
+# mgcv and voi: EVPPI and EVSI
 
 `pex_evppi()` estimates the expected value of partial perfect information
 (EVPPI) of each parameter by regression on the PSA samples (Strong, Oakley
@@ -3428,6 +3432,157 @@ knitr::kable(data.frame(Model = sub(",.*", "", unsure$model), Study = unsure_stu
 ```
 
 </details>
+
+## voi's overview vignette
+
+voi's vignette "voi for Value of Information calculation: package overview"
+(Jackson and Heath 2024) explains its methods with a model of two
+strategies and two independent parameters: p1, normal with mean 1 and
+standard deviation 1, and p2, normal with mean 0 and standard deviation 2,
+of which it draws 10,000 samples after `set.seed(1)`. The second strategy's
+net benefit against the first is p1 − p2, or, with p1 as its effects and p2
+as its costs, *k* p1 − p2 at a willingness to pay *k* of 1, 2 and 3. The
+check draws the same samples with the vignette's code, makes them a PSA
+with `pex_psa()` (effects 0 and p1, costs 0 and p2, and the values of p1
+and p2) and compares PEx Easy's estimates with the vignette's.
+
+```{r, echo = FALSE}
+vo_evpi <- results[results$check == "voi EVPI", ]
+vo_chemo <- vo_evpi[startsWith(vo_evpi$model, "Chemotherapy"), ]
+vo_evpi <- vo_evpi[!startsWith(vo_evpi$model, "Chemotherapy"), ]
+vo_exact <- results[results$check == "EVPI, closed form", ]
+vo_evppi <- results[results$check == "voi EVPPI", ]
+vo_evsi <- results[results$check == "voi EVSI", ]
+vo_closed <- results[results$check == "EVPPI and EVSI, closed forms", ]
+stopifnot(nrow(vo_evpi) == 4, nrow(vo_chemo) == 1, nrow(vo_exact) == 3,
+          nrow(vo_evppi) == 9, nrow(vo_evsi) == 9, nrow(vo_closed) == 15,
+          is_exact(vo_evpi), is_exact(vo_chemo),
+          all(c(vo_exact$agree, vo_evppi$agree, vo_evsi$agree, vo_closed$agree)))
+vo_k <- function(q) ifelse(grepl("WTP", q), sub("^.*WTP ([0-9]+):.*$", "\\1", q), "1")
+vo_outputs <- function(q) ifelse(grepl("net benefit", q), "net benefit", "costs and effects")
+# Bounds are rounded up, so that "at most" and "within" hold.
+vo_up <- function(x) sprintf("%.2f", ceiling(100 * x) / 100)
+vo_pct <- function(x) paste0(vo_up(100 * x), "%")
+vo_rel <- function(rows) abs(rows$difference) / rows$reference
+vo_exact_se <- vo_exact$allowed / 3
+vo_closed_se <- vo_closed$allowed / 3
+vo_p1 <- vo_evppi[vo_evppi$strategy == "p1", ]
+vo_evsi_gap <- vo_evsi[which.max(vo_rel(vo_evsi)), ]
+```
+
+The EVPI is the same with both, for the net benefit and for the costs and
+effects at each *k*, the net benefit's being that of *k* = 1. The vignette
+also works out the exact EVPI of the net benefit p1 − p2, which is normal
+with mean 1 and standard deviation √5. At a willingness to pay *k* the net
+benefit is normal with mean *k* and standard deviation
+*s* = √(*k*^2^ + 4), so the EVPI is *k* Φ(*k*/*s*) + *s* φ(*k*/*s*) − *k*.
+The second strategy is the better one on average, so the estimate is the
+samples' mean opportunity loss, whose standard error is the loss's
+standard deviation over √10,000; it is within
+`r vo_up(max(abs(vo_exact$difference / vo_exact_se)))` standard errors of
+the exact EVPI.
+
+```{r, echo = FALSE}
+knitr::kable(data.frame(k = vo_k(vo_exact$quantity), "PEx Easy" = num(vo_exact$pex),
+                        voi = num(vo_evpi$reference[match(vo_exact$quantity,
+                                                          vo_evpi$quantity)]),
+                        Exact = num(vo_exact$reference),
+                        "Standard error" = num(signif(vo_exact_se, 2)),
+                        "Difference (standard errors)" =
+                          sprintf("%.2f", vo_exact$difference / vo_exact_se),
+                        check.names = FALSE),
+             row.names = FALSE, align = "rrrrrr")
+```
+
+voi's chemotherapy example, whose `chemo_nb` holds the net benefits at
+20,000 of the costs and effects in `chemo_cea`, has the same EVPI too:
+`r num(vo_chemo$pex)` per person.
+
+For the EVPPI, voi's default regression of one parameter is mgcv's
+`te(p1, bs = "cr")`, a cubic regression spline with five knots rather than
+PEx Easy's 10, its penalty chosen by GCV without the factor of 1.4, and
+that of two parameters the tensor product of their splines, which PEx
+Easy fits with the factor. The regressions differ slightly, and each
+EVPPI is allowed 1% of voi's, as for mgcv above. The EVPPIs of p2 and of
+both parameters are the same to rounding: for p2 both regressions are the
+straight line, and for both parameters both fit the net benefit itself,
+so that the EVPPI is the EVPI. That of p1 differs by at most
+`r vo_pct(max(vo_rel(vo_p1)))`:
+
+```{r, echo = FALSE}
+knitr::kable(data.frame(Outputs = vo_outputs(vo_evppi$quantity),
+                        k = vo_k(vo_evppi$quantity), Parameters = vo_evppi$strategy,
+                        "PEx Easy" = num(vo_evppi$pex), voi = num(vo_evppi$reference),
+                        Difference = dif(vo_evppi$difference),
+                        Allowed = dif(vo_evppi$allowed), check.names = FALSE),
+             row.names = FALSE, align = "lrlrrrr")
+```
+
+For the EVSI the vignette studies p1: *n* people whose outcome is normal
+with mean p1 and standard deviation 1, the study's statistic being their
+mean. voi draws each sample's data at random, with its design
+`"normal_known"` or with a data-generating function of one's own, such as
+the vignette's `datagen_normal()`, so the check gives voi PEx Easy's
+statistics, drawn by the rule of *Sample information* above, through such
+a function. The PSA's seed, from which `pex_evsi()` draws them, is 1,000
+more than the samples' seed: after `set.seed()` it skips one random number
+per sample and parameter, as PEx Easy's own PSAs draw them, but `rnorm()`
+takes two, so with the samples' seed the study's data would reuse the
+random numbers that drew p2. The estimates then differ only by the
+regression, by at most `r vo_pct(max(vo_rel(vo_evsi)))` (for
+`r vo_evsi_gap$strategy` people at *k* = `r vo_k(vo_evsi_gap$quantity)`),
+within the same allowance of 1%:
+
+```{r, echo = FALSE}
+knitr::kable(data.frame(Outputs = vo_outputs(vo_evsi$quantity),
+                        k = vo_k(vo_evsi$quantity), "People in the study" = vo_evsi$strategy,
+                        "PEx Easy" = num(vo_evsi$pex), voi = num(vo_evsi$reference),
+                        Difference = dif(vo_evsi$difference),
+                        Allowed = dif(vo_evsi$allowed), check.names = FALSE),
+             row.names = FALSE, align = "lrrrrrr")
+```
+
+The model has closed forms of the EVPPI and the EVSI too. Given p1, the
+expected net benefit is *k* p1, so the EVPPI of p1 is
+*k* (Φ(1) + φ(1) − 1); given p2 it is *k* − p2, so that of p2 is
+*k* Φ(*k*/2) + 2 φ(*k*/2) − *k*. After a study of *n* people it is *k*
+times p1's posterior mean, which is normal with mean 1 and standard
+deviation *v* = √(*n* / (*n* + 1)), so the EVSI is
+*k* (Φ(1/*v*) + *v* φ(1/*v*) − 1). The means of PEx Easy's estimates over
+100 PSAs of the vignette's design (seeds 1 to 100, and 1,001 to 1,100 for
+the study's data) agree with them within
+`r vo_up(max(abs(vo_closed$difference / vo_closed_se)))` standard errors of
+the mean, and within
+`r vo_pct(max(vo_rel(vo_closed)))` of each value:
+
+```{r, echo = FALSE}
+knitr::kable(data.frame(Quantity = ifelse(startsWith(vo_closed$quantity, "EVPPI"),
+                                          paste("EVPPI of", vo_closed$strategy),
+                                          paste("EVSI,", vo_closed$strategy, "people")),
+                        k = vo_k(vo_closed$quantity),
+                        "PEx Easy (mean of 100 PSAs)" = num(vo_closed$pex),
+                        Exact = num(vo_closed$reference),
+                        "Relative difference" = dif(vo_closed$difference / vo_closed$reference),
+                        "Difference (standard errors)" =
+                          sprintf("%.2f", vo_closed$difference / vo_closed_se),
+                        check.names = FALSE),
+             row.names = FALSE, align = "lrrrrr")
+```
+
+The vignette's other estimates have no counterpart in PEx Easy and are not
+compared: the EVPI computed from the samples with the expected net
+benefit under current information known to be 1 rather than estimated by
+their mean; the EVPPI by voi's other
+methods (Gaussian process regression of one parameter, earth, INLA, BART,
+a regression formula of one's own, the single-parameter methods `"so"` and
+`"sal"`, and Monte Carlo); the EVSI by importance sampling and by moment
+matching; and the value of information for estimation (`evppivar()` and
+`evsivar()`). Nor is the standard error of p1's EVPPI from 100 draws of
+voi's regression (*Standard errors* above compares them on the same
+regression), or the EVPPI of all 14 parameters of the chemotherapy
+example, which the vignette estimates by BART: PEx Easy would use Gaussian
+process regression, compared with voi's for groups of 5 and 9 parameters
+in *Groups of five or more parameters*.
 
 # Why results differ between tools
 

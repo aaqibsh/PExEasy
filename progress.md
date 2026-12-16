@@ -21532,3 +21532,206 @@ Next (10.59): voi's vignette "voi for Value of Information calculation:
 package overview", whose chemotherapy example gives the EVPI, the EVPPI
 and the EVSI to compare with those of a PSA of its samples made by
 `pex_psa()`.
+
+### 10.59 voi's overview vignette (D139)
+
+Design (10.59). voi's vignette "voi for Value of Information
+calculation: package overview" (voi 1.0.3) works with a model of two
+strategies and two independent parameters: 10,000 samples, after
+`set.seed(1)`, of p1, normal with mean 1 and standard deviation 1, and
+p2, normal with mean 0 and standard deviation 2. The second strategy's
+net benefit against the first is p1 - p2 (the vignette's `outputs_nb`),
+or k p1 - p2 for its effects p1 and costs p2 at a willingness to pay k
+of 1, 2 and 3 (`outputs_cea`). The vignette estimates the EVPI by hand,
+with `evpi()` and exactly; the EVPPI of p1, of p2 and of both by voi's
+default regression, and by voi's other methods; the EVSI of a study of
+p1 with a normal outcome of standard deviation 1, by regression on data
+from a data-generating function of its own (`datagen_normal()`) and from
+the built-in design "normal_known", and by importance sampling and
+moment matching; and the value of information for estimation
+(`evppivar()`, `evsivar()`). voi's chemotherapy example appears twice:
+the EVPPI of all 14 of its parameters by BART, beside `evpi(chemo_nb)`,
+and an EVSI by moment matching with JAGS, which the vignette does not
+run.
+
+`pex_psa()` makes a PSA of the samples, with effects 0 and p1, costs 0
+and p2, the parameters p1 and p2 and the first strategy as the
+comparator; its net benefit at a WTP of 1 is the vignette's
+`outputs_nb`. A probe gave:
+
+- The EVPI: `pex_evpi()` equals `evpi()` for both forms, and for the
+  chemotherapy example, made a PSA of `chemo_cea`'s costs and effects at
+  20,000, whose net benefits are `chemo_nb` exactly. The second strategy
+  is optimal on average at each k, so the estimate is the samples' mean
+  opportunity loss, whose standard error is the loss's standard
+  deviation over the square root of 10,000; the vignette's exact EVPI, k
+  Phi(k / s) + s phi(k / s) - k with s = sqrt(k^2 + 4) (k = 1 in the
+  vignette), is within 0.71 standard errors at k = 1, 2 and 3.
+- The EVPPI: voi's default regression for one parameter is mgcv's
+  `te(p1, bs = "cr")`, a cubic regression spline with five knots, its
+  penalty chosen by GCV without PEx Easy's factor of 1.4; PEx Easy's has
+  10 knots and the factor, or is the straight line. The EVPPI of p2 and
+  that of both parameters agree within 4e-11 (the straight line in both;
+  both regressions fit the net benefit itself), that of p1 within 0.11%
+  (0.04% at k = 3).
+- The EVSI: voi draws each study's data at random, so its estimates and
+  PEx Easy's differ by the noise of two sets of data (up to 3.5% in the
+  probes). Given PEx Easy's data (the statistic drawn by `pex_evsi()`'s
+  documented rule, as in the cross-check's comparison with mgcv) through
+  a data-generating function, as the vignette's `datagen_normal()` is
+  one, voi's regression gives EVSIs within 0.4% of PEx Easy's (n = 10,
+  100 and 1,000 at k = 1, 2 and 3).
+- The model has closed forms: the EVPPI of p1 is k (Phi(1) + phi(1) -
+  1), that of p2 is k Phi(k / 2) + 2 phi(k / 2) - k, and the EVSI of a
+  study of n people is k (Phi(1 / s) + s phi(1 / s) - 1), where s =
+  sqrt(n / (n + 1)) is the standard deviation of the posterior mean of
+  p1. The cross-check has no closed form of an EVPPI yet; its closed
+  forms of the EVSI are of another model (10.15). One PSA of the
+  vignette's design with these estimates takes half a second.
+
+Not compared, for want of a counterpart in PEx Easy: the EVPI by hand,
+which subtracts the true expected net benefit (1) instead of the
+samples' mean; the EVPPI by Gaussian process for one parameter, by
+earth, INLA (not run), BART and a regression formula of one's own, the
+single-parameter methods "so" and "sal", and the EVPPI by Monte Carlo
+(not run); the EVSI by importance sampling and moment matching; and the
+value of information for estimation. The vignette's standard error of
+p1's EVPPI, from 100 draws, comes from voi's regression, not PEx Easy's;
+the cross-check compares standard errors on the same regression (10.17).
+PEx Easy estimates the EVPPI of all 14 chemotherapy parameters by
+Gaussian process, which can be compared with voi's only on the same
+samples: on the first 1,000 they agree within 2e-11, but voi takes six
+minutes for that one number, and the cross-check compares the Gaussian
+process for groups of 5 and 9 parameters exactly (10.2), so it is left
+out.
+
+Options for the package: none is needed. Validation and documentation
+only; the guide says that the validation article makes voi's samples
+into PSAs too.
+
+Specification (10.59):
+
+1. A block "voi: its overview vignette" in tools/pex_crossvalidate.R,
+   after the uncertain costs of a study, under `has("mgcv", "voi")`, in
+   `local()`, which restores the session's random numbers: the
+   vignette's samples after `set.seed(1)` (its code for `inputs`,
+   `outputs_nb` and `outputs_cea`), PEx Easy's PSA of them made by
+   `pex_psa()`, and the chemotherapy PSA.
+2. 5 rows, check "voi EVPI", exact: `pex_evpi()` against `evpi()` for
+   `outputs_nb`, for `outputs_cea` at k = 1, 2 and 3 and for `chemo_nb`.
+3. 3 rows, check "EVPI, closed form", source "Exact EVPI (closed form)":
+   the EVPI at k = 1, 2 and 3 against the exact EVPI, within 3 standard
+   errors of the mean opportunity loss. The block stops if the second
+   strategy's mean net benefit is not above 0, as the estimate is then
+   not that mean.
+4. 9 rows, check "voi EVPPI", within 1% of voi's estimate plus 1e-9 of
+   the EVPI, as for mgcv: `pex_evppi()` against `evppi()` for the
+   vignette's calls, `outputs_nb` with p1, p2 and both, and
+   `outputs_cea` with p1 and both at k = 1, 2 and 3.
+5. 9 rows, check "voi EVSI", within 1% likewise: `pex_evsi()` with the
+   design "normal_known" and sd 1 against `evsi()` given a
+   data-generating function that returns PEx Easy's statistic (the
+   script's `evsi_statistics()`), for the vignette's calls: `outputs_nb`
+   at n = 10, 100 and 1,000 (its `datagen_normal()` call) and
+   `outputs_cea` at n = 100 and 1,000 and k = 1, 2 and 3 (its
+   "normal_known" call).
+6. 15 rows, check "EVPPI and EVSI, closed forms", source "Exact EVPPI
+   and EVSI (closed forms)": the means over 12 PSAs of the vignette's
+   design (seeds 1 to 12, for the samples and for `pex_psa()`) of the
+   EVPPI of p1 and of p2 at k = 1, 2 and 3, and of the EVSI at n = 10,
+   100 and 1,000 and k = 1, 2 and 3, within 3 standard errors of the
+   mean.
+7. The validation article: a section "voi's overview vignette" at the
+   end of the chapter on the EVPPI and the EVSI, renamed "mgcv and voi:
+   EVPPI and EVSI"; the summary's agreement for the new checks; the
+   introduction names the new comparisons.
+8. The guide: voi's samples among those that the validation article
+   makes into PSAs. D139; CLAUDE.md's count of numbers; no NEWS bullet
+   (the package does not change).
+
+Plan (10.59): (a) the block, run on its own (the script's head,
+`evsi_statistics()` and the block); (b) its 41 rows into the CSV after
+those of the uncertain costs, before rdecision's, written as a full run
+writes them; (c) the article's section, knit; (d) the guide, D139 and
+CLAUDE.md; (e) code review; commit.
+
+Plan review (10.59): each point of the specification has a step: 1 to 6
+in (a) and (b), 7 in (c), 8 in (d). The block's `local()` restores the
+session's random numbers and keeps its names to itself, so a full run
+gives the other rows unchanged. The EVPI rows are exact (the same
+formula on the same numbers); the EVPPI and EVSI rows allow 1%, as the
+comparisons with mgcv do, against 0.11% and 0.4% in the probe; the
+closed forms allow 3 standard errors: the EVPI's estimate is a mean of
+independent losses, and with 10,000 samples of a model whose expected
+net benefits are linear in the parameters and in the study's statistic
+the regressions are close to unbiased. No package code changes, so no
+tests change and neither the suite nor the web check is run.
+
+Implementation (10.59). The block before rdecision's in
+tools/pex_crossvalidate.R, as specified, with two amendments. (1) The
+EVSI of 100 people at k = 1 differed from voi's by 1.4%, beyond the 1%
+planned, so the EVPPI and EVSI rows were allowed two of PEx Easy's
+standard errors (`se = TRUE`), as for dampack's value of information
+(10.55); the code review found the cause and restored the 1% (below).
+(2) The closed forms use 100 PSAs (seeds 1 to 100, 18 s), not 12: the
+means of the first 12 were all above the exact values, by 0.75 to 2
+standard errors, within the allowance but all on one side, as were the
+same PSAs' EVPIs; over 100 they fall on both sides. Run on its own (the
+script's head, `evsi_statistics()` and the block, 32 s), the block gave
+41 rows, all agreeing, and restored the session's random numbers: the
+EVPI equal to voi's (2.2e-16; the chemotherapy example's 368.6050962
+exactly) and within 0.71 standard errors of the exact values; p1's EVPPI
+within 0.11% of voi's, p2's within 3.4e-11 and both parameters' within
+2e-14; the EVSIs within 1.4%, at most 10% of the allowance; the closed
+forms within 0.69 standard errors and 0.64%. The rows went into the CSV
+after those of the uncertain costs of a study (6,779 numbers, all
+agreeing). The article's section "voi's overview vignette" closes the
+chapter, renamed "mgcv and voi: EVPPI and EVSI", with four tables (the
+EVPI with the exact values and their standard errors, the EVPPI, the
+EVSI and the closed forms) and what is not compared; the summary gives
+the new groups' agreement and the introduction names voi's estimates; it
+knits. The guide names voi's samples among those made into PSAs; D139;
+CLAUDE.md's count and next step.
+
+Code review (10.59). 7 findings; 6 fixed, 1 left for 10.60: (1) the
+study's data in the EVSI reused the samples' random numbers:
+`vignette_design()` gave `pex_psa()` the seed that drew the samples,
+and after `set.seed()` `pex_evsi()` skips one uniform per sample and
+parameter while `rnorm()` takes two, so the statistic of sample 2i - 1
+came from the uniform that drew p2 of sample i (sample 1's from its
+own). The PSA's seed is now 1,000 more than the samples'. voi's EVSIs
+then differ by at most 0.35%, so amendment (1) is withdrawn and the 1%
+planned is restored for the EVPPI and the EVSI: the 1.4% came from
+these data. (2) The article called the estimate with the known expected
+net benefit "the EVPI worked out by hand", the vignette's name for its
+exact EVPI, which is compared (the design above repeats the error). (3)
+The article, the script's comment and D139 gave the vignette an exact
+EVPI at k = 2 and 3; it works it out at k = 1 only. (4) The article's
+bounds ("at most", "within") were rounded to the nearest 0.01 and could
+fall below the true values: now rounded up. (5) voi's rows for
+`outputs_nb` were paired with PEx Easy's by position: now by their
+labels, as the others. (6) The article and the comment did not say that
+voi's spline has five knots where PEx Easy's has 10. (7) `pex_psa()`'s
+documentation of `seed` does not warn against the seed that drew the
+samples, which samples drawn after `set.seed(12345)` share with its
+default: a change to the package, so 10.60. Also, the EVPPI and EVSI
+tables showed relative differences beside absolute allowances: now
+absolute differences, as in the mgcv tables. After the fixes the block
+(20 s) gives 41 rows, all agreeing, and restores the random numbers:
+the EVPI and EVPPI rows as before; the EVSIs within 0.35% of voi's (10
+people, with the net benefit; the others within 0.23%); the closed
+forms within 0.69 standard errors (the EVPPI of p2 at k = 3; the EVSIs
+within 0.64) and 0.65%. The rows replaced the first ones in the CSV
+(6,779 numbers, all agreeing), the article knits, and D139 says the
+same.
+
+Status (10.59). Done. No package code changed, so the test suite and the
+web check were not run; the checks of line widths, ASCII and the
+function index pass.
+
+Next (10.60): `pex_psa()`'s documentation of `seed`, and the guide's
+paragraph on a PSA made elsewhere, say to choose a seed other than the
+one that drew the samples, whose random numbers the study's data in
+`pex_evsi()` would otherwise reuse (finding 7 of 10.59). Then (10.61)
+voi's vignette on plots, whose EVPI, EVSI and ENBS of the chemotherapy
+example can be compared with PEx Easy's.

@@ -5310,3 +5310,48 @@ later), **Open** (needs your input before going further).
   vignette's `u_H`: 1 and 0.01 give a mean of 0.992); (2) tell
   dampack's authors that the vignette's draws of `hr_S1`, `hr_S2` and
   `u_TrtA` are never read (with D104 (1)).
+
+### D139. voi's overview vignette — Adopted **[discuss]**
+- **What:** the cross-check runs the examples of voi's vignette "voi for
+  Value of Information calculation: package overview". Its 10,000
+  samples of p1 and p2, drawn by its code after `set.seed(1)` and made a
+  PSA by `pex_psa()`, give voi's EVPI exactly, as do the samples of its
+  chemotherapy example; the EVPI is within 3 standard errors of the
+  exact EVPI (the vignette's at k = 1); the EVPPIs and EVSIs of the
+  vignette's calls are within 1% of voi's, voi being given PEx Easy's
+  study statistics; and the means of 100 PSAs of its design are within 3
+  standard errors of the closed forms of the EVPPI and the EVSI. 41
+  numbers; the package does not change.
+- **Why:** voi implements the regression methods that PEx Easy uses, and
+  its overview vignette's model has closed forms of the EVPPI and the
+  EVSI: the first check of an EVPPI against its exact value.
+- **How:** voi's default regression of one parameter, `te(p1, bs =
+  "cr")`, has five knots rather than PEx Easy's 10 and GCV without the
+  factor of 1.4, so the estimates differ slightly: p1's EVPPI by 0.11%
+  and the EVSIs by at most 0.35%, within the 1% allowed against mgcv.
+  voi draws a study's data at random; given PEx Easy's statistics
+  through a data-generating function, as the vignette's
+  `datagen_normal()` is one, only the regressions differ. The PSA's
+  seed, from which `pex_evsi()` draws those statistics, is 1,000 more
+  than the samples' seed: after `set.seed()` it skips one uniform per
+  sample and parameter, as PEx Easy's own PSAs draw them, but `rnorm()`
+  takes two, so with the samples' seed the study's data reuse the random
+  numbers that drew p2. The first version did so, until the code review
+  found it; its EVSIs differed from voi's by up to 1.4%, and the
+  allowance had been widened to two of PEx Easy's standard errors, as
+  for dampack (10.55), which is no longer needed. `pex_psa()`'s
+  documentation does not warn of this; 10.60 adds the note. The closed
+  forms use 100 PSAs, not the 12 planned: the means of the first 12 were
+  all above the exact values, by up to 2 standard errors, as were the
+  same PSAs' EVPIs, and over 100 they are within 0.69 standard errors
+  and 0.65%. Not compared: the vignette's methods that PEx Easy lacks
+  (voi's other EVPPI methods, importance sampling and moment matching
+  for the EVSI, the value of information for estimation), its standard
+  error from 100 draws of voi's own regression, and the EVPPI of the
+  chemotherapy example's 14 parameters by BART, for which voi's Gaussian
+  process, PEx Easy's method, takes six minutes on 1,000 samples (the
+  two agree for 5 and 9 parameters, D93).
+- **[discuss]:** (1) the allowance of 1% against voi's regression, which
+  differs from PEx Easy's: the differences are at most 0.35% here, but
+  nothing bounds them in general; the comparisons with dampack, whose
+  regression also differs, allow two standard errors (10.55).
