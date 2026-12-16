@@ -21387,3 +21387,148 @@ Code review (10.57). No change of code to review.
 
 Next (10.58): dampack's vignette "Probabilistic Sensitivity Analysis:
 Generation", the last of its vignettes outside the cross-check.
+
+### 10.58 dampack's vignette on generating a PSA (D138)
+
+Design (10.58). dampack's vignette "Probabilistic Sensitivity Analysis:
+Generation" draws 100 samples of 15 parameters with `gen_psa_samp()`
+(beta, log-normal, gamma and truncated normal distributions, each in
+one of dampack's parameterizations), runs a Sick-Sicker model on each
+with `run_psa()`, which gives each sample's costs, QALYs, life years
+and net benefits at 100,000 per QALY of three strategies, and makes
+them a PSA with `make_psa_obj()`. Its base case and model functions
+are those of "Deterministic Sensitivity Analysis: Generation" (the same
+code), whose model the cross-check has in PEx Easy (10.13, D104). D104
+left this vignette out, as its utilities are truncated normal, which
+PEx Easy does not have. Since 10.41 a set of samples (D127) takes draws
+made elsewhere, and a set with as many samples as the PSA gives each
+sample of the PSA the sample with the same number, so PEx Easy's PSA
+can run on dampack's own draws, as the cross-check does with hesim's.
+Two checks follow, both exact:
+
+- The same samples: the vignette's draws, as a set of PEx Easy's model,
+  in a PSA of 100 samples. `run_psa()` replaces only the parameters its
+  base case names, so the vignette's draws of `hr_S1`, `hr_S2` and
+  `u_TrtA`, which its model reads as `hr_S1D`, `hr_S2D` and `u_trtA`,
+  change nothing: those keep their base-case values in every sample, a
+  quirk of the vignette like D104's swap of the Sick and Sicker states'
+  values. The set holds the 12 columns the base case names, which are
+  those `run_psa()` takes. In a probe each sample's costs agreed within
+  3e-15 of their size, its QALYs and life years within 8e-14, and the
+  acceptability at 100,000 was the same (0.46, 0.54 and 0).
+- The distributions: PEx Easy gives a distribution by a value and a
+  standard error, dampack by its parameterizations. The vignette's beta
+  "a, b" is PEx Easy's beta with mean a / (a + b) and standard error
+  sqrt(a b / ((a + b)^2 (a + b + 1))); its gamma "shape, scale" is PEx
+  Easy's gamma with mean shape x scale and standard error sqrt(shape) x
+  scale; its log-normal "mean, sd" is PEx Easy's lognormal with the
+  median mean / sqrt(1 + sd^2 / mean^2) as its value and the standard
+  error sqrt(log(1 + sd^2 / mean^2)), the meanlog and sdlog of dampack's
+  `lnorm_params()`. With these, `pex_dsa_fill_ranges()` gives each
+  distribution's 2.5% and 97.5% quantiles, compared with base R's
+  quantiles of dampack's distributions. In a probe all 22 agreed within
+  7e-16 of their size. The truncated normal has no counterpart.
+
+Options for the package: (1) a truncated normal distribution type; (2)
+no change. Chosen: (2), as D99 chose for heemod's binomial: the usual
+distribution of a utility is the beta, which stays below 1 without
+cutting a normal; dampack's normal cut at 1 has a mean below the value
+it is given (the vignette's `u_H`, mean 1 and standard deviation 0.01,
+has a mean of 0.992); and a set of samples drawn elsewhere serves any
+distribution. The guide says how dampack's distributions are written in
+PEx Easy. Validation and documentation only: no change to the package.
+
+Specification (10.58):
+
+1. In dampack's part of the cross-check, after the two-way analysis:
+   the vignette's code run unchanged after `set.seed(2026)` (its
+   `library()` call skipped) in a child of dampack's namespace, in
+   `local()`, which restores the session's random numbers; the block
+   stops if the vignette's base case or model functions differ from
+   the deterministic vignette's, whose PEx Easy model it takes.
+2. PEx Easy's PSA: that model with the samples' columns that the base
+   case names as a set (`pex_set_samples()`), and `pex_run_psa()` with
+   as many samples as the set.
+3. 24 rows of a new check "dampack PSA generation", exact: for each
+   strategy the mean cost, QALYs, life years plus 1 and net monetary
+   benefit at 100,000; the cost, QALYs and life years of the sample
+   that differs most (as in hesim's set of samples); and the
+   probability that it is optimal at 100,000 (`ceac()` and
+   `pex_ceac()`).
+4. 22 rows of the same check, exact: the 2.5% and 97.5% quantiles of
+   the vignette's 11 beta, gamma and log-normal distributions, from
+   `pex_dsa_fill_ranges(overwrite = TRUE)` of a copy of the model with
+   these parameters in PEx Easy's terms (`hr_S1` and `hr_S2` added under
+   the vignette's names), against `qbeta()`, `qgamma()` and `qlnorm()`
+   with dampack's parameters (`lnorm_params()` for the log-normal).
+5. The validation article: a section "Generating a PSA" in dampack's
+   part, between "Deterministic sensitivity analysis" and "Value of
+   information", with both tables, the vignette's quirk and the
+   truncated normal.
+6. The guide: after heemod's distributions, how dampack's are written.
+7. D138, and D104's item (3) pointing to it; CLAUDE.md's count of
+   numbers; no NEWS bullet (the package does not change).
+
+Plan (10.58): (a) the block, run on its own (the script's head and
+dampack's part, as in 10.55); (b) its 46 rows into the CSV after
+dampack's two-way rows, written as a full run writes them (`scipen =
+10`), with dampack's other rows from the same run compared with the
+CSV's; (c) the article's section, knit; (d) the guide, D138, D104 and
+CLAUDE.md; (e) code review; commit.
+
+Plan review (10.58): each point of the specification has a step: 1 to
+4 in (a) and (b), 5 in (c), 6 and 7 in (d). The block restores the
+session's random numbers and no later block reads its names, so a full
+run gives the other rows unchanged. The rows are exact: both tools
+compute the same numbers from the same samples and the same
+distributions, and the allowed difference (1e-9 of the size) is far
+above the probes' (8e-14). No package code changes, so no tests change
+and neither the suite nor the web check is run.
+
+Implementation (10.58). The block after dampack's two-way analysis in
+tools/pex_crossvalidate.R, as specified, except that the `local()` that
+restores the session's random numbers also holds PEx Easy's PSA, which
+sets its seed, and dampack's `ceac()`, whose `max.col()` breaks
+near-ties at random, so that a full run's later rows cannot change. Run
+on its own (the script's head and dampack's part, 96 s), the block
+gives 46 rows, all exact: the means differ by at most 2.9e-11 (costs)
+and 3.6e-15 (QALYs and life years) and the net benefits' by 2.3e-10;
+the samples that differ most by 7e-10 in costs and 7.8e-14 in QALYs and
+life years; the acceptability at 100,000 is 0.46, 0.54 and 0 in both;
+and the 22 quantiles agree within 1.1e-16. The rows went into the CSV
+after dampack's two-way rows, written as a full run writes them: the
+CSV holds 6,735 numbers, all agreeing, and dampack's other rows from
+the same run, the value of information's included, equal the CSV's. The
+article gains the section "Generating a PSA" between the deterministic
+analysis and the value of information (the means, the samples that
+differ most and the acceptability; the quantiles in a details block,
+with the parameter, its distribution and the quantile in columns of
+their own); it knits, and the overview shows both groups as exact. The
+guide says how dampack's three distributions are written in PEx Easy
+and that a beta distribution is the usual choice for a utility; D138;
+D104's item (3) points to it; CLAUDE.md's count and next step.
+
+Code review (10.58). 5 findings, all fixed: (1) the article says that
+every sample's costs, QALYs, life years and net benefits agree, but the
+sample shown was chosen by its absolute difference, and the samples' net
+benefits were compared only through their means: each strategy's sample
+is now the one with the largest relative difference, so if it agrees
+every sample does, and its net benefit is compared too (3 more rows: 27
+and 22, 49 in all; the CSV holds 6,738 numbers); (2) the check of the
+distributions' parameterizations stopped with `stopifnot()`'s message:
+now a plain `stop()`; (3) the guide said that dampack offers its
+truncated normal for utilities, which only its vignette does; (4) the
+article's bullet on the unread draws could be read as every parameter
+keeping its base value: it names the three; (5) a garbled comment ("the
+standard error of its variance"). After the fixes the block's 49 rows
+agree (the net benefits' within 6.1e-9, 3.0e-15 of their size),
+dampack's other rows equal the CSV's, and the article knits.
+
+Status (10.58). Done. No package code changed, so the test suite and the
+web check were not run; the checks of line widths, ASCII and the
+function index pass.
+
+Next (10.59): voi's vignette "voi for Value of Information calculation:
+package overview", whose chemotherapy example gives the EVPI, the EVPPI
+and the EVSI to compare with those of a PSA of its samples made by
+`pex_psa()`.

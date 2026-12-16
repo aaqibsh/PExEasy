@@ -5684,6 +5684,140 @@ if (has("dampack")) {
             "values (of 2,500) with the same optimal strategy", "all",
             sum(tw$grid$optimal == tw_best), 2500, 0))
 
+  # dampack's vignette "Probabilistic Sensitivity Analysis: Generation" draws
+  # 100 samples of 15 parameters with gen_psa_samp() and runs the model of the
+  # vignette above on each with run_psa(), which replaces only the parameters
+  # its base case names: its draws of hr_S1, hr_S2 and u_TrtA, which the model
+  # reads as hr_S1D, hr_S2D and u_trtA, change nothing. PEx Easy's PSA runs on
+  # the same draws, the base case's columns as a set of samples, which a PSA
+  # of as many samples takes in order, so each sample's results agree. The
+  # vignette's beta, gamma and log-normal distributions, given to PEx Easy by
+  # a value (the mean; the median of the log-normal) and a standard error,
+  # have the same quantiles as dampack's; its truncated normal, the
+  # utilities', has no counterpart in PEx Easy. The vignette's code runs
+  # after set.seed(2026); dampack's ceac() breaks near-ties at random. The
+  # session's random numbers are restored after both, and after PEx Easy's
+  # PSA, which sets its seed.
+  gen_label <- "Sick-Sicker, dampack's PSA generation vignette"
+  gen <- local({
+    had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+    old_seed <- if (had_seed) get(".Random.seed", envir = globalenv())
+    on.exit({
+      if (had_seed) assign(".Random.seed", old_seed, envir = globalenv())
+      else rm(".Random.seed", envir = globalenv())
+    })
+    env <- new.env(parent = asNamespace("dampack"))
+    set.seed(2026)
+    for (e in parse(system.file("doc", "psa_generation.R", package = "dampack"))) {
+      if (!(is.call(e) && identical(e[[1L]], as.name("library")))) eval(e, env)
+    }
+    same_code <- function(f) identical(deparse(env[[f]]), deparse(dsa_env[[f]]))
+    if (!identical(env$my_params_basecase, dsa_base) ||
+        !all(vapply(c("run_sick_sicker_model", "simulate_strategies"), same_code, TRUE))) {
+      stop("dampack's PSA generation vignette no longer runs the model of its deterministic ",
+           "sensitivity analysis vignette.", call. = FALSE)
+    }
+    samples <- env$my_psa_params
+    read <- intersect(names(samples), names(dsa_base))
+    list(env = env,
+         psa = pex_run_psa(pex_set_samples(dsa_model, samples[read], "dampack"),
+                           n_sim = nrow(samples), seed = 1),
+         ceac = dampack::ceac(100000, env$cea_psa))
+  })
+  gen_env <- gen$env
+  gen_psa <- gen$psa
+  gen_out <- gen_env$psa_output
+  gen_theirs <- lapply(list(cost = gen_out$Cost, qaly = gen_out$QALY, ly = gen_out$LY,
+                            nmb = gen_out$NMB),
+                       \(o) as.matrix(o$other_outcome)[, dsa_strategies])
+  gen_ours <- list(cost = gen_psa$cost[, dsa_strategies], qaly = gen_psa$qaly[, dsa_strategies],
+                   ly = gen_psa$ly[, dsa_strategies] + 1)
+  gen_ours$nmb <- 100000 * gen_ours$qaly - gen_ours$cost
+  gen_mean_rows <- function(what, outcome) {
+    theirs <- colMeans(gen_theirs[[outcome]])
+    compare("dampack PSA generation", dampack_source, gen_label, paste("mean", what),
+            dsa_strategies, unname(colMeans(gen_ours[[outcome]])), unname(theirs),
+            exact(unname(theirs)))
+  }
+  # Each strategy's sample with the largest relative difference: if it agrees,
+  # every sample does.
+  gen_worst_rows <- function(what, outcome) {
+    theirs <- gen_theirs[[outcome]]
+    relative <- abs(gen_ours[[outcome]] - theirs) / pmax(1, abs(theirs))
+    k <- cbind(apply(relative, 2, which.max), seq_along(dsa_strategies))
+    compare("dampack PSA generation", dampack_source, gen_label,
+            paste(what, "of the sample that differs most"), dsa_strategies,
+            gen_ours[[outcome]][k], gen_theirs[[outcome]][k], exact(gen_theirs[[outcome]][k]))
+  }
+  gen_ceac <- gen$ceac
+  gen_ceac_ours <- pex_ceac(gen_psa, wtp = 100000)
+
+  # The distributions: beta "a, b" has the mean a / (a + b), gamma "shape,
+  # scale" the mean shape * scale, each with its standard deviation as the
+  # standard error; log-normal "mean, sd" has the median
+  # mean / sqrt(1 + cv^2) and the standard error of its log
+  # sqrt(log(1 + cv^2)), cv = sd / mean, which are the exp(meanlog) and
+  # sdlog of dampack's lnorm_params().
+  # pex_dsa_fill_ranges() gives their 2.5% and 97.5% quantiles, on a copy of
+  # the model that also has hr_S1 and hr_S2, as the vignette names them.
+  gen_types <- c(beta = "a, b", gamma = "shape, scale", "log-normal" = "mean, sd")
+  gen_i <- which(gen_env$my_dists %in% names(gen_types))
+  if (!identical(unname(gen_types[gen_env$my_dists[gen_i]]),
+                 gen_env$my_parameterization_types[gen_i])) {
+    stop("dampack's PSA generation vignette gives its beta, gamma or log-normal ",
+         "distributions by other parameters.", call. = FALSE)
+  }
+  gen_q <- c(0.025, 0.975)
+  gen_dists <- lapply(gen_i, function(i) {
+    p <- gen_env$my_dists_params[[i]]
+    cv <- p[2] / p[1]
+    switch(gen_env$my_dists[i],
+           beta = list(dist = "beta", value = p[1] / sum(p),
+                       se = sqrt(prod(p) / (sum(p)^2 * (sum(p) + 1))),
+                       q = stats::qbeta(gen_q, p[1], p[2])),
+           gamma = list(dist = "gamma", value = prod(p), se = sqrt(p[1]) * p[2],
+                        q = stats::qgamma(gen_q, shape = p[1], scale = p[2])),
+           "log-normal" = list(dist = "lognormal", value = p[1] / sqrt(1 + cv^2),
+                               se = sqrt(log(1 + cv^2)),
+                               q = do.call(stats::qlnorm,
+                                           c(list(gen_q), unname(dampack::lnorm_params(
+                                             p[1], p[2]^2))))))
+  })
+  gen_names <- gen_env$my_params[gen_i]
+  gen_dist_model <- dsa_model
+  gen_dist_model$parameters <- rbind(
+    dsa_model$parameters[!dsa_model$parameters$name %in% gen_names, ],
+    data.frame(name = gen_names, description = "",
+               value = vapply(gen_dists, `[[`, 0, "value"),
+               dist = vapply(gen_dists, `[[`, "", "dist"),
+               se = vapply(gen_dists, `[[`, 0, "se"), min = NA, max = NA, dsa_low = NA,
+               dsa_high = NA))
+  gen_filled <- pex_dsa_fill_ranges(gen_dist_model, overwrite = TRUE)$parameters
+  gen_filled <- gen_filled[match(gen_names, gen_filled$name), ]
+  gen_dist_text <- paste0(gen_env$my_dists[gen_i], " (",
+                          gen_env$my_parameterization_types[gen_i], " = ",
+                          vapply(gen_env$my_dists_params[gen_i], paste, "", collapse = ", "),
+                          ")")
+  gen_q_theirs <- as.vector(vapply(gen_dists, `[[`, numeric(2), "q"))
+  checks$dampack_psa_generation <- rbind(
+    gen_mean_rows("cost", "cost"),
+    gen_mean_rows("QALYs", "qaly"),
+    gen_mean_rows("life years, plus 1 for time 0", "ly"),
+    gen_mean_rows("net monetary benefit at 100,000", "nmb"),
+    gen_worst_rows("cost", "cost"),
+    gen_worst_rows("QALYs", "qaly"),
+    gen_worst_rows("life years (plus 1)", "ly"),
+    gen_worst_rows("net monetary benefit", "nmb"),
+    compare("dampack PSA generation", dampack_source, gen_label,
+            "probability of being optimal at 100,000", dsa_strategies,
+            gen_ceac_ours$prob[match(dsa_strategies, gen_ceac_ours$strategy)],
+            gen_ceac$Proportion[match(dsa_strategies, as.character(gen_ceac$Strategy))],
+            1e-12),
+    compare("dampack PSA generation", dampack_source, paste0(gen_label, ", distributions"),
+            paste0(c("2.5%", "97.5%"), " quantile of ", rep(gen_dist_text, each = 2)),
+            rep(gen_names, each = 2), as.vector(rbind(gen_filled$dsa_low, gen_filled$dsa_high)),
+            gen_q_theirs, exact(gen_q_theirs)))
+
   # dampack's vignette "Value of Information" on the same example PSA: the
   # EVPPI of the probabilities that surgery and chemotherapy fail, which
   # calc_evppi() fits for each strategy by mgcv's s() of each parameter with

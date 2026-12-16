@@ -403,6 +403,18 @@ distribution with the same mean and standard error,
 reproduces two of heemod's probabilistic analyses this way, except that it
 draws heemod's binomial shares exactly, through a lookup table.
 
+dampack's `gen_psa_samp()` gives a beta distribution by its parameters
+`a, b`, with the mean a / (a + b) and the standard error
+√(a b / ((a + b)^2^ (a + b + 1))); a gamma distribution by `shape, scale`,
+with the mean shape × scale and the standard error √shape × scale; and a
+log-normal distribution by its `mean, sd`, which in PEx Easy is the value
+mean / √(1 + cv^2^) and the standard error √log(1 + cv^2^), with
+cv = sd / mean. PEx Easy has no truncated normal distribution, which
+dampack's vignette on generating a PSA uses for utilities: a beta
+distribution with the same mean and standard error is the usual choice for
+a utility. The validation article runs that vignette on dampack's own
+draws, given to PEx Easy as a set of samples.
+
 ## Partitioned survival models
 
 In a partitioned survival model, common in oncology, survival curves give

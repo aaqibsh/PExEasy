@@ -3411,7 +3411,8 @@ later), **Open** (needs your input before going further).
   Sensitivity Analysis: Generation" draws parameters its model never
   reads (`hr_S1`, `hr_S2`, `u_TrtA`) and uses a truncated normal
   distribution, which PEx Easy does not have; a check of it would need
-  that distribution, a change to the package.
+  that distribution, a change to the package (since 10.58 the check
+  runs on dampack's own draws, without it: D138).
 
 ### D105. dampack's basic cost-effectiveness and PSA analysis vignettes, with no new function — Adopted
 - **What:** the cross-check runs `calculate_icers()` as dampack's
@@ -5271,3 +5272,41 @@ later), **Open** (needs your input before going further).
   the open model's rate is another model's; (8) the PSA shown in the
   model's PSA cards, in the model's PSA's place, rather than on a page
   of its own beside it.
+
+### D138. dampack's PSA generation vignette — Adopted **[discuss]**
+- **What:** the cross-check runs dampack's vignette "Probabilistic
+  Sensitivity Analysis: Generation" unchanged after `set.seed(2026)`.
+  Its 100 samples of 15 parameters (`gen_psa_samp()`) go into PEx
+  Easy's version of its Sick-Sicker model (D104) as a set of samples
+  (D127), and each sample's costs, QALYs, life years and net benefits,
+  their means and the acceptability at 100,000 agree exactly with
+  `run_psa()`'s and `ceac()`'s. The 2.5% and 97.5% quantiles that
+  `pex_dsa_fill_ranges()` gives for its 11 beta, gamma and log-normal
+  distributions, written in PEx Easy's terms, agree exactly with base
+  R's quantiles of dampack's. 49 numbers; the package does not change.
+- **Why:** it was the last of dampack's vignettes outside the
+  cross-check (D104 (3), D136). Its utilities are truncated normal,
+  which PEx Easy does not have, but a set of samples takes draws made
+  elsewhere, so PEx Easy's PSA runs on dampack's own draws, whatever
+  their distribution.
+- **How:** `run_psa()` replaces only the parameters its base case
+  names, so the vignette's draws of `hr_S1`, `hr_S2` and `u_TrtA`,
+  which its model reads as `hr_S1D`, `hr_S2D` and `u_trtA`, change
+  nothing; the set holds the other 12, and the article says so.
+  dampack's beta "a, b" is PEx Easy's beta with the mean a / (a + b)
+  and the standard error sqrt(a b / ((a + b)^2 (a + b + 1))); its gamma
+  "shape, scale" has the mean shape x scale and the standard error
+  sqrt(shape) x scale; its log-normal "mean, sd" has the value (the
+  median) mean / sqrt(1 + cv^2) and the standard error
+  sqrt(log(1 + cv^2)), cv = sd / mean, as in `lnorm_params()`. The
+  block restores the session's random numbers after the vignette's
+  code, dampack's `ceac()` (which breaks near-ties at random) and PEx
+  Easy's PSA, so the later blocks give the same rows. The guide says
+  how dampack's distributions are written in PEx Easy.
+- **[discuss]:** (1) a truncated normal distribution type: not added,
+  as D99 added no binomial for heemod, since the usual distribution of
+  a utility is the beta, which stays below 1 without cutting a normal,
+  and a normal cut at 1 has a mean below the value it is given (the
+  vignette's `u_H`: 1 and 0.01 give a mean of 0.992); (2) tell
+  dampack's authors that the vignette's draws of `hr_S1`, `hr_S2` and
+  `u_TrtA` are never read (with D104 (1)).

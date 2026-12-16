@@ -2774,6 +2774,71 @@ show(twsa[tw_points, ], "dampack")
 
 </details>
 
+## Generating a PSA
+
+```{r, echo = FALSE}
+gen_label <- "Sick-Sicker, dampack's PSA generation vignette"
+gen_rows <- results[results$model == gen_label, ]
+gen_dists <- results[results$model == paste0(gen_label, ", distributions"), ]
+```
+
+dampack's vignette "Probabilistic Sensitivity Analysis: Generation" draws
+100 samples of 15 parameters with `gen_psa_samp()` and runs the model of the
+vignette above on each with `run_psa()`. Its code was run unchanged after
+`set.seed(2026)`, and PEx Easy's PSA was run on the same draws: they were
+given to the model as a set of samples (`pex_set_samples()`), which a PSA of
+as many samples takes in order. Two things had to be matched:
+
+- `run_psa()` replaces only the parameters that the base case names. The
+  vignette draws `hr_S1`, `hr_S2` and `u_TrtA`, but the model reads
+  `hr_S1D`, `hr_S2D` and `u_trtA`, so these three draws change nothing:
+  `hr_S1D`, `hr_S2D` and `u_trtA` keep their base values in every sample.
+  The set of samples holds the other 12 parameters.
+- As in the deterministic analysis, dampack's life years also count the
+  cohort at time 0, so the tables add 1 to PEx Easy's.
+
+The costs, QALYs, life years and net monetary benefits of every sample agree
+exactly, and so do the probabilities that each strategy is the best at
+100,000 per QALY (dampack's `ceac()`). The table shows the means, the
+sample that differs most and the probabilities:
+
+```{r, echo = FALSE}
+show(gen_rows, "dampack")
+```
+
+The vignette gives three of its distributions by their parameters: a beta
+distribution by `a, b`, a gamma distribution by `shape, scale` and a
+log-normal one by its `mean, sd`. PEx Easy takes a value and a standard
+error: for the beta distribution its mean, *a* / (*a* + *b*), and standard
+deviation; for the gamma distribution its mean, shape × scale, and standard
+deviation, √shape × scale; for the log-normal distribution its median,
+mean / √(1 + *cv*^2^) with *cv* = sd / mean, and the standard deviation of
+its logarithm, √log(1 + *cv*^2^). The 2.5% and 97.5% quantiles that
+`pex_dsa_fill_ranges()` gives for these
+`r length(unique(gen_dists$strategy))` parameters agree exactly with
+`qbeta()`, `qgamma()` and `qlnorm()`, the last with the parameters from
+dampack's `lnorm_params()` (the largest relative difference is
+`r sci(max(gen_dists$relative))`):
+
+<details><summary>The quantiles of the vignette's beta, gamma and log-normal distributions</summary>
+
+```{r, echo = FALSE}
+knitr::kable(data.frame(
+  Parameter = gen_dists$strategy,
+  Distribution = sub("^.* quantile of ", "", gen_dists$quantity),
+  Quantile = sub(" quantile of .*$", "", gen_dists$quantity),
+  "PEx Easy" = num(gen_dists$pex), dampack = num(gen_dists$reference),
+  Difference = dif(gen_dists$difference), check.names = FALSE),
+  row.names = FALSE, align = "lllrrr")
+```
+
+</details>
+
+The vignette draws the four utilities from truncated normal distributions,
+which PEx Easy does not have. The draws of the three that the model reads
+are among the samples above; in a model of its own, a beta distribution with
+the same mean and standard error is the usual choice for a utility.
+
 ## Value of information
 
 ```{r, echo = FALSE}
