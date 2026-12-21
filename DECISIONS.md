@@ -5489,3 +5489,71 @@ later), **Open** (needs your input before going further).
   the people of a data set, as `standsurv()` gives, for a varied
   population, where PEx Easy now gives the curve at given values of the
   covariates.
+
+### D142. Two or more ways out of a state — Adopted **[discuss]**
+- **What:** `competing_prob(prob, ...)` and `rescale_competing(prob,
+  ..., from, to, alone = FALSE)`, exported with the conversion helpers
+  (`?pex_conversions`), allowed in formulas, listed in the app's help on
+  formulas and named in the guided note on transitions, and so in the
+  web version, which builds from the same sources. The cross-check gains
+  39 numbers, 7,345 in all: Gidwani and Russell's tutorial (2020), Table
+  3, panel C, within 0.001 person; the study's counts given back by
+  `rescale_competing()`, exactly; and hesim's `expmat()` of a state with
+  three ways out, exactly. The guide's paragraph of 10.62 uses
+  `competing_prob()`, and its conventions have a bullet on two or more
+  ways out.
+- **Why:** the data for a state with two or more ways out come in two
+  kinds. Each way's probability alone, as `pex_survival_fit()` writes it
+  for a curve fitted with the other ways censored, `rate_to_prob()` of a
+  rate or a life table's probability of death: used as they are, two
+  such probabilities overstate leaving by p1 p2 a cycle and can add up
+  to more than 1, and the guide of 10.62 wrote the share by hand, with
+  `ifelse()` for its limits. The shares of a cohort that left by each
+  way over a period, observed with the ways competing: converting each
+  on its own, as `rescale_prob()` does (the formula for two states),
+  ignores the competition, and the tutorial's panel C projects 23.0 of
+  124 candidates for a heart transplant still waiting at 3 years, not
+  the study's 9; the tutorial names a model restructured into nodes of
+  two branches, or eigendecomposition, as the solutions.
+- **How:** `competing_prob()`, with Hk = -log1p(-pk) and H their sum, is
+  -expm1(-H) H1 / H: 0 where H is 0, and where H is infinite, 1 / m for
+  each of the m ways whose probability is 1 and 0 for the others. It is
+  exact for the first move out of the state when the hazards keep a
+  constant ratio within the cycle; a probe with two Weibull hazards
+  (shapes 1.8 and 0.7) gave errors of a cycle's probability that fell
+  about 8-fold each time the cycle was halved, from 1.7e-3 at a year to
+  6.3e-7 at a sixteenth, against 4-fold for the probabilities used as
+  they are (1.1e-2 to 3.0e-5). `rescale_competing()`, with Q the sum of
+  the shares over `from`, is (q1 / Q) (-expm1(log1p(-Q) to / from)),
+  exact for hazards constant over `from`, as `rescale_prob()` assumes
+  for one way; with `alone = TRUE`, -expm1(log1p(-Q) (q1 / Q) to /
+  from), the way's probability alone, to apply a hazard ratio before
+  `competing_prob()`. `from` and `to` are matched only by name and have
+  no defaults, so that periods given in place cannot be taken for
+  shares; shares adding up to more than 1 + 1e-9 (`.pex_tol_cell`) are
+  refused, with their sum to 15 digits; in a PSA the guide draws the
+  share that left and each way's part of it, as shares drawn each on its
+  own can add up to more than 1 (in about 8% of samples of the tutorial's
+  study); values are recycled to the longest argument, those of full
+  length keeping their names and dimensions, as in the other helpers; one
+  way is refused, as `rescale_prob()` converts it. The checks of formulas
+  refuse before the run fewer than two ways, an argument unknown, extra
+  or given twice, `from` or `to` missing, an `alone` not written as TRUE
+  or FALSE, and `competing_prob()` given `from`, `to` or `alone`. The
+  panel's 15 numbers are reproduced from the counts within 6.4e-4 person
+  (the tutorial does not give its rounding of each step; a correction,
+  2020;38(11):1277, concerns some of its equations). Not taken: a
+  function that writes a row's formulas from `pex_survival_fit()`'s
+  curves, which would only put text around these two and which no page
+  of the app would use, and a function of rates, more steps for the
+  usual cases. The methods export is unchanged, as it explains no
+  function of formulas but `surv_from_tp()`.
+- **[discuss]:** (1) two or more ways certain on their own (pk = 1)
+  share the cycle's probability equally, its limit as their
+  probabilities reach 1 together, rather than being refused; (2) the
+  wizard (D124) makes each move's yearly share of 100 people a cycle's
+  probability with `rescale_prob()`, the formula for two states, so with
+  cycles other than a year and two or more ways out of a state it does
+  not reproduce the yearly shares; `rescale_competing()` would, and the
+  wizard's tests would change; (3) `pex_validate()` could warn of a row
+  whose `competing_prob()` calls do not name the same ways.

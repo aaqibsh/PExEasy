@@ -299,6 +299,23 @@ A few conventions to keep in mind:
   `tp_spline(time, cycle_length, c(g0, g1, g2), c(-6.68, -0.24, 2.28))`.
   With `time_in_state` instead of `time`, the curve starts when people
   enter the state; `apply_hr()` of the probability applies a hazard ratio.
+- A state with two or more ways out, such as progression and death, needs
+  for each way the probability of leaving by it while the others compete.
+  From each way's probability alone, such as from a curve of each,
+  `competing_prob(p_progress, p_death)` is the probability of progressing
+  in the cycle and `competing_prob(p_death, p_progress)` that of dying, so
+  that no one leaves twice. From the shares of a cohort that left by each
+  way over a period, as in a study of 124 candidates for a heart
+  transplant of whom 92 had one and 23 died within 3 years,
+  `rescale_competing(92 / 124, 23 / 124, from = 3, to = cycle_length)` is
+  the probability of a transplant in a cycle; `rescale_prob()` of each
+  share on its own would leave 23 candidates after 3 years instead of 9
+  (Gidwani and Russell 2020). In a PSA, shares drawn each on its own can
+  add up to more than 1, which stops the analysis: draw instead the share
+  that left, `q_left` (115 of 124), and the transplants' part of it,
+  `part` (92 of 115), each from a beta distribution, and give
+  `rescale_competing()` the shares `q_left * part` and
+  `q_left * (1 - part)`.
 
 Every strategy starts with the shares in the states table's `initial`
 column unless it has starting shares of its own in `initial_shares`: a row
@@ -641,27 +658,24 @@ In a Markov model, the probability that `pex_survival_fit()` writes for a
 transition is that of moving in a cycle if the curve were the only way
 out of the state. When a state has two ways out with such probabilities,
 say `p1` to progression and `p2` to death, using both as they are
-overstates the probability of leaving by `p1 * p2` each cycle. The
-probability of leaving is `1 - (1 - p1) * (1 - p2)`, and it can be shared
-between the two in proportion to their cumulative hazards in the cycle,
-`-log(1 - p1)` and `-log(1 - p2)`, with the share of progression as a
-calculation:
+overstates the probability of leaving by `p1 * p2` each cycle, and the
+two can add up to more than 1. `competing_prob()` shares the probability
+of leaving, `1 - (1 - p1) * (1 - p2)`, between the ways in proportion to
+their cumulative hazards in the cycle, `-log(1 - p1)` and `-log(1 - p2)`,
+and gives the share of the way written first:
 
 ```
-share1:          ifelse(p1 >= 1, 1, ifelse(p1 <= 0 | p2 >= 1, 0,
-                   log(1 - p1) / (log(1 - p1) + log(1 - p2))))
-to progression:  (1 - (1 - p1) * (1 - p2)) * share1
-to death:        (1 - (1 - p1) * (1 - p2)) * (1 - share1)
+to progression:  competing_prob(p1, p2)
+to death:        competing_prob(p2, p1)
 ```
 
-`ifelse()` gives the share its limits where a probability is 0 or 1, as
-at the last age of a life table, where the ratio can be 0/0 or Inf/Inf.
-This is exact when the hazards are constant within the cycle. A cohort
-still moves each person once a cycle at most, so someone who progresses
-and dies in the same cycle counts as progressed until the next: the error
-is of the order of the cycle length, and shorter cycles reduce it. The
-validation article compares such a model with flexsurv's multi-state
-vignette.
+It takes any number of ways and gives the right limits where a
+probability is 0 or 1, as at the last age of a life table. This is exact
+when the hazards are constant within the cycle. A cohort still moves each
+person once a cycle at most, so someone who progresses and dies in the
+same cycle counts as progressed until the next: the error is of the order
+of the cycle length, and shorter cycles reduce it. The validation article
+compares such a model with flexsurv's multi-state vignette.
 
 ## Cure models
 

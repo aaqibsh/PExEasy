@@ -69,7 +69,9 @@ parameters and the estimates of voi's overview and plots vignettes, and
 against closed forms;
 and, for survival curves fitted to data, read from fitted models or made
 from published parameters, against flexsurv, flexsurvcure and survival,
-including the computations of flexsurv's vignettes. Patient data
+including the computations of flexsurv's vignettes. The probabilities of
+a state with two or more ways out are checked against a published
+tutorial and hesim's matrix exponential. Patient data
 rebuilt from published Kaplan-Meier curves are checked against the authors'
 own code of the algorithm and a published trial. This article shows
 every comparison and
@@ -123,6 +125,8 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                   else if (g$check[1] == "flexsurv user guide fit") "within 1e-4 (see below)"
                   else if (g$check[1] == "flexsurv cycles")
                     "within twice the change from halving the cycles (see below)"
+                  else if (g$check[1] == "Gidwani and Russell panel C")
+                    "within 0.001 person (see below)"
                   else if (is_exact(g)) "exact"
                   else if (g$check[1] %in% c("EVPPI", "EVPPI of groups", "voi EVPPI"))
                     "within 1% of the EVPPI (see below)"
@@ -2266,10 +2270,12 @@ No BOS to BOS:    (1 - (1 - p1) * (1 - p2)) * H1 / (H1 + H2)
 No BOS to Death:  (1 - (1 - p1) * (1 - p2)) * H2 / (H1 + H2)
 ```
 
-This is exact if the hazards are constant within the cycle. A cohort
-moves each person once a cycle at most, though, so people who reach BOS
-and die in the same cycle stay in BOS until the next: the share in BOS has
-an error of the order of the cycle length, while that in No BOS is exact.
+These are `competing_prob(p1, p2)` and `competing_prob(p2, p1)` in
+formulas (see *Two or more ways out of a state*), and they are exact if
+the hazards are constant within the cycle. A cohort moves each person
+once a cycle at most, though, so people who reach BOS and die in the same
+cycle stay in BOS until the next: the share in BOS has an error of the
+order of the cycle length, while that in No BOS is exact.
 
 For the clock-forward Weibull model `cfwei`, one fit with the transition
 as a covariate of the scale and the shape, the vignette gives the shares
@@ -2346,6 +2352,112 @@ multi-state models (`flexsurvmix()`) and mstate; and survival standardized
 over the women's ages, expected survival from a life table and relative
 survival, as PEx Easy's curves are at given values of the covariates and
 `bc` has neither ages nor a life table (the vignette simulates the ages).
+
+# Two or more ways out of a state
+
+```{r, echo = FALSE}
+cw_of <- \(start) results[startsWith(results$model, start), ]
+cw_panel <- cw_of("Heart transplant candidates, Table 3 panel C")
+cw_study <- cw_of("Heart transplant candidates, Table 3: the study's counts")
+cw_cycle <- cw_of("A state with three ways out at 0.3, 0.1 and 0.05 a year: one cycle")
+cw_monthly <- cw_of("A state with three ways out at 0.3, 0.1 and 0.05 a year: a model")
+stopifnot(nrow(cw_panel) == 15, nrow(cw_study) == 6, nrow(cw_cycle) == 6,
+          nrow(cw_monthly) == 12)
+cw_hesim <- sub("^hesim ", "", cw_cycle$source[1])
+# Each value of a lead column once, where it starts a group of rows.
+cw_once <- \(x) ifelse(duplicated(x), "", x)
+```
+
+A state with two or more ways out, such as progression and death, needs
+for each way the probability of leaving by it in a cycle while the others
+compete. Two functions of PEx Easy's formulas give it, from two kinds of
+data:
+
+- `competing_prob(p1, p2, ...)` takes each way's probability alone: that
+  of leaving by it in a cycle if it were the only way out, as
+  `pex_survival_fit()` writes it for a curve fitted with the other ways
+  censored, or as `rate_to_prob()` makes it of a rate. It shares the
+  cycle's probability of leaving, 1 − (1 − *p*~1~)(1 − *p*~2~)···,
+  between the ways by their cumulative hazards in the cycle,
+  *H*~*k*~ = −log(1 − *p*~*k*~), and gives the first way's share, as the
+  formulas of *Multi-state models* above do by hand.
+- `rescale_competing(q1, q2, ..., from = , to = )` takes the shares of a
+  cohort that left by each way over a period `from`, with all the ways
+  competing, and gives the probability of leaving by the first way in a
+  period `to`, such as a cycle.
+
+Both are exact for the first move out of the state when the hazards are
+constant: for `competing_prob()`, within the cycle (or in a constant
+ratio within it), and for `rescale_competing()`, over the period `from`,
+as `rescale_prob()` assumes for one way out.
+
+## A tutorial on transition probabilities
+
+Gidwani and Russell (2020) show what goes wrong when each share is made a
+cycle's probability on its own. Of 124 good candidates for a heart
+transplant, 92 had one within 3 years, 23 died and 9 were still
+candidates. Their Table 3, panel C, makes each 3-year share a year's
+probability with the formula for one way out, 1 − (1 − *q*)^1/3^, which
+is `rescale_prob(q, from = 3, to = 1)`, and so projects 23.0 candidates
+at 3 years, not 9. A PEx Easy model with those probabilities, whose
+states are Candidate, Transplant and Dead, with Transplant absorbing so
+that it holds the cumulative transplants, reproduces the panel's 15
+numbers from the counts within 0.001 person (the tutorial does not say
+how it rounded each step):
+
+```{r, echo = FALSE}
+fv_show(data.frame(Year = cw_once(sub("^Year ([0-9]+): .*$", "\\1", cw_panel$quantity)),
+                   Column = sub("^Year [0-9]+: ", "", cw_panel$quantity)),
+        cw_panel, "Gidwani and Russell")
+```
+
+The model gives back the study's counts at 3 years, with cycles of a year
+and of a month, when the move to Transplant is
+`rescale_competing(q_transplant, q_death, from = 3, to = cycle_length)`
+and the move to Dead is
+`rescale_competing(q_death, q_transplant, from = 3, to = cycle_length)`,
+with `q_transplant` = 92/124 and `q_death` = 23/124:
+
+```{r, echo = FALSE}
+fv_show(data.frame(Cycles = cw_once(sub("^.*, cycles of a ", "A ", cw_study$quantity)),
+                   "At 3 years" = sub(" at 3 years.*$", "", cw_study$quantity),
+                   check.names = FALSE),
+        cw_study, "The study")
+```
+
+## Constant hazards
+
+hesim's `expmat()`, the matrix exponential of msm's `MatrixExp()`, gives
+the probabilities of moving between states over a period from constant
+rates (hesim `r cw_hesim`). A state with three ways out, at rates of 0.3,
+0.1 and 0.05 a year, leads to three absorbing states. `competing_prob()`
+of the ways' probabilities alone, from `rate_to_prob()`, gives the
+probabilities of moving in a cycle of a year and of a month:
+
+```{r, echo = FALSE}
+fv_show(data.frame(Cycle = cw_once(sub("^.* in a cycle of a ", "A ", cw_cycle$quantity)),
+                   "From Stable to" = sub("^.* from Stable to (.*) in a cycle.*$", "\\1",
+                                          cw_cycle$quantity),
+                   check.names = FALSE),
+        cw_cycle, "hesim")
+```
+
+A model with monthly cycles whose formulas are
+`competing_prob(p_progress, p_transplant, p_death)` for the move to
+Progressed, and the same with each other way first for the other moves,
+gives the shares in the four states at 1, 5 and 10 years:
+
+```{r, echo = FALSE}
+fv_show(data.frame(Years = cw_once(sub("^.* at ([0-9]+) years?$", "\\1",
+                                       cw_monthly$quantity)),
+                   State = sub("^Share in (.*) at .*$", "\\1", cw_monthly$quantity)),
+        cw_monthly, "hesim")
+```
+
+Not compared: hazards whose ratio changes within a cycle, for which
+`competing_prob()` is an approximation, and moves from the destinations
+within the same cycle, which a cohort makes in the next cycle (see
+*Multi-state models*).
 
 # Patient data from published curves
 
@@ -4021,7 +4133,7 @@ differently. These are the conventions that had to be matched above:
 | How a row of transition probabilities is drawn | gamma counts, each divided by the total of its row (PEx Easy has no Dirichlet distribution) | rdecision: a `DirichletDistribution` of counts, or one from `dirichletify()` with the probabilities times a population as its parameters |
 | Who counts in a year of a budget impact | each year's starters, followed from their own start; costs not discounted | heemod: an open cohort (`define_inflow()`) on one clock, `model_time`, which starts with the first people; with `"life-table"` or `"end"` it also counts people who join at the start of a cycle at the end of the cycle before |
 | How a curve's median and restricted mean are worked out | from the curve at the ends of cycles: the median by straight lines between them, the mean by the trapezoid rule (`pex_survival_summary()`, and `pex_horizon()`'s life years with the default `correction`) | flexsurv: the quantile function and, for most distributions, `integrate()` of the curve; `standsurv()`: Gauss-Legendre quadrature of 100 points |
-| How people leave a state with two ways out | once a cycle at most; a cycle's probability of leaving can be shared between them by their cumulative hazards (see *flexsurv's vignettes*) | flexsurv: in continuous time, from the Kolmogorov forward equations (`pmatrix.fs()`) or by simulation (`pmatrix.simfs()`) |
+| How people leave a state with two or more ways out | once a cycle at most; a cycle's probability of leaving is shared between the ways by their cumulative hazards (`competing_prob()`), or by the shares that left by each way over a period (`rescale_competing()`; see *Two or more ways out of a state*) | flexsurv: in continuous time, from the Kolmogorov forward equations (`pmatrix.fs()`) or by simulation (`pmatrix.simfs()`); hesim: the matrix exponential of constant rates (`expmat()`); Gidwani and Russell's Table 3, panel C: each share made a cycle's probability on its own, with the formula for one way out |
 | How the standard errors of a fitted curve are worked out | from the Hessian of the log-likelihood by finite differences, with a step scaled to each parameter | flexsurv: analytic Hessians for its own distributions; flexsurvcure: optim's Hessian by finite differences with steps of 0.001 |
 | Where a cost of a decision tree sits | on the node, counted for everyone who reaches it; `paths` give each path's probability and values | rdecision: on the edge into the node, which is the same; its results by path are weighted by the probability of the path |
 | How a calibration searches | the sum of the squared differences between the shares and the targets (each times its weight, 1 by default), by `optim()`: Nelder-Mead with its default settings, or Brent's method for one parameter, to a tolerance of 1.5e-8 | heemod: the sum of the squared differences between the values `fn_values` returns (counts in its vignette) and the targets, by the same Nelder-Mead through optimx, or for one parameter by `optimise()`, to its default tolerance of 1.2e-4 |
@@ -4103,6 +4215,12 @@ sumatriptan compared with oral caffeine/ergotamine for migraine.
 Filipović-Pierucci A, Zarca K, Durand-Zaleski I. Markov models for health
 economic evaluation: the R package heemod. arXiv:1702.03252; 2017.
 <https://arxiv.org/abs/1702.03252>
+
+Gidwani R, Russell LB. Estimating transition probabilities from published
+evidence: a tutorial for decision modelers. *PharmacoEconomics*.
+2020;38(11):1153-1164. <https://doi.org/10.1007/s40273-020-00937-z>
+Correction: *PharmacoEconomics*. 2020;38(11):1277.
+<https://doi.org/10.1007/s40273-020-00958-8>
 
 Gilbert P, Varadhan R. *numDeriv: Accurate Numerical Derivatives*. R package
 version 2016.8-1.1; 2019.

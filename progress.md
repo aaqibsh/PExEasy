@@ -22276,3 +22276,241 @@ the share of a cycle's probability of leaving that goes to each, by
 their cumulative hazards, with the limits where a probability is 0 or 1;
 the design says whether as a function in formulas, a function of
 `pex_survival_fit()`'s curves, or both.
+
+### 10.63 Two or more ways out of a state (D142)
+
+Design (10.63). A state with two or more ways out needs, for each way,
+the probability of leaving by it in a cycle while the others compete.
+The data for it come in two kinds:
+
+- Each way's probability alone: that of leaving by it in a cycle if it
+  were the only way out, as `pex_survival_fit()` writes it for a curve
+  fitted with the other ways censored, or a rate made a probability, or
+  a life table's probability of death. Used as they are, two such
+  probabilities overstate leaving by p1 p2 a cycle and can add up to
+  more than 1. The cycle's probability of leaving, 1 - (1 - p1)(1 -
+  p2)..., can be shared between the ways in proportion to their
+  cumulative hazards in the cycle, Hk = -log(1 - pk), as the guide's
+  paragraph of 10.62 does by hand. With hazards in a constant ratio
+  within the cycle, as constant hazards are, this is exact for the
+  first move out of the state in the cycle (the matrix exponential's
+  row where the destinations are absorbing). A probe with two Weibull
+  hazards of shapes 1.8 and 0.7 gave errors of one cycle's probability
+  that fell about 8-fold each time the cycle was halved, from 1.7e-3 at
+  a year to 6.3e-7 at a sixteenth (third order), against 4-fold for the
+  probability used as it is (1.1e-2 to 3.0e-5).
+- The shares of a cohort that left by each way over a period, observed
+  with all the ways competing: in Gidwani and Russell's tutorial (2020,
+  Table 3), of 124 good candidates for a heart transplant, 92 had one,
+  23 died and 9 were still candidates 3 years later. Converting each
+  share to a cycle on its own, as `rescale_prob()` does (their two-state
+  formula), ignores the competition: their panel C projects 23.0
+  candidates at 3 years, not 9 (a probe reproduces its 15 numbers from
+  the counts within 6e-4 person; the tutorial's intermediate rounding is
+  not given). They name a model restructured into nodes of two branches,
+  or eigendecomposition, as the solutions. With constant hazards over
+  the period, which `rescale_prob()` assumes too, each way's hazard is
+  its share of the total, so a cycle's probability of leaving, 1 - (1 -
+  Q)^(h / T) with Q the sum of the shares over the period T, splits by
+  the shares: the probe reproduces 9, 92 and 23 at 3 years with yearly
+  and monthly cycles. This is the first move out of the state; moves
+  from the destinations are their own rows.
+
+Options: (a) two functions for formulas: `competing_prob(prob, ...)` for
+the first kind, the probability of leaving by the first way given each
+way's probability alone, and `rescale_competing(prob, ..., from, to)`
+for the second, the probability of leaving by the first way in a period
+`to` given the shares that left by each way over `from`, whose `alone =
+TRUE` gives instead the first way's probability alone, to apply a hazard
+ratio to it before `competing_prob()`; both exported with the conversion
+helpers (`?pex_conversions`), allowed in formulas, listed in the app's
+help on formulas and named in the guided note on transitions, and in the
+web version, which builds from the same sources; (b) a function that
+writes a row's formulas from `pex_survival_fit()`'s curves, which would
+only put text around (a), and which no page of the app would use; (c) a
+function of rates (`competing_rate()`) that users would turn into
+probabilities: more steps for the usual cases, while `alone = TRUE`
+covers hazard ratios. (a) is chosen.
+
+Choices within (a):
+
+- Two or more ways certain on their own (pk = 1, so Hk is infinite): the
+  split is Inf / Inf, undefined; they share the cycle's probability
+  equally, its limit as their probabilities reach 1 together, rather
+  than being refused. It arises only where the cohort leaves the state
+  anyway, such as two curves that both reach 1 late in a lifetime
+  horizon. D142 [discuss] (1).
+- One way only is refused, as both functions are for two or more ways;
+  `rescale_prob()` converts one.
+- `from` and `to` of `rescale_competing()` follow the ways, so they are
+  matched only by name: written without names they are missing, which is
+  refused with an example, and the checks of formulas refuse it before
+  the run. They have no defaults, so that `rescale_competing(q1, q2, 3,
+  cycle_length)` cannot take 3 and the cycle length for shares.
+- Shares that add up to more than 1 by more than 1e-9 (the engine's
+  tolerance for a probability, `.pex_tol_cell`) are refused; within it
+  the sum counts as 1.
+- Values are worked out with `log1p()` and `expm1()`, so that small
+  probabilities keep their digits, and recycled to the longest argument
+  (one value per run, or per run and cycle); lengths that do not divide
+  the longest are refused.
+- The wizard (D124) makes each move's yearly share of 100 people a
+  cycle's probability with `rescale_prob()`, the two-state formula: with
+  cycles other than a year and two or more ways out of a state, it does
+  not reproduce the yearly shares. It could use `rescale_competing()`,
+  but its tests would change: D142 [discuss] (2).
+- `pex_validate()` could warn of a row whose `competing_prob()` calls do
+  not name the same ways: D142 [discuss] (3).
+- The methods export explains no function of formulas but
+  `surv_from_tp()`, which changes how a curve is evaluated; these two
+  are functions of their arguments, shown in the table of formulas as
+  `rescale_prob()` is.
+
+Specification (10.63):
+
+1. `competing_prob(prob, ...)` in R/pex_expr_f.R, exported, in
+   `?pex_conversions`: `prob` and each value of `...` are the
+   probabilities of the ways alone in a cycle, the way's own first, each
+   a number in [0, 1], checked as the conversion helpers check theirs
+   and named by its place ("competing_prob(): 'probability 2' must be in
+   [0, 1], but 1.2 was given."). Fewer than two: "competing_prob() needs
+   the probabilities of two or more ways out: the way's own first, then
+   the others'." Recycled to the longest, a length that does not divide
+   it refused ("competing_prob(): the probabilities have incompatible
+   lengths."); a value of length 0 gives `numeric(0)`. The value, with
+   Hk = -log1p(-pk) and H their sum, is -expm1(-H) H1 / H; 0 where H is
+   0; where H is infinite, 1 / m for each of the m ways whose
+   probability is 1, and 0 for the others.
+2. `rescale_competing(prob, ..., from, to, alone = FALSE)`, exported, in
+   `?pex_conversions`: `prob` and `...` are the shares that left by each
+   way over a period `from`, the way's own first, checked and named as
+   in 1; fewer than two: "rescale_competing() needs the shares of two or
+   more ways out: the way's own first, then the others' (for one way,
+   use rescale_prob())." `from` or `to` missing: "rescale_competing():
+   give the periods by name, as in rescale_competing(0.74, 0.19, from =
+   3, to = 1)." `from` above 0 and `to` 0 or more, as `rescale_prob()`
+   checks them, recycled with the shares as in 1. `alone` one TRUE or
+   FALSE ("rescale_competing(): 'alone' must be TRUE or FALSE."). The
+   shares' sum Q above 1 + 1e-9 is refused ("rescale_competing(): the
+   shares add up to more than 1 (1.05)."), else taken as at most 1. The
+   value is (q1 / Q) (-expm1(log1p(-Q) to / from)), 0 where Q or `to` is
+   0; with `alone = TRUE`, -expm1(log1p(-Q) (q1 / Q) to / from), 0 where
+   q1 or `to` is 0.
+3. Formulas: both in `.pex_he_funs` (allowed, and reserved as names) and
+   in the sandbox. `.pex_check_ast()` refuses before the run a call of
+   either with fewer than two ways (the messages of 1 and 2), an
+   argument unknown, extra or given twice, `rescale_competing()` without
+   `from` and `to` by name (the message of 2), an `alone` not written as
+   TRUE or FALSE, and `competing_prob()` with an argument named `from`,
+   `to` or `alone` ("competing_prob() takes probabilities only; for the
+   shares of a period, use rescale_competing(..., from = , to = ).").
+4. The app: two rows of the help on formulas after `apply_rr()` and
+   `apply_or()`, and a third paragraph of the guided note on transitions
+   naming `competing_prob()` and `rescale_competing()`.
+5. The guide: a bullet of "A few conventions" on two or more ways out,
+   with both functions; the paragraph of "Curves from fitted models"
+   with `competing_prob(p1, p2)` and `competing_prob(p2, p1)` in place
+   of the share written by hand.
+6. The cross-check: a block "Two or more ways out of a state" after
+   flexsurv's vignettes, in `local()`. (a) Gidwani and Russell (2020),
+   Table 3, as a Markov model of 124 candidates (Candidate, Transplant
+   and Dead, Transplant absorbing, so that its share is the cumulative
+   transplants): the 15 numbers of panel C, each 3-year share (92 /
+   124, 23 / 124) made a year's probability by `rescale_prob()`,
+   allowed 0.001 person, check "Gidwani and Russell panel C"; (b) the
+   study's 9, 92 and 23 at 3 years by `rescale_competing()`, cycles of
+   a year and of a month, exact, check "competing ways out" (6 rows);
+   (c) under `has("hesim")`, hesim's `expmat()` of a state with three
+   ways out at 0.3, 0.1 and 0.05 a year to absorbing states:
+   `competing_prob()` of the ways' `rate_to_prob()` for one cycle of a
+   year and of a month (6), and a model with monthly cycles, its four
+   shares at 1, 5 and 10 years (12), exact, check "competing ways out".
+7. The validation article: a section "Two or more ways out of a state"
+   after "flexsurv's vignettes", with the tutorial's tables and
+   hesim's; the summary's agreement for "Gidwani and Russell panel C",
+   "within 0.001 person (see below)"; the table of conventions' row on
+   two ways out pointing to it; the tutorial in the references.
+8. A NEWS bullet after that of the conversion helpers; D142; the
+   function index; CLAUDE.md.
+9. Tests, new blocks: test-pex_expr_f.R (values, limits, recycling and
+   refusals of both; formulas allowed and refused before the run),
+   test-pex_engine_f.R (a model with three ways out of a state by each
+   function, against the closed forms), test-pex_app_f.R (the help's
+   rows) and test-pex_app_guided_f.R (the note).
+
+Plan (10.63): (a) the test blocks, seen failing; (b) the functions, the
+whitelist, the sandbox and the checks of formulas in R/pex_expr_f.R,
+then `devtools::document()`; (c) the help's rows and the guided note;
+(d) the new blocks pass, then the full suite with LANG=C.UTF-8; (e) the
+cross-check block run alone in scratch, then into the script, its rows
+into the CSV after flexsurv's vignettes'; (f) the article's section,
+knit, and the guide's bullet and paragraph; (g) NEWS, D142, the index,
+CLAUDE.md and `pkgdown::check_pkgdown()`; (h) the web version built and
+checked, as the help and the sandbox are in it; (i) code review, commit
+and push.
+
+Plan review (10.63): specification 1 to 3 are step (b), 4 is (c), 5 to 7
+are (e) and (f), 8 is (g) and 9 is (a) and (d). Points checked against
+the code: the reserved names come from `.pex_he_funs`, so a saved model
+with a parameter of either name is now refused by the existing message,
+which names the reserved name; `.pex_tol_cell` is defined in
+R/pex_engine_f.R and read when the function runs, in the package and in
+the web version, which sources every R/pex_*.R; the ways' values add up
+to the cycle's probability of leaving within rounding, and `C` takes the
+rest, so rows pass the engine's checks; TRUE and FALSE are constants of
+the parse, which the checks of formulas accept and the sandbox needs no
+binding for; `.pex_signed_parameters()` matches calls against the
+sandbox's functions and neither takes a value that can be negative;
+decision trees share the checks of formulas, and simulations' formulas,
+which have no conversion helpers, are unchanged; hesim and msm come from
+the scratch library, under `has()`; the CSV's rows follow the order of
+`checks`.
+
+Implementation (10.63). As specified and planned, steps (a) to (h). The
+10 test blocks (7 in test-pex_expr_f.R, one each in the engine's, the
+app's and the guided view's tests) failed, 10 of 10, before the code and
+pass after it. R/pex_expr_f.R gains `competing_prob()` and
+`rescale_competing()`, exported with the conversion helpers, the
+internal `.pex_check_ways()` and `.pex_recycle()`, both names in
+`.pex_he_funs` and the sandbox, and a branch of `.pex_check_ast()`; the
+help gains two rows and the guided note on transitions a third
+paragraph. The full suite (LANG=C.UTF-8): 39 files, 1,276 blocks, 10,042
+expectations, 17 skipped; the same 54 blocks fail or stop as before the
+batch (72 failed expectations, 19 errors), all items of 5.1. The
+cross-check's block "Two or more ways out of a state", before Guyot's,
+run on its own: 39 rows, all agreeing, in 2 s, with no warnings and the
+random numbers and folder unchanged; panel C within 6.4e-4 person of the
+allowed 0.001, the study's counts and hesim's `expmat()` exact. Its rows
+went into the CSV before Guyot's (7,345 numbers, all agreeing). The
+article's section of the same name, before "Patient data from published
+curves", has two subsections, four tables and what is not compared; the
+summary says "within 0.001 person"; the introduction, the multi-state
+paragraph and the table of conventions name the helpers; the tutorial's
+reference has its correction. It knits. The guide's conventions gain a
+bullet and its paragraph of 10.62 uses `competing_prob()`. NEWS, D142,
+the index, CLAUDE.md; `pkgdown::check_pkgdown()` finds no problems. The
+web version builds and its check passes (all checks, 108 s); the helpers
+are base R, sourced with the rest.
+
+Code review (10.63, high). 4 findings: (1) the refusal of shares
+adding up to more than 1 printed their sum with 7 digits, so a sum
+of 1.000000002 read "(1)": now with 15 digits; (2) nothing said how
+to draw the shares in a PSA, where independent beta distributions of
+the guide's study add up to more than 1 in about 8% of samples,
+which stops the PSA: `?pex_conversions` and the guide's bullet now
+say to draw the share that left and each way's part of it; (3)
+`.pex_recycle()` dropped the names and dimensions of the values,
+which the other helpers keep: it now repeats only the shorter
+values; (4) pre-existing, not changed: `.pex_check_num()` refuses a
+probability one rounding step above 1 (0.2 + 0.7 + 0.1) with "but 1
+was given", in every helper; a tolerance or more digits would change
+every helper's checks, a later batch. Fixes 1 and 3 have a new test
+block, which failed, 7 of 7, before them; the batch's 11 blocks pass
+(95 expectations), the cross-check's 39 rows are unchanged (largest
+change 4.8e-14, the CSV's rounding) and D142 records the fixes.
+
+Status (10.63). Done.
+
+Next (10.64): R CMD check after 10.58 to 10.63. The user asked to pause
+new work and to discuss the open questions first: their answers are
+recorded, not implemented, before any further batch.

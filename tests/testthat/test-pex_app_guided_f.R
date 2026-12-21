@@ -153,6 +153,13 @@ test_that("the guided note on events says when a simulation needs resources", {
                     grepl("Patients share the resources", note, fixed = TRUE)))
 })
 
+test_that("the guided note on transitions names the helpers of two or more ways out", {
+  note <- paste(.pex_guided_text$transitions, collapse = " ")
+  expect_match(note, "competing_prob(p_progress, p_death)", fixed = TRUE)
+  expect_match(note, "competing_prob(p_death, p_progress)", fixed = TRUE)
+  expect_match(note, "rescale_competing()", fixed = TRUE)
+})
+
 test_that("the guided notes say what applies to a decision tree", {
   for (key in c("start", "settings", "strategies", "parameters", "results")) {
     expect_true(any(grepl("decision tree", .pex_guided_text[[key]], fixed = TRUE)), label = key)

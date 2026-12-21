@@ -5404,6 +5404,124 @@ if (has("flexsurv", "survival")) {
   })
 }
 
+# Two or more ways out of a state ------------------------------------------------------
+
+checks$competing_ways <- local({
+  # A state with two or more ways out (D142). Gidwani and Russell's
+  # tutorial (2020, Table 3) follows 124 good candidates for a heart
+  # transplant: 3 years later, 92 had had one, 23 had died and 9 were still
+  # candidates. Its panel C makes each 3-year share a year's probability
+  # on its own, by the two-state formula (rescale_prob()), and projects
+  # 23.0 candidates at 3 years, not 9: PEx Easy reproduces its 15 numbers
+  # from the counts within 0.001 person (the tutorial does not give its
+  # rounding of each step). rescale_competing() gives back the study's 9,
+  # 92 and 23 with cycles of a year and of a month.
+  gidwani <- "Gidwani and Russell (2020)"
+  states <- c("Candidate", "Transplant", "Dead")
+  # The candidates in each state at the start of each cycle (a row per
+  # cycle), Transplant absorbing, so that it holds the cumulative
+  # transplants; `transplant` and `death` are the formulas of the moves.
+  candidates <- function(transplant, death, h) {
+    m <- pex_model(
+      name = "Heart transplant candidates", type = "markov",
+      settings = pex_settings(cycle_length = h, n_cycles = round(3 / h),
+                              discount_costs = 0, discount_effects = 0),
+      states = data.frame(name = states, dead = c(FALSE, FALSE, TRUE)),
+      strategies = "Candidates",
+      calculations = data.frame(name = c("q_transplant", "q_death"), description = "",
+                                expression = c("92 / 124", "23 / 124")),
+      transitions = data.frame(
+        strategy = "Candidates",
+        from = c("Candidate", "Candidate", "Candidate", "Transplant", "Dead"),
+        to = c("Candidate", "Transplant", "Dead", "Transplant", "Dead"),
+        expression = c("C", transplant, death, "1", "1")),
+      state_values = data.frame(strategy = "Candidates", state = "Candidate",
+                                value = "utility", expression = "1"))
+    124 * pex_run(m)$trace[[1L]]
+  }
+
+  alone <- candidates("rescale_prob(q_transplant, from = 3, to = 1)",
+                      "rescale_prob(q_death, from = 3, to = 1)", 1)
+  now <- alone[2:4, , drop = FALSE]
+  before <- alone[1:3, , drop = FALSE]
+  panel <- cbind(now[, "Candidate"], now[, "Transplant"] - before[, "Transplant"],
+                 now[, "Transplant"], now[, "Dead"] - before[, "Dead"], now[, "Dead"])
+  published <- rbind(c(70.7494, 45.0543, 45.0543, 8.1963, 8.1963),
+                     c(40.3667, 25.7061, 70.7604, 4.6765, 12.8728),
+                     c(23.0316, 14.6669, 85.4273, 2.6682, 15.5411))
+  columns <- c("good candidates (A)", "transplants in the year (B)",
+               "cumulative transplants (C)", "deaths in the year (D)",
+               "cumulative deaths (E)")
+  panel_rows <- compare(
+    "Gidwani and Russell panel C", gidwani,
+    "Heart transplant candidates, Table 3 panel C: each 3-year share alone, by rescale_prob()",
+    paste0("Year ", rep(1:3, each = 5), ": ", columns), "", c(t(panel)), c(t(published)),
+    0.001)
+
+  study <- c(9, 92, 23)
+  study_rows <- lapply(c(1, 1 / 12), function(h) {
+    competing <- candidates(
+      "rescale_competing(q_transplant, q_death, from = 3, to = cycle_length)",
+      "rescale_competing(q_death, q_transplant, from = 3, to = cycle_length)", h)
+    compare("competing ways out", gidwani,
+            "Heart transplant candidates, Table 3: the study's counts by rescale_competing()",
+            paste0(c("Still candidates", "Transplanted", "Dead"), " at 3 years, cycles of ",
+                   if (h == 1) "a year" else "a month"), "",
+            unname(competing[round(3 / h) + 1L, states]), study, exact(study))
+  })
+
+  # hesim's expmat() (msm's MatrixExp()) of a state with three ways out at
+  # 0.3, 0.1 and 0.05 a year to absorbing states: in one cycle,
+  # competing_prob() of the ways' rate_to_prob(), and a model with monthly
+  # cycles at 1, 5 and 10 years. Constant hazards make both exact.
+  hesim_rows <- if (has("hesim")) {
+    rates <- c(Progressed = 0.3, Transplant = 0.1, Dead = 0.05)
+    ways <- c("Stable", names(rates))
+    q <- matrix(0, 4, 4, dimnames = list(ways, ways))
+    q["Stable", ] <- c(-sum(rates), rates)
+    three <- "A state with three ways out at 0.3, 0.1 and 0.05 a year"
+    one_cycle <- lapply(c(1, 1 / 12), function(h) {
+      p <- unname(rate_to_prob(rates, h))
+      pex <- vapply(1:3, \(k) do.call(competing_prob, as.list(c(p[k], p[-k]))), numeric(1))
+      reference <- hesim::expmat(q, t = h)[1, -1, 1]
+      compare("competing ways out", version_of("hesim"),
+              paste0(three, ": one cycle, competing_prob() of each way's rate_to_prob()"),
+              paste0("Probability of moving from Stable to ", names(rates), " in a cycle of ",
+                     if (h == 1) "a year" else "a month"), "",
+              pex, reference, exact(reference))
+    })
+    m <- pex_model(
+      name = "Three ways out", type = "markov",
+      settings = pex_settings(cycle_length = 1 / 12, n_cycles = 120,
+                              discount_costs = 0, discount_effects = 0),
+      states = data.frame(name = ways, dead = c(FALSE, FALSE, FALSE, TRUE)),
+      strategies = "Rates",
+      calculations = data.frame(name = c("p_progress", "p_transplant", "p_death"),
+                                description = "",
+                                expression = sprintf("rate_to_prob(%s, cycle_length)", rates)),
+      transitions = data.frame(
+        strategy = "Rates",
+        from = c(rep("Stable", 4), names(rates)),
+        to = c(ways, names(rates)),
+        expression = c("C", "competing_prob(p_progress, p_transplant, p_death)",
+                       "competing_prob(p_transplant, p_progress, p_death)",
+                       "competing_prob(p_death, p_progress, p_transplant)", "1", "1", "1")),
+      state_values = data.frame(strategy = "Rates", state = "Stable", value = "utility",
+                                expression = "1"))
+    years <- c(1, 5, 10)
+    trace <- pex_run(m)$trace[[1L]][round(12 * years) + 1L, ways, drop = FALSE]
+    reference <- c(hesim::expmat(q, t = years)[1, , ])
+    rbind(do.call(rbind, one_cycle),
+          compare("competing ways out", version_of("hesim"),
+                  paste0(three, ": a model with monthly cycles"),
+                  paste0("Share in ", ways, " at ", rep(years, each = 4),
+                         ifelse(rep(years, each = 4) == 1, " year", " years")), "",
+                  c(t(trace)), reference, exact(reference)))
+  }
+
+  do.call(rbind, c(list(panel_rows), study_rows, list(hesim_rows)))
+})
+
 # Guyot's algorithm: patient data from published curves --------------------------------
 
 if (has("IPDfromKM", "survival")) {

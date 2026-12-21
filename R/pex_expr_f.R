@@ -116,8 +116,8 @@
 # curves can use it (D129).
 .pex_he_funs <- c("rate_to_prob", "prob_to_rate", "rescale_prob",
                   "prob_to_odds", "odds_to_prob", "apply_hr", "apply_rr",
-                  "apply_or", "waning_hr", "lookup", .pex_survival_funs, .pex_curve_funs,
-                  "surv_from_tp")
+                  "apply_or", "competing_prob", "rescale_competing", "waning_hr", "lookup",
+                  .pex_survival_funs, .pex_curve_funs, "surv_from_tp")
 
 .pex_waning_types <- c("linear", "exponential", "instant")
 
@@ -215,15 +215,47 @@
 #' * `apply_rr()`: multiplies a probability by a relative risk. The result
 #'   can exceed 1; PEx Easy stops if it is used as a transition probability.
 #' * `apply_or()`: applies an odds ratio, `odds_to_prob(prob_to_odds(p) * or)`.
+#' * `competing_prob()`: for a state with two or more ways out, the
+#'   probability of leaving by the first way in a cycle, from each way's
+#'   probability alone, the probability of leaving by it in the cycle if it
+#'   were the only way out (as a curve fitted with the other ways censored
+#'   gives it), the way's own first. The probability of leaving,
+#'   \eqn{1 - \prod_k (1 - p_k)}, is shared between the ways in proportion
+#'   to their cumulative hazards in the cycle, \eqn{H_k = -\log(1 - p_k)}.
+#'   This is exact when the hazards keep the same ratio within the cycle, as
+#'   constant hazards do; the probabilities used as they are would count some
+#'   people twice. Ways that are certain on their own (a probability of 1)
+#'   share the probability of leaving equally. Write one for each way, with
+#'   the same probabilities: `competing_prob(p1, p2)` and
+#'   `competing_prob(p2, p1)`.
+#' * `rescale_competing()`: the same from the shares of a cohort that left
+#'   by each way over a period `from`, observed with the ways competing, for
+#'   a period `to`: with constant hazards, the probability of leaving,
+#'   \eqn{1 - (1 - Q)^{to / from}} with \eqn{Q} the sum of the shares, split
+#'   in proportion to the shares. Each share converted on its own with
+#'   `rescale_prob()` would not give the shares back (Gidwani and Russell
+#'   2020). With `alone = TRUE`, it gives the first way's probability alone
+#'   in a period `to`, \eqn{1 - (1 - Q)^{(q_1 / Q)(to / from)}}, which
+#'   `apply_hr()` can change before `competing_prob()` combines the ways.
+#'   `from` and `to` must be named. Shares that add up to more than 1 are
+#'   refused: in a PSA, draw the share that left and each way's part of it
+#'   rather than each share on its own.
 #'
 #' @param rate Non-negative rate per unit of time.
-#' @param prob Probability in \[0, 1\] (\[0, 1) for `prob_to_odds()`).
+#' @param prob Probability in \[0, 1\] (\[0, 1) for `prob_to_odds()`). For
+#'   `competing_prob()`, the first way's probability alone; for
+#'   `rescale_competing()`, its share over the period `from`.
+#' @param ... For `competing_prob()`, the probabilities of the other ways
+#'   out alone; for `rescale_competing()`, their shares over the period
+#'   `from`. In any order.
 #' @param odds Non-negative odds (`Inf` gives 1).
 #' @param time Length of the period the probability or rate refers to.
 #' @param from,to Length of the original and the target period.
 #' @param hr Non-negative hazard ratio.
 #' @param rr Non-negative relative risk.
 #' @param or Non-negative odds ratio.
+#' @param alone `TRUE` for the first way's probability alone in a period
+#'   `to`, rather than with the other ways competing.
 #'
 #' @return A numeric vector.
 #'
@@ -231,12 +263,26 @@
 #'   economic modelling: transformation, translation and appropriate
 #'   application. *PharmacoEconomics*. 2007;25(1):3-6.
 #'
+#'   Gidwani R, Russell LB. Estimating transition probabilities from
+#'   published evidence: a tutorial for decision modelers.
+#'   *PharmacoEconomics*. 2020;38(11):1153-1164.
+#'   \doi{10.1007/s40273-020-00937-z}
+#'
 #' @examples
 #' rate_to_prob(0.1)
 #' prob_to_rate(0.2, time = 5)
 #' rescale_prob(0.2, from = 1, to = 1 / 12)
 #' apply_hr(0.2, hr = 0.7)
 #' apply_or(0.2, or = 1.5)
+#'
+#' # Progression and death, with their probabilities alone in a cycle
+#' competing_prob(0.2, 0.1) # to progression
+#' competing_prob(0.1, 0.2) # to death
+#'
+#' # Of 124 candidates for a transplant, 92 had one and 23 died within 3
+#' # years (Gidwani and Russell 2020): the probabilities in a year
+#' rescale_competing(92 / 124, 23 / 124, from = 3, to = 1)
+#' rescale_competing(23 / 124, 92 / 124, from = 3, to = 1)
 #'
 #' @name pex_conversions
 NULL
@@ -307,6 +353,88 @@ apply_or <- function(prob, or) {
   odds <- prob / (1 - prob)
   out <- odds * or / (1 + odds * or)
   out[prob == 1] <- 1
+  out
+}
+
+# The probabilities or shares of the ways out of a state, the way's own
+# first, each a number in [0, 1] named by its place.
+.pex_check_ways <- function(ways, fn) {
+  for (i in seq_along(ways)) {
+    .pex_check_num(ways[[i]], paste("probability", i), fn, lower = 0, upper = 1)
+  }
+}
+
+# Values recycled to the longest, as a formula's values are (one per run, or
+# per run and cycle); lengths that do not divide the longest are refused.
+# Values of the longest length are kept as they are, so that the result keeps
+# their names and dimensions, as R's arithmetic does. NULL if a value is empty.
+.pex_recycle <- function(values, fn, what) {
+  len <- lengths(values)
+  if (any(len == 0L)) return(NULL)
+  n <- max(len)
+  if (any(n %% len != 0L)) stop(fn, "(): the ", what, " have incompatible lengths.", call. = FALSE)
+  lapply(values, \(v) if (length(v) < n) rep_len(v, n) else v)
+}
+
+#' @rdname pex_conversions
+#' @export
+competing_prob <- function(prob, ...) {
+  ways <- if (missing(prob)) list(...) else list(prob, ...)
+  if (length(ways) < 2L) {
+    stop("competing_prob() needs the probabilities of two or more ways out: the way's own ",
+         "first, then the others'.", call. = FALSE)
+  }
+  .pex_check_ways(ways, "competing_prob")
+  ways <- .pex_recycle(ways, "competing_prob", "probabilities")
+  if (is.null(ways)) return(numeric(0))
+  h <- lapply(ways, \(p) -log1p(-p))
+  total <- Reduce(`+`, h)
+  out <- -expm1(-total) * h[[1L]] / total
+  out[total == 0] <- 0
+  # Ways certain on their own share the cohort equally.
+  inf <- which(is.infinite(total))
+  if (length(inf) > 0L) {
+    certain <- Reduce(`+`, lapply(ways, \(p) p[inf] == 1))
+    out[inf] <- (ways[[1L]][inf] == 1) / certain
+  }
+  out
+}
+
+#' @rdname pex_conversions
+#' @export
+rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
+  if (missing(from) || missing(to)) {
+    stop("rescale_competing(): give the periods by name, as in ",
+         "rescale_competing(0.74, 0.19, from = 3, to = 1).", call. = FALSE)
+  }
+  ways <- if (missing(prob)) list(...) else list(prob, ...)
+  if (length(ways) < 2L) {
+    stop("rescale_competing() needs the shares of two or more ways out: the way's own first, ",
+         "then the others' (for one way, use rescale_prob()).", call. = FALSE)
+  }
+  .pex_check_ways(ways, "rescale_competing")
+  .pex_check_num(from, "from", "rescale_competing", lower = 0, lower_open = TRUE)
+  .pex_check_num(to, "to", "rescale_competing", lower = 0)
+  if (!is.logical(alone) || length(alone) != 1L || is.na(alone)) {
+    stop("rescale_competing(): 'alone' must be TRUE or FALSE.", call. = FALSE)
+  }
+  k <- length(ways)
+  v <- .pex_recycle(c(ways, list(from, to)), "rescale_competing", "shares and periods")
+  if (is.null(v)) return(numeric(0))
+  total <- Reduce(`+`, v[seq_len(k)])
+  over <- total > 1 + .pex_tol_cell
+  if (any(over)) {
+    stop("rescale_competing(): the shares add up to more than 1 (",
+         format(total[which(over)[1L]], digits = 15), ").", call. = FALSE)
+  }
+  share <- v[[1L]] / total
+  share[total == 0] <- 0
+  # The log of the share that stays over `from`, -Inf where no one stays,
+  # times the cycle's part of the period.
+  r <- v[[k + 2L]] / v[[k + 1L]]
+  log_stay <- log1p(-pmin(total, 1))
+  out <- if (alone) -expm1(log_stay * share * r) else share * -expm1(log_stay * r)
+  out[share == 0 | r == 0] <- 0
   out
 }
 
@@ -925,6 +1053,8 @@ surv_spline_normal <- function(time, gamma, knots) {
   env$apply_hr <- apply_hr
   env$apply_rr <- apply_rr
   env$apply_or <- apply_or
+  env$competing_prob <- competing_prob
+  env$rescale_competing <- rescale_competing
   env$waning_hr <- .pex_waning_hr
   env$surv_from_tp <- .pex_surv_from_tp
   env$plogis <- stats::plogis
@@ -1205,6 +1335,38 @@ surv_spline_normal <- function(time, gamma, knots) {
           fail("surv_from_tp() cannot hold another surv_from_tp().")
         }
         walk(args[[1L]])
+      } else if (fname %in% c("competing_prob", "rescale_competing")) {
+        # The ways out unnamed (the first can be named prob), two or more;
+        # rescale_competing()'s periods by name and `alone` as TRUE or FALSE.
+        fun <- if (fname == "competing_prob") competing_prob else rescale_competing
+        m <- tryCatch(as.list(match.call(fun, e))[-1L], error = \(err) NULL)
+        if (is.null(m)) fail(fname, "(): an argument is unknown, extra or given twice.")
+        nms <- names(m) %||% rep("", length(m))
+        named <- c("from", "to", "alone")
+        if (fname == "competing_prob" && any(nms %in% named)) {
+          fail("competing_prob() takes probabilities only; for the shares of a period, use ",
+               "rescale_competing(..., from = , to = ).")
+        }
+        if (!all(nms %in% c("", "prob", named))) {
+          fail(fname, "(): an argument is unknown, extra or given twice.")
+        }
+        if (fname == "rescale_competing" && !all(c("from", "to") %in% nms)) {
+          fail("rescale_competing(): give the periods by name, as in ",
+               "rescale_competing(0.74, 0.19, from = 3, to = 1).")
+        }
+        if (sum(nms %in% c("", "prob")) < 2L) {
+          if (fname == "competing_prob") {
+            fail("competing_prob() needs the probabilities of two or more ways out: the way's ",
+                 "own first, then the others'.")
+          }
+          fail("rescale_competing() needs the shares of two or more ways out: the way's own ",
+               "first, then the others' (for one way, use rescale_prob()).")
+        }
+        alone <- m[["alone"]]
+        if (!is.null(alone) && !(is.logical(alone) && length(alone) == 1L && !is.na(alone))) {
+          fail("rescale_competing(): 'alone' must be TRUE or FALSE, written as such.")
+        }
+        for (a in m) walk(a)
       } else {
         for (a in args) walk(a)
       }

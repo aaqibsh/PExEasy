@@ -30,6 +30,123 @@ test_that("rate and probability helpers reject invalid inputs", {
   expect_error(rate_to_prob(NA_real_), "rate")
 })
 
+test_that("competing_prob() shares a cycle's probability of leaving by the ways' hazards", {
+  h <- -log(1 - c(0.2, 0.1))
+  leave <- 1 - 0.8 * 0.9
+  expect_equal(competing_prob(0.2, 0.1), leave * h[1] / sum(h))
+  expect_equal(competing_prob(0.2, 0.1) + competing_prob(0.1, 0.2), leave)
+  p <- c(0.3, 0.05, 0.12)
+  h <- -log(1 - p)
+  ways <- c(competing_prob(p[1], p[2], p[3]), competing_prob(p[2], p[1], p[3]),
+            competing_prob(p[3], p[2], p[1]))
+  expect_equal(ways, (1 - prod(1 - p)) * h / sum(h))
+  expect_identical(competing_prob(prob = 0.3, 0.05, 0.12), competing_prob(0.3, 0.12, 0.05))
+  r <- c(0.3, 0.1, 0.05)
+  expect_equal(competing_prob(rate_to_prob(r[1], 0.5), rate_to_prob(r[2], 0.5),
+                              rate_to_prob(r[3], 0.5)),
+               r[1] / sum(r) * (1 - exp(-sum(r) * 0.5)))
+  expect_equal(competing_prob(1e-12, 3e-12), 1e-12, tolerance = 1e-10)
+})
+
+test_that("competing_prob() takes its limits where probabilities are 0 or 1", {
+  expect_identical(competing_prob(0, 0), 0)
+  expect_identical(competing_prob(0, 0.3), 0)
+  expect_equal(competing_prob(0.3, 0), 0.3)
+  expect_identical(competing_prob(1, 0.3), 1)
+  expect_identical(competing_prob(0.3, 1), 0)
+  expect_identical(competing_prob(1, 1), 0.5)
+  expect_identical(c(competing_prob(1, 1, 0.2), competing_prob(0.2, 1, 1)), c(0.5, 0))
+  expect_identical(competing_prob(1, 1, 1), 1 / 3)
+})
+
+test_that("competing_prob() recycles its probabilities and refuses what it cannot share", {
+  p1 <- c(0.1, 0.2, 0.3, 0.4)
+  expect_equal(competing_prob(p1, 0.2), vapply(p1, \(x) competing_prob(x, 0.2), 0))
+  expect_equal(competing_prob(c(0.1, 0.2), c(0.3, 0.4, 0.5, 0.6)),
+               c(competing_prob(0.1, 0.3), competing_prob(0.2, 0.4), competing_prob(0.1, 0.5),
+                 competing_prob(0.2, 0.6)))
+  expect_identical(competing_prob(numeric(0), 0.2), numeric(0))
+  expect_error(competing_prob(c(0.1, 0.2, 0.3), c(0.1, 0.2)),
+               "competing_prob(): the probabilities have incompatible lengths.", fixed = TRUE)
+  expect_error(competing_prob(0.2), paste("competing_prob() needs the probabilities of two or",
+                                          "more ways out: the way's own first, then the others'."),
+               fixed = TRUE)
+  expect_error(competing_prob(0.2, 1.2),
+               "competing_prob(): 'probability 2' must be in [0, 1], but 1.2 was given.",
+               fixed = TRUE)
+  expect_error(competing_prob(-0.1, 0.2), "'probability 1' must be in [0, 1]", fixed = TRUE)
+  expect_error(competing_prob(0.2, NA), "competing_prob(): 'probability 2' must be a number.",
+               fixed = TRUE)
+  expect_error(competing_prob(0.2, 0.1, "0.3"), "'probability 3' must be a number.", fixed = TRUE)
+})
+
+test_that("rescale_competing() turns a period's shares into cycles with the ways competing", {
+  q <- c(92, 23) / 124
+  year <- c(rescale_competing(q[1], q[2], from = 3, to = 1),
+            rescale_competing(q[2], q[1], from = 3, to = 1))
+  stay <- 1 - sum(year)
+  expect_equal(stay, (9 / 124)^(1 / 3))
+  expect_equal(year, (1 - stay) * q / sum(q))
+  expect_equal(year * (1 + stay + stay^2), q)
+  expect_equal(rescale_competing(q[1], q[2], from = 3, to = 3), q[1])
+  s <- (9 / 124)^(1 / 36)
+  expect_equal(rescale_competing(q[1], q[2], from = 3, to = 1 / 12) * (1 - s^36) / (1 - s), q[1])
+  alone <- c(rescale_competing(q[1], q[2], from = 3, to = 1, alone = TRUE),
+             rescale_competing(q[2], q[1], from = 3, to = 1, alone = TRUE))
+  expect_equal(alone, 1 - (9 / 124)^(q / sum(q) / 3))
+  expect_equal(c(competing_prob(alone[1], alone[2]), competing_prob(alone[2], alone[1])), year)
+  expect_equal(rescale_competing(c(0.1, 0.2), 0.3, from = 2, to = c(1, 0.5, 0.25, 0.125)),
+               c(rescale_competing(0.1, 0.3, from = 2, to = 1),
+                 rescale_competing(0.2, 0.3, from = 2, to = 0.5),
+                 rescale_competing(0.1, 0.3, from = 2, to = 0.25),
+                 rescale_competing(0.2, 0.3, from = 2, to = 0.125)))
+})
+
+test_that("rescale_competing() takes its limits and refuses shares it cannot turn into cycles", {
+  expect_identical(rescale_competing(0, 0, from = 1, to = 0.5), 0)
+  expect_identical(rescale_competing(0, 0, from = 1, to = 0.5, alone = TRUE), 0)
+  expect_identical(rescale_competing(0.3, 0.2, from = 1, to = 0), 0)
+  expect_identical(rescale_competing(0.3, 0.2, from = 1, to = 0, alone = TRUE), 0)
+  expect_equal(rescale_competing(0.75, 0.25, from = 1, to = 0.5), 0.75)
+  expect_identical(rescale_competing(0, 1, from = 1, to = 0.5, alone = TRUE), 0)
+  expect_identical(rescale_competing(1, 0, from = 2, to = 0.5, alone = TRUE), 1)
+  expect_equal(rescale_competing(0.7, 0.3 + 1e-10, from = 1, to = 1), 0.7)
+  expect_error(rescale_competing(0.74, from = 3, to = 1),
+               paste("rescale_competing() needs the shares of two or more ways out: the way's own",
+                     "first, then the others' (for one way, use rescale_prob())."), fixed = TRUE)
+  periods <- paste("rescale_competing(): give the periods by name, as in",
+                   "rescale_competing(0.74, 0.19, from = 3, to = 1).")
+  expect_error(rescale_competing(0.74, 0.19, 3, 1), periods, fixed = TRUE)
+  expect_error(rescale_competing(0.74, 0.19, from = 3), periods, fixed = TRUE)
+  expect_error(rescale_competing(0.74, 0.19, to = 1), periods, fixed = TRUE)
+  expect_error(rescale_competing(0.74, 0.3, from = 3, to = 1),
+               "rescale_competing(): the shares add up to more than 1 (1.04).", fixed = TRUE)
+  expect_error(rescale_competing(0.74, 0.19, from = 0, to = 1),
+               "rescale_competing(): 'from' must be in (0, Inf], but 0 was given.", fixed = TRUE)
+  expect_error(rescale_competing(0.74, 0.19, from = 3, to = -1), "'to' must be in [0, Inf]",
+               fixed = TRUE)
+  expect_error(rescale_competing(0.74, 1.19, from = 3, to = 1),
+               "rescale_competing(): 'probability 2' must be in [0, 1], but 1.19 was given.",
+               fixed = TRUE)
+  for (alone in list(NA, c(TRUE, FALSE), 1, "TRUE")) {
+    expect_error(rescale_competing(0.74, 0.19, from = 3, to = 1, alone = alone),
+                 "rescale_competing(): 'alone' must be TRUE or FALSE.", fixed = TRUE)
+  }
+})
+
+test_that("competing_prob() and rescale_competing() keep names and dimensions, and show the sum", {
+  expect_identical(names(competing_prob(c(young = 0.2, old = 0.3), 0.1)), c("young", "old"))
+  expect_identical(names(competing_prob(0.1, c(young = 0.2, old = 0.3))), c("young", "old"))
+  expect_identical(dim(competing_prob(matrix(0.1, 2, 3), 0.2)), c(2L, 3L))
+  expect_identical(names(rescale_competing(c(a = 0.2, b = 0.3), 0.1, from = 3, to = 1)),
+                   c("a", "b"))
+  expect_identical(dim(rescale_competing(matrix(0.1, 2, 3), 0.2, from = 3, to = 1, alone = TRUE)),
+                   c(2L, 3L))
+  expect_equal(competing_prob(matrix(0.1, 2, 3), 0.2), matrix(competing_prob(0.1, 0.2), 2, 3))
+  expect_error(rescale_competing(0.6, 0.4 + 2e-9, from = 3, to = 1),
+               "rescale_competing(): the shares add up to more than 1 (1.000000002).", fixed = TRUE)
+})
+
 test_that("waning_hr() in formulas gives WARDEN's waning_hr() for each run and cycle", {
   env <- new.env(parent = .pex_sandbox())
   times <- c(-1, 0, 1.5, 2, 2.25, 3.5, 4.999, 5, 6, 40)
@@ -419,6 +536,69 @@ test_that("the formula checker allows waning_hr() with its four values and a typ
                'waning_hr(hr, "time", 3, 2)' = "text values and other constants are not allowed",
                "waning_hr(x, time, 3, 2)" = "unknown name 'x'",
                'hr + "linear"' = "text values and other constants are not allowed")
+  for (f in names(refused)) {
+    expect_error(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"), refused[[f]],
+                 info = f)
+  }
+})
+
+test_that("competing_prob() and rescale_competing() work in formulas over runs", {
+  env <- new.env(parent = .pex_sandbox())
+  env$p1 <- c(0.1, 0.4)
+  env$p2 <- 0.2
+  env$cycle_length <- 1 / 12
+  ev <- function(f) .pex_eval(.pex_parse(f, "t"), env, 2L, "t")
+  expect_identical(ev("competing_prob(p1, p2)"), competing_prob(c(0.1, 0.4), 0.2))
+  expect_identical(ev("rescale_competing(p2, p1, from = 3, to = cycle_length)"),
+                   rescale_competing(0.2, c(0.1, 0.4), from = 3, to = 1 / 12))
+  alone <- function(a, b) {
+    sprintf("rescale_competing(%s, %s, from = 3, to = cycle_length, alone = TRUE)", a, b)
+  }
+  expect_identical(ev(sprintf("competing_prob(apply_hr(%s, 0.7), %s)", alone("p1", "p2"),
+                              alone("p2", "p1"))),
+                   competing_prob(apply_hr(rescale_competing(c(0.1, 0.4), 0.2, from = 3,
+                                                             to = 1 / 12, alone = TRUE), 0.7),
+                                  rescale_competing(0.2, c(0.1, 0.4), from = 3, to = 1 / 12,
+                                                    alone = TRUE)))
+  expect_error(ev("competing_prob(p1, p2 * 6)"),
+               "t: competing_prob(): 'probability 2' must be in [0, 1], but 1.2 was given.",
+               fixed = TRUE)
+  expect_true(all(c("competing_prob", "rescale_competing") %in% .pex_reserved_names()))
+})
+
+test_that("the formula checker allows the helpers of two or more ways out as they are meant", {
+  syms <- c("p1", "p2", "p3", "q1", "q2", "cycle_length", "t_obs")
+  ok <- c("competing_prob(p1, p2)", "competing_prob(p1, p2, p3)", "competing_prob(prob = p1, p2)",
+          "competing_prob(apply_hr(p1, 0.7), p2)",
+          "rescale_competing(q1, q2, from = 3, to = cycle_length)",
+          "rescale_competing(from = t_obs, to = cycle_length, q1, q2)",
+          "rescale_competing(q1, q2, from = 3, to = cycle_length, alone = TRUE)",
+          "rescale_competing(q1, q2, from = 3, to = cycle_length, alone = FALSE)")
+  for (f in ok) {
+    expect_silent(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"))
+  }
+  periods <- paste0("rescale_competing\\(\\): give the periods by name, as in ",
+                    "rescale_competing\\(0.74, 0.19, from = 3, to = 1\\)")
+  alone <- "rescale_competing\\(\\): 'alone' must be TRUE or FALSE, written as such"
+  twice <- "an argument is unknown, extra or given twice"
+  refused <- c(
+    "competing_prob(p1)" = "competing_prob\\(\\) needs the probabilities of two or more ways out",
+    "rescale_competing(q1, from = 3, to = 1)" =
+      "rescale_competing\\(\\) needs the shares of two or more ways out",
+    "rescale_competing(q1, q2, 3, cycle_length)" = periods,
+    "rescale_competing(q1, q2, from = 3)" = periods,
+    "rescale_competing(q1, q2, from = 3, to = 1, alone = 1)" = alone,
+    "rescale_competing(q1, q2, from = 3, to = 1, alone = p1 > 0.5)" = alone,
+    "rescale_competing(q1, q2, from = 3, to = 1, from = 2)" = paste0("rescale_competing\\(\\): ",
+                                                                     twice),
+    "rescale_competing(q1, q2, from = 3, to = 1, alnoe = TRUE)" = twice,
+    "competing_prob(prob = p1, prob = p2)" = paste0("competing_prob\\(\\): ", twice),
+    "competing_prob(p1, death = p2)" = twice,
+    "competing_prob(p1, p2, from = 3, to = 1)" =
+      "competing_prob\\(\\) takes probabilities only; for the shares of a period, use",
+    "competing_prob(p1, p2, alone = TRUE)" = "competing_prob\\(\\) takes probabilities only",
+    "competing_prob(p1, x)" = "unknown name 'x'",
+    "rescale_competing(q1, q2, from = 3, to = x)" = "unknown name 'x'")
   for (f in names(refused)) {
     expect_error(.pex_check_ast(.pex_parse(f, "t"), syms, character(), "t"), refused[[f]],
                  info = f)

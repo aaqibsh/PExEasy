@@ -10,6 +10,8 @@
 \alias{apply_hr}
 \alias{apply_rr}
 \alias{apply_or}
+\alias{competing_prob}
+\alias{rescale_competing}
 \title{Convert between rates, probabilities and odds}
 \usage{
 rate_to_prob(rate, time = 1)
@@ -27,13 +29,19 @@ apply_hr(prob, hr)
 apply_rr(prob, rr)
 
 apply_or(prob, or)
+
+competing_prob(prob, ...)
+
+rescale_competing(prob, ..., from, to, alone = FALSE)
 }
 \arguments{
 \item{rate}{Non-negative rate per unit of time.}
 
 \item{time}{Length of the period the probability or rate refers to.}
 
-\item{prob}{Probability in [0, 1] ([0, 1) for \code{prob_to_odds()}).}
+\item{prob}{Probability in [0, 1] ([0, 1) for \code{prob_to_odds()}). For
+\code{competing_prob()}, the first way's probability alone; for
+\code{rescale_competing()}, its share over the period \code{from}.}
 
 \item{from, to}{Length of the original and the target period.}
 
@@ -44,6 +52,13 @@ apply_or(prob, or)
 \item{rr}{Non-negative relative risk.}
 
 \item{or}{Non-negative odds ratio.}
+
+\item{...}{For \code{competing_prob()}, the probabilities of the other ways
+out alone; for \code{rescale_competing()}, their shares over the period
+\code{from}. In any order.}
+
+\item{alone}{\code{TRUE} for the first way's probability alone in a period
+\code{to}, rather than with the other ways competing.}
 }
 \value{
 A numeric vector.
@@ -66,6 +81,31 @@ hazards within the period, \eqn{1 - (1 - p)^{HR}}.
 \item \code{apply_rr()}: multiplies a probability by a relative risk. The result
 can exceed 1; PEx Easy stops if it is used as a transition probability.
 \item \code{apply_or()}: applies an odds ratio, \code{odds_to_prob(prob_to_odds(p) * or)}.
+\item \code{competing_prob()}: for a state with two or more ways out, the
+probability of leaving by the first way in a cycle, from each way's
+probability alone, the probability of leaving by it in the cycle if it
+were the only way out (as a curve fitted with the other ways censored
+gives it), the way's own first. The probability of leaving,
+\eqn{1 - \prod_k (1 - p_k)}, is shared between the ways in proportion
+to their cumulative hazards in the cycle, \eqn{H_k = -\log(1 - p_k)}.
+This is exact when the hazards keep the same ratio within the cycle, as
+constant hazards do; the probabilities used as they are would count some
+people twice. Ways that are certain on their own (a probability of 1)
+share the probability of leaving equally. Write one for each way, with
+the same probabilities: \code{competing_prob(p1, p2)} and
+\code{competing_prob(p2, p1)}.
+\item \code{rescale_competing()}: the same from the shares of a cohort that left
+by each way over a period \code{from}, observed with the ways competing, for
+a period \code{to}: with constant hazards, the probability of leaving,
+\eqn{1 - (1 - Q)^{to / from}} with \eqn{Q} the sum of the shares, split
+in proportion to the shares. Each share converted on its own with
+\code{rescale_prob()} would not give the shares back (Gidwani and Russell
+2020). With \code{alone = TRUE}, it gives the first way's probability alone
+in a period \code{to}, \eqn{1 - (1 - Q)^{(q_1 / Q)(to / from)}}, which
+\code{apply_hr()} can change before \code{competing_prob()} combines the ways.
+\code{from} and \code{to} must be named. Shares that add up to more than 1 are
+refused: in a PSA, draw the share that left and each way's part of it
+rather than each share on its own.
 }
 }
 \examples{
@@ -75,9 +115,23 @@ rescale_prob(0.2, from = 1, to = 1 / 12)
 apply_hr(0.2, hr = 0.7)
 apply_or(0.2, or = 1.5)
 
+# Progression and death, with their probabilities alone in a cycle
+competing_prob(0.2, 0.1) # to progression
+competing_prob(0.1, 0.2) # to death
+
+# Of 124 candidates for a transplant, 92 had one and 23 died within 3
+# years (Gidwani and Russell 2020): the probabilities in a year
+rescale_competing(92 / 124, 23 / 124, from = 3, to = 1)
+rescale_competing(23 / 124, 92 / 124, from = 3, to = 1)
+
 }
 \references{
 Fleurence RL, Hollenbeak CS. Rates and probabilities in
 economic modelling: transformation, translation and appropriate
 application. \emph{PharmacoEconomics}. 2007;25(1):3-6.
+
+Gidwani R, Russell LB. Estimating transition probabilities from
+published evidence: a tutorial for decision modelers.
+\emph{PharmacoEconomics}. 2020;38(11):1153-1164.
+\doi{10.1007/s40273-020-00937-z}
 }

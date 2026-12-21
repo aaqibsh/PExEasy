@@ -1070,6 +1070,43 @@ test_that("surv_from_tp() stops at a cycle whose probability is not between 0 an
   expect_equal(unname(pex_run(m)$trace$A[, "PF"]), c(1, 0.9, 0, 0))
 })
 
+test_that("competing_prob() and rescale_competing() give the closed forms of three ways out", {
+  h <- 0.25
+  n <- 40
+  ways <- c("Progressed", "Transplant", "Dead")
+  m <- pex_model(
+    name = "Three ways out",
+    settings = pex_settings(cycle_length = h, n_cycles = n, discount_costs = 0,
+                            discount_effects = 0),
+    states = data.frame(name = c("Stable", ways), dead = c(FALSE, FALSE, FALSE, TRUE)),
+    strategies = c("Rates", "Shares"),
+    parameters = data.frame(name = c("r1", "r2", "r3", "q1", "q2", "q3"),
+                            value = c(0.3, 0.1, 0.05, 0.5, 0.2, 0.1)),
+    calculations = data.frame(name = c("p1", "p2", "p3"), description = "",
+                              expression = sprintf("rate_to_prob(r%d, cycle_length)", 1:3)),
+    transitions = data.frame(
+      strategy = rep(c("Rates", "Shares", NA), c(4, 4, 3)),
+      from = c(rep("Stable", 8), ways), to = c(rep(c("Stable", ways), 2), ways),
+      expression = c("C", "competing_prob(p1, p2, p3)", "competing_prob(p2, p1, p3)",
+                     "competing_prob(p3, p1, p2)", "C",
+                     "rescale_competing(q1, q2, q3, from = 2, to = cycle_length)",
+                     "rescale_competing(q2, q3, q1, from = 2, to = cycle_length)",
+                     "rescale_competing(q3, q1, q2, from = 2, to = cycle_length)", "1", "1", "1")),
+    state_values = data.frame(state = "Stable", value = c("utility", "cost"),
+                              expression = c("1", "0")))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  res <- pex_run(m)
+  t <- (0:n) * h
+  r <- c(0.3, 0.1, 0.05)
+  q <- c(0.5, 0.2, 0.1)
+  expect_equal(unname(res$trace$Rates),
+               cbind(exp(-sum(r) * t), outer(1 - exp(-sum(r) * t), r / sum(r))),
+               tolerance = 1e-12)
+  expect_equal(unname(res$trace$Shares),
+               cbind((1 - sum(q))^(t / 2), outer(1 - (1 - sum(q))^(t / 2), q / sum(q))),
+               tolerance = 1e-12)
+})
+
 test_that("keep_trace gives the shares at each cycle boundary for every run", {
   models <- list(pex_test_three_state(), pex_example("sick_sicker_time"), pex_test_psm())
   changed <- c("base_rate", "r_S1S2_scale", "r_pfs")

@@ -396,6 +396,17 @@ test_that("help lists the waning hazard ratio and the curves built cycle by cycl
   expect_match(ui, "surv_from_tp(p)", fixed = TRUE)
 })
 
+test_that("help lists the helpers of two or more ways out of a state", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  ui <- as.character(.pex_ui())
+  expect_match(ui, "competing_prob(prob, ...)", fixed = TRUE)
+  expect_match(ui, "competing_prob(p_progress, p_death)", fixed = TRUE)
+  expect_match(ui, "rescale_competing(prob, ..., from, to, alone = FALSE)", fixed = TRUE)
+  expect_match(ui, "rescale_competing(q_transplant, q_death, from = 3, to = cycle_length)",
+               fixed = TRUE)
+})
+
 test_that("server edits the curves and switches the model type", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
