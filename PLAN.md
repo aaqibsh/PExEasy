@@ -84,7 +84,7 @@ simulations, credited in the package, its citation and its website.
   later agreed changes contradict, and one limit of a WARDEN function; none
   points to a problem in PEx Easy's code (question A1).
 - `R CMD check` finds no problems in the package code (last run after
-  10.57; 10.64 repeats it).
+  10.57; the next run is at the testing step before the launch, D144).
 - 142 decisions logged in `DECISIONS.md`, 20 built-in examples (13 of them
   from WARDEN's articles), 81 PEx Easy functions.
 
@@ -93,15 +93,18 @@ simulations, credited in the package, its citation and its website.
 With your answers in, the next steps are these (section 5 has the full
 plan):
 
-1. **10.64: `R CMD check`** after batches 10.58 to 10.63 (routine).
-2. **The 67 test changes** of `progress.md` 5.1 (A1), which also bring
+1. **The 67 test changes** of `progress.md` 5.1 (A1), which also bring
    the cost-effectiveness plane's line under the plot (change 53) and
    `[[` in simulation formulas (change 66), and unblock 9.12b, results
    over time for simulations.
-3. **Simulation models built on the web** (section 3, D): built, checked
+2. **Simulation models built on the web** (section 3, D): built, checked
    and saved in the browser, and run in the local version.
-4. **The launch:** the checks; then you name the maintainer, merge into
-   `main` and turn on GitHub Pages.
+3. **Any other changes you want before going online.**
+4. **The big tests, once** (D144): the full test suite, `R CMD check`
+   (in place of 10.64), the web check and the full cross-check, then a
+   code review; problems they find are fixed before your approval.
+5. **The launch:** you approve the web version, name the maintainer,
+   merge into `main` and turn on GitHub Pages.
 
 Then, as updates: WARDEN's corrections (A2), the reports (A3),
 simulations run in the browser, and the improvements of section 4.
@@ -139,7 +142,10 @@ easy to miss.
 runs now, we are now building." Recorded as: all 67 changes are made as
 written in `progress.md` 5.1 when building resumes (nothing changes during
 this pause, as you said in C1), and the test suite is not run while we
-build; it runs at the testing step.
+build; it runs at the testing step. Refined later (D144): the big tests
+(the full test suite, `R CMD check`, the web check and the full
+cross-check) wait for the testing step before you approve the web
+version.
 
 #### A2. What should we do about the problems found in WARDEN?
 
@@ -667,26 +673,31 @@ Section 1 describes the result. In batches, as logged in `progress.md`:
 
 ### 5.2 Before the website goes public
 
-1. **10.64:** `R CMD check` after 10.58 to 10.63.
-2. **The 67 test changes** (A1), as written in `progress.md` 5.1,
+1. **The 67 test changes** (A1), as written in `progress.md` 5.1,
    including change 11 (the HIV example's discount timing shown in both
    views), 47 (the paths table's decimals), 53 (the cost-effectiveness
    plane's line under the plot, with two lines of code) and 66 (`[[` in
    simulation formulas). No test runs while building.
-3. **Simulation models on the web** (D): they open, are built, checked
+2. **Simulation models on the web** (D): they open, are built, checked
    and saved in the browser; "Run" offers the model file and an R script
-   with short instructions; the web check covers it. About 1 batch.
-4. **Small items that go public with the website** (my suggestion, as
+   with short instructions; the web check is extended to cover them (it
+   runs at the testing step). About 1 batch.
+3. **Small items that go public with the website** (my suggestion, as
    they matter from the first public day): the note before a link is
    copied (D73), and the web check in the website's workflow (D117).
-5. **The testing step:** the full test suite, `R CMD check` and the web
-   check, then a code review of the changes since 10.63.
-6. **The launch, by you:** name the maintainer (D81); merge the
-   development branch into `main` (or ask me to); turn on GitHub Pages
-   (the repository's Settings, Pages, deploy from the branch
-   `gh-pages`). The site is then at https://aaqibsh.github.io/PExEasy/
-   and the app at https://aaqibsh.github.io/PExEasy/app/, saying that
-   simulations run in the local version for now.
+4. **Any other changes you want before going online** (D144), each
+   tested on its own files only.
+5. **The testing step, once** (D144): the full test suite, `R CMD check`
+   (in place of 10.64, planned after 10.63), the web check and the full
+   cross-check, then a code review of the changes since 10.63. Problems
+   they find are fixed and checked again before your approval.
+6. **The launch, by you:** approve the web version; name the maintainer
+   (D81); merge the development branch into `main` (or ask me to); turn
+   on GitHub Pages (the repository's Settings, Pages, deploy from the
+   branch `gh-pages`). The site is then at
+   https://aaqibsh.github.io/PExEasy/ and the app at
+   https://aaqibsh.github.io/PExEasy/app/, saying that simulations run
+   in the local version for now.
 
 ### 5.3 After the launch, as updates
 
@@ -752,7 +763,10 @@ Section 1 describes the result. In batches, as logged in `progress.md`:
 Each batch follows the workflow of `.claude/CLAUDE.md` (design,
 specification, plan, plan review, tests, implementation, testing, code
 review), is logged in `progress.md`, records its decisions in
-`DECISIONS.md`, and is committed to the development branch. While
-building before the launch, the full test suite is not run (A1); it runs
-at the testing step (item 5), and each update after the launch runs its
-own tests at its testing step, as the workflow says.
+`DECISIONS.md`, and is committed to the development branch. At its
+testing step a batch runs only the tests of the files it changes, and the
+67 test changes are applied without test runs (A1). The big tests (the
+full test suite, `R CMD check`, the web check and the full cross-check)
+run once, after every change wanted before going online and before your
+approval (item 5, D144). After the launch an update goes online when it
+is merged into `main`, so its big tests run once, before that merge.

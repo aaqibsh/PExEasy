@@ -139,15 +139,14 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- PEx Easy: test fixes 1-67 (`progress.md` 5.1) approved (D143): apply as written
-- Next (PLAN.md 5, D143): 10.64, test fixes, simulations built on the web, launch; then A2
+- Next (PLAN.md 5.2): test fixes 1-67 as written (`progress.md` 5.1, no runs), web simulations, other changes; big tests (suite, R CMD check, web check, cross-check) once, before web approval (D144); then A2
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45; report, A3)
 - WARDEN's per-patient seeds give dependent, biased draws (D103; fix approved, A2); then 10.12
 - WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
 - WARDEN's changing curves (D115; fix approved): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), loops for ever with dt <= 0 (refused, as are a `max_time` of Inf, a `start_time` not before it and over a million steps: numbers before the run, other formulas as they run, `.pex_qtimecov_checks`), takes any luck, `a` and `b` (checked since 10.36, `.pex_qtimecov_pars`), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid, `luck_adj()` lengths (checked since 10.38)
 - WARDEN's results summaries (D116; fix approved): `ceac_des()` gives 0 where a sample's net benefits are all <= 0, PSA ICERs are means of ratios, unclear errors for an unknown arm, failed (NULL) simulations and one threshold, `summary_results_sens()` uses the first analysis's simulation count, `evpi_des()` repeats rows; PEx Easy does not call them
 - Post-v1: referenced definitions behind the "i" buttons
-- After 10.39 (D126): `rpoisgamma()` and `draw_tte()` give R's own messages for text; R's draws use the first of several parameter values (D126 [discuss]); WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`
+- After 10.39 (D126): `rpoisgamma()` and `draw_tte()` give R's own messages for text; R's draws use the first of several parameter values (D126, planned); WARDEN's `extract_from_reactions()` fails on `qtimecov()`'s `function(.time)`
 - Postponed (D143): PLAN.md 5.4
 
 ### Test scenarios not yet completed

@@ -5770,7 +5770,26 @@ later), **Open** (needs your input before going further).
   merges into `main`, turns on GitHub Pages and names the maintainer
   (D81). WARDEN's corrections, the reports, simulations run in the
   browser and the planned improvements follow as updates.
+- **Changed by D144:** 10.64 joins the testing step before the user
+  approves the web version.
 - **Terms:** "the desktop app" of earlier decisions is the local
   version: the PExEasy package installed in R and started with
   `run_pexeasy()`, which opens in a browser but runs on the user's own
   R, with the engine and every core.
+
+### D144. Big tests only before the web approval — Adopted
+- **What:** the user's words: "don't do big tests (until before we
+  finally approve for the web version) so if we have more changes we do
+  that before going online". The big tests are the full test suite,
+  `R CMD check`, the web check (D117) and the full cross-check
+  (`tools/pex_crossvalidate.R`). They run once, at the testing step
+  before the user approves the web version, after every change wanted
+  before going online (PLAN.md 5.2, item 5); problems they find are
+  fixed and checked again before the approval. 10.64, the `R CMD check`
+  planned after 10.63, joins that step.
+- **While building:** at its testing step a batch runs only the tests of
+  the files it changes; the 67 test changes are applied without test
+  runs (A1).
+- **After the launch:** an update goes online when it is merged into
+  `main`, so its big tests run once, before that merge (inferred from
+  the same words).

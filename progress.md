@@ -22545,3 +22545,13 @@ maintainer, merges into `main` and turns on GitHub Pages. After the
 launch (5.3): 9.12b, WARDEN's corrections and 10.12, the reports,
 simulations run in the browser after a timed trial run, and the
 improvements of PLAN.md section 4.
+
+Testing rule (21 December 2026, D144). The user asked: "don't do big
+tests (until before we finally approve for the web version) so if we have
+more changes we do that before going online". The full test suite, R CMD
+check, the web check and the full cross-check run once, at the testing
+step before the user approves the web version, after every change wanted
+before going online; 10.64 joins that step. While building, a batch runs
+only the tests of the files it changes, and the 67 test changes are
+applied without test runs (A1). Next: the 67 test changes, then
+simulation models built on the web (PLAN.md 5.2).
