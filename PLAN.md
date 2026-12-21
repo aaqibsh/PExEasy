@@ -103,8 +103,9 @@ plan):
 4. **The big tests, once** (D144): the full test suite, `R CMD check`
    (in place of 10.64), the web check and the full cross-check, then a
    code review; problems they find are fixed before your approval.
-5. **The launch:** you approve the web version, name the maintainer,
-   merge into `main` and turn on GitHub Pages.
+5. **The launch:** my view of the information the website needs; then
+   you approve the web version, merge into `main` and turn on GitHub
+   Pages. Contributors' names can stay out for now (D145).
 
 Then, as updates: WARDEN's corrections (A2), the reports (A3),
 simulations run in the browser, and the improvements of section 4.
@@ -503,7 +504,9 @@ in the order of section 5.
   are.
 - D81, the maintainer: the placeholder stays while we build; the name is
   decided before the web release and before any CRAN submission ("Keep
-  building, and decide before web release and CRAN submission").
+  building, and decide before web release and CRAN submission"). Then
+  (D145): the website may go public without contributors' names for now,
+  and I give my view of the information it needs at the launch.
 - Everything else in the list below is kept or postponed, as the line
   "Answered (D143)" at the end of each decision in `DECISIONS.md` says.
 
@@ -691,13 +694,14 @@ Section 1 describes the result. In batches, as logged in `progress.md`:
    (in place of 10.64, planned after 10.63), the web check and the full
    cross-check, then a code review of the changes since 10.63. Problems
    they find are fixed and checked again before your approval.
-6. **The launch, by you:** approve the web version; name the maintainer
-   (D81); merge the development branch into `main` (or ask me to); turn
-   on GitHub Pages (the repository's Settings, Pages, deploy from the
-   branch `gh-pages`). The site is then at
-   https://aaqibsh.github.io/PExEasy/ and the app at
-   https://aaqibsh.github.io/PExEasy/app/, saying that simulations run
-   in the local version for now.
+6. **The launch, by you:** first my view of the information the website
+   needs (D145: contributors' names can stay out for now; the credits to
+   WARDEN's author stay); then approve the web version; merge the
+   development branch into `main` (or ask me to); turn on GitHub Pages
+   (the repository's Settings, Pages, deploy from the branch
+   `gh-pages`). The site is then at https://aaqibsh.github.io/PExEasy/
+   and the app at https://aaqibsh.github.io/PExEasy/app/, saying that
+   simulations run in the local version for now.
 
 ### 5.3 After the launch, as updates
 

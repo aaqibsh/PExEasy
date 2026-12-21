@@ -2217,6 +2217,8 @@ later), **Open** (needs your input before going further).
   stays copied and is corrected (A2a); one source, two builds (B2c); the
   maintainer is named before the web release and before any CRAN
   submission.
+- **Changed by D145:** the website may go public without contributors'
+  names for now; CRAN still needs a named maintainer.
 
 ### D82. Which WARDEN functions PEx Easy reuses — Adopted
 
@@ -5793,3 +5795,22 @@ later), **Open** (needs your input before going further).
 - **After the launch:** an update goes online when it is merged into
   `main`, so its big tests run once, before that merge (inferred from
   the same words).
+
+### D145. Going online without contributors' names, for now — Adopted
+- **What:** the user's words: "opine (later when going online) on what
+  all info is needed, I plan to share it without specifying names of
+  contributors (at the moment)". The website may go public with PEx
+  Easy's maintainer unnamed. At the launch I give my view of the
+  information the website needs (who to contact, where to report a
+  problem, the license, the credits, how data is handled, what results
+  may be used for), and the user decides.
+- **What stays:** the credits to WARDEN's author and contributors and to
+  the methods PEx Easy reimplements (`inst/COPYRIGHTS`, `inst/CITATION`,
+  `?PExEasy`, the README): GPL 3 asks that copyright notices be kept, and
+  these are not the names of PEx Easy's contributors.
+- **To weigh at the launch:** the website's address carries the GitHub
+  account's name (`aaqibsh.github.io`), and the public repository shows
+  its owner; the placeholder `maintainer@example.com` would appear on the
+  site's pages, where a project name with a contact route (such as the
+  repository's issues) may read better. CRAN still needs a named
+  maintainer (D81).

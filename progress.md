@@ -22555,3 +22555,12 @@ before going online; 10.64 joins that step. While building, a batch runs
 only the tests of the files it changes, and the 67 test changes are
 applied without test runs (A1). Next: the 67 test changes, then
 simulation models built on the web (PLAN.md 5.2).
+
+Building resumes (21 December 2026). The user said "Go ahead, and opine
+(later when going online) on what all info is needed, I plan to share
+it without specifying names of contributors (at the moment)". Recorded
+as D145: the website may go public without contributors' names for now;
+the credits to WARDEN's author and contributors stay; at the launch I
+give my view of the information the website needs. Work goes on with
+PLAN.md 5.2: the 67 test changes of 5.1, then simulation models built
+on the web.
