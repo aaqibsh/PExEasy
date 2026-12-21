@@ -22830,3 +22830,138 @@ dialog closed, nothing to save and no console or page error. Also
 changed: `run_pexeasy()`'s help and two comments that said simulations
 were desktop only, and NEWS, the article, PLAN.md, CLAUDE.md and the
 function index. The web check runs at the testing step (D144).
+
+### 11.3 The note with a link and the web check (PLAN.md 5.2 step 3)
+
+The user's answers (D143): before a link is copied, the app says that
+anyone with it can open the model (D73); the website's workflow runs
+the web check before each publication, a merge into `main`, and not on
+everyday work (D117). PLAN.md 5.2 brings both before the launch, as
+they matter from the first public day.
+
+Where things stand. *Share as a link* (web version only) says, above
+its button, that the model is stored in the link and that anyone with
+the link can open it; the link and *Copy link* then appear in a box
+that `pex-web.js` shows while a link exists and hides when the model
+changes. Nothing is said where the link is shown, and nothing says that
+a link has no password, does not expire and stays in browser histories
+and messages (D73's [discuss]). The workflow (`pkgdown.yaml`) builds the
+site, builds the web version into `docs/app` and deploys `docs/` to
+`gh-pages` on every event but pull requests, with no check between.
+
+Specification.
+
+- The note (web version, both views): the box that appears with the
+  link holds, above the link and *Copy link*, a warning: "Anyone who
+  has this link can open the model, with all its inputs, including any
+  patient data. The link has no password and does not expire, and it
+  stays in browser histories and in the emails and chats it is sent in.
+  Share it only with people who may see the model." It appears and
+  goes with the link, so it is seen whenever a link can be copied, and
+  screen readers read it at the link. The card's paragraph keeps what a
+  link is (the model stored in the link, not on a server) and that a
+  change needs a new link, and no longer says who can open it, which
+  the note now says.
+- The web check (D117): the step "link" also waits for the note to be
+  shown with R's text.
+- The workflow: between the web build and the deployment, and only
+  when the deployment runs (not for pull requests), it sets up Node
+  (the current long-term support version), installs Playwright and its
+  Chromium with the libraries Chromium needs, and runs
+  `Rscript tools/check_pexeasy_web.R docs/app` (at most 30 minutes). A
+  failing check fails the job before the deployment, so the website
+  keeps its last checked version. The check needs pkgload and jsonlite,
+  which the workflow installs (pkgload named in `extra-packages`, as it
+  comes now only with testthat), and a C++ compiler for WARDEN's code.
+
+Plan.
+
+1. `R/pex_app_f.R`: `.pex_share_warning`, the note's text, beside
+   `.pex_web_run_note`; in `.pex_ui()`, the box `.pex-share` holds the
+   note (`div#pex-share-warning.alert.alert-warning.pex-share-warning`,
+   which the link's text box names in `aria-describedby`) and a row
+   `div.pex-share-row` with the link and the button; the card's
+   paragraph as above.
+2. `inst/pexeasy/www/pex.css`: the flex layout moves from `.pex-share`
+   to `.pex-share-row`; `.pex-share` keeps the space above it.
+   `pex-web.js` needs no change: it fills `.pex-share-url` and shows or
+   hides `.pex-share`, which now holds the note.
+3. `tools/check_pexeasy_web.R`: `expected$link_note` is
+   `.pex_share_warning`; its header names the note and says that the
+   website's workflow runs the check. `tools/check_pexeasy_web.js`: the
+   step "link" waits for `.pex-share-warning` to be shown with that
+   text; the header says so.
+4. `.github/workflows/pkgdown.yaml`: the three steps, each with the
+   deployment's condition; `any::pkgload` in `extra-packages`.
+5. Documents: NEWS (the bullet on links), the article's passage on
+   links, D73 and D117 (notes), PLAN.md 5.2 step 3, CLAUDE.md, the
+   function index and this section.
+
+New test blocks, in `test-pex_app_f.R`:
+
+- "the web version says who can open a link in the box that shows it",
+  after the blocks on links
+- "the website's workflow checks the web version before it publishes
+  it", after the blocks on the web build's sources: the check's step
+  comes after the web build and before the deployment, and has the
+  deployment's condition (it skips where the workflow file is absent,
+  as in an installed package)
+
+Plan review, against the specification and the rules:
+
+- D143's wording: the note is in the box that holds the link and *Copy
+  link*, so no link can be copied without it, and it says what D73's
+  [discuss] named: anyone with the link, no password, no expiry,
+  browser histories and messages. A simulation's table of patient data
+  is one of its inputs, so its links carry it, as its files do: the
+  note names patient data, and D73 asks whether links should leave such
+  tables out (page 6a's data are in no model yet, D77).
+- "Not on everyday work": pull requests build the site and the web
+  version, as now, but neither check nor deploy them; pushes to `main`,
+  releases and runs by hand check, then deploy.
+- No new dependency of the package: the workflow installs Node and
+  Playwright for itself, unpinned, as the check's header says, so that
+  Chromium's libraries follow the runner's Ubuntu; the global
+  `playwright` command installs the browser of the version the check
+  then loads (`npm root -g`).
+- The check writes only in temporary folders, so the deployed `docs/`
+  is what was built and checked. It adds a few minutes per
+  publication: Node tools and Chromium, the package compiled by
+  `pkgload::load_all()`, and the check itself (about 70 s here).
+- The existing block on links checks only `share_create` and
+  `pex-share-url`, which stay; the new block reads the note inside the
+  box. The test file stays ASCII; the workflow's rocket is UTF-8 and
+  is not matched.
+- D144: the two new blocks and the two blocks on links run alone, a
+  browser probe (the local server with the web option) checks the note
+  and its layout, and Python's yaml reads the workflow; the web check
+  itself runs at the testing step.
+
+Status, 2026-12-21: built as planned, with two changes. The link's
+text box names the note in `aria-describedby`, so that screen readers
+read it at the link too. The note first said nothing of patient data,
+as if models held none; a simulation's table of patient data (D86) is
+one of its inputs, saved in its files and so in its links, so the
+note says "including any patient data", and D73 asks whether links
+should leave such tables out ([discuss]). The two new blocks pass (13
+expectations) in the C and C.UTF-8 locales, as do the two blocks on
+links; before the change they failed (no note, no step). Each fails
+when its target is broken on purpose: the check's step after the
+deployment, without its condition or gone, and the note out of the
+box. The new workflow block at first could not pass: `vapply()` kept
+the steps' numbers as names, which differ between the two steps, so
+their conditions compared unequal; it now drops them (`USE.NAMES =
+FALSE`). Python's yaml reads the workflow, with its steps in order. A
+browser probe (the local server with the web option, HIV): before
+*Create link*, the box and its note are hidden; after it, the note is
+shown above the link and *Copy link*, with R's text, and the link
+has 3,528 characters; a change of the model's name hides both; no
+console or page error; 400 pixels wide, the note, the link and the
+button stay within the card.
+The whole of `test-pex_app_f.R` (134 blocks, 935 expectations) fails
+only in items 70 to 75 (eight expectations), as before. It ran before
+the last two changes, so the four blocks above, which include the
+only ones that read the box, ran again after them and pass.
+The web check, which now reads the note, runs at the testing step
+(D144); the workflow's new steps run first on GitHub, when the website
+is next built (a merge into `main` or a run by hand).

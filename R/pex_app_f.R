@@ -71,6 +71,14 @@ pexeasy_app <- function(model = NULL) {
   "In the web version, a simulation runs in R on your computer: press Run simulation",
   "(in the Status panel) for the files and the steps.")
 
+# What the web version says with each link it makes, before the link can be
+# copied (D73).
+.pex_share_warning <- paste(
+  "Anyone who has this link can open the model, with all its inputs, including any",
+  "patient data. The link has no password and does not expire, and it stays in browser",
+  "histories and in the emails and chats it is sent in. Share it only with people who",
+  "may see the model.")
+
 # The web version's dialog for running a simulation in R on the user's
 # computer (D146): the model file opened in PEx Easy, for every result and
 # analysis, or the R script run by WARDEN from CRAN, for the base case.
@@ -2138,18 +2146,25 @@ pexeasy_app <- function(model = NULL) {
   share <- if (isTRUE(getOption("pexeasy.web"))) list(
     bslib::card(bslib::card_header("Share as a link"),
                 shiny::p("A link that opens this model in PEx Easy on the web. The model",
-                         "is stored in the link itself, not on a server, so anyone with",
-                         "the link can open it. Make a new link after changing the model."),
+                         "is stored in the link itself, not on a server. Make a new link",
+                         "after changing the model."),
                 shiny::actionButton("share_create", "Create link", class = "btn-primary"),
-                # pex-web.js shows the link here; these have no id, so they are
-                # not Shiny inputs.
+                # pex-web.js shows the link here, with the note on who can open it,
+                # which screen readers also read at the link; the link and its button
+                # have no id, so they are not Shiny inputs.
                 shiny::div(class = "pex-share", hidden = NA,
-                           shiny::tags$input(type = "text", readonly = NA,
-                                             class = "form-control pex-share-url",
-                                             `aria-label` = "Link to this model"),
-                           shiny::tags$button(type = "button",
-                                              class = "btn btn-outline-secondary pex-share-copy",
-                                              "Copy link")),
+                           shiny::div(id = "pex-share-warning",
+                                      class = "alert alert-warning py-2 mb-2 pex-share-warning",
+                                      .pex_share_warning),
+                           shiny::div(class = "pex-share-row",
+                                      shiny::tags$input(type = "text", readonly = NA,
+                                                        class = "form-control pex-share-url",
+                                                        `aria-label` = "Link to this model",
+                                                        `aria-describedby` = "pex-share-warning"),
+                                      shiny::tags$button(
+                                        type = "button",
+                                        class = "btn btn-outline-secondary pex-share-copy",
+                                        "Copy link"))),
                 shiny::uiOutput("share_note")))
   export <- shiny::tagList(
     .pex_guided("export"),

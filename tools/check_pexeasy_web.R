@@ -14,12 +14,13 @@
 # methods, the analysis settings of the model saved after the PSA, a survival
 # curve made from its parameters, the points read off a Kaplan-Meier figure,
 # the curve traced on another by its color, a set of samples read from a file
-# with the PSA that draws it, a PSA made elsewhere read from files, and the
-# model file and R script that Run simulation gives for a simulation opened
-# from a file (D146).
+# with the PSA that draws it, a PSA made elsewhere read from files, the model
+# file and R script that Run simulation gives for a simulation opened from a
+# file (D146), and the note shown with a link (D73).
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
-# passes, 1 otherwise.
+# passes, 1 otherwise. The website's workflow (.github/workflows/pkgdown.yaml)
+# runs this check on docs/app before each deployment (D117).
 #
 # Needs pkgload (installed with devtools), the R packages of the build when
 # building, and Node.js 18 or later with its Playwright package and Chromium:
@@ -220,6 +221,8 @@ main <- function(args) {
   saved_file <- file.path(work, "saved.json")
   pex_write_json(saved, saved_file)
   expected$hiv$saved_file <- normalizePath(saved_file)
+  # The note shown with a link, before it can be copied (D73).
+  expected$link_note <- .pex_share_warning
 
   # A Weibull curve made on page 6a (A curve from its parameters) while the
   # THR model is open, with the card's other choices as the page first shows

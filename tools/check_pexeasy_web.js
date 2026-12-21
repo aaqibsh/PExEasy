@@ -15,7 +15,8 @@
 // curve of another by its color, adds a set of samples from a file and runs
 // the PSA that draws it, reads a PSA made elsewhere from files, opens a
 // simulation file and downloads the model file and R script that Run
-// simulation gives for it (D146), and opens a link in a new page. What the
+// simulation gives for it (D146), and makes a link, shown with its note on
+// who can open it (D73), and opens it in a new page. What the
 // app shows must be what R computes, and opening a model must not ask first
 // once its changes are saved, nor leave a step to undo or a change to save.
 // A console error, a page error or a request to another host fails the
@@ -365,7 +366,7 @@ async function main() {
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
   for (const key of ["hiv", "thr", "tree", "psa", "curve", "figure", "traced", "samples",
-                     "external", "simulation"]) {
+                     "external", "simulation", "link_note"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
@@ -469,7 +470,14 @@ async function main() {
       link = await waitUntil("a link to the model",
                              () => frame.inputValue(".pex-share-url", { timeout: POLL }),
                              (v) => v.startsWith(url + "#model="));
-      return "a link of " + link.length + " characters";
+      // The note on who can open the link is shown with it (D73).
+      await waitUntil("the note " + show(expected.link_note) + " shown with the link",
+                      () => frame.evaluate(() => {
+                        const note = document.querySelector(".pex-share-warning");
+                        return note === null || note.getClientRects().length === 0 ? ""
+                          : note.innerText.trim();
+                      }), (text) => text === expected.link_note);
+      return "a link of " + link.length + " characters, shown with the note on who can open it";
     });
     await run("THR example", async () => {
       await openExample(frame, "thr", thr);

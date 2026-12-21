@@ -33,7 +33,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgdown, any::shinylive, local::.
+          extra-packages: any::pkgdown, any::shinylive, any::pkgload, local::.
           needs: website
 
       - name: Build site
@@ -44,6 +44,26 @@ jobs:
       # browser (Shinylive and webR). After the site, which cleans docs/.
       - name: Build the PEx Easy web app
         run: Rscript tools/build_pexeasy_web.R docs/app
+
+      # Before each publication, not for pull requests (D117): the web app is
+      # driven in headless Chromium and compared with what R computes, and a
+      # failing check stops the job before the deployment.
+      - name: Set up Node for the web check
+        if: github.event_name != 'pull_request'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: Install Playwright and Chromium for the web check
+        if: github.event_name != 'pull_request'
+        run: |
+          npm install -g playwright
+          playwright install --with-deps chromium
+
+      - name: Check the PEx Easy web app
+        if: github.event_name != 'pull_request'
+        timeout-minutes: 30
+        run: Rscript tools/check_pexeasy_web.R docs/app
 
       - name: Deploy to GitHub pages 🚀
         if: github.event_name != 'pull_request'

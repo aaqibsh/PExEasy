@@ -691,6 +691,7 @@ Section 1 describes the result. In batches, as logged in `progress.md`:
 3. **Small items that go public with the website** (my suggestion, as
    they matter from the first public day): the note before a link is
    copied (D73), and the web check in the website's workflow (D117).
+   **Done** (`progress.md` 11.3).
 4. **Any other changes you want before going online** (D144), each
    tested on its own files only.
 5. **The testing step, once** (D144): the full test suite, `R CMD check`

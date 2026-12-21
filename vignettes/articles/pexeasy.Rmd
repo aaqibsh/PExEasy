@@ -2138,8 +2138,11 @@ pex_changes(m, m2)
 The web version also shares models as links: *Share as a link* on its *Save
 and export* page creates a link that holds the whole model, compressed, after
 `#model=`. Browsers do not send that part of a link to the web host, so the
-model is stored only in the link, and anyone with the link can open it.
-Opening the link opens the model in the app, checked as a model file is.
+model is stored only in the link, and anyone with the link can open it, with
+any patient data it holds. The app says so with each link, before it can be
+copied: a link has no password, does not expire, and stays in browser histories
+and in the emails and chats it is sent in. Opening the link opens the model in
+the app, checked as a model file is.
 `pex_to_link()` writes such a link in R, given the address of the web app,
 and `pex_from_link()` reads the model back.
 

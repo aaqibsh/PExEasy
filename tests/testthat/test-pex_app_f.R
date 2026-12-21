@@ -938,6 +938,22 @@ test_that("the web sources rebuild patient data from a published curve without t
                pex_reconstruct_ipd(curve, at_risk, events = 3))
 })
 
+test_that("the website's workflow checks the web version before it publishes it", {
+  file <- test_path("..", "..", ".github", "workflows", "pkgdown.yaml")
+  skip_if_not(file.exists(file), "the website's workflow is not available")
+  lines <- readLines(file)
+  steps <- vapply(split(lines, cumsum(grepl("^ *- (name|uses):", lines))), paste, "",
+                  collapse = "\n", USE.NAMES = FALSE)
+  at <- \(text) grep(text, steps, fixed = TRUE)
+  check <- at("Rscript tools/check_pexeasy_web.R docs/app")
+  deploy <- at("JamesIves/github-pages-deploy-action")
+  expect_length(check, 1)
+  expect_lt(at("Rscript tools/build_pexeasy_web.R docs/app"), check)
+  expect_lt(check, deploy)
+  condition <- \(step) regmatches(step, regexpr("if: [^\n]+", step))
+  expect_identical(condition(steps[check]), condition(steps[deploy]))
+})
+
 test_that("server applies grid edits and recomputes the base case", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -1513,6 +1529,24 @@ test_that("the web version notes long links and refuses models too large for one
     session$setInputs(share_create = 1)
     expect_null(share_payload())
   })
+})
+
+test_that("the web version says who can open a link in the box that shows it", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  ui <- as.character(.pex_ui())
+  box <- regmatches(ui, regexpr('(?s)<div class="pex-share" hidden>.*?</button>', ui,
+                                perl = TRUE))
+  expect_match(box, paste0(">", .pex_share_warning, "</div>"), fixed = TRUE)
+  expect_match(box, "pex-share-url", fixed = TRUE)
+  expect_match(box, 'id="pex-share-warning"', fixed = TRUE)
+  expect_match(box, 'aria-describedby="pex-share-warning"', fixed = TRUE)
+  for (said in c("Anyone who has this link can open the model", "any patient data",
+                 "no password", "does not expire", "browser histories")) {
+    expect_match(.pex_share_warning, said, fixed = TRUE)
+  }
 })
 
 test_that("undo and redo step through the changes of a model", {

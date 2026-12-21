@@ -60,10 +60,13 @@
 }
 
 .pex-share {
+  margin-top: 0.75rem;
+}
+
+.pex-share-row {
   display: flex;
   gap: 0.5rem;
   align-items: center;
-  margin-top: 0.75rem;
 }
 
 .pex-share-copy {

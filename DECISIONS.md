@@ -1781,6 +1781,16 @@ later), **Open** (needs your input before going further).
   every change instead would fill the browser's history with versions.
 - **Answered (D143):** before a link is copied, the app says that anyone
   with it can open the model; links leave out patient data (D77) (later).
+- **Done (`progress.md` 11.3):** the box that shows a link and *Copy
+  link* holds, above them, the note that anyone who has the link can open
+  the model, with all its inputs, including any patient data, that the
+  link has no password and does not expire, and that it stays in browser
+  histories and in the emails and chats it is sent in; the web check
+  reads it. **[discuss]** A simulation's table of patient data (D86) is
+  one of its inputs, so its links carry it, as its files do; leaving it
+  out would give a model that cannot run. Page 6a's data are in no model
+  yet (D77). The later item, links that leave out patient data, is to be
+  settled for these tables too.
 
 ### D74. Survival curves from fitted models — Adopted **[discuss]**
 
@@ -4316,6 +4326,11 @@ later), **Open** (needs your input before going further).
   into `main`, as now.
 - **Answered (D143):** the website's workflow runs the check before each
   publication (a merge into `main`), not on everyday work (later).
+- **Done (`progress.md` 11.3):** with Node and Playwright, as now (a),
+  the website's workflow runs the check on `docs/app` after the web
+  build and before the deployment, for pushes to `main`, releases and
+  runs by hand, not for pull requests; a failing check stops the job, so
+  the website keeps its last checked version.
 
 ### D118. The app's own values coming back are not edits — Adopted
 - **What:** (10.29) Each input whose observer changes the model or its
