@@ -22514,3 +22514,34 @@ Status (10.63). Done.
 Next (10.64): R CMD check after 10.58 to 10.63. The user asked to pause
 new work and to discuss the open questions first: their answers are
 recorded, not implemented, before any further batch.
+
+Planning pause (21 December 2026). At the user's request, new work
+paused after 10.63 to report what is done and planned and to settle the
+open questions, asked in rounds with simple pros and cons. The answers
+are recorded in D143, in a line "Answered (D143)" at the end of each of
+the 92 decisions concerned, and in `PLAN.md` (sections 3 and 4), whose
+section 5 holds the full plan. Nothing was implemented.
+
+Main answers. The 67 test changes of 5.1 may be made as written when
+building resumes, without test runs while building (A1). WARDEN's
+mistakes are corrected in PEx Easy's copy, each change listed in
+`inst/COPYRIGHTS`; copying and changing code with credit is allowed
+where licenses allow it (A2, A2a). Reports to WARDEN's author and to
+other packages, heemod's vignettes included, are drafted for the user to
+send (A3). The website is planned now and CRAN later: one source, two
+builds, the web app from PEx Easy's own files, the corrected engine
+built for the browser and fetched only when a simulation runs there, and
+the local package holding everything (B2, B2c); WARDEN's code installed
+only for simulations is a goal (B2a); other packages' methods stay PEx
+Easy's own code (B2b). Features for experts and beginners are postponed
+(B3, B4); input stays strict (C1); the smaller points were answered one
+by one (C2).
+
+Next (PLAN.md 5.2): 10.64 (R CMD check), the 67 test changes,
+simulation models built, checked and saved on the web and run in the
+local version, the note before a link is copied and the web check in
+the website's workflow, the testing step; then the user names the
+maintainer, merges into `main` and turns on GitHub Pages. After the
+launch (5.3): 9.12b, WARDEN's corrections and 10.12, the reports,
+simulations run in the browser after a timed trial run, and the
+improvements of PLAN.md section 4.

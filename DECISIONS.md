@@ -31,6 +31,7 @@ later), **Open** (needs your input before going further).
   cost-of-illness or budget impact.
 - **Revisit when:** you meant something narrower (for example, a specific
   intervention class) or want budget impact analysis.
+- **Answered (D143):** kept.
 
 ---
 
@@ -70,6 +71,7 @@ later), **Open** (needs your input before going further).
   `qgamma_mse()` for PSA sampling.
 - **Revisit when:** hybrid models are needed (for example, a Markov model that
   hands patients to a DES), at which point a bridge to `run_sim()` makes sense.
+- **Answered (D143):** kept.
 
 ### D05. Function prefix `pex_` and file names `pex_*_f.R` — Adopted
 - Keeps the cohort API clearly separate from the DES API in one namespace
@@ -96,6 +98,7 @@ later), **Open** (needs your input before going further).
 - **Revisit when:** you are happy to add packages for richer UI (for example,
   interactive plots), or must support shiny older than 1.11.0 (the
   alternative is a debounce, which can still send half-typed values).
+- **Answered (D143):** kept.
 
 ### D07. Model specification is a plain list of data frames, saved as JSON — Adopted
 - The model is a `pex_model` object: `settings`, `states`, `strategies`,
@@ -119,6 +122,8 @@ later), **Open** (needs your input before going further).
   the default in heemod and widely recommended (Elbasha and Chhatwal 2016).
 - **Not implemented:** Simpson's 1/3 rule. **Revisit when:** a submission
   needs it.
+- **Answered (D143):** kept: trapezoid by default; Simpson's rule
+  postponed.
 
 ### D09. Discounting by exact time, at cycle start by default — Adopted **[discuss]**
 - Discount factor for cycle *t* is `1 / (1 + r)^((t - 1) * cycle_length)`
@@ -132,6 +137,9 @@ later), **Open** (needs your input before going further).
 - **Not implemented:** mid-cycle timing; annual-step discounting when cycles
   are shorter than a year (all months of year 1 undiscounted).
 - **Revisit when:** a target HTA body uses another convention.
+- **Answered (D143):** start of cycle stays the default; mid-cycle timing
+  and, for cycles shorter than a year, discounting by whole years are
+  added later.
 
 ### D10. Units: utilities are annual, costs are per cycle — Adopted **[discuss]**
 - Utilities are entered as annual QALY weights and multiplied by the cycle
@@ -140,6 +148,9 @@ later), **Open** (needs your input before going further).
 - The UI labels both units explicitly. This is the most common spreadsheet
   convention but is a classic source of errors, so it is worth confirming.
 - **Alternative:** enter annual costs and scale them by cycle length.
+- **Answered (D143):** each cost row gets a unit, per cycle or per year,
+  and yearly costs are scaled by the cycle length; older files read as per
+  cycle (later).
 
 ### D11. One-off values on entry to a state — Adopted
 - Besides per-cycle values, each state can carry one-off costs (per category)
@@ -159,6 +170,8 @@ later), **Open** (needs your input before going further).
 - **Alternative:** one shared matrix with per-strategy overrides (less typing,
   but harder to audit). **Revisit when:** models with many strategies become
   tedious to maintain.
+- **Answered (D143):** kept; one shared table with changes per strategy is
+  postponed.
 
 ### D13. Parameters are global; strategy differences live in expressions — Adopted
 - A parameter such as `hr_new_drug` has one value (and one PSA distribution)
@@ -203,6 +216,7 @@ later), **Open** (needs your input before going further).
   example multivariate normal regression coefficients) were added later
   (D53), and so was a helper that turns a 95% CI into a standard error
   (D60).
+- **Answered (D143):** the Dirichlet type is postponed (B3).
 
 ### D18. DSA uses explicit low/high values only — Adopted
 - Only parameters with both `dsa_low` and `dsa_high` are varied; nothing is
@@ -241,6 +255,7 @@ later), **Open** (needs your input before going further).
   constructs (`if`, `&&`, `||`, `sum`, `c()`) are rejected.
 - **Alternative:** point-and-click only (no formulas). Safer still, but too
   restrictive for real models. Unrestricted R is unsafe once hosted.
+- **Answered (D143):** kept.
 
 ### D22. Invalid probabilities are hard errors, never clipped — Adopted
 - Every transition matrix is checked for every cycle and every PSA sample:
@@ -368,6 +383,8 @@ later), **Open** (needs your input before going further).
   example adopt the tutorial's conventions? Its numbers would then match the
   paper, but the model would carry a weight formula and warnings about
   utilities above 1.
+- **Answered (D143):** kept, with the other conventions (not asked on its
+  own).
 
 ### D32. THR regression coefficients are fixed in the PSA — Superseded by D53
 - In the published THR model the Weibull revision regression (constant, age,
@@ -399,6 +416,7 @@ later), **Open** (needs your input before going further).
   errors) or a choice of templates by decision problem (screening,
   vaccination, chronic disease). **Revisit when:** building the tier 2
   guided mode.
+- **Answered (D143):** kept; templates by decision problem are postponed.
 
 ### D35. Settings are entered in familiar units, and untouched boxes never change the model — Adopted
 - Discount rates are entered in % per year, the time horizon in years, and the
@@ -440,6 +458,9 @@ later), **Open** (needs your input before going further).
   change the behavior that the parameter grid tests specify, so it needs your
   go-ahead), or accept decimal commas (ambiguous with thousands separators,
   see D24).
+- **Answered (D143):** text that is not a number is refused in every
+  number cell, the old value coming back; the grid's tests that hold the
+  old rule may change (later).
 
 ### D38. Confirmations, and undo for everything else — Adopted **[discuss]**
 - The app asks before deleting a state, strategy or cost category (and says
@@ -456,6 +477,8 @@ later), **Open** (needs your input before going further).
   still asks first. Simple and on the safe side.
 - **[discuss]** No keyboard shortcut: Ctrl+Z must keep undoing typing inside
   a cell.
+- **Answered (D143):** when no cell is being edited, Ctrl+Z and Ctrl+Y
+  undo and redo model changes (later).
 
 ### D39. Plots have fixed heights; pages do not stretch to the window — Adopted
 - bslib's default "fillable" layout let plots shrink to zero height in narrow
@@ -593,6 +616,8 @@ later), **Open** (needs your input before going further).
   exactly those near-tied samples.
 - **Revisit when:** a compared package changes its conventions (rerun the
   script after updating packages).
+- **Answered (D143):** the report to WARDEN's author is drafted for the
+  user to send (A3).
 
 ---
 
@@ -648,6 +673,8 @@ later), **Open** (needs your input before going further).
 - **[discuss] Next:** probabilistic scenarios in the app (in R:
   `pex_run_psa(pex_apply_scenario(model, "name"))`); a button that adds the
   usual reference-case scenarios (1.5% and 0% discounting).
+- **Answered (D143):** the button for the reference-case scenarios is
+  postponed.
 
 ### D48. A model report as one self-contained HTML file — Adopted **[discuss]**
 - **HTML, not Word or PDF:** a Word or PDF report needs rmarkdown, pandoc or
@@ -672,6 +699,8 @@ later), **Open** (needs your input before going further).
   PEx Easy. **[discuss]** A shorter summary report (results only) for
   decision makers; a Word version through the R script for those who have
   R.
+- **Answered (D143):** a short summary report (results only) is added
+  (later); a Word version is postponed.
 
 ### D49. Threshold analysis on the net monetary benefit — Adopted **[discuss]**
 - **Where the decision changes:** `pex_threshold()` finds the values of one
@@ -701,6 +730,7 @@ later), **Open** (needs your input before going further).
 - **[discuss]** Two-way threshold analysis (two parameters, a map of the
   cost-effective region) and the threshold of the willingness to pay (the
   ICER) are not included.
+- **Answered (D143):** postponed.
 
 ### D50. EVPPI by regression on the PSA, with base R only — Adopted **[discuss]**
 - **Method:** the nonparametric regression method of Strong, Oakley and
@@ -795,6 +825,7 @@ later), **Open** (needs your input before going further).
 - **[discuss]** A two-way analysis of the PSA (probability cost-effective
   over the grid), maps of the INMB itself and three-way analyses are not
   included.
+- **Answered (D143):** postponed.
 
 ### D53. Correlated parameters: pairs of parameters and a Gaussian copula — Adopted **[discuss]**
 - **What:** a `correlations` table with one row per pair of parameters
@@ -841,6 +872,7 @@ later), **Open** (needs your input before going further).
 - **[discuss]** Pasting a covariance matrix as a block and converting it;
   an EVPPI for a group of correlated parameters (D50); rank correlations as
   an alternative input for non-normal parameters.
+- **Answered (D143):** postponed.
 
 ### D54. Time spent in a state: tunnel states built by the engine — Adopted **[discuss]**
 - **What:** formulas can use `cycle_in_state` (1 in the first cycle spent in
@@ -895,6 +927,7 @@ later), **Open** (needs your input before going further).
 - **[discuss]** Helpers for parametric survival curves (Weibull, Gompertz,
   log-logistic) in formulas; a time limit per strategy (heemod allows it);
   tracking time in a state only in the strategies that use it.
+- **Answered (D143):** postponed.
 
 ### D55. Transition probabilities from parametric survival curves — Adopted **[discuss]**
 - **What:** `tp_exponential()`, `tp_weibull()`, `tp_weibull_ph()`,
@@ -948,6 +981,7 @@ later), **Open** (needs your input before going further).
 - **[discuss]** Should the population be saved with the model (JSON, R
   script), like the threshold, rather than being an input of the analysis
   like the number of PSA samples? Should the app take a yearly uptake?
+- **Answered (D143):** the population is saved with the model (later).
 
 ### D57. Convergence of the PSA: the running mean INMB — Adopted
 - **What:** `pex_convergence()` gives, for each strategy other than the
@@ -1023,6 +1057,7 @@ later), **Open** (needs your input before going further).
   absolute increments ("% absolute increment"). Should the table have it?
   Should the report give the undiscounted life years by state as clinical
   outcomes, for comparison with trials?
+- **Answered (D143):** postponed.
 
 ### D60. Standard errors from confidence intervals — Adopted **[discuss]**
 - **What:** `pex_se_from_ci(lower, upper, dist, level = 0.95)` converts a
@@ -1057,6 +1092,9 @@ later), **Open** (needs your input before going further).
   well (the app shows by how much). Should the calculator instead fit the
   distribution to both limits? Should it also write the interval into the
   parameter's description, for traceability?
+- **Answered (D143):** the calculator also fits the distribution to both
+  limits, and writes the interval into the parameter's description
+  (later).
 
 ### D61. Copying a strategy in the app — Adopted
 - **What:** "Add a copy" on the Strategies page adds a strategy with the
@@ -1155,6 +1193,9 @@ later), **Open** (needs your input before going further).
   enough?
 - **Revisit when:** Kaplan-Meier data can be uploaded, to overlay on the
   curves; medians of the PSA samples are wanted.
+- **Answered (D143):** partitioned survival models report their curve's
+  exact median; Markov models keep straight lines; the methods say which
+  (later).
 
 ### D64. Starting a new model with a short dialog — Adopted **[discuss]**
 
@@ -1183,6 +1224,8 @@ later), **Open** (needs your input before going further).
   dialog ask for the country or currency? Should the dialog also ask the
   questions that guide the next steps (for example "Does the risk of death
   depend on age?", which would add a life table)?
+- **Answered (D143):** NICE's defaults are kept; country presets are
+  postponed (B4).
 
 ### D65. Standard errors and correlations from a covariance matrix — Adopted **[discuss]**
 
@@ -1223,6 +1266,7 @@ later), **Open** (needs your input before going further).
   it map other names (flexsurv's `shape` and `scale`) to the model's
   parameters in the dialog, rather than asking for the names to be edited
   in the pasted text?
+- **Answered (D143):** postponed.
 
 ### D66. Expected loss curves — Adopted
 
@@ -1310,6 +1354,9 @@ later), **Open** (needs your input before going further).
   identifying errors and other threats to the credibility of health
   economic models. PharmacoEconomics. 2014;32(10):967-979.
   doi:10.1007/s40273-014-0186-2.
+- **Answered (D143):** unused inputs always warn; the warnings gain a line
+  saying that they need to be read in the light of the model and may or
+  may not be harmless (later).
 
 ### D68. Observed survival to compare with — Adopted **[discuss]**
 
@@ -1367,6 +1414,7 @@ later), **Open** (needs your input before going further).
   alongside clinical trials—extrapolation with patient-level data:
   inconsistencies, limitations, and a practical guide. Med Decis Making.
   2013;33(6):743-754. doi:10.1177/0272989X12472398.
+- **Answered (D143):** postponed.
 
 ### D69. EVPPI of groups of parameters — Adopted **[discuss]**
 
@@ -1457,6 +1505,8 @@ later), **Open** (needs your input before going further).
   Practices Task Force. Value Health. 2020;23(3):277-286.
   doi:10.1016/j.jval.2020.01.004. Wood SN. Generalized Additive Models: An
   Introduction with R. 2nd ed. CRC Press; 2017 (section 5.6).
+- **Answered (D143):** kept; several starting points are postponed (the
+  rest came with D93 and D108).
 
 ### D70. Spline survival curves — Adopted **[discuss]**
 
@@ -1549,6 +1599,8 @@ later), **Open** (needs your input before going further).
   Stat Softw. 2016;70(8):1-33. doi:10.18637/jss.v070.i08. Rutherford MJ,
   Lambert PC, Sweeting MJ, et al. NICE DSU Technical Support Document 21:
   flexible methods for survival analysis. 2020.
+- **Answered (D143):** impossible samples keep stopping the PSA (C1); the
+  other options are postponed.
 
 ### D71. Models edited in R — Adopted **[discuss]**
 
@@ -1631,6 +1683,7 @@ later), **Open** (needs your input before going further).
   'parameters'"), which `as.data.frame()` names V1, V2 and so on; text
   in one column is the names of the sections given by names, whatever
   its column's name, and is not named.
+- **Answered (D143):** kept.
 
 ### D72. Budget impact analysis — Adopted **[discuss]**
 
@@ -1682,6 +1735,7 @@ later), **Open** (needs your input before going further).
   people treated or alive and the health outcomes of each year are not
   reported, and the analysis is deterministic (no PSA of the budget
   impact).
+- **Answered (D143):** kept; the extras are postponed.
 
 ### D73. Models shared as links — Adopted **[discuss]**
 
@@ -1725,6 +1779,8 @@ later), **Open** (needs your input before going further).
   Reloading a page opened from a link starts the app afresh, because the
   app takes the model out of the address; keeping the address in step with
   every change instead would fill the browser's history with versions.
+- **Answered (D143):** before a link is copied, the app says that anyone
+  with it can open the model; links leave out patient data (D77) (later).
 
 ### D74. Survival curves from fitted models — Adopted **[discuss]**
 
@@ -1769,6 +1825,7 @@ later), **Open** (needs your input before going further).
   comparing with exp(−H(t)) from `summary(type = "cumhaz")`, which flexsurv
   computes without that loss, would widen the margin (a change to a test,
   so it waits for your permission).
+- **Answered (D143):** postponed.
 
 ### D75. Fitting survival curves to data — Adopted **[discuss]**
 
@@ -1832,6 +1889,8 @@ later), **Open** (needs your input before going further).
   fitted yet (flexsurvspline's knots at quantiles of the log event times);
   no left truncation, weights or interval censoring; a group acts on the
   location parameter only.
+- **Answered (D143):** the fit table shows both BICs, counting people and
+  counting events (later).
 
 ### D76. Patient data from published Kaplan-Meier curves — Adopted **[discuss]**
 
@@ -1906,6 +1965,8 @@ later), **Open** (needs your input before going further).
   lowered, not removed as outliers. Later variants of the algorithm, such
   as IPDfromKM's (Liu et al. 2021), are not implemented; agreeing exactly
   with the published code keeps the results checkable.
+- **Answered (D143):** Guyot's code is kept exactly; newer methods are
+  postponed.
 
 ### D77. A page of the app to fit survival curves — Adopted **[discuss]**
 
@@ -1976,6 +2037,9 @@ later), **Open** (needs your input before going further).
   be carried beyond the data; they are the next addition. Decimal commas are
   refused rather than converted, so European spreadsheet exports need
   decimal points.
+- **Answered (D143):** files also save page 6a's data and fits, and the
+  app notes when a file holds patient data; links leave the data out
+  (later).
 
 ### D78. Hazard plots of fitted curves — Adopted **[discuss]**
 
@@ -2021,6 +2085,7 @@ later), **Open** (needs your input before going further).
   log cumulative hazard plot shows the data only, not the fitted curves,
   which would add a line per curve and group. The vertical axis at twice
   the data's largest hazard is a choice too.
+- **Answered (D143):** postponed.
 
 ### D79. A checklist of next steps — Adopted **[discuss]**
 
@@ -2059,6 +2124,7 @@ later), **Open** (needs your input before going further).
   population and the source of each utility and cost are not part of the
   model yet. Whether "to do" tasks should hold back the report, and whether
   a parameter fixed in the PSA should be "to do".
+- **Answered (D143):** kept.
 
 ### D80. The changes between two versions of a model — Adopted **[discuss]**
 
@@ -2096,6 +2162,7 @@ later), **Open** (needs your input before going further).
   would hide them, and also a real difference in the 16th or 17th digit,
   which changes results only in their last digits. The app's own files,
   links and grid keep numbers exactly, so they never cause such changes.
+- **Answered (D143):** kept.
 
 ---
 
@@ -2146,6 +2213,10 @@ later), **Open** (needs your input before going further).
   publishing. The maintainer's name and address are needed.
 - **Revisit when:** WARDEN's author is consulted, a CRAN release is
   planned, or the included WARDEN falls behind the published one.
+- **Answered (D143):** the website is planned now and CRAN later; WARDEN
+  stays copied and is corrected (A2a); one source, two builds (B2c); the
+  maintainer is named before the web release and before any CRAN
+  submission.
 
 ### D82. Which WARDEN functions PEx Easy reuses — Adopted
 
@@ -2178,6 +2249,9 @@ later), **Open** (needs your input before going further).
 - **Revisit when:** WARDEN gains vectorized pure-R versions of these, or
   PEx Easy gets a discrete event front end (then WARDEN's engine is the
   natural back end).
+- **Answered (D143):** copying and changing code with credit is allowed
+  where the licenses allow it (A2a); PEx Easy keeps its own code for other
+  packages' methods (B2b).
 
 ### D83. Analysis settings saved with the model — Adopted **[discuss]**
 
@@ -2228,6 +2302,9 @@ later), **Open** (needs your input before going further).
 - **[discuss]:** whether some display choices should be saved too (a user
   who always looks at the same strategy); whether the welcome of the guided
   view (8.4) should offer to open the last file.
+- **Answered (D143):** display choices are saved in files; the app offers
+  to open the last model, with a way to clear it at the end of a session
+  (later).
 
 ### D84. Methods file in fixed sentences and equations — Adopted **[discuss]**
 
@@ -2279,6 +2356,8 @@ later), **Open** (needs your input before going further).
     rules for few distinct values, a rounded time horizon in a scenario).
 - **[discuss]:** whether the report should also carry the methods text;
   whether a later version should map the text to the CHEERS 2022 items.
+- **Answered (D143):** the methods text in the report and its mapping to
+  CHEERS 2022 are postponed.
 
 ### D85. One app, two views: expert (the master) and guided — Adopted **[discuss]**
 
@@ -2319,6 +2398,9 @@ later), **Open** (needs your input before going further).
   welcome dialog should let a visitor close it without choosing; referenced
   definitions behind "i" buttons in the guided notes (post-v1, as the
   user asked).
+- **Answered (D143):** the welcome can be closed without choosing (later);
+  the timing shown in both views comes with test change 11 (A1); the 'i'
+  buttons stay after version 1.
 
 ---
 
@@ -2346,6 +2428,7 @@ later), **Open** (needs your input before going further).
   tables of the one-way, scenario and subgroup analyses are not
   downloaded separately: they are in the report and can be copied from the
   page; (3) a probabilistic scenario stays on the roadmap.
+- **Answered (D143):** kept.
 
 ## M. Patient-level simulations
 
@@ -2651,6 +2734,11 @@ later), **Open** (needs your input before going further).
   strategy a copy of the patient's streams, which would change the
   articles' results. (6) WARDEN's timed outputs (above): report their
   misalignment to WARDEN's author?
+- **Answered (D143):** (1) the web builds, checks and saves simulation
+  models before the website's launch, and runs them after A2's
+  corrections, from a browser build of the corrected engine with a timed
+  trial run (B1, B2c); (2) to (5) kept; (6) reported to WARDEN's author
+  (A3).
 
 ### D87. Subgroups, each run as its own cohort and pooled by weights — Adopted **[discuss]**
 
@@ -2715,6 +2803,8 @@ later), **Open** (needs your input before going further).
   each subgroup with a lifetime horizon; (3) the population's results by
   cycle, and probabilistic and one-way analyses of the population, are left
   for later.
+- **Answered (D143):** kept; a horizon per subgroup and the PSA of the
+  population are postponed.
 
 ### D89. WARDEN's colon cancer article in the tables, with flexsurv's quantiles — Adopted **[discuss]**
 
@@ -2763,6 +2853,7 @@ later), **Open** (needs your input before going further).
   the reworked model's base values are written in the run items' formulas
   (`if (psa) <draw> else <value>`), as in the uncertainty article, rather
   than as parameters.
+- **Answered (D143):** kept.
 
 ### D90. Resources the patients share, with WARDEN's constrained engine — Adopted **[discuss]**
 
@@ -2825,6 +2916,7 @@ later), **Open** (needs your input before going further).
   engine; both are in the guided view as well as the expert view, because
   hiding them would hide a part of the model that the guided view runs
   (D85).
+- **Answered (D143):** kept.
 
 ### D91. WARDEN's Scottish CVD article, with adj_val()'s vectorized — Adopted **[discuss]**
 
@@ -2872,6 +2964,7 @@ later), **Open** (needs your input before going further).
   the original model does; WARDEN's article suggests an event for each,
   which a PEx Easy model can also have, but the example keeps the
   article's structure so that its results can be checked.
+- **Answered (D143):** kept.
 
 ## N. After the fourth request
 
@@ -2908,6 +3001,8 @@ later), **Open** (needs your input before going further).
   PSA of every scenario at once, with acceptability curves side by side,
   is possible next; (3) the app keeps the choice for the session until the
   analysis settings can hold it (5.1 item 13).
+- **Answered (D143):** the PSA of every scenario at once is postponed
+  (B3); the rest is kept.
 
 ### D93. The EVPPI of five or more parameters by Gaussian process regression — Adopted **[discuss]**
 
@@ -2937,6 +3032,7 @@ later), **Open** (needs your input before going further).
   higher one more precise on the desktop; (2) lifting the model's limit
   of four (5.1 item 24) brings groups of five or more to the app, the
   report and the methods.
+- **Answered (D143):** kept.
 
 
 ### D94. The uncertainty of the budget impact — Adopted **[discuss]**
@@ -2989,6 +3085,7 @@ later), **Open** (needs your input before going further).
   app does not show the budget impact of each scenario, ISPOR's
   recommended sensitivity analysis, which R gives; it is proposed as the
   next roadmap item.
+- **Answered (D143):** kept.
 
 ### D95. The budget impact of each scenario — Adopted **[discuss]**
 
@@ -3031,6 +3128,8 @@ later), **Open** (needs your input before going further).
   plots now widen the axis for every note, including those of rows
   without a value, drawn from 0: before, a note at 0 could be cut off when
   every bar was negative.
+- **Answered (D143):** kept; scenarios of the budget table itself are
+  postponed.
 
 ### D96. Larger text in the diagrams, and arrowheads without ids — Adopted **[discuss]**
 - **What:** the state and event diagrams have larger text relative to
@@ -3068,6 +3167,8 @@ later), **Open** (needs your input before going further).
   at 1,280 (names at 10.6 px) but needs the app test's 80% changed, with
   your permission; rows of four states rather than five are the other
   alternative.
+- **Answered (D143):** kept: text no smaller than 80%, wide diagrams
+  scroll.
 
 ### D97. Starting shares that differ by strategy — Adopted **[discuss]**
 - **What:** a Markov model can give a strategy its own starting shares
@@ -3096,6 +3197,7 @@ later), **Open** (needs your input before going further).
   belong in the model's values or a calculation; (3) files with the section
   keep `spec_version` 1, as every section added during development has: an
   older PExEasy would drop the section with a warning.
+- **Answered (D143):** kept.
 
 ### D98. Values counted at the start, by strategy and state — Adopted **[discuss]**
 - **What:** a model can count one-off costs and QALYs at the start (section
@@ -3135,6 +3237,7 @@ later), **Open** (needs your input before going further).
   entering it later as well: in PEx Easy those are the one-off values on
   entry, which count the people entering in each cycle with that cycle's
   discount factor.
+- **Answered (D143):** kept.
 
 ### D99. heemod's probabilistic analysis and tabular input, with no new distribution or file reader — Adopted **[discuss]**
 - **What:** the cross-check runs heemod's vignettes "Probabilistic
@@ -3173,6 +3276,8 @@ later), **Open** (needs your input before going further).
   use; the tabular vignette's profiles code women as 2, which its mortality
   look-up reads as women and its revision hazard as twice a man; its PSA's
   means differ from its base case.
+- **Answered (D143):** postponed; the vignettes' quirks are drafted into a
+  report to heemod's authors (A3).
 
 ### D100. heemod's survival models as formulas and lookup tables, with no new function — Adopted **[discuss]**
 - **What:** the cross-check runs heemod's vignette "Survival models"
@@ -3212,6 +3317,8 @@ later), **Open** (needs your input before going further).
   probabilistic analysis: a bootstrap of the data, as `resample_surv()`
   does, would vary it, but needs the patient data and a refit in each
   sample.
+- **Answered (D143):** the Kaplan-Meier curve with a parametric tail is
+  postponed (B3).
 
 ### D101. Calibration of parameters to targets — Adopted **[discuss]**
 - **What:** `pex_calibrate(model, parameters, targets)` looks for the
@@ -3294,6 +3401,7 @@ later), **Open** (needs your input before going further).
   doi:10.1177/0272989X18792283. Menzies NA, Soeteman DI, Pandya A, Kim JJ.
   Bayesian methods for calibrating health policy models: a tutorial.
   Pharmacoeconomics. 2017;35(6):613-624. doi:10.1007/s40273-017-0494-4.
+- **Answered (D143):** postponed.
 
 ### D102. hesim's multinomial logistic model and cost-effectiveness analysis, with no new function — Adopted **[discuss]**
 - **What:** the cross-check runs hesim's vignette "Multinomial logistic
@@ -3337,6 +3445,8 @@ later), **Open** (needs your input before going further).
   multinomial fit (`nnet::multinom()`) into parameters, correlations and
   formulas, as `pex_survival_fit()` does for flexsurv (D74), instead of
   building the model by code.
+- **Answered (D143):** the PSA by subgroup is postponed (B3); the rest is
+  kept.
 
 ### D103. WARDEN's seeds give each patient dependent random numbers — Open **[discuss]**
 - **What:** PEx Easy's version of hesim's individual-level hip
@@ -3373,6 +3483,9 @@ later), **Open** (needs your input before going further).
   Easy's translation alone, which loses the exact agreement with
   WARDEN's own code; (3) tell WARDEN's author, as WARDEN 2.0.6 itself
   seeds this way.
+- **Answered (D143):** corrected in PEx Easy's copy, with a stream per
+  patient from `parallel::nextRNGStream()` restored for each arm, and
+  reported to WARDEN's author (A2); 10.12 follows.
 
 ### D104. dampack's deterministic sensitivity analysis vignette, with no new function — Adopted **[discuss]**
 - **What:** the cross-check runs dampack's vignette "Deterministic
@@ -3413,6 +3526,8 @@ later), **Open** (needs your input before going further).
   distribution, which PEx Easy does not have; a check of it would need
   that distribution, a change to the package (since 10.58 the check
   runs on dampack's own draws, without it: D138).
+- **Answered (D143):** dampack's swap is reported (A3); the rest is
+  postponed.
 
 ### D105. dampack's basic cost-effectiveness and PSA analysis vignettes, with no new function — Adopted
 - **What:** the cross-check runs `calculate_icers()` as dampack's
@@ -3677,6 +3792,7 @@ later), **Open** (needs your input before going further).
   package version 1.3.3; 2025. Rutherford MJ, Lambert PC, Sweeting MJ, et
   al. NICE DSU Technical Support Document 21: flexible methods for
   survival analysis. 2020.
+- **Answered (D143):** kept.
 
 ### D111. Cure models fitted in base R — Adopted **[discuss]**
 - **What:** `pex_fit_survival(cure = "mixture")` or `"non_mixture"` fits
@@ -3740,6 +3856,7 @@ later), **Open** (needs your input before going further).
   Estimating and modeling the cure fraction in population-based cancer
   survival analysis. Biostatistics. 2007;8(3):576-594.
   doi:10.1093/biostatistics/kxl030.
+- **Answered (D143):** kept.
 
 ### D112. Spline curves fitted in base R — Adopted **[discuss]**
 - **What:** `pex_fit_survival()` also fits Royston-Parmar spline curves:
@@ -3800,6 +3917,7 @@ later), **Open** (needs your input before going further).
   doi:10.1002/sim.1203. Rutherford MJ, Lambert PC, Sweeting MJ, et al.
   NICE DSU Technical Support Document 21: flexible methods for survival
   analysis. 2020.
+- **Answered (D143):** kept.
 
 ### D113. The web build names only the web version's packages — Adopted
 - **What:** the web build works again (10.22). It had stopped since 9.1
@@ -3891,6 +4009,8 @@ later), **Open** (needs your input before going further).
   as WARDEN 2.0.6 itself behaves so (with D103). For 2, a fix would
   change what `beta_tx` means for some distributions: a decision for
   WARDEN's author rather than for PEx Easy.
+- **Answered (D143):** corrected in PEx Easy's copy, each change listed in
+  `inst/COPYRIGHTS`, and reported to WARDEN's author (A2).
 
 ### D115. Problems in WARDEN's changing curves — Open **[discuss]**
 - **What:** WARDEN's compiled helpers for curves that change over time
@@ -4009,6 +4129,8 @@ later), **Open** (needs your input before going further).
   Easy's safeguards as they are; (3) tell WARDEN's author, with D103 and
   D114; (4) for 8 without changing WARDEN, PEx Easy rounds the time it
   passes to the formulas of `a` and `b` (to 1e-9 years).
+- **Answered (D143):** corrected in PEx Easy's copy, each change listed in
+  `inst/COPYRIGHTS`, and reported to WARDEN's author (A2).
 
 ### D116. Problems in WARDEN's results summaries — Open **[discuss]**
 - **What:** WARDEN's summaries of the results of `run_sim()`
@@ -4100,6 +4222,8 @@ later), **Open** (needs your input before going further).
   would then compare the curves at every threshold (5.1, item 39); (2)
   keep WARDEN's code as it is, PEx Easy's analyses being unaffected;
   (3) tell WARDEN's author, with D103, D114 and D115.
+- **Answered (D143):** corrected in PEx Easy's copy, each change listed in
+  `inst/COPYRIGHTS`, and reported to WARDEN's author (A2).
 
 ### D117. An automated check of the web version — Adopted **[discuss]**
 - **What:** `Rscript tools/check_pexeasy_web.R [appdir]` (10.28) builds
@@ -4163,6 +4287,8 @@ later), **Open** (needs your input before going further).
   --with-deps chromium`) and load the package (compiling WARDEN's
   C++). (1) Add it; (2) keep it a step to run by hand before merging
   into `main`, as now.
+- **Answered (D143):** the website's workflow runs the check before each
+  publication (a merge into `main`), not on everyday work (later).
 
 ### D118. The app's own values coming back are not edits — Adopted
 - **What:** (10.29) Each input whose observer changes the model or its
@@ -4312,6 +4438,7 @@ later), **Open** (needs your input before going further).
   2016;14(2):135-149. doi:10.1007/s40258-015-0202-5. Sims A, Fairbairn
   K, Cognigni P. rdecision: decision analytic modelling in health
   economics. R package version 1.3.1.
+- **Answered (D143):** kept.
 
 ### D120. Small values with enough decimals — Adopted **[discuss]**
 - **What:** (10.31) Each set of values that are not money (a column of
@@ -4346,6 +4473,8 @@ later), **Open** (needs your input before going further).
   the ICER from 17.34, and its PSA's costs as "22 (22 to 22)": costs
   whose largest value is below 100 could show cents. (2) The paths
   table keeps 4 decimals until its frozen test changes (5.1 item 47).
+- **Answered (D143):** costs get two decimals when a column's largest cost
+  is below 100, and the paths table follows (test change 47, A1) (later).
 
 ### D121. Curves from published parameters — Adopted **[discuss]**
 - **What:** (10.32) `pex_survival_curve()` builds a survival curve from
@@ -4395,6 +4524,8 @@ later), **Open** (needs your input before going further).
   the app's form also offer a hazard ratio for another strategy's curve?
   (3) Should the card also take the parameters as other software gives
   them, such as `survreg()`'s or Stata's?
+- **Answered (D143):** (1) independent draws are allowed, with a warning
+  (later); (2) and (3) are postponed.
 
 ### D122. Cure fractions outside 0 to 1 with the identity link — Adopted
 - **What:** (10.33) a cure curve with the identity link warns when a
@@ -4465,6 +4596,8 @@ later), **Open** (needs your input before going further).
   exact values for most plots)? (4) Should the cost-effectiveness plane
   read the shares of the samples in each quadrant and under the
   threshold, rather than single samples?
+- **Answered (D143):** the plane's line comes with test change 53 (A1);
+  the other extras are postponed.
 
 ### D124. Models built from plain questions — Adopted **[discuss]**
 
@@ -4518,6 +4651,8 @@ later), **Open** (needs your input before going further).
   the doubling of the risk every 8 years; (4) a range for each number,
   so that the probabilistic analysis can run at once; (5) answers
   changed in place in the review rather than through Back.
+- **Answered (D143):** the builder's other model types, presets, life
+  tables and ranges are postponed (B4).
 
 ### D125. Values checked before WARDEN's compiled code — Adopted
 - **What:** (10.38) a simulation's event times must be one number (Inf
@@ -4632,6 +4767,8 @@ later), **Open** (needs your input before going further).
   and TRUE as 1. Checking the parameters of every draw would cost about
   1 µs a draw in every model. Keep R's behaviour, or check the
   parameters of draws of one number?
+- **Answered (D143):** each draw's parameters are checked for the first
+  patient of a run (later).
 
 ### D127. Sets of samples for the PSA — Adopted **[discuss]**
 - **What:** (10.41a) a model holds sets of samples in a new section
@@ -4694,6 +4831,8 @@ later), **Open** (needs your input before going further).
   does not move its samples, and the PSA says so, as for a uniform
   parameter (D92). Should the samples be shifted so that their mean is
   the scenario's value instead?
+- **Answered (D143):** kept: the typed value, with no warning; a
+  scenario's PSA does not shift the samples.
 
 ### D128. Kaplan-Meier curves read off figures — Adopted **[discuss]**
 - **What:** (10.42a) page 6a's card *Data*, for a published curve, has a
@@ -4795,6 +4934,8 @@ later), **Open** (needs your input before going further).
   the turn the axes give before the levels are made to go down, with a
   rule that merges steps of less than a pixel; (7) the half a degree
   allowed, which a time axis clicked 4 pixels off over 500 exceeds.
+- **Answered (D143):** the figure and the points are saved in files (D77);
+  the rest is kept.
 
 ### D129. Waning effects, curves built per cycle — Adopted **[discuss]**
 - **What:** (10.43) `waning_hr()` in the formulas of Markov and
@@ -4838,6 +4979,7 @@ later), **Open** (needs your input before going further).
   approval. (3) `waning_hr()` in the formulas of simulations (WARDEN's
   own, with D126's checks of its values). (4) The name `surv_from_tp()`.
   (5) A built-in life table (D124's (3)).
+- **Answered (D143):** kept; a built-in life table is postponed (B4).
 
 ### D130. The times of "poisgamma" in formulas — Adopted **[discuss]**
 - **What:** (10.48) the formulas of a simulation's items, reactions and
@@ -4892,6 +5034,8 @@ later), **Open** (needs your input before going further).
   nothing that `[` does not. `unlist()` joins the times of several draws
   (more than one at once), where `[[` picks one. Allow `[[` in
   simulation formulas?
+- **Answered (D143):** `[[` is allowed in simulation formulas, with test
+  change 66 (A1).
 
 ### D131. An example of recurring events — Adopted
 - **What:** (10.49) `pex_example("exacerbations")`: an illustrative
@@ -4987,6 +5131,8 @@ later), **Open** (needs your input before going further).
   and its own PSA does otherwise); 250 runs of SM02 (standard errors
   three times as wide); comparing SM01's published numbers again (the
   HIV example is compared with Briggs et al.'s already).
+- **Answered (D143):** rdecision's SM01 is reported (A3); the Dirichlet
+  type is postponed (B3).
 
 ### D133. Numbers only in decimal notation — Adopted **[discuss]**
 - **What:** (10.52) text is read as a number only in decimal notation:
@@ -5033,6 +5179,7 @@ later), **Open** (needs your input before going further).
   (it is rare, and "not a number" says what to do); reading the columns
   of a file as text only (the fit page and the tests rely on whole
   numbers and TRUE and FALSE as `read.table()` makes them).
+- **Answered (D143):** strict, as now (C1).
 
 ### D134. Plain messages for malformed models — Adopted **[discuss]**
 - **What:** (10.53) a model file, link or model given in R that cannot
@@ -5100,6 +5247,7 @@ later), **Open** (needs your input before going further).
   simplification (slower for files with large sets of samples, for the
   rare columns of "NA"); a message of its own for each damaged place
   (the fuzz found the existing ones plain).
+- **Answered (D143):** strict, as now (C1).
 
 ### D135. Text as UTF-8 in any locale — Adopted **[discuss]**
 - **What:** (10.54) a model's text, given in R, in a file, in a link or
@@ -5178,6 +5326,7 @@ later), **Open** (needs your input before going further).
   made it twice as slow as `write.csv()` for 2 million numbers);
   switching the session's locale while writing (it is global, and a
   UTF-8 locale may not exist).
+- **Answered (D143):** strict, as now (C1).
 
 ### D136. dampack's EVPPI and EVSI vignette — Adopted **[discuss]**
 - **What:** the cross-check runs dampack's vignette "Value of
@@ -5213,6 +5362,7 @@ later), **Open** (needs your input before going further).
   utilities, and the design "normal_known" already covers a mean
   measured with a known spread (where n0 is that spread's variance over
   the parameter's).
+- **Answered (D143):** postponed.
 
 ### D137. A PSA made elsewhere — Adopted **[discuss]**
 - **What:** `pex_psa(cost, effect, parameters, strategies, wtp,
@@ -5277,6 +5427,8 @@ later), **Open** (needs your input before going further).
   the open model's rate is another model's; (8) the PSA shown in the
   model's PSA cards, in the model's PSA's place, rather than on a page
   of its own beside it.
+- **Answered (D143):** kept; a report of its value of information is
+  postponed.
 
 ### D138. dampack's PSA generation vignette — Adopted **[discuss]**
 - **What:** the cross-check runs dampack's vignette "Probabilistic
@@ -5315,6 +5467,8 @@ later), **Open** (needs your input before going further).
   vignette's `u_H`: 1 and 0.01 give a mean of 0.992); (2) tell
   dampack's authors that the vignette's draws of `hr_S1`, `hr_S2` and
   `u_TrtA` are never read (with D104 (1)).
+- **Answered (D143):** dampack's unread draws are reported (A3); the
+  truncated normal is postponed.
 
 ### D139. voi's overview vignette — Adopted **[discuss]**
 - **What:** the cross-check runs the examples of voi's vignette "voi for
@@ -5361,6 +5515,7 @@ later), **Open** (needs your input before going further).
   differs from PEx Easy's: the differences are at most 0.35% here, but
   nothing bounds them in general; the comparisons with dampack, whose
   regression also differs, allow two standard errors (10.55).
+- **Answered (D143):** kept.
 
 
 ### D140. voi's plots vignette — Adopted **[discuss]**
@@ -5430,6 +5585,7 @@ later), **Open** (needs your input before going further).
   over the sizes, in base R, as voi's `enbs(smooth = TRUE)` does with
   mgcv, to find the best size between the sizes computed and through the
   noise of their estimates.
+- **Answered (D143):** postponed.
 
 ### D141. flexsurv's vignettes — Adopted **[discuss]**
 - **What:** the cross-check repeats what PEx Easy can compute of
@@ -5489,6 +5645,8 @@ later), **Open** (needs your input before going further).
   the people of a data set, as `standsurv()` gives, for a varied
   population, where PEx Easy now gives the curve at given values of the
   covariates.
+- **Answered (D143):** flexsurv's guide is reported (A3); two moves in a
+  cycle and standardized curves are postponed (B3).
 
 ### D142. Two or more ways out of a state — Adopted **[discuss]**
 - **What:** `competing_prob(prob, ...)` and `rescale_competing(prob,
@@ -5557,3 +5715,62 @@ later), **Open** (needs your input before going further).
   not reproduce the yearly shares; `rescale_competing()` would, and the
   wizard's tests would change; (3) `pex_validate()` could warn of a row
   whose `competing_prob()` calls do not name the same ways.
+- **Answered (D143):** the builder uses `rescale_competing()` (its tests
+  may change), and the checks warn about rows whose `competing_prob()`
+  calls name different ways out (later); ways certain on their own keep
+  sharing equally.
+
+---
+
+## O. The planning pause
+
+### D143. Answers of the planning pause (21 December 2026) — Adopted
+- **What:** at the user's request, work paused after 10.63 to report
+  what is done and planned and to settle the open questions, asked in
+  rounds with simple pros and cons. The answers are recorded here, in
+  the decisions they concern ("Answered (D143)") and in `PLAN.md`,
+  whose section 5 holds the full plan. Nothing is implemented until
+  building resumes.
+- **Blocked work (A):** (A1) the 67 test changes of `progress.md` 5.1
+  may be made as written when building resumes ("Apply each changes
+  but do not do the test runs now, we are now building"); the suite is
+  not run while building, but at the testing step. (A2) WARDEN's
+  mistakes are corrected in PEx Easy's copy, each change listed in
+  `inst/COPYRIGHTS`, and a report is drafted for WARDEN's author ("Fix
+  copy, tell author"). Asked whether to call WARDEN rather than copy
+  it: "If we can copy and changes packages with credit feel free to do
+  so including correcting mistakes": allowed where the license allows
+  it (GPL 2 or later, GPL 3, MIT, BSD and the like; not "GPL 2 only"
+  or non-commercial licenses). Base R's `parallel` joins Imports for
+  the patients' random streams. (A3) reports to other packages are
+  drafted for the user to send ("I draft, you send"): dampack,
+  rdecision, voi, flexsurv, the book's script, heemod's vignettes and
+  WARDEN.
+- **Direction (B):** (B1) "Keep easiest now, and defer for later",
+  refined at the end: the web builds, checks and saves simulation
+  models before the website's launch, offering the model file and an R
+  script at "Run", and runs them in the browser after A2's corrections,
+  after a short timed trial run that gives the expected time. (B2) the
+  website is planned now, CRAN later ("CRAN is not the endgoal, the
+  endgoal is a web thing which doesn't need CRAN"). (B2a) only those
+  who run simulations should need the engine. (B2b) PEx Easy keeps its
+  own code for other packages' methods. (B2c) one source, two builds:
+  the web app built from PEx Easy's files, the corrected engine built
+  for the browser by a GitHub workflow and fetched at the first
+  simulation, the local package holding everything; the engine is made
+  lighter (flexsurv's uses replaced by PEx Easy's own functions, about
+  35 packages instead of 63) with that work. (B3, B4) the features for
+  experts and beginners are postponed ("Postpone all not necessary now
+  for later").
+- **Principles (C):** (C1) strict with unclear input, as now ("A, and
+  don't make changes now just keep planning"). (C2) the smaller points
+  were gone through one by one ("B").
+- **Order:** the website goes public early: 10.64, the test changes,
+  simulation models built on the web, the launch checks; then the user
+  merges into `main`, turns on GitHub Pages and names the maintainer
+  (D81). WARDEN's corrections, the reports, simulations run in the
+  browser and the planned improvements follow as updates.
+- **Terms:** "the desktop app" of earlier decisions is the local
+  version: the PExEasy package installed in R and started with
+  `run_pexeasy()`, which opens in a browser but runs on the user's own
+  R, with the engine and every core.

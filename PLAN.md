@@ -1,0 +1,758 @@
+# PEx Easy: where things stand, open questions and plan
+
+Written 21 December 2026, at the pause you asked for after batch 10.63.
+Section 1 says what is done, section 2 what comes next, section 3 holds
+the questions with their options, pros and cons and your answers, section
+4 the smaller points and your answers, and section 5 the full plan. Your
+answers are also recorded in `DECISIONS.md` (D143, and a line "Answered
+(D143)" at the end of each decision concerned); nothing is implemented
+until building resumes. The detailed log stays in `progress.md`.
+
+## 1. What is done
+
+PEx Easy is an R package and a point-and-click app (on the desktop, and in
+the web browser with nothing to install) for health economic models. It
+includes WARDEN 2.0.6, by Javier Sanchez Alvarez, for patient-level
+simulations, credited in the package, its citation and its website.
+
+**Four kinds of model**
+
+- Markov cohort models (people move between health states each cycle).
+- Partitioned survival models (shares of people read off survival curves).
+- Decision trees (chance events, no time).
+- Patient-level simulations, through WARDEN (desktop only for now).
+
+**Building a model**
+
+- Tables for states, strategies, parameters, formulas and values, with
+  undo and redo, renames that keep formulas working, and copies of
+  strategies.
+- Formulas are checked before anything runs and run in a closed box, so a
+  shared model file or link can never run harmful code.
+- Survival curves in formulas (7 distributions, cure models, splines),
+  time spent in a state, waning treatment effects, lookup tables, starting
+  shares and values per strategy, and (new in 10.63) states with two or
+  more ways out (`competing_prob()`, `rescale_competing()`).
+- Two views of one app: expert (everything) and guided (plain notes, the
+  expert options out of sight). A step-by-step builder asks eight plain
+  questions and makes a working Markov model from the answers.
+- Page 6a for survival data: fit curves to patient data, make a curve
+  from published parameters, read a Kaplan-Meier curve off a figure
+  (click points or trace it by its color), rebuild patient data from a
+  published curve (Guyot's method), hazard plots, observed survival to
+  compare with.
+
+**Analyses**
+
+- Base case: costs, QALYs, life years, ICERs, the efficiency frontier,
+  net benefit; results by time horizon, by health state, survival curves.
+- Sensitivity: one-way (tornado), threshold, two-way maps, scenarios
+  (and the PSA of a scenario), subgroups.
+- Probabilistic analysis (PSA) with correlated parameters, sets of samples
+  read from files, and a PSA made in other software; acceptability curves,
+  expected loss, convergence.
+- Value of information: EVPI, EVPPI (one parameter, groups, Gaussian
+  process for large groups), EVSI, ENBS, their standard errors, and the
+  population value.
+- Budget impact (with its PSA and per scenario) and calibration of
+  parameters to targets.
+
+**Outputs**
+
+- Model files (JSON), links that carry a whole model, R scripts, CSV
+  downloads, one-file HTML reports, a methods text with equations, a list
+  of changes between two versions of a model, a checklist of next steps,
+  and warnings about common modeling mistakes.
+
+**The web version**
+
+- Runs entirely in the visitor's browser (Shinylive and webR): no install,
+  no server, and models never leave the visitor's computer.
+- Checked automatically in a headless browser against R: all checks pass
+  (last run today, 108 s).
+- Not yet public: the website is built by the site workflow when work is
+  merged into `main`, and all of this work is on the development branch.
+
+**Validation and quality**
+
+- 7,345 numbers agree with WARDEN, heemod, hesim, flexsurv, flexsurvcure,
+  survHE, dampack, BCEA, mgcv, voi and rdecision, and with published models
+  (HIV: ICER 6,276; hip replacement: 2,199; Gidwani and Russell's
+  tutorial), shown number by number in a validation article.
+- 1,276 groups of tests with 10,042 checks. 54 groups fail, each
+  explained in `progress.md` 5.1: slips in the tests themselves, tests that
+  later agreed changes contradict, and one limit of a WARDEN function; none
+  points to a problem in PEx Easy's code (question A1).
+- `R CMD check` finds no problems in the package code (last run after
+  10.57; 10.64 repeats it).
+- 142 decisions logged in `DECISIONS.md`, 20 built-in examples (13 of them
+  from WARDEN's articles), 81 PEx Easy functions.
+
+## 2. Immediately planned
+
+With your answers in, the next steps are these (section 5 has the full
+plan):
+
+1. **10.64: `R CMD check`** after batches 10.58 to 10.63 (routine).
+2. **The 67 test changes** of `progress.md` 5.1 (A1), which also bring
+   the cost-effectiveness plane's line under the plot (change 53) and
+   `[[` in simulation formulas (change 66), and unblock 9.12b, results
+   over time for simulations.
+3. **Simulation models built on the web** (section 3, D): built, checked
+   and saved in the browser, and run in the local version.
+4. **The launch:** the checks; then you name the maintainer, merge into
+   `main` and turn on GitHub Pages.
+
+Then, as updates: WARDEN's corrections (A2), the reports (A3),
+simulations run in the browser, and the improvements of section 4.
+
+## 3. Questions for you
+
+Each question has options, pros and cons in plain words, and my
+recommendation. Your answer goes under **Answer**.
+
+### A. Work that is blocked
+
+#### A1. May I make the test changes waiting in `progress.md` 5.1?
+
+Your rules say a test may not be changed after the code is written without
+your permission. Over many batches I have noted 67 such changes. Most are
+slips in the test itself while the code is right (for example, a test
+compares a value that carries a name with one that does not, so equal
+numbers count as different). Some are tests that a later change you agreed
+to contradicts (for example, a fixed list of the guided notes that a new
+note breaks). Some are new tests for fixes found in code reviews. While they
+wait, every full test run shows the same 54 failures, so a new failure is
+easy to miss.
+
+- **Make all 67 as written (recommended).** Pros: a clean test run, so any
+  new problem stands out at once; unblocks 9.12b and other held work.
+  Cons: you do not see each change before it is made (you can read them in
+  the commit afterwards).
+- **Make only the plain slips.** Pros: the smallest risk. Cons: the
+  changes that need a design choice stay, some failures remain, 9.12b stays
+  blocked.
+- **Go through them one by one with me.** Pros: full control. Cons: slow.
+- **Leave them.** Pros: nothing changes. Cons: the noise stays.
+
+**Answer (21 December 2026):** "Apply each changes but do not do the test
+runs now, we are now building." Recorded as: all 67 changes are made as
+written in `progress.md` 5.1 when building resumes (nothing changes during
+this pause, as you said in C1), and the test suite is not run while we
+build; it runs at the testing step.
+
+#### A2. What should we do about the problems found in WARDEN?
+
+PEx Easy includes WARDEN's code unchanged. Testing it, I found problems in
+WARDEN itself:
+
+- The serious one (D103): the way WARDEN gives each patient random numbers
+  makes the numbers of consecutive patients related, and some of them
+  slightly off. In hesim's hip replacement example this gives 6.7% to 11%
+  more revisions than hesim and than a plain R simulation (about five
+  standard errors with 100,000 patients). Any simulation can be affected,
+  usually a little.
+- Smaller ones (D114 to D116): some of WARDEN's distribution helpers (a
+  normal time to event shifted by default, Gompertz shapes of 0 or below),
+  its curves that change over time (`qtimecov()`'s steps), and its summary
+  functions (acceptability of 0 where every net benefit is negative; PSA
+  ICERs as a mean of ratios). PEx Easy already refuses or warns where it
+  can without changing WARDEN, and its own analyses do not use WARDEN's
+  summaries.
+
+- **Fix them in our copy and tell WARDEN's author (recommended).** Pros:
+  correct simulations now; unblocks 10.12; WARDEN's articles still agree
+  exactly with our engine, as they run the same code. Cons: results of the
+  affected models no longer match WARDEN on CRAN exactly; we keep a
+  modified copy (every change listed), and base R's `parallel` package
+  joins the imports (part of R, nothing to install).
+- **Tell the author first, and wait.** Pros: one WARDEN for everyone;
+  courteous; the fix may come upstream. Cons: an unknown wait, while the
+  problem stays.
+- **Keep WARDEN as it is.** Pros: no work, exact agreement with CRAN.
+  Cons: the known bias stays in simulations.
+
+I cannot contact anyone: for "tell", I draft a short report and you decide
+whether to send it. This choice also matters for B1.
+
+**Answer:** "Fix copy, tell author". Asked again after B2, where you wished
+to call WARDEN rather than copy it (A2a): "If we can copy and changes
+packages with credit feel free to do so including correcting mistakes."
+Recorded as: PEx Easy keeps its copy of WARDEN, with credit, and corrects
+the mistakes found in it (D103, D114 to D116), each change listed in
+`inst/COPYRIGHTS`; I draft a report of the problems and of the changes for
+you to send to WARDEN's author. Base R's `parallel` package joins the
+imports for the patients' random streams.
+
+#### A2a. Call WARDEN, or copy it? (asked after B2)
+
+You wrote under B2: "I think we need to use WARDEN (and such packages) by
+calling its code for legal ease instead of copying". Copying is legal:
+WARDEN's license (GPL 3 or later, as PEx Easy's) allows copying and
+changing its code with credit, which PEx Easy gives in its DESCRIPTION,
+citation, help pages and `inst/COPYRIGHTS`. Calling WARDEN would mean
+using it unchanged, so its mistakes could not be corrected in PEx Easy.
+
+**Answer:** "If we can copy and changes packages with credit feel free to
+do so including correcting mistakes." Recorded as: keep the copy and
+correct it (A2). The same holds for code from other packages whose
+licenses allow it (GPL 2 or later, GPL 3, MIT, BSD and the like; not "GPL
+2 only" or non-commercial licenses), always with credit and with the
+changes listed.
+
+#### A3. Should we report the problems found in other packages?
+
+The cross-checks found small problems in other packages' vignettes and
+help pages: dampack (two states' values swapped; parameters drawn but never
+read), rdecision (a transition computed from the wrong state), voi (ranges
+in its help that differ from its data; the population value ignoring time
+when the discount is 0), flexsurv (a survival computed on the wrong scale in
+its user guide), a book's script (a file name), and WARDEN's timed outputs.
+Nothing has been sent.
+
+- **I draft short, polite reports; you decide and send them
+  (recommended).** Pros: helps those packages and their users; shows the
+  care behind PEx Easy's validation. Cons: some of your time.
+- **Do not report.** Pros: no time. Cons: the problems stay for others.
+
+**Answer:** "I draft, you send". Recorded as: one short, polite report per
+package (dampack, rdecision, voi, flexsurv, the book's script, WARDEN,
+and heemod's vignettes, added with D99's answer in section 4), written
+when building resumes and kept in a folder left out of the package; you
+decide whether and where to send each.
+
+### B. Direction
+
+#### B1. How should simulations reach the web version?
+
+Markov models, partitioned survival models and trees already run fully in
+the browser. Simulations run only on the desktop. You said the web is the
+final aim and that we would explore it later.
+
+- **WARDEN in the browser, loaded at the first simulation.** A test showed
+  it works: about 83 MB downloaded once per visit, results the same as on
+  the desktop to 10 decimals. Pros: the same validated engine as the
+  desktop, no server, models stay private. Cons: a large download on slow
+  connections; if WARDEN is fixed in our copy (A2), the web needs a
+  WebAssembly build of our copy, made by a GitHub workflow, rather than the
+  ready-made CRAN build.
+- **A hosted R server.** Pros: quick start, everything works (several cores
+  too). Cons: a monthly cost and upkeep; models are sent to a server, which
+  some users cannot accept.
+- **Desktop only for now (recommended until A1 and A2 are done).** Pros:
+  no work now; the A2 choice settles which WARDEN the web would load.
+  Cons: the web version has no simulations meanwhile.
+
+**Answer:** "Keep easiest now, and defer for later." Recorded as:
+simulations stay on the desktop, and the web route is chosen later, after
+A2's corrections: a corrected copy of WARDEN needs its own WebAssembly
+build rather than the one made from CRAN's WARDEN.
+
+#### B2. When and where should PEx Easy be published?
+
+- **Website first, CRAN later (recommended).** The app and its documents
+  on GitHub Pages once the work is merged into `main`. Pros: people can use
+  it with nothing to install, and early feedback; CRAN can wait for WARDEN's
+  author's view (CRAN may ask why a CRAN package's code is copied rather
+  than imported) and a real maintainer. Cons: visitors see a version that
+  still changes (it would say so). The repository is already public, so
+  GitHub Pages costs nothing: it only has to be turned on.
+- **Website and CRAN together.** Pros: `install.packages()` and the
+  credibility of CRAN. Cons: needs WARDEN's author's view and a maintainer
+  name and address first; CRAN's review takes time.
+- **Not yet.** Pros: freedom to change anything. Cons: no users, no
+  feedback.
+
+**Answer:** "I think we need to use WARDEN (and such packages) by calling
+its code for legal ease instead of copying, and let's plan website now and
+CRAN later." Recorded as: the website is planned now (section 5) and CRAN
+comes later; copying or calling WARDEN is settled in A2a (copy, with
+credit), and installing it in B2a and B2c.
+
+#### B2a. Should installing PEx Easy also install WARDEN? (asked after B2)
+
+Only simulations need WARDEN; Markov models, partitioned survival models
+and decision trees do not.
+
+**Answer:** "Only for simulations". Recorded as a goal: people who run no
+simulation should not need WARDEN's code and the 70 or so packages it
+brings. With the copy kept inside PEx Easy (A2a), this needs the choice
+of B2c.
+
+#### B2b. Other packages' methods: our own code, or call the packages?
+
+Apart from WARDEN, PEx Easy copies no package's code: for flexsurv's
+curves, mgcv's splines (in the EVPPI), heemod's correlated sampling and
+Guyot's rebuilding of patient data it has its own code, which follows the
+published methods, gives credit, and is checked against those packages.
+That own code is what lets the app run in a browser.
+
+**Answer:** "Keep our own code". Recorded as: one version of each method
+serves the desktop and the web, so checking one checks both.
+
+#### B2c. How should the engine be packaged? (asked after B2a)
+
+With the copy inside PEx Easy, everyone who installs it gets the engine,
+its C++ code (which needs compilers when installed from GitHub) and the
+63 packages it uses (flexsurv alone brings 52), though Markov models,
+partitioned survival models and trees need none of them. For scale, PEx
+Easy's own code is about four times WARDEN's: 37,000 lines of R and
+1,800 of browser code, against WARDEN's 9,300 lines of R and 3,500 of
+C++ (tests: 24,000 lines against 6,500; functions: 81 against 113).
+
+**Answers:** "What's the disadvantage for C, we are making a composite
+package"; then "CRAN is not the endgoal, the endgoal is a web thing which
+doesn't need CRAN"; then "tell me how do we do it such that users install
+the main simpler package for web (web use is main thing), and if they
+choose simulations (for web) they install the companion, and for local
+they download whole thing"; then "One source, two builds". Recorded as:
+one copy of every file in this repository, built two ways. The web app
+stays built from PEx Easy's own files, without the engine; a GitHub
+workflow also builds the corrected engine for the browser, which the web
+app downloads only when someone runs a simulation there (with B1 and D,
+later: building, checking and saving need no engine).
+Installed locally, PEx Easy stays one package with everything. Making
+the engine lighter (its few uses of flexsurv replaced by PEx Easy's own
+functions: about 35 packages instead of 63) comes with that work, as it
+also shrinks the browser's download (about 83 MB today).
+
+#### B3. Which features for experienced modelers next?
+
+- **A Dirichlet distribution for the PSA** of rows of probabilities and of
+  shares (D17): the standard way to vary a set of shares that must add up
+  to 1, now done with gamma counts.
+- **A Kaplan-Meier curve with a parametric tail** (D100): the observed
+  curve during follow-up, a fitted curve after it, as many NICE
+  submissions do.
+- **Two moves in one cycle** (D141): more accurate models where people
+  can progress and die in the same cycle.
+- **The PSA of every scenario or subgroup at once** (D92, D102), with their
+  acceptability curves side by side.
+
+**Answer:** "Postpone all not necessary now for later." Recorded as: none
+of the four is planned now; each stays logged in its decision.
+
+#### B4. Which features for beginners next?
+
+- **Country presets** (D64, D124): currency, discount rates and threshold
+  set by choosing a country.
+- **Built-in life tables** (D124, D129): death from other causes by age and
+  sex, for example from the United Nations' World Population Prospects
+  (CC BY 3.0 IGO), instead of the builder's rough rule.
+- **The "i" buttons**: short definitions with references behind each
+  term (you placed these after version 1).
+- **The step-by-step builder for other model types** (D124): partitioned
+  survival models, trees and simulations from plain questions.
+
+**Answer:** "Postpone all not necessary now for later." Recorded as: none
+of the four is planned now; each stays logged in its decision.
+
+### C. Principles that settle many small points
+
+#### C1. Strict or forgiving with unclear input?
+
+When PEx Easy meets unclear input, such as a minus sign copied from a PDF,
+"n/a" or "1,5" in a number cell of an old file, or a model file that is not
+UTF-8 text, it refuses and names the cell or file to fix (D133 to D135).
+
+- **Stay strict (recommended).** Pros: a number is never changed or
+  dropped without your word, which matters when a result informs a
+  decision. Cons: a little more friction.
+- **Accept with a warning.** Pros: smoother. Cons: a missed warning can
+  leave a wrong value in a model.
+
+**Answer:** "A, and don't make changes now just keep planning." Recorded
+as: stay strict; nothing changes now.
+
+#### C2. The smaller open points of section 4
+
+About 70 decisions were adopted with a default and flagged for you. Most
+are details (costs shown in whole units, the base case keeping a
+parameter's own value rather than its samples' mean, no discounting in a
+tree).
+
+- **Keep the defaults for now and revisit a point when it matters
+  (recommended).** Pros: no time now; each default was chosen with a
+  reason, recorded in `DECISIONS.md`. Cons: you may disagree with some
+  without knowing.
+- **Go through them now.** Pros: full control. Cons: a long session.
+
+**Answer:** go through them now ("B"), with simple pros and cons for
+each. The points are asked in groups; each answer is recorded in section
+4.
+
+### D. The order of work (asked last)
+
+Asked what should come first, you asked whether the web version covers
+simulations, and how long that would take. It does not: it refuses to
+open a simulation model and points to the local version. Bringing them
+to the browser is about 8 to 9 batches: 3 to 4 for WARDEN's corrections
+(the web should run the corrected engine), then 4 to 5 for the web
+itself; the browser uses one core and runs a few times slower than R, so
+the largest simulations stay local. You then asked: "can we not have the
+building and specifying part on the web and then the code to run it is
+downloaded? ... Is it feasible in the current setup?" It is: only a run
+needs WARDEN's engine (every call goes through one function, used only
+by the run), so building, checking, saving and the R script already work
+with PEx Easy's own code, and the web only blocks such models when they
+open. Asked "What is the desktop app?": it is the local version, the
+PExEasy package installed in R on the user's computer and started with
+`run_pexeasy()`, which opens in a browser but runs on the user's own R,
+with the engine and every core.
+
+**Answer:** "Online build before launch". Recorded as: the first public
+website builds, checks and saves simulation models and, at "Run", offers
+the model file and an R script with short instructions (about 1 batch);
+then WARDEN's corrections; then runs in the browser, after a short timed
+trial run that gives the expected time, with the local version offered
+instead.
+
+## 4. Smaller open points, with their defaults
+
+### Your answers (21 December 2026)
+
+Nothing below is implemented yet; "later" means when building resumes,
+in the order of section 5.
+
+- D09, discounting within a cycle: start of cycle stays the default,
+  end of cycle an option; mid-cycle timing and, for cycles shorter than a
+  year, discounting by whole years are added later ("Option D means
+  adding both but later, right? So, D").
+- D10, units: each cost row says whether it is per cycle or per year,
+  and yearly costs are scaled by the cycle length; older files read as
+  per cycle, as now (later).
+- D127, the base case with sets of samples: the typed value, as now, with
+  no warning; in a scenario's PSA, loaded samples are not shifted, as now.
+- D60, standard errors from intervals: the calculator also fits the
+  distribution to both limits of the interval, and writes the interval
+  into the parameter's description (later).
+- D67, warnings: unused inputs always warn (no "kept on purpose" tick),
+  and the warnings gain a line saying that they need to be read in the
+  light of the model and may or may not be harmless (later).
+- D48, D84, reports: a short summary report (results only) for decision
+  makers is added later; a Word version and the methods inside the report
+  mapped to CHEERS 2022 are postponed.
+- D73, links: before a link is copied, the app says that anyone with it
+  can open the model (later).
+- D56, D77, D128, what files keep: everything, including page 6a's
+  patient data and fits, the digitizer's figure and points and the
+  population of the value of information; the app notes when a file holds
+  patient data. Links carry the model and the small items (points,
+  population) but not the data, and say so (later).
+- D38, undo: when no cell is being edited, Ctrl+Z and Ctrl+Y undo and redo
+  model changes; inside a cell they keep undoing typing (later).
+- D83, D85, opening the app: the welcome can be closed without choosing;
+  the app offers to open the last model, with a way to clear it at the end
+  of a session so that nothing stays behind on a shared computer; display
+  choices are saved in files (later).
+- D120, decimals of costs: two decimals when a column's largest cost is
+  below 100, whole units otherwise, as QALYs already do; the paths table
+  of a tree follows (later).
+- D63, medians: partitioned survival models report their curve's exact
+  median; Markov models keep straight lines between cycles; the methods
+  text says which (later).
+- D70, D110 to D112, impossible values in PSA samples: they keep stopping
+  the analysis, naming the parameter (C1).
+- D37, text that is not a number in a number cell: refused in every cell,
+  the old value coming back, rather than kept as missing in required
+  cells; your answer is the permission to change the grid's tests that
+  hold the old rule (later).
+- D68, D74, D76, D78, D121 (2) and (3), survival features (curves for
+  varied groups, other software's parameters, a hazard ratio in the curve
+  form, a warning when a curve misses its points, smoothed hazards, newer
+  methods to rebuild patient data): postponed.
+- D75, BIC: the fit table shows both, counting people (flexsurv's
+  default) and counting events (later).
+- D121 (1), curves from published parameters without a covariance
+  matrix: independent draws from the standard errors are allowed, with a
+  warning that they ignore how the parameters move together (later).
+- D117, the web check: the website's workflow runs it automatically
+  before the website is published, that is at each merge into `main`,
+  and not on everyday work ("only before important steps to avoid slowing
+  down work"); it can also be run by hand (later).
+- D130, `[[` in simulation formulas: allowed, through test change 66 (A1).
+- D123 (4), the cost-effectiveness plane's line under the plot: comes
+  with test change 53 (A1) and two lines of code.
+- Postponed, each staying logged in its decision: more sensitivity maps
+  (D49, D52), richer result tables (D59, D104), a button for the
+  reference-case discounting scenarios (D47); easier correlations (D53,
+  D65), more distributions and heemod's file reader (D99, D104, D138),
+  model structure options (D12, D54, D87); the value of information's,
+  budget impact's and calibration's extras (D72, D94, D95, D101, D136,
+  D137, D140); the plots' readout extras (D123 (1) to (4)).
+- D126, draws in simulation formulas: each draw's parameters are checked
+  for the first patient of a run only (one value each, no TRUE or FALSE),
+  which catches the usual slip at almost no cost (later).
+- D142, the step-by-step builder: uses `rescale_competing()`, so that its
+  yearly shares hold with any cycle length (your answer allows the
+  builder's tests to change), and the checks warn about rows whose
+  `competing_prob()` calls name different ways out (later); ways certain
+  on their own keep sharing equally.
+- D96, diagrams: text no smaller than 80%, wide diagrams scroll, as now.
+- D86 (2) to (5), D89, D90, D91, D119, D129 (3), conventions for
+  simulations and trees: kept as they are.
+- Conventions of models and analyses (D02, D04, D06, D08, D21, D34, D72,
+  D87, D93, D94, D95, D97, D98) and of files, display and fitting (D71,
+  D79, D80, D88, D91, D99, D110 to D112, D128, D137, D139): kept as they
+  are.
+- D81, the maintainer: the placeholder stays while we build; the name is
+  decided before the web release and before any CRAN submission ("Keep
+  building, and decide before web release and CRAN submission").
+- Everything else in the list below is kept or postponed, as the line
+  "Answered (D143)" at the end of each decision in `DECISIONS.md` says.
+
+### The defaults as they stood before your answers
+
+Each line names the decision in `DECISIONS.md`, what is open, and the
+default in force. "Settled" marks points that a later batch answered.
+
+- D08: within-cycle correction: trapezoid by default; Simpson's rule not
+  added.
+- D17: PSA distributions: no Dirichlet (question B3).
+- D31: the Sick-Sicker example follows PEx Easy's conventions.
+- D37: number cells show a short value and keep the exact one.
+- D38: no keyboard shortcut for undo, so Ctrl+Z keeps undoing typing in a
+  cell.
+- D43: the website's address and tags: settled by D81.
+- D45: WARDEN's article `example_markov` counts the start twice and drops
+  cycle 30: report to its author (question A3).
+- D49: no two-way threshold and no threshold of the willingness to pay.
+- D52: no two-way PSA and no three-way analyses.
+- D53: no pasting of a covariance block; no rank correlations.
+- D54: no time limit per strategy for tunnel states.
+- D56: the population of the value of information is an analysis input,
+  not saved with the model; no yearly uptake.
+- D59: no "% absolute increment" column; no undiscounted life years by
+  state in the report.
+- D60: standard errors from intervals use the normal approximation, not a
+  fit to both limits.
+- D63: medians by straight lines between cycles.
+- D64: the new-model dialog uses NICE's defaults (3.5%, 20,000, GBP)
+  (question B4).
+- D65: covariance matrices pasted in full, with the model's names.
+- D67: a warning when more than 0.1% of a normal parameter's samples fall
+  below 0; unused inputs always warn.
+- D68: no warning when a curve is far from its observed points.
+- D70: no flexsurv `timescale = "identity"` or `splines2ns`; rising PSA
+  samples stop the run.
+- D71: extra columns of a model edited in R are dropped.
+- D72: budget impact: starters only, no calendar changes, costs not
+  discounted, numbers of people entered directly.
+- D73: links have no password or expiry.
+- D74: only flexsurv fits are read; curves at given covariate values, not
+  averaged.
+- D75: BIC counts people, not events; no left truncation, weights or
+  interval censoring.
+- D76: Guyot's published code kept exactly, later variants not added.
+- D77: page 6a's data and fits are not saved with the model; decimal
+  commas refused.
+- D78: the data's hazard is piecewise constant, not kernel smoothed.
+- D79: the checklist has no price year, perspective or sources; "to do"
+  items do not hold back the report.
+- D80: renamed rows show as removed and added; changes are not in the
+  report.
+- D81: before CRAN, ask WARDEN's author and name a maintainer (question
+  B2).
+- D83: display choices are not saved; no "open the last file".
+- D84: the methods text is not in the report and not mapped to CHEERS
+  2022.
+- D85: the expert-only options; the guided welcome must be answered; the
+  "i" buttons after version 1 (question B4).
+- D86: simulations: WARDEN on demand in the browser (question B1); no free
+  R code; PEx Easy's names for built-ins; Sobol points need a new
+  dependency (not added); WARDEN's random streams kept as they are.
+- D87: subgroups keep the base case; no horizon per subgroup; no PSA of the
+  population.
+- D88: the samples table holds discounted results; no separate downloads
+  of the one-way, scenario and subgroup tables.
+- D89: no code statements or functions in the expert view.
+- D90: WARDEN's other queue options (last in first out, priorities and
+  others) not added.
+- D91: the Scottish CVD article's PSA left out (the article does not run
+  it).
+- D92: a scenario cannot change a distribution; one scenario's PSA at a
+  time (question B3).
+- D93: the Gaussian process uses at most 5,000 samples.
+- D94, D95: the budget's PSA keeps the table's years; no scenarios of the
+  budget table itself.
+- D96: the diagrams' text shrinks no further than 80%, so wide diagrams
+  scroll (70% needs a test change).
+- D97, D98: starting shares and values: a state without a row starts
+  empty; the first cycle's row holds the values at the start.
+- D99: no binomial distribution; no reader of heemod's tabular files.
+- D100: no Kaplan-Meier curve with a parametric tail (question B3); a
+  Kaplan-Meier table is fixed in the PSA.
+- D101: calibration finds one best fit (no Bayesian calibration); targets
+  are shares in one state.
+- D102: no PSA by subgroup (question B3); no spline function in formulas;
+  multinomial fits are not read.
+- D103: WARDEN's seeds (question A2).
+- D104: dampack's swap (question A3); no plot of the best strategy over a
+  range; no truncated normal.
+- D106 to D109: the value of information's precision notes, other study
+  designs, voi's differences: documented, settled where later batches
+  added standard errors and study costs.
+- D110 to D112: cure and spline details (names, links, knots, groups).
+- D114 to D116: WARDEN's helpers (question A2).
+- D117: the web check uses Node and Playwright, run by hand before a merge
+  rather than in the site workflow.
+- D119: one tree shared by the strategies; QALYs per node; no discounting
+  in trees; no decisions after chance events.
+- D120: costs shown in whole units; the paths table keeps 4 decimals (a
+  test change).
+- D121: no independent distributions without a covariance; no hazard
+  ratio in the curve form; only flexsurv's parametrizations.
+- D123: no marker on the plot, no pinned readings, no keyboard reading, no
+  quadrant shares on the cost-effectiveness plane.
+- D124: the builder makes Markov models only, without country presets,
+  life tables or ranges for the PSA (question B4).
+- D126: R's draws keep R's behavior with several parameter values (no
+  check costing 1 microsecond a draw).
+- D127: the base case keeps the parameter's value, not its samples' mean;
+  a scenario does not shift a set's samples.
+- D128: the digitizer's margins and tolerances; readings not saved; turned
+  figures not straightened.
+- D129: waning read at the middle of a cycle in the documentation;
+  WARDEN's own `waning_hr()` unchanged; no waning in simulation formulas.
+- D130: `[[` refused in simulation formulas (`unlist()` instead).
+- D132: rdecision's SM01 (question A3); no discounting at the middle of a
+  cycle; no Dirichlet (question B3).
+- D133 to D135: strict reading of numbers and text (question C1).
+- D136: no Gaussian approximation design for the EVSI.
+- D137: a PSA made elsewhere: effects called QALYs, columns taken in
+  order, no report of its value of information.
+- D138: no truncated normal; dampack's unread draws (question A3).
+- D139: 1% allowed against voi's regression.
+- D140: the population discounted yearly, not continuously; the ENBS
+  needs PEx Easy's own EVSI; no smoothing over sizes.
+- D141: one move per cycle (question B3); no standardized curves.
+- D142: ways certain on their own share equally; the builder keeps
+  `rescale_prob()` (its tests would change); no warning for rows whose
+  ways differ.
+
+## 5. Full plan
+
+### 5.1 What has been done
+
+Section 1 describes the result. In batches, as logged in `progress.md`:
+
+- **Version 1** (sections 1 to 6 of the log): the Markov cohort engine,
+  formulas in a closed box, the point-and-click app, the base case with a
+  full incremental analysis, one-way analysis, PSA with acceptability
+  curves and EVPI, model files, R scripts and CSV downloads.
+- **Batches 7.1 to 7.40** (your second request): the website and the
+  web version, the validation showcase, undo and safe renames,
+  scenarios, the HTML report, thresholds, EVPPI, the frontier, two-way
+  maps, correlated parameters, time in a state, curves in formulas,
+  partitioned survival models, the population value of information,
+  results by horizon and by state, expected loss, checks for common
+  mistakes, budget impact, links, fitting survival curves, rebuilding
+  patient data, page 6a, hazard plots, the checklist and the changes
+  between versions.
+- **Batches 8.1 to 8.6** (third request): the standalone package with
+  WARDEN included and credited, files that bring back a session, the
+  methods text, the expert and guided views, and the test of WARDEN in
+  a browser.
+- **Batches 9.1 to 9.19** (fourth request): patient-level simulations
+  through WARDEN, with 13 of its articles as examples, subgroups, shared
+  resources, several cores and patient profiles.
+- **Batches 10.1 to 10.63:** the PSA of a scenario, the value of
+  information's extensions (groups, EVSI, ENBS, standard errors), the
+  budget impact's PSA and scenarios, decision trees, cure and spline
+  fits, curves from published parameters, plot readouts, the
+  step-by-step builder, the digitizer, waning effects, sets of samples
+  and PSAs made elsewhere, clearer messages and stricter input, the web
+  check, and cross-checks against heemod, hesim, dampack, voi, flexsurv,
+  survHE, BCEA, mgcv and rdecision (7,345 numbers in all).
+
+### 5.2 Before the website goes public
+
+1. **10.64:** `R CMD check` after 10.58 to 10.63.
+2. **The 67 test changes** (A1), as written in `progress.md` 5.1,
+   including change 11 (the HIV example's discount timing shown in both
+   views), 47 (the paths table's decimals), 53 (the cost-effectiveness
+   plane's line under the plot, with two lines of code) and 66 (`[[` in
+   simulation formulas). No test runs while building.
+3. **Simulation models on the web** (D): they open, are built, checked
+   and saved in the browser; "Run" offers the model file and an R script
+   with short instructions; the web check covers it. About 1 batch.
+4. **Small items that go public with the website** (my suggestion, as
+   they matter from the first public day): the note before a link is
+   copied (D73), and the web check in the website's workflow (D117).
+5. **The testing step:** the full test suite, `R CMD check` and the web
+   check, then a code review of the changes since 10.63.
+6. **The launch, by you:** name the maintainer (D81); merge the
+   development branch into `main` (or ask me to); turn on GitHub Pages
+   (the repository's Settings, Pages, deploy from the branch
+   `gh-pages`). The site is then at https://aaqibsh.github.io/PExEasy/
+   and the app at https://aaqibsh.github.io/PExEasy/app/, saying that
+   simulations run in the local version for now.
+
+### 5.3 After the launch, as updates
+
+7. **9.12b:** results over time and survival of simulations in the app,
+   already specified, unblocked by the test changes.
+8. **WARDEN's corrections** (A2): a random stream per patient, restored
+   for each strategy (base R's `parallel`); the problems of D114 to D116;
+   WARDEN's tests given their new numbers; each change listed in
+   `inst/COPYRIGHTS`; then 10.12, hesim's hip replacement simulation in
+   the cross-check. About 3 to 4 batches.
+9. **The reports** (A2, A3), drafted in a folder left out of the
+   package, for you to send: WARDEN's author, dampack, rdecision, voi,
+   flexsurv, the book's script, heemod.
+10. **Simulations run in the browser** (B1, B2c): the engine made lighter
+    (about 35 packages instead of 63), a GitHub workflow that builds it
+    for the browser, a timed trial run that gives the expected time, the
+    local version offered for large runs, the web check extended. About
+    4 to 5 batches.
+11. **The improvements of section 4**, in batches of related items:
+    - inputs: a unit for each cost (D10); intervals fitted at both limits
+      and noted in descriptions (D60); text refused in every number cell
+      (D37);
+    - results: cents for small costs (D120); exact medians of
+      partitioned survival models (D63); both BICs (D75); independent
+      draws without a covariance matrix, with a warning (D121); mid-cycle
+      and yearly-step discounting (D09);
+    - files and the app: files that keep everything, with a note when
+      they hold patient data, links that leave it out (D56, D77, D128);
+      the welcome that can be closed, the last model offered with a way
+      to clear it, display choices saved (D83, D85); Ctrl+Z and Ctrl+Y
+      outside cells (D38); the warnings' line about context (D67); a
+      short summary report (D48);
+    - simulations and the builder: draws checked for the first patient
+      (D126); the builder's exact shares and the warning about rows whose
+      ways differ (D142);
+    - a problem found in 10.63's review: the helpers refuse a probability
+      one rounding step above 1 (0.2 + 0.7 + 0.1 adds up to slightly more
+      than 1 in a computer); a small tolerance would accept it.
+12. **Before any CRAN submission** (later, B2): the maintainer's details,
+    WARDEN's author's view of the corrected copy, and `R CMD check
+    --as-cran`.
+
+### 5.4 Postponed, each logged in its decision
+
+- For experts (B3): a Dirichlet distribution, a Kaplan-Meier curve with
+  a parametric tail, two moves in a cycle, the PSA of every scenario or
+  subgroup at once.
+- For beginners (B4): country presets, built-in life tables, the "i"
+  buttons with referenced definitions, the builder for other model
+  types.
+- Smaller features: more sensitivity maps, richer tables, the
+  reference-case button, easier correlations, more distributions, model
+  structure options, the value of information's, budget impact's and
+  calibration's extras, readout extras, survival extras, a Word report,
+  the methods in the report mapped to CHEERS 2022, Simpson's rule, Sobol
+  points, a two-way PSA, templates by decision problem.
+- WARDEN's own to-dos from before PEx Easy: the Mori package for its
+  parallel engine, and `i` renamed `pat_i`.
+- Not chosen: a hosted R server.
+
+### 5.5 How the work runs
+
+Each batch follows the workflow of `.claude/CLAUDE.md` (design,
+specification, plan, plan review, tests, implementation, testing, code
+review), is logged in `progress.md`, records its decisions in
+`DECISIONS.md`, and is committed to the development branch. While
+building before the launch, the full test suite is not run (A1); it runs
+at the testing step (item 5), and each update after the launch runs its
+own tests at its testing step, as the workflow says.
