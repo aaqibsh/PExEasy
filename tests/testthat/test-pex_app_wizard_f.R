@@ -46,10 +46,10 @@ test_that(".pex_wizard_model builds a Markov model from yearly numbers", {
   expect_match(p$description[1], "10 of 100", fixed = TRUE)
   tr <- m$transitions
   expr <- stats::setNames(tr$expression, paste(tr$strategy, tr$from, tr$to, sep = "|"))
-  expect_equal(nrow(tr), 7L)
-  expect_equal(unname(expr[c("No statin|Healthy|Sick", "Statin|Healthy|Sick", "NA|Healthy|Dead",
-                             "NA|Healthy|Healthy", "NA|Sick|Sick", "NA|Sick|Dead",
-                             "NA|Dead|Dead")]),
+  expect_equal(nrow(tr), 12L)
+  expect_equal(unname(expr[c("No statin|Healthy|Sick", "Statin|Healthy|Sick",
+                             "Statin|Healthy|Dead", "Statin|Healthy|Healthy", "Statin|Sick|Sick",
+                             "Statin|Sick|Dead", "Statin|Dead|Dead")]),
                c("rescale_prob(p_healthy_sick, 1, cycle_length)",
                  "rescale_prob(apply_hr(p_healthy_sick, hr_statin_healthy_sick), 1, cycle_length)",
                  "rescale_prob(p_healthy_dead, 1, cycle_length)", "C", "C",
@@ -108,7 +108,7 @@ test_that("death from other causes doubles every 8 years and comes before the di
   get <- function(s, from, to) {
     three$expression[three$strategy %in% s & three$from == from & three$to == to]
   }
-  expect_equal(get(NA, "Healthy", "Dead"),
+  expect_equal(get("Statin", "Healthy", "Dead"),
                "q_other + (1 - q_other) * rescale_prob(p_healthy_dead, 1, cycle_length)")
   expect_equal(get("No statin", "Healthy", "Sick"),
                "(1 - q_other) * rescale_prob(p_healthy_sick, 1, cycle_length)")
@@ -118,10 +118,11 @@ test_that("death from other causes doubles every 8 years and comes before the di
   quiet <- .pex_wizard_model(wizard_answers(
     age = 60, other_death = 1, moves = data.frame(from = "Healthy", to = "Sick", number = 10)))
   tr <- quiet$transitions
-  expect_equal(tr$expression[tr$to == "Dead" & tr$from != "Dead"], c("q_other", "q_other"))
+  expect_equal(tr$expression[tr$to == "Dead" & tr$from != "Dead"], rep("q_other", 4))
   life <- .pex_wizard_model(wizard_answers(age = 60, horizon = "lifetime"))
   expect_equal(life$settings$n_cycles, 40)
-  expect_equal(life$parameters$value[life$parameters$name == "age_start"], 60)
+  expect_false("age_start" %in% life$parameters$name)
+  expect_match(life$description, "aged 60")
 })
 
 test_that("the wizard's parameter names come from the names of states and strategies", {
@@ -159,7 +160,7 @@ test_that("the wizard takes moves back to an earlier state", {
   expect_true("p_sick_healthy" %in% m$parameters$name)
   tr <- m$transitions
   expect_equal(tr$expression[tr$from == "Sick" & tr$to == "Healthy"],
-               "rescale_prob(p_sick_healthy, 1, cycle_length)")
+               rep("rescale_prob(p_sick_healthy, 1, cycle_length)", 2))
   expect_equal(unname(pex_run(m)$trace[["No statin"]][3, ]), c(0.84, 0.14, 0.02))
 })
 
@@ -271,6 +272,21 @@ test_that(".pex_wizard_review asks about answers that are allowed but unusual", 
   has(prompts(moves = data.frame(from = c("Healthy", "Healthy", "Sick"),
                                  to = c("Sick", "Dead", "Dead"), number = c(10, 2, 60))),
       "Half or more of the people in Sick")
+})
+
+test_that(".pex_wizard_review takes a horizon that reaches age 100 for a lifetime", {
+  a <- wizard_alive_dead(age = 60, horizon = "lifetime",
+                         moves = data.frame(from = "Alive", to = "Dead", number = 1))
+  m <- .pex_wizard_model(a)
+  expect_false("age_start" %in% m$parameters$name)
+  r <- pex_run(m)
+  lifetime <- "alive at the end, at age 100 or older: check death from other causes"
+  expect_match(.pex_wizard_review(m, r, 60)$prompts, lifetime, fixed = TRUE, all = FALSE)
+  expect_match(.pex_wizard_try(a)$prompts, lifetime, fixed = TRUE, all = FALSE)
+  expect_match(.pex_wizard_review(m, r)$prompts, "alive at the end: a longer time horizon",
+               fixed = TRUE, all = FALSE)
+  short <- .pex_wizard_try(wizard_alive_dead(age = 60, horizon = 30))$prompts
+  expect_false(any(grepl(lifetime, short, fixed = TRUE)))
 })
 
 test_that(".pex_wizard_id names a number box by the names it belongs to", {

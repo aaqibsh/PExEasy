@@ -259,7 +259,9 @@ test_that("pex_survival_fit reproduces a cure model's survival, probabilities an
                                               link = "identity"))
   for (d in names(fits)) {
     fit <- fits[[d]]
-    x <- pex_survival_fit(fit, "rfs")
+    # The probit lognormal fit heads towards a cure fraction of 0 in the Poor
+    # group, which pex_survival_fit() rightly warns of (D111).
+    x <- suppressWarnings(pex_survival_fit(fit, "rfs"))
     nd <- if (d == "mixture, identity") NULL else data.frame(group = c("Good", "Medium", "Poor"))
     expect_equal(nrow(x$formulas), if (is.null(nd)) 1 else 3, info = d)
     s <- fs_survival(fit, fs_times, nd)
@@ -318,7 +320,7 @@ test_that("pex_survival_fit keeps a cure fraction normal on its link's scale, na
   fit$link <- "identity"
   fit$dlist$transforms[[1]] <- identity
   fit$dlist$inv.transforms[[1]] <- identity
-  x <- pex_survival_fit(fit, "rfs")
+  x <- suppressWarnings(pex_survival_fit(fit, "rfs"))
   expect_equal(x$parameters$name[1], "rfs_theta")
   expect_equal(x$parameters$description[c(1, 4)],
                paste("rfs (mixture cure, Weibull):",
@@ -330,7 +332,8 @@ test_that("pex_survival_fit keeps a cure fraction normal on its link's scale, na
 })
 
 test_that("pex_survival_fit writes a non-mixture cure model on the model's clock", {
-  fit <- cure_fit(survival::Surv(rectime, censrec) ~ 1, mixture = FALSE, link = "loglog")
+  fit <- cure_fit(survival::Surv(rectime, censrec) ~ 1, mixture = FALSE, link = "loglog",
+                  inits = c(0.5, 1, 1500))
   x <- pex_survival_fit(fit, "pfs", unit = "days", clock = "time_in_state")
   cure <- "exp(-exp(pfs_loglog_theta))"
   expect_equal(x$formulas, data.frame(
@@ -548,6 +551,32 @@ test_that("cure fractions drawn outside 0 to 1 with the identity link give a war
                                        cure = "mixture", link = "identity"))
 })
 
+test_that("the warnings of identity-link cure fractions name the side, the bound and the rows", {
+  warns <- \(theta, sd, msg) {
+    expect_warning(.pex_warn_identity_cure(theta, sd, "pex_survival_fit"),
+                   paste0("pex_survival_fit(): ", msg), fixed = TRUE)
+  }
+  logistic <- "; the logistic link keeps cure fractions between 0 and 1."
+  warns(1.2, 0.1, paste0("the cure fraction is above 1 (1.2), so its curve is not a survival ",
+                         "curve", logistic))
+  warns(c(-0.1, 1.2), c(0.1, 0.1),
+        paste0("the cure fraction is outside 0 to 1 in rows 1 and 2 of the formulas (-0.1 and ",
+               "1.2), so their curves are not survival curves", logistic))
+  warns(1, 0.1, paste("the cure fraction is 1, the bound of its range with the identity link,",
+                      "where the fit has stopped: its standard error is not reliable, and its",
+                      "normal distribution would give values outside 0 to 1, whose curves are",
+                      "not survival curves, in 50% of PSA samples."))
+  warns(c(0, 1), c(0.1, 0.2),
+        paste("the cure fraction is 0 or 1 in rows 1 and 2 of the formulas, the bound of its",
+              "range with the identity link, where the fit has stopped: their standard errors",
+              "are not reliable, and their normal distributions would give values outside 0",
+              "to 1, whose curves are not survival curves, in up to 50% of PSA samples."))
+  warns(c(0.05, 0.3), c(0.03, 0.1),
+        paste0("with the identity link, the normal distributions of the cure fractions in rows ",
+               "1 and 2 of the formulas would give values outside 0 to 1, whose curves are not ",
+               "survival curves, in up to 4.8% of PSA samples", logistic))
+})
+
 test_that("pex_survival_fit refuses a covariate named cure_fraction in any fit", {
   d <- transform(flexsurv::bc, cure_fraction = group)
   fit <- flexsurv::flexsurvreg(survival::Surv(recyrs, censrec) ~ cure_fraction, data = d,
@@ -682,6 +711,14 @@ test_that("pex_survival_curve makes cure models with the cure fraction on its li
   expect_equal(fit_curve(x, 1, c(0, 2)), 0.3 + 0.7 * exp(-0.5 * c(0, 2)))
   expect_equal(c(x$cure_fraction$estimate, x$cure_fraction$lower, x$cure_fraction$upper),
                c(0.3, 0.3, 0.3))
+})
+
+test_that("pex_survival_curve refuses a spline whose gamma1 is not above 0", {
+  for (gamma1 in c(0, -0.5)) {
+    expect_error(pex_survival_curve("os", "spline", gamma0 = -2, gamma1 = gamma1, knots = c(-1, 1)),
+                 "pex_survival_curve(): 'gamma1' must be above 0 for the curve to start at 1.",
+                 fixed = TRUE)
+  }
 })
 
 test_that("pex_survival_curve refuses distributions, parameters and covariances it cannot use", {

@@ -131,10 +131,10 @@ draws them and \code{\link[=pex_compare_observed]{pex_compare_observed()}} compa
 \item{parameter_groups}{Data frame of groups of parameters for the
 expected value of partial perfect information, one row per parameter of
 a group: \code{group} (its name) and \code{parameter}. \code{\link[=pex_evppi]{pex_evppi()}} estimates the
-EVPPI of each group of two to four parameters with a distribution, what
-removing their uncertainty together would be worth. The groups change no
-result; \code{\link[=pex_validate]{pex_validate()}} reports those that cannot be used, which are
-left out.}
+EVPPI of each group of two to 100 parameters with a distribution, what
+removing their uncertainty together would be worth (a group of five or
+more by Gaussian process regression). The groups change no result;
+\code{\link[=pex_validate]{pex_validate()}} reports those that cannot be used, which are left out.}
 
 \item{budget}{Data frame of the people who start each strategy in each
 year, for \code{\link[=pex_budget_impact]{pex_budget_impact()}}: \code{year} (whole years from 1),
@@ -436,9 +436,9 @@ start) and \code{previous_time} (the time of the patient's previous event). At
 the start, a formula can use the time of an event that rows above it
 schedule for every strategy its row is for (\code{Inf} when none of those rows
 applied). Besides the functions of other formulas, simulation formulas can
-use text in quotes, \code{if (...) a else b}, \code{&&}, \code{||}, \code{x[k]}, \code{c()},
-\code{rep()}, \code{seq()}, \code{sum()}, \code{length()}, \code{unlist()}, random numbers such as
-\code{rexp()} and \code{runif()}, quantile and distribution functions such as
+use text in quotes, \code{if (...) a else b}, \code{&&}, \code{||}, \code{x[k]}, \code{x[[k]]},
+\code{c()}, \code{rep()}, \code{seq()}, \code{sum()}, \code{length()}, \code{unlist()}, random numbers
+such as \code{rexp()} and \code{runif()}, quantile and distribution functions such as
 \code{qexp()}, WARDEN's \code{\link[=draw_tte]{draw_tte()}} and, in reactions to events,
 \code{get_event("name")} (the time an event is scheduled for),
 \code{has_event("name")} and \code{next_event_time()} (the time of the patient's
@@ -450,8 +450,8 @@ written in the formula. \code{"poisgamma"} (and WARDEN's \code{\link[=rpoisgamma
 the times of a patient's recurring events up to \code{obs_time}, 1 unless it
 is given, as a list, whose times \code{unlist()} reads (\code{return_ind_rate} and
 \code{return_df}, which make it return more, are refused):
-\code{unlist(draw_tte(1, "poisgamma", rate, obs_time = 100))}; \code{\link[=pex_validate]{pex_validate()}}
-warns of a draw without \code{obs_time}. WARDEN's
+\code{unlist(draw_tte(1, "poisgamma", rate, obs_time = 100))}, as does \verb{[[1]]}
+for one draw; \code{\link[=pex_validate]{pex_validate()}} warns of a draw without \code{obs_time}. WARDEN's
 \code{qtimecov(luck, a, b, dist, dt, max_time, start_time)} gives the time to an
 event whose distribution's parameters \code{a} and \code{b} are formulas in which \code{at}
 is the time: the rate of \code{"exp"} (no \code{b}); the shape and rate of \code{"gamma"};

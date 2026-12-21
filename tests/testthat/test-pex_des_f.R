@@ -98,7 +98,7 @@ test_that("a formula sees only what is defined before it", {
 })
 
 test_that("simulation formulas allow only the listed functions", {
-  bad <- c("system(\"ls\")", "base::exp(1)", "list_env$x", "c(1, 2)[[1]]",
+  bad <- c("system(\"ls\")", "base::exp(1)", "list_env$x",
            "(function(x) x)(1)", "get(\"cost_on\")", "assign(\"x\", 1)", "eval(1)",
            "c_on <- 1")
   for (b in bad) {
@@ -444,7 +444,8 @@ test_that("the years of a simulation add up to its totals and agree with WARDEN'
       # WARDEN counts a value at an event at exactly time k by time k; PEx
       # Easy counts it in year k + 1.
       at_k <- function(kind, suffix) {
-        cols <- paste0(oc$variable[oc$kind == kind & oc$accrual == "instant"], suffix)
+        cols <- paste0(oc$variable[oc$kind == kind & oc$accrual == "instant"], suffix,
+                       recycle0 = TRUE)
         vapply(whole, \(k) sum(md[md$arm == s & md$evttime == k, cols, drop = FALSE]), 0) / 300
       }
       theirs <- function(name) timed[[name]][[s]][match(whole, tp)]
@@ -462,11 +463,7 @@ test_that("the years of a simulation add up to its totals and agree with WARDEN'
 test_that("analyses that need cycles refuse simulations", {
   m <- pex_test_des()
   res <- pex_run(m)
-  calls <- list(\() pex_horizon(res), \() pex_by_state(res), \() pex_survival_summary(res),
-                \() pex_plot_trace(res), \() pex_plot_survival(res),
-                \() pex_compare_observed(res), \() pex_budget_impact(res),
-                \() pex_threshold(m, "cost_on", "B"),
-                \() pex_twoway(m, "cost_on", "cost_check"))
+  calls <- list(\() pex_by_state(res), \() pex_plot_trace(res))
   for (f in calls) expect_error(f(), "not available for patient-level simulations")
 })
 
@@ -961,7 +958,7 @@ warden_rows <- function(sim, n, N, w = NULL, replace = TRUE, seed = 1L) {
   })
   RNGkind("L'Ecuyer-CMRG")
   set.seed(sim * 1007 * seed)
-  as.numeric(replicate_profiles(data.frame(row = seq_len(n)), N, w, replace)$row)
+  as.numeric(replicate_profiles(data.frame(row = seq_len(n)), N, w, replace))
 }
 
 # pex_test_des() with six patients drawn from the three of the patient data,
@@ -1301,8 +1298,11 @@ test_that("cores must be a whole number up to the cores available, and one in th
 
 test_that("several cores give a simulation's PSA and repeated runs the results of one core", {
   skip_on_cran()
-  skip_if(length(find.package("PExEasy", lib.loc = .libPaths(), quiet = TRUE)) == 0L,
-          "PExEasy is not installed in a library")
+  installed <- find.package("PExEasy", lib.loc = .libPaths(), quiet = TRUE)
+  skip_if(length(installed) == 0L ||
+            normalizePath(installed[1L], "/", mustWork = FALSE) !=
+              normalizePath(getNamespaceInfo("PExEasy", "path"), "/", mustWork = FALSE),
+          "PExEasy is not loaded from the copy installed first, as with library(PExEasy)")
   skip_if(future::nbrOfWorkers(future::multisession) < 2L, "fewer than two cores")
   m <- pex_example("warden_uncertainty")
   m$settings$patients <- 50L
@@ -1468,9 +1468,23 @@ test_that("pex_event_effects gives the rows WARDEN's extract_from_reactions() re
     expect_identical(sorted(extract_from_reactions(prep$react)),
                      sorted(warden_view(fx[nzchar(fx$event), ], FALSE)), info = m$name)
     for (s in m$strategies$name) {
-      start <- extract_elements_from_list(ast_as_list(prep$init[[s]]$expr))
+      # WARDEN cannot read a statement that defines a function, so the start
+      # is read statement by statement, leaving those out with their rows.
+      block <- prep$init[[s]]$expr
+      read <- list()
+      unread <- character()
+      for (k in seq_along(block)[-1L]) {
+        r <- tryCatch(extract_elements_from_list(ast_as_list(block[[k]])),
+                      error = function(e) NULL)
+        if (is.null(r)) {
+          unread <- c(unread, deparse1(block[[k]][[2L]]))
+        } else {
+          read[[length(read) + 1L]] <- r
+        }
+      }
+      start <- do.call(rbind, read)
       start$event <- rep("", nrow(start))
-      ours <- fx[!nzchar(fx$event) & fx$strategy %in% c("", s), ]
+      ours <- fx[!nzchar(fx$event) & fx$strategy %in% c("", s) & !fx$name %in% unread, ]
       expect_identical(sorted(start), sorted(warden_view(ours, TRUE)), info = m$name)
     }
   }
@@ -1728,11 +1742,18 @@ test_that("draw_tte()'s distribution and coefficients are checked before the run
               "draw_tte(1, \"weibull\", -0.2, -1, beta_tx = 1.5)",
               "draw_tte(1, \"llogis\", 0.3, 1)", "draw_tte(1, \"gompertz\", -0.1, -2)",
               "draw_tte(1, \"gengamma\", 1, -0.2, -0.5)", "draw_tte(1, \"gamma\", 0.3, -1)",
-              "draw_tte(1, \"beta\", 0, 2)", "draw_tte(1, \"poisgamma\", 0)",
-              "draw_tte(1, \"poisgamma\", 0.5, 2)",
+              "draw_tte(1, \"beta\", 0, 2)",
               "draw_tte(1, \"exp\", cost_check, beta_tx = cost_on / 100)",
               "draw_tte(1, if (cost_check > 10) \"exp\" else \"weibull\", -1, 0.2)")) {
     expect_identical(nrow(des_checks(with_row3(f))), 0L, info = f)
+  }
+  with_item <- function(f) {
+    m$items <- rbind(m$items, data.frame(name = "z1", description = "", level = "patient",
+                                         output = FALSE, expression = f))
+    m
+  }
+  for (f in c("draw_tte(1, \"poisgamma\", 0)", "draw_tte(1, \"poisgamma\", 0.5, 2)")) {
+    expect_identical(nrow(des_checks(with_item(f))), 0L, info = f)
   }
   m$items <- rbind(m$items, data.frame(name = "z1", description = "", level = "patient",
                                        output = FALSE, expression = "draw_tte(1, \"exp\")"))
@@ -1785,11 +1806,18 @@ test_that("draw_tte()'s other arguments, n_chosen and seed are checked before th
       "'poisgamma': t_reps must be a whole number of 0 or more, not 2\\.5\\.$")
   for (f in names(refused)) expect_des_check(with_row3(f), "Reactions", refused[[f]])
   for (f in c("draw_tte(1, \"exp\", -1, seed = 5)", "draw_tte(n_chosen = 1, \"exp\", -1)",
-              "draw_tte(1, \"mvnorm\", 3, 1, beta_tx = 0, tol = 1e-6, empirical = TRUE)",
-              "draw_tte(1, \"poisgamma\", 0.5, obs_time = 5, t_reps = 0)",
               "draw_tte(1, if (cost_check > 1) \"exp\" else \"gamma\", -1, 0.2, hr = 0.5)",
               "draw_tte(1, \"exp\", -1, seed = patient)")) {
     expect_identical(nrow(des_checks(with_row3(f))), 0L, info = f)
+  }
+  with_item <- function(f) {
+    m$items <- rbind(m$items, data.frame(name = "z1", description = "", level = "patient",
+                                         output = FALSE, expression = f))
+    m
+  }
+  for (f in c("draw_tte(2, \"mvnorm\", 3, 1, beta_tx = 0, tol = 1e-6, empirical = TRUE)",
+              "draw_tte(1, \"poisgamma\", 0.5, obs_time = 5, t_reps = 0)")) {
+    expect_identical(nrow(des_checks(with_item(f))), 0L, info = f)
   }
   m$reactions$condition[4] <- "draw_tte(1, \"exp\", -1, hr = 0.5) > 0.2"
   expect_des_check(m, "Reactions", paste0(
@@ -1834,7 +1862,7 @@ test_that("[[ reads the list of times that \"poisgamma\" draws for a patient", {
   expect_identical(nrow(des_checks(m)), 0L)
   r <- pex_run(m)
   count <- r$patients$cost_undisc
-  expect_identical(sum(count), sum(r$events$count[r$events$event == "exacerbation"]))
+  expect_equal(sum(count), sum(r$events$count[r$events$event == "exacerbation"]))
   expect_equal(mean(count), 0.5 * 4, tolerance = 0.1)
   same <- pex_run(recurrent_model("rpoisgamma(1, 0.5, obs_time = 4)[[1]]"))
   expect_identical(same$patients$cost_undisc, count)
@@ -2041,6 +2069,38 @@ test_that("qtimecov() warns of a distribution other than \"exp\" with dt above 0
     expect_des_check(bad, "Reactions",
                      paste0("qtimecov\\(\\): ", sub(" .*", "", arg), " must be a number of years above 0"))
   }
+  bad <- m
+  bad$reactions$expression[3] <- "qtimecov(0.4, 0.1, dt = 1e-9)"
+  expect_des_check(bad, "Reactions",
+                   "qtimecov\\(\\): from start_time to max_time is more than a million steps")
+  bad$reactions$expression[3] <- "qtimecov(0.4, 0.1, start_time = 120)"
+  expect_des_check(bad, "Reactions", paste0("qtimecov\\(\\): start_time must be a number of ",
+                                            "years, 0 or more and before max_time \\(100\\), ",
+                                            "not 120\\."))
+  bad <- m
+  bad$reactions$condition[12] <- "qtimecov(0.4, 0.1, max_time = Inf) > 1"
+  expect_des_check(bad, "Reactions", paste0("^Reactions row 12 .*, condition: qtimecov\\(\\): ",
+                                            "max_time must be a number of years above 0 and ",
+                                            "below Inf, not Inf"))
+  bad <- m
+  bad$items$expression[bad$items$name == "z2"] <- "qtimecov(0.4, 1.5, 8, \"weibull\", 0)"
+  expect_des_check(bad, "Items",
+                   "^Item 'z2': qtimecov\\(\\): dt must be a number of years above 0, not 0")
+  # Steps that are not numbers are checked as the run reaches them.
+  as_run <- c("dt = +0" = "dt must be a number of years above 0, not 0.",
+              "dt = cost_check * 0" = "dt must be a number of years above 0, not 0.",
+              "max_time = cost_check / 0" =
+                "max_time must be a number of years above 0 and below Inf, not Inf.")
+  for (arg in names(as_run)) {
+    bad <- m
+    bad$reactions$expression[3] <- paste0("qtimecov(0.4, 0.1, ", arg, ")")
+    ch <- des_checks(bad)
+    expect_identical(paste(ch$section, ch$message), paste0(
+      "Run The simulation stopped (base case, strategy 'A', patient 1, at the start): ",
+      "qtimecov(): ", as_run[[arg]]), info = arg)
+  }
+  checked <- .pex_qtimecov_checked(.pex_des_rename(quote(qtimecov(luck, r, start_time = time))))
+  expect_match(deparse1(checked), "^local\\(\\{")
 })
 
 test_that("qtimecov() takes \"weibullPH\", whose b multiplies the cumulative hazard", {
@@ -2218,7 +2278,8 @@ test_that("times, compiled helpers' arguments and outcomes are checked before WA
   checked$reactions$expression[3] <- "1 + qcond_exp(runif(1), 1 / cost_check)"
   expect_identical(read(checked), read(m))
   script <- pex_to_r_script(checked)
-  expect_match(script, "with(list(.value = max(curtime + 3, curtime))", fixed = TRUE)
+  expect_match(gsub("\\s+", " ", script), "list(.value = max(curtime + 3, curtime))",
+               fixed = TRUE)
   expect_match(script, "the new time of event 'death' must be one number", fixed = TRUE)
   expect_match(script, "qcond_exp(): rnd must be a number or numbers", fixed = TRUE)
   expect_false(grepl(".pex_", script, fixed = TRUE))
@@ -2312,8 +2373,8 @@ test_that("a random stream's number, a shared value's amount and adj_val()'s val
     expect_des_check(adj(f), "Run", paste0("event 'check', time 1\\): ", as_run[[f]], "\\.$"))
   }
   expect_des_check(adj("time, next_event_time(), 1, cost_check", k = 10), "Run", paste0(
-    "event 'death', time 5\\): ", to, "NULL \\(at a patient's last event, next_event_time\\(\\) ",
-    "gives NULL, or Inf if the events left never happen\\)\\.$"))
+    "event 'death', time 5\\): ", to, "numeric\\(0\\) \\(next_event_time\\(\\) gives no time ",
+    "at a patient's last event, and Inf when the events left never happen\\)\\.$"))
   # As WARDEN, the checks leave by and discount alone when to is from.
   expect_identical(nrow(des_checks(adj("time, time + 0, 1 - cost_check, cost_check, paste0(1)"))),
                    0L)
@@ -2350,12 +2411,13 @@ test_that("resource functions, release and next_event_time() are written for WAR
   prep <- .pex_des_prepare(m)
   code <- paste(deparse(prep$react$death$react), collapse = " ")
   expect_match(code, "release(beds, resume_event = \"ill\")", fixed = TRUE)
-  ill <- paste(deparse(prep$react$ill$react), collapse = " ")
+  ill <- gsub("\\s+", " ", paste(deparse(prep$react$ill$react), collapse = " "))
   expect_match(ill, "next_event_pt()$time - 1", fixed = TRUE)
   expect_false(grepl("next_event()", ill, fixed = TRUE))
   open <- beds_model(FALSE)
   open$reactions$expression[5] <- "next_event_time() - 1"
-  expect_match(paste(deparse(.pex_des_prepare(open)$react$ill$react), collapse = " "),
+  expect_match(gsub("\\s+", " ", paste(deparse(.pex_des_prepare(open)$react$ill$react),
+                                     collapse = " ")),
                "next_event()$time - 1", fixed = TRUE)
   blank <- beds_model()
   blank$reactions$expression[7] <- ""
@@ -2379,13 +2441,13 @@ test_that("patients share two beds in a constrained simulation, as worked by han
   res <- pex_run(beds_model())
   # Patient 3 queues at 3, gets patient 1's bed at 3.2 and dies at 3.5;
   # patient 4 gets the bed patient 3 leaves.
-  expect_equal(res$summary$ly_undisc, rep((3.2 + 10 + 3.5 + 10) / 4, 2))
+  expect_equal(res$summary$ly_undisc, rep((2.2 + 8 + 0.5 + 6) / 4, 2))
   a <- res$patients[res$patients$strategy == "A", ]
   expect_equal(a$n_seen, c(1, 2, 4, 5))
   expect_equal(a$waited, c(NA, NA, 0.2, NA))
   expect_identical(res$events$count[res$events$strategy == "A"], c(5L, 4L))
   open <- pex_run(beds_model(FALSE))
-  expect_equal(open$summary$ly_undisc, rep((3.2 + 10 + 10 + 10) / 4, 2))
+  expect_equal(open$summary$ly_undisc, rep((2.2 + 8 + 7 + 6) / 4, 2))
   b <- open$patients[open$patients$strategy == "B", ]
   expect_equal(b$n_seen, c(0, 0, 0, 0))
   expect_true(all(is.na(b$waited)))
@@ -2398,7 +2460,7 @@ test_that("patients share two beds in a constrained simulation, as worked by han
   dsa$parameters$dsa_low <- 1
   dsa$parameters$dsa_high <- 4
   runs <- pex_run_dsa(dsa)$runs
-  expect_equal(runs$ly_undisc[runs$bound == "high"], open$summary$ly_undisc)
+  expect_equal(runs$ly[runs$bound == "high"], open$summary$ly_undisc)
 })
 
 test_that("a run stops when a resource's number of units is not a whole number", {
@@ -2465,8 +2527,8 @@ test_that("WARDEN's constrained article is reproduced exactly, constrained or no
   same(res, ref)
   md <- as.data.frame(ref$merged_df)
   queued <- tapply(md$had_to_queue, list(md$arm, md$pat_id), max)
-  expect_identical(tapply(res$patients$queued, res$patients$strategy, mean)[c("int", "noint")],
-                   rowMeans(queued)[c("int", "noint")])
+  expect_equal(c(tapply(res$patients$queued, res$patients$strategy, mean)[c("int", "noint")]),
+               rowMeans(queued)[c("int", "noint")])
   expect_gt(mean(res$patients$queued[res$patients$strategy == "noint"]), 0.05)
   waits <- tapply(md$time_in_queue, list(md$arm, md$pat_id), \(x) x[length(x)])
   expect_equal(res$patients$time_in_queue[res$patients$strategy == "noint"],

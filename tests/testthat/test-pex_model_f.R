@@ -23,7 +23,8 @@ test_that("pex_analysis_settings stores the app's defaults and rejects bad types
                     "threshold_strategy", "threshold_low", "threshold_high", "twoway_x",
                     "twoway_x_low", "twoway_x_high", "twoway_y", "twoway_y_low",
                     "twoway_y_high", "twoway_grid", "population_people", "population_years",
-                    "population_discount", "budget_categories"))
+                    "population_discount", "budget_categories", "replicate_runs",
+                    "replicate_patients", "psa_scenario"))
   expect_identical(a[c("psa_samples", "psa_seed", "wtp_max", "twoway_grid", "population_years")],
                    list(psa_samples = 1000L, psa_seed = 12345L, wtp_max = 1e5,
                         twoway_grid = 31L, population_years = 10L))
@@ -49,6 +50,30 @@ test_that("pex_analysis_settings stores the app's defaults and rejects bad types
                "'threshold_parameter' must be a single name or NA.", fixed = TRUE)
   expect_error(pex_analysis_settings(budget_categories = c("drug", NA)),
                "'budget_categories' must be the names", fixed = TRUE)
+})
+
+test_that("pex_analysis_settings keeps the repeated runs' choices and the PSA's scenario", {
+  a <- pex_analysis_settings()
+  expect_identical(a[c("replicate_runs", "psa_scenario")],
+                   list(replicate_runs = 20L, psa_scenario = NA_character_))
+  expect_null(a$replicate_patients)
+  b <- pex_analysis_settings(replicate_runs = NA, replicate_patients = c(100L, 500L),
+                             psa_scenario = "Time horizon 10 years")
+  expect_identical(b$replicate_runs, NA_real_)
+  expect_identical(b$replicate_patients, c(100, 500))
+  expect_identical(b$psa_scenario, "Time horizon 10 years")
+  expect_identical(pex_analysis_settings(replicate_patients = list(100, 500))$replicate_patients,
+                   c(100, 500))
+  expect_null(pex_analysis_settings(replicate_patients = list())$replicate_patients)
+  expect_identical(pex_analysis_settings(psa_scenario = "")$psa_scenario, NA_character_)
+  for (bad in list("100", c(100, NA), numeric(0), list(100, "a"), list(100, NULL))) {
+    expect_error(pex_analysis_settings(replicate_patients = bad), paste(
+      "pex_analysis_settings(): 'replicate_patients' must be numbers of patients, or NULL for",
+      "the model's number."), fixed = TRUE)
+  }
+  expect_error(pex_analysis_settings(replicate_runs = "20"), "'replicate_runs'", fixed = TRUE)
+  expect_error(pex_analysis_settings(psa_scenario = 1),
+               "'psa_scenario' must be a single name or NA.", fixed = TRUE)
 })
 
 test_that("pex_model keeps analysis settings, which change no result", {
@@ -1475,7 +1500,7 @@ test_that("pex_validate checks the sets of samples and the parameters drawn from
   base <- pex_validate(m)$message
   problems <- function(model) {
     chk <- pex_validate(model)
-    chk <- chk[!chk$message %in% base, ]
+    chk <- chk[!chk$message %in% base & chk$section != "Settings", ]
     paste(chk$severity, chk$section, chk$message, sep = " | ")
   }
   rows <- function(samples) {
@@ -1741,12 +1766,24 @@ test_that("pex_validate reports parameter groups it cannot use as warnings", {
     paste("Parameter group 'Fixed': 'c_new' has no PSA distribution (it is fixed), so it",
           "is left out of the group."),
     paste("Parameter group 'Fixed'", fewer),
-    paste("Parameter group 'Big' has 5 parameters with a PSA distribution: the EVPPI of a",
-          "group is estimated for up to four, so the group is left out."),
     paste("Parameter group 'u_S' has the name of a parameter: rename it so the results",
           "are not confused; the group is left out."),
     paste("Parameter group 'One'", fewer)))
-  expect_equal(.pex_parameter_groups(m)$groups, list(Utilities = c("u_H", "u_S")))
+  expect_equal(.pex_parameter_groups(m)$groups,
+               list(Utilities = c("u_H", "u_S"),
+                    Big = c("base_rate", "hr_new", "p_SD", "u_H", "u_S")))
+})
+
+test_that("pex_validate leaves out a parameter group of more than 100 parameters", {
+  m <- pex_test_three_state()
+  extra <- m$parameters[rep(match("u_H", m$parameters$name), 101L), ]
+  extra$name <- paste0("x", seq_len(101L))
+  m$parameters <- rbind(m$parameters, extra)
+  m <- pex_add_parameter_groups(m, data.frame(group = "Huge", parameter = extra$name))
+  expect_true(paste("Parameter group 'Huge' has 101 parameters with a PSA distribution: the",
+                    "EVPPI of a group is estimated for up to 100, so the group is left out.") %in%
+                pex_validate(m)$message)
+  expect_length(.pex_parameter_groups(m)$groups, 0L)
 })
 
 test_that("pex_checklist lists what a model has and what it still needs", {

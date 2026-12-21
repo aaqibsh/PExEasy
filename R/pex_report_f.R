@@ -934,7 +934,8 @@ img, svg { max-width: 100%; height: auto; }
   if (!isTRUE(strategy %in% p$strategy)) strategy <- p$strategy[1L]
   q <- p[p$strategy == strategy, , drop = FALSE]
   data.frame(Path = q$path, Probability = .pex_fmt(q$probability, 4), Cost = .pex_fmt(q$cost, 2),
-             QALYs = .pex_fmt(q$qaly, 4), `Life years` = .pex_fmt(q$ly, 4), check.names = FALSE)
+             QALYs = .pex_fmt_small(q$qaly, 4), `Life years` = .pex_fmt_small(q$ly, 4),
+             check.names = FALSE)
 }
 
 .pex_report_tree_results <- function(res) {
@@ -1553,13 +1554,19 @@ img, svg { max-width: 100%; height: auto; }
            if (grouped) ", or in the parameters of a group together (in the second color),",
            " would be worth. The dashed line is the EVPI, the value of removing ",
            "all uncertainty. The values are estimated from the PSA samples by regression ",
-           "(Strong, Oakley and Brennan, 2014) and vary with the samples.",
+           "(Strong, Oakley and Brennan, 2014)",
+           if (any(ev$n_parameters > 4L)) {
+             ", Gaussian process regression for a group of five or more parameters,"
+           },
+           " and vary with the samples.",
            if (evppi_se) {
              paste(" The standard errors (Strong, Oakley and Brennan, 2014) and the lines",
                    "across the bars, 1.96 standard errors either side of each estimate, show",
                    "how precisely the samples determine the estimates, not how far an",
                    "estimate may be from the true value.")
-           }, "</p>"),
+           },
+           if (any(is.na(ev[["se"]]))) " A group of five or more parameters has none.",
+           "</p>"),
     if (!is.null(note)) paste0("<p>", .pex_xml(note), "</p>"),
     .pex_html_plot(function() pex_plot_evppi(ev, currency = cur),
                    "Expected value of partial perfect information by parameter",

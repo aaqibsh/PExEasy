@@ -144,9 +144,9 @@ test_that("the PSA summaries give the ratio of the mean increments as the ICER a
 test_that("the summaries name an arm that is not in the results", {
   skip("D116 [discuss]: WARDEN's summaries stop with \"missing value where TRUE/FALSE needed\"")
   sims <- list(summary_sim(c(1000, 3000, 6000), c(5, 5.5, 5.6), c(8, 8.4, 8.5)))
-  expect_error(summary_results_det(sims[[1]], arm = "Z"), "Z")
-  expect_error(summary_results_sim(sims, arm = "Z"), "Z")
-  expect_error(summary_results_sens(list(sims), arm = "Z"), "Z")
+  expect_error(summary_results_det(sims[[1]], arm = "Z"), "\\bZ\\b")
+  expect_error(summary_results_sim(sims, arm = "Z"), "\\bZ\\b")
+  expect_error(summary_results_sens(list(sims), arm = "Z"), "\\bZ\\b")
 })
 
 test_that("the summaries keep the simulations that ran when one failed", {
@@ -166,4 +166,26 @@ test_that("ceac_des and evpi_des take a single threshold, and evpi_des gives one
   expect_equal(as.data.frame(ceac_des(10000, summary_psa()))$prob_best, c(0.75, 0.25))
   expect_equal(as.data.frame(evpi_des(10000, summary_psa()))$evpi, 750)
   expect_identical(nrow(evpi_des(c(0, 10000, 100000), summary_psa())), 3L)
+})
+
+test_that("summary_results_sens summarizes each analysis over its own simulations", {
+  skip(paste("D116 [discuss]: WARDEN's summary_results_sens() summarizes every analysis over",
+             "the first analysis's number of simulations"))
+  sims <- summary_psa()[[1]]
+  values <- function(out, k) {
+    s <- as.data.frame(summary_results_sens(out))
+    s$value[s$analysis == k]
+  }
+  expect_identical(values(list(sims[1:2], sims), 2), values(list(sims), 1))
+  expect_identical(values(list(sims, sims[1:2]), 2), values(list(sims[1:2]), 1))
+})
+
+test_that("the PSA summaries show NA as the reference arm's ICER, ICUR and INMB", {
+  skip("D116 [discuss]: WARDEN's PSA summaries show \"NaN (NA; NA)\" for the reference arm")
+  sims <- list(summary_sim(c(1000, 3000, 6000), c(5, 5.5, 5.6), c(8, 8.4, 8.5)),
+               summary_sim(c(1200, 3500, 5800), c(5.1, 5.4, 5.8), c(8.1, 8.3, 8.6)))
+  rows <- paste0(c("ICER", "ICUR", "INMB"), rep(c("", "_undisc"), each = 3))
+  expect_identical(summary_results_sim(sims)[rows, "A"], rep(NA_character_, 6))
+  sens <- as.data.frame(summary_results_sens(list(sims)))
+  expect_identical(sens$value[sens$arm == "A" & sens$variable %in% rows], rep(NA_character_, 6))
 })

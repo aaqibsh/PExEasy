@@ -2307,6 +2307,18 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** display choices are saved in files; the app offers
   to open the last model, with a way to clear it at the end of a session
   (later).
+- **Done (5.1 item 13, A1):** the PSA tab's scenario and the number of
+  runs and the numbers of patients of a simulation's repeated runs are
+  analysis settings too (`psa_scenario`, `replicate_runs`,
+  `replicate_patients`): files, links, the R script (the scenario in its
+  PSA line), the list of changes and the app keep them, and opening a
+  model shows them again. A saved scenario that the model no longer has is
+  not shown and is kept until another is chosen, as for the other names;
+  numbers of patients that cannot be read are not stored, and the run says
+  why. The other choices kept for the session (the calibration's method,
+  the *Value of a study* card's choices, the study's costs and the
+  standard-error boxes) come with the files that keep everything (PLAN.md
+  5.3, step 11).
 
 ### D84. Methods file in fixed sentences and equations — Adopted **[discuss]**
 
@@ -2360,6 +2372,9 @@ later), **Open** (needs your input before going further).
   whether a later version should map the text to the CHEERS 2022 items.
 - **Answered (D143):** the methods text in the report and its mapping to
   CHEERS 2022 are postponed.
+- **Done (5.1 item 10, A1):** in a table, a formula that holds `|` is
+  written as escaped text in `<code>`, which GitHub and pandoc both show
+  without a stray backslash; other formulas stay code spans.
 
 ### D85. One app, two views: expert (the master) and guided — Adopted **[discuss]**
 
@@ -2403,6 +2418,9 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** the welcome can be closed without choosing (later);
   the timing shown in both views comes with test change 11 (A1); the 'i'
   buttons stay after version 1.
+- **Done (5.1 items 11, 20 and 45, A1):** the timing of discounting is
+  shown in both views, and the guided view has notes for the *Subgroups*
+  tab and for a decision tree's steps 3, 6 and 7.
 
 ---
 
@@ -3035,6 +3053,9 @@ later), **Open** (needs your input before going further).
   of four (5.1 item 24) brings groups of five or more to the app, the
   report and the methods.
 - **Answered (D143):** kept.
+- **Done (5.1 item 24, A1):** a model's groups take two to 100 parameters,
+  `pex_evppi()`'s limit; the report and the methods name the Gaussian
+  process of a group of five or more, which has no standard error.
 
 
 ### D94. The uncertainty of the budget impact — Adopted **[discuss]**
@@ -4600,6 +4621,8 @@ later), **Open** (needs your input before going further).
   threshold, rather than single samples?
 - **Answered (D143):** the plane's line comes with test change 53 (A1);
   the other extras are postponed.
+- **Done (5.1 item 53, A1):** the cost-effectiveness plane has its line,
+  which reads the sample nearest the pointer, or the mean of the samples.
 
 ### D124. Models built from plain questions — Adopted **[discuss]**
 
@@ -4655,6 +4678,10 @@ later), **Open** (needs your input before going further).
   changed in place in the review rather than through Back.
 - **Answered (D143):** the builder's other model types, presets, life
   tables and ranges are postponed (B4).
+- **Done (5.1 item 56, A1):** the age at the start is a parameter only
+  with death from other causes, the one formula that uses it, and the
+  model's description names it; step 8's prompt about a lifetime horizon
+  takes the age from the answers.
 
 ### D125. Values checked before WARDEN's compiled code — Adopted
 - **What:** (10.38) a simulation's event times must be one number (Inf
@@ -5038,6 +5065,8 @@ later), **Open** (needs your input before going further).
   simulation formulas?
 - **Answered (D143):** `[[` is allowed in simulation formulas, with test
   change 66 (A1).
+- **Done (5.1 item 66, A1):** `[[` is in `.pex_des_funs`, and the help
+  names it.
 
 ### D131. An example of recurring events — Adopted
 - **What:** (10.49) `pex_example("exacerbations")`: an illustrative

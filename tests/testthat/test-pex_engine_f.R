@@ -626,18 +626,18 @@ test_that("a transition probability out of range names the first run and state w
   prep <- .pex_prepare(m)
   b <- .pex_base_values(m)
   pm <- rbind(b, b, b)
-  pm[2, c("pB", "pC")] <- c(-0.5, 1.5)
+  pm[2, "pC"] <- 1.5
   pm[3, "pB"] <- 2
   labels <- c("base case", "PSA sample 2", "PSA sample 3")
   expect_error(.pex_engine(prep, pm, run_labels = labels), paste0(
-    "Strategy 'Old', transitions from 'A' (all cycles): the probability to 'B' is -0.5, ",
+    "Strategy 'Old', transitions from 'A' (all cycles): the probability to 'C' is 1.5, ",
     "which is not between 0 and 1 (PSA sample 2)."), fixed = TRUE)
   timed <- pex_test_row_model(to_C = "pC * cycle")
   pm <- rbind(b, b, b)
-  pm[3, "pC"] <- 0.4
+  pm[2:3, "pC"] <- c(0.6, 0.7)
   expect_error(.pex_engine(.pex_prepare(timed), pm, run_labels = labels), paste0(
-    "Strategy 'Old', transitions from 'A' at cycle 3: the probability to 'C' is 1.2, ",
-    "which is not between 0 and 1 (PSA sample 3)."), fixed = TRUE)
+    "Strategy 'Old', transitions from 'A' at cycle 2: the probability to 'C' is 1.2, ",
+    "which is not between 0 and 1 (PSA sample 2)."), fixed = TRUE)
 })
 
 test_that("transition probabilities that sum to more than 1, or not to 1, name the first run", {
@@ -645,10 +645,10 @@ test_that("transition probabilities that sum to more than 1, or not to 1, name t
   m <- pex_test_row_model(to_B = "pB + 0.1 * cycle")
   b <- .pex_base_values(m)
   pm <- rbind(b, b, b)
-  pm[2:3, "pB"] <- c(0.65, 0.75)
+  pm[2:3, "pB"] <- c(0.75, 0.8)
   expect_error(.pex_engine(.pex_prepare(m), pm, run_labels = labels), paste0(
     "Strategy 'Old', transitions from 'A' at cycle 2: the probabilities sum to 1.05, which is ",
-    "more than 1, so the complement (C) would be negative (PSA sample 3)."), fixed = TRUE)
+    "more than 1, so the complement (C) would be negative (PSA sample 2)."), fixed = TRUE)
   m <- pex_test_row_model(to_A = "pA")
   pm <- rbind(b, b, b)
   pm[2:3, "pA"] <- c(0.6, 0.7)

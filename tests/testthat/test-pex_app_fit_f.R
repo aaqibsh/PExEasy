@@ -734,6 +734,64 @@ test_that("the fit page makes a curve from its parameters and puts it into a Mar
   })
 })
 
+test_that("the curve card refuses a curve it cannot draw and keeps the one made before", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    session$setInputs(pc_name = "os", pc_dist = "weibull", pc_unit = "months", pc_cure = "none",
+                      pc_weibull_shape = "1.2", pc_weibull_scale = "60", pc_cov = "", pc_make = 1)
+    made <- fit_page$curve()
+    session$setInputs(pc_dist = "gengamma", pc_gengamma_mu = "0", pc_gengamma_sigma = "1",
+                      pc_gengamma_Q = "1e-300", pc_make = 2)
+    expect_match(output$pc_note$html,
+                 paste("The curve's survival is not a number at some times before the end of the",
+                       "time horizon: check its parameters."), fixed = TRUE)
+    expect_identical(fit_page$curve(), made)
+    session$setInputs(set_horizon = NA)
+    session$setInputs(pc_dist = "weibull", pc_make = 3)
+    expect_match(output$pc_note$html,
+                 paste("Set the time horizon of the model first: the note and the plot of the",
+                       "curve run to its end."), fixed = TRUE)
+    expect_identical(fit_page$curve(), made)
+    session$setInputs(set_horizon = 15)
+    session$setInputs(pc_dist = "spline", pc_spline_knots = "-1 3", pc_spline_gammas = "-2",
+                      pc_make = 4)
+    expect_match(output$pc_note$html, paste("There are 2 knots, so the curve has 2 coefficients,",
+                                            "gamma0 and gamma1; 1 is given."), fixed = TRUE)
+  })
+})
+
+test_that("the curve card's note gives a large median in its unit and follows the horizon", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(pex_test_three_state()), {
+    session$flushReact()
+    session$setInputs(pc_name = "os", pc_dist = "exponential", pc_unit = "days", pc_cure = "none",
+                      pc_exponential_rate = "0.0005", pc_cov = "", pc_make = 1)
+    expect_match(output$pc_note$html, "falls to 50% at 1390 days (3.80 years)", fixed = TRUE)
+    made <- fit_page$curve()
+    session$setInputs(pc_dist = "spline", pc_spline_knots = "-1 1", pc_spline_gammas = "-2 0",
+                      pc_make = 2)
+    expect_match(output$pc_note$html,
+                 "Gamma1, the second coefficient, must be above 0 for the curve to start at 1.",
+                 fixed = TRUE)
+    expect_identical(fit_page$curve(), made)
+    session$setInputs(pc_dist = "weibull", pc_unit = "months", pc_weibull_shape = "1.2",
+                      pc_weibull_scale = "60", pc_make = 3)
+    session$setInputs(set_horizon = 30)
+    expect_match(output$pc_note$html, "is 0.019% at the end of the time horizon (30 years)",
+                 fixed = TRUE)
+    session$setInputs(set_horizon = NA)
+    expect_match(output$pc_note$html, "pex-check-error", fixed = TRUE)
+    expect_match(output$pc_note$html,
+                 paste("Set the time horizon of the model first: the note and the plot of the",
+                       "curve run to its end."), fixed = TRUE)
+  })
+})
+
 test_that("the fit page makes cure and spline curves for a partitioned survival model", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

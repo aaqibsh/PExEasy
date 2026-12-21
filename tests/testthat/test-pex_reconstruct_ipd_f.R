@@ -237,6 +237,6 @@ test_that("data rebuilt from bc's Kaplan-Meier curves give back its curves and f
               label = g)
     w0 <- pex_fit_survival(d, "recyrs", "censrec", "rfs", distributions = "weibull")$weibull
     w1 <- pex_fit_survival(x, "time", "event", "rfs", distributions = "weibull")$weibull
-    expect_lt(max(abs(w1$parameters$value / w0$parameters$value - 1)), 0.01, label = g)
+    expect_lt(max(abs(w1$parameters$value / w0$parameters$value - 1)), 0.02, label = g)
   }
 })

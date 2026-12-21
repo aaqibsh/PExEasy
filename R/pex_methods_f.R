@@ -217,8 +217,9 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
 }
 
 # A pipe table, with its caption before it as pandoc reads one. A `|` in a
-# cell is escaped, in a formula too, as GitHub needs (pandoc's own Markdown
-# then shows the backslash in the formula: progress.md 5.1).
+# cell is escaped. No code span holding `|` shows right in both GitHub, which
+# needs it escaped, and pandoc, which then shows the backslash, so a formula
+# with `|` is written as escaped text in <code> (progress.md 5.1, item 10).
 .pex_md_table <- function(b) {
   df <- b$df
   if (nrow(df) == 0L) return(.pex_md_text(paste0(b$caption %||% "Table", ": none.")))
@@ -226,9 +227,11 @@ pex_methods <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = 
     x <- as.character(df[[j]])
     x[is.na(x)] <- ""
     if (!j %in% b$code) return(.pex_md_text(x, one_line = TRUE))
-    code <- vapply(x, function(v) if (nzchar(v)) .pex_md_code(v) else "", character(1),
-                   USE.NAMES = FALSE)
-    gsub("|", "\\|", code, fixed = TRUE)
+    vapply(x, function(v) {
+      if (!nzchar(v)) return("")
+      if (!grepl("|", v, fixed = TRUE)) return(.pex_md_code(v))
+      paste0("<code>", .pex_md_text(v, one_line = TRUE), "</code>")
+    }, character(1), USE.NAMES = FALSE)
   })
   align <- strsplit(b$align, "", fixed = TRUE)[[1L]]
   paste(c(if (!is.null(b$caption)) c(paste("Table:", .pex_md_text(b$caption, one_line = TRUE)), ""),
@@ -1689,6 +1692,8 @@ li { margin: 0.2em 0; }"
   }
   targets <- .pex_evppi_targets(model, psa$n_sim)
   groups <- setdiff(names(targets$targets), "")
+  # A group of five or more parameters is a Gaussian process (D93).
+  sizes <- lengths(targets$targets[groups])
   left_out <- targets$left_out
   nmb <- math(nmb_i, paste0("NMB<sup>(<i>i</i>)</sup><sub><i>j</i></sub>(&lambda;)"))
   sum_i <- "\\frac{1}{n} \\sum_{i=1}^{n}"
@@ -1761,9 +1766,18 @@ li { margin: 0.2em 0; }"
                     "score with a factor of 1.4 on the degrees of freedom (as ",
                     code("mgcv::gam()"), " with ", code("bs = \"cr\""), " and ",
                     code("gamma = 1.4"), ")",
-                    if (length(groups) > 0L) {
-                      paste0("; a group was regressed on the tensor product of its parameters' ",
+                    if (any(sizes <= 4L)) {
+                      paste0("; a group", if (any(sizes > 4L)) " of two to four parameters",
+                             " was regressed on the tensor product of its parameters' ",
                              "splines, with 5 knots each (4 with four parameters)")
+                    },
+                    if (any(sizes > 4L)) {
+                      list(if (any(sizes <= 4L)) ", and " else "; ",
+                           "a group of five or more by Gaussian process regression with a ",
+                           "linear mean, squared exponential correlations and a nugget, ",
+                           "each parameter rescaled to 0 to 1 (as ", code("voi::evppi()"),
+                           " does with ", code("method = \"gp\""), ")",
+                           if (psa$n_sim > 5000) ", from the first 5,000 samples")
                     },
                     ". A single parameter with fewer than 10 distinct values in the samples ",
                     "had one knot per value, and one with fewer than 4 was fitted by the mean ",
@@ -1778,7 +1792,7 @@ li { margin: 0.2em 0; }"
                              "analysis had ", n_sim, ".", collapse = " "))
          }),
     .pex_methods_evsi(c(evsi, enbs), comparator, money),
-    .pex_methods_se(psa, c(evsi, enbs), evppi_se),
+    .pex_methods_se(psa, c(evsi, enbs), evppi_se, any(sizes > 4L)),
     list(.pex_doc_p(if (population == 1) "The values of information were per person." else
            paste0("The values of information were for a population of ",
                   .pex_fmt(population, 0), " people: the values per person times the ",
@@ -1914,7 +1928,7 @@ li { margin: 0.2em 0; }"
 # How the standard errors of the EVPPIs (when `evppi_se` is TRUE) and of the
 # EVSI of the studies in `evsi` that have them were estimated (D108), as in
 # .pex_methods_evsi() for the studies. NULL when none has them.
-.pex_methods_se <- function(psa, evsi, evppi_se) {
+.pex_methods_se <- function(psa, evsi, evppi_se, gp = FALSE) {
   found <- .pex_methods_studies(evsi)
   k <- sum(found$se)
   if (!evppi_se && k == 0L) return(NULL)
@@ -1935,6 +1949,9 @@ li { margin: 0.2em 0; }"
     "fitted coefficients as mean and their covariance given the fit's penalties and residual ",
     "variance, and the standard error was the standard deviation of the values of information ",
     "that the sets' fitted values gave.",
+    if (evppi_se && gp) {
+      " A group of five or more parameters, a Gaussian process, had no standard error."
+    },
     if (!all(unseeded)) {
       list(" The draws of each estimate started from the same random numbers, those after ",
            "the PSA's samples", if (k > 0L) " (and after a study's data, for its EVSI)",

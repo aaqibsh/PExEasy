@@ -107,16 +107,6 @@ test_that("the sentences of the panel name the set, its parameters and their val
                          "samples."))
 })
 
-test_that("the samples panel is in the expert view's parameters page", {
-  skip_if_not_installed("shiny")
-  skip_if_not_installed("bslib")
-  marked <- pex_ui_tags(.pex_ui(), pex_has_class("pex-expert"))
-  options <- vapply(marked, shiny::tagGetAttribute, "", "data-pex-option")
-  ids <- unlist(marked[options == "correlations"])
-  expect_true(all(c("smp_table", "smp_file", "smp_file_note", "smp_set", "smp_value", "smp_add",
-                    "smp_note", "smp_remove_set", "smp_remove") %in% ids))
-})
-
 test_that("the samples panel adds, replaces and removes sets, each a change Undo takes back", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

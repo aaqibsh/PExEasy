@@ -382,7 +382,7 @@ test_that("transition matrix grid round trips one strategy", {
                                tr$to == "Sick"], "p_HS_new * 0.9")
   expect_equal(tr[tr$strategy == "Old", ], m$transitions[m$transitions$strategy == "Old", ],
                ignore_attr = TRUE)
-  rows[[g$context$keys[1]]][3] <- ""
+  rows[[g$context$keys[3]]][3] <- ""
   m3 <- .pex_grid_set(m, "transitions", rows, context = g$context)$model
   expect_false(any(m3$transitions$strategy == "New" & m3$transitions$from == "Dead"))
 })
@@ -966,6 +966,24 @@ test_that("the nodes grid offers the saved nodes as parents", {
                          "nodes")$columns[[2]]
   expect_equal(empty$options, "")
   expect_equal(empty$initial, "")
+})
+
+test_that("the parents in the nodes grid follow the names in its own rows", {
+  parent <- .pex_grid_get(pex_example("migraine_tree"), "nodes")$columns[[2]]
+  expect_identical(parent$names_of, "name")
+})
+
+test_that("a grid edit keeps its nonce and version only when each is one number", {
+  skip_if_not_installed("jsonlite")
+  edit <- function(...) {
+    as.character(jsonlite::toJSON(list(rows = data.frame(name = "A"), ...), auto_unbox = TRUE))
+  }
+  inp <- .pex_grid_input(edit(nonce = 7, version = 3))
+  expect_equal(inp[c("nonce", "version")], list(nonce = 7, version = 3))
+  inp <- .pex_grid_input(edit(nonce = "7", version = c(3, 4)))
+  expect_null(inp$nonce)
+  expect_null(inp$version)
+  expect_null(.pex_grid_input(edit())$version)
 })
 
 test_that("renaming a node follows it into its branches and values, and deleting it keeps them", {

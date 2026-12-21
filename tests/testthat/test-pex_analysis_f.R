@@ -673,7 +673,8 @@ test_that("pex_compare_observed gives the largest difference from the observed s
 
   res <- pex_run(pex_add_observed(pex_test_three_state(), data.frame(
     strategy = "New", curve = "", time = 5, survival = 0.6)))
-  expect_equal(pex_compare_observed(res)$largest_difference, 1 - res$trace$New[6, "Dead"] - 0.6)
+  expect_equal(pex_compare_observed(res)$largest_difference,
+               unname(1 - res$trace$New[6, "Dead"] - 0.6))
   none <- pex_compare_observed(pex_run(pex_test_psm()))
   expect_equal(nrow(none), 0)
   expect_named(none, names(cmp))
@@ -857,7 +858,7 @@ test_that("the hip replacement coefficients have their published covariance", {
   coefs <- colnames(V)
   par <- m$parameters[match(coefs, m$parameters$name), ]
   expect_equal(par$dist, rep("normal", 5))
-  expect_equal(par$se, sqrt(diag(V)), tolerance = 1e-12)
+  expect_equal(par$se, unname(sqrt(diag(V))), tolerance = 1e-12)
   n <- 20000
   s <- pex_sample_parameters(m, n_sim = n, seed = 1)[, coefs]
   expect_true(all(abs(colMeans(s) - par$value) < 4 * par$se / sqrt(n)))
@@ -1170,8 +1171,8 @@ test_that("CEAC probabilities sum to one and EVPI is non-negative", {
   wtp <- c(0, 5000, 20000, 50000)
   ceac <- pex_ceac(psa, wtp)
   expect_equal(nrow(ceac), 8)
-  expect_equal(unname(tapply(ceac$prob, ceac$wtp, sum)), rep(1, 4))
-  expect_equal(unname(tapply(ceac$optimal, ceac$wtp, sum)), rep(1, 4))
+  expect_equal(as.vector(unname(tapply(ceac$prob, ceac$wtp, sum))), rep(1, 4))
+  expect_equal(as.vector(unname(tapply(ceac$optimal, ceac$wtp, sum))), rep(1, 4))
   evpi <- pex_evpi(psa, wtp)
   expect_true(all(evpi$evpi >= 0))
   nmb <- 20000 * psa$qaly - psa$cost
@@ -1366,7 +1367,7 @@ test_that("EVPPI stays exact for a parameter spread over many orders of magnitud
 
 test_that("pex_evppi ranks every uncertain parameter between 0 and the EVPI", {
   m <- pex_example("hiv")
-  psa <- pex_run_psa(m, n_sim = 1000, seed = 1)
+  psa <- pex_run_psa(m, n_sim = 5000, seed = 1)
   ev <- pex_evppi(psa)
   p <- m$parameters
   expect_setequal(ev$parameter, p$name[p$dist != "fixed"])
@@ -1766,7 +1767,7 @@ test_that("pex_evsi regresses on the other count for each value of a count with 
   m$parameters$value <- c(0.04, 0.03, 0.7, 140)
   m$parameters$se[1:2] <- 0.015
   psa <- pex_run_psa(m, n_sim = 3000, seed = 5)
-  ev <- pex_evsi(psa, c("p_A", "p_B"), "trial_binary", n = c(20, 400))
+  ev <- pex_evsi(psa, c("p_A", "p_B"), "trial_binary", n = c(5, 400))
   set.seed(5)
   stats::runif(3000 * 4)
   u <- matrix(stats::runif(3000 * 2), 3000, 2)
@@ -1774,9 +1775,10 @@ test_that("pex_evsi regresses on the other count for each value of a count with 
     cbind(stats::qbinom(u[, 1], n, psa$params[, "p_A"]),
           stats::qbinom(u[, 2], n, psa$params[, "p_B"]))
   }
-  inb <- cbind(20000 * (psa$qaly[, 2] - psa$qaly[, 1]) - (psa$cost[, 2] - psa$cost[, 1]))
+  nmb <- 20000 * psa$qaly - psa$cost
+  inb <- nmb[, 2, drop = FALSE] - nmb[, 1]
   evsi_of <- function(fit) mean(pmax(fit, 0)) - max(mean(inb), 0)
-  few <- counts(20)
+  few <- counts(5)
   distinct <- apply(few, 2, \(x) length(unique(x)))
   expect_lt(min(distinct), 5)
   level <- which.min(distinct)
@@ -1871,23 +1873,28 @@ test_that("pex_evsi gives the standard error of each size with se = TRUE", {
   m$parameters$value <- c(0.04, 0.03, 0.7, 140)
   m$parameters$se[1:2] <- 0.015
   rare <- pex_run_psa(m, n_sim = 3000, seed = 5)
-  trial <- pex_evsi(rare, c("p_A", "p_B"), "trial_binary", n = c(20, 400), se = TRUE)
+  trial <- pex_evsi(rare, c("p_A", "p_B"), "trial_binary", n = c(5, 400), se = TRUE)
   expect_true(all(is.finite(trial$se) & trial$se > 0))
   set.seed(5)
   stats::runif(3000 * 4)
   u <- matrix(stats::runif(3000 * 2), 3000, 2)
-  few <- cbind(stats::qbinom(u[, 1], 20, rare$params[, "p_A"]),
-               stats::qbinom(u[, 2], 20, rare$params[, "p_B"]))
+  few <- cbind(stats::qbinom(u[, 1], 5, rare$params[, "p_A"]),
+               stats::qbinom(u[, 2], 5, rare$params[, "p_B"]))
   level <- which.min(apply(few, 2, \(x) length(unique(x))))
   nmb <- 20000 * rare$qaly - rare$cost
   inb <- nmb[, 2, drop = FALSE] - nmb[, 1]
   fit <- inb
   blocks <- list()
+  residual <- 0
   for (rows in split(seq_len(3000), few[, level])) {
-    f <- .pex_smooth_fit(few[rows, 3 - level], inb[rows, , drop = FALSE], posterior = TRUE)
+    f <- .pex_smooth_fit(few[rows, 3 - level], inb[rows, , drop = FALSE], posterior = TRUE,
+                         sigma2 = 1)
     fit[rows, ] <- f
+    residual <- residual + attr(f, "residual")
     blocks <- c(blocks, lapply(attr(f, "posterior")[[1]], \(b) replace(b, "rows", list(rows))))
   }
+  scale <- sqrt(residual[1, ] / residual[2, ])
+  blocks <- lapply(blocks, \(b) replace(b, "L", list(b$L * scale)))
   expect_equal(.pex_voi_se(fit, list(blocks)), trial$se[1], tolerance = 1e-12)
   expect_error(pex_evsi(psa, "u", "normal_known", sd = 1, se = "yes"),
                "pex_evsi(): 'se' must be TRUE or FALSE.", fixed = TRUE)
@@ -2471,7 +2478,7 @@ test_that("a scenario's PSA keeps the warnings of its model that the base case d
   m$parameters <- p
   m <- pex_add_scenarios(m, data.frame(
     scenario = c("Rare", "Price", "Short"), input = c("base_rate", "c_new", "time_horizon"),
-    value = c("0.05", "600", "7.4")))
+    value = c("0.12", "600", "7.4")))
   base <- pex_run_psa(m, n_sim = 20, seed = 1)
   rare <- pex_run_psa(m, n_sim = 20, seed = 1, scenario = "Rare")
   expect_identical(rare$checks$section, "Parameters")

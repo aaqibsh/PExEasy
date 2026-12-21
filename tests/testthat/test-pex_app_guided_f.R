@@ -26,7 +26,8 @@ test_that("each guided note is placed once and holds text only", {
   expect_setequal(names(.pex_guided_text),
                   c("start", "settings", "states", "strategies", "parameters", "transitions",
                     "curves", "fit", "values", "check", "results", "dsa", "twoway",
-                    "scenarios", "psa", "export", "events", "items", "reactions"))
+                    "scenarios", "subgroups", "psa", "export", "events", "items",
+                    "reactions", "tree", "probabilities", "tree_values"))
   expect_setequal(keys, names(.pex_guided_text))
   expect_equal(anyDuplicated(keys), 0L)
   for (note in notes) {
@@ -44,18 +45,17 @@ test_that("the expert-only elements are the listed options and hold their inputs
   skip_if_not_installed("bslib")
   marked <- pex_ui_tags(.pex_ui(), pex_has_class("pex-expert"))
   options <- vapply(marked, shiny::tagGetAttribute, "", "data-pex-option")
-  expect_setequal(options, c("discount_timing", "correlations", "value_of_information",
-                             "r_script", "accumulate"))
+  expect_setequal(options, c("correlations", "value_of_information", "r_script",
+                             "accumulate"))
   expect_setequal(.pex_expert_options$option, options)
   ids <- function(option) unlist(marked[options == option])
-  expect_true("set_discount_timing" %in% ids("discount_timing"))
   expect_true(all(c("grid_correlations", "mx_open") %in% ids("correlations")))
   expect_true(all(c("psa_loss", "psa_evpi", "voi_people", "psa_evppi",
                     "grid_parameter_groups") %in% ids("value_of_information")))
   expect_true("dl_r" %in% ids("r_script"))
   expect_true("set_accumulate" %in% ids("accumulate"))
-  for (id in c("set_correction", "grid_tables", "grid_states", "psa_ce", "psa_ceac",
-               "psa_conv", "run_tw", "grid_budget")) {
+  for (id in c("set_correction", "set_discount_timing", "grid_tables", "grid_states",
+               "psa_ce", "psa_ceac", "psa_conv", "run_tw", "grid_budget")) {
     expect_false(id %in% unlist(marked), label = id)
   }
 })
@@ -99,6 +99,16 @@ test_that("the boxes of the costs' 95% intervals are in the expert-only card", {
                     "enbs_per_person_high") %in% ids))
 })
 
+test_that("the samples panel is in the expert view's parameters page", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  marked <- pex_ui_tags(.pex_ui(), pex_has_class("pex-expert"))
+  options <- vapply(marked, shiny::tagGetAttribute, "", "data-pex-option")
+  ids <- unlist(marked[options == "correlations"])
+  expect_true(all(c("smp_table", "smp_file", "smp_file_note", "smp_set", "smp_value", "smp_add",
+                    "smp_note", "smp_remove_set", "smp_remove") %in% ids))
+})
+
 test_that("the view switch and the welcome dialog are buttons, not inputs", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -127,7 +137,6 @@ test_that(".pex_expert_options_used lists the expert options a model uses", {
   m <- pex_add_correlations(m, data.frame(parameter_1 = "u_H", parameter_2 = "u_S",
                                           correlation = 0.3))
   expect_identical(.pex_expert_options_used(m), c(
-    "discounting from the end of each cycle (Build > 2. Settings)",
     "correlations between parameters (Build > 5. Parameters)",
     "groups of parameters for the value of information (Sensitivity > Probabilistic (PSA))",
     "a population for the value of information (Sensitivity > Probabilistic (PSA))"))

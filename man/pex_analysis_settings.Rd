@@ -22,7 +22,10 @@ pex_analysis_settings(
   population_people = NA,
   population_years = 10,
   population_discount = NA,
-  budget_categories = NULL
+  budget_categories = NULL,
+  replicate_runs = 20,
+  replicate_patients = NULL,
+  psa_scenario = NA
 )
 }
 \arguments{
@@ -64,6 +67,15 @@ scenario's, for the PSA of a scenario in the app).}
 
 \item{budget_categories}{Names of the cost categories of the budget
 impact (\code{\link[=pex_budget_impact]{pex_budget_impact()}}); \code{NULL} includes them all.}
+
+\item{replicate_runs}{Number of runs of the repeated runs of a simulation
+(\code{\link[=pex_replicate]{pex_replicate()}}).}
+
+\item{replicate_patients}{Numbers of patients of the repeated runs;
+\code{NULL} uses the model's number of patients.}
+
+\item{psa_scenario}{Name of the scenario whose probabilistic analysis the
+app runs (\code{\link[=pex_run_psa]{pex_run_psa()}}); \code{NA} runs that of the base case.}
 }
 \value{
 A list of analysis settings, for the \code{analysis_settings} argument
@@ -72,9 +84,10 @@ of \code{\link[=pex_model]{pex_model()}}.
 \description{
 Collects the choices made on the analysis pages of the app, which are
 saved with the model so that opening it again brings them back: the
-probabilistic analysis, the threshold and two-way analyses, the population
-of the value of information and the cost categories of the budget impact.
-They change no result of the model. In R they are what the app shows and
+probabilistic analysis and its scenario, the threshold and two-way
+analyses, the population of the value of information, the cost categories
+of the budget impact and the repeated runs of a simulation. They change no
+result of the model. In R they are what the app shows and
 what \code{\link[=pex_to_r_script]{pex_to_r_script()}} passes to the analyses; the analysis functions
 keep their own arguments and defaults.
 }

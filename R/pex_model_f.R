@@ -230,9 +230,10 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'
 #' Collects the choices made on the analysis pages of the app, which are
 #' saved with the model so that opening it again brings them back: the
-#' probabilistic analysis, the threshold and two-way analyses, the population
-#' of the value of information and the cost categories of the budget impact.
-#' They change no result of the model. In R they are what the app shows and
+#' probabilistic analysis and its scenario, the threshold and two-way
+#' analyses, the population of the value of information, the cost categories
+#' of the budget impact and the repeated runs of a simulation. They change no
+#' result of the model. In R they are what the app shows and
 #' what [pex_to_r_script()] passes to the analyses; the analysis functions
 #' keep their own arguments and defaults.
 #'
@@ -269,6 +270,12 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
 #'   scenario's, for the PSA of a scenario in the app).
 #' @param budget_categories Names of the cost categories of the budget
 #'   impact ([pex_budget_impact()]); `NULL` includes them all.
+#' @param replicate_runs Number of runs of the repeated runs of a simulation
+#'   ([pex_replicate()]).
+#' @param replicate_patients Numbers of patients of the repeated runs;
+#'   `NULL` uses the model's number of patients.
+#' @param psa_scenario Name of the scenario whose probabilistic analysis the
+#'   app runs ([pex_run_psa()]); `NA` runs that of the base case.
 #'
 #' @return A list of analysis settings, for the `analysis_settings` argument
 #'   of [pex_model()].
@@ -289,7 +296,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
                                   twoway_y = NA, twoway_y_low = NA, twoway_y_high = NA,
                                   twoway_grid = 31, population_people = NA,
                                   population_years = 10, population_discount = NA,
-                                  budget_categories = NULL) {
+                                  budget_categories = NULL, replicate_runs = 20,
+                                  replicate_patients = NULL, psa_scenario = NA) {
   number <- function(v, arg, count = FALSE) {
     if (length(v) != 1L || !(is.numeric(v) || (is.logical(v) && is.na(v)))) {
       stop("pex_analysis_settings(): '", arg, "' must be a single number or NA.",
@@ -312,6 +320,22 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
     stop("pex_analysis_settings(): 'budget_categories' must be the names of cost ",
          "categories, or NULL for all of them.", call. = FALSE)
   }
+  # A JSON file's [] reads back as list(), which gives NULL, and a list of
+  # single numbers gives their vector. Numbers that are not finite are
+  # refused, as a file would write them as null.
+  if (is.list(replicate_patients)) {
+    replicate_patients <- if (all(lengths(replicate_patients) == 1L)) {
+      unlist(replicate_patients)
+    } else {
+      NA
+    }
+  }
+  if (!is.null(replicate_patients) && (!is.numeric(replicate_patients) ||
+                                       length(replicate_patients) == 0L ||
+                                       !all(is.finite(replicate_patients)))) {
+    stop("pex_analysis_settings(): 'replicate_patients' must be numbers of patients, or ",
+         "NULL for the model's number.", call. = FALSE)
+  }
   list(
     psa_samples = number(psa_samples, "psa_samples", count = TRUE),
     psa_seed = number(psa_seed, "psa_seed", count = TRUE),
@@ -330,7 +354,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
     population_people = number(population_people, "population_people"),
     population_years = number(population_years, "population_years", count = TRUE),
     population_discount = number(population_discount, "population_discount"),
-    budget_categories = if (!is.null(budget_categories)) .pex_utf8(unname(budget_categories))
+    budget_categories = if (!is.null(budget_categories)) .pex_utf8(unname(budget_categories)),
+    replicate_runs = number(replicate_runs, "replicate_runs", count = TRUE),
+    replicate_patients = if (!is.null(replicate_patients)) as.numeric(unname(replicate_patients)),
+    psa_scenario = name(psa_scenario, "psa_scenario")
   )
 }
 
@@ -468,9 +495,9 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' the start, a formula can use the time of an event that rows above it
 #' schedule for every strategy its row is for (`Inf` when none of those rows
 #' applied). Besides the functions of other formulas, simulation formulas can
-#' use text in quotes, `if (...) a else b`, `&&`, `||`, `x[k]`, `c()`,
-#' `rep()`, `seq()`, `sum()`, `length()`, `unlist()`, random numbers such as
-#' `rexp()` and `runif()`, quantile and distribution functions such as
+#' use text in quotes, `if (...) a else b`, `&&`, `||`, `x[k]`, `x[[k]]`,
+#' `c()`, `rep()`, `seq()`, `sum()`, `length()`, `unlist()`, random numbers
+#' such as `rexp()` and `runif()`, quantile and distribution functions such as
 #' `qexp()`, WARDEN's [draw_tte()] and, in reactions to events,
 #' `get_event("name")` (the time an event is scheduled for),
 #' `has_event("name")` and `next_event_time()` (the time of the patient's
@@ -482,8 +509,8 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' the times of a patient's recurring events up to `obs_time`, 1 unless it
 #' is given, as a list, whose times `unlist()` reads (`return_ind_rate` and
 #' `return_df`, which make it return more, are refused):
-#' `unlist(draw_tte(1, "poisgamma", rate, obs_time = 100))`; [pex_validate()]
-#' warns of a draw without `obs_time`. WARDEN's
+#' `unlist(draw_tte(1, "poisgamma", rate, obs_time = 100))`, as does `[[1]]`
+#' for one draw; [pex_validate()] warns of a draw without `obs_time`. WARDEN's
 #' `qtimecov(luck, a, b, dist, dt, max_time, start_time)` gives the time to an
 #' event whose distribution's parameters `a` and `b` are formulas in which `at`
 #' is the time: the rate of `"exp"` (no `b`); the shape and rate of `"gamma"`;
@@ -614,10 +641,10 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
 #' @param parameter_groups Data frame of groups of parameters for the
 #'   expected value of partial perfect information, one row per parameter of
 #'   a group: `group` (its name) and `parameter`. [pex_evppi()] estimates the
-#'   EVPPI of each group of two to four parameters with a distribution, what
-#'   removing their uncertainty together would be worth. The groups change no
-#'   result; [pex_validate()] reports those that cannot be used, which are
-#'   left out.
+#'   EVPPI of each group of two to 100 parameters with a distribution, what
+#'   removing their uncertainty together would be worth (a group of five or
+#'   more by Gaussian process regression). The groups change no result;
+#'   [pex_validate()] reports those that cannot be used, which are left out.
 #' @param budget Data frame of the people who start each strategy in each
 #'   year, for [pex_budget_impact()]: `year` (whole years from 1),
 #'   `strategy`, `current` (the number of people who start it that year
@@ -3014,8 +3041,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
 # The groups of parameters for the EVPPI (D69): `groups`, the usable groups by
 # name in the order of their first row; `rows`, the problem of each row (NA if
 # none); and `problems`, the groups left out and the parameters left out of a
-# group, with why. A usable group has two to four parameters with a PSA
-# distribution; a parameter repeated in a group counts once.
+# group, with why. A usable group has two to 100 parameters with a PSA
+# distribution, pex_evppi()'s limit (a group of five or more is estimated by
+# Gaussian process regression); a parameter repeated in a group counts once.
 .pex_parameter_groups <- function(model) {
   pg <- model$parameter_groups
   par <- model$parameters
@@ -3056,9 +3084,9 @@ pex_set_samples <- function(model, samples, set = "Samples",
     size <- if (length(members) < 2L) {
       paste(" has fewer than two parameters with a PSA distribution: a single",
             "parameter's EVPPI is shown on its own, so the group is left out.")
-    } else if (length(members) > 4L) {
+    } else if (length(members) > 100L) {
       paste0(" has ", length(members), " parameters with a PSA distribution: the EVPPI ",
-             "of a group is estimated for up to four, so the group is left out.")
+             "of a group is estimated for up to 100, so the group is left out.")
     }
     if (is.null(size)) {
       groups[[g]] <- members

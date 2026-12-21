@@ -453,7 +453,7 @@ test_that("an arrowhead's tip is where its arrow was aimed, and the margins are 
                                           "[-0-9.]+ "), svg))[[1]]
   expect_gt(length(hits), 3L)
   for (h in hits) {
-    v <- as.numeric(regmatches(h, gregexpr("-?[0-9.]+", h))[[1]])
+    v <- as.numeric(regmatches(h, gregexpr("(?<=[\" ])-?[0-9.]+(?=[\" ])", h, perl = TRUE))[[1]])
     aim <- v[3:4] - v[1:2]
     beyond <- v[5:6] - v[3:4]
     expect_equal(sqrt(sum(beyond^2)), 8, tolerance = 0.2, scale = 1)
@@ -599,6 +599,15 @@ test_that("values read off the plots are formatted by kind", {
   expect_equal(.pex_readout_value(0.00042, "qaly"), "0.00042")
   expect_equal(.pex_readout_value(0.0123456, "number"), "0.01235")
   expect_equal(.pex_readout_value(12345.6, "number"), "12,350")
+  expect_equal(.pex_readout_value(1e-60, "percent"), "0.0%")
+  expect_equal(.pex_readout_value(-1e-12, "money"), "0")
+  expect_equal(.pex_readout_value(1.2e-9, "percent"), "0.00000012%")
+  expect_equal(.pex_readout_n(0.99996, "year", "years"), "1 year")
+  expect_equal(.pex_wtp_label(0.5, "GBP"), "GBP 0.5")
+  expect_equal(.pex_wtp_label(33333.3, "EUR"), "EUR 33,333.3")
+  expect_equal(.pex_readout_value(0.0025, "percent"), "0.25%")
+  expect_equal(.pex_readout_value(0.0095, "percent"), "0.95%")
+  expect_equal(.pex_readout_value(0.00999, "percent"), "1.0%")
 })
 
 test_that("the CEAC, expected loss curves and EVPI are read at a willingness to pay", {

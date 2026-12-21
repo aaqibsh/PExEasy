@@ -26,6 +26,15 @@ test_that("draw_tte's normal draws are around coef1 unless beta_tx is given", {
                tolerance = 0.002)
 })
 
+test_that("draw_tte's normal draws with beta_tx = 0, as its warning advises, are R's", {
+  drawn <- draw_tte(5, "norm", 10, 1, beta_tx = 0, seed = 11)
+  set.seed(11)
+  expect_equal(drawn, rnorm(5, 10, 1))
+  drawn <- draw_tte(5, "mvnorm", c(10, 20), diag(2), beta_tx = 0, seed = 11)
+  set.seed(11)
+  expect_equal(drawn, MASS::mvrnorm(5, c(10, 20), diag(2)))
+})
+
 test_that("rbeta_mse and qbeta_mse follow the beta distribution of the mean and SE given", {
   moment <- \(k) integrate(\(u) qbeta_mse(u, 0.3, 0.08)^k, 0, 1, rel.tol = 1e-10)$value
   expect_equal(c(moment(1), sqrt(moment(2) - moment(1)^2)), c(0.3, 0.08), tolerance = 1e-8)
@@ -116,7 +125,8 @@ test_that("rpoisgamma draws the events of a Poisson process, or a Poisson-gamma 
 })
 
 test_that("rpoisgamma gives the same draws for the same seed, and the rates without theta", {
-  skip("D114 [discuss]: WARDEN's rpoisgamma() draws the rates before the seed is set")
+  skip(paste("D114 [discuss]: WARDEN's rpoisgamma() draws the rates before the seed is set,",
+             "and fails without theta"))
   a <- rpoisgamma(5, rate = 1, theta = 1, obs_time = 5, seed = 7, return_ind_rate = TRUE)
   b <- rpoisgamma(5, rate = 1, theta = 1, obs_time = 5, seed = 7, return_ind_rate = TRUE)
   expect_identical(a, b)

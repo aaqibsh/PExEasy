@@ -73,7 +73,7 @@ test_that("pex_from_json drops a byte order mark at the start of the text", {
   skip_if_not_installed("jsonlite")
   skip_if_not(l10n_info()[["UTF-8"]])
   m <- pex_example("hiv")
-  expect_no_warning(read <- pex_from_json(paste0("﻿", pex_to_json(m))))
+  expect_no_warning(read <- pex_from_json(paste0("\ufeff", pex_to_json(m))))
   expect_identical(read, m)
 })
 
@@ -603,6 +603,29 @@ test_that("analysis settings survive JSON, links and the R script, and older fil
   old <- sub(",\"analysis_settings\":\\{[^}]*\\}", "", pex_to_json(m, pretty = FALSE))
   expect_false(grepl("analysis_settings", old, fixed = TRUE))
   expect_identical(pex_from_json(old), hiv)
+})
+
+test_that("files, links and R scripts keep the repeated runs' choices and the PSA's scenario", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  m$analysis_settings <- pex_analysis_settings(replicate_runs = 50, replicate_patients = 1000,
+                                               psa_scenario = "Time horizon 10 years")
+  json <- pex_to_json(m)
+  expect_match(json, "\"replicate_patients\": [1000]", fixed = TRUE)
+  expect_identical(pex_from_json(json), m)
+  m$analysis_settings$replicate_patients <- c(100, 500)
+  m$analysis_settings$replicate_runs <- NA_real_
+  expect_identical(pex_from_json(pex_to_json(m)), m)
+  expect_identical(pex_from_link(pex_to_link(m, "https://example.org/app/")), m)
+  lines <- strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]]
+  expect_true(paste("# psa <- pex_run_psa(model, n_sim = 1000, seed = 12345, scenario =",
+                    "\"Time horizon 10 years\")") %in% lines)
+  env <- new.env()
+  capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
+  expect_identical(env$model, m)
+  m$analysis_settings$psa_scenario <- "Gone"
+  expect_true("# psa <- pex_run_psa(model, n_sim = 1000, seed = 12345)" %in%
+                strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]])
 })
 
 test_that("the R script runs its commented analyses with the saved choices", {

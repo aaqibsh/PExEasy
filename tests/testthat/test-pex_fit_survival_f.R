@@ -123,7 +123,7 @@ test_that("pex_fit_survival names the groups' coefficients as flexsurv and keeps
   curves <- .pex_survival_curves(pex_run(m), "test")
   p <- stats::setNames(x$parameters$value, x$parameters$name)
   expect_equal(curves$Good[curves$Good$time == 5, "Alive (overall survival)"],
-               pweibull(5, p[["os_shape"]], p[["os_scale"]] * p[["os_armGood"]],
+               pweibull(5, p[["os_shape"]], p[["os_scale"]] * exp(p[["os_armGood"]]),
                         lower.tail = FALSE))
 })
 

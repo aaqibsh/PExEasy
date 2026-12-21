@@ -38,7 +38,7 @@ test_that("pex_calibrate finds one probability from the share dead at a time", {
   p <- cal$model$parameters
   expect_equal(p$value[p$name == "p_a"], cal$parameters$calibrated)
   expect_equal(p$value[p$name != "p_a"], c(0.2, 100))
-  expect_equal(pex_run(cal$model)$trace$A[6, "Dead"], cal$targets$calibrated)
+  expect_equal(unname(pex_run(cal$model)$trace$A[6, "Dead"]), cal$targets$calibrated)
 })
 
 test_that("pex_calibrate finds two probabilities from two targets by Nelder-Mead", {

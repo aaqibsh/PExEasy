@@ -162,7 +162,7 @@ pex_drawn_text <- function(draw) {
   grDevices::pdf(f, compress = FALSE, useKerning = FALSE)
   draw()
   grDevices::dev.off()
-  paste(readLines(f, warn = FALSE), collapse = "\n")
+  paste(readLines(f, warn = FALSE, encoding = "latin1"), collapse = "\n")
 }
 
 # The covariance matrix of the hip replacement model's revision regression

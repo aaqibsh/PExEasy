@@ -75,12 +75,17 @@ pex_to_json <- function(model, pretty = TRUE) {
     s[!is.finite(v)] <- "null"
     raw(paste0("[", paste(s, collapse = ","), "]"))
   }
-  # The budget categories stay a list, also when there is one; NULL (all of
-  # them) is null.
+  # The budget categories and the numbers of patients of repeated runs stay
+  # lists, also when there is one; NULL (all categories, or the model's
+  # number of patients) is null.
   a <- model$analysis_settings
-  cats <- a$budget_categories
-  analysis <- c(lapply(a[names(a) != "budget_categories"], scalar),
-                list(budget_categories = if (is.null(cats)) raw("null") else cats))
+  lists <- c("budget_categories", "replicate_patients")
+  analysis <- lapply(a[!names(a) %in% lists], scalar)
+  analysis$budget_categories <- if (is.null(a$budget_categories)) raw("null") else
+    a$budget_categories
+  analysis$replicate_patients <- if (is.null(a$replicate_patients)) raw("null") else
+    column(a$replicate_patients)
+  analysis <- analysis[names(a)]
   x <- list(format = jsonlite::unbox("PEx Easy model"),
             spec_version = scalar(model$spec_version),
             type = scalar(model$type), name = scalar(model$name),
@@ -204,8 +209,9 @@ pex_from_json <- function(json) {
   x[["format"]] <- NULL # the label of the file, not part of the model
   # A blank box of the app is a missing value, which JSON writes as null and
   # reads back as NULL: put the missing value back, of the setting's type,
-  # where one is possible. The settings chosen from a list and the budget
-  # categories (NULL for all) take their defaults.
+  # where one is possible. The settings chosen from a list, the budget
+  # categories (NULL for all) and the numbers of patients of repeated runs
+  # (NULL for the model's) take their defaults.
   missing_back <- function(values, defaults, keys) {
     if (!is.list(values)) return(values)
     for (k in intersect(keys, names(values))) {
@@ -219,7 +225,8 @@ pex_from_json <- function(json) {
                                     "patient_weight"))
   a <- pex_analysis_settings()
   x[["analysis_settings"]] <- missing_back(x[["analysis_settings"]], a,
-                                           setdiff(names(a), "budget_categories"))
+                                           setdiff(names(a), c("budget_categories",
+                                                               "replicate_patients")))
   .pex_warn_unknown(x, fn)
   .pex_as_model(x)
 }
@@ -582,8 +589,12 @@ pex_to_r_script <- function(model, path = NULL) {
                       if (is.finite(n) && n != 31) paste0(", n = ", num(n)), ")"),
                "# pex_plot_twoway(twoway)")
   }
+  # The PSA of the saved scenario when the app offers it, as the app runs it.
   psa <- c(if (is.finite(a$psa_samples)) paste0("n_sim = ", num(a$psa_samples)),
-           paste0("seed = ", if (is.finite(a$psa_seed)) num(a$psa_seed) else "NULL"))
+           paste0("seed = ", if (is.finite(a$psa_seed)) num(a$psa_seed) else "NULL"),
+           if (isTRUE(a$psa_scenario %in% .pex_psa_scenario_choices(model))) {
+             paste0("scenario = ", .pex_r_str(a$psa_scenario))
+           })
   wtp_max <- if (is.finite(a$wtp_max) && a$wtp_max > 0) a$wtp_max else 100000
   lines <- c(lines,
              paste0("# psa <- pex_run_psa(model, ", paste(psa, collapse = ", "), ")"),

@@ -1,7 +1,7 @@
 test_that("qcond_*() give the time left after lower_bound, as the curves' quantiles do", {
   u <- c(0.05, 0.3, 0.7, 0.95)
   lb <- 3
-  left <- function(surv, inv) inv((1 - u) * surv(lb)) - lb
+  left <- \(surv, inv) inv((1 - u) * surv(lb)) - lb
   expect_equal(qcond_exp(u, 0.2), qexp(u, 0.2))
   expect_equal(qcond_weibull(u, 1.5, 8, lb),
                left(\(t) pweibull(t, 1.5, 8, lower.tail = FALSE),

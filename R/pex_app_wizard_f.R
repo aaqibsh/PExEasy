@@ -373,8 +373,11 @@
 # The model ----------------------------------------------------------------------
 
 # The Markov model of a list of answers (see progress.md 10.37 for its
-# elements), or an error that starts with the step to change. Each number
-# is a fixed parameter whose description holds its question and answer.
+# elements), or an error that starts with the step to change. The numbers of
+# the moves, effects, costs and qualities of life, and those of death from
+# other causes with the age at the start, are fixed parameters whose
+# descriptions hold their questions and answers; the model's description
+# names the age at the start.
 .pex_wizard_model <- function(answers) {
   a <- .pex_wizard_tidy(answers)
   for (step in seq_along(.pex_wizard_checks)) {
@@ -411,19 +414,19 @@
   died <- ifelse(mv$to == dead, paste0("have died", if (other) " of the disease", " (", mv$to, ")"),
                  paste0("are in ", mv$to))
   pars <- data.frame(
-    id = c(if (has_age) "age", if (other) c("other", "doubling"), id("p", mv$from, mv$to),
+    id = c(if (other) c("age", "other", "doubling"), id("p", mv$from, mv$to),
            id("hr", ef$strategy, ef$from, ef$to), id("c", living), id("sc", gc$strategy, gc$state),
            id("u", living)),
-    name = c(if (has_age) "age_start", if (other) c("p_other_death", "other_death_doubling"),
+    name = c(if (other) c("age_start", "p_other_death", "other_death_doubling"),
              paste("p", key[mv$from], key[mv$to], sep = "_", recycle0 = TRUE),
              paste("hr", skey[ef$strategy], key[ef$from], key[ef$to], sep = "_", recycle0 = TRUE),
              paste0("c_", key[living]),
              paste("c", skey[gc$strategy], key[gc$state], sep = "_", recycle0 = TRUE),
              paste0("u_", key[living])),
     description = c(
-      if (has_age) paste0("Age at the start, in years (step 3): ", num(a$age), "."),
       if (other) {
-        c(paste0("Of 100 people aged ", num(a$age), ", how many die of other causes within a ",
+        c(paste0("Age at the start, in years (step 3): ", num(a$age), "."),
+          paste0("Of 100 people aged ", num(a$age), ", how many die of other causes within a ",
                  "year? (step 3): ", num(a$other_death), " of 100."),
           paste0("Years in which the yearly risk of death from other causes doubles, by ",
                  "Gompertz's law of mortality (step 3): ", .pex_wizard_doubling, "."))
@@ -440,7 +443,7 @@
              recycle0 = TRUE),
       paste0("Quality of life in ", living, ", from 0 (as bad as dead) to 1 (full health) ",
              "(step 7): ", vapply(a$utilities[living], num, ""), ".")),
-    value = c(if (has_age) a$age, if (other) c(a$other_death / 100, .pex_wizard_doubling),
+    value = c(if (other) c(a$age, a$other_death / 100, .pex_wizard_doubling),
               mv$number / 100, ef$hr, care, gc$cost, a$utilities[living]))
   pars$name <- .pex_wizard_unique(pars$name, .pex_max_name_chars)
   name <- stats::setNames(pars$name, pars$id)
@@ -504,8 +507,9 @@
   pex_model(
     name = if (nzchar(trimws(a$name))) trimws(a$name) else "New model",
     description = paste0(
-      "Built step by step from yearly numbers: everyone starts in ", a$start, " and is ",
-      "followed ", if (lifetime) paste0("to age ", .pex_wizard_max_age) else
+      "Built step by step from yearly numbers: everyone starts in ", a$start,
+      if (has_age) paste0(", aged ", num(a$age), ","), " and is followed ",
+      if (lifetime) paste0("to age ", .pex_wizard_max_age) else
         paste0("for ", num(a$horizon), " years"),
       " in cycles of ", cycle$text,
       if (other) paste0(", and the risk of death from other causes doubles every ",
@@ -532,10 +536,11 @@
 
 # The review of step 8 -------------------------------------------------------------
 
-# What a model built by .pex_wizard_model() implies, from the model and its
-# results: `facts`, a sentence for each strategy, undiscounted, and `prompts`,
-# each about an answer that is allowed but unusual and naming its step.
-.pex_wizard_review <- function(model, results) {
+# What a model built by .pex_wizard_model() implies, from the model, its
+# results and the age at the start (NA if not given): `facts`, a sentence for
+# each strategy, undiscounted, and `prompts`, each about an answer that is
+# allowed but unusual and naming its step.
+.pex_wizard_review <- function(model, results, age = NA) {
   st <- model$states
   states <- st$name
   dead <- states[st$dead]
@@ -606,8 +611,8 @@
   }
   ends <- vapply(alive, \(a) a[length(a)], numeric(1))
   par <- stats::setNames(model$parameters$value, model$parameters$name)
-  lifetime <- "age_start" %in% names(par) && set$n_cycles * set$cycle_length >=
-    .pex_wizard_max_age - par[["age_start"]] - set$cycle_length / 2
+  lifetime <- !is.na(age) && set$n_cycles * set$cycle_length >=
+    .pex_wizard_max_age - age - set$cycle_length / 2
   if (max(ends) > 0.05) {
     add("Step 3. With ", strategies[which.max(ends)], ", ", one(100 * max(ends)), "% of the ",
         "people are alive at the end",
@@ -703,7 +708,9 @@
 .pex_wizard_try <- function(answers) {
   tryCatch({
     model <- .pex_wizard_model(answers)
-    c(.pex_wizard_review(model, pex_run(model)), list(model = model))
+    age <- .pex_wizard_tidy(answers)$age
+    c(.pex_wizard_review(model, pex_run(model), if (.pex_wizard_none(age)) NA else age),
+      list(model = model))
   }, error = function(e) list(error = conditionMessage(e)))
 }
 

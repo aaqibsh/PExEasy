@@ -151,12 +151,12 @@ views are the same app, with the same pages:
 
 - The **expert view** shows every option.
 - The **guided view** adds a short note to each step on what to enter, and to
-  each page of results on how to read it. It also hides four options that a
-  first model rarely needs: whether discounting counts from the start or the
-  end of each cycle (*2. Settings*), correlations between parameters (*5.
+  each page of results on how to read it. It also hides a few options that a
+  first model rarely needs: correlations between parameters (*5.
   Parameters*), the expected loss and value of information analyses
-  (*Sensitivity* > *Probabilistic (PSA)*), and the R script (*Save and
-  export*).
+  (*Sensitivity* > *Probabilistic (PSA)*), the R script (*Save and export*)
+  and, in patient-level simulations, values that accrue over time counted
+  backward (*2. Settings*).
 
 Both views build the same models and give the same results. A model that uses
 a hidden option, such as the THR example with its correlated parameters,
@@ -1702,7 +1702,7 @@ ev_ss[, c("parameter", "n_parameters", "evppi")]
 
 A group has more coefficients than one parameter, so it needs more samples:
 at least 50 for two parameters, 250 for three and 512 for four or more. In
-the app, name groups of two to four parameters under *Groups of parameters*
+the app, name groups of parameters under *Groups of parameters*
 in the card of the EVPPI, one row per parameter. They are saved with the
 model (`parameter_groups` in `pex_model()`), and the plot and the report
 show them in a second color.
@@ -1712,8 +1712,9 @@ A group of five or more would need too many coefficients for splines, so
 and Brennan 2014), as voi does, with the same results. Its cost grows with
 the cube of the number of samples rather than with the number of
 parameters, so it uses the first 5,000 samples at most and takes a few
-seconds per strategy for 1,000. The three utilities with the costs of the
-two treatments, from 1,000 samples:
+seconds per strategy for 1,000; it has no standard error. The model's groups
+take up to 100 parameters. The three utilities with the costs of the two
+treatments, from 1,000 samples:
 
 ```{r}
 psa_ss1000 <- pex_run_psa(ss, n_sim = 1000, seed = 1)

@@ -18,11 +18,11 @@
 #' The app has two views of the same pages, chosen on the first visit and
 #' switched at the top of the page. The expert view shows every option. The
 #' guided view adds notes on what to do at each step and how to read the
-#' results, and hides four advanced options: the timing of discounting,
-#' correlations between parameters, the expected loss and value of information
-#' analyses, and the R script. Both views build the same models and give the
-#' same results: a model that uses a hidden option keeps it, and the Status
-#' panel says so.
+#' results, and hides a few advanced options: correlations between parameters,
+#' the expected loss and value of information analyses, the R script and, in
+#' patient-level simulations, values that accrue over time counted backward.
+#' Both views build the same models and give the same results: a model that
+#' uses a hidden option keeps it, and the Status panel says so.
 #'
 #' @param model A `pex_model` to open; by default a simple starter model.
 #' @param ... Passed to [shiny::runApp()], e.g. `port` or
@@ -722,9 +722,9 @@ pexeasy_app <- function(model = NULL) {
       "strategy %in% c(\"int\", \"int2\")"),
     c("exp(), log(), sqrt(), min(), max(), round(), ...", "Mathematical functions",
       "min(time_death, 100)"),
-    c("c(), x[i], rep(), seq(), sum(), length(), unlist(), ...",
+    c("c(), x[i], x[[i]], rep(), seq(), sum(), length(), unlist(), ...",
       paste("Several values, and one of them; unlist() gives the values of a list, such as",
-            "the times \"poisgamma\" draws"),
+            "the times \"poisgamma\" draws, and x[[i]] one of its elements"),
       "c(0.5, 0.3, 0.2)[2]"),
     c("rexp(), rweibull(), rgamma(), rlnorm(), rnorm(), runif(), rbeta(), ...",
       paste("Random numbers from R's distributions (also rbinom, rpois, rlogis,",
@@ -751,9 +751,9 @@ pexeasy_app <- function(model = NULL) {
             "and seed in full. \"poisgamma\" draws the times of recurring events up to",
             "obs_time, 1 unless it is given, from the rate in coef1 and, for a Poisson-gamma",
             "process, theta in coef2; it gives a list, whose times unlist() reads:",
-            "unlist(draw_tte(1, \"poisgamma\", rate, obs_time = 100)). The distribution, the",
-            "coefficients it needs and the numbers written in the formula are checked before",
-            "the run"),
+            "unlist(draw_tte(1, \"poisgamma\", rate, obs_time = 100)), as does [[1]] for one",
+            "draw. The distribution, the coefficients it needs and the numbers written in the",
+            "formula are checked before the run"),
       "draw_tte(1, \"weibullPH\", log_shape, log_scale, beta_tx = hr)"),
     c("get_event(\"name\"), has_event(\"name\")",
       "WARDEN: the time an event of the patient is scheduled at, and whether it is scheduled",
@@ -1275,10 +1275,9 @@ pexeasy_app <- function(model = NULL) {
             shiny::numericInput("set_disc_effects",
                                 "Discount rate for QALYs and life years (% per year)",
                                 3.5, min = 0, step = 0.5, updateOn = "blur")),
-          .pex_expert(cycles_only(shiny::selectInput(
+          cycles_only(shiny::selectInput(
             "set_discount_timing", "Discount each cycle from",
             c("Its start (the first cycle is not discounted)" = "start", "Its end" = "end"))),
-            "discount_timing"),
           shiny::numericInput("set_wtp", "Willingness to pay per QALY", 20000, min = 0,
                               step = 1000, updateOn = "blur"),
           shiny::textInput("set_currency", "Currency", "GBP", updateOn = "blur"),
@@ -1326,6 +1325,7 @@ pexeasy_app <- function(model = NULL) {
         "without branches ends a path, and the order of the rows is the order of the",
         "branches in the diagram and the paths. Renaming a node updates its branches and",
         "its values in every strategy.")),
+      .pex_guided("tree"),
       .pex_grid_div("grid_nodes"),
       bslib::card(
         bslib::card_header("Tree diagram"),
@@ -1497,6 +1497,7 @@ pexeasy_app <- function(model = NULL) {
         "at the node it branches from takes it, as a number or a formula of parameters and",
         "calculations. The branches of a node add up to 1: write C in one of them for",
         "\"everyone else\" (1 minus the others). Leave a cell empty for 0.")),
+      .pex_guided("probabilities"),
       shiny::selectInput("np_strategy", "Strategy", character(0)),
       .pex_grid_div("grid_node_probabilities"),
       bslib::card(
@@ -1517,6 +1518,7 @@ pexeasy_app <- function(model = NULL) {
           "its total, such as 1 / 365.25 QALYs for a day in full health. Use cost",
           "categories to report costs separately, for example drugs and hospital care."))),
       cycles_only(.pex_guided("values")),
+      tree_only(.pex_guided("tree_values")),
       shiny::h5("Cost categories"),
       .pex_grid_div("grid_cost_categories"),
       tree_only(
@@ -1877,6 +1879,7 @@ pexeasy_app <- function(model = NULL) {
                "and life years are the subgroups' results weighted by their shares (equal",
                "shares when no weight is given), and its ICER comes from these, not from",
                "the subgroups' ICERs."),
+      .pex_guided("subgroups", "How to read this"),
       shiny::h5("Subgroups and their weights"),
       .pex_grid_div("grid_subgroups"),
       shiny::actionButton("sg_paste", "Paste a table"),
@@ -1930,7 +1933,7 @@ pexeasy_app <- function(model = NULL) {
         col_widths = c(6, 6, 6, 6, 6, 6, 6, 6),
         bslib::card(bslib::card_header("Cost-effectiveness plane"),
                     shiny::selectInput("psa_intervention", "Strategy", character(0)),
-                    .pex_plot_output("psa_ce", 400)),
+                    .pex_plot_output("psa_ce", 400, readout = TRUE)),
         bslib::card(bslib::card_header("Acceptability curves"),
                     .pex_plot_output("psa_ceac", 480, readout = TRUE)),
         .pex_expert(bslib::card(bslib::card_header("Expected loss"),
@@ -1983,10 +1986,12 @@ pexeasy_app <- function(model = NULL) {
                                  "Name a group and list its parameters, one row each, to see",
                                  "what removing their uncertainty together would be worth:",
                                  "EVPPIs do not add up, so a group needs its own estimate.",
-                                 "A group has two to four parameters with a distribution and",
+                                 "A group has two to 100 parameters with a distribution and",
                                  "needs at least 50 samples for two parameters, 250 for three",
-                                 "and 512 for four. The groups are saved with the model and",
-                                 "change no result."),
+                                 "and 512 for four or more; a group of five or more is",
+                                 "estimated by Gaussian process regression, which takes",
+                                 "longer, and has no standard error. The groups are saved",
+                                 "with the model and change no result."),
                         .pex_grid_div("grid_parameter_groups")))), "value_of_information"),
         .pex_expert(bslib::card(bslib::card_header("Value of a study"),
                     shiny::p(class = "text-muted",
@@ -2334,11 +2339,12 @@ pexeasy_app <- function(model = NULL) {
                         th_high = "threshold_high", tw_x_low = "twoway_x_low",
                         tw_x_high = "twoway_x_high", tw_y_low = "twoway_y_low",
                         tw_y_high = "twoway_y_high", voi_people = "population_people",
-                        voi_years = "population_years", voi_discount = "population_discount")
+                        voi_years = "population_years", voi_discount = "population_discount",
+                        rep_n = "replicate_runs")
   number_scale <- c(voi_discount = 100)
   analysis_selects <- c(th_parameter = "threshold_parameter",
                         th_intervention = "threshold_strategy", tw_x = "twoway_x",
-                        tw_y = "twoway_y")
+                        tw_y = "twoway_y", psa_scenario = "psa_scenario")
   default_analysis <- pex_analysis_settings()
 
   function(input, output, session) {
@@ -2575,9 +2581,10 @@ pexeasy_app <- function(model = NULL) {
                                       selected = selected, inline = TRUE)
     }
 
-    # The number boxes and the grid size of the analysis settings, when a
-    # model is opened. Numbers are rounded to 10 significant digits, as in
-    # the settings, and a blank box is a missing value.
+    # The number boxes, the grid size, the numbers of patients and the PSA's
+    # scenario of the analysis settings, when a model is opened. Numbers are
+    # rounded to 10 significant digits, as in the settings, and a blank box
+    # is a missing value (blank numbers of patients, the model's number).
     update_analysis_inputs <- function() {
       a <- shiny::isolate(analysis())
       for (id in names(analysis_numbers)) {
@@ -2591,6 +2598,27 @@ pexeasy_app <- function(model = NULL) {
       if (!isTRUE(grid %in% c("21", "31", "51"))) grid <- "31"
       expect_echo("tw_n", grid)
       shiny::updateSelectInput(session, "tw_n", selected = grid)
+      p <- a$replicate_patients
+      patients <- if (is.null(p)) "" else paste(.pex_num_text(p), collapse = " ")
+      expect_echo("rep_patients", patients)
+      shiny::updateTextInput(session, "rep_patients", value = patients)
+      update_psa_scenario(force = TRUE)
+    }
+
+    # The PSA's scenario box offers the base case and the model's scenarios
+    # (D92). It is sent again when their names change, and when a model is
+    # opened (`force`), with the saved scenario when it is one of them, else
+    # the base case; a saved name that is gone is kept until another is
+    # chosen.
+    psa_scenario_choices <- NULL
+    update_psa_scenario <- function(force = FALSE) {
+      choices <- .pex_psa_scenario_choices(shiny::isolate(model()))
+      if (!force && identical(choices, psa_scenario_choices)) return(invisible())
+      psa_scenario_choices <<- choices
+      saved <- shiny::isolate(analysis())$psa_scenario
+      selected <- if (isTRUE(saved %in% choices)) saved else ""
+      expect_echo("psa_scenario", selected)
+      shiny::updateSelectizeInput(session, "psa_scenario", choices = choices, selected = selected)
     }
 
     # The type menu, and the build steps of the model's type (type_pages);
@@ -2993,6 +3021,14 @@ pexeasy_app <- function(model = NULL) {
       store_analysis("budget_categories",
                      if (!setequal(v, model()$cost_categories$name)) v)
     }, ignoreNULL = FALSE, ignoreInit = TRUE)
+    # The numbers of patients of repeated runs: blank text is the model's
+    # number (NULL); text that is not numbers of patients is not stored, and
+    # the run says why.
+    shiny::observeEvent(input$rep_patients, {
+      if (is_echo("rep_patients")) return()
+      patients <- tryCatch(.pex_parse_patients(input$rep_patients, NULL), error = \(e) FALSE)
+      if (!isFALSE(patients)) store_analysis("replicate_patients", patients)
+    }, ignoreInit = TRUE)
     # Start: examples, new model, open file
     shiny::observeEvent(input$load_example, replace_model(pex_example(input$example)))
     # Start a new model: a dialog asks for the type, states, strategies and
@@ -4105,17 +4141,11 @@ pexeasy_app <- function(model = NULL) {
       shiny::validate(shiny::need(!is.null(r), "Press Run PSA."))
       r$res
     })
-    # The scenario box offers the base case and the model's scenarios (D92).
-    # It is sent again when their names change, and a choice that is gone
-    # goes back to the base case. The choice is kept for the session.
-    psa_scenario_choices <- NULL
+    # The scenario box follows the names of the model's scenarios
+    # (update_psa_scenario()).
     shiny::observe({
-      choices <- .pex_psa_scenario_choices(model())
-      if (identical(choices, psa_scenario_choices)) return()
-      psa_scenario_choices <<- choices
-      current <- shiny::isolate(input$psa_scenario)
-      shiny::updateSelectizeInput(session, "psa_scenario", choices = choices,
-                                  selected = if (isTRUE(current %in% choices)) current else "")
+      model()
+      update_psa_scenario()
     })
     # The CE plane's box offers the strategies of the PSA shown, else the
     # model's, but for the comparator: a PSA made elsewhere has its own, and a
@@ -4224,14 +4254,14 @@ pexeasy_app <- function(model = NULL) {
                  `Probability most cost-effective` = .pex_fmt(pr$prob, 3),
                  check.names = FALSE)
     }, caption = "At the PSA's willingness-to-pay threshold", caption.placement = "top")
-    output$psa_ce <- shiny::renderPlot({
+    .pex_readout_plot(input, output, "psa_ce", function() {
       p <- psa()
       iv <- input$psa_intervention
       comp <- .pex_comparator(p$model)
       shiny::validate(shiny::need(!is.null(iv) && iv %in% p$strategies && iv != comp,
                                   "Choose a strategy to compare with the comparator."))
       pex_plot_ce_plane(p, iv)
-    }, res = 96)
+    })
     .pex_readout_plot(input, output, "psa_ceac", function() {
       p <- psa()
       pex_plot_ceac(pex_ceac(p, wtp_grid()), currency = p$model$settings$currency)
@@ -4359,6 +4389,10 @@ pexeasy_app <- function(model = NULL) {
                   paste("The lines across the bars span 1.96 standard errors either side of",
                         "each estimate: how precisely the samples determine it, not how far it",
                         "may be from the true value.")
+                },
+                if (any(is.na(ev[["se"]]))) {
+                  paste("A group of five or more parameters, estimated by Gaussian process",
+                        "regression, has no standard error.")
                 })
       if (length(note) > 0L) shiny::p(class = "text-muted", paste(note, collapse = " "))
     })

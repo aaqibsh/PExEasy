@@ -899,6 +899,22 @@ a value in a way `testServer()` cannot show it:
    the character itself, which editors do not show, so the line reads
    `paste0("", pex_to_json(m))`. With permission, `"\ufeff"`, the same
    text. The block passes as written.
+68. (10.30b, a test that item 11 changes) `test-pex_app_guided_f.R`: "a
+   tree's discounting from the end of a cycle is not an expert option it
+   uses" expects, for the HIV model with discounting from the end of
+   each cycle, `.pex_expert_options_used()` to name "discounting from
+   the end of each cycle (Build > 2. Settings)". Item 11 shows the
+   discount timing in both views, so the function no longer names it,
+   and the HIV half fails on `character(0)`. With permission, that half
+   expects `character(0)`; the block's point, that a tree's timing is
+   not an expert option it uses, stays, and its tree half passes as
+   written.
+69. (7.35 and 10.20, helpers that warn) `test-pex_fit_survival_f.R`: the
+   warnings of the note below. With permission, `estimation_scale()`
+   takes `log()` of the lognormal values only, and "pex_fit_survival
+   agrees with flexsurv for every distribution, with and without a
+   group" compares correlations only for a curve that has them. Every
+   expectation stays as it is, and the warnings go.
 
 Not failures: the same 7.35 test file also gives six warnings from its own
 helpers, not from the package: `estimation_scale()` takes `log()` of every
@@ -22564,3 +22580,69 @@ the credits to WARDEN's author and contributors stay; at the launch I
 give my view of the information the website needs. Work goes on with
 PLAN.md 5.2: the 67 test changes of 5.1, then simulation models built
 on the web.
+
+## 11. Before the website goes public (PLAN.md 5.2)
+
+### 11.1 The test changes of 5.1 (A1)
+
+The user's answer A1 approved the 67 changes of 5.1 as written, without
+test runs while building (D144). All are made, in 24 test files,
+`helper-pex.R` included, except two: the last part of item 39,
+`test-pex_des_f.R`'s comparison of `pex_ceac()` with `ceac_des()` at
+every threshold, waits for WARDEN's corrections (A2, D116), and item 44
+needed nothing, as 10.30b added the labels' block and made the refusal's
+moot.
+
+Ten items change the package as well as its tests, as 5.1 describes
+them: 10 (a formula with `|` in a methods table written as escaped text
+in `<code>`), 11 (the timing of discounting shown in both views), 13
+(below), 20 and 45 (the guided view's notes for the *Subgroups* tab and
+a tree's steps 3, 6 and 7), 24 (groups of two to 100 parameters, those
+of five or more by Gaussian process in the report and the methods, which
+say they have no standard error), 47 (the paths table's QALYs and life
+years by `.pex_fmt_small()`), 53 (the cost-effectiveness plane's line
+under the plot), 56 (`age_start` only with death from other causes, the
+age in the model's description) and 66 (`[[` in simulation formulas and
+the help). Item 56 needed one change beyond its text: step 8 read the
+age at the start from `age_start`, so a lifetime horizon without death
+from other causes would have been told to try a longer one;
+`.pex_wizard_review()` now takes the age from the answers.
+
+Item 13, the one feature, saves three choices the app kept for the
+session only: the repeated runs' number of runs and numbers of patients
+(`replicate_runs`, `replicate_patients`) and the PSA tab's scenario
+(`psa_scenario`). `pex_analysis_settings()` checks them (a file's list
+of numbers of patients is unlisted, and numbers that are not finite are
+refused, since a file would write them as null); files, links and the R
+script keep them, the script's PSA line naming the scenario when the app
+offers it; `pex_changes()` lists them; the app stores each change
+without an undo step and shows them again on opening
+(`update_psa_scenario()`), and a saved scenario the model no longer has
+is kept, not shown, until another is chosen. The other choices kept for
+the session (the calibration's method, the *Value of a study* card's
+choices, the study's costs and the standard-error boxes) come with the
+files that keep everything (PLAN.md 5.3, step 11). New blocks in
+`test-pex_model_f.R`, `test-pex_io_f.R`, `test-pex_changes_f.R` and
+`test-pex_app_f.R`, and the three names at the end of the list in
+"pex_analysis_settings stores the app's defaults and rejects bad types".
+
+Checks (D144: only the blocks a change touches). Probes ran changed
+blocks as the items were made, never whole files (A1). For item 13, the
+ten blocks that read the analysis settings pass, 124 expectations;
+without `update_psa_scenario(force = TRUE)` on opening, or without the
+echo it expects, the new app block fails (3 and 2 failures). Every
+changed R and test file parses; widths and ASCII are as the rules say;
+the help pages, NEWS.md, the article, DECISIONS.md (a line "Done (5.1
+item N, A1)" in D83, D84, D85, D93, D123, D124 and D130), CLAUDE.md and
+the function index are updated.
+
+Two more changes need permission, items 68 and 69 of 5.1: a block whose
+HIV half item 11 makes fail (a probe shows the tree half passing and the
+HIV half giving `character(0)`), and the fitting tests' helpers that
+warn.
+
+Status (11.1). Done, apart from items 68 and 69 (permission asked) and
+item 39's last part (A2).
+
+Next (11.2, PLAN.md 5.2 step 2): simulation models opened, built,
+checked and saved on the web, run in the local version.

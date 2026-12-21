@@ -72,7 +72,9 @@
   population_people = "Value of information: people treated a year",
   population_years = "Value of information: years it applies",
   population_discount = "Value of information: discount rate",
-  budget_categories = "Budget impact: cost categories")
+  budget_categories = "Budget impact: cost categories",
+  replicate_runs = "Repeated runs: number of runs",
+  replicate_patients = "Repeated runs: numbers of patients", psa_scenario = "PSA: scenario")
 
 # Values as text: numbers with `digits` significant digits and never in
 # scientific notation, TRUE and FALSE as "yes" and "no", missing values blank.
@@ -180,6 +182,10 @@ pex_changes <- function(old, new) {
   categories <- function(v) {
     if (is.null(v)) "all" else if (length(v) == 0L) "none" else paste(v, collapse = ", ")
   }
+  # The numbers of patients of repeated runs: NULL is the model's number.
+  patients <- function(v, digits = 15L) {
+    if (is.null(v)) "the model's number" else paste(.pex_change_text(v, digits), collapse = ", ")
+  }
   for (k in names(.pex_change_analysis)) {
     x <- old$analysis_settings[[k]]
     y <- new$analysis_settings[[k]]
@@ -187,6 +193,15 @@ pex_changes <- function(old, new) {
       if (is.null(x) == is.null(y) && setequal(x, y)) next
       add("Analysis settings", .pex_change_analysis[[k]], "changed", "", categories(x),
           categories(y))
+    } else if (k == "replicate_patients") {
+      if (identical(x, y)) next
+      was <- patients(x)
+      now <- patients(y)
+      if (was == now) {
+        was <- patients(x, 17L)
+        now <- patients(y, 17L)
+      }
+      add("Analysis settings", .pex_change_analysis[[k]], "changed", "", was, now)
     } else if (!identical(x, y)) {
       txt <- changed_text(x, y)
       add("Analysis settings", .pex_change_analysis[[k]], "changed", "", txt[[1L]], txt[[2L]])

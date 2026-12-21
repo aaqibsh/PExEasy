@@ -79,7 +79,7 @@ test_that("the methods count the values at the start in the totals", {
   expect_false(grepl("Old: values at the start", md, fixed = TRUE))
   plain <- pex_methods(pex_test_three_state())
   expect_false(grepl("c_0", plain, fixed = TRUE))
-  expect_false(grepl("at the start", plain, fixed = TRUE))
+  expect_false(grepl("counted once at the start", plain, fixed = TRUE))
   html <- pex_methods(m, format = "html")
   expect_match(html, "<i>c</i><sub>0</sub>", fixed = TRUE)
 })
@@ -109,7 +109,8 @@ test_that("the methods say how a curve built cycle by cycle was computed, when o
     expect_match(md, x, fixed = TRUE)
   }
   expect_match(pex_methods(m, format = "html"),
-               "&prod;<sub><i>u</i>=1</sub><sup><i>t</i></sup>", fixed = TRUE)
+               "&prod;<span class=\"ss\"><sup><i>t</i></sup><sub><i>u</i>=1</sub></span>",
+               fixed = TRUE)
 })
 
 test_that("a model with one strategy has no comparison", {
@@ -505,7 +506,8 @@ test_that("the methods describe a study's uncertain costs", {
   html <- pex_methods(m, psa = psa, population = pop, enbs = en, format = "html")
   expect_match(html, paste("<i>P</i>(<i>m</i>) = &Phi;(ENBS(<i>m</i>) / &sigma;(<i>m</i>)),",
                            "&emsp; &sigma;(<i>m</i>) = &radic;[<i>N</i><sup>2</sup>",
-                           "SE(<i>m</i>)<sup>2</sup> + &sigma;<sub><i>C</i></sub><sup>2</sup> +",
+                           "SE(<i>m</i>)<sup>2</sup> +",
+                           "&sigma;<span class=\"ss\"><sup>2</sup><sub><i>C</i></sub></span> +",
                            "(&sigma;<sub><i>c</i></sub> <i>m</i>)<sup>2</sup>]"), fixed = TRUE)
   known <- pex_methods(m, psa = psa, population = pop,
                        enbs = pex_enbs(normal, 5000, 12.5, population = pop))
@@ -537,7 +539,8 @@ test_that("formulas are code spans that hold any text", {
   expect_identical(.pex_md_code("`a`"), "`` `a` ``")
   m <- pex_test_three_state()
   m$calculations$expression[3] <- "ifelse(cycle > 5 | cycle < 2, 0.02, 0.01)"
-  expect_match(pex_methods(m), "`ifelse(cycle > 5 \\| cycle < 2, 0.02, 0.01)`", fixed = TRUE)
+  expect_match(pex_methods(m), "<code>ifelse(cycle \\> 5 \\| cycle \\< 2, 0.02, 0.01)</code>",
+               fixed = TRUE)
   expect_match(pex_methods(m, format = "html"),
                "ifelse(cycle &gt; 5 | cycle &lt; 2, 0.02, 0.01)", fixed = TRUE)
 })

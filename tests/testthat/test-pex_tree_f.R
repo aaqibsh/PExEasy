@@ -386,7 +386,7 @@ test_that("a tree's PSA gives each sample the tree's values at its parameters", 
   evpi <- pex_evpi(psa, c(0, 20000))
   expect_equal(evpi$evpi[1], 0)
   expect_true(all(is.finite(evpi$evpi) & evpi$evpi >= 0))
-  expect_equal(pex_ceac(psa, 0)$probability[pex_ceac(psa, 0)$strategy == "Old"], 1)
+  expect_equal(pex_ceac(psa, 0)$prob[pex_ceac(psa, 0)$strategy == "Old"], 1)
 })
 
 test_that("one-way, threshold and two-way analyses run the tree at other values", {
@@ -592,7 +592,7 @@ test_that("the diagram draws a strategy's tree from left to right", {
   expect_equal(lay$depth, c(0, 1, 2, 2, 2, 1, 2, 2))
   expect_equal(lay$row[match(c("Cured", "Side effect", "Relapse", "Hospital", "Home"), lay$name)],
                0:4)
-  expect_equal(lay$row[lay$name %in% c("Respond", "No response", "Start")], c(1, 2.25, 3.5))
+  expect_equal(lay$row[match(c("Respond", "No response", "Start"), lay$name)], c(1, 2.25, 3.5))
   one <- pex_diagram_svg(tree_one_node())
   expect_identical(c(count(one, "<rect "), count(one, "<circle "), count(one, "class=\"en\"")),
                    c(1L, 0L, 1L))

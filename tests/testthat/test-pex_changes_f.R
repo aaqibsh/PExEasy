@@ -75,6 +75,20 @@ test_that("pex_changes lists the analysis settings that changed, after the setti
   expect_equal(pex_changes(new, x)$new, "cost, other")
 })
 
+test_that("pex_changes lists the repeated runs' choices and the PSA's scenario", {
+  old <- pex_test_three_state()
+  new <- old
+  new$analysis_settings$replicate_runs <- 50L
+  new$analysis_settings$replicate_patients <- c(100, 500)
+  new$analysis_settings$psa_scenario <- "Longer"
+  ch <- pex_changes(old, new)
+  expect_equal(ch$item, c("Repeated runs: number of runs", "Repeated runs: numbers of patients",
+                          "PSA: scenario"))
+  expect_equal(ch$old, c("20", "the model's number", ""))
+  expect_equal(ch$new, c("50", "100, 500", "Longer"))
+  expect_equal(nrow(pex_changes(new, new)), 0)
+})
+
 test_that("pex_changes names the rows of curves, values and observed survival", {
   old <- pex_test_psm()
   new <- old

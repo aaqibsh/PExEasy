@@ -143,16 +143,16 @@ test_that("the PSA tab shows the budget impact of the samples", {
   expect_match(as.character(.pex_ui()), "data-display-if=\"output.psa_has_budget\"",
                fixed = TRUE)
   m <- pex_test_budget_psa()
-  psa <- pex_run_psa(m, n_sim = 50, seed = 3)
+  psa_ref <- pex_run_psa(m, n_sim = 50, seed = 3)
   shiny::testServer(.pex_server(m), {
     session$flushReact()
     expect_false(output$psa_has_budget)
     session$setInputs(psa_n = 50, psa_seed = 3, run_psa = 1)
     expect_true(output$psa_has_budget)
-    y <- pex_budget_impact(psa)$years
+    y <- pex_budget_impact(psa_ref)$years
     expect_match(output$psa_budget, .pex_fmt(y$cumulative_impact[3], 0), fixed = TRUE)
     session$setInputs(budget_categories = "drug")
-    y <- pex_budget_impact(psa, categories = "drug")$years
+    y <- pex_budget_impact(psa_ref, categories = "drug")$years
     expect_match(output$psa_budget, .pex_fmt(y$cumulative_impact[3], 0), fixed = TRUE)
     # The budget table changes no result, so it can change after the PSA.
     g <- .pex_grid_get(model(), "budget")
@@ -641,10 +641,10 @@ test_that("a simulation's downloads and analyses run it when needed, and long an
     sim_res(r)
     session$setInputs(psa_n = 10, psa_seed = 1, run_psa = 1)
     expect_null(psa_res())
-    expect_false(is.null(pending_analysis))
+    expect_false(is.null(pending_analysis()))
     session$setInputs(confirm_analysis = 1)
     expect_s3_class(psa_res()$res, "pex_psa")
-    expect_null(pending_analysis)
+    expect_null(pending_analysis())
   })
 })
 
@@ -828,7 +828,7 @@ test_that("the Changes card lists edits since opening and changes from a saved f
     rows <- g$rows
     rows$value[rows$name == "rr_comb"] <- 0.6
     session$setInputs(grid_parameters = as.character(jsonlite::toJSON(
-      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
+      list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = I(17))))
     expect_match(output$chg_note$html, "1 change from the model as opened", fixed = TRUE)
     expect_match(output$chg_table, "rr_comb", fixed = TRUE)
     older <- pex_example("hiv")
@@ -888,7 +888,7 @@ test_that("the Status panel names the expert options a model uses, for the guide
     m$settings$discount_timing <- "end"
     set_model(m)
     session$flushReact()
-    expect_match(output$status$html, "discounting from the end of each cycle", fixed = TRUE)
+    expect_false(grepl("options of the expert view", output$status$html, fixed = TRUE))
   })
 })
 
@@ -1044,7 +1044,7 @@ test_that("server shows the saved analysis settings and keeps changes out of the
                           twoway_grid = 51L))
     expect_null(a$budget_categories)
     expect_identical(model()$analysis_settings, pex_analysis_settings())
-    expect_length(history, 0)
+    expect_equal(version(), 1L)
     expect_true(unsaved())
     expect_true("PSA: number of samples" %in% changes()$changes$item)
     session$setInputs(psa_seed = NA, psa_n = 500)
@@ -1066,6 +1066,53 @@ test_that("server shows the saved analysis settings and keeps changes out of the
       list(rows = rows, context = g$context, nonce = 1), auto_unbox = TRUE, digits = NA)))
     expect_identical(full_model()$analysis_settings$threshold_parameter, "cost_lami")
     expect_equal(sent$th_parameter$value, "cost_lami")
+  })
+})
+
+test_that("server keeps the repeated runs' choices and the PSA's scenario with the model", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  m$analysis_settings <- pex_analysis_settings(replicate_runs = 50,
+                                               replicate_patients = c(100, 500),
+                                               psa_scenario = "Time horizon 10 years")
+  gone <- m
+  gone$analysis_settings$psa_scenario <- "Gone"
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path))
+  pex_write_json(gone, path)
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    expect_identical(full_model(), m)
+    session$setInputs(rep_n = 50, rep_patients = "100 500", psa_scenario = "Time horizon 10 years")
+    expect_false(unsaved())
+    session$setInputs(rep_n = 30, rep_patients = "200; 400", psa_scenario = "")
+    a <- full_model()$analysis_settings
+    expect_identical(a[c("replicate_runs", "replicate_patients", "psa_scenario")],
+                     list(replicate_runs = 30L, replicate_patients = c(200, 400),
+                          psa_scenario = NA_character_))
+    session$setInputs(rep_patients = "1,000")
+    expect_identical(full_model()$analysis_settings$replicate_patients, c(200, 400))
+    session$setInputs(rep_patients = "")
+    expect_null(full_model()$analysis_settings$replicate_patients)
+    expect_identical(model()$analysis_settings, pex_analysis_settings())
+    expect_equal(version(), 0L)
+    expect_true(unsaved())
+
+    session$setInputs(psa_scenario = "Lamivudine for 3 years")
+    invisible(output$dl_json)
+    session$flushReact()
+    expect_false(unsaved())
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(open_file = list(datapath = path, name = "gone.json"))
+    expect_identical(full_model(), gone)
+    expect_equal(lapply(sent[c("rep_n", "rep_patients", "psa_scenario")], `[[`, "value"),
+                 list(rep_n = "50", rep_patients = "100 500", psa_scenario = ""))
+    session$setInputs(rep_n = 50, rep_patients = "100 500", psa_scenario = "")
+    expect_identical(full_model(), gone)
+    expect_false(unsaved())
   })
 })
 
@@ -1111,7 +1158,7 @@ test_that("server takes late reports of the values it put in inputs for its own"
   shiny::testServer(.pex_server(pex_example("hiv")), {
     session$flushReact()
     sent <- list()
-    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message$value
+    session$sendInputMessage <- \(inputId, message) sent[[inputId]] <<- message$value
     session$setInputs(example = "thr", load_example = 1)
     from_thr <- reports(sent)
     sent <- list()
@@ -1122,6 +1169,45 @@ test_that("server takes late reports of the values it put in inputs for its own"
     do.call(session$setInputs, from_hiv)
     expect_identical(full_model(), m)
     expect_equal(version(), 2L)
+    expect_false(unsaved())
+  })
+})
+
+test_that("server sends the weight box the model's weight when redo comes before the report", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  m <- pex_example("warden_ipd")
+  m$settings$patient_weight <- "AGE"
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    sent <- list()
+    session$sendInputMessage <- \(inputId, message) sent[[inputId]] <<- message$value
+    session$setInputs(set_patient_weight = "AGE")
+    session$setInputs(set_patient_weight = "")
+    session$setInputs(undo = 1)
+    expect_identical(sent$set_patient_weight, "AGE")
+    session$setInputs(redo = 1)
+    expect_identical(sent$set_patient_weight, "")
+    expect_identical(model()$settings$patient_weight, NA_character_)
+  })
+})
+
+test_that("server takes reports of a name and description with line breaks for its own", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("thr")
+  m$name <- "Hip\nreplacement"
+  m$description <- "First line\r\nSecond line"
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path))
+  pex_write_json(m, path)
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(open_file = list(datapath = path, name = "thr.json"))
+    session$setInputs(set_name = "Hipreplacement", set_description = "First line\nSecond line")
+    expect_identical(model()$name, "Hip\nreplacement")
+    expect_equal(version(), 1L)
     expect_false(unsaved())
   })
 })
@@ -1665,7 +1751,7 @@ test_that("server estimates the value of a study from the PSA shown", {
     expect_identical(evsi_current(), ref)
     expect_match(output$evsi_note$html,
                  paste("EVSI at GBP 2,200 per QALY of a study of the mean of measurements of",
-                       "&#39;u_successP&#39;"), fixed = TRUE)
+                       "'u_successP'"), fixed = TRUE)
     expect_match(output$evsi_table, .pex_fmt(ref$evsi[2], 2), fixed = TRUE)
     session$setInputs(voi_people = 1000, voi_years = 10, voi_discount = NA)
     expect_match(output$evsi_table, "Population EVSI", fixed = TRUE)
@@ -2064,14 +2150,15 @@ test_that("server draws what each event changes in the strategy chosen", {
   skip_if_not_installed("bslib")
   skip_if_not_installed("jsonlite")
   expect_true(all(c("rx_strategy", "event_diagram", "event_table") %in% unlist(.pex_ui())))
+  labels <- \(html) lengths(regmatches(html, gregexpr("changes time</text>", html, fixed = TRUE)))
   shiny::testServer(.pex_server(pex_example("warden_ipd")), {
     session$flushReact()
     session$setInputs(rx_strategy = "int")
-    expect_match(output$event_diagram$html, "changes time</text>", fixed = TRUE)
+    expect_identical(labels(output$event_diagram$html), 2L)
     expect_match(output$event_table, "Changes the time of", fixed = TRUE)
-    expect_match(output$event_table, "<td>TxDisc</td>", fixed = TRUE)
-    session$setInputs(rx_strategy = "noint")
-    expect_false(grepl("changes time</text>", output$event_diagram$html, fixed = TRUE))
+    expect_match(output$event_table, "<td> TxDisc </td>", fixed = TRUE)
+    session$setInputs(rx_strategy = "ref")
+    expect_identical(labels(output$event_diagram$html), 1L)
   })
 })
 
@@ -2335,6 +2422,47 @@ test_that("server applies edits of a tree's nodes, probabilities and values", {
   })
 })
 
+test_that("server numbers the rows it pushes to a grid and refuses edits of replaced rows", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  send <- function(rows, nonce, version = NULL) {
+    x <- list(rows = rows, nonce = nonce, version = version)
+    as.character(jsonlite::toJSON(x[lengths(x) > 0L], auto_unbox = TRUE, digits = NA))
+  }
+  shiny::testServer(.pex_server(pex_example("migraine_tree")), {
+    session$flushReact()
+    sent <- list()
+    session$sendInputMessage <- \(inputId, message) sent[[inputId]] <<- message
+    v <- versions$nodes
+    rows <- .pex_grid_get(model(), "nodes")$rows
+    rows$description[3] <- "No second attack"
+    session$setInputs(grid_nodes = send(rows, 1, v))
+    expect_equal(model()$nodes$description[3], "No second attack")
+    session$setInputs(undo = 1)
+    expect_equal(sent$grid_nodes$version, v + 1)
+    sent <- list()
+    rows <- .pex_grid_get(model(), "nodes")$rows
+    rows$name[rows$name == "Emergency room"] <- "ER visit"
+    session$setInputs(grid_nodes = send(rows, 7, v + 1))
+    expect_identical(names(sent$grid_nodes), c("columns", "echo"))
+    expect_equal(sent$grid_nodes$echo, 7)
+    expect_identical(ids$nodes, stats::setNames(rows$name, rows$.id))
+    expect_equal(versions$nodes, v + 1)
+    before <- model()
+    rows$description[1] <- "A migraine attack"
+    session$setInputs(grid_nodes = send(rows, 8, v))
+    expect_identical(model(), before)
+    session$setInputs(grid_nodes = send(rows, 9))
+    expect_equal(model()$nodes$description[1], "A migraine attack")
+    rows$name[2] <- rows$name[1]
+    session$setInputs(grid_nodes = send(rows, 10, v + 1))
+    expect_equal(model()$nodes$description[1], "A migraine attack")
+    expect_equal(sent$grid_nodes$version, v + 2)
+    expect_equal(sent$grid_nodes$n, nrow(rows))
+  })
+})
+
 test_that("server shows a tree's build steps when the model becomes a decision tree", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
@@ -2404,7 +2532,6 @@ test_that("plots of curves have a line under them that reads them at the pointer
   }
   expect_match(html, paste0("id=\"res_trace\" class=\"shiny-plot-output\" ",
                             "style=\"width:100%;height:380px;\""), fixed = TRUE)
-  expect_false(grepl("data-hover-id=\"psa_ce_hover\"", html, fixed = TRUE))
 })
 
 test_that("server reads the cohort trace and the CEAC at the pointer", {
@@ -2453,7 +2580,8 @@ test_that("plots of points and bars have a line under them that reads them at th
   skip_if_not_installed("bslib")
   html <- as.character(.pex_ui())
   ids <- c("res_frontier", "res_cal_plot", "res_budget_plot", "dsa_plot", "tw_plot", "scen_plot",
-           "scen_budget_plot", "sg_plot", "psa_budget_plot", "psa_evppi", "res_rep_plot")
+           "scen_budget_plot", "sg_plot", "psa_budget_plot", "psa_evppi", "res_rep_plot",
+           "psa_ce")
   for (id in ids) {
     expect_match(html, paste0("data-hover-id=\"", id, "_hover\" data-hover-delay=\"100\" ",
                               "data-hover-delay-type=\"throttle\""), fixed = TRUE, label = id)
