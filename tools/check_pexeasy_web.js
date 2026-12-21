@@ -14,11 +14,11 @@
 // parameters and adds it, reads points off a Kaplan-Meier figure, traces a
 // curve of another by its color, adds a set of samples from a file and runs
 // the PSA that draws it, reads a PSA made elsewhere from files, opens a
-// simulation file, which the web version refuses, and opens a link in a new
-// page. What
-// the app shows must be what R computes, and opening a model must not ask
-// first once its changes are saved, nor leave a step to undo or a change to
-// save. A console error, a page error or a request to another host fails the
+// simulation file and downloads the model file and R script that Run
+// simulation gives for it (D146), and opens a link in a new page. What the
+// app shows must be what R computes, and opening a model must not ask first
+// once its changes are saved, nor leave a step to undo or a change to save.
+// A console error, a page error or a request to another host fails the
 // check, during a step or in the quiet second after it. The first failure
 // stops the check, with exit status 1.
 //
@@ -365,7 +365,7 @@ async function main() {
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
   for (const key of ["hiv", "thr", "tree", "psa", "curve", "figure", "traced", "samples",
-                     "external", "simulation_file", "refusal"]) {
+                     "external", "simulation"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
@@ -747,22 +747,33 @@ async function main() {
       return (await checkIcers(frame, hiv)) + "; its " + psa.n + " PSA samples; " +
         (await checkUnchanged(frame));
     });
-    await run("simulation refused", async () => {
-      await openFile(frame, expected.simulation_file);
-      // The app's notifications close after a few seconds: keep all those seen.
-      const seen = new Set();
-      await waitUntil("the refusal " + show(expected.refusal), async () => {
-        const notes = await frame.evaluate(() => Array.from(
-          document.querySelectorAll(".shiny-notification-content-text"),
-          (n) => n.innerText.trim()));
-        notes.forEach((note) => seen.add(note));
-        return Array.from(seen);
-      }, (notes) => notes.some((note) => note.includes(expected.refusal)));
-      const name = await modelName(frame);
-      if (name !== hiv.name) {
-        fail("expected " + show(hiv.name) + " to stay open; found " + show(name));
+    await run("simulation opened", async () => {
+      // The web version builds simulations and gives the files that run them
+      // in R on the user's computer (D146).
+      const simulation = expected.simulation;
+      await openFile(frame, simulation.file);
+      await opened(frame, simulation.name);
+      const unchanged = await checkUnchanged(frame);
+      await frame.click("#run_sim");
+      await waitUntil("the dialog " + show(simulation.title), () => frame.evaluate(() => {
+        const title = document.querySelector("#shiny-modal .modal-title");
+        return title === null ? "" : title.innerText.trim();
+      }), (title) => title === simulation.title);
+      // Each file ends with the line end that writeLines() adds.
+      const json = await download(page, frame, "dl_json_run", folder);
+      if (json.text.trimEnd() !== simulation.json.trimEnd()) {
+        fail("the dialog's model file is not R's file of the simulation");
       }
-      return "the refusal shown; " + (await checkIcers(frame, hiv));
+      const script = await download(page, frame, "dl_r_run", folder);
+      if (script.text.trimEnd() !== simulation.script.trimEnd()) {
+        fail("the dialog's R script is not R's script of the simulation");
+      }
+      await frame.click("#shiny-modal .modal-footer button");
+      await waitUntil("the dialog to close", () => frame.evaluate(() =>
+        document.querySelector(".modal-backdrop") === null), (closed) => closed);
+      return show(simulation.name) + ", " + unchanged + "; the dialog's model file (" +
+        json.text.length + " characters) and R script (" + script.text.length +
+        " characters), as R's";
     });
     await run("link opened", async () => {
       const page2 = await newPage(browser, host);

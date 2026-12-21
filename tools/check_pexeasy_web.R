@@ -15,7 +15,8 @@
 # curve made from its parameters, the points read off a Kaplan-Meier figure,
 # the curve traced on another by its color, a set of samples read from a file
 # with the PSA that draws it, a PSA made elsewhere read from files, and the
-# refusal of a simulation file.
+# model file and R script that Run simulation gives for a simulation opened
+# from a file (D146).
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in headless Chromium and compares. The exit status is 0 when every check
 # passes, 1 otherwise.
@@ -318,10 +319,13 @@ main <- function(args) {
     note = .pex_dg_put_note(box))
   expected$traced <- trace_figure(file.path(work, "km.bmp"))
 
+  simulation <- pex_example("warden_ssd")
   simulation_file <- file.path(work, "simulation.json")
-  pex_write_json(pex_example("warden_ssd"), simulation_file)
-  expected$simulation_file <- normalizePath(simulation_file)
-  expected$refusal <- .pex_des_web_refusal
+  pex_write_json(simulation, simulation_file)
+  expected$simulation <- list(
+    file = normalizePath(simulation_file), name = simulation$name,
+    json = pex_to_json(simulation), script = pex_to_r_script(simulation),
+    title = "Run this simulation on your computer")
   expected_file <- file.path(work, "expected.json")
   jsonlite::write_json(expected, expected_file, auto_unbox = TRUE, pretty = TRUE)
 

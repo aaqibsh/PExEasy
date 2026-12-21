@@ -98,7 +98,8 @@
     paste("Then list the outcomes: a utility counted over time gives QALYs, a cost per",
           "year counted over time gives costs, and a one-off cost that a reaction sets",
           "is counted at its event. Life years are counted for every patient. Press Run",
-          "simulation in the Status panel to see the results.")),
+          "simulation in the Status panel to see the results; in the web version, it gives",
+          "the files that run the simulation on your computer.")),
   transitions = c(
     paste("For each strategy, enter the probability of moving from each state (row) to",
           "each state (column) within one cycle, as a number or a formula of parameters",

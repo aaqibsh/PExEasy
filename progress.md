@@ -22646,3 +22646,187 @@ item 39's last part (A2).
 
 Next (11.2, PLAN.md 5.2 step 2): simulation models opened, built,
 checked and saved on the web, run in the local version.
+
+### 11.2 Simulation models on the web (PLAN.md 5.2 step 2, D146)
+
+The user's answer B1 (D143), refined at the end of the planning pause:
+before the launch, the web version builds, checks and saves simulation
+models and offers the model file and an R script at Run; simulations run
+in the browser later, after WARDEN's corrections (PLAN.md 5.3, item 10).
+Until now the web version refused simulations (D86, 2026-12-12): it
+offered no simulation type or example, and it refused a file or link
+that held one.
+
+What the web version needs. A probe sourced `R/pex_*.R` as the web build
+does, with `qbeta_mse()` and `qgamma_mse()` only, set the web option and
+went through the 14 simulation examples: each is the package's example,
+its checks find no error (0.02 to 0.59 seconds), its file reads back as
+the same model, its link is made (2,094 to 8,951 characters),
+`pex_to_r_script()` gives the package's script and `pex_event_effects()`
+works; only `pex_run()` stops, at `.pex_warden()`, with the refusal.
+Each example's script names only WARDEN, stats, MASS and flexsurv, which
+WARDEN imports, and CRAN has WARDEN 2.0.6, the version PEx Easy
+includes. So building, checking and saving a simulation needs no engine:
+the work is in the app, which must stop wherever it would run one.
+
+Specification. The local version is unchanged, except for the R script
+of a simulation with errors.
+
+- Build: the web version offers the simulation type in *Model type* and
+  in *Start a new model*, the 14 simulation examples, Start's paragraph
+  on simulations (with a sentence on where they run), the glossary's
+  terms of simulations and the Help card *Formulas of a patient-level
+  simulation*. The Cores boxes stay in the local version, as the web
+  version runs on one core.
+- Opening: a simulation opens on the web from a file, a link, an example
+  or *Start a new model*, as any model does.
+- Run: on the web, *Run simulation* and the buttons that would run a
+  simulation's analyses (DSA, scenarios, subgroups, PSA, repeated runs)
+  open the dialog *Run this simulation on your computer* when the model
+  has no errors; with errors, the notification says to fix them, as now.
+  The dialog offers two ways. *In PEx Easy, with every result and
+  analysis*: a button that downloads the model file, as *Save model*
+  does (so the model is then saved), and the lines to run in R, which
+  install remotes, shiny, bslib and jsonlite, install PEx Easy from
+  GitHub (a build that needs Rtools on Windows or the Xcode command line
+  tools on a Mac) and open the file with
+  `run_pexeasy(pex_read_json("<name>.json"))` after `library(PExEasy)`.
+  *The base case only, with WARDEN*: a button that downloads the R
+  script, as *R script* does, and the lines `install.packages("WARDEN")`
+  and `source("<name>.R")`; the script prints each strategy's mean
+  discounted costs, QALYs and life years per patient. A note: R reads
+  the files from its working directory (`getwd()` shows it) or from
+  their full path, and a file that the browser renamed goes by its new
+  name.
+- Results: on the web, the Results tab, the Status panel and the
+  downloads of a simulation's results, patient data, report and methods
+  say that the simulation runs in R on the user's computer and that *Run
+  simulation* gives the files and the steps; nothing runs.
+- The R script of a simulation with errors (*Save and export*, both
+  versions): the file says why it cannot be written, and a notification
+  shows it, as for the report; until now the download failed.
+- The web check (D117): the step that checked the refusal of a
+  simulation file now opens the file (the model opens, with nothing to
+  undo or save), presses *Run simulation* and compares the two downloads
+  with R's model file and script.
+
+Plan.
+
+1. `R/pex_app_f.R`, `.pex_ui()`: the examples, the type, Start's
+   paragraph, the glossary's terms and the Help card no longer depend on
+   `web`; on the web, Start's paragraph adds where simulations run, and
+   the line on results says that a simulation runs when *Run simulation*
+   is pressed only in the local version.
+2. New, outside the server: `.pex_github_repo` ("aaqibsh/PExEasy"),
+   `.pex_web_run_note` and `.pex_run_elsewhere_dialog(stub)`, the dialog
+   with its two download buttons, `dl_json_run` and `dl_r_run`, and its
+   lines with the files' names.
+3. `.pex_server()`: *Start a new model* offers the simulation type on
+   the web; `run_elsewhere()` gives the notification of
+   `cannot_simulate()` for a model with errors and shows the dialog
+   otherwise; the `run_sim` observer and `start_analysis()` call it on
+   the web, before any run; `need_results()` and the Status badge give
+   the web note; `dl_json_run` joins the loop of *Save model*, and
+   `dl_r_run` that of *R script*, whose errors `failed_download()`
+   writes; `dl_results`, `dl_patients`, the report and the methods of a
+   simulation write the web note on the web.
+4. `.pex_app_model()`: its three calls go; the function returns the
+   model and stays until the tests that call it change (items 70 and 76,
+   below).
+5. `R/pex_app_guided_f.R`: the guided note on reactions says what *Run
+   simulation* does in each version.
+6. `tools/check_pexeasy_web.R` and `tools/check_pexeasy_web.js`:
+   `expected$simulation` (the file, the model's name, R's model file and
+   script, the dialog's title) replaces `expected$refusal`; the step
+   "simulation refused" becomes "simulation opened", as above, and the
+   header comments say so.
+7. Documents: NEWS.md, the article's passages on the web version and
+   simulations, D86 (a note) and D146, PLAN.md 5.2 step 2, CLAUDE.md,
+   the function index and this section.
+
+New test blocks, in `test-pex_app_f.R` after the blocks on simulations
+in the two versions:
+
+- "the web version builds simulations: their type, examples and help,
+  but no cores"
+- "the web version opens a simulation and gives the files to run it on
+  the computer"
+- "the web version gives no files for a simulation with errors"
+- "the R script of a simulation with errors says why it cannot be
+  written"
+- "the dialog to run a simulation names its files and DESCRIPTION's
+  repository"
+- "the web sources check, save and script simulations without the
+  installed package"
+
+Plan review, against the specification and the rules:
+
+- The web build still names only shiny, bslib and jsonlite: the dialog's
+  lines are text, and "the web sources name only the packages the web
+  version uses" reads code only.
+- Nothing on the web calls `simulate()`: the `run_sim` observer and
+  `start_analysis()` return first, and the downloads test `web` before
+  it. Were a later path to call it, `.pex_warden()` refuses and
+  `.pex_check_and_run()` makes that a check, so the web never reaches
+  WARDEN; `.pex_des_web_refusal` stays as that safety net, with its
+  test.
+- No new dependency; tags from `shiny::tags`; the dialog is built
+  outside the server, so a test reads it whole.
+- The repository's name is in one place, which a test keeps equal to
+  DESCRIPTION's URL, so a move to another account at the launch (D145)
+  is one change.
+- Download buttons in a dialog: Shiny binds a dialog's outputs when it
+  opens, and `pex-web.js` handles download links anywhere on the page,
+  so they work in Shinylive. A browser probe of the dialog, with the
+  local server and the web option, checks it now, and the web check at
+  the testing step.
+- D144: the new blocks run alone; the existing blocks that change wait
+  for permission; the web check runs at the testing step.
+- After WARDEN's corrections (A2), PEx Easy's copy will differ from
+  WARDEN 2.0.6 on CRAN, so the way of the WARDEN script is to be looked
+  at again then (PLAN.md 5.3, item 8).
+
+Existing tests to change, with permission, numbered after 5.1's item 69
+so that one answer covers them all. The first six encode D86's refusal,
+which B1 replaced, and fail on their web half without the change; the
+last passes as written until `.pex_app_model()` goes.
+
+70. `test-pex_app_f.R`, "the desktop app offers simulations and the web
+   version refuses them": in the web version, the simulation type and
+   `warden_ssd` are offered (`expect_match` in place of the two
+   `expect_false`), and the two lines that call `.pex_app_model()` go
+   with the function; the block's name becomes "the desktop app and the
+   web version offer simulations".
+71. "the desktop app's example menu offers WARDEN's examples": the web
+   version offers `warden_markov` too (its last line, `expect_match` in
+   place of `expect_false`), and the name says "both versions" in place
+   of "the desktop app".
+72. "Start lists the colon cancer examples in the desktop app only": the
+   web version lists them too (the last line), and the name ends "in
+   both versions".
+73. "the desktop app lists the resources, the constrained setting and
+   the example": the web version lists the example too (the last line),
+   and the name begins "the app".
+74. "Start lists the Scottish CVD example in the desktop app only": as
+   item 72.
+75. "Start lists the example of exacerbations in the desktop app only":
+   as item 72.
+76. "the app offers decision trees, their steps and their paths in both
+   versions": the line `expect_identical(.pex_app_model(m), m)` goes,
+   with the function.
+
+Status, 2026-12-21: built as planned. The six new blocks pass (77
+expectations), as do the two blocks on the web build's sources and
+the block of `test-pex_des_f.R` on the safety net. With the web's
+return in `start_analysis()` and the error check of `run_elsewhere()`
+removed, the second and third new blocks failed, so they test both.
+The whole of `test-pex_app_f.R` (132 blocks, 925 expectations) fails
+only in items 70 to 75 (eight expectations); item 76 passes as
+written, and `test-pex_app_guided_f.R` fails only in item 68. A
+browser probe, with the local server and the web option, opened
+`warden_ssd` from its file: the 20 examples offered, the Status
+panel's note, the dialog, both downloads the same as R's files, the
+dialog closed, nothing to save and no console or page error. Also
+changed: `run_pexeasy()`'s help and two comments that said simulations
+were desktop only, and NEWS, the article, PLAN.md, CLAUDE.md and the
+function index. The web check runs at the testing step (D144).

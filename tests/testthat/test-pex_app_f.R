@@ -548,6 +548,149 @@ test_that("the desktop app's example menu offers WARDEN's examples", {
   expect_false(grepl("warden_markov", as.character(.pex_ui()), fixed = TRUE))
 })
 
+test_that("the web version builds simulations: their type, examples and help, but no cores", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  ui <- as.character(.pex_ui())
+  examples <- c("warden_ssd", "warden_markov", "warden_inputs", "warden_ssd_stream",
+                "warden_ebc", "warden_uncertainty", "warden_cycles", "warden_no_cycles",
+                "warden_ipd", "warden_colon", "warden_colon_cycles", "warden_ssd_constrained",
+                "warden_scotcvd", "exacerbations")
+  for (x in c("value=\"des\"", paste0("value=\"", examples, "\""), "id=\"run_sim\"",
+              "<dt>Patient-level simulation</dt>", "<dt>Resource</dt>",
+              "The results of a patient-level simulation have one too",
+              "Formulas of a patient-level simulation", "they run in R on your computer")) {
+    expect_match(ui, x, fixed = TRUE)
+  }
+  for (x in c("psa_cores", "rep_cores", "a simulation runs when you press Run simulation")) {
+    expect_false(grepl(x, ui, fixed = TRUE))
+  }
+})
+
+test_that("the web version opens a simulation and gives the files to run it on the computer", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  m <- app_ssd()
+  path <- tempfile(fileext = ".json")
+  pex_write_json(m, path)
+  shiny::testServer(.pex_server(), {
+    session$flushReact()
+    dialog <- NULL
+    session$sendModal <- function(type, message) if (type == "show") dialog <<- message$html
+    session$setInputs(open_file = list(datapath = path, name = "ssd.json"))
+    expect_identical(model(), m)
+    expect_match(output$status$html, "simulations run in R on your computer", fixed = TRUE)
+    expect_error(output$res_des_mc, .pex_web_run_note, fixed = TRUE)
+    session$setInputs(run_sim = 1)
+    expect_match(dialog, "Run this simulation on your computer", fixed = TRUE)
+    expect_match(dialog, paste0("pex_read_json(\"", file_stub(), ".json\")"), fixed = TRUE)
+    expect_identical(pex_read_json(output$dl_json_run), full_model())
+    expect_identical(saved_model(), full_model())
+    expect_identical(paste(readLines(output$dl_r_run), collapse = "\n"),
+                     pex_to_r_script(full_model()))
+    dialog <- NULL
+    session$setInputs(run_dsa = 1)
+    expect_match(dialog, "Run this simulation on your computer", fixed = TRUE)
+    expect_null(dsa_res())
+    expect_identical(readLines(output$dl_results), .pex_web_run_note)
+    expect_identical(readLines(output$dl_patients), .pex_web_run_note)
+    expect_match(paste(readLines(output$dl_report), collapse = "\n"), .pex_web_run_note,
+                 fixed = TRUE)
+    expect_match(paste(readLines(output$dl_methods_md), collapse = "\n"), .pex_web_run_note,
+                 fixed = TRUE)
+    expect_null(sim_res())
+    session$setInputs(example = "exacerbations", load_example = 1)
+    expect_identical(model(), pex_example("exacerbations"))
+    session$setInputs(new_model = 1)
+    expect_match(dialog, "value=\"des\"", fixed = TRUE)
+  })
+  shiny::testServer(.pex_server(), {
+    session$flushReact()
+    session$setInputs(shared_model = sub("^.*#model=", "",
+                                         pex_to_link(m, "https://example.org/app/")))
+    expect_identical(model(), m)
+  })
+})
+
+test_that("the web version gives no files for a simulation with errors", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  m <- app_ssd()
+  m$settings$patients <- 0L
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    dialog <- note <- NULL
+    session$sendModal <- function(type, message) if (type == "show") dialog <<- message$html
+    session$sendNotification <- function(type, message) if (type == "show") note <<- message$html
+    session$setInputs(run_sim = 1)
+    expect_match(note, "The simulation cannot run: fix the errors", fixed = TRUE)
+    note <- NULL
+    session$setInputs(run_dsa = 1)
+    expect_match(note, "The simulation cannot run: fix the errors", fixed = TRUE)
+    expect_null(dialog)
+    expect_error(output$res_des_mc, "The model has errors.", fixed = TRUE)
+  })
+})
+
+test_that("the R script of a simulation with errors says why it cannot be written", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  m <- app_ssd()
+  m$settings$patients <- 0L
+  shiny::testServer(.pex_server(m), {
+    session$flushReact()
+    note <- NULL
+    session$sendNotification <- function(type, message) if (type == "show") note <<- message$html
+    expect_identical(readLines(output$dl_r)[1:3],
+                     c("The R script could not be written:", "", "The model has 1 error:"))
+    expect_match(note, "The number of patients must be a whole number", fixed = TRUE)
+  })
+})
+
+test_that("the dialog to run a simulation names its files and DESCRIPTION's repository", {
+  skip_if_not_installed("shiny")
+  html <- as.character(.pex_run_elsewhere_dialog("my_model"))
+  for (x in c("Run this simulation on your computer", "id=\"dl_json_run\"", "id=\"dl_r_run\"",
+              paste0("remotes::install_github(\"", .pex_github_repo, "\")"),
+              "run_pexeasy(pex_read_json(\"my_model.json\"))", "install.packages(\"WARDEN\")",
+              "source(\"my_model.R\")")) {
+    expect_match(html, x, fixed = TRUE)
+  }
+  url <- read.dcf(system.file("DESCRIPTION", package = "PExEasy"), fields = "URL")
+  expect_match(url, paste0("https://github.com/", .pex_github_repo), fixed = TRUE)
+})
+
+test_that("the web sources check, save and script simulations without the installed package", {
+  files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
+                      full.names = TRUE)
+  skip_if(length(files) == 0, "package sources not available")
+  skip_if_not_installed("jsonlite")
+  web <- new.env(parent = as.environment("package:stats"))
+  for (f in files) sys.source(f, envir = web)
+  for (helper in c("qbeta_mse", "qgamma_mse")) {
+    web[[helper]] <- get(helper, envir = asNamespace("PExEasy"))
+    environment(web[[helper]]) <- web
+  }
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  for (ex in c("warden_ssd", "warden_ipd", "warden_colon", "warden_ssd_constrained",
+               "exacerbations")) {
+    m <- web$pex_example(ex)
+    expect_identical(m, pex_example(ex))
+    expect_false(any(web$.pex_check_structure(m)$severity == "error"))
+    expect_identical(web$pex_from_json(web$pex_to_json(m)), m)
+    expect_identical(web$pex_to_r_script(m), pex_to_r_script(m))
+  }
+  expect_error(web$pex_run(m), web$.pex_des_web_refusal, fixed = TRUE)
+})
+
 test_that("the desktop app's example menu offers WARDEN's random streams example", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

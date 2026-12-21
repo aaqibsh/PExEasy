@@ -21,8 +21,9 @@ the app until it is closed.
 }
 \description{
 PEx Easy is a point-and-click builder for cost-effectiveness models:
-Markov cohort models, partitioned survival models, decision trees and, in
-the desktop version, patient-level simulations. It runs in the browser:
+Markov cohort models, partitioned survival models, decision trees and
+patient-level simulations (the web version builds simulations, which then
+run in R). It runs in the browser:
 build the model step by step, see the results update as you edit, run
 deterministic and probabilistic sensitivity analyses, and save the model
 with its analysis settings as a JSON file to open again later, or export it

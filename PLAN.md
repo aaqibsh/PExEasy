@@ -96,9 +96,10 @@ plan):
 1. **The 67 test changes** of `progress.md` 5.1 (A1), which also bring
    the cost-effectiveness plane's line under the plot (change 53) and
    `[[` in simulation formulas (change 66), and unblock 9.12b, results
-   over time for simulations.
+   over time for simulations. **Done.**
 2. **Simulation models built on the web** (section 3, D): built, checked
-   and saved in the browser, and run in the local version.
+   and saved in the browser, and run in the local version. **Done**
+   (D146).
 3. **Any other changes you want before going online.**
 4. **The big tests, once** (D144): the full test suite, `R CMD check`
    (in place of 10.64), the web check and the full cross-check, then a
@@ -680,11 +681,13 @@ Section 1 describes the result. In batches, as logged in `progress.md`:
    including change 11 (the HIV example's discount timing shown in both
    views), 47 (the paths table's decimals), 53 (the cost-effectiveness
    plane's line under the plot, with two lines of code) and 66 (`[[` in
-   simulation formulas). No test runs while building.
+   simulation formulas). No test runs while building. **Done**
+   (`progress.md` 11.1).
 2. **Simulation models on the web** (D): they open, are built, checked
    and saved in the browser; "Run" offers the model file and an R script
    with short instructions; the web check is extended to cover them (it
-   runs at the testing step). About 1 batch.
+   runs at the testing step). About 1 batch. **Done** (`progress.md`
+   11.2, D146); changes 70 to 76 to existing tests wait for your answer.
 3. **Small items that go public with the website** (my suggestion, as
    they matter from the first public day): the note before a link is
    copied (D73), and the web check in the website's workflow (D117).
@@ -701,7 +704,7 @@ Section 1 describes the result. In batches, as logged in `progress.md`:
    (the repository's Settings, Pages, deploy from the branch
    `gh-pages`). The site is then at https://aaqibsh.github.io/PExEasy/
    and the app at https://aaqibsh.github.io/PExEasy/app/, saying that
-   simulations run in the local version for now.
+   simulations are built there and run in R on your computer for now.
 
 ### 5.3 After the launch, as updates
 

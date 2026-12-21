@@ -2759,6 +2759,10 @@ later), **Open** (needs your input before going further).
   corrections, from a browser build of the corrected engine with a timed
   trial run (B1, B2c); (2) to (5) kept; (6) reported to WARDEN's author
   (A3).
+- **Changed by D146:** the web version builds, checks and saves
+  simulations; *Run simulation* gives the model file, an R script and
+  the steps to run them in R on the user's computer. The refusal stays
+  only in `.pex_warden()`, as a safety net.
 
 ### D87. Subgroups, each run as its own cohort and pooled by weights — Adopted **[discuss]**
 
@@ -5843,3 +5847,35 @@ later), **Open** (needs your input before going further).
   site's pages, where a project name with a contact route (such as the
   repository's issues) may read better. CRAN still needs a named
   maintainer (D81).
+
+### D146. Simulations on the web, run on the user's computer — Adopted
+- **What:** the user's answer B1 (D143): before the launch, the web
+  version builds, checks and saves simulation models, and *Run
+  simulation* offers the model file and an R script with short
+  instructions. It opens simulations from files, links, examples and
+  *Start a new model*, with their pages, examples and help; the Cores
+  boxes stay in the local version. When the model has no errors, *Run
+  simulation* and every analysis of a simulation open the dialog *Run
+  this simulation on your computer*, with two ways: the model file and
+  the lines that install PEx Easy from GitHub and open it with
+  `run_pexeasy()`, for every result and analysis; or the R script and
+  the lines that install WARDEN from CRAN and run it, for the base case
+  only. Where a simulation's results would be, the web version says
+  where it runs and that *Run simulation* gives the files.
+- **Why:** with D86's refusal the web version could not hold a
+  simulation at all; now one is built in the browser and run in the
+  user's own R until the engine runs in the browser (`PLAN.md` 5.3,
+  item 10). The two ways suit two needs: PEx Easy gives every result
+  and analysis but is built from its source (Rtools on Windows, the
+  Xcode command line tools on a Mac); the WARDEN script needs only
+  CRAN's packages.
+- **Checked:** building, checking and saving a simulation needs no
+  engine code (`progress.md` 11.2). CRAN has WARDEN 2.0.6, the version
+  PEx Easy includes, so the script gives PEx Easy's base case; after
+  WARDEN's corrections (A2) PEx Easy's copy will differ from CRAN's,
+  and the script's way is to be looked at again then. The repository's
+  name is in `.pex_github_repo`, which a test keeps equal to
+  DESCRIPTION's URL, as the launch may move it (D145).
+- **Also:** the R script of a simulation with errors now says why it
+  cannot be written, in the file and in a notification, as the report
+  does; until now its download failed, in both versions.

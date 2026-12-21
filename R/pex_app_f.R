@@ -3,8 +3,9 @@
 #' Open the PEx Easy app
 #'
 #' PEx Easy is a point-and-click builder for cost-effectiveness models:
-#' Markov cohort models, partitioned survival models, decision trees and, in
-#' the desktop version, patient-level simulations. It runs in the browser:
+#' Markov cohort models, partitioned survival models, decision trees and
+#' patient-level simulations (the web version builds simulations, which then
+#' run in R). It runs in the browser:
 #' build the model step by step, see the results update as you edit, run
 #' deterministic and probabilistic sensitivity analyses, and save the model
 #' with its analysis settings as a JSON file to open again later, or export it
@@ -49,18 +50,57 @@ pexeasy_app <- function(model = NULL) {
     stop("pexeasy_app() needs shiny 1.11.0 or later. Update it with ",
          "install.packages(\"shiny\").", call. = FALSE)
   }
-  if (!is.null(model)) model <- .pex_app_model(.pex_read_model(model, "pexeasy_app"))
+  if (!is.null(model)) model <- .pex_read_model(model, "pexeasy_app")
   shiny::addResourcePath("pexeasy", system.file("pexeasy", "www", package = utils::packageName()))
   shiny::shinyApp(.pex_ui(), .pex_server(model))
 }
 
-# The web version has no simulation engine yet: the user deferred it (D86),
-# so it opens no patient-level simulation.
-.pex_app_model <- function(model) {
-  if (identical(model$type, "des") && isTRUE(getOption("pexeasy.web"))) {
-    stop(.pex_des_web_refusal, call. = FALSE)
-  }
-  model
+# The web version refused simulations until it could build them (D86); it
+# now opens every model (D146). Kept, unused, until the tests that call it
+# change (progress.md 11.2, items 70 and 76).
+.pex_app_model <- function(model) model
+
+# The GitHub repository that PEx Easy installs from, that of DESCRIPTION's
+# URL (a test keeps them the same).
+.pex_github_repo <- "aaqibsh/PExEasy"
+
+# What the web version shows where a simulation's results would be: it
+# builds, checks and saves simulations, which run in R on the user's
+# computer (D146).
+.pex_web_run_note <- paste(
+  "In the web version, a simulation runs in R on your computer: press Run simulation",
+  "(in the Status panel) for the files and the steps.")
+
+# The web version's dialog for running a simulation in R on the user's
+# computer (D146): the model file opened in PEx Easy, for every result and
+# analysis, or the R script run by WARDEN from CRAN, for the base case.
+# `stub` is the name of both files without its extension.
+.pex_run_elsewhere_dialog <- function(stub) {
+  code <- \(...) shiny::tags$pre(paste(c(...), collapse = "\n"))
+  shiny::modalDialog(
+    title = "Run this simulation on your computer", size = "l", easyClose = TRUE,
+    shiny::p("The web version builds, checks and saves simulations, but does not run them",
+             "yet. Run this one in R on your computer, in one of two ways."),
+    shiny::h5("In PEx Easy, with every result and analysis"),
+    shiny::p("Download the model file, then run these lines in R. The first two install",
+             "PEx Easy once: installing it from GitHub builds it, which needs Rtools on",
+             "Windows or the Xcode command line tools on a Mac."),
+    shiny::downloadButton("dl_json_run", "Download the model file (.json)", class = "mb-2"),
+    code("install.packages(c(\"remotes\", \"shiny\", \"bslib\", \"jsonlite\"))",
+         paste0("remotes::install_github(\"", .pex_github_repo, "\")"),
+         "library(PExEasy)",
+         paste0("run_pexeasy(pex_read_json(\"", stub, ".json\"))")),
+    shiny::h5("The base case only, with WARDEN"),
+    shiny::p("Download the R script, which needs only the WARDEN package, then run these",
+             "lines in R. The script prints each strategy's mean discounted costs, QALYs",
+             "and life years per patient."),
+    shiny::downloadButton("dl_r_run", "Download the R script (.R)", class = "mb-2"),
+    code("install.packages(\"WARDEN\")", paste0("source(\"", stub, ".R\")")),
+    shiny::p(class = "small text-muted",
+             "R reads the files from its working directory, which getwd() shows: move them",
+             "there, or give their full path in the lines. If your browser renamed a file,",
+             "use its new name."),
+    footer = shiny::modalButton("Close"))
 }
 
 # Starter model -------------------------------------------------------------------------
@@ -670,8 +710,7 @@ pexeasy_app <- function(model = NULL) {
     "less than this.")
 )
 
-# The terms of patient-level simulations, which only the desktop version
-# has (D86).
+# The terms of patient-level simulations (D86), in both versions (D146).
 .pex_des_glossary <- c(
   "Patient-level simulation" = paste(
     "A model that follows simulated patients one at a time, each with values of",
@@ -1112,7 +1151,8 @@ pexeasy_app <- function(model = NULL) {
 }
 
 .pex_ui <- function() {
-  # The web version has no simulation engine yet (D86).
+  # The web version builds simulations but runs them in R on the user's
+  # computer (D146), so it says where they run and has no cores to choose.
   web <- isTRUE(getOption("pexeasy.web"))
   ex_choices <- c("HIV: combination versus monotherapy" = "hiv",
                   "Hip replacement: NP1 versus standard" = "thr",
@@ -1120,36 +1160,31 @@ pexeasy_app <- function(model = NULL) {
                   "Sick-Sicker: progression depends on time spent Sick" = "sick_sicker_time",
                   "Advanced cancer: partitioned survival (illustrative)" = "cancer_psm",
                   "Migraine: a decision tree (Evans et al.)" = "migraine_tree",
-                  if (!web) {
-                    c("Sick-Sicker-Dead: patient-level simulation (WARDEN's example)" =
-                        "warden_ssd",
-                      "Markov model run as a simulation (WARDEN's example)" = "warden_markov",
-                      "Selecting inputs: ranges and scenarios (WARDEN's example)" =
-                        "warden_inputs",
-                      "Sick-Sicker-Dead with random streams (WARDEN's example)" =
-                        "warden_ssd_stream",
-                      "Early breast cancer (WARDEN's example)" = "warden_ebc",
-                      "Uncertainty: repeated runs and PSA (WARDEN's example)" =
-                        "warden_uncertainty",
-                      "Avoiding cycles: with cycles (WARDEN's example)" = "warden_cycles",
-                      "Avoiding cycles: without cycles (WARDEN's example)" =
-                        "warden_no_cycles",
-                      "Individual patient data (WARDEN's example)" = "warden_ipd",
-                      "Colon cancer: one to one conversion (WARDEN's example)" =
-                        "warden_colon",
-                      "Colon cancer: costs per cycle and PSA (WARDEN's example)" =
-                        "warden_colon_cycles",
-                      "Shared beds: a resource constrained simulation (WARDEN's example)" =
-                        "warden_ssd_constrained",
-                      "Scottish CVD model of Lin and Briggs (WARDEN's example)" =
-                        "warden_scotcvd",
-                      "Exacerbations: recurring events (illustrative simulation)" =
-                        "exacerbations")
-                  })
+                  "Sick-Sicker-Dead: patient-level simulation (WARDEN's example)" =
+                    "warden_ssd",
+                  "Markov model run as a simulation (WARDEN's example)" = "warden_markov",
+                  "Selecting inputs: ranges and scenarios (WARDEN's example)" =
+                    "warden_inputs",
+                  "Sick-Sicker-Dead with random streams (WARDEN's example)" =
+                    "warden_ssd_stream",
+                  "Early breast cancer (WARDEN's example)" = "warden_ebc",
+                  "Uncertainty: repeated runs and PSA (WARDEN's example)" =
+                    "warden_uncertainty",
+                  "Avoiding cycles: with cycles (WARDEN's example)" = "warden_cycles",
+                  "Avoiding cycles: without cycles (WARDEN's example)" = "warden_no_cycles",
+                  "Individual patient data (WARDEN's example)" = "warden_ipd",
+                  "Colon cancer: one to one conversion (WARDEN's example)" = "warden_colon",
+                  "Colon cancer: costs per cycle and PSA (WARDEN's example)" =
+                    "warden_colon_cycles",
+                  "Shared beds: a resource constrained simulation (WARDEN's example)" =
+                    "warden_ssd_constrained",
+                  "Scottish CVD model of Lin and Briggs (WARDEN's example)" = "warden_scotcvd",
+                  "Exacerbations: recurring events (illustrative simulation)" =
+                    "exacerbations")
   type_choices <- c("Markov (transition probabilities)" = "markov",
                     "Partitioned survival (survival curves)" = "psm",
                     "Decision tree (chance events and their paths)" = "decision_tree",
-                    if (!web) c("Patient-level simulation (events and reactions)" = "des"))
+                    "Patient-level simulation (events and reactions)" = "des")
   # Parts shown only for some types: cohort models (not simulations), models
   # with cycles (Markov and partitioned survival), decision trees, models
   # that are not trees, and simulations. type_text() is text within a line
@@ -1182,15 +1217,18 @@ pexeasy_app <- function(model = NULL) {
                  "the relief of an attack or not, and ends on one of the tree's paths; a",
                  "strategy's costs and effects are those of its paths, weighted by their",
                  "probabilities, with no cycles or discounting."),
-        if (!web) {
-          shiny::p("In a patient-level simulation, each simulated person has values of",
-                   "their own, such as an age or a time to death, and events happen to",
-                   "them at the times the model draws; at each event, reactions change",
-                   "their values and the times of their next events.")
-        },
-        shiny::p("Work through the steps on the left. Results update as you edit (a",
-                 "simulation runs when you press Run simulation); the Status panel shows",
-                 "any problems.")),
+        shiny::p("In a patient-level simulation, each simulated person has values of",
+                 "their own, such as an age or a time to death, and events happen to",
+                 "them at the times the model draws; at each event, reactions change",
+                 "their values and the times of their next events.",
+                 if (web) {
+                   paste("The web version builds, checks and saves simulations; they run in",
+                         "R on your computer, and Run simulation gives the files and the",
+                         "steps.")
+                 }),
+        shiny::p(paste0("Work through the steps on the left. Results update as you edit",
+                        if (!web) " (a simulation runs when you press Run simulation)",
+                        "; the Status panel shows any problems."))),
       bslib::layout_columns(
         col_widths = c(6, 6),
         bslib::card(
@@ -2158,13 +2196,11 @@ pexeasy_app <- function(model = NULL) {
                 shiny::div(class = "pex-table pex-scroll", shiny::tableOutput("chg_table"))))
 
   glossary <- .pex_glossary
-  if (!web) {
-    glossary[["Monte Carlo error"]] <- paste(
-      glossary[["Monte Carlo error"]], "The results of a patient-level simulation have one",
-      "too, from the limited number of patients: Results > Simulated patients and Repeated",
-      "runs show it.")
-    glossary <- c(glossary, .pex_des_glossary)
-  }
+  glossary[["Monte Carlo error"]] <- paste(
+    glossary[["Monte Carlo error"]], "The results of a patient-level simulation have one",
+    "too, from the limited number of patients: Results > Simulated patients and Repeated",
+    "runs show it.")
+  glossary <- c(glossary, .pex_des_glossary)
   help <- bslib::layout_columns(
     col_widths = c(6, 6),
     bslib::card(bslib::card_header("Glossary"),
@@ -2179,13 +2215,11 @@ pexeasy_app <- function(model = NULL) {
                            "calculation, a table (inside lookup) or one of the time",
                            "variables."),
                   .pex_formula_help()),
-      if (!web) {
-        bslib::card(bslib::card_header("Formulas of a patient-level simulation"),
-                    shiny::p("Calculations are computed once per run, with the functions",
-                             "above. The formulas of items and reactions are computed",
-                             "for one patient at a time, by WARDEN, and can use these:"),
-                    .pex_des_formula_help())
-      }))
+      bslib::card(bslib::card_header("Formulas of a patient-level simulation"),
+                  shiny::p("Calculations are computed once per run, with the functions",
+                           "above. The formulas of items and reactions are computed",
+                           "for one patient at a time, by WARDEN, and can use these:"),
+                  .pex_des_formula_help())))
 
   bslib::page_navbar(
     title = "PEx Easy",
@@ -2288,7 +2322,8 @@ pexeasy_app <- function(model = NULL) {
 .pex_server <- function(initial_model = NULL) {
   if (is.null(initial_model)) initial_model <- .pex_new_model()
   .pex_assert_model(initial_model)
-  # The web version has no simulation engine yet (D86).
+  # The web version runs no simulation: it gives the files that run one in
+  # R on the user's computer (D146).
   web <- isTRUE(getOption("pexeasy.web"))
   grid_sections <- c("states", "strategies", "cost_categories", "parameters",
                      "correlations", "calculations", "tables", "transitions",
@@ -3056,11 +3091,10 @@ pexeasy_app <- function(model = NULL) {
                  paste("Partitioned survival: survival curves give the share of people in each",
                        "state (common in cancer)"),
                  paste("Decision tree: people go once through chance events, each path with its",
-                       "probability, costs and effects")),
-            if (!web) {
-              list("Patient-level simulation: simulated patients go through events at the times the model draws")
-            }),
-          choiceValues = c(list("markov", "psm", "decision_tree"), if (!web) list("des"))),
+                       "probability, costs and effects"),
+                 paste("Patient-level simulation: simulated patients go through events at the",
+                       "times the model draws"))),
+          choiceValues = list("markov", "psm", "decision_tree", "des")),
         shiny::textAreaInput("nm_states", nm_states_label[["markov"]],
                              nm_states_default[["markov"]], rows = 4, width = "100%"),
         shiny::textAreaInput("nm_strategies",
@@ -3180,7 +3214,7 @@ pexeasy_app <- function(model = NULL) {
     # A saved model, or NULL after saying why the file could not be read.
     read_model_file <- function(path) {
       read <- function() {
-        withCallingHandlers(.pex_app_model(pex_read_json(path)), pex_unknown_names = function(w) {
+        withCallingHandlers(pex_read_json(path), pex_unknown_names = function(w) {
           shiny::showNotification(paste0("This file has names that PEx Easy does not use, ",
                                          "so they were left out: ",
                                          paste(w$names, collapse = "; "), "."),
@@ -3270,13 +3304,14 @@ pexeasy_app <- function(model = NULL) {
     })
 
     # Base case. A cohort model runs after every change. A simulation, which
-    # takes seconds, runs only when asked: by Run simulation, or by an
-    # analysis or a download that needs it. Its run is kept in sim_res() with
-    # the inputs it depends on (.pex_des_run_inputs()) and the seconds it
-    # took; while they stay the same, the results are made from the same
-    # patients again when the threshold, the currency or the comparator
-    # changes, and undo back to them brings them back. `ran` says whether the
-    # run is of the current model, `stale` whether there is only an older one.
+    # takes seconds, runs only when asked, and never in the web version
+    # (D146): by Run simulation, or by an analysis or a download that needs
+    # it. Its run is kept in sim_res() with the inputs it depends on
+    # (.pex_des_run_inputs()) and the seconds it took; while they stay the
+    # same, the results are made from the same patients again when the
+    # threshold, the currency or the comparator changes, and undo back to
+    # them brings them back. `ran` says whether the run is of the current
+    # model, `stale` whether there is only an older one.
     base_run <- shiny::reactive({
       m <- model()
       if (m$type != "des") {
@@ -3308,12 +3343,23 @@ pexeasy_app <- function(model = NULL) {
       !is.null(b$results)
     }
     is_des <- function() identical(shiny::isolate(model())$type, "des")
+    has_errors <- function() any(shiny::isolate(base_run())$checks$severity == "error")
     cannot_simulate <- function() {
       shiny::showNotification("The simulation cannot run: fix the errors in Build > 8. Check.",
                               type = "error", duration = 8)
     }
+    # The web version gives the files that run a simulation in R on the
+    # user's computer, once its errors are fixed (D146).
+    run_elsewhere <- function() {
+      if (has_errors()) return(cannot_simulate())
+      shiny::showModal(.pex_run_elsewhere_dialog(file_stub()))
+    }
+    # What the web version writes in place of a simulation's results; NULL
+    # elsewhere, and for a model with errors, which says so itself.
+    web_note <- function() if (web && is_des() && !has_errors()) .pex_web_run_note
     shiny::observeEvent(input$run_sim, {
       if (!is_des()) return()
+      if (web) return(run_elsewhere())
       already <- isTRUE(base_run()$ran)
       if (!simulate()) {
         cannot_simulate()
@@ -3330,6 +3376,8 @@ pexeasy_app <- function(model = NULL) {
       b <- base_run()
       shiny::validate(shiny::need(!is.null(b$results), if (any(b$checks$severity == "error")) {
         "The model has errors. Open Build > 8. Check to fix them."
+      } else if (web) {
+        .pex_web_run_note
       } else if (isTRUE(b$stale)) {
         paste("The model has changed since the simulation ran. Press Run simulation (in the",
               "Status panel) to update the results.")
@@ -3350,9 +3398,13 @@ pexeasy_app <- function(model = NULL) {
         shiny::div(class = "alert alert-danger py-2",
                    paste0(n_err, " error", if (n_err > 1L) "s", " to fix (see Build > 8. Check)"))
       } else if (is.null(b$results)) {
-        # A simulation that has not run since the model changed.
+        # A simulation that has not run since the model changed, or one in
+        # the web version, which runs none.
         shiny::div(class = "alert alert-info py-2",
-                   if (isTRUE(b$stale)) {
+                   if (web) {
+                     paste("In the web version, simulations run in R on your computer: press",
+                           "Run simulation for the files and the steps.")
+                   } else if (isTRUE(b$stale)) {
                      paste("The model has changed since the simulation ran: press Run",
                            "simulation to update the results.")
                    } else {
@@ -3754,9 +3806,11 @@ pexeasy_app <- function(model = NULL) {
     # run, and asks before it starts when its `runs` (runs of the simulation
     # other than the base case, which is kept) would take longer than
     # .pex_long_run_seconds; `size` is their mean number of patients over the
-    # base case's. `run` runs the analysis.
+    # base case's. `run` runs the analysis. The web version gives the files
+    # that run the simulation on the user's computer instead (D146).
     start_analysis <- function(runs, run, size = 1, cores = 1L) {
       if (!is_des()) return(run())
+      if (web) return(run_elsewhere())
       if (!simulate()) return(cannot_simulate())
       seconds <- runs * size * shiny::isolate(sim_res())$seconds / cores
       if (seconds <= .pex_long_run_seconds) return(run())
@@ -4599,9 +4653,10 @@ pexeasy_app <- function(model = NULL) {
       nm <- gsub("[^A-Za-z0-9_-]+", "_", model()$name)
       if (!nzchar(gsub("_", "", nm))) "pexeasy_model" else nm
     }
-    # Save model and the Save button of the navigation bar save the same
-    # file, which is then the model as last saved.
-    for (id in c("dl_json", "dl_json_nav")) {
+    # Save model, the Save button of the navigation bar and the web version's
+    # dialog for running a simulation (D146) save the same file, which is
+    # then the model as last saved.
+    for (id in c("dl_json", "dl_json_nav", "dl_json_run")) {
       output[[id]] <- shiny::downloadHandler(
         filename = function() paste0(file_stub(), ".json"),
         content = function(file) {
@@ -4610,12 +4665,21 @@ pexeasy_app <- function(model = NULL) {
           saved_model(m)
         })
     }
-    output$dl_r <- shiny::downloadHandler(
-      filename = function() paste0(file_stub(), ".R"),
-      content = function(file) pex_to_r_script(full_model(), path = file))
+    # The script of a simulation with errors cannot be written: the file
+    # says why.
+    for (id in c("dl_r", "dl_r_run")) {
+      output[[id]] <- shiny::downloadHandler(
+        filename = function() paste0(file_stub(), ".R"),
+        content = function(file) {
+          tryCatch(pex_to_r_script(full_model(), path = file),
+                   error = function(e) failed_download(file, "R script", e, html = FALSE))
+        })
+    }
     output$dl_results <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_results.csv"),
       content = function(file) {
+        note <- web_note()
+        if (!is.null(note)) return(writeLines(note, file))
         if (is_des()) simulate()
         res <- base_run()$results
         if (is.null(res)) {
@@ -4649,6 +4713,8 @@ pexeasy_app <- function(model = NULL) {
     output$dl_patients <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_patients.csv"),
       content = function(file) {
+        note <- web_note()
+        if (!is.null(note)) return(writeLines(note, file))
         res <- if (is_des() && simulate()) base_run()$results
         if (is.null(res)) {
           writeLines("The simulation has errors; fix them to export the patient data.", file)
@@ -4681,6 +4747,8 @@ pexeasy_app <- function(model = NULL) {
     output$dl_report <- shiny::downloadHandler(
       filename = function() paste0(file_stub(), "_report.html"),
       content = function(file) {
+        note <- web_note()
+        if (!is.null(note)) return(failed_download(file, "report", simpleError(note)))
         # It runs the model again: a simulation can take a while.
         tryCatch(
           shiny::withProgress(
@@ -4697,6 +4765,10 @@ pexeasy_app <- function(model = NULL) {
       shiny::downloadHandler(
         filename = function() paste0(file_stub(), "_methods.", extension),
         content = function(file) {
+          note <- web_note()
+          if (!is.null(note)) {
+            return(failed_download(file, "methods", simpleError(note), html = format == "html"))
+          }
           tryCatch(
             shiny::withProgress(
               pex_methods(full_model(), file, dsa = fresh(dsa_res()),
@@ -4786,7 +4858,7 @@ pexeasy_app <- function(model = NULL) {
     # when the app starts.
     shiny::observeEvent(input$shared_model, once = TRUE, {
       read_link <- function(link) {
-        withCallingHandlers(.pex_app_model(pex_from_link(link)), pex_unknown_names = function(w) {
+        withCallingHandlers(pex_from_link(link), pex_unknown_names = function(w) {
           shiny::showNotification(paste0("This link has names that PEx Easy does not use, ",
                                          "so they were left out: ",
                                          paste(w$names, collapse = "; "), "."),
