@@ -1,12 +1,14 @@
 // Check the web version of PEx Easy in a headless browser (D117).
 //
 // Usage, from the root of the package:
-//   node tools/check_pexeasy_web.js <appdir> <expected.json>
+//   node tools/check_pexeasy_web.js <appdir> <expected.json> [engine]
 // tools/check_pexeasy_web.R builds the app, writes expected.json (what R
-// computes from the same sources) and runs this script.
+// computes from the same sources) and runs this script in each engine asked.
+// The engine is chromium (of Chrome and Edge; the default), firefox or
+// webkit (of Safari).
 //
-// The built app is served on this computer only and opened in headless
-// Chromium, where the check does what a visitor would: it opens three
+// The built app is served on this computer only and opened in the headless
+// browser, where the check does what a visitor would: it opens three
 // examples, one of them a decision tree, runs the one-way analysis of two of
 // them, reads a tornado diagram at the pointer, runs a PSA, reads its
 // acceptability curves at the pointer, downloads the report and the methods,
@@ -21,11 +23,14 @@
 // once its changes are saved, nor leave a step to undo or a change to save.
 // A console error, a page error or a request to another host fails the
 // check, during a step or in the quiet second after it. The first failure
-// stops the check, with exit status 1.
+// stops the check, with exit status 1. Playwright reports the requests of
+// Shinylive's service worker only in Chromium: in Firefox and WebKit the rule
+// on other hosts does not see them, and the run in Chromium checks them.
 //
-// Needs Node.js 18 or later and its Playwright package with Chromium:
+// Needs Node.js 18 or later and its Playwright package with each engine to
+// check in:
 //   npm install -g playwright
-//   npx playwright install chromium
+//   npx playwright install chromium firefox webkit
 
 "use strict";
 const fs = require("fs");
@@ -38,9 +43,15 @@ const START_TIMEOUT = 300000; // webR starts in about 25 s on a fast computer
 const STEP_TIMEOUT = 120000;
 const POLL = 250;
 const QUIET = 1000; // after each step, for problems the page reports late
+// The engines the check runs in, as Playwright names them, with the browsers
+// that use them.
+const ENGINES = {
+  chromium: "Chromium (Chrome, Edge)", firefox: "Firefox", webkit: "WebKit (Safari)"
+};
 
 class CheckFailure extends Error {}
 let step = "setup";
+let engine = null; // the engine of this run, once known
 // Console errors, page errors and requests to other hosts, as they happen,
 // with the step they happened in.
 const problems = [];
@@ -104,7 +115,7 @@ function loadPlaywright() {
     return require(path.join(root.trim(), "playwright"));
   } catch (e) {
     fail('Node cannot find the playwright package. Install it with "npm install -g playwright", ' +
-         'then its browser with "npx playwright install chromium".');
+         'then each engine to check in, such as "npx playwright install chromium".');
   }
 }
 
@@ -356,10 +367,15 @@ async function run(name, fn) {
 }
 
 async function main() {
-  const [appdir, expectedFile] = process.argv.slice(2);
+  const [appdir, expectedFile, name = "chromium"] = process.argv.slice(2);
   if (!appdir || !expectedFile) {
-    fail("usage: node tools/check_pexeasy_web.js <appdir> <expected.json>");
+    fail("usage: node tools/check_pexeasy_web.js <appdir> <expected.json> " +
+         "[chromium|firefox|webkit]");
   }
+  if (!Object.hasOwn(ENGINES, name)) {
+    fail("unknown engine " + show(name) + ": the engines are chromium, firefox and webkit.");
+  }
+  engine = name;
   const root = path.resolve(appdir);
   if (!fs.existsSync(path.join(root, "index.html"))) {
     fail(root + " has no index.html: build the web version first (tools/build_pexeasy_web.R).");
@@ -372,7 +388,7 @@ async function main() {
     }
   }
   const { hiv, thr, tree, psa, curve, figure, traced, samples, external } = expected;
-  const { chromium } = loadPlaywright();
+  const browserType = loadPlaywright()[engine];
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
   const t0 = Date.now();
   let server, browser;
@@ -380,8 +396,14 @@ async function main() {
     server = await serve(root);
     const host = "127.0.0.1:" + server.address().port;
     const url = "http://" + host + "/";
-    console.log("Checking the web version in " + root + ", served at " + url);
-    browser = await chromium.launch();
+    console.log("Checking the web version in " + root + " with " + ENGINES[engine] +
+                ", served at " + url);
+    try {
+      browser = await browserType.launch();
+    } catch (e) {
+      fail("Playwright cannot start " + engine + ": " + String(e.message).split("\n")[0] +
+           ' (install it with "npx playwright install ' + engine + '")');
+    }
     const page = await newPage(browser, host);
     let frame, saved, link;
 
@@ -789,7 +811,7 @@ async function main() {
       return "in a new page, " + (await checkIcers(frame2, hiv)) + "; " +
         (await checkUnchanged(frame2));
     });
-    console.log("All checks passed in " + seconds(t0) + " s.");
+    console.log("All checks passed with " + ENGINES[engine] + " in " + seconds(t0) + " s.");
   } finally {
     // Whatever happens here must not replace the check's own result.
     if (browser) await browser.close().catch(() => {});
@@ -807,6 +829,6 @@ async function main() {
 
 main().catch((e) => {
   const message = e instanceof CheckFailure ? e.message : (e && e.message) || String(e);
-  console.error("FAILED: " + step + ": " + message);
+  console.error("FAILED" + (engine ? " in " + engine : "") + ": " + step + ": " + message);
   process.exitCode = 1;
 });

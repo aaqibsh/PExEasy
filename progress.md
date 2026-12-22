@@ -23116,3 +23116,127 @@ right, as 1 is outside [0, 1); the test holds it.
 
 Status (11.5). Done. Next (11.6): the web check in Firefox's and
 Safari's engines, also on pull requests (E5, E6, E8).
+
+### 11.6 The web check in three browser engines (PLAN.md 6.2, item 8)
+
+The user's answers (D147): the web check runs in the engines of
+Firefox and Safari as well as in Chromium, before the launch and at
+each publication (E5, E6: "A is not for users but for us right then
+okay"), and on pull requests into `main`, as the option chosen under
+E8 said ("it also runs the web check, which pull requests skip now").
+
+Where things stand. `tools/check_pexeasy_web.js` drives the web
+version in headless Chromium only (`chromium.launch()`). The website's
+workflow installs Chromium alone and runs the check, like the
+deployment, on every event but pull requests (11.3); the block "the
+website's workflow checks the web version before it publishes it"
+holds that, as the check's condition must be the deployment's.
+Playwright drives Firefox and WebKit, Safari's engine, with the same
+calls, and the check uses none that only Chromium has (no CDP session,
+no permission, no clipboard), except that Playwright reports the
+requests of a service worker only in Chromium. This container has
+only Chromium, and its rules forbid `playwright install`, so the first
+run in the other two engines is on GitHub, at the trial pull request
+(11.9).
+
+Specification.
+
+- `node tools/check_pexeasy_web.js <appdir> <expected.json> [engine]`:
+  the engine is `chromium` (the default, as now), `firefox` or
+  `webkit`; another name fails at once, naming the three. An engine
+  that Playwright cannot start fails with how to install it (`npx
+  playwright install <engine>`) and the first line of Playwright's
+  message. The output names the engine at the start, at the end and in
+  a failure ("FAILED in firefox: ...").
+- `Rscript tools/check_pexeasy_web.R [appdir] [--browsers=a,b]`: the
+  engines, separated by commas, `chromium` by default. An unknown
+  engine, an empty list or another option starting with `--` is
+  refused before anything is built or computed. R computes the
+  expected values once, then runs the check in each engine in turn,
+  whatever the earlier ones gave, and with more than one engine ends
+  with a line that says which passed and which failed. The exit status
+  is 0 only if every engine passed.
+- The workflow: Node, Playwright with its three browsers and their
+  libraries (`playwright install --with-deps chromium firefox webkit`)
+  and the check (`--browsers=chromium,firefox,webkit`) run on every
+  event, pull requests included. Only the deployment keeps the
+  condition `github.event_name != 'pull_request'`, after the check, so
+  a failure in any engine still stops a publication. The check's time
+  limit goes from 30 to 60 minutes (three runs).
+- In Firefox and WebKit, the rule on other hosts does not see the
+  requests of Shinylive's service worker, which Playwright reports only
+  in Chromium; the run in Chromium keeps the rule whole. The headers of
+  both scripts say so.
+
+Plan.
+
+1. Test, written first: the block "the website's workflow checks the
+   web version before it publishes it" in `test-pex_app_f.R`. Its last
+   expectation, that the check has the deployment's condition, holds
+   the rule that E8 changed; it is replaced by: the check's step runs
+   `--browsers=chromium,firefox,webkit`; one step installs the three
+   browsers; the steps of Node, of the install and of the check have
+   no condition; the deployment's is `github.event_name !=
+   'pull_request'`. Its name adds "in three engines, also for pull
+   requests". The rest of the block stays. The change is the one that
+   E8's option announced, recorded in D147.
+2. `tools/check_pexeasy_web.js`: the engine argument and its checks;
+   `playwright[engine].launch()` with the message above; the engine in
+   the output; the header (usage, engines, the service worker note,
+   how to install the engines).
+3. `tools/check_pexeasy_web.R`: the option, its checks before the
+   build, the loop and the summary; the header.
+4. `.github/workflows/pkgdown.yaml`: the three steps without their
+   condition, the three browsers, the option, 60 minutes, the comment.
+5. Documents: D117 (a note), PLAN.md 6.2 item 8, CLAUDE.md, the
+   function index (both tools), progress.md. No NEWS bullet: the
+   change is to how the website is checked, not to what users see.
+
+Plan review, against the specification and the rules:
+
+- Each point of the specification has a step. The test fails before
+  the change (today the check has the deployment's condition and no
+  option) and holds the new rule after it.
+- One run per engine, one after another, in the job that builds the
+  site: the build (R packages, pkgdown, Shinylive) is done once, and
+  the deployment still waits for every engine. A matrix of jobs would
+  do the build three times.
+- Each engine in its own Node process: nothing carries over from one
+  run to the next (the problems recorded, the step, the temporary
+  folder), and the check keeps its one browser, as now.
+- The engines run even after a failure, so that one run shows every
+  engine that fails.
+- No new dependency of the package; the workflow installs the browsers
+  for itself. D144: the block runs alone, and the check runs here once
+  with `--browsers=chromium,firefox`: Chromium must pass as before, and
+  Firefox, absent here, must stop at the launch with the message, with
+  the summary and exit status 1. The full check in the three engines
+  runs at the testing step and on GitHub.
+
+Status, 2026-12-22: built as planned. Checks (D144): the changed block,
+run alone, failed before the change (no step ran the check with the
+option) and passes after it (6 expectations). Python's yaml reads the
+workflow: the steps in order, and only the deployment has a condition.
+The R script refuses `--browsers=opera`, an empty list, `chromium,,
+webkit` and `--browser=firefox` with their messages and exit status 1,
+before anything is built; the JS check refuses an unknown engine.
+`Rscript tools/check_pexeasy_web.R --browsers=chromium,firefox` built
+the web version, passed every step in Chromium (in 156 s, with the
+same steps and values as before), stopped in Firefox at the launch
+with Playwright's first line and how to install it, and ended with
+"Web check: chromium passed, firefox FAILED." and exit status 1. The
+first run in Firefox and WebKit is on GitHub, at the trial pull
+request (11.9).
+
+Code review, against the plan: the option is read before Node, pkgload
+and the build are looked for; an option given twice keeps the last;
+engines given twice run once. Each engine's Node process starts its
+own server and temporary folder and ends them, whatever its result.
+The deployment still runs only after the check's step, which fails the
+job if any engine fails, so a publication waits for all three; pull
+requests run the same steps but the deployment. The workflow's
+comments hold no text that the test reads as a condition.
+
+Status (11.6). Done. Next (11.7, 11.8): WARDEN's random numbers, a
+stream for each patient (D103, D143), then hesim's hip replacement
+model in the cross-check (10.12).

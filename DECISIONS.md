@@ -4331,6 +4331,17 @@ later), **Open** (needs your input before going further).
   build and before the deployment, for pushes to `main`, releases and
   runs by hand, not for pull requests; a failing check stops the job, so
   the website keeps its last checked version.
+- **Extended (`progress.md` 11.6, D147's E5, E6 and E8):** the check
+  takes a browser engine (`chromium`, the default, `firefox` or
+  `webkit`, Safari's), and `check_pexeasy_web.R` takes `--browsers=`,
+  runs the check in each engine in turn, even after a failure, and
+  passes only if every engine passes. The website's workflow installs
+  the three engines and runs the check in each, on pull requests too;
+  only the deployment skips pull requests. Playwright does not report
+  the requests of Shinylive's service worker in Firefox and WebKit, so
+  there the rule on other hosts does not see them; the run in Chromium
+  does. The first run in Firefox and WebKit is on GitHub, at the trial
+  pull request (11.9): this container has only Chromium.
 
 ### D118. The app's own values coming back are not edits — Adopted
 - **What:** (10.29) Each input whose observer changes the model or its

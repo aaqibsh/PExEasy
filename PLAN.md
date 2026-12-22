@@ -849,7 +849,10 @@ batch is one pass of the workflow, from design to commit.
    workflow (this container has only Chromium). Why: if the app breaks
    in Safari, that is the first thing many Mac users see. Part of a
    batch, if both pass. **Decided (E5, E6):** before the launch, and at
-   each publication.
+   each publication. **Done** (11.6): the website's workflow runs the
+   check in the three engines on pull requests and before each
+   publication; the first run in Firefox's and Safari's engines is at
+   the trial pull request (6.1, item 2).
 9. **A note on WARDEN's Markov article** (D45): the website shows
    WARDEN's "Example for a Markov Model", which counts the start twice
    and drops cycle 30. The validation article explains this, but a

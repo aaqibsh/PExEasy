@@ -936,20 +936,25 @@ test_that("the web sources rebuild patient data from a published curve without t
                pex_reconstruct_ipd(curve, at_risk, events = 3))
 })
 
-test_that("the website's workflow checks the web version before it publishes it", {
+test_that(paste("the website's workflow checks the web version in three engines before it",
+                "publishes it, also for pull requests"), {
   file <- test_path("..", "..", ".github", "workflows", "pkgdown.yaml")
   skip_if_not(file.exists(file), "the website's workflow is not available")
   lines <- readLines(file)
   steps <- vapply(split(lines, cumsum(grepl("^ *- (name|uses):", lines))), paste, "",
                   collapse = "\n", USE.NAMES = FALSE)
   at <- \(text) grep(text, steps, fixed = TRUE)
-  check <- at("Rscript tools/check_pexeasy_web.R docs/app")
+  check <- at("Rscript tools/check_pexeasy_web.R docs/app --browsers=chromium,firefox,webkit")
   deploy <- at("JamesIves/github-pages-deploy-action")
   expect_length(check, 1)
   expect_lt(at("Rscript tools/build_pexeasy_web.R docs/app"), check)
   expect_lt(check, deploy)
+  node <- at("actions/setup-node")
+  install <- at("playwright install --with-deps chromium firefox webkit")
+  expect_identical(lengths(list(node, install)), c(1L, 1L))
   condition <- \(step) regmatches(step, regexpr("if: [^\n]+", step))
-  expect_identical(condition(steps[check]), condition(steps[deploy]))
+  expect_identical(lengths(lapply(steps[c(node, install, check)], condition)), c(0L, 0L, 0L))
+  expect_identical(condition(steps[deploy]), "if: github.event_name != 'pull_request'")
 })
 
 test_that("server applies grid edits and recomputes the base case", {

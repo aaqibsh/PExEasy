@@ -1,10 +1,12 @@
 # Check the web version of PEx Easy in a headless browser (D117).
 #
 # Usage, from the root of the package:
-#   Rscript tools/check_pexeasy_web.R [appdir]
+#   Rscript tools/check_pexeasy_web.R [appdir] [--browsers=chromium,firefox,webkit]
 # Without appdir, the web version is first built into a temporary folder
 # (tools/build_pexeasy_web.R); with it, the app built there is checked, for
-# example docs/app.
+# example docs/app. --browsers= names the browser engines to check in,
+# separated by commas: chromium (of Chrome and Edge; the default), firefox
+# and webkit (of Safari).
 #
 # R computes, from the same sources, what the app should show: the ICERs and
 # PSA samples of two examples, the line under the first's tornado diagram
@@ -18,14 +20,17 @@
 # file and R script that Run simulation gives for a simulation opened from a
 # file (D146), and the note shown with a link (D73).
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
-# in headless Chromium and compares. The exit status is 0 when every check
-# passes, 1 otherwise. The website's workflow (.github/workflows/pkgdown.yaml)
-# runs this check on docs/app before each deployment (D117).
+# in each engine in turn, headless, and compares; each engine is checked even
+# when an earlier one failed. The exit status is 0 when every check passes in
+# every engine, 1 otherwise. The website's workflow
+# (.github/workflows/pkgdown.yaml) runs this check on docs/app in the three
+# engines on pull requests and before each deployment (D117, D147).
 #
 # Needs pkgload (installed with devtools), the R packages of the build when
-# building, and Node.js 18 or later with its Playwright package and Chromium:
+# building, and Node.js 18 or later with its Playwright package and each
+# engine to check in:
 #   npm install -g playwright
-#   npx playwright install chromium
+#   npx playwright install chromium firefox webkit
 
 # An image (rows, columns, red, green and blue from 0 to 255) as a BMP file of
 # 24 bits a pixel, its rows from the bottom up, each padded to 4 bytes.
@@ -124,6 +129,17 @@ main <- function(args) {
   if (!file.exists("DESCRIPTION") || !file.exists(file.path("tools", "check_pexeasy_web.js"))) {
     stop("Run this script from the root of the package.", call. = FALSE)
   }
+  engines <- "chromium"
+  for (option in args[startsWith(args, "--")]) {
+    if (!startsWith(option, "--browsers=")) {
+      stop("Unknown option ", option, ": the one option is --browsers=.", call. = FALSE)
+    }
+    engines <- unique(trimws(strsplit(substring(option, 12L), ",", fixed = TRUE)[[1L]]))
+  }
+  if (length(engines) == 0L || !all(engines %in% c("chromium", "firefox", "webkit"))) {
+    stop("--browsers= takes chromium, firefox and webkit, separated by commas.", call. = FALSE)
+  }
+  args <- args[!startsWith(args, "--")]
   node <- Sys.which("node")
   if (!nzchar(node)) stop("Install Node.js first (https://nodejs.org).", call. = FALSE)
   for (pkg in c("pkgload", "jsonlite")) {
@@ -332,8 +348,15 @@ main <- function(args) {
   expected_file <- file.path(work, "expected.json")
   jsonlite::write_json(expected, expected_file, auto_unbox = TRUE, pretty = TRUE)
 
-  system2(node, c(shQuote(file.path("tools", "check_pexeasy_web.js")), shQuote(appdir),
-                  shQuote(expected_file)))
+  status <- vapply(engines, function(engine) {
+    as.integer(system2(node, c(shQuote(file.path("tools", "check_pexeasy_web.js")),
+                               shQuote(appdir), shQuote(expected_file), engine)))
+  }, integer(1))
+  if (length(engines) > 1L) {
+    cat("\nWeb check: ", paste0(engines, ifelse(status == 0L, " passed", " FAILED"),
+                                collapse = ", "), ".\n", sep = "")
+  }
+  as.integer(any(status != 0L))
 }
 
 quit(status = main(commandArgs(trailingOnly = TRUE)))
