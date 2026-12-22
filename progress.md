@@ -24416,3 +24416,23 @@ now, with its test reference and its cross-check rows changed.
   article counts forward). A first rewrite of the validation file
   changed the format of rows from earlier batches; it was undone and
   only the example's lines were put in. No findings.
+
+## 11.16 Fixes from the trial pull request's checks
+
+The draft pull request aaqibsh/PExEasy#1 (E8) runs R CMD check on five
+set-ups and builds the website with the web check. What fails is fixed
+on this branch, each fix shown failing and then passing before its push.
+
+1. **The website's build stopped at WARDEN's IPD article**
+   (`example_ipd.Rmd`, chunk `load_data`): "there is no package called
+   'WARDEN'". The article read its data as `WARDEN::tte.df`, a call that
+   the change to `library(PExEasy)` (8.1) did not catch, and nothing
+   built the site before the pull request: the workflow runs on pull
+   requests and on pushes to `main`. Now `PExEasy::tte.df`, the same
+   data set (COPYRIGHTS already says that the articles load PExEasy in
+   place of WARDEN). The old line fails here as in CI; with the new one
+   the article knits. As the build stops at the first article that
+   fails, every article was knitted here, in the global environment as
+   pkgdown does (WARDEN looks up a model's names there): the four built
+   in CI before the failure, the nine after it and the guide, the
+   validation article and `warden_explained.Rmd` all knit.
