@@ -3469,10 +3469,11 @@ later), **Open** (needs your input before going further).
   so the cross-check builds the model by code; in the app they would be
   pasted. The cea check uses PEx Easy's own samples, as the dampack and
   BCEA checks do, because PEx Easy's functions take its PSA object.
-  hesim's last remaining vignette, "Time inhomogeneous individual-level
-  models" (the hip replacement model as a continuous-time simulation),
-  needs mortality by age group and a fixed time in a state in a
-  patient-level simulation: a batch of its own (progress.md 10.12).
+  hesim's last remaining vignette, "Time inhomogeneous Markov
+  individual-level models" (the hip replacement model as a
+  continuous-time simulation), needs mortality by age group and a fixed
+  time in a state in a patient-level simulation: a batch of its own
+  (progress.md 10.12).
 - **[discuss]:** (1) the expected value of individualized care that ends
   the cea vignette needs a PSA of each subgroup, while PEx Easy's PSA is
   of the base case or of one scenario (D92); a PSA by subgroup would also
@@ -3487,11 +3488,11 @@ later), **Open** (needs your input before going further).
 
 ### D103. WARDEN's seeds give each patient dependent random numbers — Adopted **[discuss]**
 - **What:** PEx Easy's version of hesim's individual-level hip
-  replacement model (vignette "Time inhomogeneous individual-level
-  models") gives 6.7% (Standard) and 11% (NP1) more revisions than hesim
-  and than an independent simulation in plain R, about five standard
-  errors with 100,000 patients, and medical costs about four standard
-  errors higher. 10.12's cross-check is held back.
+  replacement model (vignette "Time inhomogeneous Markov
+  individual-level models") gives 6.7% (Standard) and 11% (NP1) more
+  revisions than hesim and than an independent simulation in plain R,
+  about five standard errors with 100,000 patients, and medical costs
+  about four standard errors higher. 10.12's cross-check is held back.
 - **Why:** WARDEN's engine seeds each patient with `set.seed(seed *
   (simulation * 1007 + i * 349))` before the events (with `i * 53` before
   the patient's and each arm's items), under the L'Ecuyer-CMRG generator
@@ -3542,6 +3543,7 @@ later), **Open** (needs your input before going further).
   0.0166 revisions per patient (plain R, a million patients: 0.0627 and
   0.0167; before: 0.0669 and 0.0186), and costs and Standard's QALYs
   within a standard error of plain R's.
+- **Done (11.8):** 10.12's cross-check, against hesim (D149).
 
 ### D104. dampack's deterministic sensitivity analysis vignette, with no new function — Adopted **[discuss]**
 - **What:** the cross-check runs dampack's vignette "Deterministic
@@ -5990,3 +5992,38 @@ later), **Open** (needs your input before going further).
   limit of 0 for rates and times is far below any rate or time a model
   uses, and a formula wrong by mistake goes further outside for other
   values (PSA, DSA), so no real mistake is hidden.
+
+### D149. hesim's individual-level hip replacement model, with no new function — Adopted **[discuss]**
+- **What:** the cross-check runs PEx Easy's version of hesim's vignette
+  "Time inhomogeneous Markov individual-level models" (the hip
+  replacement model as a simulation in continuous time, for women aged
+  60, with the parameters at their expected values) with 100,000
+  patients, and hesim's `IndivCtstm` with 400,000, and compares each
+  strategy's discounted costs, QALYs and life years and its revisions
+  per patient within three standard errors of the difference: 8
+  numbers. The package does not change.
+- **Why:** this is hesim's last vignette, and the only one of a
+  simulation; it found D103, so it guards the correction: with
+  WARDEN 2.0.6's seeds, Standard's costs and revisions per patient were
+  4.0 and 3.7 standard errors of this difference above hesim's.
+- **How:** PEx Easy needs nothing new. Mortality by age band is an
+  `ifelse()` of `time` in the rate of `rexp()`, and an event at each
+  change of band (5, 15 and 25 years) draws the time of death again, as
+  each change of state does: exact for rates constant within bands, by
+  the lack of memory of the exponential. The time to revision follows
+  the Weibull curve in the time since the start, given no revision
+  before (`qcond_weibullPH()`), and a revision lasts a fixed
+  year (`time + 1`), as hesim's fixed times count from the time a
+  patient enters the state, even with the forward clock. hesim's
+  continuous discount rates are annual rates of exp(dr) - 1. PEx Easy
+  counts events over all patients, so the standard error of its
+  revisions per patient comes from the spread of hesim's patients'
+  counts. 10.12's plain R simulation, which agreed with both, stays a
+  prototype.
+- **[discuss]:** (1) a function for the time to an event whose rate
+  changes at given times (a piecewise exponential, as in a life table),
+  which would replace the event at each change of band (exact either
+  way, but simpler to write); (2) the model as an example
+  (`pex_example()`), a simulation with age bands; (3) the vignette's PSA
+  (500 samples of the parameters, 1,000 patients each) is not repeated,
+  as in hesim's other checks.

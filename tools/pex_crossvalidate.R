@@ -1921,6 +1921,179 @@ if (has("hesim", "data.table", "flexsurv", "survival")) {
     3 * sqrt(ms_se^2 + hesim_se^2))
 }
 
+if (has("hesim", "data.table")) {
+  # hesim's vignette "Time inhomogeneous Markov individual-level models": the
+  # hip replacement model in continuous time, every hazard in the time since
+  # the start ("clock forward"), for women aged 60 with the parameters at
+  # their expected values (the vignette draws them for a PSA). A primary
+  # operation succeeds at rate 2 a year or kills at the rate of a 2% risk in a
+  # year; after it, revision follows the Weibull regression and death the
+  # women's mortality, which changes at 65, 75 and 85; a revision lasts a year,
+  # with that operative mortality added, and a successful one is revised at the
+  # rate of a 4% risk. PEx Easy draws the time of death again at each event
+  # and at each change of age band, exact for rates constant within bands.
+  suppressMessages(library(hesim))
+  ithr_n <- 100000L
+  ithr_n_hesim <- 400000L
+  ithr_mr <- c(0.0067, 0.0193, 0.0535, 0.1548)
+  ithr_omr <- -log(1 - 0.02)
+  ithr_rrr <- -log(1 - 0.04)
+  ithr_coef <- c(lngamma = 0.3740968, cons = -5.490935, age = -0.0367022, np1 = -1.344474)
+  ithr_mort <- paste("ifelse(time < 5, mr_60, ifelse(time < 15, mr_65,",
+                     "ifelse(time < 25, mr_75, mr_85)))")
+  ithr_row <- function(event, action, target, expression = "", condition = "") {
+    data.frame(event = event, action = action, target = target, expression = expression,
+               condition = condition)
+  }
+  ithr_model <- pex_model(
+    type = "des",
+    name = "Hip replacement, hesim's individual-level model",
+    settings = pex_settings(discount_costs = exp(0.06) - 1,
+                            discount_effects = exp(0.015) - 1, patients = ithr_n),
+    strategies = c("Standard", "NP1"),
+    parameters = data.frame(
+      name = c("ttr", "omr", "lngamma", "cons", "age_coef", "np1_coef", "mr_60", "mr_65",
+               "mr_75", "mr_85", "rrr"),
+      value = c(2, ithr_omr, ithr_coef, ithr_mr, ithr_rrr)),
+    items = data.frame(
+      name = c("state", "u", "c_med", "c_drug", "rr_scale"), level = "patient_strategy",
+      expression = c("1", "0", "0", "0",
+                     "exp(cons + age_coef * 60 + np1_coef * (strategy == \"NP1\"))")),
+    events = data.frame(name = c("start", "success_p", "revision", "success_r", "death",
+                                 "age_band", "horizon")),
+    reactions = rbind(
+      ithr_row("", "schedule", "start", "0"),
+      ithr_row("", "schedule", "success_p", "rexp(1, ttr)"),
+      ithr_row("", "schedule", "death", "rexp(1, omr)"),
+      ithr_row("", "schedule", "age_band", "5"),
+      ithr_row("", "schedule", "horizon", "60"),
+      ithr_row("start", "set", "c_drug", "ifelse(strategy == \"NP1\", 579, 394)"),
+      ithr_row("success_p", "set", "state", "2"),
+      ithr_row("success_p", "set", "u", "0.85"),
+      ithr_row("success_p", "schedule", "revision",
+               "time + qcond_weibullPH(runif(1), exp(lngamma), rr_scale, lower_bound = time)"),
+      ithr_row("success_p", "change_time", "death", paste0("time + rexp(1, ", ithr_mort, ")")),
+      ithr_row("revision", "set", "state", "3"),
+      ithr_row("revision", "set", "u", "0.3"),
+      ithr_row("revision", "set", "c_med", "5294"),
+      ithr_row("revision", "schedule", "success_r", "time + 1"),
+      ithr_row("revision", "change_time", "death",
+               paste0("time + rexp(1, ", ithr_mort, " + omr)")),
+      ithr_row("success_r", "set", "state", "4"),
+      ithr_row("success_r", "set", "u", "0.75"),
+      ithr_row("success_r", "set", "c_med", "0"),
+      ithr_row("success_r", "schedule", "revision", "time + rexp(1, rrr)"),
+      ithr_row("success_r", "change_time", "death", paste0("time + rexp(1, ", ithr_mort, ")")),
+      ithr_row("age_band", "change_time", "death", paste0("time + rexp(1, ", ithr_mort, ")"),
+               "state == 2 | state == 4"),
+      ithr_row("age_band", "change_time", "death",
+               paste0("time + rexp(1, ", ithr_mort, " + omr)"), "state == 3"),
+      ithr_row("age_band", "schedule", "age_band", "ifelse(time < 15, 15, 25)", "time < 25"),
+      ithr_row("death", "end", ""),
+      ithr_row("horizon", "end", "")),
+    outcomes = data.frame(variable = c("u", "c_med", "c_drug"), kind = c("qaly", "cost", "cost"),
+                          accrual = c("ongoing", "ongoing", "instant")))
+  ithr_res <- pex_run(ithr_model)
+  ithr_se <- ithr_res$mc_se
+  ithr_events <- ithr_res$events[ithr_res$events$event == "revision", ]
+
+  # hesim: the vignette's model with fixed parameters.
+  ithr_dat <- hesim_data(
+    strategies = data.table::data.table(strategy_id = 1:2,
+                                        strategy_name = c("Standard", "NP1")),
+    patients = data.table::data.table(patient_id = seq_len(ithr_n_hesim), age = 60),
+    states = data.table::data.table(state_id = 1:4,
+                                    state_name = c("Primary THR", "Successful primary",
+                                                   "Revision THR", "Successful revision")))
+  ithr_tmat <- rbind(c(NA, 1, NA, NA, 2), c(NA, NA, 3, NA, 4), c(NA, NA, NA, 5, 6),
+                     c(NA, NA, 7, NA, 8), c(NA, NA, NA, NA, NA))
+  colnames(ithr_tmat) <- rownames(ithr_tmat) <- c(ithr_dat$states$state_name, "Death")
+  ithr_cons <- function(v) data.table::data.table(cons = v)
+  ithr_pwexp <- function(rates) {
+    params_surv(coefs = stats::setNames(lapply(log(rates), ithr_cons),
+                                        paste0("time_", c(0, 5, 15, 25))),
+                aux = list(time = c(0, 5, 15, 25)), dist = "pwexp")
+  }
+  ithr_params <- params_surv_list(
+    params_surv(coefs = list(rate = ithr_cons(log(2))), dist = "exp"),
+    params_surv(coefs = list(rate = ithr_cons(log(ithr_omr))), dist = "exp"),
+    params_surv(coefs = list(shape = ithr_cons(ithr_coef[["lngamma"]]),
+                             scale = data.table::data.table(cons = ithr_coef[["cons"]],
+                                                            age = ithr_coef[["age"]],
+                                                            np1 = ithr_coef[["np1"]])),
+                dist = "weibullPH"),
+    ithr_pwexp(ithr_mr),
+    params_surv(coefs = list(est = ithr_cons(1)), dist = "fixed"),
+    ithr_pwexp(ithr_mr + ithr_omr),
+    params_surv(coefs = list(rate = ithr_cons(log(ithr_rrr))), dist = "exp"),
+    ithr_pwexp(ithr_mr))
+  ithr_input <- expand(ithr_dat, by = c("strategies", "patients"))
+  ithr_input[, cons := 1]
+  ithr_input[, np1 := as.numeric(strategy_id == 2L)]
+  ithr_fixed <- function(x) {
+    create_StateVals(stateval_tbl(x, dist = "fixed"), n = 1, hesim_data = ithr_dat,
+                     method = if ("strategy_id" %in% names(x)) "starting" else "wlos")
+  }
+  set.seed(2026)
+  ithr_hesim <- IndivCtstm$new(
+    trans_model = create_IndivCtstmTrans(ithr_params, input_data = ithr_input,
+                                         trans_mat = ithr_tmat, clock = "forward",
+                                         start_age = 60),
+    utility_model = ithr_fixed(data.table::data.table(state_id = 1:4,
+                                                      est = c(0, 0.85, 0.3, 0.75))),
+    cost_models = list(
+      Drug = ithr_fixed(data.table::data.table(strategy_id = rep(1:2, each = 4),
+                                               state_id = rep(1:4, 2),
+                                               est = c(394, 0, 0, 0, 579, 0, 0, 0))),
+      Medical = ithr_fixed(data.table::data.table(state_id = 1:4,
+                                                  est = c(0, 0, 5294, 0)))))
+  ithr_hesim$sim_disease(max_t = 60, max_age = 120)
+  ithr_hesim$sim_qalys(dr = 0.015, by_patient = TRUE, lys = TRUE)
+  ithr_hesim$sim_costs(dr = 0.06, by_patient = TRUE)
+  # Each patient's total of each measure, in the order of the comparison.
+  ithr_by_patient <- function(d, value, strategy) {
+    rowsum(d[[value]][d$strategy_id == strategy],
+           d$patient_id[d$strategy_id == strategy], reorder = TRUE)[, 1L]
+  }
+  ithr_paths <- as.data.frame(ithr_hesim$disprog_)
+  ithr_q <- as.data.frame(ithr_hesim$qalys_)
+  ithr_c <- as.data.frame(ithr_hesim$costs_)
+  ithr_ref <- lapply(1:2, function(s) {
+    # A patient still in revision at the horizon ends with a row from 3 to 3.
+    revised <- ithr_paths$to == 3 & ithr_paths$from != 3 & ithr_paths$strategy_id == s
+    list(cost = ithr_by_patient(ithr_c, "costs", s),
+         qaly = ithr_by_patient(ithr_q, "qalys", s),
+         ly = ithr_by_patient(ithr_q, "lys", s),
+         revisions = tabulate(ithr_paths$patient_id[revised], nbins = ithr_n_hesim))
+  })
+  ithr_strategies <- c("Standard", "NP1")
+  ithr_what <- c("cost, discounted", "QALYs, discounted", "life years, discounted",
+                 "revisions per patient")
+  ithr_pex <- unlist(lapply(ithr_strategies, function(s) {
+    se <- ithr_se[ithr_se$strategy == s, ]
+    c(se$mean[match(c("cost", "qaly", "ly"), se$measure)],
+      ithr_events$per_patient[ithr_events$strategy == s])
+  }))
+  ithr_theirs <- unlist(lapply(ithr_ref, \(r) vapply(r, mean, numeric(1))))
+  # PEx Easy's standard errors come from its patients' results; that of its
+  # revisions per patient, which it counts over all patients, from the spread
+  # of hesim's patients' counts, as both simulate the same model.
+  ithr_se_pex <- unlist(lapply(seq_along(ithr_strategies), function(k) {
+    se <- ithr_se[ithr_se$strategy == ithr_strategies[k], ]
+    c(se$se[match(c("cost", "qaly", "ly"), se$measure)],
+      stats::sd(ithr_ref[[k]]$revisions) / sqrt(ithr_n))
+  }))
+  ithr_se_theirs <- unlist(lapply(ithr_ref, \(r) vapply(r, stats::sd, numeric(1)))) /
+    sqrt(ithr_n_hesim)
+  checks$des_hesim_thr <- compare(
+    "WARDEN simulation, other packages",
+    paste0(version_of("hesim"), " IndivCtstm, ", format(ithr_n_hesim, big.mark = ","),
+           " patients; PEx Easy ", format(ithr_n, big.mark = ","), " patients"),
+    "Hip replacement, hesim's individual-level model (women aged 60)",
+    rep(ithr_what, 2), rep(ithr_strategies, each = 4), ithr_pex, ithr_theirs,
+    3 * sqrt(ithr_se_pex^2 + ithr_se_theirs^2))
+}
+
 # WARDEN: what each event changes ---------------------------------------------------
 
 # WARDEN's extract_from_reactions() reads the code PEx Easy writes for the

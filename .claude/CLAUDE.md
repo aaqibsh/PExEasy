@@ -103,7 +103,7 @@ Write high quality, efficient code as if the code failing could imply human life
 - Plots: every app plot has a line under it that reads it at the pointer (Shiny's hover, D123): `.pex_readout_plot()` records the panels the plot functions draw (`.pex_readout_panel()`, `.pex_readout_items()`; no-ops outside it) and `.pex_readout_text()` reads the nearest computed point, or the item nearest the pointer
 - Numbers: QALYs and life years too small for 3 decimals get the decimals that give a column's smallest value two significant digits (`.pex_fmt_small()`, `.pex_fmt_rows()`, D120); text is a number only in decimal notation (`.pex_as_number()`, the grid's `NUMBER`, D133)
 - Save/share: JSON (`jsonlite::parse_json` only; D83), links (D73), R script, CSV, HTML report (no scripts, CSP; D48), methods (D84), changes (D80); UTF-8 in any locale (D135)
-- Validated: `pexeasy_validation.Rmd` reads `tools/pex_crossvalidate.R`'s CSV (7,345 numbers agree) against WARDEN, heemod, hesim, flexsurv, flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision (trees, Markov; scratch library); HIV ICER 6,276, THR 2,199
+- Validated: `pexeasy_validation.Rmd` reads `tools/pex_crossvalidate.R`'s CSV (7,353 numbers agree) against WARDEN, heemod, hesim, flexsurv, flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision (trees, Markov; scratch library); HIV ICER 6,276, THR 2,199
 
 WARDEN (included): DES engine, constrained engine (`resource_discrete()`), PSA/DSA/scenarios, `run_sim_parallel()`, `random_stream()`.
 
@@ -139,7 +139,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- Next (D147): 10.12; big tests once (D144) + security review; draft PR (user turns on Actions; first Firefox/WebKit run); launch info, 1.0.0
+- Next (D147): big tests once (D144) + security review; draft PR (user turns on Actions; first Firefox/WebKit run); launch info, 1.0.0
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45; report, A3)
 - WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
 - WARDEN's changing curves (D115; fix approved): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), loops for ever with dt <= 0 (refused, as are a `max_time` of Inf, a `start_time` not before it and over a million steps: numbers before the run, other formulas as they run, `.pex_qtimecov_checks`), takes any luck, `a` and `b` (checked since 10.36, `.pex_qtimecov_pars`), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid, `luck_adj()` lengths (checked since 10.38)

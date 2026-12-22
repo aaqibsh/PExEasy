@@ -11402,6 +11402,8 @@ engine, in PEx Easy's translation, or upstream); the cross-check block,
 the article section and the decision on this vignette wait for that
 choice. Only D103 and this section changed.
 
+Status (11.8): done, after 11.7's correction (11.8, D149).
+
 ### 10.13 dampack's deterministic sensitivity analysis (D104)
 
 Design (10.13): dampack's vignette "Deterministic Sensitivity Analysis:
@@ -23507,3 +23509,142 @@ among 30,000 (R's generator gives about 0.1 chance ties; with seed 1,
 patient 486's first draw is patient 637's seventh), and the seed block
 of `test-pex_des_f.R` uses 1,000 patients, not a million
 (`pex_validate()` runs the model once the seed is no longer refused).
+
+### 11.8 hesim's individual-level hip replacement model (10.12, D149)
+
+The user's answers: once the random numbers are corrected (11.7), 10.12's
+cross-check block, its article section and its decision come before the
+launch (D147, the order of 11.5 to 11.10).
+
+Where things stand. 10.12 designed PEx Easy's version of hesim's vignette
+"Time inhomogeneous Markov individual-level models" (the design in 10.12)
+and held its cross-check for D103. With 11.7's streams, the prototype
+agrees with hesim and with a plain R simulation (11.7's checks). The
+cross-check compares simulations with other packages within three
+standard errors of their difference (check "WARDEN simulation, other
+packages": flexsurv and hesim on an illness-death model), and hesim's
+cohort version of the hip replacement model exactly.
+
+Design. The cross-check builds the model by code, as 10.12's prototype,
+runs it with 100,000 patients and hesim's `IndivCtstm` with 400,000, and
+compares each strategy's discounted costs, QALYs and life years and its
+revisions per patient, within three standard errors of the difference.
+These sizes make the check see the bias that D103 found: with the old
+seeds, Standard's costs and revisions per patient were 4.0 and 3.7
+standard errors of this difference above hesim's. PEx
+Easy's standard errors come from its patients' results (`mc_se`); as it
+counts events over all patients, that of its revisions per patient comes
+from the spread of hesim's patients' counts, the same if both simulate
+the same model. The plain R simulation stays a prototype: hesim is the
+other package, and its agreement with plain R is in 10.12 and 11.7. The
+vignette's PSA (500 samples of the parameters, 1,000 patients each) is
+not repeated: as with hesim's other vignettes, the check uses the
+expected values. The package does not change.
+
+Specification.
+
+1. `tools/pex_crossvalidate.R`, after hesim's illness-death block: a
+   block run when hesim and data.table are installed, its comment saying
+   what the model is. PEx Easy's model: strategies Standard and NP1;
+   parameters `ttr` (2), `omr` (-log(0.98)), the Weibull regression's
+   `lngamma`, `cons`, `age_coef` and `np1_coef`, the mortality rates
+   `mr_60` to `mr_85` and `rrr` (-log(0.96)); items `state`, `u`,
+   `c_med`, `c_drug` and `rr_scale`; events `start`, `success_p`,
+   `revision`, `success_r`, `death`, `age_band` and `horizon` with the
+   reactions of 10.12's design; outcomes `u` (QALYs), `c_med` (cost,
+   ongoing) and `c_drug` (cost, instant); discount rates exp(0.06) - 1
+   and exp(0.015) - 1 a year (hesim's continuous 0.06 and 0.015);
+   100,000 patients; the default seed.
+2. hesim's model: the vignette's transition matrix and eight transitions
+   with fixed parameters (rate 2; `omr`; the Weibull regression for
+   women aged 60; mortality as a piecewise exponential from 0, 5, 15
+   and 25 years, plus `omr` in revision; a fixed year in revision;
+   `rrr`), utilities 0, 0.85, 0.3 and 0.75, the prosthesis cost at the
+   start (`"starting"`), the revision's 5,294 a year; 400,000 patients,
+   `set.seed(2026)`, `sim_disease(max_t = 60, max_age = 120)`,
+   `sim_qalys(dr = 0.015, by_patient = TRUE, lys = TRUE)` and
+   `sim_costs(dr = 0.06, by_patient = TRUE)`; the revisions are the
+   paths into the revision state from another state.
+3. Rows: check "WARDEN simulation, other packages", source "hesim
+   <version> IndivCtstm, 400,000 patients; PEx Easy 100,000 patients",
+   model "Hip replacement, hesim's individual-level model (women aged
+   60)"; for each strategy "cost, discounted", "QALYs, discounted",
+   "life years, discounted" and "revisions per patient"; allowed three
+   standard errors of the difference.
+4. Article `pexeasy_validation.Rmd`: a section "Individual patients in
+   continuous time" at the end of the hesim chapter, saying what the
+   vignette models, how PEx Easy draws the times (the forward clock
+   with `qcond_weibullPH()`, death drawn again at each age band), the
+   sizes and the limit, the table, and that WARDEN 2.0.6's seeds gave
+   7% and 11% more revisions here (D103), which PEx Easy's copy
+   corrects. The illness-death section's table leaves these rows out;
+   the summary lists them "within 3 standard errors". The table of why
+   results differ gains a row on a simulation's random numbers.
+5. D149 records the decision ([discuss]: a function for the time to an
+   event whose rate changes at given times; the model as an example).
+6. The CSV is rewritten by the full cross-check at 11.9 (D144); the
+   block is run alone here, with the script's own helpers.
+
+Plan.
+
+1. Run the block alone in the scratchpad at small and full sizes.
+2. Put it into the script, then run the script's head and the block
+   alone again from the script's text (the same lines).
+3. The article section, the conventions row, the illness-death filter.
+4. D149, D103's pointer, 10.12's status, CLAUDE.md, this section.
+5. Code review of the block and the article text; commit and push.
+
+Plan review. The specification covers 10.12's design (model, hesim's
+run, the check) and D147's three items (block, article, decision). The
+check would fail with the old seeds (Standard's costs and revisions 4.0
+and 3.7 standard errors off), so it guards the correction. No test
+changes: the block is a development check, run in full at 11.9 with the
+rest (D144). Names start with `ithr_`, as `thr` and `thr_res` already
+hold the cohort example's.
+
+Done (11.8). The block, run alone at full size (PEx Easy took 213 s and
+hesim 6 s), agrees in all 8 numbers:
+
+| | PEx Easy | hesim | z |
+|---|---|---|---|
+| Cost, Standard | 512.75 | 512.40 | 0.15 |
+| Cost, NP1 | 611.16 | 610.91 | 0.20 |
+| QALYs, Standard | 15.398 | 15.414 | -0.74 |
+| QALYs, NP1 | 15.447 | 15.479 | -1.45 |
+| Life years, Standard | 18.673 | 18.693 | -0.75 |
+| Life years, NP1 | 18.683 | 18.720 | -1.41 |
+| Revisions per patient, Standard | 0.0623 | 0.0626 | -0.24 |
+| Revisions per patient, NP1 | 0.0166 | 0.0168 | -0.25 |
+
+Run from the script's own lines (its head and the block, with 2,000 PEx
+Easy patients and 10,000 hesim ones), it gives the standalone run's
+numbers. Its 8 rows went into the CSV after the illness-death rows,
+where the script writes them (7,353 numbers), so that the article's new
+table shows them until the full run of 11.9 writes the whole CSV again.
+The article (its new parts rendered alone): "Individual patients in
+continuous time" at the end of the hesim chapter, with the events in a
+table; the illness-death table without these rows; a row on a
+simulation's random numbers in the table of conventions. hesim's fixed
+times count from the time a patient enters the state even with the
+forward clock (`point_mass::trandom()` returns the lower bound plus the
+time), as the article says. The vignette's Weibull approximation of
+mortality is in a chunk that it does not run (`eval = FALSE`), so its
+PSA keeps the age bands; the specification had said otherwise, and the
+design above, D149 and the article were corrected. Against this hesim
+run, the old engine's numbers of 10.12 are 4.0 (Standard's costs)
+and 3.7 (its revisions) standard errors of the difference above hesim's
+(NP1's 2.8 and 3.0), so the check fails with them. No NEWS bullet (a
+development check and the article, as for the earlier cross-check
+batches); D149; D103's pointer to it; the vignette's full title in D102
+and D103.
+
+Code review (high): one finding, fixed. hesim's last row for a patient
+alive at year 60 is a censoring row from the patient's state to itself,
+so a patient still in revision then had a row from 3 to 3 that the count
+of revisions took as a revision (8 of Standard's 400,000 patients and 3
+of NP1's). The count now takes the rows into state 3 from another state.
+Run again at full size from the script's lines, hesim's revisions per
+patient are 0.062615 and 0.0167525 (were 0.062635 and 0.01676), z -0.24
+and -0.25 (the table above), the other six numbers the same; the CSV
+holds these rows. Against them, the old engine's revisions stay 3.7
+(Standard) and 3.0 (NP1) standard errors above hesim's.

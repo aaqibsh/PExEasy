@@ -57,6 +57,7 @@ eh_rows <- grepl("(probabilistic analysis|tabular input) vignette", results$mode
 eh_runs <- eh_rows & grepl("^(cost|QALYs), (.+ = |profile )", results$quantity)
 mlogit_rows <- grepl("multinomial logistic regression vignette", results$model)
 cea_rows <- grepl("hesim's cost-effectiveness analysis vignette", results$model)
+ithr_rows <- grepl("hesim's individual-level model", results$model)
 ```
 
 PEx Easy is checked against published analyses, against WARDEN's own
@@ -1315,8 +1316,8 @@ come from the disease paths it simulates. The limit for hesim is three
 standard errors of the difference between the two simulations.
 
 ```{r, echo = FALSE}
-show(results[results$check == "WARDEN simulation, other packages", ], "flexsurv or hesim",
-     allowed = "Allowed (3 SE)")
+show(results[results$check == "WARDEN simulation, other packages" & !ithr_rows, ],
+     "flexsurv or hesim", allowed = "Allowed (3 SE)")
 ```
 
 # Survival curves
@@ -1587,6 +1588,67 @@ The vignette ends with the expected value of individualized care, the gain
 from choosing the best strategy in each subgroup rather than one strategy
 for everyone. It needs a PSA of each subgroup, which PEx Easy does not run:
 its PSA is of the base case or of one scenario.
+
+## Individual patients in continuous time
+
+hesim's vignette "Time inhomogeneous Markov individual-level models"
+simulates the hip replacement model for women aged 60, one patient at a
+time, in continuous time, with every hazard in the time since the start
+("clock forward"). The primary operation succeeds at a rate of 2 a year, or
+the patient dies of it at the rate of a 2% risk in a year (−log(0.98)).
+After a successful operation, the prosthesis fails following the Weibull
+regression of the cohort model, and the patient dies at the women's
+mortality rate of their age band (60 to 64, 65 to 74, 75 to 84, and 85 and
+over). A revision takes a year, with the operative mortality added to the
+background, and a successful revision fails at the rate of a 4% risk in a
+year. The vignette draws 500 samples of the parameters for a PSA of 1,000
+patients; as in the other hesim checks, the parameters here take their
+expected values.
+
+In PEx Easy, the model is a patient-level simulation. Each patient's time
+of death is drawn at the start from the operative mortality, and drawn
+again from the new rate whenever the patient changes state and at each
+change of age band (5, 15 and 25 years after the start): as the rates are
+constant within each band, the times have the same distribution as
+hesim's. The time to revision, drawn when the primary operation succeeds,
+follows the Weibull curve in the time since the start, given that the
+prosthesis has not failed before (WARDEN's `qcond_weibullPH()`). A
+revision ends a year later, as in hesim, whose fixed times count from the
+time a patient enters the state even with the forward clock:
+
+| Event | What happens |
+|---|---|
+| (at the start) | `start` at 0, `success_p` at `rexp(1, ttr)`, `death` at `rexp(1, omr)`, `age_band` at 5 and `horizon` at 60 |
+| `start` | the prosthesis, an instant cost `c_drug`: `ifelse(strategy == "NP1", 579, 394)` |
+| `success_p` | `state` 2, utility `u` 0.85; `revision` at `time + qcond_weibullPH(runif(1), exp(lngamma), rr_scale, lower_bound = time)`; `death` moved to `time + rexp(1, mort)` |
+| `revision` | `state` 3, utility 0.3, an ongoing cost `c_med` of 5,294 a year; `success_r` at `time + 1`; `death` moved to `time + rexp(1, mort + omr)` |
+| `success_r` | `state` 4, utility 0.75, `c_med` 0; `revision` at `time + rexp(1, rrr)`; `death` moved to `time + rexp(1, mort)` |
+| `age_band` | `death` moved to `time + rexp(1, mort)` in states 2 and 4, to `time + rexp(1, mort + omr)` in state 3; while `time < 25`, the next `age_band` at `ifelse(time < 15, 15, 25)` |
+| `death`, `horizon` | the end |
+
+Here `mort` stands for the women's mortality,
+`ifelse(time < 5, mr_60, ifelse(time < 15, mr_65, ifelse(time < 25, mr_75, mr_85)))`,
+and `rr_scale` is an item, the Weibull regression's scale for a woman aged 60,
+`exp(cons + age_coef * 60 + np1_coef * (strategy == "NP1"))`. hesim
+discounts continuously, so its rates of 0.06 for costs and 0.015 for QALYs
+are entered as annual rates of exp(0.06) − 1 and exp(0.015) − 1. hesim
+simulates 400,000 patients (`IndivCtstm`, with
+`sim_disease(max_t = 60, max_age = 120)`) and PEx Easy 100,000. The limit
+is three standard errors of the difference between the two simulations; for
+the revisions per patient, which PEx Easy counts over all its patients, its
+standard error comes from the spread of hesim's patients' counts:
+
+```{r, echo = FALSE}
+show(results[ithr_rows, ], "hesim", allowed = "Allowed (3 SE)")
+```
+
+WARDEN 2.0.6 seeds its patients so that the first random numbers of
+consecutive patients are related. With those seeds, this model gave 7%
+(Standard) and 11% (NP1) more revisions than hesim and 2% higher costs with
+the standard prosthesis, whose costs and revisions were 4.0 and 3.7
+standard errors of the difference above hesim's numbers here: the check
+would fail. PEx Easy's copy of WARDEN gives each patient a stream of random
+numbers of its own (see `?run_sim`), and the numbers agree.
 
 # Partitioned survival
 
@@ -4119,6 +4181,7 @@ differently. These are the conventions that had to be matched above:
 | When in the cycle the cohort is counted | `correction`: `"trapezoid"` (default), `"start"` or `"end"` | heemod: `method = "life-table"`, `"beginning"` or `"end"`; hesim: `integrate_method`; the DARTH tutorial: its own weights at the cycle boundaries; WARDEN: continuously, between events; dampack's sensitivity analysis vignette: at the end of each cycle, and for life years at time 0 too; rdecision: at the end of each cycle, or with the half-cycle correction of `cycles()` (`hcc.pop`, `hcc.cost` and `hcc.QALY`, each on by default) the mean of the start and the end |
 | When a cycle is discounted | `discount_timing`: `"start"` (default) or `"end"`, by exact time | heemod: by whole periods unless `linear = TRUE`; hesim and the DARTH tutorial: at each counted point; WARDEN: continuously; rdecision: at the end of each cycle, or at its middle with the half-cycle correction |
 | How the discount rate is read | annual: (1 + *r*)^−*t*^ | hesim: a continuous rate, so log(1 + *r*); WARDEN: annual, applied continuously |
+| How a simulation's random numbers are drawn | from the simulation's seed, a stream of its own for each patient (L'Ecuyer-CMRG), the same in each strategy, so that the strategies are compared on the same draws | hesim: the session's random numbers, one after another, strategy by strategy and patient by patient; WARDEN 2.0.6 from CRAN: a seed for each patient made from the simulation's seed, which makes the first numbers of consecutive patients related (see *Individual patients in continuous time*) |
 | Ties between strategies in a PSA sample | exact maximum (the first strategy if values are equal) | BCEA: the same; dampack: random among values within 1e-5 |
 | How the EVPPI regression is fitted | of the net benefit at each threshold: a cubic regression spline with 10 knots, or the straight line if its GCV score is lower; GCV with a factor of 1.4 | mgcv: as set in `gam()`; voi: a cubic regression spline with five knots, GCV without the factor; given costs and effects, one regression of each, combined at each threshold |
 | How the EVPPI regression of a group is fitted | the tensor product of the parameters' cubic regression splines, five knots each (four for four parameters); GCV with a factor of 1.4, penalties between 1e-5 and 1e7 times the scale of the data; for five or more parameters, voi's Gaussian process on the first 5,000 samples at most | mgcv: as set in `gam()`, penalties without bounds; voi: the same tensor product with mgcv's knot placement, GCV without the factor; for more than four parameters the same Gaussian process, on every sample; dampack: mgcv's thin plate spline of each parameter and one interaction of all of them (`s()` and `ti()`), `k` basis functions each (at least 3, the number in its vignette), GCV without the factor, of each strategy's net benefit less that of the strategy with the highest mean |
