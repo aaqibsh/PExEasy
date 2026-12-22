@@ -126,6 +126,11 @@ page](https://aaqibsh.github.io/PExEasy/articles/about.html#report-a-problem).
 - `DECISIONS.md` in the repository gives the reasons for the main build
   decisions.
 
+## Who made PEx Easy
+
+PEx Easy was made by Claude, Anthropic's AI model, from the ideas of
+Muhammad Aaqib Shamim.
+
 ## WARDEN
 
 PExEasy includes the code of

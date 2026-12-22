@@ -706,6 +706,13 @@ test_that("the Help page holds the About card, and the website's address is DESC
   expect_match(url, .pex_site_url, fixed = TRUE)
 })
 
+test_that("the About card says who made PEx Easy", {
+  skip_if_not_installed("shiny")
+  expect_match(gsub("\\s+", " ", as.character(.pex_about_card())),
+               paste("It was made by Claude, Anthropic's AI model, from the ideas of",
+                     "Muhammad Aaqib Shamim."), fixed = TRUE)
+})
+
 test_that("the web sources check, save and script simulations without the installed package", {
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
                       full.names = TRUE)

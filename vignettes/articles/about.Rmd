@@ -119,10 +119,10 @@ Please give the version (in the app, *Help* > *About PEx Easy*; in R,
 `packageVersion("PExEasy")`), whether you used the web version, the app in
 R or the R functions, and the steps that lead to the problem.
 
-## Who makes PEx Easy
+## Who made PEx Easy
 
-PEx Easy's maintainer is not named for now; write through the routes above.
-PEx Easy includes the code of
+PEx Easy was made by Claude, Anthropic's AI model, from the ideas of Muhammad
+Aaqib Shamim. It includes the code of
 [WARDEN](https://CRAN.R-project.org/package=WARDEN), by Javier Sanchez
 Alvarez, with contributions from Gabriel Lemyre and Valerie Aponte Ribero,
 who are credited as its authors. They have not made or reviewed PEx Easy,

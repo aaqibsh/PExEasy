@@ -5894,6 +5894,10 @@ later), **Open** (needs your input before going further).
   site's pages, where a project name with a contact route (such as the
   repository's issues) may read better. CRAN still needs a named
   maintainer (D81).
+- **Update (D152):** the user is named, at their request, in a note
+  saying that Claude made PEx Easy from their ideas; they are not hiding
+  their identity, and the account's addresses stay. Their personal email
+  address stays out of the repository.
 
 ### D146. Simulations on the web, run on the user's computer — Adopted
 - **What:** the user's answer B1 (D143): before the launch, the web
@@ -6100,7 +6104,7 @@ later), **Open** (needs your input before going further).
   patients' paths). 11.7's tests check the streams themselves against
   `parallel::nextRNGStream()`.
 
-### D152. The launch information: an About page, a card in the app and version 1.0.0 — Adopted **[discuss]**
+### D152. The launch information: an About page, a card in the app and version 1.0.0 — Adopted
 - **What:** one page, *About PEx Easy* (`vignettes/articles/about.Rmd`,
   "About" in the site's menu), says what a visitor needs before using
   PEx Easy: what it is; how finished it is, with its known limitations;
@@ -6145,3 +6149,17 @@ later), **Open** (needs your input before going further).
   organization before the launch, or use a domain of the project's own;
   (6) the project's address, once created, goes into DESCRIPTION's
   maintainer.
+- **Decided:** the user's answers of 22 December 2026. (1) to (4):
+  "Approve as it and add a note like This website was made by Claude,
+  under the ideas of Muhammad Aaqib Shamim". The note reads "PEx Easy
+  was made by Claude, Anthropic's AI model, from the ideas of Muhammad
+  Aaqib Shamim": PEx Easy rather than the website, which also holds
+  WARDEN's articles, and the AI model named so that readers know what
+  Claude is. It is on the About page (*Who made PEx Easy*), in the
+  README, in the app's card and in the website's footer, which pkgdown
+  filled from DESCRIPTION: "Developed by PEx Easy maintainer, Javier
+  Sanchez Alvarez", as if WARDEN's author had made PEx Easy; the footer
+  now names WARDEN's author as its author (11.11). (5): the account's
+  addresses stay ("I am not hiding identity per se, no issues if
+  deciphered"); where the website is hosted is discussed next. (6) waits
+  for the address.

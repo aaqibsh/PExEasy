@@ -24117,3 +24117,41 @@ Results.
 - Not run (D144): the full suite and `R CMD check`, which passed at 11.9
   and which these changes reach only through DESCRIPTION's text (checked
   above); Firefox and WebKit, which the draft pull request runs.
+
+## 11.11 The note that Claude made PEx Easy (D152)
+
+The user's answer of 22 December 2026: "Approve as it and add a note
+like This website was made by Claude, under the ideas of Muhammad Aaqib
+Shamim".
+
+- **Design.** The note names PEx Easy rather than the website, whose
+  WARDEN articles Claude did not write, says "from the ideas of", and
+  names the AI model, so that readers know what Claude is. pkgdown's
+  footer read "Developed by PEx Easy maintainer, Javier Sanchez
+  Alvarez", from DESCRIPTION's authors, as if WARDEN's author had made
+  PEx Easy; the footer gets the note in its place, with WARDEN's
+  author named as WARDEN's.
+- **Specification.** "PEx Easy was made by Claude, Anthropic's AI
+  model, from the ideas of Muhammad Aaqib Shamim." (1) the app's card
+  *About PEx Easy*, after the kinds of model; (2) the About page, whose
+  section becomes *Who made PEx Easy* and keeps the WARDEN sentences;
+  (3) a README section *Who made PEx Easy*, before *WARDEN*; (4) the
+  footer of every page (`_pkgdown.yml`, `footer: components:
+  developed_by:`). DESCRIPTION's authors stay until the user decides
+  how PEx Easy's author is named there (11.12).
+- **Plan.** A test block in `test-pex_app_f.R` first; the card; the
+  page, README and footer; NEWS, D152, D145, CLAUDE.md, the index.
+- **Plan review.** The heading's anchor is linked nowhere. The card's
+  text is what the web check compares with R's, so the check's
+  expectations follow it; the user's personal email address appears
+  nowhere.
+- **Results.** The new block failed before the card's change and
+  passes after it, with the card's other two blocks (18 and 2
+  expectations). `check_pkgdown()` finds no problem, and
+  `pkgdown:::data_footer()` gives the note, with WARDEN linked to CRAN.
+  The page and README.md knit. The function index matches. A first
+  visit to the web app sends 54 distinct files, 62.3 MB (51.8 MB where
+  the host compresses), so the README's "about 65 MB" stands; its
+  largest file is `R.wasm`, 17.2 MB.
+- The web check in Chromium passed every step (172 s), the card's 5
+  paragraphs as R's, with the note.

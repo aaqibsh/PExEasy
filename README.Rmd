@@ -119,20 +119,25 @@ page](https://aaqibsh.github.io/PExEasy/articles/about.html#report-a-problem).
 - `DECISIONS.md` in the repository gives the reasons for the main build
   decisions.
 
+## Who made PEx Easy
+
+PEx Easy was made by Claude, Anthropic's AI model, from the ideas of Muhammad
+Aaqib Shamim.
+
 ## WARDEN
 
 PExEasy includes the code of
 [WARDEN](https://CRAN.R-project.org/package=WARDEN) (Workflows for Health
-Technology Assessments in R using Discrete EveNts) by Javier Sanchez
-Alvarez, with contributions from Gabriel Lemyre and Valerie Aponte Ribero:
-a toolkit for discrete event simulation, with or without resource
-constraints, for cost-effectiveness analysis. Its functions (`run_sim()` and
-the others) and articles work as in WARDEN, except that each simulated
-patient draws random numbers from a stream of its own, so simulations give
-other numbers than WARDEN's, and that a simulation stops with an error when a
-patient has more than 100,000 events in a strategy. PEx Easy runs its patient-level simulations with WARDEN's engine
-and is checked against it. WARDEN's authors have not made or reviewed PEx
-Easy. `?PExEasy` and `inst/COPYRIGHTS` give the details.
+Technology Assessments in R using Discrete EveNts) by Javier Sanchez Alvarez,
+with contributions from Gabriel Lemyre and Valerie Aponte Ribero: a toolkit
+for discrete event simulation, with or without resource constraints, for
+cost-effectiveness analysis. Its functions (`run_sim()` and the others) and
+articles work as in WARDEN, except that each simulated patient draws random
+numbers from a stream of its own, so simulations give other numbers than
+WARDEN's, and that a simulation stops with an error when a patient has more
+than 100,000 events in a strategy. PEx Easy runs its patient-level simulations
+with WARDEN's engine and is checked against it. WARDEN's authors have not made
+or reviewed PEx Easy. `?PExEasy` and `inst/COPYRIGHTS` give the details.
 
 ## Citation
 
