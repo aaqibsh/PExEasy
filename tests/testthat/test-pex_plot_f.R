@@ -456,7 +456,7 @@ test_that("an arrowhead's tip is where its arrow was aimed, and the margins are 
     v <- as.numeric(regmatches(h, gregexpr("(?<=[\" ])-?[0-9.]+(?=[\" ])", h, perl = TRUE))[[1]])
     aim <- v[3:4] - v[1:2]
     beyond <- v[5:6] - v[3:4]
-    expect_equal(sqrt(sum(beyond^2)), 8, tolerance = 0.2, scale = 1)
+    expect_lt(abs(sqrt(sum(beyond^2)) - 8), 0.2)
     expect_lt(abs(beyond[1] * aim[2] - beyond[2] * aim[1]) / sqrt(sum(aim^2)), 0.2)
     expect_gt(sum(beyond * aim), 0)
   }

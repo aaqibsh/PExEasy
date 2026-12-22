@@ -22,6 +22,17 @@ library(PExEasy)
 results <- read.csv("pexeasy-validation.csv")
 results$relative <- abs(results$difference) / pmax(1, abs(results$reference))
 is_exact <- function(g) all(abs(g$difference) <= 1e-9 * pmax(1, abs(g$reference)))
+# The numbers that depend on chance, each allowed n_se standard errors of its
+# difference, as in tools/pex_crossvalidate.R (see "Numbers that depend on
+# chance"), and their differences in standard errors.
+n_se <- 4
+chance_checks <- c("WARDEN microsimulation", "WARDEN microsimulation, time in state",
+                   "WARDEN simulation, closed forms", "WARDEN simulation, other packages",
+                   "heemod PSA", "hesim PSA", "flexsurv PSA", "flexsurvcure PSA",
+                   "rdecision PSA", "EVPI, closed form", "EVPPI and EVSI, closed forms",
+                   "EVSI, closed forms", "EVPPI and EVSI standard errors")
+chance <- results[results$check %in% chance_checks, ]
+chance_z <- chance$difference / (chance$allowed / n_se)
 versions <- unique(regmatches(results$source, regexpr("^[A-Za-z]+ [0-9][0-9.]*", results$source)))
 
 num <- function(x) vapply(x, format, "", digits = 10, big.mark = ",")
@@ -102,17 +113,9 @@ overview <- do.call(rbind, lapply(split(results, factor(key, unique(key))), func
                     "within rdecision's tolerance (see below)"
                   else if (g$check[1] == "published, within rdecision's tolerances")
                     "within the tolerances of rdecision's tests (see below)"
-                  else if (g$check[1] == "WARDEN microsimulation") "within 1.96 standard errors"
-                  else if (g$check[1] %in% c("WARDEN microsimulation, time in state",
-                                             "hesim PSA", "heemod PSA", "flexsurv PSA",
-                                             "flexsurvcure PSA", "rdecision PSA",
-                                             "WARDEN simulation, closed forms",
-                                             "WARDEN simulation, other packages",
-                                             "EVSI, closed forms", "EVPI, closed form",
-                                             "EVPPI and EVSI, closed forms"))
-                    "within 3 standard errors"
                   else if (g$check[1] == "EVPPI and EVSI standard errors")
-                    "within 3 Monte Carlo standard errors (see below)"
+                    "within 4 Monte Carlo standard errors (see below)"
+                  else if (g$check[1] %in% chance_checks) "within 4 standard errors"
                   else if (g$check[1] %in% c("flexsurv fit", "flexsurvcure fit",
                                              "flexsurvcure stop", "flexsurvspline fit"))
                     "within the optimizers' tolerance (see below)"
@@ -147,6 +150,60 @@ one in a billion: the remaining differences, of the order of 1e-12 or less,
 come from adding up the same numbers in a different order. The relative
 difference is the difference divided by the reference value (or by 1 for
 values below 1, such as probabilities).
+
+## Numbers that depend on chance
+
+```{r, include = FALSE}
+p_beyond <- function(k) 2 * stats::pnorm(-k)
+bonferroni <- function(rate) sprintf("%.2f", stats::qnorm(1 - rate / (2 * nrow(chance))))
+```
+
+`r nrow(chance)` of the numbers depend on chance: averages over simulated
+patients, summaries of probabilistic analyses and Monte Carlo estimates of
+the value of information, each compared with an exact value or with another
+package's own estimate. Each agrees if its difference from the reference is
+at most four standard errors of that difference.
+
+The limit of four comes from judging all of them together. If PEx Easy were
+exactly right, each of these numbers would still differ by more than three
+standard errors once in `r num(round(1 / p_beyond(3)))` times, so
+`r sprintf("%.2f", nrow(chance) * p_beyond(3))` of them would on average:
+were they independent, a limit of three would fail a correct program in
+`r sprintf("%.0f%%", 100 * (1 - (1 - p_beyond(3))^nrow(chance)))` of its runs. A difference of
+more than four standard errors happens about once in
+`r num(signif(1 / p_beyond(n_se), 2))` times, and the chance that any of
+the `r nrow(chance)` numbers has one is at most
+`r sprintf("%.1f%%", 100 * nrow(chance) * p_beyond(n_se))` (Bonferroni's
+bound, which holds however the numbers depend on one another). This is the
+usual correction for many comparisons: for an overall chance of 5% it gives
+a limit of `r bonferroni(0.05)` standard errors, and for 1% a limit of
+`r bonferroni(0.01)`.
+
+The price of a wider limit is that a real difference must be larger to be
+seen: one of four standard errors passes half the time, where a limit of
+three would catch it 84% of the time. The hip replacement model of hesim,
+the check that found that WARDEN 2.0.6's random numbers were related,
+therefore simulates enough patients for that error to be 4.6 to 5.3
+standard errors (see *Individual patients in continuous time*).
+
+The differences behave as chance predicts. The number of them beyond two
+standard errors is `r sum(abs(chance_z) > 2)`, where chance alone gives
+`r sprintf("%.1f", nrow(chance) * p_beyond(2))` on average, the number
+beyond three is `r sum(abs(chance_z) > 3)`, where it gives
+`r sprintf("%.2f", nrow(chance) * p_beyond(3))`, and the largest difference
+is `r sprintf("%.2f", max(abs(chance_z)))` standard errors. The limit was
+three standard errors (1.96 for one microsimulation) until each simulated
+patient was given a random number stream of its own (see `?run_sim`). The new streams moved one
+number, the discounted cost at death in year 5 of the exponential model
+(see *Closed forms*), to 3.07 standard errors below its exact value. That
+cost is exactly what the patients' simulated times of death give, and those
+times follow the exponential distribution (Kolmogorov–Smirnov test,
+p = 0.17; deaths in each year, chi-squared test, p = 0.26): by chance,
+fewer patients died in year 5 than expected, 1,016 against 1,117.
+
+Two regressions fitted to the same samples are a different case: their
+estimates differ by method, not by chance, and are allowed two of PEx Easy's
+standard errors, as described with them (dampack and voi).
 
 # Published models
 
@@ -326,9 +383,15 @@ show(results[results$check == "WARDEN cohort", ], "WARDEN")
 
 The same model can be run as a microsimulation: each simulated person moves
 between states at random once a year, until death or year 30. The averages
-converge to the cohort results as the number of people grows. With 20,000
-people per arm (about 30 seconds) every average is within 1.96 standard errors
-of PEx Easy's result:
+converge to the cohort results as the number of people grows.
+
+```{r, include = FALSE}
+micro_rows <- results[results$check == "WARDEN microsimulation", ]
+micro_z <- max(abs(micro_rows$difference) / (micro_rows$allowed / n_se))
+```
+
+With 20,000 people per arm (about 30 seconds) every average is within
+`r sprintf("%.1f", micro_z)` standard errors of PEx Easy's result:
 
 ```{r, eval = FALSE}
 micro_inputs <- markov_inputs |>
@@ -358,8 +421,7 @@ Each person's totals are added up from the event-level results in
 `micro$merged_df` and then averaged:
 
 ```{r, echo = FALSE}
-show(results[results$check == "WARDEN microsimulation", ], "WARDEN",
-     allowed = "Allowed (1.96 SE)")
+show(micro_rows, "WARDEN", allowed = "Allowed (4 SE)")
 ```
 
 # heemod
@@ -497,11 +559,11 @@ show(results[eh_runs, ], "heemod")
 
 The means of the probabilistic analyses, the standard deviations of the
 differences, the mean incremental net monetary benefits and the
-probabilities of being cost-effective agree within three standard errors of
+probabilities of being cost-effective agree within four standard errors of
 their difference:
 
 ```{r, echo = FALSE}
-show(results[eh_rows & results$check == "heemod PSA", ], "heemod", allowed = "Allowed (3 SE)")
+show(results[eh_rows & results$check == "heemod PSA", ], "heemod", allowed = "Allowed (4 SE)")
 ```
 
 heemod's vignette "Survival models" was run unchanged too. It defines
@@ -787,18 +849,14 @@ table compares PEx Easy's results with these factors.
 
 ```{r, include = FALSE}
 sst_rows <- results[results$check == "WARDEN microsimulation, time in state", ]
-sst_z <- max(abs(sst_rows$difference) / (sst_rows$allowed / 3))
+sst_z <- max(abs(sst_rows$difference) / (sst_rows$allowed / n_se))
 ```
 
 With 10,000 people per arm (about four minutes), every average is within
-`r sprintf("%.1f", sst_z)` standard errors of PEx Easy's result. The limit is
-three standard errors rather than 1.96 because the 20 averages are judged
-together: if the two agreed exactly, the chance that at least one of the 20
-would still differ by more than the limit is at most about 5% with three
-standard errors, but up to 64% with 1.96.
+`r sprintf("%.1f", sst_z)` standard errors of PEx Easy's result:
 
 ```{r, echo = FALSE}
-show(sst_rows, "WARDEN", allowed = "Allowed (3 SE)")
+show(sst_rows, "WARDEN", allowed = "Allowed (4 SE)")
 ```
 
 # Starting shares that differ by strategy
@@ -1227,7 +1285,7 @@ continuously at rate ρ = log(1.035), 1/(0.08 + ρ); a cost of 10,000 at death
 is worth 10,000 × 0.08/(0.08 + ρ). With a Weibull time to death (shape 1.4,
 scale 14), the life expectancy is 14 Γ(1 + 1/1.4), and the discounted values
 are integrals of the survival curve times exp(−ρt), computed numerically.
-With 20,000 simulated patients, each mean is within three Monte Carlo
+With 20,000 simulated patients, each mean is within four Monte Carlo
 standard errors (from the patients' own totals) of its exact value. So are
 the results of each year of the exponential model (year k runs from time
 k − 1 up to k), whose standard errors come from the distribution of the time
@@ -1238,7 +1296,7 @@ alive at time t is exp(−0.08t):
 ```{r, echo = FALSE}
 closed <- results$check == "WARDEN simulation, closed forms"
 recurring <- startsWith(results$model, "Recurring exacerbations")
-show(results[closed & !recurring, ], "Exact", allowed = "Allowed (3 SE)")
+show(results[closed & !recurring, ], "Exact", allowed = "Allowed (4 SE)")
 ```
 
 The cost at death checks one-off outcomes, which are counted at the event
@@ -1262,10 +1320,10 @@ gamma distribution of l by numerical integration. Both strategies use each
 patient's draws (common random numbers), so the differences between them,
 whose standard errors come from the patients' paired results, are far more
 precise than either strategy's means. With 20,000 patients, every number is
-within three standard errors of its exact value:
+within four standard errors of its exact value:
 
 ```{r, echo = FALSE}
-show(results[closed & recurring, ], "Exact", allowed = "Allowed (3 SE)")
+show(results[closed & recurring, ], "Exact", allowed = "Allowed (4 SE)")
 ```
 
 WARDEN draws at most the 99.99% quantile of the count of exacerbations
@@ -1312,12 +1370,12 @@ fixed parameters: `totlos.fs()` integrates the transition probabilities to
 integrate `pmatrix.fs()`'s probabilities times exp(−ρt) numerically. hesim
 (Incerti and Jansen 2021) simulates 20,000 patients of its own through the
 same model (`IndivCtstm` with `clock = "forward"`); each patient's times
-come from the disease paths it simulates. The limit for hesim is three
+come from the disease paths it simulates. The limit for hesim is four
 standard errors of the difference between the two simulations.
 
 ```{r, echo = FALSE}
 show(results[results$check == "WARDEN simulation, other packages" & !ithr_rows, ],
-     "flexsurv or hesim", allowed = "Allowed (3 SE)")
+     "flexsurv or hesim", allowed = "Allowed (4 SE)")
 ```
 
 # Survival curves
@@ -1427,7 +1485,7 @@ knitr::kable(data.frame(
 
 Both models were then run with 5,000 samples: hesim with its own random
 draws, PEx Easy with its seeded samples. Their summaries are random, so they
-agree when they differ by less than three standard errors of the
+agree when they differ by less than four standard errors of the
 difference:
 
 ```{r, echo = FALSE}
@@ -1435,7 +1493,7 @@ psa_rows <- results[results$check == "hesim PSA" & !spline_rows & !mlogit_rows, 
 knitr::kable(data.frame(Quantity = psa_rows$quantity, Strategy = psa_rows$strategy,
                         "PEx Easy" = num(psa_rows$pex), hesim = num(psa_rows$reference),
                         Difference = dif(psa_rows$difference),
-                        "Allowed (3 SE)" = dif(psa_rows$allowed), check.names = FALSE),
+                        "Allowed (4 SE)" = dif(psa_rows$allowed), check.names = FALSE),
              row.names = FALSE, align = "llrrrr")
 # The same PSA with the coefficients drawn independently.
 spread <- function(model) {
@@ -1550,7 +1608,7 @@ is the mean of the same draws:
 
 ```{r, echo = FALSE}
 show(results[mlogit_rows & results$check == "hesim PSA", ], "hesim",
-     allowed = "Allowed (3 SE)")
+     allowed = "Allowed (4 SE)")
 ```
 
 ## Cost-effectiveness analysis
@@ -1632,22 +1690,25 @@ and `rr_scale` is an item, the Weibull regression's scale for a woman aged 60,
 `exp(cons + age_coef * 60 + np1_coef * (strategy == "NP1"))`. hesim
 discounts continuously, so its rates of 0.06 for costs and 0.015 for QALYs
 are entered as annual rates of exp(0.06) − 1 and exp(0.015) − 1. hesim
-simulates 400,000 patients (`IndivCtstm`, with
-`sim_disease(max_t = 60, max_age = 120)`) and PEx Easy 100,000. The limit
-is three standard errors of the difference between the two simulations; for
+simulates 1,000,000 patients (`IndivCtstm`, with
+`sim_disease(max_t = 60, max_age = 120)`) and PEx Easy 200,000. The limit
+is four standard errors of the difference between the two simulations; for
 the revisions per patient, which PEx Easy counts over all its patients, its
 standard error comes from the spread of hesim's patients' counts:
 
 ```{r, echo = FALSE}
-show(results[ithr_rows, ], "hesim", allowed = "Allowed (3 SE)")
+show(results[ithr_rows, ], "hesim", allowed = "Allowed (4 SE)")
 ```
 
 WARDEN 2.0.6 seeds its patients so that the first random numbers of
-consecutive patients are related. With those seeds, this model gave 7%
-(Standard) and 11% (NP1) more revisions than hesim and 2% higher costs with
-the standard prosthesis, whose costs and revisions were 4.0 and 3.7
-standard errors of the difference above hesim's numbers here: the check
-would fail. PEx Easy's copy of WARDEN gives each patient a stream of random
+consecutive patients are related. With those seeds, this model gave 6%
+(Standard) and 12% (NP1) more revisions than hesim and 2% higher costs with
+the standard prosthesis. With 100,000 patients in PEx Easy and 400,000 in
+hesim, the standard prosthesis's costs and revisions were 4.0 and 3.7
+standard errors of the difference above hesim's, close to the limit; with
+the numbers of patients here, the costs and revisions of both prostheses
+would be 4.6 to 5.3 standard errors above hesim's, and the check would
+fail. PEx Easy's copy of WARDEN gives each patient a stream of random
 numbers of its own (see `?run_sim`), and the numbers agree.
 
 # Partitioned survival
@@ -1731,14 +1792,14 @@ parameters whose standard errors and correlations come from the fit's
 covariance matrix, `pex_set_covariance(model, vcov(fit))`; hesim draws them
 from the same multivariate normal distribution (`uncertainty = "normal"`).
 With 2,000 samples each, counted at the start of each cycle, the summaries
-agree within three standard errors of their difference:
+agree within four standard errors of their difference:
 
 ```{r, echo = FALSE}
 sp_psa_rows <- results[spline_rows & results$check == "hesim PSA", ]
 knitr::kable(data.frame(Quantity = sp_psa_rows$quantity, Strategy = sp_psa_rows$strategy,
                         "PEx Easy" = num(sp_psa_rows$pex), hesim = num(sp_psa_rows$reference),
                         Difference = dif(sp_psa_rows$difference),
-                        "Allowed (3 SE)" = dif(sp_psa_rows$allowed), check.names = FALSE),
+                        "Allowed (4 SE)" = dif(sp_psa_rows$allowed), check.names = FALSE),
              row.names = FALSE, align = "llrrrr")
 ```
 
@@ -1849,7 +1910,7 @@ them from the multivariate normal distribution that flexsurv's
 `r format(10000, big.mark = ",")` draws each, of a Weibull curve whose shape
 also depends on the group (six parameters) and of the generalized gamma,
 the mean and the standard deviation of each group's survival at 1, 3 and 5
-years agree within three standard errors of their difference:
+years agree within four standard errors of their difference:
 
 ```{r, echo = FALSE}
 fs_psa <- results[results$check == "flexsurv PSA", ]
@@ -1905,7 +1966,7 @@ back into a share with `plogis()`, `exp(-exp())` or `pnorm()`. With
 with the logistic link and of the lognormal model with the log(−log) link,
 the mean and the standard deviation of each group's survival at 1, 3 and 5
 years and of its cure fraction agree with those of flexsurv's
-`normboot.flexsurvreg()` within three standard errors of their difference:
+`normboot.flexsurvreg()` within four standard errors of their difference:
 
 ```{r, echo = FALSE}
 cure_psa <- results[results$check == "flexsurvcure PSA", ]
@@ -2856,12 +2917,12 @@ a gamma parameter with the Dirichlet's parameter as its mean and the square
 root of it as its standard error, which make its shape that parameter and
 its scale 1. With 10,000 samples in PEx Easy, each strategy's mean cost and
 effect and the standard deviations of the incremental cost and effect agree
-within three standard errors of their difference:
+within four standard errors of their difference:
 
 ```{r, echo = FALSE}
 sm_psa <- results$check == "rdecision PSA"
 show(results[sm_psa & grepl("rdecision's vignette", results$model), ],
-     "rdecision", "Allowed (3 SE)")
+     "rdecision", "Allowed (4 SE)")
 ```
 
 The HIV vignette also shows the 1,000 runs of the workbook of Briggs et al.
@@ -2873,11 +2934,11 @@ the difference below the workbook's, and 0.2 with
 `correction = "trapezoid"`. PEx Easy's example as it is, whose relative risk
 has the median 0.509, with that correction and its medical costs drawn as
 two inputs each, as in the vignette, agrees with the workbook's runs within
-three standard errors:
+four standard errors:
 
 ```{r, echo = FALSE}
 show(results[sm_psa & startsWith(results$source, "Briggs"), ],
-     "Briggs et al.", "Allowed (3 SE)")
+     "Briggs et al.", "Allowed (4 SE)")
 ```
 
 # Budget impact
@@ -3635,13 +3696,13 @@ from a normal distribution for a study of *u* with a standard deviation of
 
 ```{r, echo = FALSE}
 cf_rows <- results[results$check == "EVSI, closed forms", ]
-cf_se <- cf_rows$difference / (cf_rows$allowed / 3)
+cf_se <- cf_rows$difference / (cf_rows$allowed / n_se)
 knitr::kable(data.frame(Study = sub("^[^:]*: ", "", cf_rows$quantity),
                         People = cf_rows$strategy,
                         "PEx Easy, mean of 12" = num(cf_rows$pex), Exact = num(cf_rows$reference),
                         Difference = dif(cf_rows$difference),
                         "Standard errors" = sprintf("%.1f", cf_se),
-                        "Allowed (3 SE)" = dif(cf_rows$allowed), check.names = FALSE),
+                        "Allowed (4 SE)" = dif(cf_rows$allowed), check.names = FALSE),
              row.names = FALSE, align = "lrrrrrr")
 ```
 
@@ -3729,7 +3790,7 @@ root mean square over the samples, is compared with mgcv's
 of voi's own draws: voi's internal function `fitted_rep_gam()` on mgcv's
 fits, 20,000 draws, each giving the value that voi's `calc_evppi()`
 computes. PEx Easy's standard errors come from 20,000 draws and from its
-default 1,000, and agree if they are within three Monte Carlo standard
+default 1,000, and agree if they are within four Monte Carlo standard
 errors: the standard deviation *s* of *B* draws varies by
 *s*^2^ (*κ* − 1) / (4*B*), with *κ* the kurtosis of voi's values. The pairs
 of parameters are ones for which mgcv's search and PEx Easy's stop at the
@@ -3890,8 +3951,8 @@ vo_outputs <- function(q) ifelse(grepl("net benefit", q), "net benefit", "costs 
 vo_up <- function(x) sprintf("%.2f", ceiling(100 * x) / 100)
 vo_pct <- function(x) paste0(vo_up(100 * x), "%")
 vo_rel <- function(rows) abs(rows$difference) / rows$reference
-vo_exact_se <- vo_exact$allowed / 3
-vo_closed_se <- vo_closed$allowed / 3
+vo_exact_se <- vo_exact$allowed / n_se
+vo_closed_se <- vo_closed$allowed / n_se
 vo_p1 <- vo_evppi[vo_evppi$strategy == "p1", ]
 vo_evsi_gap <- vo_evsi[which.max(vo_rel(vo_evsi)), ]
 ```

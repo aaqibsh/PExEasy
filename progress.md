@@ -23902,3 +23902,74 @@ Outcomes of the findings.
 Left for the user: the two test changes (the tree's expected
 `c(1, 3.5, 2.25)`; the plot's `expect_lt()`), how to report the
 cross-check's chance row, and Actions for the draft pull request.
+
+The user's answers (22 December 2026).
+
+1. The two test changes: "Change both (Recommended)". Applied: the
+   tree's test expects `c(1, 3.5, 2.25)`, the plot's test
+   `expect_lt(abs(sqrt(sum(beyond^2)) - 8), 0.2)`; their files pass
+   (256 and 373 expectations, no warnings).
+2. The cross-check's chance row: "Is 4 se defendable, if yes say so
+   and make this criteria now, if not let it be 3 and explain and or
+   justify the differences convincing the reader". Four is defensible
+   and is now the limit (D151).
+3. Actions: "Tell me how to do it I have to". The steps were given;
+   the draft pull request waits for them.
+
+The limit of four standard errors (D151).
+
+Specification.
+
+1. `tools/pex_crossvalidate.R`: `n_se <- 4`, explained where it is
+   defined, in the 23 limits of numbers that depend on chance (13
+   checks, 279 numbers), where 22 had 3 and one 1.96; the two
+   regressions keep 2 of PEx Easy's standard errors.
+2. hesim's individual-level hip replacement model: 200,000 patients in
+   PEx Easy and 1,000,000 in hesim, so that a bias such as that of
+   WARDEN 2.0.6's seeds stays well beyond the new limit; the block
+   then removes its objects, which the rest of the script does not
+   use (a million patients' paths).
+3. The validation article: a section "Numbers that depend on chance"
+   (why four, what the differences look like, what the wider limit
+   costs, the row that led to it, the regressions' tolerance); every
+   section's words, column labels and computed differences in
+   standard errors (`n_se`); the hip replacement section's sizes.
+4. NEWS: the EVPPI and EVSI standard errors agree within four Monte
+   Carlo standard errors.
+
+Plan. The script cannot change while the full run reads it: the run
+starts after item 1, the hip replacement block runs alone with item 2's
+sizes, and its 8 rows replace the run's before item 2 goes into the
+script. The several-core rows are spliced in as before.
+
+Plan review. The rows that do not depend on chance keep their limits:
+the ratio of each row's new limit to its old one must be 4/3 (4/1.96
+for the microsimulation) in the 13 checks and 1 elsewhere, with the
+same numbers compared, but for the hip replacement rows.
+
+Results.
+
+- The full cross-check with `n_se <- 4` (48.5 minutes): 7,333 numbers,
+  all agree; with the 21 several-core rows spliced in as before, 7,354.
+  Every number compared but the hip replacement rows is the same as in
+  the run with three standard errors, and every limit is as intended:
+  4/3 of before in the 13 checks (4/1.96 in the microsimulation's 6
+  rows), as before elsewhere.
+- The hip replacement block alone at the new sizes (10.5 minutes,
+  where the old sizes took 3.8, under a 6.5 GB limit on its memory):
+  its 8 numbers are within 0.7 standard errors of hesim's (from -0.66
+  to 0.49), and replace the run's. Against them, the biases of the old
+  seeds (10.12's run, 100,000 patients) are 5.26 and 4.63 standard
+  errors for the standard prosthesis's costs and revisions and 5.16
+  and 4.67 for NP1's, where the old sizes gave 4.01 and 3.68 for the
+  standard prosthesis.
+- The 279 differences that depend on chance: 5 beyond two standard
+  errors (12.7 expected), 1 beyond three (3.07, the cost at death in
+  year 5; 0.75 expected), standard deviation 0.9.
+- The article renders (22 s), with its numbers from the CSV: 279
+  numbers, 0.75 beyond three standard errors on average (53% of the
+  runs, were they independent), at most 1.8% with one beyond four,
+  limits of 3.75 and 4.13 for 5% and 1%; the microsimulation's
+  averages within 0.9 standard errors, the time in state's within 2.0.
+- CLAUDE.md (7,354 numbers), D151, NEWS (four Monte Carlo standard
+  errors for the EVPPI's and EVSI's).

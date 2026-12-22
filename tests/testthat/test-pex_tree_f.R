@@ -592,7 +592,7 @@ test_that("the diagram draws a strategy's tree from left to right", {
   expect_equal(lay$depth, c(0, 1, 2, 2, 2, 1, 2, 2))
   expect_equal(lay$row[match(c("Cured", "Side effect", "Relapse", "Hospital", "Home"), lay$name)],
                0:4)
-  expect_equal(lay$row[match(c("Respond", "No response", "Start"), lay$name)], c(1, 2.25, 3.5))
+  expect_equal(lay$row[match(c("Respond", "No response", "Start"), lay$name)], c(1, 3.5, 2.25))
   one <- pex_diagram_svg(tree_one_node())
   expect_identical(c(count(one, "<rect "), count(one, "<circle "), count(one, "class=\"en\"")),
                    c(1L, 0L, 1L))

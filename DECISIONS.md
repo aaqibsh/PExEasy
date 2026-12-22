@@ -6063,3 +6063,39 @@ later), **Open** (needs your input before going further).
   cycles), which would also refuse models that someone needs; (2) the
   event limit as a setting of simulation models, for models that need
   more.
+
+### D151. One limit for the numbers that depend on chance: four standard errors — Adopted
+- **What:** the cross-check's 279 numbers that depend on chance (13
+  checks: the simulations' averages, the PSAs' summaries, Monte Carlo
+  estimates of the EVPI, EVPPI and EVSI and their standard errors)
+  agree within four standard errors of their difference (`n_se` in
+  `tools/pex_crossvalidate.R`), where they had three, and one
+  microsimulation 1.96. The regressions of the same samples (dampack's
+  and voi's EVPPI, 75 numbers) keep two of PEx Easy's standard errors:
+  they differ by method, not by chance. hesim's individual-level hip
+  replacement model is simulated with 200,000 patients in PEx Easy and
+  1,000,000 in hesim (were 100,000 and 400,000).
+- **Why:** the user's decision (22 December 2026: "Is 4 se
+  defendable, if yes say so and make this criteria now"). The numbers
+  are judged together: at three, 0.75 of 279 correct numbers fall
+  outside in an average run, and a correct program would fail about
+  half its runs (were they independent); at four, the chance that any
+  does is at most 1.8% (Bonferroni, whatever their dependence), the
+  usual correction for 279 comparisons (3.75 for 5%, 4.13 for 1%).
+  11.9's rerun met it: with D103's streams, the discounted cost at
+  death in year 5 of the exponential model was 3.07 standard errors
+  below its exact value, by chance (the engine's cost is the one of
+  its times of death, which fit the exponential: Kolmogorov-Smirnov
+  p = 0.17, deaths in each year chi-squared p = 0.26). The 279
+  differences fit chance: 5 beyond two standard errors (12.7
+  expected), 1 beyond three (0.75), standard deviation 0.9.
+- **How:** a wider limit sees less: a bias of four standard errors
+  passes half the time, where three catches it 84% of the time. The
+  hip replacement check guards D103's correction: WARDEN 2.0.6's seeds
+  put its standard prosthesis's costs and revisions 4.01 and 3.68
+  standard errors above hesim's, at the new limit. With 200,000 and
+  1,000,000 patients, the costs and revisions of both prostheses would
+  be 4.6 to 5.3 standard errors above, for about 7 more minutes of
+  the script's 50; the block then removes its objects (a million
+  patients' paths). 11.7's tests check the streams themselves against
+  `parallel::nextRNGStream()`.

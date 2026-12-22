@@ -15,10 +15,9 @@ suppressMessages(devtools::load_all(quiet = TRUE))
 
 # One row per compared number. `allowed` is the largest difference that still
 # counts as agreement: half the last published digit for published numbers,
-# floating-point error for exact comparisons, 1.96 standard errors for the
-# microsimulation (3 for the 20 numbers of the one with time in a state),
-# three standard errors of the difference between two PSAs, for curves fitted
-# to data what two optimizers stopping near the same maximum can differ by
+# floating-point error for exact comparisons, n_se standard errors of the
+# difference for every number that depends on chance (see n_se), for curves
+# fitted to data what two optimizers stopping near the same maximum can differ by
 # (1e-5 for estimates, 0.01% for standard errors, 1e-6 for log-likelihoods;
 # 0.001 for a cure fraction that falls towards 0), and for patient data
 # rebuilt from published curves the reconstruction errors that Guyot et al.
@@ -34,6 +33,16 @@ compare <- function(check, source, model, quantity, strategy, pex, reference,
              allowed = allowed, agree = abs(pex - reference) <= allowed)
 }
 exact <- function(x) 1e-9 * pmax(1, abs(x))
+# Numbers that depend on chance (a simulation's averages, a PSA's summaries,
+# Monte Carlo estimates of the EVPI, EVPPI and EVSI, each compared with an
+# exact value or another package's estimate) agree within n_se standard errors
+# of their difference. The article judges about 280 of them together: with 3,
+# about one of them would differ by more by chance in most runs; with 4, the
+# chance that any does is at most about 2% (Bonferroni), however they depend
+# on one another. The estimates of two regressions of the same samples differ
+# by method, not by chance, and keep their tolerance of two of PEx Easy's
+# standard errors (dampack's and voi's EVPPI).
+n_se <- 4
 has <- function(...) {
   all(vapply(c(...), requireNamespace, logical(1), quietly = TRUE))
 }
@@ -216,7 +225,7 @@ micro_check <- function(column, quantity, pex) {
   compare("WARDEN microsimulation",
           paste0(warden_source, ", ", format(n_people, big.mark = ","), " people"),
           "WARDEN Markov article", quantity, warden_pex$strategy, pex,
-          unname(m), unname(1.96 * se))
+          unname(m), unname(n_se * se))
 }
 checks$warden_micro <- rbind(
   micro_check("costs", "cost, discounted continuously", warden_pex$cost * kappa),
@@ -301,8 +310,7 @@ sst_totals <- stats::aggregate(
   data = as.data.frame(sst_micro$merged_df), FUN = sum)
 # Continuous discounting: a year of ongoing rewards gets kappa times the
 # factor of its start, and a one-off reward at the end of a year (when people
-# move) 1 / 1.03 times it. The 20 numbers are compared at once, so each may
-# differ by 3 standard errors (a 0.3% chance each, about 5% for all 20).
+# move) 1 / 1.03 times it.
 sst_check <- function(column, quantity, pex) {
   x <- sst_totals[[column]]
   m <- tapply(x, sst_totals$arm, mean)[sst_pex$strategy]
@@ -310,7 +318,7 @@ sst_check <- function(column, quantity, pex) {
   compare("WARDEN microsimulation, time in state",
           paste0(warden_source, ", ", format(sst_people, big.mark = ","), " people"),
           "Sick-Sicker, progression by time spent Sick", quantity, sst_pex$strategy, pex,
-          unname(m), unname(3 * se))
+          unname(m), unname(n_se * se))
 }
 checks$warden_time_in_state <- rbind(
   sst_check("costs_undisc", "cost, undiscounted", sst_pex$cost_undisc),
@@ -1640,7 +1648,7 @@ mc_rows <- function(label, res, quantity, column, reference, outcome = NULL) {
   compare("WARDEN simulation, closed forms",
           paste0("Expected value of the model's distribution, ",
                  format(n, big.mark = ","), " patients"),
-          label, quantity, p$strategy[1], mean(x), reference, 3 * stats::sd(x) / sqrt(n))
+          label, quantity, p$strategy[1], mean(x), reference, n_se * stats::sd(x) / sqrt(n))
 }
 rho <- log(1.035)
 one_death <- function(time_formula, parameters, patients = 20000L) {
@@ -1713,7 +1721,7 @@ expo_year <- function(quantity, pex, h, k) {
   }
   m1 <- moment(1)
   compare("WARDEN simulation, closed forms", expo_source, "Exponential death (rate 0.08)",
-          quantity, "All", pex, m1, 3 * sqrt((moment(2) - m1^2) / expo_n))
+          quantity, "All", pex, m1, n_se * sqrt((moment(2) - m1^2) / expo_n))
 }
 expo_death <- expo$cycles_by_category[expo$cycles_by_category$category == "c_death", ]
 expo_alive <- function(t) expo$survival$alive[findInterval(t, expo$survival$time)]
@@ -1727,7 +1735,7 @@ checks$des_closed_years <- do.call(rbind, lapply(c(1, 5, 10, 20), function(k) {
               \(t) ifelse(t >= k - 1 & t < k, 10000 * exp(-rho * t), 0), k),
     compare("WARDEN simulation, closed forms", expo_source, "Exponential death (rate 0.08)",
             paste0("share alive at time ", k), "All", expo_alive(k), exp(-lambda * k),
-            3 * sqrt(exp(-lambda * k) * (1 - exp(-lambda * k)) / expo_n))
+            n_se * sqrt(exp(-lambda * k) * (1 - exp(-lambda * k)) / expo_n))
   )
 }))
 
@@ -1791,11 +1799,11 @@ exac_rows <- function(strategy) {
             unname(exac_quantities), strategy,
             vapply(names(exac_quantities), \(k) mean(x[[k]]), numeric(1)),
             ex[names(exac_quantities)],
-            vapply(names(exac_quantities), \(k) 3 * stats::sd(x[[k]]) / sqrt(exac_n),
+            vapply(names(exac_quantities), \(k) n_se * stats::sd(x[[k]]) / sqrt(exac_n),
                    numeric(1))),
     compare("WARDEN simulation, closed forms", exac_source, exac_label,
             "variance of the exacerbations per patient", strategy, stats::var(y),
-            ex[["n_exac_var"]], 3 * sqrt((m4 - stats::var(y)^2) / exac_n))
+            ex[["n_exac_var"]], n_se * sqrt((m4 - stats::var(y)^2) / exac_n))
   )
 }
 exac_usual <- exac_p[exac_p$strategy == "usual_care", ]
@@ -1809,7 +1817,7 @@ checks$des_closed_recurrent <- rbind(
   compare("WARDEN simulation, closed forms", exac_source, exac_label,
           paste("incremental", exac_quantities[exac_inc]), "new_treatment vs usual_care",
           vapply(exac_d, mean, numeric(1)), exac_diff[exac_inc],
-          vapply(exac_d, \(d) 3 * stats::sd(d) / sqrt(exac_n), numeric(1)))
+          vapply(exac_d, \(d) n_se * stats::sd(d) / sqrt(exac_n), numeric(1)))
 )
 
 # An illness-death model in continuous time: from Healthy to Sick and to Dead,
@@ -1878,14 +1886,14 @@ if (has("flexsurv", "survival")) {
     paste0(version_of("flexsurv"), " totlos.fs() and pmatrix.fs(); PEx Easy ",
            format(ms_n, big.mark = ","), " patients"),
     ms_label, names(ms_times), "All", ms_mean,
-    c(totlos[1L, 1L], simpson[1L], totlos[1L, 2L], simpson[2L]), 3 * ms_se)
+    c(totlos[1L, 1L], simpson[1L], totlos[1L, 2L], simpson[2L]), n_se * ms_se)
 }
 
 if (has("hesim", "data.table", "flexsurv", "survival")) {
   # hesim's individual-level continuous-time state transition model from the
   # same fixed fits: its own simulation of 20,000 patients up to 100 years.
   # Each patient's time in a state, discounted continuously, comes from the
-  # disease paths hesim simulates; the two means agree within three standard
+  # disease paths hesim simulates; the two means agree within n_se standard
   # errors of their difference.
   suppressMessages(library(hesim))
   hesim_patients <- hesim_data(strategies = data.table::data.table(strategy_id = 1L),
@@ -1918,7 +1926,7 @@ if (has("hesim", "data.table", "flexsurv", "survival")) {
     paste0(version_of("hesim"), " IndivCtstm, ", format(ms_n, big.mark = ","),
            " patients each"),
     ms_label, names(ms_times), "All", ms_mean, vapply(hesim_times, mean, numeric(1)),
-    3 * sqrt(ms_se^2 + hesim_se^2))
+    n_se * sqrt(ms_se^2 + hesim_se^2))
 }
 
 if (has("hesim", "data.table")) {
@@ -1932,9 +1940,12 @@ if (has("hesim", "data.table")) {
   # with that operative mortality added, and a successful one is revised at the
   # rate of a 4% risk. PEx Easy draws the time of death again at each event
   # and at each change of age band, exact for rates constant within bands.
+  # With 200,000 patients in PEx Easy and 1,000,000 in hesim, the bias of
+  # WARDEN 2.0.6's seeds (D103) is 4.6 to 5.3 standard errors of the
+  # difference, well beyond the limit.
   suppressMessages(library(hesim))
-  ithr_n <- 100000L
-  ithr_n_hesim <- 400000L
+  ithr_n <- 200000L
+  ithr_n_hesim <- 1000000L
   ithr_mr <- c(0.0067, 0.0193, 0.0535, 0.1548)
   ithr_omr <- -log(1 - 0.02)
   ithr_rrr <- -log(1 - 0.04)
@@ -2091,7 +2102,9 @@ if (has("hesim", "data.table")) {
            " patients; PEx Easy ", format(ithr_n, big.mark = ","), " patients"),
     "Hip replacement, hesim's individual-level model (women aged 60)",
     rep(ithr_what, 2), rep(ithr_strategies, each = 4), ithr_pex, ithr_theirs,
-    3 * sqrt(ithr_se_pex^2 + ithr_se_theirs^2))
+    n_se * sqrt(ithr_se_pex^2 + ithr_se_theirs^2))
+  # A million patients' paths and totals: the rest of the script needs none.
+  rm(list = ls(pattern = "^ithr_"))
 }
 
 # WARDEN: what each event changes ---------------------------------------------------
@@ -2685,7 +2698,7 @@ if (has("heemod")) {
               paste0(prob$name, ", PSA (PEx Easy 5,000 samples, heemod 2,000)"),
               psa_quantities("life years", prob_thresholds, c(5000, 6000)),
               c("mono", "comb", "mono", "comb", rep("comb vs mono", 8)),
-              prob_a[, 1], prob_b[, 1], 3 * sqrt(prob_a[, 2]^2 + prob_b[, 2]^2)))
+              prob_a[, 1], prob_b[, 1], n_se * sqrt(prob_a[, 2]^2 + prob_b[, 2]^2)))
   }
 
   # heemod's vignette "Tabular Input" (h_tabular), run unchanged after
@@ -2846,7 +2859,7 @@ if (has("heemod")) {
                    psa_quantities("QALYs", numeric(0), numeric(0)),
                    c("standard", "new", "standard", "new", "new vs standard",
                      "new vs standard"),
-                   tab_a[, 1], tab_b[, 1], 3 * sqrt(tab_a[, 2]^2 + tab_b[, 2]^2)))))
+                   tab_a[, 1], tab_b[, 1], n_se * sqrt(tab_a[, 2]^2 + tab_b[, 2]^2)))))
   }
 
   # heemod's vignette "Survival models" (j_survival), run unchanged. It
@@ -3894,7 +3907,7 @@ if (has("hesim", "data.table")) {
               "SD of the incremental cost", "SD of the incremental QALYs",
               "probability cost-effective, WTP 2,200"),
             c("Standard", "NP1", "Standard", "NP1", "NP1", "NP1", "NP1"),
-            a[, 1], b[, 1], 3 * sqrt(a[, 2]^2 + b[, 2]^2))
+            a[, 1], b[, 1], n_se * sqrt(a[, 2]^2 + b[, 2]^2))
   )
 
   # A set of samples (D127): 2,000 samples of the uncertain parameters drawn
@@ -4151,7 +4164,7 @@ if (has("hesim", "data.table", "nnet")) {
     compare("hesim PSA", version_of("hesim"),
             paste0(ml_label, ", PSA of patient 1 (5,000 samples each)"),
             if (v == "cost") "mean cost" else "mean QALYs", ml_strategies$strategy_name,
-            a[1L, ], b[1L, ], 3 * sqrt(a[2L, ]^2 + b[2L, ]^2))
+            a[1L, ], b[1L, ], n_se * sqrt(a[2L, ]^2 + b[2L, ]^2))
   })
   checks$hesim_mlogit <- rbind(checks$hesim_mlogit, do.call(rbind, ml_psa_rows))
 }
@@ -4501,7 +4514,7 @@ if (has("heemod", "hesim", "data.table")) {
             c(rep("mean cost", 3), rep("mean QALYs", 3), rep("SD of the incremental cost", 2),
               rep("SD of the incremental QALYs", 2)),
             c(sp_strategies, sp_strategies, "New 1", "New 2", "New 1", "New 2"),
-            a[, 1], b[, 1], 3 * sqrt(a[, 2]^2 + b[, 2]^2))
+            a[, 1], b[, 1], n_se * sqrt(a[, 2]^2 + b[, 2]^2))
   )
 }
 
@@ -4598,7 +4611,7 @@ if (has("flexsurv", "survival")) {
                 paste0(fs_label, ", PSA (", format(fs_n, big.mark = ","), " samples each)"),
                 paste0(curve, ": ", c("mean", "SD"), " of the survival at ", t,
                        if (t == 1) " year" else " years"),
-                fs_groups[g], sa[, 1], sb[, 1], 3 * sqrt(sa[, 2]^2 + sb[, 2]^2))
+                fs_groups[g], sa[, 1], sb[, 1], n_se * sqrt(sa[, 2]^2 + sb[, 2]^2))
       }))
     })
     do.call(rbind, rows)
@@ -4683,7 +4696,7 @@ if (has("flexsurvcure", "flexsurv", "survival")) {
   # The PSA: 10,000 draws of a fit's parameters by pex_sample_parameters() and
   # by flexsurv's normboot.flexsurvreg(), as for flexsurv's curves above; the
   # mean and SD of each group's survival at 1, 3 and 5 years and of its cure
-  # fraction agree within three standard errors of the difference.
+  # fraction agree within n_se standard errors of the difference.
   cure_psa_fits <- cure_fits[c("mixture, Weibull, logistic link",
                                "mixture, lognormal with sdlog by group, log(-log) link")]
   cure_psa_rows <- lapply(names(cure_psa_fits), function(curve) {
@@ -4708,7 +4721,7 @@ if (has("flexsurvcure", "flexsurv", "survival")) {
         compare("flexsurvcure PSA", version_of("flexsurvcure"),
                 paste0(cure_label, ", PSA (", format(fs_n, big.mark = ","), " samples each)"),
                 paste0(curve, ": ", c("mean", "SD"), " of ", what[k]), fs_groups[g],
-                sa[, 1], sb[, 1], 3 * sqrt(sa[, 2]^2 + sb[, 2]^2))
+                sa[, 1], sb[, 1], n_se * sqrt(sa[, 2]^2 + sb[, 2]^2))
       }))
     })
     do.call(rbind, rows)
@@ -6723,7 +6736,7 @@ if (has("voi")) {
 # specification, on statistics made by the documented rule (allowed 1%, as
 # for the EVPPI), check the fit; and the closed forms of a model whose net
 # benefit is linear in independent parameters check the method, the mean of
-# 12 PSAs within 3 standard errors.
+# 12 PSAs within n_se standard errors.
 evsi_inb <- function(psa, wtp) {
   nmb <- wtp * psa$qaly - psa$cost
   ic <- match(.pex_comparator(psa$model), psa$strategies)
@@ -6888,7 +6901,7 @@ if (has("mgcv")) {
 # study's data depends on their posterior means only: beta-binomial for a
 # binary study of p_B and for a trial of p_A and p_B, normal for a study of
 # u. The mean of 12 PSAs of 20,000 samples (seeds 1 to 12) agrees with each
-# exact EVSI within 3 standard errors of the mean. The regression's estimate
+# exact EVSI within n_se standard errors of the mean. The regression's estimate
 # is slightly too high when the study adds little information (Strong et al.
 # 2015), most for the study of 10 people with a normal outcome.
 linear_model <- pex_model(
@@ -6949,7 +6962,7 @@ evsi_closed_rows <- function() {
             "One cycle, net benefit linear in its parameters, 12 PSAs (20,000)",
             paste0("EVSI per person, WTP 20,000: ", studies[[d]]),
             format(n, big.mark = ",", trim = TRUE),
-            rowMeans(values), exact_evsi[d, ], 3 * apply(values, 1, stats::sd) / sqrt(12))
+            rowMeans(values), exact_evsi[d, ], n_se * apply(values, 1, stats::sd) / sqrt(12))
   }))
 }
 checks$evsi_closed <- evsi_closed_rows()
@@ -7152,7 +7165,7 @@ if (has("mgcv", "voi")) {
               paste0("standard error per person, ", at),
               c("PEx Easy, 20,000 draws", "PEx Easy, 1,000 draws (se = TRUE)"),
               c(pex_draws, ours$se), stats::sd(v),
-              3 * sqrt(c(2, 21) * mc_variance(v, 20000))))
+              n_se * sqrt(c(2, 21) * mc_variance(v, 20000))))
   }
   hiv_label <- "HIV, PEx Easy PSA (5,000)"
   thr_label <- "Total hip replacement, PEx Easy PSA (5,000)"
@@ -7262,7 +7275,7 @@ if (has("mgcv", "voi")) {
 # PEx Easy's statistics through a data-generating function, as the vignette
 # gives it datagen_normal(), and the same allowance applies. The model's
 # closed forms of the EVPPI and the EVSI agree with the means of 100 PSAs of
-# the vignette's design (seeds 1 to 100) within 3 standard errors. The
+# the vignette's design (seeds 1 to 100) within n_se standard errors. The
 # session's random numbers are restored.
 if (has("mgcv", "voi")) {
   checks$voi_overview <- local({
@@ -7324,7 +7337,7 @@ if (has("mgcv", "voi")) {
               "EVPI per person, WTP 20,000", "All", pex_evpi(chemo, wtp = 20000)$evpi,
               chemo_ref, exact(chemo_ref)),
       compare("EVPI, closed form", "Exact EVPI (closed form)", label,
-              paste("EVPI per person,", cea_form), "All", ours_evpi, exact_evpi, 3 * loss_se))
+              paste("EVPI per person,", cea_form), "All", ours_evpi, exact_evpi, n_se * loss_se))
 
     # The EVPPI of the vignette's calls: p1, p2 and both for outputs_nb, and
     # p1 and both for outputs_cea at each k. voi labels each row with the
@@ -7403,7 +7416,7 @@ if (has("mgcv", "voi")) {
       "Two parameters, voi's overview vignette, 100 PSAs (10,000)",
       paste0(what, " per person, ", at, ifelse(what == "EVSI", ": normal_known (p1; sd 1)", "")),
       rep(c("p1", "p2", format(sizes, big.mark = ",", trim = TRUE)), length(k)),
-      rowMeans(runs), exact_forms, 3 * apply(runs, 1, stats::sd) / sqrt(n_psa))
+      rowMeans(runs), exact_forms, n_se * apply(runs, 1, stats::sd) / sqrt(n_psa))
     rbind(evpi_rows, evppi_rows, evsi_rows, closed_rows[order(what == "EVSI"), ])
   })
 }
@@ -7907,7 +7920,7 @@ if (has("rdecision")) {
   # rdecision counts the cohort at the end of each cycle and discounts each
   # cycle at its end: PEx Easy's correction and discount_timing "end". The
   # numbers agree exactly, but for the PSAs, whose means and standard
-  # deviations of the differences agree within three standard errors of the
+  # deviations of the differences agree within n_se standard errors of the
   # difference, and the published numbers, which the vignettes' tests quote
   # with tolerances.
   # Each strategy's mean cost and effect and the standard deviations of the
@@ -7927,7 +7940,7 @@ if (has("rdecision")) {
             c("mean cost", "mean cost", paste("mean", effect), paste("mean", effect),
               "SD of the incremental cost", paste("SD of the incremental", effect)),
             strategies[c(1, 2, 1, 2, 2, 2)], ours[, 1], theirs[, 1],
-            3 * sqrt(ours[, 2]^2 + theirs[, 2]^2))
+            n_se * sqrt(ours[, 2]^2 + theirs[, 2]^2))
   }
   # A series by cycle, by its value where PEx Easy and rdecision differ most
   # for the allowed difference.
