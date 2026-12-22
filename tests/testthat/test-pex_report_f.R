@@ -713,6 +713,17 @@ test_that("the report gives the standard errors of the EVPPIs with evppi_se", {
                             "[0-9.,]+</td><td class=\"num\">[0-9.,]+</td></tr>"))
 })
 
+test_that("the report names a Gaussian process only for five parameters whose samples vary", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_add_parameter_groups(pex_example("thr"), data.frame(
+    group = "Survival", parameter = c("lngamma", "cons", "ageC", "maleC", "lnrrNP1")))
+  psa <- pex_run_psa(m, n_sim = 600, seed = 1)
+  gp <- ", Gaussian process regression for a group of five or more parameters,"
+  expect_match(pex_report(m, psa = psa), gp, fixed = TRUE)
+  psa$params[, "maleC"] <- psa$params[1, "maleC"]
+  expect_false(grepl(gp, pex_report(m, psa = psa), fixed = TRUE))
+})
+
 test_that("the report gives the standard errors of a study and of its net benefit", {
   skip_if_not_installed("jsonlite")
   m <- pex_example("thr")

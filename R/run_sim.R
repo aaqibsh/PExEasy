@@ -607,18 +607,22 @@ run_sim <- function(arm_list=c("int","noint"),
 #' From the state that `set.seed(seed)` gives (with the L'Ecuyer-CMRG generator
 #' already set), simulation k draws its own inputs from the k-th substream,
 #' and patient i of simulation k takes the ((k - 1) * npats + i)-th stream.
+#' The streams before each simulation's patients are found at once rather
+#' than by calling `nextRNGStream()` once per patient: each is the one before
+#' moved on by `npats` streams.
 #'
 #' @param seed,n_sim,npats The seed and the numbers of simulations and patients.
 #'
 #' @return A list of `sim`, the states where the simulations' own draws start,
 #'   and `pt`, the streams before each simulation's first patient's.
 #'
-#' @importFrom parallel nextRNGStream nextRNGSubStream
+#' @importFrom parallel nextRNGSubStream
 #'
 #' @noRd
 rng_states <- function(seed, n_sim, npats) {
   set.seed(seed)
   start <- get(".Random.seed", envir = globalenv())
+  jump <- rng_jump_matrices(npats)
   sim <- vector("list", n_sim)
   pt <- vector("list", n_sim)
   sim_state <- start
@@ -627,9 +631,73 @@ rng_states <- function(seed, n_sim, npats) {
     sim_state <- nextRNGSubStream(sim_state)
     sim[[k]] <- sim_state
     pt[[k]] <- pt_state
-    if (k < n_sim) {
-      for (i in seq_len(npats)) pt_state <- nextRNGStream(pt_state)
-    }
+    if (k < n_sim) pt_state <- rng_jump(pt_state, jump)
   }
   list(sim = sim, pt = pt)
+}
+
+# The state of the L'Ecuyer-CMRG generator (MRG32k3a) has two components of
+# three numbers each, below the moduli rng_modulus. nextRNGStream() moves a
+# state one stream on by multiplying each component by its matrix of
+# rng_stream_matrices, modulo its modulus (the matrices of R's parallel
+# package, from L'Ecuyer, Simard, Chen and Kelton, 2002).
+rng_modulus <- c(4294967087, 4294944443)
+rng_stream_matrices <- list(
+  matrix(c(2427906178, 3580155704, 949770784,
+           226153695, 1230515664, 3580155704,
+           1988835001, 986791581, 1230515664), 3L, byrow = TRUE),
+  matrix(c(1464411153, 277697599, 1610723613,
+           32183930, 1464411153, 1022607788,
+           2824425944, 32183930, 2093834863), 3L, byrow = TRUE))
+
+# a * b modulo m for whole numbers a, b below 2^32, exact in doubles: a is
+# split into its high and low 16 bits, so that no product reaches 2^53.
+rng_mul_mod <- function(a, b, m) {
+  hi <- a %/% 65536
+  ((hi * b) %% m * 65536 + (a - hi * 65536) * b) %% m
+}
+
+# The product of two 3 x 3 matrices modulo m.
+rng_mat_mul_mod <- function(x, y, m) {
+  z <- matrix(0, 3L, 3L)
+  for (i in 1:3) for (j in 1:3) z[i, j] <- sum(rng_mul_mod(x[i, ], y[, j], m)) %% m
+  z
+}
+
+# The matrices that move a state n streams on: rng_stream_matrices to the
+# power n, modulo the moduli, by squaring. NULL for n = 0: no move.
+rng_jump_matrices <- function(n) {
+  if (n == 0) return(NULL)
+  lapply(1:2, function(g) {
+    x <- rng_stream_matrices[[g]]
+    m <- rng_modulus[g]
+    out <- diag(3L)
+    k <- n
+    while (k > 0) {
+      if (k %% 2 == 1) out <- rng_mat_mul_mod(out, x, m)
+      x <- rng_mat_mul_mod(x, x, m)
+      k <- k %/% 2
+    }
+    out
+  })
+}
+
+# The state (.Random.seed of L'Ecuyer-CMRG) moved on by the matrices of
+# rng_jump_matrices(n): the state that n calls of nextRNGStream() give. No
+# move leaves the state as it is, as no call does, even a state whose
+# numbers are at or above the moduli, which no seed gives. R keeps the six
+# numbers as signed integers, and 2^31 as NA_integer_.
+rng_jump <- function(state, jump) {
+  if (is.null(jump)) return(state)
+  u <- as.numeric(state[-1L])
+  u[is.na(state[-1L])] <- 2^31
+  u[u < 0] <- u[u < 0] + 2^32
+  v <- unlist(lapply(1:2, function(g) {
+    x <- u[3L * (g - 1L) + 1:3]
+    vapply(1:3, \(i) sum(rng_mul_mod(jump[[g]][i, ], x, rng_modulus[g])) %% rng_modulus[g], 0)
+  }))
+  v[v >= 2^31] <- v[v >= 2^31] - 2^32
+  out <- rep(NA_integer_, 6L)
+  out[v != -2^31] <- as.integer(v[v != -2^31])
+  c(state[1L], out)
 }

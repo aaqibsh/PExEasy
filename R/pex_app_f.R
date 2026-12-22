@@ -1121,9 +1121,10 @@ pexeasy_app <- function(model = NULL) {
 
 # The numbers of patients typed for repeated runs (or of people in a study,
 # with `what` and `limit`, the largest number), separated by spaces,
-# semicolons or a comma and a space; blank text gives `default`. A comma, a
-# point or an apostrophe between digits is refused rather than read as a
-# separator of thousands, of two numbers or of decimals (1.000 would be 1).
+# semicolons or a comma and a space; blank text gives `default`, and text of
+# separators only is refused. A comma, a point or an apostrophe between
+# digits is refused rather than read as a separator of thousands, of two
+# numbers or of decimals (1.000 would be 1).
 .pex_parse_patients <- function(text, default, what = "patients",
                                 limit = .pex_des_max_patients) {
   text <- trimws(text %||% "")
@@ -1135,6 +1136,10 @@ pexeasy_app <- function(model = NULL) {
   }
   parts <- strsplit(text, "[,;[:space:]]+")[[1L]]
   parts <- parts[nzchar(parts)]
+  if (length(parts) == 0L) {
+    stop("Numbers of ", what, ": write at least one number, or leave the box blank.",
+         call. = FALSE)
+  }
   x <- .pex_as_number(parts)
   if (anyNA(x)) {
     stop("Numbers of ", what, ": \"", parts[is.na(x)][1L], "\" is not a number.",

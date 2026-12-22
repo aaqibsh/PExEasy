@@ -468,6 +468,21 @@ test_that("the methods describe the standard errors of the EVPPIs and of the stu
                "pex_methods(): 'evppi_se' must be TRUE or FALSE.", fixed = TRUE)
 })
 
+test_that("the methods name a Gaussian process only for five parameters whose samples vary", {
+  m <- pex_add_parameter_groups(pex_example("thr"), data.frame(
+    group = "Survival", parameter = c("lngamma", "cons", "ageC", "maleC", "lnrrNP1")))
+  psa <- pex_run_psa(m, n_sim = 600, seed = 1)
+  gp <- "a group of five or more by Gaussian process regression"
+  no_se <- "A group of five or more parameters, a Gaussian process, had no standard error."
+  md <- pex_methods(m, psa = psa, evppi_se = TRUE)
+  for (x in c(gp, no_se)) expect_match(md, x, fixed = TRUE)
+  psa$params[, "maleC"] <- psa$params[1, "maleC"]
+  md <- pex_methods(m, psa = psa, evppi_se = TRUE)
+  for (x in c(gp, no_se)) expect_false(grepl(x, md, fixed = TRUE), label = x)
+  expect_match(md, paste("; a group was regressed on the tensor product of its parameters'",
+                         "splines"), fixed = TRUE)
+})
+
 test_that("the methods describe a study's uncertain costs", {
   m <- pex_example("thr")
   psa <- pex_run_psa(m, n_sim = 200, seed = 1)

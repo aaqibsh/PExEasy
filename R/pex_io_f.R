@@ -182,12 +182,35 @@ pex_from_json <- function(json) {
   json
 }
 
+# The most levels of arrays and objects, one inside another, that a model's
+# JSON may have: a model has a handful, and jsonlite parses each level by
+# calling itself, so text nested thousands of levels deep, which a crafted
+# file or link can be, exhausts R's stack.
+.pex_json_max_depth <- 50L
+
+# The levels of arrays and objects of JSON text, one inside another: its
+# strings, whose brackets are text, are dropped (a string ends at the first
+# quote that no backslash escapes), then the brackets that are left are
+# counted. Invalid JSON gives some count, and parse_json() refuses it.
+.pex_json_depth <- function(json) {
+  brackets <- gsub('(?s)"(?:[^"\\\\]++|\\\\.)*+"|[^][{}"]++', "", json, perl = TRUE,
+                   useBytes = TRUE)
+  r <- charToRaw(brackets)
+  open <- r == as.raw(0x5b) | r == as.raw(0x7b)
+  close <- r == as.raw(0x5d) | r == as.raw(0x7d)
+  if (!any(open)) 0L else max(cumsum(open - close))
+}
+
 # JSON text to a model. `fn` is the function the user called, which the
 # warning about names that are not part of a model names.
 .pex_model_from_json <- function(json, fn) {
   # JSON is UTF-8: text that is neither UTF-8 nor in a session's own encoding
   # is not guessed, and jsonlite refuses it.
   json <- .pex_utf8(.pex_drop_bom(json), guess = FALSE)
+  if (.pex_json_depth(json) > .pex_json_max_depth) {
+    stop("This is not a PEx Easy model (its JSON is nested more than ", .pex_json_max_depth,
+         " levels deep).", call. = FALSE)
+  }
   # parse_json() only parses text; jsonlite::fromJSON() would also treat a
   # string as a file path or URL.
   x <- tryCatch(
@@ -268,8 +291,12 @@ pex_read_json <- function(path) {
 
 # A link holds at most this many characters of model (D73); the app notes
 # that some email and chat programs cut links longer than .pex_link_long.
+# Its model unpacks to at most .pex_link_max_bytes bytes: models of 50,000
+# characters unpack to far less, while a crafted link of that length could
+# unpack to tens of megabytes.
 .pex_link_max <- 50000L
 .pex_link_long <- 8000L
+.pex_link_max_bytes <- 5e6
 
 # Text to the part of a link after "#model=": a gzip file (RFC 1952) of the
 # text, written in the URL-safe base64 alphabet (RFC 4648, section 5) without
@@ -299,24 +326,21 @@ pex_read_json <- function(path) {
   if (n_bytes < 18L || !identical(bytes[1:3], as.raw(c(0x1f, 0x8b, 0x08)))) {
     return(NULL)
   }
+  # The length of the text, stored in the last four bytes.
+  stored_length <- sum(as.numeric(bytes[n_bytes - 3:0]) * 256^(0:3))
+  if (stored_length > .pex_link_max_bytes) return(NULL)
   path <- tempfile(fileext = ".gz")
   on.exit(unlink(path))
   writeBin(bytes, path)
   con <- gzfile(path, "rb")
   on.exit(close(con), add = TRUE, after = FALSE)
-  # gzfile() warns when the data are damaged or the CRC does not match.
-  unpacked <- tryCatch({
-    chunks <- list()
-    repeat {
-      chunk <- readBin(con, "raw", 65536L)
-      if (length(chunk) == 0L) break
-      chunks[[length(chunks) + 1L]] <- chunk
-    }
-    unlist(chunks)
-  }, warning = \(w) NULL, error = \(e) NULL)
+  # gzfile() warns when the data are damaged or the CRC does not match. One
+  # byte more than the stored length is read, to tell data that go on from
+  # data that end where they should, and no more.
+  unpacked <- tryCatch(readBin(con, "raw", stored_length + 1),
+                       warning = \(w) NULL, error = \(e) NULL)
   # It checks the CRC only when the compressed data end where they should, so
-  # the length stored in the last four bytes must match too.
-  stored_length <- sum(as.numeric(bytes[n_bytes - 3:0]) * 256^(0:3))
+  # the stored length must match too.
   if (is.null(unpacked) || length(unpacked) != stored_length ||
       any(unpacked == as.raw(0L))) {
     return(NULL)
@@ -650,15 +674,25 @@ pex_to_r_script <- function(model, path = NULL) {
 # write.csv() writes text in the session's encoding, and the C locale's has
 # no accents (an e with an acute accent is written <U+00E9>), but it writes
 # text of unknown encoding byte for byte: the text is given to it as UTF-8
-# marked unknown, and the names are written here.
+# marked unknown, and the names are written here. A spreadsheet takes text
+# that starts with =, +, -, @, a tab or a carriage return for a formula, which
+# can open links or run commands: such text (a strategy named "=HYPERLINK()"
+# in a model someone shared) is written after an apostrophe, which
+# spreadsheets show as text.
 .pex_write_csv <- function(x, file) {
-  quote <- function(v) sprintf("\"%s\"", gsub("\"", "\"\"", .pex_utf8(v), fixed = TRUE))
+  as_text <- function(v) {
+    v <- .pex_utf8(v)
+    formula <- !is.na(v) & grepl("^[=+@\t\r-]", v, useBytes = TRUE)
+    v[formula] <- paste0("'", v[formula])
+    v
+  }
+  quote <- function(v) sprintf("\"%s\"", gsub("\"", "\"\"", v, fixed = TRUE))
   # write.csv() writes "" as the names of a data frame of no columns.
-  header <- if (length(x) > 0L) paste(quote(names(x)), collapse = ",") else "\"\""
+  header <- if (length(x) > 0L) paste(quote(as_text(names(x))), collapse = ",") else "\"\""
   writeLines(header, file, useBytes = TRUE)
   text <- vapply(x, \(v) is.character(v) || is.factor(v), logical(1))
   x[text] <- lapply(x[text], function(v) {
-    v <- .pex_utf8(as.character(v))
+    v <- as_text(as.character(v))
     Encoding(v) <- "unknown"
     v
   })

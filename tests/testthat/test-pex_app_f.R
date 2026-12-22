@@ -2245,6 +2245,27 @@ test_that(".pex_parse_patients refuses text that R alone reads as a number", {
                "Numbers of people: \"1e\" is not a number.", fixed = TRUE)
 })
 
+test_that(".pex_parse_patients refuses text of separators only, and repeated runs say so", {
+  for (text in c(",", " ; , ", ",;")) {
+    expect_error(.pex_parse_patients(text, 500L),
+                 "Numbers of patients: write at least one number, or leave the box blank.",
+                 fixed = TRUE)
+  }
+  expect_error(.pex_parse_patients(",", 1, "people", 1e6),
+               "Numbers of people: write at least one number, or leave the box blank.",
+               fixed = TRUE)
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  skip_if_not_installed("jsonlite")
+  shiny::testServer(.pex_server(app_ssd(20L)), {
+    session$flushReact()
+    session$setInputs(rep_n = 2, rep_patients = ",", run_rep = 1)
+    expect_null(rep_res())
+    session$setInputs(rep_patients = "10", run_rep = 2)
+    expect_identical(rep_res()$res$patients, 10L)
+  })
+})
+
 test_that("server makes repeated runs of a simulation and puts them in the report", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")

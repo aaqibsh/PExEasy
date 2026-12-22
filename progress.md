@@ -23724,3 +23724,181 @@ steps 1 and 3, item 6 in step 2, item 7 in step 4, item 8 in steps 5
 and 6. D144 holds: the big runs happen now, once, and only fixes run
 things again. The order puts the long runs first, so that their
 findings and the reviews' are fixed together.
+
+Results of the runs.
+
+- The suite: 41 files, 1,318 blocks, 10,445 expectations in 36.2
+  minutes: 1 failure, no error, 19 skips (D114 to D116's skipped
+  tests, the several-core block under `load_all()`, the Latin-1 and
+  no-shiny ones), 8 warnings.
+  - The failure, `test-pex_tree_f.R:595`: 5.1 item 42's change lists
+    the names in the order of `match()` but left the values in the
+    layout's order, `c(1, 2.25, 3.5)` for Respond, No response and
+    Start, where the layout gives `c(1, 3.5, 2.25)`, the values item
+    42 describes. A change of the test, for the user to approve.
+  - The warnings, `test-pex_plot_f.R:459`: `expect_equal(...,
+    tolerance = 0.2, scale = 1)`, whose `scale` waldo does not take,
+    so the tolerance is relative (1.6 at 8), not the 0.2 meant. The
+    distances are 7.97 to 8.07. A change of the test, for the user:
+    `expect_lt(abs(sqrt(sum(beyond^2)) - 8), 0.2)`.
+- The several-core blocks, installed: 12 expectations, none skipped
+  or failed (51 s).
+- The check: 1 note, the installed size (12.0 MB); `check_pkgdown()`
+  finds no problem. The web check in Chromium: every step (213 s).
+- The cross-check skips its PSA on two cores without an installed
+  copy: those 21 rows, run with the installed copy, all agree, and go
+  back into the CSV after the uncertainty article's rows.
+
+Review findings and decisions.
+
+Code review (high), 5 findings:
+
+1. (Before 10.63) The repeated runs' box *Numbers of patients* with
+   only separators (",", "; ,"): `.pex_parse_patients()` returns
+   `numeric(0)`, and *Run repeated runs* stops in `start_analysis()`
+   (seconds NaN), an observer's error that closes the session. Fix:
+   text with no number is refused, as other text that is not numbers.
+2. (10.2's wording) The report and the methods say that a group was
+   fitted by a Gaussian process from the number of parameters it
+   lists; `pex_evppi()` picks the method from those whose samples
+   vary, so a group of five with one constant column (a set of samples
+   or a PSA made elsewhere) is fitted by tensor splines, with a
+   standard error. Fix: one helper, `.pex_evppi_varying()`, for
+   `pex_evppi()`, the report and the methods.
+3. `inst/COPYRIGHTS` leaves out `validate.R`, which 11.7 changed. Fix.
+4. NEWS says that any seed `set.seed()` takes works and that
+   `validate_model()` checks the seed so; it takes whole numbers only.
+   Fix: the words.
+5. `rng_states()` walks (n_sim - 1) x npats streams one at a time
+   before the first simulation, in the main session of
+   `run_sim_parallel()` before its workers start: 1.6 s a million,
+   160 s for 1,000 simulations of 100,000 patients. Fix: the streams'
+   matrices (L'Ecuyer et al. 2002, as `nextRNGStream()` applies them)
+   raised to the power npats by squaring, in log2(npats) products, so
+   that each simulation's first stream is one product on from the
+   last: the same states, at once.
+
+Security review: nothing critical or high.
+
+- Medium: a text cell of an exported CSV that starts with `=`, `+`,
+  `-` or `@` is a formula in a spreadsheet (a strategy's name, a
+  column of a PSA made elsewhere). Fix: `.pex_write_csv()` puts an
+  apostrophe before such text and names (and tabs and carriage
+  returns), as OWASP advises; numbers are written as before.
+- Low 1: a link or file of a huge cohort model (hundreds of states,
+  10,000 cycles, long tunnels) runs its base case for minutes when it
+  opens. Deferred: a limit on the size of models is for the user to
+  decide, and the tab or session that opens it is all it stops; the
+  launch notes advise a time limit per R process on a shared server.
+- Low 2: a link is inflated in full before its length is checked; 50,000
+  characters can hold gigabytes. Fix: a link whose stored length is
+  over 5 MB, the most Shiny lets a file be, is refused before it is
+  inflated, and reading stops past the stored length.
+- Low 3: a simulation can run for ever (a reaction that schedules its
+  own event at its time, or no event that ends the simulation), and
+  `pex_validate()` runs it. Fix: WARDEN's two engines stop at a
+  patient's 100,000th event in a strategy and say why. Formulas that
+  ask for huge vectors stay: R refuses what memory cannot hold.
+- Low 4: JSON nested 100,000 levels (a link of under 1 KB) stops R
+  with a clean error, and maybe webR's worker. Fix: a model file or
+  link nested more than 50 levels is refused before it is parsed.
+
+Specification of the fixes.
+
+1. `.pex_parse_patients()`: text with separators only stops with
+   "Numbers of patients: write at least one number, or leave the box
+   blank." (people for the study's sizes).
+2. `.pex_evppi_varying(params, group)`: the names of the group's
+   parameters whose samples vary. `pex_evppi()` fits on them; the
+   report names the Gaussian process, and the methods both methods
+   and the missing standard errors, by their count (over 4).
+3. `rng_jump(state, jump)` and the matrices; `rng_states()` gives the
+   same states as before, also for a number of 2^31, which R stores
+   as `NA_integer_`.
+4. `.pex_write_csv()`: text cells and names that start with `=`, `+`,
+   `-`, `@`, a tab or a carriage return begin with `'`.
+5. `.pex_link_decode()`: NULL for a stored length over
+   `.pex_link_max_bytes` (5 MB) and once more bytes than it are read.
+6. `run_engine()` and `run_engine_constrained()`: an error at a
+   patient's event 100,001 in a strategy (`max_events`), saying that a
+   reaction may schedule an event again and again, or that no event
+   ends the simulation, as death does.
+7. `.pex_model_from_json()`: JSON nested more than 50 levels outside
+   its strings is refused with a plain message, before parse_json().
+8. NEWS for 1, 2, 4 to 7, and 3's words in the D103 bullet; COPYRIGHTS;
+   D150 for the limits (4 to 7) and what is deferred.
+
+Plan.
+
+1. Tests first, next to their neighbors: the parser (app), the
+   report's and the methods' wording, the streams (`test-run_sim.R`),
+   the CSV, the link, the engines' limit (with a smaller limit through
+   `local_mocked_bindings()`), the nesting.
+2. The fixes, the affected test files, then the suite again in the
+   background, the check, and the web check (the CSV, the links).
+3. The documents; commit and push; the user's two test changes and
+   Actions.
+
+Plan review. Each fix has its test and its item. Fix 3 keeps every
+stream as it was, which the tests of 11.7 compare with
+`nextRNGStream()` one by one; no expected number changes, so no test
+changes but the two the user is asked about. The limits (4 to 7) stop
+nothing that a model needs: no model nests 50 levels or comes near 5
+MB in a link, and 100,000 events are a daily event for 270 years.
+
+Results of the fixes.
+
+- The nine new blocks failed before the fixes (the patients box's
+  test reproduced the observer's error that closed the session) and
+  pass after them.
+- Fix 2 also keeps the methods from calling a group in which one
+  parameter or none varies a tensor product of splines: `pex_evppi()`
+  fits such a group as a single parameter, so the tensor wording now
+  needs two to four parameters that vary (`tensor`, `gp`).
+- Fix 3 gives the walk's states for every input: a move of no streams
+  leaves a state as it is, as the walk does, even a state whose
+  numbers are at or above the moduli (the test's second state), which
+  no seed gives. The states equal the walk's for 5 seeds (R's largest
+  and smallest among them), 1, 3 and 10 simulations and 1 to 500
+  patients; 100 simulations of 10,000 patients take 0.007 s, where the
+  walk took 1.4 s, and 1,000 of 100,000 take 0.04 s.
+- Fix 7's count takes 0.06 s for a string of 2 million escapes and
+  0.1 s for 500,000 strings; strings with brackets, escaped quotes and
+  a final backslash, and text in UTF-8, count right.
+- The methods' test file, after the change of fix 2: 313 expectations
+  pass.
+- The check again, in a UTF-8 locale as before: 1 note, the installed
+  size (12.1 MB). Run in the container's C locale, it also warns that
+  R cannot switch to en_US.UTF-8 to check the R files' syntax, a
+  warning of the locale, not of the package.
+- The several-core blocks on the installed copy (`NOT_CRAN=true`):
+  12 expectations, none skipped or failed; the workers find the event
+  limit and the streams found at once.
+- The web check in Chromium: every step passed (186 s).
+- The suite again: 41 files, 10,488 expectations in 27 minutes, of
+  which 10,460 pass, 19 are skipped (as before) and 1 fails, the
+  tree's diagram test of before (item 42 changed `%in%` to `match()`
+  without its values). The same 8 warnings come from the plot test's
+  unused `scale`. The nine new blocks add the 43 new expectations; no
+  block of before is missing or counts other expectations.
+
+Outcomes of the findings.
+
+- Code review 1, the patients box of separators only: fixed (fix 1).
+- Code review 2, the Gaussian process counted the group's listed
+  parameters: fixed (fix 2, with the tensor wording).
+- Code review 3, `inst/COPYRIGHTS` left out `validate.R`: fixed.
+- Code review 4, NEWS's seed wording: fixed.
+- Code review 5, the streams walked patient by patient: fixed (fix 3).
+- Security, medium, text a spreadsheet takes for a formula: fixed
+  (fix 4).
+- Security, low 1, a huge cohort model: deferred to the launch notes
+  (D150).
+- Security, low 2, a link that unpacks to too much: fixed (fix 5).
+- Security, low 3, simulations that never end: fixed (fix 6); huge
+  allocations deferred (D150).
+- Security, low 4, JSON nested too deep: fixed (fix 7).
+
+Left for the user: the two test changes (the tree's expected
+`c(1, 3.5, 2.25)`; the plot's `expect_lt()`), how to report the
+cross-check's chance row, and Actions for the draft pull request.

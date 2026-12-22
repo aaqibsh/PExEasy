@@ -2180,8 +2180,7 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
                               .pex_samples_draws(model, nrow(psa$params)))
   }
   values <- vapply(seq_along(groups), function(i) {
-    xs <- psa$params[, groups[[i]], drop = FALSE]
-    xs <- xs[, apply(xs, 2L, \(v) any(v != v[1L])), drop = FALSE]
+    xs <- psa$params[, .pex_evppi_varying(psa$params, groups[[i]]), drop = FALSE]
     d <- ncol(xs)
     fit <- if (d <= 1L) {
       .pex_smooth_fit(if (d == 1L) xs[, 1L] else numeric(n), inb, posterior = se)
@@ -2234,6 +2233,13 @@ pex_evppi <- function(psa, wtp = NULL, parameters = NULL, population = 1, seed =
   attr(out, "wtp") <- wtp
   attr(out, "evpi") <- pex_evpi(psa, wtp)$evpi
   .pex_voi_population(out, "evppi", population)
+}
+
+# The parameters of `group` whose samples in `params` (a PSA's) vary: the
+# EVPPI is regressed on these alone, so a group of five or more parameters
+# of which four or fewer vary has splines, not a Gaussian process.
+.pex_evppi_varying <- function(params, group) {
+  group[apply(params[, group, drop = FALSE], 2L, \(v) any(v != v[1L]))]
 }
 
 # The default targets of pex_evppi(): every parameter with a distribution,

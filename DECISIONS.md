@@ -6027,3 +6027,39 @@ later), **Open** (needs your input before going further).
   (`pex_example()`), a simulation with age bands; (3) the vignette's PSA
   (500 samples of the parameters, 1,000 patients each) is not repeated,
   as in hesim's other checks.
+
+### D150. Limits on what a stranger's file or link can make PEx Easy do — Adopted **[discuss]**
+- **What:** four limits from 11.9's security review, each with a plain
+  message: (1) text that starts with `=`, `+`, `-`, `@`, a tab or a
+  carriage return is written after an apostrophe in the app's CSV
+  files; (2) a link whose model would unpack to more than 5 MB, or to
+  more than the link says, opens nothing, and reading stops there; (3)
+  WARDEN's two engines stop at a patient's 100,001st event in a
+  strategy; (4) a model file or link whose JSON nests more than 50
+  levels outside its strings is refused before it is parsed.
+- **Why:** the website opens files and links from anyone. A CSV cell
+  that a spreadsheet takes for a formula can open links or run
+  commands on the computer of the person who opens the file (a
+  strategy named `=HYPERLINK(...)`); a link of 50,000 characters can
+  unpack to gigabytes; a reaction that schedules its own event at its
+  own time, or a model where no event ends the simulation, ran for
+  ever, also in `pex_validate()`; and JSON nested 100,000 levels deep
+  (a link of under 1 KB) exhausts R's stack, and maybe webR's worker.
+- **How:** the apostrophe is what spreadsheets show as text, as OWASP
+  advises; numbers are written as before, so the files still add up.
+  5 MB is the most Shiny lets a file be, and a model's link unpacks to
+  far less. 100,000 events are one a day for 270 years, and the check
+  is one comparison per event. A model nests a handful of levels; the
+  count drops the strings (a string ends at the first quote that no
+  backslash escapes) and counts the brackets left, in one regular
+  expression.
+- **Deferred:** a link or file of a huge cohort model (hundreds of
+  states, 10,000 cycles, long tunnels) runs its base case for minutes
+  when it opens, and a formula can ask for a vector that memory cannot
+  hold (R refuses it): what they stop is the tab or session that opens
+  them, so the launch notes advise a time and memory limit per R
+  process on a shared server.
+- **[discuss]:** (1) a limit on the size of a cohort model (states x
+  cycles), which would also refuse models that someone needs; (2) the
+  event limit as a setting of simulation models, for models that need
+  more.

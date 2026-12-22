@@ -1,5 +1,6 @@
 # Changed for PExEasy (December 2026, see inst/COPYRIGHTS): each patient draws
-# from a random number stream of its own (pt_stream), kept between its events.
+# from a random number stream of its own (pt_stream), kept between its events,
+# and a patient's events in a strategy stop at .max_events.
 
 #' Run the simulation engine with constrained event processing using event queues
 #'
@@ -373,6 +374,7 @@ run_engine_constrained <- function(arm_list,
         assign("cur_evtlist", event_queue, envir = input_list_arm)
         
         input_list_arm$n_evt <- input_list_arm$n_evt + 1
+        if (input_list_arm$n_evt > .max_events) stop_max_events()
 
        
         

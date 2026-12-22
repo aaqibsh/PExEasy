@@ -91,6 +91,22 @@ test_that("a byte order mark is dropped before text that is not UTF-8 and before
   unlink(f)
 })
 
+test_that("JSON nested more than 50 levels outside its strings is refused before it is read", {
+  skip_if_not_installed("jsonlite")
+  msg <- "This is not a PEx Easy model (its JSON is nested more than 50 levels deep)."
+  m <- pex_example("hiv")
+  m$description <- paste0("\"[{", strrep("[", 60), "\\")
+  json <- pex_to_json(m)
+  expect_identical(pex_from_json(json), m)
+  nest <- function(n) sub('"spec_version"', paste0('"x": ', strrep("[", n), strrep("]", n),
+                                                   ', "spec_version"'), json, fixed = TRUE)
+  expect_warning(read <- pex_from_json(nest(49L)), "element 'x'")
+  expect_identical(read, m)
+  expect_error(pex_from_json(nest(50L)), msg, fixed = TRUE)
+  expect_error(pex_from_json(nest(1e5)), msg, fixed = TRUE)
+  expect_error(pex_from_link(.pex_link_encode(nest(50L))), msg, fixed = TRUE)
+})
+
 test_that("in the C locale JSON text keeps its accents, and text that is not UTF-8 is refused", {
   skip_on_os("windows")
   skip_if_not_installed("jsonlite")
@@ -164,6 +180,24 @@ test_that(".pex_write_csv writes a data frame of no columns as write.csv does", 
     .pex_write_csv(d, path)
     expect_identical(bytes(path), bytes(ref))
   }
+})
+
+test_that(".pex_write_csv puts ' before text that a spreadsheet would take for a formula", {
+  path <- tempfile(fileext = ".csv")
+  ref <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(path, ref)), add = TRUE)
+  bytes <- function(f) readBin(f, "raw", file.size(f))
+  x <- data.frame(`=cmd` = c("=HYPERLINK(\"http://x\")", "@SUM(A1)", "+1", "-1", "\tx", "\rx",
+                             "x=1", " =1", NA),
+                  `-n` = c(-1, 1:8), f = factor(c("=a", "b", "-c", rep("d", 6))),
+                  check.names = FALSE, stringsAsFactors = FALSE)
+  .pex_write_csv(x, path)
+  y <- data.frame(`'=cmd` = c("'=HYPERLINK(\"http://x\")", "'@SUM(A1)", "'+1", "'-1", "'\tx",
+                              "'\rx", "x=1", " =1", NA),
+                  `'-n` = c(-1, 1:8), f = c("'=a", "b", "'-c", rep("d", 6)),
+                  check.names = FALSE, stringsAsFactors = FALSE)
+  utils::write.csv(y, ref, row.names = FALSE)
+  expect_identical(bytes(path), bytes(ref))
 })
 
 test_that("the format's version of a file must be one number", {
@@ -304,6 +338,20 @@ test_that("a link cut short or changed opens the same model or none", {
   }
   plain <- jsonlite::base64_enc(charToRaw(pex_to_json(m, pretty = FALSE)))
   expect_null(opened(chartr("+/", "-_", gsub("[\n=]", "", plain))))
+})
+
+test_that("a link that would unpack to more than 5 MB, or to more than it says, opens nothing", {
+  skip_if_not_installed("jsonlite")
+  big <- .pex_link_encode(strrep("a", 5e6 + 1))
+  expect_lt(nchar(big), .pex_link_max)
+  expect_null(.pex_link_decode(big))
+  expect_identical(.pex_link_decode(.pex_link_encode(strrep("a", 5e6))), strrep("a", 5e6))
+  payload <- .pex_link_encode(strrep("a", 1e6))
+  bytes <- jsonlite::base64_dec(paste0(chartr("-_", "+/", payload),
+                                       strrep("=", (4L - nchar(payload) %% 4L) %% 4L)))
+  bytes[length(bytes) - 3:0] <- as.raw(c(100, 0, 0, 0))
+  short <- sub("=+$", "", chartr("+/", "-_", gsub("[\r\n]", "", jsonlite::base64_enc(bytes))))
+  expect_null(.pex_link_decode(short))
 })
 
 test_that("pex_from_link warns about names that are not part of a model", {

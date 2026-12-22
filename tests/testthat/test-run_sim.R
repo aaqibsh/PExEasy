@@ -59,3 +59,47 @@ test_that("a run's seed can be any integer that set.seed() takes", {
   expect_identical(stream_draws(stream_model(arms, 3L, 2L, seed = 1L)),
                    stream_draws(stream_model(arms, 3L, 2L)))
 })
+
+test_that("a patient's streams are found at once, as nextRNGStream() finds them one by one", {
+  walk <- function(state, n) {
+    for (i in seq_len(n)) state <- parallel::nextRNGStream(state)
+    state
+  }
+  states <- list(c(10407L, 1L, 2L, 3L, 4L, 5L, 6L),
+                 c(10407L, NA_integer_, -5L, 6L, 7L, NA_integer_, -9L),
+                 c(10407L, -210L, -210L, 0L, -22854L, 1L, -22854L))
+  for (s in states) {
+    for (n in c(0L, 1L, 2L, 1000L)) {
+      expect_identical(rng_jump(s, rng_jump_matrices(n)), walk(s, n))
+    }
+  }
+})
+
+test_that("a patient's events stop the run past the most that a strategy allows", {
+  local_mocked_bindings(.max_events = 50L)
+  ticks <- function(n, constrained) {
+    react <- eval(bquote(
+      add_reactevt(name_evt = "start", input = {}) |>
+        add_reactevt(name_evt = "tick", input = {
+          n_ticks <- n_ticks + 1
+          if (n_ticks < .(n)) new_event(c(tick = curtime))
+        })))
+    utils::capture.output(res <- suppressMessages(run_sim(
+      arm_list = "a", init_event_list = add_tte(arm = "a", evts = c("start", "tick"), input = {
+        start <- 0
+        tick <- 1
+      }), evt_react_list = react,
+      unique_pt_inputs = add_item(n_ticks = 0, q_default = 1, c_default = 0),
+      util_ongoing_list = "q_default", cost_ongoing_list = "c_default", npats = 1L, n_sim = 1L,
+      psa_bool = FALSE, ipd = 0L, constrained = constrained)), type = "message")
+    res
+  }
+  msg <- paste("The patient has had more than 50 events in this strategy: a reaction may",
+               "schedule events again and again, or no event may end the simulation, as death",
+               "does.")
+  for (constrained in c(FALSE, TRUE)) {
+    expect_no_error(ticks(49, constrained))
+    expect_error(ticks(50, constrained), msg, fixed = TRUE)
+    expect_error(ticks(Inf, constrained), msg, fixed = TRUE)
+  }
+})

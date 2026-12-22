@@ -2075,6 +2075,22 @@ test_that("an item kept for each patient stops the run where it is not one numbe
   expect_true(all(r$patients$first[!none] > 0 & r$patients$first[!none] <= 4))
 })
 
+test_that("a simulation stops where a patient's events pass the most that a strategy allows", {
+  local_mocked_bindings(.max_events = 50L)
+  m <- pex_model(
+    type = "des", settings = pex_settings(patients = 2L), strategies = "All",
+    items = data.frame(name = c("q", "c"), level = "patient_strategy", expression = c("1", "0")),
+    events = data.frame(name = c("start", "visit")),
+    reactions = data.frame(event = c("", "", "visit"), action = "schedule",
+                           target = c("start", "visit", "visit"),
+                           expression = c("0", "1", "time")),
+    outcomes = data.frame(variable = c("q", "c"), kind = c("qaly", "cost")))
+  expect_error(pex_run(m), paste0(
+    "The simulation stopped (base case, strategy 'All', patient 1, event 'visit', time 1): ",
+    "The patient has had more than 50 events in this strategy: a reaction may schedule ",
+    "events again and again, or no event may end the simulation, as death does."), fixed = TRUE)
+})
+
 test_that("qtimecov() warns of a distribution other than \"exp\" with dt above 0.1, refuses dt or max_time of 0", {
   m <- pex_test_des()
   m$items <- rbind(m$items, data.frame(

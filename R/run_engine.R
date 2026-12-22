@@ -1,5 +1,6 @@
 # Changed for PExEasy (December 2026, see inst/COPYRIGHTS): each patient draws
-# from a random number stream of its own (pt_stream).
+# from a random number stream of its own (pt_stream), and a patient's events in
+# a strategy stop at .max_events.
 
 #' Run the simulation engine without using a parallel engine, facilitating debugging
 #'
@@ -281,6 +282,7 @@ run_engine <- function(arm_list,
           if(!queue_empty(event_queue)){next}else{break}
         }        
         n_evt <- n_evt + 1
+        if (n_evt > .max_events) stop_max_events()
         
         input_list_arm <- react_evt(current_event, current_time, arm, input_list_arm)
        
@@ -324,4 +326,19 @@ run_engine <- function(arm_list,
     return(final_output)
   
 
+}
+
+# The most events a patient may have in a strategy (PExEasy): a reaction that
+# schedules events again and again, or a model where no event ends the
+# simulation, would otherwise run for ever and fill the memory.
+.max_events <- 100000L
+
+#' Stop a simulation whose patient has had more than `.max_events` events in a
+#' strategy
+#'
+#' @noRd
+stop_max_events <- function() {
+  stop("The patient has had more than ", format(.max_events, big.mark = ","),
+       " events in this strategy: a reaction may schedule events again and again, or no ",
+       "event may end the simulation, as death does.", call. = FALSE)
 }

@@ -1695,8 +1695,12 @@ li { margin: 0.2em 0; }"
   }
   targets <- .pex_evppi_targets(model, psa$n_sim)
   groups <- setdiff(names(targets$targets), "")
-  # A group of five or more parameters is a Gaussian process (D93).
-  sizes <- lengths(targets$targets[groups])
+  # pex_evppi() regresses a group on its parameters whose samples vary: five
+  # or more by a Gaussian process (D93), two to four by a tensor product of
+  # splines, and one or none as a single parameter.
+  sizes <- vapply(targets$targets[groups], \(g) length(.pex_evppi_varying(psa$params, g)), 0L)
+  tensor <- any(sizes >= 2L & sizes <= 4L)
+  gp <- any(sizes > 4L)
   left_out <- targets$left_out
   nmb <- math(nmb_i, paste0("NMB<sup>(<i>i</i>)</sup><sub><i>j</i></sub>(&lambda;)"))
   sum_i <- "\\frac{1}{n} \\sum_{i=1}^{n}"
@@ -1769,13 +1773,13 @@ li { margin: 0.2em 0; }"
                     "score with a factor of 1.4 on the degrees of freedom (as ",
                     code("mgcv::gam()"), " with ", code("bs = \"cr\""), " and ",
                     code("gamma = 1.4"), ")",
-                    if (any(sizes <= 4L)) {
-                      paste0("; a group", if (any(sizes > 4L)) " of two to four parameters",
+                    if (tensor) {
+                      paste0("; a group", if (gp) " of two to four parameters",
                              " was regressed on the tensor product of its parameters' ",
                              "splines, with 5 knots each (4 with four parameters)")
                     },
-                    if (any(sizes > 4L)) {
-                      list(if (any(sizes <= 4L)) ", and " else "; ",
+                    if (gp) {
+                      list(if (tensor) ", and " else "; ",
                            "a group of five or more by Gaussian process regression with a ",
                            "linear mean, squared exponential correlations and a nugget, ",
                            "each parameter rescaled to 0 to 1 (as ", code("voi::evppi()"),
@@ -1795,7 +1799,7 @@ li { margin: 0.2em 0; }"
                              "analysis had ", n_sim, ".", collapse = " "))
          }),
     .pex_methods_evsi(c(evsi, enbs), comparator, money),
-    .pex_methods_se(psa, c(evsi, enbs), evppi_se, any(sizes > 4L)),
+    .pex_methods_se(psa, c(evsi, enbs), evppi_se, gp),
     list(.pex_doc_p(if (population == 1) "The values of information were per person." else
            paste0("The values of information were for a population of ",
                   .pex_fmt(population, 0), " people: the values per person times the ",

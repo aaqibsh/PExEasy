@@ -1517,6 +1517,10 @@ img, svg { max-width: 100%; height: auto; }
   ev <- pex_evppi(psa, sm$wtp, parameters = targets$targets, population = population,
                   se = evppi_se)
   grouped <- any(ev$n_parameters > 1L)
+  # A group of five or more parameters whose samples vary is a Gaussian
+  # process (D93).
+  gp <- any(vapply(targets$targets,
+                   \(g) length(.pex_evppi_varying(psa$params, g)) > 4L, TRUE))
   loss <- pex_expected_loss(psa, wtp, population)
   per_person <- population == 1
   who <- if (per_person) " per person" else
@@ -1555,9 +1559,7 @@ img, svg { max-width: 100%; height: auto; }
            " would be worth. The dashed line is the EVPI, the value of removing ",
            "all uncertainty. The values are estimated from the PSA samples by regression ",
            "(Strong, Oakley and Brennan, 2014)",
-           if (any(ev$n_parameters > 4L)) {
-             ", Gaussian process regression for a group of five or more parameters,"
-           },
+           if (gp) ", Gaussian process regression for a group of five or more parameters,",
            " and vary with the samples.",
            if (evppi_se) {
              paste(" The standard errors (Strong, Oakley and Brennan, 2014) and the lines",

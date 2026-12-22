@@ -58,8 +58,15 @@ Changes made to these files for PExEasy (December 2026):
   set.seed(seed * (simulation * 1007 + i * 53))), which gave consecutive
   patients related numbers and let simulations share patients. The
   constrained engine keeps each patient's stream between its events. The
-  check that the seeds stay below R's largest integer went with them, and
-  the regression tests expect the numbers that the streams give.
+  streams before each simulation's patients are found at once, by powers
+  of the generator's stream matrices (run_sim.R). The check that the seeds
+  stay below R's largest integer went with them: the seed is checked as
+  set.seed() takes it (validate.R, with a notice at its top), and the
+  regression tests expect the numbers that the streams give.
+- A patient's events in a strategy stop at 100,000, with a message that
+  names the likely causes (run_engine.R and run_engine_constrained.R): a
+  reaction that schedules events again and again, or a model where no
+  event ends the simulation, would otherwise run for ever.
 - The tests and articles load PExEasy instead of WARDEN, and each article
   says that it comes from WARDEN and that its simulations' results differ
   from those of WARDEN's article; the article on constrained models has a
