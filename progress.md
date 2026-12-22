@@ -24511,4 +24511,57 @@ on this branch, each fix shown failing and then passing before its push.
    queues, resources, compiled helpers and constrained engine pass here
    with no report. The check workflow has a temporary step for macOS:
    when the check fails there, the tests run again, printing each test
-   as it starts and each problem in full.
+   as it starts and each problem in full; on 9cdfdfa the macOS job
+   was cancelled unstarted (no Mac runner free). Where it stopped: the
+   output keeps every message and print in order, and the next print,
+   the script of the Scottish CVD example (`test-pex_des_f.R:2699`),
+   never came, so it stopped in one of the 51 tests from line 1230 on.
+   The full test file passes here under AddressSanitizer and
+   UndefinedBehaviorSanitizer (1,128 expectations), and valgrind's
+   memcheck finds no error (uninitialized values included) in the two
+   tests that failed or in the tests of WARDEN's queues, resources,
+   compiled helpers and constrained engine (186 tests); memcheck of
+   the 51 tests is running.
+7. **Why the two macOS comparisons differ (found)**: R reads a number
+   written as text (code, `as.numeric()`) by adding up its digits in a
+   long double, which has 64 bits of precision on Intel and AMD
+   processors and in webR but only a double's 53 on Apple's, so a
+   number of 16 or 17 significant digits can be read one unit off in
+   its last place there (about 1e-16 of itself; `?.deparseOpts` warns
+   that `digits17` "may give loss of precision when read back"). A
+   number of 15 digits or fewer is read exactly everywhere: its digits
+   fit in a double, and one division by a power of ten rounds once.
+   The script of `warden_ssd_stream` writes its calculation
+   `coef_noint`, log(0.2), as -1.6094379124341003, and the test at
+   1214 writes its draw of `mvrnorm()` as 97.244866672931451 in a
+   formula; without long doubles they are read as -1.6094379124341005
+   and 97.24486667293144. Valgrind computes long doubles as doubles,
+   and under it both comparisons fail here too, by 2.9e-16 and 1.1e-16
+   of the costs; on this computer, the script and the formula with
+   those two numbers give exactly the costs that fail under valgrind,
+   so the numbers' reading is the whole difference. Memcheck finds no
+   error in the two tests. JSON files are read by jsonlite, which uses
+   the C library's `strtod()`, exact on every platform, so a saved
+   model keeps its numbers. The fix is the user's choice: the two
+   tests compare within 1e-12 of the costs (scripts stay readable,
+   their results can differ from `pex_run()`'s in the 16th digit on a
+   Mac with an Apple processor), or scripts write such numbers in R's
+   exact hexadecimal notation (`-0x1.9c041f7ed8d33p+0`), with the test
+   at 1214 changed either way.
+8. **WebKit's page error is the discarded page's (found)**: with the
+   new diagnostics (9cdfdfa) the error reads "page error in the new
+   page (1 documents loaded, at /shinylive/shinylive.js:36412:39):
+   TypeError: Load failed". In Shinylive 0.11.2, the version the
+   site's build downloads, that line reads the body of `app.json`
+   (`await response.json()` in `runExportedApp()`), which a new
+   visitor's first document fetches while its service worker
+   installs; once the worker is ready, `load-shinylive-sw.js` reloads
+   the page, which cuts the download off, and WebKit reports the
+   cut-off promise as a page error. It cannot be the second
+   document's: without `app.json` its app would not start, and the
+   step's checks, which passed (the link's model, its ICERs, nothing
+   to undo or save), would have timed out instead. The first page
+   ("start") reloads the same way and passed, by timing. Proposed
+   change to the check (a test; waits for the user's permission): a
+   page error of a document that the page has since reloaded is not
+   counted, while the errors of the page that stays still fail it.
