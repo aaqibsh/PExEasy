@@ -5894,3 +5894,41 @@ later), **Open** (needs your input before going further).
 - **Also:** the R script of a simulation with errors now says why it
   cannot be written, in the file and in a notification, as the report
   does; until now its download failed, in both versions.
+
+### D147. Answers of 22 December 2026, before version 1 — Adopted
+- **What:** the user's answers to PLAN.md 6.5, E1 to E8:
+  - E1: the launch is version 1.0 (1.0.0).
+  - E2: WARDEN's random numbers (D103) are corrected before the launch,
+    with a stream for each patient, the same in each strategy (D143);
+    D114 to D116 follow after it.
+  - E3: links keep carrying a simulation's table of patient data, with
+    the note above *Copy link* (D73).
+  - E4: problems are reported in GitHub's Issues (public) and to a
+    project email address (private), which the user creates and which
+    names no one; it becomes the maintainer's address in DESCRIPTION
+    (D145). Issues' form asks people never to post patient data or
+    confidential models, and points to the address for those.
+  - E5, E6: the rounding fix (10.63's review) and the web check in the
+    engines of Firefox and Safari come before the launch, the check in
+    the three engines at each publication ("A is not for users but for
+    us right then okay": the time is spent on GitHub's computers, and
+    visitors never wait for it); the note on WARDEN's Markov article
+    (D45) and a unit for each cost (D10) come after the launch.
+  - E7: once new tests show that the corrected draws are independent
+    and unbiased, that hesim's hip replacement example agrees with
+    hesim (10.12) and that each old and new result differs by no more
+    than chance allows, the expected numbers that the correction
+    changes in existing tests are updated, each listed in progress.md.
+  - E8: once the user has turned on Actions (GitHub keeps them off on
+    forks, and PExEasy is a fork of WARDEN's repository), I open a
+    draft pull request from the work branch into PExEasy's `main`: `R
+    CMD check` on five systems, the website and the web check, which
+    the website's workflow then runs on pull requests too (the option
+    chosen said so). Nothing is merged or published by it.
+- **Order before the launch** (PLAN.md 5.2, steps 4 to 6): the rounding
+  fix (11.5); Firefox and Safari, and the web check on pull requests
+  (11.6); D103's correction and 10.12 (11.7, 11.8); the testing step
+  with a focused security review, then the trial pull request (11.9);
+  the launch information (D145) with version 1.0.0 (11.10).
+- **The user's steps:** turn on Actions before the trial; create the
+  project email address; approve; merge; turn on Pages and Issues.

@@ -805,25 +805,23 @@ batch is one pass of the workflow, from design to commit.
 2. **A trial run on GitHub before the merge.** GitHub's own checks have
    not seen this work yet. A pull request into `main` runs `R CMD check`
    on Windows, macOS and three versions of R on Linux, and builds the
-   website without publishing it; the website's workflow, which now
-   runs the web check, can also be run by hand on the development
-   branch, its deployment going to the `gh-pages` branch, which nobody
-   sees until Pages is turned on. Why: a failure found there is fixed
-   quietly; found at the merge, it stops the launch, and the README's
-   check badge shows "failing" to every visitor. You open the pull
-   request and start the run, or ask me to.
-3. **WARDEN's random numbers** (D103), corrected or disclosed (question
-   E2). Why: it is the one known problem that changes results. WARDEN
+   website and checks the web version without publishing either. Why:
+   a failure found there is fixed quietly; found at the merge, it stops
+   the launch, and the README's check badge shows "failing" to every
+   visitor. **Decided (E8):** once you have turned on Actions (GitHub
+   keeps them off on forks), I open a draft pull request into
+   PExEasy's `main` and fix what fails; you merge when you approve.
+3. **WARDEN's random numbers** (D103), corrected before the launch
+   (E2). Why: it is the one known problem that changes results. WARDEN
    gives consecutive patients related random numbers, some slightly
    off; in hesim's hip replacement example this gives 7% to 11% more
    revisions than hesim and than a plain R simulation. A decision tool
    should not go public with a known bias that its users cannot see.
 4. **The launch information** (D145), drafted by me and decided by you:
    what PEx Easy is and how finished it is; where to report a problem
-   (question E4: GitHub's Issues are turned off in this repository
-   today, yet DESCRIPTION's "report a bug" link, which the website's
-   home page shows, points to them); the license (GPL 3) and the
-   credits; how data is handled (everything runs in the visitor's
+   (E4: GitHub's Issues, turned off in this repository today, and a
+   project email address for private reports); the license (GPL 3) and
+   the credits; how data is handled (everything runs in the visitor's
    browser and models are sent nowhere; GitHub, which hosts the site,
    keeps its usual visit logs); and what results may be used for (no
    warranty, as the license says; results should be checked by someone
@@ -831,8 +829,9 @@ batch is one pass of the workflow, from design to commit.
    placeholder maintainer needs public wording too: DESCRIPTION and the
    citation name "PEx Easy maintainer", with a note that it is a
    placeholder, and the website's authors page and citation show them.
-5. **Your steps:** approve the web version; merge into `main` (or ask
-   me to); turn on Pages and, if you choose them, Issues.
+5. **Your steps:** turn on Actions before the trial (E8); create the
+   project email address, naming no one (E4); approve the web version;
+   merge into `main` (or ask me to); turn on Pages and Issues.
 
 ### 6.2 Should happen before the launch (small, or seen on day one)
 
@@ -841,19 +840,20 @@ batch is one pass of the workflow, from design to commit.
    computer adds up to 1.0000000000000002, saying "but 1 was given", a
    confusing error for correct input. A tolerance of a few rounding
    steps fixes it. Part of a batch.
-7. **Patient data in links** (D73): question E3. Part of a batch.
+7. **Patient data in links** (D73): kept as now, with the note (E3).
 8. **Firefox and Safari** (question E5): the web check runs in
    Chromium, the engine of Chrome and Edge. Playwright runs the same
    check in the engines of Firefox and Safari, in the website's
    workflow (this container has only Chromium). Why: if the app breaks
    in Safari, that is the first thing many Mac users see. Part of a
-   batch, if both pass.
+   batch, if both pass. **Decided (E5, E6):** before the launch, and at
+   each publication.
 9. **A note on WARDEN's Markov article** (D45): the website shows
    WARDEN's "Example for a Markov Model", which counts the start twice
    and drops cycle 30. The validation article explains this, but a
    reader of the example alone would copy the mistake. Two lines at its
    top until its author corrects it (A3's report), listed in
-   `inst/COPYRIGHTS`. Tiny.
+   `inst/COPYRIGHTS`. Tiny. **Decided (E5):** after the launch.
 
 ### 6.3 The first updates after the launch, in this order
 
@@ -913,7 +913,9 @@ batch is one pass of the workflow, from design to commit.
   Cons: some people wait for 1.0; two announcements; the label also
   covers the parts that are finished.
 
-**Answer:** pending.
+**Answer:** "Launch is version 1.0". Recorded: the release that goes
+public is 1.0.0; 6.1 and the items of 6.2 chosen under E5 come before
+it.
 
 #### E2. WARDEN's random numbers (D103): before or after the launch?
 
@@ -935,7 +937,10 @@ batch is one pass of the workflow, from design to commit.
   the longest wait, mostly for problems PEx Easy already guards
   against.
 
-**Answer:** pending.
+**Answer:** "Before the launch". Recorded: D103 is corrected before the
+launch (about 2 batches), with a random stream for each patient, the
+same in each strategy (D143); D114 to D116 follow after the launch
+(6.3, item 10).
 
 #### E3. Patient data in links (D73)
 
@@ -954,7 +959,9 @@ batch is one pass of the workflow, from design to commit.
   a complete model. Cons: real patient data can end up in emails, chats
   and browser histories.
 
-**Answer:** pending.
+**Answer:** "Always, as now". Recorded: links keep carrying a
+simulation's table of patient data, with the note above *Copy link*
+(D73); nothing changes.
 
 #### E4. Where should people report problems?
 
@@ -969,7 +976,11 @@ batch is one pass of the workflow, from design to commit.
   becomes the maintainer's address in DESCRIPTION.
 - **Both.** Pros: no one is left out. Cons: two places to watch.
 
-**Answer:** pending.
+**Answer:** "Both". Recorded: GitHub's Issues for public reports and
+a project email address for private ones, which you create and which
+names no one; it becomes the maintainer's address in DESCRIPTION (D145).
+Issues' form asks people never to post patient data or confidential
+models, and points to the address for those.
 
 #### E5. Which items of 6.2 before the launch?
 
@@ -990,4 +1001,61 @@ item 13, a unit for each cost, could also move before the launch.
   common and large. Cons: the launch moves 1 to 2 batches later; it
   changes the tables, the files and the methods text.
 
-**Answer:** pending.
+**Answer:** the rounding fix and Firefox and Safari, with a question:
+"The second one is just a trial thing or does it take time always?"
+(answered under E6). Recorded: items 6 and 8 come before the launch;
+item 9, the note on WARDEN's Markov article, and item 13, a unit for
+each cost, become first updates after the launch (6.3).
+
+#### E6. Firefox and Safari: at each publication, or once? (asked after E5)
+
+You asked whether the check in Firefox's and Safari's engines is a trial
+or takes time always. As planned, it joins the web check, which runs
+only when the website is published, never in everyday work, adding
+about 5 to 10 minutes each time on GitHub's computers.
+
+- **At each publication (recommended).** Pros: a change that breaks one
+  of them never goes live; nothing to remember. Cons: each publication
+  takes 5 to 10 minutes longer; a hiccup in one browser holds that
+  publication until it is rerun.
+- **Once before the launch, then by hand.** Pros: publications as fast
+  as now. Cons: a later change could break Firefox or Safari unnoticed.
+
+**Answer:** "A is not for users but for us right then okay". Yes: the
+time is spent on GitHub's computers when the website is published (and
+on a pull request into `main`, E8); visitors never wait for it, and the
+website loads as before. Recorded: the check runs in the three engines
+at each publication.
+
+#### E7. The test numbers that the correction of D103 changes
+
+The correction changes the exact results that some existing tests
+expect (about 18 blocks of WARDEN's tests, some 60 numbers, and perhaps
+a few of PEx Easy's): the same models with new random draws.
+
+- **Yes, after checks (recommended).** New tests first show that the
+  new draws are independent and unbiased, that hesim's hip replacement
+  example agrees with hesim, and that each old and new result differs
+  by no more than chance allows; then only those expected numbers
+  change, each listed in `progress.md`. Pros: the work does not stop.
+  Cons: you see the list after the change.
+- **Ask with the list first.** Pros: you approve each change first.
+  Cons: the work waits for your answer.
+
+**Answer:** "Yes, after checks". Recorded as written.
+
+#### E8. The trial on GitHub: who opens the pull request?
+
+- **I open it (recommended).** When the testing step is ready, I open a
+  draft pull request into PExEasy's `main`, follow its results and fix
+  what fails; it also runs the web check, which pull requests skip
+  now. Nothing is merged or published. Pros: no work for you on GitHub
+  beyond turning Actions on. Cons: the draft is visible on the public
+  repository.
+- **You open it.** Pros: you decide what appears on GitHub and when.
+  Cons: your time; on a fork, GitHub's form proposes WARDEN's
+  repository as the target, so it must be switched to PExEasy.
+
+**Answer:** "I open it". Recorded as written; you turn on Actions first
+(the Actions tab: "I understand my workflows, go ahead and enable
+them"), which runs nothing by itself.
