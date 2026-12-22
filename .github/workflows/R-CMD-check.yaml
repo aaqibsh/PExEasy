@@ -51,17 +51,21 @@ jobs:
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
 
       # Temporary (progress.md 11.16): on macOS the tests stopped with a
-      # segmentation fault or an abort that R did not report, and R CMD
-      # check keeps only the last lines of their output. When the check
-      # fails there, the step prints the crash reports macOS wrote in the
-      # last three hours (the stopped thread's functions, and why it
-      # stopped), then the tests run again, printing each test as it
-      # starts and each problem in full.
+      # segmentation fault: R's handler of the SIGPIPE signal, which a write
+      # to a closed pipe or socket raises, ran on a thread of the later
+      # package, where R cannot raise its error. When the check fails there,
+      # the step prints the crash reports macOS wrote in the last three hours
+      # (with each process's parent: a shell for the tests, launchd for a
+      # worker), then runs the tests again with a handler that only counts
+      # the signals, on R's thread and on others, printing each test as it
+      # starts, each problem, each failed write to a worker and the tests in
+      # which a signal came; then it runs simulations on two cores ten times
+      # and prints the crash reports again.
       - name: Run the tests again, one by one (macOS, temporary)
         if: failure() && runner.os == 'macOS'
         shell: bash
         run: |
-          python3 - <<'EOF'
+          cat > "$RUNNER_TEMP/crash_reports.py" <<'EOF'
           import glob, json, os, time
           found = []
           for d in ("~/Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports"):
@@ -76,36 +80,142 @@ jobs:
               except ValueError:
                   print(text[:4000])
                   continue
-              print("process:", b.get("procName"), "| exception:", b.get("exception"))
-              print("termination:", b.get("termination"), "| asi:", b.get("asi"))
+              print("process:", b.get("procName"), b.get("pid"), "| parent:", b.get("parentProc"),
+                    b.get("parentPid"), "| launched:", b.get("procLaunch"), "| captured:",
+                    b.get("captureTime"))
+              print("exception:", b.get("exception"), "| termination:", b.get("termination"))
               images = b.get("usedImages", [])
+              def frame(f):
+                  i = f.get("imageIndex", -1)
+                  name = images[i].get("name", "?") if 0 <= i < len(images) else "?"
+                  return "%s %s + %s" % (name, f.get("symbol", hex(f.get("imageOffset", 0))),
+                                         f.get("symbolLocation", ""))
               for k, t in enumerate(b.get("threads", [])):
-                  if not t.get("triggered"):
-                      continue
-                  print("stopped thread", k, t.get("name", ""), t.get("queue", ""))
-                  for f in t.get("frames", [])[:80]:
-                      i = f.get("imageIndex", -1)
-                      name = images[i].get("name", "?") if 0 <= i < len(images) else "?"
-                      print("  ", name, f.get("symbol", hex(f.get("imageOffset", 0))),
-                            "+", f.get("symbolLocation", ""))
+                  frames = t.get("frames", [])
+                  if t.get("triggered"):
+                      print("stopped thread", k, t.get("name", ""), t.get("queue", ""))
+                      for f in frames[:80]:
+                          print("   ", frame(f))
+                  else:
+                      print("thread", k, t.get("name", ""), "|",
+                            " < ".join(frame(f) for f in frames[:4]))
           EOF
+          python3 "$RUNNER_TEMP/crash_reports.py"
+          cat > "$RUNNER_TEMP/sigpipe_watch.c" <<'EOF'
+          #include <execinfo.h>
+          #include <pthread.h>
+          #include <signal.h>
+          #include <string.h>
+          #include <unistd.h>
+          #include <R.h>
+          #include <Rinternals.h>
+          static volatile sig_atomic_t on_main = 0, on_other = 0;
+          static pthread_t main_thread;
+          static void on_sigpipe(int sig) {
+            (void) sig;
+            int main = pthread_equal(pthread_self(), main_thread);
+            if (main) on_main++; else on_other++;
+            if (on_main + on_other <= 5) {
+              void *frames[40];
+              int n = backtrace(frames, 40);
+              const char *head = main ? "\nSIGPIPE on the main thread, at:\n" :
+                                        "\nSIGPIPE on another thread, at:\n";
+              write(2, head, strlen(head));
+              backtrace_symbols_fd(frames, n, 2);
+            }
+          }
+          SEXP sigpipe_watch(void) {
+            void *frames[2];
+            backtrace(frames, 2);
+            main_thread = pthread_self();
+            struct sigaction sa;
+            memset(&sa, 0, sizeof sa);
+            sa.sa_handler = on_sigpipe;
+            sigemptyset(&sa.sa_mask);
+            sa.sa_flags = SA_RESTART;
+            sigaction(SIGPIPE, &sa, NULL);
+            return R_NilValue;
+          }
+          SEXP sigpipe_count(void) {
+            SEXP out = PROTECT(allocVector(INTSXP, 2));
+            INTEGER(out)[0] = on_main;
+            INTEGER(out)[1] = on_other;
+            UNPROTECT(1);
+            return out;
+          }
+          EOF
+          (cd "$RUNNER_TEMP" && R CMD SHLIB sigpipe_watch.c)
           R CMD INSTALL --no-docs --no-html .
           cat > "$RUNNER_TEMP/each_test.R" <<'EOF'
           library(testthat)
-          print(sessionInfo())
-          cat("long double:", capabilities("long.double"), .Machine$sizeof.longdouble, "\n")
-          print(La_library())
-          print(extSoftVersion())
-          data.table::getDTthreads(verbose = TRUE)
+          dyn.load(file.path(Sys.getenv("RUNNER_TEMP"), "sigpipe_watch.so"))
+          invisible(.Call("sigpipe_watch"))
+          pipes <- function() sum(.Call("sigpipe_count"))
+          where <- function() sprintf("(main thread %d, other threads %d)",
+                                      .Call("sigpipe_count")[1L], .Call("sigpipe_count")[2L])
+          stamp <- function(...) message(format(Sys.time(), "%H:%M:%OS3"), " ", ...)
+          ns <- asNamespace("parallel")
+          for (cls in c("SOCKnode", "SOCK0node")) {
+            local({
+              name <- paste0("sendData.", cls)
+              orig <- get(name, ns)
+              wrapped <- function(node, data) {
+                tryCatch(orig(node, data), error = function(e) {
+                  pid <- node[["session_info"]][["process"]][["pid"]]
+                  stamp("WRITE FAILED to worker ", if (is.null(pid)) "?" else pid, " (",
+                        if (is.list(data)) data[["type"]] else class(data)[1L], "): ",
+                        conditionMessage(e))
+                  if (!identical(conditionMessage(e), "invalid connection")) {
+                    calls <- vapply(sys.calls(), \(x) deparse(x, nlines = 1L)[1L], "")
+                    message(paste0("    ", substr(calls, 1L, 120L), collapse = "\n"))
+                  }
+                  stop(e)
+                })
+              }
+              unlockBinding(name, ns)
+              assign(name, wrapped, ns)
+              registerS3method("sendData", cls, wrapped, envir = ns)
+            })
+          }
+          cat(R.version.string, "|", utils::osVersion, "| cores:",
+              parallelly::availableCores(constraints = "connections-16"), "\n")
           Each <- R6::R6Class("Each", inherit = testthat::Reporter, public = list(
+            before = 0L,
             start_file = function(file) message("FILE ", file),
-            start_test = function(context, test) message("START ", test),
+            start_test = function(context, test) {
+              self$before <- pipes()
+              stamp("START ", test)
+            },
+            end_test = function(context, test) {
+              if (pipes() > self$before) {
+                stamp("SIGPIPE x", pipes() - self$before, " in ", test, " ", where())
+              }
+            },
             add_result = function(context, test, result) {
               if (!inherits(result, c("expectation_success", "expectation_skip"))) {
                 message("PROBLEM in ", test, ":\n", conditionMessage(result))
               }
             }))
           test_dir("tests/testthat", package = "PExEasy", load_package = "installed",
-                   reporter = Each$new(), stop_on_failure = FALSE)
+                   reporter = Each$new(), stop_on_failure = FALSE,
+                   filter = Sys.getenv("TEST_FILTER", ".*"))
+          sys.source("tests/testthat/helper-pex.R", envir = globalenv())
+          m <- pex_example("warden_uncertainty")
+          m$settings$patients <- 50L
+          bad <- pex_test_des()
+          bad$reactions$expression[10] <- "NA"
+          run <- function(label, expr) {
+            before <- pipes()
+            res <- tryCatch({ force(expr); "ok" }, error = function(e) conditionMessage(e))
+            stamp(label, ": ", substr(res, 1L, 60L), " | SIGPIPE x", pipes() - before, " ", where())
+          }
+          for (i in seq_len(as.integer(Sys.getenv("ROUNDS", "10")))) {
+            run(paste("round", i, "PSA on 2 cores"), pex_run_psa(m, n_sim = 4, seed = 1, cores = 2))
+            run(paste("round", i, "repeated runs on 2 cores"),
+                pex_replicate(m, n = 3, patients = 20, cores = 2))
+            run(paste("round", i, "failing runs on 2 cores"), pex_replicate(bad, n = 2, cores = 2))
+          }
+          stamp("SIGPIPE signals in all: ", pipes(), " ", where())
           EOF
-          LC_COLLATE=C NOT_CRAN=true Rscript "$RUNNER_TEMP/each_test.R"
+          LC_COLLATE=C NOT_CRAN=true _R_CHECK_LIMIT_CORES_=TRUE Rscript "$RUNNER_TEMP/each_test.R"
+          python3 "$RUNNER_TEMP/crash_reports.py"

@@ -24656,3 +24656,41 @@ on this branch, each fix shown failing and then passing before its push.
    3e-9 to 6e-8 off, against flexsurvcure's 5.1e-6 and 7.1e-6 (its own
    error), and under valgrind they move by less than 3e-8; the 14 fits of
    `bc` take 6% longer.
+11. **The macOS crash is a SIGPIPE signal handled on a thread of the
+   later package (found on f86c3d4)**. The check stopped with
+   "Segmentation fault: 11" after the print of the test at 1217, as
+   before, and macOS wrote one crash report (`R-2026-12-22-150410.ips`):
+   EXC_BAD_ACCESS (SIGSEGV) in thread 2, whose functions read, from the
+   bottom, later's `Timer::bg_main` (the thread that runs Shiny's delayed
+   callbacks), a timed wait on a condition, `_sigtramp`, R's
+   `handlePipe`, `Rf_error`, `findSimpleErrorHandler` and `VECTOR_ELT`.
+   A write to a pipe or socket whose other end is closed raises SIGPIPE;
+   R's handler raises an R error, which R can only do on its own thread.
+   Linux raises the signal on the thread that wrote, R's, where the error
+   is caught (future catches the errors of the writes that stop workers);
+   macOS raises it for the process, and any thread that does not block it
+   may run the handler. later's threads block no signal (later 1.4.8,
+   `timer_posix.cpp`); httpuv's thread blocks SIGPIPE (its issue 168).
+   Which write failed is not known: the test was most likely the one at
+   1328, which runs simulations on two cores. Traced here with strace,
+   the test files in the check's order up to and including
+   `test-pex_des_f.R`, and the runs on several cores with R 4.6.2's way
+   of stopping workers, have no failed write (no EPIPE or ECONNRESET) and
+   no SIGPIPE. The temporary step now prints the crash reports with each
+   process's parent (a shell for the tests, launchd for a worker), counts
+   the signals with a handler that only counts them, on R's thread and on
+   others, prints each failed write to a worker with R's calls and the
+   tests in which a signal came, and runs the simulations on two cores
+   ten times, with `_R_CHECK_LIMIT_CORES_` set as R CMD check sets it.
+   Until it is fixed, the desktop app on a Mac could stop the same way
+   when it runs a simulation on several cores.
+   Found on the way: `.pex_cores_available()` asks future how many
+   workers its multisession plan has (`nbrOfWorkers()`), and future
+   1.83.0 starts that plan's R sessions to count them, one per core, kept
+   until the plan changes. The desktop app does it when it opens (the
+   Cores boxes), and each run on several cores starts them, then stops
+   them as WARDEN's plan starts its own: the count is a named number, so
+   future does not reuse them even for as many cores (4 sessions in 1.1 s
+   here). parallelly's `availableCores()`, which the plan counts with,
+   takes 0.1 s and starts none; parallelly is installed with future, and
+   listing it in Imports waits for the user's permission.
