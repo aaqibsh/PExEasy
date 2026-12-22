@@ -24520,8 +24520,18 @@ on this branch, each fix shown failing and then passing before its push.
    UndefinedBehaviorSanitizer (1,128 expectations), and valgrind's
    memcheck finds no error (uninitialized values included) in the two
    tests that failed or in the tests of WARDEN's queues, resources,
-   compiled helpers and constrained engine (186 tests); memcheck of
-   the 51 tests is running.
+   compiled helpers and constrained engine (186 tests). On a54d5c7 the
+   check stopped at the same place, after the print of the test at 1217,
+   this time with "Abort trap: 6" and again without a word from R (the
+   output, `testthat.Rout.fail` in the job's results, ends there). The
+   temporary step then ran every test file to its end without stopping, so
+   the stop comes with R CMD check's run, or by chance, rather than with
+   one test; the step's problems are the two above and four more (items 7
+   and 10). On d9cce76 the macOS job was cancelled unstarted. The step now
+   first prints the crash reports macOS writes for a process that stops
+   (the stopped thread's functions, and why: an abort from a library, or a
+   buffer overflow caught by the C library's checks, which print nothing).
+   Memcheck of the 51 tests: no error in the first 45.
 7. **Why the two macOS comparisons differ (found)**: R reads a number
    written as text (code, `as.numeric()`) by adding up its digits in a
    long double, which has 64 bits of precision on Intel and AMD
@@ -24548,6 +24558,12 @@ on this branch, each fix shown failing and then passing before its push.
    Mac with an Apple processor), or scripts write such numbers in R's
    exact hexadecimal notation (`-0x1.9c041f7ed8d33p+0`), with the test
    at 1214 changed either way.
+   The rerun on a54d5c7 found three more tests that fail for this reason,
+   exact comparisons of a model with the model its R script rebuilds:
+   `test-pex_io_f.R:621` (a budget table's 100.33333333333333, read
+   1.4e-14 low), `:648` and `:673` (a standard error of the hiv example,
+   22.627416997969522, read one unit low); the same choice applies to
+   them.
 8. **WebKit's page error is the discarded page's (found)**: with the
    new diagnostics (9cdfdfa) the error reads "page error in the new
    page (1 documents loaded, at /shinylive/shinylive.js:36412:39):
@@ -24565,6 +24581,9 @@ on this branch, each fix shown failing and then passing before its push.
    change to the check (a test; waits for the user's permission): a
    page error of a document that the page has since reloaded is not
    counted, while the errors of the page that stays still fail it.
+   On a54d5c7 and d9cce76 WebKit failed the same way, at 36408:31 (the
+   fetch of `app.json` itself) and at 36412:39: the same download, cut off
+   earlier or later.
 9. **A data file's first read warns where PEx Easy was installed in
    the C locale and runs in a UTF-8 one (found by 7's valgrind run,
    which installed it so)**: `.pex_file_lines()` removes a byte-order
@@ -24596,3 +24615,44 @@ on this branch, each fix shown failing and then passing before its push.
    `app_external`) pass in both; a copy installed in the C locale
    loads the function in a C.UTF-8 session without a warning, where
    the copy installed before the change warns.
+10. **A cure curve's standard errors on macOS (found)**: the rerun on
+   a54d5c7 found the cure test's standard errors
+   (`test-pex_fit_survival_f.R`, "fits mixture and non-mixture cure models
+   as flexsurvcure does") 1.029e-4 from flexsurvcure's, beyond the test's
+   1e-4, where this computer gives 2.0e-6. The Hessian behind them came
+   from central differences with steps of 1e-3 of the distance over which
+   the log-likelihood changes by 1/2, over which it changes by only 1e-6,
+   so its rounding errors (near 1e-13 for a sum of 686 terms near 800,
+   larger where long doubles are doubles and the mathematical library
+   differs) reached the Hessian's sixth digit, and the ill-conditioned
+   Hessian of a cure curve passed them on to the standard errors. Against
+   a Hessian by Richardson's extrapolation, the standard errors of the
+   seven curves and two cure curves of `bc` by group were 2e-7 to 7e-6 off
+   here; under valgrind, which computes long doubles as doubles, the cure
+   test's were 3.8e-5 from flexsurvcure's. Spec: the standard errors of a
+   curve fitted without its exact Hessian keep their first 7 digits on
+   every platform. Plan: steps of 3% of that distance (the log-likelihood
+   changes by about 5e-4 over them), with stencils whose errors fall with
+   the fourth power of the step: the five-point stencil for the second
+   derivatives on the axes (from the values the gradient already uses) and
+   Richardson's extrapolation of the four-point stencil off them (four
+   more values for each pair of parameters); the comment of
+   `.pex_num_derivatives()`, a sentence in the fitting bullet of NEWS, a
+   line in D75 and the article's table row. A new test: the Hessian of a
+   quadratic with cubic and quartic terms and noise of 1e-12 is exact to
+   1e-7 at its minimum (the old steps miss by 3.1e-6). Review of the plan:
+   the step is near the best for these stencils, whose rounding errors
+   fall with its square while their own errors grow with its fourth power
+   (steps of 1% were as accurate but changed the path of a cure fit whose
+   cure fraction falls towards 0, which then took 6,874 values to stop
+   where it had stopped early); the estimates do not move (Newton's steps
+   start where BFGS stops, and the log-likelihoods of the 14 fits of `bc`
+   agree to 10 decimals); splines keep their exact Hessian; the
+   cross-check compares standard errors within 0.01%, so its rows keep
+   agreeing, and its CSV takes the new values at the final full run
+   (D144). Done: the new test failed on the old steps (3.1e-6) and passes;
+   the tests of fitting, of the app's fit page and of fitted curves pass
+   (96 tests); against the Richardson Hessian the standard errors are now
+   3e-9 to 6e-8 off, against flexsurvcure's 5.1e-6 and 7.1e-6 (its own
+   error), and under valgrind they move by less than 3e-8; the 14 fits of
+   `bc` take 6% longer.

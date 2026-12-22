@@ -77,6 +77,17 @@ test_that("the exponential fit has the closed-form rate and standard error", {
   expect_equal(x$parameters$se, 1 / sqrt(299), tolerance = 1e-6)
 })
 
+test_that("the numerical Hessian keeps 7 digits of a likelihood with rounding errors", {
+  A <- matrix(c(400, -150, -150, 100), 2L)
+  f <- function(x) {
+    800 + sum(x * (A %*% x)) / 2 + 1000 * x[1]^3 * x[2] + 1e4 * x[1]^4 +
+      1e-12 * sin(1e7 * (x[1] + 1.7 * x[2]) + 1)
+  }
+  d <- .pex_num_derivatives(f, c(0, 0), c(1e-3, 1e-3), f(c(0, 0)))
+  expect_lt(max(abs(d$hessian - A) / sqrt(diag(A) %o% diag(A))), 1e-7)
+  expect_lt(max(abs(d$gradient)), 1e-6)
+})
+
 test_that("the generalized gamma's density and survival are exact near Q = 0", {
   t <- c(0.05, 0.5, 2.7, 8, 40)
   for (Q in c(-1.2, -0.3, -1e-3, -1e-4, 1e-4, 1e-3, 0.3, 1.5)) {

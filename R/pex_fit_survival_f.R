@@ -299,14 +299,19 @@
 }
 
 # The gradient and Hessian of f at x, where f is f0, by central differences.
-# Along each axis the step is 1e-3 of 1 / sqrt(curvature), the distance over
+# Along each axis the step is 3% of 1 / sqrt(curvature), the distance over
 # which f changes by about 1/2, so that it suits the parameter however it is
-# scaled (a Gompertz shape per day moves f on a scale near 5e-4, where a step
-# of 1e-3 would miss the curvature by 1%). Starting from h, the steps are
-# rescaled until they are within a factor 2 of that, but never below 1e-8 of
-# the parameter (where its digits run out). The gradient uses the five-point
-# stencil, whose error falls with the fourth power of the step, so that it is
-# exact to well below the estimates' last digits wanted. Returns NULL where a
+# scaled (a Gompertz shape per day moves f on a scale near 5e-4, where a
+# fixed step of 1e-3 would miss the curvature by 1%). Starting from h, the
+# steps are rescaled until they are within a factor 2 of that, but never
+# below 1e-8 of the parameter (where its digits run out). Over such a step f
+# changes by about 5e-4, far above its rounding errors (near 1e-13 for a
+# log-likelihood near 1000, and larger where a long double is a double, as
+# on Apple's processors; a Hessian made ill-conditioned by a cure fraction
+# passes them on to the standard errors), and the stencils' errors fall with
+# the fourth power of the step: the five-point stencil for the gradient and
+# the second derivatives on the axes, and Richardson's extrapolation of the
+# four-point stencil off them, from steps h and 2h. Returns NULL where a
 # curvature is not positive, as f then has no minimum at x.
 .pex_num_derivatives <- function(f, x, h, f0) {
   p <- length(x)
@@ -319,22 +324,27 @@
     }
     curvature <- (up - 2 * f0 + down) / h^2
     if (!all(is.finite(curvature)) || any(curvature <= 0)) return(NULL)
-    h_new <- pmax(1e-3 / sqrt(curvature), 1e-8 * pmax(1, abs(x)))
+    h_new <- pmax(0.03 / sqrt(curvature), 1e-8 * pmax(1, abs(x)))
     if (pass == 4L || all(h_new > h / 2 & h_new < 2 * h)) break
     h <- h_new
   }
-  H <- diag(curvature, p)
-  g <- numeric(p)
+  up2 <- down2 <- numeric(p)
   for (i in seq_len(p)) {
-    ei <- axis(i, h[i])
-    g[i] <- (8 * (up[i] - down[i]) - f(x + 2 * ei) + f(x - 2 * ei)) / (12 * h[i])
+    up2[i] <- f(x + axis(i, 2 * h[i]))
+    down2[i] <- f(x - axis(i, 2 * h[i]))
+  }
+  H <- diag((16 * (up + down) - 30 * f0 - up2 - down2) / (12 * h^2), p)
+  cross <- function(i, j, k) {
+    ei <- axis(i, k * h[i])
+    ej <- axis(j, k * h[j])
+    (f(x + ei + ej) - f(x + ei - ej) - f(x - ei + ej) + f(x - ei - ej)) / (4 * k^2 * h[i] * h[j])
+  }
+  for (i in seq_len(p)) {
     for (j in seq_len(i - 1L)) {
-      ej <- axis(j, h[j])
-      H[i, j] <- H[j, i] <- (f(x + ei + ej) - f(x + ei - ej) - f(x - ei + ej) +
-                               f(x - ei - ej)) / (4 * h[i] * h[j])
+      H[i, j] <- H[j, i] <- (4 * cross(i, j, 1) - cross(i, j, 2)) / 3
     }
   }
-  list(gradient = g, hessian = H, h = h)
+  list(gradient = (8 * (up - down) - up2 + down2) / (12 * h), hessian = H, h = h)
 }
 
 # Minimizes the negative log-likelihood `nll` from `start`: BFGS with the

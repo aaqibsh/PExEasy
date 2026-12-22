@@ -1922,6 +1922,18 @@ later), **Open** (needs your input before going further).
   location parameter only.
 - **Answered (D143):** the fit table shows both BICs, counting people and
   counting events (later).
+- **Added (11.16):** the steps are 3% of 1 / sqrt(curvature), and the
+  stencils' errors fall with the fourth power of the step: the five-point
+  stencil on the axes, Richardson's extrapolation of the four-point
+  stencil off them. Over steps of 1e-3 the log-likelihood changed by only
+  1e-6, so its rounding errors reached the Hessian's sixth digit, and the
+  ill-conditioned Hessian of a cure curve passed them on: on `bc` by
+  group, against a Richardson Hessian, the standard errors of the seven
+  curves and two cure curves were 2e-7 to 7e-6 off, and a cure curve's
+  were 1e-4 from flexsurvcure's on a Mac with an Apple processor (where a
+  long double is a double), 2e-6 here. Now they are 3e-9 to 6e-8 off,
+  arithmetic like Apple's (valgrind's) moves them by less than 3e-8, and
+  the 14 fits of `bc` take 6% longer.
 
 ### D76. Patient data from published Kaplan-Meier curves — Adopted **[discuss]**
 

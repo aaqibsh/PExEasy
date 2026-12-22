@@ -51,14 +51,44 @@ jobs:
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
 
       # Temporary (progress.md 11.16): on macOS the tests stopped with a
-      # segmentation fault that R did not report, and R CMD check keeps
-      # only the last lines of their output. When the check fails there,
-      # the tests run again, printing each test as it starts and each
-      # problem in full, so that the log names the test that stops.
+      # segmentation fault or an abort that R did not report, and R CMD
+      # check keeps only the last lines of their output. When the check
+      # fails there, the step prints the crash reports macOS wrote in the
+      # last three hours (the stopped thread's functions, and why it
+      # stopped), then the tests run again, printing each test as it
+      # starts and each problem in full.
       - name: Run the tests again, one by one (macOS, temporary)
         if: failure() && runner.os == 'macOS'
         shell: bash
         run: |
+          python3 - <<'EOF'
+          import glob, json, os, time
+          found = []
+          for d in ("~/Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports"):
+              found += glob.glob(os.path.join(os.path.expanduser(d), "*.ips"))
+          found = [p for p in found if time.time() - os.path.getmtime(p) < 3 * 3600]
+          print("crash reports of the last three hours:", len(found))
+          for p in sorted(found, key=os.path.getmtime):
+              print("=====", p)
+              text = open(p, errors="replace").read()
+              try:
+                  b = json.loads(text.partition("\n")[2])
+              except ValueError:
+                  print(text[:4000])
+                  continue
+              print("process:", b.get("procName"), "| exception:", b.get("exception"))
+              print("termination:", b.get("termination"), "| asi:", b.get("asi"))
+              images = b.get("usedImages", [])
+              for k, t in enumerate(b.get("threads", [])):
+                  if not t.get("triggered"):
+                      continue
+                  print("stopped thread", k, t.get("name", ""), t.get("queue", ""))
+                  for f in t.get("frames", [])[:80]:
+                      i = f.get("imageIndex", -1)
+                      name = images[i].get("name", "?") if 0 <= i < len(images) else "?"
+                      print("  ", name, f.get("symbol", hex(f.get("imageOffset", 0))),
+                            "+", f.get("symbolLocation", ""))
+          EOF
           R CMD INSTALL --no-docs --no-html .
           cat > "$RUNNER_TEMP/each_test.R" <<'EOF'
           library(testthat)
