@@ -27,13 +27,19 @@ downloads about 65 MB.
 **In R:**
 
 ``` r
-# install.packages("remotes")
-remotes::install_github("aaqibsh/PExEasy")
-install.packages(c("shiny", "bslib", "jsonlite")) # needed by the app
+install.packages(c("PExEasy", "shiny", "bslib", "jsonlite"), repos = c(
+  "https://aaqibsh.r-universe.dev", "https://cloud.r-project.org"))
 
 library(PExEasy)
 run_pexeasy(pex_example("hiv"))   # opens a published example in the app
 ```
+
+The first two lines install a ready-made copy of PEx Easy from
+R-universe, with the packages its app needs from CRAN. Where R-universe
+has no ready-made copy (an older version of R, or Linux), R builds PEx
+Easy, which needs Rtools on Windows or the Xcode command line tools on a
+Mac. PEx Easy also installs from GitHub, always built on your computer:
+`remotes::install_github("aaqibsh/PExEasy")`.
 
 The same model in R:
 

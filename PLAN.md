@@ -1273,3 +1273,85 @@ Okay, let's defer 8-11".
   trial pull request; the merge, Pages and Issues; your trial; the
   final checks (D144); the release; the announcement. Items 8 to 11
   come after the release.
+
+### 7.7 Your answers, continued (22 December 2026)
+
+"If easy we will correct it pre my view too (for me too), why do we
+need visitor number but regardless can do item 16, but before teach me
+how to do these GitHub things from mobile because I can't see fork
+remove option but allow all actions is on, can use maintainers and I
+will add names later (remind before v1 after my personal test), if
+r-universe is good go ahead".
+
+- **Item 15, done (11.13):** PEx Easy's copy of WARDEN's Markov article
+  counts each cycle once (4.00 rather than 4.90 undiscounted QALYs
+  without the intervention), with a dated note at its top. The app's
+  example `warden_markov` still reproduces WARDEN's article (G2).
+- **Item 16:** your screenshot showed the settings of another
+  repository, which is not a fork, so it has no "Leave fork network".
+  The steps from a phone are in the chat. Visitor numbers are approved
+  in principle; the counting service waits for your choice (G3).
+- **F2:** the name stays "PEx Easy maintainer" for the trial; you add
+  the names later. **Reminder:** before the release, once your trial is
+  over, I ask you for the names (item 13; D152).
+- **F3, done (11.14):** the README and the web version's dialog for
+  running a simulation install PEx Easy from R-universe, and keep
+  GitHub's line (D153). You set it up after the merge, since R-universe
+  builds the default branch, which holds WARDEN until then. The trial
+  checks the line.
+- **Corrections to 7.5.** F1: "the github.io address redirects to it"
+  could not be confirmed in GitHub's documentation. F3: R-universe's
+  documentation names ready-made copies for the current release of R;
+  with an older R, or on Linux, R builds PEx Easy from the source, as
+  from GitHub.
+- **Found (11.13):** two tests of the app's About card cannot both
+  pass since 11.12 (G1).
+- **The order:** you leave the fork network, then check that Actions
+  are on for PExEasy itself; the trial pull request; the merge, Pages,
+  Issues and R-universe; your trial; the names (F2) and the final
+  checks (D144); the release; the announcement.
+
+#### G1. The email address on the app's About card
+
+A test from 11.10 asks every link of the card to open in a new tab, so
+that the app never leaves its page; a test from 11.12 asks the email
+link to open in the same tab. Changing a test needs your permission.
+
+- **A new tab, like the card's other links (recommended).** Pros: the
+  app always stays as it is. Cons: with a mail program (Outlook, Apple
+  Mail), some browsers leave an empty tab behind. Changes both tests:
+  11.10's no longer expects the old link to the About page, which the
+  address replaced, and 11.12's expects the new-tab attributes.
+- **The address as plain text,** with the link to the About page's
+  section on reporting back. Pros: nothing opens by surprise. Cons: the
+  address is copied by hand. Changes 11.12's test only.
+- **As now,** in the same tab. Pros: no empty tab. Cons: where webmail
+  handles email links, the click replaces the app by the webmail page;
+  the browser asks first only if the model has unsaved changes.
+  Changes 11.10's test only.
+
+#### G2. The app's example `warden_markov`
+
+- **Count each cycle once now, before your trial (recommended).** Pros:
+  the app and the corrected article agree; no example shows a number
+  known to be wrong. Cons: the example no longer reproduces WARDEN's
+  own article (its description says so); an existing test's reference,
+  `pex_markov_vignette()`, and the cross-check rows of the example
+  change, which needs your permission; I rerun those rows.
+- **Keep it as WARDEN's article, and correct it after the release.**
+  Pros: nothing changes now. Cons: your trial shows 4.90 rather than
+  4.00 QALYs, explained only in its description.
+
+#### G3. Counting visitors
+
+- **GoatCounter (recommended).** Free for a site like this, no cookies,
+  no IP addresses stored; it counts pages, the country, the browser and
+  the page a visitor came from. A model in a link stays after the #
+  sign, which is never sent. Your part: an account at goatcounter.com
+  (support@ipen.page can be its login), whose code you send me; the
+  privacy text then names GoatCounter.
+- **Cloudflare Web Analytics.** Free, no cookies. Cons: a Cloudflare
+  account, and its script comes from Cloudflare's address.
+- **None.** Pros: nothing to set up; the privacy text stays "nothing is
+  counted". Cons: no way to know whether anyone uses PEx Easy, or which
+  pages, or to see the download limit (F1) coming.

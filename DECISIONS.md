@@ -6191,3 +6191,38 @@ later), **Open** (needs your input before going further).
   ai model") and is no longer in the footer ("Why do we need it in the
   footer everywhere it would look odd"), whose left part stays empty, as
   pkgdown's default named WARDEN's author as PEx Easy's developer.
+- **Update (11.14):** the user's message of 22 December 2026 ("can use
+  maintainers and I will add names later (remind before v1 after my
+  personal test)"): the name stays "PEx Easy maintainer" for the trial;
+  the user gives the names before the release, and I ask for them once
+  the trial is over (PLAN.md 7.7, item 13).
+
+### D153. Installing PEx Easy from R-universe — Adopted
+- **What:** the README and the web version's dialog for running a
+  simulation install PEx Easy with one line of R from R-universe
+  (`https://aaqibsh.r-universe.dev`), with shiny, bslib and jsonlite
+  from CRAN; the line that installs it from GitHub stays beside it. The
+  dialog takes the address from `.pex_universe_url`, made from the
+  owner in `.pex_github_repo`, which a test keeps equal to DESCRIPTION's
+  URL.
+- **Why:** WARDEN's engine is C++, so installing from GitHub builds it,
+  which needs Rtools on Windows or Apple's command line tools on a Mac:
+  often forbidden on work computers, slow, and confusing for beginners.
+  R-universe, run by rOpenSci, builds ready-made copies of the
+  repository's default branch, which it checks for changes every hour.
+  A web user who runs a simulation on the desktop then gets PEx Easy's
+  engine (D103) in one line, rather than CRAN's WARDEN.
+- **How:** R-universe's documentation (docs.r-universe.dev) names
+  ready-made copies for the current release of R and its development
+  version, says nothing of older versions, and gives Linux's copies
+  only at an address of their own; elsewhere `install.packages()` takes
+  the source, and R builds the package. The texts say so: where
+  R-universe has no ready-made copy (an older version of R, or Linux),
+  R builds PEx Easy.
+- **Decided:** the user's answer to F3 (PLAN.md 7.5) of 22 December
+  2026: "if r-universe is good go ahead". The user sets it up after the
+  merge, since the default branch holds WARDEN until then: a public
+  repository named `aaqibsh.r-universe.dev` holding a file
+  `packages.json` that names the package and its repository, and
+  R-universe's GitHub app on that repository and PExEasy. The trial
+  checks the line.

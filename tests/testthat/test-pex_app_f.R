@@ -665,6 +665,18 @@ test_that("the dialog to run a simulation names its files and DESCRIPTION's repo
   expect_match(url, paste0("https://github.com/", .pex_github_repo), fixed = TRUE)
 })
 
+test_that("the dialog to run a simulation installs PEx Easy from the repository owner's R-universe", {
+  skip_if_not_installed("shiny")
+  owner <- tolower(sub("/.*", "", .pex_github_repo))
+  expect_identical(.pex_universe_url, paste0("https://", owner, ".r-universe.dev"))
+  html <- as.character(.pex_run_elsewhere_dialog("my_model"))
+  for (x in c("install.packages(c(\"PExEasy\", \"shiny\", \"bslib\", \"jsonlite\"), repos = c(",
+              paste0("  \"", .pex_universe_url, "\", \"https://cloud.r-project.org\"))"),
+              "ready-made copy from R-universe")) {
+    expect_match(html, x, fixed = TRUE)
+  }
+})
+
 test_that("the dialog to run a simulation says that WARDEN's results differ from PEx Easy's", {
   skip_if_not_installed("shiny")
   html <- as.character(.pex_run_elsewhere_dialog("my_model"))

@@ -24296,7 +24296,7 @@ will correct it pre my view too (for me too)".
   link does not (a `mailto:` link in a new tab leaves an empty tab), and
   11.12 ran only the card's three newer blocks. 11.12's own block needs
   that email link, so the two blocks cannot both hold: the older block
-  waits for the user's permission to change (question Q3).
+  waits for the user's permission to change (question G1).
 - **Code review against the plan.** One finding, fixed: the example's
   description pointed to a setting that the guided view hides.
 
@@ -24339,3 +24339,22 @@ r-universe is good go ahead".
   R's beyond what the tests check. The universe does not exist until
   the user sets it up after the merge; until then the README's GitHub
   line works, and the trial checks the R-universe line.
+- **Results.** Against a copy of the current package in a scratch
+  library: the dialog's three blocks pass (14 expectations, the new one
+  included, the existing ones unchanged), as do the web version's 14
+  blocks that load the sources or open simulations (112) and three of
+  the About card's four blocks; 11.10's block of the card keeps its two
+  failures (G1). README.md, knitted, changes only in the install lines
+  and the new paragraph. R-universe's documentation, read for this
+  batch: it builds the default branch and looks for changes every hour;
+  it names ready-made copies for the current release of R and its
+  development version, gives Linux's at an address of their own, and
+  says nothing of older versions of R. The texts therefore name no
+  platform and say that where R-universe has no ready-made copy (an
+  older version of R, or Linux), R builds PEx Easy. The function index
+  matches. The big checks wait for the trial (D144).
+- **Code review against the plan.** The GitHub line stays in the dialog,
+  so the existing test holds unchanged; the address is derived from the
+  repository's owner, so it changes in one place; "the first two" lines
+  of the dialog now hold one call written over two lines, which the
+  paragraph's wording still fits. No findings.

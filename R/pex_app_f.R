@@ -61,6 +61,9 @@ pexeasy_app <- function(model = NULL) {
 .pex_github_repo <- "aaqibsh/PExEasy"
 .pex_site_url <- "https://aaqibsh.github.io/PExEasy/"
 .pex_contact <- "support@ipen.page"
+# R-universe builds the packages of the repository's owner at this address.
+.pex_universe_url <- paste0("https://", tolower(sub("/.*", "", .pex_github_repo)),
+                            ".r-universe.dev")
 
 # What the web version shows where a simulation's results would be: it
 # builds, checks and saves simulations, which run in R on the user's
@@ -143,13 +146,19 @@ pexeasy_app <- function(model = NULL) {
              "yet. Run this one in R on your computer, in one of two ways."),
     shiny::h5("In PEx Easy, with every result and analysis"),
     shiny::p("Download the model file, then run these lines in R. The first two install",
-             "PEx Easy once: installing it from GitHub builds it, which needs Rtools on",
-             "Windows or the Xcode command line tools on a Mac."),
+             "PEx Easy once, a ready-made copy from R-universe, with the packages its app",
+             "needs. Where R-universe has no ready-made copy (an older version of R, or",
+             "Linux), R builds PEx Easy, which needs Rtools on Windows or the Xcode command",
+             "line tools on a Mac."),
     shiny::downloadButton("dl_json_run", "Download the model file (.json)", class = "mb-2"),
-    code("install.packages(c(\"remotes\", \"shiny\", \"bslib\", \"jsonlite\"))",
-         paste0("remotes::install_github(\"", .pex_github_repo, "\")"),
+    code("install.packages(c(\"PExEasy\", \"shiny\", \"bslib\", \"jsonlite\"), repos = c(",
+         paste0("  \"", .pex_universe_url, "\", \"https://cloud.r-project.org\"))"),
          "library(PExEasy)",
          paste0("run_pexeasy(pex_read_json(\"", stub, ".json\"))")),
+    shiny::p(class = "small text-muted",
+             paste0("PEx Easy also installs from GitHub, built on your computer, with ",
+                    "the package remotes: remotes::install_github(\"", .pex_github_repo,
+                    "\").")),
     shiny::h5("The base case only, with WARDEN"),
     shiny::p("Download the R script, which needs only the WARDEN package, then run these",
              "lines in R. The script prints each strategy's mean discounted costs, QALYs",
