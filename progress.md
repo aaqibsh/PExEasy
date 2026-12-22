@@ -24436,3 +24436,79 @@ on this branch, each fix shown failing and then passing before its push.
    pkgdown does (WARDEN looks up a model's names there): the four built
    in CI before the failure, the nine after it and the guide, the
    validation article and `warden_explained.Rmd` all knit.
+2. **R 4.4.1 and later read "1e" as missing** (the four set-ups on R
+   4.5.3 and later: `test-pex_app_fit_f.R:40`, ".pex_read_pasted refuses
+   text that R alone reads as a number"). R 4.4.1's NEWS: as.numeric()
+   and the other readers of R_strtod "now require a non-empty digit
+   sequence in a decimal or binary exponent", so "1e" is NA where R
+   4.3.3 reads it as 1. The reader of pasted points
+   (`.pex_read_pasted()`, page 6a) took a first line as a header when
+   none of its values was a finite number by as.numeric(): on R 4.4.1
+   and later the line "1e 1e" passed as a header and was dropped,
+   where it must be refused with its line's number (D133). Now a first
+   line is a header only when none of its values begins like a number
+   (a digit, or a sign or a decimal point before one), which does not
+   depend on R's version: "1e 1e", "12a 1o" and "1/2 3/4" are data,
+   refused with the line's number, and the tests' headers
+   ("time;survival", quoted names, "Time (months), Survival (%)") are
+   still headers. A header whose first name begins with a digit
+   ("5-year survival") is now refused with its line's number, to be
+   deleted: a mistyped point must not be dropped unseen. The old reader
+   fails the test on R 4.5.3 here and the new one passes, on R 4.5.3
+   and on R 4.3.3 (the whole of `test-pex_app_fit_f.R`). NEWS has a
+   bullet; the comment of `.pex_as_number()` now says "before R 4.4.1".
+3. **OpenBLAS rounds a run's sums by the rows around it** (the three
+   Ubuntu set-ups: `test-pex_analysis_f.R:449`, "the engine's chunks of
+   runs keep each run's yearly costs": element 15 differed in its last
+   bit, 608437.03632965009 against ...4997). The runners install
+   OpenBLAS 0.3.32 as R's BLAS. The engine summed the cycles of a
+   tunnel as matrix products (`x %*% ones`), and an optimized BLAS
+   sums a row in another order when the matrix has more rows, so a
+   run's results changed with the runs computed alongside it (the
+   engine's chunks of runs, `max_cells`). Reproduced here with OpenBLAS
+   0.3.26 loaded in place of R's BLAS (LD_PRELOAD): chunked and whole
+   runs of the old engine differ for the Haswell, SkylakeX, Zen and
+   Nehalem kernels (not Sandybridge or Prescott). With rowSums() in
+   place of the products they are identical for all six kernels and
+   with R's own BLAS, and the whole of `test-pex_analysis_f.R` passes
+   with OpenBLAS (the old engine fails it). A rowSums() call is slower
+   than the BLAS product (200 by 300: 229 against 93 microseconds), but
+   the engine's time changed by -8% to +13% (75 cycles by 1,000 runs
+   +5%, 150 by 1,000 +2%, 300 by 200 +13%, 600 by 1 -8%) and no total
+   changed (largest relative change 0). A loop over the columns was
+   slower still for long tunnels.
+4. **WebKit: "page error: TypeError: Load failed" in the step "link
+   opened"** of the web check (on 9674e06; Chromium and Firefox passed
+   every step). The step opens the model's link in a new page, a new
+   visitor, whose first page Shinylive reloads once its service worker
+   is ready; a fetch cut off by that reload is the likely source, but
+   nothing says so yet. The check's page errors now name the page
+   ("first page", "new page"), the script and line that raised them
+   and how many documents the page had loaded; what passes and fails is
+   unchanged. If the error comes from the document the reload
+   discards, waiting for the service worker before opening the link is
+   a change to the check (a test), which waits for the user's
+   permission.
+5. **Windows: the plot of points records the image's size in inches
+   2e-7 smaller** (`test-pex_plot_f.R:710`: 6.2499990 by 4.1666656 for
+   a 600 by 400 PNG at 96 dots per inch, where the test expects 6.25 by
+   400/96). The readout records `par("din")`, which Windows' PNG device
+   reports so; a pointer's distance in inches changes by 2e-7 of
+   itself. The code is right and the test's exact size is not, on
+   Windows: a tolerance, or the size compared with `par("din")`, fixes
+   it, a change to a test that waits for the user's permission.
+6. **macOS (arm64, R 4.6.2)**: `test-pex_des_f.R:687` and `:1214`,
+   exact comparisons of a simulation's costs (a WARDEN script against
+   `pex_run()`; `mvrnorm()` in the run against its value), failed, then
+   R stopped with a segmentation fault after `test-pex_des_f.R:1217`,
+   without R's own report of it (" *** caught segfault *** "), which
+   points to a thread whose stack overflowed or to memory written out
+   of bounds. R CMD check keeps only the output's last lines, so the
+   failures' values and the test that stopped are not known. WARDEN's
+   compiled code has not changed since 8.1 and compiles without
+   warnings (clang and gcc, uninitialized values included); built with
+   AddressSanitizer and UndefinedBehaviorSanitizer, the tests of its
+   queues, resources, compiled helpers and constrained engine pass here
+   with no report. The check workflow has a temporary step for macOS:
+   when the check fails there, the tests run again, printing each test
+   as it starts and each problem in full.

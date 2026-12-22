@@ -173,8 +173,11 @@ function serve(root) {
 }
 
 // A new browser context, as a new visitor (no cookie, so the welcome dialog
-// shows), with the page's problems recorded.
-async function newPage(browser, host) {
+// shows), with the page's problems recorded. A page error names the page
+// (`name`), the script and line that raised it, and how many documents the
+// page had loaded: Shinylive reloads a new visitor's page once, when its
+// service worker is ready.
+async function newPage(browser, host, name) {
   const context = await browser.newContext({
     acceptDownloads: true, viewport: { width: 1440, height: 1000 }
   });
@@ -198,7 +201,14 @@ async function newPage(browser, host) {
     const text = "console error: " + message.text() + (where ? " (" + where + ")" : "");
     problems.push({ step, message: text });
   });
-  page.on("pageerror", (error) => problems.push({ step, message: "page error: " + error.message }));
+  let loads = 0;
+  page.on("load", () => { loads += 1; });
+  page.on("pageerror", (error) => {
+    const url = /http:\/\/[^\s)]+/.exec(String(error.stack || ""));
+    const at = url ? ", at " + url[0].replace("http://" + host, "") : "";
+    problems.push({ step, message: "page error in the " + name + " (" + loads +
+                    " documents loaded" + at + "): " + error.message });
+  });
   return page;
 }
 
@@ -424,7 +434,7 @@ async function main() {
       fail("Playwright cannot start " + engine + ": " + String(e.message).split("\n")[0] +
            ' (install it with "npx playwright install ' + engine + '")');
     }
-    const page = await newPage(browser, host);
+    const page = await newPage(browser, host, "first page");
     let frame, saved, link;
 
     await run("start", async () => {
@@ -833,7 +843,7 @@ async function main() {
         " characters), as R's";
     });
     await run("link opened", async () => {
-      const page2 = await newPage(browser, host);
+      const page2 = await newPage(browser, host, "new page");
       const frame2 = await startApp(page2, link);
       return "in a new page, " + (await checkIcers(frame2, hiv)) + "; " +
         (await checkUnchanged(frame2));

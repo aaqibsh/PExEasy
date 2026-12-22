@@ -1259,7 +1259,8 @@ pex_set_samples <- function(model, samples, set = "Samples",
                              "[ \t\r\n]*$")
 
 # Text read as a number only when written in decimal notation, as the grids
-# show it (D133): R's as.numeric() also reads "0x1A" as 26 and "1e" as 1.
+# show it (D133): R's as.numeric() also reads "0x1A" as 26 and, before R 4.4.1,
+# "1e" as 1.
 # R's names of infinite and undefined values ("Inf", "-infinity", "NaN") are
 # read as as.numeric() reads them, and any other text is NA; values that are
 # not text are as.numeric()'s.

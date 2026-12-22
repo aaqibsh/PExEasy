@@ -35,11 +35,12 @@
     if (all(lengths(cells) == 2L)) break
   }
   if (!all(lengths(cells) == 2L)) cells <- split(seps[1L])
-  # A first line R reads no number in is a header; the lines of data are read
-  # in decimal notation only (D133), so a mistyped number is refused, not
-  # taken for a header.
+  # A first line with no value that begins like a number (a digit, or a sign
+  # or a decimal point before one) is a header. The lines of data are read in
+  # decimal notation only (D133), so a mistyped number such as "1e" is refused,
+  # not taken for a header (R reads "1e" as 1 before R 4.4.1 and as NA since).
   is_number <- function(x) is.finite(.pex_as_number(x))
-  if (length(cells) > 0L && !any(is.finite(suppressWarnings(as.numeric(cells[[1L]]))))) {
+  if (length(cells) > 0L && !any(grepl("^[-+]?[.]?[0-9]", cells[[1L]]))) {
     cells <- cells[-1L]
     line_no <- line_no[-1L]
   }

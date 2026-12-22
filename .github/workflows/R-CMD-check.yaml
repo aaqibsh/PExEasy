@@ -49,3 +49,33 @@ jobs:
         with:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
+
+      # Temporary (progress.md 11.16): on macOS the tests stopped with a
+      # segmentation fault that R did not report, and R CMD check keeps
+      # only the last lines of their output. When the check fails there,
+      # the tests run again, printing each test as it starts and each
+      # problem in full, so that the log names the test that stops.
+      - name: Run the tests again, one by one (macOS, temporary)
+        if: failure() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          R CMD INSTALL --no-docs --no-html .
+          cat > "$RUNNER_TEMP/each_test.R" <<'EOF'
+          library(testthat)
+          print(sessionInfo())
+          cat("long double:", capabilities("long.double"), .Machine$sizeof.longdouble, "\n")
+          print(La_library())
+          print(extSoftVersion())
+          data.table::getDTthreads(verbose = TRUE)
+          Each <- R6::R6Class("Each", inherit = testthat::Reporter, public = list(
+            start_file = function(file) message("FILE ", file),
+            start_test = function(context, test) message("START ", test),
+            add_result = function(context, test, result) {
+              if (!inherits(result, c("expectation_success", "expectation_skip"))) {
+                message("PROBLEM in ", test, ":\n", conditionMessage(result))
+              }
+            }))
+          test_dir("tests/testthat", package = "PExEasy", load_package = "installed",
+                   reporter = Each$new(), stop_on_failure = FALSE)
+          EOF
+          LC_COLLATE=C NOT_CRAN=true Rscript "$RUNNER_TEMP/each_test.R"

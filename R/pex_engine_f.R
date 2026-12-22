@@ -318,9 +318,6 @@
   tunnels <- which(L > 1L)
   plain <- which(L == 1L)
   alive <- which(!prep$dead)
-  # Sums over the cycles in a tunnel, as a matrix product (faster than rowSums).
-  ones <- lapply(L, function(l) rep(1, l))
-  tunnel_sum <- function(x, X) drop(x %*% ones[[X]])
   L_td <- max(1L, unlist(lapply(prep$strat, function(st) L[st$state_td])))
   nb_max <- max(1L, min(N, .pex_block_size %/% (R * L_td)))
   calc_static <- prep$calc_order[!prep$calc_td[prep$calc_order]]
@@ -578,7 +575,7 @@
     value <- function(v, occ, occ_t) {
       x <- rowSums(occ * Vs[[v]])
       for (X in sd_states) {
-        if (!is.null(Vt[[v]][[X]])) x <- x + tunnel_sum(occ_t[[X]] * Vt[[v]][[X]], X)
+        if (!is.null(Vt[[v]][[X]])) x <- x + rowSums(occ_t[[X]] * Vt[[v]][[X]])
       }
       x
     }
@@ -759,7 +756,11 @@
           # those who stay). In a tunnel, those who stay move on by one cycle
           # in the state, and stay in its last cycle; a column of its
           # transitions that does not change with the time in the state
-          # applies to everyone in the state (m_prev).
+          # applies to everyone in the state (m_prev). Sums over the cycles in a
+          # tunnel are rowSums(), not matrix products, which are faster: an
+          # optimized BLAS such as OpenBLAS rounds a run's sum differently with
+          # more runs in the matrix, so a run's results would change with the
+          # runs computed alongside it (chunks of runs, above).
           flow <- matrix(0, R, S)
           for (i in plain) flow <- flow + m_prev[, i] * Prow[[i]]
           stay <- list()
@@ -769,7 +770,7 @@
             for (j in st$targets[[X]]) {
               pj <- tr_x$cols[[j]]
               flow[, j] <- flow[, j] +
-                if (is.null(pj)) m_prev[, X] * tr_x$first[, j] else tunnel_sum(M * pj, X)
+                if (is.null(pj)) m_prev[, X] * tr_x$first[, j] else rowSums(M * pj)
             }
             pj <- tr_x$cols[[X]]
             stay[[X]] <- M * if (is.null(pj)) tr_x$first[, X] else pj
@@ -782,7 +783,7 @@
             new[, 1L] <- flow[, X]
             new[, lx] <- new[, lx] + stay[[X]][, lx]
             tun[[X]] <- new
-            m_new[, X] <- flow[, X] + tunnel_sum(stay[[X]], X)
+            m_new[, X] <- flow[, X] + rowSums(stay[[X]])
           }
         }
         occ <- occupancy(m_prev, m_new)
