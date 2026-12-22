@@ -19,6 +19,13 @@ vignette: >
 > loaded with `library(PExEasy)`, except that each simulated patient draws
 > random numbers of its own (see `?run_sim`), so the simulations' results
 > differ from those of WARDEN's article.
+>
+> Changed by PEx Easy on 22 December 2026: the model runs with
+> `accum_backwards = TRUE` (see *Model Execution*). Each `cycle` event sets
+> the costs and QALYs of the cycle that has just ended, which WARDEN's
+> article counts forward, from the event to the next one, so its totals
+> count the starting cohort twice and leave out the last cycle (4.90 instead
+> of 4.00 undiscounted QALYs without the intervention).
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
@@ -215,6 +222,8 @@ It is worth noting that the `psa_bool` argument does not run a PSA automatically
 
 Note that the distribution chosen, the number of events and the interaction between events can have a substantial impact on the running time of the model. Since we are taking a cohort approach, we just need to indicate `npats = 1`.
 
+Each `cycle` event sets the costs and QALYs of the cycle that has just ended, from the trace before it moves on, so `accum_backwards = TRUE` makes `run_sim()` count them from the previous event to this one. By default, it counts the values set at an event from that event to the next one.
+
 ```{r model_run}
 #Logic is: per patient, per intervention, per event, react to that event.
 results <- run_sim(  
@@ -228,6 +237,7 @@ results <- run_sim(
   evt_react_list = evt_react_list,          # reaction of events
   util_ongoing_list = util_ongoing,
   cost_ongoing_list = cost_ongoing,
+  accum_backwards = TRUE,                   # count each cycle's rewards back to the previous event
   input_out = c(                            # list of additional outputs (Flags, etc) that the user wants to export for each patient and event
     "trace",
     "cycle_time"

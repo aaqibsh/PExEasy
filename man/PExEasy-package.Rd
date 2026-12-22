@@ -41,7 +41,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: PEx Easy maintainer \email{maintainer@example.com} (placeholder until the maintainer's details are given)
+\strong{Maintainer}: PEx Easy maintainer \email{support@ipen.page}
 
 Authors:
 \itemize{

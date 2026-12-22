@@ -618,6 +618,18 @@ later), **Open** (needs your input before going further).
   script after updating packages).
 - **Answered (D143):** the report to WARDEN's author is drafted for the
   user to send (A3).
+- **Update (22 December 2026, 11.13).** At the user's request ("If easy
+  we will correct it pre my view too"), PEx Easy's copy of the article
+  runs with `accum_backwards = TRUE`, with a dated note at its top and a
+  sentence where the argument is set; its totals equal the cohort's sums
+  (4.00 and 6.03 undiscounted QALYs). The example `warden_markov` still
+  reproduces WARDEN's own article. Its description named a wrong cause,
+  two schedulings of the first cycle (`new_event()` replaces a pending
+  event of the same name, so there is one), and now names the forward
+  counting and how to count backward. **[discuss]** Correcting the
+  example too changes the reference of an existing test
+  (`pex_markov_vignette()`) and its rows in the cross-check. A3 stands:
+  WARDEN's own article is unchanged.
 
 ---
 

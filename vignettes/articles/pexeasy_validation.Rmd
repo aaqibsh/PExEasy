@@ -355,9 +355,10 @@ Two conventions differ:
 - The rewards set at an event belong to the cycle that has just ended, so
   WARDEN must add them up backwards, from the previous event to this one
   (`accum_backwards = TRUE`). By default it adds them up forwards, from this
-  event to the next. WARDEN's article uses the default, so its totals count
-  the starting cohort twice and leave out the last cycle (4.90 instead of 4.00
-  undiscounted QALYs without the intervention).
+  event to the next. WARDEN's own article uses the default, so its totals
+  count the starting cohort twice and leave out the last cycle (4.90 instead
+  of 4.00 undiscounted QALYs without the intervention); the copy of the
+  article on this website counts backwards.
 - WARDEN adds up rewards continuously in time and discounts them
   continuously, so a cycle that starts at year *t* is discounted by
   1.03^−*t*^ (as in PEx Easy) times the average discount factor within the
@@ -930,7 +931,10 @@ event each year multiplies them by the strategy's transition matrix and
 adds up that year's costs and QALYs, and a condition ends the simulation
 after the last cycle. It is `pex_example("warden_markov")`, with the
 transition matrices as items and the yearly event's statements, in their
-order, as reactions:
+order, as reactions. Both sides run as WARDEN's own article does, counting
+forwards, so they count the starting cohort twice (section *The cohort, one
+event per cycle*); the copy of the article on this website counts
+backwards, as the example does with `accumulate = "backward"`:
 
 ```{r, echo = FALSE}
 show(sim_rows[startsWith(sim_rows$model, "example_markov"), ], "WARDEN")

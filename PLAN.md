@@ -529,7 +529,8 @@ default in force. "Settled" marks points that a later batch answered.
   cell.
 - D43: the website's address and tags: settled by D81.
 - D45: WARDEN's article `example_markov` counts the start twice and drops
-  cycle 30: report to its author (question A3).
+  cycle 30: corrected in PEx Easy's copy (11.13); report to its author
+  (question A3).
 - D49: no two-way threshold and no threshold of the willingness to pay.
 - D52: no two-way PSA and no three-way analyses.
 - D53: no pasting of a covariance block; no rank correlations.
@@ -866,6 +867,8 @@ batch is one pass of the workflow, from design to commit.
    reader of the example alone would copy the mistake. Two lines at its
    top until its author corrects it (A3's report), listed in
    `inst/COPYRIGHTS`. Tiny. **Decided (E5):** after the launch.
+   **Done instead (11.13),** at your request before your trial: the
+   article itself runs correctly, with a dated note of the change.
 
 ### 6.3 The first updates after the launch, in this order
 

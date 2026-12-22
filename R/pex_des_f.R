@@ -3022,11 +3022,12 @@ pex_event_effects <- function(model) {
   )
 }
 
-# WARDEN's article "Example for a Markov Model" as its code writes it: one
-# patient carries the trace of four states through 30 annual cycles. Its
-# event `cycle` is named `annual`, as cycle is a reserved name; the start
-# schedules an annual event at time 1 and so does the reaction to `start`,
-# so the first cycle counts twice (D45); the comparator pays cost_int. The
+# WARDEN's article "Example for a Markov Model" as WARDEN's code writes it:
+# one patient carries the trace of four states through 30 annual cycles. Its
+# event `cycle` is named `annual`, as cycle is a reserved name. Each annual
+# event sets the rewards of the cycle it ends, which count forward, so the
+# starting cohort counts twice and cycle 30 is left out (D45; the copy of the
+# article on the website counts backward); the comparator pays cost_int. The
 # PSA distributions are the article's, except that a value of 0 (util4,
 # cost4) is fixed, as a beta or gamma distribution with mean 0 has none.
 .pex_example_warden_markov <- function() {
@@ -3049,9 +3050,12 @@ pex_event_effects <- function(model) {
     description = paste(
       "WARDEN's example of a cohort Markov model run by its event engine: one patient",
       "carries the share of the cohort in each of four states (the trace) through 30",
-      "annual cycles. As in the article's code, the first cycle is counted twice (the",
-      "start schedules a cycle at time 1 and so does the reaction to the start) and the",
-      "cost of the intervention is paid in the comparator."),
+      "annual cycles, and the cost of the intervention is paid in the comparator. As in",
+      "WARDEN's own article, each cycle's costs and QALYs are counted forward from the",
+      "event that sets them, at the cycle's end, so the starting cohort counts twice and",
+      "the last cycle is left out. Backward, under Count values that accrue over time",
+      "in 2. Settings (expert view), counts each cycle once, as the copy of the article",
+      "on PEx Easy's website does."),
     settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
                             comparator = "noint", patients = 1L),
     strategies = data.frame(name = c("int", "noint"),

@@ -122,7 +122,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 ### Test files
 
-- WARDEN: `test-input_f.R`, `test-resource_discrete.R`, `test-resource_helpers.R`, `test-queues.R`, `test-utilities.R`, `test-validate.R`, `test-model_runs.R`, `test-regression_{ssd,ssd_constrained,eBC,inputs_selector}.R` (vignettes; `skip_on_cran()`); PEx Easy's tests of WARDEN's code: `test-calculator_f.R` (helpers, compiled `qcond_gompertz()`; D114's problems as skipped tests), `test-RcppExports.R` (compiled conditional quantiles, `luck_adj()`, `qtimecov()`; D115's as skipped tests), `test-results_summary_f.R` (summaries, CEAC, EVPI; D116's as skipped tests)
+- WARDEN: `test-input_f.R`, `test-resource_discrete.R`, `test-resource_helpers.R`, `test-queues.R`, `test-utilities.R`, `test-validate.R`, `test-model_runs.R`, `test-regression_{ssd,ssd_constrained,eBC,inputs_selector}.R` (vignettes; `skip_on_cran()`); PEx Easy's tests of WARDEN's code: `test-calculator_f.R` (helpers, compiled `qcond_gompertz()`; D114's problems as skipped tests), `test-RcppExports.R` (compiled conditional quantiles, `luck_adj()`, `qtimecov()`; D115's as skipped tests), `test-results_summary_f.R` (summaries, CEAC, EVPI; D116's as skipped tests), `test-regression_markov.R` (corrected Markov article, D45)
 - PEx Easy: `test-pex_{name}.R` per `R/pex_{name}.R` (expr, model, engine, analysis, io, survival_fit, fit_survival, reconstruct_ipd, plot, report, methods, app_grid, app, app_guided, app_fit, app_wizard, app_samples, app_external, app_digitize, des, subgroups, calibrate, tree), `test-PExEasy-package.R`; helpers in `helper-pex.R`, `helper-pex-calibration.R`
 
 **Key constraint for regression test deferred expressions**: `add_item()`/`add_tte()`/`add_reactevt()` capture expressions unevaluated via `substitute()`. When `run_sim()` evaluates them, it looks up names in sim_env → `.GlobalEnv` only. Test-level variables are NOT visible. All data values must be inlined in the deferred expressions; use `list(base=..., DSA_min=..., DSA_max=...)[[sens_name_used]]` for sensitivity dispatch.
@@ -140,7 +140,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
 - Next (PLAN.md 7.6): user leaves the fork network, turns on Actions; draft PR; merge, Pages, Issues; user's trial; final checks; release
-- WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45; report, A3)
+- `example_markov.Rmd` corrected (11.13); example `warden_markov` still counts forward ([discuss] D45; report A3)
 - WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
 - WARDEN's changing curves (D115; fix approved): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid; what PEx Easy refuses or checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`, `luck_adj()` lengths
 - WARDEN's results summaries (D116; fix approved): `ceac_des()`, PSA ICERs (means of ratios), unclear errors, `summary_results_sens()`, `evpi_des()`; PEx Easy does not call them

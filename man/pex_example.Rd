@@ -68,10 +68,14 @@ out, so the hazard ratio of that scenario is 0.9. The tests reproduce the
 vignette's results exactly with its own code.
 \item \code{"warden_markov"}: WARDEN's article "Example for a Markov Model": one
 patient carries the trace of a four-state cohort model through 30
-annual cycles. As in the article's code, the first cycle is counted
-twice and the comparator pays the intervention's cost; its event
-\code{cycle} is named \code{annual}, as \code{cycle} is a reserved name. Utilities and
-costs of 0 are fixed in the PSA.
+annual cycles, and the comparator pays the intervention's cost. As in
+WARDEN's own article, each cycle's costs and QALYs count forward from
+the event that sets them, at the cycle's end, so the starting cohort
+counts twice and the last cycle is left out; \code{accumulate = "backward"}
+in \code{\link[=pex_settings]{pex_settings()}} counts each cycle once, as the copy of the article
+on PEx Easy's website does. Its event \code{cycle} is named \code{annual}, as
+\code{cycle} is a reserved name. Utilities and costs of 0 are fixed in the
+PSA.
 \item \code{"warden_inputs"}: the model of WARDEN's article "Selecting inputs":
 seven parameters with the article's base values, PSA distributions (the
 first four vary), one-way ranges and scenarios, in a model of two years

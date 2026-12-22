@@ -75,6 +75,12 @@ Changes made to these files for PExEasy (December 2026):
   says that it comes from WARDEN and that its simulations' results differ
   from those of WARDEN's article; the article on constrained models has a
   note on the patients' streams.
+- The article example_markov.Rmd runs its model with
+  accum_backwards = TRUE, with a dated note at its top (22 December 2026):
+  each cycle event sets the costs and QALYs of the cycle that has just
+  ended, which WARDEN's default counts forward, to the next event, so the
+  article's totals counted the starting cohort twice and left out the last
+  cycle.
 - Files were renamed or moved as listed above.
 
 

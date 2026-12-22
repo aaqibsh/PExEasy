@@ -24218,3 +24218,124 @@ website (public but not announced per se) ... Okay, let's defer 8-11".
   finding.
 - **Not run** (D144, as the user asked): the full suite, `R CMD check`,
   the web check and the full cross-check, after the user's trial.
+
+## 11.13 WARDEN's Markov example corrected
+
+The user's message of 22 December 2026, on item 15 (D45): "If easy we
+will correct it pre my view too (for me too)".
+
+- **Design.** (1) The article *Example for a Markov Model* runs its
+  model with `accum_backwards = TRUE`. Each `cycle` event sets the
+  costs and QALYs of the cycle that has just ended, from the trace
+  before it moves on, so they must count back to the previous event;
+  WARDEN's default counts them forward, to the next event, which counts
+  the starting cohort twice and leaves out cycle 30. Checked with the
+  current engine: the article's totals then equal the cohort's sums
+  over cycles 0 to 29 exactly (undiscounted QALYs 4.0023 and 6.0325;
+  discounted QALYs 3.5884 and 5.0736; discounted life years, the
+  article's own post-processing included, 4.6671 and 6.5034), where
+  counting forward gives 4.9018, 6.9209, 4.3705, 5.8079, 4.5308 and
+  6.3076. The other fix D45 names, moving the trace on before setting
+  the rewards, changes three statements and what the reaction means;
+  one argument keeps WARDEN's code and prose. (2) A dated note at the
+  article's top says what changed and why (GPL 3, section 5a: a
+  modified file carries a prominent notice with a date), and one
+  sentence where the argument is set explains it. (3) PEx Easy's
+  example `warden_markov` keeps reproducing WARDEN's own article:
+  correcting it changes the reference of an existing test
+  (`pex_markov_vignette()`), which needs the user's permission, and its
+  rows in the cross-check, regenerated with the big checks after the
+  user's trial (question to the user). Its description and comment give
+  the cause of the double count wrongly ("the start schedules a cycle
+  at time 1 and so does the reaction to the start"): `new_event()`
+  replaces a pending event of the same name, so the model has 30 cycle
+  events per strategy with or without that scheduling and the same
+  totals (checked, both ways of counting). They now name the forward
+  counting and say that the article on the website is corrected.
+  (4) A3, the report to WARDEN's author, stands: WARDEN's own article
+  is unchanged.
+- **Specification.** The article's `run_sim()` call gets
+  `accum_backwards = TRUE`; nothing else in its code changes. The
+  note: what changed, the date, why, and the numbers before and after.
+- **Plan.** Tests first: `test-regression_markov.R` runs the article's
+  model with `accum_backwards = TRUE` and expects the cohort's sums of
+  QALYs (undiscounted, and discounted at WARDEN's default 3%,
+  continuously within each cycle) and undiscounted costs; with the
+  default it expects the undiscounted QALYs with the starting cohort
+  counted twice and the last cycle left out, which is why the article
+  needs the argument. Then the article, the example's description and
+  comment, the validation article (its two paragraphs on the article),
+  COPYRIGHTS (the list of changes and the new test), NEWS, D45,
+  PLAN.md, CLAUDE.md and the index.
+- **Plan review.** The new test inlines its values in the deferred
+  expressions, as the other regression tests do, and uses WARDEN's
+  default discount rates, as the article does. The cross-check's rows
+  for this article compare the example with WARDEN's own code, run
+  forward, and stay valid until the example changes; the validation
+  article says which code they run. The article is knitted when the
+  website is built, so its numbers follow the code; no number is
+  written in its prose except in the note.
+
+- **Results.** The new test passes against a copy of the current
+  package installed in a scratch library (2 tests, 8 expectations); it
+  passes at once, as it pins the engine's behavior that the article now
+  relies on. The article, knitted with that copy, gives undiscounted
+  QALYs 6.03 and 4.00, discounted QALYs 5.07 and 3.59 and, after its
+  own post-processing, life years 6.50 and 4.67, each equal to the
+  cohort's sums; the note shows at its top. The example counted
+  backward (`accumulate = "backward"`) gives the same QALYs (6.032475
+  and 4.002293), so its description's advice holds. The guided view
+  hides that setting, so the description says "(expert view)". roxygen2
+  7.3.2's run also wrote `man/PExEasy-package.Rd` with 11.12's address,
+  which 11.12 left unregenerated. `test-pex_des_f.R` (109 tests, 1,128
+  expectations) and `test-pex_io_f.R` (45, 305) pass; the function
+  index matches. `test-pex_app_f.R` has two failures, both from 11.12:
+  the block "the About card gives the version, the data, the warranty,
+  reporting and the license" expects the card's old link to the About
+  page and every link of the card to open in a new tab, which the email
+  link does not (a `mailto:` link in a new tab leaves an empty tab), and
+  11.12 ran only the card's three newer blocks. 11.12's own block needs
+  that email link, so the two blocks cannot both hold: the older block
+  waits for the user's permission to change (question Q3).
+- **Code review against the plan.** One finding, fixed: the example's
+  description pointed to a setting that the guided view hides.
+
+## 11.14 Installing from R-universe, and the author's name for now
+
+The user's message of 22 December 2026: "can use maintainers and I will
+add names later (remind before v1 after my personal test), if
+r-universe is good go ahead".
+
+- **Design.** (1) R-universe, run by rOpenSci, builds PExEasy from the
+  repository's default branch into ready-made copies, so installing
+  needs no compilers (WARDEN's engine is C++). Its documentation
+  (docs.r-universe.dev, set-up): a registry repository named
+  `aaqibsh.r-universe.dev` with a `packages.json` of `package` and
+  `url`, the package's repository public (it is), and R-universe's
+  GitHub app, which asks only to read and write commit statuses;
+  packages appear within about an hour, and each push rebuilds them.
+  The default branch is WARDEN's code until the merge, so the user sets
+  it up after the merge, before the trial. (2) The README and the web
+  version's dialog for running a simulation give R-universe's line
+  first, with CRAN for the dependencies, and keep
+  `remotes::install_github()` for those with compilers. The universe's
+  address follows the repository's owner, so it is derived from
+  `.pex_github_repo` rather than kept as another constant. (3) F2: the
+  name stays "PEx Easy maintainer"; the user adds names later and is
+  reminded before the release, after the trial (PLAN.md 7.7, the
+  release's task, CLAUDE.md).
+- **Specification.** `.pex_universe_url` is
+  `https://<owner>.r-universe.dev`, the owner lowercase. The dialog's
+  first line: `install.packages(c("PExEasy", "shiny", "bslib",
+  "jsonlite"), repos = c("<universe>", "https://cloud.r-project.org"))`;
+  its paragraph names R-universe and the GitHub line with what it
+  needs.
+- **Plan.** Tests first: a new block expects the universe's line in the
+  dialog and the address made from the repository's owner; the
+  existing block, which expects `remotes::install_github()` in the
+  dialog, stays as it is and still holds. Then the dialog, the README
+  (knitted), NEWS, PLAN.md 7.7, CLAUDE.md and the index.
+- **Plan review.** The web check compares no text of this dialog with
+  R's beyond what the tests check. The universe does not exist until
+  the user sets it up after the merge; until then the README's GitHub
+  line works, and the trial checks the R-universe line.

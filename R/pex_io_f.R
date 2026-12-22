@@ -751,10 +751,14 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   vignette's results exactly with its own code.
 #' * `"warden_markov"`: WARDEN's article "Example for a Markov Model": one
 #'   patient carries the trace of a four-state cohort model through 30
-#'   annual cycles. As in the article's code, the first cycle is counted
-#'   twice and the comparator pays the intervention's cost; its event
-#'   `cycle` is named `annual`, as `cycle` is a reserved name. Utilities and
-#'   costs of 0 are fixed in the PSA.
+#'   annual cycles, and the comparator pays the intervention's cost. As in
+#'   WARDEN's own article, each cycle's costs and QALYs count forward from
+#'   the event that sets them, at the cycle's end, so the starting cohort
+#'   counts twice and the last cycle is left out; `accumulate = "backward"`
+#'   in [pex_settings()] counts each cycle once, as the copy of the article
+#'   on PEx Easy's website does. Its event `cycle` is named `annual`, as
+#'   `cycle` is a reserved name. Utilities and costs of 0 are fixed in the
+#'   PSA.
 #' * `"warden_inputs"`: the model of WARDEN's article "Selecting inputs":
 #'   seven parameters with the article's base values, PSA distributions (the
 #'   first four vary), one-way ranges and scenarios, in a model of two years
