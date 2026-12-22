@@ -111,9 +111,8 @@ before they inform a decision.
 
 In [GitHub's Issues](https://github.com/aaqibsh/PExEasy/issues), which
 anyone can read: never post patient data, confidential prices or
-confidential models there. For anything private, write to the address on
-[the About
-page](https://aaqibsh.github.io/PExEasy/articles/about.html#report-a-problem).
+confidential models there. For anything private, write to
+<support@ipen.page>.
 
 ## Documentation
 
@@ -128,8 +127,7 @@ page](https://aaqibsh.github.io/PExEasy/articles/about.html#report-a-problem).
 
 ## Who made PEx Easy
 
-PEx Easy was made by Claude, Anthropic's AI model, from the ideas of
-Muhammad Aaqib Shamim.
+PEx Easy was made by Claude, from the ideas of Muhammad Aaqib Shamim.
 
 ## WARDEN
 

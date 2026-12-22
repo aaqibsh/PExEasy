@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Issues are public.** Never post patient data, confidential prices or confidential models here. Show the problem with an example (`pex_example()`) or with a copy of the model whose numbers are made up. For anything that cannot be public, use the address on the [About page](https://aaqibsh.github.io/PExEasy/articles/about.html#report-a-problem).
+        **Issues are public.** Never post patient data, confidential prices or confidential models here. Show the problem with an example (`pex_example()`) or with a copy of the model whose numbers are made up. For anything that cannot be public, write to [support@ipen.page](mailto:support@ipen.page).
   - type: textarea
     id: what
     attributes:

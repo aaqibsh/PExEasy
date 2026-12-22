@@ -67,7 +67,10 @@ jobs:
       - name: Deploy to GitHub pages 🚀
         if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4.5.0
+        # One commit on gh-pages holding exactly the current website, so that
+        # the repository does not keep every past copy of the web app.
         with:
-          clean: false
+          clean: true
+          single-commit: true
           branch: gh-pages
           folder: docs

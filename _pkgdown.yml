@@ -4,15 +4,12 @@ template:
 
 destination: docs
 
-# The footer's credit on every page, in place of "Developed by" and the
-# authors in DESCRIPTION, which name WARDEN's author (D152).
+# The footer's left part stays empty: pkgdown's default, "Developed by" and
+# DESCRIPTION's authors, would name WARDEN's author as PEx Easy's developer
+# (D152).
 footer:
   components:
-    developed_by: >-
-      PEx Easy was made by Claude, Anthropic's AI model, from the ideas of
-      Muhammad Aaqib Shamim. It includes
-      [WARDEN](https://CRAN.R-project.org/package=WARDEN), by Javier Sanchez
-      Alvarez.
+    developed_by: ""
 
 navbar:
   title: "PEx Easy"

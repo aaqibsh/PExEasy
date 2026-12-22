@@ -709,8 +709,18 @@ test_that("the Help page holds the About card, and the website's address is DESC
 test_that("the About card says who made PEx Easy", {
   skip_if_not_installed("shiny")
   expect_match(gsub("\\s+", " ", as.character(.pex_about_card())),
-               paste("It was made by Claude, Anthropic's AI model, from the ideas of",
-                     "Muhammad Aaqib Shamim."), fixed = TRUE)
+               "It was made by Claude, from the ideas of Muhammad Aaqib Shamim.",
+               fixed = TRUE)
+})
+
+test_that("the About card gives the project's address, which is DESCRIPTION's maintainer's", {
+  skip_if_not_installed("shiny")
+  card <- gsub("\\s+", " ", as.character(.pex_about_card()))
+  expect_match(card, paste0("write to <a href=\"mailto:", .pex_contact, "\">", .pex_contact,
+                            "</a>."), fixed = TRUE)
+  maintainer <- read.dcf(system.file("DESCRIPTION", package = "PExEasy"),
+                         fields = "Maintainer")
+  expect_match(maintainer, paste0("<", .pex_contact, ">"), fixed = TRUE)
 })
 
 test_that("the web sources check, save and script simulations without the installed package", {

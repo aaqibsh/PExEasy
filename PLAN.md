@@ -1238,3 +1238,35 @@ compilers: Rtools on Windows, Apple's command line tools on a Mac.
   three browser engines. Pros: no effort for you. Cons: you cannot
   click through it yourself; the recording shows this computer's speed,
   not yours.
+
+### 7.6 Your answers (22 December 2026)
+
+"Add support@ipen.page as a contact point, remove anthropics ai model,
+Why do we need it in the footer everywhere it would look odd, let's
+do 12 13 16, and what is 15 explain, and after that we will start
+working can you postpone the validation checks to after I try the
+website (public but not announced per se) let's continue teach me /
+Okay, let's defer 8-11".
+
+- **Done (11.12):** the address support@ipen.page in DESCRIPTION, the
+  About page, the card, the README, the issue forms and
+  `.github/SECURITY.md`; the note "PEx Easy was made by Claude, from
+  the ideas of Muhammad Aaqib Shamim", no longer in the footer; item 12,
+  one commit on `gh-pages`.
+- **Item 13**, the release, comes last, after your trial and the final
+  checks, so that the version people cite holds the fixes your trial
+  brings; a DOI from Zenodo is optional and is set up before it.
+- **Item 16:** the label "forked from WARDEN" is removed by you, in the
+  repository's settings, before the trial pull request, which leaving
+  the fork network would delete. Visitor numbers need a counting
+  service: GoatCounter is proposed (free, no cookies, IP addresses not
+  kept), for your approval.
+- **Item 15** is explained in the chat: WARDEN's Markov example counts
+  the start twice and leaves out the last cycle (D45).
+- **F4:** a quiet start, as your words say: the website goes public,
+  unannounced, and you try it. **F1:** GitHub Pages, as set up, unless
+  you choose otherwise. **F2 and F3** stay open.
+- **The order:** you leave the fork network, then turn on Actions; the
+  trial pull request; the merge, Pages and Issues; your trial; the
+  final checks (D144); the release; the announcement. Items 8 to 11
+  come after the release.

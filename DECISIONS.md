@@ -5875,6 +5875,12 @@ later), **Open** (needs your input before going further).
 - **After the launch:** an update goes online when it is merged into
   `main`, so its big tests run once, before that merge (inferred from
   the same words).
+- **Update (22 December 2026):** "can you postpone the validation checks
+  to after I try the website (public but not announced per se)". The
+  website goes public, unannounced, after the trial pull request, whose
+  checks GitHub runs anyway and whose web check guards each publication;
+  the big tests and the review follow the user's trial, before the
+  announcement (PLAN.md 7.6).
 
 ### D145. Going online without contributors' names, for now — Adopted
 - **What:** the user's words: "opine (later when going online) on what
@@ -6163,3 +6169,13 @@ later), **Open** (needs your input before going further).
   addresses stay ("I am not hiding identity per se, no issues if
   deciphered"); where the website is hosted is discussed next. (6) waits
   for the address.
+- **Update (11.12):** the user's message of 22 December 2026. (6) The
+  project's address is support@ipen.page ("Add support@ipen.page as a
+  contact point"): DESCRIPTION's maintainer, which the About page shows,
+  and the card, the README, the issue forms and `.github/SECURITY.md`;
+  the maintainer's name stays "PEx Easy maintainer" until the user
+  decides (PLAN.md 7.5, F2). The note reads "PEx Easy was made by
+  Claude, from the ideas of Muhammad Aaqib Shamim" ("remove anthropics
+  ai model") and is no longer in the footer ("Why do we need it in the
+  footer everywhere it would look odd"), whose left part stays empty, as
+  pkgdown's default named WARDEN's author as PEx Easy's developer.

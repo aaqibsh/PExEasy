@@ -3,8 +3,7 @@ Title: Point-and-Click Decision Models for Health Technology Assessment
 Version: 1.0.0
 Authors@R: c(
     person("PEx Easy", "maintainer", role = c("aut", "cre"),
-           email = "maintainer@example.com",
-           comment = "placeholder until the maintainer's details are given"),
+           email = "support@ipen.page"),
     person("Javier", "Sanchez Alvarez", role = c("aut", "cph"),
            comment = "author of WARDEN, whose code is included"),
     person("Gabriel", "Lemyre", role = "ctb",
@@ -12,6 +11,7 @@ Authors@R: c(
     person("Valerie", "Aponte Ribero", role = "ctb",
            comment = "contributor to WARDEN")
   )
+Maintainer: PEx Easy maintainer <support@ipen.page>
 Description: A browser app and R functions to build, check and analyze
     decision models for health technology assessment (HTA): Markov models,
     partitioned survival models, decision trees and patient-level

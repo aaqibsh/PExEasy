@@ -24155,3 +24155,66 @@ Shamim".
   largest file is `R.wasm`, 17.2 MB.
 - The web check in Chromium passed every step (172 s), the card's 5
   paragraphs as R's, with the note.
+
+## 11.12 The contact address, the note's final wording and the footer
+
+The user's message of 22 December 2026: "Add support@ipen.page as a
+contact point, remove anthropics ai model, Why do we need it in the
+footer everywhere it would look odd, let's do 12 13 16, and what is 15
+explain, ... can you postpone the validation checks to after I try the
+website (public but not announced per se) ... Okay, let's defer 8-11".
+
+- **Design.** (1) The project's address, support@ipen.page, becomes
+  the maintainer's address in DESCRIPTION, which the About page reads;
+  the card, the README and the issue forms show it too, so that no one
+  needs a second page to find it, and `.github/SECURITY.md` names it
+  for security problems (GitHub shows that file on the repository's
+  Security page; `.github` is outside the package). The maintainer's
+  name stays "PEx Easy maintainer" until the user decides (PLAN.md 7.5,
+  F2), without the comment that called it a placeholder. (2) The note
+  reads "PEx Easy was made by Claude, from the ideas of Muhammad Aaqib
+  Shamim". (3) The note leaves the footer. The footer's left part stays
+  empty: pkgdown's default, "Developed by" and DESCRIPTION's authors,
+  named WARDEN's author as PEx Easy's developer. (4) Item 12: the
+  workflow's deployment keeps one commit on `gh-pages` holding exactly
+  the current website (`single-commit: true`, `clean: true`; the site
+  has no development version in a subfolder that cleaning would
+  delete). (5) Items 13 and 16 are steps and a decision for later:
+  13, the release, after the user's trial and the final checks; 16, the
+  fork's label, removed by the user in the repository's settings
+  ("Leave fork network") before the trial pull request, which it would
+  otherwise delete; visitor numbers wait for the user's approval of a
+  counting service. (6) The order before the release: the final checks
+  after the user's trial of the public, unannounced website; items 8 to
+  11 after the release.
+- **Specification.** The web version cannot read DESCRIPTION, so the
+  card takes the address from a constant, `.pex_contact`, as it takes
+  the website's from `.pex_site_url`, and a test keeps it equal to
+  DESCRIPTION's maintainer address. The card's sentence: "For anything
+  private, write to support@ipen.page.", the address a `mailto:` link.
+- **Plan.** Tests first: the note's block expects the new wording (the
+  user's request changes it), and a new block expects the address in
+  the card and `.pex_contact` in DESCRIPTION. Then DESCRIPTION, the
+  card, the About page, the README, the issue forms, SECURITY.md,
+  `_pkgdown.yml`, the workflow, NEWS, D152, D144, PLAN.md 7.6,
+  CLAUDE.md and the index.
+- **Plan review.** The About page's chunk shows any address that is not
+  at example.com, so it needs no change. The web check compares the
+  card's paragraphs with R's, so it follows the new text. The issue
+  forms' private link keeps pointing to the About page, a web address
+  as GitHub's documentation shows, and its description names the
+  address. The user's personal address appears nowhere.
+- **Results.** Before the change, the note's block failed and the new
+  block stopped at the missing `.pex_contact`. After it, the new block
+  still failed: the source DESCRIPTION has no `Maintainer` field, which
+  R writes from `Authors@R` only when it installs or builds a package.
+  The test stays as written (CLAUDE.md); DESCRIPTION gets the field,
+  equal to what `Authors@R` gives, and R's own check of DESCRIPTION
+  finds nothing. Then the card's three blocks pass (2, 1 and 2
+  expectations). `check_pkgdown()` finds no problem, the footer's left
+  part is empty, the page and README.md knit (the page: "Write to
+  support@ipen.page"), the issue forms and the workflow parse as YAML,
+  and the function index matches. Code review against the plan: no
+  finding.
+- **Not run** (D144, as the user asked): the full suite, `R CMD check`,
+  the web check and the full cross-check, after the user's trial.

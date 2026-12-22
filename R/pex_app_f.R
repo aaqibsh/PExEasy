@@ -56,9 +56,11 @@ pexeasy_app <- function(model = NULL) {
 }
 
 # The GitHub repository that PEx Easy installs from, and the website, both
-# in DESCRIPTION's URL (tests keep them the same).
+# in DESCRIPTION's URL, and the project's address, DESCRIPTION's maintainer's
+# (tests keep them the same; the web version cannot read DESCRIPTION).
 .pex_github_repo <- "aaqibsh/PExEasy"
 .pex_site_url <- "https://aaqibsh.github.io/PExEasy/"
+.pex_contact <- "support@ipen.page"
 
 # What the web version shows where a simulation's results would be: it
 # builds, checks and saves simulations, which run in R on the user's
@@ -102,7 +104,7 @@ pexeasy_app <- function(model = NULL) {
     shiny::p(paste0("PEx Easy ", .pex_version(), " builds,"), "checks and analyzes decision",
              "models for health technology assessment: Markov models, partitioned survival",
              "models, decision trees and patient-level simulations. It was made by Claude,",
-             "Anthropic's AI model, from the ideas of Muhammad Aaqib Shamim."),
+             "from the ideas of Muhammad Aaqib Shamim."),
     shiny::h6("Your data"),
     data,
     shiny::h6("Using the results"),
@@ -116,9 +118,9 @@ pexeasy_app <- function(model = NULL) {
     shiny::p("In", link(paste0("https://github.com/", .pex_github_repo, "/issues"),
                         "GitHub's Issues"),
              ", which anyone can read: never post patient data, confidential prices or",
-             "confidential models there. For anything private, write to the address on the",
-             link(paste0(.pex_site_url, "articles/about.html#report-a-problem"),
-                  "website's About page"), "."),
+             "confidential models there. For anything private, write to",
+             shiny::tags$a(href = paste0("mailto:", .pex_contact), .pex_contact,
+                           .noWS = "after"), "."),
     shiny::h6("License"),
     shiny::p("Copyright (C) 2026 the PEx Easy authors. PEx Easy includes WARDEN 2.0.6,",
              "copyright (C) Javier Sanchez Alvarez, with contributions from Gabriel Lemyre and",
