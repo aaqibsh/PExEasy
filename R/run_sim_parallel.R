@@ -1,4 +1,7 @@
 
+# Changed for PExEasy (December 2026, see inst/COPYRIGHTS): each simulation and
+# each patient draws from a random number stream of its own (rng_states()).
+
 # Global variables for CRAN check -----------------------------------------
 
 if(getRversion() >= "2.15.1") {
@@ -39,7 +42,8 @@ if(getRversion() >= "2.15.1") {
 #' @param debug If TRUE, will generate a log file
 #' @param accum_backwards If TRUE, the ongoing accumulators will count backwards (i.e., the current value is applied until the previous update). If FALSE, the current value is applied between the current event and the next time it is updated. Recommended for resource-constrained models where queue waits make future event times unpredictable. With TRUE, ongoing values are computed at each event for the interval just completed, avoiding prospective errors from [adj_val()].
 #' @param continue_on_error If TRUE, on error  at patient stage will attempt to continue to the next simulation (only works if n_sim and/or n_sensitivity are > 1, not at the patient level)
-#' @param seed Starting seed to be used for the whole analysis. If null, it's set to 1 by default.
+#' @param seed Starting seed of the random numbers of the whole analysis: any
+#'   integer that [set.seed()] takes. If NULL, it is 1.
 #'
 #' @return A list of lists with the analysis results
 #' @importFrom doFuture `%dofuture%`
@@ -67,9 +71,9 @@ if(getRversion() >= "2.15.1") {
 #' c("arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i", "prevtime", "sens", "simulation", "sens_name_used","list_env","uc_lists","npats","ipd").
 #' 
 #' The engine uses the L'Ecuyer-CMRG for the random number generator.
-#' Note that if ncores > 1, then results per simulation will only be exactly replicable if using run_sim_parallel 
-#' (as seeds are automatically transformed to be seven integer seeds -i.e, L'Ecuyer-CMRG seeds-)
-#' Note that the random seeds are set to be unique in their category (i.e., at patient level, patient-arm level, etc.)
+#' The simulations and patients draw from the random number streams that
+#' [run_sim()] describes, which are found before the simulations start, so the
+#' results are those of [run_sim()] whatever the number of cores.
 #' 
 #'  If no `drc` or `drq` parameters are passed within `sensitivity` or `common_all` input lists, these are assigned a default value 0.03 for discounting costs, QALYs and others.
 #'
@@ -353,6 +357,13 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
     }
   }
   
+  # Where each simulation's own random numbers and its first patient's stream
+  # start, the same in every analysis and on every core
+  if(is.null(seed)){
+    seed <- 1
+  }
+  .rng <- rng_states(seed, n_sim, npats)
+
   progressr::handlers(progressr::handler_txtprogressbar(width=100))
   options(progressr.interrupts = FALSE)
   progressr::with_progress({
@@ -449,19 +460,6 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
                        log_list = list()
                       )
     
-    if(is.null(seed)){
-      seed <- 1
-    }
-    max_seed_product <- as.double(n_sim) * 1007 * as.double(seed) +
-      as.double(npats) * 349 * as.double(seed)
-    if (max_seed_product > .Machine$integer.max) {
-      safe_max <- floor(.Machine$integer.max /
-                          (as.double(n_sim) * 1007 + as.double(npats) * 349))
-      stop("run_sim(): seed = ", seed, " will cause integer overflow when combined ",
-           "with n_sim = ", n_sim, " and npats = ", npats,
-           ". Use a smaller seed (max safe value: ", safe_max, ").",
-           call. = FALSE)
-    }
     set.seed(seed)
 
     # Draw Common parameters  -------------------------------
@@ -498,7 +496,8 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
 # Simulation loop ---------------------------------------------------------
     # Chunk simulations so each worker processes a sequential block instead of a single
     # simulation. Reduces future dispatch overhead from n_sim to n_chunks round-trips.
-    # Seeds are simulation-indexed so results are identical regardless of chunking.
+    # Each simulation's random states (.rng) are found beforehand, so results are
+    # identical regardless of chunking.
     exported_items <- unique(c("input_list_sens",ls(.GlobalEnv),ls(parent.env(environment()), all.names = TRUE),ls(environment(), all.names = TRUE)))
     options(future.rng.onMisuse = "ignore")
     n_chunks <- min(n_sim, ncores * 2L)
@@ -535,7 +534,7 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
         input_list$simulation <- simulation
         input_list$n_sens_before <- .n_before_offsets[2L]
 
-        set.seed(simulation*1007*seed)
+        assign(".Random.seed", .rng$sim[[simulation]], envir = globalenv())
         .set_last_ctx(stage="setup:common_all_inputs", sens=sens, simulation=simulation, .warden_ctx = .warden_ctx)
 
         # Draw Common parameters  -------------------------------
@@ -570,7 +569,7 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
                                                    unique_pt_inputs=unique_pt_inputs,
                                                    input_list = input_list,
                                                    pb = pb,
-                                                   seed = seed,
+                                                   pt_stream = .rng$pt[[simulation]],
                                                    .warden_ctx = .warden_ctx)
           } else{
             final_output <- run_engine(arm_list=arm_list,
@@ -578,7 +577,7 @@ run_sim_parallel <- function(arm_list=c("int","noint"),
                                        unique_pt_inputs=unique_pt_inputs,
                                        input_list = input_list,
                                        pb = pb,
-                                       seed = seed,
+                                       pt_stream = .rng$pt[[simulation]],
                                        n_sens_before_common_pt = .n_before_offsets[3L],
                                        n_sens_before_unique_pt = .n_before_offsets[4L],
                                        .warden_ctx = .warden_ctx)

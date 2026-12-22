@@ -2171,3 +2171,108 @@ pex_scotcvd_vignette <- function(n_patients = 300L, seed = 1L) {
     cost_ongoing_list = "cost", ipd = 2, seed = seed)), type = "message")
   res
 }
+
+# A simulation whose draws can be read back (D103): each run draws `w`, each
+# patient twelve uniforms `u1` to `u12`, each strategy `v`, the events `d1`
+# and the reaction to `mid` `d2`. Returns run_sim()'s results with the
+# patients' events (ipd = 1), or run_sim_parallel()'s with `cores`.
+stream_model <- function(arms = c("a", "b"), n_pat = 4L, n_run = 2L, constrained = FALSE,
+                         seed = NULL, cores = NULL) {
+  common_all <- add_item(w = runif(1))
+  common_pt <- add_item(input = {
+    u <- runif(12)
+    for (j in 1:12) assign(paste0("u", j), u[j])
+  })
+  unique_pt <- add_item(v = runif(1), d2 = -1, q_default = 1, c_default = 0)
+  init <- add_tte(arm = arms, evts = c("start", "mid", "end"), input = {
+    start <- 0
+    d1 <- runif(1)
+    mid <- d1
+    end <- 2
+  })
+  react <- add_reactevt(name_evt = "start", input = {}) |>
+    add_reactevt(name_evt = "mid", input = {
+      d2 <- runif(1)
+      c_default <- d2
+    }) |>
+    add_reactevt(name_evt = "end", input = {
+      curtime <- Inf
+    })
+  args <- list(arm_list = arms, common_all_inputs = common_all, common_pt_inputs = common_pt,
+               unique_pt_inputs = unique_pt, init_event_list = init, evt_react_list = react,
+               util_ongoing_list = "q_default", cost_ongoing_list = "c_default",
+               npats = n_pat, n_sim = n_run, psa_bool = FALSE, ipd = 1L,
+               input_out = c("w", paste0("u", 1:12), "v", "d1", "d2"),
+               constrained = constrained, seed = seed)
+  run <- if (is.null(cores)) {
+    run_sim
+  } else {
+    args$ncores <- cores
+    run_sim_parallel
+  }
+  utils::capture.output(res <- suppressMessages(do.call(run, args, quote = TRUE)),
+                        type = "message")
+  res
+}
+
+# The draws of stream_model() at its last event, one row per run, patient and
+# strategy, in that order.
+stream_draws <- function(res) {
+  d <- do.call(rbind, lapply(res[[1L]], \(s) as.data.frame(s$merged_df)))
+  d <- d[d$evtname == "end", c("simulation", "pat_id", "arm", "w", paste0("u", 1:12), "v",
+                               "d1", "d2")]
+  d$arm <- as.character(d$arm)
+  d <- d[order(d$simulation, d$pat_id, d$arm), ]
+  rownames(d) <- NULL
+  d
+}
+
+# The same draws replayed from base R's parallel streams: from set.seed(seed)
+# under L'Ecuyer-CMRG, run k draws from the k-th substream; patient i of run k
+# takes the ((k - 1) * n_pat + i)-th stream, its inputs from the stream's
+# start, its events from its first substream and its inputs in the a-th
+# strategy from substream 1 + a. The session's generator is left as it was.
+replay_streams <- function(arms, n_pat, n_run, seed = 1L) {
+  kind <- RNGkind()
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit({
+    do.call(RNGkind, as.list(kind))
+    if (had) {
+      assign(".Random.seed", old, envir = globalenv())
+    } else {
+      rm(".Random.seed", envir = globalenv())
+    }
+  })
+  draw <- function(state, n) {
+    assign(".Random.seed", state, envir = globalenv())
+    runif(n)
+  }
+  RNGkind("L'Ecuyer-CMRG")
+  set.seed(seed)
+  start <- get(".Random.seed", envir = globalenv())
+  run_state <- start
+  pat_state <- start
+  rows <- list()
+  for (k in seq_len(n_run)) {
+    run_state <- parallel::nextRNGSubStream(run_state)
+    w <- draw(run_state, 1)
+    for (i in seq_len(n_pat)) {
+      pat_state <- parallel::nextRNGStream(pat_state)
+      u <- draw(pat_state, 12)
+      events <- parallel::nextRNGSubStream(pat_state)
+      d <- draw(events, 2)
+      arm_state <- events
+      for (a in seq_along(arms)) {
+        arm_state <- parallel::nextRNGSubStream(arm_state)
+        rows[[length(rows) + 1L]] <- data.frame(
+          simulation = k, pat_id = i, arm = arms[a], w = w,
+          as.list(setNames(u, paste0("u", 1:12))), v = draw(arm_state, 1), d1 = d[1], d2 = d[2])
+      }
+    }
+  }
+  d <- do.call(rbind, rows)
+  d <- d[order(d$simulation, d$pat_id, d$arm), ]
+  rownames(d) <- NULL
+  d
+}

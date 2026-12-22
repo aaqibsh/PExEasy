@@ -191,8 +191,20 @@ test_that("simulation settings are checked", {
   expect_des_check(m, "Settings", "seed")
   m <- pex_test_des()
   m$settings$patients <- 1e6
-  m$settings$simulation_seed <- 1e4
+  m$settings$simulation_seed <- 3e9
   expect_des_check(m, "Settings", "seed")
+})
+
+test_that("a simulation's seed can be any whole number up to R's largest integer", {
+  m <- pex_test_des()
+  m$settings$patients <- 1000L
+  m$settings$simulation_seed <- .Machine$integer.max
+  expect_identical(nrow(des_checks(m)), 0L)
+  m$settings$simulation_seed <- .Machine$integer.max + 1
+  expect_des_check(m, "Settings", "2,147,483,647")
+  s <- pex_test_des()
+  s$settings$simulation_seed <- .Machine$integer.max
+  expect_s3_class(pex_replicate(s, n = 2), "pex_replicate")
 })
 
 test_that("built-in names become WARDEN's", {
@@ -479,6 +491,22 @@ test_that("a simulation survives JSON and gives a WARDEN script", {
     eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
     type = "message")
   expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
+})
+
+test_that("the WARDEN script says that WARDEN from CRAN draws other random numbers", {
+  head <- strsplit(pex_to_r_script(pex_test_des()), "\n", fixed = TRUE)[[1]][1:8]
+  expect_true(any(grepl("library(PExEasy)", head, fixed = TRUE)))
+  expect_true(any(grepl("installed from CRAN draws other numbers", head, fixed = TRUE)))
+})
+
+test_that("the WARDEN script names the largest seed that WARDEN from CRAN takes", {
+  m <- pex_test_des()
+  m$settings$patients <- 1000L
+  m$settings$simulation_seed <- 6135L
+  expect_no_match(pex_to_r_script(m), "refuses this seed")
+  m$settings$simulation_seed <- 6136L
+  expect_match(pex_to_r_script(m), "refuses this seed (6136) for 1,000 patients", fixed = TRUE)
+  expect_match(pex_to_r_script(m), "seeds up to 6,135.", fixed = TRUE)
 })
 
 test_that("a simulation prints, reports and is described in fixed sentences", {
@@ -946,8 +974,8 @@ test_that("patient data are checked, saved and read for each simulated patient",
 })
 
 # The rows that replicate_profiles() draws from data on `n` patients at the
-# start of run `sim`, seeded as WARDEN seeds the run; the session's random
-# numbers are left as they were.
+# start of run `sim`, from the run's own substream of set.seed(seed)'s state, as
+# run_sim() draws them; the session's random numbers are left as they were.
 warden_rows <- function(sim, n, N, w = NULL, replace = TRUE, seed = 1L) {
   kind <- RNGkind()
   had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
@@ -957,7 +985,10 @@ warden_rows <- function(sim, n, N, w = NULL, replace = TRUE, seed = 1L) {
     if (had) assign(".Random.seed", old, envir = globalenv()) else rm(".Random.seed", envir = globalenv())
   })
   RNGkind("L'Ecuyer-CMRG")
-  set.seed(sim * 1007 * seed)
+  set.seed(seed)
+  state <- get(".Random.seed", envir = globalenv())
+  for (k in seq_len(sim)) state <- parallel::nextRNGSubStream(state)
+  assign(".Random.seed", state, envir = globalenv())
   as.numeric(replicate_profiles(data.frame(row = seq_len(n)), N, w, replace))
 }
 
@@ -1173,7 +1204,9 @@ test_that("mvrnorm() is MASS's in a simulation and in its WARDEN script", {
   expect_identical(nrow(des_checks(m)), 0L)
   expect_match(pex_to_r_script(m), "MASS::mvrnorm(1, c(100, 50), diag(c(4, 1)))", fixed = TRUE)
   kinds <- RNGkind("L'Ecuyer-CMRG")
-  set.seed(1007)
+  set.seed(1)
+  assign(".Random.seed", parallel::nextRNGSubStream(get(".Random.seed", envir = globalenv())),
+         envir = globalenv())
   u <- MASS::mvrnorm(1, c(100, 50), diag(c(4, 1)))
   do.call(RNGkind, as.list(kinds))
   x <- pex_test_des()
@@ -1256,10 +1289,6 @@ test_that("pex_replicate runs the base case again with other patients", {
   expect_error(pex_replicate(m, n = 1), "'n'")
   expect_error(pex_replicate(m, patients = c(10, 0)), "patients")
   expect_error(pex_replicate(m, patients = 2.5), "patients")
-  big <- m
-  big$settings$simulation_seed <- 150000L
-  expect_identical(nrow(des_checks(big)), 0L)
-  expect_error(pex_replicate(big, n = 10), "seed")
 })
 
 test_that("the repeated runs' table gives small QALYs enough decimals and keeps costs whole", {
@@ -1660,6 +1689,12 @@ test_that("a model with resources warns when it is not constrained, draws in rea
     dsa_low = NA, dsa_high = NA))
   only_res$resources$expression[1] <- "n_beds + spare - 1"
   expect_false(any(grepl("spare", des_checks(only_res, "warning")$message)))
+})
+
+test_that("a constrained model warns that waits can give a reaction another of its draws", {
+  draws <- beds_model()
+  draws$reactions$expression[5] <- "time + runif(1)"
+  expect_des_check(draws, "Reactions", "which of its random numbers", "warning")
 })
 
 test_that("a normal draw of draw_tte() without beta_tx warns that it is 1 lower than coef1", {

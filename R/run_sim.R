@@ -1,3 +1,6 @@
+# Changed for PExEasy (December 2026, see inst/COPYRIGHTS): each simulation and
+# each patient draws from a random number stream of its own (rng_states()).
+
 #' Run the simulation
 #'
 #' @param arm_list A vector of the names of the interventions evaluated in the simulation
@@ -28,7 +31,8 @@
 #' @param debug If TRUE, will generate a log file
 #' @param accum_backwards If TRUE, the ongoing accumulators will count backwards (i.e., the current value is applied until the previous update). If FALSE, the current value is applied between the current event and the next time it is updated. Recommended for resource-constrained models where queue waits make future event times unpredictable. With TRUE, ongoing values are computed at each event for the interval just completed, avoiding prospective errors from [adj_val()].
 #' @param continue_on_error If TRUE, on error it will attempt to continue by skipping the current simulation 
-#' @param seed Starting seed to be used for the whole analysis. If null, it's set to 1 by default.
+#' @param seed Starting seed of the random numbers of the whole analysis: any
+#'   integer that [set.seed()] takes. If NULL, it is 1.
 #'
 #' @return A list of data frames with the simulation results
 #' @importFrom progressr with_progress
@@ -52,7 +56,16 @@
 #'  c("arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i", "prevtime", "sens", "simulation", "sens_name_used","list_env","uc_lists","npats","ipd").
 #'  
 #'  The engine uses the L'Ecuyer-CMRG for the random number generator. 
-#'  Note that the random seeds are set to be unique in their category (i.e., at patient level, patient-arm level, etc.)
+#'  From the state that `set.seed(seed)` gives, each simulation draws its own
+#'  inputs from a substream of its own, and each patient draws from a stream of
+#'  its own ([parallel::nextRNGStream()]): its inputs from the stream's start,
+#'  its events, the same in every arm, from the stream's first substream, and
+#'  its inputs in each arm from the next ones. Patient i of simulation k takes
+#'  the ((k - 1) * npats + i)-th stream, so no two simulations or patients
+#'  share random numbers, and adding an arm at the end leaves the other arms'
+#'  results as they were. PExEasy's copy of WARDEN gives the patients these
+#'  streams in place of WARDEN's seeds, which gave consecutive patients related
+#'  numbers and let simulations share patients.
 #'  
 #'  If no `drc` or `drq` parameters are passed within `sensitivity` or `common_all` input lists, these are assigned a default value 0.03 for discounting costs, QALYs and others.
 #'  
@@ -339,6 +352,13 @@ run_sim <- function(arm_list=c("int","noint"),
     }
   }
   
+  # Where each simulation's own random numbers and its first patient's stream
+  # start, the same in every analysis
+  if(is.null(seed)){
+    seed <- 1
+  }
+  .rng <- rng_states(seed, n_sim, npats)
+
     progressr::handlers(progressr::handler_txtprogressbar(width=100))
     #Progress is forced here, because otherwise the user could not see this evolve properly.
     progressr::with_progress(interrupts = FALSE, enable = TRUE, cleanup = TRUE, expr= {
@@ -439,19 +459,6 @@ run_sim <- function(arm_list=c("int","noint"),
                        
     )
     
-    if(is.null(seed)){
-      seed <- 1
-    }
-    max_seed_product <- as.double(n_sim) * 1007 * as.double(seed) +
-      as.double(npats) * 349 * as.double(seed)
-    if (max_seed_product > .Machine$integer.max) {
-      safe_max <- floor(.Machine$integer.max /
-                          (as.double(n_sim) * 1007 + as.double(npats) * 349))
-      stop("run_sim(): seed = ", seed, " will cause integer overflow when combined ",
-           "with n_sim = ", n_sim, " and npats = ", npats,
-           ". Use a smaller seed (max safe value: ", safe_max, ").",
-           call. = FALSE)
-    }
     set.seed(seed)
     
     
@@ -502,7 +509,7 @@ run_sim <- function(arm_list=c("int","noint"),
       input_list$simulation <- simulation
       input_list$n_sens_before <- .n_before_offsets[2L]
 
-      set.seed(simulation*1007*seed)
+      assign(".Random.seed", .rng$sim[[simulation]], envir = globalenv())
 
       .set_last_ctx(stage="setup:common_all_inputs", sens=sens, simulation=simulation, .warden_ctx = .warden_ctx)
 
@@ -541,7 +548,7 @@ run_sim <- function(arm_list=c("int","noint"),
                                  unique_pt_inputs=unique_pt_inputs,
                                  input_list = input_list,
                                  pb = pb,
-                                 seed = seed,
+                                 pt_stream = .rng$pt[[simulation]],
                                  .warden_ctx = .warden_ctx)  
         } else{
           final_output <- run_engine(arm_list=arm_list,
@@ -549,7 +556,7 @@ run_sim <- function(arm_list=c("int","noint"),
                      unique_pt_inputs=unique_pt_inputs,
                      input_list = input_list,
                      pb = pb,
-                     seed = seed,
+                     pt_stream = .rng$pt[[simulation]],
                      n_sens_before_common_pt = .n_before_offsets[3L],
                      n_sens_before_unique_pt = .n_before_offsets[4L],
                      .warden_ctx = .warden_ctx)
@@ -593,4 +600,36 @@ run_sim <- function(arm_list=c("int","noint"),
   return(results)
   
 
+}
+
+#' Random number states of the simulations and patients of a run
+#'
+#' From the state that `set.seed(seed)` gives (with the L'Ecuyer-CMRG generator
+#' already set), simulation k draws its own inputs from the k-th substream,
+#' and patient i of simulation k takes the ((k - 1) * npats + i)-th stream.
+#'
+#' @param seed,n_sim,npats The seed and the numbers of simulations and patients.
+#'
+#' @return A list of `sim`, the states where the simulations' own draws start,
+#'   and `pt`, the streams before each simulation's first patient's.
+#'
+#' @importFrom parallel nextRNGStream nextRNGSubStream
+#'
+#' @noRd
+rng_states <- function(seed, n_sim, npats) {
+  set.seed(seed)
+  start <- get(".Random.seed", envir = globalenv())
+  sim <- vector("list", n_sim)
+  pt <- vector("list", n_sim)
+  sim_state <- start
+  pt_state <- start
+  for (k in seq_len(n_sim)) {
+    sim_state <- nextRNGSubStream(sim_state)
+    sim[[k]] <- sim_state
+    pt[[k]] <- pt_state
+    if (k < n_sim) {
+      for (i in seq_len(npats)) pt_state <- nextRNGStream(pt_state)
+    }
+  }
+  list(sim = sim, pt = pt)
 }

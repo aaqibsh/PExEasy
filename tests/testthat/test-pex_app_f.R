@@ -665,6 +665,13 @@ test_that("the dialog to run a simulation names its files and DESCRIPTION's repo
   expect_match(url, paste0("https://github.com/", .pex_github_repo), fixed = TRUE)
 })
 
+test_that("the dialog to run a simulation says that WARDEN's results differ from PEx Easy's", {
+  skip_if_not_installed("shiny")
+  html <- as.character(.pex_run_elsewhere_dialog("my_model"))
+  expect_match(html, "its results differ from PEx Easy's", fixed = TRUE)
+  expect_match(html, "library(PExEasy) in place of the script's library(WARDEN)", fixed = TRUE)
+})
+
 test_that("the web sources check, save and script simulations without the installed package", {
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
                       full.names = TRUE)

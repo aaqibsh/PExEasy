@@ -49,8 +49,21 @@ Changes made to these files for PExEasy (December 2026):
 - The compiled code is registered as PExEasy instead of WARDEN
   (PExEasy-package.R, and RcppExports.R and RcppExports.cpp regenerated
   by Rcpp::compileAttributes()).
+- Each simulation and each patient draws from a random number stream of
+  its own (run_sim.R, run_sim_parallel.R, run_engine.R and
+  run_engine_constrained.R, each with a notice at its top): from the state
+  that set.seed(seed) gives, a simulation's own draws start at a substream
+  of its own and each patient takes a stream of its own
+  (parallel::nextRNGStream()), in place of WARDEN's seeds (such as
+  set.seed(seed * (simulation * 1007 + i * 53))), which gave consecutive
+  patients related numbers and let simulations share patients. The
+  constrained engine keeps each patient's stream between its events. The
+  check that the seeds stay below R's largest integer went with them, and
+  the regression tests expect the numbers that the streams give.
 - The tests and articles load PExEasy instead of WARDEN, and each article
-  says that it comes from WARDEN.
+  says that it comes from WARDEN and that its simulations' results differ
+  from those of WARDEN's article; the article on constrained models has a
+  note on the patients' streams.
 - Files were renamed or moved as listed above.
 
 

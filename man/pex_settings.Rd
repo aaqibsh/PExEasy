@@ -55,8 +55,9 @@ calculation.}
 \item{patients}{Number of patients a simulation follows in each strategy
 (1 to 1,000,000). The same patients go through every strategy.}
 
-\item{simulation_seed}{Random seed of a simulation (a whole number of at
-least 1, WARDEN's \code{seed}): the same seed gives the same patients.}
+\item{simulation_seed}{Random seed of a simulation (a whole number from 1
+to 2,147,483,647, WARDEN's \code{seed}): the same seed gives the same
+patients.}
 
 \item{accumulate}{How a simulation counts values that accrue over time,
 such as a cost per year: \code{"forward"} (WARDEN's default) counts the value

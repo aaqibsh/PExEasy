@@ -96,7 +96,8 @@ run_sim_parallel(
 
 \item{continue_on_error}{If TRUE, on error  at patient stage will attempt to continue to the next simulation (only works if n_sim and/or n_sensitivity are > 1, not at the patient level)}
 
-\item{seed}{Starting seed to be used for the whole analysis. If null, it's set to 1 by default.}
+\item{seed}{Starting seed of the random numbers of the whole analysis: any
+integer that \code{\link[=set.seed]{set.seed()}} takes. If NULL, it is 1.}
 }
 \value{
 A list of lists with the analysis results
@@ -118,9 +119,9 @@ A list of protected objects that should not be used by the user as input names o
 c("arm", "arm_list", "categories_for_export", "cur_evtlist", "curtime", "evt", "i", "prevtime", "sens", "simulation", "sens_name_used","list_env","uc_lists","npats","ipd").
 
 The engine uses the L'Ecuyer-CMRG for the random number generator.
-Note that if ncores > 1, then results per simulation will only be exactly replicable if using run_sim_parallel
-(as seeds are automatically transformed to be seven integer seeds -i.e, L'Ecuyer-CMRG seeds-)
-Note that the random seeds are set to be unique in their category (i.e., at patient level, patient-arm level, etc.)
+The simulations and patients draw from the random number streams that
+\code{\link[=run_sim]{run_sim()}} describes, which are found before the simulations start, so the
+results are those of \code{\link[=run_sim]{run_sim()}} whatever the number of cores.
 
 If no \code{drc} or \code{drq} parameters are passed within \code{sensitivity} or \code{common_all} input lists, these are assigned a default value 0.03 for discounting costs, QALYs and others.
 

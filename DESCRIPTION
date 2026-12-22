@@ -55,6 +55,7 @@ Imports:
     progressr,
     tidyr,
     lifecycle,
+    parallel,
     Rcpp
 VignetteBuilder: knitr
 Config/testthat/edition: 3

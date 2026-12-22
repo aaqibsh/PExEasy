@@ -23,8 +23,12 @@ reviewed, version-controlled and extended in R.
 The script of a patient-level simulation is a script for WARDEN
 (Sanchez Alvarez), which runs it: its parameters and calculations at their
 base-case values, its items, events, reactions and outcomes as WARDEN's
-inputs, and \code{run_sim()}, which gives the base case of \code{\link[=pex_run]{pex_run()}} with the
-same patients. It needs only the WARDEN package.
+inputs, and \code{run_sim()}, which gives the base case of the model. It needs
+only the WARDEN package. PExEasy's copy of WARDEN gives each simulated
+patient random numbers of its own, so the script gives the results of
+\code{\link[=pex_run]{pex_run()}}, with the same patients, when \code{library(PExEasy)} replaces its
+\code{library(WARDEN)}; WARDEN installed from CRAN draws other numbers, and its
+results differ from PEx Easy's.
 }
 \examples{
 cat(pex_to_r_script(pex_example("hiv")))

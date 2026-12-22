@@ -833,7 +833,8 @@ WARDEN's vignette "Example for a Sick-Sicker-Dead model" (example_ssd) is
 the example `pex_example("warden_ssd")`. The vignette's code, run unchanged
 by WARDEN with the same number of patients, gives the same patients as PEx
 Easy's model, because the translation keeps the vignette's statements in
-their order and WARDEN seeds each run alike. Every number is identical:
+their order and WARDEN gives each patient the same random numbers in both.
+Every number is identical:
 
 ```{r, echo = FALSE}
 sim_rows <- results[results$check == "WARDEN simulation", ]
@@ -974,10 +975,11 @@ the scale of the redrawn time to progression makes it longer, so the
 adverse event delays progression. A model can also draw its simulated
 patients from the patient data with WARDEN's `replicate_profiles()` (the
 settings `patient_rows` and `patient_weight` of `pex_settings()`), at the
-start of each run, which WARDEN seeds with
-`set.seed(simulation * 1007 * seed)`. Drawing 1,000 patients from the
+start of each run, which draws them from its own random numbers: those of
+the first run start at the first substream of the state that
+`set.seed(seed)` gives (see `?run_sim`). Drawing 1,000 patients from the
 trial's 500 with replacement, each woman weighted twice, the article's code
-is given the rows that `replicate_profiles()` draws after that seed. With
+is given the rows that `replicate_profiles()` draws from those numbers. With
 the 500 patients, and with the 1,000 drawn, every number agrees exactly:
 
 ```{r, echo = FALSE}
@@ -1035,10 +1037,10 @@ show(unc_psa[unc_curves, ], "WARDEN")
 
 On a computer with several cores, `pex_run_psa(cores = 2)` and
 `pex_replicate(cores = 2)` run a simulation's samples or runs in two R
-sessions with WARDEN's `run_sim_parallel()`, which seeds each one by its
-number, as `run_sim()` does, so the number of cores does not change the
-results. Each of those sessions loads the installed package, so the script
-runs the article's PSA on two cores in a new R session with
+sessions with WARDEN's `run_sim_parallel()`, which gives each run the
+random numbers that `run_sim()` gives it, so the number of cores does not
+change the results. Each of those sessions loads the installed package, so
+the script runs the article's PSA on two cores in a new R session with
 `library(PExEasy)` and compares it with the PSA above, run on one core from
 the package's source. The means agree exactly, as do the standard
 deviations and coefficients of variation:

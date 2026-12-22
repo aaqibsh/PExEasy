@@ -468,8 +468,12 @@ pex_from_link <- function(link) {
 #' The script of a patient-level simulation is a script for WARDEN
 #' (Sanchez Alvarez), which runs it: its parameters and calculations at their
 #' base-case values, its items, events, reactions and outcomes as WARDEN's
-#' inputs, and `run_sim()`, which gives the base case of [pex_run()] with the
-#' same patients. It needs only the WARDEN package.
+#' inputs, and `run_sim()`, which gives the base case of the model. It needs
+#' only the WARDEN package. PExEasy's copy of WARDEN gives each simulated
+#' patient random numbers of its own, so the script gives the results of
+#' [pex_run()], with the same patients, when `library(PExEasy)` replaces its
+#' `library(WARDEN)`; WARDEN installed from CRAN draws other numbers, and its
+#' results differ from PEx Easy's.
 #'
 #' @param model A `pex_model`.
 #' @param path Optional file path; if given, the script is also written there.

@@ -1,3 +1,6 @@
+# Changed for PExEasy (December 2026, see inst/COPYRIGHTS): each patient draws
+# from a random number stream of its own (pt_stream).
+
 #' Run the simulation engine without using a parallel engine, facilitating debugging
 #'
 #' @param arm_list A vector of the names of the interventions evaluated in the simulation
@@ -7,11 +10,16 @@
 #' uc_lists = list(util_ongoing_list,util_instant_list,util_cycle_list,cost_ongoing_list,cost_instant_list,cost_cycle_list),
 #' input_out,ipd,arm_list,simulation,npats,n_sim
 #' @param pb progress bar
-#' @param seed Starting seed to be used for the whole analysis
+#' @param pt_stream The random number state (L'Ecuyer-CMRG) before the first
+#'   patient's stream: patient i takes the i-th stream after it
+#'   ([parallel::nextRNGStream()]). Its inputs draw from the stream, its events
+#'   from the stream's first substream, the same in every arm, and its inputs
+#'   in the a-th arm from substream 1 + a.
 #'
 #' @return A data frame with the simulation results
 #' 
 #' @importFrom stats setNames
+#' @importFrom parallel nextRNGStream nextRNGSubStream
 #'
 #' @noRd
 
@@ -22,7 +30,7 @@ run_engine <- function(arm_list,
                             unique_pt_inputs=NULL,
                             input_list = NULL,
                             pb = pb,
-                            seed = seed,
+                            pt_stream,
                             n_sens_before_common_pt = 0L,
                             n_sens_before_unique_pt = 0L,
                        .warden_ctx = .warden_ctx) {
@@ -89,7 +97,10 @@ run_engine <- function(arm_list,
     }
   
   for (i in 1:npats) {
-    set.seed((simulation*1007 + i*53) * seed)
+    pt_stream <- nextRNGStream(pt_stream)
+    evt_stream <- nextRNGSubStream(pt_stream)
+    arm_stream <- evt_stream
+    assign(".Random.seed", pt_stream, envir = globalenv())
     if((((sens - 1) * n_sim * npats) + ((simulation - 1) * npats) + i) %% ceiling(npats*n_sim*length_sensitivities / min(npats*length_sensitivities*n_sim,50)) == 0){
       pb(sprintf("Simulation %g", simulation))
       }
@@ -149,7 +160,8 @@ run_engine <- function(arm_list,
       }
 
       #Unique patient-arm inputs
-      set.seed(seed*(simulation*1007 + i*53 + which_arm))
+      arm_stream <- nextRNGSubStream(arm_stream)
+      assign(".Random.seed", arm_stream, envir = globalenv())
       # Initialize values to prevent errors
       .set_last_ctx("Error in setup:unique_pt_inputs", sens=input_list$sens,
                     simulation=input_list$simulation, patient_id=i, arm=arm, .warden_ctx = .warden_ctx)
@@ -188,7 +200,7 @@ run_engine <- function(arm_list,
       }
 
       # Generate event list
-      set.seed(seed*(simulation*1007 + i*349))
+      assign(".Random.seed", evt_stream, envir = globalenv())
 
       .set_last_ctx("Error in setup:initiate_evt", sens=input_list$sens,
                     simulation=input_list$simulation, patient_id=i, arm=arm, .warden_ctx = .warden_ctx)

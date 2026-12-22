@@ -23240,3 +23240,270 @@ comments hold no text that the test reads as a condition.
 Status (11.6). Done. Next (11.7, 11.8): WARDEN's random numbers, a
 stream for each patient (D103, D143), then hesim's hip replacement
 model in the cross-check (10.12).
+
+### 11.7 A random number stream for each patient (D103)
+
+The user's answers: WARDEN's mistakes are corrected in PEx Easy's copy,
+each change listed in `inst/COPYRIGHTS`, and reported to WARDEN's
+author (D143, A2: "Fix copy, tell author"), with base R's `parallel`
+joining the imports; the random numbers come first, before the launch,
+"with a stream for each patient, the same in each strategy" (D147, E2);
+once new tests show that the corrected draws are independent and
+unbiased, that hesim's hip replacement example agrees with hesim and
+that each old and new result differs by no more than chance allows, the
+expected numbers that the correction changes in existing tests are
+updated, each listed here (E7).
+
+Where things stand. `run_sim()` and `run_sim_parallel()` set the
+L'Ecuyer-CMRG generator (restored at the end), call `set.seed(seed)`
+before each analysis's own draws and
+`set.seed(simulation * 1007 * seed)` before each simulation's. Both
+engines then seed each patient three times:
+`set.seed((simulation * 1007 + i * 53) * seed)` before its inputs,
+`set.seed(seed * (simulation * 1007 + i * 53 + a))` before its inputs in
+the a-th arm, and `set.seed(seed * (simulation * 1007 + i * 349))`
+before its events, in every arm, so that the arms see the same event
+draws. The constrained engine seeds each patient so as it loads the
+arm's patients, then draws all their reactions from one stream, in the
+order of their events. Seeds that differ by a constant give this
+generator first numbers that step by nearly a constant (D103:
+correlations up to 0.33 between consecutive patients, draws 6.5 standard
+errors off). And as 1007 is 19 times 53, patient i of simulation k + 1
+has the seeds of patient i + 19 of simulation k for its inputs: with
+seed 1 and 40 patients, simulation 2's patients one to 21 draw exactly
+the inputs of simulation 1's patients 20 to 40 (checked), so the samples
+of a PSA and the repeated runs (`pex_replicate()`) share most of their
+patients' inputs. `run_sim()` refuses seeds whose products would pass
+R's largest integer, and PEx Easy refuses them first
+(`.pex_des_seed_max()`: the settings' check, `.pex_des_engine()` and
+`pex_replicate()`). The R script of a simulation loads WARDEN and says
+that it gives the base case with the same patients; the web version's
+dialog, `pex_to_r_script()`'s help and the article say that it needs
+only WARDEN.
+
+Design. The streams of L'Ecuyer-CMRG (`parallel::nextRNGStream()`, a
+step of 2^127 numbers) and their substreams (`nextRNGSubStream()`, 2^76
+apart) are this generator's own way to give sequences that do not
+overlap and are independent (R's `parallel` gives them to the workers
+of a cluster). From the state that `set.seed(seed)` gives:
+
+- the analysis's own draws start there, as now;
+- simulation k's own draws start at the state's k-th substream;
+- patient i of simulation k takes the ((k - 1) * npats + i)-th stream:
+  its inputs draw from the stream's start, its events from its first
+  substream, restored for every arm, and its inputs in the a-th arm
+  from substream 1 + a.
+
+No two simulations, patients or purposes share numbers. A patient's
+numbers depend neither on the arms (adding a strategy at the end keeps
+the others' results) nor, in the first simulation, on the number of
+patients, and a simulation's own draws on neither. Rejected: a stream
+for each simulation with its patients in substreams (their substreams
+would depend on the number of arms, so adding a strategy would change
+every other strategy's patients); a stream for each purpose with the
+patients in substreams (the same, with the simulations); a seed drawn
+at random for each patient (sound in practice, not by construction).
+The cost: a simulation's first patient's stream is found by walking
+the streams of the earlier simulations' patients, about 1.4
+microseconds a patient (0.1 s for 100 runs of 1,000 patients, before
+they start); a patient's states take a few microseconds, as the three
+`set.seed()` calls did.
+
+Specification.
+
+1. `rng_states(seed, n_sim, npats)` (internal, `R/run_sim.R`) calls
+   `set.seed(seed)` and returns, for each simulation, the state of its
+   own draws (that state's k-th substream) and the stream before its
+   first patient's (the ((k - 1) * npats)-th stream).
+2. `run_sim()` and `run_sim_parallel()` call it once, before the
+   analyses (with seed 1 when `seed` is NULL, as now). Each analysis
+   still starts with `set.seed(seed)`. Each simulation's own draws start
+   from its state, in place of `set.seed(simulation * 1007 * seed)`,
+   and its engine gets the stream before its first patient's. The cores
+   of `run_sim_parallel()` get the states with the other objects, so
+   its results are `run_sim()`'s whatever the number of cores and
+   chunks. The checks of the seed's products go: `set.seed()` gives its
+   own error for a seed that is not an integer.
+3. `run_engine()`: patient i takes the next stream; its inputs draw
+   from the stream, its inputs in the a-th arm from substream 1 + a,
+   and its events, in every arm, from substream 1. The engines'
+   argument `seed` becomes `pt_stream`.
+4. `run_engine_constrained()`: in each arm, the same states as it loads
+   the patients; each patient's state is kept after its first events
+   and after each of its reactions, and restored before its next
+   reaction, so that a patient's numbers do not depend on the other
+   patients' events. A model without resources or shared inputs gives
+   the plain engine's results exactly (today both give the same
+   results for models whose reactions draw nothing, checked on
+   `warden_ssd` and `pex_test_des()`).
+5. `parallel` joins Imports (DESCRIPTION; `@importFrom` in
+   `R/run_sim.R`).
+6. PEx Easy: a simulation's seed is a whole number from 1 to
+   2,147,483,647, R's largest integer, whatever its patients and runs:
+   the settings' check says so; `.pex_des_seed_max()` and the refusals
+   of `.pex_des_engine()` and `pex_replicate()` go; `pex_model()`'s
+   help gives the range.
+7. The R script of a simulation keeps `library(WARDEN)`; its header
+   says that PEx Easy's copy of WARDEN gives each patient random numbers
+   of its own, so that with `library(PExEasy)` in place of
+   `library(WARDEN)` the script gives PEx Easy's results, and that
+   WARDEN 2.0.6 from CRAN draws other numbers, so its results differ
+   from PEx Easy's. The web version's dialog, `pex_to_r_script()`'s
+   help and the article say the same.
+8. The methods text of the repeated runs says how they are seeded now:
+   each run's patients take the streams after the previous run's, so
+   the first run has the base case's patients.
+9. Documents: `run_sim()`'s and `run_sim_parallel()`'s help describe
+   the random numbers; `?PExEasy`, the README and `inst/COPYRIGHTS` say
+   that WARDEN's code is changed here and how; the cross-check's WARDEN
+   source says so; D103 (Adopted); NEWS; CLAUDE.md; the index.
+10. A constrained model's draws in reactions: the warning of
+    `pex_validate()`, its comment in `R/pex_des_f.R` and the article said
+    that such numbers depend on the order in which the engine processes
+    all the patients' events, which the patients' streams end. What
+    stays true: a wait for a resource can change the order of a
+    patient's events, and so which of its random numbers each event
+    gets, from one strategy to another; the warning says so, with the
+    same advice. WARDEN's article on a constrained model says that its
+    engine mixes the random states of patients: a note after it says
+    that PExEasy's copy does not, and why drawing beforehand still helps.
+
+Plan.
+
+1. Tests first (they fail on the current engine: with 2,000 patients
+   and seed 1, 1,981 patients of the second run have the first run's
+   first draw, and consecutive patients' first twelve uniforms have
+   correlations up to 0.47 in absolute value):
+   - `helper-pex.R`: `stream_model()`, a small model whose runs, patients
+     and strategies record their draws (a run's `w`, a patient's twelve
+     uniforms `u1` to `u12`, a strategy's `v`, the events' `d1` and the
+     reaction's `d2`), and `replay_streams()`, the same draws replayed
+     with `parallel`'s streams, the session's generator restored;
+   - `test-run_sim.R` (new): the draws of both engines are the replayed
+     ones; across 1,000 patients and two runs, no draw is shared and no
+     consecutive patients' draws are correlated beyond four standard
+     errors, nor their means off by more (`skip_on_cran()`); the
+     strategies share each patient's inputs and events and have their
+     own `v`; a strategy added at the end keeps the others' results;
+     the constrained engine gives the plain engine's results; any seed
+     `set.seed()` takes runs, and NULL is 1;
+   - `test-run_sim_parallel.R` (new): `run_sim_parallel()` on one core,
+     whose three runs go in two chunks, gives `run_sim()`'s results;
+   - `test-pex_des_f.R`: a seed up to 2,147,483,647 is accepted whatever
+     the patients, and repeated runs with that seed run; the script's
+     header names `library(PExEasy)` and WARDEN from CRAN;
+   - `test-pex_app_f.R`: the dialog says the same;
+   - `test-pex_methods_f.R`: the methods of repeated runs say how their
+     patients are drawn.
+2. `R/run_sim.R`: `rng_states()`; `run_sim()` as specified; its help.
+3. `R/run_sim_parallel.R`, `R/run_engine.R`,
+   `R/run_engine_constrained.R` as specified, each with a line at the
+   top saying that it was changed for PExEasy (GPL 3, section 5a);
+   DESCRIPTION and NAMESPACE (roxygen 7.3.2).
+4. PEx Easy: `R/pex_des_f.R` (seed check, refusals, `.pex_des_draw()`'s
+   comment, the script's header, `pex_replicate()`'s help),
+   `R/pex_model_f.R`, `R/pex_app_f.R`, `R/pex_io_f.R`,
+   `R/pex_methods_f.R`, the article.
+5. Checks before E7's changes: the hip replacement prototypes of 10.12
+   with 100,000 patients against hesim's and plain R's numbers; each
+   number of the existing tests that changes, old and new, against the
+   spread of 20 runs with other seeds; then the expected numbers that
+   change, each listed below.
+6. Documents (spec 9), the function index, the test files of the
+   files changed, code review, commit and push. The cross-check's
+   numbers of WARDEN's articles change with the engine on both sides;
+   it runs in full at the testing step (11.9, D144).
+
+Plan review (against the specification): spec 1 to 4 are plan steps 2
+and 3, tested by the replay (layout), the statistical block (purpose),
+the strategy blocks (arms), the engines' block (4) and the parallel
+block (2); spec 5 is step 3; spec 6 to 8 are step 4 with their tests;
+spec 9 is step 6. Gaps found and closed: (a) `run_sim()`'s frame is an
+ancestor of the formulas' environments, so its new object is named
+`.rng`, as WARDEN names its other internal objects with a dot, and
+`run_sim_parallel()` already passes dot names to its cores; (b) the
+progress bar does not touch the random numbers (checked), so a
+patient's stream can be set where the seed was; (c) `pex_replicate()`'s
+help said that run k has the patients of the PSA's sample k: true now
+only with the model's number of patients, which the help will say; (d)
+the existing tests that encode the old seeds or their limits (two
+refusals of large seeds, a helper that replays WARDEN's seed of a run,
+a `set.seed(1007)`) are changes under E7, listed with the numbers.
+Found while writing the tests: (e) spec 10, with a test of the
+warning's new reason; the existing test of the warning keeps passing.
+
+Implementation. `rng_states()` walks the streams once, before the
+analyses, and returns each simulation's state and the stream before its
+first patient's. `run_sim()` and `run_sim_parallel()` set a
+simulation's state where they called `set.seed(simulation * 1007 *
+seed)` and give its engine the stream (`pt_stream`, required, in place
+of `seed`). `run_engine()` takes the next stream for each patient, its
+first substream for the events (restored before each arm's first
+events) and the substreams after it for the arms' inputs.
+`run_engine_constrained()` takes the same states as it loads an arm's
+patients, keeps each patient's state after its first events, and
+restores and saves it around each of its reactions; it finds
+`which_arm` once per arm (it was found twice, in the blocks of
+resources and of shared inputs). The checks of the seed's products went
+from both functions; `validate_model()` checks the seed as `set.seed()`
+takes it (a whole number up to R's largest integer, either sign).
+PEx Easy: `.pex_des_seed_max()` and its three refusals went, and the
+settings' check says "from 1 to 2,147,483,647". The tests of the
+streams passed on the new code but one (below).
+
+Checks before E7's changes.
+
+- Hip replacement (10.12's prototype, 100,000 patients, seed 1; mean
+  and standard error):
+
+| Measure             | New            | Before         | Plain R, 1M    |
+|---------------------|----------------|----------------|----------------|
+| Cost, Standard      | 512.75 (2.18)  | 522.51 (2.28)  | 512.68 (0.69)  |
+| Cost, NP1           | 611.16 (1.12)  | 614.81 (1.24)  | 610.29 (0.36)  |
+| QALYs, Standard     | 15.398 (0.020) | 15.461 (0.020) | 15.414 (0.006) |
+| Revisions, Standard | 0.0623         | 0.0669         | 0.0627         |
+| Revisions, NP1      | 0.0166         | 0.0186         | 0.0167         |
+
+hesim, 400,000 patients: costs 512.94 (1.08) and 609.70 (0.56),
+Standard's QALYs 15.434 (0.010). The bias is gone: every new number is
+within a standard error of plain R's (z from -0.8 to 0.7, revisions
+-0.5 and -0.2), where the old ones were 2.3 to 5.1 standard errors off
+(costs 4.1 and 3.5, QALYs 2.3, revisions 5.1 and 4.3).
+
+- `test-model_runs.R`, the constrained block's `beds_free` (10
+  patients, seed 1): old 62 values (mean 3.54), new 70 (mean 3.02);
+  with seeds 1 to 20 on the new engine, 64.2 values (SD 9.3) and mean
+  3.48 (SD 0.56): z = -0.6 and 0.7.
+
+E7's changes to expected numbers and tests (each checked first):
+
+- Regression files, numbers replaced by the new engine's with seed 42;
+  z = (old - new) / (SD of 20 other seeds x sqrt(2)):
+  `test-regression_eBC.R` 7 numbers, largest |z| 1.11;
+  `test-regression_ssd.R` 25, largest 0.89;
+  `test-regression_ssd_constrained.R` 33, largest 2.28 (3 above 2,
+  the same two measures of one small PSA and one DSA, 50 patients);
+  `test-regression_inputs_selector.R` 8, largest 1.43.
+- `test-model_runs.R`: the constrained block's `beds_free` (above).
+- `test-validate.R`: the overflow block now checks a seed that
+  set.seed() does not take (3e9, 1.5), and that 99999999 with 500
+  runs of 1,000 patients passes.
+- `test-pex_des_f.R`: the settings check refuses seed 3e9 (was 1e4
+  with a million patients); `warden_rows()` and the mvrnorm block
+  replay the new streams; three lines of pex_replicate's seed 150000
+  refusal went (the new block on seeds up to R's largest integer
+  covers it).
+- `helper-pex.R`: one line of `replay_streams()` rewrapped.
+
+Code review (high): one finding, fixed. A seed PEx Easy takes can be
+too large for WARDEN from CRAN (above 2147483647 / (1007 + 349 x
+patients), 6,135 for 1,000 patients): the script's first lines say so
+for such a seed and name CRAN's limit; the dialog mentions it; a new
+test block checks 6,135 and 6,136.
+
+Two tests of this batch's test step changed, with the user's approval
+(22 December 2026): `test-run_sim.R` allows fewer than 4 repeated draws
+among 30,000 (R's generator gives about 0.1 chance ties; with seed 1,
+patient 486's first draw is patient 637's seventh), and the seed block
+of `test-pex_des_f.R` uses 1,000 patients, not a million
+(`pex_validate()` runs the model once the seed is no longer refused).

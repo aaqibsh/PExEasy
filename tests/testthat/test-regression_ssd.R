@@ -74,11 +74,11 @@ test_that("SSD regression - deterministic (npats=200, seed=42)", {
     tc  <- unname(out$total_costs); tq <- unname(out$total_qalys)
     dc  <- tc[1] - tc[2]; dq <- tq[1] - tq[2]
   })
-  expect_equal(tc, c(69095.87045811, 61054.45126504), tolerance = 1e-4)
-  expect_equal(tq, c(6.80157013, 6.47829882),         tolerance = 1e-4)
-  expect_equal(dc, 8041.41919307,  tolerance = 1e-4)
-  expect_equal(dq, 0.32327131,     tolerance = 1e-4)
-  expect_equal(dc / dq, 24875.15,  tolerance = 1e-3)
+  expect_equal(tc, c(65786.13340540, 58122.65644954), tolerance = 1e-4)
+  expect_equal(tq, c(6.62608769, 6.28972276),         tolerance = 1e-4)
+  expect_equal(dc, 7663.47695586,  tolerance = 1e-4)
+  expect_equal(dq, 0.33636492,     tolerance = 1e-4)
+  expect_equal(dc / dq, 22783.22,  tolerance = 1e-3)
 })
 
 test_that("SSD regression - DSA (npats=50, n_sim=1, seed=42)", {
@@ -98,15 +98,15 @@ test_that("SSD regression - DSA (npats=50, n_sim=1, seed=42)", {
     )
   })
   expect_equal(unname(res[[1]][[1]]$total_costs),
-               c(66966.47293112, 59165.70798435), tolerance = 1e-4)
+               c(64167.44295380, 56256.46856683), tolerance = 1e-4)
   expect_equal(unname(res[[1]][[1]]$total_qalys),
-               c(5.90984544, 5.74230143), tolerance = 1e-4)
+               c(5.61781724, 5.48582758), tolerance = 1e-4)
   # sens=2: DSA_min param 1 (util.sick min)
   expect_equal(unname(res[[2]][[1]]$total_qalys),
-               c(5.71377581, 5.17494850), tolerance = 1e-4)
+               c(5.39136151, 4.96554316), tolerance = 1e-4)
   # sens=9: DSA_min last param (HR_int min)
   expect_equal(unname(res[[9]][[1]]$total_qalys),
-               c(6.89524023, 6.52846854), tolerance = 1e-4)
+               c(6.53630414, 6.24675786), tolerance = 1e-4)
 })
 
 test_that("SSD regression - probabilistic DSA (npats=50, n_sim=3, seed=42)", {
@@ -126,11 +126,11 @@ test_that("SSD regression - probabilistic DSA (npats=50, n_sim=3, seed=42)", {
     )
   })
   expect_equal(sm(res[[1]], "total_costs"),
-               c(48425.92455638, 41798.88917101), tolerance = 1e-4)
+               c(66112.60894696, 58279.18894675), tolerance = 1e-4)
   expect_equal(sm(res[[1]], "total_qalys"),
-               c(4.90225962, 4.68184622), tolerance = 1e-4)
+               c(5.92982744, 5.80101047), tolerance = 1e-4)
   expect_equal(sm(res[[2]], "total_qalys"),
-               c(6.00973835, 5.35265384), tolerance = 1e-4)
+               c(4.74931585, 4.27292825), tolerance = 1e-4)
 })
 
 test_that("SSD regression - simple PSA (npats=50, n_sim=5, seed=42)", {
@@ -149,7 +149,7 @@ test_that("SSD regression - simple PSA (npats=50, n_sim=5, seed=42)", {
     )
   })
   expect_equal(sm(res[[1]], "total_costs"),
-               c(50772.00292763, 44617.76712723), tolerance = 1e-4)
+               c(70312.11816049, 62717.22214091), tolerance = 1e-4)
   expect_equal(sm(res[[1]], "total_qalys"),
-               c(5.85673061, 5.43802396), tolerance = 1e-4)
+               c(6.67198950, 6.39254194), tolerance = 1e-4)
 })

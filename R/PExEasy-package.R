@@ -11,7 +11,9 @@
 #' Aponte Ribero, under the GNU General Public License (version 3 or later):
 #' its discrete event simulation engine ([run_sim()]), helpers and datasets.
 #' WARDEN's code is unchanged except that its compiled code is registered
-#' under PExEasy's name. `system.file("COPYRIGHTS", package = "PExEasy")`
+#' under PExEasy's name and that each simulated patient draws random numbers
+#' from a stream of its own (see [run_sim()]), so simulations give other
+#' numbers than WARDEN's. `system.file("COPYRIGHTS", package = "PExEasy")`
 #' lists the files that come from WARDEN and the methods PEx Easy
 #' reimplements from other work, and `citation("PExEasy")` cites both
 #' packages.

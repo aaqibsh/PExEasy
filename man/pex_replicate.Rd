@@ -24,10 +24,10 @@ pex_replicate(model, n = 20L, patients = NULL, cores = 1L)
 \item{cores}{Number of the computer's cores to run on, from 1 to the
 cores available. With more than one, WARDEN's \code{\link[=run_sim_parallel]{run_sim_parallel()}} runs
 the runs in that many R sessions, which take a few seconds to start; the
-results are the same, as WARDEN seeds each run by its number. Each of
-those sessions loads the installed PExEasy, so more than one core needs
-PExEasy loaded with \code{library(PExEasy)} (not \code{devtools::load_all()}). Not
-available in the web version.}
+results are the same, as each run's random numbers are set before the
+runs start. Each of those sessions loads the installed PExEasy, so more
+than one core needs PExEasy loaded with \code{library(PExEasy)} (not
+\code{devtools::load_all()}). Not available in the web version.}
 
 \item{object}{A \code{pex_replicate} object.}
 
@@ -64,11 +64,13 @@ nothing else changes between runs; a probabilistic analysis
 (\code{\link[=pex_run_psa]{pex_run_psa()}}) adds the uncertainty of the parameters.
 }
 \details{
-WARDEN seeds each run by its number and the model's seed: run 1 has the
-patients of the base case (\code{\link[=pex_run]{pex_run()}}), and run k those of the PSA's
-sample k. A result whose coefficient of variation stays large with the
-largest number of patients needs more patients; the ICER varies most, as
-a ratio of two small differences.
+From the model's seed, each simulated patient draws from a random number
+stream of its own, and each run's patients take the streams after those
+of the run before: run 1 has the patients of the base case (\code{\link[=pex_run]{pex_run()}})
+and, with the model's number of patients, run k those of the PSA's sample
+k. A result whose coefficient of variation stays large with the largest
+number of patients needs more patients; the ICER varies most, as a ratio
+of two small differences.
 }
 \examples{
 rep <- pex_replicate(pex_example("warden_ssd"), n = 5, patients = c(50, 200))

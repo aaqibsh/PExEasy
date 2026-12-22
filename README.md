@@ -91,9 +91,11 @@ Health Technology Assessments in R using Discrete EveNts) by Javier
 Sanchez Alvarez, with contributions from Gabriel Lemyre and Valerie
 Aponte Ribero: a toolkit for discrete event simulation, with or without
 resource constraints, for cost-effectiveness analysis. Its functions
-(`run_sim()` and the others) and articles work as in WARDEN. PEx Easy
-uses two of its functions and is checked against its engine. `?PExEasy`
-and `inst/COPYRIGHTS` give the details.
+(`run_sim()` and the others) and articles work as in WARDEN, except that
+each simulated patient draws random numbers from a stream of its own, so
+simulations give other numbers than WARDEN's. PEx Easy uses two of its
+functions and is checked against its engine. `?PExEasy` and
+`inst/COPYRIGHTS` give the details.
 
 ## Citation
 

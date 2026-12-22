@@ -159,8 +159,9 @@ cohort <- run_sim(
   evt_react_list = cohort_reactions, util_ongoing_list = "q_default",
   cost_ongoing_list = "c_default", accum_backwards = TRUE
 )[[1]][[1]]
-# WARDEN's engine is included in PExEasy (inst/COPYRIGHTS gives its version).
-warden_source <- "WARDEN 2.0.6 run_sim(), included in PExEasy"
+# WARDEN's engine is included in PExEasy, with a random number stream for each
+# patient (inst/COPYRIGHTS gives its version and changes).
+warden_source <- "WARDEN 2.0.6 run_sim(), included in PExEasy (a stream per patient)"
 checks$warden_cohort <- rbind(
   compare("WARDEN cohort", warden_source, "WARDEN Markov article",
           "cost, undiscounted", warden_pex$strategy, warden_pex$cost_undisc,
@@ -1423,8 +1424,9 @@ checks$warden_ipd <- ssd_rows(
 # The same model with 1,000 simulated patients drawn from the trial's 500
 # with WARDEN's replicate_profiles(), with replacement, each woman weighted
 # twice. The article's code is given the rows that WARDEN's run draws: the
-# run is seeded with set.seed(simulation * 1007 * seed) under L'Ecuyer-CMRG,
-# and the model draws no other number before them.
+# first run's own numbers start at the first substream of the state that
+# set.seed(seed) gives under L'Ecuyer-CMRG, and the model draws no other
+# number before them.
 ipd_sex <- ipd_pd$value[ipd_pd$variable == "SEX"]
 ipd_age <- ipd_pd$value[ipd_pd$variable == "AGE"]
 ipd_weight <- ifelse(ipd_sex == 0, 2, 1)
@@ -1443,7 +1445,9 @@ ipd_rows <- local({
     else rm(".Random.seed", envir = globalenv())
   })
   RNGkind("L'Ecuyer-CMRG")
-  set.seed(1 * 1007 * ipd$settings$simulation_seed)
+  set.seed(ipd$settings$simulation_seed)
+  assign(".Random.seed", parallel::nextRNGSubStream(get(".Random.seed", envir = globalenv())),
+         envir = globalenv())
   replicate_profiles(data.frame(row = seq_along(ipd_sex)), 1000L,
                      probabilities = ipd_weight, replacement = TRUE)
 })

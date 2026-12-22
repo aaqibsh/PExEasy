@@ -1435,10 +1435,10 @@ beds_run <- pex_run(b)
 tapply(beds_run$patients$queued, beds_run$patients$strategy, mean)
 ```
 
-In a constrained model, a random number drawn in a reaction depends on the
-order in which the engine processes all the patients' events, so
-`pex_validate()` warns about such draws: draw the numbers in items, as the
-example does.
+In a constrained model, a patient's waits for resources can change the
+order of its events, and so which of its random numbers each event gets, so
+`pex_validate()` warns about draws in reactions: draw the numbers in items,
+as the example does.
 
 ## Simulations in the app
 
@@ -1477,8 +1477,11 @@ simulation on your computer*, which downloads two files and shows the lines
 of R that run them. The model file opens in PEx Easy installed in R, with
 every result and analysis (`run_pexeasy(pex_read_json("file.json"))`); the R
 script needs only the WARDEN package and prints each strategy's mean
-discounted costs, QALYs and life years per patient. A model with errors gives
-no files: fix the errors that the Status panel lists first.
+discounted costs, QALYs and life years per patient. PEx Easy's copy of WARDEN
+gives each simulated patient random numbers of its own, so the script gives
+PEx Easy's results with `library(PExEasy)` in place of its `library(WARDEN)`;
+WARDEN from CRAN draws other numbers, and its results differ. A model with
+errors gives no files: fix the errors that the Status panel lists first.
 
 # Decision trees
 

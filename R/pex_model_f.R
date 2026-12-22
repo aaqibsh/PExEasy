@@ -110,8 +110,9 @@
 #'   calculation.
 #' @param patients Number of patients a simulation follows in each strategy
 #'   (1 to 1,000,000). The same patients go through every strategy.
-#' @param simulation_seed Random seed of a simulation (a whole number of at
-#'   least 1, WARDEN's `seed`): the same seed gives the same patients.
+#' @param simulation_seed Random seed of a simulation (a whole number from 1
+#'   to 2,147,483,647, WARDEN's `seed`): the same seed gives the same
+#'   patients.
 #' @param accumulate How a simulation counts values that accrue over time,
 #'   such as a cost per year: `"forward"` (WARDEN's default) counts the value
 #'   an item has after the reactions to an event until the patient's next

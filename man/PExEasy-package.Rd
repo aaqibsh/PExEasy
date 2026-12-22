@@ -18,7 +18,9 @@ Javier Sanchez Alvarez, with contributions from Gabriel Lemyre and Valerie
 Aponte Ribero, under the GNU General Public License (version 3 or later):
 its discrete event simulation engine (\code{\link[=run_sim]{run_sim()}}), helpers and datasets.
 WARDEN's code is unchanged except that its compiled code is registered
-under PExEasy's name. \code{system.file("COPYRIGHTS", package = "PExEasy")}
+under PExEasy's name and that each simulated patient draws random numbers
+from a stream of its own (see \code{\link[=run_sim]{run_sim()}}), so simulations give other
+numbers than WARDEN's. \code{system.file("COPYRIGHTS", package = "PExEasy")}
 lists the files that come from WARDEN and the methods PEx Easy
 reimplements from other work, and \code{citation("PExEasy")} cites both
 packages.

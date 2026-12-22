@@ -1,3 +1,6 @@
+# Changed for PExEasy (December 2026, see inst/COPYRIGHTS): the seed is checked
+# as set.seed() takes it, as no seed can overflow the patients' streams.
+
 # Model validation --------------------------------------------------------
 
 #' Validate model inputs before running
@@ -107,16 +110,14 @@ validate_model <- function(arm_list = c("int", "noint"),
     check_warn("init_event_list is NULL (a 'start' event at t=0 will be auto-created)")
   }
 
-  # 4. Seed overflow
+  # 4. Seed: a whole number that set.seed() takes
   if (!is.null(seed)) {
-    max_product <- as.double(n_sim) * 1007 * as.double(seed) +
-      as.double(npats) * 349 * as.double(seed)
-    if (max_product > .Machine$integer.max) {
-      safe_max <- floor(.Machine$integer.max /
-                          (as.double(n_sim) * 1007 + as.double(npats) * 349))
-      check_fail(paste0("seed = ", seed, " will overflow. Max safe value: ", safe_max))
+    if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) || seed != round(seed) ||
+        abs(seed) > .Machine$integer.max) {
+      check_fail(paste0("seed must be a whole number from -", .Machine$integer.max, " to ",
+                        .Machine$integer.max, ", which set.seed() takes"))
     }
-    check_pass("Seed within safe range")
+    check_pass("Seed is a whole number that set.seed() takes")
   }
 
   # 5. Dimension sanity

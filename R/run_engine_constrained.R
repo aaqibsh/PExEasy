@@ -1,3 +1,6 @@
+# Changed for PExEasy (December 2026, see inst/COPYRIGHTS): each patient draws
+# from a random number stream of its own (pt_stream), kept between its events.
+
 #' Run the simulation engine with constrained event processing using event queues
 #'
 #' This function implements a discrete event simulation engine that processes events
@@ -22,11 +25,15 @@
 #'     \item simulation: simulation number
 #'   }
 #' @param pb Progress bar function
-#' @param seed Starting seed to be used for the whole analysis
+#' @param pt_stream The random number state (L'Ecuyer-CMRG) before the first
+#'   patient's stream, as in `run_engine()`. A patient's state is kept after
+#'   its first events and after each of its reactions, and restored before
+#'   its next reaction, so its numbers do not depend on the other patients'.
 #'
 #' @return A list containing simulation results with the same structure as run_engine
 #' 
 #' @importFrom stats setNames
+#' @importFrom parallel nextRNGStream nextRNGSubStream
 #' 
 #' @details 
 #' The function creates a hierarchical environment structure per arm:
@@ -49,7 +56,7 @@ run_engine_constrained <- function(arm_list,
                                    unique_pt_inputs = NULL,
                                    input_list = NULL,
                                    pb = pb,
-                                   seed = seed,
+                                   pt_stream,
                                    .warden_ctx = .warden_ctx) {
   
   on.exit({
@@ -160,15 +167,14 @@ run_engine_constrained <- function(arm_list,
       list2env(as.list(input_list), input_list_arm_base) 
       
       input_list_arm_base$arm <- arm
+      which_arm <- which(arm==arm_list)
       
       if(l_disres>0){
-        which_arm <- which(arm==arm_list)
         for (obj in 1:l_disres) {
           input_list_arm_base[[names_disres[[obj]]]] <-  cloned_resources[[obj]][[which_arm]]
         }
       }
       if(l_sharedi>0){
-        which_arm <- which(arm==arm_list)
         for (obj in 1:l_sharedi) {
           input_list_arm_base[[names_sharedi[[obj]]]] <-  cloned_sharedi[[obj]][[which_arm]]
         }
@@ -181,11 +187,16 @@ run_engine_constrained <- function(arm_list,
       
       # Storage for patient environments and data
       patient_arm_environments <- vector("list", length = npats)
+      # Each patient's random number state between its events
+      patient_streams <- vector("list", length = npats)
+      arm_pt_stream <- pt_stream
       
       
       # 2 Load all patients for this arm and initialize events ---------------
       for (i in 1:npats) {
-        set.seed((simulation * 1007 + i * 53) * seed)
+        arm_pt_stream <- nextRNGStream(arm_pt_stream)
+        evt_stream <- nextRNGSubStream(arm_pt_stream)
+        assign(".Random.seed", arm_pt_stream, envir = globalenv())
         
         # Progress update
         if ((((sens - 1) * n_sim * npats * n_arms) + ((simulation - 1) * npats * n_arms) + i) %% 
@@ -223,7 +234,9 @@ run_engine_constrained <- function(arm_list,
         }
         
         
-        set.seed(seed*(simulation*1007 + i*53 + which(arm==arm_list)))
+        arm_stream <- evt_stream
+        for (step in seq_len(which_arm)) arm_stream <- nextRNGSubStream(arm_stream)
+        assign(".Random.seed", arm_stream, envir = globalenv())
         
         # Create patient-arm environment (child of patient environment)
         # input_list_arm <- rlang::env_clone(input_list_pt, parent.env(input_list_pt))
@@ -265,7 +278,7 @@ run_engine_constrained <- function(arm_list,
         }
 
         # Initialize events for this patient-arm
-        set.seed(seed * (simulation * 1007 + i * 349))
+        assign(".Random.seed", evt_stream, envir = globalenv())
 
         .set_last_ctx("Error in setup:initiate_evt", sens=input_list$sens,
                       simulation=input_list$simulation, patient_id=i, arm=arm, .warden_ctx = .warden_ctx)
@@ -324,6 +337,7 @@ run_engine_constrained <- function(arm_list,
         input_list_arm$n_evt <- 0
         # Store patient-arm environment
         patient_arm_environments[[i]] <- input_list_arm
+        patient_streams[[i]] <- get(".Random.seed", envir = globalenv())
       }
       
       # 3 Process all events for this arm in chronological order -------------
@@ -362,7 +376,9 @@ run_engine_constrained <- function(arm_list,
 
        
         
+        assign(".Random.seed", patient_streams[[current_patient_id]], envir = globalenv())
         input_list_arm <- react_evt(current_event, current_time, arm, input_list_arm)
+        patient_streams[[current_patient_id]] <- get(".Random.seed", envir = globalenv())
        
         patient_arm_environments[[current_patient_id]] <-  input_list_arm 
         

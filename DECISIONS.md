@@ -3485,7 +3485,7 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** the PSA by subgroup is postponed (B3); the rest is
   kept.
 
-### D103. WARDEN's seeds give each patient dependent random numbers — Open **[discuss]**
+### D103. WARDEN's seeds give each patient dependent random numbers — Adopted **[discuss]**
 - **What:** PEx Easy's version of hesim's individual-level hip
   replacement model (vignette "Time inhomogeneous individual-level
   models") gives 6.7% (Standard) and 11% (NP1) more revisions than hesim
@@ -3523,6 +3523,25 @@ later), **Open** (needs your input before going further).
 - **Answered (D143):** corrected in PEx Easy's copy, with a stream per
   patient from `parallel::nextRNGStream()` restored for each arm, and
   reported to WARDEN's author (A2); 10.12 follows.
+- **Done (11.7):** the included engine gives each simulation's own draws
+  a substream of the state that `set.seed(seed)` gives, and patient i of
+  simulation k the ((k - 1) * npats + i)-th stream (`rng_states()`): the
+  patient's inputs draw from its stream, its events from the stream's
+  first substream, restored for every arm, and its inputs in the a-th
+  arm from substream 1 + a. The constrained engine keeps each patient's
+  state between its events. `parallel` joins Imports. No seed overflows
+  now, so the checks of the seeds' products (`run_sim()`,
+  `run_sim_parallel()`, `validate_model()`) and PEx Easy's refusals
+  (`.pex_des_seed_max()`) went: a simulation's seed is a whole number
+  from 1 to 2,147,483,647. The warning about draws in a constrained
+  model's reactions now says that waits can change which of a patient's
+  numbers each event gets. The tests that held the old seeds' numbers
+  have the new ones, each checked (progress.md 11.7), and the script of
+  a simulation says that WARDEN from CRAN draws other numbers. With
+  100,000 patients, hesim's hip replacement example now gives 0.0623 and
+  0.0166 revisions per patient (plain R, a million patients: 0.0627 and
+  0.0167; before: 0.0669 and 0.0186), and costs and Standard's QALYs
+  within a standard error of plain R's.
 
 ### D104. dampack's deterministic sensitivity analysis vignette, with no new function — Adopted **[discuss]**
 - **What:** the cross-check runs dampack's vignette "Deterministic

@@ -671,6 +671,15 @@ test_that("the methods describe the repeated runs of a simulation", {
   expect_error(pex_methods(m, replicate = list()), "pex_replicate()", fixed = TRUE)
 })
 
+test_that("the methods say that each simulated patient draws from a stream of its own", {
+  m <- pex_example("warden_ssd")
+  m$settings$patients <- 10L
+  expect_match(pex_methods(m), "random numbers from a stream of its own (seed 1)", fixed = TRUE)
+  md <- pex_methods(m, replicate = pex_replicate(m, n = 2))
+  expect_match(md, "the streams after those of the run before", fixed = TRUE)
+  expect_match(md, "so the first run had the patients of the base case", fixed = TRUE)
+})
+
 test_that("the methods describe a calibration", {
   m <- pex_example("thr")
   cal <- pex_calibrate(m)

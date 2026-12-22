@@ -18,7 +18,9 @@ vignette: >
 > This article comes from the
 > [WARDEN](https://CRAN.R-project.org/package=WARDEN) package, whose code
 > PExEasy includes (see `?PExEasy`). Its functions work as in WARDEN,
-> loaded with `library(PExEasy)`.
+> loaded with `library(PExEasy)`, except that each simulated patient draws
+> random numbers of its own (see `?run_sim`), so the simulations' results
+> differ from those of WARDEN's article.
 
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
@@ -57,6 +59,14 @@ We should be careful about where we put the constrained resource, as the level a
 For the sake of an example, we also create a shared input that we will be updating as a counter of patients as they go through the simulation, to showcase how inputs can be shared. Objects that are not defined in `resource_discrete()` or `shared_inputs()` will not be shared, and hard copies will be made (unless the user introduces objects which are environments, in which case by their own nature they will be modified by reference, so they will be shared across analyses, simulations, arms, and patients, so their use is not really recommended except for advanced R users).
 
 Because of the way the constrained simulation works, it is very important to pre-define any random numbers that will be used before the simulation executes (normally at the `unique_pt_inputs` level, though depends on the case, see below for an exception and the early breast cancer model for the norm), and not to call the "r" functions (`rexp()`, `rpois()`...) in the event reactions. This is because the random state of the model will change as it goes over the model, and the nature of the loop makes it so that the random states can be mixed between patients between one simulation and another if an event TTE is altered so its position in the queue changes from one simulation to another. This is also very important if we want to compare outcomes using constrained = FALSE and constrained = TRUE (as in constrained = FALSE the random state is patient specific and can be tracked, but in constrained is much harder to do so or would violate CRAN norms).
+
+> PExEasy's copy of WARDEN gives each patient a random number stream of its
+> own and keeps it between the patient's events (see `?run_sim`), so the
+> constrained engine no longer mixes the random states of patients: a
+> patient whose events come in the same order draws the same numbers with
+> `constrained = TRUE` and `constrained = FALSE`. Drawing the numbers
+> beforehand still helps: a patient's waits for a resource can change the
+> order of its events, and so which of its random numbers each event gets.
 
 ```{r input_delayed}
 #We don't need to use sensitivity_inputs here, so we don't add that object

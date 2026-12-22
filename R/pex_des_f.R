@@ -32,9 +32,9 @@
 
 # The functions of formulas that draw random numbers, and WARDEN's draws
 # that do unless they are given a seed, with their arguments (a seed can be
-# given by position). In a constrained model, the numbers drawn in a
-# reaction depend on the order in which the events of all the patients are
-# processed.
+# given by position). In a constrained model, a patient's waits for resources
+# can change the order of its events, and so which of its random numbers each
+# event gets.
 .pex_des_random_funs <- c("rexp", "rweibull", "rgamma", "rlnorm", "rnorm", "runif", "rbeta",
                           "rbinom", "rpois", "rlogis", "rnbinom", "rgengamma", "rgompertz",
                           "rllogis", "rweibullPH", "mvrnorm", "sample", "sample.int")
@@ -256,12 +256,6 @@
            .pex_des_sim_funs, "at", "patient_data"))
 }
 
-# The largest seed that keeps WARDEN's seeds, up to
-# seed * (n_sim * 1007 + patients * 349), below R's largest integer.
-.pex_des_seed_max <- function(n_sim, patients) {
-  floor(.Machine$integer.max / (as.double(n_sim) * 1007 + as.double(patients) * 349))
-}
-
 # Sections ------------------------------------------------------------------------
 
 # Blank rows are dropped; a blank choice takes its default.
@@ -318,14 +312,9 @@
             "number from 1 to ", format(.pex_des_max_patients, big.mark = ",",
                                         scientific = FALSE), ".")
   }
-  if (!ok_count(s$simulation_seed, 1)) {
-    log$add("error", "Settings", "simulation_seed",
-            "The simulation seed must be a whole number of at least 1.")
-  } else if (n_ok && s$simulation_seed > .pex_des_seed_max(1, s$patients)) {
-    log$add("error", "Settings", "simulation_seed", "The simulation seed is too large ",
-            "for ", format(s$patients, big.mark = ","), " patients: WARDEN's seeds would ",
-            "pass R's largest integer. Use a seed of at most ",
-            format(.pex_des_seed_max(1, s$patients), big.mark = ","), ".")
+  if (!ok_count(s$simulation_seed, 1, .Machine$integer.max)) {
+    log$add("error", "Settings", "simulation_seed", "The simulation seed must be a whole ",
+            "number from 1 to ", format(.Machine$integer.max, big.mark = ","), ".")
   }
   # Patients drawn from the patient data (WARDEN's replicate_profiles()); the
   # weights themselves are checked with the patient data.
@@ -1252,10 +1241,10 @@
     for (k in in_events) {
       if (.pex_des_draws(comp$react_expr[[k]]) || .pex_des_draws(comp$cond_expr[[k]])) {
         log$add("warning", "Reactions", paste("row", k), .pex_des_row_where(rx, k), ": the ",
-                "row draws random numbers in a constrained model, where they depend on the ",
-                "order in which the events of all the patients are processed. Draw them in ",
-                "items at the patient level, as WARDEN's articles do, or give the draw a ",
-                "seed.")
+                "row draws random numbers in a constrained model, where a patient's waits ",
+                "for resources can change the order of its events, and so which of its ",
+                "random numbers each event gets. Draw them in items at the patient level, ",
+                "as WARDEN's articles do, or give the draw a seed.")
       }
     }
   }
@@ -1953,10 +1942,10 @@
 }
 
 # The statement that draws the run's patients from the patient data with
-# WARDEN's replicate_profiles(), last in the run's inputs, where WARDEN has
-# seeded the run with set.seed(simulation * 1007 * seed): one-way and
-# scenario runs draw the base case's patients and each PSA sample and
-# repeated run its own, and the run's items keep the numbers they draw.
+# WARDEN's replicate_profiles(), last in the run's inputs, which draw from the
+# run's own random numbers (rng_states()): one-way and scenario runs draw the
+# base case's patients and each PSA sample and repeated run its own, and the
+# run's items keep the numbers they draw.
 # replicate_profiles() returns the rows drawn from a one-column data frame as
 # a vector. NULL when the patients take the rows in order.
 .pex_des_draw <- function(prep) {
@@ -2201,12 +2190,6 @@
   R <- nrow(pm)
   if (keep_patients && R != 1L) stop("keep_patients needs a single run.", call. = FALSE)
   index <- if (psa || replicate) "simulation" else "sens"
-  if (index == "simulation" && prep$seed > .pex_des_seed_max(R, prep$patients)) {
-    stop("The simulation seed is too large for ", format(R, big.mark = ","),
-         if (psa) " PSA samples" else " runs", " of ", format(prep$patients, big.mark = ","),
-         " patients: WARDEN's seeds would pass R's largest integer. Use a seed of at most ",
-         format(.pex_des_seed_max(R, prep$patients), big.mark = ","), ".", call. = FALSE)
-  }
   args <- .pex_des_args(prep, pm, run_labels, index, ipd = if (keep_patients) 1L else 0L,
                         psa_bool = psa)
   called <- .pex_des_call(args, run_labels, index, if (index == "simulation") cores else 1L)
@@ -2558,11 +2541,13 @@
 #' nothing else changes between runs; a probabilistic analysis
 #' ([pex_run_psa()]) adds the uncertainty of the parameters.
 #'
-#' WARDEN seeds each run by its number and the model's seed: run 1 has the
-#' patients of the base case ([pex_run()]), and run k those of the PSA's
-#' sample k. A result whose coefficient of variation stays large with the
-#' largest number of patients needs more patients; the ICER varies most, as
-#' a ratio of two small differences.
+#' From the model's seed, each simulated patient draws from a random number
+#' stream of its own, and each run's patients take the streams after those
+#' of the run before: run 1 has the patients of the base case ([pex_run()])
+#' and, with the model's number of patients, run k those of the PSA's sample
+#' k. A result whose coefficient of variation stays large with the largest
+#' number of patients needs more patients; the ICER varies most, as a ratio
+#' of two small differences.
 #'
 #' @param model A patient-level simulation (`type = "des"`).
 #' @param n Number of runs for each number of patients, from 2 to 10,000
@@ -2572,10 +2557,10 @@
 #' @param cores Number of the computer's cores to run on, from 1 to the
 #'   cores available. With more than one, WARDEN's [run_sim_parallel()] runs
 #'   the runs in that many R sessions, which take a few seconds to start; the
-#'   results are the same, as WARDEN seeds each run by its number. Each of
-#'   those sessions loads the installed PExEasy, so more than one core needs
-#'   PExEasy loaded with `library(PExEasy)` (not `devtools::load_all()`). Not
-#'   available in the web version.
+#'   results are the same, as each run's random numbers are set before the
+#'   runs start. Each of those sessions loads the installed PExEasy, so more
+#'   than one core needs PExEasy loaded with `library(PExEasy)` (not
+#'   `devtools::load_all()`). Not available in the web version.
 #'
 #' @return An object of class `pex_replicate`: a list with the `model`, `n`,
 #'   the numbers of `patients` (sorted) and `runs`, a data frame with one row
@@ -2634,13 +2619,6 @@ pex_replicate <- function(model, n = 20L, patients = NULL, cores = 1L) {
            ", so a run can simulate at most ", format(n_max, big.mark = ","), ".",
            call. = FALSE)
     }
-  }
-  seed <- model$settings$simulation_seed
-  if (seed > .pex_des_seed_max(n, max(patients))) {
-    stop("pex_replicate(): the simulation seed is too large for ", n, " runs of ",
-         format(max(patients), big.mark = ","), " patients: WARDEN's seeds would pass R's ",
-         "largest integer. Use a seed of at most ",
-         format(.pex_des_seed_max(n, max(patients)), big.mark = ","), ".", call. = FALSE)
   }
   prep <- .pex_prepare(model)
   pm <- rbind(.pex_base_values(model))[rep(1L, n), , drop = FALSE]
@@ -2913,11 +2891,24 @@ pex_event_effects <- function(model) {
            gsub("\n", "\n  ", .pex_des_block_code(prep$react[[k]]$react), fixed = TRUE), ")")
   }, "")
   lists <- vapply(names(prep$lists), \(nm) paste0("  ", nm, " = ", vec(prep$lists[[nm]]), ","), "")
+  # WARDEN 2.0.6 from CRAN stops when seed * (1007 + 349 * patients) passes R's
+  # largest integer (its base case has one run).
+  cran_seed_max <- floor(.Machine$integer.max / (1007 + 349 * as.double(prep$patients)))
   c(
     paste0("# PEx Easy simulation: ", gsub("[\r\n]+", " ", model$name)),
     paste0("# Exported from PEx Easy ", .pex_version(), " as a script for WARDEN (Sanchez ",
            "Alvarez et al.),"),
-    "# which runs it: run_sim() gives the base case of the model, with the same patients.",
+    "# which runs it: run_sim() gives the base case of the model. PEx Easy's copy of",
+    "# WARDEN gives each simulated patient random numbers of its own, so this script",
+    "# gives PEx Easy's results, with the same patients, when library(PExEasy) replaces",
+    "# library(WARDEN) below; WARDEN installed from CRAN draws other numbers, and its",
+    "# results differ from PEx Easy's.",
+    if (prep$seed > cran_seed_max) {
+      c(paste0("# WARDEN from CRAN refuses this seed (", prep$seed, ") for ",
+               format(prep$patients, big.mark = ","), " patients: it takes"),
+        paste0("# seeds up to ", format(cran_seed_max, big.mark = ","),
+               ". PExEasy takes any seed up to 2,147,483,647."))
+    },
     "",
     "library(WARDEN)",
     "",
