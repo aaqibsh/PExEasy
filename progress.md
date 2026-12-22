@@ -23003,3 +23003,116 @@ of PLAN.md 5.2 are updated.
 
 Status (11.4). Done. Of 5.1's changes, only item 39's last part is
 left, for WARDEN's corrections (A2).
+
+### 11.5 Values a rounding step outside a limit (PLAN.md 6.2, item 6)
+
+The user's answer (E5, D147): before the launch.
+
+Where things stand. The helpers that formulas use check their values
+with `.pex_check_num()`, which has no tolerance: a value a rounding step
+outside a limit it may take is refused, and the message rounds it to
+seven digits. 10.63's review gave 0.2 + 0.7 + 0.1 as the example,
+wrongly: that sum is 0.9999999999999999, which passes. The real cases,
+checked in R: of the 4,851 sums of three probabilities of two decimals
+that make 1, six come out above 1, such as `0.34 + 0.56 + 0.1`, which
+gives 1.0000000000000002 and which `rescale_prob()` refuses with "but 1
+was given"; of the 99 differences `1 - a - b` where `a + b` makes 1 in
+two decimals, twenty come out below 0, such as `1 - 0.32 - 0.68`, which
+gives -1.1e-16 and which `apply_hr()` and `competing_prob()` refuse;
+and `0.3 - 0.1 - 0.2` gives -2.8e-17, which `rate_to_prob()` refuses as
+a rate and `surv_weibull()` as a time. The engine takes a transition
+cell within 1e-9 of 0 or 1 (`.pex_tol_cell`), and `rescale_competing()`
+the sum of its shares within 1e-9 of 1, so a model could run with a
+value that its helpers refused.
+
+Specification.
+
+- `.pex_check_num()` takes a value within 1e-9 (`.pex_tol_cell`) of a
+  limit it may take (a closed limit) as that limit: it returns the
+  values with those set to the limit, keeping names and dimensions, and
+  refuses values further out as before. A limit a value may not take
+  (an open limit: 1 in `prob_to_odds()`, a time of 0 in
+  `prob_to_rate()`, the positive parameters of the survival curves)
+  takes nothing beyond it. Values are set to the limit, not kept as
+  they are, because the formulas would give NaN: `rescale_prob()`
+  raises 1 - p to a power, and a Weibull curve the time.
+- The message shows the refused value with 15 significant digits, as
+  `rescale_competing()` shows its sum. A refused value is more than
+  1e-9 from a closed limit, so it never reads as the limit itself: one
+  2e-9 above 1 reads 1.000000002, not 1.
+- Every caller takes the value returned: the conversion helpers,
+  `competing_prob()` and `rescale_competing()` (`.pex_check_ways()`
+  returns the ways), `waning_hr()`, and the survival helpers' times
+  (`.pex_check_tp()` and `.pex_check_time()` return the time), so that
+  the limit, not the value just outside it, enters the formula.
+- Help: the conversions say that a value within 1e-9 of a limit it may
+  take counts as the limit, with an example; the survival helpers'
+  `time` says the same of 0. NEWS and D148.
+
+Plan.
+
+1. `R/pex_expr_f.R`: `.pex_check_num()` as specified, with no extra
+   pass over the values when none is outside a limit; the callers as
+   specified.
+2. The help of `pex_conversions` and `pex_survival`; the Rd files from
+   `devtools::document()` (roxygen2 7.3.2).
+3. NEWS, after the bullet on UTF-8 (D135): a bullet "In PEx Easy, ...".
+4. D148; PLAN.md 6.2, item 6 (the example corrected, and done); the
+   function index; this section.
+
+New test blocks, in `test-pex_expr_f.R`, after "rate and probability
+helpers reject invalid inputs":
+
+- "the helpers take a value a rounding step outside a limit as the
+  limit": the six helpers of probabilities with `0.34 + 0.56 + 0.1` and
+  `1 - 0.32 - 0.68` (each first checked to fall outside), the ways of
+  `competing_prob()` and `rescale_competing()`, a rate, a hazard ratio
+  of `waning_hr()` and a time of the survival helpers of
+  `0.3 - 0.1 - 0.2`, and names and dimensions kept.
+- "the helpers refuse values beyond 1e-9 of a limit, or beyond a limit
+  they may not take, in full": 1 + 2e-9 and -2e-9 refused with their
+  values in full; `prob_to_odds()` of the sum above 1 and a time of
+  -1e-17 in `prob_to_rate()` refused (open limits); a shape of -1e-17
+  refused.
+
+Plan review, against the specification and the rules:
+
+- Consistency: 1e-9 is the engine's tolerance for a transition cell, so
+  a value that a transition takes, a helper takes; and the trees take
+  their branches through the engine's check of a row. Simulations'
+  checks (`.pex_des_value_rules`) are of drawn numbers and typed rates,
+  not sums, so they stay.
+- A tolerance at a limit of 0 for rates and times: 1e-9 per year, or
+  per day, is far below any rate a model uses, and a formula that is
+  wrong by mistake goes further outside for other parameter values (a
+  PSA, a DSA), so no real mistake is hidden.
+- Speed: when no value is outside a limit, the check costs what it cost
+  before (two comparisons and two `any()`); the values near a limit are
+  looked for only when some value is outside one.
+- Existing tests: the messages they match show 1.2, 1.19, -0.1, 0 and
+  -1, which 15 digits print the same; no test expects a value within
+  1e-9 of a closed limit to be refused (`rescale_competing()`'s sum and
+  `surv_from_tp()` already take such values). The test file stays
+  ASCII; the web version builds from the same file (D113).
+
+Tests, implementation and checks (D144: the tests of the file changed).
+The two new blocks failed before the change (both stopped at their
+first helper); after it, `test-pex_expr_f.R` has 37 blocks and 397
+expectations, none failing, no warning (4 s). No other test file
+matches the helpers' messages. The help of the conversions and of the
+survival helpers' `time` is regenerated with roxygen2 7.3.2 (only the
+new text changes); NEWS, D148, PLAN.md 6.2 item 6 and the function
+index (renumbered: 55 lines had moved) are updated. Widths, ASCII and
+parsing are checked.
+
+Code review, against the plan: every caller of a closed limit takes
+the value back (the conversions, the ways, `waning_hr()`, the times
+and rates of the survival helpers); the four calls that do not are of
+open limits, which set nothing, or end a function that returns their
+value. Values inside the limits come back unchanged, so models that
+ran give the same numbers to the last digit. For an open limit, a sum
+just above 1 still reads "1 was given" in `prob_to_odds()`, which is
+right, as 1 is outside [0, 1); the test holds it.
+
+Status (11.5). Done. Next (11.6): the web check in Firefox's and
+Safari's engines, also on pull requests (E5, E6, E8).

@@ -107,6 +107,11 @@ in a period \code{to}, \eqn{1 - (1 - Q)^{(q_1 / Q)(to / from)}}, which
 refused: in a PSA, draw the share that left and each way's part of it
 rather than each share on its own.
 }
+
+A value within 1e-9 of a limit it may take counts as that limit, as a
+transition probability does: \code{1 - 0.32 - 0.68}, which a computer works
+out as -1.1e-16, is 0 to \code{apply_hr()}, and \code{0.34 + 0.56 + 0.1} is 1.
+Values further out are refused.
 }
 \examples{
 rate_to_prob(0.1)

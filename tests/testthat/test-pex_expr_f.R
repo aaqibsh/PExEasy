@@ -30,6 +30,42 @@ test_that("rate and probability helpers reject invalid inputs", {
   expect_error(rate_to_prob(NA_real_), "rate")
 })
 
+test_that("the helpers take a value a rounding step outside a limit as the limit", {
+  above <- 0.34 + 0.56 + 0.1
+  below <- 1 - 0.32 - 0.68
+  neg <- 0.3 - 0.1 - 0.2
+  expect_true(above > 1 && below < 0 && neg < 0)
+  expect_identical(prob_to_rate(c(above, below)), c(Inf, 0))
+  expect_identical(rescale_prob(c(a = above, b = below), 1, 0.5), c(a = 1, b = 0))
+  expect_identical(rescale_prob(1 + 5e-10, 1, 2), 1)
+  expect_identical(apply_hr(c(above, below), 0.7), c(1, 0))
+  expect_identical(apply_rr(c(above, below), 0.5), c(0.5, 0))
+  expect_identical(apply_or(c(above, below), 2), c(1, 0))
+  expect_identical(prob_to_odds(matrix(c(below, 0.5), 1)), matrix(c(0, 1), 1))
+  expect_identical(odds_to_prob(neg), 0)
+  expect_identical(competing_prob(above, 0.2), 1)
+  expect_identical(competing_prob(below, 0.2), 0)
+  expect_identical(rescale_competing(above, 0, from = 1, to = 0.5), 1)
+  expect_identical(rate_to_prob(neg), 0)
+  expect_identical(apply_hr(0.2, neg), 0)
+  expect_identical(.pex_waning_hr(neg, 0, 1, 2), 0)
+  expect_identical(surv_weibull(neg, 1.5, 2), 1)
+  expect_identical(tp_weibull(neg, 1, 1.5, 2), tp_weibull(0, 1, 1.5, 2))
+})
+
+test_that("the helpers refuse values further outside a limit, and show them in full", {
+  expect_error(apply_hr(1 + 2e-9, 0.5),
+               "apply_hr(): 'prob' must be in [0, 1], but 1.000000002 was given.", fixed = TRUE)
+  expect_error(rate_to_prob(-2e-9),
+               "rate_to_prob(): 'rate' must be in [0, Inf], but -2e-09 was given.", fixed = TRUE)
+  expect_error(prob_to_odds(0.34 + 0.56 + 0.1),
+               "prob_to_odds(): 'prob' must be in [0, 1), but 1 was given.", fixed = TRUE)
+  expect_error(prob_to_rate(0.5, time = -1e-17),
+               "prob_to_rate(): 'time' must be in (0, Inf], but -1e-17 was given.", fixed = TRUE)
+  expect_error(surv_weibull(1, shape = -1e-17, scale = 2),
+               "surv_weibull(): 'shape' must be in (0, Inf), but -1e-17 was given.", fixed = TRUE)
+})
+
 test_that("competing_prob() shares a cycle's probability of leaving by the ways' hazards", {
   h <- -log(1 - c(0.2, 0.1))
   leave <- 1 - 0.8 * 0.9

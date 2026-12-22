@@ -5932,3 +5932,31 @@ later), **Open** (needs your input before going further).
   the launch information (D145) with version 1.0.0 (11.10).
 - **The user's steps:** turn on Actions before the trial; create the
   project email address; approve; merge; turn on Pages and Issues.
+
+### D148. A value a rounding step outside a limit is the limit — Adopted
+- **What:** the helpers that formulas use (the conversions,
+  `competing_prob()`, `rescale_competing()`, `waning_hr()` and the
+  survival helpers) take a value within 1e-9 of a limit it may take as
+  that limit: `1 - 0.32 - 0.68`, which a computer works out as
+  -1.1e-16, is 0, and `0.34 + 0.56 + 0.1`, which it works out as
+  1.0000000000000002, is 1. A limit a value may not take (1 in
+  `prob_to_odds()`, a time of 0 in `prob_to_rate()`, a shape of 0) takes
+  nothing beyond it. Values further out are refused as before, and the
+  message shows them with 15 significant digits.
+- **Why:** such values come only from rounding, and they were refused
+  as wrong input, the sum above 1 with "but 1 was given". The engine
+  takes a transition cell within 1e-9 of 0 or 1 (`.pex_tol_cell`), and
+  `rescale_competing()` the sum of its shares within 1e-9 of 1, so a
+  model could run with a value that its helpers refused. In R, 6 of the
+  4,851 sums of three probabilities of two decimals that make 1 come
+  out above 1, and 20 of the 99 differences `1 - a - b` where `a + b`
+  makes 1 come out below 0. 10.63's review gave `0.2 + 0.7 + 0.1` as
+  the example, wrongly: it gives 0.9999999999999999, which passes.
+- **How:** `.pex_check_num()` returns the values with those within 1e-9
+  of a closed limit set to it, and every caller takes what it returns,
+  because the formulas would give NaN beyond a limit (`rescale_prob()`
+  raises 1 - p to a power, a Weibull curve the time). When no value is
+  outside a limit, the check costs what it did. The same tolerance at a
+  limit of 0 for rates and times is far below any rate or time a model
+  uses, and a formula wrong by mistake goes further outside for other
+  values (PSA, DSA), so no real mistake is hidden.

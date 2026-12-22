@@ -182,21 +182,32 @@
 
 # Health economic helpers (exported) --------------------------------------------
 
+# Checks that x is in the range from lower to upper and returns it. A value
+# within .pex_tol_cell outside a limit it may take (a closed one) is a
+# rounding step, such as 0.34 + 0.56 + 0.1 above 1, which the engine also
+# takes in a transition: it is returned as the limit, as the formulas would
+# give NaN beyond it (D148). Beyond an open limit nothing is taken.
 .pex_check_num <- function(x, arg, fn, lower = -Inf, upper = Inf,
                            lower_open = FALSE, upper_open = FALSE) {
   if (!is.numeric(x) || anyNA(x)) {
     stop(fn, "(): '", arg, "' must be a number.", call. = FALSE)
   }
-  too_low <- if (lower_open) x <= lower else x < lower
-  too_high <- if (upper_open) x >= upper else x > upper
-  bad <- too_low | too_high
-  if (any(bad)) {
-    range_txt <- paste0(if (lower_open) "(" else "[", lower, ", ", upper,
-                        if (upper_open) ")" else "]")
-    stop(fn, "(): '", arg, "' must be in ", range_txt, ", but ",
-         format(x[which(bad)[1L]]), " was given.", call. = FALSE)
+  out_low <- if (lower_open) x <= lower else x < lower
+  out_high <- if (upper_open) x >= upper else x > upper
+  if (any(out_low) || any(out_high)) {
+    near <- (!lower_open & out_low & x >= lower - .pex_tol_cell) |
+      (!upper_open & out_high & x <= upper + .pex_tol_cell)
+    bad <- (out_low | out_high) & !near
+    if (any(bad)) {
+      range_txt <- paste0(if (lower_open) "(" else "[", lower, ", ", upper,
+                          if (upper_open) ")" else "]")
+      stop(fn, "(): '", arg, "' must be in ", range_txt, ", but ",
+           format(x[which(bad)[1L]], digits = 15), " was given.", call. = FALSE)
+    }
+    if (any(out_low)) x[out_low] <- lower
+    if (any(out_high)) x[out_high] <- upper
   }
-  invisible(x)
+  x
 }
 
 #' Convert between rates, probabilities and odds
@@ -241,6 +252,11 @@
 #'   `from` and `to` must be named. Shares that add up to more than 1 are
 #'   refused: in a PSA, draw the share that left and each way's part of it
 #'   rather than each share on its own.
+#'
+#' A value within 1e-9 of a limit it may take counts as that limit, as a
+#' transition probability does: `1 - 0.32 - 0.68`, which a computer works
+#' out as -1.1e-16, is 0 to `apply_hr()`, and `0.34 + 0.56 + 0.1` is 1.
+#' Values further out are refused.
 #'
 #' @param rate Non-negative rate per unit of time.
 #' @param prob Probability in \[0, 1\] (\[0, 1) for `prob_to_odds()`). For
@@ -291,40 +307,40 @@ NULL
 #' @rdname pex_conversions
 #' @export
 rate_to_prob <- function(rate, time = 1) {
-  .pex_check_num(rate, "rate", "rate_to_prob", lower = 0)
-  .pex_check_num(time, "time", "rate_to_prob", lower = 0)
+  rate <- .pex_check_num(rate, "rate", "rate_to_prob", lower = 0)
+  time <- .pex_check_num(time, "time", "rate_to_prob", lower = 0)
   1 - exp(-rate * time)
 }
 
 #' @rdname pex_conversions
 #' @export
 prob_to_rate <- function(prob, time = 1) {
-  .pex_check_num(prob, "prob", "prob_to_rate", lower = 0, upper = 1)
-  .pex_check_num(time, "time", "prob_to_rate", lower = 0, lower_open = TRUE)
+  prob <- .pex_check_num(prob, "prob", "prob_to_rate", lower = 0, upper = 1)
+  time <- .pex_check_num(time, "time", "prob_to_rate", lower = 0, lower_open = TRUE)
   -log1p(-prob) / time
 }
 
 #' @rdname pex_conversions
 #' @export
 rescale_prob <- function(prob, from = 1, to = 1) {
-  .pex_check_num(prob, "prob", "rescale_prob", lower = 0, upper = 1)
-  .pex_check_num(from, "from", "rescale_prob", lower = 0, lower_open = TRUE)
-  .pex_check_num(to, "to", "rescale_prob", lower = 0)
+  prob <- .pex_check_num(prob, "prob", "rescale_prob", lower = 0, upper = 1)
+  from <- .pex_check_num(from, "from", "rescale_prob", lower = 0, lower_open = TRUE)
+  to <- .pex_check_num(to, "to", "rescale_prob", lower = 0)
   1 - (1 - prob)^(to / from)
 }
 
 #' @rdname pex_conversions
 #' @export
 prob_to_odds <- function(prob) {
-  .pex_check_num(prob, "prob", "prob_to_odds", lower = 0, upper = 1,
-                 upper_open = TRUE)
+  prob <- .pex_check_num(prob, "prob", "prob_to_odds", lower = 0, upper = 1,
+                         upper_open = TRUE)
   prob / (1 - prob)
 }
 
 #' @rdname pex_conversions
 #' @export
 odds_to_prob <- function(odds) {
-  .pex_check_num(odds, "odds", "odds_to_prob", lower = 0, upper = Inf)
+  odds <- .pex_check_num(odds, "odds", "odds_to_prob", lower = 0, upper = Inf)
   out <- odds / (1 + odds)
   out[is.infinite(odds)] <- 1
   out
@@ -333,24 +349,24 @@ odds_to_prob <- function(odds) {
 #' @rdname pex_conversions
 #' @export
 apply_hr <- function(prob, hr) {
-  .pex_check_num(prob, "prob", "apply_hr", lower = 0, upper = 1)
-  .pex_check_num(hr, "hr", "apply_hr", lower = 0)
+  prob <- .pex_check_num(prob, "prob", "apply_hr", lower = 0, upper = 1)
+  hr <- .pex_check_num(hr, "hr", "apply_hr", lower = 0)
   1 - (1 - prob)^hr
 }
 
 #' @rdname pex_conversions
 #' @export
 apply_rr <- function(prob, rr) {
-  .pex_check_num(prob, "prob", "apply_rr", lower = 0, upper = 1)
-  .pex_check_num(rr, "rr", "apply_rr", lower = 0)
+  prob <- .pex_check_num(prob, "prob", "apply_rr", lower = 0, upper = 1)
+  rr <- .pex_check_num(rr, "rr", "apply_rr", lower = 0)
   prob * rr
 }
 
 #' @rdname pex_conversions
 #' @export
 apply_or <- function(prob, or) {
-  .pex_check_num(prob, "prob", "apply_or", lower = 0, upper = 1)
-  .pex_check_num(or, "or", "apply_or", lower = 0)
+  prob <- .pex_check_num(prob, "prob", "apply_or", lower = 0, upper = 1)
+  or <- .pex_check_num(or, "or", "apply_or", lower = 0)
   odds <- prob / (1 - prob)
   out <- odds * or / (1 + odds * or)
   out[prob == 1] <- 1
@@ -358,11 +374,12 @@ apply_or <- function(prob, or) {
 }
 
 # The probabilities or shares of the ways out of a state, the way's own
-# first, each a number in [0, 1] named by its place.
+# first, each a number in [0, 1] named by its place; the ways back, checked.
 .pex_check_ways <- function(ways, fn) {
   for (i in seq_along(ways)) {
-    .pex_check_num(ways[[i]], paste("probability", i), fn, lower = 0, upper = 1)
+    ways[[i]] <- .pex_check_num(ways[[i]], paste("probability", i), fn, lower = 0, upper = 1)
   }
+  ways
 }
 
 # Values recycled to the longest, as a formula's values are (one per run, or
@@ -385,7 +402,7 @@ competing_prob <- function(prob, ...) {
     stop("competing_prob() needs the probabilities of two or more ways out: the way's own ",
          "first, then the others'.", call. = FALSE)
   }
-  .pex_check_ways(ways, "competing_prob")
+  ways <- .pex_check_ways(ways, "competing_prob")
   ways <- .pex_recycle(ways, "competing_prob", "probabilities")
   if (is.null(ways)) return(numeric(0))
   h <- lapply(ways, \(p) -log1p(-p))
@@ -413,9 +430,9 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
     stop("rescale_competing() needs the shares of two or more ways out: the way's own first, ",
          "then the others' (for one way, use rescale_prob()).", call. = FALSE)
   }
-  .pex_check_ways(ways, "rescale_competing")
-  .pex_check_num(from, "from", "rescale_competing", lower = 0, lower_open = TRUE)
-  .pex_check_num(to, "to", "rescale_competing", lower = 0)
+  ways <- .pex_check_ways(ways, "rescale_competing")
+  from <- .pex_check_num(from, "from", "rescale_competing", lower = 0, lower_open = TRUE)
+  to <- .pex_check_num(to, "to", "rescale_competing", lower = 0)
   if (!is.logical(alone) || length(alone) != 1L || is.na(alone)) {
     stop("rescale_competing(): 'alone' must be TRUE or FALSE.", call. = FALSE)
   }
@@ -448,11 +465,11 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
   if (!is.character(type) || length(type) != 1L || !type %in% .pex_waning_types) {
     stop('waning_hr(): type must be "linear", "exponential" or "instant".', call. = FALSE)
   }
-  .pex_check_num(base_hr, "base_hr", "waning_hr", lower = 0,
-                 lower_open = type == "exponential")
-  .pex_check_num(time_on_tx, "time_on_tx", "waning_hr")
-  .pex_check_num(start, "start", "waning_hr")
-  .pex_check_num(duration, "duration", "waning_hr", lower = 0)
+  base_hr <- .pex_check_num(base_hr, "base_hr", "waning_hr", lower = 0,
+                            lower_open = type == "exponential")
+  time_on_tx <- .pex_check_num(time_on_tx, "time_on_tx", "waning_hr")
+  start <- .pex_check_num(start, "start", "waning_hr")
+  duration <- .pex_check_num(duration, "duration", "waning_hr", lower = 0)
   n <- max(length(base_hr), length(time_on_tx), length(start), length(duration))
   base_hr <- rep_len(base_hr, n)
   time_on_tx <- rep_len(time_on_tx, n)
@@ -587,7 +604,7 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #' on treatment.
 #'
 #' @param time Time on the curve's clock at the start of the cycle (0 or
-#'   more).
+#'   more; a time within 1e-9 below 0, a rounding step, counts as 0).
 #' @param cycle_length Length of the cycle (above 0), in the same unit.
 #' @param rate Rate (0 or more for the exponential, above 0 otherwise).
 #' @param shape Shape (above 0; any number for the Gompertz).
@@ -654,11 +671,13 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #' @name pex_survival
 NULL
 
-# Checks shared by the survival helpers.
+# Checks shared by the survival helpers. The time comes back, as a time a
+# rounding step below 0 comes back as 0 (D148).
 .pex_check_tp <- function(time, cycle_length, fn) {
-  .pex_check_num(time, "time", fn, lower = 0, upper_open = TRUE)
+  time <- .pex_check_num(time, "time", fn, lower = 0, upper_open = TRUE)
   .pex_check_num(cycle_length, "cycle_length", fn, lower = 0, lower_open = TRUE,
                  upper_open = TRUE)
+  time
 }
 
 .pex_check_positive <- function(x, arg, fn) {
@@ -672,8 +691,8 @@ NULL
 #' @rdname pex_survival
 #' @export
 tp_exponential <- function(time, cycle_length, rate) {
-  .pex_check_tp(time, cycle_length, "tp_exponential")
-  .pex_check_num(rate, "rate", "tp_exponential", lower = 0, upper_open = TRUE)
+  time <- .pex_check_tp(time, cycle_length, "tp_exponential")
+  rate <- .pex_check_num(rate, "rate", "tp_exponential", lower = 0, upper_open = TRUE)
   # The hazard is constant, so time only sets the length of the result.
   -expm1(-rate * cycle_length) + 0 * time
 }
@@ -681,7 +700,7 @@ tp_exponential <- function(time, cycle_length, rate) {
 #' @rdname pex_survival
 #' @export
 tp_weibull <- function(time, cycle_length, shape, scale) {
-  .pex_check_tp(time, cycle_length, "tp_weibull")
+  time <- .pex_check_tp(time, cycle_length, "tp_weibull")
   .pex_check_positive(shape, "shape", "tp_weibull")
   .pex_check_positive(scale, "scale", "tp_weibull")
   log_s <- function(t) -(t / scale)^shape
@@ -691,7 +710,7 @@ tp_weibull <- function(time, cycle_length, shape, scale) {
 #' @rdname pex_survival
 #' @export
 tp_weibull_ph <- function(time, cycle_length, shape, scale) {
-  .pex_check_tp(time, cycle_length, "tp_weibull_ph")
+  time <- .pex_check_tp(time, cycle_length, "tp_weibull_ph")
   .pex_check_positive(shape, "shape", "tp_weibull_ph")
   .pex_check_positive(scale, "scale", "tp_weibull_ph")
   log_s <- function(t) -scale * t^shape
@@ -701,7 +720,7 @@ tp_weibull_ph <- function(time, cycle_length, shape, scale) {
 #' @rdname pex_survival
 #' @export
 tp_gompertz <- function(time, cycle_length, shape, rate) {
-  .pex_check_tp(time, cycle_length, "tp_gompertz")
+  time <- .pex_check_tp(time, cycle_length, "tp_gompertz")
   .pex_check_finite(shape, "shape", "tp_gompertz")
   .pex_check_positive(rate, "rate", "tp_gompertz")
   # The cumulative hazard over the cycle, H(t + h) - H(t), is
@@ -716,7 +735,7 @@ tp_gompertz <- function(time, cycle_length, shape, rate) {
 #' @rdname pex_survival
 #' @export
 tp_loglogistic <- function(time, cycle_length, shape, scale) {
-  .pex_check_tp(time, cycle_length, "tp_loglogistic")
+  time <- .pex_check_tp(time, cycle_length, "tp_loglogistic")
   .pex_check_positive(shape, "shape", "tp_loglogistic")
   .pex_check_positive(scale, "scale", "tp_loglogistic")
   log_s <- function(t) -log1p((t / scale)^shape)
@@ -726,7 +745,7 @@ tp_loglogistic <- function(time, cycle_length, shape, scale) {
 #' @rdname pex_survival
 #' @export
 tp_lognormal <- function(time, cycle_length, meanlog, sdlog) {
-  .pex_check_tp(time, cycle_length, "tp_lognormal")
+  time <- .pex_check_tp(time, cycle_length, "tp_lognormal")
   .pex_check_finite(meanlog, "meanlog", "tp_lognormal")
   .pex_check_positive(sdlog, "sdlog", "tp_lognormal")
   log_s <- function(t) {
@@ -738,7 +757,7 @@ tp_lognormal <- function(time, cycle_length, meanlog, sdlog) {
 #' @rdname pex_survival
 #' @export
 tp_gamma <- function(time, cycle_length, shape, rate) {
-  .pex_check_tp(time, cycle_length, "tp_gamma")
+  time <- .pex_check_tp(time, cycle_length, "tp_gamma")
   .pex_check_positive(shape, "shape", "tp_gamma")
   .pex_check_positive(rate, "rate", "tp_gamma")
   log_s <- function(t) {
@@ -751,7 +770,7 @@ tp_gamma <- function(time, cycle_length, shape, rate) {
 #' @rdname pex_survival
 #' @export
 tp_gengamma <- function(time, cycle_length, mu, sigma, Q) {
-  .pex_check_tp(time, cycle_length, "tp_gengamma")
+  time <- .pex_check_tp(time, cycle_length, "tp_gengamma")
   .pex_check_finite(mu, "mu", "tp_gengamma")
   .pex_check_positive(sigma, "sigma", "tp_gengamma")
   .pex_check_finite(Q, "Q", "tp_gengamma")
@@ -829,7 +848,7 @@ tp_gengamma <- function(time, cycle_length, mu, sigma, Q) {
 #' @rdname pex_survival
 #' @export
 tp_spline <- function(time, cycle_length, gamma, knots) {
-  .pex_check_tp(time, cycle_length, "tp_spline")
+  time <- .pex_check_tp(time, cycle_length, "tp_spline")
   log_s <- function(t) -exp(.pex_spline(t, gamma, knots, "tp_spline"))
   -expm1(log_s(time + cycle_length) - log_s(time))
 }
@@ -837,7 +856,7 @@ tp_spline <- function(time, cycle_length, gamma, knots) {
 #' @rdname pex_survival
 #' @export
 tp_spline_odds <- function(time, cycle_length, gamma, knots) {
-  .pex_check_tp(time, cycle_length, "tp_spline_odds")
+  time <- .pex_check_tp(time, cycle_length, "tp_spline_odds")
   # -log(1 + exp(s)), written so that a large s does not overflow.
   log_s <- function(t) {
     s <- .pex_spline(t, gamma, knots, "tp_spline_odds")
@@ -849,7 +868,7 @@ tp_spline_odds <- function(time, cycle_length, gamma, knots) {
 #' @rdname pex_survival
 #' @export
 tp_spline_normal <- function(time, cycle_length, gamma, knots) {
-  .pex_check_tp(time, cycle_length, "tp_spline_normal")
+  time <- .pex_check_tp(time, cycle_length, "tp_spline_normal")
   log_s <- function(t) {
     stats::pnorm(.pex_spline(t, gamma, knots, "tp_spline_normal"), lower.tail = FALSE,
                  log.p = TRUE)
@@ -864,15 +883,15 @@ tp_spline_normal <- function(time, cycle_length, gamma, knots) {
 #' @rdname pex_survival
 #' @export
 surv_exponential <- function(time, rate) {
-  .pex_check_time(time, "surv_exponential")
-  .pex_check_num(rate, "rate", "surv_exponential", lower = 0, upper_open = TRUE)
+  time <- .pex_check_time(time, "surv_exponential")
+  rate <- .pex_check_num(rate, "rate", "surv_exponential", lower = 0, upper_open = TRUE)
   exp(-rate * time)
 }
 
 #' @rdname pex_survival
 #' @export
 surv_weibull <- function(time, shape, scale) {
-  .pex_check_time(time, "surv_weibull")
+  time <- .pex_check_time(time, "surv_weibull")
   .pex_check_positive(shape, "shape", "surv_weibull")
   .pex_check_positive(scale, "scale", "surv_weibull")
   exp(-(time / scale)^shape)
@@ -881,7 +900,7 @@ surv_weibull <- function(time, shape, scale) {
 #' @rdname pex_survival
 #' @export
 surv_weibull_ph <- function(time, shape, scale) {
-  .pex_check_time(time, "surv_weibull_ph")
+  time <- .pex_check_time(time, "surv_weibull_ph")
   .pex_check_positive(shape, "shape", "surv_weibull_ph")
   .pex_check_positive(scale, "scale", "surv_weibull_ph")
   exp(-scale * time^shape)
@@ -890,7 +909,7 @@ surv_weibull_ph <- function(time, shape, scale) {
 #' @rdname pex_survival
 #' @export
 surv_gompertz <- function(time, shape, rate) {
-  .pex_check_time(time, "surv_gompertz")
+  time <- .pex_check_time(time, "surv_gompertz")
   .pex_check_finite(shape, "shape", "surv_gompertz")
   .pex_check_positive(rate, "rate", "surv_gompertz")
   # The cumulative hazard (rate / shape) * (exp(shape * t) - 1) is
@@ -904,7 +923,7 @@ surv_gompertz <- function(time, shape, rate) {
 #' @rdname pex_survival
 #' @export
 surv_loglogistic <- function(time, shape, scale) {
-  .pex_check_time(time, "surv_loglogistic")
+  time <- .pex_check_time(time, "surv_loglogistic")
   .pex_check_positive(shape, "shape", "surv_loglogistic")
   .pex_check_positive(scale, "scale", "surv_loglogistic")
   1 / (1 + (time / scale)^shape)
@@ -913,7 +932,7 @@ surv_loglogistic <- function(time, shape, scale) {
 #' @rdname pex_survival
 #' @export
 surv_lognormal <- function(time, meanlog, sdlog) {
-  .pex_check_time(time, "surv_lognormal")
+  time <- .pex_check_time(time, "surv_lognormal")
   .pex_check_finite(meanlog, "meanlog", "surv_lognormal")
   .pex_check_positive(sdlog, "sdlog", "surv_lognormal")
   stats::pnorm((log(time) - meanlog) / sdlog, lower.tail = FALSE)
@@ -922,7 +941,7 @@ surv_lognormal <- function(time, meanlog, sdlog) {
 #' @rdname pex_survival
 #' @export
 surv_gamma <- function(time, shape, rate) {
-  .pex_check_time(time, "surv_gamma")
+  time <- .pex_check_time(time, "surv_gamma")
   .pex_check_positive(shape, "shape", "surv_gamma")
   .pex_check_positive(rate, "rate", "surv_gamma")
   stats::pgamma(time, shape = shape, rate = rate, lower.tail = FALSE)
@@ -931,7 +950,7 @@ surv_gamma <- function(time, shape, rate) {
 #' @rdname pex_survival
 #' @export
 surv_gengamma <- function(time, mu, sigma, Q) {
-  .pex_check_time(time, "surv_gengamma")
+  time <- .pex_check_time(time, "surv_gengamma")
   .pex_check_finite(mu, "mu", "surv_gengamma")
   .pex_check_positive(sigma, "sigma", "surv_gengamma")
   .pex_check_finite(Q, "Q", "surv_gengamma")
@@ -953,21 +972,21 @@ surv_gengamma <- function(time, mu, sigma, Q) {
 #' @rdname pex_survival
 #' @export
 surv_spline <- function(time, gamma, knots) {
-  .pex_check_time(time, "surv_spline")
+  time <- .pex_check_time(time, "surv_spline")
   exp(-exp(.pex_spline(time, gamma, knots, "surv_spline")))
 }
 
 #' @rdname pex_survival
 #' @export
 surv_spline_odds <- function(time, gamma, knots) {
-  .pex_check_time(time, "surv_spline_odds")
+  time <- .pex_check_time(time, "surv_spline_odds")
   1 / (1 + exp(.pex_spline(time, gamma, knots, "surv_spline_odds")))
 }
 
 #' @rdname pex_survival
 #' @export
 surv_spline_normal <- function(time, gamma, knots) {
-  .pex_check_time(time, "surv_spline_normal")
+  time <- .pex_check_time(time, "surv_spline_normal")
   stats::pnorm(.pex_spline(time, gamma, knots, "surv_spline_normal"), lower.tail = FALSE)
 }
 

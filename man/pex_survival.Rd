@@ -72,7 +72,7 @@ surv_spline_normal(time, gamma, knots)
 }
 \arguments{
 \item{time}{Time on the curve's clock at the start of the cycle (0 or
-more).}
+more; a time within 1e-9 below 0, a rounding step, counts as 0).}
 
 \item{cycle_length}{Length of the cycle (above 0), in the same unit.}
 

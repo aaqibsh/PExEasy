@@ -835,11 +835,13 @@ batch is one pass of the workflow, from design to commit.
 
 ### 6.2 Should happen before the launch (small, or seen on day one)
 
-6. **Probabilities one rounding step above 1** (found in 10.63's
-   review): the conversion helpers refuse 0.2 + 0.7 + 0.1, which a
-   computer adds up to 1.0000000000000002, saying "but 1 was given", a
-   confusing error for correct input. A tolerance of a few rounding
-   steps fixes it. Part of a batch.
+6. **Probabilities one rounding step outside 0 or 1** (found in 10.63's
+   review): the helpers refused `1 - 0.32 - 0.68`, which a computer
+   works out as -1.1e-16, and `0.34 + 0.56 + 0.1`, just above one, with
+   "but 1 was given", a confusing error for correct input. (The review's
+   example, 0.2 + 0.7 + 0.1, was wrong: it comes out just below one,
+   which passes.) **Done** (11.5, D148): a value within 1e-9 of a limit
+   counts as the limit.
 7. **Patient data in links** (D73): kept as now, with the note (E3).
 8. **Firefox and Safari** (question E5): the web check runs in
    Chromium, the engine of Chrome and Edge. Playwright runs the same
