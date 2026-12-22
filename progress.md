@@ -22965,3 +22965,41 @@ only ones that read the box, ran again after them and pass.
 The web check, which now reads the note, runs at the testing step
 (D144); the workflow's new steps run first on GitHub, when the website
 is next built (a merge into `main` or a run by hand).
+
+### 11.4 The test changes 68 to 76
+
+The user's answer (22 December 2026) to the question on items 68 and 69
+of 5.1 and 70 to 76 of 11.2: "Make these necessary changes". They are
+made as written there:
+
+- Item 68, `test-pex_app_guided_f.R`, "a tree's discounting from the
+  end of a cycle is not an expert option it uses": its HIV half expects
+  `character(0)`, as item 11 shows the timing of discounting in both
+  views; its tree half is unchanged.
+- Item 69, `test-pex_fit_survival_f.R`: `estimation_scale()` takes
+  `log()` of the lognormal values only, through `which()`, as
+  `ifelse()` took it of every value, negative coefficients included;
+  the comparison with flexsurv checks correlations only for a curve
+  that has them (the exponential curve without a group has none). Every
+  other expectation stays as it was.
+- Items 70 to 75, `test-pex_app_f.R`: the web version offers the
+  simulation type and `warden_ssd`, `warden_markov`, the colon cancer
+  examples, `warden_ssd_constrained`, `warden_scotcvd` and
+  `exacerbations` (`expect_match` in place of `expect_false`), and the
+  blocks' names say that both versions offer them.
+- Item 76: the line that called `.pex_app_model()` goes.
+- `R/pex_app_f.R`: `.pex_app_model()`, unused since D146 and kept only
+  for the lines of items 70 and 76, goes with them, as 11.2 planned.
+
+Checks (D144: the files the batch changes, with a runner that also
+counts warnings). `test-pex_app_guided_f.R`: 15 blocks, 76
+expectations, none fails, no warning. `test-pex_fit_survival_f.R`: 32
+blocks, 480 expectations, none fails, no warning (eight before).
+`test-pex_app_f.R`: 134 blocks, 934 expectations (four fewer, the
+lines that called `.pex_app_model()`), none fails, one skipped as
+before, no warning; the eight failures of items 70 to 75 are gone.
+No other file names `.pex_app_model()`; the function index and step 2
+of PLAN.md 5.2 are updated.
+
+Status (11.4). Done. Of 5.1's changes, only item 39's last part is
+left, for WARDEN's corrections (A2).

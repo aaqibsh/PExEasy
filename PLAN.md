@@ -7,6 +7,8 @@ the questions with their options, pros and cons and your answers, section
 answers are also recorded in `DECISIONS.md` (D143, and a line "Answered
 (D143)" at the end of each decision concerned); nothing is implemented
 until building resumes. The detailed log stays in `progress.md`.
+Section 6, added on 22 December 2026, sorts everything still due by how
+urgent it is before version 1, with questions E1 to E5.
 
 ## 1. What is done
 
@@ -99,8 +101,10 @@ plan):
    over time for simulations. **Done.**
 2. **Simulation models built on the web** (section 3, D): built, checked
    and saved in the browser, and run in the local version. **Done**
-   (D146).
-3. **Any other changes you want before going online.**
+   (D146), with the note before a link is copied, the web check in the
+   website's workflow and the test changes 68 to 76.
+3. **Any other changes you want before going online:** section 6 gives
+   my view, by urgency, and asks questions E1 to E5.
 4. **The big tests, once** (D144): the full test suite, `R CMD check`
    (in place of 10.64), the web check and the full cross-check, then a
    code review; problems they find are fixed before your approval.
@@ -687,7 +691,8 @@ Section 1 describes the result. In batches, as logged in `progress.md`:
    and saved in the browser; "Run" offers the model file and an R script
    with short instructions; the web check is extended to cover them (it
    runs at the testing step). About 1 batch. **Done** (`progress.md`
-   11.2, D146); changes 70 to 76 to existing tests wait for your answer.
+   11.2, D146); with your permission, the changes 68 to 76 to existing
+   tests are made too (`progress.md` 11.4).
 3. **Small items that go public with the website** (my suggestion, as
    they matter from the first public day): the note before a link is
    copied (D73), and the web check in the website's workflow (D117).
@@ -778,3 +783,211 @@ full test suite, `R CMD check`, the web check and the full cross-check)
 run once, after every change wanted before going online and before your
 approval (item 5, D144). After the launch an update goes online when it
 is merged into `main`, so its big tests run once, before that merge.
+
+## 6. What is due, by urgency before version 1 (22 December 2026)
+
+You asked for my view of everything still due, sorted by how urgent it
+is before version 1, and for questions where the plan has a real
+choice. "The launch" below is the first public release of 5.2: the
+website with the app, and the package installed from GitHub. Question
+E1 asks whether that release is version 1 to you. Sizes are rough; a
+batch is one pass of the workflow, from design to commit.
+
+### 6.1 Must happen before the launch
+
+1. **The testing step, once** (5.2 step 5, D144): the full test suite,
+   `R CMD check`, the web check, the full cross-check and a code review
+   of the changes since 10.63. I would add a focused review of what a
+   public website opens to strangers: the closed box that runs
+   formulas, the reading of model files and links, and the HTML report.
+   Why: anyone can send a link or a file, and opening one must never
+   run code or reveal anything.
+2. **A trial run on GitHub before the merge.** GitHub's own checks have
+   not seen this work yet. A pull request into `main` runs `R CMD check`
+   on Windows, macOS and three versions of R on Linux, and builds the
+   website without publishing it; the website's workflow, which now
+   runs the web check, can also be run by hand on the development
+   branch, its deployment going to the `gh-pages` branch, which nobody
+   sees until Pages is turned on. Why: a failure found there is fixed
+   quietly; found at the merge, it stops the launch, and the README's
+   check badge shows "failing" to every visitor. You open the pull
+   request and start the run, or ask me to.
+3. **WARDEN's random numbers** (D103), corrected or disclosed (question
+   E2). Why: it is the one known problem that changes results. WARDEN
+   gives consecutive patients related random numbers, some slightly
+   off; in hesim's hip replacement example this gives 7% to 11% more
+   revisions than hesim and than a plain R simulation. A decision tool
+   should not go public with a known bias that its users cannot see.
+4. **The launch information** (D145), drafted by me and decided by you:
+   what PEx Easy is and how finished it is; where to report a problem
+   (question E4: GitHub's Issues are turned off in this repository
+   today, yet DESCRIPTION's "report a bug" link, which the website's
+   home page shows, points to them); the license (GPL 3) and the
+   credits; how data is handled (everything runs in the visitor's
+   browser and models are sent nowhere; GitHub, which hosts the site,
+   keeps its usual visit logs); and what results may be used for (no
+   warranty, as the license says; results should be checked by someone
+   who knows the methods before they inform a decision). The
+   placeholder maintainer needs public wording too: DESCRIPTION and the
+   citation name "PEx Easy maintainer", with a note that it is a
+   placeholder, and the website's authors page and citation show them.
+5. **Your steps:** approve the web version; merge into `main` (or ask
+   me to); turn on Pages and, if you choose them, Issues.
+
+### 6.2 Should happen before the launch (small, or seen on day one)
+
+6. **Probabilities one rounding step above 1** (found in 10.63's
+   review): the conversion helpers refuse 0.2 + 0.7 + 0.1, which a
+   computer adds up to 1.0000000000000002, saying "but 1 was given", a
+   confusing error for correct input. A tolerance of a few rounding
+   steps fixes it. Part of a batch.
+7. **Patient data in links** (D73): question E3. Part of a batch.
+8. **Firefox and Safari** (question E5): the web check runs in
+   Chromium, the engine of Chrome and Edge. Playwright runs the same
+   check in the engines of Firefox and Safari, in the website's
+   workflow (this container has only Chromium). Why: if the app breaks
+   in Safari, that is the first thing many Mac users see. Part of a
+   batch, if both pass.
+9. **A note on WARDEN's Markov article** (D45): the website shows
+   WARDEN's "Example for a Markov Model", which counts the start twice
+   and drops cycle 30. The validation article explains this, but a
+   reader of the example alone would copy the mistake. Two lines at its
+   top until its author corrects it (A3's report), listed in
+   `inst/COPYRIGHTS`. Tiny.
+
+### 6.3 The first updates after the launch, in this order
+
+10. **WARDEN's corrections** (A2), with whatever E2 leaves for after the
+    launch: the random streams (D103), D114 to D116, WARDEN's tests
+    given their new numbers, then 10.12; and the run dialog's R script,
+    which installs CRAN's WARDEN, looked at again, as CRAN's copy keeps
+    the old random numbers. 3 to 4 batches, 2 fewer if D103 comes
+    before the launch.
+11. **The reports** for you to send (A2, A3), with item 10.
+12. **9.12b:** a simulation's results over time and its survival in the
+    app (R has them since 9.12a). 1 batch.
+13. **A unit for each cost** (D10), per cycle or per year. Why early: a
+    yearly cost typed into a model with monthly cycles counts 12 times,
+    a large and silent mistake, likeliest for beginners. 1 to 2
+    batches.
+14. **Smaller correctness items:** draws checked for the first patient
+    (D126); the builder's exact shares and the warning about rows whose
+    ways differ (D142); text refused in every number cell (D37). 1
+    batch.
+15. **Comfort and display:** cents for small costs (D120); the
+    warnings' line about context (D67); Ctrl+Z outside cells (D38); a
+    welcome that can be closed, the last model and saved display choices
+    (D83, D85); files that keep everything, with the note on patient
+    data (D56, D77, D128); intervals fitted at both limits (D60). 2 to 3
+    batches.
+16. **More results:** exact medians of partitioned survival models
+    (D63), both BICs (D75), independent draws without a covariance, with
+    a warning (D121), mid-cycle and yearly discounting (D09), the short
+    summary report (D48). About 2 batches.
+17. **Test gaps:** `run_sim_parallel()`'s PSA edge cases; the DSA and
+    PSA buttons and plots in `testServer()` (now covered only by the
+    browser walkthroughs and the web check); the browser code has no
+    tests of its own beyond the web check. 1 batch.
+
+### 6.4 After version 1
+
+18. **Simulations run in the browser** (B1, B2c). 4 to 5 batches.
+19. **Before any CRAN submission** (B2): a named maintainer, WARDEN's
+    author's view of the corrected copy, `R CMD check --as-cran`.
+20. **The postponed features** of 5.4 (B3, B4), the "i" buttons (after
+    version 1, as you said) and WARDEN's own to-dos (the Mori package,
+    `pat_i`).
+
+### 6.5 Questions for you
+
+#### E1. Is the launch version 1?
+
+- **Yes, the launch is version 1.0 (recommended).** The release that
+  goes public is 1.0.0, and 6.1 and 6.2 come before it. Pros: it
+  matches your wording; Markov models, partitioned survival models and
+  trees are complete and checked against 11 packages; one clear
+  release. Cons: a "1.0" promises that saved files keep opening in
+  later versions (they do: older files are read as before).
+- **A beta (0.9) first, version 1.0 after the first updates of 6.3.**
+  Pros: room for changes, with lower expectations; feedback before 1.0.
+  Cons: some people wait for 1.0; two announcements; the label also
+  covers the parts that are finished.
+
+**Answer:** pending.
+
+#### E2. WARDEN's random numbers (D103): before or after the launch?
+
+- **Correct them before the launch (recommended).** About 2 batches: a
+  random stream for each patient, the same in each strategy (base R's
+  `parallel` package, part of R); WARDEN's tests and articles rerun with
+  the new numbers; the run dialog's route through CRAN's WARDEN says
+  that it keeps the old numbers. D114 to D116 stay for after the launch
+  (PEx Easy already refuses or warns about most of them). Pros: nothing
+  released carries a known bias; the testing step checks the corrected
+  engine once. Cons: the launch moves about 2 batches later; PEx Easy's
+  simulations then differ slightly from CRAN's WARDEN.
+- **After the launch, disclosed meanwhile.** The simulation pages, the
+  run dialog and the guide say what is affected and that a correction
+  is coming. Pros: an earlier launch. Cons: results made meanwhile
+  carry the bias (usually small); people may judge the tool by them.
+- **All of WARDEN's corrections before the launch** (D103 and D114 to
+  D116, 3 to 4 batches). Pros: every known problem fixed at once. Cons:
+  the longest wait, mostly for problems PEx Easy already guards
+  against.
+
+**Answer:** pending.
+
+#### E3. Patient data in links (D73)
+
+- **Ask each time, off by default (recommended).** The box with the
+  link gets a tick box, "Include the patient data table", unticked;
+  without it, the link carries the model without its table, and opening
+  it says that the table must be added from a file. Pros: private by
+  default, and a complete model can still be shared on purpose. Cons:
+  one more control; without the table the simulation cannot run until
+  it is added.
+- **Never in links.** Links always leave patient data out, as you chose
+  for page 6a's data (D56, D77, D128); a complete model goes by file.
+  Pros: the simplest safe rule, the same for all patient data. Cons:
+  such a simulation can never be shared by link in a form that runs.
+- **Always, as now, with the note.** Pros: no work; a link always opens
+  a complete model. Cons: real patient data can end up in emails, chats
+  and browser histories.
+
+**Answer:** pending.
+
+#### E4. Where should people report problems?
+
+- **GitHub Issues (recommended).** You turn them on (the repository's
+  Settings, General, Features, Issues); the website and the app point
+  there. Pros: free; no personal details shown; problems and answers
+  are public, so others find them; the usual place for R packages.
+  Cons: a free GitHub account is needed; whatever is written there is
+  public (the site would say never to post patient data).
+- **A project email address**, which you create for PEx Easy. Pros:
+  anyone can write, privately. Cons: a mailbox to watch, and spam; it
+  becomes the maintainer's address in DESCRIPTION.
+- **Both.** Pros: no one is left out. Cons: two places to watch.
+
+**Answer:** pending.
+
+#### E5. Which items of 6.2 before the launch?
+
+Items 6, 8 and 9 are small (with item 7, about one batch together);
+item 13, a unit for each cost, could also move before the launch.
+
+- **The rounding fix** (item 6, recommended). Pros: correct input is
+  never refused. Cons: none worth naming; every helper's check changes
+  in one place.
+- **Firefox and Safari** (item 8, recommended). Pros: the two other
+  main browsers checked before the public sees them. Cons: the
+  website's workflow takes a few minutes longer; a failure there must be
+  fixed before the launch.
+- **The note on WARDEN's Markov article** (item 9, recommended). Pros:
+  readers do not copy a known mistake. Cons: a change to WARDEN's
+  article, listed with the others.
+- **A unit for each cost** (item 13). Pros: the mistake it prevents is
+  common and large. Cons: the launch moves 1 to 2 batches later; it
+  changes the tables, the files and the methods text.
+
+**Answer:** pending.

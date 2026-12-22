@@ -139,7 +139,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- Next (PLAN.md 5.2): test fixes 68-76 if allowed (`progress.md` 5.1, 11.2), other changes; big tests (suite, R CMD check, web check, cross-check) once, before web approval (D144); then A2
+- Next: the user's answers to PLAN.md 6.5 (E1-E5), then those changes; big tests (suite, R CMD check, web check, cross-check) once, before web approval (D144)
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45; report, A3)
 - WARDEN's per-patient seeds give dependent, biased draws (D103; fix approved, A2); then 10.12
 - WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds

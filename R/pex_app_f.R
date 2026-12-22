@@ -55,11 +55,6 @@ pexeasy_app <- function(model = NULL) {
   shiny::shinyApp(.pex_ui(), .pex_server(model))
 }
 
-# The web version refused simulations until it could build them (D86); it
-# now opens every model (D146). Kept, unused, until the tests that call it
-# change (progress.md 11.2, items 70 and 76).
-.pex_app_model <- function(model) model
-
 # The GitHub repository that PEx Easy installs from, that of DESCRIPTION's
 # URL (a test keeps them the same).
 .pex_github_repo <- "aaqibsh/PExEasy"

@@ -181,8 +181,7 @@ test_that("a tree's discounting from the end of a cycle is not an expert option 
   expect_identical(.pex_expert_options_used(m), character(0))
   h <- pex_example("hiv")
   h$settings$discount_timing <- "end"
-  expect_identical(.pex_expert_options_used(h),
-                   "discounting from the end of each cycle (Build > 2. Settings)")
+  expect_identical(.pex_expert_options_used(h), character(0))
 })
 
 test_that("the guided note on costs and utilities is shown for models with cycles only", {

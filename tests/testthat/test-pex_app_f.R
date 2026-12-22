@@ -516,7 +516,7 @@ app_ssd <- function(patients = 40L) {
   m
 }
 
-test_that("the desktop app offers simulations and the web version refuses them", {
+test_that("the desktop app and the web version offer simulations", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
@@ -526,17 +526,15 @@ test_that("the desktop app offers simulations and the web version refuses them",
                     "set_patients", "set_simulation_seed", "set_accumulate", "dl_patients",
                     "res_des_mc", "res_des_events", "res_des_outcomes") %in% unlist(.pex_ui())))
   m <- pex_example("warden_ssd")
-  expect_identical(.pex_app_model(m), m)
   expect_s3_class(pexeasy_app(m), "shiny.appobj")
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
   ui <- as.character(.pex_ui())
-  expect_false(grepl("value=\"des\"", ui, fixed = TRUE))
-  expect_false(grepl("value=\"warden_ssd\"", ui, fixed = TRUE))
-  expect_error(.pex_app_model(m), "desktop version")
+  expect_match(ui, "value=\"des\"", fixed = TRUE)
+  expect_match(ui, "value=\"warden_ssd\"", fixed = TRUE)
 })
 
-test_that("the desktop app's example menu offers WARDEN's examples", {
+test_that("both versions' example menus offer WARDEN's examples", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
@@ -545,7 +543,7 @@ test_that("the desktop app's example menu offers WARDEN's examples", {
   }
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_false(grepl("warden_markov", as.character(.pex_ui()), fixed = TRUE))
+  expect_match(as.character(.pex_ui()), "warden_markov", fixed = TRUE)
 })
 
 test_that("the web version builds simulations: their type, examples and help, but no cores", {
@@ -2283,7 +2281,7 @@ test_that("the desktop app's simulation cards offer several cores, and the web v
   expect_false(grepl("rep_cores", ui, fixed = TRUE))
 })
 
-test_that("Start lists the colon cancer examples in the desktop app only", {
+test_that("Start lists the colon cancer examples in both versions", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
@@ -2291,7 +2289,7 @@ test_that("Start lists the colon cancer examples in the desktop app only", {
   expect_match(ui, "value=\"warden_colon_cycles\"", fixed = TRUE)
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_false(grepl("warden_colon", as.character(.pex_ui()), fixed = TRUE))
+  expect_match(as.character(.pex_ui()), "warden_colon", fixed = TRUE)
 })
 
 test_that("the patient data panel sets how the simulated patients take its rows", {
@@ -2356,7 +2354,7 @@ test_that("the app shows a diagram between 80% and 125% of its size", {
   })
 })
 
-test_that("the desktop app lists the resources, the constrained setting and the example", {
+test_that("the app lists the resources, the constrained setting and the example", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   expect_true(all(c("grid_resources", "set_constrained") %in% unlist(.pex_ui())))
@@ -2367,10 +2365,10 @@ test_that("the desktop app lists the resources, the constrained setting and the 
   }
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_false(grepl("warden_ssd_constrained", as.character(.pex_ui()), fixed = TRUE))
+  expect_match(as.character(.pex_ui()), "warden_ssd_constrained", fixed = TRUE)
 })
 
-test_that("Start lists the Scottish CVD example in the desktop app only", {
+test_that("Start lists the Scottish CVD example in both versions", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   ui <- as.character(.pex_ui())
@@ -2378,16 +2376,16 @@ test_that("Start lists the Scottish CVD example in the desktop app only", {
   expect_match(ui, "vectorized", fixed = TRUE)
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_false(grepl("warden_scotcvd", as.character(.pex_ui()), fixed = TRUE))
+  expect_match(as.character(.pex_ui()), "warden_scotcvd", fixed = TRUE)
 })
 
-test_that("Start lists the example of exacerbations in the desktop app only", {
+test_that("Start lists the example of exacerbations in both versions", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
   expect_match(as.character(.pex_ui()), "value=\"exacerbations\"", fixed = TRUE)
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
-  expect_false(grepl("value=\"exacerbations\"", as.character(.pex_ui()), fixed = TRUE))
+  expect_match(as.character(.pex_ui()), "value=\"exacerbations\"", fixed = TRUE)
 })
 
 test_that("server sets whether the patients share the resources and renames a resource", {
@@ -2437,7 +2435,6 @@ test_that("the app offers decision trees, their steps and their paths in both ve
     expect_true(all(c("grid_nodes", "tree_strategy", "tree_diagram", "np_strategy",
                       "grid_node_probabilities", "np_diagram", "nv_strategy", "grid_node_payoffs",
                       "res_paths_strategy", "res_paths") %in% unlist(ui)))
-    expect_identical(.pex_app_model(m), m)
     expect_s3_class(pexeasy_app(m), "shiny.appobj")
   }
 })

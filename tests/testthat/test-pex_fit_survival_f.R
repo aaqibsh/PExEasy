@@ -10,7 +10,9 @@ fs_tight <- function(dist, formula, data) {
 # A curve's estimates on the scale they were estimated on.
 estimation_scale <- function(x) {
   p <- x$parameters
-  ifelse(p$dist == "lognormal", log(p$value), p$value)
+  logged <- which(p$dist == "lognormal")
+  p$value[logged] <- log(p$value[logged])
+  p$value
 }
 
 test_that("pex_fit_survival agrees with flexsurv for every distribution, with and without a group", {
@@ -34,8 +36,10 @@ test_that("pex_fit_survival agrees with flexsurv for every distribution, with an
       expect_lt(max(abs(estimation_scale(x) - ref$res.t[, "est"])), 1e-5, label = label)
       expect_lt(max(abs(x$parameters$se / sqrt(diag(ref$cov)) - 1)), 1e-4, label = label)
       expect_equal(x$correlations[1:2], ref_curve$correlations[1:2], label = label)
-      expect_lt(max(abs(x$correlations$correlation - ref_curve$correlations$correlation)), 1e-4,
-                label = label)
+      if (nrow(x$correlations) > 0) {
+        expect_lt(max(abs(x$correlations$correlation - ref_curve$correlations$correlation)),
+                  1e-4, label = label)
+      }
       st <- x$statistics
       expect_lt(abs(st$log_likelihood - ref$loglik), 1e-6, label = label)
       expect_gt(st$log_likelihood - ref$loglik, -1e-9, label = label)
