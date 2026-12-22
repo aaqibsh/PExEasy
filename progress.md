@@ -24565,3 +24565,34 @@ on this branch, each fix shown failing and then passing before its push.
    change to the check (a test; waits for the user's permission): a
    page error of a document that the page has since reloaded is not
    counted, while the errors of the page that stays still fail it.
+9. **A data file's first read warns where PEx Easy was installed in
+   the C locale and runs in a UTF-8 one (found by 7's valgrind run,
+   which installed it so)**: `.pex_file_lines()` removes a byte-order
+   mark with `sub("^\xef\xbb\xbf", ...)`, whose pattern is three
+   bytes above 127 in the session's encoding. R stores installed code
+   with the encoding of the session that installed it and converts
+   such text when a session with another encoding loads it; from
+   ASCII it cannot, and the first use of the function warns twice,
+   "input string '^' cannot be translated from 'ANSI_X3.4-1968' to
+   UTF-8, but is valid UTF-8" (the reading itself is right). Text
+   written with `\u` escapes is marked UTF-8 in every locale and
+   loads anywhere. Spec: no text of the package's code has a byte
+   above 127 without the UTF-8 mark. Plan: the pattern becomes
+   `"^\\xEF\\xBB\\xBF"` with `perl = TRUE`, escapes that PCRE reads
+   as bytes, as `.pex_drop_bom()` writes it, so the pattern is ASCII;
+   a new test in `test-PExEasy-package.R` walks every function and
+   value of the namespace for text with such bytes and no UTF-8 mark
+   (it fails on the old pattern in either locale); a sentence in
+   D135's NEWS bullet and a line in D135. Review of the plan: the
+   test of a data file with the mark and a Windows-1252 byte
+   (`test-pex_app_fit_f.R:99`) keeps the result; the old and new
+   lines give identical text, encodings included, in the C and
+   C.UTF-8 locales; a copy installed in the C locale no longer warns
+   in a C.UTF-8 session. Done: the new test failed on the old pattern
+   in both locales, naming `.pex_file_lines` alone, and passes on the
+   new one; the two lines gave identical text and encodings for 21
+   kinds of text in both locales; the tests of the package and of the
+   three readers of data files (`app_fit`, `app_samples`,
+   `app_external`) pass in both; a copy installed in the C locale
+   loads the function in a C.UTF-8 session without a warning, where
+   the copy installed before the change warns.

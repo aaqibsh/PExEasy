@@ -67,10 +67,14 @@
 # saved as "CSV UTF-8" is removed (by its bytes, so in any locale), and a line
 # that is not UTF-8 is read by .pex_utf8(): in the session's encoding when
 # that is not UTF-8 and holds it, else as Windows-1252 (the code page of a
-# spreadsheet saved on Windows).
+# spreadsheet saved on Windows). The mark's bytes are written as escapes that
+# PCRE reads, as in .pex_drop_bom(): text with bytes above 127 in the code
+# would warn when PEx Easy is installed in the C locale and runs in another.
 .pex_file_lines <- function(path) {
   lines <- readLines(path, warn = FALSE)
-  if (length(lines) > 0L) lines[1L] <- sub("^\xef\xbb\xbf", "", lines[1L], useBytes = TRUE)
+  if (length(lines) > 0L) {
+    lines[1L] <- sub("^\\xEF\\xBB\\xBF", "", lines[1L], perl = TRUE, useBytes = TRUE)
+  }
   .pex_utf8(lines)
 }
 

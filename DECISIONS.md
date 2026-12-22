@@ -5430,6 +5430,12 @@ later), **Open** (needs your input before going further).
   switching the session's locale while writing (it is global, and a
   UTF-8 locale may not exist).
 - **Answered (D143):** strict, as now (C1).
+- **Added (11.16):** text in the code with bytes above 127 is written
+  with `\u` escapes, which mark it UTF-8 in every locale, or, in a
+  pattern, with PCRE's `\\x` escapes, which keep it ASCII: R converts
+  the code's other text when PEx Easy is installed in one locale and
+  runs in another, and from ASCII it cannot, which warned at the
+  first use of the function. A test walks the namespace for such text.
 
 ### D136. dampack's EVPPI and EVSI vignette — Adopted **[discuss]**
 - **What:** the cross-check runs dampack's vignette "Value of
