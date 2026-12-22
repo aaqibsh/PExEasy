@@ -1071,3 +1071,170 @@ a few of PEx Easy's): the same models with new random draws.
 **Answer:** "I open it". Recorded as written; you turn on Actions first
 (the Actions tab: "I understand my workflows, go ahead and enable
 them"), which runs nothing by itself.
+
+## 7. Due before the public release, by importance and urgency (22 December 2026, after 11.11)
+
+You asked for the list of what is still due, stratified by importance
+and urgency before the public release, and for questions with the pros
+and cons of each choice. "Important" means that it touches results,
+safety or trust; "urgent" means that it must come before the release.
+Sizes are rough: a batch is one pass of the workflow.
+
+### 7.1 Important and urgent: before the release, in this order
+
+1. **You: turn on Actions** (the repository's Actions tab, then "I
+   understand my workflows, go ahead and enable them") and tell me
+   "Actions is on". GitHub keeps them off on forks; without them
+   nothing is checked or published.
+2. **Me: the trial pull request** (E8), a draft into `main`. GitHub
+   checks the package on Windows, macOS and Linux and runs the web
+   check in the engines of Chrome, Firefox and Safari, the last two
+   for the first time. I fix what fails. Up to 1 batch.
+3. **You: the project email address** (E4), naming no one. It becomes
+   the maintainer's address in DESCRIPTION, and the About page shows
+   it for private reports: a security problem, or a model that cannot
+   be posted in public. Without it there is no private way to reach
+   the project.
+4. **Your answers to F1 to F4** (7.5): where the website lives, how its
+   author is named, how desktop users install PEx Easy, and how you try
+   the website before the announcement. They change texts that go
+   public, so they come before the final checks.
+5. **Me: what F1 to F4 change, then the final checks** (D144): the full
+   test suite, `R CMD check`, the full cross-check, the web check and a
+   review of everything changed since 11.9. 1 batch.
+6. **You: merge, then turn on Pages and Issues.** Once the merge's
+   workflow has made the `gh-pages` branch: Settings, Pages, "Deploy
+   from a branch", `gh-pages`, root; and Settings, General, Features,
+   Issues. The website goes live.
+7. **You: try the website (F4), then announce it.**
+
+### 7.2 Important, not urgent: the first updates after the release
+
+8. **A unit for each cost** (D10), per cycle or per year. A yearly cost
+   typed into a model with monthly cycles counts 12 times, with no
+   warning: the likeliest serious mistake of a beginner. The grids and
+   the guide say "per cycle" today. 1 to 2 batches; it can move before
+   the release if you wish.
+9. **WARDEN's other corrections** (D114 to D116, approved), with the
+   reports for its author (A2, A3). PEx Easy already refuses or warns
+   about most of them, and it does not call the summaries. 2 to 3
+   batches.
+10. **A simulation's results over time in the app** (9.12b; R has them
+    since 9.12a). 1 batch.
+11. **Smaller correctness items** (D126, D142, D37) and **test gaps**
+    (`run_sim_parallel()`'s PSA edge cases, the DSA and PSA buttons in
+    `testServer()`, the browser code). 2 batches.
+
+### 7.3 Small, best done at the release
+
+12. **The published copy should not grow.** At each publication the
+    workflow adds the whole website to the `gh-pages` branch and keeps
+    the old copies, so each new version of the web engine adds about
+    50 MB to the repository. Keeping only the latest copy takes one
+    line. Me, before the trial pull request.
+13. **A release "v1.0.0" on GitHub** after the merge: a fixed version to
+    cite, and, optionally, a DOI from Zenodo, which needs your Zenodo
+    account. Tiny.
+14. **Phones.** A first visit downloads 52 to 62 MB (54 files; 62.3 MB,
+    or 51.8 MB where the host compresses them) and needs memory. Try
+    it on your phone under F4; the About page can then say whether a
+    computer works better. Tiny.
+15. **The note on WARDEN's Markov article** (D45; after the launch, as
+    decided under E5). Tiny.
+16. **Optional:** visitor numbers (none today, as the privacy text
+    says); the label "forked from WARDEN" at the top of the repository,
+    which GitHub's support removes on request (GitHub's search also
+    ranks a fork lower).
+
+### 7.4 After version 1
+
+17. Simulations run in the browser (B1, B2c), 4 to 5 batches; CRAN (B2:
+    a named maintainer, WARDEN's author's view); comfort, display and
+    more results (6.3, items 15 and 16); D150's limits, which matter
+    only on a shared R server; the "i" buttons; the postponed features
+    (5.4); WARDEN's own to-dos (the Mori package, `pat_i`).
+
+### 7.5 Questions for you
+
+#### F1. Where the website lives
+
+- **GitHub Pages (recommended).** Free and already set up: each merge
+  into `main` publishes the website. Pros: nothing new to sign up for;
+  the privacy text already names GitHub. Cons: GitHub asks a site to
+  stay under 100 GB of downloads a month, about 1,700 first visits
+  (return visits mostly reuse what the browser kept); above it, GitHub
+  may email or stop serving the site; no visitor numbers.
+- **GitHub Pages with a domain of your own** (such as a .org name, 10 to
+  20 dollars a year). Pros: a short address that stays if the website
+  ever moves, and the github.io address redirects to it. Cons: a yearly
+  payment and a registrar account; a lapsed name can be bought by
+  anyone, who could then put anything at the address that papers cite.
+  A domain can also be added later.
+- **Cloudflare Pages.** Free, with no download limit and optional
+  visitor numbers without cookies. Cons: a second account; GitHub must
+  hold a key to publish there; the privacy text must name Cloudflare;
+  files over 25 MB are refused (the largest is 17.2 MB today).
+- **A server that runs R** (shinyapps.io or similar). Pros: a small
+  first download, quick on phones. Cons: models leave the visitor's
+  computer, so the privacy text changes; the free tier allows about 25
+  hours of use a month, then it is paid; the server needs D150's limits
+  and upkeep; the web build changes.
+
+#### F2. How PEx Easy's author is named
+
+DESCRIPTION, `citation("PExEasy")` and the website's list of authors
+show "PEx Easy maintainer", a placeholder, while the note names you.
+
+- **You, as author and maintainer (recommended),** with the project
+  address. The citation reads "Shamim MA (2026). PExEasy: ...", with
+  the note "Made by Claude, Anthropic's AI model, from the ideas of
+  Muhammad Aaqib Shamim". Claude is credited in the note rather than as
+  an author, as journals' rules on AI ask: an author must be able to
+  answer for the work. Pros: matches the note; people can cite you; no
+  placeholder in public; CRAN later needs a named person anyway. Cons:
+  your name in each citation; questions may come to the address.
+- **A project name ("The PEx Easy project")** with the project address.
+  Pros: no personal name in citations. Cons: the note names you anyway;
+  a citation without a person reads as less accountable; CRAN needs a
+  person.
+- **The placeholder for now.** Pros: nothing changes. Cons: citations
+  made now keep "PEx Easy maintainer", which looks unfinished next to
+  the note.
+
+#### F3. How desktop users install PEx Easy
+
+WARDEN's engine is compiled code (C++), so installing from GitHub needs
+compilers: Rtools on Windows, Apple's command line tools on a Mac.
+
+- **R-universe (recommended).** A free service of rOpenSci that builds
+  ready-made copies for Windows, Mac and Linux after each change. One
+  install line, no compilers. Your part, once: a repository named
+  `aaqibsh.r-universe.dev` holding one small file that I write, and
+  R-universe's GitHub app (it asks only to read and write commit
+  statuses). Pros: no compilers; a simulation made on the website then
+  runs on the desktop with the corrected engine (D103) after one line.
+  Cons: one more service tied to your account; a new version appears
+  up to about an hour after a change.
+- **From GitHub only, as now.** Pros: nothing to set up. Cons: work
+  computers often forbid installing compilers; compiling takes minutes
+  and its errors confuse beginners; a web user who runs a simulation is
+  likelier to fall back to CRAN's WARDEN, with the old random numbers.
+
+#### F4. How you try the website before the announcement
+
+- **A quiet start (recommended).** After the merge, the website is live
+  at its address but not announced. You try it on your own computer and
+  phone, I fix what you find, and you announce it when satisfied. Pros:
+  exactly what visitors will see, at the real address, on your devices;
+  nothing to install. Cons: anyone who finds the address sees it before
+  your approval (unlikely without an announcement, and the About page
+  says how finished it is); search engines may list it within days.
+- **A preview before the merge.** The trial pull request keeps the built
+  website as a download, which you open with one command in R. Pros:
+  nothing new is public until you approve. Cons: needs R and a few
+  steps; not the real address or your phone; you would look again after
+  the merge.
+- **Screenshots and a short recording from me,** of each page in the
+  three browser engines. Pros: no effort for you. Cons: you cannot
+  click through it yourself; the recording shows this computer's speed,
+  not yours.

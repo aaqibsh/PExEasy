@@ -139,7 +139,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- Next (D147): draft PR (user turns on Actions; first Firefox/WebKit run); hosting, authorship and the list before release (11.12)
+- Next (D147): draft PR (user turns on Actions; first Firefox/WebKit run); PLAN.md 7: the list before release, the user's F1-F4
 - WARDEN article `example_markov.Rmd` counts the start twice, drops cycle 30 (D45; report, A3)
 - WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
 - WARDEN's changing curves (D115; fix approved): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid; what PEx Easy refuses or checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`, `luck_adj()` lengths
