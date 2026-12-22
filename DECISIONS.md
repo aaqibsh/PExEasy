@@ -2761,7 +2761,17 @@ later), **Open** (needs your input before going further).
   its own error for a SIGPIPE, the signal stays blocked on R's thread,
   and the next goes to another thread, such as later's timer, where R's
   handler crashes R (the macOS checks on GitHub); ignored, a failed write
-  to a core is an error that future handles.
+  to a core is an error that future handles. Confirmed by 78bb7b0's macOS
+  job: every test ran without a crash, a second run counted no SIGPIPE,
+  and the writes to stopped cores failed as such errors. Changed
+  (2026-12-22, 11.16):
+  future 1.83.0 starts the plan's R sessions to count them, one per core
+  (4 sessions in 1.1 s here), when the app opens and at each run, so the
+  count comes from parallelly's `availableCores(constraints =
+  "connections-16")`, the default of future's multisession plan, which
+  starts none (0.1 s). parallelly (>= 1.45.0), installed with future, is
+  in Imports: the user's answer of 22 December 2026, "Do all the things
+  for release except big checks", to the question that asked for it.
 - **Phase 2j, patients drawn from the patient data (2026-12-13):** the
   settings `patient_rows` (in order, the default; with or without
   replacement) and `patient_weight` (equal weights or a variable of the
@@ -4403,6 +4413,17 @@ later), **Open** (needs your input before going further).
   there the rule on other hosts does not see them; the run in Chromium
   does. The first run in Firefox and WebKit is on GitHub, at the trial
   pull request (11.9): this container has only Chromium.
+- **Changed (`progress.md` 11.16, item 13):** an error of a document that
+  the page has since left is reported but not counted. Shinylive reloads
+  a new visitor's first document once its service worker is ready, and
+  Firefox and WebKit report the download of the app's files that the
+  reload cuts off as an error of that document (the trial pull request's
+  checks). Each error keeps the number of the page's navigations, and a
+  later navigation that opens a document leaves it; the check waits up
+  to 15 s for that before it fails. An error of the document on show
+  still fails the check, as does any request to another host. The
+  user's answer of 22 December 2026: "Do all the things for release
+  except big checks", to the question that asked for this rule.
 
 ### D118. The app's own values coming back are not edits — Adopted
 - **What:** (10.29) Each input whose observer changes the model or its
@@ -6266,3 +6287,22 @@ later), **Open** (needs your input before going further).
   `packages.json` that names the package and its repository, and
   R-universe's GitHub app on that repository and PExEasy. The trial
   checks the line.
+
+### D154. The project's notes stay out of the website — Adopted
+- **What:** `PLAN.md` and `progress.md` are in the folder `notes/`, which
+  the website does not publish. `DECISIONS.md` stays in the top folder,
+  where the website publishes it as a page, since the README and the
+  About page point readers to it. All three stay public in the
+  repository, and none is in the built package. The code's comments name
+  `notes/progress.md`; this file's references to `PLAN.md` and
+  `progress.md`, written before the move, mean the files in `notes/`.
+- **Why:** pkgdown publishes every Markdown file of the top folder (and
+  of `.github/`) as a page, with no setting to leave one out (pkgdown
+  2.2.1's `package_mds()`). The site's build on the trial pull request
+  wrote `PLAN.html` and `progress.html` (about 24,000 lines), pages that
+  no menu links to but that the site's map and search list.
+- **Decided:** option B of the question asked during the trial pull
+  request (11.16), answered on 22 December 2026 with "Do all the things
+  for release except big checks". Not chosen: A, leaving them as pages,
+  and C, moving `DECISIONS.md` too, with the README and the About page
+  pointing at the repository's copy.

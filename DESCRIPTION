@@ -58,6 +58,7 @@ Imports:
     tidyr,
     lifecycle,
     parallel,
+    parallelly (>= 1.45.0),
     Rcpp
 VignetteBuilder: knitr
 Config/testthat/edition: 3

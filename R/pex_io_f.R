@@ -23,7 +23,11 @@
 }
 
 # Shortest decimal text that reads back as exactly the same double: 15
-# significant digits when that is exact, otherwise 17.
+# significant digits when that is exact, otherwise 17. Exact as the C library's
+# strtod() reads it (jsonlite, for JSON files); R's own reader can read a number
+# of 16 or 17 digits one unit off in its last place where a long double is a
+# double (a Mac with an Apple processor), so a model that its R script rebuilds
+# can differ there in the 16th digit (?pex_to_r_script).
 .pex_num_text <- function(x) {
   out <- rep("NA", length(x))
   ok <- is.finite(x)
@@ -498,6 +502,12 @@ pex_from_link <- function(link) {
 #' [pex_run()], with the same patients, when `library(PExEasy)` replaces its
 #' `library(WARDEN)`; WARDEN installed from CRAN draws other numbers, and its
 #' results differ from PEx Easy's.
+#'
+#' Numbers are written in decimal notation, with up to 17 significant digits.
+#' On a Mac with an Apple processor, R can read a number of 16 or 17 digits one
+#' unit off in its last place, so the model and the results of the script can
+#' differ from the original's in the 16th significant digit there. Files saved
+#' with [pex_write_json()] keep every number exactly.
 #'
 #' @param model A `pex_model`.
 #' @param path Optional file path; if given, the script is also written there.

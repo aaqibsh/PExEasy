@@ -1379,3 +1379,22 @@ later. We can do them now."
   error; else item 10, a simulation's results over time in the app (1
   batch). Items 9 and 11 take 2 to 3 batches and change little that
   users see.
+
+### 7.9 Your answer, continued (22 December 2026)
+
+"Do all the things for release except big checks", read as a yes to
+the questions open at the time.
+
+- **Done (11.16, item 13):** the six tests that differed in their last
+  digits on Windows and on Macs compare within a tolerance; the web
+  check no longer counts an error of a page that Shinylive reloads;
+  parallelly in Imports, so that the app counts the cores without
+  starting R sessions; option B: these notes moved into `notes/`, which
+  the website does not publish (D154). The Mac crash is fixed (no crash
+  in the macOS check of 78bb7b0), so its temporary step is gone.
+- **Before the merge (me):** every check of the trial pull request
+  passes.
+- **Then:** you merge, turn on Pages and Issues, and set up R-universe;
+  your trial; the names (F2), which I ask you for after your trial; the
+  final checks (D144); the release; the announcement. G3 waits for
+  GoatCounter's code, and the postponed item for your pick (7.8).

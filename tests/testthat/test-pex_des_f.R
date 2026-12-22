@@ -684,7 +684,8 @@ test_that("a model with random streams survives JSON, reports its actions and gi
   utils::capture.output(suppressMessages(
     eval(parse(text = lines[!grepl("^library\\(WARDEN\\)", lines)]), envir = env)),
     type = "message")
-  expect_identical(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost)
+  expect_equal(unname(env$results[[1]][[1]]$total_costs), pex_run(m)$summary$cost,
+               tolerance = 1e-12)
 })
 
 test_that("a start row sees the events every strategy it is for has scheduled above it", {
@@ -1211,7 +1212,7 @@ test_that("mvrnorm() is MASS's in a simulation and in its WARDEN script", {
   do.call(RNGkind, as.list(kinds))
   x <- pex_test_des()
   x$items$expression[x$items$name == "c_on"] <- sprintf("%.17g", u[1])
-  expect_identical(pex_run(m)$summary$cost, pex_run(x)$summary$cost)
+  expect_equal(pex_run(m)$summary$cost, pex_run(x)$summary$cost, tolerance = 1e-12)
 })
 
 test_that("the WARDEN script of a simulation whose formulas use psa runs its base case", {
@@ -1323,6 +1324,13 @@ test_that("cores must be a whole number up to the cores available, and one in th
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
   expect_error(pex_replicate(m, n = 2, cores = 2), "web version")
+})
+
+test_that("counting the cores starts no R session", {
+  local_mocked_bindings(nbrOfWorkers = function(...) stop("R sessions started"),
+                        .package = "future")
+  expect_identical(.pex_cores_available(),
+                   as.integer(parallelly::availableCores(constraints = "connections-16")))
 })
 
 test_that("a simulation on several cores ignores SIGPIPE until its workers stop", {

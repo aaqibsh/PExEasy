@@ -23,10 +23,13 @@
 // app shows must be what R computes, and opening a model must not ask first
 // once its changes are saved, nor leave a step to undo or a change to save.
 // A console error, a page error or a request to another host fails the
-// check, during a step or in the quiet second after it. The first failure
-// stops the check, with exit status 1. Playwright reports the requests of
-// Shinylive's service worker only in Chromium: in Firefox and WebKit the rule
-// on other hosts does not see them, and the run in Chromium checks them.
+// check, during a step or in the quiet second after it, except an error of
+// a document that the page has since left (Shinylive reloads a new
+// visitor's first document, see newPage()), which is reported but not
+// counted. The first failure stops the check, with exit status 1.
+// Playwright reports the requests of Shinylive's service worker only in
+// Chromium: in Firefox and WebKit the rule on other hosts does not see them,
+// and the run in Chromium checks them.
 //
 // Needs Node.js 18 or later and its Playwright package with each engine to
 // check in:
@@ -44,6 +47,7 @@ const START_TIMEOUT = 300000; // webR starts in about 25 s on a fast computer
 const STEP_TIMEOUT = 120000;
 const POLL = 250;
 const QUIET = 1000; // after each step, for problems the page reports late
+const RELOAD_WAIT = 15000; // for the page to leave the document of an error
 // The engines the check runs in, as Playwright names them, with the browsers
 // that use them.
 const ENGINES = {
@@ -64,9 +68,24 @@ function fail(message) {
 // Fails if the page reported a problem, with each problem of the step of the
 // first one (at most 5). They come together: an R error at the start is two
 // console errors, the second with R's message, so it waits a second first.
+// An error of a document that the page has since left is reported but not
+// counted (see newPage()); as the page may still be leaving it, an error of
+// the document on show counts once that document has stayed RELOAD_WAIT
+// more.
 async function checkProblems() {
   if (problems.length === 0) return;
   await sleep(1000);
+  const t0 = Date.now();
+  while (problems.some((p) => p.left !== undefined && !p.left()) &&
+         Date.now() - t0 < RELOAD_WAIT) {
+    await sleep(POLL);
+  }
+  const left = problems.filter((p) => p.left !== undefined && p.left());
+  for (const p of left) {
+    console.log("Not counted, the page has since left its document: " + p.message);
+  }
+  problems.splice(0, problems.length, ...problems.filter((p) => !left.includes(p)));
+  if (problems.length === 0) return;
   step = problems[0].step;
   fail(problems.filter((p) => p.step === step).slice(0, 5).map((p) => p.message).join("; "));
 }
@@ -174,9 +193,17 @@ function serve(root) {
 
 // A new browser context, as a new visitor (no cookie, so the welcome dialog
 // shows), with the page's problems recorded. A page error names the page
-// (`name`), the script and line that raised it, and how many documents the
-// page had loaded: Shinylive reloads a new visitor's page once, when its
-// service worker is ready.
+// (`name`) and the script and line that raised it. Shinylive reloads a new
+// visitor's first document once its service worker is ready, and Firefox
+// and WebKit report the download of the app's files that the reload cuts
+// off as an error of that document. So each console or page error keeps the
+// number of navigations of the page so far, and it is of a document that the
+// page has since left once a later navigation has opened a new document.
+// Playwright reports a change of address within a document as a navigation
+// too (the app takes the model out of a link's address), so a document
+// counts as opened with the first navigation since the last
+// DOMContentLoaded, when its own DOMContentLoaded comes: the first, as a
+// document may also change its address before its DOMContentLoaded.
 async function newPage(browser, host, name) {
   const context = await browser.newContext({
     acceptDownloads: true, viewport: { width: 1440, height: 1000 }
@@ -195,19 +222,31 @@ async function newPage(browser, host, name) {
   };
   context.on("request", (request) => outside(request.url()));
   page.on("websocket", (socket) => outside(socket.url()));
+  let navigations = 0;
+  let first = null; // the first navigation since the last DOMContentLoaded
+  const opened = []; // the navigations that opened a document
+  page.on("framenavigated", (frame) => {
+    if (frame !== page.mainFrame()) return;
+    navigations += 1;
+    if (first === null) first = navigations;
+  });
+  page.on("domcontentloaded", () => {
+    if (first !== null) opened.push(first);
+    first = null;
+  });
+  const record = (message) => {
+    const at = navigations;
+    problems.push({ step, message, left: () => opened.some((n) => n > at) });
+  };
   page.on("console", (message) => {
     if (message.type() !== "error") return;
     const where = message.location().url.replace("http://" + host, "");
-    const text = "console error: " + message.text() + (where ? " (" + where + ")" : "");
-    problems.push({ step, message: text });
+    record("console error: " + message.text() + (where ? " (" + where + ")" : ""));
   });
-  let loads = 0;
-  page.on("load", () => { loads += 1; });
   page.on("pageerror", (error) => {
     const url = /http:\/\/[^\s)]+/.exec(String(error.stack || ""));
-    const at = url ? ", at " + url[0].replace("http://" + host, "") : "";
-    problems.push({ step, message: "page error in the " + name + " (" + loads +
-                    " documents loaded" + at + "): " + error.message });
+    const at = url ? " (at " + url[0].replace("http://" + host, "") + ")" : "";
+    record("page error in the " + name + at + ": " + error.message);
   });
   return page;
 }
@@ -226,9 +265,10 @@ async function findApp(page) {
 
 // Opens the page, waits for the app and chooses the expert view in the
 // welcome dialog, after checking its paragraphs if given. Returns the app's
-// frame.
+// frame. Opening the page waits only until the browser commits to it, as
+// Shinylive may reload a new visitor's page before it loads.
 async function startApp(page, url, welcome = null) {
-  await page.goto(url);
+  await page.goto(url, { waitUntil: "commit" });
   const frame = await waitUntil("the app to start", () => findApp(page), (f) => f !== null,
                                START_TIMEOUT);
   await waitUntil("the welcome dialog", () => frame.evaluate(() =>

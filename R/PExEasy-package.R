@@ -27,6 +27,7 @@
 ## usethis namespace: start
 #' @useDynLib PExEasy, .registration = TRUE
 #' @importFrom Rcpp evalCpp
+#' @importFrom parallelly availableCores
 ## usethis namespace: end
 NULL
 

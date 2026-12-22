@@ -24753,3 +24753,68 @@ on this branch, each fix shown failing and then passing before its push.
    ("not acquired by Runner of type hosted"); the next push runs the
    temporary step, which shows whether a SIGPIPE comes outside PEx
    Easy's runs.
+13. **The user's answer of 22 December 2026, and what it changed**. To
+   the question that asked for the six tests' tolerances (items 5 and
+   7), the web check's rule on documents the page has left (item 8) and
+   parallelly in Imports (item 11's finding), the user answered "Do all
+   the things for release except big checks", read as a yes to these
+   and to the other open question of the release, option B (D154).
+   - **Tests.** `test-pex_plot_f.R:710` compares the device's size
+     within 1e-6 (Windows gives 6.2499990 by 4.1666656 inches for 600
+     by 400 pixels at 96 dots per inch, the only failure of 10,457
+     expectations on 78bb7b0's Windows check); `test-pex_des_f.R:687`,
+     `:1214` and `test-pex_io_f.R:621`, `:648` and `:673` compare within
+     1e-12 of the values (item 7). `?pex_to_r_script` says that the
+     model and the results of a script can differ in the 16th
+     significant digit on a Mac with an Apple processor, and the comment
+     of `.pex_num_text()` says why. Here the plot and io files pass (44
+     and 45 tests, 1 skipped), as do the two simulation tests.
+   - **The web check.** Spec: an error of a document that the page has
+     since left is reported but not counted; an error of the document
+     on show, and any request to another host, still fail the check.
+     In Shinylive 0.11.2, which the site's build downloads, line 36408
+     of `shinylive.js` is `fetch("./app.json")` in `runExportedApp()`,
+     and `load-shinylive-sw.js` reloads a page that its service worker
+     does not control once the worker is ready: the download that
+     78bb7b0's WebKit run reported cut off ("1 documents loaded"), as
+     the earlier runs did (item 8) and f86c3d4's Firefox run ("start",
+     36408:26). Each error keeps the number of
+     the page's navigations; a document counts as opened, with the
+     first navigation since the last DOMContentLoaded, when its own
+     DOMContentLoaded comes; and an error is of a document the page
+     has left once a later navigation has opened one. The check waits
+     up to 15 s for that before it fails, and opens a page waiting
+     only for the browser to commit to it. Were a browser to report a
+     reloaded document's error after the reload's commit, the error
+     would count and the check fail: never the other way. Done: on six
+     test pages in Chromium (this container has no other engine), the
+     committed check fails the two pages that reload after an error
+     with "1 documents loaded", as on GitHub; the new check passes
+     them and still fails the four with an error of the document on
+     show (one that stays; an error before a change of address, as a
+     link's; one at the start of the reloaded document; one before and
+     one after an early change of address).
+   - **parallelly.** `.pex_cores_available()` asks
+     `availableCores(constraints = "connections-16")`, the default of
+     future's multisession plan, from parallelly by name (the web build
+     bundles each package named with `::`); `parallelly (>= 1.45.0)` is
+     in Imports, as 1.44.0 added "connections-N" and 1.45.0 fixed it
+     with `method = "fallback"`. A new test: counting the cores starts
+     no R session (future's `nbrOfWorkers()` mocked to fail). The
+     existing test still compares the count with future's. A sentence
+     in NEWS's bullet of the app's simulations, and a line in D86.
+   - **Option B** (D154): `PLAN.md` and `progress.md` moved into
+     `notes/`, which the website does not publish; `.Rbuildignore`
+     leaves out `notes/`; the code's two comments and CLAUDE.md name
+     the new place.
+   - **macOS, 78bb7b0 (item 12's fix).** R CMD check ran every test, with
+     no crash: 5 failures, the comparisons above (relative differences
+     of 1e-16 to 4e-16), of 10,478 expectations. The temporary step then
+     ran the tests again one file at a time, and the simulations on two
+     cores ten times: no crash report, no SIGPIPE on any thread, and
+     each write to a worker that had stopped failed with "invalid
+     connection", an error that future handles, where before such a
+     write crashed R after `test-pex_des_f.R:1217` in each Mac run that
+     started. So no SIGPIPE comes outside PEx Easy's runs either, and
+     the temporary step is gone: the workflow is again as before the
+     trial pull request (0ad5ec5).

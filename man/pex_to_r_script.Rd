@@ -29,6 +29,12 @@ patient random numbers of its own, so the script gives the results of
 \code{\link[=pex_run]{pex_run()}}, with the same patients, when \code{library(PExEasy)} replaces its
 \code{library(WARDEN)}; WARDEN installed from CRAN draws other numbers, and its
 results differ from PEx Easy's.
+
+Numbers are written in decimal notation, with up to 17 significant digits.
+On a Mac with an Apple processor, R can read a number of 16 or 17 digits one
+unit off in its last place, so the model and the results of the script can
+differ from the original's in the 16th significant digit there. Files saved
+with \code{\link[=pex_write_json]{pex_write_json()}} keep every number exactly.
 }
 \examples{
 cat(pex_to_r_script(pex_example("hiv")))

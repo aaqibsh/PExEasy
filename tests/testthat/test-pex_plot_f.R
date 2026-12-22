@@ -707,7 +707,7 @@ test_that("plots of points and bars record their items only while the app draws 
     draw(text, x = c(2, 6, 6), y = c(2, 5, 5), radius = 0.3, idle = "Point at an item.")
   })
   expect_null(.pex_readout$panels)
-  expect_equal(panels[[1]]$din, c(6.25, 400 / 96))
+  expect_equal(panels[[1]]$din, c(6.25, 400 / 96), tolerance = 1e-6)
   read <- \(x, y) .pex_readout_text(panels, .pex_readout_position(panels[[1]], x, y))
   expect_equal(read(2.2, 2.3), "Item 1")
   expect_equal(calls, 1L)

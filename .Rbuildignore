@@ -21,7 +21,6 @@
 ^src/.*\.dylib$
 ^data/CVDparameters\.xlsx$
 ^DECISIONS\.md$
-^progress\.md$
-^PLAN\.md$
+^notes$
 ^tests/testthat/_problems$
 ^tests/testthat/testthat-problems\.rds$

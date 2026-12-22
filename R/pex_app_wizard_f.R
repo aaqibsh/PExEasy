@@ -372,7 +372,7 @@
 
 # The model ----------------------------------------------------------------------
 
-# The Markov model of a list of answers (see progress.md 10.37 for its
+# The Markov model of a list of answers (see notes/progress.md 10.37 for its
 # elements), or an error that starts with the step to change. The numbers of
 # the moves, effects, costs and qualities of life, and those of death from
 # other causes with the age at the start, are fixed parameters whose

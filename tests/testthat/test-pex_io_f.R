@@ -618,7 +618,7 @@ test_that("a budget table survives JSON and the R script, and older files open",
   expect_true(any(grepl("pex_budget_impact(results)", lines, fixed = TRUE)))
   env <- new.env()
   capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
-  expect_identical(env$model$budget, m$budget)
+  expect_equal(env$model$budget, m$budget, tolerance = 1e-12)
   expect_false(grepl("budget", pex_to_r_script(pex_test_psm()), fixed = TRUE))
 
   old <- sub(",\"budget\":\\{[^}]*\\}", "", pex_to_json(pex_test_psm(), pretty = FALSE))
@@ -645,7 +645,7 @@ test_that("analysis settings survive JSON, links and the R script, and older fil
   expect_true(any(grepl("analysis_settings = pex_analysis_settings(", lines, fixed = TRUE)))
   env <- new.env()
   capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
-  expect_identical(env$model, m)
+  expect_equal(env$model, m, tolerance = 1e-12)
   hiv <- pex_example("hiv")
   expect_false(grepl("analysis_settings", pex_to_r_script(hiv), fixed = TRUE))
   old <- sub(",\"analysis_settings\":\\{[^}]*\\}", "", pex_to_json(m, pretty = FALSE))
@@ -670,7 +670,7 @@ test_that("files, links and R scripts keep the repeated runs' choices and the PS
                     "\"Time horizon 10 years\")") %in% lines)
   env <- new.env()
   capture.output(eval(parse(text = lines[!grepl("^library\\(", lines)]), envir = env))
-  expect_identical(env$model, m)
+  expect_equal(env$model, m, tolerance = 1e-12)
   m$analysis_settings$psa_scenario <- "Gone"
   expect_true("# psa <- pex_run_psa(model, n_sim = 1000, seed = 12345)" %in%
                 strsplit(pex_to_r_script(m), "\n", fixed = TRUE)[[1]])

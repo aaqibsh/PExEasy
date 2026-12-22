@@ -2106,12 +2106,14 @@
 }
 
 # The cores available to runs on several cores (desktop only): as many as
-# future's multisession plan would use. future is looked up by name, as the
-# web build bundles each package that the code names with ::, and the web
-# version runs no simulation (D86).
+# future's multisession plan would use, counted as the plan counts them, by
+# parallelly's availableCores() (future's nbrOfWorkers() would start the
+# plan's R sessions to count them, one per core). Packages of the desktop
+# alone are looked up by name, as the web build bundles each package that
+# the code names with ::, and the web version runs no simulation (D86).
 .pex_cores_available <- function() {
-  nbr_of_workers <- getExportedValue("future", "nbrOfWorkers")
-  nbr_of_workers(getExportedValue("future", "multisession"))
+  available_cores <- getExportedValue("parallelly", "availableCores")
+  as.integer(available_cores(constraints = "connections-16"))
 }
 
 # The number of cores of a simulation's PSA or repeated runs: a whole number
