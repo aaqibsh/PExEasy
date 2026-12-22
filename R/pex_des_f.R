@@ -3022,14 +3022,15 @@ pex_event_effects <- function(model) {
   )
 }
 
-# WARDEN's article "Example for a Markov Model" as WARDEN's code writes it:
-# one patient carries the trace of four states through 30 annual cycles. Its
-# event `cycle` is named `annual`, as cycle is a reserved name. Each annual
-# event sets the rewards of the cycle it ends, which count forward, so the
-# starting cohort counts twice and cycle 30 is left out (D45; the copy of the
-# article on the website counts backward); the comparator pays cost_int. The
-# PSA distributions are the article's, except that a value of 0 (util4,
-# cost4) is fixed, as a beta or gamma distribution with mean 0 has none.
+# WARDEN's article "Example for a Markov Model" as PEx Easy's copy of it on
+# the website runs it: one patient carries the trace of four states through
+# 30 annual cycles. Its event `cycle` is named `annual`, as cycle is a
+# reserved name. Each annual event sets the rewards of the cycle it ends, so
+# they count backward, to the previous event; WARDEN's own article counts
+# them forward, so its starting cohort counts twice and cycle 30 is left out
+# (D45). The comparator pays cost_int. The PSA distributions are the
+# article's, except that a value of 0 (util4, cost4) is fixed, as a beta or
+# gamma distribution with mean 0 has none.
 .pex_example_warden_markov <- function() {
   pv <- c(util1 = 0.9, util2 = 0.75, util3 = 0.6, util4 = 0, cost1 = 1000, cost2 = 3000,
           cost3 = 6000, cost4 = 0, cost_int = 1000, max_n_cycles = 30)
@@ -3050,14 +3051,14 @@ pex_event_effects <- function(model) {
     description = paste(
       "WARDEN's example of a cohort Markov model run by its event engine: one patient",
       "carries the share of the cohort in each of four states (the trace) through 30",
-      "annual cycles, and the cost of the intervention is paid in the comparator. As in",
-      "WARDEN's own article, each cycle's costs and QALYs are counted forward from the",
-      "event that sets them, at the cycle's end, so the starting cohort counts twice and",
-      "the last cycle is left out. Backward, under Count values that accrue over time",
-      "in 2. Settings (expert view), counts each cycle once, as the copy of the article",
-      "on PEx Easy's website does."),
+      "annual cycles, and the cost of the intervention is paid in the comparator. Each",
+      "cycle's costs and QALYs are set by the event at the cycle's end, so they are",
+      "counted backward, to the previous event (Count values that accrue over time, in",
+      "2. Settings, expert view), as in the copy of the article on PEx Easy's website.",
+      "WARDEN's own article counts them forward, from each event to the next, so its",
+      "totals count the starting cohort twice and leave out the last cycle."),
     settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,
-                            comparator = "noint", patients = 1L),
+                            comparator = "noint", patients = 1L, accumulate = "backward"),
     strategies = data.frame(name = c("int", "noint"),
                             description = c("Intervention", "No intervention")),
     parameters = data.frame(

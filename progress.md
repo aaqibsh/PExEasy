@@ -24358,3 +24358,61 @@ r-universe is good go ahead".
   repository's owner, so it changes in one place; "the first two" lines
   of the dialog now hold one call written over two lines, which the
   paragraph's wording still fits. No findings.
+
+## 11.15 The email address in a new tab, and the example counted backward
+
+The user's message of 22 December 2026: "left fork network and allowed
+workflows. / is the universe part required for me to view and test the
+platform online on a openly accessible URL before announcing it. / All
+Q as recommended". G1 and G2 of PLAN.md 7.7 are decided as recommended:
+the About card's email address opens in a new tab, with both of the
+card's tests changed, and the example `warden_markov` counts backward
+now, with its test reference and its cross-check rows changed.
+
+- **Design.** (1) G1: the card's `link()` helper, which its other links
+  use, makes the `mailto:` link too, so every link of the card carries
+  `target` and `rel`, as 11.10's test asks. That test no longer expects
+  the About page's report section, a link the card dropped in 11.12;
+  11.12's test expects the email link with its attributes. (2) G2: the
+  example gets `accumulate = "backward"` (WARDEN's
+  `accum_backwards = TRUE`), so it matches PEx Easy's copy of the
+  article as corrected in 11.13, and its description says why and that
+  WARDEN's own article counts forward. The test reference
+  `pex_markov_vignette()` and the cross-check's `markov_vignette()` run
+  the corrected article, so the example still equals it exactly. The
+  guided view hides the setting; its Status panel already names it for
+  any simulation that uses it (`.pex_expert_options_used()`).
+- **Specification.** The card's email link:
+  `<a href="mailto:<address>" target="_blank" rel="noopener">`. The
+  example's settings add `accumulate = "backward"`; its totals are the
+  cohort's sums (4.00 and 6.03 undiscounted QALYs). The validation
+  file's rows of the example (its base case and its running totals by
+  year) come from the cross-check's own code; no other row changes.
+- **Plan.** The two tests of the card and the reference, as approved;
+  the card; the example and its help (`pex_example()`); the cross-check
+  script; the example's rows of the validation file, made by the
+  script's own functions in a scratch run and put in place of the old
+  lines; the article's paragraph; NEWS, D45, D152, PLAN.md
+  7.8, CLAUDE.md and the index.
+- **Plan review.** The web check opens other examples, and the app's
+  tests of the example check only the menus. The rows are put in line
+  by line, as earlier batches' rows were written by runs with other
+  number formats: rewriting the whole file would change the format of
+  rows that this batch does not touch.
+- **Results.** Against a copy of the current package in a scratch
+  library: the card's four blocks pass (22 expectations, 11.10's block
+  included); test-regression_markov.R (8), test-pex_des_f.R (109
+  tests, 1,128 expectations, the example's exact match included),
+  test-pex_io_f.R (45 tests, 1 skipped) and test-pex_app_guided_f.R
+  (16) pass. The validation file changes in 20 lines: the example's 8
+  rows of its base case and 12 of its 16 running totals (4 are the same
+  either way); its effects row comes out unchanged, and all 7,354
+  numbers agree, as before. The article knits and shows the corrected
+  totals. The function index matches. The big checks wait for the
+  trial (D144).
+- **Code review against the plan.** Each step of the plan is done; the
+  description, the help, the article and NEWS say the same thing (the
+  example counts backward, as the website's copy, and WARDEN's own
+  article counts forward). A first rewrite of the validation file
+  changed the format of rows from earlier batches; it was undone and
+  only the example's lines were put in. No findings.

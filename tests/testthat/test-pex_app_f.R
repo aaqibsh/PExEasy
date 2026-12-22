@@ -691,7 +691,6 @@ test_that("the About card gives the version, the data, the warranty, reporting a
   for (x in c("About PEx Easy", paste0("PEx Easy ", .pex_version(), " builds"),
               "runs in R on this computer", "comes with no warranty",
               paste0("https://github.com/", .pex_github_repo, "/issues"),
-              paste0(.pex_site_url, "articles/about.html#report-a-problem"),
               paste0(.pex_site_url, "articles/pexeasy_validation.html"),
               "Copyright (C) 2026 the PEx Easy authors", "Javier Sanchez Alvarez",
               "https://www.gnu.org/licenses/gpl-3.0.html")) {
@@ -728,8 +727,9 @@ test_that("the About card says who made PEx Easy", {
 test_that("the About card gives the project's address, which is DESCRIPTION's maintainer's", {
   skip_if_not_installed("shiny")
   card <- gsub("\\s+", " ", as.character(.pex_about_card()))
-  expect_match(card, paste0("write to <a href=\"mailto:", .pex_contact, "\">", .pex_contact,
-                            "</a>."), fixed = TRUE)
+  expect_match(card, paste0("write to <a href=\"mailto:", .pex_contact,
+                            "\" target=\"_blank\" rel=\"noopener\">", .pex_contact, "</a>."),
+               fixed = TRUE)
   maintainer <- read.dcf(system.file("DESCRIPTION", package = "PExEasy"),
                          fields = "Maintainer")
   expect_match(maintainer, paste0("<", .pex_contact, ">"), fixed = TRUE)

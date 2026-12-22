@@ -363,8 +363,8 @@ pex_ssd_vignette <- function(n_patients = 200L, values = list()) {
   res[[1]][[1]]
 }
 
-# WARDEN's article "Example for a Markov Model" as its code writes it (the
-# base case), run by WARDEN itself.
+# WARDEN's article "Example for a Markov Model" as PEx Easy's copy of it on
+# the website writes it (the base case, counted backward; D45), run by WARDEN.
 pex_markov_vignette <- function() {
   ca <- add_item(max_n_cycles = 30, util1 = 0.9, util2 = 0.75, util3 = 0.6, util4 = 0,
                  cost1 = 1000, cost2 = 3000, cost3 = 6000, cost4 = 0, cost_int = 1000)
@@ -411,7 +411,7 @@ pex_markov_vignette <- function() {
     npats = 1, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "noint"),
     common_all_inputs = ca, unique_pt_inputs = up, init_event_list = init,
     evt_react_list = react, util_ongoing_list = "q_default",
-    cost_ongoing_list = "c_default")), type = "message")
+    cost_ongoing_list = "c_default", accum_backwards = TRUE)), type = "message")
   res[[1]][[1]]
 }
 

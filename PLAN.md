@@ -1355,3 +1355,27 @@ link to open in the same tab. Changing a test needs your permission.
 - **None.** Pros: nothing to set up; the privacy text stays "nothing is
   counted". Cons: no way to know whether anyone uses PEx Easy, or which
   pages, or to see the download limit (F1) coming.
+
+### 7.8 Your answers, continued (22 December 2026)
+
+"left fork network and allowed workflows. / is the universe part
+required for me to view and test the platform online on a openly
+accessible URL before announcing it. / All Q as recommended / Do opine
+first quick if there's any other change you think you can do in 1 or 2
+sessions, then we can do one of those things which we postponed for
+later. We can do them now."
+
+- **Done by you:** PExEasy left the fork network, and its workflows are
+  allowed. The trial pull request follows (E8).
+- **R-universe** is not needed for the trial of the website, which runs
+  in the browser from GitHub Pages; it serves installing PEx Easy in R,
+  and you set it up after the merge, whenever you want to try that line.
+- **G1 and G2, done (11.15):** the email address on the About card opens
+  in a new tab, like the card's other links; the example `warden_markov`
+  counts each cycle once. **G3:** GoatCounter, once you have created its
+  account and sent me its code.
+- **A postponed item now (my view, for your choice):** item 8, a unit
+  for each cost (1 to 2 batches), as it prevents the likeliest silent
+  error; else item 10, a simulation's results over time in the app (1
+  batch). Items 9 and 11 take 2 to 3 batches and change little that
+  users see.

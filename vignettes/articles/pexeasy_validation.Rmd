@@ -931,10 +931,11 @@ event each year multiplies them by the strategy's transition matrix and
 adds up that year's costs and QALYs, and a condition ends the simulation
 after the last cycle. It is `pex_example("warden_markov")`, with the
 transition matrices as items and the yearly event's statements, in their
-order, as reactions. Both sides run as WARDEN's own article does, counting
-forwards, so they count the starting cohort twice (section *The cohort, one
-event per cycle*); the copy of the article on this website counts
-backwards, as the example does with `accumulate = "backward"`:
+order, as reactions. Both sides count backwards, as the copy of the article
+on this website does and as the example does with
+`accumulate = "backward"`; WARDEN's own article counts forwards, so its
+totals count the starting cohort twice (section *The cohort, one event per
+cycle*):
 
 ```{r, echo = FALSE}
 show(sim_rows[startsWith(sim_rows$model, "example_markov"), ], "WARDEN")

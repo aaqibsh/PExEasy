@@ -139,8 +139,8 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- Next (PLAN.md 7.7): user leaves the fork network, checks Actions; draft PR; merge, Pages, Issues, R-universe (D153); trial; names (F2), final checks; release; open: G1-G3
-- `example_markov.Rmd` corrected (11.13); example `warden_markov` counts forward (G2; D45; A3); About card tests conflict (G1)
+- Next (PLAN.md 7.8): draft PR (fork left, workflows on); merge, Pages, Issues, R-universe (D153); trial; names (F2), final checks; release; GoatCounter's code (G3); a postponed item (user's choice)
+- `example_markov.Rmd` and example `warden_markov` count backward (11.13, 11.15; D45; report A3)
 - WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
 - WARDEN's changing curves (D115; fix approved): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid; what PEx Easy refuses or checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`, `luck_adj()` lengths
 - WARDEN's results summaries (D116; fix approved): `ceac_des()`, PSA ICERs (means of ratios), unclear errors, `summary_results_sens()`, `evpi_des()`; PEx Easy does not call them

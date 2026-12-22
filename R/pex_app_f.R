@@ -82,9 +82,8 @@ pexeasy_app <- function(model = NULL) {
 
 # The Help page's card About PEx Easy: what it is, how data is handled, what
 # the results may be used for, where to report problems, and the license
-# notice that GPL 3 asks an interactive program to show. The project's
-# address is only in DESCRIPTION, so the card links to the website's About
-# page, which shows it.
+# notice that GPL 3 asks an interactive program to show. Every link opens in
+# a new tab, the email address's too, so that the app never leaves its page.
 .pex_about_card <- function() {
   # No space after a link, so that a full stop or comma can follow it.
   link <- function(href, text) {
@@ -122,8 +121,7 @@ pexeasy_app <- function(model = NULL) {
                         "GitHub's Issues"),
              ", which anyone can read: never post patient data, confidential prices or",
              "confidential models there. For anything private, write to",
-             shiny::tags$a(href = paste0("mailto:", .pex_contact), .pex_contact,
-                           .noWS = "after"), "."),
+             link(paste0("mailto:", .pex_contact), .pex_contact), "."),
     shiny::h6("License"),
     shiny::p("Copyright (C) 2026 the PEx Easy authors. PEx Easy includes WARDEN 2.0.6,",
              "copyright (C) Javier Sanchez Alvarez, with contributions from Gabriel Lemyre and",

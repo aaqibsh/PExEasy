@@ -630,6 +630,15 @@ later), **Open** (needs your input before going further).
   example too changes the reference of an existing test
   (`pex_markov_vignette()`) and its rows in the cross-check. A3 stands:
   WARDEN's own article is unchanged.
+- **Update (22 December 2026, 11.15).** The user's answer to G2 (PLAN.md
+  7.7), "All Q as recommended": the example `warden_markov` counts
+  backward too (`accumulate = "backward"`), so the app and the article
+  agree. The test reference `pex_markov_vignette()` and the cross-check's
+  `markov_vignette()` run the corrected article, and the example's rows
+  of the validation file were made again with the cross-check's own code:
+  its base case and its running totals by year. The guided view's Status
+  panel names the setting when the example is open, as for any model that
+  uses an option it hides.
 
 ---
 
@@ -6196,6 +6205,12 @@ later), **Open** (needs your input before going further).
   personal test)"): the name stays "PEx Easy maintainer" for the trial;
   the user gives the names before the release, and I ask for them once
   the trial is over (PLAN.md 7.7, item 13).
+- **Update (11.15):** G1 (PLAN.md 7.7), "All Q as recommended": the
+  card's email address opens in a new tab, like its other links, so the
+  app never leaves its page. Two of the card's tests changed with that
+  answer: 11.10's no longer expects the About page's report section, a
+  link the card dropped in 11.12, and 11.12's expects the email link's
+  `target` and `rel`.
 
 ### D153. Installing PEx Easy from R-universe — Adopted
 - **What:** the README and the web version's dialog for running a

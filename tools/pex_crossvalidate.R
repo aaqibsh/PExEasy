@@ -426,8 +426,8 @@ checks$warden_ssd_scenarios <- do.call(rbind, lapply(setdiff(unique(scen$scenari
 
 # WARDEN's articles example_markov and inputs_selector, their own code, and
 # PEx Easy's examples warden_markov and warden_inputs: exact.
-# WARDEN's article "Example for a Markov Model" as its code writes it (the
-# base case), run by WARDEN itself.
+# WARDEN's article "Example for a Markov Model" as PEx Easy's copy of it on
+# the website writes it (the base case, counted backward; D45), run by WARDEN.
 markov_vignette <- function() {
   ca <- add_item(max_n_cycles = 30, util1 = 0.9, util2 = 0.75, util3 = 0.6, util4 = 0,
                  cost1 = 1000, cost2 = 3000, cost3 = 6000, cost4 = 0, cost_int = 1000)
@@ -474,7 +474,7 @@ markov_vignette <- function() {
     npats = 1, n_sim = 1, psa_bool = FALSE, arm_list = c("int", "noint"),
     common_all_inputs = ca, unique_pt_inputs = up, init_event_list = init,
     evt_react_list = react, util_ongoing_list = "q_default",
-    cost_ongoing_list = "c_default")), type = "message")
+    cost_ongoing_list = "c_default", accum_backwards = TRUE)), type = "message")
   res[[1]][[1]]
 }
 
@@ -529,7 +529,7 @@ inputs_vignette <- function(sensitivity_names = NULL) {
     sensitivity_names = sensitivity_names)), type = "message")
   lapply(res, `[[`, 1L)
 }
-markov_source <- "WARDEN's article example_markov, its own code, 1 patient"
+markov_source <- "WARDEN's article example_markov, counted backward as on this website, 1 patient"
 markov_ref <- markov_vignette()
 markov_base <- pex_run(pex_example("warden_markov"))$summary
 checks$warden_markov <- ssd_rows("example_markov, base case", markov_base$strategy,
