@@ -6099,3 +6099,49 @@ later), **Open** (needs your input before going further).
   the script's 50; the block then removes its objects (a million
   patients' paths). 11.7's tests check the streams themselves against
   `parallel::nextRNGStream()`.
+
+### D152. The launch information: an About page, a card in the app and version 1.0.0 — Adopted **[discuss]**
+- **What:** one page, *About PEx Easy* (`vignettes/articles/about.Rmd`,
+  "About" in the site's menu), says what a visitor needs before using
+  PEx Easy: what it is; how finished it is, with its known limitations;
+  how each version handles data; that results come with no warranty and
+  should be checked by someone who knows the methods; how to report a
+  problem; who makes it; the license and credits; how to cite it; and
+  how to run it on a server (D150's advice). The README gives each part
+  in a sentence or two with a link to the page. The app's Help page has
+  a card *About PEx Easy* (`.pex_about_card()`) with the same parts in
+  short and the license notice, and the web version's welcome adds that
+  models stay on the computer. Issue forms for problems and ideas
+  (`.github/ISSUE_TEMPLATE/`) open with a warning that Issues are public
+  and end with a required tick that the report holds no patient data,
+  confidential prices or confidential models; blank issues are off. The
+  version is 1.0.0 (E1) and the title "Point-and-Click Decision Models
+  for Health Technology Assessment" (64 characters, under CRAN's 65):
+  the README, DESCRIPTION, `?PExEasy`, the guide and the web app's title
+  described cohort models only.
+- **Why:** D145: I give my view of the information the website needs,
+  and the user decides. GPL 3 asks an interactive program to show a
+  copyright notice, that there is no warranty, and how to read the
+  license (its "Appropriate Legal Notices"); the app showed none.
+  Visitors who open the app from a link may never see the site, so the
+  card is in the app. Issues can be read by anyone, so the forms warn
+  before anything is written.
+- **How:** the project's address lives only in DESCRIPTION's maintainer:
+  the About page shows it once it is not the placeholder
+  (`@example.com`), and the README, the card and the forms link to the
+  page's section on reporting, so the address changes in one place. The
+  site's address is `.pex_site_url`, which a test keeps equal to
+  DESCRIPTION's URL. The texts on data rest on facts checked: the web
+  build loads nothing from other hosts; a link keeps its model after the
+  # sign, which browsers do not send; the app keeps one cookie,
+  `pexeasy_view`; GitHub Pages logs each visitor's IP address for
+  security. The copyright line is "the PEx Easy authors", which names no
+  one (D145); WARDEN's notice and contributors are kept.
+- **[discuss]:** (1) the texts: the page, the README's sections, the
+  card and the forms; (2) the title; (3) the copyright line; (4) the
+  known limitations listed; (5) the website's and repository's addresses
+  carry the account's name (`aaqibsh.github.io`,
+  `github.com/aaqibsh/PExEasy`): keep them, move the repository to an
+  organization before the launch, or use a domain of the project's own;
+  (6) the project's address, once created, goes into DESCRIPTION's
+  maintainer.

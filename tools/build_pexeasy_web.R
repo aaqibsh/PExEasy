@@ -95,7 +95,7 @@ unlink(destdir, recursive = TRUE)
 shinylive::export(
   appdir, destdir, quiet = FALSE,
   template_params = list(
-    title = "PEx Easy: Markov cohort models in your browser",
+    title = "PEx Easy: decision models in your browser",
     include_before_body = paste(
       "<noscript>PEx Easy runs in your browser and needs JavaScript.</noscript>")
   )

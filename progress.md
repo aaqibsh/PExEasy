@@ -23973,3 +23973,147 @@ Results.
   averages within 0.9 standard errors, the time in state's within 2.0.
 - CLAUDE.md (7,354 numbers), D151, NEWS (four Monte Carlo standard
   errors for the EVPPI's and EVSI's).
+
+### 11.10 The launch information and version 1.0.0 (PLAN.md 6.1, D145)
+
+The user's answers: the launch is version 1.0.0 (E1); problems go to
+GitHub's Issues and to a project address that names no one, which the
+user creates and which becomes the maintainer's in DESCRIPTION (E4);
+contributors stay unnamed for now, and I give my view of the
+information the website needs, which the user decides (D145).
+
+Where things stand. The README, DESCRIPTION, `?PExEasy`, the guide's
+title and the web app's title describe cohort models only (written
+before trees and simulations); the README's list of packages stops at
+mgcv. Nothing public says how data is handled beyond "models never
+leave your computer", that results come with no warranty, or where to
+report a problem, and the app shows no license notice (GPL 3's
+"Appropriate Legal Notices" for an interactive program: a copyright
+notice, no warranty, the license and how to read it). The repository
+has no issue forms; its Issues are off. `?PExEasy` and the README do
+not mention D150's event limit, which `inst/COPYRIGHTS` lists.
+
+Facts the texts rest on, checked:
+
+- The web build bundles shiny, bslib, jsonlite and their dependencies
+  with webR and Shinylive's files (`tools/build_pexeasy_web.R`), so
+  the app loads nothing from other hosts; the app has no web fonts.
+  pkgdown's Bootstrap 5 pages load KaTeX, MathJax or Google's tag only
+  when the configuration asks (ours does not; math is MathML); the
+  home page shows the check badge from github.com.
+- Links keep the model after `#model=`, which browsers do not send.
+- The app keeps one cookie, `pexeasy_view` (guided or expert), for a
+  year (`pex-app.js`).
+- GitHub Pages logs each visitor's IP address for security (GitHub's
+  documentation of Pages, data collection).
+- No branch gh-pages exists yet, so no old pages of WARDEN's site
+  (whose local copy in the ignored docs/ has Google's tag) can stay.
+
+Design. One page holds the launch information, *About PEx Easy*
+(`vignettes/articles/about.Rmd`, "About" in the site's menu); the
+README gives each part in a sentence or two with a link to it, and
+the app's Help page has a card *About PEx Easy* with the same parts
+in short and the license notice, so that a visitor who opens the app
+from a link sees them too. The project's address lives only in
+DESCRIPTION: the About page reads it from there and shows it once it
+is not the placeholder (`@example.com`), and the README, the card and
+the issue forms link to the page's section on reporting. The web
+version's welcome adds one sentence on data. The title changes from
+cohort models to decision models, the term HTA uses for trees, Markov
+models, partitioned survival models and simulations (64 characters,
+under CRAN's 65).
+
+Specification.
+
+1. `vignettes/articles/about.Rmd`, *About PEx Easy*, in the site's
+   menu after Validation, with sections: what PEx Easy is; how
+   finished it is (1.0.0, what is complete and checked, known
+   limitations: simulations run in R, costs per cycle until each cost
+   has a unit, WARDEN's own functions' problems D114 to D116, large
+   analyses faster in R); your data (web, desktop, a server); using
+   the results (no warranty, checked by someone who knows the
+   methods, the validation article, not for one patient's care);
+   report a problem (Issues, public, no patient data or confidential
+   models; the project's address from DESCRIPTION once it is not the
+   placeholder, else a sentence that it is to come); who makes PEx
+   Easy (the maintainer is not named for now); license and credits
+   (GPL 3, WARDEN's authors, the methods of `inst/COPYRIGHTS`, the
+   packages it runs on); citing; running PEx Easy on a server (D150:
+   a time and memory limit per R process, one session per process).
+2. README: the title, the four model types, the features and the 11
+   packages of the validation; short sections Status, Your data,
+   Using the results and Report a problem, each linking to the page;
+   the WARDEN section names the event limit; README.md knitted.
+3. App, Help page: a card *About PEx Easy* (`.pex_about_card()`): the
+   version, the model types, the data (web or desktop), the results,
+   reporting (Issues and the page's section) and the license notice
+   with its link; links open in a new tab. `.pex_site_url`, the
+   website's address, kept equal to DESCRIPTION's by a test.
+4. The web version's welcome: "Your models stay on your computer:
+   PEx Easy runs in this page and sends them nowhere. Help > About PEx
+   Easy says more, with the license and how to report a problem."
+5. `.github/ISSUE_TEMPLATE/`: a form for problems and one for ideas,
+   each opening with the warning on patient data and confidential
+   models and a required tick that the report has none; blank issues
+   off; contact links to the page's reporting section and the guide.
+6. DESCRIPTION: version 1.0.0, the title "Point-and-Click Decision
+   Models for Health Technology Assessment", a description of the four
+   types; CITATION's title; `?PExEasy`'s title, description and event
+   limit; the guide's title and its first step's model types; the web
+   app's title; `inst/COPYRIGHTS`: PEx Easy's own copyright line.
+7. NEWS: the heading 1.0.0; bullets for the page and the card.
+8. D152 for the launch information, [discuss] for the user's
+   decisions; CLAUDE.md, the function index, PLAN.md.
+
+Plan.
+
+1. Tests first: the card (desktop and web texts, links, version), the
+   site's address against DESCRIPTION, the web welcome's sentence.
+2. The card, the welcome, `.pex_site_url`; the app's test files.
+3. The page, the README (knitted), the issue forms (parsed as YAML),
+   DESCRIPTION, CITATION, `?PExEasy` (redocumented), the guide, the
+   web title, COPYRIGHTS, NEWS.
+4. The site's menu; `check_pkgdown()`; the page knitted; the web
+   check in Chromium (the welcome, the card); R CMD check if
+   DESCRIPTION's changes need it (title, version).
+5. Code review; documents; commit and push; the user's decisions.
+
+Plan review. Each item has its step: items 3 and 4 in steps 1 and 2;
+items 1, 2, 5 and 6 in step 3; the menu and checks in step 4; items 7
+and 8 in steps 3 and 5. The address stays in one place (DESCRIPTION),
+the site's address in one constant with a test, the repository's in
+`.pex_github_repo` as before. Nothing runs that D144 calls big: the web
+check covers the two changed screens, and the suite runs only the app's
+test files.
+
+Results.
+
+- The red run, before the card and the welcome existed: the card's block
+  errored, the block of the Help page and the site's address failed and
+  errored, and the welcome's block failed. After them, all three pass.
+- The app's test files: `test-pex_app_guided_f.R` 16 blocks, 78
+  expectations, none failed (12 s); `test-pex_app_f.R` 138 blocks, 964
+  expectations, none failed, 1 skip as before (840 s).
+- `check_pkgdown()` finds no problem. The title is in title case, 64
+  characters, and `tools:::.check_package_description()` finds nothing.
+  `devtools::document()` changed only `man/PExEasy-package.Rd`. The page
+  and the issue forms are outside the package (`.Rbuildignore`), and the
+  three forms parse as YAML.
+- The page knits; with the placeholder maintainer, its section on
+  reporting says that a project address will be given there. README.md
+  was knitted with straight quotes (`md_extensions = "-smart"`).
+- The web check in Chromium passed every step (212 s), and now also
+  compares the welcome's 3 paragraphs and the card's 5 in the web
+  version with R's (`expected$about`, steps *start* and *About card*):
+  it passed again with them (216 s), the card from "PEx Easy 1.0.0
+  builds".
+- Code review (high), 1 finding, fixed: the texts said that a patient's
+  events "stop at 100,000", as if they were capped, and the page's
+  section on servers put the stop at the 100,000th event; the engines
+  stop the simulation with an error at the 100,001st. The page, the
+  README, `?PExEasy` and `inst/COPYRIGHTS` now say that a simulation
+  stops with an error when a patient has more than 100,000 events in a
+  strategy.
+- Not run (D144): the full suite and `R CMD check`, which passed at 11.9
+  and which these changes reach only through DESCRIPTION's text (checked
+  above); Firefox and WebKit, which the draft pull request runs.

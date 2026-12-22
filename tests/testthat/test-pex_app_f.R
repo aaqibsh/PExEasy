@@ -672,6 +672,40 @@ test_that("the dialog to run a simulation says that WARDEN's results differ from
   expect_match(html, "library(PExEasy) in place of the script's library(WARDEN)", fixed = TRUE)
 })
 
+test_that("the About card gives the version, the data, the warranty, reporting and the license", {
+  skip_if_not_installed("shiny")
+  squish <- \(x) gsub("\\s+", " ", as.character(x))
+  html <- squish(.pex_about_card())
+  for (x in c("About PEx Easy", paste0("PEx Easy ", .pex_version(), " builds"),
+              "runs in R on this computer", "comes with no warranty",
+              paste0("https://github.com/", .pex_github_repo, "/issues"),
+              paste0(.pex_site_url, "articles/about.html#report-a-problem"),
+              paste0(.pex_site_url, "articles/pexeasy_validation.html"),
+              "Copyright (C) 2026 the PEx Easy authors", "Javier Sanchez Alvarez",
+              "https://www.gnu.org/licenses/gpl-3.0.html")) {
+    expect_match(html, x, fixed = TRUE)
+  }
+  expect_no_match(html, "runs in your browser", fixed = TRUE)
+  links <- regmatches(html, gregexpr("<a [^>]*>", html))[[1]]
+  expect_length(links, 4L)
+  expect_true(all(grepl("target=\"_blank\"", links) & grepl("rel=\"noopener\"", links)))
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  web <- squish(.pex_about_card())
+  for (x in c("runs in your browser", "after the # sign", "pexeasy_view", "IP address")) {
+    expect_match(web, x, fixed = TRUE)
+  }
+  expect_no_match(web, "runs in R on this computer", fixed = TRUE)
+})
+
+test_that("the Help page holds the About card, and the website's address is DESCRIPTION's", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  expect_match(as.character(.pex_ui()), "About PEx Easy", fixed = TRUE)
+  url <- read.dcf(system.file("DESCRIPTION", package = "PExEasy"), fields = "URL")
+  expect_match(url, .pex_site_url, fixed = TRUE)
+})
+
 test_that("the web sources check, save and script simulations without the installed package", {
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
                       full.names = TRUE)

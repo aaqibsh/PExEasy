@@ -1,0 +1,25 @@
+name: Suggest an improvement
+description: A feature, an analysis or a change that would help.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Never post patient data, confidential prices or confidential models here.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The model or analysis it is for, and how you do it now.
+  - type: checkboxes
+    id: confidential
+    attributes:
+      label: Confidential information
+      options:
+        - label: This suggestion holds no patient data, confidential prices or confidential models.
+          required: true

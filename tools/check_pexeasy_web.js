@@ -8,8 +8,9 @@
 // webkit (of Safari).
 //
 // The built app is served on this computer only and opened in the headless
-// browser, where the check does what a visitor would: it opens three
-// examples, one of them a decision tree, runs the one-way analysis of two of
+// browser, where the check does what a visitor would: it reads the welcome
+// and the Help page's card About PEx Easy (D152), opens three examples, one
+// of them a decision tree, runs the one-way analysis of two of
 // them, reads a tornado diagram at the pointer, runs a PSA, reads its
 // acceptability curves at the pointer, downloads the report and the methods,
 // saves the model and opens it again, makes a survival curve from its
@@ -214,13 +215,19 @@ async function findApp(page) {
 }
 
 // Opens the page, waits for the app and chooses the expert view in the
-// welcome dialog. Returns the app's frame.
-async function startApp(page, url) {
+// welcome dialog, after checking its paragraphs if given. Returns the app's
+// frame.
+async function startApp(page, url, welcome = null) {
   await page.goto(url);
   const frame = await waitUntil("the app to start", () => findApp(page), (f) => f !== null,
                                START_TIMEOUT);
   await waitUntil("the welcome dialog", () => frame.evaluate(() =>
     document.querySelector("#pex-welcome.show") !== null), (shown) => shown);
+  if (welcome !== null) {
+    await waitUntil("R's paragraphs in the welcome " + show(welcome),
+                    () => paragraphs(frame, "#pex-welcome .modal-body"),
+                    (p) => same(p, welcome));
+  }
   await frame.click('#pex-welcome button[data-pex-view="expert"]');
   await waitUntil("the expert view", () => frame.evaluate(() =>
     document.documentElement.classList.contains("pex-view-expert") &&
@@ -287,6 +294,19 @@ async function readPlot(page, frame, id, lines, idle, down = false) {
   await waitUntil(show(idle) + " under " + id, read, (text) => text === idle);
   return found;
 }
+
+// The texts of the paragraphs in the element the selector finds, or in the
+// card of that header, with runs of spaces made one, as R's (D152); null
+// until exactly one is shown.
+const paragraphs = (frame, selector, header = null) => frame.evaluate(([selector, header]) => {
+  const found = Array.from(document.querySelectorAll(selector)).filter((box) => {
+    const title = box.querySelector(".card-header");
+    return header === null || (title !== null && title.textContent.trim() === header);
+  });
+  if (found.length !== 1 || found[0].offsetParent === null) return null;
+  return Array.from(found[0].querySelectorAll("p"),
+                    (p) => p.textContent.replace(/\s+/g, " ").trim());
+}, [selector, header]);
 
 const modelName = (frame) => frame.evaluate(() => document.getElementById("set_name").value);
 
@@ -382,12 +402,12 @@ async function main() {
   }
   const expected = JSON.parse(fs.readFileSync(expectedFile, "utf8"));
   for (const key of ["hiv", "thr", "tree", "psa", "curve", "figure", "traced", "samples",
-                     "external", "simulation", "link_note"]) {
+                     "external", "simulation", "link_note", "about"]) {
     if (!(key in expected)) {
       fail(expectedFile + " has no " + key + ": write it with tools/check_pexeasy_web.R.");
     }
   }
-  const { hiv, thr, tree, psa, curve, figure, traced, samples, external } = expected;
+  const { hiv, thr, tree, psa, curve, figure, traced, samples, external, about } = expected;
   const browserType = loadPlaywright()[engine];
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pexeasy-web-check-"));
   const t0 = Date.now();
@@ -408,8 +428,15 @@ async function main() {
     let frame, saved, link;
 
     await run("start", async () => {
-      frame = await startApp(page, url);
-      return "the app started and the expert view was chosen";
+      frame = await startApp(page, url, about.welcome);
+      return "the app started, its welcome as R's, and the expert view was chosen";
+    });
+    await run("About card", async () => {
+      await openTab(frame, "Help");
+      const card = await waitUntil("R's paragraphs in the card About PEx Easy " +
+                                   show(about.card), () => paragraphs(frame, ".card",
+                                   "About PEx Easy"), (p) => same(p, about.card));
+      return "its " + card.length + " paragraphs as R's, from " + show(card[0].split(",")[0]);
     });
     await run("HIV example", async () => {
       await openExample(frame, "hiv", hiv);

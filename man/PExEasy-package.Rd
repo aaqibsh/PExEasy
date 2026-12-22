@@ -4,11 +4,14 @@
 \name{PExEasy-package}
 \alias{PExEasy}
 \alias{PExEasy-package}
-\title{PExEasy: point-and-click cohort models for health technology assessment}
+\title{PExEasy: point-and-click decision models for health technology assessment}
 \description{
-PEx Easy builds, checks and analyzes Markov cohort models and partitioned
-survival models, in a browser app (\code{\link[=run_pexeasy]{run_pexeasy()}}) or with R functions
-(start with \code{\link[=pex_example]{pex_example()}}, \code{\link[=pex_run]{pex_run()}} and the article \emph{PEx Easy}).
+PEx Easy builds, checks and analyzes Markov models, partitioned survival
+models, decision trees and patient-level simulations, in a browser app
+(\code{\link[=run_pexeasy]{run_pexeasy()}}) or with R functions (start with \code{\link[=pex_example]{pex_example()}},
+\code{\link[=pex_run]{pex_run()}} and the article \emph{PEx Easy}). The article \emph{About PEx Easy} on
+the package's website gives its status, how data is handled, where to
+report problems and its license.
 }
 \section{WARDEN}{
 
@@ -20,7 +23,9 @@ its discrete event simulation engine (\code{\link[=run_sim]{run_sim()}}), helper
 WARDEN's code is unchanged except that its compiled code is registered
 under PExEasy's name and that each simulated patient draws random numbers
 from a stream of its own (see \code{\link[=run_sim]{run_sim()}}), so simulations give other
-numbers than WARDEN's. \code{system.file("COPYRIGHTS", package = "PExEasy")}
+numbers than WARDEN's, and that a simulation stops with an error when a
+patient has more than 100,000 events in a strategy.
+\code{system.file("COPYRIGHTS", package = "PExEasy")}
 lists the files that come from WARDEN and the methods PEx Easy
 reimplements from other work, and \code{citation("PExEasy")} cites both
 packages.

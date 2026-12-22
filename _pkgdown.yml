@@ -17,6 +17,8 @@ navbar:
       href: articles/pexeasy.html
     - text: "Validation"
       href: articles/pexeasy_validation.html
+    - text: "About"
+      href: articles/about.html
     - text: "Reference"
       href: reference/index.html
     - text: "WARDEN engine"

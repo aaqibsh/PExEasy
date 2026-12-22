@@ -305,7 +305,12 @@
                             "explains each step and hides a few advanced options; the",
                             "expert view shows every option, with less text."),
                    shiny::p("Both build the same models and give the same results, and",
-                            "you can switch at any time at the top of the page.")),
+                            "you can switch at any time at the top of the page."),
+                   if (isTRUE(getOption("pexeasy.web"))) {
+                     shiny::p("Your models stay on your computer: PEx Easy runs in this page",
+                              "and sends them nowhere. Help > About PEx Easy says more, with",
+                              "the license and how to report a problem.")
+                   }),
         shiny::div(class = "modal-footer",
                    shiny::tags$button(type = "button", class = "btn btn-primary",
                                       `data-pex-view` = "guided", "Guided view"),

@@ -55,9 +55,10 @@ pexeasy_app <- function(model = NULL) {
   shiny::shinyApp(.pex_ui(), .pex_server(model))
 }
 
-# The GitHub repository that PEx Easy installs from, that of DESCRIPTION's
-# URL (a test keeps them the same).
+# The GitHub repository that PEx Easy installs from, and the website, both
+# in DESCRIPTION's URL (tests keep them the same).
 .pex_github_repo <- "aaqibsh/PExEasy"
+.pex_site_url <- "https://aaqibsh.github.io/PExEasy/"
 
 # What the web version shows where a simulation's results would be: it
 # builds, checks and saves simulations, which run in R on the user's
@@ -73,6 +74,59 @@ pexeasy_app <- function(model = NULL) {
   "patient data. The link has no password and does not expire, and it stays in browser",
   "histories and in the emails and chats it is sent in. Share it only with people who",
   "may see the model.")
+
+# The Help page's card About PEx Easy: what it is, how data is handled, what
+# the results may be used for, where to report problems, and the license
+# notice that GPL 3 asks an interactive program to show. The project's
+# address is only in DESCRIPTION, so the card links to the website's About
+# page, which shows it.
+.pex_about_card <- function() {
+  # No space after a link, so that a full stop or comma can follow it.
+  link <- function(href, text) {
+    shiny::tags$a(href = href, target = "_blank", rel = "noopener", text, .noWS = "after")
+  }
+  data <- if (isTRUE(getOption("pexeasy.web"))) {
+    shiny::p("This version runs in your browser: R and the app run inside this page, whose",
+             "files come from GitHub Pages. The models, files and figures you open are read",
+             "here and sent nowhere, and a link keeps its model after the # sign, which",
+             "browsers do not send to the website. GitHub records the IP address of each",
+             "visit, as its documentation says, and the app keeps one cookie, pexeasy_view,",
+             "for your choice of view. Nothing else is kept when you close the page, so save",
+             "your model first.")
+  } else {
+    shiny::p("This version runs in R on this computer, or on the server of whoever hosts",
+             "it: the models, files and figures you open stay there.")
+  }
+  bslib::card(
+    bslib::card_header("About PEx Easy"),
+    shiny::p(paste0("PEx Easy ", .pex_version(), " builds,"), "checks and analyzes decision",
+             "models for health technology assessment: Markov models, partitioned survival",
+             "models, decision trees and patient-level simulations."),
+    shiny::h6("Your data"),
+    data,
+    shiny::h6("Using the results"),
+    shiny::p("PEx Easy comes with no warranty. Its results are only as good as the model and",
+             "its inputs: have them checked by someone who knows the methods before they",
+             "inform a decision. The",
+             link(paste0(.pex_site_url, "articles/pexeasy_validation.html"),
+                  "validation article"),
+             " shows what has been checked against published models and other R packages."),
+    shiny::h6("Report a problem"),
+    shiny::p("In", link(paste0("https://github.com/", .pex_github_repo, "/issues"),
+                        "GitHub's Issues"),
+             ", which anyone can read: never post patient data, confidential prices or",
+             "confidential models there. For anything private, write to the address on the",
+             link(paste0(.pex_site_url, "articles/about.html#report-a-problem"),
+                  "website's About page"), "."),
+    shiny::h6("License"),
+    shiny::p("Copyright (C) 2026 the PEx Easy authors. PEx Easy includes WARDEN 2.0.6,",
+             "copyright (C) Javier Sanchez Alvarez, with contributions from Gabriel Lemyre and",
+             "Valerie Aponte Ribero. PEx Easy is free software: you can share it and change it",
+             "under the terms of the",
+             link("https://www.gnu.org/licenses/gpl-3.0.html",
+                  "GNU General Public License, version 3 or later"),
+             ". It comes with no warranty, to the extent permitted by law."))
+}
 
 # The web version's dialog for running a simulation in R on the user's
 # computer (D146): the model file opened in PEx Easy, for every result and
@@ -2238,7 +2292,8 @@ pexeasy_app <- function(model = NULL) {
                   shiny::p("Calculations are computed once per run, with the functions",
                            "above. The formulas of items and reactions are computed",
                            "for one patient at a time, by WARDEN, and can use these:"),
-                  .pex_des_formula_help())))
+                  .pex_des_formula_help()),
+      .pex_about_card()))
 
   bslib::page_navbar(
     title = "PEx Easy",

@@ -126,6 +126,17 @@ test_that("the view switch and the welcome dialog are buttons, not inputs", {
                 1L)
 })
 
+test_that("the web version's welcome says that models stay on the computer", {
+  skip_if_not_installed("shiny")
+  squish <- \(x) gsub("\\s+", " ", as.character(x))
+  expect_no_match(squish(.pex_welcome()), "sends them nowhere", fixed = TRUE)
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_match(squish(.pex_welcome()),
+               paste("Your models stay on your computer: PEx Easy runs in this page and",
+                     "sends them nowhere. Help &gt; About PEx Easy says more"), fixed = TRUE)
+})
+
 test_that(".pex_expert_options_used lists the expert options a model uses", {
   expect_identical(.pex_expert_options_used(pex_example("hiv")), character(0))
   expect_identical(.pex_expert_options_used(pex_example("thr")),

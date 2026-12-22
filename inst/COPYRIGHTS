@@ -1,10 +1,13 @@
-PExEasy: copyright and licence notices
+PExEasy: copyright and license notices
 ======================================
+
+PEx Easy's own code and documentation, everything in PExEasy that section 1
+does not list: Copyright (C) 2026 the PEx Easy authors.
 
 PExEasy is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free
 Software Foundation, either version 3 of the License, or (at your option)
-any later version. The licence is in LICENSE.md in the source repository
+any later version. The license is in LICENSE.md in the source repository
 and at <https://www.gnu.org/licenses/gpl-3.0.html>.
 
 
@@ -16,7 +19,7 @@ EveNts, version 2.0.6 (commit 85f7344 of
 <https://github.com/jsanchezalv/WARDEN>, 24 July 2026).
 Copyright (C) Javier Sanchez Alvarez, with contributions from Gabriel
 Lemyre and Valerie Aponte Ribero.
-Licence: GPL (>= 3). <https://CRAN.R-project.org/package=WARDEN>
+License: GPL (>= 3). <https://CRAN.R-project.org/package=WARDEN>
 
 PExEasy includes these files from WARDEN:
 
@@ -63,10 +66,11 @@ Changes made to these files for PExEasy (December 2026):
   stay below R's largest integer went with them: the seed is checked as
   set.seed() takes it (validate.R, with a notice at its top), and the
   regression tests expect the numbers that the streams give.
-- A patient's events in a strategy stop at 100,000, with a message that
-  names the likely causes (run_engine.R and run_engine_constrained.R): a
-  reaction that schedules events again and again, or a model where no
-  event ends the simulation, would otherwise run for ever.
+- A simulation stops when a patient has more than 100,000 events in a
+  strategy, with a message that names the likely causes (run_engine.R
+  and run_engine_constrained.R): a reaction that schedules events again
+  and again, or a model where no event ends the simulation, would
+  otherwise run for ever.
 - The tests and articles load PExEasy instead of WARDEN, and each article
   says that it comes from WARDEN and that its simulations' results differ
   from those of WARDEN's article; the article on constrained models has a

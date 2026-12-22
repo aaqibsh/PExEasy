@@ -18,7 +18,8 @@
 # the curve traced on another by its color, a set of samples read from a file
 # with the PSA that draws it, a PSA made elsewhere read from files, the model
 # file and R script that Run simulation gives for a simulation opened from a
-# file (D146), and the note shown with a link (D73).
+# file (D146), the note shown with a link (D73), and the paragraphs of the
+# welcome and of the Help page's card About PEx Easy (D152).
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in each engine in turn, headless, and compares; each engine is checked even
 # when an earlier one failed. The exit status is 0 when every check passes in
@@ -239,6 +240,20 @@ main <- function(args) {
   expected$hiv$saved_file <- normalizePath(saved_file)
   # The note shown with a link, before it can be copied (D73).
   expected$link_note <- .pex_share_warning
+  # The paragraphs of the welcome and of the Help page's card About PEx Easy
+  # as the web version writes them, the card's with the version (D152): the
+  # text of each <p>, without its tags and with runs of spaces made one.
+  web_paragraphs <- function(tag) {
+    old <- options(pexeasy.web = TRUE)
+    on.exit(options(old))
+    html <- as.character(tag())
+    p <- regmatches(html, gregexpr("(?s)<p( [^>]*)?>.*?</p>", html, perl = TRUE))[[1L]]
+    p <- gsub("<[^>]+>", "", p)
+    p <- gsub("&lt;", "<", gsub("&gt;", ">", p, fixed = TRUE), fixed = TRUE)
+    trimws(gsub("\\s+", " ", gsub("&amp;", "&", p, fixed = TRUE)))
+  }
+  expected$about <- list(welcome = web_paragraphs(.pex_welcome),
+                         card = web_paragraphs(.pex_about_card))
 
   # A Weibull curve made on page 6a (A curve from its parameters) while the
   # THR model is open, with the card's other choices as the page first shows

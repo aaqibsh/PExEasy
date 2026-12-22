@@ -3,7 +3,7 @@ bibentry(
   header = paste("PExEasy includes the code of WARDEN. To cite it, please",
                  "cite PEx Easy and, for its discrete event simulation",
                  "engine or as the source of included code, WARDEN:"),
-  title = "{PExEasy}: Point-and-Click Cohort Models for Health Technology Assessment",
+  title = "{PExEasy}: Point-and-Click Decision Models for Health Technology Assessment",
   author = person("PEx Easy maintainer"),
   year = "2026",
   note = paste("R package version", meta$Version),

@@ -829,6 +829,13 @@ batch is one pass of the workflow, from design to commit.
    placeholder maintainer needs public wording too: DESCRIPTION and the
    citation name "PEx Easy maintainer", with a note that it is a
    placeholder, and the website's authors page and citation show them.
+   **Drafted (11.10, D152):** a page *About PEx Easy* on the website
+   ("About" in its menu), a card of the same name on the app's Help page
+   with the license notice, short sections in the README that link to
+   the page, forms for GitHub's Issues, and version 1.0.0 with the title
+   "Point-and-Click Decision Models for Health Technology Assessment".
+   The project's address goes only in DESCRIPTION, and the page shows it
+   from there. Your decisions are D152's [discuss] items.
 5. **Your steps:** turn on Actions before the trial (E8); create the
    project email address, naming no one (E4); approve the web version;
    merge into `main` (or ask me to); turn on Pages and Issues.
