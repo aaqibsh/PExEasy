@@ -2051,6 +2051,10 @@
     plan <- getExportedValue("future", "plan")  # by name: see .pex_cores_available()
     old_plan <- plan("list")
     on.exit(plan(old_plan), add = TRUE)
+    # SIGPIPE is ignored until the plan's restore has stopped the workers, so
+    # that a failed write to one cannot crash R on a Mac (src/pex_signals.cpp).
+    on.exit(pex_ignore_sigpipe_cpp(FALSE), add = TRUE)
+    pex_ignore_sigpipe_cpp(TRUE)
   }
   old_options <- options()
   old_namespaces <- loadedNamespaces()

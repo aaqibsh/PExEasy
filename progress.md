@@ -24694,3 +24694,62 @@ on this branch, each fix shown failing and then passing before its push.
    here). parallelly's `availableCores()`, which the plan counts with,
    takes 0.1 s and starts none; parallelly is installed with future, and
    listing it in Imports waits for the user's permission.
+12. **SIGPIPE ignored while simulations run on several cores (the cause
+   of the macOS crash, found)**. Here, once R's SIGPIPE handler has
+   raised its error ("ignoring SIGPIPE signal") and the error is caught,
+   the signal stays blocked on R's thread (SigBlk of `/proc/self/status`
+   before and after): R leaves the handler with `siglongjmp()` to a
+   `sigsetjmp(x, 0)`, which does not restore the signal mask. macOS
+   raises SIGPIPE for the process (`psignal()` in XNU's
+   `uipc_syscalls.c`, `sys_socket.c` and `sys_generic.c`) and gives such
+   a signal to the first thread, in the order the threads were created,
+   that does not block it (`get_signalthread()`, `kern_sig.c`). So on a
+   Mac, once a failed write to a worker has raised R's error on R's
+   thread (caught by future), the next goes to another thread, such as
+   later's timer, where R's handler crashes R: the stack of the crash
+   report. Linux raises the signal on the thread that wrote, where it
+   waits while blocked. Spec: while PEx Easy runs a simulation on
+   several cores, from the start of the run to the end of the plan's
+   restore, which stops the workers, a failed write to a worker raises
+   no signal and fails with the error that future handles; after it,
+   SIGPIPE is handled as before. Windows has no SIGPIPE. Plan:
+   `src/pex_signals.cpp`, PEx Easy's own: `pex_ignore_sigpipe_cpp()`
+   has SIGPIPE ignored, keeping the action it had, or puts that action
+   back; `pex_sigpipe_ignored_cpp()` says whether it is ignored (for the
+   test); neither does anything on Windows; `Rcpp::compileAttributes()`.
+   `.pex_des_call()` has it ignored once the plan is kept and puts it
+   back after the plan's restore, so the workers stop first. A new test:
+   with `run_sim_parallel()` and future's `plan()` mocked to record it,
+   the signal is ignored in the run and in the plan's restore, and not
+   before or after. A sentence in the PSA's bullet of NEWS and a line in
+   D86. Review of the plan: an ignored signal is dropped for every
+   thread, and the write fails as it does on Linux, which future turns
+   into an error of the worker; workers started meanwhile inherit the
+   ignored signal across exec, but R sets its handler as it starts
+   (`init_signal_handlers()`); an interrupt or an error in the run still
+   runs the `on.exit()` calls; the session's other writes, such as
+   Shiny's to the browser, fail with an error rather than the signal for
+   that time; the cost is two system calls a run.
+   Done (22 December 2026): the test failed before the fix (no such
+   function) and passes after it. A second test, from the review, keeps
+   a session that has no seed without one: Rcpp's wrappers save R's
+   random state unless exported with `rng = false`, which made a seed
+   before `.pex_des_call()` noted that there was none. In a separate R
+   process, writes to a worker whose process had been stopped failed
+   with "error writing to connection" while SIGPIPE was ignored, and
+   nothing stayed blocked; with R's own handler, the second failed with
+   "ignoring SIGPIPE signal" and left SIGPIPE blocked on R's thread
+   (`/proc/self/status`), so the signal of the third stayed pending
+   there, where on a Mac it goes to another thread. The new file
+   compiles without warnings of its own under `-Wall -Wextra -pedantic`.
+   On the installed fix, test-pex_des_f.R (111 tests),
+   test-RcppExports.R (11, of which 5 skipped, D115),
+   test-calculator_f.R (14, of which 4 skipped, D114),
+   test-PExEasy-package.R and test-run_sim_parallel.R passed, with
+   SIGPIPE handled as before at the end. Not covered: WARDEN's
+   `run_sim_parallel()` called directly, which leaves its workers
+   running after it returns (on a Mac it would take two failed writes).
+   The macOS job of c0f8d0f never ran, as GitHub had no runner for it
+   ("not acquired by Runner of type hosted"); the next push runs the
+   temporary step, which shows whether a SIGPIPE comes outside PEx
+   Easy's runs.

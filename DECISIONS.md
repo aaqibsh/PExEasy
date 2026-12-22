@@ -2754,7 +2754,14 @@ later), **Open** (needs your input before going further).
   session loads the installed PExEasy, so several cores need the session to
   run that copy too (`library(PExEasy)`): under `devtools::load_all()` the
   cores would run the installed code, not the source, and lose the internal
-  functions that `load_all()` attaches (found in testing).
+  functions that `load_all()` attaches (found in testing). From
+  2026-12-22 (11.16), SIGPIPE is ignored from the start of such a run to
+  the end of the plan's restore, which stops the cores' R sessions
+  (`src/pex_signals.cpp`, PEx Easy's own). On a Mac, once R has caught
+  its own error for a SIGPIPE, the signal stays blocked on R's thread,
+  and the next goes to another thread, such as later's timer, where R's
+  handler crashes R (the macOS checks on GitHub); ignored, a failed write
+  to a core is an error that future handles.
 - **Phase 2j, patients drawn from the patient data (2026-12-13):** the
   settings `patient_rows` (in order, the default; with or without
   replacement) and `patient_weight` (equal weights or a variable of the

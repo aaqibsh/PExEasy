@@ -510,6 +510,14 @@ get_event_cpp <- function(ptr, patient_id, event_name) {
     .Call(`_PExEasy_get_event_cpp`, ptr, patient_id, event_name)
 }
 
+pex_ignore_sigpipe_cpp <- function(ignore) {
+    invisible(.Call(`_PExEasy_pex_ignore_sigpipe_cpp`, ignore))
+}
+
+pex_sigpipe_ignored_cpp <- function() {
+    .Call(`_PExEasy_pex_sigpipe_ignored_cpp`)
+}
+
 create_discrete_resource_cpp <- function(n, lifo = FALSE, max_queue_capacity = -1L, allow_multiple_queue = TRUE) {
     .Call(`_PExEasy_create_discrete_resource_cpp`, n, lifo, max_queue_capacity, allow_multiple_queue)
 }

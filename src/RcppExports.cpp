@@ -354,6 +354,24 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// pex_ignore_sigpipe_cpp
+void pex_ignore_sigpipe_cpp(bool ignore);
+RcppExport SEXP _PExEasy_pex_ignore_sigpipe_cpp(SEXP ignoreSEXP) {
+BEGIN_RCPP
+    Rcpp::traits::input_parameter< bool >::type ignore(ignoreSEXP);
+    pex_ignore_sigpipe_cpp(ignore);
+    return R_NilValue;
+END_RCPP
+}
+// pex_sigpipe_ignored_cpp
+bool pex_sigpipe_ignored_cpp();
+RcppExport SEXP _PExEasy_pex_sigpipe_ignored_cpp() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(pex_sigpipe_ignored_cpp());
+    return rcpp_result_gen;
+END_RCPP
+}
 // create_discrete_resource_cpp
 SEXP create_discrete_resource_cpp(int n, bool lifo, int max_queue_capacity, bool allow_multiple_queue);
 RcppExport SEXP _PExEasy_create_discrete_resource_cpp(SEXP nSEXP, SEXP lifoSEXP, SEXP max_queue_capacitySEXP, SEXP allow_multiple_queueSEXP) {
@@ -746,6 +764,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_PExEasy_queue_size_cpp", (DL_FUNC) &_PExEasy_queue_size_cpp, 2},
     {"_PExEasy_has_event_cpp", (DL_FUNC) &_PExEasy_has_event_cpp, 4},
     {"_PExEasy_get_event_cpp", (DL_FUNC) &_PExEasy_get_event_cpp, 3},
+    {"_PExEasy_pex_ignore_sigpipe_cpp", (DL_FUNC) &_PExEasy_pex_ignore_sigpipe_cpp, 1},
+    {"_PExEasy_pex_sigpipe_ignored_cpp", (DL_FUNC) &_PExEasy_pex_sigpipe_ignored_cpp, 0},
     {"_PExEasy_create_discrete_resource_cpp", (DL_FUNC) &_PExEasy_create_discrete_resource_cpp, 4},
     {"_PExEasy_discrete_resource_size_cpp", (DL_FUNC) &_PExEasy_discrete_resource_size_cpp, 1},
     {"_PExEasy_discrete_resource_queue_size_cpp", (DL_FUNC) &_PExEasy_discrete_resource_queue_size_cpp, 1},

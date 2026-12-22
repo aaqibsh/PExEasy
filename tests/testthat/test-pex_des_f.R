@@ -1325,6 +1325,34 @@ test_that("cores must be a whole number up to the cores available, and one in th
   expect_error(pex_replicate(m, n = 2, cores = 2), "web version")
 })
 
+test_that("a simulation on several cores ignores SIGPIPE until its workers stop", {
+  skip_on_os("windows")
+  skip_if(pex_sigpipe_ignored_cpp(), "SIGPIPE is ignored in this R session already")
+  seen <- logical()
+  local_mocked_bindings(plan = function(...) {
+    seen <<- c(seen, plan = pex_sigpipe_ignored_cpp())
+    invisible(NULL)
+  }, .package = "future")
+  local_mocked_bindings(run_sim_parallel = function(...) {
+    seen <<- c(seen, run = pex_sigpipe_ignored_cpp())
+    stop("no workers in this test")
+  })
+  expect_error(.pex_des_call(list(), cores = 2L), "no workers in this test")
+  expect_identical(seen, c(plan = FALSE, run = TRUE, plan = TRUE))
+  expect_false(pex_sigpipe_ignored_cpp())
+})
+
+test_that("a simulation on several cores leaves a session without a seed without one", {
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit(if (had) assign(".Random.seed", old, envir = globalenv()))
+  if (had) rm(".Random.seed", envir = globalenv())
+  local_mocked_bindings(plan = function(...) invisible(NULL), .package = "future")
+  local_mocked_bindings(run_sim_parallel = function(...) stop("no workers in this test"))
+  expect_error(.pex_des_call(list(), cores = 2L), "no workers in this test")
+  expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+})
+
 test_that("several cores give a simulation's PSA and repeated runs the results of one core", {
   skip_on_cran()
   installed <- find.package("PExEasy", lib.loc = .libPaths(), quiet = TRUE)

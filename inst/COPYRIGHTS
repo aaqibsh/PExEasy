@@ -51,7 +51,8 @@ Changes made to these files for PExEasy (December 2026):
 
 - The compiled code is registered as PExEasy instead of WARDEN
   (PExEasy-package.R, and RcppExports.R and RcppExports.cpp regenerated
-  by Rcpp::compileAttributes()).
+  by Rcpp::compileAttributes(), which also adds the functions of PEx
+  Easy's own src/pex_signals.cpp).
 - Each simulation and each patient draws from a random number stream of
   its own (run_sim.R, run_sim_parallel.R, run_engine.R and
   run_engine_constrained.R, each with a notice at its top): from the state
