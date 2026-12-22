@@ -23648,3 +23648,79 @@ patient are 0.062615 and 0.0167525 (were 0.062635 and 0.01676), z -0.24
 and -0.25 (the table above), the other six numbers the same; the CSV
 holds these rows. Against them, the old engine's revisions stay 3.7
 (Standard) and 3.0 (NP1) standard errors above hesim's.
+
+### 11.9 The testing step, once (PLAN.md 5.2 step 5, 6.1 items 1 and 2)
+
+The user's answers: the big tests run once, before the web version is
+approved, so that later changes come before going online (D144); a
+focused security review of what the public website opens to strangers
+(6.1, item 1); then a draft pull request into PExEasy's `main` once the
+user has turned on Actions, its failures fixed before the merge (E8).
+
+Where things stand. Since 10.63's full suite (54 blocks failing or
+stopping, all items of 5.1), 11.1 to 11.8 changed the package and its
+tests with only the changed blocks run (D144): the 76 test changes
+of 5.1 and 11.4, simulation models on the web, the link's note, the web
+check in three engines, the rounding step at a limit, a random stream
+for each patient (which changes every simulation's numbers) and hesim's
+individual-level model. The CSV's simulation rows are from before 11.7.
+
+Design. The four long runs go in the background, two or three at a
+time on the container's four cores, after one `load_all()` has
+compiled the C++ code, so that no two runs compile it at once; the
+reviews are read meanwhile. A finding is fixed in the code, with a test
+written first where the fix changes what the code does; a failing test
+is fixed by the implementation, and a test that looks wrong goes to the
+user (CLAUDE.md). After the fixes, what they touch runs again, then the
+suite once more.
+
+Specification.
+
+1. The full suite, `devtools::test()` with `LANG=C.UTF-8` (the C
+   locale's own blocks set it themselves, D135): every block passes or
+   skips with its reason; the 54 blocks of 10.63 pass.
+2. The blocks that need several cores, which skip under `load_all()`:
+   the package installed in a scratch library, then
+   `testthat::test_file(load_package = "installed")` on
+   `test-pex_des_f.R` and `test-run_sim_parallel.R`.
+3. `R CMD build`, which builds WARDEN's vignette, then
+   `R CMD check --no-manual --no-tests` with
+   `_R_CHECK_FORCE_SUGGESTS_=false`: no error or warning, and notes only
+   from the container (the installed size). `pkgdown::check_pkgdown()`.
+4. The full cross-check (`tools/pex_crossvalidate.R`, the scratch
+   libraries): every row agrees, and the CSV is written again; its
+   simulation rows change with 11.7's streams, the rest as before. The
+   validation article knits with it, and numbers its text quotes match.
+5. The web check in Chromium (`Rscript tools/check_pexeasy_web.R`):
+   every step passes. Firefox's and Safari's engines run on GitHub, at
+   the pull request.
+6. A code review (high) of the changes since 10.63 (`60638cd..HEAD`:
+   `R/`, `src/`, `inst/`, `tools/`).
+7. A security review of what a stranger's file or link reaches: the
+   formulas' sandbox (Markov, survival and simulation formulas, the
+   `[[` of 5.1 item 66), model files and links (reading, sizes,
+   decompression, types), the HTML report and the methods (escaping,
+   no scripts), the R scripts the app writes (text written into code),
+   the files the app reads (samples, a PSA, curves' points) and the
+   digitizer's image.
+8. Fixes as above; NEWS for what users see; the documents; commit and
+   push. Then the draft pull request, once Actions are on.
+
+Plan.
+
+1. `load_all()`; then in the background the suite, the cross-check
+   and the package's build and check.
+2. Meanwhile, the code review of item 6.
+3. Then the several-core blocks, the web check, `check_pkgdown()` and
+   the article.
+4. The security review of item 7.
+5. Fixes, each with its test; the affected files, then the suite
+   again, and the checks that the fixes touch.
+6. Documents, commit, push; ask about Actions; the pull request.
+
+Plan review. Each item of the specification has its step: items 1
+and 4 in step 1 (the cross-check's article in 3), items 2, 3 and 5 in
+steps 1 and 3, item 6 in step 2, item 7 in step 4, item 8 in steps 5
+and 6. D144 holds: the big runs happen now, once, and only fixes run
+things again. The order puts the long runs first, so that their
+findings and the reviews' are fixed together.
