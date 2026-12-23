@@ -98,18 +98,21 @@ the downloads.
 
 *Build a model step by step*, in the *Start from* card of *1. Start*, is
 for those new to these models. It asks for what a researcher knows, in the
-words of their sources, and builds a Markov model from the answers in
-eight steps:
+words of their sources, and builds a Markov model or a patient-level
+simulation from the answers in eight steps:
 
 1. The name of the model and the strategies to compare, the first being
    what is done today.
 2. The health states, from the best health to death, starting from a
    common shape (alive or dead; healthy, sick or dead; stages of a disease;
    before and after a cancer progresses), and where everyone starts.
-3. The age at the start, whether people also die of other causes, for how
-   long the model follows them (their lifetime, to age 100, or a number of
-   years) and how often they can change state (the cycle: a year, 6
-   months, 3 months or a month).
+3. How the model follows the people (as one group, in cycles, or one
+   person at a time), the age at the start, whether people also die of
+   other causes, for how long the model follows them (their lifetime, to
+   age 100, or a number of years) and how often they can change state
+   (the cycle: a year, 6 months, 3 months or a month). A simulation asks
+   instead for the number of people to simulate, and may ask for the
+   standard deviation of the ages at the start.
 4. The moves between states as studies report them: of 100 people in a
    state at the start of a year, how many are in each other state a year
    later.
@@ -119,8 +122,9 @@ eight steps:
    currency and the discount rate.
 7. The quality of life in each state, from 0 (as bad as dead) to 1 (full
    health), and the threshold per QALY.
-8. *Is this sensible?*: the model is built and run, and the dialog says
-   what it implies before it is created.
+8. *Is this sensible?*: the model is built and run (a simulation with up
+   to 10,000 people, and not on the website), and the dialog says what it
+   implies before it is created.
 
 *Next* checks each step and says what to change, for example moves from a
 state that add up to more than 100 of 100, or a quality of life above 1.
@@ -143,6 +147,29 @@ risk doubles every 8 years of age, as in people ([Finch, Pike and Witten
 1990](https://doi.org/10.1126/science.2392680)). Every number is fixed:
 give the uncertainty of each one in *5. Parameters* before a probabilistic
 analysis.
+
+A simulation follows each person from the same answers. Each person draws
+an age (from a normal distribution kept between 0 and 100, if the ages
+have a standard deviation) and a time of death from other causes, whose
+risk doubles every 8 years of age from the person's own age. The moves out
+of the state a person is in then compete: each is drawn at random from its
+yearly rate, and the first to happen takes the person to its state, where
+the moves out of that state are drawn in turn. The rates keep the numbers
+of step 4: without death from other causes, of 100 people in a state, the
+same number move to each other state within a year. So the moves out of a
+state must add up to less than 100 of 100; a hazard ratio multiplies the
+rate of its move. A
+person's random numbers are the same in every strategy until their paths
+part, so that the strategies differ by their effects more than by chance.
+The calculations (*5. Parameters*) turn the numbers into rates, the items
+(*6. Items*) hold each person's age, quality of life and costs, and the
+reactions (*7. Reactions and outcomes*) say what each move changes. The
+review gives, for each strategy, the years lived, the shares who die of the
+disease or of other causes and who are alive at the end, and the average
+cost, and asks for more people when the difference in QALYs could be
+chance. The website builds simulations but does not run them: its review
+says how long a stay in each state lasts on average, and *Run simulation*
+gives the files to run the simulation in R.
 
 ## Two views: guided and expert
 

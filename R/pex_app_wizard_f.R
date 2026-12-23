@@ -1,13 +1,15 @@
-# PExEasy: a Markov model built from questions in plain words (D124) ---------
+# PExEasy: a model built from questions in plain words (D124, D162) ----------
 
 # Build a model step by step, on the Start page, asks a researcher without
 # training in health economics for what they know, in the words of their
 # sources: the options to compare, the course of the disease, the age of the
 # people, and numbers from studies (how many of 100 people get worse or die
 # within a year, hazard ratios, yearly costs, quality of life). It builds a
-# Markov model whose parameters, calculations and transitions an expert can
-# read and edit. The numbers are per year whatever the cycle: the formulas
-# convert them, so that they stay right if the cycle length is changed later.
+# Markov model, or a patient-level simulation (D162), whose parameters,
+# calculations and transitions or reactions an expert can read and edit. The
+# numbers are per year whatever the cycle: the formulas convert them, so that
+# they stay right if the cycle length is changed later; a simulation turns
+# them into rates.
 
 # The shapes of step 2, each from the best state to death.
 .pex_wizard_shapes <- list(
@@ -35,6 +37,9 @@
 
 # Rounding errors allowed in the sums of the moves out of a state.
 .pex_wizard_tol <- 1e-9
+
+# The most people step 8 simulates to review a simulation, a few seconds.
+.pex_wizard_review_people <- 10000L
 
 # Names and numbers ------------------------------------------------------------
 
@@ -119,6 +124,9 @@
 # The states in which people are alive: all but the last.
 .pex_wizard_living <- function(a) a$states[-length(a$states)]
 
+# The id of a parameter: its kind and the names it belongs to.
+.pex_wizard_pid <- function(...) paste(..., sep = "\r", recycle0 = TRUE)
+
 # The answers with every table a data frame (with no rows when left out) and
 # the costs and qualities of life named numbers.
 .pex_wizard_tidy <- function(answers) {
@@ -143,6 +151,7 @@
   a$strategy_costs <- table(a$strategy_costs, c("strategy", "state", "cost"))
   a$state_costs <- named(a$state_costs)
   a$utilities <- named(a$utilities)
+  if (.pex_wizard_none(a$type)) a$type <- "markov"
   a
 }
 
@@ -197,12 +206,30 @@
   function(a) {
     finite <- .pex_wizard_finite
     none <- .pex_wizard_none
+    if (!(length(a$type) == 1L && isTRUE(a$type %in% c("markov", "des")))) {
+      return("Choose how the model follows the people: as one group, or one person at a time.")
+    }
+    sim <- a$type == "des"
     if (!none(a$age) && !(finite(a$age) && a$age >= 0 && a$age < .pex_wizard_max_age)) {
       return("The age at the start must be a number from 0 to below 100, or blank.")
+    }
+    if (sim && !none(a$age_sd)) {
+      if (none(a$age)) return("The spread of the ages at the start needs the age at the start.")
+      if (!(finite(a$age_sd) && a$age_sd >= 0)) {
+        return(paste("The standard deviation of the ages at the start must be a number of 0 or",
+                     "more, or blank."))
+      }
     }
     if (!none(a$other_death)) {
       if (none(a$age)) {
         return("Death from other causes grows with age, so it needs the age at the start.")
+      }
+      # A simulation turns the number into a rate, which 100 of 100 would
+      # make infinite.
+      if (sim && !(finite(a$other_death) && a$other_death >= 0 && a$other_death < 100)) {
+        return(paste("The number of 100 people who die of other causes within a year must be a",
+                     "number from 0 to below 100: in a simulation, the risk stays the same",
+                     "through the year, so some people always live to its end."))
       }
       if (!(finite(a$other_death) && a$other_death >= 0 && a$other_death <= 100)) {
         return(paste("The number of 100 people who die of other causes within a year must be a",
@@ -213,6 +240,16 @@
       if (none(a$age)) return("A lifetime, to age 100, needs the age at the start.")
     } else if (!(finite(a$horizon) && a$horizon > 0)) {
       return("The time horizon must be a number of years above 0.")
+    } else if (sim && a$horizon > .pex_wizard_max_age) {
+      return("The time horizon of a simulation can be at most 100 years.")
+    }
+    if (sim) {
+      n <- a$patients
+      if (!(finite(n) && n >= 1 && n <= .pex_des_max_patients && n == round(n))) {
+        return(paste0("The number of people to simulate must be a whole number from 1 to ",
+                      format(.pex_des_max_patients, big.mark = ",", scientific = FALSE), "."))
+      }
+      return(NULL)
     }
     if (!(length(a$cycle) == 1L && isTRUE(a$cycle %in% names(.pex_wizard_cycles)))) {
       return("Choose how often people can change state.")
@@ -251,6 +288,14 @@
       return(paste0("Of 100 people in ", living[over[1L]], ", the moves add up to ",
                     .pex_wizard_num(total[[over[1L]]]), ", more than 100."))
     }
+    # A simulation turns the moves out of a state into rates, which a total
+    # of 100 of 100 would make infinite.
+    full <- which(total >= 100 * (1 - .pex_wizard_tol))
+    if (a$type == "des" && length(full)) {
+      return(paste0("Of 100 people in ", living[full[1L]], ", the moves add up to ",
+                    .pex_wizard_num(total[[full[1L]]]), ": a simulation needs fewer than 100, ",
+                    "as people move at random times and some always stay a whole year."))
+    }
     NULL
   },
   function(a) {
@@ -283,6 +328,8 @@
       return(paste0("The hazard ratio of ", twice[1L], " for moving from ", twice[2L], " to ",
                     twice[3L], " is given more than once."))
     }
+    # A simulation multiplies rates, which no hazard ratio makes too large.
+    if (a$type == "des") return(NULL)
     for (s in a$strategies[-1L]) {
       mine <- ef$strategy == s
       hr <- rep(1, nrow(mv))
@@ -372,8 +419,9 @@
 
 # The model ----------------------------------------------------------------------
 
-# The Markov model of a list of answers (see notes/progress.md 10.37 for its
-# elements), or an error that starts with the step to change. The numbers of
+# The model of a list of answers (see notes/progress.md 10.37 and 11.20 for
+# its elements), or an error that starts with the step to change: a Markov
+# model or, with `type = "des"`, a patient-level simulation. The numbers of
 # the moves, effects, costs and qualities of life, and those of death from
 # other causes with the age at the start, are fixed parameters whose
 # descriptions hold their questions and answers; the model's description
@@ -384,22 +432,35 @@
     problem <- .pex_wizard_checks[[step]](a)
     if (!is.null(problem)) stop("Step ", step, ". ", problem, call. = FALSE)
   }
+  p <- .pex_wizard_parts(a)
+  if (a$type == "des") .pex_wizard_simulation(a, p) else .pex_wizard_markov(a, p)
+}
+
+# What both kinds of model take from checked answers: the names, the moves
+# above 0 in the order of the states, each strategy's hazard ratios other
+# than 1 on them, the costs, and the parameters (`pars`, with an id for each
+# that `name` maps to the parameter's name).
+.pex_wizard_parts <- function(a) {
   states <- a$states
   living <- .pex_wizard_living(a)
   dead <- states[length(states)]
   strategies <- a$strategies
   first <- strategies[1L]
-  cycle <- .pex_wizard_cycles[[a$cycle]]
+  sim <- a$type == "des"
   has_age <- !.pex_wizard_none(a$age)
   other <- !.pex_wizard_none(a$other_death)
+  spread <- sim && has_age && !.pex_wizard_none(a$age_sd) && a$age_sd > 0
+  lifetime <- identical(a$horizon, "lifetime")
+  # The age at the start is a parameter where a formula uses it: in death
+  # from other causes, and in a simulation, whose people each have an age.
+  aged <- other || (sim && has_age)
+  horizon <- sim && !lifetime
   currency <- trimws(a$currency)
   num <- .pex_wizard_num
-  key <- c(stats::setNames(.pex_wizard_key(states, "state"), states))
+  key <- stats::setNames(.pex_wizard_key(states, "state"), states)
   skey <- stats::setNames(.pex_wizard_key(strategies, "strategy"), strategies)
-  id <- function(...) paste(..., sep = "\r", recycle0 = TRUE)
+  id <- .pex_wizard_pid
 
-  # The moves above 0, in the order of the states; each strategy's hazard
-  # ratios other than 1 on them; the costs.
   mv <- a$moves[a$moves$number > 0, , drop = FALSE]
   mv <- mv[order(match(mv$from, states), match(mv$to, states)), , drop = FALSE]
   ef <- a$effects
@@ -414,23 +475,32 @@
   died <- ifelse(mv$to == dead, paste0("have died", if (other) " of the disease", " (", mv$to, ")"),
                  paste0("are in ", mv$to))
   pars <- data.frame(
-    id = c(if (other) c("age", "other", "doubling"), id("p", mv$from, mv$to),
-           id("hr", ef$strategy, ef$from, ef$to), id("c", living), id("sc", gc$strategy, gc$state),
-           id("u", living)),
-    name = c(if (other) c("age_start", "p_other_death", "other_death_doubling"),
+    id = c(if (aged) "age", if (spread) "age_sd", if (other) c("other", "doubling"),
+           if (horizon) "horizon", id("p", mv$from, mv$to), id("hr", ef$strategy, ef$from, ef$to),
+           id("c", living), id("sc", gc$strategy, gc$state), id("u", living)),
+    name = c(if (aged) "age_start", if (spread) "age_sd",
+             if (other) c("p_other_death", "other_death_doubling"), if (horizon) "horizon",
              paste("p", key[mv$from], key[mv$to], sep = "_", recycle0 = TRUE),
              paste("hr", skey[ef$strategy], key[ef$from], key[ef$to], sep = "_", recycle0 = TRUE),
              paste0("c_", key[living]),
              paste("c", skey[gc$strategy], key[gc$state], sep = "_", recycle0 = TRUE),
              paste0("u_", key[living])),
     description = c(
+      if (aged) {
+        paste0(if (spread) "Average age" else "Age", " at the start, in years (step 3): ",
+               num(a$age), ".")
+      },
+      if (spread) {
+        paste0("Standard deviation of the ages at the start, in years (step 3): ",
+               num(a$age_sd), ".")
+      },
       if (other) {
-        c(paste0("Age at the start, in years (step 3): ", num(a$age), "."),
-          paste0("Of 100 people aged ", num(a$age), ", how many die of other causes within a ",
+        c(paste0("Of 100 people aged ", num(a$age), ", how many die of other causes within a ",
                  "year? (step 3): ", num(a$other_death), " of 100."),
           paste0("Years in which the yearly risk of death from other causes doubles, by ",
                  "Gompertz's law of mortality (step 3): ", .pex_wizard_doubling, "."))
       },
+      if (horizon) paste0("Time horizon, in years (step 3): ", num(a$horizon), "."),
       paste0("Of 100 people in ", mv$from, " at the start of a year, how many ", died,
              " a year later? (step 4): ", vapply(mv$number, num, ""), " of 100.",
              recycle0 = TRUE),
@@ -443,10 +513,30 @@
              recycle0 = TRUE),
       paste0("Quality of life in ", living, ", from 0 (as bad as dead) to 1 (full health) ",
              "(step 7): ", vapply(a$utilities[living], num, ""), ".")),
-    value = c(if (other) c(a$age, a$other_death / 100, .pex_wizard_doubling),
+    value = c(if (aged) a$age, if (spread) a$age_sd,
+              if (other) c(a$other_death / 100, .pex_wizard_doubling), if (horizon) a$horizon,
               mv$number / 100, ef$hr, care, gc$cost, a$utilities[living]))
   pars$name <- .pex_wizard_unique(pars$name, .pex_max_name_chars)
-  name <- stats::setNames(pars$name, pars$id)
+  list(title = if (nzchar(trimws(a$name))) trimws(a$name) else "New model",
+       states = states, living = living, dead = dead, strategies = strategies, first = first,
+       has_age = has_age, other = other, spread = spread, lifetime = lifetime,
+       currency = currency, key = key, mv = mv, gc = gc, pars = pars,
+       name = stats::setNames(pars$name, pars$id))
+}
+
+# The Markov model of checked answers and their parts.
+.pex_wizard_markov <- function(a, p) {
+  states <- p$states
+  living <- p$living
+  dead <- p$dead
+  strategies <- p$strategies
+  other <- p$other
+  mv <- p$mv
+  gc <- p$gc
+  name <- p$name
+  num <- .pex_wizard_num
+  id <- .pex_wizard_pid
+  cycle <- .pex_wizard_cycles[[a$cycle]]
 
   # A move in a cycle, from its yearly probability and the strategy's hazard
   # ratio; death from other causes comes first.
@@ -503,13 +593,12 @@
       rbind(name[id("u", living)], paste(name[id("c", living)], "* cycle_length")),
       paste(name[id("sc", gc$strategy, gc$state)], "* cycle_length", recycle0 = TRUE))))
 
-  lifetime <- identical(a$horizon, "lifetime")
   pex_model(
-    name = if (nzchar(trimws(a$name))) trimws(a$name) else "New model",
+    name = p$title,
     description = paste0(
       "Built step by step from yearly numbers: everyone starts in ", a$start,
-      if (has_age) paste0(", aged ", num(a$age), ","), " and is followed ",
-      if (lifetime) paste0("to age ", .pex_wizard_max_age) else
+      if (p$has_age) paste0(", aged ", num(a$age), ","), " and is followed ",
+      if (p$lifetime) paste0("to age ", .pex_wizard_max_age) else
         paste0("for ", num(a$horizon), " years"),
       " in cycles of ", cycle$text,
       if (other) paste0(", and the risk of death from other causes doubles every ",
@@ -520,7 +609,8 @@
     settings = pex_settings(cycle_length = cycle$length, n_cycles = .pex_wizard_n_cycles(a),
                             discount_costs = a$discount / 100,
                             discount_effects = a$discount / 100, wtp = a$wtp,
-                            currency = currency, comparator = first, cycle_unit = cycle$unit),
+                            currency = p$currency, comparator = p$first,
+                            cycle_unit = cycle$unit),
     states = data.frame(name = states, initial = as.numeric(states == a$start),
                         dead = states == dead),
     strategies = strategies,
@@ -528,17 +618,315 @@
       name = c("care", if (nrow(gc)) "treatment"),
       description = c("Yearly cost of care in each state, the same in every strategy",
                       if (nrow(gc)) "Each strategy's own yearly cost, such as a drug or a test")),
-    parameters = pars[c("name", "description", "value")],
+    parameters = p$pars[c("name", "description", "value")],
     calculations = calculations,
     transitions = transitions,
     state_values = state_values)
 }
 
+# The patient-level simulation of checked answers and their parts (D162).
+# Each person draws an age, if one is given, and a time of death from other
+# causes, if any; then the moves out of each state they are in compete: each
+# is drawn from an exponential distribution at its yearly rate, and the first
+# to happen takes them to its state, where the moves out of that state are
+# drawn. A move's rate is the rate of leaving its state, from the sum of the
+# numbers of its moves, shared among them in proportion to their numbers, so
+# that each number holds without death from other causes; a hazard ratio
+# multiplies the rate of its move. Every strategy draws one uniform number
+# for each move it schedules, in the same order, from the person's own
+# stream (D103), so that a person's times are the same in every strategy
+# until their paths part. Strategies have rows of their own in the
+# reactions, so that no formula holds the name of a strategy.
+.pex_wizard_simulation <- function(a, p) {
+  states <- p$states
+  dead <- p$dead
+  strategies <- p$strategies
+  other <- p$other
+  key <- p$key
+  mv <- p$mv
+  gc <- p$gc
+  name <- p$name
+  num <- .pex_wizard_num
+  id <- .pex_wizard_pid
+  treatment <- nrow(gc) > 0L
+
+  n_pars <- nrow(p$pars)
+  calc_names <- .pex_wizard_unique(
+    c(p$pars$name, if (other) "rate_other_death",
+      paste("r", key[mv$from], key[mv$to], sep = "_", recycle0 = TRUE)),
+    .pex_max_name_chars)[-seq_len(n_pars)]
+  rate_other <- if (other) calc_names[1L]
+  rate <- calc_names[seq_len(nrow(mv)) + other]
+  prob <- name[id("p", mv$from, mv$to)]
+  several <- mv$from %in% mv$from[duplicated(mv$from)]
+  rate_expr <- vapply(seq_len(nrow(mv)), function(k) {
+    if (!several[k]) return(paste0("prob_to_rate(", prob[k], ")"))
+    total <- paste(prob[mv$from == mv$from[k]], collapse = " + ")
+    paste0("prob_to_rate(", total, ") * ", prob[k], " / (", total, ")")
+  }, character(1))
+  calculations <- if (other || nrow(mv)) {
+    data.frame(
+      name = c(rate_other, rate),
+      description = c(
+        if (other) {
+          paste("Yearly rate of death from other causes at the age at the start (step 3); it",
+                "doubles every other_death_doubling years of age.")
+        },
+        paste0("Yearly rate of moving from ", mv$from, " to ", mv$to,
+               ifelse(several, paste0(": the rate of leaving ", mv$from, ", from the moves of ",
+                                      "step 4, shared among them in proportion to their ",
+                                      "numbers."),
+                      ", from the number of step 4."), recycle0 = TRUE)),
+      expression = c(if (other) paste0("prob_to_rate(", name[["other"]], ")"), rate_expr))
+  }
+
+  age <- if (p$has_age) name[["age"]]
+  sd <- if (p$spread) name[["age_sd"]]
+  doubling <- if (other) name[["doubling"]]
+  items <- data.frame(
+    name = c(if (p$has_age) "age", if (other) "time_other_death", "utility", "care",
+             if (treatment) "treatment"),
+    description = c(
+      if (p$has_age) {
+        if (p$spread) {
+          paste("Each person's age at the start, drawn from a normal distribution with mean",
+                "age_start and standard deviation age_sd, kept between 0 and 100.")
+        } else {
+          "Each person's age at the start: the same for everyone."
+        }
+      },
+      if (other) {
+        paste("Each person's time to death from other causes, drawn from a Gompertz",
+              "distribution: the yearly rate at their age, rate_other_death at age_start,",
+              "doubles every other_death_doubling years.")
+      },
+      "The quality of life of the state each person is in; the reactions (7) change it.",
+      "The yearly cost of care of the state each person is in; the reactions (7) change it.",
+      if (treatment) {
+        paste("Each strategy's own yearly cost in the state each person is in, set at the",
+              "start and as they move (7).")
+      }),
+    level = c(if (p$has_age) "patient", if (other) "patient",
+              rep("patient_strategy", 2L + treatment)),
+    expression = c(
+      if (p$has_age) {
+        if (p$spread) {
+          paste0("qnorm(runif(1, pnorm(0, ", age, ", ", sd, "), pnorm(",
+                 .pex_wizard_max_age, ", ", age, ", ", sd, ")), ", age, ", ", sd, ")")
+        } else {
+          age
+        }
+      },
+      if (other) {
+        paste0("qgompertz(runif(1), log(2) / ", doubling, ", ", rate_other, " * 2^((age - ",
+               age, ") / ", doubling, "))")
+      },
+      name[[id("u", a$start)]], name[[id("c", a$start)]], if (treatment) "0"),
+    output = c(if (p$has_age) TRUE, if (other) FALSE, FALSE, FALSE, if (treatment) FALSE))
+
+  # The event of entering each state, for the states that moves reach.
+  enter <- stats::setNames(paste0("to_", key), states)
+  reached <- states[states %in% mv$to]
+  events <- data.frame(
+    name = c("start", unname(enter[reached]), if (other) "other_death", "horizon_end"),
+    description = c(
+      paste0("Start: everyone is in ", a$start),
+      ifelse(reached == dead, paste0(if (other) "Dies of the disease" else "Dies", " (", dead, ")"),
+             paste0("Moves to ", reached)),
+      if (other) "Dies of other causes",
+      if (p$lifetime) paste("End of the time horizon, at age", .pex_wizard_max_age) else
+        paste0("End of the time horizon, after ", num(a$horizon), " years")))
+
+  rows <- list()
+  row <- function(event, strategy, action, target = "", expression = "") {
+    rows[[length(rows) + 1L]] <<- c(event, strategy, action, target, expression)
+  }
+  # A row for every strategy, or a row for each where their values differ.
+  each <- function(event, action, target, values) {
+    if (all(values == values[1L])) {
+      row(event, "", action, target, values[1L])
+    } else {
+      for (i in seq_along(strategies)) row(event, strategies[i], action, target, values[i])
+    }
+  }
+  move_rate <- function(s, k) {
+    hr <- id("hr", s, mv$from[k], mv$to[k])
+    if (hr %in% names(name)) paste(rate[k], "*", name[[hr]]) else rate[k]
+  }
+  schedule_moves <- function(event, from, after) {
+    for (k in which(mv$from == from)) {
+      each(event, "schedule", enter[[mv$to[k]]],
+           vapply(strategies, \(s) paste0(after, "qexp(runif(1), ", move_rate(s, k), ")"),
+                  character(1), USE.NAMES = FALSE))
+    }
+  }
+  own_cost <- function(s, state) {
+    k <- id("sc", s, state)
+    if (k %in% names(name)) name[[k]] else "0"
+  }
+
+  row("", "", "schedule", "start", "0")
+  schedule_moves("", a$start, "")
+  if (other) row("", "", "schedule", "other_death", "time_other_death")
+  row("", "", "schedule", "horizon_end",
+      if (p$lifetime) paste(.pex_wizard_max_age, "- age") else name[["horizon"]])
+  for (k in which(gc$state == a$start)) {
+    row("", gc$strategy[k], "set", "treatment", name[[id("sc", gc$strategy[k], a$start)]])
+  }
+  for (y in reached) {
+    event <- enter[[y]]
+    if (y == dead) {
+      row(event, "", "end")
+      next
+    }
+    row(event, "", "set", "utility", name[[id("u", y)]])
+    row(event, "", "set", "care", name[[id("c", y)]])
+    if (treatment) {
+      each(event, "set", "treatment", vapply(strategies, \(s) own_cost(s, y), character(1)))
+    }
+    # The moves still pending: those out of the states from which people come
+    # here. Scheduling a move again replaces it, so only the others go.
+    from <- mv$from[mv$to == y]
+    pending <- unique(enter[mv$to[mv$from %in% from & mv$to != y]])
+    for (e in setdiff(pending, enter[mv$to[mv$from == y]])) row(event, "", "remove", e)
+    schedule_moves(event, y, "time + ")
+  }
+  if (other) row("other_death", "", "end")
+  row("horizon_end", "", "end")
+  cell <- function(j) vapply(rows, \(r) r[j], character(1))
+  reactions <- data.frame(event = cell(1L), strategy = cell(2L), action = cell(3L),
+                          target = cell(4L), expression = cell(5L), condition = "")
+
+  pex_model(
+    type = "des",
+    name = p$title,
+    description = paste0(
+      "Built step by step from yearly numbers: a patient-level simulation of ",
+      num(a$patients), " people who all start in ", a$start,
+      if (p$has_age) {
+        paste0(", aged ", num(a$age),
+               if (p$spread) paste0(" on average (standard deviation ", num(a$age_sd), ")"))
+      },
+      ", followed ", if (p$lifetime) paste0("to age ", .pex_wizard_max_age) else
+        paste0("for ", num(a$horizon), " years"),
+      ". Each person's moves happen at random times, at rates that keep the yearly numbers",
+      if (other) paste0(", and the risk of death from other causes doubles every ",
+                        .pex_wizard_doubling, " years of age"),
+      ". Each answer is a parameter (5) whose description holds its question; the ",
+      "calculations (5) turn the yearly numbers into rates, the items (6) hold each person's ",
+      "values and the reactions (7) what each event changes. Next: give each parameter's ",
+      "uncertainty (5) for the probabilistic analysis."),
+    settings = pex_settings(discount_costs = a$discount / 100,
+                            discount_effects = a$discount / 100, wtp = a$wtp,
+                            currency = p$currency, comparator = p$first, patients = a$patients),
+    strategies = strategies,
+    parameters = p$pars[c("name", "description", "value")],
+    calculations = calculations,
+    items = items,
+    events = events,
+    reactions = reactions,
+    outcomes = data.frame(
+      variable = c("utility", "care", if (treatment) "treatment"),
+      kind = c("qaly", "cost", if (treatment) "cost"),
+      accrual = "ongoing",
+      description = c("QALYs: the quality of life of each person's state over time",
+                      "Costs of care in each person's state",
+                      if (treatment) "Each strategy's own costs, such as a drug or a test")))
+}
+
 # The review of step 8 -------------------------------------------------------------
 
-# What a model built by .pex_wizard_model() implies, from the model, its
-# results and the age at the start (NA if not given): `facts`, a sentence for
-# each strategy, undiscounted, and `prompts`, each about an answer that is
+# The prompts of step 4 on where people can go: nobody dies, and the states
+# that nobody reaches, leaves or dies from directly, from the moves the first
+# strategy has (`from`, `to`), those of death from other causes included.
+.pex_wizard_paths <- function(states, dead, start, from, to) {
+  living <- setdiff(states, dead)
+  reached <- start
+  repeat {
+    more <- setdiff(to[from %in% reached], reached)
+    if (!length(more)) break
+    reached <- c(reached, more)
+  }
+  prompts <- character(0)
+  add <- function(...) prompts <<- c(prompts, paste0(...))
+  if (!all(dead %in% reached)) {
+    add("Step 4. Nobody dies: no move goes to ", .pex_wizard_and(dead), ", and there is no ",
+        "death from other causes (step 3). Check that this is what you meant.")
+  }
+  lost <- setdiff(living, reached)
+  if (length(lost)) {
+    add("Step 4. Nobody reaches ", .pex_wizard_and(lost), ": no move goes there from where ",
+        "people start or go.")
+  }
+  here <- intersect(living, reached)
+  stuck <- here[!here %in% from]
+  if (length(stuck)) {
+    add("Step 4. Nobody leaves ", .pex_wizard_and(stuck), ": no move goes out, so the people ",
+        "who get there stay until the end.")
+  }
+  safe <- setdiff(here[!here %in% from[to %in% dead]], stuck)
+  if (all(dead %in% reached) && length(safe)) {
+    add("Step 4. Nobody in ", .pex_wizard_and(safe), " dies directly: people die only after ",
+        "moving to another state, and there is no death from other causes (step 3). Check ",
+        "that this is what you meant.")
+  }
+  prompts
+}
+
+# The prompts of steps 5 to 7: a move that a strategy stops or makes more
+# common than the first strategy, a strategy that changes nothing, a state
+# without a cost of care, and a quality of life below 0 or higher in a worse
+# state. `move(s, x, y)` is the size of the move from x to y in strategy s,
+# for each of the moves in `pairs` (`from`, `to`); `own(s)` is strategy s's
+# own yearly cost beyond the first strategy's in each living state; `care`
+# and `u` are the yearly costs of care and the qualities of life, named by
+# the living states.
+.pex_wizard_choices <- function(strategies, pairs, move, own, care, u) {
+  first <- strategies[1L]
+  living <- names(u)
+  prompts <- character(0)
+  add <- function(...) prompts <<- c(prompts, paste0(...))
+  for (s in strategies[-1L]) {
+    same <- TRUE
+    for (k in seq_len(nrow(pairs))) {
+      x <- pairs$from[k]
+      y <- pairs$to[k]
+      m0 <- move(first, x, y)
+      m <- move(s, x, y)
+      if (m0 > 0 && m == 0) {
+        add("Step 5. With ", s, ", nobody moves from ", x, " to ", y, " (a hazard ratio of 0): ",
+            "check that this is what you meant.")
+      } else if (m > m0 * (1 + .pex_wizard_tol)) {
+        add("Step 5. With ", s, ", people move from ", x, " to ", y, " more often than with ",
+            first, " (a hazard ratio above 1): check that this is what you meant.")
+      }
+      if (abs(m - m0) > .pex_wizard_tol * max(m, m0)) same <- FALSE
+    }
+    if (same && all(own(s) == 0)) {
+      add("Step 5. ", s, " changes no move and costs nothing more than ", first, " (step 6), ",
+          "so the two give the same results: check that this is what you meant.")
+    }
+  }
+  free <- living[care[living] == 0]
+  if (length(free)) {
+    add("Step 6. There is no cost of care in ", .pex_wizard_and(free), ": check that this is ",
+        "what you meant (a blank box is 0).")
+  }
+  for (k in which(u < 0)) {
+    add("Step 7. The quality of life in ", living[k], " is below 0, which means that a year in ",
+        living[k], " is worse than death: check that this is what you meant.")
+  }
+  for (k in which(u[-1L] > u[-length(u)])) {
+    add("Step 7. The quality of life is higher in ", living[k + 1L], " than in ", living[k],
+        ", though the states go from the best health to the worst (step 2): check the order ",
+        "of the states or the numbers.")
+  }
+  prompts
+}
+
+# What a Markov model built by .pex_wizard_model() implies, from the model,
+# its results and the age at the start (NA if not given): `facts`, a sentence
+# for each strategy, undiscounted, and `prompts`, each about an answer that is
 # allowed but unusual and naming its step.
 .pex_wizard_review <- function(model, results, age = NA) {
   st <- model$states
@@ -595,12 +983,6 @@
     sum(vapply(sv$expression[k], value, numeric(1), cycle_length = 1))
   }
   out <- tr[applies(tr, first) & tr$from != tr$to, ]
-  reached <- states[st$initial > 0]
-  repeat {
-    more <- setdiff(out$to[out$from %in% reached], reached)
-    if (!length(more)) break
-    reached <- c(reached, more)
-  }
   pairs <- unique(tr[tr$from != tr$to & tr$from %in% living, c("from", "to")])
 
   prompts <- character(0)
@@ -624,27 +1006,8 @@
                 "differences between the strategies.")
         })
   }
-  if (!all(dead %in% reached)) {
-    add("Step 4. Nobody dies: no move goes to ", .pex_wizard_and(dead), ", and there is no ",
-        "death from other causes (step 3). Check that this is what you meant.")
-  }
-  lost <- setdiff(living, reached)
-  if (length(lost)) {
-    add("Step 4. Nobody reaches ", .pex_wizard_and(lost), ": no move goes there from where ",
-        "people start or go.")
-  }
-  here <- intersect(living, reached)
-  stuck <- here[!here %in% out$from]
-  if (length(stuck)) {
-    add("Step 4. Nobody leaves ", .pex_wizard_and(stuck), ": no move goes out, so the people ",
-        "who get there stay until the end.")
-  }
-  safe <- setdiff(here[!here %in% out$from[out$to %in% dead]], stuck)
-  if (all(dead %in% reached) && length(safe)) {
-    add("Step 4. Nobody in ", .pex_wizard_and(safe), " dies directly: people die only after ",
-        "moving to another state, and there is no death from other causes (step 3). Check ",
-        "that this is what you meant.")
-  }
+  prompts <- c(prompts, .pex_wizard_paths(states, dead, states[st$initial > 0], out$from,
+                                          out$to))
   # Death from other causes comes first and grows with age, so the people who
   # leave a state in every cycle include at least the first cycle's deaths.
   q_first <- if ("p_other_death" %in% names(par)) {
@@ -663,54 +1026,154 @@
           "3), the model also counts the people who move twice in what is now one cycle.")
     }
   }
-  for (s in strategies[-1L]) {
-    same <- TRUE
-    for (k in seq_len(nrow(pairs))) {
-      x <- pairs$from[k]
-      y <- pairs$to[k]
-      m0 <- move(first, x, y)
-      m <- move(s, x, y)
-      if (m0 > 0 && m == 0) {
-        add("Step 5. With ", s, ", nobody moves from ", x, " to ", y, " (a hazard ratio of 0): ",
-            "check that this is what you meant.")
-      } else if (m > m0 * (1 + .pex_wizard_tol)) {
-        add("Step 5. With ", s, ", people move from ", x, " to ", y, " more often than with ",
-            first, " (a hazard ratio above 1): check that this is what you meant.")
-      }
-      if (abs(m - m0) > .pex_wizard_tol * max(m, m0)) same <- FALSE
-    }
-    own <- vapply(living, \(x) yearly(s, x, "treatment") - yearly(first, x, "treatment"),
-                  numeric(1))
-    if (same && all(own == 0)) {
-      add("Step 5. ", s, " changes no move and costs nothing more than ", first, " (step 6), ",
-          "so the two give the same results: check that this is what you meant.")
-    }
+  own <- function(s) {
+    vapply(living, \(x) yearly(s, x, "treatment") - yearly(first, x, "treatment"), numeric(1))
   }
-  free <- living[vapply(living, \(x) yearly(first, x, "care"), numeric(1)) == 0]
-  if (length(free)) {
-    add("Step 6. There is no cost of care in ", .pex_wizard_and(free), ": check that this is ",
-        "what you meant (a blank box is 0).")
-  }
-  u <- vapply(living, \(x) yearly(first, x, "utility"), numeric(1))
-  for (k in which(u < 0)) {
-    add("Step 7. The quality of life in ", living[k], " is below 0, which means that a year in ",
-        living[k], " is worse than death: check that this is what you meant.")
-  }
-  for (k in which(u[-1L] > u[-length(u)])) {
-    add("Step 7. The quality of life is higher in ", living[k + 1L], " than in ", living[k],
-        ", though the states go from the best health to the worst (step 2): check the order ",
-        "of the states or the numbers.")
-  }
+  prompts <- c(prompts, .pex_wizard_choices(
+    strategies, pairs, move, own, care = vapply(living, \(x) yearly(first, x, "care"), numeric(1)),
+    u = vapply(living, \(x) yearly(first, x, "utility"), numeric(1))))
   list(facts = facts, prompts = prompts)
 }
 
-# The model of the answers, run and reviewed, or the message that stops it.
+# What a simulation built by .pex_wizard_model() implies, from its answers and
+# the results of a run of its first people (NULL on the website, which runs
+# none, D146): `facts`, a sentence for each strategy, `note`, where the facts
+# come from, and `prompts`, as .pex_wizard_review()'s, with a check of chance
+# in place of the cycles' (D162).
+.pex_wizard_review_sim <- function(answers, results = NULL) {
+  a <- .pex_wizard_tidy(answers)
+  states <- a$states
+  living <- .pex_wizard_living(a)
+  dead <- states[length(states)]
+  strategies <- a$strategies
+  first <- strategies[1L]
+  other <- !.pex_wizard_none(a$other_death)
+  lifetime <- identical(a$horizon, "lifetime")
+  people <- a$patients
+  one <- function(x) formatC(x, format = "f", digits = 1, big.mark = ",")
+  num <- .pex_wizard_num
+
+  # Each move's yearly rate in each strategy, as the model's calculations and
+  # reactions make it.
+  mv <- a$moves[a$moves$number > 0, , drop = FALSE]
+  total <- vapply(mv$from, \(x) sum(mv$number[mv$from == x]), numeric(1)) / 100
+  base <- -log1p(-total) * mv$number / 100 / total
+  ef <- a$effects
+  move <- function(s, x, y) {
+    k <- which(mv$from == x & mv$to == y)
+    if (!length(k)) return(0)
+    hr <- ef$hr[ef$strategy == s & ef$from == x & ef$to == y]
+    base[k] * if (length(hr)) hr[1L] else 1
+  }
+
+  if (is.null(results)) {
+    facts <- vapply(strategies, function(s) {
+      leave <- vapply(living, function(x) {
+        sum(vapply(mv$to[mv$from == x], \(y) move(s, x, y), numeric(1)))
+      }, numeric(1))
+      stay <- living[leave > 0]
+      if (!length(stay)) return(paste0(s, ": nobody leaves ", a$start, ", where everyone starts."))
+      paste0(s, ": on average, a stay lasts ",
+             .pex_wizard_and(paste0(one(1 / leave[stay]), " years in ", stay)),
+             if (other) ", not counting death from other causes", ".")
+    }, character(1), USE.NAMES = FALSE)
+    note <- paste("The website does not run simulations: after Create, Run simulation (in the",
+                  "Status panel) gives the files and the steps to run this one in R on your",
+                  "computer.")
+  } else {
+    run <- results$model$settings$patients
+    dies <- paste0("to_", .pex_wizard_key(states, "state")[length(states)])
+    share <- function(s, event) {
+      ev <- results$events
+      sum(ev$per_patient[ev$strategy == s & ev$event == event])
+    }
+    facts <- vapply(strategies, function(s) {
+      row <- results$summary[results$summary$strategy == s, ]
+      paste0(s, ": people live ", one(row$ly_undisc), " years on average (",
+             one(row$qaly_undisc), " in full health), without discounting; ",
+             one(100 * share(s, dies)),
+             if (other) {
+               paste0("% die of the disease, ", one(100 * share(s, "other_death")),
+                      "% of other causes and ")
+             } else {
+               "% die and "
+             },
+             one(100 * share(s, "horizon_end")), "% are alive at the end (",
+             if (lifetime) paste("age", .pex_wizard_max_age) else paste("year", num(a$horizon)),
+             "); average cost ",
+             formatC(row$cost_undisc, format = "f", digits = 0, big.mark = ","), " ",
+             trimws(a$currency), ".")
+    }, character(1), USE.NAMES = FALSE)
+    note <- paste0("These numbers come from a simulation of ",
+                   if (run < people) paste0("the first ", num(run), " of "), "the ",
+                   num(people), " people of step 3; after Create, press Run simulation (in ",
+                   "the Status panel) ", if (run < people) "to simulate them all." else
+                     "for the full results.")
+  }
+
+  prompts <- character(0)
+  add <- function(...) prompts <<- c(prompts, paste0(...))
+  if (length(strategies) == 1L) {
+    add("Step 1. There is only one strategy, so the model compares nothing: add the option ",
+        "you want to compare it with.")
+  }
+  if (!is.null(results)) {
+    ends <- vapply(strategies, \(s) share(s, "horizon_end"), numeric(1))
+    if (max(ends) > 0.05) {
+      add("Step 3. With ", strategies[which.max(ends)], ", ", one(100 * max(ends)), "% of the ",
+          "people are alive at the end",
+          if (lifetime) {
+            paste0(", at age ", .pex_wizard_max_age, ": check death from other causes (step ",
+                   "3) and the moves to death (step 4).")
+          } else {
+            paste(": a longer time horizon, such as their lifetime, would show all the",
+                  "differences between the strategies.")
+          })
+    }
+    # The standard error of a difference in QALYs with the people of step 3,
+    # from that of the run, which falls with the square root of their number.
+    mc <- results$mc_se[results$mc_se$measure == "qaly", ]
+    for (s in strategies[-1L]) {
+      d <- mc$difference[mc$strategy == s]
+      se <- mc$se_difference[mc$strategy == s] * sqrt(run / people)
+      if (is.finite(se) && se > 0 && abs(d) < 2 * se) {
+        add("Step 3. With ", num(people), " people, the difference in QALYs between ", s,
+            " and ", first, " (", num(signif(d, 3)), ") is less than twice its standard error (",
+            num(signif(se, 3)), "), so chance alone could explain it: simulate more people.")
+      }
+    }
+  }
+  prompts <- c(prompts, .pex_wizard_paths(states, dead, a$start, c(mv$from, if (other) living),
+                                          c(mv$to, if (other) rep(dead, length(living)))))
+  care <- stats::setNames(rep(0, length(living)), living)
+  care[names(a$state_costs)] <- a$state_costs
+  gc <- a$strategy_costs
+  cost <- function(s, x) sum(gc$cost[gc$strategy == s & gc$state == x])
+  own <- function(s) vapply(living, \(x) cost(s, x) - cost(first, x), numeric(1))
+  prompts <- c(prompts, .pex_wizard_choices(strategies, mv[c("from", "to")], move, own, care,
+                                            a$utilities[living]))
+  list(facts = facts, note = note, prompts = prompts)
+}
+
+# The model of the answers, run and reviewed, or the message that stops it. A
+# simulation runs with at most .pex_wizard_review_people people, and not on
+# the website (D146).
 .pex_wizard_try <- function(answers) {
   tryCatch({
     model <- .pex_wizard_model(answers)
-    age <- .pex_wizard_tidy(answers)$age
-    c(.pex_wizard_review(model, pex_run(model), if (.pex_wizard_none(age)) NA else age),
-      list(model = model))
+    a <- .pex_wizard_tidy(answers)
+    review <- if (model$type == "des") {
+      results <- NULL
+      if (!isTRUE(getOption("pexeasy.web"))) {
+        run <- model
+        run$settings$patients <- as.integer(min(a$patients, .pex_wizard_review_people))
+        results <- pex_run(run)
+      }
+      .pex_wizard_review_sim(a, results)
+    } else {
+      .pex_wizard_review(model, pex_run(model), if (.pex_wizard_none(a$age)) NA else a$age)
+    }
+    c(review, list(model = model))
   }, error = function(e) list(error = conditionMessage(e)))
 }
 
@@ -764,6 +1227,8 @@
                                       state = rep(living, times = length(strategies))),
                            "wz_sc", "cost")
   age <- number(get("wz_age"))
+  sim <- identical(get("wz_type"), "des")
+  age_sd <- if (sim) number(get("wz_age_sd"))
   name <- text(get("wz_name"))
   currency <- text(get("wz_currency"))
   list(
@@ -771,11 +1236,14 @@
     strategies = strategies,
     states = states,
     start = text(get("wz_start")),
+    type = if (sim) "des" else "markov",
     age = if (is.null(age)) NA else age,
+    age_sd = if (is.null(age_sd)) NA else age_sd,
     other_death = if (isTRUE(get("wz_other"))) required(get("wz_other_death")) else NA,
     horizon = if (identical(get("wz_horizon_kind"), "lifetime")) "lifetime" else
       required(get("wz_horizon")),
     cycle = text(get("wz_cycle")),
+    patients = if (sim) required(get("wz_patients")) else NA,
     moves = moves,
     effects = effects,
     state_costs = named("wz_c", living),
@@ -913,6 +1381,7 @@
   shiny::tagList(
     shiny::h6("What the model implies"),
     shiny::tags$ul(lapply(r$facts, shiny::tags$li)),
+    if (!is.null(r$note)) shiny::p(class = "text-muted", r$note),
     shiny::h6("Answers to check"),
     if (length(r$prompts)) {
       shiny::tags$ul(lapply(r$prompts, shiny::tags$li))
@@ -942,6 +1411,10 @@
   living <- living[-length(living)]
   start <- text("wz_start", "")
   other <- get("wz_other")
+  web <- isTRUE(getOption("pexeasy.web"))
+  # Parts shown for one kind of model: a Markov model or a simulation.
+  markov_only <- function(...) shiny::conditionalPanel("input.wz_type !== 'des'", ...)
+  sim_only <- function(...) shiny::conditionalPanel("input.wz_type === 'des'", ...)
   step <- function(k, title, ...) {
     shiny::tabPanelBody(as.character(k), shiny::h5(paste0(k, ". ", title)), ...)
   }
@@ -975,10 +1448,26 @@
              shiny::selectInput("wz_start", "Where everyone starts", living,
                                 selected = if (start %in% living) start else living[1L])),
         step(3, "People and time",
-             intro("Who the people are and for how long the model follows them. The model",
-                   "counts time in cycles: in each cycle, people can move to another state."),
+             intro("Who the people are, how the model follows them, and for how long."),
+             shiny::radioButtons(
+               "wz_type", "How should the model follow the people?", width = "100%",
+               choiceNames = c(
+                 "As one group, in cycles: a Markov model, quick to run",
+                 paste("One person at a time: a patient-level simulation, in which each person",
+                       "has an age of their own and moves at times drawn by chance")),
+               choiceValues = c("markov", "des"),
+               selected = if (identical(get("wz_type"), "des")) "des" else "markov"),
+             if (web) {
+               sim_only(intro("The website builds simulations but does not run them: after",
+                              "Create, Run simulation (in the Status panel) gives the files and",
+                              "the steps to run one in R on your computer."))
+             },
              .pex_wizard_field("wz_age", number("wz_age", NULL),
                                "Age at the start, in years"),
+             sim_only(.pex_wizard_field("wz_age_sd", number("wz_age_sd", NULL),
+                                        paste("Standard deviation of the ages at the start, in",
+                                              "years (blank: everyone has the same age)"),
+                                        width = "100%")),
              shiny::checkboxInput("wz_other",
                                   "People also die of other causes, more often as they age",
                                   if (is.logical(other) && length(other) == 1L && !is.na(other))
@@ -1000,15 +1489,27 @@
              shiny::conditionalPanel(
                "input.wz_horizon_kind === 'years'",
                .pex_wizard_field("wz_horizon", number("wz_horizon", 20), "Number of years")),
-             shiny::selectInput(
-               "wz_cycle", "How often can people change state? (the cycle)",
-               stats::setNames(names(.pex_wizard_cycles),
-                               vapply(.pex_wizard_cycles, \(x) x$label, character(1))),
-               selected = text("wz_cycle", "year"))),
+             markov_only(
+               intro("The model counts time in cycles: in each cycle, people can move to",
+                     "another state."),
+               shiny::selectInput(
+                 "wz_cycle", "How often can people change state? (the cycle)",
+                 stats::setNames(names(.pex_wizard_cycles),
+                                 vapply(.pex_wizard_cycles, \(x) x$label, character(1))),
+                 selected = text("wz_cycle", "year"))),
+             sim_only(
+               .pex_wizard_field("wz_patients", number("wz_patients", 1000),
+                                 "Number of people to simulate"),
+               intro("1,000 people are quick for a first look; final results usually need many",
+                     "more, such as 10,000, so that they change little from one run to the",
+                     "next."))),
         step(4, "Moves between states",
-             intro("How many people move between the states within a year, as studies or",
-                   "registries report it, whatever the cycle: the model converts the numbers",
-                   "to its cycle."),
+             markov_only(intro("How many people move between the states within a year, as",
+                               "studies or registries report it, whatever the cycle: the model",
+                               "converts the numbers to its cycle.")),
+             sim_only(intro("How many people move between the states within a year, as studies",
+                            "or registries report it: the simulation turns the numbers into the",
+                            "rates at which each person moves.")),
              shiny::uiOutput("wz_moves")),
         step(5, "What each strategy changes",
              intro("How each strategy changes the moves of step 4, compared with the first."),
@@ -1031,8 +1532,16 @@
              .pex_wizard_field("wz_wtp", number("wz_wtp", 20000),
                                "Threshold per year in full health (QALY)", width = "18rem")),
         step(8, "Is this sensible?",
-             intro("The model is built from your answers and run. Check what it implies, and",
-                   "go back to change an answer."),
+             markov_only(intro("The model is built from your answers and run. Check what it",
+                               "implies, and go back to change an answer.")),
+             sim_only(intro(if (web) {
+               paste("The simulation is built from your answers; the website does not run it.",
+                     "Check what the answers imply, and go back to change one.")
+             } else {
+               paste0("The simulation is built from your answers and run with up to ",
+                      format(.pex_wizard_review_people, big.mark = ","), " people. Check what ",
+                      "it implies, and go back to change an answer.")
+             })),
              shiny::uiOutput("wz_review"))),
       shiny::uiOutput("wz_error")),
     footer = shiny::tagList(

@@ -25,6 +25,13 @@ wizard_alive_dead <- function(...) {
                  ...)
 }
 
+wizard_sim <- function(...) {
+  a <- wizard_answers(type = "des", age_sd = NA, patients = 1000)
+  changes <- list(...)
+  a[names(changes)] <- changes
+  a
+}
+
 test_that(".pex_wizard_model builds a Markov model from yearly numbers", {
   m <- .pex_wizard_model(wizard_answers())
   expect_s3_class(m, "pex_model")
@@ -289,6 +296,261 @@ test_that(".pex_wizard_review takes a horizon that reaches age 100 for a lifetim
   expect_false(any(grepl(lifetime, short, fixed = TRUE)))
 })
 
+test_that(".pex_wizard_model builds a simulation from yearly numbers", {
+  m <- .pex_wizard_model(wizard_sim(age = 60, age_sd = 10, other_death = 1, horizon = "lifetime"))
+  expect_s3_class(m, "pex_model")
+  expect_equal(m$type, "des")
+  s <- m$settings
+  expect_equal(c(s$patients, s$discount_costs, s$discount_effects, s$wtp),
+               c(1000, 0.03, 0.03, 30000))
+  expect_equal(c(s$currency, s$comparator), c("EUR", "No statin"))
+  p <- m$parameters
+  expect_equal(p$name, c("age_start", "age_sd", "p_other_death", "other_death_doubling",
+                         "p_healthy_sick", "p_healthy_dead", "p_sick_dead",
+                         "hr_statin_healthy_sick", "c_healthy", "c_sick", "c_statin_healthy",
+                         "c_statin_sick", "u_healthy", "u_sick"))
+  expect_equal(p$value, c(60, 10, 0.01, 8, 0.1, 0.02, 0.2, 0.5, 100, 2000, 50, 50, 0.9, 0.6))
+  expect_true(all(p$dist == "fixed"))
+  hs <- "p_healthy_sick + p_healthy_dead"
+  expect_equal(m$calculations$name,
+               c("rate_other_death", "r_healthy_sick", "r_healthy_dead", "r_sick_dead"))
+  expect_equal(m$calculations$expression,
+               c("prob_to_rate(p_other_death)",
+                 paste0("prob_to_rate(", hs, ") * p_healthy_sick / (", hs, ")"),
+                 paste0("prob_to_rate(", hs, ") * p_healthy_dead / (", hs, ")"),
+                 "prob_to_rate(p_sick_dead)"))
+  it <- m$items
+  expect_equal(it$name, c("age", "time_other_death", "utility", "care", "treatment"))
+  expect_equal(it$level, c("patient", "patient", rep("patient_strategy", 3L)))
+  expect_equal(it$expression, c(
+    paste("qnorm(runif(1, pnorm(0, age_start, age_sd), pnorm(100, age_start, age_sd)),",
+          "age_start, age_sd)"),
+    paste("qgompertz(runif(1), log(2) / other_death_doubling,",
+          "rate_other_death * 2^((age - age_start) / other_death_doubling))"),
+    "u_healthy", "c_healthy", "0"))
+  expect_equal(it$output, c(TRUE, rep(FALSE, 4L)))
+  expect_equal(m$events$name, c("start", "to_sick", "to_dead", "other_death", "horizon_end"))
+  rx <- m$reactions
+  expect_equal(paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, sep = " | "), c(
+    " |  | schedule | start | 0",
+    " | No statin | schedule | to_sick | qexp(runif(1), r_healthy_sick)",
+    " | Statin | schedule | to_sick | qexp(runif(1), r_healthy_sick * hr_statin_healthy_sick)",
+    " |  | schedule | to_dead | qexp(runif(1), r_healthy_dead)",
+    " |  | schedule | other_death | time_other_death",
+    " |  | schedule | horizon_end | 100 - age",
+    " | Statin | set | treatment | c_statin_healthy",
+    "to_sick |  | set | utility | u_sick",
+    "to_sick |  | set | care | c_sick",
+    "to_sick | No statin | set | treatment | 0",
+    "to_sick | Statin | set | treatment | c_statin_sick",
+    "to_sick |  | schedule | to_dead | time + qexp(runif(1), r_sick_dead)",
+    "to_dead |  | end |  | ",
+    "other_death |  | end |  | ",
+    "horizon_end |  | end |  | "))
+  expect_true(all(rx$condition == ""))
+  oc <- m$outcomes
+  expect_equal(oc$variable, c("utility", "care", "treatment"))
+  expect_equal(oc$kind, c("qaly", "cost", "cost"))
+  expect_true(all(oc$accrual == "ongoing"))
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+  short <- .pex_wizard_model(wizard_sim(effects = NULL, strategy_costs = NULL))
+  expect_equal(short$parameters$name[1L], "horizon")
+  expect_equal(short$parameters$value[1L], 10)
+  expect_false(any(c("age", "time_other_death", "treatment") %in% short$items$name))
+  expect_equal(short$reactions$expression[short$reactions$target == "horizon_end"], "horizon")
+})
+
+test_that(".pex_wizard_model gives each strategy rows of its own, whatever its name", {
+  st <- c("Soins \u00e9", "Nouveau \"X\" \\")
+  m <- .pex_wizard_model(wizard_sim(
+    strategies = st, patients = 20,
+    effects = data.frame(strategy = st[2], from = "Healthy", to = "Sick", hr = 0.5),
+    strategy_costs = data.frame(strategy = st[2], state = "Sick", cost = 50)))
+  expect_equal(unique(m$reactions$strategy), c("", st))
+  expect_false(any(grepl("strategy", c(m$items$expression, m$reactions$expression))))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  expect_equal(pex_run(m)$summary$strategy, st)
+})
+
+test_that("a simulation's moves out of a state keep their yearly numbers", {
+  m <- .pex_wizard_model(wizard_sim(
+    moves = data.frame(from = "Healthy", to = c("Sick", "Dead"), number = c(40, 40)),
+    horizon = 1, patients = 4000))
+  rx <- m$reactions
+  expect_equal(rx$target[rx$event == "to_sick" & rx$action == "remove"], "to_dead")
+  r <- pex_run(m)
+  rates <- c(0.5, 1) * -log(0.2) / 2
+  expected <- rbind(c(0.4, 0.4), -expm1(-sum(rates)) * rates / sum(rates))
+  for (i in 1:2) {
+    ev <- r$events[r$events$strategy == m$strategies$name[i], ]
+    got <- ev$per_patient[match(c("to_sick", "to_dead"), ev$event)]
+    se <- sqrt(expected[i, ] * (1 - expected[i, ]) / 4000)
+    expect_lt(max(abs(got - expected[i, ]) / se), 4)
+  }
+})
+
+test_that("a simulation's life years, QALYs and costs agree with closed forms", {
+  r <- pex_run(.pex_wizard_model(wizard_sim(
+    strategies = "Usual care", effects = NULL, strategy_costs = NULL,
+    moves = data.frame(from = c("Healthy", "Sick"), to = c("Sick", "Dead"), number = c(50, 20)),
+    state_costs = c(Healthy = 0, Sick = 1000), utilities = c(Healthy = 1, Sick = 0),
+    discount = 0, patients = 4000)))
+  h <- -log(0.5)
+  d <- -log(0.8)
+  qaly <- -expm1(-10 * h) / h
+  ly <- (d * -expm1(-10 * h) / h - h * -expm1(-10 * d) / d) / (d - h)
+  expected <- c(cost = 1000 * (ly - qaly), qaly = qaly, ly = ly)
+  for (k in names(expected)) {
+    se <- r$mc_se$se[r$mc_se$measure == k]
+    expect_lt(abs(r$summary[[k]] - expected[[k]]) / se, 4, label = k)
+  }
+})
+
+test_that("death from other causes in a simulation follows Gompertz's law from each age", {
+  r <- pex_run(.pex_wizard_model(wizard_sim(
+    strategies = "Usual care", effects = NULL, strategy_costs = NULL,
+    states = c("Alive", "Dead"), start = "Alive", moves = NULL, state_costs = c(Alive = 0),
+    utilities = c(Alive = 1), age = 60, other_death = 1, horizon = "lifetime", discount = 0,
+    patients = 4000)))
+  rate <- -log(0.99)
+  shape <- log(2) / 8
+  surv <- \(t) exp(-rate / shape * expm1(shape * t))
+  se <- r$mc_se$se[r$mc_se$measure == "ly"]
+  expect_lt(abs(r$summary$ly - stats::integrate(surv, 0, 40)$value) / se, 4)
+  alive <- r$events$per_patient[r$events$event == "horizon_end"]
+  expect_lt(abs(alive - surv(40)) / sqrt(surv(40) * (1 - surv(40)) / 4000), 4)
+})
+
+test_that("a simulation draws each person's age, the same in every strategy", {
+  r <- pex_run(.pex_wizard_model(wizard_sim(effects = NULL, strategy_costs = NULL, age = 95,
+                                            age_sd = 10, horizon = 1, patients = 1000)))
+  pt <- r$patients
+  age <- pt$age[pt$strategy == "No statin"]
+  expect_equal(pt$age[pt$strategy == "Statin"], age)
+  expect_true(all(age > 0 & age < 100))
+  lo <- (0 - 95) / 10
+  hi <- (100 - 95) / 10
+  mean_age <- 95 + 10 * (dnorm(lo) - dnorm(hi)) / (pnorm(hi) - pnorm(lo))
+  expect_lt(abs(mean(age) - mean_age) / (sd(age) / sqrt(1000)), 4)
+  expect_equal(r$summary[1, -1], r$summary[2, -1], ignore_attr = TRUE)
+})
+
+test_that("the checks of a simulation's answers say what to change", {
+  check <- function(step, ...) .pex_wizard_check(wizard_sim(...), step)
+  expect_match(check(3, age_sd = 10), "^Step 3\\..*needs the age")
+  expect_match(check(3, age = 60, age_sd = -1), "^Step 3\\..*standard deviation")
+  expect_null(check(3, age = 60, age_sd = 0))
+  expect_match(check(3, age = 60, other_death = 100), "^Step 3\\..*below 100")
+  expect_null(check(3, age = 60, other_death = 99.9))
+  expect_null(.pex_wizard_check(wizard_answers(age = 60, other_death = 100), 3))
+  for (n in list(0, 1.5, 2e6, NaN, NA)) {
+    expect_match(check(3, patients = n), "^Step 3\\..*whole number", label = format(n))
+  }
+  expect_match(check(3, horizon = 101), "^Step 3\\..*100 years")
+  expect_null(check(3, horizon = 100, cycle = NA))
+  expect_match(check(3, type = "other"), "^Step 3\\..*follow")
+  moves <- data.frame(from = "Healthy", to = c("Sick", "Dead"), number = c(60, 40))
+  expect_match(check(4, moves = moves), "^Step 4\\..*add up to 100")
+  expect_null(.pex_wizard_check(wizard_answers(moves = moves), 4))
+  moves <- data.frame(from = c("Healthy", "Healthy", "Sick"), to = c("Sick", "Dead", "Dead"),
+                      number = c(60, 30, 20))
+  strong <- data.frame(strategy = "Statin", from = "Healthy", to = "Sick", hr = 3)
+  expect_match(.pex_wizard_check(wizard_answers(moves = moves, effects = strong), 5), "^Step 5")
+  expect_null(check(5, moves = moves, effects = strong))
+})
+
+test_that(".pex_wizard_review_sim asks about answers that are allowed but unusual", {
+  prompts <- function(...) .pex_wizard_review_sim(wizard_sim(horizon = 60, ...))$prompts
+  has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
+  expect_identical(prompts(), character(0))
+  has(prompts(strategies = "No statin", effects = NULL, strategy_costs = NULL),
+      "only one strategy")
+  has(prompts(moves = data.frame(from = "Healthy", to = "Sick", number = 10)), "Nobody dies")
+  has(prompts(moves = data.frame(from = c("Healthy", "Sick", "Sick"),
+                                 to = c("Sick", "Healthy", "Dead"), number = c(10, 10, 20))),
+      "Nobody in Healthy dies")
+  has(prompts(states = c("Healthy", "Sick", "Severe", "Dead"),
+              moves = data.frame(from = c("Healthy", "Healthy", "Sick", "Severe"),
+                                 to = c("Sick", "Dead", "Dead", "Dead"),
+                                 number = c(10, 2, 20, 30)),
+              state_costs = c(Healthy = 100, Sick = 2000, Severe = 5000),
+              utilities = c(Healthy = 0.9, Sick = 0.6, Severe = 0.3)),
+      "Nobody reaches Severe")
+  has(prompts(moves = data.frame(from = c("Healthy", "Healthy"), to = c("Sick", "Dead"),
+                                 number = c(10, 2))),
+      "Nobody leaves Sick")
+  has(prompts(utilities = c(Healthy = 0.9, Sick = -0.1)), "Sick is below 0")
+  has(prompts(utilities = c(Healthy = 0.6, Sick = 0.9)), "higher in Sick than in Healthy")
+  has(prompts(effects = data.frame(strategy = "Statin", from = "Healthy", to = "Sick", hr = 1.5)),
+      "move from Healthy to Sick more often")
+  has(prompts(effects = data.frame(strategy = "Statin", from = "Healthy", to = "Sick", hr = 0)),
+      "nobody moves from Healthy to Sick")
+  has(prompts(effects = NULL, strategy_costs = NULL), "Statin changes no move and costs nothing")
+  has(prompts(state_costs = c(Sick = 2000)), "no cost of care in Healthy")
+})
+
+test_that(".pex_wizard_review_sim tells what a simulation implies for each strategy", {
+  a <- wizard_sim(age = 60, other_death = 1, horizon = "lifetime", patients = 300)
+  m <- .pex_wizard_model(a)
+  r <- pex_run(m)
+  rev <- .pex_wizard_review_sim(a, r)
+  one <- \(x) formatC(x, format = "f", digits = 1, big.mark = ",")
+  expect_length(rev$facts, 2L)
+  for (i in 1:2) {
+    s <- r$summary[i, ]
+    ev <- r$events[r$events$strategy == s$strategy, ]
+    share <- \(e) one(100 * ev$per_patient[ev$event == e])
+    expect_equal(rev$facts[i], paste0(
+      s$strategy, ": people live ", one(s$ly_undisc), " years on average (", one(s$qaly_undisc),
+      " in full health), without discounting; ", share("to_dead"), "% die of the disease, ",
+      share("other_death"), "% of other causes and ", share("horizon_end"),
+      "% are alive at the end (age 100); average cost ",
+      formatC(s$cost_undisc, format = "f", digits = 0, big.mark = ","), " EUR."))
+  }
+  expect_match(rev$note, "the 300 people of step 3", fixed = TRUE)
+  expect_identical(rev$prompts, character(0))
+  tried <- .pex_wizard_try(a)
+  expect_equal(tried$facts, rev$facts)
+  expect_equal(tried$model, m)
+  r$mc_se$se_difference[r$mc_se$measure == "qaly"] <- 10
+  expect_match(.pex_wizard_review_sim(a, r)$prompts,
+               "With 300 people, the difference in QALYs between Statin and No statin",
+               fixed = TRUE, all = FALSE)
+  run <- m
+  run$settings$patients <- 100L
+  expect_match(.pex_wizard_review_sim(a, pex_run(run))$note, "the first 100 of the 300 people",
+               fixed = TRUE)
+  short <- wizard_sim(horizon = 5, patients = 300)
+  expect_match(.pex_wizard_try(short)$prompts, "alive at the end: a longer time horizon",
+               fixed = TRUE, all = FALSE)
+  old <- wizard_sim(strategies = "Usual care", effects = NULL, strategy_costs = NULL,
+                    states = c("Alive", "Dead"), start = "Alive",
+                    moves = data.frame(from = "Alive", to = "Dead", number = 1),
+                    state_costs = c(Alive = 0), utilities = c(Alive = 1), age = 90,
+                    horizon = "lifetime", patients = 300)
+  expect_match(.pex_wizard_try(old)$prompts,
+               "alive at the end, at age 100: check death from other causes", fixed = TRUE,
+               all = FALSE)
+})
+
+test_that("the website builds a simulation and reviews its answers without running it", {
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  a <- wizard_sim(age = 60, other_death = 1, horizon = "lifetime")
+  rev <- .pex_wizard_try(a)
+  expect_equal(rev$model, .pex_wizard_model(a))
+  one <- \(x) formatC(x, format = "f", digits = 1, big.mark = ",")
+  leave <- -log(0.88)
+  sick <- one(-1 / log(0.8))
+  expect_equal(rev$facts, c(
+    paste0("No statin: on average, a stay lasts ", one(1 / leave), " years in Healthy and ",
+           sick, " years in Sick, not counting death from other causes."),
+    paste0("Statin: on average, a stay lasts ", one(12 / (7 * leave)), " years in Healthy and ",
+           sick, " years in Sick, not counting death from other causes.")))
+  expect_match(rev$note, "does not run simulations", fixed = TRUE)
+  expect_identical(rev$prompts, character(0))
+})
+
 test_that(".pex_wizard_id names a number box by the names it belongs to", {
   expect_equal(.pex_wizard_id("wz_mv", "Healthy", "Sick"), "wz_mv_4865616c746879_5369636b")
   expect_equal(.pex_wizard_id("wz_u", "\u00c9t\u00e9"), "wz_u_c38974c3a9")
@@ -351,6 +613,22 @@ test_that(".pex_wizard_answers takes text that R alone reads as a number as not 
   expect_true(is.nan(a$moves$number))
 })
 
+test_that(".pex_wizard_answers reads a simulation's own boxes", {
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nDead", wz_start = "Well",
+                 wz_type = "des", wz_age = 60, wz_age_sd = 10, wz_patients = 2000,
+                 wz_horizon_kind = "lifetime", wz_other = FALSE, wz_discount = 3, wz_wtp = 1)
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(a$type, "des")
+  expect_equal(c(a$age_sd, a$patients), c(10, 2000))
+  inputs$wz_age_sd <- NA
+  inputs$wz_patients <- "1e"
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_true(is.na(a$age_sd) && !is.nan(a$age_sd))
+  expect_true(is.nan(a$patients))
+  inputs$wz_type <- "markov"
+  expect_equal(.pex_wizard_answers(\(x) inputs[[x]])$type, "markov")
+})
+
 test_that("a number box of the dialog has its question as its accessible name", {
   skip_if_not_installed("shiny")
   box <- as.character(.pex_wizard_number("wz_x", 5, "Of 100 people in Healthy"))
@@ -373,6 +651,20 @@ test_that("the Start page offers the dialog, and its guided note names it", {
                "wz_create")) {
     expect_match(ui, paste0('id="', id, '"'), fixed = TRUE, label = id)
   }
+})
+
+test_that("the dialog asks how the model follows the people", {
+  skip_if_not_installed("shiny")
+  expect_true(any(grepl("patient-level simulation", .pex_guided_text$start, fixed = TRUE)))
+  ui <- as.character(.pex_wizard_ui())
+  for (id in c("wz_type", "wz_age_sd", "wz_patients")) {
+    expect_match(ui, paste0('id="', id, '"'), fixed = TRUE, label = id)
+  }
+  expect_match(ui, 'value="des"', fixed = TRUE)
+  expect_false(grepl("does not run", ui, fixed = TRUE))
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  expect_match(as.character(.pex_wizard_ui()), "does not run", fixed = TRUE)
 })
 
 test_that("server builds a model step by step and opens it", {
@@ -414,6 +706,40 @@ test_that("server builds a model step by step and opens it", {
     expected <- .pex_wizard_model(wizard_answers(age = 60))
     expect_equal(model()$name, "Statin")
     expect_equal(model()$transitions, expected$transitions)
+    expect_equal(model()$parameters, expected$parameters)
+  })
+})
+
+test_that("server builds a simulation step by step and opens it", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  id <- .pex_wizard_id
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(wz_open = 1)
+    session$setInputs(wz_name = "Statin", wz_strategies = "No statin\nStatin", wz_next = 1)
+    session$setInputs(wz_states = "Healthy\nSick\nDead", wz_start = "Healthy", wz_next = 2)
+    session$setInputs(wz_type = "des", wz_age = 60, wz_age_sd = 10, wz_patients = 0,
+                      wz_other = FALSE, wz_horizon_kind = "years", wz_horizon = 10, wz_next = 3)
+    expect_match(wizard$error(), "^Step 3")
+    session$setInputs(wz_patients = 200, wz_next = 4)
+    expect_equal(wizard$step(), 4L)
+    boxes <- list(10, 2, 20, 0.5, 100, 2000, 50, 50, 0.9, 0.6)
+    names(boxes) <- c(id("wz_mv", "Healthy", "Sick"), id("wz_mv", "Healthy", "Dead"),
+                      id("wz_mv", "Sick", "Dead"), id("wz_hr", "Statin", "Healthy", "Sick"),
+                      id("wz_c", "Healthy"), id("wz_c", "Sick"), id("wz_sc", "Statin", "Healthy"),
+                      id("wz_sc", "Statin", "Sick"), id("wz_u", "Healthy"), id("wz_u", "Sick"))
+    do.call(session$setInputs, boxes)
+    session$setInputs(wz_next = 5)
+    session$setInputs(wz_next = 6)
+    session$setInputs(wz_currency = "EUR", wz_discount = 3, wz_next = 7)
+    session$setInputs(wz_wtp = 30000, wz_next = 8)
+    expect_equal(wizard$step(), 8L)
+    expect_length(wizard$review()$facts, 2L)
+    session$setInputs(wz_create = 1)
+    expected <- .pex_wizard_model(wizard_sim(age = 60, age_sd = 10, patients = 200))
+    expect_equal(model()$type, "des")
+    expect_equal(model()$reactions, expected$reactions)
     expect_equal(model()$parameters, expected$parameters)
   })
 })

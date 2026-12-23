@@ -3245,8 +3245,8 @@ pexeasy_app <- function(model = NULL) {
       if (!is.null(m)) replace_model(m)
     })
     shiny::observeEvent(input$nm_template, replace_model(.pex_new_model()))
-    # Build a model step by step: a Markov model from questions in plain words
-    # (D124).
+    # Build a model step by step: a Markov model or a patient-level simulation
+    # from questions in plain words (D124, D162).
     wizard <- .pex_wizard_server(input, output, session, replace_model)
     # Sets of samples for the PSA (D127).
     .pex_samples_server(input, output, session, model, set_model, push_grid)

@@ -6459,3 +6459,40 @@ later), **Open** (needs your input before going further).
 - **Decided:** the user, 23 December 2026: "rest as recommended", and
   "As recommended and go ahead" to the explanation of email obfuscation
   (progress.md 11.19).
+
+### D162. Simulations built step by step — Adopted **[discuss]**
+- **What:** *Build a model step by step* (D124) asks in step 3 how the
+  model follows the people: as one group in cycles (a Markov model, as
+  before) or one person at a time (a patient-level simulation). The
+  other steps ask the same questions. A simulation also asks for the
+  spread of the ages at the start (a standard deviation) and the number
+  of people to simulate (1,000).
+- **How:** the moves out of a state are competing times drawn from
+  exponential distributions: the yearly numbers give the rate of leaving
+  the state, shared among its moves in proportion to their numbers, so
+  that without death from other causes the yearly numbers hold exactly;
+  a hazard ratio multiplies the rate of its move. Death from other
+  causes is drawn once for each person, from a Gompertz distribution at
+  the person's own age (the yearly risk doubles every 8 years, as in
+  D124), and ages from a normal distribution kept between 0 and 100. A
+  person's random numbers are the same in every strategy until their
+  paths part. Step 8 runs the simulation on the desktop (at most 10,000
+  people) and gives each strategy's years lived, QALYs, causes of death,
+  share alive at the end and cost, and checks chance; the website, which
+  does not run simulations (D146), gives the average time in each state
+  and the checks of the answers.
+- **Why:** the user, 23 December 2026: "Can you continue working on
+  features that enable for simulation building? ... please build the
+  simulation model or method that building feature. Please build that
+  now." Running simulations in the browser stays later (PLAN.md 5.3
+  item 10).
+- **[discuss]:** (1) more questions for simulations: one-off costs and
+  losses of quality of life at a move, events that recur (such as
+  exacerbations), risks that change with the time spent in a state, and
+  characteristics other than age; (2) the Markov builder converts each
+  move alone (`rescale_prob()`), which differs a little from the shared
+  rates where a state has several moves and the cycle is shorter than a
+  year: should it use `rescale_competing()` (D142)?; (3) 1,000 people
+  by default; (4) a simulation refuses moves out of a state that add up
+  to 100 of 100, and 100 of 100 deaths from other causes: with a risk
+  that stays the same, some people always stay a whole year.

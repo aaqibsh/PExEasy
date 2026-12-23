@@ -25024,3 +25024,160 @@ that's enough. Please do not repeat such checks."
    starts `pkgdown.yaml`, which builds, checks the app once in
    Chromium and publishes to `gh-pages`; Cloudflare Pages serves it a
    minute later. A release adds the checks started by hand.
+
+## 11.20 Simulations built step by step (D162)
+
+Asked by the user on 23 December 2026 ("Can you continue working on
+features that enable for simulation building? ... Please build that
+now"). Simulations can already be built, checked and saved on the
+website and the desktop (D146), but only by writing formulas in the
+expert tables. This batch lets *Build a model step by step* (D124, 10.37)
+build a patient-level simulation from the same questions. WARDEN's open
+problems (D114 to D116) concern running, not building, and this model
+uses none of the helpers they name.
+
+Design. Step 3 asks how the model follows the people: as one group in
+cycles (a Markov model, as before) or one person at a time (a
+simulation). A simulation asks, instead of the cycle, the standard
+deviation of the ages at the start and the number of people (1,000);
+the other steps are the same. The simulation:
+
+- a person's age is drawn once from a normal distribution with the mean
+  and standard deviation, kept between 0 and 100 (the inverse of the
+  distribution at a uniform number between its values at 0 and 100); no
+  spread gives everyone the mean age;
+- death from other causes is drawn once, from a Gompertz distribution
+  whose rate at the mean age is `prob_to_rate(p_other_death)` and which
+  doubles every 8 years of age (`qgompertz()`, flexsurv's form, as
+  D124's Markov model);
+- the moves out of a state are competing exponential times: the rate of
+  leaving X is `prob_to_rate()` of the sum of its yearly numbers, shared
+  among its moves in proportion to their numbers, so that without death
+  from other causes the yearly numbers hold exactly (the conversion of
+  `rescale_competing()`, D142); a hazard ratio multiplies its move's
+  rate;
+- an event per state that moves reach, named `to_<state>`: entering a
+  living state sets its quality of life and costs, removes the moves out
+  of the states that lead there and schedules the moves out of it, each
+  at `time + qexp(runif(1), rate)`; entering death ends the simulation,
+  as do death from other causes and the time horizon (`100 - age` for a
+  lifetime, or the years); `start` at 0, as values accumulate forward
+  from each event;
+- the draws use the patient's stream (D103): the age and the time of
+  death from other causes are patient items, the same in every strategy,
+  and every strategy draws one uniform number for each move it
+  schedules, in the same order, so a person's times are the same in
+  every strategy until their paths part (`qexp()` of a uniform number
+  gives Inf for a rate of 0, where `rexp()` gives NaN).
+
+Step 8 runs the simulation on the desktop, with at most 10,000 people,
+and says for each strategy the years lived on average and in full
+health, the shares who die of the disease and of other causes and who
+are alive at the end, and the average cost; a check of chance asks for
+more people where a difference in QALYs is within twice its standard
+error at the model's number of people. The website does not run
+simulations: it gives the average time in each living state for each
+strategy and the checks of the answers, and says that *Run simulation*
+gives the model and an R script.
+
+Specification (11.20).
+
+1. The answers gain `type` ("markov", the default when missing, or
+   "des"), `age_sd` (NA, or a number of 0 or more; it needs the age) and
+   `patients` (a whole number from 1 to 1,000,000; a simulation only).
+   A Markov model ignores both, and a simulation ignores `cycle`.
+2. Step checks of a simulation: step 3 as the Markov model's for the
+   age, horizon and death from other causes, except that fewer than 100
+   of 100 can die of other causes within a year, plus `age_sd` and
+   `patients`, without the cycle or the number of cycles; step 4 also
+   refuses moves out of a state that add up to 100 or more; step 5 does
+   not add the moves after the hazard ratios. Each message says why.
+3. `.pex_wizard_model()` builds a simulation (`type = "des"`):
+   - parameters as the Markov model's, with `age_start` whenever the age
+     is given (described as the average age when it has a spread) and
+     `age_sd` when the spread is above 0;
+   - calculations `rate_other_death` and `r_<from>_<to>` for each move
+     above 0, names unique with the parameters';
+   - patient items `age` (kept for each patient) and `time_other_death`;
+     patient-and-strategy items `utility`, `care` and, if a strategy has
+     a cost, `treatment` (the start state's values; the treatment as
+     `if (strategy == "S") c_s_x else 0` over the strategies with a
+     cost);
+   - events `start`, `to_<state>` for each state that a move reaches (in
+     the order of the states), `other_death` and `horizon_end`;
+   - reactions as in the design, a row for each strategy where hazard
+     ratios make the rates differ, else one for all;
+   - outcomes `utility` (QALYs), `care` and `treatment` (costs), all
+     accumulated over time;
+   - settings: the number of people, the discount rate, threshold,
+     currency and comparator; a description of what was built.
+4. `.pex_wizard_try()` runs a simulation with at most 10,000 people on
+   the desktop and none on the website; `.pex_wizard_review_sim(a,
+   results)` gives facts and prompts: with results, as in the design;
+   without, the average time in each living state; the prompts that do
+   not need results as the Markov review's (one strategy, nobody dies,
+   states nobody reaches or leaves, states where nobody dies directly, a
+   hazard ratio of 0 or above 1, a strategy that changes nothing, no
+   cost of care, a quality of life below 0 or higher in a worse state);
+   with results also more than 5% alive at the end and the check of
+   chance.
+5. The dialog: `wz_type` in step 3, the cycle shown for a Markov model
+   and `wz_age_sd` and `wz_patients` for a simulation, with a note on
+   the website that simulations run on the user's computer; step 4's
+   and step 8's texts by type; the review's last note on the website.
+   The guided note of the Start page and the article name simulations.
+
+Plan (11.20).
+
+- `R/pex_app_wizard_f.R`: `type` in `.pex_wizard_tidy()` ("markov"
+  when none); the checks of steps 3 to 5 by type; `.pex_wizard_model()`
+  split into the parts both models share (`.pex_wizard_parts(a)`: moves,
+  effects, costs, parameters and their names) and
+  `.pex_wizard_markov(a, p)`, unchanged in what it builds, and
+  `.pex_wizard_simulation(a, p)`; the prompts both reviews share
+  (`.pex_wizard_paths()`, step 4; `.pex_wizard_choices()`, steps 5 to 7),
+  so that the Markov review gives the same text;
+  `.pex_wizard_review_sim(a, results)`; `.pex_wizard_review_people`
+  (10,000) and `.pex_wizard_try()`; `.pex_wizard_answers()`; the
+  dialog's step 3, 4 and 8 texts and inputs; `.pex_wizard_review_ui()`'s
+  note.
+- `R/pex_app_guided_f.R`: the Start page's note.
+- Tests (`test-pex_app_wizard_f.R`, new blocks after the Markov ones):
+  the simulation built from the answers (sections, names, formulas,
+  validation); the competing moves give the yearly numbers (event
+  counts in a year, within 4 standard errors); life years of a constant
+  risk and of death from other causes alone against closed forms (4
+  standard errors); identical strategies give identical results
+  (common random numbers); ages within 0 to 100 with the mean and
+  spread; the checks of steps 3 to 5; the review with results and on
+  the website; the answers read from the dialog; the dialog's inputs;
+  the server builds and opens a simulation.
+- Docs: NEWS, the article's section, D162, CLAUDE.md, the function
+  index.
+
+Plan review (11.20). Against the specification: items 1 and 2 are the
+checks (plan, first bullet); 3 the simulation, built from the parts the
+Markov model uses, so that the questions and their parameters stay one
+code; 4 the review and the run; 5 the dialog and texts. The Markov
+model's tests stay as they are and check that the split changes
+nothing. Risks: the review's run on the desktop takes about a second for
+each 1,000 people (measured: 2.3 s for 1,000 with the package's load, 9.5
+s for 10,000), hence the cap; the website must not call `pex_run()` on a
+simulation (it stops there, D146). Checks of this batch: the wizard's
+test file, then the app's and the guided view's, which name the dialog.
+
+Status (11.20, 23 December 2026). Done: the plan's items, with the tests
+written first (`test-pex_app_wizard_f.R`, 13 new blocks; the 16 Markov
+blocks unchanged and passing, so the split changed nothing they check).
+Checks run, by the minimal level (D157): the wizard's test file in
+C.UTF-8 and in the C locale, the guided view's and the app's test files
+(one skip, as before), and one walk in Chromium through the desktop
+dialog (step 3 shows the cycle for a Markov model and the people and the
+ages' standard deviation for a simulation; step 8 ran 500 people and gave
+the facts, the note and two prompts). Edge cases run by hand: death from
+other causes of 0 of 100 (a Gompertz rate of 0 draws Inf, so nobody dies
+of other causes) and a hazard ratio of 0 (the move is drawn at Inf and
+never happens, with step 5's prompt). Code review against the plan: no
+defects found. Not checked: the web build (the builder builds a
+simulation there without running it, as the tests check with
+`pexeasy.web`); left for a publication's check.
