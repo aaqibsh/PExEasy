@@ -6338,3 +6338,38 @@ later), **Open** (needs your input before going further).
   chosen: B, a folder of the main site; C, a private repository. The
   name `pexeasy` was the one proposed; another is a change of the same
   lines.
+
+### D156. The website served by Cloudflare Pages — Adopted
+- **What:** Cloudflare Pages serves the website and the app at
+  `https://pexeasy.ipen.page/`, from the branch `gh-pages` of the
+  public repository. This overrules D155's hosting by GitHub Pages; the
+  address, the workflow and what it publishes stay as D155 says. The
+  Cloudflare Pages project `pexeasy` has `gh-pages` as its production
+  branch, no build command and the branch's root as its output, and
+  publishes each push within about a minute; preview deployments are
+  off. The DNS record is `CNAME pexeasy` to `pexeasy.pages.dev`,
+  proxied, and no record points to GitHub. The address handed out,
+  `www.IPEN.Page/PExEasy`, sends visitors to the site in any spelling,
+  by a rule of the IPEN website.
+- **Rules:** the workflow keeps publishing `docs/` to `gh-pages`, at
+  the branch's root. The file `CNAME` stays: pkgdown writes it from
+  `_pkgdown.yml`'s `url`, which stays `https://pexeasy.ipen.page/`, and
+  Cloudflare ignores it. GitHub Pages is never turned on for this
+  repository with the custom domain, so that one host alone answers for
+  the address. `https://aaqibsh.github.io/PExEasy/` answers "not found"
+  and sends nobody on; it was never handed out.
+- **What Cloudflare adds** (seen on 23 December 2026): its Web
+  Analytics script on every page, from `static.cloudflareinsights.com`;
+  email address obfuscation, which replaces `support@ipen.page` in the
+  pages with a link that a script decodes; a browser cache of 4 hours
+  for scripts and other static files, while pages are checked at each
+  visit. The first visit to the app after the publication took about
+  75 s while Cloudflare filled its cache; later visits started it in 27
+  to 55 s in the checks of `tools/check_pexeasy_live.js`.
+- **Why:** the developer linked the address with Cloudflare Pages,
+  where the domain's DNS is. Cloudflare serves the site with its own
+  certificate, and nothing at GitHub has to know the domain.
+- **Decided:** the developer's notes, relayed by the user on 23
+  December 2026 with "Please bring the repository in line". Open with
+  the user: Cloudflare's analytics and email obfuscation, which the
+  About page and the app's card then describe (progress.md 11.18).

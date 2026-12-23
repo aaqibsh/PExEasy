@@ -24891,3 +24891,55 @@ this (he will work on my laptop) / It's cloud flare".
    `docs/`. A merge before the DNS record would send the github.io
    address to a name that does not resolve yet: the developer's steps
    put the record first.
+
+## 11.18 The website served by Cloudflare Pages (D156)
+
+The pull request of 11.17 was merged on 23 December 2026 (50b9f06) and
+the site's workflow published it. The user's developer linked the
+address with Cloudflare Pages, not GitHub Pages; their notes, relayed
+by the user with "Please bring the repository in line", are D156. The
+user also reported the app failing in Safari on a Mac (a screenshot of
+the site's "Page not found" page; Edge on the same Mac worked), asked
+for a quicker way to preview changes, and asked that the authors be the
+maintainers alone, with WARDEN named in a note.
+
+1. **A check of the live site.** `tools/check_pexeasy_live.js` opens
+   the published site as a visitor: the main pages answer, and the app
+   starts, opens the HIV example and shows its ICERs, on a first and a
+   return visit in one browser profile. When the app does not start, it
+   reports the page's service worker and frames, with a screenshot. The
+   workflow `check-live.yaml` runs it in Chromium, Firefox and WebKit on
+   GitHub's machines, when started by hand or when the check changes on
+   a working branch; it only reads the public site. It is a new file:
+   `tools/check_pexeasy_web.js` is unchanged.
+2. **Results** (23 December 2026, run 51319713157): all three engines
+   pass. The app started in 34 to 42 s on a first visit and 27 to 36 s
+   on a return visit, with R's ICERs (Monotherapy -, Combination
+   6,276) and no console errors. The pages contact one other host,
+   Cloudflare's analytics. The first try of Firefox and WebKit stalled
+   for 17 minutes in Ubuntu's package mirror, before the check began;
+   the re-run installed them in 44 s.
+3. **The Safari failure.** The screenshot is the site's 404 page, which
+   only a request that reaches Cloudflare gets. Shinylive's frame
+   (`app/app_<key>/`) is answered by its service worker, whose own
+   failure is a line of text, not that page; so in that visit the
+   frame's request went past the worker. WebKit passes the same visits
+   (its first visit ran while the worker was still activating), so the
+   cause lies in that visit or that Safari: its version, a private
+   window, a content blocker, or the first visit's slow start while
+   Cloudflare filled its cache (75 s, the developer's notes). Asked of
+   the user: Safari again, and if it fails, the address bar, Safari's
+   version and whether a reload helps.
+4. **The macOS check.** It has not run since 22 December: in each of
+   the last six runs GitHub found no Mac within 15 minutes and
+   cancelled the job before it started ("The job was not acquired by
+   Runner of type hosted even after multiple attempts"), which marks
+   the workflow, and so the README's badge, as failed. Windows and the
+   three Linux jobs passed each time. The last run that did start
+   (78bb7b0) failed only the five tests whose tolerances e1d7eeb
+   relaxed with the user's approval.
+5. **Open questions** (asked on 23 December 2026): the authors and how
+   the pages present WARDEN; "PEx Easy" or "PExEasy"; previews; the
+   macOS check; Cloudflare's analytics and email obfuscation. The
+   About page and the app's card still say GitHub hosts the site; they
+   change with the answer on the analytics.
