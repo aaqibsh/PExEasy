@@ -1,16 +1,17 @@
-# PExEasy: a model built from questions in plain words (D124, D162, D163) ----
+# PExEasy: a model built from questions in plain words (D124, D162-D164) ----
 
 # Build a model step by step, on the Start page, asks a researcher without
 # training in health economics for what they know, in the words of their
 # sources: the options to compare, the course of the disease, the age of the
 # people, and numbers from studies (how many of 100 people get worse or die
 # within a year, hazard ratios, yearly and one-off costs, quality of life and
-# its drops for some weeks, D163). It builds a Markov model, or a
-# patient-level simulation (D162), whose parameters, calculations and
-# transitions or reactions an expert can read and edit. The
-# numbers are per year whatever the cycle: the formulas convert them, so that
-# they stay right if the cycle length is changed later; a simulation turns
-# them into rates.
+# its drops for some weeks, D163, and events that happen again and again,
+# with their yearly rates and rate ratios, D164). It builds a Markov model,
+# or a patient-level simulation (D162), whose parameters, calculations and
+# transitions or reactions an expert can read and edit. The numbers are per
+# year whatever the cycle: the formulas convert them, so that they stay
+# right if the cycle length is changed later; a simulation turns them into
+# rates.
 
 # The shapes of step 2, each from the best state to death.
 .pex_wizard_shapes <- list(
@@ -46,6 +47,16 @@
 # it starts, and a longer change is better as a state of its own (D163).
 .pex_wizard_max_weeks <- 52
 
+# The most times a year that a simulation draws an event that happens again
+# and again, rate ratios included: once a week, so that it runs in reasonable
+# time (D164).
+.pex_wizard_max_rate <- 52
+
+# With events that happen again and again, step 8 simulates at most about
+# this many of their draws, by a bound, but at least this many people (D164).
+.pex_wizard_review_events <- 1e5
+.pex_wizard_review_min <- 100L
+
 # Names and numbers ------------------------------------------------------------
 
 # The id of a number box: the prefix and each name's UTF-8 bytes in
@@ -58,13 +69,16 @@
 }
 
 # Names made unique in order, a repeat taking "_2", "_3" and so on, and cut to
-# at most `max_chars` characters.
-.pex_wizard_unique <- function(x, max_chars) {
+# at most `max_chars` characters. A name in `taken`, or one that ends in a
+# name that WARDEN keeps for itself, such as "_undisc", takes a number as a
+# repeat does (D164).
+.pex_wizard_unique <- function(x, max_chars, taken = character(0)) {
   for (i in seq_along(x)) {
     base <- sub("_+$", "", substr(x[i], 1L, max_chars))
     name <- base
     k <- 1L
-    while (name %in% x[seq_len(i - 1L)]) {
+    while (name %in% x[seq_len(i - 1L)] || name %in% taken ||
+           any(endsWith(name, .pex_warden_suffixes))) {
       k <- k + 1L
       suffix <- paste0("_", k)
       name <- paste0(sub("_+$", "", substr(base, 1L, max_chars - nchar(suffix))), suffix)
@@ -94,14 +108,18 @@
   }, character(1), USE.NAMES = FALSE)
 }
 
-# The part of the parameters' names that stands for each state or strategy:
-# its lower-case ASCII letters and digits (accented ones as plain letters),
-# any other characters becoming "_", at most 20 characters, unique; a name
-# with none of those characters becomes the kind and its position ("state4").
+# The part of the parameters' names that stands for each state, strategy or
+# event: its lower-case ASCII letters and digits (accented ones as plain
+# letters), any other characters becoming "_", at most 20 characters, unique;
+# a name with none of those characters, or whose names would end in a name
+# that WARDEN keeps for itself, such as "_undisc" (D164), becomes the kind
+# and its position ("state4").
 .pex_wizard_key <- function(x, kind) {
   key <- gsub("[^a-z0-9]+", "_", tolower(.pex_wizard_ascii(x)), useBytes = TRUE)
   key <- gsub("^_+|_+$", "", key)
-  empty <- !nzchar(key)
+  kept <- vapply(paste0("_", key, recycle0 = TRUE), \(k) any(endsWith(k, .pex_warden_suffixes)),
+                 logical(1), USE.NAMES = FALSE)
+  empty <- !nzchar(key) | kept
   key[empty] <- paste0(kind, which(empty))
   .pex_wizard_unique(key, 20L)
 }
@@ -146,6 +164,25 @@
   ifelse(x == dead, paste0("dying (", x, ")"), paste("arriving in", x))
 }
 
+# The events of step 2 that happen in some state (step 4), in their order.
+.pex_wizard_happening <- function(a) {
+  a$events[a$events %in% a$event_rates$event[which(a$event_rates$rate > 0)]]
+}
+
+# Each strategy's yearly rate of each event in each living state where it
+# happens: the number of step 4 times the strategy's rate ratio of step 5.
+.pex_wizard_event_rates <- function(a) {
+  ev <- a$event_rates[which(a$event_rates$rate > 0), , drop = FALSE]
+  n <- length(a$strategies)
+  out <- data.frame(event = rep(ev$event, each = n), state = rep(ev$state, each = n),
+                    strategy = rep(a$strategies, times = nrow(ev)), rate = rep(ev$rate, each = n))
+  ee <- a$event_effects
+  rr <- ee$rr[match(.pex_wizard_pid(out$strategy, out$event),
+                    .pex_wizard_pid(ee$strategy, ee$event))]
+  out$rate <- out$rate * ifelse(is.na(rr), 1, rr)
+  out
+}
+
 # The answers with every table a data frame (with no rows when left out) and
 # the costs and qualities of life named numbers.
 .pex_wizard_tidy <- function(answers) {
@@ -173,6 +210,11 @@
   a$utilities <- named(a$utilities)
   a$start_drops <- table(a$start_drops, c("strategy", "drop", "weeks"), c("drop", "weeks"))
   a$arrival_drops <- table(a$arrival_drops, c("state", "drop", "weeks"), c("drop", "weeks"))
+  a$events <- as.character(a$events)
+  a$event_rates <- table(a$event_rates, c("event", "state", "rate"))
+  a$event_effects <- table(a$event_effects, c("strategy", "event", "rr"))
+  a$event_costs <- named(a$event_costs)
+  a$event_drops <- table(a$event_drops, c("event", "drop", "weeks"), c("drop", "weeks"))
   if (.pex_wizard_none(a$type)) a$type <- "markov"
   a
 }
@@ -185,7 +227,7 @@
 
 # Checks -----------------------------------------------------------------------
 
-# A problem with the names of the states or strategies, or NULL.
+# A problem with the names of the states, strategies or events, or NULL.
 .pex_wizard_names <- function(x, what) {
   repeated <- x[duplicated(x)]
   if (length(repeated)) {
@@ -194,8 +236,9 @@
   }
   long <- x[nchar(x) > .pex_max_name_chars]
   if (length(long)) {
-    return(paste0("A ", what, " name can have up to ", .pex_max_name_chars, " characters: '",
-                  long[1L], "' has ", nchar(long[1L]), "."))
+    return(paste0(if (startsWith(what, "e")) "An " else "A ", what, " name can have up to ",
+                  .pex_max_name_chars, " characters: '", long[1L], "' has ", nchar(long[1L]),
+                  "."))
   }
   NULL
 }
@@ -244,7 +287,7 @@
     if (length(a$start) != 1L || !isTRUE(a$start %in% .pex_wizard_living(a))) {
       return("Choose where everyone starts: a living state, not the last one (death).")
     }
-    NULL
+    .pex_wizard_names(a$events, "event")
   },
   function(a) {
     finite <- .pex_wizard_finite
@@ -339,11 +382,34 @@
                     .pex_wizard_num(total[[full[1L]]]), ": a simulation needs fewer than 100, ",
                     "as people move at random times and some always stay a whole year."))
     }
+    ev <- a$event_rates
+    for (k in seq_len(nrow(ev))) {
+      e <- ev$event[k]
+      x <- ev$state[k]
+      if (!(e %in% a$events)) return(paste0("There is no event '", e, "' in step 2."))
+      if (!(x %in% living)) {
+        return(paste0("Events happen to living people: there is no living state '", x, "' for ",
+                      e, "."))
+      }
+      if (!(is.finite(ev$rate[k]) && ev$rate[k] >= 0)) {
+        return(paste0("The number of times a year that ", e, " happens to a person in ", x,
+                      " must be a number of 0 or more."))
+      }
+      if (a$type == "des" && ev$rate[k] > .pex_wizard_max_rate) {
+        return(paste0("In a simulation, an event can happen at most ", .pex_wizard_max_rate,
+                      " times a year (once a week), so that it runs in reasonable time: ", e,
+                      " in ", x, " happens ", .pex_wizard_num(ev$rate[k]), " times."))
+      }
+    }
+    twice <- .pex_wizard_repeat(ev$event, ev$state)
+    if (!is.null(twice)) {
+      return(paste0("The number of times a year that ", twice[1L], " happens in ", twice[2L],
+                    " is given more than once."))
+    }
     NULL
   },
   function(a) {
     ef <- a$effects
-    if (!nrow(ef)) return(NULL)
     first <- a$strategies[1L]
     living <- .pex_wizard_living(a)
     mv <- a$moves[a$moves$number > 0, , drop = FALSE]
@@ -372,8 +438,7 @@
                     twice[3L], " is given more than once."))
     }
     # A simulation multiplies rates, which no hazard ratio makes too large.
-    if (a$type == "des") return(NULL)
-    for (s in a$strategies[-1L]) {
+    for (s in if (nrow(ef) && a$type != "des") a$strategies[-1L]) {
       mine <- ef$strategy == s
       hr <- rep(1, nrow(mv))
       hr[match(paste(ef$from[mine], ef$to[mine], sep = "\r"), pair)] <- ef$hr[mine]
@@ -383,6 +448,39 @@
         return(paste0("With ", s, ", the moves out of ", living[over[1L]], " add up to ",
                       .pex_wizard_num(signif(100 * total[[over[1L]]], 4)), " of 100, more ",
                       "than 100: lower its hazard ratios or the numbers of step 4."))
+      }
+    }
+    ee <- a$event_effects
+    happening <- .pex_wizard_happening(a)
+    for (k in seq_len(nrow(ee))) {
+      s <- ee$strategy[k]
+      e <- ee$event[k]
+      if (identical(s, first)) {
+        return(paste0("Rate ratios compare a strategy with ", first, ", the first strategy, ",
+                      "so ", first, " cannot have one."))
+      }
+      if (!(s %in% a$strategies)) return(paste0("There is no strategy '", s, "'."))
+      if (!(e %in% happening)) {
+        return(paste0(e, " happens in no state in step 4, so it cannot have a rate ratio."))
+      }
+      if (!(is.finite(ee$rr[k]) && ee$rr[k] >= 0)) {
+        return(paste0("The rate ratio of ", s, " for ", e, " must be a number of 0 or more."))
+      }
+    }
+    twice <- .pex_wizard_repeat(ee$strategy, ee$event)
+    if (!is.null(twice)) {
+      return(paste0("The rate ratio of ", twice[1L], " for ", twice[2L], " is given more than ",
+                    "once."))
+    }
+    if (a$type == "des") {
+      r <- .pex_wizard_event_rates(a)
+      k <- which(r$rate > .pex_wizard_max_rate)[1L]
+      if (!is.na(k)) {
+        return(paste0("With ", r$strategy[k], ", ", r$event[k], " would happen ",
+                      .pex_wizard_num(signif(r$rate[k], 4)), " times a year in ", r$state[k],
+                      ": a simulation takes at most ", .pex_wizard_max_rate, " times a year ",
+                      "(once a week), so that it runs in reasonable time. Lower the rate ratio ",
+                      "or the number of step 4."))
       }
     }
     NULL
@@ -448,6 +546,19 @@
       return(paste0("The one-off cost of ", .pex_wizard_arriving(twice, dead), " is given more ",
                     "than once."))
     }
+    happening <- .pex_wizard_happening(a)
+    ce <- a$event_costs
+    for (k in seq_along(ce)) {
+      e <- names(ce)[k]
+      if (!(e %in% happening)) {
+        return(paste0(e, " happens in no state in step 4, so it cannot have a cost."))
+      }
+      if (!(is.finite(ce[[k]]) && ce[[k]] >= 0)) {
+        return(paste0("The cost of each ", e, " must be a number of 0 or more."))
+      }
+    }
+    twice <- .pex_wizard_repeat(names(ce))
+    if (!is.null(twice)) return(paste0("The cost of each ", twice, " is given more than once."))
     if (!(is.character(a$currency) && length(a$currency) == 1L && !is.na(a$currency) &&
           nzchar(trimws(a$currency)))) {
       return("Enter the currency, for example GBP, EUR or USD.")
@@ -511,6 +622,35 @@
       return(paste0("The drop in quality of life on arriving in ", twice, " is given more ",
                     "than once."))
     }
+    happening <- .pex_wizard_happening(a)
+    de <- a$event_drops
+    for (k in seq_len(nrow(de))) {
+      e <- de$event[k]
+      if (!(e %in% happening)) {
+        return(paste0(e, " happens in no state in step 4, so it cannot have a drop in quality ",
+                      "of life."))
+      }
+      problem <- .pex_wizard_drop_problem(de$drop[k], de$weeks[k], paste("at each", e))
+      if (!is.null(problem)) return(problem)
+    }
+    twice <- .pex_wizard_repeat(de$event)
+    if (!is.null(twice)) {
+      return(paste0("The drop in quality of life at each ", twice, " is given more than once."))
+    }
+    # A drop counts in full when it starts, so the drops of one event, at its
+    # highest rate in any state and strategy, must fit in a year.
+    r <- .pex_wizard_event_rates(a)
+    for (k in seq_len(nrow(de))) {
+      mine <- which(r$event == de$event[k])
+      top <- mine[which.max(r$rate[mine])]
+      if (r$rate[top] * de$weeks[k] * 7 / 365.25 > 1 + .pex_wizard_tol) {
+        return(paste0("With ", de$event[k], " up to ", .pex_wizard_num(signif(r$rate[top], 4)),
+                      " times a year (in ", r$state[top], "), drops of ",
+                      .pex_wizard_num(de$weeks[k]), " weeks would overlap: together they would ",
+                      "last more than a year in each year. Shorten the drop, or check the ",
+                      "numbers of steps 4 and 5."))
+      }
+    }
     if (!(.pex_wizard_finite(a$wtp) && a$wtp >= 0)) {
       return("The threshold must be a number of 0 or more.")
     }
@@ -545,9 +685,12 @@
 # What both kinds of model take from checked answers: the names, the moves
 # above 0 in the order of the states, each strategy's hazard ratios other
 # than 1 on them, the costs, the parameters (`pars`, with an id for each that
-# `name` maps to the parameter's name), and the expressions of the one-off
+# `name` maps to the parameter's name), the expressions of the one-off
 # values above 0 (D163): `start_cost` and `start_qaly` named by strategy,
-# `arrival_cost` and `arrival_qaly` by state.
+# `arrival_cost` and `arrival_qaly` by state, and those of the events that
+# happen again and again (D164): their rates above 0 (`ev`), their rate
+# ratios other than 1 (`ee`), `event_rate(s, e, x)`, and `event_cost` and
+# `event_loss` (positive), named by event.
 .pex_wizard_parts <- function(a) {
   states <- a$states
   living <- .pex_wizard_living(a)
@@ -587,29 +730,46 @@
   d0 <- d0[order(match(d0$strategy, strategies)), , drop = FALSE]
   da <- a$arrival_drops[a$arrival_drops$drop > 0, , drop = FALSE]
   da <- da[order(match(da$state, states)), , drop = FALSE]
+  events <- a$events
+  ekey <- stats::setNames(.pex_wizard_key(events, "event"), events)
+  ev <- a$event_rates[a$event_rates$rate > 0, , drop = FALSE]
+  ev <- ev[order(match(ev$event, events), match(ev$state, states)), , drop = FALSE]
+  ee <- a$event_effects[a$event_effects$rr != 1, , drop = FALSE]
+  ee <- ee[order(match(ee$event, events), match(ee$strategy, strategies)), , drop = FALSE]
+  ce <- a$event_costs[a$event_costs > 0]
+  ce <- ce[order(match(names(ce), events))]
+  de <- a$event_drops[a$event_drops$drop > 0, , drop = FALSE]
+  de <- de[order(match(de$event, events)), , drop = FALSE]
 
   died <- ifelse(mv$to == dead, paste0("have died", if (other) " of the disease", " (", mv$to, ")"),
                  paste0("are in ", mv$to))
   pars <- data.frame(
     id = c(if (aged) "age", if (spread) "age_sd", if (other) c("other", "doubling"),
-           if (horizon) "horizon", id("p", mv$from, mv$to), id("hr", ef$strategy, ef$from, ef$to),
+           if (horizon) "horizon", id("p", mv$from, mv$to), id("rate", ev$event, ev$state),
+           id("hr", ef$strategy, ef$from, ef$to), id("rr", ee$strategy, ee$event),
            id("c", living), id("sc", gc$strategy, gc$state), id("c0", names(c0)),
-           id("ca", names(ca)), id("u", living),
+           id("ca", names(ca)), id("ce", names(ce)), id("u", living),
            c(rbind(id("ud0", d0$strategy), id("uw0", d0$strategy))),
-           c(rbind(id("uda", da$state), id("uwa", da$state)))),
+           c(rbind(id("uda", da$state), id("uwa", da$state))),
+           c(rbind(id("ude", de$event), id("uwe", de$event)))),
     name = c(if (aged) "age_start", if (spread) "age_sd",
              if (other) c("p_other_death", "other_death_doubling"), if (horizon) "horizon",
              paste("p", key[mv$from], key[mv$to], sep = "_", recycle0 = TRUE),
+             paste("rate", ekey[ev$event], key[ev$state], sep = "_", recycle0 = TRUE),
              paste("hr", skey[ef$strategy], key[ef$from], key[ef$to], sep = "_", recycle0 = TRUE),
+             paste("rr", skey[ee$strategy], ekey[ee$event], sep = "_", recycle0 = TRUE),
              paste0("c_", key[living]),
              paste("c", skey[gc$strategy], key[gc$state], sep = "_", recycle0 = TRUE),
              paste("c_start", skey[names(c0)], sep = "_", recycle0 = TRUE),
              paste("c_arrive", key[names(ca)], sep = "_", recycle0 = TRUE),
+             paste("c_event", ekey[names(ce)], sep = "_", recycle0 = TRUE),
              paste0("u_", key[living]),
              c(rbind(paste("u_drop_start", skey[d0$strategy], sep = "_", recycle0 = TRUE),
                      paste("drop_weeks_start", skey[d0$strategy], sep = "_", recycle0 = TRUE))),
              c(rbind(paste("u_drop", key[da$state], sep = "_", recycle0 = TRUE),
-                     paste("drop_weeks", key[da$state], sep = "_", recycle0 = TRUE)))),
+                     paste("drop_weeks", key[da$state], sep = "_", recycle0 = TRUE))),
+             c(rbind(paste("u_drop_event", ekey[de$event], sep = "_", recycle0 = TRUE),
+                     paste("drop_weeks_event", ekey[de$event], sep = "_", recycle0 = TRUE)))),
     description = c(
       if (aged) {
         paste0(if (spread) "Average age" else "Age", " at the start, in years (step 3): ",
@@ -629,8 +789,12 @@
       paste0("Of 100 people in ", mv$from, " at the start of a year, how many ", died,
              " a year later? (step 4): ", vapply(mv$number, num, ""), " of 100.",
              recycle0 = TRUE),
+      paste0("How many times a year, on average, does ", ev$event, " happen to a person in ",
+             ev$state, "? (step 4): ", vapply(ev$rate, num, ""), ".", recycle0 = TRUE),
       paste0("Hazard ratio of ", ef$strategy, " versus ", first, " for moving from ", ef$from,
              " to ", ef$to, " (step 5): ", vapply(ef$hr, num, ""), ".", recycle0 = TRUE),
+      paste0("Rate ratio of ", ee$strategy, " versus ", first, " for ", ee$event, ", the same ",
+             "in every state (step 5): ", vapply(ee$rr, num, ""), ".", recycle0 = TRUE),
       paste0("Yearly cost of care of a person in ", living, ", in all strategies, in ",
              currency, " (step 6): ", vapply(care, num, ""), "."),
       paste0("Yearly cost of ", gc$strategy, " for a person in ", gc$state, ", on top of the ",
@@ -641,6 +805,8 @@
              recycle0 = TRUE),
       paste0("One-off cost of ", .pex_wizard_arriving(names(ca), dead), ", in every strategy, ",
              "in ", currency, " (step 6): ", vapply(ca, num, ""), ".", recycle0 = TRUE),
+      paste0("Cost of each ", names(ce), ", in every strategy, in ", currency, " (step 6): ",
+             vapply(ce, num, ""), ".", recycle0 = TRUE),
       paste0("Quality of life in ", living, ", from 0 (as bad as dead) to 1 (full health) ",
              "(step 7): ", vapply(a$utilities[living], num, ""), "."),
       c(rbind(paste0("Drop in quality of life with ", d0$strategy, " at the start, from 0 to 1 ",
@@ -651,16 +817,29 @@
       c(rbind(paste0("Drop in quality of life on arriving in ", da$state, ", from 0 to 1 ",
                      "(step 7): ", vapply(da$drop, num, ""), ".", recycle0 = TRUE),
               paste0("Weeks that the drop in quality of life on arriving in ", da$state,
-                     " lasts (step 7): ", vapply(da$weeks, num, ""), ".", recycle0 = TRUE)))),
+                     " lasts (step 7): ", vapply(da$weeks, num, ""), ".", recycle0 = TRUE))),
+      c(rbind(paste0("Drop in quality of life at each ", de$event, ", from 0 to 1 (step 7): ",
+                     vapply(de$drop, num, ""), ".", recycle0 = TRUE),
+              paste0("Weeks that the drop in quality of life at each ", de$event,
+                     " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE)))),
     value = c(if (aged) a$age, if (spread) a$age_sd,
               if (other) c(a$other_death / 100, .pex_wizard_doubling), if (horizon) a$horizon,
-              mv$number / 100, ef$hr, care, gc$cost, unname(c0), unname(ca),
-              a$utilities[living], c(rbind(d0$drop, d0$weeks)), c(rbind(da$drop, da$weeks))))
-  pars$name <- .pex_wizard_unique(pars$name, .pex_max_name_chars)
+              mv$number / 100, ev$rate, ef$hr, ee$rr, care, gc$cost, unname(c0), unname(ca),
+              unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
+              c(rbind(da$drop, da$weeks)), c(rbind(de$drop, de$weeks))))
+  pars$name <- .pex_wizard_unique(pars$name, .pex_max_name_chars, .pex_des_reserved())
   name <- stats::setNames(pars$name, pars$id)
   # A drop of d for w weeks loses d * w * 7 / 365.25 QALYs.
   loss <- function(drop, weeks) {
-    paste0("-", name[drop], " * ", name[weeks], " * 7 / 365.25", recycle0 = TRUE)
+    paste0(name[drop], " * ", name[weeks], " * 7 / 365.25", recycle0 = TRUE)
+  }
+  # Strategy s's yearly rate of event e in state x: the number of step 4
+  # times the strategy's rate ratio, or NA where the event does not happen.
+  event_rate <- function(s, e, x) {
+    r <- id("rate", e, x)
+    if (!(r %in% names(name))) return(NA_character_)
+    rr <- id("rr", s, e)
+    if (rr %in% names(name)) paste(name[[r]], "*", name[[rr]]) else name[[r]]
   }
   list(title = if (nzchar(trimws(a$name))) trimws(a$name) else "New model",
        states = states, living = living, dead = dead, strategies = strategies, first = first,
@@ -668,9 +847,15 @@
        currency = currency, key = key, mv = mv, gc = gc, pars = pars, name = name,
        start_cost = stats::setNames(unname(name[id("c0", names(c0))]), names(c0)),
        arrival_cost = stats::setNames(unname(name[id("ca", names(ca))]), names(ca)),
-       start_qaly = stats::setNames(loss(id("ud0", d0$strategy), id("uw0", d0$strategy)),
+       start_qaly = stats::setNames(paste0("-", loss(id("ud0", d0$strategy),
+                                                     id("uw0", d0$strategy)), recycle0 = TRUE),
                                     d0$strategy),
-       arrival_qaly = stats::setNames(loss(id("uda", da$state), id("uwa", da$state)), da$state))
+       arrival_qaly = stats::setNames(paste0("-", loss(id("uda", da$state), id("uwa", da$state)),
+                                             recycle0 = TRUE), da$state),
+       ekey = ekey, happening = .pex_wizard_happening(a), ev = ev, ee = ee,
+       event_rate = event_rate,
+       event_cost = stats::setNames(unname(name[id("ce", names(ce))]), names(ce)),
+       event_loss = stats::setNames(loss(id("ude", de$event), id("uwe", de$event)), de$event))
 }
 
 # The Markov model of checked answers and their parts.
@@ -703,6 +888,12 @@
     if (!other) m else if (to == dead) paste("q_other + (1 - q_other) *", m) else
       paste("(1 - q_other) *", m)
   }
+  # One row for every strategy where the strategies' expressions `f` agree,
+  # else a row for each.
+  per_strategy <- function(x, y, f) {
+    if (all(f == f[1L])) list(c(NA, x, y, f[1L])) else
+      lapply(seq_along(strategies), \(i) c(strategies[i], x, y, f[i]))
+  }
   rows <- list()
   for (from in living) {
     for (to in states) {
@@ -712,14 +903,13 @@
       }
       f <- vapply(strategies, \(s) move(s, from, to), character(1), USE.NAMES = FALSE)
       if (is.na(f[1L])) next
-      rows <- c(rows, if (all(f == f[1L])) list(c(NA, from, to, f[1L])) else
-        lapply(seq_along(strategies), \(i) c(strategies[i], from, to, f[i])))
+      rows <- c(rows, per_strategy(from, to, f))
     }
   }
   rows <- c(rows, list(c(NA, dead, dead, "1")))
-  cell <- function(j) vapply(rows, \(r) r[j], character(1))
-  transitions <- data.frame(strategy = cell(1L), from = cell(2L), to = cell(3L),
-                            expression = cell(4L))
+  cell <- function(rows, j) vapply(rows, \(r) r[j], character(1))
+  transitions <- data.frame(strategy = cell(rows, 1L), from = cell(rows, 2L),
+                            to = cell(rows, 3L), expression = cell(rows, 4L))
 
   calculations <- if (other) {
     data.frame(
@@ -733,14 +923,38 @@
                             name[["age"]], ") / ", name[["doubling"]], ")), 1, cycle_length)")))
   }
   # Utilities are yearly in the engine; costs are per cycle, so the yearly
-  # costs are multiplied by the cycle length.
-  state_values <- data.frame(
-    strategy = c(rep(NA_character_, 2L * length(living)), gc$strategy),
-    state = c(rep(living, each = 2L), gc$state),
-    value = c(rep(c("utility", "care"), length(living)), rep("treatment", nrow(gc))),
-    expression = unname(c(
-      rbind(name[id("u", living)], paste(name[id("c", living)], "* cycle_length")),
-      paste(name[id("sc", gc$strategy, gc$state)], "* cycle_length", recycle0 = TRUE))))
+  # costs are multiplied by the cycle length. The events that happen again and
+  # again (D164) count their expected number in each state: each strategy's
+  # yearly rate times the event's cost, or its QALYs lost, which lower the
+  # yearly utility.
+  cost <- p$event_cost
+  loss <- p$event_loss
+  terms <- function(s, x, per) {
+    r <- vapply(names(per), \(e) p$event_rate(s, e, x), character(1), USE.NAMES = FALSE)
+    paste(r, "*", per, recycle0 = TRUE)[!is.na(r)]
+  }
+  values <- list()
+  for (x in living) {
+    u <- vapply(strategies, \(s) paste(c(name[[id("u", x)]], terms(s, x, loss)), collapse = " - "),
+                character(1), USE.NAMES = FALSE)
+    values <- c(values, per_strategy(x, "utility", u),
+                list(c(NA, x, "care", paste(name[[id("c", x)]], "* cycle_length"))))
+  }
+  for (k in seq_len(nrow(gc))) {
+    values <- c(values, list(c(gc$strategy[k], gc$state[k], "treatment",
+                               paste(name[[id("sc", gc$strategy[k], gc$state[k])]],
+                                     "* cycle_length"))))
+  }
+  for (x in intersect(living, p$ev$state[p$ev$event %in% names(cost)])) {
+    f <- vapply(strategies, function(s) {
+      t <- terms(s, x, cost)
+      if (length(t) == 1L) paste(t, "* cycle_length") else
+        paste0("(", paste(t, collapse = " + "), ") * cycle_length")
+    }, character(1), USE.NAMES = FALSE)
+    values <- c(values, per_strategy(x, "events", f))
+  }
+  state_values <- data.frame(strategy = cell(values, 1L), state = cell(values, 2L),
+                             value = cell(values, 3L), expression = cell(values, 4L))
   # One-off values (D163): those at the start count once for each strategy's
   # people, all in the start state; those of arriving in a state count for
   # each person who enters it, in every strategy.
@@ -774,6 +988,12 @@
         paste("; the one-off costs and QALYs count when people enter a state or at the start",
               "(7)")
       },
+      if (length(cost) || length(loss)) {
+        paste0("; the events of step 2 count ",
+               .pex_wizard_and(c(if (length(cost)) "their yearly costs (category events)",
+                                 if (length(loss)) "their losses of quality of life")),
+               " in the states where they happen (7)")
+      },
       ". Next: give each parameter's uncertainty (5) for the probabilistic analysis."),
     settings = pex_settings(cycle_length = cycle$length, n_cycles = .pex_wizard_n_cycles(a),
                             discount_costs = a$discount / 100,
@@ -784,13 +1004,17 @@
                         dead = states == dead),
     strategies = strategies,
     cost_categories = data.frame(
-      name = c("care", if (nrow(gc)) "treatment", if (once) "one_off"),
+      name = c("care", if (nrow(gc)) "treatment", if (once) "one_off", if (length(cost)) "events"),
       description = c("Yearly cost of care in each state, the same in every strategy",
                       if (nrow(gc)) "Each strategy's own yearly cost, such as a drug or a test",
                       if (once) {
                         paste("One-off costs: each strategy's at the start, such as an",
                               "operation, and those of arriving in a state, such as an acute",
                               "event or the end of life")
+                      },
+                      if (length(cost)) {
+                        paste("Costs of the events that happen again and again, such as a stay",
+                              "in hospital, from their yearly numbers")
                       })),
     parameters = p$pars[c("name", "description", "value")],
     calculations = calculations,
@@ -814,7 +1038,12 @@
 # until their paths part. Strategies have rows of their own in the
 # reactions, so that no formula holds the name of a strategy. One-off costs
 # and QALYs (D163) count at the event whose reactions set them, as WARDEN
-# sets such values to 0 before each event's reactions.
+# sets such values to 0 before each event's reactions. An event that happens
+# again and again (D164) is drawn at its yearly rate in the state a person
+# is in, times its highest rate ratio (at least 1), and drawn again after it
+# happens or when the person moves; each strategy keeps a draw with the
+# chance of its own rate ratio over the highest, so that all strategies draw
+# the same numbers in the same order.
 .pex_wizard_simulation <- function(a, p) {
   states <- p$states
   dead <- p$dead
@@ -828,13 +1057,43 @@
   id <- .pex_wizard_pid
   treatment <- nrow(gc) > 0L
   once <- length(p$start_cost) + length(p$arrival_cost) > 0L
-  lost <- length(p$start_qaly) + length(p$arrival_qaly) > 0L
+  lost <- length(p$start_qaly) + length(p$arrival_qaly) + length(p$event_loss) > 0L
+  happening <- p$happening
+  costly <- length(p$event_cost) > 0L
+  ekey <- p$ekey[happening]
 
-  n_pars <- nrow(p$pars)
-  calc_names <- .pex_wizard_unique(
-    c(p$pars$name, if (other) "rate_other_death",
-      paste("r", key[mv$from], key[mv$to], sep = "_", recycle0 = TRUE)),
-    .pex_max_name_chars)[-seq_len(n_pars)]
+  # Names given after the parameters', each unique among all the model's
+  # names and allowed in a simulation (D164).
+  reserved <- .pex_des_reserved()
+  used <- p$pars$name
+  fresh <- function(x) {
+    x <- .pex_wizard_unique(c(used, x), .pex_max_name_chars, reserved)[-seq_along(used)]
+    used <<- c(used, x)
+    x
+  }
+  calc_names <- fresh(c(if (other) "rate_other_death",
+                        paste("r", key[mv$from], key[mv$to], sep = "_", recycle0 = TRUE)))
+  base_items <- c(if (p$has_age) "age", if (other) "time_other_death", "utility", "care",
+                  if (treatment) "treatment", if (once) "one_off", if (lost) "one_off_qaly")
+  # The event of entering each state, for the states that moves reach.
+  enter <- stats::setNames(paste0("to_", key), states)
+  reached <- states[states %in% mv$to]
+  used <- c(used, base_items, "start", enter[reached], if (other) "other_death", "horizon_end")
+  ratios <- unique(p$ee$event)
+  rr_max <- stats::setNames(fresh(paste0("rr_max_", p$ekey[ratios], recycle0 = TRUE)), ratios)
+  event_item <- if (costly) fresh("events")
+  ev_rate <- stats::setNames(fresh(paste0("rate_", ekey, recycle0 = TRUE)), happening)
+  ev_n <- stats::setNames(fresh(paste0("n_", ekey, recycle0 = TRUE)), happening)
+  # An event's name is its key where WARDEN takes it as one.
+  plain <- grepl("^[a-z]", ekey) & nchar(ekey) >= 2L & !(ekey %in% reserved)
+  ev_name <- stats::setNames(fresh(ifelse(plain, ekey, paste0("event_", ekey))), happening)
+  # The yearly rate at which event e is drawn in state x, NA where it does
+  # not happen there.
+  drawn <- function(e, x) {
+    r <- p$event_rate(p$first, e, x)
+    if (is.na(r) || !(e %in% ratios)) r else paste(r, "*", rr_max[[e]])
+  }
+
   rate_other <- if (other) calc_names[1L]
   rate <- calc_names[seq_len(nrow(mv)) + other]
   prob <- name[id("p", mv$from, mv$to)]
@@ -844,9 +1103,9 @@
     total <- paste(prob[mv$from == mv$from[k]], collapse = " + ")
     paste0("prob_to_rate(", total, ") * ", prob[k], " / (", total, ")")
   }, character(1))
-  calculations <- if (other || nrow(mv)) {
+  calculations <- if (other || nrow(mv) || length(ratios)) {
     data.frame(
-      name = c(rate_other, rate),
+      name = c(rate_other, rate, unname(rr_max)),
       description = c(
         if (other) {
           paste("Yearly rate of death from other causes at the age at the start (step 3); it",
@@ -856,16 +1115,23 @@
                ifelse(several, paste0(": the rate of leaving ", mv$from, ", from the moves of ",
                                       "step 4, shared among them in proportion to their ",
                                       "numbers."),
-                      ", from the number of step 4."), recycle0 = TRUE)),
-      expression = c(if (other) paste0("prob_to_rate(", name[["other"]], ")"), rate_expr))
+                      ", from the number of step 4."), recycle0 = TRUE),
+        paste0("The highest rate ratio of ", ratios, " (step 5), at least 1: every strategy ",
+               "draws ", ratios, " at this multiple of its yearly numbers and keeps each draw ",
+               "with the chance of its own rate ratio over this one, so that the strategies ",
+               "share their draws.", recycle0 = TRUE)),
+      expression = c(if (other) paste0("prob_to_rate(", name[["other"]], ")"), rate_expr,
+                     vapply(ratios, function(e) {
+                       rr <- name[id("rr", p$ee$strategy[p$ee$event == e], e)]
+                       paste0("max(1, ", paste(rr, collapse = ", "), ")")
+                     }, character(1), USE.NAMES = FALSE)))
   }
 
   age <- if (p$has_age) name[["age"]]
   sd <- if (p$spread) name[["age_sd"]]
   doubling <- if (other) name[["doubling"]]
   items <- data.frame(
-    name = c(if (p$has_age) "age", if (other) "time_other_death", "utility", "care",
-             if (treatment) "treatment", if (once) "one_off", if (lost) "one_off_qaly"),
+    name = c(base_items, event_item, c(rbind(ev_rate, ev_n))),
     description = c(
       if (p$has_age) {
         if (p$spread) {
@@ -895,9 +1161,21 @@
         paste("The QALYs lost at the event that has just happened (a negative number), for a",
               "drop in quality of life that lasts some weeks; the reactions (7) set it, and it",
               "counts once.")
-      }),
+      },
+      if (costly) {
+        paste("The cost of the event of step 2 that has just happened, such as a stay in",
+              "hospital; the reactions (7) set it, and it counts once.")
+      },
+      c(rbind(paste0("The yearly rate at which ", happening, " is drawn in the state each ",
+                     "person is in", ifelse(happening %in% ratios, ", times its highest rate ratio",
+                                            ""),
+                     ", 0 where it does not happen; the reactions (7) set it as people move.",
+                     recycle0 = TRUE),
+              paste0("1 when ", happening, " has just happened, else 0: its sum is the number ",
+                     "of times it happens.", recycle0 = TRUE)))),
     level = c(if (p$has_age) "patient", if (other) "patient",
-              rep("patient_strategy", 2L + treatment + once + lost)),
+              rep("patient_strategy", 2L + treatment + once + lost + costly +
+                    2L * length(happening))),
     expression = c(
       if (p$has_age) {
         if (p$spread) {
@@ -912,21 +1190,28 @@
                age, ") / ", doubling, "))")
       },
       name[[id("u", a$start)]], name[[id("c", a$start)]], if (treatment) "0", if (once) "0",
-      if (lost) "0"),
-    output = c(if (p$has_age) TRUE, rep(FALSE, other + 2L + treatment + once + lost)))
+      if (lost) "0", if (costly) "0",
+      c(rbind(vapply(happening, \(e) {
+        r <- drawn(e, a$start)
+        if (is.na(r)) "0" else r
+      }, character(1), USE.NAMES = FALSE), rep("0", length(happening))))),
+    output = c(if (p$has_age) TRUE, rep(FALSE, other + 2L + treatment + once + lost + costly +
+                                          2L * length(happening))))
 
-  # The event of entering each state, for the states that moves reach.
-  enter <- stats::setNames(paste0("to_", key), states)
-  reached <- states[states %in% mv$to]
   events <- data.frame(
-    name = c("start", unname(enter[reached]), if (other) "other_death", "horizon_end"),
+    name = c("start", unname(enter[reached]), if (other) "other_death", "horizon_end",
+             unname(ev_name)),
     description = c(
       paste0("Start: everyone is in ", a$start),
       ifelse(reached == dead, paste0(if (other) "Dies of the disease" else "Dies", " (", dead, ")"),
              paste0("Moves to ", reached)),
       if (other) "Dies of other causes",
       if (p$lifetime) paste("End of the time horizon, at age", .pex_wizard_max_age) else
-        paste0("End of the time horizon, after ", num(a$horizon), " years")))
+        paste0("End of the time horizon, after ", num(a$horizon), " years"),
+      vapply(happening, \(e) {
+        paste0(e, ", which happens again and again in ",
+               .pex_wizard_and(p$ev$state[p$ev$event == e]), " without changing the state")
+      }, character(1), USE.NAMES = FALSE)))
 
   rows <- list()
   row <- function(event, strategy, action, target = "", expression = "") {
@@ -974,6 +1259,22 @@
   for (k in which(gc$state == a$start)) {
     row("", gc$strategy[k], "set", "treatment", name[[id("sc", gc$strategy[k], a$start)]])
   }
+  # The events that happen again and again in a state: drawn on entering it,
+  # and gone on leaving it for a state where they do not happen.
+  draw_events <- function(event, y, after) {
+    for (e in happening) {
+      if (!is.na(drawn(e, y))) {
+        if (nzchar(after)) row(event, "", "set", ev_rate[[e]], drawn(e, y))
+        row(event, "", "schedule", ev_name[[e]],
+            paste0(after, "qexp(runif(1), ", ev_rate[[e]], ")"))
+      } else if (nzchar(after) &&
+                 any(!is.na(vapply(mv$from[mv$to == y], \(x) drawn(e, x), character(1))))) {
+        row(event, "", "set", ev_rate[[e]], "0")
+        row(event, "", "remove", ev_name[[e]])
+      }
+    }
+  }
+  draw_events("", a$start, "")
   if (length(p$start_cost)) each("start", "set", "one_off", at_start(p$start_cost))
   if (length(p$start_qaly)) each("start", "set", "one_off_qaly", at_start(p$start_qaly))
   for (y in reached) {
@@ -995,9 +1296,32 @@
     pending <- unique(enter[mv$to[mv$from %in% from & mv$to != y]])
     for (e in setdiff(pending, enter[mv$to[mv$from == y]])) row(event, "", "remove", e)
     schedule_moves(event, y, "time + ")
+    draw_events(event, y, "time + ")
   }
   if (other) die("other_death")
   row("horizon_end", "", "end")
+  # Each strategy keeps a draw of an event with rate ratios with the chance of
+  # its own ratio over the highest; every strategy draws a number for it.
+  for (e in happening) {
+    event <- ev_name[[e]]
+    n <- ev_n[[e]]
+    if (e %in% ratios) {
+      each(event, "set", n, vapply(strategies, function(s) {
+        rr <- id("rr", s, e)
+        paste0("as.numeric(runif(1) < ", if (rr %in% names(name)) name[[rr]] else "1", " / ",
+               rr_max[[e]], ")")
+      }, character(1), USE.NAMES = FALSE))
+    } else {
+      row(event, "", "set", n, "1")
+    }
+    if (e %in% names(p$event_cost)) {
+      row(event, "", "set", event_item, paste(p$event_cost[[e]], "*", n))
+    }
+    if (e %in% names(p$event_loss)) {
+      row(event, "", "set", "one_off_qaly", paste0("-", p$event_loss[[e]], " * ", n))
+    }
+    row(event, "", "schedule", event, paste0("time + qexp(runif(1), ", ev_rate[[e]], ")"))
+  }
   cell <- function(j) vapply(rows, \(r) r[j], character(1))
   reactions <- data.frame(event = cell(1L), strategy = cell(2L), action = cell(3L),
                           target = cell(4L), expression = cell(5L), condition = "")
@@ -1017,6 +1341,10 @@
       ". Each person's moves happen at random times, at rates that keep the yearly numbers",
       if (other) paste0(", and the risk of death from other causes doubles every ",
                         .pex_wizard_doubling, " years of age"),
+      if (length(happening)) {
+        paste(". The events of step 2 happen again and again at random times, at their yearly",
+              "rates, without changing the state")
+      },
       ". Each answer is a parameter (5) whose description holds its question; the ",
       "calculations (5) turn the yearly numbers into rates, the items (6) hold each person's ",
       "values and the reactions (7) what each event changes. Next: give each parameter's ",
@@ -1032,9 +1360,11 @@
     reactions = reactions,
     outcomes = data.frame(
       variable = c("utility", "care", if (treatment) "treatment", if (once) "one_off",
-                   if (lost) "one_off_qaly"),
-      kind = c("qaly", "cost", if (treatment) "cost", if (once) "cost", if (lost) "qaly"),
-      accrual = c(rep("ongoing", 2L + treatment), if (once) "instant", if (lost) "instant"),
+                   if (lost) "one_off_qaly", event_item, unname(ev_n)),
+      kind = c("qaly", "cost", if (treatment) "cost", if (once) "cost", if (lost) "qaly",
+               if (costly) "cost", rep("other", length(happening))),
+      accrual = c(rep("ongoing", 2L + treatment),
+                  rep("instant", once + lost + costly + length(happening))),
       description = c("QALYs: the quality of life of each person's state over time",
                       "Costs of care in each person's state",
                       if (treatment) "Each strategy's own costs, such as a drug or a test",
@@ -1043,9 +1373,13 @@
                               "arriving in a state")
                       },
                       if (lost) {
-                        paste("QALYs lost to drops in quality of life of some weeks, at the",
-                              "start or on arriving in a state")
-                      })))
+                        paste0("QALYs lost to drops in quality of life of some weeks, at the ",
+                               "start or on arriving in a state",
+                               if (length(p$event_loss)) ", or at the events of step 2")
+                      },
+                      if (costly) "Costs of the events of step 2, such as a stay in hospital",
+                      paste0("Number of times ", happening, " happens per person",
+                             recycle0 = TRUE))))
 }
 
 # The review of step 8 -------------------------------------------------------------
@@ -1091,11 +1425,12 @@
 # common than the first strategy, a strategy that changes nothing, a state
 # without a cost of care, and a quality of life below 0 or higher in a worse
 # state. `move(s, x, y)` is the size of the move from x to y in strategy s,
-# for each of the moves in `pairs` (`from`, `to`); `own(s)` is strategy s's
-# own yearly cost beyond the first strategy's in each living state, and its
-# one-off cost and QALYs at the start beyond the first strategy's; `care`
-# and `u` are the yearly costs of care and the qualities of life, named by
-# the living states.
+# for each of the moves in `pairs` (`from`, `to`); `own(s)` holds what
+# strategy s changes beyond the first strategy, each 0 where it changes
+# nothing: its own yearly costs, its one-off cost and QALYs at the start,
+# and its events that happen again and again (D164); `care` and `u` are the
+# yearly costs of care and the qualities of life, named by the living
+# states.
 .pex_wizard_choices <- function(strategies, pairs, move, own, care, u) {
   first <- strategies[1L]
   living <- names(u)
@@ -1139,11 +1474,59 @@
   prompts
 }
 
+# The prompts of steps 4 to 6 on the events that happen again and again
+# (D164): an event that happens in no state, a rate ratio that stops an event
+# or makes it more common than with the first strategy, and an event without
+# a cost or a drop in quality of life.
+.pex_wizard_event_prompts <- function(a) {
+  happening <- .pex_wizard_happening(a)
+  first <- a$strategies[1L]
+  ee <- a$event_effects
+  prompts <- character(0)
+  add <- function(...) prompts <<- c(prompts, paste0(...))
+  for (e in setdiff(a$events, happening)) {
+    add("Step 4. ", e, " happens in no state, so the model leaves it out: give how often it ",
+        "happens in step 4, or remove it from step 2.")
+  }
+  for (k in seq_len(nrow(ee))) {
+    if (ee$rr[k] == 0) {
+      add("Step 5. With ", ee$strategy[k], ", ", ee$event[k], " never happens (a rate ratio of ",
+          "0): check that this is what you meant.")
+    } else if (ee$rr[k] > 1) {
+      add("Step 5. With ", ee$strategy[k], ", ", ee$event[k], " happens more often than with ",
+          first, " (a rate ratio above 1): check that this is what you meant.")
+    }
+  }
+  counted <- c(names(a$event_costs)[a$event_costs > 0], a$event_drops$event[a$event_drops$drop > 0])
+  for (e in setdiff(happening, counted)) {
+    add("Step 6. ", e, " has no cost and no drop in quality of life (step 7), so it changes ",
+        "neither costs nor QALYs: check that this is what you meant.")
+  }
+  prompts
+}
+
+# Prompts in the order of their steps, those of a step in the order given.
+.pex_wizard_by_step <- function(prompts) {
+  prompts[order(as.integer(sub("^Step ([0-9]+)\\..*", "\\1", prompts)))]
+}
+
+# Each strategy's events per person, without discounting, as ", events per
+# person: Fall 4.5, Stay in hospital 0.4", from `count(s, e)`; "" without
+# events (D164).
+.pex_wizard_events_fact <- function(s, happening, count) {
+  if (!length(happening)) return("")
+  one <- \(x) formatC(x, format = "f", digits = 1, big.mark = ",")
+  paste0("; events per person: ",
+         paste(happening, vapply(happening, \(e) one(count(s, e)), ""), collapse = ", "))
+}
+
 # What a Markov model built by .pex_wizard_model() implies, from the model,
-# its results and the age at the start (NA if not given): `facts`, a sentence
-# for each strategy, undiscounted, and `prompts`, each about an answer that is
-# allowed but unusual and naming its step.
-.pex_wizard_review <- function(model, results, age = NA) {
+# its results, the age at the start (NA if not given) and its answers (NULL
+# for none, which leaves out what comes from the events that happen again
+# and again): `facts`, a sentence for each strategy, undiscounted, and
+# `prompts`, each about an answer that is allowed but unusual and naming its
+# step, in the order of the steps.
+.pex_wizard_review <- function(model, results, age = NA, answers = NULL) {
   st <- model$states
   states <- st$name
   dead <- states[st$dead]
@@ -1155,6 +1538,16 @@
   end_year <- format(signif(set$n_cycles * set$cycle_length, 4), big.mark = ",")
   alive <- lapply(stats::setNames(strategies, strategies),
                   \(s) 1 - rowSums(results$trace[[s]][, st$dead, drop = FALSE]))
+  tidy <- if (!is.null(answers)) .pex_wizard_tidy(answers)
+  happening <- if (!is.null(tidy)) .pex_wizard_happening(tidy) else character(0)
+  rates <- if (length(happening)) .pex_wizard_event_rates(tidy)
+  # The number of times event e happens to a person with strategy s: its
+  # yearly rate times the years in each state where it happens.
+  count <- function(s, e) {
+    r <- rates[rates$strategy == s & rates$event == e, ]
+    by <- results$by_state[results$by_state$strategy == s, ]
+    sum(r$rate * by$ly_undisc[match(r$state, by$state)])
+  }
 
   facts <- vapply(strategies, function(s) {
     row <- results$summary[results$summary$strategy == s, ]
@@ -1174,6 +1567,7 @@
            one(row$qaly_undisc), " in full health), without discounting; ", half, "; years ",
            paste0("in ", living, " ", one(by$ly_undisc[match(living, by$state)]),
                   collapse = ", "),
+           .pex_wizard_events_fact(s, happening, count),
            "; average cost ", formatC(row$cost_undisc, format = "f", digits = 0, big.mark = ","),
            " ", set$currency, ".")
   }, character(1), USE.NAMES = FALSE)
@@ -1246,15 +1640,19 @@
     k <- which(applies(sv0, s) & sv0$value == what)
     sum(vapply(sv0$expression[k], value, numeric(1), cycle_length = 1))
   }
+  # A strategy's events change its utilities (their drops) and its costs of
+  # category events.
   own <- function(s) {
-    c(vapply(living, \(x) yearly(s, x, "treatment") - yearly(first, x, "treatment"), numeric(1)),
+    differ <- \(what) vapply(living, \(x) yearly(s, x, what) - yearly(first, x, what), numeric(1))
+    c(differ("treatment"), differ("events"), differ("utility"),
       at_start(s, "one_off") - at_start(first, "one_off"),
       at_start(s, "qaly") - at_start(first, "qaly"))
   }
   prompts <- c(prompts, .pex_wizard_choices(
     strategies, pairs, move, own, care = vapply(living, \(x) yearly(first, x, "care"), numeric(1)),
-    u = vapply(living, \(x) yearly(first, x, "utility"), numeric(1))))
-  list(facts = facts, prompts = prompts)
+    u = vapply(living, \(x) yearly(first, x, "utility"), numeric(1))),
+    if (!is.null(tidy)) .pex_wizard_event_prompts(tidy))
+  list(facts = facts, prompts = .pex_wizard_by_step(prompts))
 }
 
 # What a simulation built by .pex_wizard_model() implies, from its answers and
@@ -1269,6 +1667,7 @@
   dead <- states[length(states)]
   strategies <- a$strategies
   first <- strategies[1L]
+  happening <- .pex_wizard_happening(a)
   other <- !.pex_wizard_none(a$other_death)
   lifetime <- identical(a$horizon, "lifetime")
   people <- a$patients
@@ -1309,6 +1708,14 @@
       ev <- results$events
       sum(ev$per_patient[ev$strategy == s & ev$event == event])
     }
+    # The model counts each event that happens again and again in an outcome
+    # of its own, the only ones of kind "other", in the order of the events.
+    oc <- results$model$outcomes
+    n_var <- stats::setNames(oc$variable[oc$kind == "other"], happening)
+    count <- function(s, e) {
+      out <- results$outcomes
+      out$value_undisc[out$strategy == s & out$variable == n_var[[e]]]
+    }
     facts <- vapply(strategies, function(s) {
       row <- results$summary[results$summary$strategy == s, ]
       paste0(s, ": people live ", one(row$ly_undisc), " years on average (",
@@ -1322,7 +1729,7 @@
              },
              one(100 * share(s, "horizon_end")), "% are alive at the end (",
              if (lifetime) paste("age", .pex_wizard_max_age) else paste("year", num(a$horizon)),
-             "); average cost ",
+             ")", .pex_wizard_events_fact(s, happening, count), "; average cost ",
              formatC(row$cost_undisc, format = "f", digits = 0, big.mark = ","), " ",
              trimws(a$currency), ".")
     }, character(1), USE.NAMES = FALSE)
@@ -1375,17 +1782,51 @@
   at_start <- function(s) {
     c(sum(a$start_costs[names(a$start_costs) == s]), sum((d0$drop * d0$weeks)[d0$strategy == s]))
   }
-  own <- function(s) {
-    c(vapply(living, \(x) cost(s, x) - cost(first, x), numeric(1)), at_start(s) - at_start(first))
+  # The rate ratios of the events with a cost or a drop in quality of life;
+  # the others change neither costs nor QALYs.
+  de <- a$event_drops
+  counted <- intersect(happening, c(names(a$event_costs)[a$event_costs > 0], de$event[de$drop > 0]))
+  ee <- a$event_effects
+  ratio <- function(s, e) {
+    r <- ee$rr[ee$strategy == s & ee$event == e]
+    if (length(r)) r[1L] else 1
   }
-  prompts <- c(prompts, .pex_wizard_choices(strategies, mv[c("from", "to")], move, own, care,
-                                            a$utilities[living]))
-  list(facts = facts, note = note, prompts = prompts)
+  own <- function(s) {
+    c(vapply(living, \(x) cost(s, x) - cost(first, x), numeric(1)), at_start(s) - at_start(first),
+      vapply(counted, \(e) ratio(s, e) - ratio(first, e), numeric(1)))
+  }
+  # The qualities of life net of the first strategy's yearly losses to its
+  # events, as a Markov model's utilities are.
+  r <- .pex_wizard_event_rates(a)
+  r <- r[r$strategy == first & r$event %in% de$event[de$drop > 0], , drop = FALSE]
+  r$loss <- r$rate * (de$drop * de$weeks)[match(r$event, de$event)] * 7 / 365.25
+  u <- a$utilities[living] - vapply(living, \(x) sum(r$loss[r$state == x]), numeric(1))
+  prompts <- c(prompts, .pex_wizard_choices(strategies, mv[c("from", "to")], move, own, care, u),
+               .pex_wizard_event_prompts(a))
+  list(facts = facts, note = note, prompts = .pex_wizard_by_step(prompts))
+}
+
+# The number of people step 8 simulates: those of step 3 up to
+# .pex_wizard_review_people and, with events that happen again and again, so
+# few that they draw about .pex_wizard_review_events of them at most, as if
+# each person stayed for the whole time horizon in the state that draws the
+# most, but at least .pex_wizard_review_min people (D164).
+.pex_wizard_review_patients <- function(a) {
+  n <- min(a$patients, .pex_wizard_review_people)
+  r <- .pex_wizard_event_rates(a)
+  if (nrow(r)) {
+    years <- if (identical(a$horizon, "lifetime")) .pex_wizard_max_age - a$age else a$horizon
+    drawn <- stats::aggregate(rate ~ event + state, data = r, FUN = max)
+    most <- max(tapply(drawn$rate, drawn$state, sum))
+    n <- min(n, max(.pex_wizard_review_min,
+                    floor(.pex_wizard_review_events / (length(a$strategies) * years * most))))
+  }
+  as.integer(n)
 }
 
 # The model of the answers, run and reviewed, or the message that stops it. A
-# simulation runs with at most .pex_wizard_review_people people, and not on
-# the website (D146).
+# simulation runs with the people of .pex_wizard_review_patients(), and not
+# on the website (D146).
 .pex_wizard_try <- function(answers) {
   tryCatch({
     model <- .pex_wizard_model(answers)
@@ -1394,12 +1835,12 @@
       results <- NULL
       if (!isTRUE(getOption("pexeasy.web"))) {
         run <- model
-        run$settings$patients <- as.integer(min(a$patients, .pex_wizard_review_people))
+        run$settings$patients <- .pex_wizard_review_patients(a)
         results <- pex_run(run)
       }
       .pex_wizard_review_sim(a, results)
     } else {
-      .pex_wizard_review(model, pex_run(model), if (.pex_wizard_none(a$age)) NA else a$age)
+      .pex_wizard_review(model, pex_run(model), if (.pex_wizard_none(a$age)) NA else a$age, a)
     }
     c(review, list(model = model))
   }, error = function(e) list(error = conditionMessage(e)))
@@ -1468,6 +1909,12 @@
   other <- isTRUE(get("wz_other"))
   dead <- states[length(states)]
   reached <- states[states %in% c(up$to, if (other) dead)]
+  # Only the events that happen in some state (step 4) have boxes in steps 5
+  # to 7.
+  events <- .pex_lines(get("wz_events"))
+  event_rates <- filled(data.frame(event = rep(events, each = length(living)),
+                                   state = rep(living, times = length(events))), "wz_ev", "rate")
+  happening <- .pex_wizard_happening(list(events = events, event_rates = event_rates))
   age <- number(get("wz_age"))
   sim <- identical(get("wz_type"), "des")
   age_sd <- if (sim) number(get("wz_age_sd"))
@@ -1478,6 +1925,7 @@
     strategies = strategies,
     states = states,
     start = text(get("wz_start")),
+    events = events,
     type = if (sim) "des" else "markov",
     age = if (is.null(age)) NA else age,
     age_sd = if (is.null(age_sd)) NA else age_sd,
@@ -1487,14 +1935,20 @@
     cycle = text(get("wz_cycle")),
     patients = if (sim) required(get("wz_patients")) else NA,
     moves = moves,
+    event_rates = event_rates,
     effects = effects,
+    event_effects = filled(data.frame(strategy = rep(others, times = length(happening)),
+                                      event = rep(happening, each = length(others))),
+                           "wz_rr", "rr"),
     state_costs = named("wz_c", living),
     strategy_costs = strategy_costs,
     start_costs = named("wz_c0", strategies),
     arrival_costs = named("wz_ca", reached),
+    event_costs = named("wz_ce", happening),
     utilities = named("wz_u", living),
     start_drops = drops(strategies, "strategy", "wz_d0", "wz_w0"),
     arrival_drops = drops(setdiff(reached, dead), "state", "wz_da", "wz_wa"),
+    event_drops = drops(happening, "event", "wz_de", "wz_we"),
     currency = if (is.na(currency)) "" else trimws(currency),
     discount = required(get("wz_discount")),
     wtp = required(get("wz_wtp")))
@@ -1533,13 +1987,15 @@
 }
 
 # Step 4: of 100 people in each living state, how many are in each other
-# state a year later.
+# state a year later; and how many times a year each event of step 2 happens
+# to a person in each living state (D164).
 .pex_wizard_moves_ui <- function(a, get) {
   states <- a$states
   living <- .pex_wizard_living(a)
   dead <- states[length(states)]
   other <- !.pex_wizard_none(a$other_death)
-  .pex_wizard_table(
+  events <- a$events
+  moves <- .pex_wizard_table(
     paste0("Of 100 people in the state of a row at the start of a year, how many are in the ",
            "state of a column a year later? A blank box is 0, and the people not counted stay ",
            "where they are.", if (other) paste(
@@ -1556,41 +2012,75 @@
         if (to == dead) paste0("have died", if (other) " of the disease", " (", to, ")") else
           paste0("are in ", to), " a year later?"))
     })
+  if (!length(events)) return(moves)
+  shiny::tagList(moves, .pex_wizard_table(
+    paste0("How many times a year, on average, does each event happen to a person in each ",
+           "living state? A blank box is 0: it does not happen there. The deaths that an event ",
+           "causes go in the moves to death above.",
+           if (a$type == "des") {
+             paste0(" A simulation takes at most ", .pex_wizard_max_rate, " times a year.")
+           }),
+    events, living,
+    function(i, j) {
+      id <- .pex_wizard_id("wz_ev", events[i], living[j])
+      .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+        "How many times a year, on average, does ", events[i], " happen to a person in ",
+        living[j], "?"))
+    }))
 }
 
-# Step 5: each strategy's hazard ratio for each move of step 4.
+# Step 5: each strategy's hazard ratio for each move of step 4, and its rate
+# ratio for each event that happens (D164).
 .pex_wizard_effects_ui <- function(a, get) {
   first <- a$strategies[1L]
   others <- a$strategies[-1L]
   mv <- a$moves[a$moves$number > 0, , drop = FALSE]
+  happening <- .pex_wizard_happening(a)
   if (!length(others)) {
     return(shiny::p("There is only one strategy, so there is nothing to compare: choose Next."))
   }
-  if (!nrow(mv)) {
+  if (!nrow(mv) && !length(happening)) {
     return(shiny::p("Step 4 has no moves, so a strategy cannot change any: choose Next."))
   }
-  .pex_wizard_table(
-    paste0("The hazard ratio of each strategy against ", first, " for each move, as trials ",
-           "report it: below 1 the move is rarer than with ", first, ", above 1 more common. A ",
-           "blank box is 1, no change."),
-    paste(mv$from, "to", mv$to), others,
-    function(i, j) {
-      id <- .pex_wizard_id("wz_hr", others[j], mv$from[i], mv$to[i])
-      .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
-        "Hazard ratio of ", others[j], " against ", first, " for moving from ", mv$from[i],
-        " to ", mv$to[i]))
+  shiny::tagList(
+    if (nrow(mv)) {
+      .pex_wizard_table(
+        paste0("The hazard ratio of each strategy against ", first, " for each move, as ",
+               "trials report it: below 1 the move is rarer than with ", first, ", above 1 ",
+               "more common. A blank box is 1, no change."),
+        paste(mv$from, "to", mv$to), others,
+        function(i, j) {
+          id <- .pex_wizard_id("wz_hr", others[j], mv$from[i], mv$to[i])
+          .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+            "Hazard ratio of ", others[j], " against ", first, " for moving from ", mv$from[i],
+            " to ", mv$to[i]))
+        })
+    },
+    if (length(happening)) {
+      .pex_wizard_table(
+        paste0("The rate ratio of each strategy against ", first, " for each event, as trials ",
+               "report it, the same in every state: below 1 the event is rarer than with ",
+               first, ", above 1 more common. A blank box is 1, no change."),
+        happening, others,
+        function(i, j) {
+          id <- .pex_wizard_id("wz_rr", others[j], happening[i])
+          .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+            "Rate ratio of ", others[j], " against ", first, " for ", happening[i]))
+        })
     })
 }
 
 # Step 6: the yearly cost of care in each living state, and each strategy's
-# own yearly cost there; then the one-off costs, each strategy's at the start
-# and those of arriving in each state that people arrive in (D163).
+# own yearly cost there; then the one-off costs, each strategy's at the start,
+# those of arriving in each state that people arrive in (D163) and that of
+# each event that happens (D164).
 .pex_wizard_costs_ui <- function(a, get) {
   living <- .pex_wizard_living(a)
   strategies <- a$strategies
   n <- length(strategies)
   dead <- a$states[length(a$states)]
   reached <- .pex_wizard_reached(a)
+  happening <- .pex_wizard_happening(a)
   shiny::tagList(
     .pex_wizard_table(
       paste("The yearly cost per person in each living state: the care that everyone in the",
@@ -1611,31 +2101,41 @@
       paste0("One-off costs per person: what each strategy costs at the start, such as an ",
              "operation, and what arriving in a state costs in every strategy, such as the ",
              "acute care of a stroke", if (dead %in% reached) " or the care at the end of life",
-             ". A blank box is 0."),
+             ". A blank box is 0.",
+             if (length(happening)) {
+               " The cost of an event counts each time it happens, in every strategy."
+             }),
       c(paste0("At the start, with ", strategies),
-        paste0("On ", .pex_wizard_arriving(reached, dead), recycle0 = TRUE)),
+        paste0("On ", .pex_wizard_arriving(reached, dead), recycle0 = TRUE),
+        paste0("At each ", happening, recycle0 = TRUE)),
       "One-off cost",
       function(i, j) {
         if (i <= n) {
           id <- .pex_wizard_id("wz_c0", strategies[i])
           label <- paste0("One-off cost of ", strategies[i], " for a person at the start")
-        } else {
+        } else if (i <= n + length(reached)) {
           y <- reached[i - n]
           id <- .pex_wizard_id("wz_ca", y)
           label <- paste0("One-off cost of ", .pex_wizard_arriving(y, dead), ", in every strategy")
+        } else {
+          e <- happening[i - n - length(reached)]
+          id <- .pex_wizard_id("wz_ce", e)
+          label <- paste0("Cost of each ", e, ", in every strategy")
         }
         .pex_wizard_number(id, .pex_wizard_value(get(id)), label)
       }))
 }
 
 # Step 7: the quality of life in each living state; then the drops in quality
-# of life that last some weeks, with each strategy at the start and on
-# arriving in each living state that people arrive in (D163).
+# of life that last some weeks, with each strategy at the start, on arriving
+# in each living state that people arrive in (D163) and at each event that
+# happens (D164).
 .pex_wizard_utilities_ui <- function(a, get) {
   living <- .pex_wizard_living(a)
   strategies <- a$strategies
   n <- length(strategies)
   arrive <- intersect(.pex_wizard_reached(a), living)
+  happening <- .pex_wizard_happening(a)
   shiny::tagList(
     .pex_wizard_table(
       paste("The quality of life in each living state, from 0 (as bad as dead) to 1 (full",
@@ -1650,15 +2150,20 @@
       paste("A drop in quality of life that lasts some weeks: with a strategy at the start,",
             "such as after an operation, or on arriving in a state, such as after a stroke. The",
             "drop is from 0 to 1, such as 0.1 for a drop from 0.8 to 0.7, and the model counts",
-            "the whole loss when it starts. Leave both boxes blank for no drop."),
+            "the whole loss when it starts. Leave both boxes blank for no drop.",
+            if (length(happening)) "The drop at an event counts each time it happens."),
       c(paste0("At the start, with ", strategies),
-        paste0("On arriving in ", arrive, recycle0 = TRUE)),
+        paste0("On arriving in ", arrive, recycle0 = TRUE),
+        paste0("At each ", happening, recycle0 = TRUE)),
       c("Drop in quality of life", "For how many weeks"),
       function(i, j) {
-        start <- i <= n
-        x <- if (start) strategies[i] else arrive[i - n]
-        when <- if (start) paste("with", x, "at the start") else paste("on arriving in", x)
-        prefix <- if (start) c("wz_d0", "wz_w0")[j] else c("wz_da", "wz_wa")[j]
+        kind <- if (i <= n) "start" else if (i <= n + length(arrive)) "arrive" else "event"
+        x <- switch(kind, start = strategies[i], arrive = arrive[i - n],
+                    event = happening[i - n - length(arrive)])
+        when <- switch(kind, start = paste("with", x, "at the start"),
+                       arrive = paste("on arriving in", x), event = paste("at each", x))
+        prefix <- switch(kind, start = c("wz_d0", "wz_w0"), arrive = c("wz_da", "wz_wa"),
+                         event = c("wz_de", "wz_we"))[j]
         id <- .pex_wizard_id(prefix, x)
         .pex_wizard_number(id, .pex_wizard_value(get(id)), if (j == 1L) {
           paste0("Drop in quality of life ", when, ", from 0 to 1")
@@ -1742,7 +2247,14 @@
                                                      "to the worst (the last one is death)"),
                                   states, rows = 4, width = "100%"),
              shiny::selectInput("wz_start", "Where everyone starts", living,
-                                selected = if (start %in% living) start else living[1L])),
+                                selected = if (start %in% living) start else living[1L]),
+             intro("Events that happen again and again while people stay in a state, such as",
+                   "an exacerbation, a fall or a stay in hospital: an event does not change the",
+                   "state, but it can cost something and lower the quality of life for some",
+                   "weeks."),
+             shiny::textAreaInput("wz_events",
+                                  "Events that can happen again and again, one per line (optional)",
+                                  text("wz_events", ""), rows = 2, width = "100%")),
         step(3, "People and time",
              intro("Who the people are, how the model follows them, and for how long."),
              shiny::radioButtons(
@@ -1808,7 +2320,8 @@
                             "rates at which each person moves.")),
              shiny::uiOutput("wz_moves")),
         step(5, "What each strategy changes",
-             intro("How each strategy changes the moves of step 4, compared with the first."),
+             intro("How each strategy changes the moves and the events of step 4, compared with",
+                   "the first."),
              shiny::uiOutput("wz_effects")),
         step(6, "Costs",
              intro("What care and each strategy cost in a year, what is paid once, and how",
@@ -1891,7 +2404,9 @@
     }
   })
   # An error the checks did not foresee is shown as the step's message rather
-  # than ending the session.
+  # than ending the session. Step 8's run can take some seconds, and outputs
+  # change only once it ends: the step's last message goes at once, and a
+  # progress bar shows the run.
   shiny::observeEvent(input$wz_next, {
     k <- step()
     if (k >= 8L) return()
@@ -1902,7 +2417,10 @@
     }, error = function(e) paste0("Step ", k, ". ", conditionMessage(e)))
     error(problem)
     if (!is.null(problem)) return()
-    if (k == 7L) review(.pex_wizard_try(a))
+    if (k == 7L) {
+      shiny::removeUI("#wz_error .alert", immediate = TRUE)
+      review(shiny::withProgress(.pex_wizard_try(a), message = "Running the model"))
+    }
     go_to(k + 1L)
   })
   shiny::observeEvent(input$wz_create, {

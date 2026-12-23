@@ -347,6 +347,100 @@ test_that("a Markov model's one-off costs and drops agree with closed forms", {
   }
 })
 
+wizard_events <- list(
+  events = c("Fall", "Stay in hospital"),
+  event_rates = data.frame(event = c("Fall", "Fall", "Stay in hospital"),
+                           state = c("Healthy", "Sick", "Sick"), rate = c(0.5, 1, 0.2)),
+  event_effects = data.frame(strategy = "Statin", event = "Fall", rr = 0.5),
+  event_costs = c(Fall = 1000, "Stay in hospital" = 5000),
+  event_drops = data.frame(event = "Fall", drop = 0.1, weeks = 4))
+
+with_events <- function(...) {
+  a <- wizard_events
+  changes <- list(...)
+  a[names(changes)] <- changes
+  a
+}
+
+test_that(".pex_wizard_model adds events that happen again and again to a Markov model", {
+  m <- .pex_wizard_model(do.call(wizard_answers, wizard_events))
+  p <- m$parameters
+  expect_equal(p$name, c("p_healthy_sick", "p_healthy_dead", "p_sick_dead", "rate_fall_healthy",
+                         "rate_fall_sick", "rate_stay_in_hospital_sick", "hr_statin_healthy_sick",
+                         "rr_statin_fall", "c_healthy", "c_sick", "c_statin_healthy",
+                         "c_statin_sick", "c_event_fall", "c_event_stay_in_hospital", "u_healthy",
+                         "u_sick", "u_drop_event_fall", "drop_weeks_event_fall"))
+  expect_equal(p$value, c(0.1, 0.02, 0.2, 0.5, 1, 0.2, 0.5, 0.5, 100, 2000, 50, 50, 1000, 5000,
+                          0.9, 0.6, 0.1, 4))
+  expect_match(p$description[4], paste("How many times a year, on average, does Fall happen to",
+                                       "a person in Healthy? (step 4): 0.5."), fixed = TRUE)
+  expect_match(p$description[8], "Rate ratio of Statin versus No statin for Fall", fixed = TRUE)
+  expect_match(p$description[14], "Cost of each Stay in hospital, in every strategy, in EUR",
+               fixed = TRUE)
+  expect_match(p$description[18], "at each Fall lasts (step 7): 4.", fixed = TRUE)
+  expect_equal(m$cost_categories$name, c("care", "treatment", "events"))
+  expect_match(m$description, "the events of step 2", fixed = TRUE)
+  rows <- \(x) sort(paste(x$strategy, x$state, x$value, x$expression, sep = " | "))
+  loss <- "u_drop_event_fall * drop_weeks_event_fall * 7 / 365.25"
+  expect_equal(rows(m$state_values), sort(c(
+    paste("No statin | Healthy | utility | u_healthy - rate_fall_healthy *", loss),
+    paste("Statin | Healthy | utility | u_healthy - rate_fall_healthy * rr_statin_fall *", loss),
+    paste("No statin | Sick | utility | u_sick - rate_fall_sick *", loss),
+    paste("Statin | Sick | utility | u_sick - rate_fall_sick * rr_statin_fall *", loss),
+    paste(c("No statin", "Statin"), "| Healthy | care | c_healthy * cycle_length"),
+    paste(c("No statin", "Statin"), "| Sick | care | c_sick * cycle_length"),
+    "Statin | Healthy | treatment | c_statin_healthy * cycle_length",
+    "Statin | Sick | treatment | c_statin_sick * cycle_length",
+    "No statin | Healthy | events | rate_fall_healthy * c_event_fall * cycle_length",
+    "Statin | Healthy | events | rate_fall_healthy * rr_statin_fall * c_event_fall * cycle_length",
+    paste("No statin | Sick | events | (rate_fall_sick * c_event_fall +",
+          "rate_stay_in_hospital_sick * c_event_stay_in_hospital) * cycle_length"),
+    paste("Statin | Sick | events | (rate_fall_sick * rr_statin_fall * c_event_fall +",
+          "rate_stay_in_hospital_sick * c_event_stay_in_hospital) * cycle_length"))))
+  expect_false(any(pex_validate(m)$severity == "error"))
+  same <- .pex_wizard_model(do.call(wizard_answers, with_events(event_effects = NULL)))$state_values
+  shared <- same$value != "treatment"
+  expect_equal(sum(!shared), 2L)
+  expect_equal(nrow(unique(same[shared, c("state", "value", "expression")])), sum(shared) / 2)
+})
+
+test_that("a Markov model's events agree with the years in each state", {
+  r0 <- pex_run(.pex_wizard_model(wizard_answers(discount = 0)))
+  r1 <- pex_run(.pex_wizard_model(do.call(wizard_answers, with_events(discount = 0))))
+  for (s in c("No statin", "Statin")) {
+    by <- r0$by_state[r0$by_state$strategy == s, ]
+    ly <- \(x) by$ly_undisc[by$state == x]
+    rr <- if (s == "Statin") 0.5 else 1
+    cost <- ly("Healthy") * 0.5 * rr * 1000 + ly("Sick") * (rr * 1000 + 0.2 * 5000)
+    loss <- (ly("Healthy") * 0.5 + ly("Sick")) * rr * 0.1 * 4 * 7 / 365.25
+    row <- \(r) r$summary[r$summary$strategy == s, ]
+    expect_equal(row(r1)$cost - row(r0)$cost, cost)
+    expect_equal(row(r1)$qaly - row(r0)$qaly, -loss)
+    cats <- r1$costs_by_category
+    expect_equal(cats$cost[cats$strategy == s & cats$category == "events"], cost)
+  }
+})
+
+test_that("the wizard's keys never end in a name that WARDEN keeps for itself", {
+  expect_equal(.pex_wizard_key(c("Sick undisc", "Max cycles", "Healthy"), "state"),
+               c("state1", "state2", "healthy"))
+})
+
+test_that("the names the wizard gives avoid the names and endings that WARDEN keeps", {
+  expect_equal(.pex_wizard_unique(c("c_max_cycles", "rate_to_prob", "a", "a"), 60,
+                                  "rate_to_prob"),
+               c("c_max_cycles_2", "rate_to_prob_2", "a", "a_2"))
+  m <- .pex_wizard_model(wizard_sim(
+    strategies = c("No statin", "Max"), states = c("Healthy", "Cycles", "Dead"),
+    moves = data.frame(from = c("Healthy", "Healthy", "Cycles"), to = c("Cycles", "Dead", "Dead"),
+                       number = c(10, 2, 20)),
+    effects = NULL, state_costs = c(Healthy = 100, Cycles = 2000),
+    strategy_costs = data.frame(strategy = "Max", state = "Cycles", cost = 50),
+    utilities = c(Healthy = 0.9, Cycles = 0.6)))
+  expect_true("c_max_cycles_2" %in% m$parameters$name)
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+})
+
 test_that(".pex_wizard_model builds a simulation from yearly numbers", {
   m <- .pex_wizard_model(wizard_sim(age = 60, age_sd = 10, other_death = 1, horizon = "lifetime"))
   expect_s3_class(m, "pex_model")
@@ -535,6 +629,84 @@ test_that("a simulation's one-off costs and drops agree with the events that set
   expect_equal(diff(same$summary$qaly), 0)
 })
 
+test_that(".pex_wizard_model adds events that happen again and again to a simulation", {
+  m <- .pex_wizard_model(do.call(wizard_sim, with_events(age = 60, other_death = 1,
+                                                         horizon = "lifetime")))
+  cl <- m$calculations
+  expect_equal(cl$name, c("rate_other_death", "r_healthy_sick", "r_healthy_dead", "r_sick_dead",
+                          "rr_max_fall"))
+  expect_equal(cl$expression[5], "max(1, rr_statin_fall)")
+  it <- m$items
+  expect_equal(it$name, c("age", "time_other_death", "utility", "care", "treatment",
+                          "one_off_qaly", "events", "rate_fall", "n_fall",
+                          "rate_stay_in_hospital", "n_stay_in_hospital"))
+  expect_equal(it$expression[7:11], c("0", "rate_fall_healthy * rr_max_fall", "0", "0", "0"))
+  expect_equal(it$level[7:11], rep("patient_strategy", 5L))
+  expect_equal(m$events$name, c("start", "to_sick", "to_dead", "other_death", "horizon_end",
+                                "fall", "stay_in_hospital"))
+  rx <- m$reactions
+  got <- paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, sep = " | ")
+  expect_equal(utils::tail(got[rx$event == ""], 1L),
+               " |  | schedule | fall | qexp(runif(1), rate_fall)")
+  expect_equal(utils::tail(got[rx$event == "to_sick"], 4L), c(
+    "to_sick |  | set | rate_fall | rate_fall_sick * rr_max_fall",
+    "to_sick |  | schedule | fall | time + qexp(runif(1), rate_fall)",
+    "to_sick |  | set | rate_stay_in_hospital | rate_stay_in_hospital_sick",
+    "to_sick |  | schedule | stay_in_hospital | time + qexp(runif(1), rate_stay_in_hospital)"))
+  expect_equal(got[rx$event == "fall"], c(
+    "fall | No statin | set | n_fall | as.numeric(runif(1) < 1 / rr_max_fall)",
+    "fall | Statin | set | n_fall | as.numeric(runif(1) < rr_statin_fall / rr_max_fall)",
+    "fall |  | set | events | c_event_fall * n_fall",
+    "fall |  | set | one_off_qaly | -u_drop_event_fall * drop_weeks_event_fall * 7 / 365.25 * n_fall",
+    "fall |  | schedule | fall | time + qexp(runif(1), rate_fall)"))
+  expect_equal(got[rx$event == "stay_in_hospital"], c(
+    "stay_in_hospital |  | set | n_stay_in_hospital | 1",
+    "stay_in_hospital |  | set | events | c_event_stay_in_hospital * n_stay_in_hospital",
+    paste("stay_in_hospital |  | schedule | stay_in_hospital |",
+          "time + qexp(runif(1), rate_stay_in_hospital)")))
+  oc <- m$outcomes
+  expect_equal(oc$variable, c("utility", "care", "treatment", "one_off_qaly", "events", "n_fall",
+                              "n_stay_in_hospital"))
+  expect_equal(oc$kind, c("qaly", "cost", "cost", "qaly", "cost", "other", "other"))
+  expect_equal(oc$accrual, c(rep("ongoing", 3L), rep("instant", 4L)))
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+  well <- .pex_wizard_model(wizard_sim(events = "Fall", event_rates = data.frame(
+    event = "Fall", state = "Healthy", rate = 0.5)))
+  rx <- well$reactions
+  expect_equal(paste(rx$action, rx$target, rx$expression)[rx$event == "to_sick" &
+                                                            rx$target %in% c("rate_fall", "fall")],
+               c("set rate_fall 0", "remove fall "))
+  odd <- c("I", "2nd stroke", "Fall undisc")
+  odd <- .pex_wizard_model(wizard_sim(events = odd, event_rates = data.frame(
+    event = odd, state = "Healthy", rate = 1)))
+  expect_equal(utils::tail(odd$events$name, 3L), c("event_i", "event_2nd_stroke", "event3"))
+  expect_false(any(pex_validate(odd)$severity == "error"))
+})
+
+test_that("a simulation's events agree with their rate, costs and drops, in common random numbers", {
+  a <- wizard_sim(strategies = c("A", "B"), states = c("Alive", "Dead"), start = "Alive",
+                  moves = data.frame(from = "Alive", to = "Dead", number = 10), effects = NULL,
+                  state_costs = c(Alive = 0), strategy_costs = NULL, utilities = c(Alive = 1),
+                  horizon = 10, discount = 0, events = "Fall",
+                  event_rates = data.frame(event = "Fall", state = "Alive", rate = 2),
+                  event_effects = data.frame(strategy = "B", event = "Fall", rr = 0.5),
+                  event_costs = c(Fall = 100),
+                  event_drops = data.frame(event = "Fall", drop = 0.1, weeks = 2))
+  r <- pex_run(.pex_wizard_model(a))
+  oc <- \(s, v) r$outcomes$value_undisc[r$outcomes$strategy == s & r$outcomes$variable == v]
+  years <- (1 - 0.9^10) / -log(0.9)
+  mc <- r$mc_se[r$mc_se$measure == "cost", ]
+  for (s in c("A", "B")) {
+    expect_equal(oc(s, "events"), 100 * oc(s, "n_fall"))
+    expect_equal(oc(s, "one_off_qaly"), -0.1 * 2 * 7 / 365.25 * oc(s, "n_fall"))
+    rate <- if (s == "A") 2 else 1
+    expect_lt(abs(oc(s, "n_fall") - rate * years), 4 * mc$se[mc$strategy == s] / 100)
+  }
+  expect_equal(r$summary$ly_undisc[1], r$summary$ly_undisc[2])
+  ev <- r$events[r$events$event == "fall", ]
+  expect_equal(ev$count[1], ev$count[2])
+})
+
 test_that("the checks of a simulation's answers say what to change", {
   check <- function(step, ...) .pex_wizard_check(wizard_sim(...), step)
   expect_match(check(3, age_sd = 10), "^Step 3\\..*needs the age")
@@ -603,6 +775,68 @@ test_that("the checks of one-off costs and drops say what to change", {
                "with Statin at the start lasts")
 })
 
+test_that("the checks of events say what to change", {
+  check <- function(step, ..., sim = FALSE) {
+    .pex_wizard_check(do.call(if (sim) wizard_sim else wizard_answers, with_events(...)), step)
+  }
+  df <- data.frame
+  for (step in c(2, 4:7)) expect_null(check(step), label = step)
+  expect_match(check(2, events = c("Fall", "Fall")),
+               "^Step 2\\. Each event needs its own name: 'Fall'")
+  expect_match(check(4, event_rates = df(event = "Trip", state = "Healthy", rate = 1)),
+               "^Step 4\\. There is no event 'Trip'")
+  expect_match(check(4, event_rates = df(event = "Fall", state = "Dead", rate = 1)),
+               "no living state 'Dead'")
+  expect_match(check(4, event_rates = df(event = "Fall", state = "Sick", rate = -1)),
+               "^Step 4\\. The number of times a year that Fall happens to a person in Sick must")
+  expect_match(check(4, event_rates = df(event = "Fall", state = "Sick", rate = NaN)), "0 or more")
+  expect_match(check(4, event_rates = df(event = "Fall", state = c("Sick", "Sick"), rate = 1)),
+               "more than once")
+  expect_null(check(4, event_rates = df(event = "Fall", state = "Sick", rate = 60)))
+  expect_match(check(4, event_rates = df(event = "Fall", state = "Sick", rate = 60), sim = TRUE),
+               "at most 52 times a year")
+  expect_match(check(5, event_effects = df(strategy = "No statin", event = "Fall", rr = 0.5)),
+               "^Step 5\\. Rate ratios compare a strategy with No statin")
+  expect_match(check(5, event_effects = df(strategy = "Other", event = "Fall", rr = 0.5)),
+               "no strategy 'Other'")
+  expect_match(check(5, event_effects = df(strategy = "Statin", event = "Trip", rr = 0.5)),
+               "^Step 5\\. Trip happens in no state")
+  expect_match(check(5, event_effects = df(strategy = "Statin", event = "Fall", rr = -1)),
+               "The rate ratio of Statin for Fall must be a number of 0 or more")
+  expect_match(check(5, event_effects = df(strategy = "Statin", event = c("Fall", "Fall"), rr = 1)),
+               "more than once")
+  fast <- df(event = "Fall", state = "Sick", rate = 30)
+  twice <- df(strategy = "Statin", event = "Fall", rr = 2)
+  expect_null(check(5, event_rates = fast, event_effects = twice))
+  expect_match(check(5, event_rates = fast, event_effects = twice, sim = TRUE),
+               "With Statin, Fall would happen 60 times a year in Sick")
+  expect_match(check(6, event_costs = c(Fall = -1)),
+               "^Step 6\\. The cost of each Fall must be a number of 0 or more")
+  expect_match(check(6, event_costs = c(Trip = 1)), "^Step 6\\. Trip happens in no state")
+  expect_match(check(6, event_costs = c(Fall = 1, Fall = 2)), "more than once")
+  drops <- \(drop, weeks) df(event = "Fall", drop = drop, weeks = weeks)
+  expect_match(check(7, event_drops = drops(2, 4)),
+               "^Step 7\\. The drop in quality of life at each Fall must be a number from 0 to 1")
+  expect_match(check(7, event_drops = drops(0.1, 0)), "at each Fall lasts")
+  expect_match(check(7, event_drops = df(event = "Trip", drop = 0.1, weeks = 1)),
+               "^Step 7\\. Trip happens in no state")
+  expect_match(check(7, event_drops = rbind(drops(0.1, 1), drops(0.1, 1))), "more than once")
+  expect_null(check(7, event_drops = drops(0.1, 52)))
+  expect_match(check(7, event_rates = df(event = "Fall", state = "Sick", rate = 2),
+                     event_drops = drops(0.1, 30)),
+               "drops of 30 weeks would overlap")
+  expect_match(check(7, event_effects = df(strategy = "Statin", event = "Fall", rr = 1.5),
+                     event_drops = drops(0.1, 40)),
+               "up to 1.5 times a year")
+})
+
+test_that("an event's name has at most 60 characters", {
+  long <- strrep("a", 61L)
+  expect_match(.pex_wizard_check(wizard_answers(events = long), 2L),
+               paste0("^Step 2\\. An event name can have up to 60 characters: '", long,
+                      "' has 61\\.$"))
+})
+
 test_that(".pex_wizard_review_sim asks about answers that are allowed but unusual", {
   prompts <- function(...) .pex_wizard_review_sim(wizard_sim(horizon = 60, ...))$prompts
   has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
@@ -648,6 +882,77 @@ test_that("the reviews take one-off values at the start as a difference between 
     expect_false(same(f(start_drops = wizard_once$start_drops)))
     expect_true(same(f(arrival_costs = c(Sick = 3000))))
   }
+})
+
+test_that("the reviews tell the events per person", {
+  one <- \(x) formatC(x, format = "f", digits = 1, big.mark = ",")
+  a <- do.call(wizard_answers, with_events(horizon = 60))
+  m <- .pex_wizard_model(a)
+  r <- pex_run(m)
+  facts <- .pex_wizard_review(m, r, NA, a)$facts
+  for (i in 1:2) {
+    by <- r$by_state[r$by_state$strategy == m$strategies$name[i], ]
+    ly <- \(x) by$ly_undisc[by$state == x]
+    rr <- c(1, 0.5)[i]
+    expect_match(facts[i], paste0("; events per person: Fall ",
+                                  one((0.5 * ly("Healthy") + ly("Sick")) * rr),
+                                  ", Stay in hospital ", one(0.2 * ly("Sick")), "; average cost"),
+                 fixed = TRUE)
+  }
+  expect_false(any(grepl("events per person", .pex_wizard_review(m, r)$facts, fixed = TRUE)))
+  sim <- do.call(wizard_sim, with_events(horizon = 60, patients = 300))
+  rs <- pex_run(.pex_wizard_model(sim))
+  n <- \(v) rs$outcomes$value_undisc[rs$outcomes$strategy == "Statin" & rs$outcomes$variable == v]
+  expect_match(.pex_wizard_review_sim(sim, rs)$facts[2],
+               paste0("; events per person: Fall ", one(n("n_fall")), ", Stay in hospital ",
+                      one(n("n_stay_in_hospital")), "; average cost"), fixed = TRUE)
+})
+
+test_that("the reviews ask about unusual events, in the order of the steps", {
+  has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
+  same <- \(x) any(grepl("Statin changes no move and costs nothing", x, fixed = TRUE))
+  review <- function(...) {
+    a <- do.call(wizard_answers, with_events(horizon = 60, ...))
+    m <- .pex_wizard_model(a)
+    .pex_wizard_review(m, pex_run(m), NA, a)$prompts
+  }
+  review_sim <- function(...) {
+    .pex_wizard_review_sim(do.call(wizard_sim, with_events(horizon = 60, ...)))$prompts
+  }
+  df <- data.frame
+  for (f in list(review, review_sim)) {
+    expect_identical(f(), character(0))
+    has(f(events = c("Fall", "Stay in hospital", "Trip")), "Step 4. Trip happens in no state")
+    has(f(event_effects = df(strategy = "Statin", event = "Fall", rr = 0)),
+        "Step 5. With Statin, Fall never happens (a rate ratio of 0)")
+    has(f(event_effects = df(strategy = "Statin", event = "Fall", rr = 1.5)),
+        "Step 5. With Statin, Fall happens more often than with No statin")
+    has(f(event_costs = c(Fall = 1000)),
+        "Step 6. Stay in hospital has no cost and no drop in quality of life (step 7)")
+    expect_false(same(f(effects = NULL, strategy_costs = NULL)))
+    expect_true(same(f(effects = NULL, strategy_costs = NULL,
+                       event_costs = c("Stay in hospital" = 5000), event_drops = NULL)))
+    many <- f(event_costs = NULL, utilities = c(Healthy = 0.6, Sick = 0.9),
+              event_effects = df(strategy = "Statin", event = "Fall", rr = 0))
+    expect_gt(length(many), 2L)
+    expect_false(is.unsorted(as.integer(sub("^Step ([0-9]+)\\..*", "\\1", many))))
+  }
+})
+
+test_that("step 8 simulates fewer people when events are frequent", {
+  people <- function(...) .pex_wizard_review_patients(.pex_wizard_tidy(wizard_sim(...)))
+  fall <- \(rate) data.frame(event = "Fall", state = "Sick", rate = rate)
+  expect_equal(people(patients = 20000), 10000)
+  expect_equal(people(patients = 300), 300)
+  expect_equal(people(patients = 20000, events = "Fall", event_rates = fall(10), horizon = 20),
+               250)
+  expect_equal(people(patients = 20000, events = "Fall", event_rates = fall(5), horizon = 20,
+                      event_effects = data.frame(strategy = "Statin", event = "Fall", rr = 2)),
+               250)
+  expect_equal(people(patients = 20000, events = "Fall", event_rates = fall(52), age = 60,
+                      horizon = "lifetime"),
+               100)
+  expect_equal(people(patients = 50, events = "Fall", event_rates = fall(10), horizon = 20), 50)
 })
 
 test_that(".pex_wizard_review_sim tells what a simulation implies for each strategy", {
@@ -823,6 +1128,34 @@ test_that(".pex_wizard_answers reads one-off costs and drops of the states peopl
   expect_equal(nrow(a$arrival_drops), 0L)
 })
 
+test_that(".pex_wizard_answers reads events and the boxes of the events that happen", {
+  id <- .pex_wizard_id
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nSick\nDead", wz_start = "Well",
+                 wz_other = FALSE, wz_horizon_kind = "lifetime", wz_discount = 3, wz_wtp = 1,
+                 wz_events = "Fall\n\nStay\n")
+  inputs[[id("wz_ev", "Fall", "Well")]] <- 0.5
+  inputs[[id("wz_ev", "Fall", "Sick")]] <- NA
+  inputs[[id("wz_ev", "Stay", "Sick")]] <- 0
+  inputs[[id("wz_ev", "Stay", "Dead")]] <- 3
+  inputs[[id("wz_rr", "B", "Fall")]] <- 0.5
+  inputs[[id("wz_rr", "A", "Fall")]] <- 3
+  inputs[[id("wz_rr", "B", "Stay")]] <- 2
+  inputs[[id("wz_ce", "Fall")]] <- 100
+  inputs[[id("wz_ce", "Stay")]] <- 5000
+  inputs[[id("wz_de", "Fall")]] <- 0.1
+  inputs[[id("wz_we", "Stay")]] <- 2
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(a$events, c("Fall", "Stay"))
+  expect_equal(a$event_rates, data.frame(event = c("Fall", "Stay"), state = c("Well", "Sick"),
+                                         rate = c(0.5, 0)))
+  expect_equal(a$event_effects, data.frame(strategy = "B", event = "Fall", rr = 0.5))
+  expect_equal(a$event_costs, c(Fall = 100))
+  expect_equal(a$event_drops, data.frame(event = "Fall", drop = 0.1, weeks = 0))
+  inputs$wz_events <- ""
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(c(length(a$events), nrow(a$event_rates), nrow(a$event_drops)), c(0L, 0L, 0L))
+})
+
 test_that("a number box of the dialog has its question as its accessible name", {
   skip_if_not_installed("shiny")
   box <- as.character(.pex_wizard_number("wz_x", 5, "Of 100 people in Healthy"))
@@ -853,6 +1186,38 @@ test_that("steps 6 and 7 ask for one-off costs and drops where people arrive", {
   for (x in c(id("wz_da", "Healthy"), id("wz_da", "Dead"))) {
     expect_false(grepl(x, qol, fixed = TRUE), label = x)
   }
+})
+
+test_that("the dialog asks for events in step 2 and for their numbers in steps 4 to 7", {
+  skip_if_not_installed("shiny")
+  id <- .pex_wizard_id
+  has <- \(html, x) expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
+  expect_match(as.character(.pex_wizard_ui()), 'id="wz_events"', fixed = TRUE)
+  a <- .pex_wizard_tidy(do.call(wizard_answers, with_events(events = c(wizard_events$events,
+                                                                       "Trip"))))
+  moves <- as.character(.pex_wizard_moves_ui(a, \(x) if (x == id("wz_ev", "Fall", "Sick")) 1))
+  for (x in c(id("wz_ev", "Fall", "Healthy"), id("wz_ev", "Stay in hospital", "Sick"),
+              id("wz_ev", "Trip", "Healthy"))) {
+    has(moves, x)
+  }
+  expect_false(grepl(id("wz_ev", "Fall", "Dead"), moves, fixed = TRUE))
+  expect_match(moves, 'value="1"', fixed = TRUE)
+  effects <- as.character(.pex_wizard_effects_ui(a, \(x) NULL))
+  has(effects, id("wz_rr", "Statin", "Fall"))
+  has(effects, id("wz_hr", "Statin", "Healthy", "Sick"))
+  for (x in c(id("wz_rr", "No statin", "Fall"), id("wz_rr", "Statin", "Trip"))) {
+    expect_false(grepl(x, effects, fixed = TRUE), label = x)
+  }
+  costs <- as.character(.pex_wizard_costs_ui(a, \(x) NULL))
+  has(costs, id("wz_ce", "Stay in hospital"))
+  expect_match(costs, "At each Fall", fixed = TRUE)
+  expect_false(grepl(id("wz_ce", "Trip"), costs, fixed = TRUE))
+  qol <- as.character(.pex_wizard_utilities_ui(a, \(x) NULL))
+  for (x in c(id("wz_de", "Fall"), id("wz_we", "Stay in hospital"))) has(qol, x)
+  still <- .pex_wizard_tidy(do.call(wizard_answers, with_events(moves = NULL)))
+  effects <- as.character(.pex_wizard_effects_ui(still, \(x) NULL))
+  has(effects, id("wz_rr", "Statin", "Fall"))
+  expect_false(grepl("wz_hr", effects, fixed = TRUE))
 })
 
 test_that("the Start page offers the dialog, and its guided note names it", {
@@ -957,5 +1322,43 @@ test_that("server builds a simulation step by step and opens it", {
     expect_equal(model()$type, "des")
     expect_equal(model()$reactions, expected$reactions)
     expect_equal(model()$parameters, expected$parameters)
+  })
+})
+
+test_that("server builds a model with events step by step", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("bslib")
+  id <- .pex_wizard_id
+  shiny::testServer(.pex_server(pex_example("hiv")), {
+    session$flushReact()
+    session$setInputs(wz_open = 1)
+    session$setInputs(wz_name = "Statin", wz_strategies = "No statin\nStatin", wz_next = 1)
+    session$setInputs(wz_states = "Healthy\nSick\nDead", wz_start = "Healthy",
+                      wz_events = "Fall\nStay in hospital", wz_next = 2)
+    session$setInputs(wz_other = FALSE, wz_horizon_kind = "years", wz_horizon = 10,
+                      wz_cycle = "year", wz_next = 3)
+    boxes <- list(10, 2, 20, 0.5, 1, 0.2)
+    names(boxes) <- c(id("wz_mv", "Healthy", "Sick"), id("wz_mv", "Healthy", "Dead"),
+                      id("wz_mv", "Sick", "Dead"), id("wz_ev", "Fall", "Healthy"),
+                      id("wz_ev", "Fall", "Sick"), id("wz_ev", "Stay in hospital", "Sick"))
+    do.call(session$setInputs, boxes)
+    session$setInputs(wz_next = 4)
+    expect_equal(wizard$step(), 5L)
+    boxes <- list(0.5, 0.5, 100, 2000, 50, 50, 1000, 5000, 0.9, 0.6, 0.1, 4)
+    names(boxes) <- c(id("wz_hr", "Statin", "Healthy", "Sick"), id("wz_rr", "Statin", "Fall"),
+                      id("wz_c", "Healthy"), id("wz_c", "Sick"), id("wz_sc", "Statin", "Healthy"),
+                      id("wz_sc", "Statin", "Sick"), id("wz_ce", "Fall"),
+                      id("wz_ce", "Stay in hospital"), id("wz_u", "Healthy"), id("wz_u", "Sick"),
+                      id("wz_de", "Fall"), id("wz_we", "Fall"))
+    do.call(session$setInputs, boxes)
+    session$setInputs(wz_next = 5)
+    session$setInputs(wz_currency = "EUR", wz_discount = 3, wz_next = 6)
+    session$setInputs(wz_wtp = 30000, wz_next = 7)
+    expect_equal(wizard$step(), 8L)
+    expect_match(wizard$review()$facts[1], "events per person: Fall", fixed = TRUE)
+    session$setInputs(wz_create = 1)
+    expected <- .pex_wizard_model(do.call(wizard_answers, wizard_events))
+    expect_equal(model()$parameters, expected$parameters)
+    expect_equal(model()$state_values, expected$state_values)
   })
 })

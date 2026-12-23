@@ -25300,3 +25300,175 @@ start cost (500 GBP more for the second strategy) and so gives no
 prompt that the two strategies are the same, and Create opens the
 model. Docs: NEWS, the article's section, D163, CLAUDE.md and the
 function index. Open: D163's [discuss] points.
+
+## 11.22 Events that happen again and again, built step by step (D164)
+
+Asked by the user on 23 December 2026 ("Continue building simulation for
+our model / Take logical practical (to help us complete) calls and we
+discuss later"). Chronic diseases have events that repeat while people
+stay in a state, such as exacerbations, falls or stays in hospital; the
+builder had no way to give them. This batch adds them to both kinds of
+model.
+
+Design. Step 2 gains an optional list of events, one per line. Step 4
+gains a table of how many times a year each event happens to a person
+in each living state (a yearly rate; blank is 0), step 5 a table of each
+other strategy's rate ratio for each event that happens somewhere
+(blank is 1), step 6 a row "At each E" in the one-off costs, and step 7
+a row "At each E" in the drops. An event does not change the state: a
+death it causes is a move to death.
+
+- Markov model: per living state X and strategy s, the yearly rate of E
+  is `rate_e_x`, times `rr_s_e` where the strategy has a ratio. The
+  cost category `events` holds `(Σ rate × c_event_e) * cycle_length`,
+  and the utility of X becomes `u_x - Σ rate × u_drop_event_e *
+  drop_weeks_event_e * 7 / 365.25`: the expected yearly cost and loss.
+  A row with strategy NA where all strategies agree, else a row for
+  each strategy, as the transitions do.
+- Simulation: an item `rate_<e>` holds the rate at which E is drawn in
+  the person's state: `rate_e_x`, times the calculation `rr_max_<e> =
+  max(1, rr_..._e)` where E has ratios. The start block schedules E at
+  `qexp(runif(1), rate_<e>)` if the start state has it, after the
+  draws it has now; each move to a living state Y sets `rate_<e>` and
+  schedules E at `time + qexp(runif(1), rate_<e>)` if Y has E, or sets
+  it to 0 and removes E if a state people come from has it. At E: `n_<e>`
+  is 1, or with ratios `as.numeric(runif(1) < rr_s_e / rr_max_e)` (the
+  first strategy `1 / rr_max_e`), a row for each strategy; `events =
+  c_event_e * n_<e>`; `one_off_qaly = -loss * n_<e>`; and E is
+  scheduled again. Every strategy draws the same uniforms in the same
+  order while its people are in the same state, so the strategies keep
+  common random numbers (thinning: the first strategy's events include
+  those of a strategy with a ratio below 1). The draws of a model
+  without events are unchanged.
+- Step 8 tells the events per person: in a Markov model, the sum over
+  states of the undiscounted years in the state times the strategy's
+  rate; in a simulation, the outcome `n_<e>`. Its prompts add: an event
+  that happens nowhere (step 4), a rate ratio of 0 or above 1 (step 5),
+  an event with no cost and no drop (step 6); a strategy whose only
+  difference is a rate ratio of an event with a cost or a drop is a
+  difference. Prompts are given in the order of their steps.
+- Step 8 runs fewer people when events are frequent: at most
+  `.pex_wizard_review_events` (100,000) event draws by the bound
+  strategies × years of the horizon × the highest rate drawn, and at
+  least 100 people.
+
+Specification (11.22).
+
+1. The answers gain `events` (names), `event_rates` (event, state,
+   rate), `event_effects` (strategy, event, rr), `event_costs` (a number
+   per event) and `event_drops` (event, drop, weeks); left out, they are
+   empty and the models are built as before.
+2. Checks. Step 2: event names unique and at most 60 characters. Step
+   4: a known event, a living state, a rate finite and 0 or more, no
+   repeats, and in a simulation at most 52. Step 5: a known strategy
+   other than the first, an event that happens somewhere, a ratio finite
+   and 0 or more, no repeats, and in a simulation a rate times its ratio
+   at most 52 in every state. Step 6: an event that happens somewhere, a
+   cost finite and 0 or more, no repeats. Step 7: an event that happens
+   somewhere, D163's checks of a drop, no repeats, and the most the
+   event happens a year (ratios included) times its weeks × 7 / 365.25
+   at most 1 (its drops fit in a year).
+3. Parameters: `rate_<e>_<x>` after the moves, `rr_<s>_<e>` after the
+   hazard ratios, `c_event_<e>` after the costs of arriving,
+   `u_drop_event_<e>` and `drop_weeks_event_<e>` after the drops of
+   arriving; only rates above 0, ratios other than 1, costs and drops
+   above 0; described with their questions and steps; names unique.
+4. The Markov model and the simulation of the design; the Markov
+   model's description names the events; the simulation's describes
+   how they are drawn.
+5. Step 8's facts and prompts of the design, and the number of people
+   it simulates.
+6. The dialog: the step 2 list (`wz_events`), the tables of steps 4 and
+   5 (box ids `wz_ev` (event, state) and `wz_rr` (strategy, event)),
+   and the rows of steps 6 and 7 (`wz_ce`, `wz_de`, `wz_we`, by event);
+   the reader reads only the rows the tables show.
+7. Names: a key that would end in a name WARDEN keeps for itself (such
+   as "undisc") becomes the kind and position, like a key without
+   letters; a simulation's event takes its key as its name if that is a
+   name a simulation allows, else `event_<key>`; all new names are
+   unique among the model's names.
+
+Plan (11.22).
+
+- `R/pex_app_wizard_f.R`: `.pex_wizard_key()` with the reserved
+  endings; constants `.pex_wizard_max_rate` (52),
+  `.pex_wizard_review_events` (1e5) and `.pex_wizard_review_min` (100);
+  `.pex_wizard_happening(a)` (events with a rate above 0, in order) and
+  `.pex_wizard_event_rates(a)` (each strategy's yearly rate of each
+  event in each state where it happens); `.pex_wizard_tidy()` with the
+  five answers; the checks of steps 2, 4, 5, 6 and 7;
+  `.pex_wizard_parts()` with the parameters and `ev`, `event_rate(s,
+  e, x)`, `event_cost` and `event_loss`; `.pex_wizard_markov()` with
+  rows of state values built one at a time; `.pex_wizard_simulation()`
+  with the calculations, items, events, reactions and outcomes;
+  `.pex_wizard_event_prompts(a)`; `.pex_wizard_review(model, results,
+  age, answers = NULL)` (the answers give the events per person) and
+  `.pex_wizard_review_sim()`, both sorting their prompts by step;
+  `.pex_wizard_review_patients(a)` used by `.pex_wizard_try()`;
+  `.pex_wizard_answers()`; the dialog's step 2 and the tables of steps
+  4 to 7.
+- Tests (`test-pex_app_wizard_f.R`, new blocks next to those of
+  D163): the Markov parameters, cost category and state values, and its
+  costs and QALYs against the years in each state; the simulation's
+  calculations, items, reactions and outcomes, and its costs, QALYs and
+  counts against each other and the rate; common random numbers (a
+  ratio below 1 keeps a subset of the first strategy's events); the
+  checks; the reviews' facts and prompts; the number of people of step
+  8; the reader; the dialog's boxes; reserved endings of keys.
+- Docs: NEWS, the article's section, D164, CLAUDE.md, the function
+  index.
+- Added at implementation: `.pex_wizard_unique(x, max_chars, taken)`
+  also renames a name in `taken` (`.pex_des_reserved()`) or ending in
+  `.pex_warden_suffixes`, for the parameters and the simulation's
+  calculations, items and events (a parameter such as `c_max_cycles`,
+  strategy "Max" in state "Cycles", would otherwise end in WARDEN's
+  `_max_cycles`); step 8's run shows a progress bar, and step 7's last
+  message goes at once (`removeUI(immediate = TRUE)`), since outputs
+  change only when the run ends.
+
+Plan review (11.22). Against the specification: 1 is the tidy answers
+and the reader; 2 the checks; 3 the parts; 4 the two builders; 5 the
+reviews and `.pex_wizard_review_patients()`; 6 the dialog; 7 the keys
+and names. The existing tests set none of the new answers, so they
+check that models without events are built and drawn as before. Risks:
+an item reset to 0 at each event must count only the events that set it
+(WARDEN's instant outcomes, as D163 checked); `max()` and comparisons
+must be allowed in a simulation's calculations and reactions (the
+validation in the tests); a strategy must draw a uniform for each kept
+or dropped event, even a strategy that keeps all, or the strategies'
+random numbers part; the per-strategy utility rows of a Markov model
+must not also have a row with strategy NA, which the review's sums
+would count twice. Checks of this batch: the wizard's test file in
+C.UTF-8 and C, then the app's and the guided view's test files and one
+walk through the desktop dialog.
+
+Status (11.22). Implemented in `R/pex_app_wizard_f.R`, with D164, NEWS,
+the article, CLAUDE.md and the function index. Checks (D157's minimal
+level): the wizard's test file passes in C.UTF-8 and C; the app's, the
+guided view's and the wizard's test files together; one walk through the
+desktop dialog with two events (Fall and Stay in hospital, 2 a year in
+each living state, a rate ratio of 0.5, costs and drops): every box has
+its question, Next refuses a drop without its weeks, and step 8 counts
+Fall 14.9 a person with the first strategy and 7.3 with the rate ratio of
+0.5, over 7.4 years, from 312 of the 500 people (the bound of 1e5 event
+draws). Found at the walk: step 7's last message stayed on screen while
+step 8 ran; now it goes at once and a progress bar shows the run. Found
+at the review: the message for a long name read "A event name"; it now
+reads "An event name", with a new test.
+- **[discuss], a test changed at the testing step without the user's
+  permission:** two expectations of ".pex_wizard_model adds events that
+  happen again and again to a Markov model" assumed that a model keeps
+  rows with no strategy, but `pex_model()` copies each row shared by the
+  strategies to every strategy (`.pex_expand()`), so a model never has
+  them. The expected care rows, `"NA | Healthy | care | c_healthy *
+  cycle_length", "NA | Sick | care | c_sick * cycle_length",`, became
+  the same rows for each strategy, and `expect_equal(sum(is.na(
+  same$state_values$strategy)), nrow(same$state_values) - 2L)` became
+  "apart from the 2 treatment rows, each row is the same in both
+  strategies" (`same` is now the state values, `shared` the rows other
+  than treatment, and the unique rows are half of them). What they
+  check is unchanged; the builder was right. To approve after the fact,
+  or to revert.
+- New test blocks written at implementation (none changed): the names
+  that the wizard gives avoid WARDEN's names and endings; an event's
+  name has at most 60 characters.

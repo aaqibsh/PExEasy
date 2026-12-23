@@ -6526,3 +6526,58 @@ later), **Open** (needs your input before going further).
   is the same whatever the cause, as death is one state; (4) a drop is
   at most 1, so that a percentage typed as 20 is refused; (5) D162's
   points (2) to (4) stay as they are until we discuss them.
+
+### D164. Events that happen again and again, built step by step — Adopted **[discuss]**
+- **What:** *Build a model step by step* (D124, D162, D163) asks, in
+  step 2, for events that can happen again and again while people stay
+  in a state, such as an exacerbation, a fall or a stay in hospital (one
+  per line, optional). Step 4 asks how many times a year each event
+  happens to a person in each living state, on average; step 5 each
+  strategy's rate ratio for each event; step 6 the cost of each event;
+  step 7 a drop in quality of life for some weeks at each event. A
+  blank box is 0, or 1 for a rate ratio, as in the other tables.
+- **How:** each answer is a parameter (`rate_<event>_<state>`,
+  `rr_<strategy>_<event>`, `c_event_<event>`, `u_drop_event_<event>`
+  and `drop_weeks_event_<event>`). A Markov model adds, in each state,
+  the yearly cost of its events (rate × rate ratio × cost) in a cost
+  category `events` and takes their yearly loss of QALYs (rate × rate
+  ratio × drop × weeks × 7 / 365.25) from the state's quality of life,
+  with a row for each strategy where their rate ratios make them
+  differ. A simulation draws each event's times at its yearly rate in
+  the state each person is in (items `rate_<event>`), again after each
+  event and anew on each move; with rate ratios, at the highest rate
+  among the strategies, each strategy keeping each event with the
+  chance of its rate ratio divided by the highest (thinning), so that
+  the strategies draw the same random numbers while their people are in
+  the same state. The items `n_<event>` count the events kept (outcomes
+  of kind other), `events` holds their costs and `one_off_qaly` their
+  drops, counted at once (D163). Step 8 tells the events per person.
+- **Why:** the user, 23 December 2026: "Continue building simulation
+  for our model / Take logical practical (to help us complete) calls and
+  we discuss later" (progress.md 11.22); recurrent events are common in
+  chronic diseases and the builder had no way to give them.
+- **[discuss]:** (1) an event does not change the state: a death it
+  causes is a move to death in step 4, with no case fatality of its
+  own; (2) the numbers are yearly rates per person, as trials report
+  annualized rates, not "of 100 people"; (3) a strategy's rate ratio is
+  the same in every state, and an event's cost and drop are the same in
+  every strategy and state; (4) a drop counts in full when the event
+  happens, as in D163, and an event's drops must fit in a year (the
+  most it happens a year, with the rate ratios, times its weeks, at
+  most 52 weeks); (5) a Markov model counts the events' costs and
+  losses spread over the time in the state, their expected values; (6)
+  a simulation takes at most 52 events a year (once a week), rate ratios
+  included, so that it runs in reasonable time, and step 8 simulates
+  fewer people when events are frequent (about 100,000 event draws at
+  most, and at least 100 people); (7) a name whose key would end in a
+  name WARDEN keeps for itself, such as "undisc", takes the kind and
+  position as its key, like a name without letters (also states and
+  strategies); and a name the builder makes for a parameter, a
+  calculation, an item or an event that is WARDEN's own or ends in one
+  of its endings, such as `c_max_cycles` (strategy "Max", state
+  "Cycles"), takes "_2" as a repeated name does (added at
+  implementation).
+- **Also at implementation:** step 8's run can take some seconds, so
+  step 7's last message goes as Next is pressed and a progress bar
+  shows the run (before, the message stayed on screen until the run
+  ended).
