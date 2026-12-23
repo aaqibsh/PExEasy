@@ -25475,3 +25475,133 @@ reads "An event name", with a new test.
 - New test blocks written at implementation (none changed): the names
   that the wizard gives avoid WARDEN's names and endings; an event's
   name has at most 60 characters.
+
+## 11.23 Moves that differ in the first year in a state, built step by step (D165)
+
+Asked by the user on 23 December 2026 ("Continue building simulation for
+our model / Take logical practical (to help us complete) calls and we
+discuss later"); D162's first point to discuss lists "risks that change
+with the time spent in a state". Many risks are highest just after an
+event (death after a stroke, a heart attack or an operation, a graft
+failing after a transplant) and are reported as a first-year risk and a
+yearly risk after it. This batch lets the builder take both, for both
+kinds of model.
+
+Design. Step 4 gains, below the table of moves, a section that opens on
+a click, "Moves that differ in the first year in a state (optional)",
+with a table like the table of moves: of 100 people who have just
+arrived in the state of a row (or start there), how many are in the
+state of a column a year later. A blank box is the same as in the table
+of moves, which then holds for each year after the first; 0 means that
+nobody makes the move in the first year; a move can happen in the first
+year alone (its box in the table of moves blank). The section is open
+when it holds numbers.
+
+- The moves that happen are those with a number above 0 in either
+  table; hazard ratios (step 5) can be given for each and change both
+  years; the states people arrive in (steps 6 and 7) are those these
+  moves reach. A state is followed in time when a move out of it has a
+  first-year number.
+- Markov model: a move with a first-year number is `ifelse(time_in_state
+  < 1, F, L)`, F and L each `rescale_prob([apply_hr(]p[, hr)], 1,
+  cycle_length)` of its first-year and later parameters, or `0` where
+  that number is 0 (blank later box); death from other causes wraps it
+  as now. The state's `max_cycle_in_state` is `round(1 / cycle_length) +
+  1`: the engine's tunnels tell apart the cycles of the first year, and
+  `time_in_state = (cycle_in_state - 1) * cycle_length` is exactly 1 at
+  the first cycle after it for the builder's four cycles (12 * (1/12) is
+  1 in double precision). People who start in the state are in its
+  first cycle at the start.
+- Simulation: the later rates as now, over the moves with a later number
+  above 0; first-year rates `r_first_<from>_<to>` over the moves of each
+  followed state with a first-year number above 0 (each move's
+  first-year number, or its later number where blank), shared among
+  them as D162 does. Arriving in a followed state Y (or starting there)
+  schedules its moves at `[time + ]qexp(runif(1), <first-year rate>)`
+  and the event `year_in_<y>` at `time + 1` (`1` at the start); at
+  `year_in_<y>`, each move out of Y is scheduled again at `time +
+  qexp(runif(1), <later rate>)`. A rate of 0 is written `0`:
+  `qexp(runif(1), 0)` is Inf, which never happens, and still replaces a
+  pending draw of the same move and draws the same number of uniforms in
+  every strategy. Moving from Y to another state removes `year_in_<y>`
+  with the pending moves. Rates constant within each period and
+  memoryless times make each period's yearly numbers hold exactly.
+- Step 8: the Markov review evaluates each move at `time_in_state` 0 and
+  1: the check of half or more leaving a state in a cycle takes the
+  larger period's total, and the checks of the strategies take each
+  move's larger value. The simulation review computes both periods'
+  rates; the website's average stay in a state is (1 - exp(-R1)) / R1 +
+  exp(-R1) / R2 (R1, R2 the rates of leaving in the first year and
+  later, the first term 1 where R1 is 0), and where R2 is 0 the fact
+  tells the share that leaves in the first year, the others staying.
+
+Specification (11.23).
+
+1. The answers gain `first_year` (from, to, number): the boxes of the
+   first-year table that are not blank; left out, it is empty and the
+   models are built as before.
+2. `.pex_wizard_up(a)`: the moves that happen (a later number above 0 or
+   a first-year number above 0), with `number` (0 where the later box is
+   blank) and `first` (NA where blank), in the order of the states.
+   `.pex_wizard_reached()`, the reader's rows of hazard ratios, step 5's
+   checks and boxes, `.pex_wizard_parts()` and the simulation's review
+   use it.
+3. Checks of step 4: each first-year row a move from a living state to
+   another state, its number finite from 0 to 100, no repeats; in each
+   state the first-year numbers, with the later numbers where blank, add
+   up to at most 100, and in a simulation to fewer than 100.
+4. Parameters: `p_<from>_<to>` for later numbers above 0, as now, the
+   description saying "after their first year there" where the move has
+   a first-year number; `p_first_<from>_<to>` after them for first-year
+   numbers above 0, described "Of 100 people who have just arrived in X
+   (or start there), how many ... a year later? (step 4): N of 100.";
+   names unique.
+5. The Markov model and the simulation of the design; each one's
+   description names the followed states.
+6. Step 8's checks and facts of the design.
+7. The dialog: the step 4 section (`tags$details`, open when the answers
+   have first-year numbers) with boxes `wz_fy` (from, to) labelled "Of
+   100 people who have just arrived in X, how many ... a year later?";
+   the reader reads them, a blank box as nothing.
+
+Plan (11.23). All in `R/pex_app_wizard_f.R` and its test file.
+
+- `.pex_wizard_up()` after `.pex_wizard_reached()`, which uses it;
+  `.pex_wizard_tidy()` makes `first_year` a table.
+- Step 4's checks after the moves' checks; step 5's checks and
+  `.pex_wizard_effects_ui()` take `.pex_wizard_up()`.
+- `.pex_wizard_parts()`: `mv` from `.pex_wizard_up()`; parameters of
+  later numbers above 0 (`id("p", ...)`) and first-year numbers above 0
+  (`id("pf", ...)`); `followed` (states) in its list.
+- `.pex_wizard_markov()`: the move's two periods; the states'
+  `max_cycle_in_state`; the description.
+- `.pex_wizard_simulation()`: later rates over later numbers above 0;
+  first-year rates; `year_in_<y>` events (names by `fresh()`), their
+  scheduling, removal and reactions; the description.
+- `.pex_wizard_review()` and `.pex_wizard_review_sim()`: both periods.
+- `.pex_wizard_answers()` reads `wz_fy`; `.pex_wizard_moves_ui()` adds
+  the section.
+- Tests: the Markov model (parameters, transitions, tracking, a trace
+  by hand, monthly and yearly cycles at whole years, a move in the first
+  year alone); the simulation (calculations, events, reactions; a run
+  whose deaths in each year agree with the two numbers); the checks; the
+  reader; the dialog's section; the reviews (the larger period, the
+  website's stays).
+- Docs: NEWS, the article's section, D165, CLAUDE.md, the function
+  index.
+
+Plan review (11.23). Against the code: every use of `a$moves$number > 0`
+is listed in item 2 (reached, the reader, step 5's checks, the parts, the
+effects boxes, the simulation review); step 4's checks read `a$moves`
+whole and gain the first-year rows. The Markov review would fail on
+`time_in_state` without item 6, as it evaluates the transitions in a
+sandbox of the parameters alone. The simulation's later rates must
+leave out moves whose later number is 0, or a state with first-year
+moves alone would divide 0 by 0. Removing `year_in_<y>` on leaving Y
+keeps a later return to Y from rescheduling its moves at the old time.
+`pex_validate()` warns of a `max_cycle_in_state` on a state whose
+formulas do not use the time in it, which the rule "a move out of it has
+a first-year number" avoids, as that move's formula uses
+`time_in_state`.
+No new dependency; speed: a Markov model gains at most 12 tunnel states
+per followed state, a simulation one event per arrival.

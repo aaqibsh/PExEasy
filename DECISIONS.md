@@ -6581,3 +6581,49 @@ later), **Open** (needs your input before going further).
   step 7's last message goes as Next is pressed and a progress bar
   shows the run (before, the message stayed on screen until the run
   ended).
+
+### D165. Moves that differ in the first year in a state, built step by step — Adopted **[discuss]**
+- **What:** *Build a model step by step* (D124, D162 to D164) asks, in
+  step 4, for the moves that differ in the first year after people
+  arrive in a state, such as a high risk of death just after a stroke
+  or an operation: an optional table, like the table of moves, of how
+  many of 100 people who have just arrived in a state (or start there)
+  are in another state a year later. A blank box is the same as in the
+  table of moves, which then holds for each year after the first; 0
+  means that nobody makes the move in the first year. A move can happen
+  in the first year alone.
+- **How:** each first-year number is a parameter (`p_first_<from>_<to>`).
+  A Markov model's move out of such a state is `ifelse(time_in_state <
+  1, <first year>, <later years>)`, each converted to a cycle as the
+  moves are, and the state follows the time spent in it for a year
+  (Track time in state up to: a year's cycles plus one, so 2, 3, 5 or
+  13). A simulation gives the moves out of such a state first-year rates
+  (calculations `r_first_<from>_<to>`, from the first-year numbers as
+  D162 makes the rates from the yearly numbers), draws them on arriving
+  in the state (or at the start), and draws them again at the later
+  rates one year after arriving, at an event `year_in_<state>`, which a
+  move to another state removes; with rates that stay the same within
+  each year and times that have no memory, the times follow both yearly
+  numbers exactly. A hazard ratio of step 5 changes the move in both
+  periods. Step 8 checks both periods, and the website's average stay
+  in a state takes both rates.
+- **Why:** the user, 23 December 2026: "Continue building simulation
+  for our model / Take logical practical (to help us complete) calls and
+  we discuss later" (progress.md 11.23); D162's first point to discuss
+  ("risks that change with the time spent in a state").
+- **[discuss]:** (1) only the first year differs, with one change one
+  year after arriving: risks that change gradually (such as a Weibull
+  curve) or at other times are not asked; (2) in the state where people
+  start, the first year is the model's first year; (3) a hazard ratio is
+  the same in the first year and later; (4) the events that happen
+  again and again (D164), the costs and the qualities of life do not
+  change with the time in a state (D163's costs and drops of arriving
+  cover what happens on arrival); (5) a blank first-year box is the same
+  as later, though a blank box is 0 in the other tables, because a
+  first-year number is an exception to the table of moves; (6) a Markov
+  model follows the time in a state for one year only: after Create, a
+  shorter cycle needs the state's "Track time in state up to" raised to
+  a year's cycles plus one, or the first year would never end; (7) in a
+  simulation, every move out of a state with first-year numbers has a
+  first-year rate, since the rates of a state's moves share the total
+  of its numbers (D162).
