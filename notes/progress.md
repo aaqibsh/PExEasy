@@ -24930,12 +24930,12 @@ maintainers alone, with WARDEN named in a note.
    Cloudflare filled its cache (75 s, the developer's notes). Asked of
    the user: Safari again, and if it fails, the address bar, Safari's
    version and whether a reload helps.
-4. **The macOS check.** It has not run since 22 December: in each of
-   the last six runs GitHub found no Mac within 15 minutes and
-   cancelled the job before it started ("The job was not acquired by
-   Runner of type hosted even after multiple attempts"), which marks
-   the workflow, and so the README's badge, as failed. Windows and the
-   three Linux jobs passed each time. The last run that did start
+4. **The macOS check.** It has not run since 22 December: in the four
+   runs since, and in six of the last eight, GitHub found no Mac within
+   15 minutes and cancelled the job before it started ("The job was not
+   acquired by Runner of type hosted even after multiple attempts"),
+   which marks the workflow, and so the README's badge, as failed.
+   Windows and the three Linux jobs passed each time. The last run that did start
    (78bb7b0) failed only the five tests whose tolerances e1d7eeb
    relaxed with the user's approval.
 5. **Open questions** (asked on 23 December 2026): the authors and how
