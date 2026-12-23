@@ -1,4 +1,4 @@
-// Check the web version of PEx Easy in a headless browser (D117).
+// Check the web version of PExEasy in a headless browser (D117).
 //
 // Usage, from the root of the package:
 //   node tools/check_pexeasy_web.js <appdir> <expected.json> [engine]
@@ -9,7 +9,7 @@
 //
 // The built app is served on this computer only and opened in the headless
 // browser, where the check does what a visitor would: it reads the welcome
-// and the Help page's card About PEx Easy (D152), opens three examples, one
+// and the Help page's card About PExEasy (D152), opens three examples, one
 // of them a decision tree, runs the one-way analysis of two of
 // them, reads a tornado diagram at the pointer, runs a PSA, reads its
 // acceptability curves at the pointer, downloads the report and the methods,
@@ -483,9 +483,9 @@ async function main() {
     });
     await run("About card", async () => {
       await openTab(frame, "Help");
-      const card = await waitUntil("R's paragraphs in the card About PEx Easy " +
+      const card = await waitUntil("R's paragraphs in the card About PExEasy " +
                                    show(about.card), () => paragraphs(frame, ".card",
-                                   "About PEx Easy"), (p) => same(p, about.card));
+                                   "About PExEasy"), (p) => same(p, about.card));
       return "its " + card.length + " paragraphs as R's, from " + show(card[0].split(",")[0]);
     });
     await run("HIV example", async () => {
@@ -550,7 +550,7 @@ async function main() {
         fail("the saved model is not JSON: " + e.message);
       }
       const found = [json.format, json.type, json.name];
-      const wanted = ["PEx Easy model", "markov", hiv.name];
+      const wanted = ["PExEasy model", "markov", hiv.name];
       if (!same(found, wanted)) {
         fail("expected a file of " + show(wanted) + "; found " + show(found));
       }

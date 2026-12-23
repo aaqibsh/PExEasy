@@ -24995,9 +24995,10 @@ that's enough. Please do not repeat such checks."
 4. **The name (D160).** "PEx Easy" becomes "PExEasy" everywhere except
    DECISIONS.md and the notes, which keep what was written then. Saved
    models' label becomes "PExEasy model": reading ignores it, so
-   earlier files still open. `tools/check_pexeasy_web.js` keeps the old
+   earlier files still open. `tools/check_pexeasy_web.js` kept the old
    name in its two checks (the card's title, the label) until the user
-   allows the change; it runs only before a release.
+   allowed the change: "change as apt" (23 December 2026); both now read
+   "PExEasy", as do its first comment and the card named in its list.
 5. **Cloudflare (D161).** Its Web Analytics stays, GoatCounter goes;
    email obfuscation is turned off by the developer. The About page,
    the README and the app's card say Cloudflare serves the site, sees
