@@ -504,6 +504,75 @@ test_that("a Markov model's first-year moves hold at whole years with any cycle"
   expect_equal(unname(pex_run(once)$trace[[1]][, 1]), c(1, rep(0.7, 5)))
 })
 
+test_that(".pex_wizard_model adds how long effects and yearly costs last to a Markov model", {
+  m <- .pex_wizard_model(do.call(wizard_answers, with_events(
+    effect_years = c(Statin = 2.5), cost_years = c(Statin = 2))))
+  p <- m$parameters
+  mine <- match(c("years_effect_statin", "years_cost_statin"), p$name)
+  expect_equal(mine, match(c("rr_statin_fall", "c_statin_sick"), p$name) + 1L)
+  expect_equal(p$value[mine], c(2.5, 2))
+  expect_equal(p$description[mine], c(
+    paste("Years from the start that the effect of Statin lasts: its hazard ratios and rate",
+          "ratios against No statin hold until then, and are 1 after (step 5): 2.5."),
+    paste("Years from the start that the yearly costs of Statin last, after which they stop and",
+          "the care goes on (step 6): 2.")))
+  cl <- m$calculations
+  expect_equal(cl$name, c("effect_share_statin", "cost_share_statin"))
+  expect_equal(cl$expression, c("pmin(pmax((years_effect_statin - time) / cycle_length, 0), 1)",
+                                "pmin(pmax((years_cost_statin - time) / cycle_length, 0), 1)"))
+  hr <- "1 + (hr_statin_healthy_sick - 1) * effect_share_statin"
+  tr <- m$transitions
+  statin_sick <- \(tr) tr$expression[tr$strategy %in% "Statin" & tr$from == "Healthy" &
+                                       tr$to == "Sick"]
+  expect_equal(statin_sick(tr),
+               paste0("rescale_prob(apply_hr(p_healthy_sick, ", hr, "), 1, cycle_length)"))
+  sv <- m$state_values
+  got <- \(s, x, v) sv$expression[sv$strategy %in% s & sv$state == x & sv$value == v]
+  expect_equal(got("Statin", "Sick", "treatment"),
+               "c_statin_sick * cycle_length * cost_share_statin")
+  expect_equal(got("Statin", "Healthy", "events"),
+               paste("rate_fall_healthy * (1 + (rr_statin_fall - 1) * effect_share_statin) *",
+                     "c_event_fall * cycle_length"))
+  expect_equal(got("No statin", "Healthy", "events"),
+               "rate_fall_healthy * c_event_fall * cycle_length")
+  expect_match(m$description, paste("; some strategies' effects (their hazard ratios and rate",
+                                    "ratios) and yearly costs last only some years from the",
+                                    "start (steps 5 and 6)"), fixed = TRUE)
+  expect_false(any(pex_validate(m)$severity == "error"))
+  fy <- .pex_wizard_model(wizard_answers(
+    effect_years = c(Statin = 3), first_year = data.frame(from = "Healthy", to = "Sick",
+                                                          number = 20)))
+  expect_equal(statin_sick(fy$transitions), paste0(
+    "ifelse(time_in_state < 1, rescale_prob(apply_hr(p_first_healthy_sick, ", hr, "), 1, ",
+    "cycle_length), rescale_prob(apply_hr(p_healthy_sick, ", hr, "), 1, cycle_length))"))
+  nothing <- .pex_wizard_model(wizard_answers(effects = NULL, effect_years = c(Statin = 2),
+                                              cost_years = c("No statin" = 3)))
+  expect_equal(nothing, .pex_wizard_model(wizard_answers(effects = NULL)))
+})
+
+test_that("a Markov model's effects and yearly costs stop after their years", {
+  by_hand <- function(p_hs) {
+    out <- matrix(0, 11, 3)
+    out[1, ] <- c(1, 0, 0)
+    for (t in 1:10) {
+      P <- matrix(c(1 - p_hs[t] - 0.02, p_hs[t], 0.02, 0, 0.8, 0.2, 0, 0, 1), 3, byrow = TRUE)
+      out[t + 1, ] <- out[t, ] %*% P
+    }
+    out
+  }
+  trace <- \(...) unname(pex_run(.pex_wizard_model(wizard_answers(...)))$trace[["Statin"]])
+  expect_equal(trace(effect_years = c(Statin = 3)), by_hand(c(rep(1 - 0.9^0.5, 3), rep(0.1, 7))))
+  expect_equal(trace(effect_years = c(Statin = 2.5)),
+               by_hand(c(rep(1 - 0.9^0.5, 2), 1 - 0.9^0.75, rep(0.1, 7))))
+  r <- pex_run(.pex_wizard_model(wizard_answers(discount = 0, cost_years = c(Statin = 2))))
+  alive <- rowSums(by_hand(rep(1 - 0.9^0.5, 10))[, 1:2])
+  cats <- r$costs_by_category
+  expect_equal(cats$cost[cats$strategy == "Statin" & cats$category == "treatment"],
+               50 * sum((alive[1:2] + alive[2:3]) / 2))
+  whole <- \(...) pex_run(.pex_wizard_model(wizard_answers(...)))$summary
+  expect_equal(whole(effect_years = c(Statin = 10), cost_years = c(Statin = 10)), whole())
+})
+
 test_that("the wizard's keys never end in a name that WARDEN keeps for itself", {
   expect_equal(.pex_wizard_key(c("Sick undisc", "Max cycles", "Healthy"), "state"),
                c("state1", "state2", "healthy"))
@@ -996,6 +1065,90 @@ test_that("a simulation's characteristics change the risks of the people who hav
   expect_equal(r$summary[1, -1], r$summary[2, -1], ignore_attr = TRUE)
 })
 
+test_that(".pex_wizard_model adds how long effects and yearly costs last to a simulation", {
+  m <- .pex_wizard_model(do.call(wizard_sim, with_events(
+    effect_years = c(Statin = 2), cost_years = c(Statin = 3),
+    first_year = data.frame(from = "Healthy", to = "Sick", number = 20))))
+  p <- m$parameters
+  expect_equal(match(c("years_effect_statin", "years_cost_statin"), p$name),
+               match(c("rr_statin_fall", "c_statin_sick"), p$name) + 1L)
+  it <- m$items
+  last <- it[nrow(it), ]
+  expect_equal(c(last$name, last$level, last$expression), c("hazard_draw", "patient_strategy", "0"))
+  expect_false(last$output)
+  expect_equal(utils::tail(m$events$name, 1L), "treatment_end")
+  rx <- m$reactions
+  got <- paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, sep = " | ")
+  hs <- "r_first_healthy_sick * hr_statin_healthy_sick"
+  expect_equal(got[rx$event == "" & rx$target %in% c("hazard_draw", "to_sick", "treatment_end")], c(
+    " | No statin | schedule | to_sick | qexp(runif(1), r_first_healthy_sick)",
+    " | Statin | set | hazard_draw | qexp(runif(1))",
+    paste0(" | Statin | schedule | to_sick | min(hazard_draw / (", hs, "), years_effect_statin) + ",
+           "max(0, hazard_draw - ", hs, " * years_effect_statin) / r_first_healthy_sick"),
+    " | Statin | schedule | treatment_end | years_cost_statin"))
+  hs <- "r_healthy_sick * hr_statin_healthy_sick"
+  left <- "max(0, years_effect_statin - time)"
+  expect_equal(got[rx$event == "year_in_healthy" & rx$target %in% c("hazard_draw", "to_sick")], c(
+    "year_in_healthy | No statin | schedule | to_sick | time + qexp(runif(1), r_healthy_sick)",
+    "year_in_healthy | Statin | set | hazard_draw | qexp(runif(1))",
+    paste0("year_in_healthy | Statin | schedule | to_sick | time + min(hazard_draw / (", hs, "), ",
+           left, ") + max(0, hazard_draw - ", hs, " * ", left, ") / r_healthy_sick")))
+  expect_true(all(c(
+    paste("fall | Statin | set | n_fall | as.numeric(runif(1) < ifelse(time < years_effect_statin,",
+          "rr_statin_fall, 1) / rr_max_fall)"),
+    "to_sick | No statin | set | treatment | 0",
+    "to_sick | Statin | set | treatment | ifelse(time < years_cost_statin, c_statin_sick, 0)",
+    "treatment_end |  | set | treatment | 0") %in% got))
+  expect_match(m$description, paste(". Some strategies' effects (their hazard ratios and rate",
+                                    "ratios) and yearly costs last only some years from the",
+                                    "start (steps 5 and 6)"), fixed = TRUE)
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+  m$settings$patients <- 50
+  expect_equal(nrow(pex_run(m)$summary), 2L)
+  nothing <- .pex_wizard_model(wizard_sim(effects = NULL, effect_years = c(Statin = 2),
+                                          cost_years = c("No statin" = 3)))
+  expect_equal(nothing, .pex_wizard_model(wizard_sim(effects = NULL)))
+  far <- .pex_wizard_model(wizard_sim(effect_years = c(Statin = 50), cost_years = c(Statin = 50),
+                                      patients = 200))
+  expect_equal(pex_run(far)$summary, pex_run(.pex_wizard_model(wizard_sim(patients = 200)))$summary)
+})
+
+test_that("a simulation's effects stop after their years, in common random numbers", {
+  a <- wizard_sim(strategies = c("A", "B", "C"), states = c("Alive", "Dead"), start = "Alive",
+                  moves = data.frame(from = "Alive", to = "Dead", number = 10),
+                  effects = data.frame(strategy = c("B", "C"), from = "Alive", to = "Dead",
+                                       hr = c(2, 0)),
+                  effect_years = c(B = 2, C = 2), state_costs = c(Alive = 0),
+                  strategy_costs = NULL, utilities = c(Alive = 1), horizon = 10, discount = 0,
+                  patients = 500)
+  pt <- pex_run(.pex_wizard_model(a))$patients
+  ly <- \(s) pt$ly_undisc[pt$strategy == s]
+  early <- ly("A") < 10
+  expect_gt(sum(early & ly("A") < 4), 50L)
+  expect_gt(sum(early & ly("A") > 4), 50L)
+  expect_equal(ly("B")[early], ifelse(ly("A") < 4, ly("A") / 2, ly("A") - 2)[early])
+  expect_equal(ly("C"), pmin(ly("A") + 2, 10))
+})
+
+test_that("a simulation's rate ratios stop after their years", {
+  a <- wizard_sim(strategies = c("A", "B"), states = c("Alive", "Dead"), start = "Alive",
+                  moves = data.frame(from = "Alive", to = "Dead", number = 10), effects = NULL,
+                  state_costs = c(Alive = 0), strategy_costs = NULL, utilities = c(Alive = 1),
+                  horizon = 10, discount = 0, events = "Fall",
+                  event_rates = data.frame(event = "Fall", state = "Alive", rate = 2),
+                  event_effects = data.frame(strategy = "B", event = "Fall", rr = 0.5),
+                  event_costs = c(Fall = 100), effect_years = c(B = 3))
+  r <- pex_run(.pex_wizard_model(a))
+  rate <- -log(0.9)
+  expected <- 2 * (0.5 * -expm1(-3 * rate) + exp(-3 * rate) - exp(-10 * rate)) / rate
+  n <- r$outcomes$value_undisc[r$outcomes$strategy == "B" & r$outcomes$variable == "n_fall"]
+  mc <- r$mc_se[r$mc_se$measure == "cost", ]
+  expect_lt(abs(n - expected), 4 * mc$se[mc$strategy == "B"] / 100)
+  expect_equal(r$summary$ly_undisc[1], r$summary$ly_undisc[2])
+  ev <- r$events[r$events$event == "fall", ]
+  expect_equal(ev$count[1], ev$count[2])
+})
+
 test_that("the checks of a simulation's answers say what to change", {
   check <- function(step, ...) .pex_wizard_check(wizard_sim(...), step)
   expect_match(check(3, age_sd = 10), "^Step 3\\..*needs the age")
@@ -1241,6 +1394,44 @@ test_that("the checks of characteristics say what to change", {
                      "characteristic Smoker\\), drops of 30 weeks would overlap"))
 })
 
+test_that("the checks of the years that effects and yearly costs last say what to change", {
+  check <- function(step, ...) .pex_wizard_check(wizard_answers(...), step)
+  expect_null(check(5, effect_years = c(Statin = 2)))
+  expect_null(check(6, cost_years = c("No statin" = 1, Statin = 2)))
+  expect_match(check(5, effect_years = c("No statin" = 2)),
+               paste("^Step 5\\. A strategy's effect is its hazard ratios and rate ratios",
+                     "against No statin, so No statin has no years of effect\\.$"))
+  expect_match(check(5, effect_years = c(Other = 2)), "^Step 5\\. There is no strategy 'Other'\\.$")
+  expect_match(check(6, cost_years = c(Other = 2)), "^Step 6\\. There is no strategy 'Other'\\.$")
+  for (n in list(0, -1, NaN, Inf)) {
+    expect_match(check(5, effect_years = c(Statin = n)),
+                 paste("^Step 5\\. The years that the effect of Statin lasts must be a number",
+                       "above 0: leave the box blank for the whole time\\.$"), label = format(n))
+    expect_match(check(6, cost_years = c(Statin = n)),
+                 paste("^Step 6\\. The years that the yearly costs of Statin last must be a",
+                       "number above 0: leave the box blank for the whole time\\.$"),
+                 label = format(n))
+  }
+  expect_match(check(5, effect_years = c(Statin = 2, Statin = 3)),
+               "^Step 5\\. The years that the effect of Statin lasts are given more than once\\.$")
+  expect_match(check(6, cost_years = c(Statin = 2, Statin = 3)),
+               paste("^Step 6\\. The years that the yearly costs of Statin last are given more",
+                     "than once\\.$"))
+  moves <- data.frame(from = c("Healthy", "Healthy", "Sick"), to = c("Sick", "Dead", "Dead"),
+                      number = c(10, 85, 20))
+  strong <- data.frame(strategy = "Statin", from = "Healthy", to = c("Sick", "Dead"),
+                       hr = c(10, 0))
+  ends <- \(years) check(5, moves = moves, effects = strong, effect_years = years)
+  expect_null(ends(NULL))
+  expect_null(ends(c(Statin = 2)))
+  expect_match(ends(c(Statin = 2.5)),
+               paste("^Step 5\\. With Statin, the moves out of Healthy add up to 105\\.3 of 100",
+                     "in the cycle in which its effect ends, more than 100: lower its hazard",
+                     "ratios or the numbers of step 4\\.$"))
+  expect_null(.pex_wizard_check(wizard_sim(moves = moves, effects = strong,
+                                           effect_years = c(Statin = 2.5)), 5))
+})
+
 test_that(".pex_wizard_review_sim asks about answers that are allowed but unusual", {
   prompts <- function(...) .pex_wizard_review_sim(wizard_sim(horizon = 60, ...))$prompts
   has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
@@ -1402,6 +1593,54 @@ test_that("the reviews ask about characteristics that change nothing or that eve
   facts <- .pex_wizard_try(with_traits(age = 60, other_death = 1, horizon = "lifetime"))$facts
   expect_match(facts[1L], paste("years in Sick, for people with none of the characteristics,",
                                 "not counting death from other causes\\.$"))
+})
+
+test_that("the reviews ask about years that change nothing and count events while effects last", {
+  has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
+  review <- function(...) {
+    a <- do.call(wizard_answers, with_events(horizon = 60, ...))
+    m <- .pex_wizard_model(a)
+    .pex_wizard_review(m, pex_run(m), NA, a)$prompts
+  }
+  review_sim <- function(...) {
+    .pex_wizard_review_sim(do.call(wizard_sim, with_events(horizon = 60, ...)))$prompts
+  }
+  for (f in list(review, review_sim)) {
+    expect_identical(f(effect_years = c(Statin = 5), cost_years = c(Statin = 5)), character(0))
+    has(f(effects = NULL, event_effects = NULL, effect_years = c(Statin = 5)),
+        paste("Step 5. The effect of Statin lasts 5 years, but Statin has no hazard ratio or",
+              "rate ratio other than 1, so the years change nothing: check its numbers, or",
+              "leave the box blank."))
+    has(f(cost_years = c("No statin" = 2.5)),
+        paste("Step 6. The yearly costs of No statin last 2.5 years, but No statin has no",
+              "yearly cost, so the years change nothing: check the table of yearly costs, or",
+              "leave the box blank."))
+  }
+  one <- \(x) formatC(x, format = "f", digits = 1, big.mark = ",")
+  rr <- data.frame(strategy = "Statin", event = "Fall", rr = 1.5)
+  run <- function(...) {
+    a <- do.call(wizard_answers, with_events(horizon = 60, effects = NULL, event_effects = rr,
+                                             ...))
+    m <- .pex_wizard_model(a)
+    r <- pex_run(m)
+    list(results = r, facts = .pex_wizard_review(m, r, NA, a)$facts)
+  }
+  expect_equal(run(effect_years = c(Statin = 60))$facts, run()$facts)
+  short <- run(effect_years = c(Statin = 5))
+  tr <- short$results$trace[["Statin"]]
+  early <- colSums((tr[1:5, ] + tr[2:6, ]) / 2)[c("Healthy", "Sick")]
+  by <- short$results$by_state[short$results$by_state$strategy == "Statin", ]
+  ly <- by$ly_undisc[match(c("Healthy", "Sick"), by$state)]
+  falls <- sum(c(0.5, 1) * (1.5 * early + ly - early))
+  expect_lt(falls, sum(c(0.5, 1) * 1.5 * ly))
+  expect_match(short$facts[2], paste0("; events per person: Fall ", one(falls),
+                                      ", Stay in hospital"), fixed = TRUE)
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  facts <- .pex_wizard_try(wizard_sim(effect_years = c(Statin = 2)))$facts
+  expect_match(facts[2], "years in Sick, at its rates while its effect lasts (the first 2 years).",
+               fixed = TRUE)
+  expect_false(grepl("while its effect lasts", facts[1], fixed = TRUE))
 })
 
 test_that("step 8 simulates fewer people when events are frequent", {
@@ -1680,6 +1919,25 @@ test_that(".pex_wizard_answers reads the characteristics of a simulation alone",
   expect_equal(c(nrow(a$trait_effects), nrow(a$trait_event_effects)), c(0L, 0L))
 })
 
+test_that(".pex_wizard_answers reads the years that effects and yearly costs last", {
+  id <- .pex_wizard_id
+  inputs <- list(wz_strategies = "A\nB\nC", wz_states = "Well\nDead", wz_start = "Well",
+                 wz_other = FALSE, wz_horizon_kind = "lifetime", wz_discount = 3, wz_wtp = 1)
+  inputs[[id("wz_mv", "Well", "Dead")]] <- 2
+  inputs[[id("wz_ye", "A")]] <- 4
+  inputs[[id("wz_ye", "B")]] <- 3
+  inputs[[id("wz_ye", "C")]] <- NA
+  inputs[[id("wz_yc", "A")]] <- 1
+  inputs[[id("wz_yc", "C")]] <- "two"
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(a$effect_years, c(B = 3))
+  expect_equal(a$cost_years, c(A = 1, C = NaN))
+  inputs[[id("wz_ye", "B")]] <- NULL
+  expect_null(.pex_wizard_answers(\(x) inputs[[x]])$effect_years)
+  t <- .pex_wizard_tidy(wizard_answers())
+  expect_equal(c(length(t$effect_years), length(t$cost_years)), c(0L, 0L))
+})
+
 test_that("a number box of the dialog has its question as its accessible name", {
   skip_if_not_installed("shiny")
   box <- as.character(.pex_wizard_number("wz_x", 5, "Of 100 people in Healthy"))
@@ -1798,6 +2056,33 @@ test_that("the dialog asks for characteristics in step 3 and for their numbers i
   expect_false(grepl("wz_to", html, fixed = TRUE))
   html <- as.character(.pex_wizard_effects_ui(.pex_wizard_tidy(wizard_sim()), \(x) NULL))
   expect_false(grepl("wz_ts", html, fixed = TRUE))
+})
+
+test_that("steps 5 and 6 ask for how many years effects and yearly costs last", {
+  skip_if_not_installed("shiny")
+  id <- .pex_wizard_id
+  has <- \(html, x) expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
+  a <- .pex_wizard_tidy(wizard_answers(strategies = c("No statin", "Statin", "Diet")))
+  effects <- as.character(.pex_wizard_effects_ui(a, \(x) if (x == id("wz_ye", "Statin")) 3))
+  for (x in c(id("wz_ye", "Statin"), id("wz_ye", "Diet"))) has(effects, x)
+  expect_false(grepl(id("wz_ye", "No statin"), effects, fixed = TRUE))
+  expect_match(effects, 'value="3"', fixed = TRUE)
+  expect_match(effects, "Years its effect lasts", fixed = TRUE)
+  expect_match(effects, "after that, its people have the risks of the people of No statin",
+               fixed = TRUE)
+  expect_match(effects, 'aria-label="Years from the start that the effect of Diet lasts"',
+               fixed = TRUE)
+  costs <- as.character(.pex_wizard_costs_ui(a, \(x) NULL))
+  for (s in c("No statin", "Statin", "Diet")) has(costs, id("wz_yc", s))
+  expect_match(costs, "Years its yearly costs last", fixed = TRUE)
+  expect_match(costs, 'aria-label="Years from the start that the yearly costs of Statin last"',
+               fixed = TRUE)
+  one <- .pex_wizard_tidy(wizard_answers(strategies = "No statin", effects = NULL,
+                                         strategy_costs = NULL))
+  expect_false(grepl("wz_ye", as.character(.pex_wizard_effects_ui(one, \(x) NULL)), fixed = TRUE))
+  still <- .pex_wizard_tidy(wizard_answers(moves = NULL))
+  expect_false(grepl("wz_ye", as.character(.pex_wizard_effects_ui(still, \(x) NULL)),
+                     fixed = TRUE))
 })
 
 test_that("the Start page offers the dialog, and its guided note names it", {

@@ -196,6 +196,23 @@ Health states*) for a year's cycles plus one: 2 with yearly cycles, 13
 with monthly ones. If you change the cycle length later, change that
 number too, or the first year will not end at one year.
 
+A strategy's effect can last only some years from the start (step 5), as
+when a treatment stops or its effect wanes, and so can its yearly costs
+(step 6), as when a treatment is given for some years; a blank box is the
+whole time. After its effect ends, the strategy's hazard ratios and rate
+ratios are 1, so its people have the risks of the people of the first
+strategy, while what it changed before stays: the people it kept well are
+still well. After its yearly costs end, the care goes on. In a Markov
+model, a calculation for each strategy gives the share of each cycle
+before the end (`effect_share_<strategy>` and `cost_share_<strategy>`: 1
+until then, a part in the cycle in which it ends, and 0 after); it weights
+the hazard ratios (`1 + (hr - 1) * share`), the rate ratios and the yearly
+costs, so that the cycle in which an effect ends counts each part at its
+own rate, and the review counts the events of each strategy with its rate
+ratios only while its effect lasts. The review also asks about years
+given to a strategy that has no ratio other than 1, or no yearly cost, as
+they change nothing.
+
 A simulation follows each person from the same answers. Each person draws
 an age (from a normal distribution kept between 0 and 100, if the ages
 have a standard deviation) and a time of death from other causes, whose
@@ -209,15 +226,20 @@ state must add up to less than 100 of 100; a hazard ratio multiplies the
 rate of its move. In a state whose moves differ in the first year, they
 are drawn at their first-year rates on arriving (or at the start), and
 again at their later rates a year later, at an event `year_in_<state>`
-that a move to another state removes. A
-person's random numbers are the same in every strategy until their paths
+that a move to another state removes. A move of a strategy whose effect
+ends happens when its cumulative hazard reaches a number drawn from an
+exponential distribution of rate 1 (the item `hazard_draw`): at its rate
+times the hazard ratio until the effect ends, and at its rate alone after.
+A person's random numbers are the same in every strategy until their paths
 part, so that the strategies differ by their effects more than by chance.
 Each event is drawn at random times at its rate in the state the person
 is in, again after each event and anew on each move; with rate ratios, it
 is drawn at the highest rate among the strategies, and each strategy keeps
 each event with the chance of its rate ratio divided by the highest, so
 that the strategies draw the same random numbers while their people are
-in the same state. The outcomes `n_<event>` count the events per person.
+in the same state; a rate ratio holds until the strategy's effect ends,
+and an event `treatment_end` stops the yearly costs of a strategy at
+their years. The outcomes `n_<event>` count the events per person.
 A simulation takes at most 52 events a year (once a week), so that it
 runs in reasonable time, and the review simulates fewer people when
 events are frequent.

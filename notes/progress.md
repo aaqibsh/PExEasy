@@ -25772,3 +25772,164 @@ review against the plan found nothing else to change.
   0.5 and 2: one item, the product of both, and no error or warning),
   which covers the bug the walk found (D166, point 8). To approve after
   the fact, or to remove.
+
+## 11.25 How long a strategy's effect and yearly costs last, built step by step (D167)
+
+Asked by the user on 23 December 2026 ("Continue building simulation for
+our model / Take logical practical (to help us complete) calls and we
+discuss later"). D162's first point is done (11.21 to 11.24); how long a
+treatment works, and how long it is given, are among the assumptions of
+most appraisals, and the builder could not express either: a strategy's
+hazard ratios, rate ratios and yearly costs held for the whole time.
+
+Design. Step 5 gains, after the strategies' tables of hazard ratios and
+rate ratios (where they show), a table "for how many years from the
+start each strategy's hazard ratios and rate ratios hold", a row for each
+strategy but the first and one column, "Years its effect lasts". Step 6
+gains, after the table of yearly costs, a table "for how many years from
+the start each strategy's yearly costs last", a row for each strategy,
+column "Years its yearly costs last". A blank box is the whole time.
+After its effect ends, a strategy's people have the first strategy's
+risks; after its yearly costs end, only the care goes on.
+
+- Parameters: `years_effect_<s>` after the strategies' rate ratios, for
+  each strategy with years and a hazard ratio or rate ratio other than
+  1; `years_cost_<s>` after the strategies' yearly costs, for each
+  strategy with years and a yearly cost above 0; in the order of the
+  strategies. Others give no parameter (step 8 asks about them).
+- Markov model: calculations after `age` and `q_other`,
+  `effect_share_<s>` and then `cost_share_<s>` =
+  `pmin(pmax((<years> - time) / cycle_length, 0), 1)`, the share of the
+  cycle before the end (`time` is the cycle's start, in years). A move
+  of such a strategy takes `apply_hr(<p>, 1 + (<hr> - 1) *
+  effect_share_<s>)` in both periods of D165: with rates constant within
+  a cycle, the time-weighted hazard ratio gives the cycle's cumulative
+  hazard exactly. An event's yearly rate is `<rate> * (1 + (<rr> - 1) *
+  effect_share_<s>)`; a yearly cost `<c> * cycle_length *
+  cost_share_<s>`.
+- Simulation: a move of such a strategy with a hazard ratio is drawn
+  from one draw `hazard_draw` = `qexp(runif(1))` (an item, set in the
+  row before the move's), whose time is `[time + ]min(hazard_draw / (R
+  * H), D) + max(0, hazard_draw - R * H * D) / R` with R the move's rate
+  (times the person's ratio, D166), H the hazard ratio and D the years
+  of effect left, `max(0, <years> - time)` (`<years>` at the start): the
+  piecewise exponential's exact time, at R × H until the end and R
+  after, with one random number per move as in the other strategies. An
+  event of such a strategy keeps a draw with `ifelse(time < <years>,
+  <rr>, 1) / rr_max`: thinning is exact for a rate that changes in time.
+  A strategy with years of yearly costs schedules `treatment_end` at the
+  start, at `<years>`; its reaction sets `treatment` to 0, and arriving
+  in a state sets `ifelse(time < <years>, <c>, 0)` for it.
+- Checks. Step 5, after the hazard ratios' and before the Markov sums:
+  each years of effect is of a strategy other than the first, above 0,
+  given once. The Markov sums check, for such a strategy, also the
+  hazard ratio of each share strictly between 0 and 1 that a cycle of
+  the horizon takes (the cycle in which the effect ends), as the moves
+  are converted one by one (D162's point 2) and their sum can peak
+  there; its message adds "in the cycle in which its effect ends". Step
+  6, after the yearly costs': each years of costs is of a strategy,
+  above 0, given once.
+- Step 8: prompts of step 5 for years of effect given to a strategy with
+  no hazard ratio or rate ratio other than 1, and of step 6 for years of
+  costs given to a strategy with no yearly cost, in both reviews
+  (`.pex_wizard_duration_prompts()`). A Markov model's events per person
+  count, for such a strategy, its rate ratio only for the years in each
+  state before the end, from the trace and the model's correction
+  (`base × (rr × years before + years after)`). The review's formulas
+  are evaluated at `time` 0 with the calculations other than `q_other`.
+  The website's stays of a strategy whose effect ends and that has a
+  hazard ratio other than 1 add ", at its rates while its effect lasts
+  (the first N years)".
+- Reader: `wz_ye` (each strategy but the first), `wz_yc` (each
+  strategy), blank boxes left out.
+
+Specification. Answers gain `effect_years` and `cost_years` (named
+numbers), typed by `.pex_wizard_tidy()`. `.pex_wizard_parts()` returns
+`effect_years` and `cost_years`, the parameter names of the strategies
+kept, named by strategy, and `event_rate(s, e, x, share = NULL)` weights
+the rate ratio by `share` where given. A model without years is the same
+as before 11.25.
+
+Messages:
+- "A strategy's effect is its hazard ratios and rate ratios against
+  <first>, so <first> has no years of effect."
+- "The years that the effect of <s> lasts must be a number above 0:
+  leave the box blank for the whole time."
+- "The years that the effect of <s> lasts are given more than once."
+- "With <s>, the moves out of <y>[ in the first year there] add up to
+  <n> of 100 in the cycle in which its effect ends, more than 100: lower
+  its hazard ratios or the numbers of step 4."
+- "The years that the yearly costs of <s> last must be a number above
+  0: leave the box blank for the whole time."
+- "The years that the yearly costs of <s> last are given more than
+  once."
+- "Step 5. The effect of <s> lasts <n> years, but <s> has no hazard
+  ratio or rate ratio other than 1, so the years change nothing: check
+  its numbers, or leave the box blank."
+- "Step 6. The yearly costs of <s> last <n> years, but <s> has no yearly
+  cost, so the years change nothing: check the table of yearly costs, or
+  leave the box blank."
+
+Plan (tests first, in `test-pex_app_wizard_f.R`, then the code):
+1. Tidy and checks: the new names typed; each message above; the Markov
+   check of the cycle in which an effect ends (hazard ratios of 3 and 0
+   with yearly cycles, years 2.5: refused, while years 2 pass).
+2. Parts: parameters, order, values and descriptions; none for years
+   that change nothing.
+3. Markov: calculations, transitions, events and costs formulas; a
+   model whose effect lasts the whole horizon gives the results of no
+   years; with yearly cycles and years 3, the trace matches a cohort
+   computed by hand in the test with the hazard ratio for 3 cycles and
+   not after; with years 2.5, cycle 3 takes the hazard ratio of half the
+   cycle; costs stop.
+4. Simulation: rows of the draws (`hazard_draw`, the piecewise time),
+   the thinning, `treatment_end` and the arrivals' costs; the model is
+   valid and runs; years beyond the horizon give the run of no years
+   with the same seed (same numbers); hazard ratio 0 with years 2 gives
+   nobody moving in the first 2 years with that strategy.
+5. Review: prompts; Markov events per person with years equal those of
+   the whole time when the years pass the horizon and fewer for a rate
+   ratio above 1 that ends; the website's phrase.
+6. Dialog: the two tables with their boxes and questions, and the
+   reader.
+Implementation: answers, tidy, checks, parts, Markov, simulation,
+reviews, dialog; no new dependency. Speed: one or two calculations per
+strategy, one more row per move drawn.
+
+Plan review against the specification: every item of the design has a
+test (1 to 6); a model without years keeps its formulas, rows and draws
+(the new branches run only with years), so the earlier tests keep their
+numbers; the piecewise draw uses the same random numbers as before in
+the strategies without years, and the same count in those with years,
+so the strategies still share their draws until the effect matters; the
+Markov share uses the engine's own `time` = (cycle - 1) × cycle length,
+so the check of step 5 tests the shares the engine uses.
+
+Status (11.25). Implemented in `R/pex_app_wizard_f.R`, with D167, NEWS,
+the article, CLAUDE.md and the function index. Checks (D157's minimal
+level): the wizard's test file passed in C.UTF-8 and C at its first run
+(755 expectations, the 11.25 tests included, none changed after they
+were written), and again in both on the final code. One walk through the
+desktop dialog with a simulation (Healthy, Sick and Dead; the event Fall
+once a year in Healthy and Sick; 500 people aged 60; 10 in each box of
+the table of moves; hazard ratios 0.8 and rate ratio 0.7): step 5 shows
+the box of the years that the effect of New treatment lasts, with its
+question and the caption that names Current care, and refuses 0 with
+"Step 5. The years that the effect of New treatment lasts must be a
+number above 0: leave the box blank for the whole time."; step 6 shows a
+box for each strategy and refuses -1 likewise; with 3 years of effect
+and 2 years of New treatment's yearly cost of 1,000, step 8 runs 500
+people (7.2 years lived and 10,794 GBP with Current care, whose yearly
+cost lasts the whole time; 7.8 years and 5,694 GBP with New treatment),
+and Create opens a model whose reactions hold `hazard_draw` and
+`treatment_end`. The review against the plan changed only how the
+phrase on what lasts some years names its steps (simpler code, the same
+text) and a comment's wrapping. A run with the years set to 0, -1 and -5
+after Create found one limitation, left as it is because its fix changes
+two expected rows of the tests (D167, point 7, for the user): years below
+0 are not taken as 0 in the simulation's rows at the start.
+- **[discuss], a test change to ask for:** the rows at the start would
+  read `min(hazard_draw / (...), max(0, years_effect_<s>)) + max(0,
+  hazard_draw - ... * max(0, years_effect_<s>)) / ...` and `schedule |
+  treatment_end | max(0, years_cost_<s>)`, so that years below 0 count
+  as 0, as in the Markov model.

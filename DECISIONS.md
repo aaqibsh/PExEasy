@@ -6679,3 +6679,62 @@ later), **Open** (needs your input before going further).
   items counted two of the person's ratios where there is one), which no
   test covered: the code was corrected and one test added ("a simulation
   multiplies the characteristics' ratios of death from other causes").
+
+### D167. How long a strategy's effect and yearly costs last, built step by step — Adopted **[discuss]**
+- **What:** *Build a model step by step* (D124, D162 to D166) asks, in
+  step 5, for how many years from the start each strategy's effect lasts
+  (its hazard ratios and rate ratios against the first strategy), and in
+  step 6 for how many years from the start each strategy's yearly costs
+  last, such as a drug given for two years. A blank box is the whole
+  time. After its effect ends, a strategy's people have the risks of the
+  first strategy's people; after its yearly costs end, only the care
+  goes on.
+- **How:** each answer is a parameter (`years_effect_<strategy>`,
+  `years_cost_<strategy>`), made only where it changes something (a
+  ratio other than 1, a yearly cost above 0). A Markov model gives each
+  such strategy a calculation, the share of each cycle before the end
+  (`effect_share_<strategy>`, `cost_share_<strategy>` =
+  `pmin(pmax((years - time) / cycle_length, 0), 1)`), which weights its
+  hazard ratios (`1 + (hr - 1) * share`, exact for rates constant within
+  the cycle), its rate ratios and its yearly costs. A simulation draws
+  each move of such a strategy at the rate with its hazard ratio until
+  the end and at the rate without it after, from one draw of an
+  exponential distribution of rate 1 (item `hazard_draw`), so that every
+  strategy still draws one number per move; keeps an event's draws with
+  the strategy's rate ratio before the end and 1 after; and stops its
+  yearly costs at the event `treatment_end`, scheduled at the start for
+  each such strategy, after which arriving in a state costs it nothing
+  more. Step 5 checks the years (above 0, given once, not for the first
+  strategy) and, in a Markov model, the moves out of each state in the
+  cycle in which an effect ends; step 6 checks the years of the costs;
+  step 8 asks to check years given to a strategy with no ratio other
+  than 1, or with no yearly cost; a Markov model's events per person
+  count the rate ratios only while they hold; the website's stays of
+  such a strategy say that they are at its rates while its effect lasts.
+- **Why:** the user, 23 December 2026: "Continue building simulation
+  for our model / Take logical practical (to help us complete) calls and
+  we discuss later" (progress.md 11.25). With D162's first point done
+  (11.21 to 11.24), how long a treatment works and how long it is given
+  are among the assumptions of most appraisals, such as an effect that
+  stops at the end of a trial's follow-up.
+- **[discuss]:** (1) the effect stops at once, not gradually: a waning
+  over some years, as many appraisals assume, is not asked (a formula can
+  use `waning_hr()` after Create); (2) the years count from the start,
+  for everyone, not from when a person enters a state; (3) the effect
+  and the costs end at the same time for every person of a strategy, so
+  stopping early, such as for side effects, is not asked; (4) after its
+  effect ends, a strategy's people have the first strategy's risks in
+  both periods of D165, and characteristics (D166) keep their ratios;
+  (5) the one-off costs and drops at the start (D163) do not depend on
+  these years; (6) the years of the effect and of the costs are asked
+  apart, as an effect can outlast a treatment, or end before it stops;
+  (7) found after the tests were written: years below 0, which only an
+  edit after Create can give (such as a normal distribution in the
+  probabilistic analysis), count as 0 in a Markov model and in a
+  simulation's later draws, but not in the simulation's rows at the
+  start, where the run stops with WARDEN's message when a time falls
+  before the start, or, with a hazard ratio above 1, the first moves come
+  hr - 1 years late. The fix, `max(0, years)` in two rows at the start,
+  changes two expected rows of the tests, which needs the user's
+  permission; years of 0 run as they should (the strategy then gives the
+  first strategy's results).
