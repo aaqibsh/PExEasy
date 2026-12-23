@@ -117,8 +117,11 @@ simulation from the answers in eight steps:
    standard deviation of the ages at the start.
 4. The moves between states as studies report them: of 100 people in a
    state at the start of a year, how many are in each other state a year
-   later; and how many times a year, on average, each event happens to a
-   person in each living state.
+   later; optionally, in a section that opens on a click, the moves that
+   differ in the first year after people arrive in a state (or start
+   there), such as a high risk of death soon after a stroke or an
+   operation; and how many times a year, on average, each event happens
+   to a person in each living state.
 5. What each strategy changes: a hazard ratio for each move and a rate
    ratio for each event, against the first strategy.
 6. The yearly cost of care in each state and what each strategy adds;
@@ -178,6 +181,18 @@ cycle in the cost category *events*, and their losses of QALYs a year
 quality of life, so that the totals are those expected. The review gives
 the events per person of each strategy.
 
+A move that differs in the first year in a state has two numbers: that of
+the first year after arriving (or starting there), and that of the table
+of moves, which then holds for each year after the first. A blank
+first-year box is the same as in the table of moves, 0 means that nobody
+makes the move in the first year, and a move can happen in the first year
+alone; a hazard ratio changes the move in both periods. In a Markov model,
+the move is `ifelse(time_in_state < 1, <first year>, <later years>)`, and
+the state tracks the time spent in it (*Track time in state up to* in *3.
+Health states*) for a year's cycles plus one: 2 with yearly cycles, 13
+with monthly ones. If you change the cycle length later, change that
+number too, or the first year will not end at one year.
+
 A simulation follows each person from the same answers. Each person draws
 an age (from a normal distribution kept between 0 and 100, if the ages
 have a standard deviation) and a time of death from other causes, whose
@@ -188,7 +203,10 @@ the moves out of that state are drawn in turn. The rates keep the numbers
 of step 4: without death from other causes, of 100 people in a state, the
 same number move to each other state within a year. So the moves out of a
 state must add up to less than 100 of 100; a hazard ratio multiplies the
-rate of its move. A
+rate of its move. In a state whose moves differ in the first year, they
+are drawn at their first-year rates on arriving (or at the start), and
+again at their later rates a year later, at an event `year_in_<state>`
+that a move to another state removes. A
 person's random numbers are the same in every strategy until their paths
 part, so that the strategies differ by their effects more than by chance.
 Each event is drawn at random times at its rate in the state the person

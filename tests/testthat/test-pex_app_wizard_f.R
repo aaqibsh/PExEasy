@@ -421,6 +421,89 @@ test_that("a Markov model's events agree with the years in each state", {
   }
 })
 
+test_that(".pex_wizard_model adds moves that differ in the first year to a Markov model", {
+  m <- .pex_wizard_model(wizard_answers(
+    first_year = data.frame(from = "Sick", to = "Dead", number = 50)))
+  p <- m$parameters
+  expect_equal(p$name, c("p_healthy_sick", "p_healthy_dead", "p_sick_dead", "p_first_sick_dead",
+                         "hr_statin_healthy_sick", "c_healthy", "c_sick", "c_statin_healthy",
+                         "c_statin_sick", "u_healthy", "u_sick"))
+  expect_equal(p$value[3:4], c(0.2, 0.5))
+  expect_equal(p$description[3:4], c(
+    paste("Of 100 people in Sick at the start of a year, after their first year there, how many",
+          "have died (Dead) a year later? (step 4): 20 of 100."),
+    paste("Of 100 people who have just arrived in Sick, how many have died (Dead) a year later?",
+          "(step 4): 50 of 100.")))
+  expect_equal(m$states$max_cycle_in_state, c(NA, 2, NA))
+  tr <- m$transitions
+  expect_equal(unique(tr$expression[tr$from == "Sick" & tr$to == "Dead"]),
+               paste("ifelse(time_in_state < 1, rescale_prob(p_first_sick_dead, 1, cycle_length),",
+                     "rescale_prob(p_sick_dead, 1, cycle_length))"))
+  v <- pex_validate(m)
+  expect_false(any(v$severity == "error" | v$severity == "warning" & v$section != "Settings"))
+  by_hand <- function(p_hs) {
+    P <- matrix(c(1 - p_hs - 0.02, p_hs, 0, 0.02,
+                  0, 0, 0.5, 0.5,
+                  0, 0, 0.8, 0.2,
+                  0, 0, 0, 1), 4, byrow = TRUE)
+    out <- matrix(0, 11, 4)
+    out[1, ] <- c(1, 0, 0, 0)
+    for (t in 2:11) out[t, ] <- out[t - 1, ] %*% P
+    cbind(out[, 1], out[, 2] + out[, 3], out[, 4])
+  }
+  r <- pex_run(m)
+  expect_equal(unname(r$trace[["No statin"]]), by_hand(0.1))
+  expect_equal(unname(r$trace[["Statin"]]), by_hand(1 - 0.9^0.5))
+  aged <- .pex_wizard_model(wizard_answers(
+    age = 60, other_death = 1, first_year = data.frame(from = "Sick", to = "Dead", number = 50)))
+  tr <- aged$transitions
+  expect_equal(unique(tr$expression[tr$from == "Sick" & tr$to == "Dead"]),
+               paste("q_other + (1 - q_other) * ifelse(time_in_state < 1,",
+                     "rescale_prob(p_first_sick_dead, 1, cycle_length),",
+                     "rescale_prob(p_sick_dead, 1, cycle_length))"))
+  expect_match(aged$parameters$description[aged$parameters$name == "p_first_sick_dead"],
+               "how many have died of the disease (Dead) a year later?", fixed = TRUE)
+  both <- .pex_wizard_model(wizard_answers(
+    first_year = data.frame(from = "Healthy", to = "Sick", number = 30)))
+  tr <- both$transitions
+  expect_equal(tr$expression[tr$strategy == "Statin" & tr$from == "Healthy" & tr$to == "Sick"],
+               paste("ifelse(time_in_state < 1, rescale_prob(apply_hr(p_first_healthy_sick,",
+                     "hr_statin_healthy_sick), 1, cycle_length),",
+                     "rescale_prob(apply_hr(p_healthy_sick, hr_statin_healthy_sick), 1,",
+                     "cycle_length))"))
+  expect_match(both$parameters$description[both$parameters$name == "p_first_healthy_sick"],
+               "who have just arrived in Healthy (or start there), how many are in Sick",
+               fixed = TRUE)
+  expect_equal(unname(pex_run(both)$trace[["Statin"]][2:3, 1]),
+               c(0.7^0.5 - 0.02, (0.7^0.5 - 0.02) * (0.9^0.5 - 0.02)))
+})
+
+test_that("a Markov model's first-year moves hold at whole years with any cycle", {
+  alive <- function(cycle) {
+    m <- .pex_wizard_model(wizard_alive_dead(
+      horizon = 5, cycle = cycle, first_year = data.frame(from = "Alive", to = "Dead",
+                                                          number = 30)))
+    list(model = m, alive = unname(pex_run(m)$trace[[1]][, 1]))
+  }
+  expect_equal(alive("year")$alive, c(1, 0.7 * 0.9^(0:4)))
+  for (cycle in c("6 months", "3 months", "month")) {
+    k <- c(`6 months` = 2, `3 months` = 4, month = 12)[[cycle]]
+    x <- alive(cycle)
+    expect_equal(x$model$states$max_cycle_in_state, c(k + 1, NA), label = cycle)
+    expect_equal(x$alive[1 + k * (0:5)], c(1, 0.7 * 0.9^(0:4)), tolerance = 1e-12)
+  }
+  once <- .pex_wizard_model(wizard_alive_dead(
+    horizon = 5, moves = NULL, first_year = data.frame(from = "Alive", to = "Dead", number = 30)))
+  expect_equal(once$parameters$name, c("p_first_alive_dead", "c_alive", "u_alive"))
+  tr <- once$transitions
+  expect_equal(tr$expression[tr$from == "Alive" & tr$to == "Dead"],
+               "ifelse(time_in_state < 1, rescale_prob(p_first_alive_dead, 1, cycle_length), 0)")
+  v <- pex_validate(once)
+  expect_false(any(v$severity == "error" |
+                     v$severity == "warning" & !v$section %in% c("Settings", "Strategies")))
+  expect_equal(unname(pex_run(once)$trace[[1]][, 1]), c(1, rep(0.7, 5)))
+})
+
 test_that("the wizard's keys never end in a name that WARDEN keeps for itself", {
   expect_equal(.pex_wizard_key(c("Sick undisc", "Max cycles", "Healthy"), "state"),
                c("state1", "state2", "healthy"))
@@ -707,6 +790,111 @@ test_that("a simulation's events agree with their rate, costs and drops, in comm
   expect_equal(ev$count[1], ev$count[2])
 })
 
+test_that(".pex_wizard_model adds moves that differ in the first year to a simulation", {
+  m <- .pex_wizard_model(wizard_sim(
+    first_year = data.frame(from = "Sick", to = "Dead", number = 50)))
+  expect_equal(m$parameters$name[1:5], c("horizon", "p_healthy_sick", "p_healthy_dead",
+                                         "p_sick_dead", "p_first_sick_dead"))
+  expect_equal(m$calculations$name,
+               c("r_healthy_sick", "r_healthy_dead", "r_sick_dead", "r_first_sick_dead"))
+  expect_equal(m$calculations$expression[3:4],
+               c("prob_to_rate(p_sick_dead)", "prob_to_rate(p_first_sick_dead)"))
+  expect_equal(m$events$name, c("start", "to_sick", "to_dead", "year_in_sick", "horizon_end"))
+  expect_match(m$events$description[4], "A year after arriving in Sick", fixed = TRUE)
+  rx <- m$reactions
+  expect_equal(paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, sep = " | "), c(
+    " |  | schedule | start | 0",
+    " | No statin | schedule | to_sick | qexp(runif(1), r_healthy_sick)",
+    " | Statin | schedule | to_sick | qexp(runif(1), r_healthy_sick * hr_statin_healthy_sick)",
+    " |  | schedule | to_dead | qexp(runif(1), r_healthy_dead)",
+    " |  | schedule | horizon_end | horizon",
+    " | Statin | set | treatment | c_statin_healthy",
+    "to_sick |  | set | utility | u_sick",
+    "to_sick |  | set | care | c_sick",
+    "to_sick | No statin | set | treatment | 0",
+    "to_sick | Statin | set | treatment | c_statin_sick",
+    "to_sick |  | schedule | to_dead | time + qexp(runif(1), r_first_sick_dead)",
+    "to_sick |  | schedule | year_in_sick | time + 1",
+    "to_dead |  | end |  | ",
+    "year_in_sick |  | schedule | to_dead | time + qexp(runif(1), r_sick_dead)",
+    "horizon_end |  | end |  | "))
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+  back <- .pex_wizard_model(wizard_sim(
+    strategies = "Usual care", effects = NULL, strategy_costs = NULL,
+    moves = data.frame(from = c("Healthy", "Sick", "Sick"), to = c("Sick", "Healthy", "Dead"),
+                       number = c(10, 30, 20)),
+    first_year = data.frame(from = c("Sick", "Healthy"), to = c("Healthy", "Dead"),
+                            number = c(0, 5))))
+  expect_equal(back$parameters$name,
+               c("horizon", "p_healthy_sick", "p_sick_healthy", "p_sick_dead",
+                 "p_first_healthy_dead", "c_healthy", "c_sick", "u_healthy", "u_sick"))
+  sk <- "p_sick_healthy + p_sick_dead"
+  hf <- "p_healthy_sick + p_first_healthy_dead"
+  expect_equal(back$calculations$name,
+               c("r_healthy_sick", "r_sick_healthy", "r_sick_dead", "r_first_healthy_sick",
+                 "r_first_healthy_dead", "r_first_sick_dead"))
+  expect_equal(back$calculations$expression,
+               c("prob_to_rate(p_healthy_sick)",
+                 paste0("prob_to_rate(", sk, ") * p_sick_healthy / (", sk, ")"),
+                 paste0("prob_to_rate(", sk, ") * p_sick_dead / (", sk, ")"),
+                 paste0("prob_to_rate(", hf, ") * p_healthy_sick / (", hf, ")"),
+                 paste0("prob_to_rate(", hf, ") * p_first_healthy_dead / (", hf, ")"),
+                 "prob_to_rate(p_sick_dead)"))
+  expect_equal(back$events$name, c("start", "to_healthy", "to_sick", "to_dead",
+                                   "year_in_healthy", "year_in_sick", "horizon_end"))
+  rx <- back$reactions
+  expect_equal(paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, sep = " | "), c(
+    " |  | schedule | start | 0",
+    " |  | schedule | to_sick | qexp(runif(1), r_first_healthy_sick)",
+    " |  | schedule | to_dead | qexp(runif(1), r_first_healthy_dead)",
+    " |  | schedule | year_in_healthy | 1",
+    " |  | schedule | horizon_end | horizon",
+    "to_healthy |  | set | utility | u_healthy",
+    "to_healthy |  | set | care | c_healthy",
+    "to_healthy |  | remove | year_in_sick | ",
+    "to_healthy |  | schedule | to_sick | time + qexp(runif(1), r_first_healthy_sick)",
+    "to_healthy |  | schedule | to_dead | time + qexp(runif(1), r_first_healthy_dead)",
+    "to_healthy |  | schedule | year_in_healthy | time + 1",
+    "to_sick |  | set | utility | u_sick",
+    "to_sick |  | set | care | c_sick",
+    "to_sick |  | remove | year_in_healthy | ",
+    "to_sick |  | schedule | to_dead | time + qexp(runif(1), r_first_sick_dead)",
+    "to_sick |  | schedule | year_in_sick | time + 1",
+    "to_dead |  | end |  | ",
+    "year_in_healthy |  | schedule | to_sick | time + qexp(runif(1), r_healthy_sick)",
+    "year_in_healthy |  | remove | to_dead | ",
+    "year_in_sick |  | schedule | to_healthy | time + qexp(runif(1), r_sick_healthy)",
+    "year_in_sick |  | schedule | to_dead | time + qexp(runif(1), r_sick_dead)",
+    "horizon_end |  | end |  | "))
+  v <- pex_validate(back)
+  expect_false(any(v$severity == "error" | v$severity == "warning" & v$section != "Strategies"))
+})
+
+test_that("a simulation's moves keep their first-year numbers and their later ones", {
+  m <- .pex_wizard_model(wizard_sim(
+    moves = data.frame(from = "Healthy", to = c("Sick", "Dead"), number = c(10, 5)),
+    first_year = data.frame(from = "Healthy", to = c("Sick", "Dead"), number = c(40, 40)),
+    horizon = 1, patients = 4000))
+  r <- pex_run(m)
+  rates <- c(0.5, 1) * -log(0.2) / 2
+  expected <- rbind(c(0.4, 0.4), -expm1(-sum(rates)) * rates / sum(rates))
+  for (i in 1:2) {
+    ev <- r$events[r$events$strategy == m$strategies$name[i], ]
+    got <- ev$per_patient[match(c("to_sick", "to_dead"), ev$event)]
+    se <- sqrt(expected[i, ] * (1 - expected[i, ]) / 4000)
+    expect_lt(max(abs(got - expected[i, ]) / se), 4)
+  }
+  sv <- pex_run(.pex_wizard_model(wizard_sim(
+    strategies = "Usual care", effects = NULL, strategy_costs = NULL,
+    states = c("Alive", "Dead"), start = "Alive", state_costs = c(Alive = 0),
+    utilities = c(Alive = 1), moves = data.frame(from = "Alive", to = "Dead", number = 10),
+    first_year = data.frame(from = "Alive", to = "Dead", number = 30), horizon = 3,
+    patients = 4000)))$survival
+  alive <- vapply(c(1, 2, 2.999), \(t) sv$alive[max(which(sv$time <= t))], numeric(1))
+  expected <- 0.7 * 0.9^(0:2)
+  expect_lt(max(abs(alive - expected) / sqrt(expected * (1 - expected) / 4000)), 4)
+})
+
 test_that("the checks of a simulation's answers say what to change", {
   check <- function(step, ...) .pex_wizard_check(wizard_sim(...), step)
   expect_match(check(3, age_sd = 10), "^Step 3\\..*needs the age")
@@ -837,6 +1025,40 @@ test_that("an event's name has at most 60 characters", {
                       "' has 61\\.$"))
 })
 
+test_that("the checks of moves that differ in the first year say what to change", {
+  fy <- function(from, to, number) data.frame(from = from, to = to, number = number)
+  check <- function(first_year, sim = FALSE) {
+    .pex_wizard_check((if (sim) wizard_sim else wizard_answers)(first_year = first_year), 4L)
+  }
+  expect_null(check(fy("Sick", "Dead", 50)))
+  expect_null(check(fy("Sick", "Healthy", 0)))
+  expect_match(check(fy("Dead", "Sick", 50)), "^Step 4\\. There is no move from Dead to Sick")
+  expect_match(check(fy("Sick", "Sick", 50)), "There is no move from Sick to Sick")
+  for (n in list(-1, 101, NaN)) {
+    expect_match(check(fy("Sick", "Dead", n)),
+                 paste("^Step 4\\. The number of 100 people who have just arrived in Sick who",
+                       "are in Dead a year later must be a number from 0 to 100\\.$"),
+                 label = format(n))
+  }
+  expect_match(check(fy(c("Sick", "Sick"), "Dead", c(50, 40))),
+               "^Step 4\\. The first-year move from Sick to Dead is given more than once\\.$")
+  expect_match(check(fy("Healthy", "Sick", 99)),
+               paste("^Step 4\\. Of 100 people who have just arrived in Healthy, the moves of",
+                     "their first year add up to 101, more than 100\\.$"))
+  expect_null(check(fy("Healthy", "Sick", 98)))
+  expect_null(check(fy(c("Healthy", "Healthy"), c("Sick", "Dead"), c(60, 40))))
+  expect_match(check(fy(c("Healthy", "Healthy"), c("Sick", "Dead"), c(60, 40)), sim = TRUE),
+               paste("^Step 4\\. Of 100 people who have just arrived in Healthy, the moves of",
+                     "their first year add up to 100: a simulation needs fewer than 100"))
+  strong <- data.frame(strategy = "Statin", from = "Healthy", to = "Sick", hr = 3)
+  hr_check <- \(n) {
+    .pex_wizard_check(wizard_answers(first_year = fy("Healthy", "Sick", n), effects = strong), 5L)
+  }
+  expect_match(hr_check(80), paste("^Step 5\\. With Statin, the moves out of Healthy in the",
+                                   "first year there add up to 101\\.2 of 100, more than 100"))
+  expect_null(hr_check(70))
+})
+
 test_that(".pex_wizard_review_sim asks about answers that are allowed but unusual", {
   prompts <- function(...) .pex_wizard_review_sim(wizard_sim(horizon = 60, ...))$prompts
   has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
@@ -937,6 +1159,45 @@ test_that("the reviews ask about unusual events, in the order of the steps", {
     expect_gt(length(many), 2L)
     expect_false(is.unsorted(as.integer(sub("^Step ([0-9]+)\\..*", "\\1", many))))
   }
+})
+
+test_that("the reviews take both years of the moves that differ in the first year", {
+  prompts <- function(...) {
+    m <- .pex_wizard_model(wizard_answers(horizon = 60, ...))
+    .pex_wizard_review(m, pex_run(m))$prompts
+  }
+  has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
+  expect_identical(prompts(first_year = data.frame(from = "Sick", to = "Dead", number = 40)),
+                   character(0))
+  has(prompts(first_year = data.frame(from = "Sick", to = "Dead", number = 60)),
+      paste("Half or more of the people in Sick leave it in each cycle of their first year",
+            "there (60 of 100)"))
+  only <- list(moves = data.frame(from = c("Healthy", "Sick"), to = "Dead", number = c(2, 20)),
+               first_year = data.frame(from = "Healthy", to = "Sick", number = 10))
+  has(do.call(prompts, c(only, list(effects = data.frame(strategy = "Statin", from = "Healthy",
+                                                         to = "Sick", hr = 0)))),
+      "nobody moves from Healthy to Sick")
+  has(do.call(prompts, c(only, list(effects = data.frame(strategy = "Statin", from = "Healthy",
+                                                         to = "Sick", hr = 2)))),
+      "move from Healthy to Sick more often")
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  alive_dead <- function(...) {
+    wizard_sim(strategies = "Usual care", effects = NULL, strategy_costs = NULL,
+               states = c("Alive", "Dead"), start = "Alive", state_costs = c(Alive = 0),
+               utilities = c(Alive = 1), ...)
+  }
+  one <- \(x) formatC(x, format = "f", digits = 1, big.mark = ",")
+  first <- data.frame(from = "Alive", to = "Dead", number = 30)
+  rev <- .pex_wizard_try(alive_dead(moves = data.frame(from = "Alive", to = "Dead", number = 10),
+                                    first_year = first))
+  r1 <- -log(0.7)
+  r2 <- -log(0.9)
+  expect_equal(rev$facts, paste0("Usual care: on average, a stay lasts ",
+                                 one(0.3 / r1 + 0.7 / r2), " years in Alive."))
+  rev <- .pex_wizard_try(alive_dead(moves = NULL, first_year = first))
+  expect_equal(rev$facts, paste("Usual care: 30.0% of the people in Alive leave it in their",
+                                "first year there, and the others stay."))
 })
 
 test_that("step 8 simulates fewer people when events are frequent", {
@@ -1156,6 +1417,28 @@ test_that(".pex_wizard_answers reads events and the boxes of the events that hap
   expect_equal(c(length(a$events), nrow(a$event_rates), nrow(a$event_drops)), c(0L, 0L, 0L))
 })
 
+test_that(".pex_wizard_answers reads the moves that differ in the first year, blank as the same", {
+  id <- .pex_wizard_id
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nSick\nDead", wz_start = "Well",
+                 wz_other = FALSE, wz_horizon_kind = "lifetime", wz_discount = 3, wz_wtp = 1)
+  inputs[[id("wz_mv", "Well", "Dead")]] <- 2
+  inputs[[id("wz_fy", "Well", "Sick")]] <- 10
+  inputs[[id("wz_fy", "Well", "Dead")]] <- NA
+  inputs[[id("wz_fy", "Sick", "Dead")]] <- 0
+  inputs[[id("wz_hr", "B", "Well", "Sick")]] <- 0.5
+  inputs[[id("wz_hr", "B", "Sick", "Dead")]] <- 2
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(a$moves, data.frame(from = "Well", to = "Dead", number = 2))
+  expect_equal(a$first_year, data.frame(from = c("Well", "Sick"), to = c("Sick", "Dead"),
+                                        number = c(10, 0)))
+  expect_equal(a$effects, data.frame(strategy = "B", from = "Well", to = "Sick", hr = 0.5))
+  t <- .pex_wizard_tidy(a)
+  expect_equal(.pex_wizard_reached(t), c("Sick", "Dead"))
+  expect_equal(.pex_wizard_up(t), data.frame(from = c("Well", "Well"), to = c("Sick", "Dead"),
+                                             number = c(0, 2), first = c(10, NA)),
+               ignore_attr = TRUE)
+})
+
 test_that("a number box of the dialog has its question as its accessible name", {
   skip_if_not_installed("shiny")
   box <- as.character(.pex_wizard_number("wz_x", 5, "Of 100 people in Healthy"))
@@ -1218,6 +1501,29 @@ test_that("the dialog asks for events in step 2 and for their numbers in steps 4
   effects <- as.character(.pex_wizard_effects_ui(still, \(x) NULL))
   has(effects, id("wz_rr", "Statin", "Fall"))
   expect_false(grepl("wz_hr", effects, fixed = TRUE))
+})
+
+test_that("step 4 asks for the moves that differ in the first year, open when it has numbers", {
+  skip_if_not_installed("shiny")
+  id <- .pex_wizard_id
+  html <- as.character(.pex_wizard_moves_ui(.pex_wizard_tidy(wizard_answers()), \(x) NULL))
+  expect_match(html, "<details>", fixed = TRUE)
+  expect_match(html, "Moves that differ in the first year in a state (optional)", fixed = TRUE)
+  for (x in c(id("wz_fy", "Healthy", "Sick"), id("wz_fy", "Sick", "Healthy"),
+              id("wz_fy", "Sick", "Dead"))) {
+    expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
+  }
+  expect_match(html, paste("Of 100 people who have just arrived in Sick, how many have died",
+                           "(Dead) a year later?"), fixed = TRUE)
+  expect_match(html, paste("Of 100 people who have just arrived in Healthy (or start there), how",
+                           "many are in Sick a year later?"), fixed = TRUE)
+  a <- .pex_wizard_tidy(wizard_answers(first_year = data.frame(from = "Sick", to = "Healthy",
+                                                               number = 5)))
+  html <- as.character(.pex_wizard_moves_ui(a, \(x) if (x == id("wz_fy", "Sick", "Healthy")) 5))
+  expect_match(html, "<details open>", fixed = TRUE)
+  expect_match(html, 'value="5"', fixed = TRUE)
+  effects <- as.character(.pex_wizard_effects_ui(a, \(x) NULL))
+  expect_match(effects, id("wz_hr", "Statin", "Sick", "Healthy"), fixed = TRUE)
 })
 
 test_that("the Start page offers the dialog, and its guided note names it", {

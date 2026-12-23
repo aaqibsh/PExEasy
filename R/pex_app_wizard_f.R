@@ -153,9 +153,35 @@
 # The states that people arrive in: those that the moves of step 4 reach and,
 # with death from other causes, death.
 .pex_wizard_reached <- function(a) {
-  to <- a$moves$to[which(a$moves$number > 0)]
+  to <- .pex_wizard_up(a)$to
   if (!.pex_wizard_none(a$other_death)) to <- c(to, a$states[length(a$states)])
   a$states[a$states %in% to]
+}
+
+# The moves that happen: those with a number above 0 in the table of moves of
+# step 4 or in that of the first year in a state (D165), in the order of the
+# states, with `number` (0 where its box in the table of moves is blank) and
+# `first`, its first-year number (NA where blank).
+.pex_wizard_up <- function(a) {
+  id <- .pex_wizard_pid
+  mv <- a$moves
+  fy <- a$first_year
+  out <- unique(rbind(mv[c("from", "to")], fy[c("from", "to")]))
+  pair <- id(out$from, out$to)
+  k <- match(pair, id(mv$from, mv$to))
+  out$number <- ifelse(is.na(k), 0, mv$number[k])
+  out$first <- fy$number[match(pair, id(fy$from, fy$to))]
+  out <- out[which(out$number > 0 | out$first > 0), , drop = FALSE]
+  out <- out[order(match(out$from, a$states), match(out$to, a$states)), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+# The states followed in time in a Markov model, whose moves differ in the
+# first year there (D165): those with a move out of them that has a
+# first-year number.
+.pex_wizard_followed <- function(a, up = .pex_wizard_up(a)) {
+  a$states[a$states %in% up$from[!is.na(up$first)]]
 }
 
 # "arriving in Y" for each state, or "dying (Dead)" for death.
@@ -202,6 +228,7 @@
   a$strategies <- as.character(a$strategies)
   a$states <- as.character(a$states)
   a$moves <- table(a$moves, c("from", "to", "number"))
+  a$first_year <- table(a$first_year, c("from", "to", "number"))
   a$effects <- table(a$effects, c("strategy", "from", "to", "hr"))
   a$strategy_costs <- table(a$strategy_costs, c("strategy", "state", "cost"))
   a$state_costs <- named(a$state_costs)
@@ -382,6 +409,43 @@
                     .pex_wizard_num(total[[full[1L]]]), ": a simulation needs fewer than 100, ",
                     "as people move at random times and some always stay a whole year."))
     }
+    fy <- a$first_year
+    for (k in seq_len(nrow(fy))) {
+      from <- fy$from[k]
+      to <- fy$to[k]
+      if (!(from %in% living && to %in% a$states && from != to)) {
+        return(paste0("There is no move from ", from, " to ", to, ": moves go from a living ",
+                      "state to another state."))
+      }
+      if (!(is.finite(fy$number[k]) && fy$number[k] >= 0 && fy$number[k] <= 100)) {
+        return(paste0("The number of 100 people who have just arrived in ", from, " who are in ",
+                      to, " a year later must be a number from 0 to 100."))
+      }
+    }
+    twice <- .pex_wizard_repeat(fy$from, fy$to)
+    if (!is.null(twice)) {
+      return(paste0("The first-year move from ", twice[1L], " to ", twice[2L], " is given more ",
+                    "than once."))
+    }
+    # The first year in a state counts its first-year numbers, and the numbers
+    # of the table of moves where blank (D165).
+    up <- .pex_wizard_up(a)
+    followed <- up$from %in% .pex_wizard_followed(a, up)
+    first <- ifelse(is.na(up$first), up$number, up$first)[followed]
+    total <- tapply(first, factor(up$from[followed], levels = living), sum)
+    over <- which(total > 100 * (1 + .pex_wizard_tol))
+    if (length(over)) {
+      return(paste0("Of 100 people who have just arrived in ", living[over[1L]], ", the moves ",
+                    "of their first year add up to ", .pex_wizard_num(total[[over[1L]]]),
+                    ", more than 100."))
+    }
+    full <- which(total >= 100 * (1 - .pex_wizard_tol))
+    if (a$type == "des" && length(full)) {
+      return(paste0("Of 100 people who have just arrived in ", living[full[1L]], ", the moves ",
+                    "of their first year add up to ", .pex_wizard_num(total[[full[1L]]]), ": a ",
+                    "simulation needs fewer than 100, as people move at random times and some ",
+                    "always stay a whole year."))
+    }
     ev <- a$event_rates
     for (k in seq_len(nrow(ev))) {
       e <- ev$event[k]
@@ -412,7 +476,7 @@
     ef <- a$effects
     first <- a$strategies[1L]
     living <- .pex_wizard_living(a)
-    mv <- a$moves[a$moves$number > 0, , drop = FALSE]
+    mv <- .pex_wizard_up(a)
     pair <- paste(mv$from, mv$to, sep = "\r")
     for (k in seq_len(nrow(ef))) {
       s <- ef$strategy[k]
@@ -437,17 +501,24 @@
       return(paste0("The hazard ratio of ", twice[1L], " for moving from ", twice[2L], " to ",
                     twice[3L], " is given more than once."))
     }
-    # A simulation multiplies rates, which no hazard ratio makes too large.
+    # A simulation multiplies rates, which no hazard ratio makes too large. A
+    # Markov model checks the moves after the first year in a state, and then
+    # those of the first year (D165), which only the followed states change.
+    in_first_year <- ifelse(is.na(mv$first), mv$number, mv$first)
     for (s in if (nrow(ef) && a$type != "des") a$strategies[-1L]) {
       mine <- ef$strategy == s
       hr <- rep(1, nrow(mv))
       hr[match(paste(ef$from[mine], ef$to[mine], sep = "\r"), pair)] <- ef$hr[mine]
-      total <- tapply(apply_hr(mv$number / 100, hr), factor(mv$from, levels = living), sum)
-      over <- which(total > 1 + .pex_wizard_tol)
-      if (length(over)) {
-        return(paste0("With ", s, ", the moves out of ", living[over[1L]], " add up to ",
-                      .pex_wizard_num(signif(100 * total[[over[1L]]], 4)), " of 100, more ",
-                      "than 100: lower its hazard ratios or the numbers of step 4."))
+      for (first_year in c(FALSE, TRUE)) {
+        n <- if (first_year) in_first_year else mv$number
+        total <- tapply(apply_hr(n / 100, hr), factor(mv$from, levels = living), sum)
+        over <- which(total > 1 + .pex_wizard_tol)
+        if (length(over)) {
+          return(paste0("With ", s, ", the moves out of ", living[over[1L]],
+                        if (first_year) " in the first year there", " add up to ",
+                        .pex_wizard_num(signif(100 * total[[over[1L]]], 4)), " of 100, more ",
+                        "than 100: lower its hazard ratios or the numbers of step 4."))
+        }
       }
     }
     ee <- a$event_effects
@@ -683,9 +754,11 @@
 }
 
 # What both kinds of model take from checked answers: the names, the moves
-# above 0 in the order of the states, each strategy's hazard ratios other
-# than 1 on them, the costs, the parameters (`pars`, with an id for each that
-# `name` maps to the parameter's name), the expressions of the one-off
+# that happen (`mv`, from .pex_wizard_up()) and the states followed in time
+# (D165), each strategy's hazard ratios other than 1 on the moves, the costs,
+# the parameters (`pars`, with an id for each that `name` maps to the
+# parameter's name: "p" for a number of the table of moves above 0, "pf"
+# for a first-year number above 0), the expressions of the one-off
 # values above 0 (D163): `start_cost` and `start_qaly` named by strategy,
 # `arrival_cost` and `arrival_qaly` by state, and those of the events that
 # happen again and again (D164): their rates above 0 (`ev`), their rate
@@ -712,8 +785,10 @@
   skey <- stats::setNames(.pex_wizard_key(strategies, "strategy"), strategies)
   id <- .pex_wizard_pid
 
-  mv <- a$moves[a$moves$number > 0, , drop = FALSE]
-  mv <- mv[order(match(mv$from, states), match(mv$to, states)), , drop = FALSE]
+  mv <- .pex_wizard_up(a)
+  followed <- .pex_wizard_followed(a, mv)
+  later <- mv[mv$number > 0, , drop = FALSE]
+  first_year <- mv[which(mv$first > 0), , drop = FALSE]
   ef <- a$effects
   ef <- ef[ef$hr != 1, , drop = FALSE]
   ef <- ef[order(match(id(ef$from, ef$to), id(mv$from, mv$to)),
@@ -741,11 +816,14 @@
   de <- a$event_drops[a$event_drops$drop > 0, , drop = FALSE]
   de <- de[order(match(de$event, events)), , drop = FALSE]
 
-  died <- ifelse(mv$to == dead, paste0("have died", if (other) " of the disease", " (", mv$to, ")"),
-                 paste0("are in ", mv$to))
+  where <- function(to) {
+    ifelse(to == dead, paste0("have died", if (other) " of the disease", " (", to, ")"),
+           paste0("are in ", to))
+  }
   pars <- data.frame(
     id = c(if (aged) "age", if (spread) "age_sd", if (other) c("other", "doubling"),
-           if (horizon) "horizon", id("p", mv$from, mv$to), id("rate", ev$event, ev$state),
+           if (horizon) "horizon", id("p", later$from, later$to),
+           id("pf", first_year$from, first_year$to), id("rate", ev$event, ev$state),
            id("hr", ef$strategy, ef$from, ef$to), id("rr", ee$strategy, ee$event),
            id("c", living), id("sc", gc$strategy, gc$state), id("c0", names(c0)),
            id("ca", names(ca)), id("ce", names(ce)), id("u", living),
@@ -754,7 +832,9 @@
            c(rbind(id("ude", de$event), id("uwe", de$event)))),
     name = c(if (aged) "age_start", if (spread) "age_sd",
              if (other) c("p_other_death", "other_death_doubling"), if (horizon) "horizon",
-             paste("p", key[mv$from], key[mv$to], sep = "_", recycle0 = TRUE),
+             paste("p", key[later$from], key[later$to], sep = "_", recycle0 = TRUE),
+             paste("p_first", key[first_year$from], key[first_year$to], sep = "_",
+                   recycle0 = TRUE),
              paste("rate", ekey[ev$event], key[ev$state], sep = "_", recycle0 = TRUE),
              paste("hr", skey[ef$strategy], key[ef$from], key[ef$to], sep = "_", recycle0 = TRUE),
              paste("rr", skey[ee$strategy], ekey[ee$event], sep = "_", recycle0 = TRUE),
@@ -786,9 +866,14 @@
                  "Gompertz's law of mortality (step 3): ", .pex_wizard_doubling, "."))
       },
       if (horizon) paste0("Time horizon, in years (step 3): ", num(a$horizon), "."),
-      paste0("Of 100 people in ", mv$from, " at the start of a year, how many ", died,
-             " a year later? (step 4): ", vapply(mv$number, num, ""), " of 100.",
-             recycle0 = TRUE),
+      paste0("Of 100 people in ", later$from, " at the start of a year, ",
+             ifelse(is.na(later$first), "", "after their first year there, "), "how many ",
+             where(later$to), " a year later? (step 4): ", vapply(later$number, num, ""),
+             " of 100.", recycle0 = TRUE),
+      paste0("Of 100 people who have just arrived in ", first_year$from,
+             ifelse(first_year$from == a$start, " (or start there)", ""), ", how many ",
+             where(first_year$to), " a year later? (step 4): ",
+             vapply(first_year$first, num, ""), " of 100.", recycle0 = TRUE),
       paste0("How many times a year, on average, does ", ev$event, " happen to a person in ",
              ev$state, "? (step 4): ", vapply(ev$rate, num, ""), ".", recycle0 = TRUE),
       paste0("Hazard ratio of ", ef$strategy, " versus ", first, " for moving from ", ef$from,
@@ -824,7 +909,8 @@
                      " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE)))),
     value = c(if (aged) a$age, if (spread) a$age_sd,
               if (other) c(a$other_death / 100, .pex_wizard_doubling), if (horizon) a$horizon,
-              mv$number / 100, ev$rate, ef$hr, ee$rr, care, gc$cost, unname(c0), unname(ca),
+              later$number / 100, first_year$first / 100, ev$rate, ef$hr, ee$rr, care,
+              gc$cost, unname(c0), unname(ca),
               unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
               c(rbind(da$drop, da$weeks)), c(rbind(de$drop, de$weeks))))
   pars$name <- .pex_wizard_unique(pars$name, .pex_max_name_chars, .pex_des_reserved())
@@ -844,7 +930,8 @@
   list(title = if (nzchar(trimws(a$name))) trimws(a$name) else "New model",
        states = states, living = living, dead = dead, strategies = strategies, first = first,
        has_age = has_age, other = other, spread = spread, lifetime = lifetime,
-       currency = currency, key = key, mv = mv, gc = gc, pars = pars, name = name,
+       currency = currency, key = key, mv = mv, followed = followed, gc = gc, pars = pars,
+       name = name,
        start_cost = stats::setNames(unname(name[id("c0", names(c0))]), names(c0)),
        arrival_cost = stats::setNames(unname(name[id("ca", names(ca))]), names(ca)),
        start_qaly = stats::setNames(paste0("-", loss(id("ud0", d0$strategy),
@@ -873,18 +960,24 @@
   cycle <- .pex_wizard_cycles[[a$cycle]]
 
   # A move in a cycle, from its yearly probability and the strategy's hazard
-  # ratio; death from other causes comes first.
+  # ratio, 0 where its number is 0; a move with a first-year number takes it
+  # in the first year in the state (D165). Death from other causes comes
+  # first.
   move <- function(s, from, to) {
-    if (!any(mv$from == from & mv$to == to)) {
-      return(if (other && to == dead) "q_other" else NA_character_)
-    }
+    k <- which(mv$from == from & mv$to == to)
+    if (!length(k)) return(if (other && to == dead) "q_other" else NA_character_)
     hr <- id("hr", s, from, to)
-    p <- name[[id("p", from, to)]]
-    m <- if (hr %in% names(name)) {
-      paste0("rescale_prob(apply_hr(", p, ", ", name[[hr]], "), 1, cycle_length)")
-    } else {
-      paste0("rescale_prob(", p, ", 1, cycle_length)")
+    in_cycle <- function(kind) {
+      par <- id(kind, from, to)
+      if (!(par %in% names(name))) return("0")
+      if (hr %in% names(name)) {
+        paste0("rescale_prob(apply_hr(", name[[par]], ", ", name[[hr]], "), 1, cycle_length)")
+      } else {
+        paste0("rescale_prob(", name[[par]], ", 1, cycle_length)")
+      }
     }
+    m <- in_cycle("p")
+    if (!is.na(mv$first[k])) m <- paste0("ifelse(time_in_state < 1, ", in_cycle("pf"), ", ", m, ")")
     if (!other) m else if (to == dead) paste("q_other + (1 - q_other) *", m) else
       paste("(1 - q_other) *", m)
   }
@@ -984,6 +1077,12 @@
                         .pex_wizard_doubling, " years of age"),
       ". Each answer is a parameter (5) whose description holds its question; the ",
       "transitions (6) turn the yearly numbers into those of a cycle",
+      if (length(p$followed)) {
+        paste0("; the moves out of ", .pex_wizard_and(p$followed), " differ in the first year ",
+               "there, so the health states (3) track the time in ",
+               if (length(p$followed) == 1L) "it" else "them", " for a year's cycles plus one ",
+               "(change it with the cycle length)")
+      },
       if (!is.null(start_values) || !is.null(entry_values)) {
         paste("; the one-off costs and QALYs count when people enter a state or at the start",
               "(7)")
@@ -1001,7 +1100,9 @@
                             currency = p$currency, comparator = p$first,
                             cycle_unit = cycle$unit),
     states = data.frame(name = states, initial = as.numeric(states == a$start),
-                        dead = states == dead),
+                        dead = states == dead,
+                        max_cycle_in_state = ifelse(states %in% p$followed,
+                                                    round(1 / cycle$length) + 1, NA)),
     strategies = strategies,
     cost_categories = data.frame(
       name = c("care", if (nrow(gc)) "treatment", if (once) "one_off", if (length(cost)) "events"),
@@ -1043,7 +1144,13 @@
 # is in, times its highest rate ratio (at least 1), and drawn again after it
 # happens or when the person moves; each strategy keeps a draw with the
 # chance of its own rate ratio over the highest, so that all strategies draw
-# the same numbers in the same order.
+# the same numbers in the same order. In a state whose moves differ in the
+# first year there (D165), the moves are drawn on arriving at their
+# first-year rates, from its first-year numbers (the numbers of the table of
+# moves where blank) in the same way, and the event a year later draws them
+# again at their later rates; a move with no rate in a period is not drawn
+# in it. Rates constant within each period and times without memory keep
+# both numbers.
 .pex_wizard_simulation <- function(a, p) {
   states <- p$states
   dead <- p$dead
@@ -1071,14 +1178,25 @@
     used <<- c(used, x)
     x
   }
+  followed <- p$followed
+  # The moves with a later rate (a number in the table of moves) and those
+  # with a first-year rate (a move out of a followed state with a first-year
+  # number, or the number of the table of moves where blank).
+  later <- mv$number > 0
+  in_first_year <- ifelse(is.na(mv$first), mv$number, mv$first)
+  first_year <- mv$from %in% followed & in_first_year > 0
   calc_names <- fresh(c(if (other) "rate_other_death",
-                        paste("r", key[mv$from], key[mv$to], sep = "_", recycle0 = TRUE)))
+                        paste("r", key[mv$from[later]], key[mv$to[later]], sep = "_",
+                              recycle0 = TRUE),
+                        paste("r_first", key[mv$from[first_year]], key[mv$to[first_year]],
+                              sep = "_", recycle0 = TRUE)))
   base_items <- c(if (p$has_age) "age", if (other) "time_other_death", "utility", "care",
                   if (treatment) "treatment", if (once) "one_off", if (lost) "one_off_qaly")
   # The event of entering each state, for the states that moves reach.
   enter <- stats::setNames(paste0("to_", key), states)
   reached <- states[states %in% mv$to]
   used <- c(used, base_items, "start", enter[reached], if (other) "other_death", "horizon_end")
+  year_in <- stats::setNames(fresh(paste0("year_in_", key[followed], recycle0 = TRUE)), followed)
   ratios <- unique(p$ee$event)
   rr_max <- stats::setNames(fresh(paste0("rr_max_", p$ekey[ratios], recycle0 = TRUE)), ratios)
   event_item <- if (costly) fresh("events")
@@ -1095,32 +1213,51 @@
   }
 
   rate_other <- if (other) calc_names[1L]
-  rate <- calc_names[seq_len(nrow(mv)) + other]
-  prob <- name[id("p", mv$from, mv$to)]
-  several <- mv$from %in% mv$from[duplicated(mv$from)]
-  rate_expr <- vapply(seq_len(nrow(mv)), function(k) {
-    if (!several[k]) return(paste0("prob_to_rate(", prob[k], ")"))
-    total <- paste(prob[mv$from == mv$from[k]], collapse = " + ")
-    paste0("prob_to_rate(", total, ") * ", prob[k], " / (", total, ")")
-  }, character(1))
+  # Each move's later and first-year rate, NA where it has none; a state that
+  # is not followed draws its moves at their later rates.
+  rate <- rep(NA_character_, nrow(mv))
+  rate[later] <- calc_names[seq_len(sum(later)) + other]
+  rate_first <- rate
+  rate_first[mv$from %in% followed] <- NA_character_
+  rate_first[first_year] <- calc_names[seq_len(sum(first_year)) + other + sum(later)]
+  # The rates of the moves of `keep`, from their yearly probabilities `prob`:
+  # the rate of leaving a state, from the sum of its moves' numbers, shared
+  # among them in proportion to their numbers; `when` says in which years.
+  rates <- function(keep, prob, when) {
+    k <- which(keep)
+    several <- vapply(k, \(i) sum(keep & mv$from == mv$from[i]) > 1L, logical(1))
+    total <- vapply(k, \(i) paste(prob[keep & mv$from == mv$from[i]], collapse = " + "), "")
+    list(expression = ifelse(several,
+                             paste0("prob_to_rate(", total, ") * ", prob[k], " / (", total, ")"),
+                             paste0("prob_to_rate(", prob[k], ")")),
+         description = paste0("Yearly rate of moving from ", mv$from[k], " to ", mv$to[k],
+                              when[k],
+                              ifelse(several, paste0(": the rate of leaving ", mv$from[k],
+                                                     ", from the moves of step 4, shared among ",
+                                                     "them in proportion to their numbers."),
+                                     ", from the number of step 4."), recycle0 = TRUE))
+  }
+  prob <- unname(name[id("p", mv$from, mv$to)])
+  r_later <- rates(later, prob, ifelse(mv$from %in% followed,
+                                       paste(" after the first year in", mv$from), ""))
+  r_first <- rates(first_year,
+                   ifelse(is.na(mv$first), prob, unname(name[id("pf", mv$from, mv$to)])),
+                   paste(" in the first year in", mv$from))
   calculations <- if (other || nrow(mv) || length(ratios)) {
     data.frame(
-      name = c(rate_other, rate, unname(rr_max)),
+      name = c(rate_other, rate[later], rate_first[first_year], unname(rr_max)),
       description = c(
         if (other) {
           paste("Yearly rate of death from other causes at the age at the start (step 3); it",
                 "doubles every other_death_doubling years of age.")
         },
-        paste0("Yearly rate of moving from ", mv$from, " to ", mv$to,
-               ifelse(several, paste0(": the rate of leaving ", mv$from, ", from the moves of ",
-                                      "step 4, shared among them in proportion to their ",
-                                      "numbers."),
-                      ", from the number of step 4."), recycle0 = TRUE),
+        r_later$description, r_first$description,
         paste0("The highest rate ratio of ", ratios, " (step 5), at least 1: every strategy ",
                "draws ", ratios, " at this multiple of its yearly numbers and keeps each draw ",
                "with the chance of its own rate ratio over this one, so that the strategies ",
                "share their draws.", recycle0 = TRUE)),
-      expression = c(if (other) paste0("prob_to_rate(", name[["other"]], ")"), rate_expr,
+      expression = c(if (other) paste0("prob_to_rate(", name[["other"]], ")"),
+                     r_later$expression, r_first$expression,
                      vapply(ratios, function(e) {
                        rr <- name[id("rr", p$ee$strategy[p$ee$event == e], e)]
                        paste0("max(1, ", paste(rr, collapse = ", "), ")")
@@ -1199,12 +1336,16 @@
                                           2L * length(happening))))
 
   events <- data.frame(
-    name = c("start", unname(enter[reached]), if (other) "other_death", "horizon_end",
-             unname(ev_name)),
+    name = c("start", unname(enter[reached]), unname(year_in), if (other) "other_death",
+             "horizon_end", unname(ev_name)),
     description = c(
       paste0("Start: everyone is in ", a$start),
       ifelse(reached == dead, paste0(if (other) "Dies of the disease" else "Dies", " (", dead, ")"),
              paste0("Moves to ", reached)),
+      paste0("A year after arriving in ", followed,
+             ifelse(followed == a$start, " (or after the start, for those who start there)", ""),
+             ": the moves out of ", followed, " are drawn again at their later rates",
+             recycle0 = TRUE),
       if (other) "Dies of other causes",
       if (p$lifetime) paste("End of the time horizon, at age", .pex_wizard_max_age) else
         paste0("End of the time horizon, after ", num(a$horizon), " years"),
@@ -1225,15 +1366,25 @@
       for (i in seq_along(strategies)) row(event, strategies[i], action, target, values[i])
     }
   }
-  move_rate <- function(s, k) {
-    hr <- id("hr", s, mv$from[k], mv$to[k])
-    if (hr %in% names(name)) paste(rate[k], "*", name[[hr]]) else rate[k]
+  # Move k drawn at rate r (each strategy's, with its hazard ratio).
+  draw_move <- function(event, k, r, after) {
+    each(event, "schedule", enter[[mv$to[k]]], vapply(strategies, function(s) {
+      hr <- id("hr", s, mv$from[k], mv$to[k])
+      paste0(after, "qexp(runif(1), ", if (hr %in% names(name)) paste(r, "*", name[[hr]]) else r,
+             ")")
+    }, character(1), USE.NAMES = FALSE))
+  }
+  # The moves out of a state that are drawn on arriving there, or at the
+  # start: those with a first-year rate where it is followed in time (D165).
+  on_arrival <- function(from) {
+    r <- if (from %in% followed) rate_first else rate
+    which(mv$from == from & !is.na(r))
   }
   schedule_moves <- function(event, from, after) {
-    for (k in which(mv$from == from)) {
-      each(event, "schedule", enter[[mv$to[k]]],
-           vapply(strategies, \(s) paste0(after, "qexp(runif(1), ", move_rate(s, k), ")"),
-                  character(1), USE.NAMES = FALSE))
+    r <- if (from %in% followed) rate_first else rate
+    for (k in on_arrival(from)) draw_move(event, k, r[k], after)
+    if (from %in% followed) {
+      row(event, "", "schedule", year_in[[from]], if (nzchar(after)) "time + 1" else "1")
     }
   }
   own_cost <- function(s, state) {
@@ -1291,12 +1442,22 @@
     if (y %in% names(p$arrival_cost)) row(event, "", "set", "one_off", p$arrival_cost[[y]])
     if (y %in% names(p$arrival_qaly)) row(event, "", "set", "one_off_qaly", p$arrival_qaly[[y]])
     # The moves still pending: those out of the states from which people come
-    # here. Scheduling a move again replaces it, so only the others go.
+    # here. Scheduling a move again replaces it, so only the others go, with
+    # the event a year after arriving in a followed state left.
     from <- mv$from[mv$to == y]
     pending <- unique(enter[mv$to[mv$from %in% from & mv$to != y]])
-    for (e in setdiff(pending, enter[mv$to[mv$from == y]])) row(event, "", "remove", e)
+    for (e in setdiff(pending, enter[mv$to[on_arrival(y)]])) row(event, "", "remove", e)
+    for (x in intersect(followed, from)) row(event, "", "remove", year_in[[x]])
     schedule_moves(event, y, "time + ")
     draw_events(event, y, "time + ")
+  }
+  # A year after arriving in a followed state, its moves are drawn again at
+  # their later rates, and a move without one goes.
+  for (y in followed) {
+    for (k in which(mv$from == y)) {
+      if (is.na(rate[k])) row(year_in[[y]], "", "remove", enter[[mv$to[k]]]) else
+        draw_move(year_in[[y]], k, rate[k], "time + ")
+    }
   }
   if (other) die("other_death")
   row("horizon_end", "", "end")
@@ -1339,6 +1500,10 @@
       ", followed ", if (p$lifetime) paste0("to age ", .pex_wizard_max_age) else
         paste0("for ", num(a$horizon), " years"),
       ". Each person's moves happen at random times, at rates that keep the yearly numbers",
+      if (length(followed)) {
+        paste0(" (those out of ", .pex_wizard_and(followed), " at rates of their own in the ",
+               "first year there)")
+      },
       if (other) paste0(", and the risk of death from other causes doubles every ",
                         .pex_wizard_doubling, " years of age"),
       if (length(happening)) {
@@ -1573,19 +1738,23 @@
   }, character(1), USE.NAMES = FALSE)
 
   # The formulas evaluated in the model's sandbox, without death from other
-  # causes, which is the same in every strategy.
+  # causes, which is the same in every strategy, at a time in the state: in
+  # its first year (0) or after it (1), where moves differ (D165).
   env <- list2env(c(as.list(stats::setNames(model$parameters$value, model$parameters$name)),
                     list(q_other = 0)), parent = .pex_sandbox())
-  value <- function(expr, cycle_length) {
+  value <- function(expr, cycle_length, time_in_state = 0) {
     assign("cycle_length", cycle_length, envir = env)
+    assign("time_in_state", time_in_state, envir = env)
     .pex_eval(.pex_parse(expr, "Review"), env, 1L, "Review")
   }
   tr <- model$transitions
   applies <- function(x, s) is.na(x$strategy) | x$strategy == s
-  move <- function(s, from, to) {
+  move_at <- function(s, from, to, time_in_state) {
     k <- which(applies(tr, s) & tr$from == from & tr$to == to)
-    if (length(k)) value(tr$expression[k[1L]], set$cycle_length) else 0
+    if (length(k)) value(tr$expression[k[1L]], set$cycle_length, time_in_state) else 0
   }
+  # The larger of a move's sizes in the first year in its state and after it.
+  move <- function(s, from, to) max(move_at(s, from, to, 0), move_at(s, from, to, 1))
   sv <- model$state_values
   yearly <- function(s, state, what) {
     k <- which(applies(sv, s) & sv$state == state & sv$value == what)
@@ -1625,14 +1794,17 @@
     0
   }
   for (x in living) {
-    leave <- q_first + (1 - q_first) * max(vapply(strategies, function(s) {
-      to <- pairs$to[pairs$from == x]
-      sum(vapply(to, \(y) move(s, x, y), numeric(1)))
-    }, numeric(1)))
-    if (leave >= 0.5) {
-      add("Step 4. Half or more of the people in ", x, " leave it in each cycle (",
-          formatC(100 * leave, format = "f", digits = 0), " of 100): with shorter cycles (step ",
-          "3), the model also counts the people who move twice in what is now one cycle.")
+    to <- pairs$to[pairs$from == x]
+    leave <- vapply(c(0, 1), function(t) {
+      q_first + (1 - q_first) * max(vapply(strategies, function(s) {
+        sum(vapply(to, \(y) move_at(s, x, y, t), numeric(1)))
+      }, numeric(1)))
+    }, numeric(1))
+    if (max(leave) >= 0.5) {
+      add("Step 4. Half or more of the people in ", x, " leave it in each cycle",
+          if (leave[1L] > leave[2L]) " of their first year there", " (",
+          formatC(100 * max(leave), format = "f", digits = 0), " of 100): with shorter cycles ",
+          "(step 3), the model also counts the people who move twice in what is now one cycle.")
     }
   }
   sv0 <- model$start_values
@@ -1675,28 +1847,50 @@
   num <- .pex_wizard_num
 
   # Each move's yearly rate in each strategy, as the model's calculations and
-  # reactions make it.
-  mv <- a$moves[a$moves$number > 0, , drop = FALSE]
-  total <- vapply(mv$from, \(x) sum(mv$number[mv$from == x]), numeric(1)) / 100
-  base <- -log1p(-total) * mv$number / 100 / total
+  # reactions make it, after the first year in its state (`base`) and in it
+  # (`base_first`, the same where the state is not followed, D165): the rate
+  # of leaving the state, shared in proportion to the numbers, 0 for a number
+  # of 0.
+  mv <- .pex_wizard_up(a)
+  rates <- function(n) {
+    total <- vapply(mv$from, \(x) sum(n[mv$from == x]), numeric(1)) / 100
+    ifelse(n > 0, -log1p(-total) * n / 100 / total, 0)
+  }
+  base <- rates(mv$number)
+  base_first <- rates(ifelse(is.na(mv$first), mv$number, mv$first))
   ef <- a$effects
-  move <- function(s, x, y) {
+  move_in <- function(b, s, x, y) {
     k <- which(mv$from == x & mv$to == y)
     if (!length(k)) return(0)
     hr <- ef$hr[ef$strategy == s & ef$from == x & ef$to == y]
-    base[k] * if (length(hr)) hr[1L] else 1
+    b[k] * if (length(hr)) hr[1L] else 1
   }
+  move <- function(s, x, y) max(move_in(base_first, s, x, y), move_in(base, s, x, y))
 
   if (is.null(results)) {
     facts <- vapply(strategies, function(s) {
-      leave <- vapply(living, function(x) {
-        sum(vapply(mv$to[mv$from == x], \(y) move(s, x, y), numeric(1)))
-      }, numeric(1))
-      stay <- living[leave > 0]
-      if (!length(stay)) return(paste0(s, ": nobody leaves ", a$start, ", where everyone starts."))
-      paste0(s, ": on average, a stay lasts ",
-             .pex_wizard_and(paste0(one(1 / leave[stay]), " years in ", stay)),
-             if (other) ", not counting death from other causes", ".")
+      leave <- function(b) {
+        vapply(living, function(x) {
+          sum(vapply(mv$to[mv$from == x], \(y) move_in(b, s, x, y), numeric(1)))
+        }, numeric(1))
+      }
+      r1 <- leave(base_first)
+      r2 <- leave(base)
+      stay <- living[r2 > 0]
+      once <- living[r1 > 0 & r2 == 0]
+      if (!length(stay) && !length(once)) {
+        return(paste0(s, ": nobody leaves ", a$start, ", where everyone starts."))
+      }
+      # The average stay, at rate r1 in the first year in a state and r2 after it.
+      years <- ifelse(r1 == r2, 1 / r2, ifelse(r1 > 0, -expm1(-r1) / r1, 1) + exp(-r1) / r2)
+      paste0(s, ": ", paste(c(
+        if (length(stay)) {
+          paste0("on average, a stay lasts ",
+                 .pex_wizard_and(paste0(one(years[stay]), " years in ", stay)))
+        },
+        paste0(one(-100 * expm1(-r1[once])), "% of the people in ", once, " leave it in their ",
+               "first year there, and the others stay", recycle0 = TRUE)), collapse = "; "),
+        if (other) ", not counting death from other causes", ".")
     }, character(1), USE.NAMES = FALSE)
     note <- paste("The website does not run simulations: after Create, Run simulation (in the",
                   "Status panel) gives the files and the steps to run this one in R on your",
@@ -1897,8 +2091,10 @@
   living <- states[-length(states)]
   from <- rep(living, each = length(states))
   to <- rep(states, times = length(living))
-  moves <- filled(data.frame(from = from[from != to], to = to[from != to]), "wz_mv", "number")
-  up <- moves[moves$number > 0, , drop = FALSE]
+  pairs <- data.frame(from = from[from != to], to = to[from != to])
+  moves <- filled(pairs, "wz_mv", "number")
+  first_year <- filled(pairs, "wz_fy", "number")
+  up <- .pex_wizard_up(list(states = states, moves = moves, first_year = first_year))
   effects <- filled(data.frame(strategy = rep(others, times = nrow(up)),
                                from = rep(up$from, each = length(others)),
                                to = rep(up$to, each = length(others))), "wz_hr", "hr")
@@ -1935,6 +2131,7 @@
     cycle = text(get("wz_cycle")),
     patients = if (sim) required(get("wz_patients")) else NA,
     moves = moves,
+    first_year = first_year,
     event_rates = event_rates,
     effects = effects,
     event_effects = filled(data.frame(strategy = rep(others, times = length(happening)),
@@ -1987,14 +2184,20 @@
 }
 
 # Step 4: of 100 people in each living state, how many are in each other
-# state a year later; and how many times a year each event of step 2 happens
-# to a person in each living state (D164).
+# state a year later; in a section that opens on a click (open when it holds
+# numbers), the same for those who have just arrived there, where the first
+# year differs (D165); and how many times a year each event of step 2
+# happens to a person in each living state (D164).
 .pex_wizard_moves_ui <- function(a, get) {
   states <- a$states
   living <- .pex_wizard_living(a)
   dead <- states[length(states)]
   other <- !.pex_wizard_none(a$other_death)
   events <- a$events
+  where <- function(to) {
+    if (to == dead) paste0("have died", if (other) " of the disease", " (", to, ")") else
+      paste0("are in ", to)
+  }
   moves <- .pex_wizard_table(
     paste0("Of 100 people in the state of a row at the start of a year, how many are in the ",
            "state of a column a year later? A blank box is 0, and the people not counted stay ",
@@ -2008,12 +2211,30 @@
       if (from == to) return(shiny::span(class = "text-muted", "the rest stay"))
       id <- .pex_wizard_id("wz_mv", from, to)
       .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
-        "Of 100 people in ", from, " at the start of a year, how many ",
-        if (to == dead) paste0("have died", if (other) " of the disease", " (", to, ")") else
-          paste0("are in ", to), " a year later?"))
+        "Of 100 people in ", from, " at the start of a year, how many ", where(to),
+        " a year later?"))
     })
-  if (!length(events)) return(moves)
-  shiny::tagList(moves, .pex_wizard_table(
+  first_year <- shiny::tags$details(
+    open = if (nrow(a$first_year)) NA,
+    shiny::tags$summary("Moves that differ in the first year in a state (optional)"),
+    .pex_wizard_table(
+      paste("Of 100 people who have just arrived in the state of a row (or start there), how",
+            "many are in the state of a column a year later? Fill in only the moves that differ",
+            "in the first year, such as death soon after a stroke or an operation. A blank box",
+            "is the same as in the table above, which then holds for the years after the first;",
+            "0 means that nobody makes the move in the first year."),
+      living, states,
+      function(i, j) {
+        from <- living[i]
+        to <- states[j]
+        if (from == to) return(shiny::span(class = "text-muted", "the rest stay"))
+        id <- .pex_wizard_id("wz_fy", from, to)
+        .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+          "Of 100 people who have just arrived in ", from, if (from == a$start) " (or start there)",
+          ", how many ", where(to), " a year later?"))
+      }))
+  if (!length(events)) return(shiny::tagList(moves, first_year))
+  shiny::tagList(moves, first_year, .pex_wizard_table(
     paste0("How many times a year, on average, does each event happen to a person in each ",
            "living state? A blank box is 0: it does not happen there. The deaths that an event ",
            "causes go in the moves to death above.",
@@ -2034,7 +2255,7 @@
 .pex_wizard_effects_ui <- function(a, get) {
   first <- a$strategies[1L]
   others <- a$strategies[-1L]
-  mv <- a$moves[a$moves$number > 0, , drop = FALSE]
+  mv <- .pex_wizard_up(a)
   happening <- .pex_wizard_happening(a)
   if (!length(others)) {
     return(shiny::p("There is only one strategy, so there is nothing to compare: choose Next."))

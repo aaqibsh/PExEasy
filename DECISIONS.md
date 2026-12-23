@@ -6602,9 +6602,11 @@ later), **Open** (needs your input before going further).
   D162 makes the rates from the yearly numbers), draws them on arriving
   in the state (or at the start), and draws them again at the later
   rates one year after arriving, at an event `year_in_<state>`, which a
-  move to another state removes; with rates that stay the same within
-  each year and times that have no memory, the times follow both yearly
-  numbers exactly. A hazard ratio of step 5 changes the move in both
+  move to another state removes; a move with a number of 0 in a period
+  is not drawn in it (and a year after arriving, one without a later
+  number goes). With rates that stay the same within each year and
+  times that have no memory, the times follow both yearly numbers
+  exactly. A hazard ratio of step 5 changes the move in both
   periods. Step 8 checks both periods, and the website's average stay
   in a state takes both rates.
 - **Why:** the user, 23 December 2026: "Continue building simulation

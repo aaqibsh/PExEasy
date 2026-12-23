@@ -25520,12 +25520,14 @@ when it holds numbers.
   schedules its moves at `[time + ]qexp(runif(1), <first-year rate>)`
   and the event `year_in_<y>` at `time + 1` (`1` at the start); at
   `year_in_<y>`, each move out of Y is scheduled again at `time +
-  qexp(runif(1), <later rate>)`. A rate of 0 is written `0`:
-  `qexp(runif(1), 0)` is Inf, which never happens, and still replaces a
-  pending draw of the same move and draws the same number of uniforms in
-  every strategy. Moving from Y to another state removes `year_in_<y>`
-  with the pending moves. Rates constant within each period and
-  memoryless times make each period's yearly numbers hold exactly.
+  qexp(runif(1), <later rate>)`. A move with no rate in a period (its
+  number 0 there) is not drawn in it: on arriving, a pending draw of the
+  same move from the state people come from goes, and at `year_in_<y>` a
+  move without a later rate goes; every strategy draws the same moves in
+  the same order, so their uniforms stay aligned. Moving from Y to
+  another state removes `year_in_<y>` with the pending moves. Rates
+  constant within each period and memoryless times make each period's
+  yearly numbers hold exactly.
 - Step 8: the Markov review evaluates each move at `time_in_state` 0 and
   1: the check of half or more leaving a state in a cycle takes the
   larger period's total, and the checks of the strategies take each
@@ -25605,3 +25607,35 @@ a first-year number" avoids, as that move's formula uses
 `time_in_state`.
 No new dependency; speed: a Markov model gains at most 12 tunnel states
 per followed state, a simulation one event per arrival.
+
+Status (11.23). Implemented in `R/pex_app_wizard_f.R`, with D165, NEWS,
+the article, CLAUDE.md and the function index. Changed from the plan at
+implementation: a move with no rate in a period is not drawn in it,
+rather than drawn at a rate written `0` (D165 and the design above say
+so). Checks (D157's minimal level): the wizard's test file passes in
+C.UTF-8 and C on the final code, at its first run; one walk through the
+desktop dialog with a simulation (Healthy, Sick and Dead; 10 in each box
+of the table of moves; in the first year in Sick, 30 die and 0 recover;
+hazard ratios of 0.8): the section starts closed, its four boxes have
+their questions ("or start there" for the starting state alone), Next
+refuses 120, Back to step 4 shows the section open with its numbers,
+step 8 runs 500 people (6.5 years lived with the first strategy, 7.9
+with the second), Create closes the dialog, *5. Parameters* holds
+`p_first_sick_dead` (0.3) and no parameter for the first-year 0, and *7.
+Reactions and outcomes* names `year_in_sick`. The review against the
+plan found nothing to change: `.pex_wizard_choices()` takes the larger
+of a move's two periods, which gives the same prompts as each period
+alone, as a hazard ratio is the same in both.
+- **[discuss], new tests corrected before their first run, without the
+  user's permission:** (1) the expected formula of Statin's move from
+  Healthy to Sick was pasted with a space after `apply_hr(`; the paste
+  was split so that the expected text is the formula; (2) three
+  expectations that the models have no warnings became exact about
+  warnings that have nothing to do with this batch: a 10-year horizon
+  warns that people are still alive at the end (section Settings), and a
+  model of one strategy asks for a second (section Strategies). The
+  Markov block now expects no error and no warning outside Settings,
+  the Markov model of Alive and Dead (one strategy) none outside
+  Settings and Strategies, and the simulation of one strategy with a
+  move back to Healthy (`back`) none outside Strategies. To approve after
+  the fact, or to revert.
