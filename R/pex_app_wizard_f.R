@@ -1,17 +1,19 @@
-# PExEasy: a model built from questions in plain words (D124, D162-D164) ----
+# PExEasy: a model built from questions in plain words (D124, D162-D166) ----
 
 # Build a model step by step, on the Start page, asks a researcher without
 # training in health economics for what they know, in the words of their
 # sources: the options to compare, the course of the disease, the age of the
 # people, and numbers from studies (how many of 100 people get worse or die
-# within a year, hazard ratios, yearly and one-off costs, quality of life and
-# its drops for some weeks, D163, and events that happen again and again,
-# with their yearly rates and rate ratios, D164). It builds a Markov model,
-# or a patient-level simulation (D162), whose parameters, calculations and
-# transitions or reactions an expert can read and edit. The numbers are per
-# year whatever the cycle: the formulas convert them, so that they stay
-# right if the cycle length is changed later; a simulation turns them into
-# rates.
+# within a year, in their first year in a state where it differs, D165,
+# hazard ratios, yearly and one-off costs, quality of life and its drops for
+# some weeks, D163, and events that happen again and again, with their
+# yearly rates and rate ratios, D164). It builds a Markov model, or a
+# patient-level simulation (D162), in which people can also have
+# characteristics other than age that change their risks (D166), whose
+# parameters, calculations and transitions or reactions an expert can read
+# and edit. The numbers are per year whatever the cycle: the formulas
+# convert them, so that they stay right if the cycle length is changed
+# later; a simulation turns them into rates.
 
 # The shapes of step 2, each from the best state to death.
 .pex_wizard_shapes <- list(
@@ -196,8 +198,13 @@
 }
 
 # Each strategy's yearly rate of each event in each living state where it
-# happens: the number of step 4 times the strategy's rate ratio of step 5.
-.pex_wizard_event_rates <- function(a) {
+# happens: the number of step 4 times the strategy's rate ratio of step 5,
+# for the people with none of the characteristics of step 3 (D166), for
+# those with every characteristic that raises it ("highest"), or for the
+# average person ("average": the characteristics are independent, so the
+# average of the product of their ratios is the product of their averages).
+.pex_wizard_event_rates <- function(a, people = c("reference", "highest", "average")) {
+  people <- match.arg(people)
   ev <- a$event_rates[which(a$event_rates$rate > 0), , drop = FALSE]
   n <- length(a$strategies)
   out <- data.frame(event = rep(ev$event, each = n), state = rep(ev$state, each = n),
@@ -206,7 +213,27 @@
   rr <- ee$rr[match(.pex_wizard_pid(out$strategy, out$event),
                     .pex_wizard_pid(ee$strategy, ee$event))]
   out$rate <- out$rate * ifelse(is.na(rr), 1, rr)
+  te <- a$trait_event_effects
+  if (people != "reference" && nrow(te)) {
+    share <- a$trait_shares[te$trait] / 100
+    ratio <- if (people == "highest") pmax(1, te$rr) else 1 - share + share * te$rr
+    out$rate <- out$rate * vapply(out$event, \(e) prod(ratio[te$event == e]), numeric(1),
+                                  USE.NAMES = FALSE)
+  }
   out
+}
+
+# The characteristics of step 3 that raise event e (a rate ratio above 1), in
+# their order (D166).
+.pex_wizard_raising <- function(a, e) {
+  te <- a$trait_event_effects
+  a$traits[a$traits %in% te$trait[te$event == e & te$rr > 1]]
+}
+
+# "people with the characteristic X", or "people with the characteristics X
+# and Y" (D166).
+.pex_wizard_people_with <- function(x) {
+  paste0("people with the characteristic", if (length(x) > 1L) "s", " ", .pex_wizard_and(x))
 }
 
 # The answers with every table a data frame (with no rows when left out) and
@@ -242,6 +269,11 @@
   a$event_effects <- table(a$event_effects, c("strategy", "event", "rr"))
   a$event_costs <- named(a$event_costs)
   a$event_drops <- table(a$event_drops, c("event", "drop", "weeks"), c("drop", "weeks"))
+  a$traits <- as.character(a$traits)
+  a$trait_shares <- named(a$trait_shares)
+  a$trait_effects <- table(a$trait_effects, c("trait", "from", "to", "hr"))
+  a$trait_other <- named(a$trait_other)
+  a$trait_event_effects <- table(a$trait_event_effects, c("trait", "event", "rr"))
   if (.pex_wizard_none(a$type)) a$type <- "markov"
   a
 }
@@ -323,6 +355,10 @@
       return("Choose how the model follows the people: as one group, or one person at a time.")
     }
     sim <- a$type == "des"
+    if (!sim && length(a$traits)) {
+      return(paste("Characteristics other than age need a simulation, which follows one person",
+                   "at a time: a Markov model follows one group."))
+    }
     if (!none(a$age) && !(finite(a$age) && a$age >= 0 && a$age < .pex_wizard_max_age)) {
       return("The age at the start must be a number from 0 to below 100, or blank.")
     }
@@ -362,7 +398,7 @@
         return(paste0("The number of people to simulate must be a whole number from 1 to ",
                       format(.pex_des_max_patients, big.mark = ",", scientific = FALSE), "."))
       }
-      return(NULL)
+      return(.pex_wizard_names(a$traits, "characteristic"))
     }
     if (!(length(a$cycle) == 1L && isTRUE(a$cycle %in% names(.pex_wizard_cycles)))) {
       return("Choose how often people can change state.")
@@ -543,15 +579,98 @@
       return(paste0("The rate ratio of ", twice[1L], " for ", twice[2L], " is given more than ",
                     "once."))
     }
+    # The characteristics of step 3 (D166): how many of 100 people have each,
+    # and its hazard ratios and rate ratios.
+    traits <- a$traits
+    unknown <- \(t) paste0("There is no characteristic '", t, "'.")
+    ts <- a$trait_shares
+    for (k in seq_along(ts)) {
+      t <- names(ts)[k]
+      if (!(t %in% traits)) return(unknown(t))
+      if (!(is.finite(ts[[k]]) && ts[[k]] >= 0 && ts[[k]] <= 100)) {
+        return(paste0("The number of 100 people who have the characteristic ", t, " at the ",
+                      "start must be a number from 0 to 100."))
+      }
+    }
+    twice <- .pex_wizard_repeat(names(ts))
+    if (!is.null(twice)) {
+      return(paste0("The number of 100 people who have the characteristic ", twice, " is given ",
+                    "more than once."))
+    }
+    missing <- setdiff(traits, names(ts))
+    if (length(missing)) {
+      return(paste0("Enter how many of 100 people have the characteristic ", missing[1L],
+                    " at the start."))
+    }
+    te <- a$trait_effects
+    for (k in seq_len(nrow(te))) {
+      t <- te$trait[k]
+      from <- te$from[k]
+      to <- te$to[k]
+      if (!(t %in% traits)) return(unknown(t))
+      if (!(paste(from, to, sep = "\r") %in% pair)) {
+        return(paste0("There is no move from ", from, " to ", to, " in step 4, so the ",
+                      "characteristic ", t, " cannot change it."))
+      }
+      if (!(is.finite(te$hr[k]) && te$hr[k] >= 0)) {
+        return(paste0("The hazard ratio of the characteristic ", t, " for moving from ", from,
+                      " to ", to, " must be a number of 0 or more."))
+      }
+    }
+    twice <- .pex_wizard_repeat(te$trait, te$from, te$to)
+    if (!is.null(twice)) {
+      return(paste0("The hazard ratio of the characteristic ", twice[1L], " for moving from ",
+                    twice[2L], " to ", twice[3L], " is given more than once."))
+    }
+    to <- a$trait_other
+    for (k in seq_along(to)) {
+      t <- names(to)[k]
+      if (!(t %in% traits)) return(unknown(t))
+      if (.pex_wizard_none(a$other_death)) {
+        return(paste0("There is no death from other causes (step 3), so the characteristic ", t,
+                      " cannot change it."))
+      }
+      if (!(is.finite(to[[k]]) && to[[k]] >= 0)) {
+        return(paste0("The hazard ratio of the characteristic ", t, " for death from other ",
+                      "causes must be a number of 0 or more."))
+      }
+    }
+    twice <- .pex_wizard_repeat(names(to))
+    if (!is.null(twice)) {
+      return(paste0("The hazard ratio of the characteristic ", twice, " for death from other ",
+                    "causes is given more than once."))
+    }
+    tee <- a$trait_event_effects
+    for (k in seq_len(nrow(tee))) {
+      t <- tee$trait[k]
+      e <- tee$event[k]
+      if (!(t %in% traits)) return(unknown(t))
+      if (!(e %in% happening)) {
+        return(paste0(e, " happens in no state in step 4, so the characteristic ", t, " cannot ",
+                      "change it."))
+      }
+      if (!(is.finite(tee$rr[k]) && tee$rr[k] >= 0)) {
+        return(paste0("The rate ratio of the characteristic ", t, " for ", e, " must be a ",
+                      "number of 0 or more."))
+      }
+    }
+    twice <- .pex_wizard_repeat(tee$trait, tee$event)
+    if (!is.null(twice)) {
+      return(paste0("The rate ratio of the characteristic ", twice[1L], " for ", twice[2L],
+                    " is given more than once."))
+    }
+    # The rates of the people with every characteristic that raises them.
     if (a$type == "des") {
-      r <- .pex_wizard_event_rates(a)
+      r <- .pex_wizard_event_rates(a, "highest")
       k <- which(r$rate > .pex_wizard_max_rate)[1L]
       if (!is.na(k)) {
+        raising <- .pex_wizard_raising(a, r$event[k])
         return(paste0("With ", r$strategy[k], ", ", r$event[k], " would happen ",
                       .pex_wizard_num(signif(r$rate[k], 4)), " times a year in ", r$state[k],
+                      if (length(raising)) paste(" for", .pex_wizard_people_with(raising)),
                       ": a simulation takes at most ", .pex_wizard_max_rate, " times a year ",
-                      "(once a week), so that it runs in reasonable time. Lower the rate ratio ",
-                      "or the number of step 4."))
+                      "(once a week), so that it runs in reasonable time. Lower the rate ratio",
+                      if (length(raising)) "s", " or the number of step 4."))
       }
     }
     NULL
@@ -709,14 +828,18 @@
       return(paste0("The drop in quality of life at each ", twice, " is given more than once."))
     }
     # A drop counts in full when it starts, so the drops of one event, at its
-    # highest rate in any state and strategy, must fit in a year.
-    r <- .pex_wizard_event_rates(a)
+    # highest rate in any state and strategy, and for the people with every
+    # characteristic that raises it (D166), must fit in a year.
+    r <- .pex_wizard_event_rates(a, "highest")
     for (k in seq_len(nrow(de))) {
       mine <- which(r$event == de$event[k])
       top <- mine[which.max(r$rate[mine])]
       if (r$rate[top] * de$weeks[k] * 7 / 365.25 > 1 + .pex_wizard_tol) {
+        raising <- .pex_wizard_raising(a, de$event[k])
         return(paste0("With ", de$event[k], " up to ", .pex_wizard_num(signif(r$rate[top], 4)),
-                      " times a year (in ", r$state[top], "), drops of ",
+                      " times a year (in ", r$state[top],
+                      if (length(raising)) paste0(", for ", .pex_wizard_people_with(raising)),
+                      "), drops of ",
                       .pex_wizard_num(de$weeks[k]), " weeks would overlap: together they would ",
                       "last more than a year in each year. Shorten the drop, or check the ",
                       "numbers of steps 4 and 5."))
@@ -763,7 +886,10 @@
 # `arrival_cost` and `arrival_qaly` by state, and those of the events that
 # happen again and again (D164): their rates above 0 (`ev`), their rate
 # ratios other than 1 (`ee`), `event_rate(s, e, x)`, and `event_cost` and
-# `event_loss` (positive), named by event.
+# `event_loss` (positive), named by event; and the characteristics of step
+# 3 (D166) with their keys (`tkey`) and their ratios other than 1: hazard
+# ratios of the moves (`te`) and of death from other causes (`tother`), and
+# rate ratios of the events (`tee`).
 .pex_wizard_parts <- function(a) {
   states <- a$states
   living <- .pex_wizard_living(a)
@@ -815,6 +941,15 @@
   ce <- ce[order(match(names(ce), events))]
   de <- a$event_drops[a$event_drops$drop > 0, , drop = FALSE]
   de <- de[order(match(de$event, events)), , drop = FALSE]
+  traits <- a$traits
+  tkey <- stats::setNames(.pex_wizard_key(traits, "characteristic"), traits)
+  te <- a$trait_effects[a$trait_effects$hr != 1, , drop = FALSE]
+  te <- te[order(match(id(te$from, te$to), id(mv$from, mv$to)), match(te$trait, traits)), ,
+           drop = FALSE]
+  tother <- a$trait_other[a$trait_other != 1]
+  tother <- tother[order(match(names(tother), traits))]
+  tee <- a$trait_event_effects[a$trait_event_effects$rr != 1, , drop = FALSE]
+  tee <- tee[order(match(tee$event, events), match(tee$trait, traits)), , drop = FALSE]
 
   where <- function(to) {
     ifelse(to == dead, paste0("have died", if (other) " of the disease", " (", to, ")"),
@@ -825,8 +960,9 @@
            if (horizon) "horizon", id("p", later$from, later$to),
            id("pf", first_year$from, first_year$to), id("rate", ev$event, ev$state),
            id("hr", ef$strategy, ef$from, ef$to), id("rr", ee$strategy, ee$event),
-           id("c", living), id("sc", gc$strategy, gc$state), id("c0", names(c0)),
-           id("ca", names(ca)), id("ce", names(ce)), id("u", living),
+           id("ts", traits), id("th", te$trait, te$from, te$to), id("to", names(tother)),
+           id("tr", tee$trait, tee$event), id("c", living), id("sc", gc$strategy, gc$state),
+           id("c0", names(c0)), id("ca", names(ca)), id("ce", names(ce)), id("u", living),
            c(rbind(id("ud0", d0$strategy), id("uw0", d0$strategy))),
            c(rbind(id("uda", da$state), id("uwa", da$state))),
            c(rbind(id("ude", de$event), id("uwe", de$event)))),
@@ -838,6 +974,10 @@
              paste("rate", ekey[ev$event], key[ev$state], sep = "_", recycle0 = TRUE),
              paste("hr", skey[ef$strategy], key[ef$from], key[ef$to], sep = "_", recycle0 = TRUE),
              paste("rr", skey[ee$strategy], ekey[ee$event], sep = "_", recycle0 = TRUE),
+             paste("share", tkey, sep = "_", recycle0 = TRUE),
+             paste("hr", tkey[te$trait], key[te$from], key[te$to], sep = "_", recycle0 = TRUE),
+             paste("hr", tkey[names(tother)], "other_death", sep = "_", recycle0 = TRUE),
+             paste("rr", tkey[tee$trait], ekey[tee$event], sep = "_", recycle0 = TRUE),
              paste0("c_", key[living]),
              paste("c", skey[gc$strategy], key[gc$state], sep = "_", recycle0 = TRUE),
              paste("c_start", skey[names(c0)], sep = "_", recycle0 = TRUE),
@@ -880,6 +1020,18 @@
              " to ", ef$to, " (step 5): ", vapply(ef$hr, num, ""), ".", recycle0 = TRUE),
       paste0("Rate ratio of ", ee$strategy, " versus ", first, " for ", ee$event, ", the same ",
              "in every state (step 5): ", vapply(ee$rr, num, ""), ".", recycle0 = TRUE),
+      paste0("Of 100 people at the start, how many have the characteristic ", traits,
+             "? (step 5): ", vapply(a$trait_shares[traits], num, ""), " of 100.",
+             recycle0 = TRUE),
+      paste0("Hazard ratio of moving from ", te$from, " to ", te$to, " for people with the ",
+             "characteristic ", te$trait, ", against those without it (step 5): ",
+             vapply(te$hr, num, ""), ".", recycle0 = TRUE),
+      paste0("Hazard ratio of death from other causes for people with the characteristic ",
+             names(tother), ", against those without it (step 5): ", vapply(tother, num, ""),
+             ".", recycle0 = TRUE),
+      paste0("Rate ratio of ", tee$event, " for people with the characteristic ", tee$trait,
+             ", against those without it, the same in every state (step 5): ",
+             vapply(tee$rr, num, ""), ".", recycle0 = TRUE),
       paste0("Yearly cost of care of a person in ", living, ", in all strategies, in ",
              currency, " (step 6): ", vapply(care, num, ""), "."),
       paste0("Yearly cost of ", gc$strategy, " for a person in ", gc$state, ", on top of the ",
@@ -909,7 +1061,8 @@
                      " lasts (step 7): ", vapply(de$weeks, num, ""), ".", recycle0 = TRUE)))),
     value = c(if (aged) a$age, if (spread) a$age_sd,
               if (other) c(a$other_death / 100, .pex_wizard_doubling), if (horizon) a$horizon,
-              later$number / 100, first_year$first / 100, ev$rate, ef$hr, ee$rr, care,
+              later$number / 100, first_year$first / 100, ev$rate, ef$hr, ee$rr,
+              unname(a$trait_shares[traits]) / 100, te$hr, unname(tother), tee$rr, care,
               gc$cost, unname(c0), unname(ca),
               unname(ce), a$utilities[living], c(rbind(d0$drop, d0$weeks)),
               c(rbind(da$drop, da$weeks)), c(rbind(de$drop, de$weeks))))
@@ -942,7 +1095,8 @@
        ekey = ekey, happening = .pex_wizard_happening(a), ev = ev, ee = ee,
        event_rate = event_rate,
        event_cost = stats::setNames(unname(name[id("ce", names(ce))]), names(ce)),
-       event_loss = stats::setNames(loss(id("ude", de$event), id("uwe", de$event)), de$event))
+       event_loss = stats::setNames(loss(id("ude", de$event), id("uwe", de$event)), de$event),
+       traits = traits, tkey = tkey, te = te, tother = tother, tee = tee)
 }
 
 # The Markov model of checked answers and their parts.
@@ -1150,7 +1304,11 @@
 # moves where blank) in the same way, and the event a year later draws them
 # again at their later rates; a move with no rate in a period is not drawn
 # in it. Rates constant within each period and times without memory keep
-# both numbers.
+# both numbers. Each person has each characteristic of step 3 (D166) or not,
+# drawn once at the start, before the time of death from other causes, so
+# that a model without characteristics draws as before; a person's ratio of
+# a move, of death from other causes or of an event is the product of those
+# of the characteristics they have, and multiplies its rate.
 .pex_wizard_simulation <- function(a, p) {
   states <- p$states
   dead <- p$dead
@@ -1205,11 +1363,30 @@
   # An event's name is its key where WARDEN takes it as one.
   plain <- grepl("^[a-z]", ekey) & nchar(ekey) >= 2L & !(ekey %in% reserved)
   ev_name <- stats::setNames(fresh(ifelse(plain, ekey, paste0("event_", ekey))), happening)
+  # The characteristics (D166): whether each person has each one, and their
+  # ratios of the moves (named by the moves' ids), of death from other causes
+  # and of the events, where a characteristic has one other than 1.
+  traits <- p$traits
+  te <- p$te
+  tother <- p$tother
+  tee <- p$tee
+  has <- stats::setNames(fresh(paste0("has_", p$tkey, recycle0 = TRUE)), traits)
+  te_move <- id(te$from, te$to)
+  k_hr <- match(unique(te_move), te_move)
+  hr_person <- stats::setNames(fresh(paste("hr_person", key[te$from[k_hr]], key[te$to[k_hr]],
+                                           sep = "_", recycle0 = TRUE)), te_move[k_hr])
+  hr_person_other <- if (length(tother)) fresh("hr_person_other_death")
+  rr_events <- unique(tee$event)
+  rr_person <- stats::setNames(fresh(paste0("rr_person_", p$ekey[rr_events], recycle0 = TRUE)),
+                               rr_events)
   # The yearly rate at which event e is drawn in state x, NA where it does
   # not happen there.
   drawn <- function(e, x) {
     r <- p$event_rate(p$first, e, x)
-    if (is.na(r) || !(e %in% ratios)) r else paste(r, "*", rr_max[[e]])
+    if (is.na(r)) return(r)
+    if (e %in% ratios) r <- paste(r, "*", rr_max[[e]])
+    if (e %in% rr_events) r <- paste(r, "*", rr_person[[e]])
+    r
   }
 
   rate_other <- if (other) calc_names[1L]
@@ -1323,8 +1500,9 @@
         }
       },
       if (other) {
-        paste0("qgompertz(runif(1), log(2) / ", doubling, ", ", rate_other, " * 2^((age - ",
-               age, ") / ", doubling, "))")
+        paste0("qgompertz(runif(1), log(2) / ", doubling, ", ", rate_other,
+               if (length(tother)) paste(" *", hr_person_other), " * 2^((age - ", age, ") / ",
+               doubling, "))")
       },
       name[[id("u", a$start)]], name[[id("c", a$start)]], if (treatment) "0", if (once) "0",
       if (lost) "0", if (costly) "0",
@@ -1334,6 +1512,40 @@
       }, character(1), USE.NAMES = FALSE), rep("0", length(happening))))),
     output = c(if (p$has_age) TRUE, rep(FALSE, other + 2L + treatment + once + lost + costly +
                                           2L * length(happening))))
+  if (length(traits)) {
+    # A person's ratio: the product of the ratios of the characteristics, each
+    # to the power of whether the person has it (0^0 is 1).
+    product <- function(ratio, trait) paste(paste0(ratio, "^", has[trait]), collapse = " * ")
+    with_them <- "the product of those of the characteristics they have."
+    share <- unname(name[id("ts", traits)])
+    hr_rows <- lapply(k_hr, \(k) which(te_move == te_move[k]))
+    n_ratios <- length(hr_person) + length(hr_person_other) + length(rr_person)
+    person <- data.frame(
+      name = c(unname(has), unname(hr_person), hr_person_other, unname(rr_person)),
+      description = c(
+        paste0("1 if the person has the characteristic ", traits, ", drawn at the start with ",
+               "the chance ", share, ", else 0; the same in every strategy.", recycle0 = TRUE),
+        paste0("The person's hazard ratio of moving from ", te$from[k_hr], " to ", te$to[k_hr],
+               ": ", with_them, recycle0 = TRUE),
+        if (length(tother)) paste("The person's hazard ratio of death from other causes:",
+                                  with_them),
+        paste0("The person's rate ratio of ", rr_events, ": ", with_them, recycle0 = TRUE)),
+      level = "patient",
+      expression = c(
+        paste0("as.numeric(runif(1) < ", share, ")"),
+        vapply(hr_rows, \(r) {
+          product(name[id("th", te$trait[r], te$from[r], te$to[r])], te$trait[r])
+        }, character(1)),
+        if (length(tother)) product(name[id("to", names(tother))], names(tother)),
+        vapply(rr_events, \(e) {
+          r <- tee$event == e
+          product(name[id("tr", tee$trait[r], e)], tee$trait[r])
+        }, character(1), USE.NAMES = FALSE)),
+      output = rep(c(TRUE, FALSE), c(length(traits), n_ratios)))
+    aged <- seq_len(nrow(items)) <= p$has_age
+    items <- rbind(items[aged, , drop = FALSE], person, items[!aged, , drop = FALSE])
+    rownames(items) <- NULL
+  }
 
   events <- data.frame(
     name = c("start", unname(enter[reached]), unname(year_in), if (other) "other_death",
@@ -1366,8 +1578,11 @@
       for (i in seq_along(strategies)) row(event, strategies[i], action, target, values[i])
     }
   }
-  # Move k drawn at rate r (each strategy's, with its hazard ratio).
+  # Move k drawn at rate r (each strategy's, with its hazard ratio, and the
+  # person's, D166).
   draw_move <- function(event, k, r, after) {
+    m <- id(mv$from[k], mv$to[k])
+    if (m %in% names(hr_person)) r <- paste(r, "*", hr_person[[m]])
     each(event, "schedule", enter[[mv$to[k]]], vapply(strategies, function(s) {
       hr <- id("hr", s, mv$from[k], mv$to[k])
       paste0(after, "qexp(runif(1), ", if (hr %in% names(name)) paste(r, "*", name[[hr]]) else r,
@@ -1509,6 +1724,10 @@
       if (length(happening)) {
         paste(". The events of step 2 happen again and again at random times, at their yearly",
               "rates, without changing the state")
+      },
+      if (length(traits)) {
+        paste0(". Each person has each characteristic of step 3 (", .pex_wizard_and(traits),
+               ") or not, by chance, and its hazard and rate ratios change their risks")
       },
       ". Each answer is a parameter (5) whose description holds its question; the ",
       "calculations (5) turn the yearly numbers into rates, the items (6) hold each person's ",
@@ -1666,6 +1885,32 @@
   for (e in setdiff(happening, counted)) {
     add("Step 6. ", e, " has no cost and no drop in quality of life (step 7), so it changes ",
         "neither costs nor QALYs: check that this is what you meant.")
+  }
+  prompts
+}
+
+# The prompts of step 5 on the characteristics of step 3 (D166): one that
+# nobody has, one that changes no risk (all its ratios are 1, a blank box
+# being 1), and one that everybody has, for whom the numbers of steps 3 and
+# 4, those of the people with none of the characteristics, hold for nobody.
+.pex_wizard_trait_prompts <- function(a) {
+  prompts <- character(0)
+  for (t in a$traits) {
+    share <- a$trait_shares[[t]]
+    ratios <- c(a$trait_effects$hr[a$trait_effects$trait == t],
+                a$trait_other[names(a$trait_other) == t],
+                a$trait_event_effects$rr[a$trait_event_effects$trait == t])
+    prompts <- c(prompts, if (share == 0) {
+      paste0("Step 5. Nobody has the characteristic ", t, " (0 of 100), so it changes nothing: ",
+             "check the number, or remove it from step 3.")
+    } else if (all(ratios == 1)) {
+      paste0("Step 5. The characteristic ", t, " changes no risk, as its hazard ratios and rate ",
+             "ratios are all 1 (a blank box is 1): give them, or remove it from step 3.")
+    } else if (share == 100) {
+      paste0("Step 5. Everyone has the characteristic ", t, " (100 of 100), so the numbers of ",
+             "steps 3 and 4, which are those of the people with none of the characteristics, ",
+             "hold for nobody: check that this is what you meant.")
+    })
   }
   prompts
 }
@@ -1890,6 +2135,7 @@
         },
         paste0(one(-100 * expm1(-r1[once])), "% of the people in ", once, " leave it in their ",
                "first year there, and the others stay", recycle0 = TRUE)), collapse = "; "),
+        if (length(a$traits)) ", for people with none of the characteristics",
         if (other) ", not counting death from other causes", ".")
     }, character(1), USE.NAMES = FALSE)
     note <- paste("The website does not run simulations: after Create, Run simulation (in the",
@@ -1996,7 +2242,7 @@
   r$loss <- r$rate * (de$drop * de$weeks)[match(r$event, de$event)] * 7 / 365.25
   u <- a$utilities[living] - vapply(living, \(x) sum(r$loss[r$state == x]), numeric(1))
   prompts <- c(prompts, .pex_wizard_choices(strategies, mv[c("from", "to")], move, own, care, u),
-               .pex_wizard_event_prompts(a))
+               .pex_wizard_event_prompts(a), .pex_wizard_trait_prompts(a))
   list(facts = facts, note = note, prompts = .pex_wizard_by_step(prompts))
 }
 
@@ -2004,10 +2250,11 @@
 # .pex_wizard_review_people and, with events that happen again and again, so
 # few that they draw about .pex_wizard_review_events of them at most, as if
 # each person stayed for the whole time horizon in the state that draws the
-# most, but at least .pex_wizard_review_min people (D164).
+# most, with the average person's characteristics (D166), but at least
+# .pex_wizard_review_min people (D164).
 .pex_wizard_review_patients <- function(a) {
   n <- min(a$patients, .pex_wizard_review_people)
-  r <- .pex_wizard_event_rates(a)
+  r <- .pex_wizard_event_rates(a, "average")
   if (nrow(r)) {
     years <- if (identical(a$horizon, "lifetime")) .pex_wizard_max_age - a$age else a$horizon
     drawn <- stats::aggregate(rate ~ event + state, data = r, FUN = max)
@@ -2114,6 +2361,10 @@
   age <- number(get("wz_age"))
   sim <- identical(get("wz_type"), "des")
   age_sd <- if (sim) number(get("wz_age_sd"))
+  # The characteristics of step 3, in a simulation alone (D166), whose boxes
+  # in step 5 are those of the moves that happen, of death from other causes
+  # and of the events that happen.
+  traits <- if (sim) .pex_lines(get("wz_traits")) else character(0)
   name <- text(get("wz_name"))
   currency <- text(get("wz_currency"))
   list(
@@ -2137,6 +2388,15 @@
     event_effects = filled(data.frame(strategy = rep(others, times = length(happening)),
                                       event = rep(happening, each = length(others))),
                            "wz_rr", "rr"),
+    traits = traits,
+    trait_shares = named("wz_ts", traits),
+    trait_effects = filled(data.frame(trait = rep(traits, times = nrow(up)),
+                                      from = rep(up$from, each = length(traits)),
+                                      to = rep(up$to, each = length(traits))), "wz_th", "hr"),
+    trait_other = if (other) named("wz_to", traits),
+    trait_event_effects = filled(data.frame(trait = rep(traits, times = length(happening)),
+                                            event = rep(happening, each = length(traits))),
+                                 "wz_tr", "rr"),
     state_costs = named("wz_c", living),
     strategy_costs = strategy_costs,
     start_costs = named("wz_c0", strategies),
@@ -2251,42 +2511,100 @@
 }
 
 # Step 5: each strategy's hazard ratio for each move of step 4, and its rate
-# ratio for each event that happens (D164).
+# ratio for each event that happens (D164); then, in a simulation, the
+# characteristics of step 3 (D166).
 .pex_wizard_effects_ui <- function(a, get) {
   first <- a$strategies[1L]
   others <- a$strategies[-1L]
   mv <- .pex_wizard_up(a)
   happening <- .pex_wizard_happening(a)
-  if (!length(others)) {
-    return(shiny::p("There is only one strategy, so there is nothing to compare: choose Next."))
+  traits <- if (a$type == "des") a$traits else character(0)
+  done <- if (length(traits)) "." else ": choose Next."
+  strategies <- if (!length(others)) {
+    shiny::p(paste0("There is only one strategy, so there is nothing to compare", done))
+  } else if (!nrow(mv) && !length(happening)) {
+    shiny::p(paste0("Step 4 has no moves, so a strategy cannot change any", done))
+  } else {
+    shiny::tagList(
+      if (nrow(mv)) {
+        .pex_wizard_table(
+          paste0("The hazard ratio of each strategy against ", first, " for each move, as ",
+                 "trials report it: below 1 the move is rarer than with ", first, ", above 1 ",
+                 "more common. A blank box is 1, no change."),
+          paste(mv$from, "to", mv$to), others,
+          function(i, j) {
+            id <- .pex_wizard_id("wz_hr", others[j], mv$from[i], mv$to[i])
+            .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+              "Hazard ratio of ", others[j], " against ", first, " for moving from ",
+              mv$from[i], " to ", mv$to[i]))
+          })
+      },
+      if (length(happening)) {
+        .pex_wizard_table(
+          paste0("The rate ratio of each strategy against ", first, " for each event, as ",
+                 "trials report it, the same in every state: below 1 the event is rarer than ",
+                 "with ", first, ", above 1 more common. A blank box is 1, no change."),
+          happening, others,
+          function(i, j) {
+            id <- .pex_wizard_id("wz_rr", others[j], happening[i])
+            .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+              "Rate ratio of ", others[j], " against ", first, " for ", happening[i]))
+          })
+      })
   }
-  if (!nrow(mv) && !length(happening)) {
-    return(shiny::p("Step 4 has no moves, so a strategy cannot change any: choose Next."))
-  }
+  if (!length(traits)) return(strategies)
+  shiny::tagList(strategies, .pex_wizard_traits_ui(a, get, traits, mv, happening))
+}
+
+# Step 5's tables of the characteristics of step 3 (D166): how many of 100
+# people have each at the start, and its hazard ratios of the moves `mv` and
+# of death from other causes and its rate ratios of the events `happening`.
+.pex_wizard_traits_ui <- function(a, get, traits, mv, happening) {
+  other <- !.pex_wizard_none(a$other_death)
+  with <- paste("for people with the characteristic", traits)
+  rows <- c(paste(mv$from, "to", mv$to), if (other) "Death from other causes")
   shiny::tagList(
-    if (nrow(mv)) {
+    shiny::h6("Characteristics of step 3"),
+    shiny::p(class = "text-muted",
+             "The numbers of steps 3 and 4 are those of the people with none of the",
+             "characteristics: each characteristic that a person has multiplies their risks by",
+             "its ratios. The ratios of several characteristics multiply each other and those",
+             "of the strategies."),
+    .pex_wizard_table(
+      paste("How many of 100 people have each characteristic at the start? Each person has it",
+            "or not, by chance, whatever their age and their other characteristics."),
+      traits, "Of 100 people",
+      function(i, j) {
+        id <- .pex_wizard_id("wz_ts", traits[i])
+        .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
+          "Of 100 people at the start, how many have the characteristic ", traits[i], "?"))
+      }),
+    if (length(rows)) {
       .pex_wizard_table(
-        paste0("The hazard ratio of each strategy against ", first, " for each move, as ",
-               "trials report it: below 1 the move is rarer than with ", first, ", above 1 ",
-               "more common. A blank box is 1, no change."),
-        paste(mv$from, "to", mv$to), others,
+        paste("The hazard ratio of each characteristic for each move, as studies report it:",
+              "the people with it against those without it, below 1 the move is rarer, above 1",
+              "more common. A blank box is 1, no change."),
+        rows, traits,
         function(i, j) {
-          id <- .pex_wizard_id("wz_hr", others[j], mv$from[i], mv$to[i])
-          .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
-            "Hazard ratio of ", others[j], " against ", first, " for moving from ", mv$from[i],
-            " to ", mv$to[i]))
+          if (i > nrow(mv)) {
+            id <- .pex_wizard_id("wz_to", traits[j])
+            label <- paste("Hazard ratio of death from other causes", with[j])
+          } else {
+            id <- .pex_wizard_id("wz_th", traits[j], mv$from[i], mv$to[i])
+            label <- paste("Hazard ratio of moving from", mv$from[i], "to", mv$to[i], with[j])
+          }
+          .pex_wizard_number(id, .pex_wizard_value(get(id)), label)
         })
     },
     if (length(happening)) {
       .pex_wizard_table(
-        paste0("The rate ratio of each strategy against ", first, " for each event, as trials ",
-               "report it, the same in every state: below 1 the event is rarer than with ",
-               first, ", above 1 more common. A blank box is 1, no change."),
-        happening, others,
+        paste("The rate ratio of each characteristic for each event, the same in every state.",
+              "A blank box is 1, no change."),
+        happening, traits,
         function(i, j) {
-          id <- .pex_wizard_id("wz_rr", others[j], happening[i])
-          .pex_wizard_number(id, .pex_wizard_value(get(id)), paste0(
-            "Rate ratio of ", others[j], " against ", first, " for ", happening[i]))
+          id <- .pex_wizard_id("wz_tr", traits[j], happening[i])
+          .pex_wizard_number(id, .pex_wizard_value(get(id)), paste(
+            "Rate ratio of", happening[i], with[j]))
         })
     })
 }
@@ -2496,7 +2814,15 @@
              sim_only(.pex_wizard_field("wz_age_sd", number("wz_age_sd", NULL),
                                         paste("Standard deviation of the ages at the start, in",
                                               "years (blank: everyone has the same age)"),
-                                        width = "100%")),
+                                        width = "100%"),
+                      intro("People can also differ in characteristics other than age, such as",
+                            "sex, smoking or another disease. Each person has a characteristic",
+                            "or not, by chance, and it changes their risks: step 5 asks how many",
+                            "people have it and how it changes each risk."),
+                      shiny::textAreaInput("wz_traits",
+                                           paste("Characteristics that change the risks, one per",
+                                                 "line (optional), such as Woman or Smoker"),
+                                           text("wz_traits", ""), rows = 2, width = "100%")),
              shiny::checkboxInput("wz_other",
                                   "People also die of other causes, more often as they age",
                                   if (is.logical(other) && length(other) == 1L && !is.na(other))
@@ -2540,9 +2866,12 @@
                             "or registries report it: the simulation turns the numbers into the",
                             "rates at which each person moves.")),
              shiny::uiOutput("wz_moves")),
-        step(5, "What each strategy changes",
-             intro("How each strategy changes the moves and the events of step 4, compared with",
-                   "the first."),
+        step(5, "What changes the risks",
+             markov_only(intro("How each strategy changes the moves and the events of step 4,",
+                               "compared with the first.")),
+             sim_only(intro("How each strategy changes the moves and the events of step 4,",
+                            "compared with the first, and how the characteristics of step 3",
+                            "change them.")),
              shiny::uiOutput("wz_effects")),
         step(6, "Costs",
              intro("What care and each strategy cost in a year, what is paid once, and how",

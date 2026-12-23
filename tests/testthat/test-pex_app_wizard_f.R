@@ -895,6 +895,107 @@ test_that("a simulation's moves keep their first-year numbers and their later on
   expect_lt(max(abs(alive - expected) / sqrt(expected * (1 - expected) / 4000)), 4)
 })
 
+wizard_traits <- list(
+  traits = c("Woman", "Smoker"), trait_shares = c(Woman = 50, Smoker = 20),
+  trait_effects = data.frame(trait = c("Woman", "Smoker", "Smoker"),
+                             from = c("Healthy", "Healthy", "Sick"),
+                             to = c("Sick", "Sick", "Dead"), hr = c(0.8, 2, 1.5)))
+
+with_traits <- function(...) {
+  a <- wizard_traits
+  changes <- list(...)
+  a[names(changes)] <- changes
+  do.call(wizard_sim, a)
+}
+
+test_that(".pex_wizard_model adds characteristics other than age to a simulation", {
+  m <- .pex_wizard_model(do.call(with_traits, c(wizard_events, list(
+    age = 60, other_death = 1, trait_other = c(Smoker = 2),
+    trait_event_effects = data.frame(trait = "Smoker", event = "Fall", rr = 1.5)))))
+  p <- m$parameters
+  mine <- grepl("woman|smoker", p$name)
+  expect_equal(which(mine), match("rr_statin_fall", p$name) + 1:7)
+  expect_equal(p$name[mine], c("share_woman", "share_smoker", "hr_woman_healthy_sick",
+                               "hr_smoker_healthy_sick", "hr_smoker_sick_dead",
+                               "hr_smoker_other_death", "rr_smoker_fall"))
+  expect_equal(p$value[mine], c(0.5, 0.2, 0.8, 2, 1.5, 2, 1.5))
+  expect_equal(p$description[mine][c(1, 3, 6, 7)], c(
+    "Of 100 people at the start, how many have the characteristic Woman? (step 5): 50 of 100.",
+    paste("Hazard ratio of moving from Healthy to Sick for people with the characteristic Woman,",
+          "against those without it (step 5): 0.8."),
+    paste("Hazard ratio of death from other causes for people with the characteristic Smoker,",
+          "against those without it (step 5): 2."),
+    paste("Rate ratio of Fall for people with the characteristic Smoker, against those without",
+          "it, the same in every state (step 5): 1.5.")))
+  it <- m$items
+  expect_equal(it$name[1:8], c("age", "has_woman", "has_smoker", "hr_person_healthy_sick",
+                               "hr_person_sick_dead", "hr_person_other_death", "rr_person_fall",
+                               "time_other_death"))
+  expect_equal(it$level[1:8], rep("patient", 8L))
+  expect_equal(it$output[1:8], c(TRUE, TRUE, TRUE, rep(FALSE, 5L)))
+  expect_equal(it$expression[2:8], c(
+    "as.numeric(runif(1) < share_woman)", "as.numeric(runif(1) < share_smoker)",
+    "hr_woman_healthy_sick^has_woman * hr_smoker_healthy_sick^has_smoker",
+    "hr_smoker_sick_dead^has_smoker", "hr_smoker_other_death^has_smoker",
+    "rr_smoker_fall^has_smoker",
+    paste("qgompertz(runif(1), log(2) / other_death_doubling, rate_other_death *",
+          "hr_person_other_death * 2^((age - age_start) / other_death_doubling))")))
+  expect_equal(it$expression[it$name == "rate_fall"],
+               "rate_fall_healthy * rr_max_fall * rr_person_fall")
+  rx <- m$reactions
+  got <- paste(rx$event, rx$strategy, rx$action, rx$target, rx$expression, sep = " | ")
+  expect_equal(got[rx$event == "" & rx$target %in% c("to_sick", "to_dead")], c(
+    " | No statin | schedule | to_sick | qexp(runif(1), r_healthy_sick * hr_person_healthy_sick)",
+    paste(" | Statin | schedule | to_sick | qexp(runif(1), r_healthy_sick *",
+          "hr_person_healthy_sick * hr_statin_healthy_sick)"),
+    " |  | schedule | to_dead | qexp(runif(1), r_healthy_dead)"))
+  expect_true(all(c(
+    "to_sick |  | schedule | to_dead | time + qexp(runif(1), r_sick_dead * hr_person_sick_dead)",
+    "to_sick |  | set | rate_fall | rate_fall_sick * rr_max_fall * rr_person_fall") %in% got))
+  expect_match(m$description, paste("Each person has each characteristic of step 3 (Woman and",
+                                    "Smoker) or not, by chance"), fixed = TRUE)
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+  m$settings$patients <- 50
+  expect_equal(nrow(pex_run(m)$summary), 2L)
+  plain <- .pex_wizard_model(with_traits(
+    traits = "Woman", trait_shares = c(Woman = 50),
+    trait_effects = data.frame(trait = "Woman", from = "Healthy", to = "Sick", hr = 1)))
+  base <- .pex_wizard_model(wizard_sim())
+  expect_equal(setdiff(plain$parameters$name, base$parameters$name), "share_woman")
+  expect_equal(plain$items$name, c("has_woman", base$items$name))
+  expect_equal(plain$reactions, base$reactions)
+})
+
+test_that("a simulation multiplies the characteristics' ratios of death from other causes", {
+  m <- .pex_wizard_model(with_traits(age = 60, other_death = 1,
+                                     trait_other = c(Woman = 0.5, Smoker = 2)))
+  expect_identical(m$items$expression[m$items$name == "hr_person_other_death"],
+                   "hr_woman_other_death^has_woman * hr_smoker_other_death^has_smoker")
+  expect_false(any(pex_validate(m)$severity %in% c("error", "warning")))
+})
+
+test_that("a simulation's characteristics change the risks of the people who have them", {
+  r <- pex_run(.pex_wizard_model(with_traits(
+    strategies = c("A", "B"), effects = NULL, strategy_costs = NULL,
+    states = c("Alive", "Dead"), start = "Alive",
+    moves = data.frame(from = "Alive", to = "Dead", number = 10), state_costs = c(Alive = 0),
+    utilities = c(Alive = 1), horizon = 1, discount = 0, patients = 4000, traits = "Smoker",
+    trait_shares = c(Smoker = 50),
+    trait_effects = data.frame(trait = "Smoker", from = "Alive", to = "Dead", hr = 2))))
+  pt <- r$patients
+  smoker <- pt$has_smoker[pt$strategy == "A"]
+  expect_equal(pt$has_smoker[pt$strategy == "B"], smoker)
+  expect_true(all(smoker %in% 0:1))
+  expect_lt(abs(mean(smoker) - 0.5) / sqrt(0.25 / 4000), 4)
+  ly <- pt$ly_undisc[pt$strategy == "A"]
+  for (hr in 1:2) {
+    rate <- -log(0.9) * hr
+    x <- ly[smoker == hr - 1]
+    expect_lt(abs(mean(x) + expm1(-rate) / rate) / (sd(x) / sqrt(length(x))), 4, label = hr)
+  }
+  expect_equal(r$summary[1, -1], r$summary[2, -1], ignore_attr = TRUE)
+})
+
 test_that("the checks of a simulation's answers say what to change", {
   check <- function(step, ...) .pex_wizard_check(wizard_sim(...), step)
   expect_match(check(3, age_sd = 10), "^Step 3\\..*needs the age")
@@ -1059,6 +1160,87 @@ test_that("the checks of moves that differ in the first year say what to change"
   expect_null(hr_check(70))
 })
 
+test_that("the checks of characteristics say what to change", {
+  check <- function(step, ...) .pex_wizard_check(with_traits(...), step)
+  df <- data.frame
+  for (step in 3:7) expect_null(check(step), label = step)
+  expect_match(check(3, traits = c("Woman", "Woman")),
+               "^Step 3\\. Each characteristic needs its own name: 'Woman' is used more than once")
+  expect_match(check(3, traits = strrep("a", 61L)),
+               "^Step 3\\. A characteristic name can have up to 60 characters: ")
+  expect_match(.pex_wizard_check(wizard_answers(traits = "Woman"), 3L),
+               paste("^Step 3\\. Characteristics other than age need a simulation, which follows",
+                     "one person at a time: a Markov model follows one group\\.$"))
+  expect_match(check(5, trait_shares = c(Woman = 50)),
+               paste("^Step 5\\. Enter how many of 100 people have the characteristic Smoker at",
+                     "the start\\.$"))
+  expect_match(check(5, trait_shares = c(Woman = 50, Smoker = 20, Old = 10)),
+               "^Step 5\\. There is no characteristic 'Old'\\.$")
+  for (n in list(-1, 101, NaN)) {
+    expect_match(check(5, trait_shares = c(Woman = n, Smoker = 20)),
+                 paste("^Step 5\\. The number of 100 people who have the characteristic Woman at",
+                       "the start must be a number from 0 to 100\\.$"), label = format(n))
+  }
+  expect_match(check(5, trait_shares = c(Woman = 50, Smoker = 20, Woman = 40)),
+               paste("^Step 5\\. The number of 100 people who have the characteristic Woman is",
+                     "given more than once\\.$"))
+  expect_null(check(5, trait_shares = c(Woman = 0, Smoker = 100)))
+  hr <- \(trait, from, to, hr) df(trait = trait, from = from, to = to, hr = hr)
+  expect_match(check(5, trait_effects = hr("Old", "Healthy", "Sick", 2)),
+               "^Step 5\\. There is no characteristic 'Old'\\.$")
+  expect_match(check(5, trait_effects = hr("Woman", "Sick", "Healthy", 2)),
+               paste("^Step 5\\. There is no move from Sick to Healthy in step 4, so the",
+                     "characteristic Woman cannot change it\\.$"))
+  for (n in list(-1, NaN)) {
+    expect_match(check(5, trait_effects = hr("Woman", "Healthy", "Sick", n)),
+                 paste("^Step 5\\. The hazard ratio of the characteristic Woman for moving from",
+                       "Healthy to Sick must be a number of 0 or more\\.$"), label = format(n))
+  }
+  expect_match(check(5, trait_effects = hr("Woman", c("Healthy", "Healthy"), "Sick", c(2, 3))),
+               paste("^Step 5\\. The hazard ratio of the characteristic Woman for moving from",
+                     "Healthy to Sick is given more than once\\.$"))
+  expect_match(check(5, trait_other = c(Smoker = 2)),
+               paste("^Step 5\\. There is no death from other causes \\(step 3\\), so the",
+                     "characteristic Smoker cannot change it\\.$"))
+  other <- \(x) check(5, age = 60, other_death = 1, trait_other = x)
+  expect_null(other(c(Smoker = 2)))
+  expect_match(other(c(Old = 2)), "^Step 5\\. There is no characteristic 'Old'\\.$")
+  expect_match(other(c(Smoker = -1)),
+               paste("^Step 5\\. The hazard ratio of the characteristic Smoker for death from",
+                     "other causes must be a number of 0 or more\\.$"))
+  expect_match(other(c(Smoker = 2, Smoker = 3)), "is given more than once\\.$")
+  events <- function(rate = 1, ...) {
+    check(5, events = "Fall", event_rates = df(event = "Fall", state = "Sick", rate = rate), ...)
+  }
+  rr <- \(trait, rr, event = "Fall") df(trait = trait, event = event, rr = rr)
+  expect_null(events(trait_event_effects = rr("Smoker", 2)))
+  expect_match(events(trait_event_effects = rr("Smoker", 2, "Trip")),
+               paste("^Step 5\\. Trip happens in no state in step 4, so the characteristic",
+                     "Smoker cannot change it\\.$"))
+  expect_match(events(trait_event_effects = rr("Old", 2)), "no characteristic 'Old'")
+  expect_match(events(trait_event_effects = rr("Smoker", -1)),
+               paste("^Step 5\\. The rate ratio of the characteristic Smoker for Fall must be a",
+                     "number of 0 or more\\.$"))
+  expect_match(events(trait_event_effects = rr(c("Smoker", "Smoker"), c(2, 3))),
+               paste("^Step 5\\. The rate ratio of the characteristic Smoker for Fall is given",
+                     "more than once\\.$"))
+  expect_null(events(20, trait_event_effects = rr("Smoker", 2)))
+  expect_match(events(30, trait_event_effects = rr("Smoker", 2)),
+               paste("^Step 5\\. With No statin, Fall would happen 60 times a year in Sick for",
+                     "people with the characteristic Smoker: a simulation takes at most 52"))
+  expect_match(events(20, trait_event_effects = rr(c("Woman", "Smoker"), c(1.5, 2))),
+               "in Sick for people with the characteristics Woman and Smoker: ")
+  expect_match(events(30, trait_event_effects = rr(c("Woman", "Smoker"), c(0.5, 2))),
+               "in Sick for people with the characteristic Smoker: ")
+  falls <- df(event = "Fall", state = "Sick", rate = 1)
+  drops <- df(event = "Fall", drop = 0.1, weeks = 30)
+  expect_null(check(7, events = "Fall", event_rates = falls, event_drops = drops))
+  expect_match(check(7, events = "Fall", event_rates = falls, event_drops = drops,
+                     trait_event_effects = rr("Smoker", 2)),
+               paste("^Step 7\\. With Fall up to 2 times a year \\(in Sick, for people with the",
+                     "characteristic Smoker\\), drops of 30 weeks would overlap"))
+})
+
 test_that(".pex_wizard_review_sim asks about answers that are allowed but unusual", {
   prompts <- function(...) .pex_wizard_review_sim(wizard_sim(horizon = 60, ...))$prompts
   has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
@@ -1200,6 +1382,28 @@ test_that("the reviews take both years of the moves that differ in the first yea
                                 "first year there, and the others stay."))
 })
 
+test_that("the reviews ask about characteristics that change nothing or that everyone has", {
+  prompts <- function(...) .pex_wizard_review_sim(with_traits(horizon = 60, ...))$prompts
+  has <- \(x, pattern) expect_true(any(grepl(pattern, x, fixed = TRUE)), label = pattern)
+  expect_identical(prompts(), character(0))
+  has(prompts(trait_shares = c(Woman = 0, Smoker = 20)),
+      paste("Step 5. Nobody has the characteristic Woman (0 of 100), so it changes nothing:",
+            "check the number, or remove it from step 3."))
+  has(prompts(trait_shares = c(Woman = 50, Smoker = 100)),
+      paste("Step 5. Everyone has the characteristic Smoker (100 of 100), so the numbers of",
+            "steps 3 and 4, which are those of the people with none of the characteristics,",
+            "hold for nobody"))
+  expect_equal(prompts(traits = "Tall", trait_shares = c(Tall = 100), trait_effects = NULL),
+               paste("Step 5. The characteristic Tall changes no risk, as its hazard ratios and",
+                     "rate ratios are all 1 (a blank box is 1): give them, or remove it from",
+                     "step 3."))
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  facts <- .pex_wizard_try(with_traits(age = 60, other_death = 1, horizon = "lifetime"))$facts
+  expect_match(facts[1L], paste("years in Sick, for people with none of the characteristics,",
+                                "not counting death from other causes\\.$"))
+})
+
 test_that("step 8 simulates fewer people when events are frequent", {
   people <- function(...) .pex_wizard_review_patients(.pex_wizard_tidy(wizard_sim(...)))
   fall <- \(rate) data.frame(event = "Fall", state = "Sick", rate = rate)
@@ -1214,6 +1418,14 @@ test_that("step 8 simulates fewer people when events are frequent", {
                       horizon = "lifetime"),
                100)
   expect_equal(people(patients = 50, events = "Fall", event_rates = fall(10), horizon = 20), 50)
+})
+
+test_that("step 8 counts the events of the average person, with the characteristics", {
+  a <- wizard_sim(patients = 20000, horizon = 20, events = "Fall",
+                  event_rates = data.frame(event = "Fall", state = "Sick", rate = 5),
+                  traits = "Smoker", trait_shares = c(Smoker = 50),
+                  trait_event_effects = data.frame(trait = "Smoker", event = "Fall", rr = 3))
+  expect_equal(.pex_wizard_review_patients(.pex_wizard_tidy(a)), 250)
 })
 
 test_that(".pex_wizard_review_sim tells what a simulation implies for each strategy", {
@@ -1439,6 +1651,35 @@ test_that(".pex_wizard_answers reads the moves that differ in the first year, bl
                ignore_attr = TRUE)
 })
 
+test_that(".pex_wizard_answers reads the characteristics of a simulation alone", {
+  id <- .pex_wizard_id
+  inputs <- list(wz_strategies = "A\nB", wz_states = "Well\nSick\nDead", wz_start = "Well",
+                 wz_type = "des", wz_age = 60, wz_other = TRUE, wz_other_death = 1,
+                 wz_patients = 1000, wz_horizon_kind = "lifetime", wz_discount = 3, wz_wtp = 1,
+                 wz_events = "Fall", wz_traits = "Woman\n\nSmoker\n")
+  inputs[[id("wz_mv", "Well", "Sick")]] <- 10
+  inputs[[id("wz_ev", "Fall", "Sick")]] <- 1
+  inputs[[id("wz_ts", "Woman")]] <- 50
+  inputs[[id("wz_th", "Smoker", "Well", "Sick")]] <- 2
+  inputs[[id("wz_th", "Woman", "Well", "Sick")]] <- NA
+  inputs[[id("wz_th", "Smoker", "Sick", "Dead")]] <- 3
+  inputs[[id("wz_to", "Smoker")]] <- 1.5
+  inputs[[id("wz_tr", "Woman", "Fall")]] <- 0.5
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_equal(a$traits, c("Woman", "Smoker"))
+  expect_equal(a$trait_shares, c(Woman = 50))
+  expect_equal(a$trait_effects, data.frame(trait = "Smoker", from = "Well", to = "Sick", hr = 2))
+  expect_equal(a$trait_other, c(Smoker = 1.5))
+  expect_equal(a$trait_event_effects, data.frame(trait = "Woman", event = "Fall", rr = 0.5))
+  inputs$wz_other <- FALSE
+  expect_null(.pex_wizard_answers(\(x) inputs[[x]])$trait_other)
+  inputs$wz_type <- "markov"
+  a <- .pex_wizard_answers(\(x) inputs[[x]])
+  expect_identical(a$traits, character(0))
+  expect_null(a$trait_shares)
+  expect_equal(c(nrow(a$trait_effects), nrow(a$trait_event_effects)), c(0L, 0L))
+})
+
 test_that("a number box of the dialog has its question as its accessible name", {
   skip_if_not_installed("shiny")
   box <- as.character(.pex_wizard_number("wz_x", 5, "Of 100 people in Healthy"))
@@ -1524,6 +1765,39 @@ test_that("step 4 asks for the moves that differ in the first year, open when it
   expect_match(html, 'value="5"', fixed = TRUE)
   effects <- as.character(.pex_wizard_effects_ui(a, \(x) NULL))
   expect_match(effects, id("wz_hr", "Statin", "Sick", "Healthy"), fixed = TRUE)
+})
+
+test_that("the dialog asks for characteristics in step 3 and for their numbers in step 5", {
+  skip_if_not_installed("shiny")
+  id <- .pex_wizard_id
+  has <- \(html, x) expect_match(html, paste0('id="', x, '"'), fixed = TRUE, label = x)
+  ui <- as.character(.pex_wizard_ui())
+  has(ui, "wz_traits")
+  expect_match(ui, "5. What changes the risks", fixed = TRUE)
+  a <- .pex_wizard_tidy(with_traits(
+    age = 60, other_death = 1, events = "Fall",
+    event_rates = data.frame(event = "Fall", state = "Sick", rate = 1)))
+  html <- as.character(.pex_wizard_effects_ui(a, \(x) if (x == id("wz_ts", "Woman")) 50))
+  for (x in c(id("wz_hr", "Statin", "Healthy", "Sick"), id("wz_ts", "Woman"),
+              id("wz_ts", "Smoker"), id("wz_th", "Woman", "Healthy", "Dead"),
+              id("wz_th", "Smoker", "Sick", "Dead"), id("wz_to", "Woman"),
+              id("wz_tr", "Smoker", "Fall"))) {
+    has(html, x)
+  }
+  expect_match(html, 'value="50"', fixed = TRUE)
+  expect_match(html, "Of 100 people at the start, how many have the characteristic Woman?",
+               fixed = TRUE)
+  expect_match(html, paste("Hazard ratio of death from other causes for people with the",
+                           "characteristic Smoker"), fixed = TRUE)
+  one <- .pex_wizard_tidy(with_traits(strategies = "No statin", effects = NULL,
+                                      strategy_costs = NULL))
+  html <- as.character(.pex_wizard_effects_ui(one, \(x) NULL))
+  expect_match(html, "There is only one strategy, so there is nothing to compare.", fixed = TRUE)
+  expect_false(grepl("choose Next", html, fixed = TRUE))
+  has(html, id("wz_ts", "Smoker"))
+  expect_false(grepl("wz_to", html, fixed = TRUE))
+  html <- as.character(.pex_wizard_effects_ui(.pex_wizard_tidy(wizard_sim()), \(x) NULL))
+  expect_false(grepl("wz_ts", html, fixed = TRUE))
 })
 
 test_that("the Start page offers the dialog, and its guided note names it", {

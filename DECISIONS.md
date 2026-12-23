@@ -6629,3 +6629,53 @@ later), **Open** (needs your input before going further).
   simulation, every move out of a state with first-year numbers has a
   first-year rate, since the rates of a state's moves share the total
   of its numbers (D162).
+
+### D166. Characteristics other than age, built step by step — Adopted **[discuss]**
+- **What:** *Build a model step by step* (D124, D162 to D165) asks, for a
+  simulation, in step 3 for the characteristics of the people other than
+  age that change their risks, such as being a woman, smoking or having
+  diabetes, one per line (optional). Step 5 asks how many of 100 people
+  have each at the start and, as studies report them, its hazard ratio
+  for each move and for death from other causes and its rate ratio for
+  each event (a blank box is 1, no change). The numbers of steps 3 and 4
+  are then those of the people with none of the characteristics.
+- **How:** each answer is a parameter (`share_<c>`, `hr_<c>_<from>_<to>`,
+  `hr_<c>_other_death`, `rr_<c>_<event>`). Each person draws each
+  characteristic once, at the start, with the chance of its share (items
+  `has_<c>`, 1 or 0, at the level of the person, so the same in every
+  strategy, and among the results as the share who have it). A person's
+  hazard ratio of a move is the product of those of the characteristics
+  they have (items `hr_person_<from>_<to>` = `hr_<c>_<from>_<to>^has_<c>`
+  × ..., likewise `hr_person_other_death` and `rr_person_<event>`), which
+  multiplies the rate of the move (in both periods where the first year
+  differs, D165), the Gompertz rate of death from other causes, and the
+  rate of each event, with the strategies' ratios. Step 5 checks the
+  answers and keeps each event at most 52 times a year for the people
+  with every characteristic that raises it; step 8 asks to check a
+  characteristic that nobody or everybody has, or that changes no risk;
+  the website's average stays are those of the people with none.
+- **Why:** the user, 23 December 2026: "Continue building simulation
+  for our model / Take logical practical (to help us complete) calls and
+  we discuss later" (progress.md 11.24); D162's first point to discuss
+  ("characteristics other than age").
+- **[discuss]:** (1) yes-or-no characteristics only: one measured as a
+  number, such as the body mass index or the blood pressure, needs a
+  distribution and a hazard ratio per unit, and is not asked; (2) the
+  characteristics are drawn independently of each other and of age (for
+  example, diabetes is not more common in older people); (3) the numbers
+  of steps 3 and 4 are those of the people with none of the
+  characteristics: a study's numbers for a mixed group need converting
+  first, as the builder does not adjust them so that the group's average
+  matches; (4) characteristics change the risks alone, not the costs or
+  the qualities of life, and do not change with time; (5) the hazard
+  ratios of several characteristics multiply (no interactions), and a
+  strategy's hazard ratio is the same whatever the characteristics; (6)
+  simulations alone: a Markov model follows one group, so the builder
+  does not ask (subgroups, D87, compare groups after Create); (7) a
+  characteristic's hazard ratio is the same in the first year in a state
+  and later (D165); (8) after the tests' first run, which they all
+  passed, the browser walk found that two characteristics that both
+  change death from other causes stopped the model from being built (the
+  items counted two of the person's ratios where there is one), which no
+  test covered: the code was corrected and one test added ("a simulation
+  multiplies the characteristics' ratios of death from other causes").

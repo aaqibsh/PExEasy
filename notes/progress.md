@@ -25639,3 +25639,136 @@ alone, as a hazard ratio is the same in both.
   Settings and Strategies, and the simulation of one strategy with a
   move back to Healthy (`back`) none outside Strategies. To approve after
   the fact, or to revert.
+
+## 11.24 Characteristics other than age, built step by step (D166)
+
+Asked by the user on 23 December 2026 ("Continue building simulation for
+our model / Take logical practical (to help us complete) calls and we
+discuss later"); the last part of D162's first point to discuss,
+"characteristics other than age". Following people one at a time is
+what lets a simulation give them characteristics of their own, such as
+sex, smoking or another disease, which change their risks; this batch
+lets the builder take yes-or-no characteristics, for simulations.
+
+Design. Step 3, for a simulation, gains a box of characteristics, one per
+line (optional), with a sentence on what they are. Step 5, "What changes
+the risks" (its title, for both kinds), shows for a simulation with
+characteristics, after the strategies' tables (or the sentence that
+there is nothing to compare), three tables: how many of 100 people have
+each characteristic at the start; the hazard ratio of each
+characteristic for each move and for death from other causes (rows the
+moves of step 4 and death from other causes, columns the
+characteristics); and its rate ratio for each event. A blank ratio is 1;
+a share is required. The numbers of steps 3 and 4 are those of the
+people with none of the characteristics.
+
+- Parameters, after the strategies' rate ratios: `share_<c>` (the share
+  over 100), `hr_<c>_<from>_<to>` in the order of the moves and then of
+  the characteristics, `hr_<c>_other_death`, `rr_<c>_<event>` in the
+  order of the events and then of the characteristics; ratios of 1 give
+  no parameter.
+- Items, at the level of the person, after `age` and before
+  `time_other_death`: `has_<c>` = `ifelse(runif(1) < share_<c>, 1, 0)`
+  (an output, so that the results give the share who have it); then a
+  person's ratios, for each move with a ratio other than 1, in the order
+  of the moves, `hr_person_<from>_<to>` = `hr_<c>_<from>_<to>^has_<c>`
+  joined by ` * ` over the characteristics with one; then
+  `hr_person_other_death`, then `rr_person_<event>` in the order of the
+  events. Names come from `fresh()` after the others, so they avoid the
+  model's names and WARDEN's.
+- Reactions: each draw of a move is `qexp(runif(1), r [* hr_person_m] [*
+  hr_strategy])`, in both periods of D165; the time of death from other
+  causes is `qgompertz(runif(1), log(2) / doubling, rate_other_death *
+  hr_person_other_death * 2^((age - age_start) / doubling))`; an event's
+  rate in a state is `rate [* rr_max] [* rr_person]`. The draws of the
+  characteristics come before that of death from other causes, so a
+  model without characteristics draws as before.
+- Checks. Step 3: the characteristics' names (repeated, longer than 60
+  characters, as for the events), and none in a Markov model (only
+  reachable from R). Step 5, after the strategies' checks: each
+  characteristic has a share from 0 to 100, no share of a characteristic
+  that is not given and none given twice; each hazard ratio is of a
+  characteristic of step 3 and of a move that happens, 0 or more, given
+  once; that of death from other causes only with death from other
+  causes; each rate ratio of an event that happens, 0 or more, given
+  once; then the events' limit of 52 a year with the highest ratio of
+  each event over the people (the product over the characteristics of
+  each ratio above 1), whose message names the characteristics that
+  raise it. Step 7's check of drops that overlap takes the same highest
+  rates.
+- `.pex_wizard_event_rates(a, people)`: "reference" (as now, the people
+  with none of the characteristics), "highest" (the checks), "average"
+  (the average person, the product over the characteristics of 1 -
+  share + share × ratio, as they are independent), which step 8's number
+  of people takes.
+- Step 8 (`.pex_wizard_review_sim()`): prompts of step 5 for a
+  characteristic that nobody has (0 of 100), that everybody has (100 of
+  100: the numbers of steps 3 and 4 hold for nobody) or whose ratios are
+  all 1; the website's stays add "for people with none of the
+  characteristics" when there are characteristics.
+- Reader: `wz_traits` in a simulation alone; `wz_ts` (share), `wz_th`
+  (trait, from, to), `wz_to` (trait), `wz_tr` (trait, event), blank
+  boxes left out.
+
+Specification. Answers gain `traits` (character), `trait_shares` (named
+numbers), `trait_effects` (trait, from, to, hr), `trait_other` (named
+numbers) and `trait_event_effects` (trait, event, rr), which
+`.pex_wizard_tidy()` types. `.pex_wizard_parts()` returns `traits`,
+`tkey` and the ratios other than 1 (`te`, `tother`, `tee`). A model
+without characteristics is the same as before 11.24, but for step 5's
+title.
+
+Plan (11.24).
+1. D166 and this section.
+2. Tests in `test-pex_app_wizard_f.R`: the simulation's parameters,
+   items, reactions and description; a run in which the people who have
+   a characteristic live as long as its hazard ratio gives, the others
+   as without it, and the characteristic is the same in both
+   strategies; the checks of steps 3, 5 and 7; the reader; step 3's box
+   and step 5's tables, also with one strategy; the reviews' prompts and
+   stays; step 8's number of people with a rate ratio of a
+   characteristic.
+3. Implementation in `R/pex_app_wizard_f.R`: tidy, checks, the event
+   rates' `people`, parts, simulation, reviews, reader, dialog.
+4. The builder's test file in C.UTF-8 and C; one browser walk.
+5. NEWS, the article, CLAUDE.md, the function index; review against
+   this plan; commit and push.
+
+Plan review (11.24). Against the code: the items' order is that of
+evaluation within a level, and items of the person come before those of
+the person and strategy, so `rate_<event>`'s first value may use
+`rr_person_<event>`. `0^0` is 1 in R, so a hazard ratio of 0 changes
+nothing for the people without the characteristic. The checks of the
+ratios come before the limit of 52 a year, which multiplies them. Step
+5's table is drawn from the answers so far, so it sees step 3's
+characteristics. The draws at the start change only where there are
+characteristics: every existing test keeps its numbers. No new
+dependency; speed: a few items per person, evaluated once.
+
+Status (11.24). Implemented in `R/pex_app_wizard_f.R`, with D166, NEWS,
+the article, CLAUDE.md and the function index. Checks (D157's minimal
+level): the wizard's test file passed in C.UTF-8 and C at its first run,
+new tests included, and again in both on the final code (with the
+correction and the test below). One walk through the desktop dialog with
+a simulation (Healthy, Sick and Dead; the event Fall once a year in
+Healthy and Sick; 500 people aged 60; 10 in each box of the table of
+moves): step 3's box of characteristics shows for a simulation alone,
+Next refuses "Woman" written twice, step 5 shows the shares, the hazard
+ratios of the four moves and of death from other causes and the rate
+ratios of Fall, each box with its question, and refuses blank shares;
+with shares of 30, hazard ratios of 1.5 (2 for death from other causes)
+and rate ratios of 1.2, step 8 runs 500 people (5.8 years lived and 6.4
+falls per person with the first strategy, 6.9 and 5.2 with the second),
+Create closes the dialog and *7. Reactions and outcomes* uses
+`has_smoker`, `hr_person_healthy_sick` and `rr_person_fall`. The walk's
+first run found a bug: when two characteristics both change death from
+other causes, the model could not be built ("arguments imply differing
+number of rows"), as the items counted two of the person's ratios where
+there is one item, `hr_person_other_death`; the count was corrected. The
+review against the plan found nothing else to change.
+- **[discuss], a test added after the tests' first run, without the
+  user's permission:** "a simulation multiplies the characteristics'
+  ratios of death from other causes" (two characteristics with ratios of
+  0.5 and 2: one item, the product of both, and no error or warning),
+  which covers the bug the walk found (D166, point 8). To approve after
+  the fact, or to remove.

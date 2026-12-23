@@ -114,7 +114,8 @@ simulation from the answers in eight steps:
    age 100, or a number of years) and how often they can change state
    (the cycle: a year, 6 months, 3 months or a month). A simulation asks
    instead for the number of people to simulate, and may ask for the
-   standard deviation of the ages at the start.
+   standard deviation of the ages at the start and for characteristics
+   other than age that change the risks, such as sex or smoking.
 4. The moves between states as studies report them: of 100 people in a
    state at the start of a year, how many are in each other state a year
    later; optionally, in a section that opens on a click, the moves that
@@ -122,8 +123,10 @@ simulation from the answers in eight steps:
    there), such as a high risk of death soon after a stroke or an
    operation; and how many times a year, on average, each event happens
    to a person in each living state.
-5. What each strategy changes: a hazard ratio for each move and a rate
-   ratio for each event, against the first strategy.
+5. What changes the risks: a hazard ratio for each move and a rate
+   ratio for each event, of each strategy against the first and, in a
+   simulation, of each characteristic of step 3, with the number of 100
+   people who have it.
 6. The yearly cost of care in each state and what each strategy adds;
    one-off costs: what each strategy costs at the start, such as an
    operation, what arriving in a state costs, such as the acute care of
@@ -218,6 +221,26 @@ in the same state. The outcomes `n_<event>` count the events per person.
 A simulation takes at most 52 events a year (once a week), so that it
 runs in reasonable time, and the review simulates fewer people when
 events are frequent.
+
+Each person of a simulation has each characteristic of step 3 or not, by
+chance, independently of their age and their other characteristics: with
+20 of 100 people who smoke, each person smokes with a chance of 0.2, in
+an item `has_<characteristic>` (1 or 0) that the patient table shows. The
+numbers of steps 3 and 4 are then those of the people with none of the
+characteristics, and each characteristic a person has multiplies their
+rates by its ratios: hazard ratios of moves and of death from other
+causes, rate ratios of events, the same in the first year in a state and
+later, whatever the strategy, and multiplying each other and those of
+the strategies, without interactions. The items `hr_person_<from>_<to>`,
+`hr_person_other_death` and `rr_person_<event>` hold each person's
+products. Characteristics change risks only: give costs or qualities of
+life that differ by characteristic in *7. Reactions and outcomes*, from
+`has_<characteristic>`. The review asks about a characteristic that
+nobody has, that everybody has or that changes no risk, and it checks
+the limit of 52 events a year for the people whose characteristics raise
+an event the most. A Markov model follows one group, so it has no
+characteristics: model groups that differ as subgroups (*Sensitivity*,
+*Subgroups*).
 The calculations (*5. Parameters*) turn the numbers into rates, the items
 (*6. Items*) hold each person's age, quality of life and costs, and the
 reactions (*7. Reactions and outcomes*) say what each move changes; the
