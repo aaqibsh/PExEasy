@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_io_f.R
 \name{pex_example}
 \alias{pex_example}
-\title{Example PEx Easy models}
+\title{Example PExEasy models}
 \usage{
 pex_example(
   name = c("hiv", "thr", "sick_sicker", "sick_sicker_time", "cancer_psm", "warden_ssd",
@@ -71,7 +71,7 @@ patient carries the trace of a four-state cohort model through 30
 annual cycles, and the comparator pays the intervention's cost. Each
 cycle's costs and QALYs are set by the event at the cycle's end, so
 they count backward, to the previous event (\code{accumulate = "backward"}
-in \code{\link[=pex_settings]{pex_settings()}}), as in the copy of the article on PEx Easy's
+in \code{\link[=pex_settings]{pex_settings()}}), as in the copy of the article on PExEasy's
 website; WARDEN's own article counts them forward, so its totals count
 the starting cohort twice and leave out the last cycle. Its event
 \code{cycle} is named \code{annual}, as \code{cycle} is a reserved name. Utilities and

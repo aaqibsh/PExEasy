@@ -106,7 +106,7 @@ among those who have not had it, from a parametric survival curve
 \deqn{tp = 1 - S(t + h) / S(t),}
 where \eqn{t} (\code{time}) is the time on the curve's clock at the start of the
 cycle and \eqn{h} (\code{cycle_length}) is the length of the cycle (Briggs et al.
-2006). The functions are vectorized and are available inside PEx Easy
+2006). The functions are vectorized and are available inside PExEasy
 formulas, where \code{time} is usually \code{time} (time since the start of the model)
 or \code{time_in_state} (time since entering the state).
 }

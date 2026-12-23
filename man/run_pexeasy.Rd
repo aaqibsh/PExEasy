@@ -3,7 +3,7 @@
 \name{run_pexeasy}
 \alias{run_pexeasy}
 \alias{pexeasy_app}
-\title{Open the PEx Easy app}
+\title{Open the PExEasy app}
 \usage{
 run_pexeasy(model = NULL, ...)
 
@@ -20,7 +20,7 @@ pexeasy_app(model = NULL)
 the app until it is closed.
 }
 \description{
-PEx Easy is a point-and-click builder for cost-effectiveness models:
+PExEasy is a point-and-click builder for cost-effectiveness models:
 Markov cohort models, partitioned survival models, decision trees and
 patient-level simulations (the web version builds simulations, which then
 run in R). It runs in the browser:

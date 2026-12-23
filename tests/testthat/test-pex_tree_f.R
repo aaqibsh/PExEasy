@@ -335,7 +335,7 @@ test_that("a tree's expected values are the sums over its nodes, worked out by h
   expect_identical(nrow(res$checks), 1L)
   expect_match(res$checks$message, "Node 'Side effect' has no probability in strategy 'Old'",
                fixed = TRUE)
-  expect_output(print(res), "PEx Easy base case: Tree test")
+  expect_output(print(res), "PExEasy base case: Tree test")
   expect_identical(capture.output(print(summary(res)))[1], "Results")
 })
 
@@ -562,7 +562,7 @@ test_that("changes, the checklist and the print know a tree's sections", {
   expect_identical(bl$status[bl$item %in% c("Add QALYs", "Add costs")], c("to do", "to do"))
   expect_match(bl$message[bl$item == "Add QALYs"], "'New'", fixed = TRUE)
   out <- capture.output(print(a))
-  expect_identical(out[1], "PEx Easy decision tree: Tree test ")
+  expect_identical(out[1], "PExEasy decision tree: Tree test ")
   expect_true(any(grepl("Nodes:       8 (5 end nodes)", out, fixed = TRUE)))
   expect_false(any(grepl("Cycles:|Discount:|States:", out)))
 })

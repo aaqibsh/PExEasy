@@ -73,7 +73,7 @@ a fit's, for the probabilistic analysis. \code{\link[=pex_add_survival_fit]{pex_
 the parameters to a model.
 }
 \details{
-The parameters are those of flexsurv and of PEx Easy's survival helpers
+The parameters are those of flexsurv and of PExEasy's survival helpers
 (see \link{pex_survival}), each on its own scale: a Weibull's \code{shape} and
 \code{scale}, a Gompertz's \code{shape} and \code{rate}, a generalized gamma's \code{mu},
 \code{sigma} and \code{Q}, and so on. A spline curve has one coefficient per knot,

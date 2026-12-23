@@ -133,8 +133,8 @@ test_that("the web version's welcome says that models stay on the computer", {
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
   expect_match(squish(.pex_welcome()),
-               paste("Your models stay on your computer: PEx Easy runs in this page and",
-                     "sends them nowhere. Help &gt; About PEx Easy says more"), fixed = TRUE)
+               paste("Your models stay on your computer: PExEasy runs in this page and",
+                     "sends them nowhere. Help &gt; About PExEasy says more"), fixed = TRUE)
 })
 
 test_that(".pex_expert_options_used lists the expert options a model uses", {

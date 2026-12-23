@@ -1,4 +1,4 @@
-// PEx Easy web version: file downloads, links to the website and links that
+// PExEasy web version: file downloads, links to the website and links that
 // hold a model.
 //
 // In the web version (tools/build_pexeasy_web.R) R runs inside the page, and
@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  // Shiny names the file in the Content-Disposition header. PEx Easy file
+  // Shiny names the file in the Content-Disposition header. PExEasy file
   // names hold only letters, digits, "_", "-" and the extension.
   function fileName(response) {
     var header = response.headers.get("Content-Disposition") || "";

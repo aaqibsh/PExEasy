@@ -407,7 +407,7 @@ test_that("pex_survival_fit refuses cure models it cannot read", {
   expect_error(pex_survival_fit(bad, "rfs"), "other than that of its link 'logistic'")
   bad <- fit
   bad$dlist$pars <- c("cure", "shape", "scale")
-  expect_error(pex_survival_fit(bad, "rfs"), "not those of PEx Easy's mixture cure, Weibull curve")
+  expect_error(pex_survival_fit(bad, "rfs"), "not those of PExEasy's mixture cure, Weibull curve")
   expect_error(pex_survival_fit(fit, "rfs", newdata = data.frame(group = "Good",
                                                                   cure_fraction = 1)),
                "'cure_fraction'")
@@ -725,7 +725,7 @@ test_that("pex_survival_curve refuses distributions, parameters and covariances 
   refused <- function(msg, ...) {
     expect_error(pex_survival_curve("os", ...), paste0("pex_survival_curve(): ", msg), fixed = TRUE)
   }
-  refused("'weibul' is not a distribution PEx Easy has a curve for", "weibul", shape = 1, scale = 2)
+  refused("'weibul' is not a distribution PExEasy has a curve for", "weibul", shape = 1, scale = 2)
   refused("give each parameter of the curve by name", "weibull", 1, scale = 2)
   refused("'shape' is given more than once.", "weibull", shape = 1, shape = 2, scale = 2)
   refused("'rate' is not a parameter of the curve, whose parameters are 'shape' and 'scale'.",

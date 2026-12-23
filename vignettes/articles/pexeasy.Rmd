@@ -1,5 +1,5 @@
 ---
-title: "PEx Easy: decision models in the browser"
+title: "PExEasy: decision models in the browser"
 output:
   html_document:
     toc: true
@@ -15,9 +15,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
                       fig.height = 4.5)
 ```
 
-# What PEx Easy is
+# What PExEasy is
 
-PEx Easy builds, checks and runs cost-effectiveness models without writing
+PExEasy builds, checks and runs cost-effectiveness models without writing
 code: Markov models, partitioned survival models, decision trees and
 patient-level simulations (the web version builds simulations, which then run
 in R on your computer). It is a point-and-click app that runs in the browser,
@@ -30,7 +30,7 @@ per cycle. In a partitioned survival model, common in cancer, survival curves
 give the share of the cohort in each state instead. The package also
 includes WARDEN, by Javier Sanchez Alvarez and colleagues, which does
 *discrete event simulation* (DES): it follows individual people in
-continuous time. PEx Easy's patient-level simulations are run by WARDEN (see
+continuous time. PExEasy's patient-level simulations are run by WARDEN (see
 [Patient-level simulations](#patient-level-simulations)); WARDEN's own
 articles show what its functions can do beyond them.
 
@@ -46,7 +46,7 @@ The app is written for two groups:
 
 ## In your browser, without installing anything
 
-[Open PEx Easy](../app/index.html) on this website. The app and R itself run
+[Open PExEasy](../app/index.html) on this website. The app and R itself run
 inside the web page (with [webR](https://docs.r-wasm.org/webr/) and
 [Shinylive](https://posit-dev.github.io/r-shinylive/)), so there is nothing to
 install and models never leave your computer. The first visit downloads about
@@ -282,7 +282,7 @@ A few conventions to keep in mind:
   have been in their current state: `cycle_in_state` is 1 in the first cycle
   in the state, and `time_in_state` is the time spent there before the cycle
   starts, in years. For example, `ifelse(cycle_in_state == 1, c_surgery,
-  c_follow_up)` is a cost of the first cycle after surgery. PEx Easy then
+  c_follow_up)` is a cost of the first cycle after surgery. PExEasy then
   follows the cohort in that state by the time spent there, as tunnel states
   do, over the whole time horizon or up to the number of cycles in the
   states table's `max_cycle_in_state`, after which the values of that last
@@ -409,12 +409,12 @@ from a spreadsheet, a CSV file or R.
 
 Other packages may give a distribution differently. heemod's
 `lognormal(mean, sdlog)` is given by its mean, whereas the value of a
-lognormal parameter in PEx Easy is its median, mean × exp(-sdlog^2^/2), with
+lognormal parameter in PExEasy is its median, mean × exp(-sdlog^2^/2), with
 sdlog as its standard error. heemod's `multinomial()` of the counts of a row
 of transitions (a Dirichlet distribution) is a gamma parameter for each
 count, with the count as its value and its square root as its standard
 error, and calculations that divide each count by their total, as in the HIV
-example. PEx Easy has no binomial distribution: for heemod's
+example. PExEasy has no binomial distribution: for heemod's
 `binomial(prob, size)`, the share of successes in `size` trials, a beta
 distribution with the same mean and standard error,
 √(prob (1 - prob) / size), is the usual choice. The validation article
@@ -425,13 +425,13 @@ dampack's `gen_psa_samp()` gives a beta distribution by its parameters
 `a, b`, with the mean a / (a + b) and the standard error
 √(a b / ((a + b)^2^ (a + b + 1))); a gamma distribution by `shape, scale`,
 with the mean shape × scale and the standard error √shape × scale; and a
-log-normal distribution by its `mean, sd`, which in PEx Easy is the value
+log-normal distribution by its `mean, sd`, which in PExEasy is the value
 mean / √(1 + cv^2^) and the standard error √log(1 + cv^2^), with
-cv = sd / mean. PEx Easy has no truncated normal distribution, which
+cv = sd / mean. PExEasy has no truncated normal distribution, which
 dampack's vignette on generating a PSA uses for utilities: a beta
 distribution with the same mean and standard error is the usual choice for
 a utility. The validation article runs that vignette on dampack's own
-draws, given to PEx Easy as a set of samples.
+draws, given to PExEasy as a set of samples.
 
 ## Partitioned survival models
 
@@ -1100,7 +1100,7 @@ written as the curve of step 6; the fit page does not make either yet.
 heemod's other operations on curves are formulas too, with S(t) any curve,
 such as `surv_weibull(t, shape, scale)` or `lookup(km_os, t)`:
 
-| heemod | PEx Easy formula |
+| heemod | PExEasy formula |
 |:---|:---|
 | `apply_hr(S, hr)`: a hazard ratio | `S(t)^hr` |
 | `apply_af(S, af)`: an acceleration factor | `S(t / af)` |
@@ -1109,7 +1109,7 @@ such as `surv_weibull(t, shape, scale)` or `lookup(km_os, t)`:
 | `mix(S1, S2, weights = c(w, 1 - w))` | `w * S1(t) + (1 - w) * S2(t)` |
 | `add_hazards(S1, S2)`: independent risks | `S1(t) * S2(t)` |
 
-PEx Easy's own `apply_hr()` and `apply_or()` act on the probability of
+PExEasy's own `apply_hr()` and `apply_or()` act on the probability of
 an event, not on survival: S(t)^hr is `1 - apply_hr(1 - S(t), hr)` and
 heemod's odds ratio `1 - apply_or(1 - S(t), or)`, so a survival curve
 passed to them as it is gives a wrong curve. A partitioned survival model
@@ -1303,7 +1303,7 @@ calibrated values.
 A patient-level simulation follows simulated patients one at a time, each
 with values of their own drawn at random, such as a time to death. Events
 happen to each patient in continuous time, at the times the model draws, and
-the results are means over the patients. PEx Easy builds these models, checks
+the results are means over the patients. PExEasy builds these models, checks
 them and translates them for WARDEN's `run_sim()`, which runs them. The app
 builds them too; the web version does not run them, but gives the files that
 run them in R on your computer.
@@ -1474,12 +1474,12 @@ does not run them: it would first have to download WARDEN into the browser.
 There, *Run simulation* and the buttons that run the one-way analysis, the
 scenarios, the PSA, the subgroups and the repeated runs open *Run this
 simulation on your computer*, which downloads two files and shows the lines
-of R that run them. The model file opens in PEx Easy installed in R, with
+of R that run them. The model file opens in PExEasy installed in R, with
 every result and analysis (`run_pexeasy(pex_read_json("file.json"))`); the R
 script needs only the WARDEN package and prints each strategy's mean
-discounted costs, QALYs and life years per patient. PEx Easy's copy of WARDEN
+discounted costs, QALYs and life years per patient. PExEasy's copy of WARDEN
 gives each simulated patient random numbers of its own, so the script gives
-PEx Easy's results with `library(PExEasy)` in place of its `library(WARDEN)`;
+PExEasy's results with `library(PExEasy)` in place of its `library(WARDEN)`;
 WARDEN from CRAN draws other numbers, and its results differ. A model with
 errors gives no files: fix the errors that the Status panel lists first.
 
@@ -1866,7 +1866,7 @@ pex_plot_convergence(conv, currency = "GBP")
 
 ## A PSA made elsewhere
 
-Many PSAs are run outside PEx Easy: in a spreadsheet, in TreeAge or with
+Many PSAs are run outside PExEasy: in a spreadsheet, in TreeAge or with
 another R package. `pex_psa()` makes a PSA from the samples of such a PSA,
 as the web tools SAVI and BCEAweb take them ([Tuffaha et al.
 2021](https://doi.org/10.1007/s40258-021-00662-4)): a table of each sample's
@@ -2260,7 +2260,7 @@ A few things need R, for these reasons:
 - **WARDEN's code statements and functions, and Sobol points**
   (simulations written partly in R code, quasi-random numbers): the first
   are planned for the app's simulations, and Sobol points need a package
-  that PEx Easy does not use. WARDEN's articles show both in R.
+  that PExEasy does not use. WARDEN's articles show both in R.
 - **WARDEN's own functions**: those a formula can use are on the app's list
   of functions, and WARDEN runs the app's simulations. Its other functions,
   such as the event queues and the debug mode, are for programmers; the R
@@ -2304,8 +2304,8 @@ The engine reproduces the published results of the HIV model (ICER of
 GBP 6,276 per life year gained) and the total hip replacement model
 (GBP 2,199 per QALY gained) from *Decision Modelling for Health Economic
 Evaluation* (Briggs, Claxton and Sculpher, 2006); both are part of the
-package tests. The article [PEx Easy: checks against published models and
-other R packages](pexeasy_validation.html) also compares PEx Easy with the
+package tests. The article [PExEasy: checks against published models and
+other R packages](pexeasy_validation.html) also compares PExEasy with the
 Sick-Sicker tutorial, WARDEN's discrete event simulation engine, heemod,
 hesim, flexsurv, mgcv, dampack, BCEA and rdecision, including partitioned
 survival models in heemod and hesim, survival curves fitted to data in

@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_model_f.R
 \name{pex_model}
 \alias{pex_model}
-\title{Create a PEx Easy model}
+\title{Create a PExEasy model}
 \usage{
 pex_model(
   name = "Untitled model",
@@ -316,7 +316,7 @@ An object of class \code{pex_model}.
 Builds the specification of a Markov cohort model, a partitioned survival
 model or a patient-level simulation. All tables are data frames with one
 row per item, the same structure
-the PEx Easy app edits and saves as JSON. The function only normalizes the
+the PExEasy app edits and saves as JSON. The function only normalizes the
 inputs; use \code{\link[=pex_validate]{pex_validate()}} to check the model and \code{\link[=pex_run]{pex_run()}} to run it.
 }
 \details{

@@ -1,4 +1,4 @@
-# PEx Easy survival curves from fitted models (D74) -----------------------------
+# PExEasy survival curves from fitted models (D74) -----------------------------
 #
 # The fit's elements are read directly and no flexsurv function is called, so
 # that the web version, which sources R/pex_*.R without the package's imports,
@@ -44,7 +44,7 @@
 
 #' Survival curves from fitted models
 #'
-#' Turns a parametric survival curve fitted with flexsurv into PEx Easy
+#' Turns a parametric survival curve fitted with flexsurv into PExEasy
 #' inputs: a parameter for each estimate, with the standard errors and
 #' correlations of the fit, and the formulas of the curve for each covariate
 #' pattern, such as each treatment arm. Each curve has a survival formula,
@@ -195,7 +195,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 
   dl <- fit$dlist
   if (!is.list(dl) || !is.character(dl$name) || length(dl$name) != 1L || !is.character(dl$pars)) {
-    refuse("PEx Easy does not recognize this fit. It reads ", .pex_fit_supported, ".")
+    refuse("PExEasy does not recognize this fit. It reads ", .pex_fit_supported, ".")
   }
   pars <- dl$pars
   knots <- NULL
@@ -203,7 +203,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   if (inherits(fit, "flexsurvcure")) {
     links <- names(.pex_cure_links)
     if (!is.character(fit$link) || length(fit$link) != 1L || !fit$link %in% links) {
-      refuse("PEx Easy does not recognize the link of this cure model: it reads the links ",
+      refuse("PExEasy does not recognize the link of this cure model: it reads the links ",
              "\"logistic\", \"loglog\", \"probit\" and \"identity\".")
     }
     # flexsurvcure keeps `mixture` as given and reads it with if(), so a
@@ -211,7 +211,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     mixture <- fit$mixture
     if (!(is.logical(mixture) || is.numeric(mixture)) || length(mixture) != 1L ||
         is.na(mixture)) {
-      refuse("PEx Easy does not recognize whether this cure model is a mixture model.")
+      refuse("PExEasy does not recognize whether this cure model is a mixture model.")
     }
     if (!identical(dl$location, "theta")) {
       refuse("the fit's location parameter is not theta, the cure fraction, as in the cure ",
@@ -223,11 +223,11 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     aux <- fit$aux
     basis <- if (is.null(aux$spline)) "rp" else aux$spline
     if (!identical(basis, "rp")) {
-      refuse("the fit's splines are of type ", .pex_q(basis), ", but PEx Easy's spline curves ",
+      refuse("the fit's splines are of type ", .pex_q(basis), ", but PExEasy's spline curves ",
              "are Royston-Parmar splines (flexsurvspline()'s default, spline = \"rp\").")
     }
     if (!identical(aux$timescale, "log")) {
-      refuse("the fit's splines are of ", .pex_q(aux$timescale), " time, but PEx Easy's spline ",
+      refuse("the fit's splines are of ", .pex_q(aux$timescale), " time, but PExEasy's spline ",
              "curves are of log time (flexsurvspline()'s default, timescale = \"log\").")
     }
     scales <- c(hazard = "spline", odds = "spline_odds", normal = "spline_normal")
@@ -235,12 +235,12 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     if (!is.character(aux$scale) || length(aux$scale) != 1L || !aux$scale %in% names(scales) ||
         !is.numeric(knots) || length(knots) < 2L || !all(is.finite(knots)) ||
         any(diff(knots) <= 0) || !identical(pars, paste0("gamma", seq_along(knots) - 1L))) {
-      refuse("PEx Easy does not recognize the scale, knots or coefficients of this spline fit.")
+      refuse("PExEasy does not recognize the scale, knots or coefficients of this spline fit.")
     }
     helper <- scales[[aux$scale]]
   } else if (is.null(cure)) {
     if (!dl$name %in% names(.pex_fit_helpers)) {
-      refuse("PEx Easy has no curve for flexsurv's distribution ", .pex_q(dl$name), ". It reads ",
+      refuse("PExEasy has no curve for flexsurv's distribution ", .pex_q(dl$name), ". It reads ",
              .pex_fit_supported, ".")
     }
     helper <- .pex_fit_helpers[[dl$name]]
@@ -249,7 +249,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
     # non-mixture model.
     base <- sub("_mix$", "", dl$name)
     if (base == dl$name || !base %in% names(.pex_fit_helpers)) {
-      refuse("PEx Easy has no curve for flexsurvcure's distribution ", .pex_q(dl$name), ". It ",
+      refuse("PExEasy has no curve for flexsurvcure's distribution ", .pex_q(dl$name), ". It ",
              "reads ", .pex_fit_supported_cure, ".")
     }
     helper <- .pex_fit_helpers[[base]]
@@ -259,7 +259,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
               names(formals(get(paste0("surv_", helper), mode = "function")))[-1L])
     if (!identical(pars, args)) {
       refuse("the fit's parameters (", paste(pars, collapse = ", "), ") are not those of ",
-             "PEx Easy's ", .pex_fit_label(helper, cure), " curve (",
+             "PExEasy's ", .pex_fit_label(helper, cure), " curve (",
              paste(args, collapse = ", "), ").")
     }
   }
@@ -288,13 +288,13 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
   n_par <- length(pars)
   if (!is.matrix(res) || !"est" %in% colnames(res) || nrow(res) < n_par ||
       !identical(rownames(res)[seq_len(n_par)], pars)) {
-    refuse("PEx Easy does not recognize the estimates of this fit.")
+    refuse("PExEasy does not recognize the estimates of this fit.")
   }
   est <- unname(res[, "est"])
   n_est <- length(est)
   opt <- as.integer(fit$optpars)
   if (!identical(sort(c(opt, as.integer(fit$fixedpars))), seq_len(n_est))) {
-    refuse("PEx Easy does not recognize which estimates of this fit are fixed.")
+    refuse("PExEasy does not recognize which estimates of this fit are fixed.")
   }
   v <- fit$cov
   if (length(opt) > 0L && (!is.matrix(v) || !identical(dim(v), rep(length(opt), 2L)) ||
@@ -371,7 +371,7 @@ pex_survival_fit <- function(fit, name, unit = "years", clock = "time", newdata 
 #' a fit's, for the probabilistic analysis. [pex_add_survival_fit()] adds
 #' the parameters to a model.
 #'
-#' The parameters are those of flexsurv and of PEx Easy's survival helpers
+#' The parameters are those of flexsurv and of PExEasy's survival helpers
 #' (see [pex_survival]), each on its own scale: a Weibull's `shape` and
 #' `scale`, a Gompertz's `shape` and `rate`, a generalized gamma's `mu`,
 #' `sigma` and `Q`, and so on. A spline curve has one coefficient per knot,
@@ -465,7 +465,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
       !distribution %in% c(helpers, names(.pex_fit_helpers))) {
     flexsurv_names <- setdiff(names(.pex_fit_helpers), c(helpers, "weibull.quiet"))
     refuse(if (is.character(distribution) && length(distribution) == 1L) {
-      paste0(.pex_q(distribution), " is not a distribution PEx Easy has a curve for")
+      paste0(.pex_q(distribution), " is not a distribution PExEasy has a curve for")
     } else {
       "'distribution' must name a distribution"
     }, ": use one of ", paste(.pex_q(helpers), collapse = ", "), " (or flexsurv's names ",
@@ -899,7 +899,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   }
   terms <- stats::delete.response(fit$covdata$terms)
   if (length(coefs) > 0L && (!inherits(terms, "terms") || !is.list(fit$all.formulae))) {
-    refuse("PEx Easy does not recognize the covariates of this fit.")
+    refuse("PExEasy does not recognize the covariates of this fit.")
   }
   # The columns of `formulas` that hold formulas: a column of labels cannot
   # take their names, in any fit, so that a cure model's cure fraction is
@@ -987,7 +987,7 @@ pex_survival_curve <- function(name, distribution, ..., knots = NULL, cure = "no
   same_mx <- vapply(fit$dlist$pars, \(p) identical(which(owner == p), as.integer(fit$mx[[p]])),
                     logical(1))
   if (!identical(colnames(design), coefs) || nrow(design) != nrow(newdata) || !all(same_mx)) {
-    refuse("PEx Easy does not recognize the covariates of this fit.")
+    refuse("PExEasy does not recognize the covariates of this fit.")
   }
   bad <- which(rowSums(!is.finite(design)) > 0L)
   if (length(bad) > 0L) {

@@ -1,5 +1,5 @@
 ---
-title: "About PEx Easy"
+title: "About PExEasy"
 output:
   html_document:
     toc: true
@@ -25,9 +25,9 @@ private <- if (is.null(address)) {
 }
 ```
 
-## What PEx Easy is
+## What PExEasy is
 
-PEx Easy builds, checks and analyzes decision models for health technology
+PExEasy builds, checks and analyzes decision models for health technology
 assessment (HTA) without writing code: Markov models, partitioned survival
 models, decision trees and patient-level simulations. It is an app that runs
 in the web browser with nothing to install, and an R package whose functions
@@ -61,7 +61,7 @@ Known limitations:
   2.0.6: the normal draws of `draw_tte()` and the direction of its
   `beta_tx`, the times that `qtimecov()` gives for curves other than the
   exponential, and `ceac_des()` and the probabilistic ICERs among its
-  summaries. PEx Easy's own models refuse them, warn about them or do not
+  summaries. PExEasy's own models refuse them, warn about them or do not
   use them. `DECISIONS.md` in the repository describes them (D114 to D116),
   and an update will correct them.
 
@@ -69,10 +69,9 @@ Each version's changes are listed in the [news](../news/index.html).
 
 ## Your data
 
-**The web version** runs in your browser: R and the app run inside the page,
-whose files come from GitHub Pages, which hosts this website. The models,
-files and figures you open (model files, patient data, a figure of a
-Kaplan-Meier curve) are read in your browser and are not sent anywhere.
+**The web version** runs in your browser: R and the app run inside the page.
+The models, files and figures you open (model files, patient data, a figure
+of a Kaplan-Meier curve) are read in your browser and are not sent anywhere.
 Nothing is kept when you close the page, so save your model as a file
 first. The app keeps one cookie, `pexeasy_view`, for your choice of the
 guided or the expert view.
@@ -81,19 +80,19 @@ A link to a model holds the whole model, including any patient data in it,
 after the `#` sign, which browsers do not send to the website. Anyone who
 has the link can open the model, and the app says so before you copy one.
 
-GitHub records the IP address of each visit to the website for security, as
-its [documentation of GitHub
-Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages#data-collection)
-says. The home page also shows the status of the package's checks, an image
-that comes from GitHub.
+Cloudflare serves this website. Like any web host, it sees the IP address of
+each visit, as its [privacy policy](https://www.cloudflare.com/privacypolicy/)
+describes. It also counts the visits to each page with [Cloudflare Web
+Analytics](https://www.cloudflare.com/web-analytics/), which keeps
+nothing in your browser: no cookie and no other stored data.
 
-**In R on your computer**, PEx Easy and its app run there, and nothing is
-sent anywhere. **When an organization hosts PEx Easy on its own server**,
+**In R on your computer**, PExEasy and its app run there, and nothing is
+sent anywhere. **When an organization hosts PExEasy on its own server**,
 the models are computed on that server, under that organization's rules.
 
 ## Using the results
 
-PEx Easy comes with no warranty, as its license says. Its results are only
+PExEasy comes with no warranty, as its license says. Its results are only
 as good as the model and its inputs. The app's checks, warnings and
 checklist find common mistakes, not every mistake: check the model, its
 inputs and its results, and have them checked by someone who knows the
@@ -101,7 +100,7 @@ methods, before they inform a decision such as a submission to an HTA body.
 [The validation article](pexeasy_validation.html) shows what has been
 checked and how.
 
-PEx Easy models populations for health technology assessment. It is not
+PExEasy models populations for health technology assessment. It is not
 meant for decisions about the care of individual patients.
 
 ## Report a problem
@@ -115,54 +114,65 @@ or confidential models there: show the problem with an example
 
 **In private**, for anything that cannot be public: `r private`
 
-Please give the version (in the app, *Help* > *About PEx Easy*; in R,
+Please give the version (in the app, *Help* > *About PExEasy*; in R,
 `packageVersion("PExEasy")`), whether you used the web version, the app in
 R or the R functions, and the steps that lead to the problem.
 
-## Who made PEx Easy
+## Who made PExEasy
 
-PEx Easy was made by Claude, from the ideas of Muhammad Aaqib Shamim. It
-includes the code of
+PExEasy was made by Claude, from the ideas of Muhammad Aaqib Shamim. Its
+patient-level simulations run on an adapted version of
 [WARDEN](https://CRAN.R-project.org/package=WARDEN), by Javier Sanchez
 Alvarez, with contributions from Gabriel Lemyre and Valerie Aponte Ribero,
-who are credited as its authors. They have not made or reviewed PEx Easy,
-and the changes PEx Easy makes to WARDEN's code are its own.
+who are credited as its authors. They have not made or reviewed PExEasy,
+and the changes PExEasy makes to WARDEN's code are its own.
 
 ## License and credits
 
-PEx Easy is free software under the [GNU General Public
+PExEasy is free software under the [GNU General Public
 License](../LICENSE.html), version 3 or later, as WARDEN is: you can use,
-share and change it under its terms.
+share and change it under its terms. PExEasy builds on the work of others:
 
-- [WARDEN](https://CRAN.R-project.org/package=WARDEN) 2.0.6 runs PEx Easy's
-  patient-level simulations. PExEasy includes its code, changed so that each
-  simulated patient draws random numbers from a stream of its own, which
-  gives other numbers than WARDEN's, and so that a simulation stops with an
-  error when a patient has more than 100,000 events in a strategy.
-- PEx Easy reimplements methods published by others, so that it also runs
-  in a browser: the reconstruction of patient data from Kaplan-Meier curves
-  of Guyot and colleagues (2012), the regression splines of mgcv for the
-  EVPPI of Strong and colleagues (2014), the correlated draws of heemod and
-  the survival distributions of flexsurv.
+- **WARDEN, for patient-level simulations alone.** PExEasy includes the
+  code of [WARDEN](https://CRAN.R-project.org/package=WARDEN) 2.0.6 and
+  adapts it: each simulated patient draws random numbers from a stream of
+  its own, which gives other numbers than WARDEN's; a simulation stops with
+  an error when a patient has more than 100,000 events in a strategy; and
+  WARDEN's article on a Markov model counts each cycle once. PExEasy's
+  simulation models also check their values before they reach WARDEN's
+  compiled code. The Markov models, partitioned survival models, decision
+  trees and their analyses are PExEasy's own code.
+- **R packages.** The app is built with shiny, bslib and jsonlite, and its
+  compiled parts with Rcpp; the web version runs R in the browser with
+  [webR](https://docs.r-wasm.org/webr/) and
+  [Shinylive](https://posit-dev.github.io/r-shinylive/).
+- **Published methods**, written anew in PExEasy's own code so that they
+  also run in a browser: the survival distributions of flexsurv, the
+  reconstruction of patient data from Kaplan-Meier curves of Guyot and
+  colleagues (2012), the EVPPI by regression of Strong and colleagues (2014)
+  with the splines of mgcv and the settings of voi, and the correlated
+  draws of heemod.
   [COPYRIGHTS](https://github.com/aaqibsh/PExEasy/blob/main/inst/COPYRIGHTS)
   gives the details.
-- The app is built with shiny, bslib and jsonlite, and the web version runs
-  R in the browser with [webR](https://docs.r-wasm.org/webr/) and
-  [Shinylive](https://posit-dev.github.io/r-shinylive/).
+- **Checks.** PExEasy's results are compared with published models and
+  with eleven R packages (WARDEN, heemod, hesim, flexsurv, flexsurvcure,
+  survHE, dampack, BCEA, mgcv, voi and rdecision) in the [validation
+  article](pexeasy_validation.html).
 
-## Cite PEx Easy
+## Cite PExEasy
 
-`citation("PExEasy")` in R gives the citations of PEx Easy and WARDEN, as
-does the [authors page](../authors.html).
+`citation("PExEasy")` in R gives the citations of PExEasy and, for its
+patient-level simulations, WARDEN, as does the [authors
+page](../authors.html).
 
-## Running PEx Easy on a server
+## Running PExEasy on a server
 
 The web version needs no server: it is a folder of files that any web host
 can serve (`tools/build_pexeasy_web.R` in the repository builds it). To run
 the app in R on a Shiny server instead, deploy `inst/pexeasy/app.R`, which
 calls `pexeasy_app()`, where PExEasy is installed.
 
-Anyone who can open the app can open a model file or a link. PEx Easy
+Anyone who can open the app can open a model file or a link. PExEasy
 refuses files and links that are malformed, nested too deeply or too large
 once unpacked, and stops a simulation with an error when a patient has more
 than 100,000 events in a strategy. A model can still be large enough to compute for minutes, such as

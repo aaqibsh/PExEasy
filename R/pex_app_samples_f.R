@@ -1,4 +1,4 @@
-# PEx Easy app: sets of samples for the PSA (D127) --------------------------------------
+# PExEasy app: sets of samples for the PSA (D127) --------------------------------------
 
 # The panel of 5. Parameters that adds and removes sets of samples. The guided
 # view hides it with the correlations: both say how the PSA draws parameters

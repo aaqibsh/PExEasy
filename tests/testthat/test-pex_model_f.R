@@ -214,7 +214,7 @@ test_that("functions that take a model warn once about names they ignore", {
   names(odd$parameters)[names(odd$parameters) == "se"] <- "SE"
   w <- testthat::capture_warnings(chk <- pex_validate(odd))
   expect_length(w, 1)
-  expect_match(w, paste0("pex_validate(): these names are not part of a PEx Easy model and are ",
+  expect_match(w, paste0("pex_validate(): these names are not part of a PExEasy model and are ",
                          "ignored: element 'parameterz'; setting 'horizon'; column 'SE' of ",
                          "'parameters'"), fixed = TRUE)
   expect_true(any(chk$severity == "error"))
@@ -229,7 +229,7 @@ test_that("pex_model() warns about the columns and settings it ignores", {
     m <- pex_model(states = c("A", "B"), strategies = "S",
                    parameters = data.frame(name = "p", value = 0.1, Dist = "beta"),
                    settings = list(n_cycles = 5, horizon = 10)),
-    paste0("pex_model(): these names are not part of a PEx Easy model and are ignored: ",
+    paste0("pex_model(): these names are not part of a PExEasy model and are ignored: ",
            "setting 'horizon'; column 'Dist' of 'parameters'."), fixed = TRUE)
   expect_identical(m$parameters$dist, "fixed")
   expect_equal(m$settings$n_cycles, 5)
@@ -264,7 +264,7 @@ test_that("pex_model() says which table of a list it cannot read", {
 
 test_that("pex_model() warns about the other columns of a table of a list", {
   expect_warning(m <- pex_model(tables = list(lt = data.frame(x = 1:2, y = 3:4, sex = "F"))),
-                 paste0("pex_model(): these names are not part of a PEx Easy model and are ",
+                 paste0("pex_model(): these names are not part of a PExEasy model and are ",
                         "ignored: column 'sex' of table 'lt'."), fixed = TRUE)
   expect_equal(m$tables$y, c(3, 4))
 })
@@ -467,7 +467,7 @@ test_that("the version, type, name, description and settings of a model given in
     expect_s3_class(err, "error")
     expect_identical(conditionMessage(err), msg)
   }
-  version <- paste0("The model's 'spec_version' must be one number, the version of PEx Easy's ",
+  version <- paste0("The model's 'spec_version' must be one number, the version of PExEasy's ",
                     "model format (1).")
   for (v in list(NA_real_, NA, "1", c(1, 1), function() 1)) {
     refused(replace(x, "spec_version", list(v)), version)
@@ -1162,7 +1162,7 @@ test_that("pex_validate does not warn about normal parameters as waning_hr()'s s
     state_values = data.frame(state = "Alive", value = "utility", expression = "u"))
   below <- \(chk) sort(chk$item[grepl("below 0", chk$message)])
   expect_equal(below(pex_validate(m)), c("hr_new", "u", "wane_years"))
-  # The web version runs the PEx Easy sources alone, without WARDEN's waning_hr().
+  # The web version runs the PExEasy sources alone, without WARDEN's waning_hr().
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$", full.names = TRUE)
   skip_if(length(files) == 0, "package sources not available")
   web <- new.env(parent = as.environment("package:stats"))

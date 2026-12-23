@@ -1,8 +1,8 @@
 PExEasy: copyright and license notices
 ======================================
 
-PEx Easy's own code and documentation, everything in PExEasy that section 1
-does not list: Copyright (C) 2026 the PEx Easy authors.
+PExEasy's own code and documentation, everything in PExEasy that section 1
+does not list: Copyright (C) 2026 the PExEasy authors.
 
 PExEasy is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free
@@ -51,8 +51,8 @@ Changes made to these files for PExEasy (December 2026):
 
 - The compiled code is registered as PExEasy instead of WARDEN
   (PExEasy-package.R, and RcppExports.R and RcppExports.cpp regenerated
-  by Rcpp::compileAttributes(), which also adds the functions of PEx
-  Easy's own src/pex_signals.cpp).
+  by Rcpp::compileAttributes(), which also adds the functions of
+  PExEasy's own src/pex_signals.cpp).
 - Each simulation and each patient draws from a random number stream of
   its own (run_sim.R, run_sim_parallel.R, run_engine.R and
   run_engine_constrained.R, each with a notice at its top): from the state
@@ -85,10 +85,10 @@ Changes made to these files for PExEasy (December 2026):
 - Files were renamed or moved as listed above.
 
 
-2. Methods that PEx Easy reimplements from other work
+2. Methods that PExEasy reimplements from other work
 -----------------------------------------------------
 
-PEx Easy's own code (R/pex_*.R) reimplements in base R methods published
+PExEasy's own code (R/pex_*.R) reimplements in base R methods published
 by others, so that the app also runs in a web browser:
 
 - pex_reconstruct_ipd(): the algorithm of Guyot P, Ades AE, Ouwens MJNM,

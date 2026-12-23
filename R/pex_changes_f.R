@@ -1,4 +1,4 @@
-# The changes between two versions of a PEx Easy model (D80).
+# The changes between two versions of a PExEasy model (D80).
 
 # The columns that identify a row of each section, in the order the changes
 # list the sections. A correlation is matched by its pair of parameters in

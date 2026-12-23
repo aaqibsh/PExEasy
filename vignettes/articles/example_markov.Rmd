@@ -20,7 +20,7 @@ vignette: >
 > random numbers of its own (see `?run_sim`), so the simulations' results
 > differ from those of WARDEN's article.
 >
-> Changed by PEx Easy on 22 December 2026: the model runs with
+> Changed by PExEasy on 22 December 2026: the model runs with
 > `accum_backwards = TRUE` (see *Model Execution*). Each `cycle` event sets
 > the costs and QALYs of the cycle that has just ended, which WARDEN's
 > article counts forward, from the event to the next one, so its totals

@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_model_f.R
 \name{pex_analysis_settings}
 \alias{pex_analysis_settings}
-\title{Analysis settings saved with a PEx Easy model}
+\title{Analysis settings saved with a PExEasy model}
 \usage{
 pex_analysis_settings(
   psa_samples = 1000,

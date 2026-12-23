@@ -1,19 +1,23 @@
-// Checks the published PEx Easy website and app in one browser engine, as a
-// visitor would: the main pages answer, and the app starts from the published
-// files, opens the HIV example and shows its ICERs. The app is opened twice in
-// one browser profile, as a first visit and as a return visit. When the app
-// does not start, the check reports what the page's service worker and frames
-// were doing, with a screenshot, so that a broken app can be told apart from a
-// slow one.
+// Checks the PExEasy website and app in one browser engine, as a visitor
+// would: the main pages answer, and the app starts, opens the HIV example and
+// shows its ICERs. The app is opened twice in one browser profile, as a first
+// visit and as a return visit. When the app does not start, the check reports
+// what the page's service worker and frames were doing, with a screenshot, so
+// that a broken app can be told apart from a slow one.
 //
-//   node tools/check_pexeasy_live.js <site address ending in /> [engine] [folder]
+//   node tools/check_pexeasy_live.js <site address ending in /, or folder> [engine] [shots]
 //
-// engine is chromium, firefox or webkit (Safari's engine), chromium by default;
-// screenshots go to folder (live-check by default). Playwright must be
-// installed (npm install -g playwright, with NODE_PATH="$(npm root -g)").
-// The ICERs expected are those of the published HIV example, which
-// tools/check_pexeasy_web.R compares with R before each publication.
+// Given the address of the published site, it checks that site. Given the
+// folder of a built site (docs, with the app in docs/app), it serves the
+// folder on this computer and checks it: the website's workflow does so
+// before each publication (D157). engine is chromium, firefox or webkit
+// (Safari's engine), chromium by default; screenshots go to the folder shots
+// (live-check by default). Playwright must be installed (npm install -g
+// playwright, with NODE_PATH="$(npm root -g)"). The ICERs expected are those
+// of the HIV example, which tools/check_pexeasy_web.R compares with R before
+// a release.
 const fs = require("fs");
+const http = require("http");
 const path = require("path");
 const playwright = require("playwright");
 
@@ -52,9 +56,61 @@ async function waitUntil(what, read, check, timeout = STEP_TIMEOUT) {
   }
 }
 
+const TYPES = {
+  ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8",
+  ".ico": "image/x-icon", ".js": "text/javascript; charset=utf-8",
+  ".cjs": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".map": "application/json; charset=utf-8",
+  ".otf": "font/otf", ".png": "image/png", ".svg": "image/svg+xml", ".ttf": "font/ttf",
+  ".txt": "text/plain; charset=utf-8", ".wasm": "application/wasm",
+  ".woff": "font/woff", ".woff2": "font/woff2", ".xml": "application/xml; charset=utf-8"
+};
+
+// Serves the files in root to this computer only, at a free port.
+function serve(root) {
+  const server = http.createServer((req, res) => {
+    const answer = (status, headers) => {
+      res.writeHead(status, headers);
+      res.end();
+    };
+    if (req.method !== "GET" && req.method !== "HEAD") return answer(405);
+    let url, file;
+    try {
+      url = new URL(req.url, "http://127.0.0.1");
+      file = path.join(root, decodeURIComponent(url.pathname));
+    } catch (e) {
+      return answer(400);
+    }
+    // Nothing outside root, whatever the path says.
+    if (file.includes("\0") || (file !== root && !file.startsWith(root + path.sep))) {
+      return answer(403);
+    }
+    const send = (target) => fs.stat(target, (err, stats) => {
+      if (err) return answer(404);
+      if (stats.isDirectory()) {
+        if (!url.pathname.endsWith("/")) {
+          return answer(301, { Location: url.pathname + "/" + url.search });
+        }
+        return send(path.join(target, "index.html"));
+      }
+      res.writeHead(200, {
+        "Content-Type": TYPES[path.extname(target).toLowerCase()] || "application/octet-stream",
+        "Content-Length": stats.size
+      });
+      if (req.method === "HEAD") return res.end();
+      fs.createReadStream(target).on("error", () => res.destroy()).pipe(res);
+    });
+    send(file);
+  });
+  return new Promise((resolve, reject) => {
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
+}
+
 async function checkPages(base) {
   const wanted = [
-    ["", "PEx Easy"],
+    ["", "PExEasy"],
     ["articles/about.html", null],
     ["articles/pexeasy.html", null],
     ["articles/pexeasy_validation.html", null],
@@ -205,15 +261,20 @@ async function openApp(context, base, visit, folder, engine) {
 }
 
 (async () => {
-  const [base, engine = "chromium", folder = "live-check"] = process.argv.slice(2);
+  const [target = "", engine = "chromium", shots = "live-check"] = process.argv.slice(2);
   const engines = ["chromium", "firefox", "webkit"];
-  if (!base || !/^https:\/\/.+\/$/.test(base) || !engines.includes(engine)) {
-    console.error("usage: node tools/check_pexeasy_live.js <https address ending in /> " +
-                  "[chromium|firefox|webkit] [folder]");
+  const address = /^https:\/\/.+\/$/.test(target);
+  const folder = !address && target !== "" && fs.existsSync(target) &&
+    fs.statSync(target).isDirectory();
+  if (!(address || folder) || !engines.includes(engine)) {
+    console.error("usage: node tools/check_pexeasy_live.js <https address ending in /, or " +
+                  "folder of a built site> [chromium|firefox|webkit] [shots]");
     process.exit(2);
   }
-  fs.mkdirSync(folder, { recursive: true });
-  console.log("Checking " + base + " in " + engine);
+  fs.mkdirSync(shots, { recursive: true });
+  const server = folder ? await serve(path.resolve(target)) : null;
+  const base = folder ? "http://127.0.0.1:" + server.address().port + "/" : target;
+  console.log("Checking " + (folder ? target + ", served at " : "") + base + " in " + engine);
   try {
     await checkPages(base);
   } catch (e) {
@@ -222,13 +283,14 @@ async function openApp(context, base, visit, folder, engine) {
   const browser = await playwright[engine].launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   try {
-    if (await openApp(context, base, "first visit", folder, engine)) {
-      await openApp(context, base, "return visit", folder, engine);
+    if (await openApp(context, base, "first visit", shots, engine)) {
+      await openApp(context, base, "return visit", shots, engine);
     }
   } catch (e) {
     report(false, e.message);
   }
   await browser.close();
+  if (server) server.close();
   console.log("\n" + engine + ": " + (failed ? "FAILED" : "passed"));
   process.exit(failed ? 1 : 0);
 })();

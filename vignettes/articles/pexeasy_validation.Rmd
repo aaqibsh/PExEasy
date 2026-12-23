@@ -1,5 +1,5 @@
 ---
-title: "PEx Easy: checks against published models and other R packages"
+title: "PExEasy: checks against published models and other R packages"
 output:
   html_document:
     toc: true
@@ -46,7 +46,7 @@ show <- function(rows, reference, allowed = NULL) {
                     Strategy = rows$strategy, PEx = num(rows$pex),
                     Reference = num(rows$reference),
                     Difference = dif(rows$difference))
-  names(out)[4:5] <- c("PEx Easy", reference)
+  names(out)[4:5] <- c("PExEasy", reference)
   if (!is.null(allowed)) out[[allowed]] <- dif(rows$allowed)
   if (length(unique(out$Model)) == 1) out$Model <- NULL
   n_right <- 3 + !is.null(allowed)
@@ -71,7 +71,7 @@ cea_rows <- grepl("hesim's cost-effectiveness analysis vignette", results$model)
 ithr_rows <- grepl("hesim's individual-level model", results$model)
 ```
 
-PEx Easy is checked against published analyses, against WARDEN's own
+PExEasy is checked against published analyses, against WARDEN's own
 discrete event simulation engine, against five other R packages for health
 economic evaluation (heemod, hesim, dampack, BCEA and rdecision); for the
 expected values of partial perfect and of sample information, against mgcv,
@@ -164,7 +164,7 @@ the value of information, each compared with an exact value or with another
 package's own estimate. Each agrees if its difference from the reference is
 at most four standard errors of that difference.
 
-The limit of four comes from judging all of them together. If PEx Easy were
+The limit of four comes from judging all of them together. If PExEasy were
 exactly right, each of these numbers would still differ by more than three
 standard errors once in `r num(round(1 / p_beyond(3)))` times, so
 `r sprintf("%.2f", nrow(chance) * p_beyond(3))` of them would on average:
@@ -202,7 +202,7 @@ p = 0.17; deaths in each year, chi-squared test, p = 0.26): by chance,
 fewer patients died in year 5 than expected, 1,016 against 1,117.
 
 Two regressions fitted to the same samples are a different case: their
-estimates differ by method, not by chance, and are allowed two of PEx Easy's
+estimates differ by method, not by chance, and are allowed two of PExEasy's
 standard errors, as described with them (dampack and voi).
 
 # Published models
@@ -232,7 +232,7 @@ does: 1/3 at the first and last boundary, and alternately 2/3 and 4/3 in
 between. Simpson's 1/3 rule needs an even number of cycles; with 75 cycles
 these weights add up to 74.67 years rather than 75.
 
-PEx Easy can count the cohort at the start of each cycle, so 76 cycles counted
+PExEasy can count the cohort at the start of each cycle, so 76 cycles counted
 at their start are the tutorial's 76 boundaries, and a calculation can hold
 the weight of each boundary:
 
@@ -264,7 +264,7 @@ own <- summary(pex_run(pex_example("sick_sicker")))$incremental
 own <- own[own$status == "frontier", ]
 ```
 
-The `"sick_sicker"` example itself keeps PEx Easy's defaults (the
+The `"sick_sicker"` example itself keeps PExEasy's defaults (the
 trapezoidal correction, each cycle discounted from its start), which give
 totals about 2% (costs) and 3% (QALYs) higher than the tutorial's. The
 conclusions are the same: A is dominated, and the ICERs are
@@ -275,7 +275,7 @@ conclusions are the same: A is dominated, and the ICERs are
 
 WARDEN's article [Example for a Markov Model](example_markov.html) runs a
 four-state Markov model through WARDEN's discrete event simulation engine.
-The same model in PEx Easy:
+The same model in PExEasy:
 
 ```{r}
 states <- c("S1", "S2", "S3", "Dead")
@@ -361,9 +361,9 @@ Two conventions differ:
   article on this website counts backwards.
 - WARDEN adds up rewards continuously in time and discounts them
   continuously, so a cycle that starts at year *t* is discounted by
-  1.03^−*t*^ (as in PEx Easy) times the average discount factor within the
+  1.03^−*t*^ (as in PExEasy) times the average discount factor within the
   cycle, (1 − 1/1.03) / log(1.03) = `r format((1 - 1 / 1.03) / log(1.03), digits = 6)`.
-  The table compares PEx Easy's discounted results times this factor.
+  The table compares PExEasy's discounted results times this factor.
 
 With these, the results are the same:
 
@@ -392,7 +392,7 @@ micro_z <- max(abs(micro_rows$difference) / (micro_rows$allowed / n_se))
 ```
 
 With 20,000 people per arm (about 30 seconds) every average is within
-`r sprintf("%.1f", micro_z)` standard errors of PEx Easy's result:
+`r sprintf("%.1f", micro_z)` standard errors of PExEasy's result:
 
 ```{r, eval = FALSE}
 micro_inputs <- markov_inputs |>
@@ -429,14 +429,14 @@ show(micro_rows, "WARDEN", allowed = "Allowed (4 SE)")
 
 heemod (Filipović-Pierucci et al. 2017) reproduces the HIV and hip
 replacement models in its vignette "Reproducing Exact Results from DMHEE".
-That code was run unchanged and its results per person compared with PEx
-Easy's examples. A three-state model with age-dependent mortality, a hazard
+That code was run unchanged and its results per person compared with
+PExEasy's examples. A three-state model with age-dependent mortality, a hazard
 ratio on progression and strategy-specific costs was also built in both
 packages, with annual cycles over 40 years and monthly cycles over 20 years.
-heemod's `method = "life-table"` is PEx Easy's trapezoidal correction. With
+heemod's `method = "life-table"` is PExEasy's trapezoidal correction. With
 monthly cycles (`period = 12`), heemod gives every month of a year the same
 discount factor unless `discount()` is given `linear = TRUE`; with it, heemod
-discounts by exact time, as PEx Easy does.
+discounts by exact time, as PExEasy does.
 
 ```{r, echo = FALSE}
 show(results[results$check == "heemod" & !time_rows & !surv_rows & !psm_rows & !spline_rows &
@@ -450,9 +450,9 @@ and lamivudine apply in every cycle, costs are discounted at 6% from the
 start of the model and life years are not discounted. Its one-way analysis
 varies the relative risk, the costs of zidovudine and lamivudine and the
 discount rate, and its summary gives the ICER of each run. The vignette's
-code was run unchanged and the same model built in PEx Easy, whose one-way
-analysis varies the three parameters; the discount rate is a setting in PEx
-Easy, so its two values are scenarios. Every cost, life year and ICER
+code was run unchanged and the same model built in PExEasy, whose one-way
+analysis varies the three parameters; the discount rate is a setting in
+PExEasy, so its two values are scenarios. Every cost, life year and ICER
 agrees exactly:
 
 ```{r, echo = FALSE}
@@ -464,7 +464,7 @@ replacement model with the World Health Organization's mortality rates by
 age group and sex (heemod's cached copy) for 100 profiles of patients, whose
 age and sex it draws at random, and combines the profiles' results with
 equal and with random weights. Its code was run unchanged after
-`set.seed(2026)` and the same model built in PEx Easy, with each profile as
+`set.seed(2026)` and the same model built in PExEasy, with each profile as
 a subgroup (`pex_set_subgroups()`) and the combined results as the
 population of `pex_run_subgroups()`. The vignette's profiles replace the
 parameter `age`, which the model otherwise increases with each cycle, so a
@@ -476,7 +476,7 @@ show(results[het_rows & !profile_rows, ], "heemod")
 ```
 
 NP1 is less costly and more effective in both combinations: heemod gives
-its ICER as a negative number, where PEx Easy names the quadrant
+its ICER as a negative number, where PExEasy names the quadrant
 (dominant). The costs and QALYs of every profile in both strategies agree
 too: `r sum(results$agree[profile_rows])` of `r sum(profile_rows)`, with a
 largest relative difference of
@@ -495,11 +495,11 @@ heemod's first three vignettes were run unchanged too. "An Introduction to
 its costs and QALYs, those of cycles 1, 2 and 10 and its example of
 `rate_to_prob()` are compared. "Simple Markov Models (Homogeneous)" runs the
 HIV model of the one-way analysis vignette over 50 cycles and gives the net
-monetary benefit at four thresholds; in PEx Easy a utility of 1 in the alive
+monetary benefit at four thresholds; in PExEasy a utility of 1 in the alive
 states makes the QALYs the life years. "Time-varying Markov Models
 (Non-Homogeneous)" runs the hip replacement model with the life-table method
 and counts the cost of each strategy's operation once for everyone at the
-start, with heemod's `define_starting_values()`: in PEx Easy, a value at the
+start, with heemod's `define_starting_values()`: in PExEasy, a value at the
 start (`start_values`) of the state where everyone starts. Every number
 agrees exactly. The vignette between them, "Time-varying values", shows
 only parts of formulas and has no model to run; its time variables
@@ -515,11 +515,11 @@ were run unchanged as well, and their probabilistic analyses again with 2,000
 samples, for smaller standard errors than their 100 and 10. The first draws the parameters of the homogeneous HIV
 model: the relative risk is lognormal, the probabilities from the first state
 are a multinomial group of counts (a Dirichlet distribution) and the
-probability of death from AIDS is the share of 40 trials, binomial. In PEx
-Easy the multinomial group is a gamma parameter for each count, divided by
+probability of death from AIDS is the share of 40 trials, binomial. In
+PExEasy the multinomial group is a gamma parameter for each count, divided by
 their total, which is how heemod draws it. heemod's lognormal is given by its
-mean, PEx Easy's by its median, so the relative risk's median is
-0.509 exp(-0.173^2^/2). PEx Easy has no binomial distribution (a beta
+mean, PExEasy's by its median, so the relative risk's median is
+0.509 exp(-0.173^2^/2). PExEasy has no binomial distribution (a beta
 distribution is the usual one for a probability), so its model draws the
 share as heemod does, by the inverse of its distribution function: a uniform
 parameter looked up in a table of the binomial distribution function, whose
@@ -531,19 +531,19 @@ The second reads a hip replacement model from heemod's files: states,
 transition probabilities, parameters with their one-way ranges and PSA
 distributions, options, a table of eight weighted profiles and an Excel
 table of mortality rates by age group and sex. These are the sections of a
-PEx Easy model, with calculations for the parameters that are formulas, two
+PExEasy model, with calculations for the parameters that are formulas, two
 lookup tables for the mortality rates (`lookup()` takes the rate of the
 largest age at or below the age, as heemod's `look_up(bin = TRUE)` does) and
 a subgroup for each profile. Two things are written differently. heemod's
-one-way analysis varies `rr`, a formula (`exp(np1)`); PEx Easy varies
+one-way analysis varies `rr`, a formula (`exp(np1)`); PExEasy varies
 parameters, so two scenarios replace the formula with the vignette's bounds.
 The PSA's distributions are centered away from the base case (lngamma 0.27
 against 0.374, agecoef -0.04 against -0.0367, and `rr` binomial with 0.12
-and 500 trials against exp(np1) = 0.261), whereas PEx Easy centers each
+and 500 trials against exp(np1) = 0.261), whereas PExEasy centers each
 distribution on its parameter's value, so the PSA is that of a copy of the
 model with the PSA's means. The profiles code women as 2, which heemod's
 mortality look-up reads as women and the revision hazard, whose coefficient
-is a man's, as twice a man; PEx Easy keeps this as it is. The base cases,
+is a man's, as twice a man; PExEasy keeps this as it is. The base cases,
 every one-way run, the weighted profiles and every profile agree exactly:
 
 ```{r, echo = FALSE}
@@ -575,7 +575,7 @@ group as a covariate (`set_covariates()` picks a group), and Kaplan-Meier
 curves of the same data. It combines them with a hazard ratio, an
 acceleration factor, a join (one curve up to a time, the other after it,
 conditional on survival to that time), a mixture and independent risks.
-Each curve is written in PEx Easy with what it has: the fits are
+Each curve is written in PExEasy with what it has: the fits are
 `pex_survival_fit()`'s parameters and formulas, one per group; a
 Kaplan-Meier curve is a lookup table, the key 0 with the value 1 and then
 each time of `survfit()` with the survival after it, since `lookup()` takes
@@ -630,7 +630,7 @@ j_times <- tapply(results$quantity[j_curve_rows], results$strategy[j_curve_rows]
 j_curves$times <- paste(j_times[j_curves$curve],
                         ifelse(j_curves$curve == "surv_dist_1", "years", "days"))
 j_curves$largest <- dif(j_largest[j_curves$curve])
-names(j_curves) <- c("Curve", "heemod", "PEx Easy", "Times", "Largest difference")
+names(j_curves) <- c("Curve", "heemod", "PExEasy", "Times", "Largest difference")
 knitr::kable(j_curves, row.names = FALSE)
 ```
 
@@ -687,7 +687,7 @@ Kaplan-Meier curve at 730 days, within the follow-up of 1,227 days. The
 second survival vignette, "Survival Models Part 2 - PSA", draws curves for
 a probabilistic analysis with `resample_surv()`, which refits a curve by
 least squares to the empirical distribution function of draws from it, or
-refits a fit to bootstrap samples of its data. PEx Easy draws a fit's
+refits a fit to bootstrap samples of its data. PExEasy draws a fit's
 coefficients from their multivariate normal distribution, as flexsurv's
 `normboot.flexsurvreg()` does (see *Survival curves from fitted models*),
 and a Kaplan-Meier table does not vary. The methods differ, and the
@@ -702,7 +702,7 @@ patients with the standard prosthesis and 0.8 with the new one are in
 RevisionTHR at `model_time` 20 (its text says 3 and 1 patients, its code
 2.5 and 0.8). With `method = "beginning"`, heemod's count at `model_time` 20
 is the count at the start of the 20th cycle, after 19 cycles, which is
-1,000 times PEx Easy's share at 19 years. The two inputs become parameters
+1,000 times PExEasy's share at 19 years. The two inputs become parameters
 of the model of the heterogeneity vignette above, and `pex_calibrate()`
 searches as `calibrate_model()` does: from the model's values, it minimizes
 the sum of the squared differences from the targets with `optim()`'s
@@ -732,7 +732,7 @@ sst <- pex_example("sick_sicker_time")
 sst$calculations$expression[sst$calculations$name == "r_S1S2_cycle"]
 ```
 
-Because a formula uses `time_in_state`, PEx Easy follows the cohort in Sick
+Because a formula uses `time_in_state`, PExEasy follows the cohort in Sick
 by the number of cycles spent there, as the tutorial does with tunnel states
 (one copy of Sick for each cycle). Becoming Sick also costs $1,000 and 0.01
 QALYs, and dying costs $2,000, as values counted on entering those states.
@@ -746,12 +746,12 @@ The package tests build the tutorial's tunnel states by hand: Sick becomes 75
 states, one per cycle spent in it, or 10 states of which the last keeps those
 who stay, which is what `max_cycle_in_state = 10` does. For each of the three
 corrections and both discount timings, the trace and the costs, QALYs and
-life years, discounted and undiscounted, are the same as PEx Easy's to within
+life years, discounted and undiscounted, are the same as PExEasy's to within
 floating-point error.
 
 ## heemod's state_time
 
-heemod's `state_time` counts the cycles spent in a state as PEx Easy's
+heemod's `state_time` counts the cycles spent in a state as PExEasy's
 `cycle_in_state` does, starting from 1 in the first cycle, and heemod builds
 the tunnel states itself. The rate of becoming Sicker is then
 
@@ -773,7 +773,7 @@ show(results[results$check == "heemod" & time_rows, ], "heemod")
 In a WARDEN microsimulation each person carries the number of cycles spent in
 their current state, `k`, which restarts at 1 when they move. As in the
 microsimulation above, each person moves once a year and is counted in the
-state they start the year in (PEx Easy's correction `"start"`). Becoming Sick
+state they start the year in (PExEasy's correction `"start"`). Becoming Sick
 or dying adds the one-off cost or QALY loss at that moment, as WARDEN's
 instant rewards:
 
@@ -844,9 +844,9 @@ sst_micro <- run_sim(
 WARDEN discounts continuously. As in the cohort comparison, a year of ongoing
 costs and QALYs gets the extra factor (1 − 1/1.03) / log(1.03). A one-off
 value, which happens when people move at the end of a year, is discounted to
-that moment, by 1/1.03 more than the year's start, whereas PEx Easy discounts
+that moment, by 1/1.03 more than the year's start, whereas PExEasy discounts
 it with the cycle in which it happens (from the start of the cycle here). The
-table compares PEx Easy's results with these factors.
+table compares PExEasy's results with these factors.
 
 ```{r, include = FALSE}
 sst_rows <- results[results$check == "WARDEN microsimulation, time in state", ]
@@ -854,7 +854,7 @@ sst_z <- max(abs(sst_rows$difference) / (sst_rows$allowed / n_se))
 ```
 
 With 10,000 people per arm (about four minutes), every average is within
-`r sprintf("%.1f", sst_z)` standard errors of PEx Easy's result:
+`r sprintf("%.1f", sst_z)` standard errors of PExEasy's result:
 
 ```{r, echo = FALSE}
 show(sst_rows, "WARDEN", allowed = "Allowed (4 SE)")
@@ -881,7 +881,7 @@ show(results[start_rows, ], "heemod")
 
 # Patient-level simulations
 
-A patient-level simulation in PEx Easy (`pex_model(type = "des")`) is
+A patient-level simulation in PExEasy (`pex_model(type = "des")`) is
 translated into a model for WARDEN's `run_sim()`, which simulates the
 patients. Three kinds of check cover it: WARDEN's own examples run by their
 own code, expected values known in closed form, and a multi-state model
@@ -891,8 +891,8 @@ that flexsurv and hesim also compute.
 
 WARDEN's vignette "Example for a Sick-Sicker-Dead model" (example_ssd) is
 the example `pex_example("warden_ssd")`. The vignette's code, run unchanged
-by WARDEN with the same number of patients, gives the same patients as PEx
-Easy's model, because the translation keeps the vignette's statements in
+by WARDEN with the same number of patients, gives the same patients as
+PExEasy's model, because the translation keeps the vignette's statements in
 their order and WARDEN gives each patient the same random numbers in both.
 Every number is identical:
 
@@ -920,11 +920,11 @@ show(ssd_scen, "WARDEN")
 ```
 
 The vignette's one-way and scenario code leaves out the discount rates, so
-WARDEN's default of 3% applies there instead of the base case's 3.5%. PEx
-Easy keeps the model's rates in every run, and the comparison runs the
+WARDEN's default of 3% applies there instead of the base case's 3.5%.
+PExEasy keeps the model's rates in every run, and the comparison runs the
 vignette's model with them.
 
-Two more of WARDEN's articles are examples of PEx Easy. "Example for a
+Two more of WARDEN's articles are examples of PExEasy. "Example for a
 Markov Model" (example_markov) runs a four-state Markov model as a
 simulation of one patient whose attributes hold the state membership: an
 event each year multiplies them by the strategy's transition matrix and
@@ -947,7 +947,7 @@ one-way ranges and two scenarios in one table. It is
 `pex_example("warden_inputs")`, in which these are the parameters'
 columns and the model's scenarios. WARDEN's own one-way runs (each
 parameter at its `DSA_min`, then each at its `DSA_max`) and scenarios agree
-with PEx Easy's one-way runs and scenarios to the last digit:
+with PExEasy's one-way runs and scenarios to the last digit:
 
 ```{r, echo = FALSE}
 inp_rows <- sim_rows[startsWith(sim_rows$model, "inputs_selector"), ]
@@ -962,7 +962,7 @@ of the one-way runs also agree exactly (the largest difference is
 (example_ssd_stream) draws each patient's times from two streams of random
 numbers and, for some patients who become sicker, moves the time of death
 to another curve with a luck adjustment, which replaces the last number
-drawn from a stream. In PEx Easy, `pex_example("warden_ssd_stream")`, a
+drawn from a stream. In PExEasy, `pex_example("warden_ssd_stream")`, a
 stream is an item whose formula is `random_stream(100)`, `draw_n()` takes
 its next number and the action `set_random_n` replaces its last one. The
 base case, the one-way runs and the two scenarios (the article's model run
@@ -982,7 +982,7 @@ twelve events: the end of the disease-free time on treatment, remission
 and a possible recurrence or an early metastasis, progression to a second
 line, and adverse events, each of which brings death forward by 1.5 months.
 Its first events depend on the patient: a patient in remission has the
-times of metastatic disease only if alive at the recurrence. In PEx Easy,
+times of metastatic disease only if alive at the recurrence. In PExEasy,
 `pex_example("warden_ebc")`, these are rows at the start with conditions,
 in the article's order; the number of adverse events is drawn from a
 stream at the end of treatment and at the start of the second line, and
@@ -1030,7 +1030,7 @@ the model's patient data, read with `patient_value("SEX")` and
 `patient_value("AGE")`, the seeds are written with `paste0()` as in the
 article, the time of progression starts as `NA`, and the coefficients of
 the fits are parameters, to 17 digits. The article draws the sex and age
-without a seed, so PEx Easy draws them once with a fixed one and gives the
+without a seed, so PExEasy draws them once with a fixed one and gives the
 same values to the article's code. The model keeps the article's choices,
 which its description notes: the rate of adverse events is about 1.05 or
 1.18 a year where the comment describes probabilities of 0.05 and 0.15
@@ -1201,8 +1201,8 @@ secondary events, through restricted cubic splines, which the article's
 functions evaluate month by month in `adj_val()` with `vectorized_f =
 TRUE`. In `pex_example("warden_scotcvd")` a spline is a matrix of the
 coefficients of its segments, whose rows `findInterval()` picks in a
-formula of the time, and `adj_val()` takes `vectorized = TRUE`, which PEx
-Easy writes as `vectorized_f = TRUE` with a check that the formula gives one
+formula of the time, and `adj_val()` takes `vectorized = TRUE`, which
+PExEasy writes as `vectorized_f = TRUE` with a check that the formula gives one
 value for each time and no missing value. The article reads its
 coefficients from a workbook with readxl, which PExEasy does not use; the
 tests hold a copy of the workbook's values`r scot_sheet_text`. With the
@@ -1216,10 +1216,10 @@ WARDEN's `extract_from_reactions()` lists what the reactions to each event
 change by reading their code: each item or event that a statement assigns,
 schedules or moves, and whether the statement is inside a condition. The
 article example_ssd suggests drawing from it how events affect each other
-and which events change each item. PEx Easy's reactions are rows rather
+and which events change each item. PExEasy's reactions are rows rather
 than code, so `pex_event_effects()` reads the rows, and `pex_diagram_svg()`
 draws the events of a strategy, with an arrow for each event that another
-schedules, moves or removes. Read by WARDEN's function, the code PEx Easy
+schedules, moves or removes. Read by WARDEN's function, the code PExEasy
 writes for the reactions of each example, and for the start of each
 strategy, has the rows `pex_event_effects()` gives, with WARDEN's names for
 an end (`curtime <- Inf`) and for a random number set
@@ -1246,7 +1246,7 @@ values up by time point in the order in which the time points first appear
 in its patient data, and fills the totals in by position. When no patient
 has an event at time 0, every running total therefore moves one time point
 earlier, and when only some patients start late, the totals before the end
-are wrong; only the final total is always right. PEx Easy instead shares
+are wrong; only the final total is always right. PExEasy instead shares
 each patient's values between the years itself, from WARDEN's patient data:
 a value counted over time by its time in each year (discounted as WARDEN
 discounts it), a value counted per cycle by its cycles that start in each
@@ -1254,7 +1254,7 @@ year, and a value counted at an event in the year of the event. Year k runs
 from time k − 1 up to k, so a value counted at an event at exactly time k
 falls in year k + 1, while WARDEN counts it by time k. In WARDEN's examples,
 every patient has an event at time 0, so WARDEN's running totals are right.
-PEx Easy's, plus the values counted at events at exactly time k, agree with
+PExEasy's, plus the values counted at events at exactly time k, agree with
 them at every whole year, in total (costs, QALYs and life years, discounted
 and undiscounted) and for each cost outcome. Each running total compared is
 the one at the year where the two differ most:
@@ -1277,7 +1277,7 @@ yearly monitoring visits of the reworked colon cancer model do, from 0.63
 years (after 11 treatment cycles of 3 weeks), WARDEN discounts a visit at
 1.63 years as if it were at 1 year, and so on. Its discounted running
 totals of these costs, even the last one, are then higher than its own
-results, to which PEx Easy's years add up. The discounted costs of that
+results, to which PExEasy's years add up. The discounted costs of that
 model are therefore left out of this comparison, while their undiscounted
 running totals, which count the same visits, agree.
 
@@ -1341,7 +1341,7 @@ standard errors.
 An illness-death model in continuous time has three Weibull hazards: from
 Healthy to Sick (shape 1.3, scale 8) and to Dead (shape 1.1, scale 25), and
 from Sick to Dead (shape 1.6, scale 12), all in the time since the start
-("clock forward"). In PEx Easy, each patient's times to Sick and to death
+("clock forward"). In PExEasy, each patient's times to Sick and to death
 are drawn at the start; when a patient becomes Sick, their time of death is
 drawn again from the Sick-to-Dead curve, given that they are alive, with
 WARDEN's `qcond_weibull()`:
@@ -1431,7 +1431,7 @@ hesim (Incerti and Jansen 2021) builds the same HIV model in its vignette
 "Time inhomogeneous Markov cohort models", the latter for a mixed cohort of
 men and women aged 55 to 75. The vignettes draw their parameters at random;
 the check uses their expected values (`fixed()` distributions), and women
-aged 60 as in PEx Easy's example. Two settings match PEx Easy's conventions:
+aged 60 as in PExEasy's example. Two settings match PExEasy's conventions:
 
 - hesim discounts continuously, so an annual rate of 6% is entered as
   `dr = log(1.06)`. With `dr = 0.06` the discounted costs are about 1% lower.
@@ -1447,11 +1447,11 @@ show(results[results$check == "hesim" & !by_state_rows & !psm_rows & !spline_row
 
 ## Results by health state
 
-hesim also reports the costs and QALYs of each health state, which PEx Easy
+hesim also reports the costs and QALYs of each health state, which PExEasy
 gives with `pex_by_state()`. hesim leaves out the death state, which has no
 costs or QALYs in these models. The hip replacement model's prosthesis cost
 falls in the first state in both tools: hesim counts it at time 0 (its
-`"starting"` method), PEx Easy at the start of the first cycle, when the
+`"starting"` method), PExEasy at the start of the first cycle, when the
 whole cohort is in that state.
 
 ```{r, echo = FALSE}
@@ -1463,12 +1463,12 @@ show(results[by_state_rows & !psm_rows, ], "hesim")
 The risk of revision in the hip replacement model comes from a Weibull
 regression. hesim's vignette draws its five coefficients together from a
 multivariate normal distribution with their covariance matrix (Briggs et al.
-2006), and the other parameters from beta and gamma distributions. PEx
-Easy's example has the same distributions: each coefficient is a normal
+2006), and the other parameters from beta and gamma distributions.
+PExEasy's example has the same distributions: each coefficient is a normal
 parameter with its standard error, and the ten correlations between them
-come from the covariance matrix (`cov2cor()`). PEx Easy samples correlated
+come from the covariance matrix (`cov2cor()`). PExEasy samples correlated
 parameters with a Gaussian copula, so normal parameters with correlations
-are multivariate normal. The coefficients of 20,000 PEx Easy samples have
+are multivariate normal. The coefficients of 20,000 PExEasy samples have
 the published standard errors and correlations, up to sampling error (the
 standard error of a sample correlation is (1 − *r*^2^)/√20,000, 0.007 for a
 correlation near 0):
@@ -1484,19 +1484,19 @@ knitr::kable(data.frame(
   Quantity = c(paste("SE of", coefs), paste("Correlation of", cr$parameter_1, "and",
                                             cr$parameter_2)),
   Published = c(signif(coef_par$se, 4), sprintf("%.3f", cr$correlation)),
-  "PEx Easy samples" = c(signif(apply(draws, 2, sd), 4), sprintf("%.3f", cor(draws)[pairs])),
+  "PExEasy samples" = c(signif(apply(draws, 2, sd), 4), sprintf("%.3f", cor(draws)[pairs])),
   check.names = FALSE), align = "lrr")
 ```
 
 Both models were then run with 5,000 samples: hesim with its own random
-draws, PEx Easy with its seeded samples. Their summaries are random, so they
+draws, PExEasy with its seeded samples. Their summaries are random, so they
 agree when they differ by less than four standard errors of the
 difference:
 
 ```{r, echo = FALSE}
 psa_rows <- results[results$check == "hesim PSA" & !spline_rows & !mlogit_rows, ]
 knitr::kable(data.frame(Quantity = psa_rows$quantity, Strategy = psa_rows$strategy,
-                        "PEx Easy" = num(psa_rows$pex), hesim = num(psa_rows$reference),
+                        "PExEasy" = num(psa_rows$pex), hesim = num(psa_rows$reference),
                         Difference = dif(psa_rows$difference),
                         "Allowed (4 SE)" = dif(psa_rows$allowed), check.names = FALSE),
              row.names = FALSE, align = "llrrrr")
@@ -1522,7 +1522,7 @@ standard deviation of the incremental cost of
 
 Evidence often comes as samples rather than as distributions: the posterior
 samples of a network meta-analysis, or bootstrap samples of a regression.
-hesim takes such samples with `custom()`, and PEx Easy as a set of samples
+hesim takes such samples with `custom()`, and PExEasy as a set of samples
 (`pex_set_samples()`): in each sample of the PSA, the parameters of a set
 take the values of one of its samples together. hesim drew 2,000 samples of
 the hip replacement model's uncertain parameters from the vignette's
@@ -1550,7 +1550,7 @@ by state and drug costs by strategy. Its code was run with a seed before the
 patients are drawn, the coefficients fixed (`uncertainty = "none"`) and the
 state values at their means.
 
-PEx Easy builds the same model from the two fits with formulas. Each
+PExEasy builds the same model from the two fits with formulas. Each
 equation's linear predictor is a calculation of the coefficients
 (parameters), the patient's sex and the values of the spline basis at the
 patient's age, which the fit's own basis gives (its `predvars`); the
@@ -1571,9 +1571,9 @@ so the basis values are numbers: in neither tool does a patient's age move
 along the spline during the 20 years.
 
 Two conventions differ. hesim discounts continuously, so `dr = 0.03` is an
-annual rate of exp(0.03) − 1 = 3.05% in PEx Easy. And hesim integrates over
+annual rate of exp(0.03) − 1 = 3.05% in PExEasy. And hesim integrates over
 the cycle boundaries by the trapezoid rule, discounting each boundary at its
-own time, which is the mean of its left and right Riemann sums: PEx Easy's
+own time, which is the mean of its left and right Riemann sums: PExEasy's
 runs with `correction` and `discount_timing` both `"start"`, or both
 `"end"`. The shares in each state of the first patient at each cycle
 boundary, the costs and QALYs of each patient (the mean of the two runs) and
@@ -1602,13 +1602,13 @@ show(results[ml_share_rows | ml_patient_rows, ], "hesim")
 
 The vignette's PSA draws each regression's coefficients from a multivariate
 normal distribution with the covariance matrix of the fit (`vcov()`), the
-utilities from beta and the medical costs from gamma distributions. In PEx
-Easy the coefficients are normal parameters with the standard errors and
+utilities from beta and the medical costs from gamma distributions. In
+PExEasy the coefficients are normal parameters with the standard errors and
 correlations of the same matrix, set with `pex_set_covariance()`, which the
 Gaussian copula makes the same multivariate normal distribution; the
 utilities and medical costs are beta and gamma parameters with the means and
 standard errors of the vignette's tables. Both tools ran 5,000 samples for
-the first patient, PEx Easy its two runs with one seed, so that each sample
+the first patient, PExEasy its two runs with one seed, so that each sample
 is the mean of the same draws:
 
 ```{r, echo = FALSE}
@@ -1626,9 +1626,9 @@ expected net monetary benefit (the acceptability frontier) and the EVPI;
 intervals of the incremental costs and QALYs, the ICER, the mean incremental
 net monetary benefit and the probability that it is positive. The vignette
 summarizes random numbers drawn for the purpose; here both tools were given
-the same samples, a 1,000-sample PSA of PEx Easy's Sick-Sicker example (four
+the same samples, a 1,000-sample PSA of PExEasy's Sick-Sicker example (four
 strategies, standard of care the comparator), at thresholds from 0 to
-200,000 by 10,000. In PEx Easy, `pex_ceac()` gives the probabilities and the
+200,000 by 10,000. In PExEasy, `pex_ceac()` gives the probabilities and the
 frontier, `pex_evpi()` the EVPI and `summary()` of the PSA the rest, at each
 threshold through its `wtp` argument. Both tools take the 95% intervals
 between R's default quantiles, so all `r sum(cea_rows)` numbers agree
@@ -1649,7 +1649,7 @@ show(results[cea_detail, ], "hesim")
 
 The vignette ends with the expected value of individualized care, the gain
 from choosing the best strategy in each subgroup rather than one strategy
-for everyone. It needs a PSA of each subgroup, which PEx Easy does not run:
+for everyone. It needs a PSA of each subgroup, which PExEasy does not run:
 its PSA is of the base case or of one scenario.
 
 ## Individual patients in continuous time
@@ -1668,7 +1668,7 @@ year. The vignette draws 500 samples of the parameters for a PSA of 1,000
 patients; as in the other hesim checks, the parameters here take their
 expected values.
 
-In PEx Easy, the model is a patient-level simulation. Each patient's time
+In PExEasy, the model is a patient-level simulation. Each patient's time
 of death is drawn at the start from the operative mortality, and drawn
 again from the new rate whenever the patient changes state and at each
 change of age band (5, 15 and 25 years after the start): as the rates are
@@ -1696,9 +1696,9 @@ and `rr_scale` is an item, the Weibull regression's scale for a woman aged 60,
 discounts continuously, so its rates of 0.06 for costs and 0.015 for QALYs
 are entered as annual rates of exp(0.06) − 1 and exp(0.015) − 1. hesim
 simulates 1,000,000 patients (`IndivCtstm`, with
-`sim_disease(max_t = 60, max_age = 120)`) and PEx Easy 200,000. The limit
+`sim_disease(max_t = 60, max_age = 120)`) and PExEasy 200,000. The limit
 is four standard errors of the difference between the two simulations; for
-the revisions per patient, which PEx Easy counts over all its patients, its
+the revisions per patient, which PExEasy counts over all its patients, its
 standard error comes from the spread of hesim's patients' counts:
 
 ```{r, echo = FALSE}
@@ -1708,12 +1708,12 @@ show(results[ithr_rows, ], "hesim", allowed = "Allowed (4 SE)")
 WARDEN 2.0.6 seeds its patients so that the first random numbers of
 consecutive patients are related. With those seeds, this model gave 6%
 (Standard) and 12% (NP1) more revisions than hesim and 2% higher costs with
-the standard prosthesis. With 100,000 patients in PEx Easy and 400,000 in
+the standard prosthesis. With 100,000 patients in PExEasy and 400,000 in
 hesim, the standard prosthesis's costs and revisions were 4.0 and 3.7
 standard errors of the difference above hesim's, close to the limit; with
 the numbers of patients here, the costs and revisions of both prostheses
 would be 4.6 to 5.3 standard errors above hesim's, and the check would
-fail. PEx Easy's copy of WARDEN gives each patient a stream of random
+fail. PExEasy's copy of WARDEN gives each patient a stream of random
 numbers of its own (see `?run_sim`), and the numbers agree.
 
 # Partitioned survival
@@ -1728,7 +1728,7 @@ its scale by *hr*^1/*a*^). Neither package has values on entering a state,
 so the example's one-off cost of dying is left out. All three tools evaluate
 the curves at the monthly cycle boundaries.
 
-With heemod, PEx Easy's trapezoidal rule and discounting from the start of
+With heemod, PExEasy's trapezoidal rule and discounting from the start of
 each cycle are `method = "life-table"` and `discount(..., period = 12,
 linear = TRUE)`, as for the Markov models. heemod discounts only values that
 change from cycle to cycle, so the costs and utilities are entered as
@@ -1740,9 +1740,9 @@ show(results[psm_rows & results$check == "heemod", ], "heemod")
 ```
 
 hesim discounts the cohort at each cycle boundary at its own time, so its
-trapezoidal rule (`integrate_method = "trapz"`) matches PEx Easy's without
+trapezoidal rule (`integrate_method = "trapz"`) matches PExEasy's without
 discounting only. With discounting, the check counts each cycle at its start
-(`"riemann_left"`, PEx Easy's correction `"start"`). hesim's costs are rates
+(`"riemann_left"`, PExEasy's correction `"start"`). hesim's costs are rates
 per year: 12 times the monthly costs. The costs, QALYs and life years of
 each state, and the shares of the cohort in each state after 5 and 10
 years, are compared too.
@@ -1756,7 +1756,7 @@ show(results[share_rows, ], "hesim")
 
 When a curve is above the curve of a later state, for example extrapolated
 progression-free survival above overall survival, the shares are not
-defined, and the three tools differ. PEx Easy lowers the curve to the later
+defined, and the three tools differ. PExEasy lowers the curve to the later
 one, so that progression-free survival never exceeds overall survival.
 hesim raises the later curve instead and keeps progression-free survival.
 heemod keeps both curves and sets the share in the progressed state to 0, so
@@ -1768,7 +1768,7 @@ cross at the cycle boundaries.
 Royston and Parmar's flexible parametric models (2002), flexsurv's
 `flexsurvspline()`, make a natural cubic spline of log time the log
 cumulative hazard, the log cumulative odds or the probit of the survival.
-PEx Easy's `surv_spline()`, `surv_spline_odds()` and `surv_spline_normal()`,
+PExEasy's `surv_spline()`, `surv_spline_odds()` and `surv_spline_normal()`,
 and the `tp_` forms, take the coefficients and the knots of such a fit, each
 written as `c(...)`. The package tests compare them with flexsurv's
 `psurvspline()` on the three scales with 0, 1 and 3 internal knots.
@@ -1779,7 +1779,7 @@ the hazard scale with one internal knot and on the odds scale with two, the
 strategy being a covariate, which shifts gamma0. The partitioned survival
 model has the three strategies, monthly cycles over 20 years, a drug cost
 while progression-free, a cost of care in each state, and utilities of 0.8
-and 0.65. In PEx Easy the coefficients and the knots are parameters, and
+and 0.65. In PExEasy the coefficients and the knots are parameters, and
 the curve of the first new strategy's progression-free state reads
 `surv_spline(time, c(pfs_gamma0 + pfs_new1, pfs_gamma1, pfs_gamma2),
 c(pfs_k0, pfs_k1, pfs_k2))`. heemod has the same numbers in
@@ -1802,7 +1802,7 @@ agree within four standard errors of their difference:
 ```{r, echo = FALSE}
 sp_psa_rows <- results[spline_rows & results$check == "hesim PSA", ]
 knitr::kable(data.frame(Quantity = sp_psa_rows$quantity, Strategy = sp_psa_rows$strategy,
-                        "PEx Easy" = num(sp_psa_rows$pex), hesim = num(sp_psa_rows$reference),
+                        "PExEasy" = num(sp_psa_rows$pex), hesim = num(sp_psa_rows$reference),
                         Difference = dif(sp_psa_rows$difference),
                         "Allowed (4 SE)" = dif(sp_psa_rows$allowed), check.names = FALSE),
              row.names = FALSE, align = "llrrrr")
@@ -1877,7 +1877,7 @@ be matched.
 
 # Curves from fitted models
 
-`pex_survival_fit()` reads a curve fitted with flexsurv and writes PEx Easy
+`pex_survival_fit()` reads a curve fitted with flexsurv and writes PExEasy
 parameters, with the standard errors and correlations of the fit, and the
 formulas of the curve for each covariate pattern. Each of the eight
 distributions of flexsurv's `flexsurvreg()` and the three scales of
@@ -1926,9 +1926,9 @@ fs_psa_tab <- do.call(rbind, lapply(split(fs_psa, factor(paste(fs_key, fs_psa$st
   is_mean <- grepl(": mean of", g$quantity)
   data.frame(Curve = sub(": (mean|SD) of.*", "", g$quantity[1]), Group = g$strategy[1],
              Years = sub(".* at ([0-9]+) years?$", "\\1", g$quantity[1]),
-             "Mean, PEx Easy" = num(signif(g$pex[is_mean], 6)),
+             "Mean, PExEasy" = num(signif(g$pex[is_mean], 6)),
              "Mean, flexsurv" = num(signif(g$reference[is_mean], 6)),
-             "SD, PEx Easy" = num(signif(g$pex[!is_mean], 6)),
+             "SD, PExEasy" = num(signif(g$pex[!is_mean], 6)),
              "SD, flexsurv" = num(signif(g$reference[!is_mean], 6)), check.names = FALSE)
 }))
 if (length(unique(fs_psa_tab$Curve)) > 1) {
@@ -1981,9 +1981,9 @@ cure_psa_tab <- do.call(rbind, lapply(split(cure_psa, factor(cure_key, unique(cu
   is_mean <- grepl(": mean of", g$quantity)
   data.frame(Model = sub(": (mean|SD) of.*", "", g$quantity[1]), Group = g$strategy[1],
              Quantity = sub(".*: (mean|SD) of the ", "", g$quantity[1]),
-             "Mean, PEx Easy" = num(signif(g$pex[is_mean], 6)),
+             "Mean, PExEasy" = num(signif(g$pex[is_mean], 6)),
              "Mean, flexsurv" = num(signif(g$reference[is_mean], 6)),
-             "SD, PEx Easy" = num(signif(g$pex[!is_mean], 6)),
+             "SD, PExEasy" = num(signif(g$pex[!is_mean], 6)),
              "SD, flexsurv" = num(signif(g$reference[!is_mean], 6)), check.names = FALSE)
 }))
 cure_psa_tab$Model[duplicated(cure_psa_tab$Model)] <- ""
@@ -2047,7 +2047,7 @@ fit_tab <- do.call(rbind, lapply(split(fit_rows, factor(fit_key, unique(fit_key)
              "Estimates, largest difference" = dif(max(abs(g$difference[est]))),
              "Standard errors, largest relative difference" =
                dif(max(abs(g$difference[se]) / g$reference[se])),
-             "Log-likelihood, PEx Easy minus flexsurv" = dif(g$difference[ll]),
+             "Log-likelihood, PExEasy minus flexsurv" = dif(g$difference[ll]),
              check.names = FALSE)
 }))
 fit_tab$Data[duplicated(fit_tab$Data)] <- ""
@@ -2064,10 +2064,10 @@ km_rows <- results[results$check == "survfit", ]
 Two optimizers stop near the same maximum, so their estimates can differ in
 digits that the log-likelihood barely tells apart: where they differ most, for
 the `r fit_worst$curve` on the `r fit_worst_data` (by
-`r dif(abs(fit_worst$difference))`), PEx Easy's log-likelihood is
+`r dif(abs(fit_worst$difference))`), PExEasy's log-likelihood is
 `r if (fit_worst_ll >= 0) "the higher" else "the lower"`, by
 `r dif(abs(fit_worst_ll))`. The standard errors come from the curvature of
-the log-likelihood at its maximum, which PEx Easy computes by finite
+the log-likelihood at its maximum, which PExEasy computes by finite
 differences with a step scaled to each parameter: the Gompertz shape per day
 has a standard error near 6e-4, and a fixed step of 1e-3 gave standard errors
 up to 0.8% off. The Kaplan-Meier curve that `plot()` draws under the fitted
@@ -2102,7 +2102,7 @@ days, 30% of them cured and the others with a Weibull curve; and `veteran`,
 as one curve. A group changes the cure fraction and the location parameter,
 as in `flexsurvcure()` with the group in the formula and, through `anc`, on
 the location parameter. flexsurvcure fitted each model with a tight
-tolerance (`reltol = 1e-14`), from its own start and from PEx Easy's
+tolerance (`reltol = 1e-14`), from its own start and from PExEasy's
 estimates, and the fit with the higher log-likelihood is the reference: from
 its own start, flexsurvcure stops some fits at a lower maximum, such as the
 Gompertz curves on the simulated data. flexsurvcure's own standard errors
@@ -2135,7 +2135,7 @@ cure_fit_tab <- do.call(rbind, lapply(split(cure_fit_rows,
              "Estimates, largest difference" = dif(max(abs(g$difference[est]))),
              "Standard errors, largest relative difference" =
                dif(max(abs(g$difference[se]) / g$reference[se])),
-             "Log-likelihood, PEx Easy minus flexsurvcure" = dif(g$difference[ll]),
+             "Log-likelihood, PExEasy minus flexsurvcure" = dif(g$difference[ll]),
              check.names = FALSE)
 }))
 cure_fit_tab$Data[duplicated(cure_fit_tab$Data)] <- ""
@@ -2145,7 +2145,7 @@ cure_stop_rows <- results[results$check == "flexsurvcure stop", ]
 
 Where the likelihood keeps rising as a cure fraction falls towards 0, the
 maximum lies on the edge of the model, at a cure fraction of 0, where the
-estimate and its standard error are not reliable. PEx Easy lists a fit as
+estimate and its standard error are not reliable. PExEasy lists a fit as
 not converged when its best values have a cure fraction below 0.0001, naming
 the groups whose cure fraction falls, and stops it once a cure fraction
 falls below 1e-8. Here `r nrow(cure_stop_rows)` fits stop: on `bc`, the
@@ -2178,7 +2178,7 @@ curve, in days; the deaths in `colon` by treatment, in years; and survival's
 (Loprinzi et al. 1994), by sex. A group has a coefficient on gamma0, as in
 `flexsurvspline()` with the group in the formula. flexsurvspline fitted each
 curve with a tight tolerance (`reltol = 1e-14`), from its own start and from
-PEx Easy's estimates, and the fit with the higher log-likelihood is the
+PExEasy's estimates, and the fit with the higher log-likelihood is the
 reference: from its own start, it stops short of the maximum on the normal
 scale. The knots, on log time, are compared with flexsurvspline's. On the
 hazard and odds scales, the reference standard errors are those of
@@ -2218,7 +2218,7 @@ spline_tab <- do.call(rbind, lapply(split(spline_rows, factor(spline_key, unique
              "Estimates, largest difference" = dif(max(abs(g$difference[est]))),
              "Standard errors, largest relative difference" =
                dif(max(abs(g$difference[se]) / g$reference[se])),
-             "Log-likelihood, PEx Easy minus flexsurv" = dif(g$difference[ll]),
+             "Log-likelihood, PExEasy minus flexsurv" = dif(g$difference[ll]),
              check.names = FALSE)
 }))
 spline_tab$Data[duplicated(spline_tab$Data)] <- ""
@@ -2227,7 +2227,7 @@ spline_haz <- results[results$check == "flexsurv hazard" &
                         grepl("spline curves", results$model), ]
 ```
 
-PEx Easy's estimates are those of the maximum: each spline's log-likelihood
+PExEasy's estimates are those of the maximum: each spline's log-likelihood
 has at most one maximum, which its exact gradient and Hessian locate, and no
 fit here has a lower log-likelihood than flexsurvspline's by more than
 `r dif(max(0, -spline_rows$difference[spline_rows$kind == "log-likelihood"]))`.
@@ -2240,7 +2240,7 @@ hazards at five times, for each group (largest relative difference
 
 ```{r, echo = FALSE}
 fv_of <- \(model) results[results$model == model, ]
-fv_fit <- fv_of("The user guide's table of fits to bc, fitted by PEx Easy")
+fv_fit <- fv_of("The user guide's table of fits to bc, fitted by PExEasy")
 fv_read <- fv_of("The user guide's curves of bc, read from flexsurv")
 fv_medians <- fv_of("The user guide's medians of fs1")
 fv_examples <- fv_of("The supplementary examples' fs2: medians and restricted means")
@@ -2260,7 +2260,7 @@ fv_base <- fv_read[grepl("psurvspline", fv_read$quantity), ]
 # A table of compared numbers after the columns of `lead`, with the allowed
 # difference; `reference` heads the reference's column.
 fv_show <- function(lead, rows, reference = "flexsurv") {
-  out <- data.frame(lead, "PEx Easy" = num(rows$pex), Reference = num(rows$reference),
+  out <- data.frame(lead, "PExEasy" = num(rows$pex), Reference = num(rows$reference),
                     Difference = dif(rows$difference), Allowed = dif(rows$allowed),
                     check.names = FALSE)
   names(out)[ncol(lead) + 2] <- reference
@@ -2281,10 +2281,10 @@ flexsurv `r fv_version` has five vignettes: its user guide (Jackson 2016),
 "Supplementary examples of using flexsurv", "Multi-state modelling with
 flexsurv", "Calculating standardized survival measures in flexsurv" and a
 reference of its distributions, which computes nothing. The check repeats,
-on the same data, what PEx Easy can compute of the other four.
+on the same data, what PExEasy can compute of the other four.
 
 A number that depends on the cycles, such as a median, a restricted mean
-or the share of a cohort in a state, is PEx Easy's with cycles of length
+or the share of a cohort in a state, is PExEasy's with cycles of length
 *h*/2, and it is allowed twice its change from cycles of length *h*, plus
 the reference's own error where it has one. If the error is of order *p*
 of at least 1 in the cycle length, that change is 2^*p*^ − 1 times the
@@ -2311,15 +2311,15 @@ parameters and log-likelihoods at least as high:
 fv_aic <- fv_part(fv_fit, ": AIC")
 knitr::kable(data.frame(Model = sub(": .*", "", fv_ll$quantity),
                         Parameters = num(fv_part(fv_fit, ": parameters")$reference),
-                        "-2 log-likelihood, PEx Easy" = num(fv_ll$pex),
+                        "-2 log-likelihood, PExEasy" = num(fv_ll$pex),
                         "-2 log-likelihood, flexsurv" = num(fv_ll$reference),
-                        "AIC, PEx Easy" = num(fv_aic$pex), "AIC, flexsurv" = num(fv_aic$reference),
+                        "AIC, PExEasy" = num(fv_aic$pex), "AIC, flexsurv" = num(fv_aic$reference),
                         Difference = dif(fv_ll$difference), check.names = FALSE),
              row.names = FALSE, align = "lrrrrrr")
 ```
 
 flexsurv's −2 log-likelihood of fs2 is
-`r dif(-fv_fs2$difference)` above PEx Easy's, as its optimizer stops
+`r dif(-fv_fs2$difference)` above PExEasy's, as its optimizer stops
 short of the maximum at its default tolerance, so each −2 log-likelihood
 and AIC is allowed 1e-4 (the guide prints them to one decimal).
 
@@ -2351,7 +2351,7 @@ as `1 - psurvspline(5, gamma = gamma, knots = sp1$knots)`. sp1 is a spline
 on the odds scale, but `psurvspline()` takes the hazard scale unless given
 `scale = "odds"`, so this gives 0.690, the survival of another curve,
 rather than the 0.729 of `summary()`. With the scale given it gives
-`r num(fv_base$reference)`, PEx Easy's survival (difference
+`r num(fv_base$reference)`, PExEasy's survival (difference
 `r dif(fv_base$difference)`).
 
 The guide's medians of fs1 by group, from
@@ -2386,7 +2386,7 @@ fv_show(data.frame(Group = fv_examples$strategy,
 
 The multi-state vignette fits `bosms3`, the times to bronchiolitis
 obliterans syndrome (BOS) and to death of people who had lung transplants,
-with three states: No BOS, BOS and Death. In a Markov cohort of PEx Easy,
+with three states: No BOS, BOS and Death. In a Markov cohort of PExEasy,
 the curve of a transition gives the probability of moving in a cycle if
 it were the only way out of the state, as `pex_survival_fit()` writes it.
 No BOS has two ways out, to BOS and to Death, with such probabilities
@@ -2435,7 +2435,7 @@ fv_show(data.frame(Fits = sub(":.*$", "", fv_q),
 ```
 
 The clock-reset Weibull model `crwei` counts the time to death after BOS
-from the time of BOS, which PEx Easy's formulas read as the time in the
+from the time of BOS, which PExEasy's formulas read as the time in the
 state (`pex_survival_fit(crwei, clock = "time_in_state")`). flexsurv
 simulates such models (`pmatrix.simfs()`, which the vignette does not
 run); here the reference is exact, from flexsurv's hazards and survival
@@ -2458,7 +2458,7 @@ with proportional hazards (`"weibullPH"`) by `group2`, Good against Medium
 or Poor, with the group on the shape too, and shows `standsurv()`'s
 survival, hazard and restricted means for each group. With `group2` the
 only covariate, the curve standardized at a group is that group's curve,
-so PEx Easy's survival at 1 to 7 years in a partitioned survival model is
+so PExEasy's survival at 1 to 7 years in a partitioned survival model is
 `standsurv()`'s (`r nrow(fv_sep_surv)` values, the largest difference
 `r dif(max(abs(fv_sep_surv$difference)))`). The restricted means are the
 model's undiscounted life years at each horizon with a utility of 1
@@ -2474,13 +2474,13 @@ fv_show(data.frame(Group = ifelse(duplicated(fv_sep_rmst$strategy), "", fv_sep_r
 Not compared: the distributions the guide defines itself (from eha, or a
 Weibull given by its hazard functions, whose built-in form *Curves from
 fitted models* reads), most of which it does not run; hazards and hazard
-ratios, as PEx Easy shows hazards only of the curves it fits (compared in
+ratios, as PExEasy shows hazards only of the curves it fits (compared in
 *Curves fitted to data*); intervals by simulation, by the bootstrap and by
 the delta method; sp3's coefficients against `coxph()`'s; the GBSG2
 example, whose data are in TH.data; right truncation; mixtures of
 multi-state models (`flexsurvmix()`) and mstate; and survival standardized
 over the women's ages, expected survival from a life table and relative
-survival, as PEx Easy's curves are at given values of the covariates and
+survival, as PExEasy's curves are at given values of the covariates and
 `bc` has neither ages nor a life table (the vignette simulates the ages).
 
 # Two or more ways out of a state
@@ -2500,7 +2500,7 @@ cw_once <- \(x) ifelse(duplicated(x), "", x)
 
 A state with two or more ways out, such as progression and death, needs
 for each way the probability of leaving by it in a cycle while the others
-compete. Two functions of PEx Easy's formulas give it, from two kinds of
+compete. Two functions of PExEasy's formulas give it, from two kinds of
 data:
 
 - `competing_prob(p1, p2, ...)` takes each way's probability alone: that
@@ -2529,7 +2529,7 @@ transplant, 92 had one within 3 years, 23 died and 9 were still
 candidates. Their Table 3, panel C, makes each 3-year share a year's
 probability with the formula for one way out, 1 − (1 − *q*)^1/3^, which
 is `rescale_prob(q, from = 3, to = 1)`, and so projects 23.0 candidates
-at 3 years, not 9. A PEx Easy model with those probabilities, whose
+at 3 years, not 9. A PExEasy model with those probabilities, whose
 states are Candidate, Transplant and Dead, with Transplant absorbing so
 that it holds the cumulative transplants, reproduces the panel's 15
 numbers from the counts within 0.001 person (the tutorial does not say
@@ -2613,7 +2613,7 @@ named_tab <- do.call(rbind, lapply(split(named, factor(named_key, unique(named_k
   counted <- grepl(", of [0-9]+$", g$detail)
   size <- function(what) sub(".*, of ", "", g$detail[grepl(what, g$detail)])
   result <- if (!all(counted)) {
-    paste0(sub(";.*", "", g$detail), "; PEx Easy ",
+    paste0(sub(";.*", "", g$detail), "; PExEasy ",
            if (g$pex == 0) "rebuilds every person" else "misses people")
   } else if (all(g$pex == 0)) "identical" else "differ"
   data.frame(Data = if (grepl("^Bonner", g$model[1])) "Bonner trial" else "bc",
@@ -2645,7 +2645,7 @@ random_valid <- grepl("valid counts", random$quantity)
 random_tab <- data.frame(
   "Guyot's code" = sub("^Guyot's code ", "", sub(": .*", "", random$quantity)),
   Curves = as.integer(sub(".*, of ", "", random$quantity)),
-  "PEx Easy" = ifelse(random_valid,
+  "PExEasy" = ifelse(random_valid,
                       ifelse(random$pex == 0, "identical counts and patient data",
                              paste(random$pex, "curves differ")),
                       ifelse(random$pex == 0, "every person rebuilt, no count below 0",
@@ -2696,7 +2696,7 @@ natural <- function(rows, reference, reference_digits = 3) {
                     PEx = shown(rows$pex, 3), Reference = shown(rows$reference, reference_digits),
                     Difference = fixed(rows$difference), Allowed = fixed(rows$allowed),
                     check.names = FALSE)
-  names(out)[3:4] <- c("PEx Easy", reference)
+  names(out)[3:4] <- c("PExEasy", reference)
   out
 }
 bonner_tab <- natural(results[results$check == "Guyot published", ], "Published",
@@ -2724,22 +2724,22 @@ takes one branch at each chance node and ends at an end node; a strategy's
 expected cost and QALYs add up the values of the nodes, each weighted by the
 probability of reaching it. rdecision (Sims et al. 2026) builds decision
 trees from nodes and edges. Its three vignettes of decision trees were run
-unchanged, without their plots, and the same trees were built in PEx Easy:
+unchanged, without their plots, and the same trees were built in PExEasy:
 
 - "Introduction to the construction of decision trees" (DT00): a diet or an
   exercise programme, after which those whose programme fails need a stent,
   which costs 0.05 QALYs;
 - "Elementary decision tree (Evans 1997)" (DT01): a migraine attack treated
   with oral sumatriptan or with caffeine/ergotamine (Evans et al. 1997),
-  PEx Easy's example `pex_example("migraine_tree")`;
+  PExEasy's example `pex_example("migraine_tree")`;
 - "Decision tree with PSA (Jenks 2016)" (DT02): a dressing with
   chlorhexidine (Tegaderm) or a standard dressing for a catheter, which may
   cause a bloodstream infection, then a local infection, then dermatitis
   (Jenks et al. 2016). It counts costs only.
 
-rdecision puts a cost on the edge into a node, PEx Easy on the node itself,
+rdecision puts a cost on the edge into a node, PExEasy on the node itself,
 which is the same. rdecision's results by path are weighted by the
-probability of the path, while PEx Easy's `paths` give each path's
+probability of the path, while PExEasy's `paths` give each path's
 probability and values, so the comparisons multiply them. The results of
 the three trees agree exactly:
 
@@ -2755,7 +2755,7 @@ show(trees[!tree_more, ], "rdecision")
 So do the probabilities of the ten paths of the migraine tree and their
 costs and QALYs times their probabilities, the diet tree's results with
 both probabilities of success at their 2.5% and at their 97.5% quantiles,
-two scenarios in PEx Easy, and the Tegaderm tree's costs and its 16 paths
+two scenarios in PExEasy, and the Tegaderm tree's costs and its 16 paths
 with 0.3 bloodstream infections per 1,000 catheter days, the rate of the
 thresholds below (`r sum(tree_more)` numbers; the largest relative
 difference is `r sci(max(trees$relative[tree_more]))`).
@@ -2817,7 +2817,7 @@ the relief rate. The tree of their published inputs reproduces them within
 5%, the tolerance of rdecision's vignette. The vignettes also quote two
 paths of Box 2.3 of Briggs et al. (2006), with utilities over the attack
 rather than QALYs, and the threshold hazard ratio of Jenks et al. (2016) in
-the scenario of a lower rate of bloodstream infections, which PEx Easy
+the scenario of a lower rate of bloodstream infections, which PExEasy
 gives to the published digits:
 
 ```{r, echo = FALSE}
@@ -2831,14 +2831,14 @@ show(results[tree_published, ], "Published", "Allowed")
 rdecision also builds Markov cohort models, which it calls semi-Markov
 models, from states and transitions with their costs and utilities. Its
 three vignettes of such models were run, without their diagrams, and the
-same models were built in PEx Easy:
+same models were built in PExEasy:
 
 - "Introduction to the construction of Markov models" (SM00): the
   prosthetic heart valve of Sonnenberg and Beck (1993), with 10,000 people
   in three states (Well, Disabled and Dead) over 25 yearly cycles, without
   discounting;
 - "Elementary Semi-Markov Model (Chancellor 1997)" (SM01): the HIV model of
-  Chancellor et al. (1997) as Briggs et al. (2006) give it, PEx Easy's
+  Chancellor et al. (1997) as Briggs et al. (2006) give it, PExEasy's
   example `pex_example("hiv")`, with each state's costs of direct medical
   and of community care as two inputs and lamivudine at 2,087 a year
   rather than 2,086.5;
@@ -2848,19 +2848,19 @@ same models were built in PEx Easy:
   and costs and QALYs discounted at 3.5% a year.
 
 rdecision counts the cohort at the end of each cycle and discounts each
-cycle at its end, as PEx Easy does with `correction = "end"` and
+cycle at its end, as PExEasy does with `correction = "end"` and
 `discount_timing = "end"`. Its half-cycle correction (the arguments
 `hcc.pop`, `hcc.cost` and `hcc.QALY` of `cycles()`, each `TRUE` by
 default) counts the mean of the cohort at the start and at the end of a
 cycle, as `correction = "trapezoid"` does, and discounts the cycle at its
-middle, which PEx Easy does not do. The HIV vignette corrects the cohort
-and the life years, which are not discounted, but not the costs, so PEx
-Easy's numbers come from two runs: `"end"` for the costs and `"trapezoid"`
+middle, which PExEasy does not do. The HIV vignette corrects the cohort
+and the life years, which are not discounted, but not the costs, so
+PExEasy's numbers come from two runs: `"end"` for the costs and `"trapezoid"`
 for the life years. The knee vignette corrects only the QALYs, which are
-therefore PEx Easy's `"trapezoid"` QALYs, discounted at the end of each
+therefore PExEasy's `"trapezoid"` QALYs, discounted at the end of each
 cycle, times 1.035^1/24^, the discount of half a month. rdecision puts the
 cost of an operation on the transitions into the state of the operation,
-PEx Easy in `entry_values`, counted in the cycle of the transition. With
+PExEasy in `entry_values`, counted in the cycle of the transition. With
 these, the results agree exactly:
 
 ```{r, echo = FALSE}
@@ -2879,11 +2879,11 @@ with combination therapy passes either way.
 
 Sonnenberg and Beck's Table 2, as the heart valve vignette's tests quote
 it, gives the people in each state, the utility of the cycle (the "cycle
-sum") and the cumulative utility as whole numbers. PEx Easy gives cycles 1
+sum") and the cumulative utility as whole numbers. PExEasy gives cycles 1
 and 2 to the published digits, and cycles 23 and 24 within the tolerances
 of the vignette's tests of cycle 23: 1, and 5 for the cumulative utility,
 which the paper gives as 23,752 after both cycles, where rdecision's model
-and PEx Easy's give 23,749.2 and 23,749.5 (the test of the utility of cycle
+and PExEasy's give 23,749.2 and 23,749.5 (the test of the utility of cycle
 24 takes it per person, which sets no limit):
 
 ```{r, echo = FALSE}
@@ -2899,8 +2899,8 @@ per 1,000 people, here per person. The vignette notes that its costs and
 QALYs do not match the paper's exactly; its tests allow 0.2 percentage
 points, 100 pounds and 0.25 QALYs a person (with CAS, a relative tolerance
 of 250 sets no limit on the QALYs; here it is 0.25 too), and 50 pounds and
-0.005 QALYs for the differences between the strategies, within which PEx
-Easy's numbers agree:
+0.005 QALYs for the differences between the strategies, within which
+PExEasy's numbers agree:
 
 ```{r, echo = FALSE}
 show(results[results$source == "Dong and Buxton (2006)", ], "Published",
@@ -2911,16 +2911,16 @@ Both vignettes then run a PSA without setting a seed: the HIV vignette
 1,000 times, and the knee vignette 250 times, here 2,000. The HIV vignette
 draws the relative risk of progression with combination therapy from
 rdecision's lognormal distribution given by its mean, 0.509, and its
-standard deviation; PEx Easy's lognormal is given by its median and the
+standard deviation; PExEasy's lognormal is given by its median and the
 standard deviation of its logarithm, so the comparison converts one to the
 other. Both vignettes draw each row of transition probabilities from a
 Dirichlet distribution: the HIV vignette's parameters are the counts of
-observed transitions, as in PEx Easy's example, and the knee vignette's
-are the probabilities times 1,000. PEx Easy has no Dirichlet distribution,
+observed transitions, as in PExEasy's example, and the knee vignette's
+are the probabilities times 1,000. PExEasy has no Dirichlet distribution,
 but draws one as gamma counts divided by the total of their row: each count
 a gamma parameter with the Dirichlet's parameter as its mean and the square
 root of it as its standard error, which make its shape that parameter and
-its scale 1. With 10,000 samples in PEx Easy, each strategy's mean cost and
+its scale 1. With 10,000 samples in PExEasy, each strategy's mean cost and
 effect and the standard deviations of the incremental cost and effect agree
 within four standard errors of their difference:
 
@@ -2934,9 +2934,9 @@ The HIV vignette also shows the 1,000 runs of the workbook of Briggs et al.
 (2006), rdecision's data `BriggsEx47`, rounded to 0.01 life years and whole
 pounds but for the first run. The workbook corrects half cycles for the
 costs as well as the life years: with the costs counted at the end of each
-cycle, as in the vignette, PEx Easy's mean costs are 1.9 standard errors of
+cycle, as in the vignette, PExEasy's mean costs are 1.9 standard errors of
 the difference below the workbook's, and 0.2 with
-`correction = "trapezoid"`. PEx Easy's example as it is, whose relative risk
+`correction = "trapezoid"`. PExEasy's example as it is, whose relative risk
 has the median 0.509, with that correction and its medical costs drawn as
 two inputs each, as in the vignette, agrees with the workbook's runs within
 four standard errors:
@@ -2950,7 +2950,7 @@ show(results[sm_psa & startsWith(results$source, "Briggs"), ],
 
 A budget impact analysis estimates what adopting a new technology would cost
 the budget holder in each of the next few years (Sullivan et al. 2014). In
-PEx Easy the model's budget table gives the number of people who start each
+PExEasy the model's budget table gives the number of people who start each
 strategy in each year without the technology (the current mix) and with it
 (the new mix). `pex_budget_impact()` follows each year's starters as a
 cohort of the model, from the model's start, and adds up the cohorts. The
@@ -2965,7 +2965,7 @@ a hazard ratio of 0.6. Each strategy and mix was run for five years with
 annual and monthly cycles. In the current mix, 1,000 people start the
 standard strategy in year 1 (most of them already treated) and 200 in each
 later year. In the new mix, the new drug takes 20% of the starters in
-year 1, rising to 70% in year 5. The table shows PEx Easy's costs of each
+year 1, rising to 70% in year 5. The table shows PExEasy's costs of each
 year and their largest relative difference from heemod's:
 
 ```{r, echo = FALSE}
@@ -2988,12 +2988,12 @@ knitr::kable(bi_tab, row.names = FALSE, align = c("l", "l", rep("r", ncol(bi_tab
 ```
 
 Two conventions had to be matched. heemod's `"beginning"` method counts each
-cycle at its start, as PEx Easy's correction `"start"` does, and counts
+cycle at its start, as PExEasy's correction `"start"` does, and counts
 people in the cycle they join. Its other methods also count the people who
-join at the start of a cycle at the end of the cycle before, which PEx Easy
+join at the start of a cycle at the end of the cycle before, which PExEasy
 does not: each cohort starts when its people do. And heemod's `model_time`
 counts the cycles since the first people started, for every cohort, so a
-probability or cost that depends on it follows the calendar. In PEx Easy,
+probability or cost that depends on it follows the calendar. In PExEasy,
 `time` is the time since each cohort started. The model therefore has no
 values that change over time.
 
@@ -3002,7 +3002,7 @@ with annual cycles, was given a beta distribution for the yearly risk of
 getting sick (standard error 0.02) and a lognormal one for the hazard ratio
 (standard error 0.1), and three samples were drawn with
 `pex_run_psa(seed = 12345)`. heemod was run at each sample's two values. The
-table shows each sample's budget impact in PEx Easy and the largest relative
+table shows each sample's budget impact in PExEasy and the largest relative
 difference from heemod's. Year 1 is the same in every sample, as its costs
 are counted at the start, when everyone is healthy.
 
@@ -3027,7 +3027,7 @@ model, with annual cycles, was given two scenarios: a yearly risk of getting
 sick of 0.05 rather than 0.1 ("Slower progression") and a hazard ratio of
 0.8 rather than 0.6 ("Smaller effect"). heemod was run at each scenario's
 values. The table shows the budget impact of the base case and of each
-scenario in PEx Easy and the largest relative difference from heemod's. As
+scenario in PExEasy and the largest relative difference from heemod's. As
 in the PSA, year 1 is the same in every run.
 
 ```{r, echo = FALSE}
@@ -3094,8 +3094,8 @@ the highest expected net benefit (the acceptability frontier), and the
 expected value of perfect information per person. The probabilistic results
 come from both packages' examples (dampack: three strategies, 10,000 samples;
 BCEA: four smoking cessation interventions, 500 samples) and from
-1,000-sample PSAs of the HIV and Sick-Sicker examples in PEx Easy.
-`pex_psa()` makes the packages' samples into PEx Easy PSAs, their columns
+1,000-sample PSAs of the HIV and Sick-Sicker examples in PExEasy.
+`pex_psa()` makes the packages' samples into PExEasy PSAs, their columns
 taken in order.
 
 ```{r, echo = FALSE}
@@ -3121,7 +3121,7 @@ knitr::kable(do.call(rbind, lapply(split(seq_len(nrow(psa_rows)), factor(key, un
 The only differences beyond rounding are in dampack's example. dampack picks
 the best strategy in each sample with `max.col()`, which treats values within
 1e-5 of the largest one (relative to the largest absolute value) as tied and
-breaks such ties at random. PEx Easy, like BCEA, takes the exact maximum. A
+breaks such ties at random. PExEasy, like BCEA, takes the exact maximum. A
 handful of the 10,000 samples have such near-ties, which moves a CEAC
 probability by one or two samples (1e-4 or 2e-4) and the EVPI by at most
 `r sci(evpi_gap$difference, 2)` (a relative difference of
@@ -3162,7 +3162,7 @@ Treatment_A, which raises the utility of the Sick state; and Treatment_B,
 which lowers the probability of becoming Sicker. It varies four parameters
 one at a time, each at 100 values (`run_owsa_det()`), and two of them
 together on a grid of 50 by 50 values (`run_twsa_det()`). Its code was run
-unchanged, without its plots, and the same model was built in PEx Easy and run with
+unchanged, without its plots, and the same model was built in PExEasy and run with
 `pex_run_dsa()` (both ends of each range), `pex_threshold()` (the
 incremental net monetary benefit at the same 100 values, and the value at
 which the best strategy changes) and `pex_twoway()` (the same 2,500
@@ -3171,14 +3171,14 @@ combinations). Three things had to be matched:
 - The vignette counts the cohort at the end of each cycle and discounts each
   cycle from its end: `correction = "end"` and `discount_timing = "end"`.
 - Its life years also count the whole cohort at time 0, so they are one
-  more than PEx Easy's. The tables add 1 to PEx Easy's life years.
+  more than PExEasy's. The tables add 1 to PExEasy's life years.
 - Its `simulate_strategies()` gives the Sick state the cost and utility of
   the Sicker state, and the other way round (`c_S1 = c_S2, c_S2 = c_S1`, and
   the same for the utilities), except where a strategy sets them:
   Treatment_A sets the Sick utility and both costs, Treatment_B both costs.
   Without treatment, Sicker therefore costs less than Sick (4,000 against
   15,000 a year) and has the higher utility (0.75 against 0.5). This looks
-  unintended, but the PEx Easy model does the same, so that the two can be
+  unintended, but the PExEasy model does the same, so that the two can be
   compared.
 
 The base case agrees exactly:
@@ -3224,7 +3224,7 @@ knitr::kable(data.frame(
   "Largest INMB difference" = sci(tapply(inmb$pex, parameter_of(inmb$quantity), max)[p]),
   "Same best strategy" = paste(same$pex[match(p, parameter_of(same$quantity))], "of 100"),
   "Best strategy" = changes$strategy,
-  "Changes at (PEx Easy)" = short(changes$pex),
+  "Changes at (PExEasy)" = short(changes$pex),
   "dampack: between" = paste(short(changes$reference - changes$allowed), "and",
                              short(changes$reference + changes$allowed)),
   check.names = FALSE), row.names = FALSE, align = "llrrlrr")
@@ -3281,7 +3281,7 @@ gen_dists <- results[results$model == paste0(gen_label, ", distributions"), ]
 dampack's vignette "Probabilistic Sensitivity Analysis: Generation" draws
 100 samples of 15 parameters with `gen_psa_samp()` and runs the model of the
 vignette above on each with `run_psa()`. Its code was run unchanged after
-`set.seed(2026)`, and PEx Easy's PSA was run on the same draws: they were
+`set.seed(2026)`, and PExEasy's PSA was run on the same draws: they were
 given to the model as a set of samples (`pex_set_samples()`), which a PSA of
 as many samples takes in order. Two things had to be matched:
 
@@ -3291,7 +3291,7 @@ as many samples takes in order. Two things had to be matched:
   `hr_S1D`, `hr_S2D` and `u_trtA` keep their base values in every sample.
   The set of samples holds the other 12 parameters.
 - As in the deterministic analysis, dampack's life years also count the
-  cohort at time 0, so the tables add 1 to PEx Easy's.
+  cohort at time 0, so the tables add 1 to PExEasy's.
 
 The costs, QALYs, life years and net monetary benefits of every sample agree
 exactly, and so do the probabilities that each strategy is the best at
@@ -3304,7 +3304,7 @@ show(gen_rows, "dampack")
 
 The vignette gives three of its distributions by their parameters: a beta
 distribution by `a, b`, a gamma distribution by `shape, scale` and a
-log-normal one by its `mean, sd`. PEx Easy takes a value and a standard
+log-normal one by its `mean, sd`. PExEasy takes a value and a standard
 error: for the beta distribution its mean, *a* / (*a* + *b*), and standard
 deviation; for the gamma distribution its mean, shape × scale, and standard
 deviation, √shape × scale; for the log-normal distribution its median,
@@ -3323,7 +3323,7 @@ knitr::kable(data.frame(
   Parameter = gen_dists$strategy,
   Distribution = sub("^.* quantile of ", "", gen_dists$quantity),
   Quantile = sub(" quantile of .*$", "", gen_dists$quantity),
-  "PEx Easy" = num(gen_dists$pex), dampack = num(gen_dists$reference),
+  "PExEasy" = num(gen_dists$pex), dampack = num(gen_dists$reference),
   Difference = dif(gen_dists$difference), check.names = FALSE),
   row.names = FALSE, align = "lllrrr")
 ```
@@ -3331,7 +3331,7 @@ knitr::kable(data.frame(
 </details>
 
 The vignette draws the four utilities from truncated normal distributions,
-which PEx Easy does not have. The draws of the three that the model reads
+which PExEasy does not have. The draws of the three that the model reads
 are among the samples above; in a model of its own, a beta distribution with
 the same mean and standard error is the usual choice for a utility.
 
@@ -3365,11 +3365,11 @@ the draws of the standard errors.
 The two packages fit different regressions. For each strategy, dampack's
 `calc_evppi()` regresses its net benefit less that of the strategy with the
 highest mean on mgcv's spline of each parameter and their interaction
-(`s()` and `ti()`, three basis functions each), and PEx Easy regresses its
+(`s()` and `ti()`, three basis functions each), and PExEasy regresses its
 net benefit less that of the comparator on the tensor product of the
 parameters' cubic regression splines, with five knots each. The estimates
 therefore differ by more than rounding. They are compared with the standard
-error of PEx Easy's estimate (`se = TRUE`), which measures how much the
+error of PExEasy's estimate (`se = TRUE`), which measures how much the
 estimate moves with the uncertainty of its regression's fit, and agree if
 they are within two of them.
 
@@ -3394,7 +3394,7 @@ voi_what <- ifelse(voi_evppi,
                          "per QALY"),
                    paste("EVSI, n =", voi_rows$strategy))
 voi_table <- function(i) {
-  knitr::kable(data.frame(Quantity = voi_what[i], "PEx Easy" = whole(voi_rows$pex[i]),
+  knitr::kable(data.frame(Quantity = voi_what[i], "PExEasy" = whole(voi_rows$pex[i]),
                           dampack = whole(voi_rows$reference[i]),
                           "Standard error" = whole(voi_se[i]),
                           "Difference (standard errors)" = sprintf("%.2f", voi_z[i]),
@@ -3404,7 +3404,7 @@ voi_table <- function(i) {
 voi_table(which(voi_evppi | voi_rows$strategy %in% c("10", "50", "100", "200")))
 ```
 
-PEx Easy's EVPPIs are `r sprintf("%.2f", -max(voi_pct))`% to
+PExEasy's EVPPIs are `r sprintf("%.2f", -max(voi_pct))`% to
 `r sprintf("%.2f", -min(voi_pct))`% below dampack's, as its regression
 differs, and its EVSIs lie above dampack's at some sizes and below at
 others, within `r sprintf("%.2f", max(abs(voi_z[!voi_evppi])))` standard
@@ -3421,19 +3421,19 @@ voi_table(seq_len(nrow(voi_rows)))
 The vignette itself sets *n*~0~ to 50 for both parameters, which gives the
 EVSI of parameters with about twice the variance of its samples. With dampack
 1.0.2.1000, that EVSI rises from 1,570 with 10 people to 5,182 with 200, 3.8
-to 6.6 of PEx Easy's standard errors above PEx Easy's estimates, so the check
+to 6.6 of PExEasy's standard errors above PExEasy's estimates, so the check
 would see a prior sample size off by half; the script stops if any of these
 values comes within two standard errors. It is not compared, nor is the
 vignette's metamodel (`metamodel()` and its `predict()`, a regression of the
 effect of chemotherapy on `pFailChemo` and `cChemo`), which has no
-counterpart in PEx Easy.
+counterpart in PExEasy.
 
 # mgcv and voi: EVPPI and EVSI
 
 `pex_evppi()` estimates the expected value of partial perfect information
 (EVPPI) of each parameter by regression on the PSA samples (Strong, Oakley
 and Brennan 2014), the method that voi, BCEA and dampack implement with the
-mgcv package (Wood 2017). PEx Easy fits the same regression in base R: for
+mgcv package (Wood 2017). PExEasy fits the same regression in base R: for
 each strategy against the comparator, mgcv's cubic regression spline with 10
 knots, its penalty chosen by generalized cross-validation (GCV) with a factor
 of 1.4 on the degrees of freedom, or the straight line when its GCV score is
@@ -3455,7 +3455,7 @@ stopifnot(rr_comb > hiv_evpi)
 knitr::kable(data.frame(Model = sub(",.*", "", ev_shown$model),
                         WTP = sub(".*WTP ", "", ev_shown$quantity),
                         Parameter = ev_shown$strategy,
-                        "PEx Easy" = num(ev_shown$pex), mgcv = num(ev_shown$reference),
+                        "PExEasy" = num(ev_shown$pex), mgcv = num(ev_shown$reference),
                         Difference = dif(ev_shown$difference),
                         Allowed = dif(ev_shown$allowed), check.names = FALSE),
              row.names = FALSE, align = "lrlrrrr")
@@ -3466,7 +3466,7 @@ in both. Where both choose the straight line, the EVPPIs agree to rounding;
 where they choose a spline, the fits can differ slightly, because near the
 straight line the GCV score is almost flat and mgcv's penalty matrix, through
 rounding, penalizes the straight line a little, so its search stops at a fit
-with a slightly higher score than PEx Easy's. An EVPPI that rests on a few
+with a slightly higher score than PExEasy's. An EVPPI that rests on a few
 samples in the tail of a parameter's distribution then moves: the largest
 difference is `r sci(ev_gap$difference, 2)` for `r ev_gap$strategy` in the
 `r sub(",.*", "", ev_gap$model)` model, `r sprintf("%.1f%%", 100 * abs(ev_gap$difference) / ev_gap$reference)`
@@ -3497,7 +3497,7 @@ Those that come from a few samples differ by 1% (`rr_comb`) to 50%
 such as those one study would measure, by regression on the tensor product
 of the parameters' cubic regression splines with one penalty per parameter.
 This is voi's default regression for groups, mgcv's `te(..., bs = "cr")`, with
-five knots per parameter (four for four parameters); PEx Easy chooses the
+five knots per parameter (four for four parameters); PExEasy chooses the
 penalties by GCV with the factor of 1.4. The check fits the same regression
 with mgcv itself for three groups of each example, each model near its ICER,
 where the decision is uncertain and an EVPPI comes from many samples: HIV at
@@ -3512,7 +3512,7 @@ knitr::kable(data.frame(Model = sub(",.*", "", gr_rows$model),
                         WTP = sub("^.*WTP ([0-9,]+):.*$", "\\1", gr_rows$quantity),
                         Group = gr_rows$strategy,
                         Parameters = sub("^[^:]*: ", "", gr_rows$quantity),
-                        "PEx Easy" = num(gr_rows$pex), mgcv = num(gr_rows$reference),
+                        "PExEasy" = num(gr_rows$pex), mgcv = num(gr_rows$reference),
                         Difference = dif(gr_rows$difference),
                         Allowed = dif(gr_rows$allowed), check.names = FALSE),
              row.names = FALSE, align = "lrllrrrr")
@@ -3523,21 +3523,21 @@ their value. At the same penalties, the two give the same GCV score to about
 1e-7, but with one penalty per parameter the score can have several local
 minima, and the two searches can stop at different ones. For the
 `r tolower(gr_gap$strategy)` of the `r sub(",.*", "", gr_gap$model)` model,
-PEx Easy's search finds a lower score than mgcv's for two of the three
+PExEasy's search finds a lower score than mgcv's for two of the three
 comparisons and mgcv's a lower one (by 1e-4) for the third; the EVPPIs differ
 by `r sprintf("%.1f%%", 100 * max(gr_rel))`. The check allows 1%, as for one
 parameter. With voi 1.0.3's default (the same tensor product with mgcv's own
 knot placement and GCV without the factor of 1.4) on the same samples, the
-nine EVPPIs agree with PEx Easy's within 2%.
+nine EVPPIs agree with PExEasy's within 2%.
 
 mgcv's search can also go to penalties of about 1e11 times the scale of the
 data, where rounding in the penalty (about 1e-16 of its size) starts to
 penalize the products of straight lines in each parameter, which have no
-penalty in exact arithmetic; PEx Easy keeps the penalties below 1e7 times the
+penalty in exact arithmetic; PExEasy keeps the penalties below 1e7 times the
 scale, where rounding is negligible. At HIV's own threshold of 20,000, where
 the EVPI is about 1.6 per person and every EVPPI rests on a few samples, the
-two then differ for the three state costs: 0.026 with mgcv and 0.071 with PEx
-Easy. There, both also give 2.09 for the treatment effect and the cost in
+two then differ for the three state costs: 0.026 with mgcv and 0.071 with
+PExEasy. There, both also give 2.09 for the treatment effect and the cost in
 state A together, above the EVPI: such estimates are imprecise, and the app
 and the report say so when an estimate is more than 1% above the EVPI or a
 group's is more than 1% below that of one of its parameters.
@@ -3560,7 +3560,7 @@ knitr::kable(data.frame(Model = sub(",.*", "", gp_rows$model),
                         WTP = sub("^.*WTP ([0-9,]+):.*$", "\\1", gp_rows$quantity),
                         Group = gp_rows$strategy,
                         Parameters = sub("^[^:]*: ", "", gp_rows$quantity),
-                        "PEx Easy" = num(gp_rows$pex), voi = num(gp_rows$reference),
+                        "PExEasy" = num(gp_rows$pex), voi = num(gp_rows$reference),
                         Difference = dif(gp_rows$difference),
                         Allowed = dif(gp_rows$allowed), check.names = FALSE),
              row.names = FALSE, align = "lrllrrrr")
@@ -3569,9 +3569,9 @@ knitr::kable(data.frame(Model = sub(",.*", "", gp_rows$model),
 The largest difference is `r sci(max(gp_rel), 1)` of the EVPPI. voi's
 `evppi()` fits every sample: its documentation gives 5,000 as the default of
 `maxSample`, but `evppi()` passes none to `gp()`, and a smaller value stops
-with an error. PEx Easy fits the first 5,000 at most, the default of voi's
+with an error. PExEasy fits the first 5,000 at most, the default of voi's
 `gp()`: for 6,000 HIV samples at 6,300 per life year, the group of five above
-gives 844.29 per person with PEx Easy and with voi's `gp()`, to 1e-13 of it.
+gives 844.29 per person with PExEasy and with voi's `gp()`, to 1e-13 of it.
 
 ## Sample information
 
@@ -3606,9 +3606,9 @@ evsi_rel <- ifelse(evsi_rows$difference == 0, 0,
                    abs(evsi_rows$difference) / evsi_rows$reference)
 # The EVPPI of each study's parameters from the same samples.
 evsi_psa <- list(
-  "Total hip replacement, PEx Easy PSA (5,000)" =
+  "Total hip replacement, PExEasy PSA (5,000)" =
     pex_run_psa(pex_example("thr"), n_sim = 5000, seed = 12345),
-  "Sick-Sicker, PEx Easy PSA (5,000)" =
+  "Sick-Sicker, PExEasy PSA (5,000)" =
     pex_run_psa(pex_example("sick_sicker"), n_sim = 5000, seed = 12345))
 studies <- unique(evsi_rows[c("base", "wtp", "study")])
 studies$evppi <- vapply(seq_len(nrow(studies)), function(i) {
@@ -3636,7 +3636,7 @@ not simply mgcv's own, because of the study of `c_trtA` with 250 people: for
 strategy B, whose net benefit does not depend on `c_trtA`, the GCV score has
 two minima, one at the straight line and a lower one (by 4e-5 of the score)
 at about five degrees of freedom, which follows noise in the samples.
-PEx Easy's search, which covers the whole range of penalties, finds the
+PExEasy's search, which covers the whole range of penalties, finds the
 lower one, but mgcv's search stops at the straight line from any starting
 value, and the EVSI is then 174.29 instead of 159.87. So the reference is
 mgcv's fit at the penalty with the lowest score on a grid from 1e-4 to 1e14,
@@ -3648,7 +3648,7 @@ refined by `optimize()`, or mgcv's own fit if that scores lower.
 knitr::kable(data.frame(Model = sub(",.*", "", evsi_rows$base),
                         WTP = format(evsi_rows$wtp, big.mark = ","),
                         Study = evsi_rows$study, People = evsi_rows$strategy,
-                        "PEx Easy" = num(evsi_rows$pex), mgcv = num(evsi_rows$reference),
+                        "PExEasy" = num(evsi_rows$pex), mgcv = num(evsi_rows$reference),
                         Difference = dif(evsi_rows$difference),
                         Allowed = dif(evsi_rows$allowed), check.names = FALSE),
              row.names = FALSE, align = "lrlrrrrr")
@@ -3704,7 +3704,7 @@ cf_rows <- results[results$check == "EVSI, closed forms", ]
 cf_se <- cf_rows$difference / (cf_rows$allowed / n_se)
 knitr::kable(data.frame(Study = sub("^[^:]*: ", "", cf_rows$quantity),
                         People = cf_rows$strategy,
-                        "PEx Easy, mean of 12" = num(cf_rows$pex), Exact = num(cf_rows$reference),
+                        "PExEasy, mean of 12" = num(cf_rows$pex), Exact = num(cf_rows$reference),
                         Difference = dif(cf_rows$difference),
                         "Standard errors" = sprintf("%.1f", cf_se),
                         "Allowed (4 SE)" = dif(cf_rows$allowed), check.names = FALSE),
@@ -3755,14 +3755,14 @@ the highest, its size and the smallest and largest sizes whose ENBS is
 within 5% of the highest (sizes are per group for the trial). With the
 higher setup cost no size is worth its cost, and the highest ENBS is below
 0. voi counts a size as near the best when its ENBS is above the highest
-minus 5% of it; PEx Easy counts one at that bound too, so that the best size
+minus 5% of it; PExEasy counts one at that bound too, so that the best size
 is always in the range, but no ENBS here is at the bound.
 
 <details><summary>Every number</summary>
 
 ```{r, echo = FALSE}
 knitr::kable(data.frame(Model = sub(",.*", "", enbs_rows$model), Study = enbs_rows$study,
-                        "Size or result" = enbs_rows$strategy, "PEx Easy" = num(enbs_rows$pex),
+                        "Size or result" = enbs_rows$strategy, "PExEasy" = num(enbs_rows$pex),
                         voi = num(enbs_rows$reference), Difference = dif(enbs_rows$difference),
                         check.names = FALSE),
              row.names = FALSE, align = "lllrrr")
@@ -3777,7 +3777,7 @@ How precise is an EVPPI or an EVSI? With `se = TRUE`, `pex_evppi()` and
 and `evsi()` do (Strong, Oakley and Brennan 2014): the fitted values of each
 strategy's regression are drawn 1,000 times from their posterior
 distribution, and the standard error is the standard deviation of the value
-of information that the draws give. PEx Easy writes the posterior of each of
+of information that the draws give. PExEasy writes the posterior of each of
 its fits (the spline, the straight line, the means at each value and the
 tensor product) as a design matrix times a factor of the coefficients'
 covariance.
@@ -3785,7 +3785,7 @@ covariance.
 The check has two parts, on the 5,000-sample PSAs above: EVPPIs of one
 parameter and of two, and each kind of study, including a binary study of 2
 people, whose count takes three values, and a trial of 10 people per group,
-in which one group's count takes four values. PEx Easy fits that trial's
+in which one group's count takes four values. PExEasy fits that trial's
 other count separately at each of the four values, with one residual
 variance for the four fits, as one model with a fit for each value would
 have, and mgcv's four fits are given the same variance. First, the posterior
@@ -3794,11 +3794,11 @@ root mean square over the samples, is compared with mgcv's
 `predict(se.fit = TRUE)` for the same regression. Second, each standard error is compared with that
 of voi's own draws: voi's internal function `fitted_rep_gam()` on mgcv's
 fits, 20,000 draws, each giving the value that voi's `calc_evppi()`
-computes. PEx Easy's standard errors come from 20,000 draws and from its
+computes. PExEasy's standard errors come from 20,000 draws and from its
 default 1,000, and agree if they are within four Monte Carlo standard
 errors: the standard deviation *s* of *B* draws varies by
 *s*^2^ (*κ* − 1) / (4*B*), with *κ* the kurtosis of voi's values. The pairs
-of parameters are ones for which mgcv's search and PEx Easy's stop at the
+of parameters are ones for which mgcv's search and PExEasy's stop at the
 same penalties. For the two operative mortalities of the hip replacement
 model, the searches stop at different minima of the GCV score (see *Groups
 of parameters*), and the posterior standard deviations differ by 4%.
@@ -3809,17 +3809,17 @@ se_post_line <- se_post$allowed <= 1e-9 * pmax(1, abs(se_post$reference))
 se_post_rel <- abs(se_post$difference) / se_post$reference
 se_rows <- results[results$check == "EVPPI and EVSI standard errors", ]
 se_rows$estimate <- sub("^[^:]*: ", "", se_rows$quantity)
-se_many <- se_rows[se_rows$strategy == "PEx Easy, 20,000 draws", ]
-se_few <- se_rows[se_rows$strategy == "PEx Easy, 1,000 draws (se = TRUE)", ]
+se_many <- se_rows[se_rows$strategy == "PExEasy, 20,000 draws", ]
+se_few <- se_rows[se_rows$strategy == "PExEasy, 1,000 draws (se = TRUE)", ]
 stopifnot(identical(se_many$estimate, se_few$estimate))
 three <- function(x) vapply(signif(x, 3), format, "", big.mark = ",")
 knitr::kable(data.frame(Model = sub(",.*", "", se_many$model),
                         WTP = sub("^.*WTP ([0-9,]+):.*$", "\\1", se_many$quantity),
                         Estimate = se_many$estimate,
                         "voi (20,000 draws)" = three(se_many$reference),
-                        "PEx Easy (20,000)" = three(se_many$pex),
+                        "PExEasy (20,000)" = three(se_many$pex),
                         Allowed = dif(se_many$allowed),
-                        "PEx Easy (1,000)" = three(se_few$pex),
+                        "PExEasy (1,000)" = three(se_few$pex),
                         "Allowed (1,000)" = dif(se_few$allowed), check.names = FALSE),
              row.names = FALSE, align = "lrlrrrrr")
 ```
@@ -3836,7 +3836,7 @@ products, whose penalties the two searches find to a tolerance.
 ```{r, echo = FALSE}
 knitr::kable(data.frame(Model = sub(",.*", "", se_post$model),
                         Estimate = sub("^[^:]*: ", "", se_post$quantity),
-                        Strategy = se_post$strategy, "PEx Easy" = num(se_post$pex),
+                        Strategy = se_post$strategy, "PExEasy" = num(se_post$pex),
                         mgcv = num(se_post$reference), Difference = dif(se_post$difference),
                         Allowed = dif(se_post$allowed), check.names = FALSE),
              row.names = FALSE, align = "lllrrrr")
@@ -3845,7 +3845,7 @@ knitr::kable(data.frame(Model = sub(",.*", "", se_post$model),
 </details>
 
 ```{r, echo = FALSE}
-omr_25 <- pex_evsi(evsi_psa[["Total hip replacement, PEx Easy PSA (5,000)"]], "omrPTHR",
+omr_25 <- pex_evsi(evsi_psa[["Total hip replacement, PExEasy PSA (5,000)"]], "omrPTHR",
                    "binary", n = 25, wtp = 2200, se = TRUE)
 omr_gap <- (omr_25$evsi - c(0.03, 0.21)) / omr_25$se
 stopifnot(omr_gap > 1.5, omr_gap < 2.5)
@@ -3917,7 +3917,7 @@ population of one, the two are the same.
 
 ```{r, echo = FALSE}
 knitr::kable(data.frame(Model = sub(",.*", "", unsure$model), Study = unsure_study,
-                        "Size and result" = unsure$strategy, "PEx Easy" = num(unsure$pex),
+                        "Size and result" = unsure$strategy, "PExEasy" = num(unsure$pex),
                         voi = num(unsure$reference), Difference = dif(unsure$difference),
                         check.names = FALSE),
              row.names = FALSE, align = "lllrrr")
@@ -3936,7 +3936,7 @@ net benefit against the first is p1 − p2, or, with p1 as its effects and p2
 as its costs, *k* p1 − p2 at a willingness to pay *k* of 1, 2 and 3. The
 check draws the same samples with the vignette's code, makes them a PSA
 with `pex_psa()` (effects 0 and p1, costs 0 and p2, and the values of p1
-and p2) and compares PEx Easy's estimates with the vignette's.
+and p2) and compares PExEasy's estimates with the vignette's.
 
 ```{r, echo = FALSE}
 vo_evpi <- results[results$check == "voi EVPI", ]
@@ -3975,7 +3975,7 @@ standard deviation over √10,000; it is within
 the exact EVPI.
 
 ```{r, echo = FALSE}
-knitr::kable(data.frame(k = vo_k(vo_exact$quantity), "PEx Easy" = num(vo_exact$pex),
+knitr::kable(data.frame(k = vo_k(vo_exact$quantity), "PExEasy" = num(vo_exact$pex),
                         voi = num(vo_evpi$reference[match(vo_exact$quantity,
                                                           vo_evpi$quantity)]),
                         Exact = num(vo_exact$reference),
@@ -3992,9 +3992,9 @@ voi's chemotherapy example, whose `chemo_nb` holds the net benefits at
 
 For the EVPPI, voi's default regression of one parameter is mgcv's
 `te(p1, bs = "cr")`, a cubic regression spline with five knots rather than
-PEx Easy's 10, its penalty chosen by GCV without the factor of 1.4, and
-that of two parameters the tensor product of their splines, which PEx
-Easy fits with the factor. The regressions differ slightly, and each
+PExEasy's 10, its penalty chosen by GCV without the factor of 1.4, and
+that of two parameters the tensor product of their splines, which
+PExEasy fits with the factor. The regressions differ slightly, and each
 EVPPI is allowed 1% of voi's, as for mgcv above. The EVPPIs of p2 and of
 both parameters are the same to rounding: for p2 both regressions are the
 straight line, and for both parameters both fit the net benefit itself,
@@ -4004,7 +4004,7 @@ so that the EVPPI is the EVPI. That of p1 differs by at most
 ```{r, echo = FALSE}
 knitr::kable(data.frame(Outputs = vo_outputs(vo_evppi$quantity),
                         k = vo_k(vo_evppi$quantity), Parameters = vo_evppi$strategy,
-                        "PEx Easy" = num(vo_evppi$pex), voi = num(vo_evppi$reference),
+                        "PExEasy" = num(vo_evppi$pex), voi = num(vo_evppi$reference),
                         Difference = dif(vo_evppi$difference),
                         Allowed = dif(vo_evppi$allowed), check.names = FALSE),
              row.names = FALSE, align = "lrlrrrr")
@@ -4014,11 +4014,11 @@ For the EVSI the vignette studies p1: *n* people whose outcome is normal
 with mean p1 and standard deviation 1, the study's statistic being their
 mean. voi draws each sample's data at random, with its design
 `"normal_known"` or with a data-generating function of one's own, such as
-the vignette's `datagen_normal()`, so the check gives voi PEx Easy's
+the vignette's `datagen_normal()`, so the check gives voi PExEasy's
 statistics, drawn by the rule of *Sample information* above, through such
 a function. The PSA's seed, from which `pex_evsi()` draws them, is 1,000
 more than the samples' seed: after `set.seed()` it skips one random number
-per sample and parameter, as PEx Easy's own PSAs draw them, but `rnorm()`
+per sample and parameter, as PExEasy's own PSAs draw them, but `rnorm()`
 takes two, so with the samples' seed the study's data would reuse the
 random numbers that drew p2. The estimates then differ only by the
 regression, by at most `r vo_pct(max(vo_rel(vo_evsi)))` (for
@@ -4028,7 +4028,7 @@ within the same allowance of 1%:
 ```{r, echo = FALSE}
 knitr::kable(data.frame(Outputs = vo_outputs(vo_evsi$quantity),
                         k = vo_k(vo_evsi$quantity), "People in the study" = vo_evsi$strategy,
-                        "PEx Easy" = num(vo_evsi$pex), voi = num(vo_evsi$reference),
+                        "PExEasy" = num(vo_evsi$pex), voi = num(vo_evsi$reference),
                         Difference = dif(vo_evsi$difference),
                         Allowed = dif(vo_evsi$allowed), check.names = FALSE),
              row.names = FALSE, align = "lrrrrrr")
@@ -4040,7 +4040,7 @@ expected net benefit is *k* p1, so the EVPPI of p1 is
 *k* Φ(*k*/2) + 2 φ(*k*/2) − *k*. After a study of *n* people it is *k*
 times p1's posterior mean, which is normal with mean 1 and standard
 deviation *v* = √(*n* / (*n* + 1)), so the EVSI is
-*k* (Φ(1/*v*) + *v* φ(1/*v*) − 1). The means of PEx Easy's estimates over
+*k* (Φ(1/*v*) + *v* φ(1/*v*) − 1). The means of PExEasy's estimates over
 100 PSAs of the vignette's design (seeds 1 to 100, and 1,001 to 1,100 for
 the study's data) agree with them within
 `r vo_up(max(abs(vo_closed$difference / vo_closed_se)))` standard errors of
@@ -4052,7 +4052,7 @@ knitr::kable(data.frame(Quantity = ifelse(startsWith(vo_closed$quantity, "EVPPI"
                                           paste("EVPPI of", vo_closed$strategy),
                                           paste("EVSI,", vo_closed$strategy, "people")),
                         k = vo_k(vo_closed$quantity),
-                        "PEx Easy (mean of 100 PSAs)" = num(vo_closed$pex),
+                        "PExEasy (mean of 100 PSAs)" = num(vo_closed$pex),
                         Exact = num(vo_closed$reference),
                         "Relative difference" = dif(vo_closed$difference / vo_closed$reference),
                         "Difference (standard errors)" =
@@ -4061,7 +4061,7 @@ knitr::kable(data.frame(Quantity = ifelse(startsWith(vo_closed$quantity, "EVPPI"
              row.names = FALSE, align = "lrrrrr")
 ```
 
-The vignette's other estimates have no counterpart in PEx Easy and are not
+The vignette's other estimates have no counterpart in PExEasy and are not
 compared: the EVPI computed from the samples with the expected net
 benefit under current information known to be 1 rather than estimated by
 their mean; the EVPPI by voi's other
@@ -4072,7 +4072,7 @@ matching; and the value of information for estimation (`evppivar()` and
 `evsivar()`). Nor is the standard error of p1's EVPPI from 100 draws of
 voi's regression (*Standard errors* above compares them on the same
 regression), or the EVPPI of all 14 parameters of the chemotherapy
-example, which the vignette estimates by BART: PEx Easy would use Gaussian
+example, which the vignette estimates by BART: PExEasy would use Gaussian
 process regression, compared with voi's for groups of 5 and 9 parameters
 in *Groups of five or more parameters*.
 
@@ -4124,16 +4124,16 @@ The EVPI is voi's at each of the 51 thresholds of the book's model run, 0
 to 50,000 by 1,000. For the EVPPI, voi regresses the incremental costs
 and the incremental effects on the parameter once each, by mgcv's `te()`
 (a cubic regression spline with five knots, its penalty chosen by GCV
-without PEx Easy's factor of 1.4), and combines the two fits at each
-threshold, where PEx Easy regresses the incremental net benefit at each
+without PExEasy's factor of 1.4), and combines the two fits at each
+threshold, where PExEasy regresses the incremental net benefit at each
 threshold. Both are 0 up to `r num(max(vp_zero))`. From 15,000 on they
 differ by at most `r vo_pct(max(vp_rel[vp_wtp >= 15000]))`, but below,
 where the EVPPI is a small share of the EVPI, the difference is a larger
 share of a small value, up to `r vo_pct(max(vp_rel))` at
 `r num(vp_wtp[vp_gap])` (`r signif(vp_evppi$pex[vp_gap], 3)` per person
-with PEx Easy and `r signif(vp_evppi$reference[vp_gap], 3)` with voi),
+with PExEasy and `r signif(vp_evppi$reference[vp_gap], 3)` with voi),
 beyond the 1% allowed above for the same kind of regression. Each
-estimate is therefore allowed two of PEx Easy's standard errors
+estimate is therefore allowed two of PExEasy's standard errors
 (`se = TRUE`), as dampack's are, and all are within
 `r vo_up(max(abs(vp_z)))` of them:
 
@@ -4142,7 +4142,7 @@ vp_show <- vp_wtp %in% c(seq(6000, 15000, by = 1000), seq(20000, 50000, by = 100
 knitr::kable(data.frame(k = num(vp_wtp[vp_show]),
                         EVPI = num(signif(vp_evpi$pex[match(vp_wtp, vp_k(vp_evpi$quantity))]
                                           [vp_show], 6)),
-                        "EVPPI, PEx Easy" = num(signif(vp_evppi$pex[vp_show], 6)),
+                        "EVPPI, PExEasy" = num(signif(vp_evppi$pex[vp_show], 6)),
                         "EVPPI, voi" = num(signif(vp_evppi$reference[vp_show], 6)),
                         "Standard error" = num(signif(vp_se[vp_show], 2)),
                         "Difference (standard errors)" = sprintf("%.2f", vp_z[vp_show]),
@@ -4150,7 +4150,7 @@ knitr::kable(data.frame(k = num(vp_wtp[vp_show]),
              row.names = FALSE, align = "rrrrrr")
 ```
 
-PEx Easy cannot estimate the EVSI in `chemo_evsi_or`: voi estimated it by
+PExEasy cannot estimate the EVSI in `chemo_evsi_or`: voi estimated it by
 moment matching, with JAGS, for a trial whose analysis updates the log
 odds ratio alone, while the trial of `pex_evsi()` (`"trial_binary"`)
 regresses the net benefit on both groups' counts, and so values what they
@@ -4160,11 +4160,11 @@ gives `pex_enbs()` voi's EVSI per person at each threshold, in the form
 EVPI and EVPPI, and matches three conventions:
 
 - voi's cost per participant, 28,000 to 42,000, is the cost of each *n*,
-  two people (one in each group, as the vignette says), so PEx Easy's
+  two people (one in each group, as the vignette says), so PExEasy's
   cost per person is half: 14,000 to 21,000, 17,500 on average;
 - voi takes two costs as a range, the cost at its midpoint with a standard
-  deviation of a quarter of the range, and PEx Easy a 95% interval, with
-  a standard deviation of its width over 2 × 1.96, so PEx Easy is given
+  deviation of a quarter of the range, and PExEasy a 95% interval, with
+  a standard deviation of its width over 2 × 1.96, so PExEasy is given
   voi's ranges narrowed about their midpoints to 1.96 / 2, 98%, of their
   width;
 - voi discounts the population, 46,000 people a year for 10 years,
@@ -4172,7 +4172,7 @@ EVPI and EVPPI, and matches three conventions:
   `r num(round(46000 * (1 - exp(-0.35)) / 0.035))` people, where
   `pex_population(46000, years = 10)` discounts each year's people by
   whole years from the first, `r num(round(pex_population(46000, 10)))`
-  (2% more), so PEx Easy is given voi's population.
+  (2% more), so PExEasy is given voi's population.
 
 ```{r, echo = FALSE}
 vp_part <- function(what) {
@@ -4200,10 +4200,10 @@ vignette prints:
 
 ```{r, echo = FALSE}
 knitr::kable(data.frame("People per group" = sub("^.*, ", "", vp_value$strategy),
-                        "ENBS, PEx Easy" = num(vp_value$pex),
+                        "ENBS, PExEasy" = num(vp_value$pex),
                         "ENBS, voi" = num(vp_value$reference),
-                        "SD, PEx Easy" = num(vp_sd$pex), "SD, voi" = num(vp_sd$reference),
-                        "Probability, PEx Easy" = num(vp_p$pex),
+                        "SD, PExEasy" = num(vp_sd$pex), "SD, voi" = num(vp_sd$reference),
+                        "Probability, PExEasy" = num(vp_p$pex),
                         "Probability, voi" = num(vp_p$reference), check.names = FALSE),
              row.names = FALSE, align = "rrrrrrr")
 ```
@@ -4213,7 +4213,7 @@ and the best sizes at the thresholds it prints:
 ```{r, echo = FALSE}
 vp_print <- vp_best_k %in% seq(20000, 50000, by = 10000)
 knitr::kable(data.frame(k = num(vp_best_k[vp_print]),
-                        "Highest ENBS, PEx Easy" = num(vp_high$pex[vp_print]),
+                        "Highest ENBS, PExEasy" = num(vp_high$pex[vp_print]),
                         "Highest ENBS, voi" = num(vp_high$reference[vp_print]),
                         "Best size, both" = num(vp_n$pex[vp_print]),
                         "Within 5%, both" = paste(num(vp_low$pex[vp_print]), "to",
@@ -4230,7 +4230,7 @@ being below 0; from `r num(max(vp_loss) + 1000)` the best size is
 The vignette's other results are not compared: the EVSI itself, as above;
 the best sizes found by smoothing (`enbs_opt()` and `enbs(smooth = TRUE)`
 fit mgcv's `gam()` to the ENBS by size and search every whole number of
-people), which PEx Easy does not offer, taking the best of the sizes
+people), which PExEasy does not offer, taking the best of the sizes
 estimated; and the probability that a trial of 400 people per group is
 worth its cost over a grid of populations (0 to 60,000 a year) and
 horizons (0 to 10 years), the same arithmetic as at 20,000 for other
@@ -4242,7 +4242,7 @@ populations, where a population or a horizon of 0 makes a population of
 The same model gives different numbers when tools count or discount the cohort
 differently. These are the conventions that had to be matched above:
 
-| Convention | PEx Easy | Elsewhere |
+| Convention | PExEasy | Elsewhere |
 |---|---|---|
 | When in the cycle the cohort is counted | `correction`: `"trapezoid"` (default), `"start"` or `"end"` | heemod: `method = "life-table"`, `"beginning"` or `"end"`; hesim: `integrate_method`; the DARTH tutorial: its own weights at the cycle boundaries; WARDEN: continuously, between events; dampack's sensitivity analysis vignette: at the end of each cycle, and for life years at time 0 too; rdecision: at the end of each cycle, or with the half-cycle correction of `cycles()` (`hcc.pop`, `hcc.cost` and `hcc.QALY`, each on by default) the mean of the start and the end |
 | When a cycle is discounted | `discount_timing`: `"start"` (default) or `"end"`, by exact time | heemod: by whole periods unless `linear = TRUE`; hesim and the DARTH tutorial: at each counted point; WARDEN: continuously; rdecision: at the end of each cycle, or at its middle with the half-cycle correction |
@@ -4256,12 +4256,12 @@ differently. These are the conventions that had to be matched above:
 | How the standard error of an EVPPI or an EVSI is estimated | with `se = TRUE`: the standard deviation of the values of 1,000 draws of the fitted values from their posterior, from the seed (the PSA's by default) past the PSA's uniforms and the study's, with the session's random numbers restored; none (`NA`) for a group of five or more parameters | voi: the same from `B` draws (1,000 for the EVPPI, 500 for the EVSI) by `mvtnorm::rmvnorm()` from the session's random numbers, for its methods `"gam"`, `"earth"` and `"bart"` |
 | What a study costs | the setup cost plus the cost per person times the people in the study, both groups of a trial | voi: the cost per participant times `n`, the size of one group of a trial |
 | What a study's uncertain costs are | a 95% interval around each cost, taken as normal, with a standard deviation of its width over 2 × 1.96 | voi: two numbers, their midpoint the cost, or three, the middle one the cost, and their range over 4 its standard deviation; the standard errors of the EVSI from a column `sd`, each multiplied by the square of the population multiplier |
-| The population a study's value is for | given: from `pex_population()`, each year's people discounted by whole years, the first year not discounted | voi: `pop` people a year over `time` years, discounted continuously: `pop / dis * (1 - exp(-dis * time))`; but with `dis = 0`, `pop` whatever `time` is, rather than `pop * time`, the limit of that formula (the first checks use `time = 1`, where the two agree; that of voi's plots vignette gives voi's population to PEx Easy) |
+| The population a study's value is for | given: from `pex_population()`, each year's people discounted by whole years, the first year not discounted | voi: `pop` people a year over `time` years, discounted continuously: `pop / dis * (1 - exp(-dis * time))`; but with `dis = 0`, `pop` whatever `time` is, rather than `pop * time`, the limit of that formula (the first checks use `time = 1`, where the two agree; that of voi's plots vignette gives voi's population to PExEasy) |
 | How the time in a state is counted | `cycle_in_state`: 1 in the first cycle in the state; `time_in_state` = (`cycle_in_state` − 1) × cycle length | heemod: `state_time`, as `cycle_in_state`; the DARTH tutorial: tunnel states, one per cycle; WARDEN: as the model keeps it (here a count per person) |
 | One-off values when people move | `entry_values`: counted in the cycle in which people arrive and discounted with it | heemod: none (a value can depend on `state_time`, which counts those in the state rather than those arriving); WARDEN: instant rewards, discounted to the moment they happen; rdecision: costs on transitions, counted in the cycle of the transition and discounted with it |
 | How correlated parameters are sampled | `correlations`: a Gaussian copula, so normal parameters are multivariate normal and other distributions keep their own shape | hesim: `multi_normal_rng()` for normal parameters; heemod: the same Gaussian copula (`define_correlation()`) |
 | How a lognormal input is given | its median (`value`) and the standard deviation of its logarithm (`se`) | rdecision: `LogNormModVar` in one of seven parametrizations, which its HIV vignette gives by the mean and standard deviation ("LN7") |
-| How a row of transition probabilities is drawn | gamma counts, each divided by the total of its row (PEx Easy has no Dirichlet distribution) | rdecision: a `DirichletDistribution` of counts, or one from `dirichletify()` with the probabilities times a population as its parameters |
+| How a row of transition probabilities is drawn | gamma counts, each divided by the total of its row (PExEasy has no Dirichlet distribution) | rdecision: a `DirichletDistribution` of counts, or one from `dirichletify()` with the probabilities times a population as its parameters |
 | Who counts in a year of a budget impact | each year's starters, followed from their own start; costs not discounted | heemod: an open cohort (`define_inflow()`) on one clock, `model_time`, which starts with the first people; with `"life-table"` or `"end"` it also counts people who join at the start of a cycle at the end of the cycle before |
 | How a curve's median and restricted mean are worked out | from the curve at the ends of cycles: the median by straight lines between them, the mean by the trapezoid rule (`pex_survival_summary()`, and `pex_horizon()`'s life years with the default `correction`) | flexsurv: the quantile function and, for most distributions, `integrate()` of the curve; `standsurv()`: Gauss-Legendre quadrature of 100 points |
 | How people leave a state with two or more ways out | once a cycle at most; a cycle's probability of leaving is shared between the ways by their cumulative hazards (`competing_prob()`), or by the shares that left by each way over a period (`rescale_competing()`; see *Two or more ways out of a state*) | flexsurv: in continuous time, from the Kolmogorov forward equations (`pmatrix.fs()`) or by simulation (`pmatrix.simfs()`); hesim: the matrix exponential of constant rates (`expmat()`); Gidwani and Russell's Table 3, panel C: each share made a cycle's probability on its own, with the formula for one way out |

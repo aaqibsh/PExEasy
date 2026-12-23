@@ -532,7 +532,7 @@ test_that("pex_budget_impact explains what it cannot compute for scenarios", {
   old$costs_by_cycle <- NULL
   expect_error(pex_budget_impact(old),
                paste0("the scenario analysis has no costs per cycle, as an earlier version of ",
-                      "PEx Easy ran it. Run it again to see the budget impact of each scenario."),
+                      "PExEasy ran it. Run it again to see the budget impact of each scenario."),
                fixed = TRUE)
   none <- pex_run_scenarios(pex_add_budget(m, m$budget[0, ]))
   expect_error(pex_budget_impact(none), "the model has no budget table", fixed = TRUE)

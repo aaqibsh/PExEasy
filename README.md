@@ -1,14 +1,12 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file. -->
 
-# PEx Easy: point-and-click decision models for health technology assessment
+# PExEasy: point-and-click decision models for health technology assessment
 
 <!-- badges: start -->
-
-[![R-CMD-check](https://github.com/aaqibsh/PExEasy/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/aaqibsh/PExEasy/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
-PEx Easy builds, checks and analyzes decision models for health
+PExEasy builds, checks and analyzes decision models for health
 technology assessment (HTA) without writing code: Markov models,
 partitioned survival models, decision trees and patient-level
 simulations. It is an app that runs in the web browser, and every model
@@ -17,9 +15,9 @@ the same results.
 
 ## Try it
 
-**In the browser, with nothing to install:** [Open PEx
-Easy](https://pexeasy.ipen.page/app/). R and the app run inside the web
-page, so models never leave your computer. The first visit downloads
+**In the browser, with nothing to install:** [Open
+PExEasy](https://pexeasy.ipen.page/app/). R and the app run inside the
+web page, so models never leave your computer. The first visit downloads
 about 65 MB.
 
 **In R:**
@@ -32,12 +30,12 @@ library(PExEasy)
 run_pexeasy(pex_example("hiv"))   # opens a published example in the app
 ```
 
-The first two lines install a ready-made copy of PEx Easy from
+The first two lines install a ready-made copy of PExEasy from
 R-universe, with the packages its app needs from CRAN. Where R-universe
-has no ready-made copy (an older version of R, or Linux), R builds PEx
-Easy, which needs Rtools on Windows or the Xcode command line tools on a
-Mac. PEx Easy also installs from GitHub, always built on your computer:
-`remotes::install_github("aaqibsh/PExEasy")`.
+has no ready-made copy (an older version of R, or Linux), R builds
+PExEasy, which needs Rtools on Windows or the Xcode command line tools
+on a Mac. PExEasy also installs from GitHub, always built on your
+computer: `remotes::install_github("aaqibsh/PExEasy")`.
 
 The same model in R:
 
@@ -81,8 +79,8 @@ pex_plot_ceac(pex_ceac(psa, wtp = seq(0, 20000, 500)))
 
 ## Checked against published models and other packages
 
-PEx Easy reproduces the published HIV and total hip replacement models
-of Briggs, Claxton and Sculpher (2006) and the Sick-Sicker tutorial, and
+PExEasy reproduces the published HIV and total hip replacement models of
+Briggs, Claxton and Sculpher (2006) and the Sick-Sicker tutorial, and
 agrees with 11 other R packages: WARDEN, heemod, hesim, flexsurv,
 flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision. See [the
 validation
@@ -93,8 +91,8 @@ article](https://pexeasy.ipen.page/articles/pexeasy_validation.html).
 This is version 1.0.0, the first public release. Markov models,
 partitioned survival models and decision trees are complete in the web
 version and in R; patient-level simulations are built in both but run
-only in R. [About PEx
-Easy](https://pexeasy.ipen.page/articles/about.html) lists the known
+only in R. [About
+PExEasy](https://pexeasy.ipen.page/articles/about.html) lists the known
 limitations.
 
 ## Your data
@@ -102,14 +100,15 @@ limitations.
 In the web version, R and the app run inside the web page: the models,
 files and figures you open are not sent anywhere, and a link keeps its
 model after the `#` sign, which browsers do not send to the website.
-GitHub, which hosts the website, records the IP address of each visit.
-In R, everything runs on your computer. [About PEx
-Easy](https://pexeasy.ipen.page/articles/about.html#your-data) says
+Cloudflare, which serves the website, sees the IP address of each visit
+and counts visits without keeping anything in your browser. In R,
+everything runs on your computer. [About
+PExEasy](https://pexeasy.ipen.page/articles/about.html#your-data) says
 more.
 
 ## Using the results
 
-PEx Easy comes with no warranty. Its results are only as good as the
+PExEasy comes with no warranty. Its results are only as good as the
 model and its inputs: have them checked by someone who knows the methods
 before they inform a decision.
 
@@ -122,39 +121,58 @@ confidential models there. For anything private, write to
 
 ## Documentation
 
-- [Guide to PEx Easy](https://pexeasy.ipen.page/articles/pexeasy.html)
-- [About PEx Easy](https://pexeasy.ipen.page/articles/about.html): its
+- [Guide to PExEasy](https://pexeasy.ipen.page/articles/pexeasy.html)
+- [About PExEasy](https://pexeasy.ipen.page/articles/about.html): its
   status, data, license and credits, and running it on a server
 - [Reference](https://pexeasy.ipen.page/reference/index.html)
 - `DECISIONS.md` in the repository gives the reasons for the main build
   decisions.
 
-## Who made PEx Easy
+## Who made PExEasy
 
-PEx Easy was made by Claude, from the ideas of Muhammad Aaqib Shamim.
+PExEasy was made by Claude, from the ideas of Muhammad Aaqib Shamim.
 
-## WARDEN
+## Credits
 
-PExEasy includes the code of
-[WARDEN](https://CRAN.R-project.org/package=WARDEN) (Workflows for
-Health Technology Assessments in R using Discrete EveNts) by Javier
-Sanchez Alvarez, with contributions from Gabriel Lemyre and Valerie
-Aponte Ribero: a toolkit for discrete event simulation, with or without
-resource constraints, for cost-effectiveness analysis. Its functions
-(`run_sim()` and the others) and articles work as in WARDEN, except that
-each simulated patient draws random numbers from a stream of its own, so
-simulations give other numbers than WARDEN's, and that a simulation
-stops with an error when a patient has more than 100,000 events in a
-strategy. PEx Easy runs its patient-level simulations with WARDEN's
-engine and is checked against it. WARDEN's authors have not made or
-reviewed PEx Easy. `?PExEasy` and `inst/COPYRIGHTS` give the details.
+PExEasy builds on the work of others:
+
+- **WARDEN, for patient-level simulations alone.** PExEasy includes the
+  code of [WARDEN](https://CRAN.R-project.org/package=WARDEN) 2.0.6
+  (Workflows for Health Technology Assessments in R using Discrete
+  EveNts), by Javier Sanchez Alvarez, with contributions from Gabriel
+  Lemyre and Valerie Aponte Ribero, and adapts it: each simulated
+  patient draws random numbers from a stream of its own, so simulations
+  give other numbers than WARDEN's; a simulation stops with an error
+  when a patient has more than 100,000 events in a strategy; and
+  WARDEN's article on a Markov model counts each cycle once. PExEasy's
+  simulation models also check their values before they reach WARDEN's
+  compiled code. WARDEN's functions (`run_sim()` and the others) and
+  articles otherwise work as in WARDEN. WARDEN's authors have not made
+  or reviewed PExEasy.
+- **R packages.** The app is built with shiny, bslib and jsonlite, and
+  its compiled parts with Rcpp; the web version runs R in the browser
+  with [webR](https://docs.r-wasm.org/webr/) and
+  [Shinylive](https://posit-dev.github.io/r-shinylive/).
+- **Published methods**, written anew in PExEasy's own code so that they
+  also run in a browser: the survival distributions of flexsurv, the
+  reconstruction of patient data from Kaplan-Meier curves of Guyot and
+  colleagues (2012), the EVPPI by regression of Strong and
+  colleagues (2014) with the splines of mgcv and the settings of voi,
+  and the correlated draws of heemod.
+- **Checks.** PExEasy's results are compared with published models and
+  with eleven R packages (WARDEN, heemod, hesim, flexsurv, flexsurvcure,
+  survHE, dampack, BCEA, mgcv, voi and rdecision) in the [validation
+  article](https://pexeasy.ipen.page/articles/pexeasy_validation.html).
+
+`?PExEasy` and `inst/COPYRIGHTS` give the details.
 
 ## Citation
 
-`citation("PExEasy")` gives the citations of PEx Easy and WARDEN.
+`citation("PExEasy")` gives the citations of PExEasy and, for its
+patient-level simulations, WARDEN.
 
 ## License
 
-GPL (\>= 3), as WARDEN: PEx Easy is free software, which you can use,
+GPL (\>= 3), as WARDEN: PExEasy is free software, which you can use,
 share and change under the license's terms, and it comes with no
 warranty.

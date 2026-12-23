@@ -1,4 +1,4 @@
-# Check the web version of PEx Easy in a headless browser (D117).
+# Check the web version of PExEasy in a headless browser (D117).
 #
 # Usage, from the root of the package:
 #   Rscript tools/check_pexeasy_web.R [appdir] [--browsers=chromium,firefox,webkit]
@@ -19,7 +19,7 @@
 # with the PSA that draws it, a PSA made elsewhere read from files, the model
 # file and R script that Run simulation gives for a simulation opened from a
 # file (D146), the note shown with a link (D73), and the paragraphs of the
-# welcome and of the Help page's card About PEx Easy (D152).
+# welcome and of the Help page's card About PExEasy (D152).
 # tools/check_pexeasy_web.js then serves the app on this computer, drives it
 # in each engine in turn, headless, and compares; each engine is checked even
 # when an earlier one failed. The exit status is 0 when every check passes in
@@ -240,7 +240,7 @@ main <- function(args) {
   expected$hiv$saved_file <- normalizePath(saved_file)
   # The note shown with a link, before it can be copied (D73).
   expected$link_note <- .pex_share_warning
-  # The paragraphs of the welcome and of the Help page's card About PEx Easy
+  # The paragraphs of the welcome and of the Help page's card About PExEasy
   # as the web version writes them, the card's with the version (D152): the
   # text of each <p>, without its tags and with runs of spaces made one.
   web_paragraphs <- function(tag) {

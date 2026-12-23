@@ -1,4 +1,4 @@
-# PEx Easy cohort engine -------------------------------------------------------
+# PExEasy cohort engine -------------------------------------------------------
 #
 # One engine serves the base case, DSA and PSA: `pm` is a matrix of parameter
 # values with one row per run. Every formula is evaluated once for all runs.
@@ -971,7 +971,7 @@
             class = "pex_results")
 }
 
-#' Run the base case of a PEx Easy model
+#' Run the base case of a PExEasy model
 #'
 #' Validates the model with [pex_validate()] (stopping if there are errors)
 #' and runs the deterministic base case.
@@ -1044,7 +1044,7 @@ pex_run <- function(model) {
 
 #' @export
 print.pex_results <- function(x, ...) {
-  cat("PEx Easy base case:", x$model$name, "\n\n")
+  cat("PExEasy base case:", x$model$name, "\n\n")
   s <- x$summary
   out <- data.frame(Strategy = s$strategy,
                     Cost = .pex_fmt(s$cost, 0), QALYs = .pex_fmt_small(s$qaly),

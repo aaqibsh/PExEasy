@@ -5,7 +5,7 @@
 \alias{pex_from_json}
 \alias{pex_write_json}
 \alias{pex_read_json}
-\title{Save and load PEx Easy models as JSON}
+\title{Save and load PExEasy models as JSON}
 \usage{
 pex_to_json(model, pretty = TRUE)
 
@@ -30,7 +30,7 @@ pex_read_json(path)
 (invisibly).
 }
 \description{
-PEx Easy models are saved as plain JSON text, the format used by the app's
+PExEasy models are saved as plain JSON text, the format used by the app's
 \emph{Save} and \emph{Open} buttons. Numbers are written so that they read back
 exactly. JSON files cannot contain code: formulas are stored as text and
 are checked again when the model is opened.

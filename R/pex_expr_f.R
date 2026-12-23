@@ -1,4 +1,4 @@
-# PEx Easy formula language ---------------------------------------------------
+# PExEasy formula language ---------------------------------------------------
 #
 # Formulas are R expressions restricted to a whitelist. They are parsed once,
 # checked against the whitelist, and evaluated in an environment whose parent
@@ -213,7 +213,7 @@
 #' Convert between rates, probabilities and odds
 #'
 #' Standard conversions for health economic models. They are vectorized and
-#' are available inside PEx Easy formulas.
+#' are available inside PExEasy formulas.
 #'
 #' * `rate_to_prob()`: \eqn{p = 1 - e^{-r t}}, assuming a constant rate.
 #' * `prob_to_rate()`: \eqn{r = -\log(1 - p) / t}.
@@ -225,7 +225,7 @@
 #' * `apply_hr()`: applies a hazard ratio to a probability assuming constant
 #'   hazards within the period, \eqn{1 - (1 - p)^{HR}}.
 #' * `apply_rr()`: multiplies a probability by a relative risk. The result
-#'   can exceed 1; PEx Easy stops if it is used as a transition probability.
+#'   can exceed 1; PExEasy stops if it is used as a transition probability.
 #' * `apply_or()`: applies an odds ratio, `odds_to_prob(prob_to_odds(p) * or)`.
 #' * `competing_prob()`: for a state with two or more ways out, the
 #'   probability of leaving by the first way in a cycle, from each way's
@@ -501,7 +501,7 @@ rescale_competing <- function(prob, ..., from, to, alone = FALSE) {
 #' \deqn{tp = 1 - S(t + h) / S(t),}
 #' where \eqn{t} (`time`) is the time on the curve's clock at the start of the
 #' cycle and \eqn{h} (`cycle_length`) is the length of the cycle (Briggs et al.
-#' 2006). The functions are vectorized and are available inside PEx Easy
+#' 2006). The functions are vectorized and are available inside PExEasy
 #' formulas, where `time` is usually `time` (time since the start of the model)
 #' or `time_in_state` (time since entering the state).
 #'

@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_methods_f.R
 \name{pex_methods}
 \alias{pex_methods}
-\title{Write the methods of a PEx Easy model}
+\title{Write the methods of a PExEasy model}
 \usage{
 pex_methods(
   model,

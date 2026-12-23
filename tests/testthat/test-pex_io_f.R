@@ -10,6 +10,14 @@ test_that("JSON round trip preserves every example", {
   expect_equal(pex_from_json(pex_to_json(m)), m)
 })
 
+test_that("files are labelled PExEasy models, and those labelled PEx Easy still open (D160)", {
+  skip_if_not_installed("jsonlite")
+  m <- pex_example("hiv")
+  json <- pex_to_json(m)
+  expect_identical(jsonlite::parse_json(json)$format, "PExEasy model")
+  expect_identical(pex_from_json(sub("PExEasy model", "PEx Easy model", json, fixed = TRUE)), m)
+})
+
 test_that("JSON files round trip", {
   skip_if_not_installed("jsonlite")
   path <- tempfile(fileext = ".json")
@@ -20,9 +28,9 @@ test_that("JSON files round trip", {
   expect_equal(pex_read_json(path), m)
 })
 
-test_that("pex_from_json rejects files that are not PEx Easy models", {
+test_that("pex_from_json rejects files that are not PExEasy models", {
   skip_if_not_installed("jsonlite")
-  expect_error(pex_from_json('{"a": 1}'), "PEx Easy")
+  expect_error(pex_from_json('{"a": 1}'), "PExEasy")
   expect_error(pex_from_json('{"spec_version": 99, "type": "markov"}'),
                "version")
   expect_error(pex_from_json('{"spec_version": 1, "type": "tree"}'), "type")
@@ -93,7 +101,7 @@ test_that("a byte order mark is dropped before text that is not UTF-8 and before
 
 test_that("JSON nested more than 50 levels outside its strings is refused before it is read", {
   skip_if_not_installed("jsonlite")
-  msg <- "This is not a PEx Easy model (its JSON is nested more than 50 levels deep)."
+  msg <- "This is not a PExEasy model (its JSON is nested more than 50 levels deep)."
   m <- pex_example("hiv")
   m$description <- paste0("\"[{", strrep("[", 60), "\\")
   json <- pex_to_json(m)
@@ -206,10 +214,10 @@ test_that("the format's version of a file must be one number", {
   version <- function(v) sub('"spec_version": 1', paste0('"spec_version": ', v), json, fixed = TRUE)
   for (v in c('"1"', "true", "[1, 1]", "{}", '"newest"')) {
     expect_error(pex_from_json(version(v)), paste0("The model's 'spec_version' must be one ",
-                                                   "number, the version of PEx Easy's model ",
+                                                   "number, the version of PExEasy's model ",
                                                    "format (1)."), fixed = TRUE, info = v)
   }
-  expect_error(pex_from_json(version(2)), "newer PEx Easy format (spec_version 2)", fixed = TRUE)
+  expect_error(pex_from_json(version(2)), "newer PExEasy format (spec_version 2)", fixed = TRUE)
 })
 
 test_that("text written as NA, NaN or Inf comes back as written from files and links", {
@@ -309,8 +317,8 @@ test_that("pex_from_link explains the links it cannot open", {
                fixed = TRUE)
   expect_error(pex_from_link(.pex_link_encode("not json")), "incomplete or was changed",
                fixed = TRUE)
-  expect_error(pex_from_link(.pex_link_encode('{"a": 1}')), "not a PEx Easy model", fixed = TRUE)
-  expect_error(pex_from_link(strrep("A", 50001)), "longer than a PEx Easy link can be",
+  expect_error(pex_from_link(.pex_link_encode('{"a": 1}')), "not a PExEasy model", fixed = TRUE)
+  expect_error(pex_from_link(strrep("A", 50001)), "longer than a PExEasy link can be",
                fixed = TRUE)
   expect_error(pex_from_link(c(link, link)), "'link' must be one piece of text", fixed = TRUE)
   expect_error(pex_to_link(pex_example("hiv")), "'url'", fixed = TRUE)

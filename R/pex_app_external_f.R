@@ -1,4 +1,4 @@
-# PEx Easy app: a PSA made elsewhere (D137) ---------------------------------------------
+# PExEasy app: a PSA made elsewhere (D137) ---------------------------------------------
 
 # A file of a PSA made elsewhere, read by .pex_samples_file() with the rows'
 # names left out: its values (`values`, a matrix of doubles with the columns'

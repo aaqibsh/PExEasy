@@ -4,22 +4,21 @@ template:
 
 destination: docs
 
-# The footer's left part stays empty: pkgdown's default, "Developed by" and
-# DESCRIPTION's authors, would name WARDEN's author as PEx Easy's developer
-# (D152).
+# The footer's left part stays empty, without pkgdown's "Developed by" and
+# DESCRIPTION's authors (D152).
 footer:
   components:
     developed_by: ""
 
 navbar:
-  title: "PEx Easy"
+  title: "PExEasy"
   left:
     - icon: fa-home
       href: index.html
       aria-label: View Index
-    - text: "Open PEx Easy"
+    - text: "Open PExEasy"
       href: app/index.html
-      aria-label: Open the PEx Easy app, which runs in your browser
+      aria-label: Open the PExEasy app, which runs in your browser
     - text: "Guide"
       href: articles/pexeasy.html
     - text: "Validation"
@@ -28,9 +27,9 @@ navbar:
       href: articles/about.html
     - text: "Reference"
       href: reference/index.html
-    - text: "WARDEN engine"
+    - text: "Simulation engine (adapted from WARDEN)"
       menu:
-        - text: "Articles from WARDEN (discrete event simulation)"
+        - text: "Articles from WARDEN, for patient-level simulations"
         - text: "Warden Explained"
           href: articles/warden_explained.html
         - text: "Sick-Sicker-Dead Model (SSD)"
@@ -64,7 +63,7 @@ navbar:
       aria-label: View on Github
 
 reference:
-  - title: PEx Easy (cohort models)
+  - title: PExEasy (cohort models)
   - subtitle: About the package
     contents:
       - PExEasy-package
@@ -139,8 +138,10 @@ reference:
       - pex_report
       - pex_methods
 
-  - title: "WARDEN engine: main modelling functions"
-    desc: Functions of the WARDEN package, which PExEasy includes.
+  - title: "Simulation engine (adapted from WARDEN): main modelling functions"
+    desc: >
+      Functions of the WARDEN package, which PExEasy includes and adapts for
+      its patient-level simulations.
   - subtitle: Core Functions
     contents:
       - run_sim
@@ -196,7 +197,7 @@ reference:
       - summary_results_sim
       
 
-  - title: "WARDEN engine: statistics functions"
+  - title: "Simulation engine: statistics functions"
   - subtitle: Auxiliary Functions
     contents:
       - draw_tte
@@ -234,7 +235,7 @@ reference:
       - pcond_gompertz
       
 
-  - title: "WARDEN engine: other functions and utilities"
+  - title: "Simulation engine: other functions and utilities"
     contents:
       - disc_cycle_v
       - disc_instant_v
@@ -245,7 +246,7 @@ reference:
       - extract_psa_result
       - tte.df
 
-  - title: "WARDEN engine: deprecated functions"
+  - title: "Simulation engine: deprecated functions"
     contents:
       - add_item2
       - modify_item

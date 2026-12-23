@@ -20,7 +20,7 @@ standard error is on another scale.}
 The standard error, one per interval.
 }
 \description{
-Converts a confidence interval into the standard error that a PEx Easy
+Converts a confidence interval into the standard error that a PExEasy
 parameter's distribution takes, for estimates published with an interval
 only.
 }

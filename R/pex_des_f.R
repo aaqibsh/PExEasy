@@ -1,10 +1,10 @@
-# PEx Easy patient-level simulations (D86) ---------------------------------------
+# PExEasy patient-level simulations (D86) ---------------------------------------
 #
 # A simulation model (type "des") is run by WARDEN's run_sim(): the parameters
 # and calculations become constants of each run, the items the inputs of each
 # run, patient and patient in a strategy, and the reactions the code of
 # WARDEN's events. WARDEN evaluates that code in its own environments, not in
-# PEx Easy's sandbox, so every formula is checked against the functions of
+# PExEasy's sandbox, so every formula is checked against the functions of
 # .pex_des_funs and the names it may use before it is translated; the
 # translation adds only fixed code around the formulas.
 
@@ -49,7 +49,7 @@
   rpoisgamma = \(n, rate, theta, obs_time, t_reps, seed, return_ind_rate, return_df) NULL
 )
 
-# PEx Easy's built-in names and WARDEN's names for them. `psa` is TRUE in
+# PExEasy's built-in names and WARDEN's names for them. `psa` is TRUE in
 # the runs of a probabilistic analysis, where an item can draw its own
 # values, as WARDEN's articles do with `psa_bool`.
 .pex_des_builtins <- c(strategy = "arm", time = "curtime", previous_time = "prevtime",
@@ -1075,7 +1075,7 @@
 # Parses and checks every formula of a simulation; returns the parsed
 # expressions (NULL where there is an error) and whether any failed. The
 # names a formula sees:
-# * calculations: parameters and calculations (they are PEx Easy formulas,
+# * calculations: parameters and calculations (they are PExEasy formulas,
 #   evaluated once per run);
 # * run items: also the run items above them, `patients` and `run`;
 # * patient items: also every run item, the patient items above them and
@@ -1391,7 +1391,7 @@
 
 # Translation ---------------------------------------------------------------------
 
-# Renames PEx Easy's built-in names to WARDEN's and calls the functions of
+# Renames PExEasy's built-in names to WARDEN's and calls the functions of
 # stats as stats::f, and mvrnorm() as MASS's, in a checked formula. The
 # functions of resources become WARDEN's (seize() is WARDEN's own).
 .pex_des_rename <- function(expr) {
@@ -2027,7 +2027,7 @@
 # Why the web version opens and runs no simulation: it has no simulation
 # engine yet, which the user deferred (D86).
 .pex_des_web_refusal <- paste(
-  "Patient-level simulations run in the desktop version of PEx Easy for now:",
+  "Patient-level simulations run in the desktop version of PExEasy for now:",
   "install the PExEasy package in R and open the model with run_pexeasy().")
 
 # Where WARDEN's functions are: PExEasy's namespace, which includes WARDEN.
@@ -2901,14 +2901,14 @@ pex_event_effects <- function(model) {
   # largest integer (its base case has one run).
   cran_seed_max <- floor(.Machine$integer.max / (1007 + 349 * as.double(prep$patients)))
   c(
-    paste0("# PEx Easy simulation: ", gsub("[\r\n]+", " ", model$name)),
-    paste0("# Exported from PEx Easy ", .pex_version(), " as a script for WARDEN (Sanchez ",
+    paste0("# PExEasy simulation: ", gsub("[\r\n]+", " ", model$name)),
+    paste0("# Exported from PExEasy ", .pex_version(), " as a script for WARDEN (Sanchez ",
            "Alvarez et al.),"),
-    "# which runs it: run_sim() gives the base case of the model. PEx Easy's copy of",
+    "# which runs it: run_sim() gives the base case of the model. PExEasy's copy of",
     "# WARDEN gives each simulated patient random numbers of its own, so this script",
-    "# gives PEx Easy's results, with the same patients, when library(PExEasy) replaces",
+    "# gives PExEasy's results, with the same patients, when library(PExEasy) replaces",
     "# library(WARDEN) below; WARDEN installed from CRAN draws other numbers, and its",
-    "# results differ from PEx Easy's.",
+    "# results differ from PExEasy's.",
     if (prep$seed > cran_seed_max) {
       c(paste0("# WARDEN from CRAN refuses this seed (", prep$seed, ") for ",
                format(prep$patients, big.mark = ","), " patients: it takes"),
@@ -3028,7 +3028,7 @@ pex_event_effects <- function(model) {
   )
 }
 
-# WARDEN's article "Example for a Markov Model" as PEx Easy's copy of it on
+# WARDEN's article "Example for a Markov Model" as PExEasy's copy of it on
 # the website runs it: one patient carries the trace of four states through
 # 30 annual cycles. Its event `cycle` is named `annual`, as cycle is a
 # reserved name. Each annual event sets the rewards of the cycle it ends, so
@@ -3060,7 +3060,7 @@ pex_event_effects <- function(model) {
       "annual cycles, and the cost of the intervention is paid in the comparator. Each",
       "cycle's costs and QALYs are set by the event at the cycle's end, so they are",
       "counted backward, to the previous event (Count values that accrue over time, in",
-      "2. Settings, expert view), as in the copy of the article on PEx Easy's website.",
+      "2. Settings, expert view), as in the copy of the article on PExEasy's website.",
       "WARDEN's own article counts them forward, from each event to the next, so its",
       "totals count the starting cohort twice and leave out the last cycle."),
     settings = pex_settings(discount_costs = 0.03, discount_effects = 0.03,

@@ -1,4 +1,4 @@
-# Grid converters for the PEx Easy app -------------------------------------------------
+# Grid converters for the PExEasy app -------------------------------------------------
 #
 # Every table in the app is a grid of cells. `.pex_grid_get()` turns a section
 # of the model into rows plus column definitions; `.pex_grid_set()` applies an

@@ -1,4 +1,4 @@
-# PEx Easy plots (base graphics) and state diagram (SVG) ---------------------------
+# PExEasy plots (base graphics) and state diagram (SVG) ---------------------------
 #
 # Colors: a categorical palette validated for color-vision deficiency
 # (adjacent pairs) on a white surface, assigned to states and strategies in
@@ -316,7 +316,7 @@
        y = if (is.null(y)) mean(panel$region[3:4]) else .pex_readout_ndc(panel, y, "y"))
 }
 
-#' Plot PEx Easy results
+#' Plot PExEasy results
 #'
 #' Base-graphics plots of model results:
 #' * `pex_plot_trace()`: the cohort trace (share of the cohort in each state

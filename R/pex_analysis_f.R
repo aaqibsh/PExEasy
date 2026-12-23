@@ -1,4 +1,4 @@
-# PEx Easy analyses -------------------------------------------------------------
+# PExEasy analyses -------------------------------------------------------------
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
@@ -609,7 +609,7 @@ print.pex_budget_impact <- function(x, ...) {
   kept <- sc$costs_by_cycle
   if (is.null(kept)) {
     stop("pex_budget_impact(): the scenario analysis has no costs per cycle, as an earlier ",
-         "version of PEx Easy ran it. Run it again to see the budget impact of each ",
+         "version of PExEasy ran it. Run it again to see the budget impact of each ",
          "scenario.", call. = FALSE)
   }
   model <- sc$model
@@ -1085,7 +1085,7 @@ print.pex_summary <- function(x, ...) {
 
 #' Standard error from a confidence interval
 #'
-#' Converts a confidence interval into the standard error that a PEx Easy
+#' Converts a confidence interval into the standard error that a PExEasy
 #' parameter's distribution takes, for estimates published with an interval
 #' only.
 #'
@@ -3757,7 +3757,7 @@ print.pex_twoway <- function(x, ...) {
   }, character(1))
 }
 
-#' Apply a scenario to a PEx Easy model
+#' Apply a scenario to a PExEasy model
 #'
 #' Returns the model with the changes of one of its scenarios (see the
 #' `scenarios` argument of [pex_model()]), for example to run a DSA or a

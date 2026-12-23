@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_analysis_f.R
 \name{pex_apply_scenario}
 \alias{pex_apply_scenario}
-\title{Apply a scenario to a PEx Easy model}
+\title{Apply a scenario to a PExEasy model}
 \usage{
 pex_apply_scenario(model, scenario)
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_report_f.R
 \name{pex_report}
 \alias{pex_report}
-\title{Write a report of a PEx Easy model}
+\title{Write a report of a PExEasy model}
 \usage{
 pex_report(
   model,

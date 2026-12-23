@@ -3,7 +3,7 @@
 \name{summary.pex_results}
 \alias{summary.pex_results}
 \alias{pex_run}
-\title{Run the base case of a PEx Easy model}
+\title{Run the base case of a PExEasy model}
 \usage{
 \method{summary}{pex_results}(object, comparator = NULL, wtp = NULL, ...)
 

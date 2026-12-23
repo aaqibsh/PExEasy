@@ -1,6 +1,6 @@
-# PEx Easy model report: one self-contained HTML page ---------------------------
+# PExEasy model report: one self-contained HTML page ---------------------------
 
-#' Write a report of a PEx Easy model
+#' Write a report of a PExEasy model
 #'
 #' Writes one web page that documents the model in full (settings, health
 #' states, strategies, parameters and every formula), its checks and its
@@ -95,7 +95,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
       paste0("<p>", gsub("\r?\n", "<br>", .pex_xml(model$description)), "</p>")
     },
     paste0("<p class=\"meta\">Written on ", format(Sys.time(), "%Y-%m-%d at %H:%M"),
-           " with PEx Easy ", .pex_version(), ".</p>"),
+           " with PExEasy ", .pex_version(), ".</p>"),
     .pex_report_summary(res),
     .pex_report_model(model),
     "<h2>Checks</h2>",
@@ -131,7 +131,7 @@ pex_report <- function(model, file = NULL, dsa = NULL, scenarios = NULL, psa = N
     paste0("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; ",
            "img-src data:; style-src 'unsafe-inline'\">"),
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
-    paste0("<title>", .pex_xml(model$name), " | PEx Easy report</title>"),
+    paste0("<title>", .pex_xml(model$name), " | PExEasy report</title>"),
     "<style>", .pex_report_css, "</style>", "</head>", "<body>", "<main>", body,
     "</main>", "</body>", "</html>"), collapse = "\n")
   if (!is.null(file)) writeLines(enc2utf8(html), file, useBytes = TRUE)

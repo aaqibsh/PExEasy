@@ -1,5 +1,5 @@
 name: Report a problem
-description: Something in PEx Easy does not work as it should, or gives a wrong result.
+description: Something in PExEasy does not work as it should, or gives a wrong result.
 body:
   - type: markdown
     attributes:
@@ -9,7 +9,7 @@ body:
     id: what
     attributes:
       label: What happened
-      description: What you did, what you saw, and any message PEx Easy gave.
+      description: What you did, what you saw, and any message PExEasy gave.
     validations:
       required: true
   - type: textarea
@@ -20,12 +20,12 @@ body:
     id: steps
     attributes:
       label: Steps to see it again
-      description: The steps from opening PEx Easy, or the R code. Attach a model file only if it holds nothing confidential.
+      description: The steps from opening PExEasy, or the R code. Attach a model file only if it holds nothing confidential.
   - type: input
     id: version
     attributes:
       label: Version
-      description: In the app, Help > About PEx Easy; in R, packageVersion("PExEasy").
+      description: In the app, Help > About PExEasy; in R, packageVersion("PExEasy").
     validations:
       required: true
   - type: dropdown

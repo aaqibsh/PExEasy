@@ -665,7 +665,7 @@ test_that("the dialog to run a simulation names its files and DESCRIPTION's repo
   expect_match(url, paste0("https://github.com/", .pex_github_repo), fixed = TRUE)
 })
 
-test_that("the dialog to run a simulation installs PEx Easy from the repository owner's R-universe", {
+test_that("the dialog to run a simulation installs PExEasy from the repository owner's R-universe", {
   skip_if_not_installed("shiny")
   owner <- tolower(sub("/.*", "", .pex_github_repo))
   expect_identical(.pex_universe_url, paste0("https://", owner, ".r-universe.dev"))
@@ -677,10 +677,10 @@ test_that("the dialog to run a simulation installs PEx Easy from the repository 
   }
 })
 
-test_that("the dialog to run a simulation says that WARDEN's results differ from PEx Easy's", {
+test_that("the dialog to run a simulation says that WARDEN's results differ from PExEasy's", {
   skip_if_not_installed("shiny")
   html <- as.character(.pex_run_elsewhere_dialog("my_model"))
-  expect_match(html, "its results differ from PEx Easy's", fixed = TRUE)
+  expect_match(html, "its results differ from PExEasy's", fixed = TRUE)
   expect_match(html, "library(PExEasy) in place of the script's library(WARDEN)", fixed = TRUE)
 })
 
@@ -688,11 +688,11 @@ test_that("the About card gives the version, the data, the warranty, reporting a
   skip_if_not_installed("shiny")
   squish <- \(x) gsub("\\s+", " ", as.character(x))
   html <- squish(.pex_about_card())
-  for (x in c("About PEx Easy", paste0("PEx Easy ", .pex_version(), " builds"),
+  for (x in c("About PExEasy", paste0("PExEasy ", .pex_version(), " builds"),
               "runs in R on this computer", "comes with no warranty",
               paste0("https://github.com/", .pex_github_repo, "/issues"),
               paste0(.pex_site_url, "articles/pexeasy_validation.html"),
-              "Copyright (C) 2026 the PEx Easy authors", "Javier Sanchez Alvarez",
+              "Copyright (C) 2026 the PExEasy authors", "Javier Sanchez Alvarez",
               "https://www.gnu.org/licenses/gpl-3.0.html")) {
     expect_match(html, x, fixed = TRUE)
   }
@@ -709,10 +709,19 @@ test_that("the About card gives the version, the data, the warranty, reporting a
   expect_no_match(web, "runs in R on this computer", fixed = TRUE)
 })
 
+test_that("the web version's About card says that Cloudflare serves the website (D161)", {
+  skip_if_not_installed("shiny")
+  old <- options(pexeasy.web = TRUE)
+  on.exit(options(old))
+  web <- gsub("\\s+", " ", as.character(.pex_about_card()))
+  expect_match(web, "Cloudflare, which serves the website", fixed = TRUE)
+  expect_no_match(web, "GitHub Pages", fixed = TRUE)
+})
+
 test_that("the Help page holds the About card, and the website's address is DESCRIPTION's", {
   skip_if_not_installed("shiny")
   skip_if_not_installed("bslib")
-  expect_match(as.character(.pex_ui()), "About PEx Easy", fixed = TRUE)
+  expect_match(as.character(.pex_ui()), "About PExEasy", fixed = TRUE)
   url <- read.dcf(system.file("DESCRIPTION", package = "PExEasy"), fields = "URL")
   expect_match(url, .pex_site_url, fixed = TRUE)
 })
@@ -730,7 +739,7 @@ test_that("the website's address is a domain's root, in its settings and the iss
   expect_true(all(startsWith(links, .pex_site_url)))
 })
 
-test_that("the About card says who made PEx Easy", {
+test_that("the About card says who made PExEasy", {
   skip_if_not_installed("shiny")
   expect_match(gsub("\\s+", " ", as.character(.pex_about_card())),
                "It was made by Claude, from the ideas of Muhammad Aaqib Shamim.",
@@ -946,7 +955,7 @@ test_that("only the web version loads the download helper and links the guide", 
   expect_true(all(c("pexeasy/pex-web.js", "../articles/pexeasy.html") %in% unlist(.pex_ui())))
 })
 
-test_that("the web version runs from the PEx Easy sources and two helpers", {
+test_that("the web version runs from the PExEasy sources and two helpers", {
   # tools/build_pexeasy_web.R copies R/pex_*.R, qbeta_mse() and qgamma_mse().
   files <- list.files(test_path("..", "..", "R"), pattern = "^pex_.*[.]R$",
                       full.names = TRUE)
@@ -965,9 +974,9 @@ test_that("the web version runs from the PEx Easy sources and two helpers", {
   psa <- pex_run_psa(pex_example("thr"), n_sim = 20, seed = 1)
   expect_equal(psa_web$cost, psa$cost)
   expect_equal(psa_web$qaly, psa$qaly)
-  expect_match(web$pex_to_r_script(m), "# Exported from PEx Easy 9.9.9.", fixed = TRUE)
+  expect_match(web$pex_to_r_script(m), "# Exported from PExEasy 9.9.9.", fixed = TRUE)
   skip_if_not_installed("jsonlite")
-  expect_match(web$pex_report(m), "with PEx Easy 9.9.9.", fixed = TRUE)
+  expect_match(web$pex_report(m), "with PExEasy 9.9.9.", fixed = TRUE)
 })
 
 test_that("the web sources name only the packages the web version uses", {
@@ -1019,25 +1028,39 @@ test_that("the web sources rebuild patient data from a published curve without t
                pex_reconstruct_ipd(curve, at_risk, events = 3))
 })
 
-test_that(paste("the website's workflow checks the web version in three engines before it",
-                "publishes it, also for pull requests"), {
+test_that(paste("the website's workflow checks the built app in Chromium before it publishes",
+                "from main, and in three engines only when asked (D157)"), {
   file <- test_path("..", "..", ".github", "workflows", "pkgdown.yaml")
   skip_if_not(file.exists(file), "the website's workflow is not available")
   lines <- readLines(file)
   steps <- vapply(split(lines, cumsum(grepl("^ *- (name|uses):", lines))), paste, "",
                   collapse = "\n", USE.NAMES = FALSE)
   at <- \(text) grep(text, steps, fixed = TRUE)
-  check <- at("Rscript tools/check_pexeasy_web.R docs/app --browsers=chromium,firefox,webkit")
-  deploy <- at("JamesIves/github-pages-deploy-action")
-  expect_length(check, 1)
-  expect_lt(at("Rscript tools/build_pexeasy_web.R docs/app"), check)
-  expect_lt(check, deploy)
-  node <- at("actions/setup-node")
-  install <- at("playwright install --with-deps chromium firefox webkit")
-  expect_identical(lengths(list(node, install)), c(1L, 1L))
   condition <- \(step) regmatches(step, regexpr("if: [^\n]+", step))
-  expect_identical(lengths(lapply(steps[c(node, install, check)], condition)), c(0L, 0L, 0L))
-  expect_identical(condition(steps[deploy]), "if: github.event_name != 'pull_request'")
+  quick <- at("node tools/check_pexeasy_live.js docs chromium")
+  full <- at("Rscript tools/check_pexeasy_web.R docs/app --browsers=chromium,firefox,webkit")
+  deploy <- at("JamesIves/github-pages-deploy-action")
+  expect_identical(lengths(list(quick, full, deploy)), c(1L, 1L, 1L))
+  expect_lt(at("Rscript tools/build_pexeasy_web.R docs/app"), min(quick, full))
+  expect_lt(max(quick, full), deploy)
+  expect_identical(condition(steps[quick]), "if: inputs.check != 'full'")
+  expect_identical(condition(steps[full]), "if: inputs.check == 'full'")
+  expect_identical(condition(steps[deploy]), "if: github.ref == 'refs/heads/main'")
+  expect_false(any(grepl("^ *pull_request:", lines)))
+})
+
+test_that("R CMD check and the live site's check run only when started by hand (D157)", {
+  files <- test_path("..", "..", ".github", "workflows",
+                     c("R-CMD-check.yaml", "R-CMD-check-macos.yaml", "check-live.yaml"))
+  skip_if_not(all(file.exists(files)), "the workflows are not available")
+  for (f in files) {
+    lines <- readLines(f)
+    start <- grep("^on:", lines)
+    end <- c(grep("^[^ #]", lines), length(lines) + 1L)
+    triggers <- trimws(lines[seq(start + 1L, end[end > start][1L] - 1L)])
+    expect_identical(triggers[nzchar(triggers) & !startsWith(triggers, "#")],
+                     "workflow_dispatch:", info = basename(f))
+  }
 })
 
 test_that("server applies grid edits and recomputes the base case", {

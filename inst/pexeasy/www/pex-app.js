@@ -1,4 +1,4 @@
-// PEx Easy: the view (D85), the mark of unsaved changes (D83) and the number
+// PExEasy: the view (D85), the mark of unsaved changes (D83) and the number
 // boxes of Build a model step by step (D124). Both the desktop and the web
 // version load this script, in the page's head.
 (function () {

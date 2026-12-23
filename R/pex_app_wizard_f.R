@@ -1,4 +1,4 @@
-# PEx Easy: a Markov model built from questions in plain words (D124) ---------
+# PExEasy: a Markov model built from questions in plain words (D124) ---------
 
 # Build a model step by step, on the Start page, asks a researcher without
 # training in health economics for what they know, in the words of their

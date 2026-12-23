@@ -3,6 +3,6 @@ contact_links:
   - name: Private report (patient data, confidential prices or models)
     url: https://pexeasy.ipen.page/articles/about.html#report-a-problem
     about: Issues are public. For anything that cannot be public, write to support@ipen.page.
-  - name: Guide to PEx Easy
+  - name: Guide to PExEasy
     url: https://pexeasy.ipen.page/articles/pexeasy.html
     about: How to build, check and analyze a model, step by step.

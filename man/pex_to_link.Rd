@@ -3,7 +3,7 @@
 \name{pex_to_link}
 \alias{pex_to_link}
 \alias{pex_from_link}
-\title{Share PEx Easy models as links}
+\title{Share PExEasy models as links}
 \usage{
 pex_to_link(model, url)
 
@@ -12,7 +12,7 @@ pex_from_link(link)
 \arguments{
 \item{model}{A \code{pex_model}.}
 
-\item{url}{The address of a PEx Easy web app, such as the \verb{app/} page of
+\item{url}{The address of a PExEasy web app, such as the \verb{app/} page of
 the package website. Anything from a \verb{#} on is dropped.}
 
 \item{link}{A link from \code{pex_to_link()} or the web version, the part of it
@@ -25,8 +25,8 @@ in links wrapped in emails, are ignored, also when written as \verb{\%20} or
 \code{pex_model}.
 }
 \description{
-\code{pex_to_link()} writes a link that opens a model in the web version of PEx
-Easy, and \code{pex_from_link()} reads the model back from such a link. The
+\code{pex_to_link()} writes a link that opens a model in the web version of
+PExEasy, and \code{pex_from_link()} reads the model back from such a link. The
 link holds the whole model after \verb{#model=}: its JSON, as \code{\link[=pex_to_json]{pex_to_json()}}
 writes it, compressed and written with letters, digits, \code{-} and \verb{_}.
 Browsers do not send the part of a link after \verb{#} to the web server, so

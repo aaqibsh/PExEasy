@@ -1,4 +1,4 @@
-# Shared builders for PEx Easy tests
+# Shared builders for PExEasy tests
 
 pex_test_two_state <- function(p = "0.1", cost = "100", utility = "0.8",
                                entry = NULL, ...) {
@@ -363,7 +363,7 @@ pex_ssd_vignette <- function(n_patients = 200L, values = list()) {
   res[[1]][[1]]
 }
 
-# WARDEN's article "Example for a Markov Model" as PEx Easy's copy of it on
+# WARDEN's article "Example for a Markov Model" as PExEasy's copy of it on
 # the website writes it (the base case, counted backward; D45), run by WARDEN.
 pex_markov_vignette <- function() {
   ca <- add_item(max_n_cycles = 30, util1 = 0.9, util2 = 0.75, util3 = 0.6, util4 = 0,

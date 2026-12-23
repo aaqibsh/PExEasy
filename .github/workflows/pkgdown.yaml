@@ -1,12 +1,20 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
+#
+# Publishes the website and the web app from main (D157): one check, that the
+# built app works in Chromium, and nothing on pull requests. Started by hand
+# with check "full", it checks the app in three engines against R instead, as
+# before a release; it publishes only from main.
 on:
   push:
-    branches: [main, master]
-  pull_request:
-  release:
-    types: [published]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      check:
+        description: 'quick: the app works in Chromium; full: three engines, compared with R'
+        type: choice
+        options: [quick, full]
+        default: quick
 
 name: pkgdown.yaml
 
@@ -15,9 +23,8 @@ permissions: read-all
 jobs:
   pkgdown:
     runs-on: ubuntu-latest
-    # Only restrict concurrency for non-PR jobs
     concurrency:
-      group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
+      group: pkgdown-${{ github.ref }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     permissions:
@@ -40,16 +47,11 @@ jobs:
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
         shell: Rscript {0}
 
-      # PEx Easy as a static web app at <site>/app/, run in the visitor's
+      # PExEasy as a static web app at <site>/app/, run in the visitor's
       # browser (Shinylive and webR). After the site, which cleans docs/.
-      - name: Build the PEx Easy web app
+      - name: Build the PExEasy web app
         run: Rscript tools/build_pexeasy_web.R docs/app
 
-      # On pull requests and before each publication (D117, D147): the web
-      # app is driven in the engines of Chrome and Edge, Firefox and Safari
-      # (Chromium, Firefox and WebKit, one after another) and compared with
-      # what R computes; a failure in any of them stops the job before the
-      # deployment.
       - name: Set up Node for the web check
         uses: actions/setup-node@v4
         with:
@@ -58,14 +60,37 @@ jobs:
       - name: Install Playwright and its browsers for the web check
         run: |
           npm install -g playwright
-          playwright install --with-deps chromium firefox webkit
+          playwright install --with-deps ${{ inputs.check == 'full' && 'chromium firefox webkit' || 'chromium' }}
 
-      - name: Check the PEx Easy web app
+      # The built files, served on this machine: the pages answer, and the app
+      # starts in Chromium and shows the HIV example's ICERs, on a first and a
+      # return visit (about a minute). A failure stops the job before the
+      # deployment, so the published site stays as it was.
+      - name: Check that the built app works
+        if: inputs.check != 'full'
+        timeout-minutes: 15
+        run: |
+          export NODE_PATH="$(npm root -g)"
+          node tools/check_pexeasy_live.js docs chromium web-check
+
+      # Before a release (D117): the web app is driven in the engines of
+      # Chrome and Edge, Firefox and Safari, one after another, and compared
+      # with what R computes.
+      - name: Check the web app in three engines against R
+        if: inputs.check == 'full'
         timeout-minutes: 60
         run: Rscript tools/check_pexeasy_web.R docs/app --browsers=chromium,firefox,webkit
 
-      - name: Deploy to GitHub pages 🚀
-        if: github.event_name != 'pull_request'
+      - name: Keep the check's screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-check
+          path: web-check
+          if-no-files-found: ignore
+
+      - name: Publish to the branch gh-pages, which Cloudflare Pages serves (D156)
+        if: github.ref == 'refs/heads/main'
         uses: JamesIves/github-pages-deploy-action@v4.5.0
         # One commit on gh-pages holding exactly the current website, so that
         # the repository does not keep every past copy of the web app.

@@ -4,7 +4,7 @@ test_that("the package ships the app and credits WARDEN", {
   desc <- utils::packageDescription("PExEasy")
   authors <- format(eval(parse(text = desc[["Authors@R"]])),
                     include = c("given", "family", "role"))
-  expect_true("Javier Sanchez Alvarez [aut, cph]" %in% authors)
+  expect_true("Javier Sanchez Alvarez [ctb, cph]" %in% authors)
   cit <- utils::readCitationFile(system.file("CITATION", package = "PExEasy"),
                                  meta = desc)
   expect_length(cit, 2)

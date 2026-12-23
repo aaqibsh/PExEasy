@@ -1,4 +1,4 @@
-// PEx Easy's own code, not WARDEN's: SIGPIPE ignored while simulations run
+// PExEasy's own code, not WARDEN's: SIGPIPE ignored while simulations run
 // on several cores (.pex_des_call() in R/pex_des_f.R). On a Mac a failed
 // write to a worker raises SIGPIPE for the whole R process, and once R has
 // caught its own error for one on its thread, the next goes to another

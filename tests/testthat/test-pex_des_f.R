@@ -219,7 +219,7 @@ test_that("the web version stops at the simulation engine, naming no package", {
   old <- options(pexeasy.web = TRUE)
   on.exit(options(old))
   expect_error(.pex_warden(), paste("Patient-level simulations run in the desktop version",
-                                    "of PEx Easy for now"), fixed = TRUE)
+                                    "of PExEasy for now"), fixed = TRUE)
 })
 
 test_that("a simulation with fixed times gives the totals worked out by hand", {
@@ -453,8 +453,8 @@ test_that("the years of a simulation add up to its totals and agree with WARDEN'
       expect_equal(sum(y$cost_disc), total$cost, tolerance = 1e-12)
       expect_equal(sum(y$qaly), total$qaly_undisc, tolerance = 1e-12)
       expect_equal(sum(y$ly_disc), total$ly, tolerance = 1e-12)
-      # WARDEN counts a value at an event at exactly time k by time k; PEx
-      # Easy counts it in year k + 1.
+      # WARDEN counts a value at an event at exactly time k by time k;
+      # PExEasy counts it in year k + 1.
       at_k <- function(kind, suffix) {
         cols <- paste0(oc$variable[oc$kind == kind & oc$accrual == "instant"], suffix,
                        recycle0 = TRUE)

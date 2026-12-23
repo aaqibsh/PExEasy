@@ -1,4 +1,4 @@
-# PEx Easy survival curves fitted to data (D75, cure models D111) --------------
+# PExEasy survival curves fitted to data (D75, cure models D111) --------------
 #
 # Maximum likelihood in base R, with no survival or flexsurv function, so that
 # the web version can fit curves. Each curve has flexsurv's parameters and is

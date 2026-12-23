@@ -24943,3 +24943,83 @@ maintainers alone, with WARDEN named in a note.
    macOS check; Cloudflare's analytics and email obfuscation. The
    About page and the app's card still say GitHub hosts the site; they
    change with the answer on the analytics.
+
+## 11.19 Checks by level, previews, credits and the name (D157 to D161)
+
+The user's answers of 23 December 2026 to 11.18's questions: "1A",
+with "somehow mentioned that Warden is used only for one specific
+mode, that is patient-level simulations, and even in that we have made
+improvements, so it's an adapted version of Warden. And apart from it,
+are there any other packages that we use? So even those packages may
+get mentioned"; "2B"; "3A (screenshots not always universally)"; "rest
+as recommended"; then, to the options for checks and the explanation
+of email obfuscation, "As recommended and go ahead", and "Defer those
+extensive changes also only to release for publishing small changes
+or big changes, whatever it is. Just do minimal checks, and even for
+that merge thing, just check minimal that it works in one browser, and
+that's enough. Please do not repeat such checks."
+
+1. **Checks (D157).** Previews: none. Each publication, small or big:
+   after the merge, the website's workflow builds the site and the app
+   and checks in Chromium that the built app starts and gives the HIV
+   example's ICERs, then publishes; a failure publishes nothing. No
+   workflow runs on pull requests. A release: everything, started by
+   hand. Claude runs the tests of the files it changes.
+   - `pkgdown.yaml`: on a push to `main` and by hand, with `check`
+     `quick` (the default) or `full` (the web check in three engines,
+     compared with R); it publishes only from `main`.
+   - `tools/check_pexeasy_live.js` also takes a folder, which it serves
+     on this machine; its home page check looks for "PExEasy".
+   - `R-CMD-check.yaml` (Windows, Linux) and the new
+     `R-CMD-check-macos.yaml` (4A), and `check-live.yaml`: by hand.
+   - The README loses the badge of R CMD check, which now runs only
+     before a release (it would show the last run, red from the Mac).
+2. **Previews (D158).** `preview.yaml` builds each push to a working
+   branch (`claude/**`, not one that changes only `notes/`, `tests/`
+   or `.claude/`), or any branch by hand, and publishes it to the
+   branch `preview`, one commit with `preview-source.txt`. Cloudflare
+   Pages shows it at `https://preview.pexeasy.pages.dev/` once the
+   developer turns on preview deployments for that branch alone. When
+   only the app's sources changed since the commit last previewed
+   (`R/pex_*.R`, `R/calculator_f.R`, `inst/pexeasy/`,
+   `tools/build_pexeasy_web.R`), only the app is rebuilt.
+3. **Credits (D159).** Authors@R: the maintainer (aut, cre); Javier
+   Sanchez Alvarez ctb and cph; Gabriel Lemyre and Valerie Aponte Ribero
+   ctb. The README's and the About page's credits, `?PExEasy`, the
+   app's card, the Description and the citation's header say that an
+   adapted version of WARDEN's engine runs the patient-level
+   simulations alone, what was adapted, and the packages and methods
+   PExEasy builds on and is checked against; "corrected" is said of
+   WARDEN alone. The pkgdown menu becomes "Simulation engine (adapted
+   from WARDEN)".
+4. **The name (D160).** "PEx Easy" becomes "PExEasy" everywhere except
+   DECISIONS.md and the notes, which keep what was written then. Saved
+   models' label becomes "PExEasy model": reading ignores it, so
+   earlier files still open. `tools/check_pexeasy_web.js` keeps the old
+   name in its two checks (the card's title, the label) until the user
+   allows the change; it runs only before a release.
+5. **Cloudflare (D161).** Its Web Analytics stays, GoatCounter goes;
+   email obfuscation is turned off by the developer. The About page,
+   the README and the app's card say Cloudflare serves the site, sees
+   each visit's IP address and counts visits without keeping anything
+   in the browser. The developer's document gets the three settings
+   (preview branch, Browser Cache TTL "Respect existing headers",
+   obfuscation off).
+6. **Tests changed.** With the user's approval ("As recommended and go
+   ahead", 23 December 2026, to name and role only): the name in tests'
+   expected text, and `[aut, cph]` to `[ctb, cph]` in
+   `test-PExEasy-package.R`. To the new rule, before the
+   implementation: the test of the website's workflow
+   (`test-pex_app_f.R`) now asks for the check in Chromium before the
+   publication, three engines only with `check: full`, no pull
+   requests and publication from `main` alone.
+7. **Checked for this batch:** the test files of the changed files,
+   `devtools::document()`, `pkgdown::check_pkgdown()`, the README
+   rendered, and the quick check run here on the published site's files.
+8. **Publishing, from now on.** Claude works on its branch and pushes;
+   each push builds a preview. When the user and Claude agree to
+   publish, Claude sends the link that compares the branch with
+   `main`; the user presses Create pull request, then Merge. The merge
+   starts `pkgdown.yaml`, which builds, checks the app once in
+   Chromium and publishes to `gh-pages`; Cloudflare Pages serves it a
+   minute later. A release adds the checks started by hand.

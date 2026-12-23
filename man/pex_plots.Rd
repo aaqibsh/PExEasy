@@ -21,7 +21,7 @@
 \alias{pex_plot_threshold}
 \alias{pex_plot_twoway}
 \alias{pex_plot_budget_impact}
-\title{Plot PEx Easy results}
+\title{Plot PExEasy results}
 \usage{
 pex_plot_trace(results, strategy = NULL)
 

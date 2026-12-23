@@ -1,4 +1,4 @@
-// PEx Easy grid: an editable table bound to a Shiny input.
+// PExEasy grid: an editable table bound to a Shiny input.
 //
 // The server sends {columns, rows, n, context, options, version} with
 // session$sendInputMessage(), where rows holds one array per column and

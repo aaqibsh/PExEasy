@@ -1,16 +1,11 @@
 # Checks the published website and app as visitors see them, in the engines of
 # Chrome and Edge, Firefox and Safari (Chromium, Firefox and WebKit): the
 # pages answer, and the app starts, opens the HIV example and shows its ICERs
-# (tools/check_pexeasy_live.js). It only reads the public site. It runs when
-# started by hand (Actions, check-live.yaml, Run workflow) and when the check
-# itself changes on a working branch.
+# (tools/check_pexeasy_live.js). It only reads the public site. It runs only
+# when started by hand (Actions, check-live.yaml, Run workflow): before a
+# release, or when a visitor reports a problem (D157).
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths:
-      - '.github/workflows/check-live.yaml'
-      - 'tools/check_pexeasy_live.js'
 
 name: check-live.yaml
 

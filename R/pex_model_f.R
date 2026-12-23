@@ -1,4 +1,4 @@
-# PEx Easy model specification ------------------------------------------------
+# PExEasy model specification ------------------------------------------------
 
 .pex_spec_version <- 1L
 
@@ -81,7 +81,7 @@
 # The curve of observed survival that is overall survival in every model.
 .pex_os_curve <- "Overall survival"
 
-#' Settings for a PEx Easy model
+#' Settings for a PExEasy model
 #'
 #' Collects the general settings of a model built with [pex_model()]. Cohort
 #' models (Markov and partitioned survival) use the cycles, the within-cycle
@@ -227,7 +227,7 @@ pex_settings <- function(cycle_length = 1, n_cycles = 20L,
   }
 }
 
-#' Analysis settings saved with a PEx Easy model
+#' Analysis settings saved with a PExEasy model
 #'
 #' Collects the choices made on the analysis pages of the app, which are
 #' saved with the model so that opening it again brings them back: the
@@ -372,12 +372,12 @@ pex_analysis_settings <- function(psa_samples = 1000, psa_seed = 12345, wtp_max 
   if (length(chosen) == 0L && length(saved) > 0L) categories else chosen
 }
 
-#' Create a PEx Easy model
+#' Create a PExEasy model
 #'
 #' Builds the specification of a Markov cohort model, a partitioned survival
 #' model or a patient-level simulation. All tables are data frames with one
 #' row per item, the same structure
-#' the PEx Easy app edits and saves as JSON. The function only normalizes the
+#' the PExEasy app edits and saves as JSON. The function only normalizes the
 #' inputs; use [pex_validate()] to check the model and [pex_run()] to run it.
 #'
 #' Formulas (in `calculations`, `transitions`, `curves`, `initial_shares`,
@@ -1615,14 +1615,14 @@ pex_set_samples <- function(model, samples, set = "Samples",
 }
 
 .pex_as_model <- function(x) {
-  if (!is.list(x)) stop("A PEx Easy model must be a list.", call. = FALSE)
+  if (!is.list(x)) stop("A PExEasy model must be a list.", call. = FALSE)
   version <- if (is.null(x[["spec_version"]])) .pex_spec_version else x[["spec_version"]]
   if (!is.numeric(version) || length(version) != 1L || is.na(version)) {
-    stop("The model's 'spec_version' must be one number, the version of PEx Easy's model ",
+    stop("The model's 'spec_version' must be one number, the version of PExEasy's model ",
          "format (", .pex_spec_version, ").", call. = FALSE)
   }
   if (version > .pex_spec_version) {
-    stop("This model was saved with a newer PEx Easy format (spec_version ",
+    stop("This model was saved with a newer PExEasy format (spec_version ",
          format(version), "); update PExEasy to open it.", call. = FALSE)
   }
   type <- if (is.null(x[["type"]])) "markov" else x[["type"]]
@@ -3313,7 +3313,7 @@ pex_set_samples <- function(model, samples, set = "Samples",
                  c(a$message, b$message))
 }
 
-#' Check a PEx Easy model
+#' Check a PExEasy model
 #'
 #' Checks the structure of the model (names, links between tables, formulas,
 #' distributions) and, if it is sound, runs the base case to check every
@@ -3554,7 +3554,7 @@ pex_checklist <- function(model, checks = NULL) {
 }
 
 # Warns about the elements, settings and columns of a model (or of a model
-# file) that PEx Easy does not use: normalizing drops them, so a misspelled
+# file) that PExEasy does not use: normalizing drops them, so a misspelled
 # name would otherwise be lost without a word.
 .pex_warn_unknown <- function(x, fn) {
   name_list <- function(prefix, names, known, suffix = "") {
@@ -3605,7 +3605,7 @@ pex_checklist <- function(model, checks = NULL) {
     }
   }
   if (length(unknown) > 0L) {
-    msg <- paste0(fn, "(): these names are not part of a PEx Easy model and are ignored: ",
+    msg <- paste0(fn, "(): these names are not part of a PExEasy model and are ignored: ",
                   paste(unknown, collapse = "; "), ". Check their spelling (see ?pex_model).")
     # The class and the names let the app say the same in its own words.
     warning(structure(class = c("pex_unknown_names", "warning", "condition"),
@@ -3644,7 +3644,7 @@ print.pex_model <- function(x, ...) {
   s <- m$settings
   des <- m$type == "des"
   tree <- m$type == "decision_tree"
-  cat("PEx Easy", switch(m$type, psm = "partitioned survival model:",
+  cat("PExEasy", switch(m$type, psm = "partitioned survival model:",
                          des = "patient-level simulation:", decision_tree = "decision tree:",
                          "Markov model:"),
       if (nzchar(m$name)) m$name else "(untitled)", "\n")

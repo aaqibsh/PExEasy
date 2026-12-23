@@ -69,7 +69,7 @@
 # that is not UTF-8 and holds it, else as Windows-1252 (the code page of a
 # spreadsheet saved on Windows). The mark's bytes are written as escapes that
 # PCRE reads, as in .pex_drop_bom(): text with bytes above 127 in the code
-# would warn when PEx Easy is installed in the C locale and runs in another.
+# would warn when PExEasy is installed in the C locale and runs in another.
 .pex_file_lines <- function(path) {
   lines <- readLines(path, warn = FALSE)
   if (length(lines) > 0L) {

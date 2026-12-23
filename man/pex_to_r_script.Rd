@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_io_f.R
 \name{pex_to_r_script}
 \alias{pex_to_r_script}
-\title{Export a PEx Easy model as an R script}
+\title{Export a PExEasy model as an R script}
 \usage{
 pex_to_r_script(model, path = NULL)
 }
@@ -28,7 +28,7 @@ only the WARDEN package. PExEasy's copy of WARDEN gives each simulated
 patient random numbers of its own, so the script gives the results of
 \code{\link[=pex_run]{pex_run()}}, with the same patients, when \code{library(PExEasy)} replaces its
 \code{library(WARDEN)}; WARDEN installed from CRAN draws other numbers, and its
-results differ from PEx Easy's.
+results differ from PExEasy's.
 
 Numbers are written in decimal notation, with up to 17 significant digits.
 On a Mac with an Apple processor, R can read a number of 16 or 17 digits one

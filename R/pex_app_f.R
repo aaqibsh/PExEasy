@@ -1,8 +1,8 @@
-# PEx Easy app (shiny) -------------------------------------------------------------------
+# PExEasy app (shiny) -------------------------------------------------------------------
 
-#' Open the PEx Easy app
+#' Open the PExEasy app
 #'
-#' PEx Easy is a point-and-click builder for cost-effectiveness models:
+#' PExEasy is a point-and-click builder for cost-effectiveness models:
 #' Markov cohort models, partitioned survival models, decision trees and
 #' patient-level simulations (the web version builds simulations, which then
 #' run in R). It runs in the browser:
@@ -55,7 +55,7 @@ pexeasy_app <- function(model = NULL) {
   shiny::shinyApp(.pex_ui(), .pex_server(model))
 }
 
-# The GitHub repository that PEx Easy installs from, and the website, both
+# The GitHub repository that PExEasy installs from, and the website, both
 # in DESCRIPTION's URL, and the project's address, DESCRIPTION's maintainer's
 # (tests keep them the same; the web version cannot read DESCRIPTION).
 .pex_github_repo <- "aaqibsh/PExEasy"
@@ -80,7 +80,7 @@ pexeasy_app <- function(model = NULL) {
   "histories and in the emails and chats it is sent in. Share it only with people who",
   "may see the model.")
 
-# The Help page's card About PEx Easy: what it is, how data is handled, what
+# The Help page's card About PExEasy: what it is, how data is handled, what
 # the results may be used for, where to report problems, and the license
 # notice that GPL 3 asks an interactive program to show. Every link opens in
 # a new tab, the email address's too, so that the app never leaves its page.
@@ -90,27 +90,27 @@ pexeasy_app <- function(model = NULL) {
     shiny::tags$a(href = href, target = "_blank", rel = "noopener", text, .noWS = "after")
   }
   data <- if (isTRUE(getOption("pexeasy.web"))) {
-    shiny::p("This version runs in your browser: R and the app run inside this page, whose",
-             "files come from GitHub Pages. The models, files and figures you open are read",
-             "here and sent nowhere, and a link keeps its model after the # sign, which",
-             "browsers do not send to the website. GitHub records the IP address of each",
-             "visit, as its documentation says, and the app keeps one cookie, pexeasy_view,",
-             "for your choice of view. Nothing else is kept when you close the page, so save",
-             "your model first.")
+    shiny::p("This version runs in your browser: R and the app run inside this page. The",
+             "models, files and figures you open are read here and sent nowhere, and a link",
+             "keeps its model after the # sign, which browsers do not send to the website.",
+             "Cloudflare, which serves the website, sees the IP address of each visit and",
+             "counts visits without keeping anything in your browser. The app keeps one",
+             "cookie, pexeasy_view, for your choice of view. Nothing else is kept when you",
+             "close the page, so save your model first.")
   } else {
     shiny::p("This version runs in R on this computer, or on the server of whoever hosts",
              "it: the models, files and figures you open stay there.")
   }
   bslib::card(
-    bslib::card_header("About PEx Easy"),
-    shiny::p(paste0("PEx Easy ", .pex_version(), " builds,"), "checks and analyzes decision",
+    bslib::card_header("About PExEasy"),
+    shiny::p(paste0("PExEasy ", .pex_version(), " builds,"), "checks and analyzes decision",
              "models for health technology assessment: Markov models, partitioned survival",
              "models, decision trees and patient-level simulations. It was made by Claude,",
              "from the ideas of Muhammad Aaqib Shamim."),
     shiny::h6("Your data"),
     data,
     shiny::h6("Using the results"),
-    shiny::p("PEx Easy comes with no warranty. Its results are only as good as the model and",
+    shiny::p("PExEasy comes with no warranty. Its results are only as good as the model and",
              "its inputs: have them checked by someone who knows the methods before they",
              "inform a decision. The",
              link(paste0(.pex_site_url, "articles/pexeasy_validation.html"),
@@ -123,17 +123,17 @@ pexeasy_app <- function(model = NULL) {
              "confidential models there. For anything private, write to",
              link(paste0("mailto:", .pex_contact), .pex_contact), "."),
     shiny::h6("License"),
-    shiny::p("Copyright (C) 2026 the PEx Easy authors. PEx Easy includes WARDEN 2.0.6,",
-             "copyright (C) Javier Sanchez Alvarez, with contributions from Gabriel Lemyre and",
-             "Valerie Aponte Ribero. PEx Easy is free software: you can share it and change it",
-             "under the terms of the",
+    shiny::p("Copyright (C) 2026 the PExEasy authors. Its patient-level simulations run on an",
+             "adapted version of WARDEN 2.0.6, copyright (C) Javier Sanchez Alvarez, with",
+             "contributions from Gabriel Lemyre and Valerie Aponte Ribero. PExEasy is free",
+             "software: you can share it and change it under the terms of the",
              link("https://www.gnu.org/licenses/gpl-3.0.html",
                   "GNU General Public License, version 3 or later"),
              ". It comes with no warranty, to the extent permitted by law."))
 }
 
 # The web version's dialog for running a simulation in R on the user's
-# computer (D146): the model file opened in PEx Easy, for every result and
+# computer (D146): the model file opened in PExEasy, for every result and
 # analysis, or the R script run by WARDEN from CRAN, for the base case.
 # `stub` is the name of both files without its extension.
 .pex_run_elsewhere_dialog <- function(stub) {
@@ -142,11 +142,11 @@ pexeasy_app <- function(model = NULL) {
     title = "Run this simulation on your computer", size = "l", easyClose = TRUE,
     shiny::p("The web version builds, checks and saves simulations, but does not run them",
              "yet. Run this one in R on your computer, in one of two ways."),
-    shiny::h5("In PEx Easy, with every result and analysis"),
+    shiny::h5("In PExEasy, with every result and analysis"),
     shiny::p("Download the model file, then run these lines in R. The first two install",
-             "PEx Easy once, a ready-made copy from R-universe, with the packages its app",
+             "PExEasy once, a ready-made copy from R-universe, with the packages its app",
              "needs. Where R-universe has no ready-made copy (an older version of R, or",
-             "Linux), R builds PEx Easy, which needs Rtools on Windows or the Xcode command",
+             "Linux), R builds PExEasy, which needs Rtools on Windows or the Xcode command",
              "line tools on a Mac."),
     shiny::downloadButton("dl_json_run", "Download the model file (.json)", class = "mb-2"),
     code("install.packages(c(\"PExEasy\", \"shiny\", \"bslib\", \"jsonlite\"), repos = c(",
@@ -154,16 +154,16 @@ pexeasy_app <- function(model = NULL) {
          "library(PExEasy)",
          paste0("run_pexeasy(pex_read_json(\"", stub, ".json\"))")),
     shiny::p(class = "small text-muted",
-             paste0("PEx Easy also installs from GitHub, built on your computer, with ",
+             paste0("PExEasy also installs from GitHub, built on your computer, with ",
                     "the package remotes: remotes::install_github(\"", .pex_github_repo,
                     "\").")),
     shiny::h5("The base case only, with WARDEN"),
     shiny::p("Download the R script, which needs only the WARDEN package, then run these",
              "lines in R. The script prints each strategy's mean discounted costs, QALYs",
              "and life years per patient. WARDEN from CRAN draws other random numbers than",
-             "PEx Easy's copy of it, so its results differ from PEx Easy's; with PEx Easy",
+             "PExEasy's copy of it, so its results differ from PExEasy's; with PExEasy",
              "installed, library(PExEasy) in place of the script's library(WARDEN) gives",
-             "PEx Easy's results. WARDEN from CRAN also refuses large seeds (above 6,135",
+             "PExEasy's results. WARDEN from CRAN also refuses large seeds (above 6,135",
              "for 1,000 patients); the script's first lines say so when it would."),
     shiny::downloadButton("dl_r_run", "Download the R script (.R)", class = "mb-2"),
     code("install.packages(\"WARDEN\")", paste0("source(\"", stub, ".R\")")),
@@ -344,7 +344,7 @@ pexeasy_app <- function(model = NULL) {
   if (length(bad) > 0L) {
     stop("The event ", .pex_q(bad[1L]), " needs another name: formulas use event names, so ",
          "they start with a letter, have at most ", .pex_max_name_chars, " letters, numbers, ",
-         "'_' or '.', and are not names that PEx Easy or WARDEN use (nor utility or cost, ",
+         "'_' or '.', and are not names that PExEasy or WARDEN use (nor utility or cost, ",
          "the names of the new simulation's items).", call. = FALSE)
   }
   .pex_stop_repeated(events, "event")
@@ -895,7 +895,7 @@ pexeasy_app <- function(model = NULL) {
             "the rates of \"exp\" and \"gompertz\" and the scale of \"weibullPH\" can be 0 (no",
             "hazard until the formula changes it); the others must be above 0, a Gompertz",
             "shape too (WARDEN gives no time for a shape of 0 or below), and the luck must",
-            "be 0 or more and below 1: PEx Easy checks them before the run, or as it runs.",
+            "be 0 or more and below 1: PExEasy checks them before the run, or as it runs.",
             "qtimecov() evaluates a and b every dt years from start_time; max_time and",
             "start_time are times of the simulation, like time: a time after max_time comes",
             "back as max_time if max_time is at least dt after start_time. Only \"exp\" gives",
@@ -2213,7 +2213,7 @@ pexeasy_app <- function(model = NULL) {
   # Only the web version can make links that open the model (D73).
   share <- if (isTRUE(getOption("pexeasy.web"))) list(
     bslib::card(bslib::card_header("Share as a link"),
-                shiny::p("A link that opens this model in PEx Easy on the web. The model",
+                shiny::p("A link that opens this model in PExEasy on the web. The model",
                          "is stored in the link itself, not on a server. Make a new link",
                          "after changing the model."),
                 shiny::actionButton("share_create", "Create link", class = "btn-primary"),
@@ -2239,7 +2239,7 @@ pexeasy_app <- function(model = NULL) {
     bslib::layout_columns(
       col_widths = 6,
       bslib::card(bslib::card_header("Save the model"),
-                  shiny::p("A JSON file you can open again in PEx Easy (Build > Start),",
+                  shiny::p("A JSON file you can open again in PExEasy (Build > Start),",
                            "with the analysis settings: the same file as Save at the top."),
                   shiny::downloadButton("dl_json", "Save model (.json)", class = "pex-save")),
       !!!share,
@@ -2306,7 +2306,7 @@ pexeasy_app <- function(model = NULL) {
       .pex_about_card()))
 
   bslib::page_navbar(
-    title = "PEx Easy",
+    title = "PExEasy",
     id = "main_nav",
     fillable = FALSE,
     theme = bslib::bs_theme(
@@ -3299,7 +3299,7 @@ pexeasy_app <- function(model = NULL) {
     read_model_file <- function(path) {
       read <- function() {
         withCallingHandlers(pex_read_json(path), pex_unknown_names = function(w) {
-          shiny::showNotification(paste0("This file has names that PEx Easy does not use, ",
+          shiny::showNotification(paste0("This file has names that PExEasy does not use, ",
                                          "so they were left out: ",
                                          paste(w$names, collapse = "; "), "."),
                                   type = "warning", duration = 15)
@@ -4943,7 +4943,7 @@ pexeasy_app <- function(model = NULL) {
     shiny::observeEvent(input$shared_model, once = TRUE, {
       read_link <- function(link) {
         withCallingHandlers(pex_from_link(link), pex_unknown_names = function(w) {
-          shiny::showNotification(paste0("This link has names that PEx Easy does not use, ",
+          shiny::showNotification(paste0("This link has names that PExEasy does not use, ",
                                          "so they were left out: ",
                                          paste(w$names, collapse = "; "), "."),
                                   type = "warning", duration = 15)

@@ -1,4 +1,4 @@
-# PEx Easy import, export and example models ---------------------------------------
+# PExEasy import, export and example models ---------------------------------------
 
 .pex_sections <- c("states", "strategies", "cost_categories", "parameters",
                    "correlations", "samples", "calculations", "tables", "transitions",
@@ -41,9 +41,9 @@
 
 # JSON ------------------------------------------------------------------------------
 
-#' Save and load PEx Easy models as JSON
+#' Save and load PExEasy models as JSON
 #'
-#' PEx Easy models are saved as plain JSON text, the format used by the app's
+#' PExEasy models are saved as plain JSON text, the format used by the app's
 #' *Save* and *Open* buttons. Numbers are written so that they read back
 #' exactly. JSON files cannot contain code: formulas are stored as text and
 #' are checked again when the model is opened.
@@ -90,7 +90,7 @@ pex_to_json <- function(model, pretty = TRUE) {
   analysis$replicate_patients <- if (is.null(a$replicate_patients)) raw("null") else
     column(a$replicate_patients)
   analysis <- analysis[names(a)]
-  x <- list(format = jsonlite::unbox("PEx Easy model"),
+  x <- list(format = jsonlite::unbox("PExEasy model"),
             spec_version = scalar(model$spec_version),
             type = scalar(model$type), name = scalar(model$name),
             description = scalar(model$description),
@@ -212,7 +212,7 @@ pex_from_json <- function(json) {
   # is not guessed, and jsonlite refuses it.
   json <- .pex_utf8(.pex_drop_bom(json), guess = FALSE)
   if (.pex_json_depth(json) > .pex_json_max_depth) {
-    stop("This is not a PEx Easy model (its JSON is nested more than ", .pex_json_max_depth,
+    stop("This is not a PExEasy model (its JSON is nested more than ", .pex_json_max_depth,
          " levels deep).", call. = FALSE)
   }
   # parse_json() only parses text; jsonlite::fromJSON() would also treat a
@@ -228,7 +228,7 @@ pex_from_json <- function(json) {
   )
   if (!is.list(x) || is.null(names(x)) || is.null(x[["spec_version"]]) ||
       is.null(x[["type"]])) {
-    stop("This is not a PEx Easy model (it has no 'spec_version' and 'type').",
+    stop("This is not a PExEasy model (it has no 'spec_version' and 'type').",
          call. = FALSE)
   }
   for (sec in .pex_sections) x[[sec]] <- .pex_json_df(x[[sec]], sec)
@@ -357,10 +357,10 @@ pex_read_json <- function(path) {
 # The part of a link to the model after "#model=".
 .pex_link_payload <- function(model) .pex_link_encode(pex_to_json(model, pretty = FALSE))
 
-#' Share PEx Easy models as links
+#' Share PExEasy models as links
 #'
-#' `pex_to_link()` writes a link that opens a model in the web version of PEx
-#' Easy, and `pex_from_link()` reads the model back from such a link. The
+#' `pex_to_link()` writes a link that opens a model in the web version of
+#' PExEasy, and `pex_from_link()` reads the model back from such a link. The
 #' link holds the whole model after `#model=`: its JSON, as [pex_to_json()]
 #' writes it, compressed and written with letters, digits, `-` and `_`.
 #' Browsers do not send the part of a link after `#` to the web server, so
@@ -370,7 +370,7 @@ pex_read_json <- function(path) {
 #' address.
 #'
 #' @param model A `pex_model`.
-#' @param url The address of a PEx Easy web app, such as the `app/` page of
+#' @param url The address of a PExEasy web app, such as the `app/` page of
 #'   the package website. Anything from a `#` on is dropped.
 #' @param link A link from `pex_to_link()` or the web version, the part of it
 #'   from `#model=`, or the text after `#model=`. Spaces and line breaks, as
@@ -391,7 +391,7 @@ pex_to_link <- function(model, url) {
   .pex_need("jsonlite", "pex_to_link")
   if (missing(url) || !is.character(url) || length(url) != 1L || is.na(url) ||
       !nzchar(url)) {
-    stop("pex_to_link(): give 'url', the address of a PEx Easy web app, as text.",
+    stop("pex_to_link(): give 'url', the address of a PExEasy web app, as text.",
          call. = FALSE)
   }
   payload <- .pex_link_payload(model)
@@ -422,7 +422,7 @@ pex_from_link <- function(link) {
     sub("^model=", "", link)
   }
   if (nchar(payload) > .pex_link_max) {
-    stop("pex_from_link(): the link is longer than a PEx Easy link can be (",
+    stop("pex_from_link(): the link is longer than a PExEasy link can be (",
          format(.pex_link_max, big.mark = ","), " characters of model).", call. = FALSE)
   }
   json <- if (grepl("^[A-Za-z0-9_-]+$", payload)) .pex_link_decode(payload)
@@ -487,7 +487,7 @@ pex_from_link <- function(link) {
   paste0("data.frame(\n", paste(cols, collapse = ",\n"), "\n", indent, ")")
 }
 
-#' Export a PEx Easy model as an R script
+#' Export a PExEasy model as an R script
 #'
 #' Writes R code that rebuilds the model with [pex_model()], checks it and
 #' runs the base case. The script documents the model in a form that can be
@@ -501,7 +501,7 @@ pex_from_link <- function(link) {
 #' patient random numbers of its own, so the script gives the results of
 #' [pex_run()], with the same patients, when `library(PExEasy)` replaces its
 #' `library(WARDEN)`; WARDEN installed from CRAN draws other numbers, and its
-#' results differ from PEx Easy's.
+#' results differ from PExEasy's.
 #'
 #' Numbers are written in decimal notation, with up to 17 significant digits.
 #' On a Mac with an Apple processor, R can read a number of 16 or 17 digits one
@@ -568,8 +568,8 @@ pex_to_r_script <- function(model, path = NULL) {
     args <- c(args, paste0("  ", sec, " = ", .pex_r_df(df, "  ")))
   }
   script <- c(
-    paste0("# PEx Easy model: ", gsub("[\r\n]+", " ", model$name)),
-    paste0("# Exported from PEx Easy ", .pex_version(), "."),
+    paste0("# PExEasy model: ", gsub("[\r\n]+", " ", model$name)),
+    paste0("# Exported from PExEasy ", .pex_version(), "."),
     "",
     "library(PExEasy)",
     "",
@@ -712,7 +712,7 @@ pex_to_r_script <- function(model, path = NULL) {
 
 # Example models --------------------------------------------------------------------
 
-#' Example PEx Easy models
+#' Example PExEasy models
 #'
 #' Ready-made models, most of which reproduce published analyses. The package
 #' tests check their base-case results against the published values or
@@ -764,7 +764,7 @@ pex_to_r_script <- function(model, path = NULL) {
 #'   annual cycles, and the comparator pays the intervention's cost. Each
 #'   cycle's costs and QALYs are set by the event at the cycle's end, so
 #'   they count backward, to the previous event (`accumulate = "backward"`
-#'   in [pex_settings()]), as in the copy of the article on PEx Easy's
+#'   in [pex_settings()]), as in the copy of the article on PExEasy's
 #'   website; WARDEN's own article counts them forward, so its totals count
 #'   the starting cohort twice and leave out the last cycle. Its event
 #'   `cycle` is named `annual`, as `cycle` is a reserved name. Utilities and

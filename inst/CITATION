@@ -1,10 +1,10 @@
 bibentry(
   bibtype = "Manual",
-  header = paste("PExEasy includes the code of WARDEN. To cite it, please",
-                 "cite PEx Easy and, for its discrete event simulation",
-                 "engine or as the source of included code, WARDEN:"),
+  header = paste("To cite PExEasy, please cite it; if you use its",
+                 "patient-level simulations, which run on an adapted version",
+                 "of WARDEN, please cite WARDEN too:"),
   title = "{PExEasy}: Point-and-Click Decision Models for Health Technology Assessment",
-  author = person("PEx Easy maintainer"),
+  author = person("PExEasy maintainer"),
   year = "2026",
   note = paste("R package version", meta$Version),
   url = "https://github.com/aaqibsh/PExEasy"

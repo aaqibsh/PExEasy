@@ -1,4 +1,4 @@
-# PEx Easy views: the guided view, an adaptation of the expert view ----------
+# PExEasy views: the guided view, an adaptation of the expert view ----------
 
 # The app has one user interface and one server, and two views (D85). The
 # view is a class on the page that pex-app.js sets from a cookie: the expert
@@ -299,16 +299,16 @@
         class = "modal-content",
         shiny::div(class = "modal-header",
                    shiny::h5(id = "pex-welcome-title", class = "modal-title",
-                             "Welcome to PEx Easy")),
+                             "Welcome to PExEasy")),
         shiny::div(id = "pex-welcome-text", class = "modal-body",
-                   shiny::p("PEx Easy has two views of the same app. The guided view",
+                   shiny::p("PExEasy has two views of the same app. The guided view",
                             "explains each step and hides a few advanced options; the",
                             "expert view shows every option, with less text."),
                    shiny::p("Both build the same models and give the same results, and",
                             "you can switch at any time at the top of the page."),
                    if (isTRUE(getOption("pexeasy.web"))) {
-                     shiny::p("Your models stay on your computer: PEx Easy runs in this page",
-                              "and sends them nowhere. Help > About PEx Easy says more, with",
+                     shiny::p("Your models stay on your computer: PExEasy runs in this page",
+                              "and sends them nowhere. Help > About PExEasy says more, with",
                               "the license and how to report a problem.")
                    }),
         shiny::div(class = "modal-footer",

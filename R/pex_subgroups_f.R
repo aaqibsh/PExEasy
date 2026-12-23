@@ -1,4 +1,4 @@
-# PEx Easy subgroups: each run as its own model and pooled by weights (D87).
+# PExEasy subgroups: each run as its own model and pooled by weights (D87).
 
 #' Set the subgroups of a model from a table
 #'

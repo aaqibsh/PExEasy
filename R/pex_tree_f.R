@@ -1,4 +1,4 @@
-# PEx Easy decision trees (D119) ------------------------------------------------------
+# PExEasy decision trees (D119) ------------------------------------------------------
 #
 # A decision tree compares strategies over one episode. Everyone in a strategy
 # starts at the first node of the tree (the root); every other node is reached

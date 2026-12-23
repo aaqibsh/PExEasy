@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_model_f.R
 \name{pex_settings}
 \alias{pex_settings}
-\title{Settings for a PEx Easy model}
+\title{Settings for a PExEasy model}
 \usage{
 pex_settings(
   cycle_length = 1,

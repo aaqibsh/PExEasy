@@ -59,7 +59,7 @@ scale of the link.
 }
 }
 \description{
-Turns a parametric survival curve fitted with flexsurv into PEx Easy
+Turns a parametric survival curve fitted with flexsurv into PExEasy
 inputs: a parameter for each estimate, with the standard errors and
 correlations of the fit, and the formulas of the curve for each covariate
 pattern, such as each treatment arm. Each curve has a survival formula,

@@ -300,7 +300,7 @@ test_that("the Kaplan-Meier curve is survfit's", {
 test_that("pex_fit_survival fits mixture and non-mixture cure models as flexsurvcure does", {
   bc <- flexsurv::bc
   # flexsurvcure 1.3.3 at reltol = 1e-14, with the group on theta and on the
-  # location (anc), refitted from PEx Easy's estimates: theta, the base
+  # location (anc), refitted from PExEasy's estimates: theta, the base
   # parameters, the coefficients on theta, then those on the location.
   ref <- list(
     mixture = list(dist = "weibull", loglik = -805.5807573433,
@@ -524,7 +524,7 @@ test_that("print shows the kind of cure curves and what a group changes", {
 
 test_that("pex_fit_survival fits spline curves as flexsurvspline does", {
   bc <- flexsurv::bc
-  # flexsurvspline(Surv(recyrs, censrec) ~ group, k, scale) at reltol = 1e-14 from PEx Easy's
+  # flexsurvspline(Surv(recyrs, censrec) ~ group, k, scale) at reltol = 1e-14 from PExEasy's
   # estimates; its standard errors on the hazard and odds scales (analytic Hessian), and on the
   # normal scale those of numDeriv's Hessian of its log-likelihood in scaled coordinates.
   ref <- list(

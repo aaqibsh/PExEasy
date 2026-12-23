@@ -65,7 +65,7 @@ A numeric vector.
 }
 \description{
 Standard conversions for health economic models. They are vectorized and
-are available inside PEx Easy formulas.
+are available inside PExEasy formulas.
 }
 \details{
 \itemize{
@@ -79,7 +79,7 @@ probability of 0.2 for monthly cycles is
 \item \code{apply_hr()}: applies a hazard ratio to a probability assuming constant
 hazards within the period, \eqn{1 - (1 - p)^{HR}}.
 \item \code{apply_rr()}: multiplies a probability by a relative risk. The result
-can exceed 1; PEx Easy stops if it is used as a transition probability.
+can exceed 1; PExEasy stops if it is used as a transition probability.
 \item \code{apply_or()}: applies an odds ratio, \code{odds_to_prob(prob_to_odds(p) * or)}.
 \item \code{competing_prob()}: for a state with two or more ways out, the
 probability of leaving by the first way in a cycle, from each way's

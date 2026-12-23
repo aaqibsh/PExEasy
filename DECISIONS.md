@@ -6373,3 +6373,89 @@ later), **Open** (needs your input before going further).
   December 2026 with "Please bring the repository in line". Open with
   the user: Cloudflare's analytics and email obfuscation, which the
   About page and the app's card then describe (progress.md 11.18).
+
+### D157. Checks by level: minimal for each publication — Adopted
+- **What:** previews, work in progress, are not checked (D158). Each
+  publication, of a small or a big change, gets one check: after the
+  merge into `main`, the website's workflow builds the site and the
+  app, and `tools/check_pexeasy_live.js` serves the built files on the
+  workflow's machine and checks in Chromium that the app starts and
+  shows the HIV example's ICERs; then it publishes, and a failure
+  publishes nothing, so the site stays as it was. No workflow runs on
+  pull requests, and no check runs twice. Before a release, everything
+  runs, started by hand: R CMD check on Windows and Linux
+  (`R-CMD-check.yaml`) and on macOS (`R-CMD-check-macos.yaml`), the web
+  check in three engines compared with R (the website's workflow with
+  `check: full`, which publishes only from `main`), the live site in
+  three engines (`check-live.yaml`), the whole test suite, the
+  cross-check with other packages and the reviews (D144). As it
+  works, Claude runs the tests of the files it changes.
+- **Rules:** the website's workflow publishes only from `main`. The
+  README shows no badge of R CMD check, which runs only before a
+  release; R-universe's can replace it (D153).
+- **Why:** waiting for checks of every change held the work up; the
+  user asked for minimal checks until a release.
+- **Overrules:** the checks on every pull request and the web check in
+  three engines before each publication (D117, D147's E5, E6 and E8).
+- **Decided:** the user, 23 December 2026: "Defer those extensive
+  changes also only to release for publishing small changes or big
+  changes, whatever it is. Just do minimal checks, and even for that
+  merge thing, just check minimal that it works in one browser, and
+  that's enough. Please do not repeat such checks." (progress.md 11.19)
+
+### D158. Previews at their own address — Adopted
+- **What:** `preview.yaml` builds the website and the app from each push
+  to a working branch (`claude/**`), or from any branch when started by
+  hand, without checks, and publishes them to the branch `preview`, one
+  commit with `preview-source.txt` naming the commit shown. Cloudflare
+  Pages shows that branch at `https://preview.pexeasy.pages.dev/` once
+  the developer turns on preview deployments for it alone. When only
+  the app's sources changed since the commit last shown (`R/pex_*.R`,
+  `R/calculator_f.R`, `inst/pexeasy/`, `tools/build_pexeasy_web.R`),
+  only the app is rebuilt, in a few minutes; otherwise the whole site.
+- **Rules:** a push that changes only `notes/`, `tests/` or `.claude/`
+  builds nothing. A preview is never the address handed out, and
+  screenshots go with it only when they help.
+- **Decided:** the user's "3A (screenshots not always universally)",
+  23 December 2026 (progress.md 11.19).
+
+### D159. Authors and credits — Adopted
+- **What:** DESCRIPTION's authors are the maintainer ("PExEasy
+  maintainer", author and maintainer); WARDEN's author, Javier Sanchez
+  Alvarez, is a contributor and copyright holder, and its contributors
+  Gabriel Lemyre and Valerie Aponte Ribero are contributors. The
+  README, the About page, `?PExEasy`, the app's card, the Description
+  and the citation's header say that an adapted version of WARDEN's
+  engine runs the patient-level simulations alone, what was adapted
+  (each patient's own random numbers, the limit on events, values
+  checked before WARDEN's compiled code, the corrected Markov
+  article), and that PExEasy builds on shiny, bslib, jsonlite, Rcpp,
+  webR and Shinylive, reimplements methods of others (inst/COPYRIGHTS
+  section 2) and is checked against eleven packages.
+- **Rules:** WARDEN's authors are named wherever its code is credited.
+  Corrections are claimed of WARDEN alone.
+- **Decided:** the user's "1A", 23 December 2026, with "somehow
+  mentioned that Warden is used only for one specific mode, that is
+  patient-level simulations, and even in that we have made
+  improvements, so it's an adapted version of Warden" (progress.md
+  11.19).
+
+### D160. The name written PExEasy — Adopted
+- **What:** the name is written "PExEasy" everywhere: the website, the
+  app, messages, reports, files written and the documentation. Saved
+  models' label is "PExEasy model"; reading ignores the label, so files
+  saved with "PEx Easy model" still open. DECISIONS.md and the notes
+  keep the name as it was written then.
+- **Decided:** the user's "2B", 23 December 2026 (progress.md 11.19).
+
+### D161. Cloudflare's analytics kept, email obfuscation off — Adopted
+- **What:** Cloudflare Web Analytics keeps counting visits, and the
+  plan for GoatCounter is dropped. The developer turns off Cloudflare's
+  email obfuscation for the site, so the address reads the same without
+  scripts, and sets Browser Cache TTL to "Respect existing headers".
+  The About page, the README and the app's card say that Cloudflare
+  serves the website, sees the IP address of each visit and counts
+  visits without keeping anything in the browser.
+- **Decided:** the user, 23 December 2026: "rest as recommended", and
+  "As recommended and go ahead" to the explanation of email obfuscation
+  (progress.md 11.19).

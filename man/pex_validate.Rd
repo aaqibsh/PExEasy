@@ -2,7 +2,7 @@
 % Please edit documentation in R/pex_model_f.R
 \name{pex_validate}
 \alias{pex_validate}
-\title{Check a PEx Easy model}
+\title{Check a PExEasy model}
 \usage{
 pex_validate(model)
 }

@@ -6,29 +6,33 @@
 \alias{PExEasy-package}
 \title{PExEasy: point-and-click decision models for health technology assessment}
 \description{
-PEx Easy builds, checks and analyzes Markov models, partitioned survival
+PExEasy builds, checks and analyzes Markov models, partitioned survival
 models, decision trees and patient-level simulations, in a browser app
 (\code{\link[=run_pexeasy]{run_pexeasy()}}) or with R functions (start with \code{\link[=pex_example]{pex_example()}},
-\code{\link[=pex_run]{pex_run()}} and the article \emph{PEx Easy}). The article \emph{About PEx Easy} on
+\code{\link[=pex_run]{pex_run()}} and the article \emph{PExEasy}). The article \emph{About PExEasy} on
 the package's website gives its status, how data is handled, where to
 report problems and its license.
 }
-\section{WARDEN}{
+\section{Credits}{
 
-PExEasy includes the code of the WARDEN package (Workflows for Health
-Technology Assessments in R using Discrete EveNts), version 2.0.6, by
-Javier Sanchez Alvarez, with contributions from Gabriel Lemyre and Valerie
-Aponte Ribero, under the GNU General Public License (version 3 or later):
-its discrete event simulation engine (\code{\link[=run_sim]{run_sim()}}), helpers and datasets.
-WARDEN's code is unchanged except that its compiled code is registered
-under PExEasy's name and that each simulated patient draws random numbers
-from a stream of its own (see \code{\link[=run_sim]{run_sim()}}), so simulations give other
-numbers than WARDEN's, and that a simulation stops with an error when a
-patient has more than 100,000 events in a strategy.
-\code{system.file("COPYRIGHTS", package = "PExEasy")}
-lists the files that come from WARDEN and the methods PEx Easy
-reimplements from other work, and \code{citation("PExEasy")} cites both
-packages.
+PExEasy's patient-level simulations run on an adapted version of the
+WARDEN package (Workflows for Health Technology Assessments in R using
+Discrete EveNts), version 2.0.6, by Javier Sanchez Alvarez, with
+contributions from Gabriel Lemyre and Valerie Aponte Ribero, under the GNU
+General Public License (version 3 or later): PExEasy includes its discrete
+event simulation engine (\code{\link[=run_sim]{run_sim()}}), helpers and datasets. WARDEN's code
+is unchanged except that its compiled code is registered under PExEasy's
+name, that each simulated patient draws random numbers from a stream of
+its own (see \code{\link[=run_sim]{run_sim()}}), so simulations give other numbers than
+WARDEN's, and that a simulation stops with an error when a patient has
+more than 100,000 events in a strategy. The Markov models, partitioned
+survival models, decision trees and their analyses are PExEasy's own code,
+built with shiny, bslib, jsonlite and Rcpp; it reimplements published
+methods (of flexsurv, mgcv, voi, heemod, and Guyot and colleagues) and is
+checked against eleven R packages in the validation article.
+\code{system.file("COPYRIGHTS", package = "PExEasy")} lists the files that come
+from WARDEN and the methods PExEasy reimplements from other work, and
+\code{citation("PExEasy")} cites PExEasy and WARDEN.
 }
 
 \seealso{
@@ -41,15 +45,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: PEx Easy maintainer \email{support@ipen.page}
-
-Authors:
-\itemize{
-  \item Javier Sanchez Alvarez (author of WARDEN, whose code is included) [copyright holder]
-}
+\strong{Maintainer}: PExEasy maintainer \email{support@ipen.page}
 
 Other contributors:
 \itemize{
+  \item Javier Sanchez Alvarez (author of WARDEN, whose code PExEasy includes and adapts) [contributor, copyright holder]
   \item Gabriel Lemyre (contributor to WARDEN) [contributor]
   \item Valerie Aponte Ribero (contributor to WARDEN) [contributor]
 }

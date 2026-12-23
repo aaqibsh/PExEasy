@@ -1,4 +1,4 @@
-// PEx Easy: the digitizer of page 6a, which reads a Kaplan-Meier curve off
+// PExEasy: the digitizer of page 6a, which reads a Kaplan-Meier curve off
 // its figure (D128). The figure stays in the browser: this script shows it,
 // sends R the positions clicked, in the image's pixels, and to trace a
 // curve the runs of its color in each column, and draws what R sends back.

@@ -1,6 +1,6 @@
-# PEx Easy methods file: the methods of a model in fixed sentences and equations --
+# PExEasy methods file: the methods of a model in fixed sentences and equations --
 
-#' Write the methods of a PEx Easy model
+#' Write the methods of a PExEasy model
 #'
 #' Writes the methods of a model, and of the analyses run on it, in the words
 #' and equations of a methods section: the type of model and its structure,
@@ -301,7 +301,7 @@ li { margin: 0.2em 0; }"
           paste0("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; ",
                  "style-src 'unsafe-inline'\">"),
           "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
-          paste0("<title>", .pex_xml(title), " | PEx Easy</title>"),
+          paste0("<title>", .pex_xml(title), " | PExEasy</title>"),
           "<style>", .pex_report_css, .pex_methods_css, "</style>", "</head>", "<body>",
           "<main>", body, "</main>", "</body>", "</html>"),
         collapse = "\n")
@@ -318,7 +318,7 @@ li { margin: 0.2em 0; }"
 
 .pex_methods_head <- function(model) {
   c(list(.pex_doc_h(1, "Methods: ", model$name),
-         .pex_doc_note("Written on ", format(Sys.Date(), "%Y-%m-%d"), " with PEx Easy ",
+         .pex_doc_note("Written on ", format(Sys.Date(), "%Y-%m-%d"), " with PExEasy ",
                        .pex_version(), "."),
          .pex_doc_p("This text follows from the model and the analyses run on it by fixed ",
                     "rules, so the same model and analyses give the same text. What a model ",
@@ -841,7 +841,7 @@ li { margin: 0.2em 0; }"
         paste0("Monte Carlo error: the base case was run ", r$n, " times for each of ",
                .pex_and(format(r$patients, big.mark = ",", trim = TRUE)), " patients.")
       },
-      "The simulation was run by WARDEN (Sanchez Alvarez et al., 2026), included in PEx Easy."))
+      "The simulation was run by WARDEN (Sanchez Alvarez et al., 2026), included in PExEasy."))
 }
 
 .pex_methods_des_structure <- function(model) {
@@ -2286,7 +2286,7 @@ li { margin: 0.2em 0; }"
             sullivan = !des && nrow(b) > 0L && is.null(.pex_budget_problem(model, b)),
             vanni = !is.null(calibration), zaric = !is.null(analyses$subgroups))
   list(.pex_doc_h(2, "Software and references"),
-       .pex_doc_p("The model was built and run with PEx Easy ", .pex_version(),
+       .pex_doc_p("The model was built and run with PExEasy ", .pex_version(),
                   " (the PExEasy package) in ", R.version.string, "."),
        do.call(.pex_doc_ul, refs[names(used)[used]]))
 }
