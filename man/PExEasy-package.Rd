@@ -35,7 +35,7 @@ packages.
 Useful links:
 \itemize{
   \item \url{https://github.com/aaqibsh/PExEasy}
-  \item \url{https://aaqibsh.github.io/PExEasy/}
+  \item \url{https://pexeasy.ipen.page/}
   \item Report bugs at \url{https://github.com/aaqibsh/PExEasy/issues}
 }
 

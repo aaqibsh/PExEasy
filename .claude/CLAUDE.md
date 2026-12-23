@@ -139,7 +139,7 @@ The function index is stored in `.claude/function_index.md`. Make sure to update
 
 - Update parallel engine with **Mori** package
 - Update `"i"` iterator with `pat_i` (clearer)
-- Next (notes/PLAN.md 7.9): PR PExEasy#1 green (11.16); merge, Pages, Issues, R-universe (D153); trial; names (F2), final checks; release; G3 code; a postponed item (user's pick)
+- Next (notes/PLAN.md 7.10): the site at pexeasy.ipen.page (D155: Cloudflare record, merge, Pages); R-universe (D153); trial; names (F2), final checks; release; G3 code; a postponed item (user's pick)
 - `example_markov.Rmd` and example `warden_markov` count backward (11.13, 11.15; D45; report A3)
 - WARDEN's distribution helpers (D114; fix approved): `draw_tte()` normal draws 1 lower by default (`pex_validate()` warns), `beta_tx` directions, Gompertz shape <= 0, SE 0, `rpoisgamma()` seeds
 - WARDEN's changing curves (D115; fix approved): `qtimecov()` takes the time left from the previous step (only "exp" exact; `pex_validate()` warns for dt > 0.1), steps that drift off whole years with dt = 0.1, `max_time` chaining off the grid; what PEx Easy refuses or checks: `.pex_qtimecov_checks`, `.pex_qtimecov_pars`, `luck_adj()` lengths

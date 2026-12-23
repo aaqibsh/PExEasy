@@ -18,9 +18,9 @@ the same results.
 ## Try it
 
 **In the browser, with nothing to install:** [Open PEx
-Easy](https://aaqibsh.github.io/PExEasy/app/). R and the app run inside
-the web page, so models never leave your computer. The first visit
-downloads about 65 MB.
+Easy](https://pexeasy.ipen.page/app/). R and the app run inside the web
+page, so models never leave your computer. The first visit downloads
+about 65 MB.
 
 **In R:**
 
@@ -86,7 +86,7 @@ of Briggs, Claxton and Sculpher (2006) and the Sick-Sicker tutorial, and
 agrees with 11 other R packages: WARDEN, heemod, hesim, flexsurv,
 flexsurvcure, survHE, dampack, BCEA, mgcv, voi and rdecision. See [the
 validation
-article](https://aaqibsh.github.io/PExEasy/articles/pexeasy_validation.html).
+article](https://pexeasy.ipen.page/articles/pexeasy_validation.html).
 
 ## Status
 
@@ -94,8 +94,8 @@ This is version 1.0.0, the first public release. Markov models,
 partitioned survival models and decision trees are complete in the web
 version and in R; patient-level simulations are built in both but run
 only in R. [About PEx
-Easy](https://aaqibsh.github.io/PExEasy/articles/about.html) lists the
-known limitations.
+Easy](https://pexeasy.ipen.page/articles/about.html) lists the known
+limitations.
 
 ## Your data
 
@@ -104,8 +104,8 @@ files and figures you open are not sent anywhere, and a link keeps its
 model after the `#` sign, which browsers do not send to the website.
 GitHub, which hosts the website, records the IP address of each visit.
 In R, everything runs on your computer. [About PEx
-Easy](https://aaqibsh.github.io/PExEasy/articles/about.html#your-data)
-says more.
+Easy](https://pexeasy.ipen.page/articles/about.html#your-data) says
+more.
 
 ## Using the results
 
@@ -122,12 +122,10 @@ confidential models there. For anything private, write to
 
 ## Documentation
 
-- [Guide to PEx
-  Easy](https://aaqibsh.github.io/PExEasy/articles/pexeasy.html)
-- [About PEx
-  Easy](https://aaqibsh.github.io/PExEasy/articles/about.html): its
+- [Guide to PEx Easy](https://pexeasy.ipen.page/articles/pexeasy.html)
+- [About PEx Easy](https://pexeasy.ipen.page/articles/about.html): its
   status, data, license and credits, and running it on a server
-- [Reference](https://aaqibsh.github.io/PExEasy/reference/index.html)
+- [Reference](https://pexeasy.ipen.page/reference/index.html)
 - `DECISIONS.md` in the repository gives the reasons for the main build
   decisions.
 

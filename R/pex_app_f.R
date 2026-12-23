@@ -59,7 +59,7 @@ pexeasy_app <- function(model = NULL) {
 # in DESCRIPTION's URL, and the project's address, DESCRIPTION's maintainer's
 # (tests keep them the same; the web version cannot read DESCRIPTION).
 .pex_github_repo <- "aaqibsh/PExEasy"
-.pex_site_url <- "https://aaqibsh.github.io/PExEasy/"
+.pex_site_url <- "https://pexeasy.ipen.page/"
 .pex_contact <- "support@ipen.page"
 # R-universe builds the packages of the repository's owner at this address.
 .pex_universe_url <- paste0("https://", tolower(sub("/.*", "", .pex_github_repo)),
