@@ -25181,3 +25181,122 @@ never happens, with step 5's prompt). Code review against the plan: no
 defects found. Not checked: the web build (the builder builds a
 simulation there without running it, as the tests check with
 `pexeasy.web`); left for a publication's check.
+
+## 11.21 One-off costs and drops in quality of life built step by step (D163)
+
+Asked by the user on 23 December 2026 ("Continue building simulation for
+our model / Take logical practical (to help us complete) calls and we
+discuss later"). D162 left, as its first point to discuss, one-off costs
+and losses of quality of life at a move. This batch adds them to both
+kinds of model that *Build a model step by step* makes.
+
+Design. Step 6 gains a table of one-off costs per person: a row for
+each strategy at the start ("At the start, with S"), and a row for each
+state that people arrive in ("On arriving in Y", "On dying (Dead)"),
+the same in every strategy: the states that the moves of step 4 reach
+and, with death from other causes, death. Step 7 gains a table of drops
+in quality of life, each a drop from 0 to 1 and the weeks it lasts: a
+row for each strategy at the start and one for each living state that
+people arrive in. A drop of d for w weeks loses d × w × 7 / 365.25
+QALYs, counted when it starts, as Markov models usually count the
+disutility of an event. The tables are drawn with the yearly ones, so
+the server is unchanged.
+
+- Markov model: the start's answers are values at the start
+  (`start_values`, D98: counted once, without discounting) for the
+  strategy, in the start state; the arrivals' are values on entry
+  (`entry_values`: each person who enters the state, in the cycle they
+  enter, discounted with it), for every strategy. Costs go in a new cost
+  category `one_off`; drops are `qaly` values, `-u_drop_x *
+  drop_weeks_x * 7 / 365.25`. Death is one state, so its cost counts
+  every death.
+- Simulation: items `one_off` and `one_off_qaly` (0, for each patient
+  and strategy) and outcomes of kind cost and qaly counted at once
+  (`instant`); WARDEN sets instant outcomes to 0 before each event's
+  reactions, so the reactions set them at the events they belong to:
+  `start` (a row for each strategy where their values differ), `to_Y`,
+  and the cost of dying at `to_<dead>` and `other_death`, before `end`.
+  An instant value at time 0 is not discounted, as in the Markov model.
+
+Specification (11.21).
+
+1. The answers gain `start_costs` (a number per strategy),
+   `arrival_costs` (a number per state), `start_drops` (strategy, drop,
+   weeks) and `arrival_drops` (state, drop, weeks); left out, they are
+   empty and the models are built as before.
+2. Step 6 checks: a strategy that exists; a state that people arrive in
+   ("Nobody arrives in Y: no move of step 4 goes there"); costs finite
+   and 0 or more; no repeats. Step 7: a strategy that exists, a living
+   state that people arrive in; a drop finite, from 0 to 1; weeks
+   finite, from 0 to 52; a drop above 0 needs weeks above 0 and the
+   reverse; no repeats. Each message says what to change.
+3. Parameters, after the yearly costs: `c_start_<strategy>` and
+   `c_arrive_<state>` for each cost above 0; after the qualities of
+   life, `u_drop_start_<strategy>` and `drop_weeks_start_<strategy>`,
+   then `u_drop_<state>` and `drop_weeks_<state>`, for each drop above
+   0; each described with its question and step; names unique.
+4. A Markov model: the values at the start and on entry of the design,
+   the category `one_off` when a one-off cost is given, and its
+   description names them. A simulation: the items, reactions and
+   outcomes of the design.
+5. The reviews count a strategy's one-off cost and drop at the start
+   as a difference from the first strategy (no "changes no move and
+   costs nothing more" prompt for a strategy with an operation).
+6. The dialog: the tables in steps 6 and 7, with the box ids `wz_c0`
+   (strategy), `wz_ca` (state), `wz_d0` and `wz_w0` (strategy), `wz_da`
+   and `wz_wa` (state); the reader reads only the rows the tables show,
+   leaves out a drop whose two boxes are blank and takes a blank box of
+   a drop as 0.
+
+Plan (11.21).
+
+- `R/pex_app_wizard_f.R`: `.pex_wizard_reached(a)` (the states people
+  arrive in) and `.pex_wizard_arriving(x, dead)` ("arriving in Y" or
+  "dying (Dead)"); `.pex_wizard_tidy()` with the four answers (its
+  tables may have several number columns); the checks of steps 6 and 7;
+  `.pex_wizard_parts()` with the parameters and the expressions of the
+  one-off values (`start_cost`, `arrival_cost`, `start_qaly`,
+  `arrival_qaly`, named by strategy or state); `.pex_wizard_markov()`
+  and `.pex_wizard_simulation()` as in the specification; the reviews'
+  `own()`; `.pex_wizard_answers()`; `.pex_wizard_costs_ui()` and
+  `.pex_wizard_utilities_ui()` with the new tables.
+- Tests (`test-pex_app_wizard_f.R`, new blocks next to the Markov and
+  simulation ones): the Markov sections and parameters; Markov costs
+  and QALYs against closed forms from the trace (discount 0); the
+  simulation's items, reactions and outcomes; the simulation's one-off
+  outcomes against the counts of the events that set them, and a start
+  cost exact under discounting and with common random numbers; the
+  checks; the reader; the tables' boxes; the reviews' prompt.
+- Docs: NEWS, the article's section, D163, CLAUDE.md, the function
+  index.
+
+Plan review (11.21). Against the specification: 1 is the tidy answers
+and the reader; 2 the checks; 3 the parts; 4 the two builders; 5 the
+reviews; 6 the dialog. The existing tests do not set the new answers,
+so they check that the models are built as before. Risks: WARDEN must
+count an instant value set just before `end` (the reaction runs before
+the event is recorded; checked by the test of the event counts); a
+drop's QALYs are negative, which outcomes allow; the reader must not
+read a box of a row the table no longer shows (Shiny keeps the last
+value of a removed input). Checks of this batch: the wizard's test file
+in C.UTF-8 and C, then the app's and the guided view's test files and
+one walk through the desktop dialog.
+
+Status (11.21, 23 December 2026). Done: the tests above, then the
+implementation, which passes them. One change to a test at the testing
+step, which CLAUDE.md leaves to the user [discuss]: two expectations of
+the new Markov test failed only because the expected number, a
+difference of two cells of the trace, carried the trace's column name
+(Dead) and the result has none; `dead_in` now takes the two cells with
+`[[`, which drops the name and keeps the numbers compared. Two long
+lines of the tests are wrapped, with the same strings. Checks, as D157 asks: the wizard's test file in C.UTF-8 and C
+(no failures), the app's and the guided view's test files (no failures;
+the usual skip of the missing-shiny test) and one walk through the
+desktop dialog to a simulation: step 6 shows the one-off cost of each
+strategy at the start and of arriving in each state reached (Healthy,
+Sick and dying), step 7 the drops of the same rows but death, a drop
+without its weeks stops Next with its message, the review counts the
+start cost (500 GBP more for the second strategy) and so gives no
+prompt that the two strategies are the same, and Create opens the
+model. Docs: NEWS, the article's section, D163, CLAUDE.md and the
+function index. Open: D163's [discuss] points.

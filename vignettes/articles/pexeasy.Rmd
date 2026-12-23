@@ -118,10 +118,14 @@ simulation from the answers in eight steps:
    later.
 5. What each strategy changes: a hazard ratio for each move, against the
    first strategy.
-6. The yearly cost of care in each state and what each strategy adds, the
-   currency and the discount rate.
+6. The yearly cost of care in each state and what each strategy adds;
+   one-off costs: what each strategy costs at the start, such as an
+   operation, and what arriving in a state costs, such as the acute care of
+   a stroke or the care at the end of life; the currency and the discount
+   rate.
 7. The quality of life in each state, from 0 (as bad as dead) to 1 (full
-   health), and the threshold per QALY.
+   health); drops in quality of life that last some weeks, with a strategy
+   at the start or on arriving in a state; and the threshold per QALY.
 8. *Is this sensible?*: the model is built and run (a simulation with up
    to 10,000 people, and not on the website), and the dialog says what it
    implies before it is created.
@@ -148,6 +152,16 @@ risk doubles every 8 years of age, as in people ([Finch, Pike and Witten
 give the uncertainty of each one in *5. Parameters* before a probabilistic
 analysis.
 
+A one-off cost counts once for each person: at the start for the people
+of its strategy, or whenever a person arrives in its state, in every
+strategy; the cost of dying counts every death, whatever its cause. A
+drop in quality of life of 0.2 for 13 weeks loses 0.2 × 13 × 7 / 365.25 =
+0.05 QALYs, counted in full when it starts; a drop is from 0 to 1, and a
+change that lasts more than 52 weeks is better as a state of its own. In a
+Markov model, the one-off values are values at the start and when people
+enter a state (in *7. Costs and utilities*), the costs in the cost
+category *one_off*.
+
 A simulation follows each person from the same answers. Each person draws
 an age (from a normal distribution kept between 0 and 100, if the ages
 have a standard deviation) and a time of death from other causes, whose
@@ -163,7 +177,9 @@ person's random numbers are the same in every strategy until their paths
 part, so that the strategies differ by their effects more than by chance.
 The calculations (*5. Parameters*) turn the numbers into rates, the items
 (*6. Items*) hold each person's age, quality of life and costs, and the
-reactions (*7. Reactions and outcomes*) say what each move changes. The
+reactions (*7. Reactions and outcomes*) say what each move changes; the
+one-off costs and QALYs count at the event that sets them, discounted to
+its time. The
 review gives, for each strategy, the years lived, the shares who die of the
 disease or of other causes and who are alive at the end, and the average
 cost, and asks for more people when the difference in QALYs could be

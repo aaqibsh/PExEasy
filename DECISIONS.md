@@ -6496,3 +6496,33 @@ later), **Open** (needs your input before going further).
   by default; (4) a simulation refuses moves out of a state that add up
   to 100 of 100, and 100 of 100 deaths from other causes: with a risk
   that stays the same, some people always stay a whole year.
+
+### D163. One-off costs and drops in quality of life built step by step — Adopted **[discuss]**
+- **What:** *Build a model step by step* (D124, D162) asks, in step 6,
+  for one-off costs per person: each strategy's at the start, such as an
+  operation, and the cost of arriving in each state that people reach,
+  such as the acute care of a stroke, or, for death, the care at the end
+  of life. In step 7 it asks for drops in quality of life that last some
+  weeks: with each strategy at the start, and on arriving in each living
+  state that people reach. A blank box is 0, as in the other tables.
+- **How:** a drop of d for w weeks is a loss of d × w × 7 / 365.25
+  QALYs, counted in full when it starts. A Markov model holds the
+  answers as values at the start (D98) and on entry, the costs in a cost
+  category `one_off`; a simulation sets the items `one_off` (a cost) and
+  `one_off_qaly` (QALYs) in the reactions to the start and to each move,
+  counted once at the time of the event (instant outcomes, discounted to
+  that time). Each answer is a parameter (`c_start_<strategy>`,
+  `c_arrive_<state>`, `u_drop_...` and `drop_weeks_...`). A drop is a
+  number from 0 to 1 and lasts at most 52 weeks; a drop needs its weeks,
+  and weeks need a drop.
+- **Why:** the user, 23 December 2026: "Continue building simulation
+  for our model / Take logical practical (to help us complete) calls and
+  we discuss later" (progress.md 11.21); D162's first point to discuss.
+- **[discuss]:** (1) the costs and drops of arriving in a state are the
+  same in every strategy, and only those at the start differ by
+  strategy; (2) a drop counts in full when it starts, even for people
+  who die or move on within its weeks, and lasts at most 52 weeks (a
+  longer change is better as a state of its own); (3) the cost of dying
+  is the same whatever the cause, as death is one state; (4) a drop is
+  at most 1, so that a percentage typed as 20 is refused; (5) D162's
+  points (2) to (4) stay as they are until we discuss them.
