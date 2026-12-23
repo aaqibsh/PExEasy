@@ -24935,9 +24935,9 @@ maintainers alone, with WARDEN named in a note.
    15 minutes and cancelled the job before it started ("The job was not
    acquired by Runner of type hosted even after multiple attempts"),
    which marks the workflow, and so the README's badge, as failed.
-   Windows and the three Linux jobs passed each time. The last run that did start
-   (78bb7b0) failed only the five tests whose tolerances e1d7eeb
-   relaxed with the user's approval.
+   Windows and the three Linux jobs passed each time. The last run that
+   did start (78bb7b0) failed only the five tests whose tolerances
+   e1d7eeb relaxed with the user's approval.
 5. **Open questions** (asked on 23 December 2026): the authors and how
    the pages present WARDEN; "PEx Easy" or "PExEasy"; previews; the
    macOS check; Cloudflare's analytics and email obfuscation. The
