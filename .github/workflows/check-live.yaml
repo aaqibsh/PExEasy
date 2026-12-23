@@ -1,0 +1,51 @@
+# Checks the published website and app as visitors see them, in the engines of
+# Chrome and Edge, Firefox and Safari (Chromium, Firefox and WebKit): the
+# pages answer, and the app starts, opens the HIV example and shows its ICERs
+# (tools/check_pexeasy_live.js). It only reads the public site. It runs when
+# started by hand (Actions, check-live.yaml, Run workflow) and when the check
+# itself changes on a working branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - '.github/workflows/check-live.yaml'
+      - 'tools/check_pexeasy_live.js'
+
+name: check-live.yaml
+
+permissions: read-all
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    name: live site (${{ matrix.engine }})
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: Install Playwright and the browser
+        run: |
+          npm install -g playwright
+          playwright install --with-deps ${{ matrix.engine }}
+
+      - name: Check the live site
+        run: |
+          export NODE_PATH="$(npm root -g)"
+          node tools/check_pexeasy_live.js https://pexeasy.ipen.page/ ${{ matrix.engine }} live-check
+
+      - name: Keep the screenshots of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-check-${{ matrix.engine }}
+          path: live-check/
+          if-no-files-found: ignore
