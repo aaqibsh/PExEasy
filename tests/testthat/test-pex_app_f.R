@@ -717,6 +717,19 @@ test_that("the Help page holds the About card, and the website's address is DESC
   expect_match(url, .pex_site_url, fixed = TRUE)
 })
 
+test_that("the website's address is a domain's root, in its settings and the issue forms", {
+  settings <- test_path("..", "..", "_pkgdown.yml")
+  forms <- test_path("..", "..", ".github", "ISSUE_TEMPLATE", "config.yml")
+  skip_if_not(file.exists(settings) && file.exists(forms),
+              "the website's settings are not available")
+  expect_match(.pex_site_url, "^https://[^/]+/$")
+  expect_identical(sub("^url: *", "", grep("^url:", readLines(settings), value = TRUE)),
+                   .pex_site_url)
+  links <- sub("^ *url: *", "", grep("^ *url:", readLines(forms), value = TRUE))
+  expect_length(links, 2L)
+  expect_true(all(startsWith(links, .pex_site_url)))
+})
+
 test_that("the About card says who made PEx Easy", {
   skip_if_not_installed("shiny")
   expect_match(gsub("\\s+", " ", as.character(.pex_about_card())),

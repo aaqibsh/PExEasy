@@ -6306,3 +6306,35 @@ later), **Open** (needs your input before going further).
   for release except big checks". Not chosen: A, leaving them as pages,
   and C, moving `DECISIONS.md` too, with the README and the About page
   pointing at the repository's copy.
+
+### D155. The website at the project's own address — Adopted
+- **What:** the website and the app are served at
+  `https://pexeasy.ipen.page/` and `https://pexeasy.ipen.page/app/`, by
+  GitHub Pages as before, from the public repository and the same
+  workflow. `_pkgdown.yml`, DESCRIPTION's URL, `.pex_site_url`, the
+  README and the issue forms name this address; GitHub sends the
+  github.io address to it. Addresses written in this file before D155
+  are those of the time.
+- **Why:** the user wants PEx Easy on their own website, whose domain
+  is the project's (that of support@ipen.page). A name of that domain
+  keeps the address if the site ever moves host, and takes the GitHub
+  account's name out of it.
+- **How:** for a site published from a branch, GitHub keeps the custom
+  domain in a file `CNAME` at the branch's root. The workflow replaces
+  the branch `gh-pages` with `docs/` at each publication, so the file
+  must be in `docs/`: pkgdown writes it when `_pkgdown.yml`'s `url` is
+  a domain's root, which a test keeps, with the forms' links. The
+  domain's DNS, at Cloudflare, needs a CNAME record from `pexeasy` to
+  `aaqibsh.github.io`, "DNS only": behind Cloudflare's proxy GitHub
+  cannot confirm the domain or issue its HTTPS certificate. A `.page`
+  address works only over HTTPS, so it shows an error until GitHub has
+  the certificate. The record comes before the merge, so that the
+  github.io address works until the new one does.
+- **Decided:** the user's answer of 23 December 2026, after the merge of
+  the trial pull request: "Keep it A and enable. Once ready, tell me I
+  will shift to my website developer and ask him to link the website to
+  this (he will work on my laptop) / It's cloud flare". Option A of
+  three: the site at a name of the user's domain, the code public. Not
+  chosen: B, a folder of the main site; C, a private repository. The
+  name `pexeasy` was the one proposed; another is a change of the same
+  lines.

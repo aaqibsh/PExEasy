@@ -24818,3 +24818,76 @@ on this branch, each fix shown failing and then passing before its push.
      started. So no SIGPIPE comes outside PEx Easy's runs either, and
      the temporary step is gone: the workflow is again as before the
      trial pull request (0ad5ec5).
+
+## 11.17 The website at the project's own address (D155)
+
+The trial pull request was merged on 23 December 2026 (1458d0f), and the
+user turned on Issues. Asked how to put PEx Easy on their own website,
+the user chose option A: "Keep it A and enable. Once ready, tell me I
+will shift to my website developer and ask him to link the website to
+this (he will work on my laptop) / It's cloud flare".
+
+1. **Design.** Option A keeps GitHub Pages, the public repository and
+   the workflow, and serves the site at a name of the project's domain
+   (that of support@ipen.page), whose DNS Cloudflare holds:
+   `https://pexeasy.ipen.page/`, the name proposed with the options; the
+   user may still choose another, a change of these same lines. Not
+   chosen: B, a folder of the main site, which needs a rule at the
+   site's host or files copied at each update; C, a private repository,
+   which needs a paid plan or another host, runs out of free check
+   minutes, stops R-universe and closes Issues to visitors.
+2. **Spec.**
+   - The website and the app are at `https://pexeasy.ipen.page/` and
+     `https://pexeasy.ipen.page/app/`; GitHub sends the github.io
+     address there once the domain is set.
+   - For a site published from a branch, GitHub keeps the custom domain
+     in a file `CNAME` at the branch's root. The workflow replaces the
+     branch `gh-pages` with `docs/` at each publication (`clean`, one
+     commit), so the file must be in `docs/`: pkgdown's
+     `build_site_github_pages()` writes it when `_pkgdown.yml`'s `url`
+     is a domain's root (pkgdown 2.2.1, `cname_url()`).
+   - Every text that names the address names the new one: `_pkgdown.yml`,
+     DESCRIPTION's URL (and so `?PExEasy`), `.pex_site_url`, the README
+     and the issue forms' two links. The notes and DECISIONS.md keep the
+     old address where they tell what was done then.
+   - Cloudflare: a CNAME record `pexeasy` to `aaqibsh.github.io`, "DNS
+     only". Through Cloudflare's proxy, GitHub cannot confirm the
+     domain or issue its HTTPS certificate. A `.page` address works only
+     over HTTPS (browsers' HSTS list), so it shows an error until GitHub
+     has the certificate, minutes to a day after the record.
+   - Order: the record first, then the merge, so that the github.io
+     address works until the new one does.
+3. **Plan.** A test that `_pkgdown.yml`'s `url` is `.pex_site_url`, at a
+   domain's root, and that the issue forms' links to the website start
+   with it (beside the test that `.pex_site_url` is DESCRIPTION's). Then
+   the six files; `devtools::document()`; the README rendered from
+   README.Rmd; D155; PLAN.md 7.9 and CLAUDE.md; the steps for the
+   developer in the chat. No NEWS bullet: no release has named the
+   address.
+4. **Plan review.** The spec's points each have a line: the test covers
+   the two settings that must agree and the forms; DESCRIPTION's URL is
+   held by the existing test; the CNAME file is pkgdown's, from the
+   `url` the test keeps at a root. Nothing else names the address
+   (`git grep`); the app's links use `.pex_site_url`.
+5. **Tests.** "the website's address is a domain's root, in its settings
+   and the issue forms" (test-pex_app_f.R, after the test that
+   `.pex_site_url` is DESCRIPTION's), skipped where the sources are not
+   at hand, as the workflow's test. It failed before the change
+   (`.pex_site_url` was `https://aaqibsh.github.io/PExEasy/`).
+6. **Implementation.** The address replaced in `_pkgdown.yml`,
+   DESCRIPTION, `R/pex_app_f.R`, README.Rmd and the issue forms;
+   README.md rendered from README.Rmd (pandoc 3.1.3, `-smart`, so its
+   apostrophes stay as they were: only the links and their lines'
+   wrapping change); `?PExEasy` by `devtools::document()`.
+7. **Testing.** The new test, the test of DESCRIPTION's address, the
+   About card's and the simulation dialog's pass (4, 2, 17 and 8
+   expectations, `LANG=C.UTF-8`); `pkgdown::check_pkgdown()` finds no
+   problem; pkgdown's `cname_url()` gives `pexeasy.ipen.page` for the
+   new `url`. The pull request's checks run the rest.
+8. **Code review.** Against the spec: `git grep` finds the old address
+   only in DECISIONS.md and the notes, as history; the workflow builds
+   the site with `build_site_github_pages()`, then the app into
+   `docs/app`, which leaves `docs/CNAME` in place, and publishes
+   `docs/`. A merge before the DNS record would send the github.io
+   address to a name that does not resolve yet: the developer's steps
+   put the record first.

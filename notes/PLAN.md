@@ -1398,3 +1398,21 @@ the questions open at the time.
   your trial; the names (F2), which I ask you for after your trial; the
   final checks (D144); the release; the announcement. G3 waits for
   GoatCounter's code, and the postponed item for your pick (7.8).
+
+### 7.10 Your answers (23 December 2026)
+
+You merged the trial pull request and turned on Issues ("I did 1-2"),
+then chose option A for your own website: "Keep it A and enable. Once
+ready, tell me I will shift to my website developer and ask him to link
+the website to this (he will work on my laptop) / It's cloud flare".
+
+- **Done (11.17, D155):** the package names the address
+  `https://pexeasy.ipen.page/` (the app at `.../app/`), and each
+  publication keeps it as GitHub's custom domain.
+- **Your developer, on your laptop:** a CNAME record `pexeasy` to
+  `aaqibsh.github.io` in Cloudflare, "DNS only"; then the merge of the
+  pull request; then, in Settings, Pages, the custom domain and
+  "Enforce HTTPS"; a link from your website.
+- **Then, as before:** R-universe; your trial; the names (F2), which I
+  ask you for after your trial; the final checks (D144); the release;
+  the announcement.
